@@ -82,7 +82,7 @@ module.exports = async function (scenario, origin) {
       assert.ok(revs.includes("Lee Planner") && revs.includes("Kim Reviewer") && !revs.includes("Pat Reviewer"), revs.join("|"));
       assert.equal(await p.locator('#histGroupLabel').innerText(), "Department");
       const depts = await p.locator('#histGroupList .revpill:not(.hidden)').allInnerTexts();
-      assert.deepEqual(depts, ["City Engineering", "Fire Department", "Planning", "Traffic Engineering"]);
+      assert.deepEqual(depts, ["City Engineering", "Fire Department", "Planning"]);
       await p.locator('#histGroupList .revpill:not(.hidden)', {hasText: 'Fire Department'}).click();
       await count(p, 1);
       assert.match(await p.locator('#activeFilterChips').innerText(), /Department: Fire Department/);
@@ -258,7 +258,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('.fchip[data-kind=tasktype]').click();await count(p,1);
       assert.equal(await p.locator('#landTaskType').inputValue(),'');
       await p.locator('#clearFilters').click();await count(p,4);
-      await p.locator('#landTaskType').selectOption('Traffic Engineering');await count(p,0); // only its completed task was reported
+      assert.equal(await p.locator('#landTaskType option[value="Traffic Engineering"]').count(),0); // completed only
     });
 
     await scenario("Site Plan LM parent filter includes open assigned subtasks with honest counts and saved state", async p => {
@@ -304,16 +304,42 @@ module.exports = async function (scenario, origin) {
       await openFilters(p);await staff('Finn Example').click();await count(p,0,'completed child assignees do not become ready-parent assignees');
     });
 
-    await scenario("a previous actor is offered as the Staff name it shows but never matches another open task", async p => {
+    await scenario("Site Plan date and copy follow the filtered child and saved filters survive its completion", async p => {
+      let finished=false;
+      const report=()=>'<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks" DashboardSource="database">'+
+        '<Details RecordId="LNDUSE-2026-88021" Task="LM Agency Verification" DateStatus="2026-10-01" IsActive="Y" IsComplete="N" AssignedTo="Parent Planner" TaskStatus="In Review"/>'+
+        '<Details RecordId="LNDUSE-2026-88021" Task="Fire Review" ParentTask="LM Agency Verification" DateStatus="2026-11-18" AssignedTo="Fire Reviewer" AssignedDept="Fire" '+
+        (finished?'IsActive="N" IsComplete="Y" TaskStatus="Approved"':'IsActive="Y" IsComplete="N" TaskStatus="In Review"')+'/>'+
+        '<Details RecordId="LNDUSE-2026-88022" Task="Fire Review" IsActive="Y" IsComplete="N" AssignedTo="Another Reviewer" AssignedDept="Safety" TaskStatus="In Review"/></Report>';
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:report()}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,2);await openFilters(p);
+      await p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="Fire"]').locator('..').click();
+      await count(p,1);
+      assert.match(await p.locator('.rec:not(.hidden) .rec-date').innerText(),/11\/18\/2026/);
+      await p.locator('.f-rev[value="Fire Reviewer"]').locator('..').click();
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      assert.match(await p.evaluate(()=>window.__clip),/Fire Reviewer.*11\/18\/2026/);
+      await p.locator('#saveFiltersBtn').click();
+      finished=true;
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await count(p,0);
+      assert.match(await p.locator('#landAdvanceTitle').innerText(),/^1 record ready to advance$/);
+      await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,0);
+      assert.equal(await p.locator('.f-rev[value="Fire Reviewer"]').isChecked(),true);
+      assert.equal(await p.locator('.f-hgrp[value="Fire"]').isChecked(),true);
+      await p.locator('#clearFilters').click();await count(p,2);
+    });
+
+    await scenario("a previous actor remains visible without becoming an assigned staff filter", async p => {
       const report='<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+
         '<Details RecordId="LNDUSE-2026-88000" Task="Planning Review" TaskStatus="In Review" IsActive="Y" IsComplete="N" ActionBy="Previous Actor" ActionByDept="Old Department"/>'+
         '<Details RecordId="LNDUSE-2026-88000" Task="Fire Review" TaskStatus="In Review" IsActive="Y" IsComplete="N" AssignedTo="Actual Assignee"/></Report>';
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:report}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,1);await openFilters(p);
-      // 6.33: the filter offers the name the Staff column shows (the last
-      // actor on the unassigned task), so choosing it finds that task.
-      assert.equal(await p.locator('.f-rev[value="Previous Actor"]').count(),1);
+      assert.equal(await p.locator('.f-rev[value="Previous Actor"]').count(),0);
       await p.locator('.f-rev[value="Actual Assignee"]').locator('..').click();
       await p.locator('#landTaskType').selectOption('Planning Review');await count(p,0);
       await p.locator('#landTaskType').selectOption('Fire Review');await count(p,1);
@@ -333,7 +359,7 @@ module.exports = async function (scenario, origin) {
       await p.route('**/landuse.xml', r=>r.fulfill({contentType:'application/xml',body}));
       await p.goto(origin); await count(p,4); await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=section][value=lu]').locator('..').click(); await count(p,1);
-      await openFilters(p); assert.equal(await p.locator('.f-rev[value="Previous Example"]').count(),1);   // 6.33: as Staff shows it
+      await openFilters(p); assert.equal(await p.locator('.f-rev[value="Previous Example"]').count(),0);
       await p.locator('.f-rev[value="Avery Example"]').locator('..').click(); await count(p,1);
       // 6.15: the name only on the line. 6.32: no "(from approval)" anywhere.
       assert.match(await p.locator('.track:visible').innerText(),/Assigned to:\s*Avery Example/);
@@ -360,10 +386,14 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.land-ready-count').isVisible(),false);
       await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,2);
       await p.locator('input[name=section][value=bcr]').locator('..').click();await count(p,4);
-      assert.match(await p.locator('.land-ready-count').innerText(),/^1 ready$/);
+      assert.match(await p.locator('.land-ready-count').innerText(),/^1 ready\*$/);
       assert.equal(await p.locator('#landAdvanceAlert').isVisible(),false);
       await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,2);
-      assert.match(await p.locator('#landAdvanceTitle').innerText(),/^1 record ready to advance$/);
+      assert.match(await p.locator('#landAdvanceTitle').innerText(),/^1 record ready in the loaded copy$/);
+      assert.match(await p.innerText('#genTimeMeta'),/date range unverified/);
+      assert.match(await p.locator('.land-ready-badge').innerText(),/in loaded copy/);
+      await p.selectOption('#queuePreset','lmcheck'); await count(p,1);
+      assert.match(await p.innerText('.rec:not(.hidden)'),/88002[\s\S]*Check LM workflow/);
       assert.equal(await p.locator('.land-ready-badge').count(),1);
       await p.locator('#q').fill('no such record');await count(p,0);
       assert.equal(await p.locator('#landAdvanceAlert').isVisible(),true);

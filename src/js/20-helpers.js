@@ -384,8 +384,15 @@ function centralTimestamp(value){
   return isNaN(date.getTime()) ? "Not reported" : date.toLocaleString("en-US", {timeZone: "America/Chicago"}) + " CT";
 }
 // The Site Plan queries' window, as a note ("" when none is configured).
+function landUseScopeText(meta){
+  if (meta && meta.source === "file") return "Downloaded file · date range unverified";
+  if (meta && meta.via !== "database") return "Report server · date range unverified";
+  return CONFIG.LAND_USE.WINDOW_NOTE;
+}
 function landUseWindowNote(){
-  return clean(CONFIG.LAND_USE.WINDOW_NOTE) ? "Site Plan: " + clean(CONFIG.LAND_USE.WINDOW_NOTE) + "." : "";
+  if (!clean(CONFIG.LAND_USE.WINDOW_NOTE)) return "";
+  var meta = (STATE.reports || {}).landuse;
+  return "Site Plan: " + landUseScopeText(meta && meta.at ? meta : null) + ".";
 }
 
 // The search box (6.52, staff request): every word typed must appear, in

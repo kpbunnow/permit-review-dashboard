@@ -677,7 +677,6 @@ function startDayRefresh(){
       // Evidence can expire with the clock alone (roadmap R1): redraw first.
       rerenderIfEvidenceChanged();
       renderReportStatus(reviewTypeDef(reviewType()).report || "main");
-      renderLandUseAdvanceAlert();
       renderWorkCenter();
     }
   }

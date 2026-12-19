@@ -67,8 +67,7 @@ not a measure of hours worked.
 
 The workspace names the freshness state of every report, including missing,
 failed and downloaded sources. All facts and counts are limited to those
-reports; full details retain per-source notices. **Land Use remains limited
-to the 30-day record-open-date test window**, as requested. First observed
+reports; full details retain per-source notices. **Site Plan SQL covers one year by opening date.** First observed
 means first seen by this computer, not the actual workflow transition time.
 Always verify the current workflow before advancing in Accela.
 
@@ -144,7 +143,7 @@ Every finding includes source freshness and a suggested verification step.
 Closed Land Use records and normal finished/inactive historical work are
 excluded. Sign/Zoning tasks are counted once. Checks are calculated from
 loaded reports; unavailable reports and rows the report omits cannot be
-assessed. The Land Use 30-day test window remains. There is no source write,
+assessed. File and report-server coverage can differ. There is no source write,
 automatic correction, dismissal or shared notification.
 
 

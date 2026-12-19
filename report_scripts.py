@@ -157,7 +157,8 @@ WHERE (   wf.RECORD_ID LIKE 'LNDUSE%'
        OR wf.RECORD_ID LIKE 'LNDMAC%'
        OR wf.RECORD_ID LIKE 'LNDSPR%')
   AND ISNULL(wf.RECORD_STATUS, '') <> 'Closed'
-  AND wf.RECORD_OPEN_DATE >= DATEADD(day, -30, CAST(GETDATE() AS date))
+  AND wf.RECORD_OPEN_DATE >= DATEADD(year, -1, CAST(GETDATE() AS date))
+  AND wf.RECORD_OPEN_DATE < DATEADD(day, 1, CAST(GETDATE() AS date))
   AND (
         wf.TASK_IS_ACTIVE = 'Y'
         OR (
@@ -214,7 +215,8 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND (A.B1_ALT_ID LIKE 'LNDUSE%' OR A.B1_ALT_ID LIKE 'LNDMAP%'
        OR A.B1_ALT_ID LIKE 'LNDMAC%' OR A.B1_ALT_ID LIKE 'LNDSPR%')
   AND ISNULL(A.B1_APPL_STATUS,'') <> 'Closed'
-  AND A.B1_FILE_DD >= DATEADD(day, -30, CAST(GETDATE() AS date))
+  AND A.B1_FILE_DD >= DATEADD(year, -1, CAST(GETDATE() AS date))
+  AND A.B1_FILE_DD < DATEADD(day, 1, CAST(GETDATE() AS date))
   AND (G.SD_CHK_LV1 = 'Y'
        OR (PG.PARENT = 'LM Agency Verification'
            AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS P
@@ -1559,7 +1561,7 @@ ORDER BY A.B1_FILE_DD, A.B1_ALT_ID;
 #                       a day behind). Measures the latest recorded activity
 #                       in the copy, not when the copy ran (roadmap A4).
 #   db_site_plan        active tasks LAND_USE_SQL would list (same record
-#                       types, not Closed, opened in the last 30 days; 5.61
+#                       types, not Closed, opened in the last year; 5.61
 #                       counted the whole table: 68,666 on a real PC)
 #   db_historic_live    active Landmark / Local Historic Review tasks read live
 #                       through the ERDBPROD linked server, the route the
@@ -1575,7 +1577,8 @@ DB_PROBES = (
      "SELECT COUNT_BIG(*) FROM dbo.PL_LAND_WORKFLOW WHERE TASK_IS_ACTIVE = 'Y' "
      "AND (RECORD_ID LIKE 'LNDUSE%' OR RECORD_ID LIKE 'LNDMAP%' OR RECORD_ID LIKE 'LNDMAC%' "
      "OR RECORD_ID LIKE 'LNDSPR%') AND ISNULL(RECORD_STATUS, '') <> 'Closed' "
-     "AND RECORD_OPEN_DATE >= DATEADD(day, -30, CAST(GETDATE() AS date))"),
+     "AND RECORD_OPEN_DATE >= DATEADD(year, -1, CAST(GETDATE() AS date)) "
+     "AND RECORD_OPEN_DATE < DATEADD(day, 1, CAST(GETDATE() AS date))"),
     # Roadmap B2: active Site Plan tasks whose name repeats on the same record
     # with different workflow keys (T_ID4/T_ID5). Above 0 means real repeated
     # tasks exist, which the page keeps apart by those keys (5.71); 0 means
@@ -1585,7 +1588,8 @@ DB_PROBES = (
      "WHERE TASK_IS_ACTIVE = 'Y' "
      "AND (RECORD_ID LIKE 'LNDUSE%' OR RECORD_ID LIKE 'LNDMAP%' OR RECORD_ID LIKE 'LNDMAC%' "
      "OR RECORD_ID LIKE 'LNDSPR%') AND ISNULL(RECORD_STATUS, '') <> 'Closed' "
-     "AND RECORD_OPEN_DATE >= DATEADD(day, -30, CAST(GETDATE() AS date)) "
+     "AND RECORD_OPEN_DATE >= DATEADD(year, -1, CAST(GETDATE() AS date)) "
+     "AND RECORD_OPEN_DATE < DATEADD(day, 1, CAST(GETDATE() AS date)) "
      "GROUP BY RECORD_ID, [PARENT_TASK#], TASK "
      "HAVING COUNT(DISTINCT CONCAT(T_ID4, '/', T_ID5)) > 1) AS repeated"),
     ("db_historic_live",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.07
+
+- **Site Plan Review** covers open records from the past calendar year by opening date in both SQL paths. Report-server and downloaded copies show a coverage warning. No new deadlines.
+- **LM Agency Verification** shows completed subtask counts and a **Check LM workflow** queue for incomplete or conflicting evidence. Only an active, unfinished parent with all reported subtasks explicitly complete qualifies. Check any loaded copy against Accela.
+- **Open work** keeps saved staff and department choices even when no tasks match. Dates, age, sorting and Copy list follow the displayed task. A previous action alone does not assign open work.
+- [City checks for the expanded window](docs/RELEASE_ACCEPTANCE.md#site-plan-review-707) remain pending.
+
 ## 7.06
 
 - **Create Email** opens a single, wider editor. Edit recipients, subject, message and signature together. Check the formatted draft in Outlook before sending. The separate Template Studio keeps its sample preview.

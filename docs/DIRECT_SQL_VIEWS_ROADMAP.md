@@ -62,7 +62,7 @@ through explicit identity/schema migrations and keep current deployment.
 |---|---|---|
 | Active workflow | SQL-first auto, actual-row fallback and R8 validation | Accepted v5.93 scope; preserve compatibility under Q1/Q2 |
 | Historic | Named flags, blank-active and inactive-context corrections | Accepted v5.93 scope; new source/schema changes need targeted checks |
-| Site Plan | 30-day scope, stable keyed-task observations and same-task filters | Accepted current scope/keys; preserve window and warnings |
+| Site Plan | One-year SQL scope, stable keyed-task observations and same-task filters | Original scope/keys accepted, [expanded scope pending](RELEASE_ACCEPTANCE.md#site-plan-review-707) |
 | Tasks/Other reviews | Independent rendering, explicit lifecycle, assignment timestamps/ties | Accepted v5.93; preserve parallel owner coverage |
 | Issuance / no-review | Accepted readiness rule; expanded no-review source schema 2 in v5.99 | Original rule accepted; added population N1 needs SA17/targeted SA09 |
 | History | Accepted definitions, recoverable/versioned load, bounded-period counts and row/byte/value/memory guards | Accepted v5.93 scope; Q5 adds per-new-source request/budget contracts |
@@ -336,5 +336,5 @@ Fixed SQL in the release, staff Windows sign-in, least privilege, loopback-only
 serving, standard-library runtime and single built HTML remain requirements.
 Do not commit real report data, store credentials or add arbitrary SQL execution.
 No Accela writes, shared hosting, shared notes or messaging are included.
-Site Plan remains in its approved 30-day test window without new formal deadlines.
+Site Plan uses a one-year SQL window without new formal deadlines.
 Inspections and enforcement remain later discovery items under Phase E.

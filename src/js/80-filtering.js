@@ -142,7 +142,7 @@ function capRows(shown, noun, deferBody){
       var p = STATE.byId.get(r.getAttribute("data-record-id"));
       var all = viewTasks(f.view, p, (STATE.tasks.get(p.record_id) || {})[f.track] || []);
       var matches = filteredTasks(f, p, all).filter(function(t){ return taskCategoryMatches(f, t); });
-      syncTaskRows(r, f.track, all, matches, f.narrowsTasks, f.term);
+      syncTaskRows(r, f.track, visibleReviewTasks(f.track, all, matches, f.narrowsTasks, f.term), all.length, f.term);
     });
   }
   var box = document.getElementById("listMore");
@@ -222,6 +222,7 @@ function readFilters(){
     var pill = barOne('.f-rev[value="' + cssEscape(name) + '"]');
     var label = pill ? pill.closest("label") : null;
     // 6.45: a name this view does not offer (tagReviewerViews) does not filter it.
+    if (f.rt === "lu") return true; // keep a saved zero-match assignment until removed
     if (label && label.hasAttribute("data-views")) return label.getAttribute("data-views").split(" ").indexOf(f.rt) >= 0;
     var sections = label ? (label.getAttribute("data-sections") || "") : "";
     return !sections || sections.split(" ").indexOf(f.section) >= 0;
@@ -247,7 +248,7 @@ function readFilters(){
   // Task-list views (Site Plan): filters on staff or task type
   // must match an explicitly open task: a finished task's assignee is
   // history, not current work.
-  f.openTasksOnly = !!f.view.taskTypeFilter && !!(f.landTaskType || f.revs.length ||
+  f.openTasksOnly = !!f.view.taskTypeFilter && !!(f.landTaskType || f.revs.length || f.taskGroups.length ||
     f.preset === "mine" || f.preset === "unassigned" || f.preset === "ready");
   // Any filter that narrows tasks (not just records) shows the matching tasks.
   f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || f.preset !== "all");
@@ -267,9 +268,11 @@ function syncFilterControls(f, opts){
     "Includes open subtasks for " + f.view.taskTypeParents.join(", ") + ". Staff and department must match the same active, unfinished task. Select staff under Filters." :
     "Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.";
   document.querySelector('#queuePreset option[value="ready"]').hidden = !f.view.readyQueue;
+  document.querySelector('#queuePreset option[value="lmcheck"]').hidden = !f.view.readyQueue;
+  document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue;
+  document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" : "All permits";
   syncQueueViews(f.rt);
   syncOnlineTools(f);
-  renderLandUseAdvanceAlert();
   if (!opts || !opts.textOnly) renderWorkCenter();
   renderReportStatus(f.view.report || "main");
   document.getElementById("histGroupWrap").classList.toggle("hidden", !f.hasGroups);
@@ -281,7 +284,8 @@ function syncFilterControls(f, opts){
 // task-type and group filters. A parent type may include its children; every
 // staff/department/queue condition still holds for the SAME matching task.
 function filteredTasks(f, permit, allTasks){
-  var ready = f.preset === "ready" ? (STATE.landReadiness || new Map()).get(permit.record_id) : null;
+  var ready = f.preset === "ready" || f.preset === "lmcheck" ? (STATE.landReadiness || new Map()).get(permit.record_id) : null;
+  if (f.view.readyQueue && f.preset === "lmcheck" && (!ready || !ready.check)) return [];
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
@@ -318,6 +322,7 @@ function taskCategoryMatches(f, t){
 // very thing the reader wants to know.
 function filterRecords(f){
   var out = { shown: 0, inType: 0, chipCounts: {}, subChipCounts: {} };
+  var changedClocks = [];
   listRows().forEach(function(r){
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
     var inType = inReviewType(r, f.rt) && viewRecordOpen(f.view, permit);
@@ -332,8 +337,21 @@ function filterRecords(f){
     if (ok === r.classList.contains("hidden")) r.classList.toggle("hidden", !ok);
     if (!ok) return;
     out.shown++;
-    if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, f.track, allTasks, tasks, f.narrowsTasks, f.term);
+    var adaptive = r.hasAttribute("data-adaptive-tasks");
+    if (adaptive || f.track === "lu") {
+      var visible = visibleReviewTasks(f.track, allTasks, tasks, f.narrowsTasks, f.term);
+      if (f.track === "lu" && r._landLine !== visible.line) {
+        r._landLine = visible.line;
+        r._datesKey = null;
+        changedClocks.push(r);
+      }
+      if (adaptive) syncTaskRows(r, f.track, visible, allTasks.length, f.term);
+    }
   });
+  if (changedClocks.length && _appliedView === f.rt) {
+    updateHeaderDates(f.rt, changedClocks);
+    sortByAge();
+  }
   return out;
 }
 
@@ -357,8 +375,9 @@ function emptyStateText(f){
   if (!viewReport || !viewReport.at) return "This view has no permits until the " +
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
+  if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
-  if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length)) return "No records have an active, unfinished task matching these task-type and assigned-staff filters.";
+  if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";
   return "No " + (f.view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
 }
@@ -400,19 +419,24 @@ function applyViewChange(f){
 // category counts, search and full details. A row shows the view's main task;
 // filters and search show the tasks they matched instead (6.21: the "Show all
 // tasks" disclosure was removed; Full details lists every task).
-function syncTaskRows(rec, track, all, matches, filtered, term){
+function visibleReviewTasks(track, all, matches, filtered, term){
   var primary = primaryReviewTask(all, track);
   var textMatches = term ? matches.filter(function(t){
-    return textHasAnyWord([t.label,t.rev,t.status,t.comments,t.dept].join(" ").toLowerCase(), term);
+    return textHasAnyWord([t.label,t.rev,t.status,t.comments,t.dept,t.actionBy].join(" ").toLowerCase(), term);
   }) : [];
   var relevant = filtered ? matches : textMatches.length ? textMatches : primary ? [primary] : [];
-  var ids = relevant.map(function(t){ return t.id; });
+  return {tasks: relevant, line: relevant.indexOf(primary) >= 0 ? primary : relevant[0],
+    highlight: !!(filtered || textMatches.length)};
+}
+
+function syncTaskRows(rec, track, visible, total, term){
+  var ids = visible.tasks.map(function(t){ return t.id; });
   rec.querySelectorAll(".track").forEach(function(block){
     var current = block.getAttribute("data-trk") === track;
     var id = block.getAttribute("data-task-id") || track;
     var match = ids.indexOf(id) >= 0;
-    block.classList.toggle("task-folded", current && all.length > 1 && !match);
-    block.classList.toggle("is-filter-match", current && (filtered || textMatches.length > 0) && match);
+    block.classList.toggle("task-folded", current && total > 1 && !match);
+    block.classList.toggle("is-filter-match", current && visible.highlight && match);
     var comments = block.querySelector(".task-comments");
     if (comments) {
       var commentMatch = !!term && textHasAnyWord(comments.textContent.toLowerCase(), term);
@@ -640,6 +664,12 @@ function rowClock(r, rt){
   var tDays = r.getAttribute("data-" + trk + "-days");
   var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
   var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
+  if (trk === "lu" && r._landLine) {
+    var line = r._landLine;
+    tWait = countFromIntake(line.status) || !line.date;
+    tDays = line.days;
+    tStxt = fmtDate(line.date);
+  }
   if (!tWait && tDays !== "" && tDays !== null) {
     return { days: parseInt(tDays, 10), date: tStxt, label: "Since status " + tStxt,
              from: "the review's status date, " + tStxt };
@@ -676,6 +706,7 @@ function updateHeaderDates(rt, rows){
     // applicant. Read the stage off the active track's data attributes.
     var stageCat = r.getAttribute("data-" + track + "-cat") || "";
     var stageSub = r.getAttribute("data-" + track + "-sub") || "";
+    if (track === "lu" && r._landLine) { stageCat = r._landLine.cat; stageSub = r._landLine.sub; }
     var th = thresholdsFor(stageCat, stageSub, track);
     // Record them so the metrics panel can reuse the same decision.
     r.setAttribute("data-warn-at",  th.none ? "" : th.warn);

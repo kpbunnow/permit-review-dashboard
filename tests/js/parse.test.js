@@ -601,7 +601,7 @@ test("land use: incomplete and negative statuses never match completion substrin
     assert.equal(D.landUseCategory({status,complete:false})[0],"Needs Review",status);
   }
   for (const status of ["Approved with Conditions","Complete","Completed","Comments Provided"]) {
-    assert.equal(D.landUseCategory({status,complete:false})[0],"Approved – Awaiting Other Review",status);
+    assert.equal(D.landUseCategory({status,complete:false})[0],"Needs Review",status);
   }
   assert.equal(D.landUseCategory({status:"Incomplete",complete:true})[0],"Approved – Awaiting Other Review");
 });
@@ -632,6 +632,26 @@ test("Land Use readiness requires an active unfinished parent and explicit compl
     assert.equal(evaluate(rows).ready,false,JSON.stringify(rows));
   }
   assert.equal(evaluate([parent,child,child]).total,1);
+  const done={...child,TID4:"1",TID5:"11",DateStatus:"2026-11-03T10:15:00"};
+  const otherState={...done,IsActive:"Y",IsComplete:"N",TaskStatus:"In Review"};
+  for(const pair of [[done,otherState],[otherState,done],[done,{...otherState,DateStatus:""}]]){
+    const result=evaluate([parent,...pair]);
+    assert.equal(result.check,true);
+    assert.equal(result.ready,false);
+    assert.equal(result.completed,0);
+  }
+  assert.equal(evaluate([parent,done,{...otherState,DateStatus:"2026-11-03T10:16:00"}]).ready,false);
+  assert.equal(evaluate([parent,done,{...otherState,DateStatus:"2026-11-03T10:14:00"}]).ready,true);
+  assert.equal(evaluate([parent,done,{...otherState,TID5:"12"}]).total,2);
+  assert.equal(evaluate([parent,done,{...otherState,TID5:"12"}]).ready,false);
+  for(const rows of [[parent],[parent,{...parent,TID4:"2",TID5:"3"},child],
+      [{...parent,TaskStatus:"Withdrawn"},child],[parent,child,{...child,Task:""}]]){
+    assert.equal(evaluate(rows).check,true);
+    assert.equal(evaluate(rows).ready,false);
+  }
+  assert.equal(evaluate([parent,{...child,RecordStatus:"Closed"},child]).ready,false);
+  assert.throws(()=>D.parseLandUseXml('<Report xmlns="LandUseActiveWorkflowTasks">'+
+    '<Details RecordId="LNDUSE-2026-1" Task="Planning Review"/><Details RecordId="LNDUSE-2026-1" Task=" "/></Report>'),/missing its task name/);
   const reopened={...child,IsActive:"Y",IsComplete:"N",DateStatus:"2026-11-25T15:00:00"};
   const earlier={...child,DateStatus:"2026-11-25T09:00:00"};
   for(const rows of [[parent,earlier,reopened],[parent,reopened,earlier]]) assert.equal(evaluate(rows).ready,false);

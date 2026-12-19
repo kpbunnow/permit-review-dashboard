@@ -90,7 +90,7 @@ needs an authoritative date/rule; issuance plus elapsed days is not one.
   behavior; no writes to city records or schemas are introduced.
 - Preserve source/view IDs, links, saved filters, personal notes/backups and
   observation contracts. New identities/contracts require explicit migration.
-- Preserve the approved 30-day Site Plan record-open-date window, existing
+- Preserve the approved one-year Site Plan record-open-date window, existing
   warnings and no new formal Site Plan deadlines. A new dataset declares its
   own scope; do not copy the Site Plan window into unrelated lifecycle sources.
 - Keep original SA01–SA16 acceptance recorded. N1/SA17 and X1 remain their

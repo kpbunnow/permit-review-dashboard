@@ -41,7 +41,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | Capability | Contract | Schema | Access | Rules | Enabled |
 |---|---|---|---|---|---|
 | Active Plan/Zoning/Sign review lists | current software tested | mapped | accepted (A6, 5.93) | accepted | yes |
-| Historic, Site Plan review lists | current software tested | mapped | accepted (A6, 5.93) | accepted (Site Plan 30-day window kept) | yes |
+| Historic, Site Plan review lists | current software tested | mapped | accepted (A6, 5.93) | accepted for 30 days, [one-year recheck](RELEASE_ACCEPTANCE.md#site-plan-review-707) pending | yes |
 | Live task list (current assignment; Other reviews removed in 6.26) | yes (R2/R3/R7/R8/R10) | yes | accepted (A6, 5.93) | accepted | yes (5.94) |
 | Issuance: ready = stage + $0 + all fees invoiced + no holds | yes (R1, F4 rule `issuance`) | yes | accepted (A6, 5.93) | accepted | yes (5.94) |
 | Review history metrics (D1) | yes (R5/R6), bounded (F7) | yes | accepted (A6, 5.93) | definitions accepted | yes (5.94) |

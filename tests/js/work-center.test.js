@@ -104,7 +104,7 @@ test('workload drilldowns match staff, task type and the same actionable task',(
 test('coordination summaries contain report facts and coverage but exclude private tracking',()=>{
  const d=load();d.STATE.reports={};d.WORK.personal.TEST={note:'PRIVATE',doing:true,followup:'2026-12-01'};
  const text=d.workCoordinationSummary({record_id:'TEST',has_plan:true,plan_status:'Assigned for Review',plan_reviewer:'Alex'});
- assert.match(text,/Alex/);assert.match(text,/30-day/);assert.match(text,/incomplete/);assert.doesNotMatch(text,/PRIVATE|2026-12-01/);
+ assert.match(text,/Alex/);assert.match(text,/past year/);assert.match(text,/incomplete/);assert.doesNotMatch(text,/PRIVATE|2026-12-01/);
 });
 test('6.29: change tracking follows only the chosen person, and a new person starts a quiet baseline',()=>{
  const d=load();

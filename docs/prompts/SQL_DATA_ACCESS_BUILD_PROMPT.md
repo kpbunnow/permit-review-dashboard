@@ -111,7 +111,7 @@ read-only business data and one built HTML. Preserve accepted v5.93
 SA01–SA16/F1–F8 and R1–R10 regressions. N1's expanded trial/SA17 and X1 DBA
 encryption decision remain separate; do not infer their completion.
 
-Keep personal tracking, the approved Site Plan 30-day record-open window and
+Keep personal tracking, the approved Site Plan one-year record-open window and
 existing warnings/no formal new Site Plan deadlines. S1 declares its own scope.
 Do not implement production inspection requirements/scheduling/results/history,
 expiration policies, shared messaging or placeholder tabs. Those need separate

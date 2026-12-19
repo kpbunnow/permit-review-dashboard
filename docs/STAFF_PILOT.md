@@ -13,7 +13,7 @@ Use de-identified record references in results kept in an approved location.
 
 Give each participant the release and DAILY_WORK.md. Explain that personal
 tracking is local to this browser and does not update Accela. Explain the
-Land Use 30-day record-open-date window and existing warning rules. This is
+Land Use one-year record-open-date window and existing warning rules. This is
 a pilot; do not change assignments or advance real workflows merely to test.
 
 ## Observed tasks (about 20 minutes per participant)

@@ -158,6 +158,16 @@ Before distribution, also verify on a city machine, in the desktop app window:
 |---|---|---|---|---|---|
 | 5.42 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
 
+## Site Plan Review (7.07)
+
+**Pending city verification.** The previous 30-day results still apply to that scope. Use a city workstation with read access and compare against Accela without changing a record.
+
+1. Open Site Plan and confirm the database source and load time. Check an open record older than 30 days, one on the anniversary if available, and one just outside it. Both SQL paths include the anniversary through today. Closed records stay out. Where available, repeat on the daily copy. An XML or report-server load should warn about unverified coverage.
+2. Record first load and refresh time, row and record totals, skipped rows and any timeout. Have the DBA review the wider read if latency or load rises. A report owner must confirm the published report's range and child coverage separately.
+3. Select LM Agency Verification with an assigned reviewer and department. Check the displayed task, date, age and copied list against the same open subtask. Save and refresh. A missing selection must still narrow the list until cleared.
+4. Compare progress, **Check LM workflow** and a ready example against every direct child. Confirm an inactive unfinished child blocks advancement. If no example exists, leave that check pending. Verify personal notes stay with the same record across refreshes.
+5. Record date, version, source, aggregate timings and pass, fail or unavailable by step. Do not paste record details or staff names.
+
 ## Site Plan Review acceptance (5.46; named Land Use Review until 5.60)
 
 - In Report Builder, run "Land Use Active Workflow Tasks", export it as XML,

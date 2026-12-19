@@ -30,7 +30,7 @@ async function setup(context, opts) {
   await page.route("**/arrival_*.json*", missing);
   await page.route("**/ssrs.xml", xml(main.xml, "live"));
   await page.route("**/historic.xml", xml(D.fixture("historic_report.xml"), "live"));
-  await page.route("**/landuse.xml", xml(D.fixture("land_use_report.xml"), "live"));
+  await page.route("**/landuse.xml", xml(D.fixture("land_use_report.xml").replace("<Report ", '<Report DashboardSource="database" '), "live"));
   await page.route("**/db/tasks.xml", xml(main.tasksXml, "live", 2));
   await page.route("**/db/issuance.xml", xml(D.issuance(), "live", 3));
   await page.route("**/db/issued.xml", xml(issued.issued, "live", 3));
