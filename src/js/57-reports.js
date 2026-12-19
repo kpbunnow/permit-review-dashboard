@@ -137,6 +137,74 @@ var REPORT_SOURCES = {
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
 
+// ---- The page's side of each source definition (refactoring plan R5, 7.12)
+// The server gathers everything it says about a source into one definition
+// (serve_dashboard.source_definition), written out in docs/SOURCE_MANIFEST.json.
+// These say what the page expects of the same source, and sourceAgreement
+// lists every way the two differ; tests/js/source-manifest.test.js runs it
+// for every source, so a format, key, deadline, size or load-policy change on
+// one side only fails a test instead of a staff member's refresh.
+
+// When the page asks for a source: with its section, when a view that needs
+// it opens, or once per record (Full details).
+function sourceLoadPolicy(id){
+  if (typeof SCOPED_SOURCES !== "undefined" && SCOPED_SOURCES[id]) return "per record";
+  var d = REPORT_SOURCES[id];
+  if (!d) return null;
+  if (d.section) return "with section";
+  if (d.companionOf) return sourceLoadPolicy(d.companionOf);
+  return REVIEW_TYPES.some(function(t){
+    return (t.report || "main") === id && !t.loadOnOpen && (REVIEW_TRACKS[t.track] || {}).kind !== "record";
+  }) ? "with section" : "on demand";
+}
+
+function pageSourceExpectations(){
+  var out = Object.keys(REPORT_SOURCES).map(function(id){
+    var d = REPORT_SOURCES[id];
+    return {id: id, url: d.url, timeoutMs: d.timeoutMs, maxBytes: d.maxBytes || 0, schema: d.contract.schema,
+            keys: d.contract.keys, matches: d.matches, load: sourceLoadPolicy(id)};
+  });
+  out.push({id: "history", url: CONFIG.HISTORY_PROXY_URL, timeoutMs: CONFIG.HISTORY_REPORT_TIMEOUT_MS,
+            maxBytes: CONFIG.HISTORY.MAX_BYTES, schema: CONFIG.HISTORY.SCHEMA, keys: null, load: "on demand",
+            matches: function(root){ return reportRootMatches(root, CONFIG.HISTORY.NAMESPACE); }});
+  Object.keys(SCOPED_SOURCES).forEach(function(id){
+    var d = SCOPED_SOURCES[id];
+    out.push({id: id, url: d.url, timeoutMs: d.timeoutMs, maxBytes: d.maxBytes, schema: d.schema, keys: null,
+              load: "per record", matches: function(root){ return reportRootMatches(root, d.namespace); }});
+  });
+  return out;
+}
+
+function sourceKeyName(k){ return String(k).replace(/_/g, "").toLowerCase(); }
+function sourceTestRoot(namespace, name){
+  return {localName: "Report", namespaceURI: namespace || null,
+          getAttribute: function(a){ return a === "Name" ? (name || null) : null; }};
+}
+
+// Every way one page expectation (above) differs from the server's
+// definition of the same source (a SOURCE_MANIFEST.json entry), as sentences.
+function sourceAgreement(page, server){
+  var problems = [], what = page.id + " (" + page.url + ")";
+  if (page.schema !== server.schema)
+    problems.push(what + " reads answer format " + page.schema + " but the server sends " + server.schema);
+  if (!(page.timeoutMs > server.answer_budget_s * 1000))
+    problems.push(what + " stops waiting after " + (page.timeoutMs / 1000) + " s, but the server may take " + server.answer_budget_s + " s");
+  if (page.maxBytes && server.payload && page.maxBytes < server.payload.max_bytes)
+    problems.push(what + " refuses answers over " + page.maxBytes + " bytes that the server sends (up to " + server.payload.max_bytes + ")");
+  if (page.load !== server.load)
+    problems.push(what + " is asked for " + page.load + " but the server registers it " + server.load);
+  var queries = server.queries || [{query: server.query, namespace: server.namespace, name: server.name, key: server.key}];
+  queries.forEach(function(q){
+    if (page.matches && !page.matches(sourceTestRoot(q.namespace, q.name)))
+      problems.push(what + " does not accept the answer of " + q.query);
+    if (page.keys && q.key && q.key.map(sourceKeyName).join("|") !== page.keys.map(sourceKeyName).join("|"))
+      problems.push(what + " keys rows by " + page.keys.join(", ") + " but " + q.query + " by " + q.key.join(", "));
+  });
+  if (page.matches && page.matches(sourceTestRoot("SomeOtherSource", "SomeOtherSource")))
+    problems.push(what + " accepts another source's answer");
+  return problems;
+}
+
 // Resolve required dependencies per root. A bad descriptor blocks only its
 // own root, so unrelated sections still load. Optional enrichments are not
 // requests. IDs come from release-controlled descriptors, never from URLs.
@@ -959,7 +1027,7 @@ function sourceIsQuiet(f, meta){
 
 function renderReportStatus(viewReport){
   syncSourceRefresh();
-  if (reviewType() === "lu") updateLoadedMeta("lu");
+  if (reviewTypeDef(reviewType()).loadedText) updateLoadedMeta(reviewType());
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));

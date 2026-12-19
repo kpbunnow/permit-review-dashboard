@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.12
+
+- Maintenance (refactoring plan R5): every data source now has one definition on the server (its query, key, fields, time limit, load policy and checks), and the page's expectations of each source are checked against it before a release. Every view declares its settings in one place; no other part of the page checks a view by name. A test-only view is added, shown and removed without changing any other view. No change to what staff see.
+
 ## 7.11
 
 - Maintenance (refactoring plan R4): a refresh does less repeated work. Day counts for ages are remembered between refreshes, each record's view membership and search text are worked out once per refresh, and the search text is no longer copied into every row of the page. Support details show how long each redraw step took. No change to what staff see: a refresh with one changed report now ends exactly as a fresh load of the same data would, in every view, the Copy list and print.

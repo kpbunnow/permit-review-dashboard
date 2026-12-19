@@ -3,6 +3,7 @@
   "database_views": {
     "history": {
       "acceptance": "SA14 review history (accepted 2026-12-08)",
+      "answer_budget_s": 125,
       "bound": [],
       "bounds": {
         "statuses_per_task": 100,
@@ -58,10 +59,12 @@
       ],
       "role": "history",
       "schema": 1,
-      "scope": "Plan and Zoning review task instances with a status in the last 180 days"
+      "scope": "Plan and Zoning review task instances with a status in the last 180 days",
+      "timeout_s": 90
     },
     "inspection_actuals": {
       "acceptance": "none yet (6.72: city-PC check pending)",
+      "answer_budget_s": 155,
       "bound": [
         "@p_date"
       ],
@@ -150,10 +153,12 @@
       ],
       "role": "records",
       "schema": 1,
-      "scope": "inspections on Building and Zoning records completed on the requested day, except Rescheduled and Scheduled ones (the maintainer's Actual Results report); the arrival model's training and scoring data"
+      "scope": "inspections on Building and Zoning records completed on the requested day, except Rescheduled and Scheduled ones (the maintainer's Actual Results report); the arrival model's training and scoring data",
+      "timeout_s": 120
     },
     "inspections": {
       "acceptance": "none yet (6.33 trial: BLDNRC-2025-11725 should show its 10 results)",
+      "answer_budget_s": 65,
       "bound": [
         "@p_record"
       ],
@@ -213,10 +218,12 @@
       ],
       "role": "detail",
       "schema": 1,
-      "scope": "inspections with a recorded result (approved or denied) on the requested permit, newest first; leaves out cancelled, rescheduled and not yet resulted inspections"
+      "scope": "inspections with a recorded result (approved or denied) on the requested permit, newest first; leaves out cancelled, rescheduled and not yet resulted inspections",
+      "timeout_s": 30
     },
     "intake": {
       "acceptance": "none yet (6.50 trial: maintainer spot-check against Accela pending)",
+      "answer_budget_s": 125,
       "bound": [],
       "bounds": null,
       "columns": [
@@ -312,10 +319,12 @@
       ],
       "role": "records",
       "schema": 1,
-      "scope": "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake"
+      "scope": "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake",
+      "timeout_s": 90
     },
     "issuance": {
       "acceptance": "SA09 issuance (accepted); no-review population SA17 (trial)",
+      "answer_budget_s": 95,
       "bound": [],
       "bounds": null,
       "columns": [
@@ -386,10 +395,12 @@
       ],
       "role": "records",
       "schema": 3,
-      "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages"
+      "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages",
+      "timeout_s": 60
     },
     "issued": {
       "acceptance": "S1 maintainer source acceptance recorded 2026-12-09 on 6.13; trial pending second account and DBA date confirmation",
+      "answer_budget_s": 185,
       "bound": [],
       "bounds": null,
       "columns": [
@@ -453,10 +464,12 @@
       ],
       "role": "records",
       "schema": 3,
-      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 1097 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits"
+      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 1097 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
+      "timeout_s": 150
     },
     "issued_contacts": {
       "acceptance": "none yet (6.33 trial: maintainer spot-check against Accela pending)",
+      "answer_budget_s": 185,
       "bound": [],
       "bounds": null,
       "columns": [
@@ -515,10 +528,12 @@
       ],
       "role": "enrichment",
       "schema": 1,
-      "scope": "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits"
+      "scope": "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits",
+      "timeout_s": 150
     },
     "issued_inspections": {
       "acceptance": "none yet (6.39 trial: queue spot-check against Accela pending)",
+      "answer_budget_s": 185,
       "bound": [],
       "bounds": null,
       "columns": [
@@ -571,10 +586,12 @@
       ],
       "role": "enrichment",
       "schema": 1,
-      "scope": "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits"
+      "scope": "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits",
+      "timeout_s": 150
     },
     "route_day": {
       "acceptance": "none yet (IA1 6.70: 20-stop comparison with Accela's Inspections screen pending, Q-7)",
+      "answer_budget_s": 95,
       "bound": [
         "@p_date"
       ],
@@ -653,10 +670,12 @@
       ],
       "role": "records",
       "schema": 1,
-      "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status, and (6.85) the day's resulted ones whose order Accela cleared when the result was saved; says nothing about other unrouted inspections or other record types"
+      "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status, and (6.85) the day's resulted ones whose order Accela cleared when the result was saved; says nothing about other unrouted inspections or other record types",
+      "timeout_s": 60
     },
     "tasks": {
       "acceptance": "SA04 current assignment (accepted 2026-12-08)",
+      "answer_budget_s": 95,
       "bound": [],
       "bounds": null,
       "columns": [],
@@ -712,7 +731,8 @@
       ],
       "role": "enrichment",
       "schema": 2,
-      "scope": "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required"
+      "scope": "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required",
+      "timeout_s": 60
     }
   },
   "parameter_types": [
@@ -725,15 +745,64 @@
   ],
   "reports": {
     "/historic.xml": {
+      "answer_budget_s": 240,
       "freshness": "live",
+      "queries": [
+        {
+          "id": "historic",
+          "key": [
+            "RecordID"
+          ],
+          "name": "ActiveLandmarkHistoricReviewPermits",
+          "namespace": "ActiveLandmarkHistoricReviewPermits",
+          "query": "HISTORIC_SQL"
+        }
+      ],
       "schema": 1
     },
     "/landuse.xml": {
+      "answer_budget_s": 395,
       "freshness": "unknown",
+      "queries": [
+        {
+          "id": "land_use_live",
+          "key": [
+            "RecordId",
+            "TID4",
+            "TID5"
+          ],
+          "name": "Land Use Active Workflow Tasks",
+          "namespace": "Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
+          "query": "LAND_USE_LIVE_SQL"
+        },
+        {
+          "id": "land_use",
+          "key": [
+            "RecordId",
+            "TID4",
+            "TID5"
+          ],
+          "name": "Land Use Active Workflow Tasks",
+          "namespace": "Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
+          "query": "LAND_USE_SQL"
+        }
+      ],
       "schema": 1
     },
     "/ssrs.xml": {
+      "answer_budget_s": 240,
       "freshness": "live",
+      "queries": [
+        {
+          "id": "active_workflow",
+          "key": [
+            "RECORD_ID"
+          ],
+          "name": "Permit_Active_Workflow",
+          "namespace": "Permit_Active_Workflow",
+          "query": "ACTIVE_WORKFLOW_SQL"
+        }
+      ],
       "schema": 1
     }
   },

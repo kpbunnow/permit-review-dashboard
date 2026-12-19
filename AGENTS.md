@@ -354,6 +354,15 @@ not add `if (rt === ...)` branches elsewhere.
   cache, answer checks and freshness header come from that), a `db_*` probe
   in `DB_PROBES`, and the page's `REPORT_SOURCES` descriptor. Never let the
   page name a query: only registered ids are served. `tests/test_database_views.py`.
+- **Minimum steps, one definition each** (7.12, plan R5):
+  `docs/ADDING_A_VIEW.md`. Each server source has one definition
+  (`source_definition` / `source_definition_problems` in `serve_dashboard.py`);
+  the page's expectations of it are checked by `sourceAgreement`
+  (`57-reports.js`, `tests/js/source-manifest.test.js`). A view's settings are
+  declared in `VIEW_FIELDS` (by aspect; `viewDeclarationProblems`), email scopes
+  in `TEMPLATE_SCOPES` (`73-email-model.js`). Never test a view id outside
+  `15-review-types.js` (a test scans for it); add a setting instead. The
+  synthetic-view proof is `tests/js/synthetic-view.test.js`.
 - Tests: `tests/js/review-types.test.js` checks every entry is complete; add a
   browser scenario in its area file under `tools/smoke/` and synthetic fixture data.
 - Never rename a shipped view `id`: saved filters store it.

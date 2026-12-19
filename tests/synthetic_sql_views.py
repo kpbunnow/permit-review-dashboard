@@ -34,17 +34,17 @@ EXEC (@q, @p_limit, @p_record, @p_after_1, @p_after_1) AT ERDBPROD;"""
 ISSUED_REPORT = {
     "sql": "SYNTH_ISSUED_SQL", "timeout": "SYNTH_TIMEOUT", "linked": "ERDBPROD",
     "ns": NS, "name": "SyntheticIssued", "tablix": "Rows", "prefix": "", "omit_null": True,
-    "label": "synthetic issued", "query_name": "SYNTH_ISSUED_SQL",
+    "label": "synthetic issued", "query_name": "SYNTH_ISSUED_SQL", "key": ("RecordID",),
     "why": "Synthetic test view.",
 }
 EVENTS_REPORT = dict(ISSUED_REPORT, sql="SYNTH_EVENTS_SQL", query_name="SYNTH_EVENTS_SQL",
-                     name="SyntheticEvents", label="synthetic events")
+                     name="SyntheticEvents", label="synthetic events", key=("RecordID", "Seq"))
 
 BUDGET = {"max_rows": 500, "max_bytes": 256 * 1024, "max_value_chars": 400}
 
 ISSUED_VIEW = {
     "report": "sqlsyn_issued", "freshness": "live", "need_rows": False, "schema": 1,
-    "role": "records", "load": "with section", "probe": None, "test_only": True,
+    "role": "records", "load": "on demand", "probe": None, "test_only": True,
     "acceptance": "none yet",
     "required": ("RecordID", "IssuedDate"), "columns": ("Kind",),
     "grain": "one row per synthetic issued permit",

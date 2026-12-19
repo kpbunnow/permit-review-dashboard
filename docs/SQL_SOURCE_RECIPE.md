@@ -33,6 +33,12 @@ the production endpoint into a configurable SQL runner.
 
 ## Steps
 
+The whole path for a new view, of which this is the data part, is
+[ADDING_A_VIEW.md](ADDING_A_VIEW.md) (7.12). After the steps below,
+`serve_dashboard.source_definition(id)` prints the source's single definition,
+and `tests/js/source-manifest.test.js` checks the page's descriptor against it
+(`sourceAgreement`: schema, key, time limit, size limit, load policy, root).
+
 1. **Intake.** Fill in `docs/SQL_SOURCE_INTAKE_TEMPLATE.md` with the DBA or the
    source owner. Discovery runs on an authorized city PC with
    `tools/sql_discovery.py` (roadmap Q3); real rows never enter the

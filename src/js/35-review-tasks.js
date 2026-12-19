@@ -35,6 +35,10 @@ function reviewTasks(p, track){
   // issued permits, intake): each already
   // carries its own fields; the track decides its category.
   if (def.taskList) {
+    // R5: a list track owns only the records that carry its flag. Two tracks
+    // may read the same list (a test view over the issued facts), and
+    // without this check each would draw blocks on the other's records.
+    if (def.present && !p[def.present]) return [];
     return def.taskList(p).map(function(t){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;

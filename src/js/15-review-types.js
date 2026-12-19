@@ -30,6 +30,8 @@
 //     task LIST per record (taskList / categorize) instead of fixed task
 //     fields, which is the pattern for any report with one row per task.
 // Then add the view to tests/js/review-types.test.js and a browser scenario.
+// The minimum steps, and how the synthetic view proves them, are in
+// docs/ADDING_A_VIEW.md (7.12, plan R5).
 
 // Review tracks: one per kind of review a permit can have. A track is what a
 // view reads its category, reviewer, status date and comments from.
@@ -316,6 +318,22 @@ function intakeCardBlurbs(){
 //   selector   the RECORD_SELECTORS entry choosing the records it can list
 //              (default "review": records with a review track or a home
 //              section). A record-oriented view names its own (32-records.js).
+//   7.12 (plan R5): settings that replaced checks on a view id elsewhere:
+//   keepSavedChoices  a saved filter or a switch to this view keeps the
+//              choices it names even when nothing matches them yet (Site
+//              Plan: a saved filter with no matches stays empty, plan R3)
+//   loadedText(meta)  the "Loaded ..." line for this view, from its report's
+//              status (Site Plan: landUseLoadedText); default the main one
+//   statusDateLabel  the date-basis name of the status date (default
+//              "Status date"; Needs information: "Waiting since")
+//   sortGroup(p)  rows sort by this group first, then by age (Other online
+//              permits: by record status)
+//   keepGroupsWhileWaiting  a saved choice of sortGroup values is kept while
+//              the view's report is still loading
+// Every field must be in VIEW_FIELDS below (with its aspect and type);
+// viewDeclarationProblems refuses anything else. No other file may test a
+// view id (tests/js/review-types.test.js scans for it): give the view a
+// setting here instead. docs/ADDING_A_VIEW.md has the minimum steps.
 // One eligibility rule for every Online Permits queue and count. Historic
 // alone is allowed. Building Code and Zoning (including Sign) take priority.
 function onlinePermitView(view){
@@ -442,7 +460,7 @@ var REVIEW_TYPES = [
   onlinePermitView({ id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"],
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], statusDateLabel: "Waiting since",
     loadOnOpen: true,
     templateScope: "request", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -455,6 +473,10 @@ var REVIEW_TYPES = [
     why: "Check the record in Accela before closing an open Intake task",
     groupLabel: "Record status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
+    // Sorted by record status, then age; a saved status stays while the
+    // report (or the Online Permits evidence) is not in yet.
+    sortGroup: function(p){ return p && p.itk_item && p.itk_item.recordStatus || "Status unknown"; },
+    keepGroupsWhileWaiting: true,
     loadOnOpen: true,
     templateScope: "other", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -515,6 +537,9 @@ var REVIEW_TYPES = [
     recordOpen: function(p){ return landUseRecordOpen(p); },
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
     approvedLabel: "Has completed tasks", templateScope: "lu",
+    // A saved staff or department choice stays, matching nothing, when its
+    // last open task closes (7.10); the loaded line names the report's scope.
+    keepSavedChoices: true, loadedText: landUseLoadedText,
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
     hideCategories: [CAT_READY], noun: "records", startLabel: "opened",
     categoryBlurbs: (function(){
@@ -527,6 +552,81 @@ var REVIEW_TYPES = [
       return b;
     })() }
 ];
+
+// ---- What a view declares (refactoring plan R5, 7.12) ----------------------
+// Every field a REVIEW_TYPES entry may set, the part of the view it belongs
+// to and its type. A view is its declaration: who it lists, which sources it
+// reads, what it shows, how it filters, its cards, its sort and warnings and
+// its email templates; no shared code tests a view's id. A field not listed
+// here is refused (viewDeclarationProblems), so a misspelled setting fails a
+// test instead of being silently ignored. Each field is described in the
+// comments above REVIEW_TYPES.
+var VIEW_FIELDS = {
+  id: ["identity", "string"], label: ["identity", "string"], section: ["identity", "string"],
+  track: ["eligibility", "string"], selector: ["eligibility", "string"], requires: ["eligibility", "array"],
+  excludes: ["eligibility", "array"], recordPrefixes: ["eligibility", "array"], recordOpen: ["eligibility", "function"],
+  online: ["eligibility", "boolean"],
+  report: ["sources", "string"], reportSchema: ["sources", "number"], loadOnOpen: ["sources", "boolean"],
+  countsNeed: ["sources", "string"], letterSource: ["sources", "string"], loadedText: ["sources", "function"],
+  noun: ["fields", "string"], startLabel: ["fields", "string"], statusDateLabel: ["fields", "string"],
+  approvedLabel: ["fields", "string"], why: ["fields", "string"], detailLead: ["fields", "string"],
+  detailSkip: ["fields", "array"], metricsExtra: ["fields", "function"],
+  groupFilter: ["filters", "boolean"], groupLabel: ["filters", "string"], taskGroup: ["filters", "function"],
+  taskTypeFilter: ["filters", "boolean"], taskTypeParents: ["filters", "array"], readyQueue: ["filters", "boolean"],
+  keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
+  categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
+  hideCategories: ["categories", "array"], regroup: ["categories", "function"],
+  sortGroup: ["sort", "function"],
+  templateScope: ["email", "string"],
+  queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],
+  queueSelfLabel: ["queue", "string"], queueCards: ["queue", "boolean"]
+};
+var VIEW_ASPECTS = ["identity", "eligibility", "sources", "fields", "filters", "categories", "sort", "warnings", "email", "queue"];
+
+function viewFieldType(v){
+  return Array.isArray(v) ? "array" : v === null ? "null" : typeof v;
+}
+
+// Everything wrong with one view's declaration, as sentences (none: it is
+// complete). Names it uses must exist: its track, section, report, selector,
+// email scope and parent queue.
+function viewDeclarationProblems(view){
+  var problems = [], id = view && view.id;
+  if (!view || typeof id !== "string" || !/^[a-z]+$/.test(id)) return ["a view needs an id of lower-case letters"];
+  Object.keys(view).forEach(function(k){
+    var f = VIEW_FIELDS[k];
+    if (!f) problems.push(id + ": " + k + " is not a view field");
+    else if (viewFieldType(view[k]) !== f[1]) problems.push(id + ": " + k + " must be " + f[1]);
+  });
+  ["label", "track", "section", "requires", "excludes", "approvedLabel"].forEach(function(k){
+    if (!(k in view)) problems.push(id + ": " + k + " is missing");
+  });
+  if (view.track && !REVIEW_TRACKS[view.track]) problems.push(id + ": track " + view.track + " is not a review track");
+  if (view.section && !SECTIONS.some(function(s){ return s.id === view.section; })) problems.push(id + ": section " + view.section + " does not exist");
+  if (!REPORT_SOURCES[view.report || "main"]) problems.push(id + ": report " + view.report + " is not a source");
+  if (view.selector && !RECORD_SELECTORS[view.selector]) problems.push(id + ": selector " + view.selector + " is not a record selector");
+  if (view.templateScope && !TEMPLATE_SCOPES[view.templateScope]) problems.push(id + ": email scope " + view.templateScope + " is not declared");
+  if (view.queueOf && !REVIEW_TYPES.some(function(t){ return t.id === view.queueOf && t.id !== view.id; })) problems.push(id + ": queueOf " + view.queueOf + " is not a view");
+  if (view.countsNeed && !REPORT_SOURCES[view.countsNeed]) problems.push(id + ": countsNeed " + view.countsNeed + " is not a source");
+  return problems;
+}
+
+// One view's declaration, by aspect, with what it inherits filled in: the
+// sources it reads (viewSourceIds), its track's age warnings and its email
+// scope. Pure; the review-types test and docs read it.
+function viewDeclaration(view){
+  var out = {};
+  VIEW_ASPECTS.forEach(function(a){ out[a] = {}; });
+  Object.keys(view).forEach(function(k){ if (VIEW_FIELDS[k]) out[VIEW_FIELDS[k][0]][k] = view[k]; });
+  var track = REVIEW_TRACKS[view.track] || {};
+  out.sources.reads = viewSourceIds(view.id);
+  out.sort.by = view.sortGroup ? "group, then age" : "age";
+  out.warnings = {thresholds: track.ageThresholds || CONFIG.AGE_THRESHOLDS || [],
+                  otherwise: track.ageDefault || CONFIG.AGE_DEFAULT,
+                  businessDays: !track.calendarAge};
+  out.email.templateScope = view.templateScope || "main";
+  return out;
+}
 
 // A section with a `layout` (6.66; the Inspections section's "routes") has
 // no REVIEW_TYPES views: it is a panel of its own, shown in place of the

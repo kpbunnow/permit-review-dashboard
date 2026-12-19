@@ -94,3 +94,43 @@ test('6.89: every query in the manifest declares a key inside its result', () =>
     for (const k of q.key) assert.ok(q.result_columns.indexOf(k) >= 0, id + ' key ' + k);
   }
 });
+
+// 7.12 (refactoring plan R5): each source has ONE server definition
+// (serve_dashboard.source_definition, written out in the manifest). Every
+// page expectation of a source - answer format, accepted answer, row key,
+// how long the page waits, the largest answer it takes and when it asks -
+// must agree with that definition, and every source on either side must have
+// its counterpart.
+test('R5: every source the page reads agrees with its one server definition', () => {
+  const D = load();
+  const byPath = {};
+  for (const [id, v] of Object.entries(manifest.database_views)) byPath[v.path] = Object.assign({id}, v);
+  for (const [p, r] of Object.entries(manifest.reports)) byPath[p] = Object.assign({id: p, load: 'with section'}, r);
+  const seen = new Set(), problems = [];
+  for (const page of D.pageSourceExpectations()) {
+    const server = byPath[page.url.split('?')[0]];
+    assert.ok(server, page.id + ' (' + page.url + ') has no server definition');
+    seen.add(page.url.split('?')[0]);
+    problems.push(...D.sourceAgreement(page, server));
+  }
+  assert.deepEqual(problems, []);
+  const unread = Object.keys(byPath).filter(p => !seen.has(p) && byPath[p].reader !== 'server');
+  assert.deepEqual(unread, [], 'every source the server defines for the page is read by it');
+});
+
+test('R5: the agreement check names each kind of disagreement', () => {
+  const D = load();
+  const server = {schema: 2, answer_budget_s: 95, load: 'with section', payload: {max_bytes: 1000},
+    queries: [{query: 'X_SQL', namespace: 'X', name: 'X', key: ['RecordID']}]};
+  const good = {id: 'x', url: '/db/x.xml', schema: 2, timeoutMs: 110000, maxBytes: 0, load: 'with section',
+    keys: ['RecordID'], matches: root => D.reportRootMatches(root, 'X')};
+  assert.deepEqual(Array.from(D.sourceAgreement(good, server)), []);
+  const bad = Object.assign({}, good, {schema: 1, timeoutMs: 60000, maxBytes: 10, load: 'on demand', keys: ['Id'],
+    matches: () => true});
+  const said = D.sourceAgreement(bad, server).join('\n');
+  for (const words of [/answer format 1/, /stops waiting after 60 s/, /refuses answers over 10 bytes/,
+                       /asked for on demand/, /keys rows by Id/, /accepts another source's answer/]) {
+    assert.match(said, words);
+  }
+  assert.match(D.sourceAgreement(Object.assign({}, good, {matches: () => false}), server).join(), /does not accept the answer of X_SQL/);
+});

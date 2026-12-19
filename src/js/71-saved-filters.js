@@ -137,9 +137,10 @@ function applySavedFilters(snap){
   var waiting = !meta || meta.loading || !meta.at;
   // A saved Site Plan choice must not widen to everybody when the last
   // matching task closes. Keep an explicit, removable zero-match selection.
-  if (snap.rt === "lu" || (meta && (meta.loading || meta.requested === false))) {
+  var keep = !!reviewTypeDef(snap.rt).keepSavedChoices;
+  if (keep || (meta && (meta.loading || meta.requested === false))) {
     (snap.revs || []).forEach(function(name){
-      if (snap.rt === "lu") name = staffName(name);
+      if (keep) name = staffName(name);
       if (Array.prototype.some.call(barAll(".f-rev"), function(cb){ return cb.value === name; })) return;
       var label = document.createElement("label"); label.className = "revpill";
       label.setAttribute("data-sections", sectionOf(snap.rt));
@@ -156,14 +157,14 @@ function applySavedFilters(snap){
   });
   // A saved status must survive an early render while either report is
   // missing. Group options are rebuilt from eligible records on recovery.
-  if (snap.rt === "lu" || (snap.rt === "intakeother" && (STATE.onlineBlocked || !meta || !meta.at))) {
+  if (keep || (reviewTypeDef(snap.rt).keepGroupsWhileWaiting && (STATE.onlineBlocked || !meta || !meta.at))) {
     snap.groups.forEach(function(group){
       var list = document.getElementById("histGroupList");
       if (Array.prototype.some.call(list.querySelectorAll('[data-view="' + snap.rt + '"] input'), function(cb){ return cb.value === group; })) return;
       var pill = document.createElement("label"); pill.className = "revpill";
       pill.setAttribute("data-view", snap.rt);
       var cb = document.createElement("input"); cb.className = "f-hgrp"; cb.type = "checkbox"; cb.value = group;
-      var name = document.createElement("span"); name.textContent = group + (snap.rt === "lu" && !waiting ? " (no open tasks)" : " (waiting for report)");
+      var name = document.createElement("span"); name.textContent = group + (keep && !waiting ? " (no open tasks)" : " (waiting for report)");
       pill.appendChild(cb); pill.appendChild(name); list.appendChild(pill);
     });
   }

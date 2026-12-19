@@ -120,3 +120,49 @@ test("saved filters accept exactly the views in the table", () => {
   }
   assert.equal(D.normalizeSavedFilters({ rt: "retired-view" }), null);
 });
+
+// Refactoring plan R5 (7.12): a view is its declaration.
+test("R5: every view's declaration is complete, typed and names only things that exist", () => {
+  const problems = [];
+  for (const v of D.REVIEW_TYPES) problems.push(...D.viewDeclarationProblems(v));
+  assert.deepEqual(problems, []);
+  for (const v of D.REVIEW_TYPES) {
+    const d = D.viewDeclaration(v);
+    assert.deepEqual(Object.keys(d), Array.from(D.VIEW_ASPECTS), v.id);
+    assert.ok(d.sources.reads.length >= 1 && d.sources.reads[0] === (v.report || "main"), v.id + " reads its own report first");
+    assert.ok(d.email.templateScope in D.TEMPLATE_SCOPES, v.id);
+    assert.ok(Array.isArray(d.warnings.thresholds), v.id);
+  }
+  // Every field the declaration contract knows belongs to one aspect.
+  for (const [k, [aspect]] of Object.entries(D.VIEW_FIELDS)) assert.ok(D.VIEW_ASPECTS.includes(aspect), k);
+});
+
+test("R5: a misspelled, mistyped or dangling setting is refused", () => {
+  const good = Object.assign({}, D.reviewTypeDef("hist"));
+  assert.deepEqual(Array.from(D.viewDeclarationProblems(good)), []);
+  const said = D.viewDeclarationProblems(Object.assign({}, good, {templateScop: "hist", loadOnOpen: "yes",
+    track: "nope", section: "nowhere", report: "nothing", selector: "none", templateScope: "unknown", queueOf: "hist"})).join("\n");
+  for (const w of [/templateScop is not a view field/, /loadOnOpen must be boolean/, /track nope/, /section nowhere/,
+                   /report nothing/, /selector none/, /email scope unknown/, /queueOf hist is not a view/]) assert.match(said, w);
+  const bare = {id: "x"};
+  assert.match(D.viewDeclarationProblems(bare).join(), /label is missing/);
+});
+
+test("R5: shared code never tests which view is open; views declare what differs", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const dir = path.join(__dirname, "..", "..", "src", "js");
+  // A view's own module may name its own view (Site Plan's banner).
+  const own = {"56-land-use.js": ["lu"]};
+  const ids = D.REVIEW_TYPES.map(v => v.id);
+  const found = [];
+  for (const file of fs.readdirSync(dir)) {
+    if (file === "15-review-types.js") continue;
+    const text = fs.readFileSync(path.join(dir, file), "utf8");
+    const re = /(reviewType\(\)|\brt|snap\.rt|f\.rt|view\.id|def\.id)\s*[!=]==?\s*"([a-z]+)"/g;
+    let m;
+    while ((m = re.exec(text))) {
+      if (ids.includes(m[2]) && !(own[file] || []).includes(m[2])) found.push(file + ": " + m[0]);
+    }
+  }
+  assert.deepEqual(found, []);
+});

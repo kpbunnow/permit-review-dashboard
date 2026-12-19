@@ -67,6 +67,13 @@ function landUseCategory(t){
 }
 
 // Is this XML root the Site Plan (Land Use) report?
+// The Site Plan view's loaded line (its REVIEW_TYPES loadedText): when its
+// report arrived and the scope it covers, or that it is still coming.
+function landUseLoadedText(meta){
+  return meta && meta.at ? reportLoadedText(meta.at) + " \u00b7 " + landUseScopeText(meta) :
+    (meta && meta.message ? "Site Plan unavailable" : "Loading Site Plan\u2026");
+}
+
 function landUseRootMatches(root){
   if (!root || root.localName !== "Report") return false;
   var L = CONFIG.LAND_USE;
