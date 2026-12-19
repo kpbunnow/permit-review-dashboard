@@ -317,6 +317,16 @@ module.exports = async function (scenario, origin) {
       await p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="Fire"]').locator('..').click();
       await count(p,1);
       assert.match(await p.locator('.rec:not(.hidden) .rec-date').innerText(),/11\/18\/2026/);
+      // Hide the selected child, remove its filter while hidden, then
+      // reveal the parent. Its date and age must not keep the child's clock.
+      await p.locator('#q').fill('absent task');await count(p,0);
+      await p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="Fire"]').locator('..').click();
+      await p.locator('#q').fill('');await count(p,2);
+      const parentRow=p.locator('.rec[data-record-id="LNDUSE-2026-88021"]');
+      assert.equal(await parentRow.locator('.rec-date').innerText(),'10/01/2026');
+      assert.match(await parentRow.locator('.track.on-line').innerText(),/Parent Planner/);
+      await p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="Fire"]').locator('..').click();
+      await count(p,1);
       await p.locator('.f-rev[value="Fire Reviewer"]').locator('..').click();
       await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
@@ -407,6 +417,26 @@ module.exports = async function (scenario, origin) {
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
       const drawerText = await p.locator('#drawerBody').innerText();
       assert.match(drawerText,/Avery Example/); assert.doesNotMatch(drawerText,/from approval/);
+    });
+
+    await scenario("Site Plan rejects a mixed report before it can hide an unfinished LM child", async p => {
+      let mixed = false;
+      const report = () => '<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">' +
+        '<Details RecordId="LNDUSE-2026-88025" Task="LM Agency Verification" IsActive="Y" IsComplete="N"/>' +
+        '<Details RecordId="LNDUSE-2026-88025" ParentTask="LM Agency Verification" Task="Fire" IsActive="N" IsComplete="Y"/>' +
+        '<Details ' + (mixed ? 'xmlns="OtherReport" ' : '') +
+        'RecordId="LNDUSE-2026-88025" ParentTask="LM Agency Verification" Task="Traffic" IsActive="Y" IsComplete="N"/></Report>';
+      await p.route('**/landuse.xml', r => r.fulfill({contentType:'application/xml', body:report()}));
+      await p.goto(origin); await count(p,4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click(); await count(p,1);
+      assert.match(await p.locator('.land-progress').innerText(),/1\/2 complete/);
+      mixed = true;
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#landAdvanceAlert').isVisible(),false);
+      assert.match(await p.locator('.land-progress').innerText(),/1\/2 complete/);
+      assert.equal(await p.locator('#sourceBanner').isVisible(),true);
     });
 
     await scenario("strict LM readiness is discoverable across sections and clears when a subtask reopens", async p => {

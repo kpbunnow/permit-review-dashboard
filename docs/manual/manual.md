@@ -146,7 +146,9 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   follow the same choice. **Copy list** and **Print** use the matching
   inspections, one row per inspection, folded or not.
 - A refresh keeps your place: the inspection at the top of your screen stays
-  where it was, even inside a long inspector list.
+  where it was, even inside a long inspector list. If a refresh removes the
+  last stop for a selected inspector, category or status, the filter stays on
+  for that day. Look for **(no stops)**. Clear the filter to see other work.
 - **Save my choices** remembers the inspectors, category, status, sort and
   **Hide completed** on this computer. Choices apply when inspections load.
   Until then, the save button is off. When it reads **Choices saved**, select it
@@ -154,6 +156,7 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   instead of the permit lists. Both are optional and affect only you.
 - Use **Refresh inspections** below the bar or **Refresh data** in the header after a change.
   The board also checks about every ten minutes while the page is visible.
+  If it misses a check while hidden, it checks when you return.
 - **Projected arrival** is an estimate. It appears when times are enabled and
   a model is available. **Actual arrival** shows the time entered in Accela.
   You can still see results when projections are off. If results fail to load,
@@ -333,7 +336,9 @@ Open [Full details](#full-details) for completed inspection results and contacts
 Site Plan covers LNDUSE, LNDMAP, LNDMAC and LNDSPR records. The database
 includes open records **from the same date last year through today**. Older
 open records can be missing. Check the date range under the title. A file
-or report server may cover a shorter period.
+or report server may cover a shorter period. If the dashboard rejects a
+file, check the update time. You may still see the earlier copy. Confirm
+the subtasks in Accela before advancing a record.
 
 To find open work by task and staff:
 

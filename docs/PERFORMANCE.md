@@ -650,3 +650,19 @@ At every edge, all 18 cases behaved as expected:
 **Checking the checker:** it was run against a copy of 7.15 with one button label changed. It reported 184 differences in all 8 scenarios, so an empty result means the screens really match. Use `COMPARE_KEEP=1` to save the readings and confirm each screen was read.
 
 **Changes this tool does not show:** the deliberate changes in 7.09 and 7.10 appear only with a filter that picks a permit's second open task, or inside an open Full details window. The browser scenarios for those releases cover them.
+
+### Post-refactor check for 7.18
+
+The release comparison against 7.16 found **zero differences and no page errors** across 136 readings (17 screens in each of eight scenarios). The [Site Plan](../tools/smoke/landuse.cjs) and [Inspections](../tools/smoke/inspections.cjs) browser tests cover the interactions outside that comparison, including hidden records, tab changes and empty refreshes.
+
+The Site Plan test used 2,000 synthetic records with 25,000 subtasks in headless Chromium 156 at 1600 × 900 on Linux. Times are medians of two runs per build. The candidate used the updated page under the 7.17 server version before the final inspection count check and version change. These results describe local rendering with fixtures. They cannot establish city SQL latency or a speed improvement.
+
+| Site Plan action | 7.16 | Candidate |
+|---|---:|---:|
+| First open | 3,618 ms | 3,611 ms |
+| Search | 758 ms | 820 ms |
+| Filter | 392 ms | 341 ms |
+| Refresh with one record changed | 3,707 ms | 3,604 ms |
+| Page nodes at end | 342,784 | 342,784 |
+
+Profile the first open and search next. Measure how much time goes to building hidden task rows. Test creating those rows only when expanded, with the full task data still available for filters, totals, copy and print.

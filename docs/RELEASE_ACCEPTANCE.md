@@ -209,7 +209,7 @@ Rollback: 7.15 and 7.07 are both known-good earlier versions (see [Rollback](#ro
 
 1. Open Site Plan and confirm the database source and load time. Check an open record older than 30 days, one on the anniversary if available, and one just outside it. Both SQL paths include the anniversary through today. Closed records stay out. Where available, repeat on the daily copy. An XML or report-server load should warn about unverified coverage.
 2. Record first load and refresh time, row and record totals, skipped rows and any timeout. Have the DBA review the wider read if latency or load rises. A report owner must confirm the published report's range and child coverage separately.
-3. Select LM Agency Verification with an assigned reviewer and department. Check the displayed task, date, age and copied list against the same open subtask. Save and refresh. A missing selection must still narrow the list until cleared.
+3. Select LM Agency Verification with an assigned reviewer and department. Check the displayed task, date, age and copied list against the same open subtask. Save and refresh. A missing selection must still narrow the list until cleared. On a record with different parent and child dates, hide it with a search. Clear the task, staff and department filters, then clear the search. Check the date, age and copied list against the task now shown.
 4. Compare progress, **Check LM workflow** and a ready example against every direct child. Confirm an inactive unfinished child blocks advancement. If no example exists, leave that check pending. Verify personal notes stay with the same record across refreshes.
 5. Record date, version, source, aggregate timings and pass, fail or unavailable by step. Do not paste record details or staff names.
 

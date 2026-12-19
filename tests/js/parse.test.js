@@ -521,6 +521,15 @@ test("land use: the export is recognized and its textbox columns read by name", 
   assert.equal(D.parseLandUseXml(named)[0].Task, "Planning Review");
 });
 
+test("Site Plan does not let an aliased column overwrite a completion flag", () => {
+  const report = fields => '<Report xmlns="LandUseActiveWorkflowTasks">' +
+    '<Details RecordId="LNDUSE-2026-1" Task="Fire" ' + fields + '/></Report>';
+  for (const fields of ['IsComplete="N" Det_IsComplete="Y"', 'Det_IsComplete="Y" IsComplete="N"']) {
+    assert.throws(() => D.parseLandUseXml(report(fields)), /conflicting columns/);
+  }
+  assert.equal(D.parseLandUseXml(report('Det_IsComplete="N" IsComplete="N"'))[0].IsComplete, "N");
+});
+
 test("land use: another report, or one missing its columns, is refused rather than misread", () => {
   assert.throws(() => D.parseLandUseXml('<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="X-2026-1"/></Report>'),
     /different report/);
