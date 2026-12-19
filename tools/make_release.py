@@ -46,6 +46,7 @@ VERSION_FILES = [
     "report_cache.py",         # imported by serve_dashboard.py (6.59)
     "source_registry.py",      # imported by serve_dashboard.py (7.13)
     "source_fallback.py",      # imported by serve_dashboard.py (7.14)
+    "diagnostics.py",          # imported by serve_dashboard.py (7.15)
     "arrival_engine.py",       # imported by arrival_model.py and arrival_service.py (6.65)
     "arrival_model.py",        # imported by serve_dashboard.py (6.65)
     "arrival_service.py",      # imported by serve_dashboard.py (6.65)

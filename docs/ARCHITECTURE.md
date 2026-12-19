@@ -159,7 +159,10 @@ function takes the server module and reads its registries and settings at
 call time, so a setting a test replaces on the server is the one used.
 The database-or-report-server rule and the database answer checks are
 `source_fallback.py` (7.14): pure functions given the fetch functions and
-the source setting; it does not import the server. The Inspections section's engine, model-pack
+the source setting; it does not import the server. The `--diagnose`
+report's wording and assembly are `diagnostics.py` (7.15), given the server
+module; the probes that start PowerShell or call the local port stay in the
+server, so the no-console rule has one place to check. The Inspections section's engine, model-pack
 reader and derived answer are `arrival_engine.py`, `arrival_model.py` and
 `arrival_service.py` (none imports the server; the route source is a
 placeholder until the IA0 intake). SQL and PowerShell remain fixed release text.

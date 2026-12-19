@@ -228,6 +228,32 @@ The changes must:
 - Each extracted part has its own tests.
 - No new runtime dependency is needed.
 
+**Status: done in 7.13–7.15**, one extraction per release:
+
+| Release | Module | What moved | Its own tests |
+|---|---|---|---|
+| 7.13 | `source_registry.py` | Registering, installing and removing database views; each source's one definition (R5) | `tests/test_source_registry.py` |
+| 7.14 | `source_fallback.py` | The database-then-report-server rule, the combined two-source error, Site Plan live then daily copy, the database answer checks and budgets | `tests/test_source_fallback.py` |
+| 7.15 | `diagnostics.py` | What `--diagnose` and the page's connection checks say: database check wording, report recognition, check order, page roles, the Inspections summary | `tests/test_diagnostics_report.py` |
+
+- `source_registry.py` and `diagnostics.py` take the server module and read
+  its registries, settings and probes at call time. `source_fallback.py` is
+  pure: it is given the fetch functions. So every existing test that replaces
+  something on the server still works unchanged, and each module is tested
+  against a stand-in server.
+- The server keeps start-up, shutdown, HTTP handling and the parts that start
+  programs or open connections (PowerShell fetches and probes, the loopback
+  probe), so the no-console rule still has one place to check. It keeps every
+  old name as a thin wrapper.
+- Timeouts, cancellation and shutdown were already tested on their own
+  (`tests/test_sql_workers.py`: a query that takes too long ends its process;
+  closing cancels an active query; a shutdown never runs a fallback query).
+  Fallback order, failed sources and recovery are now tested on their own in
+  `tests/test_source_fallback.py`.
+- Each new module is in `VERSION_FILES` and the release tests, so every
+  package and update carries it. No new runtime dependency.
+- `serve_dashboard.py` went from 3,312 lines to about 2,900.
+
 ## R7: verify performance and release readiness
 
 R7 depends on R1–R6.
