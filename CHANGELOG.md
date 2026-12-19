@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.21
+
+- Site Plan Review has a new queue, **One agency remaining**. It lists open records whose LM Agency Verification is active, where every subtask but one is explicitly complete and that one is active and unfinished. The row shows that subtask, who has it (or **Unassigned**), its date and age, and the LM count reads, for example, "LM 2/3 complete · 1 left". The count's hover text and **Full details** name the remaining subtask and its department. Staff and department filters, Copy list and Full details all follow that subtask.
+- Records with missing or conflicting workflow details, duplicate parents or an inactive unfinished subtask are never listed; they stay in **Check LM workflow**. When the last subtask is completed, the record moves to **LM ready to advance** on the next refresh, and back if a subtask reopens. There is no deadline.
+
 ## 7.20
 
 - Site Plan Review opens, searches and filters faster. Each record's row now draws only the task on its line; another task is drawn the first time a filter or search shows it. Every task is still searched, filtered, counted, copied, printed and listed in **Full details** exactly as before. With 2,000 synthetic records and 25,000 subtasks, the page holds 80% fewer elements, opening is 12% faster, search 34% faster and a refresh 19% faster.

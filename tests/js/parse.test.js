@@ -667,6 +667,43 @@ test("Land Use readiness requires an active unfinished parent and explicit compl
   assert.equal(evaluate([parent,{...child,IsActive:"N",IsComplete:"N"}]).ready,false);
 });
 
+test("SP2: one agency remaining needs one active unfinished child, every other explicitly complete, and clean evidence",()=>{
+  const base={RecordId:"LNDUSE-2026-77790",RecordOpenDate:"2026-11-01",RecordStatus:"In Review"};
+  const parent={...base,Task:"LM Agency Verification",IsActive:"Y",IsComplete:"N",AssignedTo:"Parent Planner"};
+  const done={...base,ParentTask:"LM Agency Verification",Task:"Traffic Engineering",IsActive:"N",IsComplete:"Y",TaskStatus:"Approved"};
+  const open={...base,ParentTask:"LM Agency Verification",Task:"Fire Department",IsActive:"Y",IsComplete:"N",TaskStatus:"In Review",AssignedTo:"Lee Placeholder",AssignedDept:"Fire"};
+  function evaluate(rows){const permits=new Map();D.mergeLandUseRows(permits,rows);const p=permits.get(base.RecordId);return {p,r:D.landUseReadiness(p)};}
+  // One remaining child: named, with its department and owner.
+  const one=evaluate([parent,done,open]);
+  assert.equal(one.r.remaining,"Fire Department");assert.equal(one.r.ready,false);assert.equal(one.r.check,false);
+  assert.match(D.tasksFor(one.p,"lu").find(t=>t.id===one.r.remainingId).label,/Fire Department$/);
+  assert.equal(D.landUseRemainingText(one.p,one.r),"One agency remaining: Fire Department (Fire), assigned to Lee Placeholder.");
+  assert.match(D.landUseReadyHtml(one.p,false),/LM 1\/2 complete \u00b7 1 left/);
+  assert.equal(D.landUseRemainingText(evaluate([parent,done,{...open,AssignedTo:""}]).p,evaluate([parent,done,{...open,AssignedTo:""}]).r),
+    "One agency remaining: Fire Department (Fire), not assigned.");
+  // Not one remaining: two open children (even in one department), none,
+  // missing flags, duplicate parents, inactive unfinished, closed, all done.
+  const cases={
+    twoSameDept:[parent,done,open,{...open,Task:"Fire Hydrants"}],
+    noChildren:[parent],
+    allDone:[parent,done],
+    missingFlag:[parent,done,{...open,IsComplete:""}],
+    missingActive:[parent,done,{...open,IsActive:""}],
+    parentFlags:[{...parent,IsActive:""},done,open],
+    duplicateParents:[parent,{...parent,TID4:"2",TID5:"3"},done,open],
+    inactiveUnfinished:[parent,{...done,IsComplete:"N"},open],
+    closed:[{...parent,RecordStatus:"Closed"},{...done,RecordStatus:"Closed"},{...open,RecordStatus:"Closed"}]
+  };
+  for(const [name,rows] of Object.entries(cases)) assert.equal(evaluate(rows).r.remainingId,"",name);
+  // Completing the last child makes the record ready; reopening reverses it.
+  const finished=evaluate([parent,done,{...open,IsActive:"N",IsComplete:"Y",TaskStatus:"Approved"}]).r;
+  assert.equal(finished.ready,true);assert.equal(finished.remainingId,"");
+  const reopened=evaluate([parent,{...done,IsActive:"Y",IsComplete:"N",TaskStatus:"Resubmittal Received"},{...open,IsActive:"N",IsComplete:"Y",TaskStatus:"Approved"}]).r;
+  assert.equal(reopened.ready,false);assert.equal(reopened.remaining,"Traffic Engineering");
+  // Counted once per record.
+  assert.equal(JSON.stringify(D.landReadyCounts(new Map([["a",one.r],["b",finished],["c",reopened]]))),JSON.stringify({ready:1,check:0,one:2}));
+});
+
 test("Land Use assignment filters never use the previous actor as the assignee",()=>{
   const permits=new Map();D.mergeLandUseRows(permits,[{RecordId:"LNDUSE-2026-77771",Task:"Planning Review",TaskStatus:"In Review",IsActive:"Y",IsComplete:"N",AssignedTo:"",ActionBy:"Previous Actor",ActionByDept:"Historic Department"}]);
   const p=permits.get("LNDUSE-2026-77771"),t=D.reviewTasks(p,"lu")[0];

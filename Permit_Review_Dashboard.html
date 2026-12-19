@@ -2034,6 +2034,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
       <option value="online-unassigned" hidden>Unassigned in this queue</option>
       <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
       <option value="applicant">Waiting on Applicant</option><option value="ready" hidden>LM ready to advance</option>
+      <option value="lmone" hidden>One agency remaining</option>
       <option value="lmcheck" hidden>Check LM workflow</option></select></label>
     <label id="landTaskTypeLabel" class="fb-field hidden">Open task type <select id="landTaskType" aria-label="Open Site Plan task type"><option value="">Any task type</option></select></label>
     <label id="myReviewerLabel" class="fb-field hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
@@ -5982,10 +5983,11 @@ function landReadinessFor(p){
 // Pure. Only an explicit `ready` counts, so missing or conflicting evidence
 // (which landUseReadiness never marks ready) cannot raise the alert.
 function landReadyCounts(readiness){
-  var out = {ready: 0, check: 0};
+  var out = {ready: 0, check: 0, one: 0};
   (readiness || new Map()).forEach(function(r){
     if (r && r.ready === true) out.ready++;
     if (r && r.check) out.check++;
+    if (r && r.remainingId) out.one++;      // SP2: one agency remaining
   });
   return out;
 }
@@ -7067,10 +7069,18 @@ function landUseReadiness(p){
   if (unknown.length) problems.push("Check completion for " + unknown.map(function(t){ return t.task; }).join(", ") + ".");
   var inactive = children.filter(taskSetAside).map(function(t){ return t.task; });
   var open = landUseRecordOpen(p);
+  // SP2 (7.21): one agency remaining. The same evidence as ready, except
+  // that exactly one direct child is still active and unfinished (open by
+  // its explicit flags); every other child is explicitly complete. Uncertain,
+  // conflicting or inactive unfinished children stay in Check LM workflow.
+  var unfinished = children.filter(function(t){ return !taskCompleted(t); });
+  var one = open && !!parent && !problems.length && !inactive.length &&
+    unfinished.length === 1 && landUseTaskOpen(unfinished[0]);
   return {ready: open && !!parent && !problems.length && completed === children.length,
     check: open && !!parents.length && !!(problems.length || inactive.length),
     parentId: parent ? parent.id : "", total: children.length, completed: completed,
-    problems: problems, setAside: inactive};
+    problems: problems, setAside: inactive,
+    remainingId: one ? unfinished[0].id : "", remaining: one ? unfinished[0].task : ""};
 }
 
 function landUseReadyHtml(p, detail){
@@ -7081,8 +7091,11 @@ function landUseReadyHtml(p, detail){
     var progress = result.completed + " of " + result.total + " reported subtasks explicitly complete.";
     var reasons = result.problems.slice();
     if (result.setAside.length) reasons.push("Inactive unfinished subtasks: " + result.setAside.join(", ") + ".");
+    var left = landUseRemainingText(p, result);
+    if (left) reasons.push(left);
     if (!detail) {
-      var label = result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete";
+      var label = result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete" +
+        (left ? " \u00b7 1 left" : "");
       return '<span class="land-progress' + (result.check ? ' is-check' : '') + '" title="' +
         esc([progress].concat(reasons).join(" ")) + '">' + esc(label) + '</span>';
     }
@@ -7096,12 +7109,24 @@ function landUseReadyHtml(p, detail){
     : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready' + copy + '</span>';
 }
 
+// SP2 (7.21): the one remaining LM review, with its department and who has
+// it (or that nobody does), as Full details and the progress tag say it.
+function landUseRemainingText(p, result){
+  if (!result || !result.remainingId) return "";
+  var t = tasksFor(p, "lu").filter(function(x){ return x.id === result.remainingId; })[0];
+  if (!t) return "";
+  return "One agency remaining: " + result.remaining + (t.dept ? " (" + t.dept + ")" : "") + ", " +
+    (t.rev ? "assigned to " + t.rev : "not assigned") + ".";
+}
+
 // Visible even when list filters exclude a ready record; the section count
 // also makes readiness discoverable while staff are in Building Code Review.
 function renderLandUseAdvanceAlert(){
   var counts = landReadyCounts(STATE.landReadiness), ready = counts.ready, checks = counts.check;
   var checkOption = document.querySelector('#queuePreset option[value="lmcheck"]');
   if (checkOption) checkOption.textContent = "Check LM workflow (" + checks + ")";
+  var oneOption = document.querySelector('#queuePreset option[value="lmone"]');
+  if (oneOption) oneOption.textContent = "One agency remaining (" + counts.one + ")";
   var meta = (STATE.reports || {}).landuse;
   var current = landSourceCurrent(meta, new Date());
   document.body.classList.toggle("land-live", current);
@@ -14696,7 +14721,7 @@ function normalizeSavedFilters(snap){
   }
   var view = reviewTypeDef(snap.rt);
   var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) :
-    ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmcheck"] : ["overdue"]);
+    ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck"] : ["overdue"]);
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
     revs: values(snap.revs), groups: values(snap.groups),
@@ -15809,6 +15834,7 @@ function syncFilterControls(f, opts){
     "Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.";
   document.querySelector('#queuePreset option[value="ready"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmcheck"]').hidden = !f.view.readyQueue;
+  document.querySelector('#queuePreset option[value="lmone"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue;
   document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" : "All permits";
   syncQueueViews(f.rt);
@@ -15824,12 +15850,16 @@ function syncFilterControls(f, opts){
 // task-type and group filters. A parent type may include its children; every
 // staff/department/queue condition still holds for the SAME matching task.
 function filteredTasks(f, permit, allTasks){
-  var ready = f.preset === "ready" || f.preset === "lmcheck" ? landReadinessFor(permit) : null;
+  var ready = f.preset === "ready" || f.preset === "lmcheck" || f.preset === "lmone" ? landReadinessFor(permit) : null;
   if (f.view.readyQueue && f.preset === "lmcheck" && (!ready || !ready.check)) return [];
+  if (f.view.readyQueue && f.preset === "lmone" && (!ready || !ready.remainingId)) return [];
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
     if (f.view.readyQueue && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
+    // SP2: only the remaining child, so staff, department, age, the row's
+    // line, Copy list and Full details all read that one task.
+    if (f.view.readyQueue && f.preset === "lmone" && t.id !== ready.remainingId) return false;
     return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(taskStaff(t)) >= 0) &&
       (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);
   });
@@ -15926,6 +15956,7 @@ function emptyStateText(f){
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
+  if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";

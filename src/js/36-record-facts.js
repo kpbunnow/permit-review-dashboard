@@ -187,10 +187,11 @@ function landReadinessFor(p){
 // Pure. Only an explicit `ready` counts, so missing or conflicting evidence
 // (which landUseReadiness never marks ready) cannot raise the alert.
 function landReadyCounts(readiness){
-  var out = {ready: 0, check: 0};
+  var out = {ready: 0, check: 0, one: 0};
   (readiness || new Map()).forEach(function(r){
     if (r && r.ready === true) out.ready++;
     if (r && r.check) out.check++;
+    if (r && r.remainingId) out.one++;      // SP2: one agency remaining
   });
   return out;
 }

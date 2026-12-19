@@ -269,6 +269,7 @@ function syncFilterControls(f, opts){
     "Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.";
   document.querySelector('#queuePreset option[value="ready"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmcheck"]').hidden = !f.view.readyQueue;
+  document.querySelector('#queuePreset option[value="lmone"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue;
   document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" : "All permits";
   syncQueueViews(f.rt);
@@ -284,12 +285,16 @@ function syncFilterControls(f, opts){
 // task-type and group filters. A parent type may include its children; every
 // staff/department/queue condition still holds for the SAME matching task.
 function filteredTasks(f, permit, allTasks){
-  var ready = f.preset === "ready" || f.preset === "lmcheck" ? landReadinessFor(permit) : null;
+  var ready = f.preset === "ready" || f.preset === "lmcheck" || f.preset === "lmone" ? landReadinessFor(permit) : null;
   if (f.view.readyQueue && f.preset === "lmcheck" && (!ready || !ready.check)) return [];
+  if (f.view.readyQueue && f.preset === "lmone" && (!ready || !ready.remainingId)) return [];
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
     if (f.view.readyQueue && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
+    // SP2: only the remaining child, so staff, department, age, the row's
+    // line, Copy list and Full details all read that one task.
+    if (f.view.readyQueue && f.preset === "lmone" && t.id !== ready.remainingId) return false;
     return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(taskStaff(t)) >= 0) &&
       (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);
   });
@@ -386,6 +391,7 @@ function emptyStateText(f){
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
+  if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";
