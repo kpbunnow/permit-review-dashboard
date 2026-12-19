@@ -444,6 +444,10 @@ module.exports = async function (scenario, origin) {
       const view = async (section, rt) => {
         await p.locator('input[name=section][value=' + section + ']').locator('..').click();
         if (rt) await p.locator('input[name=rt][value=' + rt + ']').locator('..').click();
+        // Historic and Site Plan load when first opened; the Refresh button
+        // may still be enabled before that load starts, so wait for rows.
+        if (rt === 'hist' || section === 'lu')
+          await p.waitForFunction(() => !/^0 of 0 /.test(document.getElementById('countbar').innerText));
         await idle();
       };
       const snapshot = async () => {
