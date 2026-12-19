@@ -198,6 +198,7 @@ function issuanceEvidenceKey(){
 // so a claim must be recomputed, not just its badge. Returns whether it did.
 function rerenderIfEvidenceChanged(){
   if (!_lastGoodData || (STATE.evidenceKey === issuanceEvidenceKey() &&
+      STATE.certificateCurrent === certificateDataCurrent(STATE.reports, new Date()) &&
       STATE.onlineBlocked === onlineScopeBlocked(STATE.reports, new Date()))) return false;
   // Called from a report load and the clock timer: a drawing failure here
   // must not stop that load from finishing (its own render reports it).

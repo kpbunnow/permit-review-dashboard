@@ -1648,10 +1648,23 @@ def _co_linked(condition):
 
 
 _CO_OLD_SQL = "DATEADD(year, -3, CAST(GETDATE() AS date))"
-_CO_READY_SQL = (_co_final_approved("A") +
-                 " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR " + _co_task("'Fire Inspection' AND G.SD_APP_DES = 'Approved'") + ")"
-                 " AND NOT " + _co_linked(_CO_TRADE_IN + " AND ISNULL(" + _co_latest_final("C") + ", '') NOT IN (%s)"
-                                          % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED)))
+_CO_PAID = _co_fee(
+    "F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND (SELECT ISNULL(SUM(P.FEE_ALLOCATION),0) "
+    "FROM dbo.X4PAYMENT_FEEITEM AS P WHERE " + _co_same("P", "F") +
+    " AND P.FEEITEM_SEQ_NBR = F.FEEITEM_SEQ_NBR AND ISNULL(P.REC_STATUS,'A') = 'A') >= F.GF_FEE")
+_CO_FIRE = _co_task("'Fire Inspection'")
+_CO_FIRE_APPROVED = _co_task("'Fire Inspection' AND G.SD_APP_DES = 'Approved'")
+# Keep this count comparable to the trial queue. Missing trades or an absent
+# Fire task are manual checks. An unreadable link or closed-out trade blocks.
+_CO_BLOCKING_LINK = _co_linked(
+    "(LTRIM(RTRIM(ISNULL(C.B1_ALT_ID,''))) = '' OR LTRIM(RTRIM(ISNULL(C.B1_PER_CATEGORY,''))) = ''"
+    " OR (" + _CO_TRADE_IN + " AND (LTRIM(RTRIM(ISNULL(C.B1_APPL_STATUS,''))) = ''"
+    " OR C.B1_APPL_STATUS IN (%s)" % ", ".join("'%s'" % s for s in CO_CLOSED_OUT) +
+    " OR ISNULL(" + _co_latest_final("C") + ", '') NOT IN (%s))))"
+    % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED))
+_CO_READY_SQL = (_CO_PAID + " AND " + _co_final_approved("A") +
+                 " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR NOT " + _CO_FIRE + " OR " + _CO_FIRE_APPROVED + ")"
+                 " AND NOT " + _CO_BLOCKING_LINK)
 
 # The Certificate of Occupancy list (CO1/CO2, 7.26; DATABASE_VIEWS
 # "certificates"). One row per issued BLDNRC / BLDNCC permit whose
@@ -1694,7 +1707,7 @@ SELECT A.B1_ALT_ID AS RecordID,
        CASE WHEN /* FIRE_TASK */ THEN 'Y' ELSE 'N' END AS FireTask,
        CASE WHEN /* FIRE_APPROVED */ THEN 'Y' ELSE 'N' END AS FireApproved,
        fn.G6_STATUS AS FinalResult, fn.G6_COMPL_DD AS FinalDate,
-       STUFF((SELECT '|' + C.B1_ALT_ID + '~' + ISNULL(C.B1_PER_CATEGORY, '') + '~' + ISNULL(C.B1_APPL_STATUS, '')
+       STUFF((SELECT '|' + ISNULL(C.B1_ALT_ID, '') + '~' + ISNULL(C.B1_PER_CATEGORY, '') + '~' + ISNULL(C.B1_APPL_STATUS, '')
                      + '~' + ISNULL(cf.G6_STATUS, '') + '~' + ISNULL(CONVERT(varchar(10), cf.G6_COMPL_DD, 23), '')
               FROM dbo.XAPP2REF AS R
               JOIN dbo.B1PERMIT AS C ON /* CHILD_KEY */
@@ -1731,12 +1744,9 @@ ORDER BY A.B1_ALT_ID;
    .replace("/* FEE_INVOICED */", _CO_INVOICED)
    .replace("/* FEE_NEW */", _co_fee("F.GF_ITEM_STATUS_FLAG = 'NEW'"))
    .replace("/* FEE_ANY */", _co_fee("1 = 1"))
-   .replace("/* FEE_PAID */", _co_fee(
-       "F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND (SELECT ISNULL(SUM(P.FEE_ALLOCATION),0) "
-       "FROM dbo.X4PAYMENT_FEEITEM AS P WHERE " + _co_same("P", "F") +
-       " AND P.FEEITEM_SEQ_NBR = F.FEEITEM_SEQ_NBR AND ISNULL(P.REC_STATUS,'A') = 'A') >= F.GF_FEE"))
-   .replace("/* FIRE_TASK */", _co_task("'Fire Inspection'"))
-   .replace("/* FIRE_APPROVED */", _co_task("'Fire Inspection' AND G.SD_APP_DES = 'Approved'"))
+   .replace("/* FEE_PAID */", _CO_PAID)
+   .replace("/* FIRE_TASK */", _CO_FIRE)
+   .replace("/* FIRE_APPROVED */", _CO_FIRE_APPROVED)
    .replace("/* CHILD_KEY */", _co_same("C", "R"))
    .replace("/* CHILD_FINAL_KEY */", _co_same("I", "C"))
    .replace("/* PARENT_KEY */", _co_same("A", "R", "B1_MASTER_ID"))
@@ -1765,11 +1775,7 @@ CO_PROBES = (
     ("db_co_candidates_live", remote_count(CO_CANDIDATE_FROM_SQL)),
     # Paid, two ways: the fee line's own payments (X4PAYMENT_FEEITEM; fails
     # alone if that table differs), and the permit's whole balance.
-    ("db_co_fee_paid",
-     remote_count(CO_PARENT_FROM_SQL + "\n  AND " + _co_fee(
-         "F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND (SELECT ISNULL(SUM(P.FEE_ALLOCATION),0) "
-         "FROM dbo.X4PAYMENT_FEEITEM AS P WHERE " + _co_same("P", "F") +
-         " AND P.FEEITEM_SEQ_NBR = F.FEEITEM_SEQ_NBR AND ISNULL(P.REC_STATUS,'A') = 'A') >= F.GF_FEE"))),
+    ("db_co_fee_paid", remote_count(CO_PARENT_FROM_SQL + "\n  AND " + _CO_PAID)),
     ("db_co_balance_zero",
      remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND EXISTS (SELECT 1 FROM dbo.BPERMIT_DETAIL AS PD WHERE " +
                   _co_same("PD", "A") + " AND ISNULL(PD.BALANCE,0) <= 0)")),

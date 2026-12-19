@@ -172,10 +172,25 @@ class COProbeTests(unittest.TestCase):
                         "AND SD_PRO_DES = 'Fire Inspection'")
         self.assertEqual(self.count("db_co_ready"), 3)            # its plumbing Final still failed
         self.db.execute("INSERT INTO G6ACTION VALUES ('MADISON','303','X','Y','A','Final','R','Approved','2026-12-03',122)")
+        self.assertEqual(self.count("db_co_ready"), 3)  # still partially paid
+        self.db.execute("UPDATE X4PAYMENT_FEEITEM SET FEE_ALLOCATION=10 WHERE B1_PER_ID1='3'")
         self.assertEqual(self.count("db_co_ready"), 4)
-        # A residential permit never needs a Fire Inspection task.
+        # Missing Fire is a manual flag, unlike an existing pending task.
         self.db.execute("DELETE FROM GPROCESS WHERE SD_PRO_DES = 'Fire Inspection' AND B1_PER_ID1 = '4'")
-        self.assertEqual(self.count("db_co_ready"), 3)
+        self.assertEqual(self.count("db_co_ready"), 4)
+
+    def test_unreadable_trade_is_not_a_missing_trade(self):
+        for field in ("B1_ALT_ID", "B1_PER_CATEGORY", "B1_APPL_STATUS"):
+            with self.subTest(field=field):
+                self.db.execute("SAVEPOINT unreadable")
+                self.db.execute("UPDATE B1PERMIT SET " + field + "=NULL WHERE B1_PER_ID1='101'")
+                self.assertEqual(self.count("db_co_ready"), 2)
+                self.db.execute("ROLLBACK TO unreadable")
+
+    def test_closed_out_trade_with_an_approved_final_still_blocks_readiness(self):
+        for status in rs.CO_CLOSED_OUT:
+            self.db.execute("UPDATE B1PERMIT SET B1_APPL_STATUS=? WHERE B1_PER_ID1='101'", (status,))
+            self.assertEqual(self.count("db_co_ready"), 2, status)
 
     def test_completing_the_certificate_task_removes_the_permit(self):
         self.db.execute("UPDATE GPROCESS SET SD_CHK_LV2 = 'Y', SD_APP_DES = 'Issued' WHERE B1_PER_ID1 = '1' "

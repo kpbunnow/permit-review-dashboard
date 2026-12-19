@@ -892,6 +892,27 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.src-badge[data-report=issued]').getAttribute('data-state'),'stale');
       assert.match(await p.locator('#viewIncomplete').innerText(),/Issued permits could not be refreshed; the copy shown is from/);
     });
+    await scenario("certificates: a failed read revokes ready status and a current read restores it", async p=>{
+      const body=fs.readFileSync(path.join(root,'tests','fixtures/certificates_report.xml'),'utf8');
+      let fail=false;
+      await p.route('**/db/certificates.xml',r=>r.fulfill(fail ? {status:503,body:'unavailable'} :
+        {contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.goto(origin);await count(p,4);await idle();
+      await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,3);await idle();
+      const row=p.locator('.rec[data-record-id="BLDNRC-2099-00301"]');
+      for (fail of [true,false]){
+        await p.locator('#refreshBtn').click(); await idle();
+        if (fail) {
+          assert.doesNotMatch(await row.innerText(),/Ready to issue/);
+          assert.match(await row.innerText(),/refresh/i);
+          await (await openDetails(row)).click();
+          assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/Ready to issue/);
+          await p.keyboard.press('Escape');
+        } else assert.match(await row.innerText(),/Ready to issue/);
+      }
+    });
+
     await scenario("certificates: the Certificate of Occupancy tab groups, flags and Full details",async p=>{
       // 7.26 (trial): its own tab, loaded on opening; synthetic rows only.
       const body=fs.readFileSync(path.join(root,'tests','fixtures','certificates_report.xml'),'utf8');
@@ -904,6 +925,9 @@ module.exports = async function (scenario, origin) {
       const ready=p.locator('.rec[data-record-id="BLDNRC-2099-00301"]');
       const waiting=p.locator('.rec[data-record-id="BLDNCC-2099-00302"]');
       assert.match(await ready.innerText(),/Ready to issue/);
+      await p.locator('#q').fill('ELE-2099-00311');await count(p,1);
+      assert.match(await ready.innerText(),/Ready to issue/);
+      await p.locator('#q').fill('');await count(p,3);
       assert.match(await waiting.innerText(),/Waiting: 3 open/);
       assert.match(await waiting.innerText(),/Withdrawn, cannot be finished; Check by hand: HVAC permit/);
       assert.match(await p.locator('.rec[data-record-id="BLDNRC-2099-00303"]').innerText(),/No COO1 fee/);

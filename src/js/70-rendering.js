@@ -49,6 +49,7 @@ function renderAll(data){
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};
   STATE.onlineBlocked = onlineScopeBlocked(STATE.reports, new Date());
+  STATE.certificateCurrent = certificateDataCurrent(STATE.reports, new Date());
   STATE.evidenceKey = issuanceEvidenceKey();
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
@@ -61,6 +62,7 @@ function renderAll(data){
   STATE.taskCacheDay = STATE.today.getTime();
   STATE.tasks = new Map();
   STATE.permits.forEach(function(p){
+    if (p.cof_item) setCertificateVerdict(p.cof_item, STATE.certificateCurrent, identityConflict(p));
     var tracks = {};
     Object.keys(REVIEW_TRACKS).forEach(function(track){ tracks[track] = reviewTasks(p, track); });
     STATE.tasks.set(p.record_id, tracks);
@@ -845,6 +847,7 @@ function renderBalancePill(balRaw){
 function buildSearchBlob(p, contacts, designers){
   var parts = [p.record_id, p.address, p.description, p.plan_reviewer, p.zon_reviewer,
                p.plan_status, p.zon_status, p.task];
+  if (p.cof_item) p.cof_item.links.forEach(function(l){ parts.push(l.id, l.category, l.status, l.final); });
   // Historic fields only when there are some, so a permit with no Historic
   // review searches (and renders) exactly as it did before that view existed.
   [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,

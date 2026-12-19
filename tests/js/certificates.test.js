@@ -50,7 +50,7 @@ test('commercial permits also need the Fire Inspection task approved; no task is
   assert.equal(item(D, {RecordID: id, FireTask: 'Y', FireApproved: 'Y'}).verdict.group, 'ready');
   let t = item(D, {RecordID: id, FireTask: 'Y', FireApproved: 'N'});
   assert.deepEqual(Array.from(t.verdict.open), ['Fire Inspection not approved']);
-  t = item(D, {RecordID: id});
+  t = item(D, {RecordID: id, FireTask: "N", FireApproved: "N"});
   assert.equal(t.verdict.group, 'ready');
   assert.deepEqual(Array.from(t.verdict.flags), ['No Fire Inspection task']);
   // Residential permits never need Fire.
@@ -83,8 +83,7 @@ test('a linked trade Final not approved names that permit', () => {
 
 test('the clean-up group: the task open without an invoiced COO1 fee', () => {
   const D = domain();
-  const reasons = {NONE: 'No COO1 fee', NEW: 'COO1 fee assessed, not invoiced', OTHER: 'COO1 fee voided or credited',
-    GARBLED: 'No COO1 fee'};
+  const reasons = {NONE: 'No COO1 fee', NEW: 'COO1 fee assessed, not invoiced', OTHER: 'COO1 fee voided or credited'};
   for (const state of Object.keys(reasons)) {
     const t = item(D, {FeeState: state, FeePaid: 'N', FinalResult: ''});
     assert.equal(t.verdict.group, 'cleanup', state);
@@ -128,4 +127,40 @@ test('rows outside BLDNRC and BLDNCC are not this tab\'s', () => {
   const D = domain();
   const other = XML.replace('BLDNRC-2099-00303', 'BLDRES-2099-00303');
   assert.equal(D.parseCertificatesXml(other).length, 2);
+});
+
+test('CO1: unreadable evidence cannot produce Ready or give an instruction to close a task', () => {
+  const D = domain();
+  for (const extra of [{Links:LINKS + '|broken'}, {Links:'SYNTH~~Issued~Failed~2026-01-02'},
+    {Links:LINKS.replace('Electrical~Closed','Electrical~')}, {IssuedDate:'2099-02-29'},
+    {FeeState:'UNKNOWN'}, {RecordID:'BLDNCC-SYN',FireTask:'?',FireApproved:'Y'}]) {
+    const t = item(D, extra);
+    assert.equal(t.verdict.group,'waiting',JSON.stringify(extra));
+    assert.doesNotMatch(D.certificateDetailHtml({cof_item:t}),/Ready to issue\.|close the task/i);
+  }
+});
+
+test('CO1: a repeated record number must not discard a different permit or a failed Final', () => {
+  const D = domain();
+  const first = XML.match(/<Details RecordID="BLDNRC[^>]+\/>/)[0];
+  const second = first.replace('BLDNRC','bldnrc').replace('00301" FeeState','00399" FeeState').replace('FinalResult="Approved"','FinalResult="Failed"');
+  assert.throws(() => D.parseCertificatesXml(XML.replace(first,first+second)), /duplicate|repeated/i);
+});
+
+test('CO1: time, coverage and identity can revoke both actionable groups without losing the underlying facts', () => {
+  const D = domain(), now = D.parseDate('2099-02-02'), meta = {ok:true, at:now, freshness:'live'};
+  const current = extra => D.certificateDataCurrent({certificates:{...meta,...extra}},now);
+  assert.equal(current({}), true);
+  for (const extra of [{at:D.parseDate('2099-01-01')},{at:D.parseDate('2099-03-01')},
+    {source:'file'}, {partial:true}, {freshness:'unknown'}, {ok:false,stale:true}]) assert.equal(current(extra),false);
+  for (const t of [item(D),item(D,{FeeState:'NONE',FeePaid:'N'})]) {
+    const original=t.status;
+    D.setCertificateVerdict(t,true,true);
+    assert.equal(t.verdict.group,'waiting');
+    assert.match(t.comments,/conflicting Accela IDs/);
+    D.setCertificateVerdict(t,false,false);
+    assert.match(t.comments,/Refresh/);
+    D.setCertificateVerdict(t,true,false);
+    assert.equal(t.status,original);
+  }
 });

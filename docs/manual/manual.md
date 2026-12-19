@@ -357,8 +357,8 @@ is shown, however old.
 
 | Group | What it means |
 |---|---|
-| Ready to issue | The COO1 fee is invoiced and paid. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. On commercial permits the Fire Inspection task is also Approved. |
-| Waiting | The COO1 fee is invoiced, but something is still open. The row names it, for example "COO1 fee not paid" or the trade permit whose Final is not approved. |
+| Ready to issue | The COO1 fee is invoiced and paid. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. On commercial permits, any reported Fire Inspection task must have an approval. Check missing tasks by hand. |
+| Waiting | The row explains what to check. A payment or approval may be missing. If the data is old or a refresh failed, refresh again before you act. |
 | Clean-up: task open, no COO1 fee | The Certificate of Occupancy task is open but the permit has no invoiced COO1 fee. Close the task or correct the fee in Accela. |
 
 Some things are flagged for you to **check by hand**, after "Check by hand"
@@ -369,7 +369,13 @@ on the row and in Full details:
   may be missing. The permit can still be Ready to issue.
 - **A trade permit is Void, Withdrawn or Expired.** It can never get its
   Final, so the permit stays Waiting until the records are sorted out.
-- **No Fire Inspection task** (commercial permits only).
+- **No Fire Inspection task** (commercial permits only). Check whether one
+  is needed before issuing. This flag alone still allows Ready to issue.
+
+Search by a linked permit number to find its building permit. If a link
+cannot be read or two sources disagree on the record, check Accela. If
+there are several invoiced COO1 fees, verify each payment. The trial checks
+whether at least one line is paid.
 
 Related records that are not trade permits, such as an Early Start permit,
 are shown in Full details but not counted. **Days** counts calendar days since
