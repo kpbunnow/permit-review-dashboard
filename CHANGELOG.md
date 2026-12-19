@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.08
+
+- Maintenance (refactoring plan R1): adding a database view now checks its query and timeout settings before anything is registered. A failed attempt leaves nothing behind, so a corrected retry works without restarting. No change to the shipped views or to what staff see.
+
 ## 7.07
 
 - **Site Plan Review** covers open records from the past calendar year by opening date in both SQL paths. Report-server and downloaded copies show a coverage warning. No new deadlines.

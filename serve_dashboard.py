@@ -81,7 +81,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.07"
+VERSION = "7.08"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -2153,12 +2153,35 @@ def _new_view_cache(view_id, request=None):
                       func=(lambda: _fetch_database_view(view_id, request)))
 
 
+def _report_reference_problems(spec):
+    """The names a view's report gives for its query and deadline must exist
+    before anything is published. A missing timeout setting used to raise
+    KeyError while the cache was built, after the view's path was already
+    registered, so a corrected retry in the same process was refused as a
+    duplicate (maintenance plan R1)."""
+    report = _SQL_REPORTS.get(spec.get("report"))
+    if not isinstance(report, dict):
+        return ["report %r is not a registered SQL report" % (spec.get("report"),)]
+    problems = []
+    sql = globals().get(report.get("sql")) if isinstance(report.get("sql"), str) else None
+    if not isinstance(sql, str) or not sql.strip():
+        problems.append("sql %r does not name fixed query text" % (report.get("sql"),))
+    timeout = globals().get(report.get("timeout")) if isinstance(report.get("timeout"), str) else None
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+        problems.append("timeout %r does not name a positive number of seconds" % (report.get("timeout"),))
+    return problems
+
+
 def _install_database_view(view_id):
-    problems = source_contract_problems(view_id, DATABASE_VIEWS[view_id])
+    spec = DATABASE_VIEWS[view_id]
+    problems = source_contract_problems(view_id, spec) or _report_reference_problems(spec)
     if problems:
         raise ValueError("Database view %s is not registered correctly: %s" % (view_id, "; ".join(problems)))
+    # Build everything first, then publish: a failure here leaves no path
+    # without a cache.
+    cache = _new_view_cache(view_id)
     DATABASE_VIEW_PATHS[DATABASE_VIEW_PREFIX + view_id + ".xml"] = view_id
-    _database_view_caches[view_id] = _new_view_cache(view_id)
+    _database_view_caches[view_id] = cache
 
 
 def register_database_view(view_id, spec, sql_report=None):
@@ -2169,13 +2192,20 @@ def register_database_view(view_id, spec, sql_report=None):
     contract is incomplete; nothing is left registered then."""
     if view_id in DATABASE_VIEWS or (sql_report is not None and spec.get("report") in _SQL_REPORTS):
         raise ValueError("Database view %s (or its report) is already registered" % view_id)
+    path = DATABASE_VIEW_PREFIX + view_id + ".xml"
+    if path in DATABASE_VIEW_PATHS or view_id in _database_view_caches:
+        raise ValueError("Database view %s is already registered" % view_id)
     if sql_report is not None:
         _SQL_REPORTS[spec["report"]] = sql_report
     DATABASE_VIEWS[view_id] = spec
     try:
         _install_database_view(view_id)
-    except ValueError:
+    except BaseException:
+        # Remove only what this attempt added (checked absent above), so a
+        # corrected retry works without restarting.
         DATABASE_VIEWS.pop(view_id, None)
+        DATABASE_VIEW_PATHS.pop(path, None)
+        _database_view_caches.pop(view_id, None)
         if sql_report is not None:
             _SQL_REPORTS.pop(spec["report"], None)
         raise
