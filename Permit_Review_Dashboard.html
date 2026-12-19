@@ -1685,6 +1685,14 @@
 .arr-attn { background: var(--alert-chip-bg); color: var(--alert-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-attn-notes { margin: 4px 0 8px; }
 .arr-attn-notes p { margin: 2px 0; }
+/* 7.23 (INSP2): a permit's way to its stop and back. */
+.arr-back { margin: 6px 0; }
+.arr-stop.arr-focus { outline: 3px solid var(--focus); outline-offset: -3px; }
+.arr-details { margin-left: 6px; font-size: 11px; padding: 0 6px; border: 1px solid var(--line, #ccc); border-radius: 4px;
+  background: transparent; color: inherit; cursor: pointer; }
+.arr-detail { border-collapse: collapse; font-size: 13px; margin: 4px 0; }
+.arr-detail th, .arr-detail td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line, #ddd); }
+@media print { .arr-details, .arr-back { display: none; } }
 .arr-acc-help { font-size: 12.5px; color: var(--muted); margin: 6px 0; }
 .arr-acc-wrap { overflow-x: auto; }
 .arr-acc { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -2205,6 +2213,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
           <button id="arrPrint" class="fb-link" type="button">Print</button>
         </span>
       </div>
+      <p id="arrBackBar" class="arr-back" hidden><button id="arrBack" class="fb-btn" type="button">Back to the permit list</button> <span id="arrBackNote"></span></p>
       <p id="arrivalsScope" class="arr-scope"></p>
       <p id="arrPrefsNotice" class="arr-notice" role="status"></p>
       <p id="arrivalsNotice" class="arr-notice" role="status" aria-live="polite"></p>
@@ -5229,7 +5238,12 @@ var DETAIL_SECTIONS = [
   { id: "inspections", title: "Inspections", source: "inspections",
     applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
     params: function(p){ return { record: p.record_id }; },
-    html: function(p, view){ return inspectionsHtml(p, view); } }
+    html: function(p, view){ return inspectionsHtml(p, view); } },
+  // 7.23 (INSP2): the permit's inspections on today's routes, matched by
+  // its Accela identity, each with a way to that stop (59h-arrival-controls.js).
+  { id: "today_inspections", title: "Today's inspections",
+    applies: function(p){ return !!(p && ARR.registered); },
+    html: function(p){ return arrivalsDetailsFor(p); } }
 ];
 // skip: section ids a view leaves out or has already drawn (its detailLead).
 function detailSectionsHtml(p, skip){
@@ -10001,13 +10015,112 @@ function hasDisplayFilter(opts){
     (opts.categories && opts.categories.length) || (opts.statuses && opts.statuses.length) || opts.hideDone || opts.attention);
 }
 
+// ---------------------------------------------------------------------------
+// 7.23 (INSP2): a permit and its inspections today are matched by agency and
+// the three Accela ID parts only, never by the permit number shown or the
+// address: a public number can label more than one record, and one record
+// can carry more than one label. A stop is focused by its full key, which
+// adds the inspection number.
+// ---------------------------------------------------------------------------
+// "AGENCY|id1|id2|id3", or "" when a part is missing (pure).
+function arrivalParentKey(agency, id1, id2, id3){
+  var parts = [agency, id1, id2, id3].map(function(v){ return v === null || v === undefined ? "" : String(v).trim(); });
+  if (parts.some(function(v){ return !v || v.indexOf("|") >= 0; })) return "";
+  parts[0] = parts[0].toUpperCase();
+  return parts.join("|");
+}
+
+function arrivalStopParentKey(stop){
+  var p = stop.parent;
+  return arrivalParentKey(p.agency, p.id1, p.id2, p.id3);
+}
+
+// A loaded record's key: only a verified identity (all three ID parts, no
+// conflict between sources) can be matched.
+function arrivalRecordParentKey(p){
+  if (!p) return "";
+  var id = recordIdentity(p);
+  return id.verified ? arrivalParentKey(id.agency, p.accela_id1, p.accela_id2, p.accela_id3) : "";
+}
+
+// One parent's stops today, in board order (each route in the answer's
+// order, then the unassigned list), with the inspector's name (pure).
+function arrivalParentStops(env, key){
+  var out = [];
+  if (!key || !env || env.failed) return out;
+  env.routes.forEach(function(r){
+    r.stops.forEach(function(k){
+      var s = env.byKey[k];
+      if (arrivalStopParentKey(s) === key) out.push({stop: s, inspector: r.inspector_name || r.inspector_id});
+    });
+  });
+  env.unassigned.forEach(function(k){
+    var s = env.byKey[k];
+    if (arrivalStopParentKey(s) === key) out.push({stop: s, inspector: ""});
+  });
+  return out;
+}
+
+// What can be said about one parent's inspections today (pure). `read`:
+// {env, problem, loading}; trust from arrivalTrust. States: no_key (the
+// record has no full Accela ID), loading, unchecked, unavailable (the read
+// failed), other_day (an answer for another Madison day: never shown as
+// today's), none, found. `stale`: the answer is old, or the latest read
+// failed and this is the earlier one.
+function arrivalLookup(read, trust, key){
+  var env = read.env;
+  if (!key) return {state: "no_key", stops: [], stale: false};
+  if (!env && read.loading) return {state: "loading", stops: [], stale: false};
+  if (!env) return {state: read.problem ? "unavailable" : "unchecked", stops: [], stale: false};
+  if (trust.state === "other_day" || trust.state === "not_checked") return {state: "other_day", stops: [], stale: false};
+  if (env.failed || trust.state === "source_failed") return {state: "unavailable", stops: [], stale: false};
+  var stops = arrivalParentStops(env, key);
+  return {state: stops.length ? "found" : "none", stops: stops, stale: !!(trust.stale || read.problem)};
+}
+
+var ARRIVAL_LOOKUP_TEXT = {
+  no_key: "Today's inspections cannot be matched: this record has no full Accela ID.",
+  loading: "Reading today's inspections…",
+  unchecked: "Today's inspections have not been checked yet.",
+  unavailable: "Today's inspections could not be read. Try Refresh inspections; if it keeps failing, tell the maintainer.",
+  other_day: "Today's inspections are not read for today yet.",
+  none: "No inspection on today's routes for this permit."
+};
+
+// The Full details section (pure): every stop of the parent, each with a
+// button that shows that exact stop on Today's routes.
+function arrivalDetailsHtml(look, trust){
+  var out = [];
+  if (look.state !== "found") out.push('<p class="dr-note">' + esc(ARRIVAL_LOOKUP_TEXT[look.state] || "") + '</p>');
+  if (look.state === "unchecked" || look.state === "other_day") {
+    out.push('<button type="button" class="dr-btn arr-check-now">Check today\'s inspections</button>');
+  }
+  if (look.stale && (look.state === "found" || look.state === "none")) {
+    out.push('<p class="dr-note">Route data is old. Refresh inspections before relying on it.</p>');
+  }
+  if (look.state !== "found") return out.join("");
+  out.push('<p class="dr-note">' + esc(arrivalCount(look.stops.length, "inspection") + " on today's routes") + '</p>');
+  out.push('<table class="arr-detail"><thead><tr><th>Inspector</th><th>Stop</th><th>Inspection type</th>' +
+    '<th>Projected arrival</th><th>Status</th><th><span class="visually-hidden">Show</span></th></tr></thead><tbody>' +
+    look.stops.map(function(row){
+      var s = row.stop, p = trust.showTimes && !arrivalStopDone(s) ? s.prediction : null;
+      var place = s.position ? String(s.position) : s.flags.indexOf("order_cleared") >= 0 ? "Order cleared" : "";
+      return '<tr data-stop="' + esc(s.key) + '"><td>' + esc(row.inspector || "Unassigned") + '</td><td>' + esc(place) + '</td>' +
+        '<td>' + esc(s.inspection_type || "Type not given") + '</td><td>' + esc(p ? p.projected + " (" + p.earliest + "–" + p.latest + ")" : "") + '</td>' +
+        '<td>' + esc(arrivalStopStatus(s)) + '</td>' +
+        '<td><button type="button" class="dr-btn arr-goto" data-arr-goto="' + esc(s.key) + '">Show on Today\'s routes</button></td></tr>';
+    }).join("") + '</tbody></table>');
+  return out.join("");
+}
+
 // One permit's inspections today, for its badge (R-UI-12): lead with the
 // next stop not yet done, in route order; never present a finished stop
 // as a coming arrival. Returns null when the permit has none today.
-function arrivalBadge(env, recordId, trust){
-  if (!env || env.failed) return null;
-  var mine = env.stops.filter(function(s){ return s.parent.record_id === recordId; });
-  if (arrivalPermitCount(mine) !== 1) return null;
+// 7.23 (INSP2): matched by the parent key, never by the permit number.
+function arrivalBadge(env, parentKey, trust){
+  if (!env || env.failed || !parentKey) return null;
+  var mine = arrivalParentStops(env, parentKey).map(function(row){ return row.stop; });
+  if (!mine.length) return null;
   var pending = mine.filter(function(s){ return !arrivalStopDone(s); });
   pending.sort(function(a, b){ return (a.position || 1e9) - (b.position || 1e9); });
   var more = mine.length > 1 ? " (" + mine.length + " today)" : "";
@@ -10107,7 +10220,8 @@ function arrivalStopHtml(stop, trust, attention){
   return '<li class="arr-stop' + (arrivalStopDone(stop) ? " arr-done" : "") + (attention ? " arr-needs" : "") + '" data-stop="' + esc(stop.key) +
     '" data-record-id="' + esc(stop.parent.record_id) + '"' +
     (stop.position ? ' title="Stop ' + esc(String(stop.position)) + ' on the route"' : "") + '>' +
-    '<span class="arr-permit">' + permit + '</span>' +
+    '<span class="arr-permit">' + permit +
+      '<button type="button" class="arr-details" data-arr-details="' + esc(stop.key) + '" title="Full details for this permit">Details</button></span>' +
     '<span class="arr-addr">' + esc(stop.address || "No address") + '</span>' +
     '<span class="arr-type">' + esc(stop.inspection_type || "Type not given") + '</span>' +
     '<span class="arr-cat">' + esc(stop.category) + '</span>' +
@@ -10817,7 +10931,7 @@ function arrivalReviewWire(){
 // (R-UI-18).
 var ARR = {status: null, env: null, problem: "", date: "", gen: 0, inflight: null, loading: false,
   failures: 0, timer: null, dayTimer: null, notice: "", registered: false, wired: false,
-  collapsed: {}, announced: "", pending: null, userMoved: false};
+  collapsed: {}, announced: "", pending: null, userMoved: false, back: null};
 
 function arrivalsAvailable(status){
   return !!(CONFIG.ARRIVALS.ENABLED || (status && (status.route_source === "synthetic" || status.route_source === "live")));
@@ -11082,10 +11196,9 @@ function arrivalsDistinct(env, field){
   return Object.keys(seen).sort();
 }
 
-function renderArrivals(){
-  var board = document.getElementById("arrivalsBoard");
-  if (!board || !ARR.registered) return;
-  var env = ARR.env, today = chicagoDateIso();
+// What the current read may claim, for the board and every other view
+// that reads it (one shared read, R-UI-16).
+function arrivalsTrustNow(env, today){
   var trust;
   if (ARR.problem && (!env || env.date !== today)) {
     trust = {state: "source_failed", showTimes: false, badgeTimes: false,
@@ -11096,6 +11209,14 @@ function renderArrivals(){
     trust = arrivalTrust(env, Date.now(), today);
     if (ARR.problem) trust.lines.unshift("The latest read failed (" + ARR.problem + "); showing the earlier read.");
   }
+  return trust;
+}
+
+function renderArrivals(){
+  var board = document.getElementById("arrivalsBoard");
+  if (!board || !ARR.registered) return;
+  var env = ARR.env, today = chicagoDateIso();
+  var trust = arrivalsTrustNow(env, today);
   if (arrivalSynthetic(env)) trust.lines.unshift("Synthetic test data from a developer file: not real inspections.");
   arrivalsSyncInspectors(env);
   var categories = arrivalsDistinct(env, "category");
@@ -11140,6 +11261,137 @@ function renderArrivals(){
   var btn = document.getElementById("arrRefresh");
   if (btn) btn.disabled = !!ARR.loading;
   arrivalsSyncPrefsBtn();
+  arrivalsSyncDetails();
+}
+
+// ---------------------------------------------------------------------------
+// 7.23 (INSP2): from a permit to its exact inspection and back.
+// Full details lists the permit's stops today (arrivalDetailsHtml), matched
+// by its verified Accela identity. "Show on Today's routes" opens the board
+// on that stop; Back returns to the permit's row with the list, its filters
+// and the scroll position as they were. A stop's Details opens the permit's
+// Full details, or, for a permit no loaded list has (route-only), a short
+// window with its Accela link and today's inspections.
+// ---------------------------------------------------------------------------
+function arrivalsDetailsFor(p){
+  var env = ARR.env, today = chicagoDateIso();
+  var look = arrivalLookup({env: env, problem: ARR.problem, loading: ARR.loading},
+    arrivalsTrustNow(env, today), p.route_only ? p.parent_key : arrivalRecordParentKey(p));
+  // One shared read: details never start a second one (arrivalsLoad is single-flight).
+  if (look.state === "unchecked" && !ARR.inflight) setTimeout(function(){ if (!ARR.env && !ARR.inflight) arrivalsLoad(); }, 0);
+  return arrivalDetailsHtml(look, arrivalsTrustNow(env, today));
+}
+
+// Redraw the open details window's section after a read, keeping focus.
+function arrivalsSyncDetails(){
+  if (typeof drawerIsOpen !== "function" || !drawerIsOpen()) return;
+  var sec = document.querySelector('#drawerBody [data-section="today_inspections"]');
+  var p = sec && drawerRecord(_drawer.id);
+  if (!p) return;
+  var active = document.activeElement, focusKey = active && sec.contains(active) ? active.getAttribute("data-arr-goto") : null;
+  var refocus = active && sec.contains(active);
+  var html = '<h3 class="dr-sec">Today\'s inspections</h3>' + arrivalsDetailsFor(p);
+  if (sec.innerHTML === html) return;
+  sec.innerHTML = html;
+  if (!refocus) return;
+  var target = focusKey ? sec.querySelector('[data-arr-goto="' + cssEscape(focusKey) + '"]') : null;
+  (target || document.getElementById("drawerTitle")).focus();
+}
+
+function arrivalsControlsApply(c){
+  function set(id, v){ var el = document.getElementById(id); if (el) el.value = v; }
+  set("arrSearch", c.search || "");
+  set("arrCategory", c.categories[0] || "");
+  set("arrStatus", c.statuses[0] || "");
+  set("arrSort", c.sort || "route");
+  var done = document.getElementById("arrHideDone"), attn = document.getElementById("arrAttention");
+  if (done) done.checked = !!c.hideDone;
+  if (attn) attn.checked = !!c.attention;
+  document.querySelectorAll("#arrInspectors input").forEach(function(box){ box.checked = c.inspectors.indexOf(box.value) >= 0; });
+  arrivalsInspectorCount();
+}
+
+function arrivalsBoardShows(board, key){
+  var groups = board.groups.concat([board.unassigned]);
+  return groups.some(function(g){ return g.stops.some(function(s){ return s.key === key; }); });
+}
+
+// Show one stop on Today's routes. From a permit's details (a list view),
+// remember where to come back to; from the board itself, just go there.
+function arrivalsGoto(key){
+  var env = ARR.env;
+  if (!env || env.failed || !env.byKey[key]) return;
+  var fromList = !arrivalsOpen();
+  var record = drawerIsOpen() ? _drawer.id : null;
+  var back = fromList ? {rt: reviewType(), recordId: record, y: window.scrollY, controls: readArrivalControls(), cleared: false} : ARR.back;
+  if (drawerIsOpen()) closeDrawer();
+  if (fromList) {
+    ARR.back = back;
+    openLayoutSection("insp");
+  }
+  if (ARV.mode === "review") arrivalsSetMode("today");
+  // Filters that would hide the stop are cleared; Back puts them back.
+  if (!arrivalsBoardShows(arrivalBoard(env, readArrivalControls()), key)) {
+    arrivalsControlsApply({search: "", inspectors: [], categories: [], statuses: [], hideDone: false, attention: false,
+      sort: readArrivalControls().sort});
+    if (ARR.back) ARR.back.cleared = true;
+  }
+  var stop = env.byKey[key];
+  ARR.collapsed[stop.inspector_id ? "i:" + stop.inspector_id : "unassigned"] = false;
+  renderArrivals();
+  arrivalsSyncBack();
+  var row = null;
+  document.querySelectorAll("#arrivalsBoard [data-stop]").forEach(function(el){
+    if (!row && el.getAttribute("data-stop") === key) row = el;
+  });
+  if (!row) return;
+  document.querySelectorAll("#arrivalsBoard .arr-focus").forEach(function(el){ el.classList.remove("arr-focus"); });
+  row.classList.add("arr-focus");
+  row.tabIndex = -1;
+  row.scrollIntoView({block: "center"});
+  row.focus({preventScroll: true});
+}
+
+function arrivalsSyncBack(){
+  var bar = document.getElementById("arrBackBar");
+  if (!bar) return;
+  var b = ARR.back;
+  bar.hidden = !b;
+  var btn = document.getElementById("arrBack"), note = document.getElementById("arrBackNote");
+  if (btn) btn.textContent = b && b.recordId ? "Back to " + b.recordId : "Back to the permit list";
+  if (note) note.textContent = b && b.cleared ? "Your Inspections filters were cleared to show this inspection; Back puts them back." : "";
+}
+
+// Back to the row the person came from: same view, filters and scroll, with
+// focus on that row's Full details button (or the search box if a refresh
+// removed the row).
+function arrivalsBack(){
+  var b = ARR.back;
+  if (!b) return;
+  closeLayoutSection();                 // restores the Inspections filters (arrivalsClosed)
+  if (reviewType() !== b.rt) {
+    var radio = document.querySelector('input[name=rt][value="' + cssEscape(b.rt) + '"]');
+    if (radio) { radio.checked = true; switchReviewType(); }
+  } else {
+    syncSectionUi(b.rt);
+  }
+  window.scrollTo(0, b.y);
+  var target = b.recordId ? document.querySelector('.rec[data-record-id="' + cssEscape(b.recordId) + '"] .details-btn') : null;
+  if (!target || !target.getClientRects().length) target = document.getElementById("q");
+  if (target) target.focus({preventScroll: true});
+}
+
+// A stop's Details: the loaded record with the same Accela identity (never
+// the same number alone), else a route-only window.
+function arrivalsOpenDetails(key, trigger){
+  var env = ARR.env, stop = env && !env.failed && env.byKey[key];
+  if (!stop) return;
+  var parentKey = arrivalStopParentKey(stop), found = null;
+  if (STATE.byId) STATE.byId.forEach(function(p){ if (!found && arrivalRecordParentKey(p) === parentKey) found = p; });
+  if (found) { openDrawer(found.record_id, trigger); return; }
+  openRouteOnlyDrawer({record_id: stop.parent.record_id, agency: stop.parent.agency, accela_id1: stop.parent.id1,
+    accela_id2: stop.parent.id2, accela_id3: stop.parent.id3, address: stop.address, route_only: true,
+    parent_key: parentKey}, trigger);
 }
 
 // ---------------------------------------------------------------------------
@@ -11382,6 +11634,12 @@ function arrivalsOpened(){
 
 function arrivalsClosed(){
   document.title = "Permit Review Dashboard";
+  // 7.23: leaving Inspections ends a visit from a permit; filters cleared
+  // to show its stop are put back.
+  var b = ARR.back;
+  ARR.back = null;
+  if (b && b.cleared) arrivalsControlsApply(b.controls);
+  arrivalsSyncBack();
 }
 
 function arrivalsWire(){
@@ -11410,8 +11668,18 @@ function arrivalsWire(){
   if (print) print.addEventListener("click", function(){ window.print(); });
   // The permit link and its Copy Permit Number menu: the shared handlers,
   // which read the permit from the stop's data-record-id.
+  var back = document.getElementById("arrBack");
+  if (back) back.addEventListener("click", arrivalsBack);
+  var drawerBody = document.getElementById("drawerBody");
+  if (drawerBody) drawerBody.addEventListener("click", function(ev){
+    var go = ev.target.closest(".arr-goto");
+    if (go) { arrivalsGoto(go.getAttribute("data-arr-goto")); return; }
+    if (ev.target.closest(".arr-check-now")) arrivalsLoad();
+  });
   var board = document.getElementById("arrivalsBoard");
   if (board) board.addEventListener("click", function(ev){
+    var details = ev.target.closest(".arr-details");
+    if (details) { arrivalsOpenDetails(details.getAttribute("data-arr-details"), details); return; }
     var toggle = ev.target.closest(".arr-toggle");
     if (toggle) { arrivalsToggleGroup(toggle, ARR.collapsed); return; }
     var link = ev.target.closest("a.pid");
@@ -13991,7 +14259,7 @@ function renderAll(data){
   apply({ restoreLimit: recordUi.limit }); // same view keeps its opened batches
   phase("filter");
   restoreRecordUi(recordUi, true);
-  if (drawerIsOpen()) { fillDrawer(); markDrawerRow(_drawer.id, true); }   // new data under an open drawer
+  if (drawerIsOpen()) { fillDrawer(); if (!_drawer.temp) markDrawerRow(_drawer.id, true); }   // new data under an open drawer
   phase("restore");
 }
 
@@ -15361,7 +15629,31 @@ function emailUnresolved(s){
 // link opens the one shared Accela window and copies the number, copy
 // buttons flash "Copied!", and "Create Email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
-var _drawer = {id: null, modal: true, returnTo: null};
+var _drawer = {id: null, modal: true, returnTo: null, temp: null};
+
+// The record the window shows: a loaded one, or (7.23, INSP2) a route-only
+// permit opened from Today's routes that no loaded list has.
+function drawerRecord(id){
+  if (_drawer.temp && _drawer.temp.record_id === id) return _drawer.temp;
+  return STATE.byId && STATE.byId.get(id);
+}
+
+function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
+
+// A route-only permit's window: what the route says, with the same Accela
+// link (module preference included) and copy buttons as any permit.
+function routeOnlyDrawerHtml(p){
+  var accela = accelaLinkFor(p);
+  return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
+    '<div class="dr-top"><div class="dr-actions">' +
+      (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
+        ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
+      '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+      (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
+    '</div></div>' +
+    '<p class="dr-note">This permit is not in any list loaded on this computer. Only today\'s inspections are shown.</p>' +
+    detailSectionsHtml(p, []) + '</div>';
+}
 
 // ----------------------------------------------------------------------------
 // The reviews table (6.20). 5.97 put an "All reviews on this permit" table
@@ -15541,11 +15833,12 @@ function histContextText(p){
 
 function drawerIsOpen(){ return _drawer.id !== null; }
 
-function openDrawer(recordId, trigger){
-  var p = STATE.byId && STATE.byId.get(recordId);
+function openDrawer(recordId, trigger, temp){
+  if (_drawer.id !== null && (_drawer.id !== recordId || !!temp !== !!_drawer.temp)) markDrawerRow(_drawer.id, false);
+  _drawer.temp = temp || null;
+  var p = drawerRecord(recordId);
   if (!p) return;
   var drawer = document.getElementById("drawer");
-  if (_drawer.id !== null && _drawer.id !== recordId) markDrawerRow(_drawer.id, false);
   _drawer.workReturn = trigger && trigger.closest("#workBody") ? {id: recordId, y: window.scrollY} : null;
   _drawer.id = recordId;
   PROBLEM.lastRecord = recordId;      // 6.94: offered in Report a problem
@@ -15560,12 +15853,12 @@ function openDrawer(recordId, trigger){
   document.getElementById("drawerBackdrop").classList.remove("hidden");
   document.body.classList.add("drawer-modal");             // the page behind does not scroll
   syncDrawerInert();
-  markDrawerRow(recordId, true);
+  if (!_drawer.temp) markDrawerRow(recordId, true);
   document.getElementById("drawerTitle").focus();
 }
 
 function fillDrawer(){
-  var p = STATE.byId && STATE.byId.get(_drawer.id);
+  var p = drawerRecord(_drawer.id);
   var body = document.getElementById("drawerBody");
   var same = body.querySelector('.dr-record[data-record-id="' + cssEscape(_drawer.id) + '"]');
   var oldPanel = same && same.querySelector(".cpanel");
@@ -15580,7 +15873,7 @@ function fillDrawer(){
   document.getElementById("drawerTitle").innerHTML = '<span class="visually-hidden">' + (asRecord ? "Record " : "Permit ") +
     '</span>' + esc(_drawer.id);
   document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
-  body.innerHTML = p ? drawerHtml(p, reviewType())
+  body.innerHTML = p ? (p.route_only ? routeOnlyDrawerHtml(p) : drawerHtml(p, reviewType()))
     // A record a refresh removed shows only that it is gone: nothing of
     // another record, and nothing kept from before (plan R3, 7.10).
     : '<p class="dr-muted dr-gone">This ' + (asRecord ? "record" : "permit") + ' is no longer in the report.</p>';
@@ -15607,7 +15900,8 @@ function closeDrawer(){
   document.getElementById("drawerBody").innerHTML = "";
   document.getElementById("drawerIdent").innerHTML = "";
   syncDrawerInert();
-  markDrawerRow(id, false);
+  if (!_drawer.temp) markDrawerRow(id, false);
+  _drawer.temp = null;
   var target = _drawer.returnTo;
   if ((!target || !target.isConnected) && _drawer.workReturn) target = document.querySelector('#workBody [data-work-record="' + cssEscape(id) + '"] [data-work-act="details"]');
   if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .details-btn');

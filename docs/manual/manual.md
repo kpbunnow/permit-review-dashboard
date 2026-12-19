@@ -171,6 +171,10 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
 - Use **Refresh inspections** below the bar or **Refresh data** in the header after a change.
   The board also checks about every ten minutes while the page is visible.
   If it misses a check while hidden, it checks when you return.
+- **Details** beside a stop's permit number opens that permit's
+  [Full details](#full-details), found by its full Accela record ID. A permit
+  that no list on this computer has opens a short window with **Open in
+  Accela**, the copy buttons and today's inspections.
 - **Projected arrival** is an estimate. It appears when times are enabled and
   a model is available. **Actual arrival** shows the time entered in Accela.
   You can still see results when projections are off. If results fail to load,
@@ -596,6 +600,16 @@ Select **Full details** on a row. The window can include:
 - **Contacts and email**, as in the [contact panel](#the-contact-panel-and-email-templates).
 - Completed **Inspections** for an issued permit. Check result, date, type,
   inspector and comments. Some detail data loads when you open it.
+- **Today's inspections**, when the Inspections section is available: every
+  inspection on today's routes for this permit, with inspector, stop, type,
+  projected arrival and status. A permit is matched by its full Accela record
+  ID, never by the permit number or address, so a permit that shares a number
+  with another record never shows the other record's inspections. The section
+  says when inspections have not been checked yet, could not be read, are not
+  read for today yet, or are old. **Show on Today's routes** opens the board on
+  that exact inspection. If your Inspections filters would hide it, they are
+  cleared and the board says so. **Back to** *permit* returns you to the same
+  list, filters and row, and puts your Inspections filters back.
 
 A load error or missing value does not prove that a task, contact or inspection
 does not exist. Check Accela if needed. Close with the close button or **Esc**;
@@ -1089,6 +1103,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 **T**
 
 - [Team workload](#team-workload)
+- [Today's inspections (Full details)](#full-details)
 
 **U**
 

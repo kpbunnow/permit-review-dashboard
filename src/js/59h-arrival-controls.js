@@ -16,7 +16,7 @@
 // (R-UI-18).
 var ARR = {status: null, env: null, problem: "", date: "", gen: 0, inflight: null, loading: false,
   failures: 0, timer: null, dayTimer: null, notice: "", registered: false, wired: false,
-  collapsed: {}, announced: "", pending: null, userMoved: false};
+  collapsed: {}, announced: "", pending: null, userMoved: false, back: null};
 
 function arrivalsAvailable(status){
   return !!(CONFIG.ARRIVALS.ENABLED || (status && (status.route_source === "synthetic" || status.route_source === "live")));
@@ -281,10 +281,9 @@ function arrivalsDistinct(env, field){
   return Object.keys(seen).sort();
 }
 
-function renderArrivals(){
-  var board = document.getElementById("arrivalsBoard");
-  if (!board || !ARR.registered) return;
-  var env = ARR.env, today = chicagoDateIso();
+// What the current read may claim, for the board and every other view
+// that reads it (one shared read, R-UI-16).
+function arrivalsTrustNow(env, today){
   var trust;
   if (ARR.problem && (!env || env.date !== today)) {
     trust = {state: "source_failed", showTimes: false, badgeTimes: false,
@@ -295,6 +294,14 @@ function renderArrivals(){
     trust = arrivalTrust(env, Date.now(), today);
     if (ARR.problem) trust.lines.unshift("The latest read failed (" + ARR.problem + "); showing the earlier read.");
   }
+  return trust;
+}
+
+function renderArrivals(){
+  var board = document.getElementById("arrivalsBoard");
+  if (!board || !ARR.registered) return;
+  var env = ARR.env, today = chicagoDateIso();
+  var trust = arrivalsTrustNow(env, today);
   if (arrivalSynthetic(env)) trust.lines.unshift("Synthetic test data from a developer file: not real inspections.");
   arrivalsSyncInspectors(env);
   var categories = arrivalsDistinct(env, "category");
@@ -339,6 +346,137 @@ function renderArrivals(){
   var btn = document.getElementById("arrRefresh");
   if (btn) btn.disabled = !!ARR.loading;
   arrivalsSyncPrefsBtn();
+  arrivalsSyncDetails();
+}
+
+// ---------------------------------------------------------------------------
+// 7.23 (INSP2): from a permit to its exact inspection and back.
+// Full details lists the permit's stops today (arrivalDetailsHtml), matched
+// by its verified Accela identity. "Show on Today's routes" opens the board
+// on that stop; Back returns to the permit's row with the list, its filters
+// and the scroll position as they were. A stop's Details opens the permit's
+// Full details, or, for a permit no loaded list has (route-only), a short
+// window with its Accela link and today's inspections.
+// ---------------------------------------------------------------------------
+function arrivalsDetailsFor(p){
+  var env = ARR.env, today = chicagoDateIso();
+  var look = arrivalLookup({env: env, problem: ARR.problem, loading: ARR.loading},
+    arrivalsTrustNow(env, today), p.route_only ? p.parent_key : arrivalRecordParentKey(p));
+  // One shared read: details never start a second one (arrivalsLoad is single-flight).
+  if (look.state === "unchecked" && !ARR.inflight) setTimeout(function(){ if (!ARR.env && !ARR.inflight) arrivalsLoad(); }, 0);
+  return arrivalDetailsHtml(look, arrivalsTrustNow(env, today));
+}
+
+// Redraw the open details window's section after a read, keeping focus.
+function arrivalsSyncDetails(){
+  if (typeof drawerIsOpen !== "function" || !drawerIsOpen()) return;
+  var sec = document.querySelector('#drawerBody [data-section="today_inspections"]');
+  var p = sec && drawerRecord(_drawer.id);
+  if (!p) return;
+  var active = document.activeElement, focusKey = active && sec.contains(active) ? active.getAttribute("data-arr-goto") : null;
+  var refocus = active && sec.contains(active);
+  var html = '<h3 class="dr-sec">Today\'s inspections</h3>' + arrivalsDetailsFor(p);
+  if (sec.innerHTML === html) return;
+  sec.innerHTML = html;
+  if (!refocus) return;
+  var target = focusKey ? sec.querySelector('[data-arr-goto="' + cssEscape(focusKey) + '"]') : null;
+  (target || document.getElementById("drawerTitle")).focus();
+}
+
+function arrivalsControlsApply(c){
+  function set(id, v){ var el = document.getElementById(id); if (el) el.value = v; }
+  set("arrSearch", c.search || "");
+  set("arrCategory", c.categories[0] || "");
+  set("arrStatus", c.statuses[0] || "");
+  set("arrSort", c.sort || "route");
+  var done = document.getElementById("arrHideDone"), attn = document.getElementById("arrAttention");
+  if (done) done.checked = !!c.hideDone;
+  if (attn) attn.checked = !!c.attention;
+  document.querySelectorAll("#arrInspectors input").forEach(function(box){ box.checked = c.inspectors.indexOf(box.value) >= 0; });
+  arrivalsInspectorCount();
+}
+
+function arrivalsBoardShows(board, key){
+  var groups = board.groups.concat([board.unassigned]);
+  return groups.some(function(g){ return g.stops.some(function(s){ return s.key === key; }); });
+}
+
+// Show one stop on Today's routes. From a permit's details (a list view),
+// remember where to come back to; from the board itself, just go there.
+function arrivalsGoto(key){
+  var env = ARR.env;
+  if (!env || env.failed || !env.byKey[key]) return;
+  var fromList = !arrivalsOpen();
+  var record = drawerIsOpen() ? _drawer.id : null;
+  var back = fromList ? {rt: reviewType(), recordId: record, y: window.scrollY, controls: readArrivalControls(), cleared: false} : ARR.back;
+  if (drawerIsOpen()) closeDrawer();
+  if (fromList) {
+    ARR.back = back;
+    openLayoutSection("insp");
+  }
+  if (ARV.mode === "review") arrivalsSetMode("today");
+  // Filters that would hide the stop are cleared; Back puts them back.
+  if (!arrivalsBoardShows(arrivalBoard(env, readArrivalControls()), key)) {
+    arrivalsControlsApply({search: "", inspectors: [], categories: [], statuses: [], hideDone: false, attention: false,
+      sort: readArrivalControls().sort});
+    if (ARR.back) ARR.back.cleared = true;
+  }
+  var stop = env.byKey[key];
+  ARR.collapsed[stop.inspector_id ? "i:" + stop.inspector_id : "unassigned"] = false;
+  renderArrivals();
+  arrivalsSyncBack();
+  var row = null;
+  document.querySelectorAll("#arrivalsBoard [data-stop]").forEach(function(el){
+    if (!row && el.getAttribute("data-stop") === key) row = el;
+  });
+  if (!row) return;
+  document.querySelectorAll("#arrivalsBoard .arr-focus").forEach(function(el){ el.classList.remove("arr-focus"); });
+  row.classList.add("arr-focus");
+  row.tabIndex = -1;
+  row.scrollIntoView({block: "center"});
+  row.focus({preventScroll: true});
+}
+
+function arrivalsSyncBack(){
+  var bar = document.getElementById("arrBackBar");
+  if (!bar) return;
+  var b = ARR.back;
+  bar.hidden = !b;
+  var btn = document.getElementById("arrBack"), note = document.getElementById("arrBackNote");
+  if (btn) btn.textContent = b && b.recordId ? "Back to " + b.recordId : "Back to the permit list";
+  if (note) note.textContent = b && b.cleared ? "Your Inspections filters were cleared to show this inspection; Back puts them back." : "";
+}
+
+// Back to the row the person came from: same view, filters and scroll, with
+// focus on that row's Full details button (or the search box if a refresh
+// removed the row).
+function arrivalsBack(){
+  var b = ARR.back;
+  if (!b) return;
+  closeLayoutSection();                 // restores the Inspections filters (arrivalsClosed)
+  if (reviewType() !== b.rt) {
+    var radio = document.querySelector('input[name=rt][value="' + cssEscape(b.rt) + '"]');
+    if (radio) { radio.checked = true; switchReviewType(); }
+  } else {
+    syncSectionUi(b.rt);
+  }
+  window.scrollTo(0, b.y);
+  var target = b.recordId ? document.querySelector('.rec[data-record-id="' + cssEscape(b.recordId) + '"] .details-btn') : null;
+  if (!target || !target.getClientRects().length) target = document.getElementById("q");
+  if (target) target.focus({preventScroll: true});
+}
+
+// A stop's Details: the loaded record with the same Accela identity (never
+// the same number alone), else a route-only window.
+function arrivalsOpenDetails(key, trigger){
+  var env = ARR.env, stop = env && !env.failed && env.byKey[key];
+  if (!stop) return;
+  var parentKey = arrivalStopParentKey(stop), found = null;
+  if (STATE.byId) STATE.byId.forEach(function(p){ if (!found && arrivalRecordParentKey(p) === parentKey) found = p; });
+  if (found) { openDrawer(found.record_id, trigger); return; }
+  openRouteOnlyDrawer({record_id: stop.parent.record_id, agency: stop.parent.agency, accela_id1: stop.parent.id1,
+    accela_id2: stop.parent.id2, accela_id3: stop.parent.id3, address: stop.address, route_only: true,
+    parent_key: parentKey}, trigger);
 }
 
 // ---------------------------------------------------------------------------
@@ -581,6 +719,12 @@ function arrivalsOpened(){
 
 function arrivalsClosed(){
   document.title = "Permit Review Dashboard";
+  // 7.23: leaving Inspections ends a visit from a permit; filters cleared
+  // to show its stop are put back.
+  var b = ARR.back;
+  ARR.back = null;
+  if (b && b.cleared) arrivalsControlsApply(b.controls);
+  arrivalsSyncBack();
 }
 
 function arrivalsWire(){
@@ -609,8 +753,18 @@ function arrivalsWire(){
   if (print) print.addEventListener("click", function(){ window.print(); });
   // The permit link and its Copy Permit Number menu: the shared handlers,
   // which read the permit from the stop's data-record-id.
+  var back = document.getElementById("arrBack");
+  if (back) back.addEventListener("click", arrivalsBack);
+  var drawerBody = document.getElementById("drawerBody");
+  if (drawerBody) drawerBody.addEventListener("click", function(ev){
+    var go = ev.target.closest(".arr-goto");
+    if (go) { arrivalsGoto(go.getAttribute("data-arr-goto")); return; }
+    if (ev.target.closest(".arr-check-now")) arrivalsLoad();
+  });
   var board = document.getElementById("arrivalsBoard");
   if (board) board.addEventListener("click", function(ev){
+    var details = ev.target.closest(".arr-details");
+    if (details) { arrivalsOpenDetails(details.getAttribute("data-arr-details"), details); return; }
     var toggle = ev.target.closest(".arr-toggle");
     if (toggle) { arrivalsToggleGroup(toggle, ARR.collapsed); return; }
     var link = ev.target.closest("a.pid");

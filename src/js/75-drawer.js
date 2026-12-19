@@ -20,7 +20,31 @@
 // link opens the one shared Accela window and copies the number, copy
 // buttons flash "Copied!", and "Create Email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
-var _drawer = {id: null, modal: true, returnTo: null};
+var _drawer = {id: null, modal: true, returnTo: null, temp: null};
+
+// The record the window shows: a loaded one, or (7.23, INSP2) a route-only
+// permit opened from Today's routes that no loaded list has.
+function drawerRecord(id){
+  if (_drawer.temp && _drawer.temp.record_id === id) return _drawer.temp;
+  return STATE.byId && STATE.byId.get(id);
+}
+
+function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
+
+// A route-only permit's window: what the route says, with the same Accela
+// link (module preference included) and copy buttons as any permit.
+function routeOnlyDrawerHtml(p){
+  var accela = accelaLinkFor(p);
+  return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
+    '<div class="dr-top"><div class="dr-actions">' +
+      (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
+        ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
+      '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+      (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
+    '</div></div>' +
+    '<p class="dr-note">This permit is not in any list loaded on this computer. Only today\'s inspections are shown.</p>' +
+    detailSectionsHtml(p, []) + '</div>';
+}
 
 // ----------------------------------------------------------------------------
 // The reviews table (6.20). 5.97 put an "All reviews on this permit" table
@@ -200,11 +224,12 @@ function histContextText(p){
 
 function drawerIsOpen(){ return _drawer.id !== null; }
 
-function openDrawer(recordId, trigger){
-  var p = STATE.byId && STATE.byId.get(recordId);
+function openDrawer(recordId, trigger, temp){
+  if (_drawer.id !== null && (_drawer.id !== recordId || !!temp !== !!_drawer.temp)) markDrawerRow(_drawer.id, false);
+  _drawer.temp = temp || null;
+  var p = drawerRecord(recordId);
   if (!p) return;
   var drawer = document.getElementById("drawer");
-  if (_drawer.id !== null && _drawer.id !== recordId) markDrawerRow(_drawer.id, false);
   _drawer.workReturn = trigger && trigger.closest("#workBody") ? {id: recordId, y: window.scrollY} : null;
   _drawer.id = recordId;
   PROBLEM.lastRecord = recordId;      // 6.94: offered in Report a problem
@@ -219,12 +244,12 @@ function openDrawer(recordId, trigger){
   document.getElementById("drawerBackdrop").classList.remove("hidden");
   document.body.classList.add("drawer-modal");             // the page behind does not scroll
   syncDrawerInert();
-  markDrawerRow(recordId, true);
+  if (!_drawer.temp) markDrawerRow(recordId, true);
   document.getElementById("drawerTitle").focus();
 }
 
 function fillDrawer(){
-  var p = STATE.byId && STATE.byId.get(_drawer.id);
+  var p = drawerRecord(_drawer.id);
   var body = document.getElementById("drawerBody");
   var same = body.querySelector('.dr-record[data-record-id="' + cssEscape(_drawer.id) + '"]');
   var oldPanel = same && same.querySelector(".cpanel");
@@ -239,7 +264,7 @@ function fillDrawer(){
   document.getElementById("drawerTitle").innerHTML = '<span class="visually-hidden">' + (asRecord ? "Record " : "Permit ") +
     '</span>' + esc(_drawer.id);
   document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
-  body.innerHTML = p ? drawerHtml(p, reviewType())
+  body.innerHTML = p ? (p.route_only ? routeOnlyDrawerHtml(p) : drawerHtml(p, reviewType()))
     // A record a refresh removed shows only that it is gone: nothing of
     // another record, and nothing kept from before (plan R3, 7.10).
     : '<p class="dr-muted dr-gone">This ' + (asRecord ? "record" : "permit") + ' is no longer in the report.</p>';
@@ -266,7 +291,8 @@ function closeDrawer(){
   document.getElementById("drawerBody").innerHTML = "";
   document.getElementById("drawerIdent").innerHTML = "";
   syncDrawerInert();
-  markDrawerRow(id, false);
+  if (!_drawer.temp) markDrawerRow(id, false);
+  _drawer.temp = null;
   var target = _drawer.returnTo;
   if ((!target || !target.isConnected) && _drawer.workReturn) target = document.querySelector('#workBody [data-work-record="' + cssEscape(id) + '"] [data-work-act="details"]');
   if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .details-btn');

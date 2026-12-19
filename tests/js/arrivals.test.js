@@ -21,6 +21,7 @@ const D = load();
 const copy = (o) => JSON.parse(JSON.stringify(o));
 const read = (o) => D.parseArrivalEnvelope(copy(o), DAY);
 const env = (o) => { const r = read(o || PROJECTED); assert.ok(r.ok, r.problem); return r.env; };
+const pk = (id3) => 'MADISON|26SYN|00000|' + id3;
 
 test('a repeated permit label cannot collapse distinct Accela parents or select an ambiguous badge', () => {
   const input = copy(PROJECTED);
@@ -32,7 +33,10 @@ test('a repeated permit label cannot collapse distinct Accela parents or select 
   assert.equal(board.groups[0].permits, input.routes[0].permits);
   assert.equal(board.counts.shown, 2);
   const trust = D.arrivalTrust(e, FETCHED, DAY);
-  assert.equal(D.arrivalBadge(e, a.parent.record_id, trust), null);
+  // 7.23 (INSP2): the badge follows the parent key, so the shared label
+  // finds each parent's own stop and never the other's.
+  assert.equal(D.arrivalBadge(e, D.arrivalStopParentKey(a), trust).stop, a.key);
+  assert.equal(D.arrivalBadge(e, D.arrivalStopParentKey(b), trust).stop, b.key);
   assert.match(D.arrivalBoardHtml(board, trust), /10 permits/);
   const alias = copy(PROJECTED);
   alias.stops[3].parent.record_id = "SYN-OTHER";
@@ -243,15 +247,15 @@ test('badges lead with the next stop not done and respect trust', () => {
   const e = env();
   const fresh = D.arrivalTrust(e, FETCHED, DAY);
   const old = D.arrivalTrust(e, FETCHED + 20 * MIN, DAY);
-  assert.equal(D.arrivalBadge(e, 'SYN-2026-09999', fresh), null);
-  const done = D.arrivalBadge(e, 'SYN-2026-01001', fresh);
+  assert.equal(D.arrivalBadge(e, pk('79999'), fresh), null);
+  const done = D.arrivalBadge(e, pk('70001'), fresh);
   assert.equal(done.text, "Today's inspections completed");
-  const two = D.arrivalBadge(e, 'SYN-2026-01003', fresh);
+  const two = D.arrivalBadge(e, pk('70003'), fresh);
   assert.equal(two.text, 'Inspection today ~11:17 AM (2 today)');
   assert.equal(two.stop, e.stops.find((s) => s.inspection_id === '810003').key);
-  assert.equal(D.arrivalBadge(e, 'SYN-2026-01003', old).text, 'Inspection today: time unavailable (2 today)');
-  assert.equal(D.arrivalBadge(e, 'SYN-2026-02001', fresh).text, 'Inspection today: time unavailable');
-  assert.equal(D.arrivalBadge(env(ROUTE_ONLY), 'SYN-2026-01002', D.arrivalTrust(env(ROUTE_ONLY), FETCHED, DAY)).timed, false);
+  assert.equal(D.arrivalBadge(e, pk('70003'), old).text, 'Inspection today: time unavailable (2 today)');
+  assert.equal(D.arrivalBadge(e, pk('70006'), fresh).text, 'Inspection today: time unavailable');
+  assert.equal(D.arrivalBadge(env(ROUTE_ONLY), pk('70002'), D.arrivalTrust(env(ROUTE_ONLY), FETCHED, DAY)).timed, false);
 });
 
 test('board HTML escapes values, shows reasons and never repeats an id', () => {
@@ -408,7 +412,7 @@ test('entered results: done, passed and re-projected stops are read and shown', 
   bad.stops.find((x) => x.entered).entered.note = 7;
   assert.equal(D.parseArrivalEnvelope(bad, DAY).ok, false);
   // The badge leads with the next stop not done.
-  const badge = D.arrivalBadge(e, s['810001'].parent.record_id, trust);
+  const badge = D.arrivalBadge(e, D.arrivalStopParentKey(s['810001']), trust);
   assert.match(badge.text, /completed/);
 });
 
@@ -604,7 +608,7 @@ test('deployment review: completed-result and route budgets are independent', ()
 test('deployment review: a passed stop is not advertised as an upcoming arrival', () => {
   const e = env(PROGRESS);
   const s = byId(e)['810002'];
-  const badge = D.arrivalBadge(e, s.parent.record_id, D.arrivalTrust(e, FETCHED, DAY));
+  const badge = D.arrivalBadge(e, D.arrivalStopParentKey(s), D.arrivalTrust(e, FETCHED, DAY));
   assert.equal(badge.timed, false);
   assert.match(badge.text, /no result entered yet/);
 });
@@ -747,4 +751,59 @@ test('needs attention: an elapsed time alone never flags, and unread results nev
   assert.equal(D.arrivalAttention(env(dup))[byId(env(dup))['810008'].key], undefined);
   // A failed source has nothing to claim.
   assert.equal(Object.keys(D.arrivalAttention({failed: true})).length, 0);
+});
+
+// 7.23 (INSP2): a permit and its inspections, by Accela identity only.
+test('cross-view: parents match by agency and three ID parts, never by label', () => {
+  assert.equal(D.arrivalParentKey('madison', '26SYN', '00000', '70003'), 'MADISON|26SYN|00000|70003');
+  assert.equal(D.arrivalParentKey('MADISON', '26SYN', '', '70003'), '');
+  assert.equal(D.arrivalParentKey('MADISON', '26SYN', '0|0', '70003'), '');
+  // A loaded record needs a verified identity; its label plays no part.
+  assert.equal(D.arrivalRecordParentKey({record_id: 'SYN-2026-01003'}), '');
+  const rec = {record_id: 'TEST-LABEL', accela_id1: '26SYN', accela_id2: '00000', accela_id3: '70003'};
+  assert.equal(D.arrivalRecordParentKey(rec), 'MADISON|26SYN|00000|70003');
+  const input = copy(PROJECTED);
+  // Identical labels on different parents; two labels on one parent.
+  input.stops.find((s) => s.inspection_id === '810002').parent.record_id = 'SYN-2026-01003';
+  input.stops.find((s) => s.inspection_id === '810004').parent.record_id = 'SYN-2026-OTHER';
+  const e = env(input);
+  const stops = D.arrivalParentStops(e, pk('70003'));
+  assert.equal(stops.map((r) => r.stop.inspection_id).join(), '810003,810004', 'several stops, in route order');
+  assert.equal(D.arrivalParentStops(e, pk('70002')).map((r) => r.stop.inspection_id).join(), '810002');
+  // Route-only and unassigned parents are found too.
+  assert.equal(D.arrivalParentStops(e, pk('70011'))[0].inspector, '');
+});
+
+test('cross-view: lookup states are distinct and a Madison date change hides yesterday', () => {
+  const e = env(PROJECTED);
+  const trust = D.arrivalTrust(e, FETCHED, DAY);
+  const look = (read, t, key) => D.arrivalLookup(read, t || trust, key === undefined ? pk('70003') : key);
+  assert.equal(look({env: e}, trust, '').state, 'no_key');
+  assert.equal(look({env: null, loading: true}).state, 'loading');
+  assert.equal(look({env: null}).state, 'unchecked');
+  assert.equal(look({env: null, problem: 'x'}).state, 'unavailable');
+  const failed = env({...copy(PROJECTED), source: {state: 'failed', category: 'timeout'}});
+  assert.equal(look({env: failed}, D.arrivalTrust(failed, FETCHED, DAY)).state, 'unavailable');
+  assert.equal(look({env: e}, trust, pk('79999')).state, 'none');
+  const found = look({env: e});
+  assert.equal(found.state, 'found');
+  assert.equal(found.stale, false);
+  assert.equal(look({env: e}, D.arrivalTrust(e, FETCHED + 600 * MIN, DAY)).stale, true);
+  assert.equal(look({env: e, problem: 'later read failed'}).stale, true);
+  // The next Madison day: yesterday's answer is never today's.
+  const next = D.arrivalTrust(e, FETCHED + 24 * 60 * MIN, '2026-12-15');
+  assert.equal(look({env: e}, next).state, 'other_day');
+  assert.doesNotMatch(D.arrivalDetailsHtml(look({env: e}, next), next), /arr-goto/);
+  // The section: one button per stop, keyed by the full stop key, escaped.
+  const html = D.arrivalDetailsHtml(found, trust);
+  assert.equal((html.match(/class="dr-btn arr-goto"/g) || []).length, 2);
+  for (const r of found.stops) assert.ok(html.includes('data-arr-goto="' + r.stop.key + '"'));
+  assert.match(html, /2 inspections on today&#39;s routes|2 inspections on today's routes/);
+  assert.match(D.arrivalDetailsHtml(look({env: null}), trust), /arr-check-now/);
+  assert.match(D.arrivalDetailsHtml(look({env: e}, trust, ''), trust), /no full Accela ID/);
+  assert.match(D.arrivalDetailsHtml(look({env: e}, D.arrivalTrust(e, FETCHED + 600 * MIN, DAY)), trust), /Route data is old/);
+  const evil = copy(PROJECTED);
+  evil.stops[0].inspection_type = '<img src=x>';
+  const e2 = env(evil);
+  assert.doesNotMatch(D.arrivalDetailsHtml(D.arrivalLookup({env: e2}, trust, D.arrivalStopParentKey(e2.stops[0])), trust), /<img/);
 });

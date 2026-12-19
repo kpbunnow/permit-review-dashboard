@@ -4,7 +4,7 @@
 // (tests/fixtures/arrival/, built by arrival_service.py itself).
 // Run just these with: node tools/browser_smoke.cjs inspections
 "use strict";
-const {captureMail, assert, fs, path, root, count, openSupport} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, count, openSupport, xml} = require("./common.cjs");
 
 const DIR = path.join(root, "tests/fixtures/arrival");
 const PROJECTED = JSON.parse(fs.readFileSync(path.join(DIR, "derived_projected.json"), "utf8"));
@@ -346,6 +346,88 @@ module.exports = async function (scenario, origin) {
     stage = "base"; await refresh();
     await p.locator("#arrAttention").uncheck();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 12);
+  });
+  await scenario("INSP2 (7.23): a permit opens its exact inspections by Accela identity, the stop is focused, and Back returns to the row", async p => {
+    // TEST-2026-0001 is the parent of two stops under another label; a loaded
+    // SYN-2026-01002 shares a stop's label but is a different record; the
+    // route's SYN-2026-01005 is in no list (route-only).
+    const main = xml.replace('RECORD_ID="TEST-2026-0001" ', 'RECORD_ID="TEST-2026-0001" B1_PER_ID1="26SYN" B1_PER_ID2="00000" B1_PER_ID3="70003" ')
+      .replace("</Details_Collection>", '<Details RECORD_ID="SYN-2026-01002" B1_PER_ID1="26SYN" B1_PER_ID2="00000" B1_PER_ID3="70099" ' +
+        'ADDR_LINE="200 Sample Ave" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-03-02T00:00:00" ACTIVE_WORKFLOW="Plan Review" ' +
+        'PlanReview_STATUS="NULL" ZoningReview_STATUS="NULL" /></Details_Collection>');
+    await p.route("**/ssrs.xml", r => r.fulfill({contentType: "application/xml", body: main}));
+    await captureMail(p, "record");
+    await serveArrivals(p);
+    let reads = 0;
+    p.on("request", r => { if (/arrival_predictions\.json/.test(r.url())) reads++; });
+    await p.goto(origin); await count(p, 5);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    // An Inspections search that hides every stop, to be put back later.
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await stops(p).first().waitFor();
+    await p.locator("#arrSearch").fill("zzzz-no-match");
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 0);
+    await p.locator('#sectionSwitch input[value="bcr"], #sectionSwitch input:not([value=insp])').first().locator("..").click();
+    await p.waitForFunction(() => !document.documentElement.getAttribute("data-layout"));
+    await p.locator("#q").fill("2026");
+    await p.waitForFunction(() => document.querySelectorAll(".rec[data-record-id]:not(.hidden)").length >= 2);
+    const shownBefore = await p.locator(".rec[data-record-id]:not(.hidden)").count();
+    const section = p.locator('#drawerBody [data-section="today_inspections"]');
+    // Missing keys: no match is attempted.
+    await p.locator('.rec[data-record-id="TEST-2026-0003"] .details-btn').click();
+    await section.waitFor();
+    assert.match(await section.innerText(), /no full Accela ID/);
+    await p.keyboard.press("Escape");
+    // Same label, different parent: its stop is not this permit's.
+    await p.locator('.rec[data-record-id="SYN-2026-01002"] .details-btn').click();
+    assert.match(await section.innerText(), /No inspection on today's routes for this permit/);
+    await p.keyboard.press("Escape");
+    // Two stops on the parent with another label, each with its own button.
+    await p.locator('.rec[data-record-id="TEST-2026-0001"] .details-btn').click();
+    await p.waitForFunction(() => /2 inspections on today/.test(document.querySelector('#drawerBody [data-section="today_inspections"]').textContent));
+    const buttons = section.locator(".arr-goto");
+    assert.equal(await buttons.count(), 2);
+    assert.match(await buttons.nth(1).getAttribute("data-arr-goto"), /\|70003\|810004$/);
+    // Keyboard: Enter lands on that exact stop, filters cleared and said so.
+    await buttons.nth(1).focus();
+    await p.keyboard.press("Enter");
+    await p.waitForFunction(() => document.documentElement.getAttribute("data-layout") === "routes");
+    assert.match(await p.evaluate(() => document.activeElement.getAttribute("data-stop")), /\|810004$/);
+    assert.ok(await p.locator("#arrivalsBoard .arr-focus").isVisible());
+    assert.equal(await p.locator("#arrSearch").inputValue(), "");
+    assert.ok(await p.locator("#arrBackBar").isVisible());
+    assert.equal(await p.locator("#arrBack").innerText(), "Back to TEST-2026-0001");
+    assert.match(await p.locator("#arrBackNote").innerText(), /filters were cleared/);
+    // Back: the same list, filters and row, with focus on its Full details.
+    await p.locator("#arrBack").focus();
+    await p.keyboard.press("Enter");
+    await p.waitForFunction(() => !document.documentElement.getAttribute("data-layout"));
+    assert.equal(await p.locator("#q").inputValue(), "2026");
+    assert.equal(await p.locator(".rec[data-record-id]:not(.hidden)").count(), shownBefore);
+    assert.equal(await p.evaluate(() => document.activeElement.closest(".rec") && document.activeElement.closest(".rec").getAttribute("data-record-id")), "TEST-2026-0001");
+    assert.equal(await p.locator("#arrSearch").inputValue(), "zzzz-no-match", "the Inspections search is put back");
+    // From the board: Details finds the record by identity, not by label.
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.locator("#arrSearch").fill("");
+    await stops(p).first().waitFor();
+    assert.equal(await p.locator("#arrBackBar").isVisible(), false);
+    await p.locator('#arrivalsBoard [data-stop$="|810003"] .arr-details').click();
+    await p.waitForFunction(() => /TEST-2026-0001/.test(document.getElementById("drawerTitle").textContent));
+    await p.keyboard.press("Escape");
+    // A shared label (SYN-2026-01002 is loaded as another record): route-only.
+    await p.locator('#arrivalsBoard [data-stop$="|810002"] .arr-details').click();
+    await p.waitForFunction(() => /not in any list loaded/.test(document.getElementById("drawerBody").textContent));
+    assert.match(await section.innerText(), /1 inspection on today/);
+    await p.keyboard.press("Escape");
+    // A route-only permit: its Accela link and today's inspection.
+    await p.locator('#arrivalsBoard [data-stop$="|810005"] .arr-details').click();
+    await p.waitForFunction(() => /SYN-2026-01005/.test(document.getElementById("drawerTitle").textContent));
+    assert.equal(await p.locator("#drawerBody a.pid").count(), 1);
+    // Show on Today's routes from the board's own window: no Back needed.
+    await section.locator(".arr-goto").click();
+    assert.match(await p.evaluate(() => document.activeElement.getAttribute("data-stop")), /\|810005$/);
+    assert.equal(await p.locator("#arrBackBar").isVisible(), false);
+    assert.equal(reads, 1, "one shared read serves the details and the board");
   });
   await scenario("Inspections: an earlier day's results compare projected and entered times", async p => {
     const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));

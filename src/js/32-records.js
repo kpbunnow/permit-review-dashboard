@@ -535,7 +535,12 @@ var DETAIL_SECTIONS = [
   { id: "inspections", title: "Inspections", source: "inspections",
     applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
     params: function(p){ return { record: p.record_id }; },
-    html: function(p, view){ return inspectionsHtml(p, view); } }
+    html: function(p, view){ return inspectionsHtml(p, view); } },
+  // 7.23 (INSP2): the permit's inspections on today's routes, matched by
+  // its Accela identity, each with a way to that stop (59h-arrival-controls.js).
+  { id: "today_inspections", title: "Today's inspections",
+    applies: function(p){ return !!(p && ARR.registered); },
+    html: function(p){ return arrivalsDetailsFor(p); } }
 ];
 // skip: section ids a view leaves out or has already drawn (its detailLead).
 function detailSectionsHtml(p, skip){

@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.23
+
+- **Full details** has a **Today's inspections** section when the Inspections section is available. It lists every inspection on today's routes for the permit, matched by agency and the three Accela record ID parts, never by the permit number or address. It says separately when inspections have not been checked yet, could not be read, are not read for today yet (after midnight in Madison), or are old.
+- **Show on Today's routes** opens the board on that exact inspection, keyed by its inspection number, and moves keyboard focus to it. Filters that would hide it are cleared, and the board says so. **Back to** *permit* returns to the same view, filters, scroll position and row, and puts the Inspections filters back.
+- Each stop on Today's routes has a **Details** button. It opens the permit's Full details, found by Accela identity, or, for a permit that no loaded list has, a short window with Open in Accela, the copy buttons and today's inspections. The inspection badge text is matched the same way. All of these read the board's one shared read.
+
 ## 7.22
 
 - **Today's routes** has a new **Needs attention** box. Ticked, it lists only unassigned inspections and stops with no result entered while a later stop on the same route has one. The list keeps route order and the other filters, and each stop says why it is listed. The number beside the box counts the whole day. A projected time that has passed never lists a stop.

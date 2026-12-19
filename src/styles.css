@@ -1677,6 +1677,14 @@
 .arr-attn { background: var(--alert-chip-bg); color: var(--alert-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-attn-notes { margin: 4px 0 8px; }
 .arr-attn-notes p { margin: 2px 0; }
+/* 7.23 (INSP2): a permit's way to its stop and back. */
+.arr-back { margin: 6px 0; }
+.arr-stop.arr-focus { outline: 3px solid var(--focus); outline-offset: -3px; }
+.arr-details { margin-left: 6px; font-size: 11px; padding: 0 6px; border: 1px solid var(--line, #ccc); border-radius: 4px;
+  background: transparent; color: inherit; cursor: pointer; }
+.arr-detail { border-collapse: collapse; font-size: 13px; margin: 4px 0; }
+.arr-detail th, .arr-detail td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line, #ddd); }
+@media print { .arr-details, .arr-back { display: none; } }
 .arr-acc-help { font-size: 12.5px; color: var(--muted); margin: 6px 0; }
 .arr-acc-wrap { overflow-x: auto; }
 .arr-acc { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }

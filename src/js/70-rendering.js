@@ -89,7 +89,7 @@ function renderAll(data){
   apply({ restoreLimit: recordUi.limit }); // same view keeps its opened batches
   phase("filter");
   restoreRecordUi(recordUi, true);
-  if (drawerIsOpen()) { fillDrawer(); markDrawerRow(_drawer.id, true); }   // new data under an open drawer
+  if (drawerIsOpen()) { fillDrawer(); if (!_drawer.temp) markDrawerRow(_drawer.id, true); }   // new data under an open drawer
   phase("restore");
 }
 

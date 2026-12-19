@@ -232,7 +232,7 @@ test('F6: a test-only selector and detail section consume a zero-review record',
   assert.equal(review.some(p => p.record_id === 'TEST-2026-9001'), false);
   assert.doesNotMatch(D.drawerHtml(review[0], 'plan'), /dr-extra/);
   // The product registers the no-review issuance (5.95), issued-permit (6.10) and intake (6.50) sections.
-  assert.deepEqual(Array.from(load().DETAIL_SECTIONS, s => s.id), ['noreview', 'issued', 'intake', 'inspections']);
+  assert.deepEqual(Array.from(load().DETAIL_SECTIONS, s => s.id), ['noreview', 'issued', 'intake', 'inspections', 'today_inspections']);
 });
 
 test('F3: every source declares its contract; coverage keeps states apart', () => {
