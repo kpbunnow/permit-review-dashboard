@@ -188,6 +188,44 @@ module.exports = async function (scenario, origin) {
       await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 0);
     });
 
+    await scenario("7.09: a filter that picks a permit's other Historic task moves its age, date, Copy list row and Full details to it", async p => {
+      await p.addInitScript(() => { window.__clip = []; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+        write: async items => { window.__clip.push(await (await items[0].getType('text/plain')).text()); },
+        writeText: async t => { window.__clip.push(t); }}}); });
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      const rec = p.locator('.rec[data-record-id="BLDRPR-2026-90008"]');
+      const copied = async () => {
+        const n = await p.evaluate(() => window.__clip.length);
+        await p.locator('#copyListBtn').click();
+        await p.waitForFunction(n => window.__clip.length > n, n);
+        const line = (await p.evaluate(() => window.__clip[window.__clip.length - 1])).split('\r\n')
+          .find(l => l.startsWith('BLDRPR-2026-90008\t'));
+        await p.waitForFunction(() => document.getElementById('copyListBtn').textContent === 'Copy list', null, {timeout: 6000});
+        return line.split('\t');
+      };
+      // No filter: the task that decides the status (Hannah's resubmit).
+      const before = await copied();
+      assert.equal(before[3], 'Hannah Historian');
+      assert.equal(before[5], await rec.locator('.rec-date').innerText());
+      // Lena's approved Landmark task, picked by the reviewer filter.
+      await openFilters(p); await p.locator('.f-rev[value="Lena Landmark"]').locator('..').click(); await count(p, 2);
+      const after = await copied();
+      assert.equal(after[3], 'Lena Landmark');
+      assert.equal(after[5], '03/04/2026');
+      assert.equal(await rec.locator('.rec-date').innerText(), '03/04/2026', 'the row date follows the picked task');
+      assert.equal(after[6], (await rec.locator('.age-t').innerText()).replace('\u2014', ''), 'Days matches the age badge');
+      assert.notEqual(after[6], before[6]);
+      await (await openDetails(rec)).click();
+      const picked = p.locator('#drawer tr.rd-pick');
+      await picked.waitFor();
+      assert.match(await picked.innerText(), /Lena Landmark/);
+      assert.match(await picked.innerText(), /03\/04\/2026/);
+      assert.equal((await picked.locator('.rd-age').innerText()).split('(')[0].trim(), after[6]);
+    });
+
     await scenario("Historic view: lists, filters and ages like the other three", async p => {
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
       await p.goto(origin); await count(p, 4);

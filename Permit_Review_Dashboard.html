@@ -1160,6 +1160,9 @@
   .rd-table tbody th { font-weight:700; color:var(--ink); }
   .rd-table tr.rd-this > * { background:var(--accent-bg); }
   .rd-table tr.rd-this > th { box-shadow:inset 3px 0 0 var(--accent); }
+  /* 7.09: the task the list row shows, when this track has several. */
+  .rd-table tr.rd-pick > th { box-shadow:inset 6px 0 0 var(--accent); }
+  .rd-pick-note { display:block; font-weight:600; font-size:.8em; color:var(--accent); }
   /* A status pill toned like the highlight would vanish into it (6.31). */
   .rd-table tr.rd-this .st-pill.st-city { border-color:var(--accent); }
   .rd-cmt { white-space:pre-wrap; overflow-wrap:anywhere; min-width:18ch; max-width:60ch; }
@@ -5634,6 +5637,99 @@ function taskMatchesQueue(task, preset, reviewer){
   return true;
 }
 // ============================================================================
+// RECORD FACTS — which task a row stands for, and Site Plan LM readiness,
+// decided once per snapshot (refactoring plan R2, 7.09)
+// ============================================================================
+// Before 7.09 each consumer chose its own task. A Historic permit with both
+// tasks open, filtered to the second reviewer, showed that task on the row's
+// line while its age, date, sort order and copied list row came from the
+// first. Site Plan alone kept the filtered task (on the row element,
+// `_landLine`). Now the row's line, age badge, date, sort, Copy list and
+// Full details all read the same selection, held by record identity.
+//
+// Two tasks are kept distinct:
+//   defaultTask   the task that decides the record's status (no filters).
+//   selectedTask  the task the current filters and search picked for the
+//                 row's line; the default when they pick none or the same.
+// The task list itself (tasksFor) and LM readiness are calculated once for
+// each loaded snapshot (renderAll) and reused; a refresh builds new permit
+// objects, so an entry for an older object is never returned.
+
+function defaultTask(p, track){
+  return p ? primaryReviewTask(tasksFor(p, track), track) : null;
+}
+
+// The filters' choice for this record and track in this snapshot, else the
+// default. STATE.lineTasks: record id -> {p, track, task}.
+function selectedTask(p, track){
+  var hit = p && STATE.lineTasks ? STATE.lineTasks.get(p.record_id) : null;
+  if (hit && hit.p === p && hit.track === track) return hit.task;
+  return defaultTask(p, track);
+}
+
+// Record the task the row's line shows (filterRecords). The stored task is
+// the track's own, never a view's regrouped copy. Returns true when the
+// choice changed, so the caller redraws that row's dates.
+function noteSelectedTask(p, track, task){
+  if (!STATE.lineTasks) STATE.lineTasks = new Map();
+  var hit = STATE.lineTasks.get(p.record_id);
+  var own = task ? tasksFor(p, track).filter(function(t){ return t.id === task.id; })[0] || task : null;
+  var def = defaultTask(p, track);
+  // The default needs no entry; keeping none means a stale one cannot linger.
+  if (!own || (def && own.id === def.id)) {
+    if (!hit) return false;
+    STATE.lineTasks.delete(p.record_id);
+    // Only an entry this row's clock was reading changes what it shows.
+    return hit.p === p && hit.track === track;
+  }
+  if (hit && hit.p === p && hit.track === track && hit.task.id === own.id) return false;
+  STATE.lineTasks.set(p.record_id, {p: p, track: track, task: own});
+  return true;
+}
+
+// The task whose own date and stage a row's clock must use instead of the
+// row's written attributes, or null when those attributes already describe
+// it. Site Plan always reads its task (its attributes describe the default,
+// which is the same values); any track does when the filters picked a task
+// other than the default.
+function rowSelectedTask(r, rt){
+  var p = STATE.byId ? STATE.byId.get(r.getAttribute("data-record-id")) : null;
+  if (!p) return null;
+  var track = trackFor(rt), task = selectedTask(p, track);
+  if (!task) return null;
+  if (track === "lu") return task;
+  var def = defaultTask(p, track);
+  return def && def.id !== task.id ? task : null;
+}
+
+// Site Plan LM readiness for this snapshot: the value renderAll calculated,
+// or a fresh calculation for a permit object outside it. The list badge,
+// the LM queues, Full details, My work and the data checks all read this.
+function landReadinessFor(p){
+  var cached = p && STATE.landReadiness && STATE.byId && STATE.byId.get(p.record_id) === p ?
+    STATE.landReadiness.get(p.record_id) : null;
+  return cached || landUseReadiness(p);
+}
+
+// How many records are ready, and how many need their LM workflow checked.
+// Pure. Only an explicit `ready` counts, so missing or conflicting evidence
+// (which landUseReadiness never marks ready) cannot raise the alert.
+function landReadyCounts(readiness){
+  var out = {ready: 0, check: 0};
+  (readiness || new Map()).forEach(function(r){
+    if (r && r.ready === true) out.ready++;
+    if (r && r.check) out.check++;
+  });
+  return out;
+}
+
+// Whether the Site Plan copy may be called live at `now`. Kept apart from
+// readiness: the answer ages with the clock (the minute timer re-reads it),
+// so a loaded copy loses its live designation without a reload.
+function landSourceCurrent(meta, now){
+  return !!meta && meta.via === "database" && meta.freshness === "live" && freshnessState(meta, now) === "current";
+}
+// ============================================================================
 // ACCELA LINKING
 // ============================================================================
 
@@ -6695,7 +6791,7 @@ function landUseReadiness(p){
 
 function landUseReadyHtml(p, detail){
   if (!p.has_lu) return "";
-  var result = landUseReadiness(p);
+  var result = landReadinessFor(p);
   if (!result.ready) {
     if (!result.parentId && !result.check) return "";
     var progress = result.completed + " of " + result.total + " reported subtasks explicitly complete.";
@@ -6719,12 +6815,11 @@ function landUseReadyHtml(p, detail){
 // Visible even when list filters exclude a ready record; the section count
 // also makes readiness discoverable while staff are in Building Code Review.
 function renderLandUseAdvanceAlert(){
-  var ready = 0, checks = 0;
-  (STATE.landReadiness || new Map()).forEach(function(r){ if (r.ready) ready++; if (r.check) checks++; });
+  var counts = landReadyCounts(STATE.landReadiness), ready = counts.ready, checks = counts.check;
   var checkOption = document.querySelector('#queuePreset option[value="lmcheck"]');
   if (checkOption) checkOption.textContent = "Check LM workflow (" + checks + ")";
   var meta = (STATE.reports || {}).landuse;
-  var current = !!meta && meta.via === "database" && meta.freshness === "live" && freshnessState(meta, new Date()) === "current";
+  var current = landSourceCurrent(meta, new Date());
   document.body.classList.toggle("land-live", current);
   var section = document.querySelector('#sectionSwitch input[value="lu"]');
   if (section) {
@@ -10795,7 +10890,8 @@ var STATE = {
   permits: [],     // Array of permit objects (insertion order)
   ageDir: 1,       // 1 = newest first, -1 = oldest first
   historic: null,  // outcome of the Historic report load: {ok, rows, message}
-  today: new Date()
+  today: new Date(),
+  lineTasks: new Map() // record id -> the task its line shows (36-record-facts.js)
 };
 
 // ============================================================================
@@ -11498,11 +11594,7 @@ function workOpen(t){
 // explicitly complete) and Permit Issuance. Nothing is inferred from text.
 function workHandoffs(p, tasks){
   var out = [];
-  var ready =
-    STATE.landReadiness && STATE.byId && STATE.byId.get(p.record_id) === p
-      ? STATE.landReadiness.get(p.record_id)
-      : null;
-  ready = ready || landUseReadiness(p);
+  var ready = landReadinessFor(p);
   if (ready.ready)
     out.push({
       type: "LM verification",
@@ -12332,7 +12424,7 @@ function calculateWorkQualityIssues(p){
       checkReviewTask(t, add, dates);
     });
   if (!landUseRecordOpen(p)) return issues;
-  var lm = landUseReadiness(p);
+  var lm = landReadinessFor(p);
   (p.lu_tasks || []).forEach(function(t){
     checkLandUseTask(t, lm, add, dates);
   });
@@ -13258,6 +13350,8 @@ function renderAll(data){
   STATE.today.setHours(0,0,0,0);
   STATE.landReadiness = new Map();
   STATE.permits.forEach(function(p){ if (p.has_lu) STATE.landReadiness.set(p.record_id, landUseReadiness(p)); });
+  // Filter choices belong to one snapshot (36-record-facts.js).
+  STATE.lineTasks = new Map();
   STATE.taskCacheDay = STATE.today.getTime();
   STATE.tasks = new Map();
   STATE.permits.forEach(function(p){
@@ -14663,14 +14757,20 @@ function reviewsTableHtml(p, rt){
   });
   var ours = tasks.filter(function(t){ return t.track === view.track; });
   tasks = ours.concat(tasks.filter(function(t){ return t.track !== view.track; }));
+  // With several tasks on this view's track, the one the list row shows (the
+  // filters' choice, 36-record-facts.js) is marked, so its owner, status,
+  // date and age read the same here as on the row and in Copy list (7.09).
+  var pick = ours.length > 1 ? selectedTask(p, view.track) : null;
   var rows = tasks.map(function(t){
-    var mine = t.track === view.track;
+    var mine = t.track === view.track, picked = !!pick && mine && t.id === pick.id;
     var th = thresholdsFor(t.cat, t.sub, t.track);
     var u = ageUrgency(t.days, th);
     var whose = t.track === "itk" ? "Intake still open" :
       t.track === "iss" ? onlineAction(t) : DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] || "";
-    return '<tr' + (mine ? ' class="rd-this"' : '') + ' data-track="' + esc(t.track) + '">' +
-      '<th scope="row">' + esc(t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') + '</th>' +
+    return '<tr' + (mine ? ' class="rd-this' + (picked ? ' rd-pick' : '') + '"' : '') + ' data-track="' + esc(t.track) + '"' +
+        (picked ? ' data-task-id="' + esc(t.id) + '"' : '') + '>' +
+      '<th scope="row">' + esc(t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') +
+        (picked ? '<span class="rd-pick-note">Shown in the list</span>' : '') + '</th>' +
       '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub, t.recordStatus), t.cat, t.sub, t.track) +
         ((t.track === "iss" || t.sub === INTAKE_LEFT_SUB) && t.status ? '<span class="rd-sub">Workflow status: ' + esc(t.status) + '</span>' : '') +
         (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
@@ -14746,7 +14846,8 @@ function drawerIdentHtml(p){
 // The whole window body for permit p, with the selected view's review first:
 // a band of facts and actions across the top, then the reviews (side by side
 // where there is room) and the contacts column.
-// Pure: reads only p, STATE.today (through reviewTasks) and config.
+// Reads only p, STATE.today (through reviewTasks), config and which task the
+// list row shows (selectedTask).
 function drawerHtml(p, rt){
   var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
   var accela = accelaLinkFor(p), lead = detailLeadSection(view, p);
@@ -15231,7 +15332,7 @@ function syncFilterControls(f, opts){
 // task-type and group filters. A parent type may include its children; every
 // staff/department/queue condition still holds for the SAME matching task.
 function filteredTasks(f, permit, allTasks){
-  var ready = f.preset === "ready" || f.preset === "lmcheck" ? (STATE.landReadiness || new Map()).get(permit.record_id) : null;
+  var ready = f.preset === "ready" || f.preset === "lmcheck" ? landReadinessFor(permit) : null;
   if (f.view.readyQueue && f.preset === "lmcheck" && (!ready || !ready.check)) return [];
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
@@ -15282,13 +15383,14 @@ function filterRecords(f){
     }
     var ok = tasks.length > 0;
     if (ok === r.classList.contains("hidden")) r.classList.toggle("hidden", !ok);
-    if (!ok) return;
+    if (!ok) { if (permit) noteSelectedTask(permit, f.track, null); return; }
     out.shown++;
     var adaptive = r.hasAttribute("data-adaptive-tasks");
-    if (adaptive || f.track === "lu") {
+    // The task the row's line shows (36-record-facts.js, 7.09): its age,
+    // date, sort place, copied row and Full details follow it on every track.
+    if (adaptive || allTasks.length > 1 || STATE.lineTasks.has(permit.record_id)) {
       var visible = visibleReviewTasks(f.track, allTasks, tasks, f.narrowsTasks, f.term);
-      if (f.track === "lu" && r._landLine !== visible.line) {
-        r._landLine = visible.line;
+      if (noteSelectedTask(permit, f.track, visible.line)) {
         r._datesKey = null;
         changedClocks.push(r);
       }
@@ -15611,8 +15713,8 @@ function rowClock(r, rt){
   var tDays = r.getAttribute("data-" + trk + "-days");
   var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
   var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
-  if (trk === "lu" && r._landLine) {
-    var line = r._landLine;
+  var line = rowSelectedTask(r, rt);
+  if (line) {
     tWait = countFromIntake(line.status) || !line.date;
     tDays = line.days;
     tStxt = fmtDate(line.date);
@@ -15653,7 +15755,8 @@ function updateHeaderDates(rt, rows){
     // applicant. Read the stage off the active track's data attributes.
     var stageCat = r.getAttribute("data-" + track + "-cat") || "";
     var stageSub = r.getAttribute("data-" + track + "-sub") || "";
-    if (track === "lu" && r._landLine) { stageCat = r._landLine.cat; stageSub = r._landLine.sub; }
+    var line = rowSelectedTask(r, rt);
+    if (line) { stageCat = line.cat; stageSub = line.sub; }
     var th = thresholdsFor(stageCat, stageSub, track);
     // Record them so the metrics panel can reuse the same decision.
     r.setAttribute("data-warn-at",  th.none ? "" : th.warn);
@@ -15900,13 +16003,13 @@ function listCopyTable(rows, columns){
 
 // One matching row as table cells, read from the record and the row's own
 // data attributes (present on rows not drawn yet too). The task is the one
-// the record's status is decided by, as on the row's own line.
+// on the row's own line: the filters' choice, else the one that decides the
+// record's status (36-record-facts.js).
 function listCopyRow(r, rt){
   var id = r.getAttribute("data-record-id") || "";
   var p = (STATE.byId && STATE.byId.get(id)) || {};
   var trk = trackFor(rt);
-  var task = p.record_id ? primaryReviewTask(tasksFor(p, trk), trk) : null;
-  if (trk === "lu" && r._landLine) task = r._landLine;
+  var task = p.record_id ? selectedTask(p, trk) : null;
   var clock = rowClock(r, rt);
   var status = task ? taskStatusText(trk, task.status, task.sub, task.recordStatus) : "";
   // Only controlled reason labels, never free-form comments or names.

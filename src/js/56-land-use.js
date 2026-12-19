@@ -280,7 +280,7 @@ function landUseReadiness(p){
 
 function landUseReadyHtml(p, detail){
   if (!p.has_lu) return "";
-  var result = landUseReadiness(p);
+  var result = landReadinessFor(p);
   if (!result.ready) {
     if (!result.parentId && !result.check) return "";
     var progress = result.completed + " of " + result.total + " reported subtasks explicitly complete.";
@@ -304,12 +304,11 @@ function landUseReadyHtml(p, detail){
 // Visible even when list filters exclude a ready record; the section count
 // also makes readiness discoverable while staff are in Building Code Review.
 function renderLandUseAdvanceAlert(){
-  var ready = 0, checks = 0;
-  (STATE.landReadiness || new Map()).forEach(function(r){ if (r.ready) ready++; if (r.check) checks++; });
+  var counts = landReadyCounts(STATE.landReadiness), ready = counts.ready, checks = counts.check;
   var checkOption = document.querySelector('#queuePreset option[value="lmcheck"]');
   if (checkOption) checkOption.textContent = "Check LM workflow (" + checks + ")";
   var meta = (STATE.reports || {}).landuse;
-  var current = !!meta && meta.via === "database" && meta.freshness === "live" && freshnessState(meta, new Date()) === "current";
+  var current = landSourceCurrent(meta, new Date());
   document.body.classList.toggle("land-live", current);
   var section = document.querySelector('#sectionSwitch input[value="lu"]');
   if (section) {
