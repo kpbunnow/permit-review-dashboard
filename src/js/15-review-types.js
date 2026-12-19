@@ -106,7 +106,9 @@ var REVIEW_TRACKS = {
         categorize: function(t){ return landUseCategory(t); },
         taskOpen: function(t){ return landUseTaskOpen(t); },
         ageThresholds: [{ cat: CAT_REV_DONE, warn: null, alert: null }],
-        ageDefault: { warn: null, alert: null } },
+        ageDefault: { warn: null, alert: null },
+        // SP1 (7.20): rows draw only the lead task; others when first shown.
+        drawTasks: "lead" },
   // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
   // categorized from the reported balance, invoicing, holds and other open
   // tasks. No time limits have been agreed, so ages are never flagged.

@@ -441,6 +441,7 @@ function visibleReviewTasks(track, all, matches, filtered, term){
 
 function syncTaskRows(rec, track, visible, total, term){
   var ids = visible.tasks.map(function(t){ return t.id; });
+  ensureTaskBlocks(rec, track, ids);
   rec.querySelectorAll(".track").forEach(function(block){
     var current = block.getAttribute("data-trk") === track;
     var id = block.getAttribute("data-task-id") || track;
@@ -455,6 +456,45 @@ function syncTaskRows(rec, track, visible, total, term){
     }
   });
   markLineTask(rec);
+}
+
+// SP1 (7.20): a lead-only row (drawTasks "lead") draws a further task's
+// block the first time it must show, in the record's task order, with the
+// same visibility as the row's other blocks of that track. ids null: every
+// task. A saved open comment draws its own task before the filter pass
+// (restoreRecordUi). Blocks once drawn stay, folded when not shown, so focus and open comments
+// survive later passes. Returns the number drawn.
+function ensureTaskBlocks(rec, track, ids){
+  var def = REVIEW_TRACKS[track] || {};
+  if (def.drawTasks !== "lead" || rec.classList.contains("rec-shell")) return 0;
+  var p = STATE.byId ? STATE.byId.get(rec.getAttribute("data-record-id")) : null;
+  if (!p) return 0;
+  var list = tasksFor(p, track);
+  if (list.length < 2) return 0;
+  var have = {};
+  rec.querySelectorAll('.track[data-trk="' + track + '"]').forEach(function(b){ have[b.getAttribute("data-task-id")] = b; });
+  var missing = list.filter(function(t){ return !have[t.id] && (!ids || ids.indexOf(t.id) >= 0); });
+  if (!missing.length) return 0;
+  var lead = (primaryReviewTask(list, track) || {}).id;
+  var sample = have[lead] || rec.querySelector('.track[data-trk="' + track + '"]');
+  var container = sample ? sample.parentNode : rec.querySelector(".tracks");
+  if (!container) return 0;
+  var template = document.createElement("template"), drawn = 0, prev = null;
+  list.forEach(function(t){
+    var block = have[t.id];
+    if (!block && missing.indexOf(t) >= 0) {
+      template.innerHTML = taskListBlock(p, track, t, list, lead);
+      block = template.content.firstElementChild;
+      if (!block) return;
+      block.classList.toggle("hidden", sample ? sample.classList.contains("hidden") : true);
+      if (prev) prev.after(block);
+      else if (sample) container.insertBefore(block, container.querySelector('.track[data-trk="' + track + '"]'));
+      else container.appendChild(block);
+      have[t.id] = block; drawn++;
+    }
+    if (block) prev = block;
+  });
+  return drawn;
 }
 
 // Queue views (REVIEW_TYPES queueOf, 6.21): listed in the Queue choice of

@@ -56,15 +56,15 @@ module.exports = async function (scenario, origin) {
       // 6.21: the row shows the main task only; all four stay in the row's
       // model (search, filters) and Full details.
       assert.equal(await cu.locator('.track:visible').count(), 1);
-      assert.equal(await cu.locator('.track').count(), 4);
+      // SP1 (7.20): only the lead task is drawn; the other three are drawn
+      // when a filter or search first shows them.
+      assert.equal(await cu.locator('.track').count(), 1);
       assert.equal(await cu.locator('.tasks-toggle').count(), 0);
       const cuText = await cu.textContent();
       assert.match(cuText, /101 EXAMPLE ST/);
-      assert.match(cuText, /LM Agency Verification \u203a Fire Department/);
       // 6.15: the person's name only on the line; the department is in its hover text.
       assert.match(cuText, /Lee Planner/); assert.doesNotMatch(cuText, /Lee Planner \u00b7 Planning/);
       assert.match(await cu.locator('.track.on-line .trk-who').getAttribute('title'), /Lee Planner \(Planning\)/);
-      assert.match(cuText, /Additional Info Required/);
       assert.equal(await cu.locator('.lead-tag').count(), 0);
       assert.equal(await cu.locator('.rec-date').innerText(), '11/04/2026');
       assert.equal(await cu.locator('.rec-date').getAttribute('title'), 'Since status 11/04/2026');
@@ -86,7 +86,16 @@ module.exports = async function (scenario, origin) {
       await p.locator('#histGroupList .revpill:not(.hidden)', {hasText: 'Fire Department'}).click();
       await count(p, 1);
       assert.match(await p.locator('#activeFilterChips').innerText(), /Department: Fire Department/);
+      // SP1: the filter draws the task it matched, in the record's own row.
+      assert.match(await cu.locator('.track:visible').allInnerTexts().then(t => t.join("|")), /Fire Department/);
+      const fire = cu.locator('.track[data-task-id="lu3"]');
+      assert.equal(await fire.isVisible(), true);
+      assert.match(await fire.innerText(), /LM Agency Verification \u203a Fire Department[\s\S]*Additional Info Required/);
+      assert.equal(await cu.locator('.track').count(), 2);       // only the match was drawn
       await p.locator('#clearFilters').click(); await count(p, 4);
+      // Cleared: the drawn task folds away and the lead is back on the line.
+      assert.equal(await fire.isVisible(), false);
+      assert.equal(await cu.locator('.track.on-line').getAttribute('data-task-id'), 'lu0');
       // Department and reviewer must hold for the same task.
       await p.locator('#histGroupList .revpill:not(.hidden)', {hasText: 'Planning'}).click();
       await p.locator('#reviewerList .revpill:not(.hidden)', {hasText: 'Finn Fire'}).click();
@@ -496,5 +505,57 @@ module.exports = async function (scenario, origin) {
       await openFilters(p);
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await p.locator('#showLandReady').click();await count(p,1);
+    });
+    await scenario("SP1 (7.20): rows draw only the lead task; search draws the child it finds, keyboard focus and copy follow it through a refresh", async p => {
+      const report='<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks" DashboardSource="database">'+
+        '<Details RecordId="LNDUSE-2026-88031" Task="LM Agency Verification" DateStatus="2026-10-01" IsActive="Y" IsComplete="N" AssignedTo="Parent Planner" TaskStatus="In Review"/>'+
+        '<Details RecordId="LNDUSE-2026-88031" Task="Traffic Review" ParentTask="LM Agency Verification" DateStatus="2026-11-02" AssignedTo="Sam Test" AssignedDept="Traffic" IsActive="Y" IsComplete="N" TaskStatus="In Review"/>'+
+        '<Details RecordId="LNDUSE-2026-88031" Task="Fire Review" ParentTask="LM Agency Verification" DateStatus="2026-11-18" AssignedTo="Lee Placeholder" AssignedDept="Fire" IsActive="Y" IsComplete="N" TaskStatus="In Review" Comments="Fire lane width, turning radius and the hydrant locations were checked against the submitted site plan sheets; one item remains open before approval: hydrant zebrawood spacing needs a revised sheet."/>'+
+        '<Details RecordId="LNDUSE-2026-88032" Task="Planning Review" DateStatus="2026-11-20" AssignedTo="Pat Example" AssignedDept="Planning" IsActive="Y" IsComplete="N" TaskStatus="In Review"/></Report>';
+      let hits=0;
+      await p.route('**/landuse.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:report});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,2);
+      const row=p.locator('.rec[data-record-id="LNDUSE-2026-88031"]');
+      // Three open tasks, one drawn: the lead, on the line, with its own date.
+      assert.equal(await row.locator('.track').count(),1);
+      assert.match(await row.locator('.track.on-line').innerText(),/Parent Planner/);
+      assert.equal(await row.locator('.rec-date').innerText(),'10/01/2026');
+      // Typed search finds the undrawn child by its comment and draws it.
+      await p.locator('#q').focus();await p.keyboard.type('zebrawood');await count(p,1);
+      const fire=row.locator('.track[data-label="LM Agency Verification \u203a Fire Review"]');
+      assert.equal(await fire.isVisible(),true);
+      assert.equal(await row.locator('.track').count(),2);
+      assert.equal(await row.locator('.rec-date').innerText(),'11/18/2026');
+      assert.match(await fire.locator('.task-comments').innerText(),/zebrawood/);
+      assert.equal(await fire.locator('.task-comments').evaluate(d=>d.open),true);
+      // Keyboard: focus the comment, then refresh; focus and the child stay.
+      await fire.locator('.task-comments summary').focus();
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      assert.match(await p.evaluate(()=>window.__clip),/LNDUSE-2026-88031.*Lee Placeholder.*11\/18\/2026/);
+      await fire.locator('.task-comments summary').focus();
+      await p.locator('#refreshBtn').evaluate(b=>b.click());await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits,2);await count(p,1);
+      assert.equal(await fire.isVisible(),true);
+      assert.equal(await row.locator('.track').count(),2);
+      assert.equal(await row.locator('.rec-date').innerText(),'11/18/2026');
+      assert.equal(await p.evaluate(()=>{const a=document.activeElement;return !!a&&!!a.closest('.track[data-label="LM Agency Verification \u203a Fire Review"]')&&a.matches('.task-comments summary');}),true);
+      // Print shows the same task as the screen.
+      await p.emulateMedia({media:'print'});
+      assert.equal(await fire.isVisible(),true);
+      await p.emulateMedia({media:'screen'});
+      // Cleared: the child folds away, the lead and its clock are back.
+      await p.locator('#q').fill('');await count(p,2);
+      assert.equal(await fire.isVisible(),false);
+      assert.match(await row.locator('.track.on-line').innerText(),/Parent Planner/);
+      assert.equal(await row.locator('.rec-date').innerText(),'10/01/2026');
+      // Counts read the record's tasks, not what is drawn: the Traffic task
+      // was never drawn and still filters.
+      await openFilters(p);
+      await p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="Traffic"]').locator('..').click();
+      await count(p,1);
+      assert.equal(await row.locator('.track[data-label="LM Agency Verification \u203a Traffic Review"]').isVisible(),true);
+      assert.equal(await row.locator('.rec-date').innerText(),'11/02/2026');
     });
 };

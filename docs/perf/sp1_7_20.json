@@ -1,0 +1,329 @@
+{
+ "what": "SP1: Site Plan siteplan workload, 7.19 (before) and 7.20 candidate (after), one run each, alternated five times",
+ "date": "2026-12-19",
+ "builds": {
+  "before": [
+   {
+    "ms": {
+     "cold_load": 292,
+     "siteplan_open": 2794,
+     "siteplan_search": 621,
+     "siteplan_search_clear": 417,
+     "siteplan_filter": 281,
+     "siteplan_refresh_one": 3090
+    },
+    "facts": {
+     "heap_after_load_mb": 3,
+     "heap_end_mb": 85,
+     "dom_nodes": 342784,
+     "parse_ms": {
+      "main": 4,
+      "historic": 1,
+      "tasks": 1,
+      "landuse": 1242
+     },
+     "render_ms": 801,
+     "render_phases": {
+      "names": 110,
+      "facts": 64,
+      "controls": 41,
+      "rows": 344,
+      "filter": 242,
+      "restore": 0
+     }
+    }
+   },
+   {
+    "ms": {
+     "cold_load": 265,
+     "siteplan_open": 3179,
+     "siteplan_search": 671,
+     "siteplan_search_clear": 497,
+     "siteplan_filter": 283,
+     "siteplan_refresh_one": 3132
+    },
+    "facts": {
+     "heap_after_load_mb": 3,
+     "heap_end_mb": 85,
+     "dom_nodes": 342784,
+     "parse_ms": {
+      "main": 2,
+      "historic": 2,
+      "tasks": 1,
+      "landuse": 1208
+     },
+     "render_ms": 854,
+     "render_phases": {
+      "names": 118,
+      "facts": 46,
+      "controls": 34,
+      "rows": 379,
+      "filter": 277,
+      "restore": 0
+     }
+    }
+   },
+   {
+    "ms": {
+     "cold_load": 278,
+     "siteplan_open": 2815,
+     "siteplan_search": 655,
+     "siteplan_search_clear": 565,
+     "siteplan_filter": 333,
+     "siteplan_refresh_one": 3140
+    },
+    "facts": {
+     "heap_after_load_mb": 3,
+     "heap_end_mb": 86,
+     "dom_nodes": 342784,
+     "parse_ms": {
+      "main": 3,
+      "historic": 1,
+      "tasks": 1,
+      "landuse": 1248
+     },
+     "render_ms": 852,
+     "render_phases": {
+      "names": 97,
+      "facts": 46,
+      "controls": 34,
+      "rows": 351,
+      "filter": 325,
+      "restore": 0
+     }
+    }
+   },
+   {
+    "ms": {
+     "cold_load": 272,
+     "siteplan_open": 2695,
+     "siteplan_search": 604,
+     "siteplan_search_clear": 435,
+     "siteplan_filter": 265,
+     "siteplan_refresh_one": 3030
+    },
+    "facts": {
+     "heap_after_load_mb": 3,
+     "heap_end_mb": 85,
+     "dom_nodes": 342784,
+     "parse_ms": {
+      "main": 3,
+      "historic": 1,
+      "tasks": 1,
+      "landuse": 1297
+     },
+     "render_ms": 735,
+     "render_phases": {
+      "names": 103,
+      "facts": 44,
+      "controls": 35,
+      "rows": 300,
+      "filter": 254,
+      "restore": 0
+     }
+    }
+   },
+   {
+    "ms": {
+     "cold_load": 278,
+     "siteplan_open": 2830,
+     "siteplan_search": 625,
+     "siteplan_search_clear": 491,
+     "siteplan_filter": 354,
+     "siteplan_refresh_one": 3086
+    },
+    "facts": {
+     "heap_after_load_mb": 3,
+     "heap_end_mb": 86,
+     "dom_nodes": 342784,
+     "parse_ms": {
+      "main": 5,
+      "historic": 1,
+      "tasks": 1,
+      "landuse": 1110
+     },
+     "render_ms": 801,
+     "render_phases": {
+      "names": 97,
+      "facts": 48,
+      "controls": 31,
+      "rows": 373,
+      "filter": 252,
+      "restore": 0
+     }
+    }
+   }
+  ],
+  "after": [
+   {
+    "ms": {
+     "cold_load": 283,
+     "siteplan_open": 2576,
+     "siteplan_search": 381,
+     "siteplan_search_clear": 262,
+     "siteplan_filter": 148,
+     "siteplan_refresh_one": 2565
+    },
+    "facts": {
+     "heap_after_load_mb": 3,
+     "heap_end_mb": 85,
+     "dom_nodes": 67784,
+     "parse_ms": {
+      "main": 5,
+      "historic": 2,
+      "tasks": 1,
+      "landuse": 1305
+     },
+     "render_ms": 442,
+     "render_phases": {
+      "names": 113,
+      "facts": 50,
+      "controls": 47,
+      "rows": 130,
+      "filter": 102,
+      "restore": 0
+     }
+    }
+   },
+   {
+    "ms": {
+     "cold_load": 297,
+     "siteplan_open": 2460,
+     "siteplan_search": 369,
+     "siteplan_search_clear": 274,
+     "siteplan_filter": 181,
+     "siteplan_refresh_one": 2232
+    },
+    "facts": {
+     "heap_after_load_mb": 3,
+     "heap_end_mb": 85,
+     "dom_nodes": 67784,
+     "parse_ms": {
+      "main": 3,
+      "historic": 1,
+      "tasks": 1,
+      "landuse": 1048
+     },
+     "render_ms": 412,
+     "render_phases": {
+      "names": 101,
+      "facts": 56,
+      "controls": 42,
+      "rows": 123,
+      "filter": 91,
+      "restore": 0
+     }
+    }
+   },
+   {
+    "ms": {
+     "cold_load": 258,
+     "siteplan_open": 2346,
+     "siteplan_search": 427,
+     "siteplan_search_clear": 307,
+     "siteplan_filter": 210,
+     "siteplan_refresh_one": 2500
+    },
+    "facts": {
+     "heap_after_load_mb": 3,
+     "heap_end_mb": 85,
+     "dom_nodes": 67784,
+     "parse_ms": {
+      "main": 3,
+      "historic": 1,
+      "tasks": 1,
+      "landuse": 1247
+     },
+     "render_ms": 439,
+     "render_phases": {
+      "names": 111,
+      "facts": 53,
+      "controls": 41,
+      "rows": 121,
+      "filter": 113,
+      "restore": 0
+     }
+    }
+   },
+   {
+    "ms": {
+     "cold_load": 241,
+     "siteplan_open": 2465,
+     "siteplan_search": 427,
+     "siteplan_search_clear": 283,
+     "siteplan_filter": 182,
+     "siteplan_refresh_one": 2355
+    },
+    "facts": {
+     "heap_after_load_mb": 3,
+     "heap_end_mb": 85,
+     "dom_nodes": 67784,
+     "parse_ms": {
+      "main": 2,
+      "historic": 1,
+      "tasks": 1,
+      "landuse": 1258
+     },
+     "render_ms": 357,
+     "render_phases": {
+      "names": 96,
+      "facts": 47,
+      "controls": 36,
+      "rows": 102,
+      "filter": 76,
+      "restore": 0
+     }
+    }
+   },
+   {
+    "ms": {
+     "cold_load": 279,
+     "siteplan_open": 2479,
+     "siteplan_search": 411,
+     "siteplan_search_clear": 312,
+     "siteplan_filter": 187,
+     "siteplan_refresh_one": 2535
+    },
+    "facts": {
+     "heap_after_load_mb": 3,
+     "heap_end_mb": 85,
+     "dom_nodes": 67784,
+     "parse_ms": {
+      "main": 4,
+      "historic": 1,
+      "tasks": 1,
+      "landuse": 1284
+     },
+     "render_ms": 434,
+     "render_phases": {
+      "names": 116,
+      "facts": 53,
+      "controls": 41,
+      "rows": 123,
+      "filter": 102,
+      "restore": 0
+     }
+    }
+   }
+  ]
+ },
+ "machine": {
+  "cpus": 4,
+  "model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "memoryGb": 17,
+  "platform": "linux 6.18.44-fc-v3140",
+  "node": "v22.23.5",
+  "browser": "Chromium 158.0.8127.88 headless",
+  "viewport": "1600x900"
+ },
+ "sizes": {
+  "main": 20,
+  "tasks": 40,
+  "issued": 0,
+  "issuedContacts": 0,
+  "issuedInspectionSummaries": 0,
+  "completedInspections": 0,
+  "sitePlanRecords": 2000,
+  "sitePlanSubtasks": 25000
+ }
+}

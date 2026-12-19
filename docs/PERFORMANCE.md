@@ -666,3 +666,28 @@ The Site Plan test used 2,000 synthetic records with 25,000 subtasks in headless
 | Page nodes at end | 342,784 | 342,784 |
 
 Profile the first open and search next. Measure how much time goes to building hidden task rows. Test creating those rows only when expanded, with the full task data still available for filters, totals, copy and print.
+
+## Site Plan on-demand rendering (7.20, SP1)
+
+Follows the [7.18 check](#post-refactor-check-for-718), which pointed at the hidden task blocks built for every Site Plan record. A Site Plan row now draws only its lead task (the task on its line). Any other task's block is drawn the first time a filter or search shows it (`ensureTaskBlocks`, `80-filtering.js`), or when an open comment is restored after a refresh. Once drawn it stays, folded when not shown. The track setting is `drawTasks: "lead"` (`15-review-types.js`). Every task stays in the record, so search, filters, counts, Copy list, print and Full details read the same data as before.
+
+**How it was run:** the `siteplan` workload of `tools/perf_baseline.cjs` (2,000 records, 25,000 subtasks, 25.7 MB). The 7.19 build and the candidate were alternated one run at a time, five pairs, each run in a fresh browser. Machine as in [R1](#machine-and-data). All runs passed their row-count checks. Raw runs are in [perf/sp1_7_20.json](perf/sp1_7_20.json).
+
+| Step (ms unless noted) | 7.19, median (p95) | 7.20, median (p95) | Change |
+|---|---:|---:|---:|
+| Open Site Plan Review | 2,815 (3,179) | 2,465 (2,576) | −12% |
+| Search | 625 (671) | 411 (427) | −34% |
+| Clear search | 491 (565) | 283 (312) | −42% |
+| Category filter | 283 (354) | 182 (210) | −36% |
+| Refresh Site Plan only | 3,090 (3,140) | 2,500 (2,565) | −19% |
+| Last full render | 801 (854) | 434 (442) | −46% |
+| Page elements at end | 342,784 | 67,784 | −80% |
+| Heap at end (MB) | 85 | 85 | 0% |
+
+**What it shows:**
+- Fewer elements, and a faster median for first open and search, as the roadmap requires. No step got slower, so there was no filter or refresh slowdown to investigate.
+- The heap is unchanged because the task data was always in memory; only the page elements went away.
+
+**Same results for staff:** the browser scenario "SP1 (7.20): rows draw only the lead task…" (`tools/smoke/landuse.cjs`) was run against both builds, with only the drawn-block counts left out for 7.19. It checks a child found by a typed search, its date and open comment, keyboard focus through a refresh, Copy list, print, clearing back to the lead and a never-drawn task still filtering. Both builds gave the same results. The existing scenarios cover hiding a selected child and clearing its filter while hidden.
+
+**Not measured here:** staff PCs. Record the open and search times from Support details on a city workstation before calling SP1 accepted.

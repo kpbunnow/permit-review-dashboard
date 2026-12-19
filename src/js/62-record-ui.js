@@ -137,6 +137,10 @@ function restoreRecordUi(saved, focus){
       if (!row) return;
       hydrateRecordRow(row);
       state.comments.forEach(function(key){
+        // SP1: an open comment on a task the lead-only row has not drawn yet.
+        if (!row.querySelector('.track[data-trk="' + cssEscape(key[0]) + '"][data-label="' + cssEscape(key[1]) + '"]'))
+          ensureTaskBlocks(row, key[0], tasksFor(STATE.byId.get(id) || {}, key[0])
+            .filter(function(t){ return t.label === key[1]; }).map(function(t){ return t.id; }));
         var d = row.querySelector(
           '.track[data-trk="' +
             cssEscape(key[0]) +
