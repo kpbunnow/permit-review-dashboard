@@ -1,0 +1,914 @@
+{
+ "version": "7.08",
+ "date": "2026-12-19",
+ "runs": 5,
+ "machine": {
+  "cpus": 4,
+  "model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "memoryGb": 17,
+  "platform": "linux 6.18.44-fc-v3140",
+  "node": "v22.23.5",
+  "browser": "Chromium 158.0.8127.88 headless",
+  "viewport": "1600x900"
+ },
+ "workloads": {
+  "main": {
+   "sizes": {
+    "main": 2000,
+    "tasks": 4000,
+    "issued": 0,
+    "issuedContacts": 0,
+    "issuedInspectionSummaries": 0,
+    "completedInspections": 0,
+    "sitePlanRecords": 0,
+    "sitePlanSubtasks": 0
+   },
+   "payloadMb": {
+    "/ssrs.xml": 1,
+    "/db/tasks.xml": 1,
+    "/historic.xml": 0,
+    "/landuse.xml": 0,
+    "/db/issued.xml": 0
+   },
+   "summary": {
+    "cold_load": {
+     "median": 1509,
+     "p95": 1533
+    },
+    "view_switch": {
+     "median": 258,
+     "p95": 274
+    },
+    "search": {
+     "median": 270,
+     "p95": 319
+    },
+    "search_clear": {
+     "median": 267,
+     "p95": 301
+    },
+    "filter": {
+     "median": 169,
+     "p95": 184
+    },
+    "refresh_one": {
+     "median": 743,
+     "p95": 893
+    },
+    "refresh_all": {
+     "median": 730,
+     "p95": 811
+    },
+    "heap_after_load_mb": {
+     "median": 12,
+     "p95": 12
+    },
+    "heap_end_mb": {
+     "median": 14,
+     "p95": 14
+    },
+    "render_ms": {
+     "median": 342,
+     "p95": 375
+    },
+    "dom_nodes": {
+     "median": 76223,
+     "p95": 76223
+    }
+   },
+   "parseMsMedian": {
+    "main": 50,
+    "historic": 1,
+    "tasks": 39
+   },
+   "runs": [
+    {
+     "ms": {
+      "cold_load": 1509,
+      "view_switch": 243,
+      "search": 267,
+      "search_clear": 269,
+      "filter": 164,
+      "refresh_one": 738,
+      "refresh_all": 738
+     },
+     "facts": {
+      "heap_after_load_mb": 12,
+      "building_code_rows": 2000,
+      "heap_end_mb": 14,
+      "dom_nodes": 76223,
+      "parse_ms": {
+       "main": 47,
+       "historic": 1,
+       "tasks": 39
+      },
+      "render_ms": 342
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 1391,
+      "view_switch": 223,
+      "search": 264,
+      "search_clear": 267,
+      "filter": 184,
+      "refresh_one": 743,
+      "refresh_all": 730
+     },
+     "facts": {
+      "heap_after_load_mb": 12,
+      "building_code_rows": 2000,
+      "heap_end_mb": 14,
+      "dom_nodes": 76223,
+      "parse_ms": {
+       "main": 50,
+       "historic": 1,
+       "tasks": 40
+      },
+      "render_ms": 344
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 1393,
+      "view_switch": 274,
+      "search": 270,
+      "search_clear": 263,
+      "filter": 169,
+      "refresh_one": 639,
+      "refresh_all": 724
+     },
+     "facts": {
+      "heap_after_load_mb": 12,
+      "building_code_rows": 2000,
+      "heap_end_mb": 14,
+      "dom_nodes": 76223,
+      "parse_ms": {
+       "main": 58,
+       "historic": 1,
+       "tasks": 37
+      },
+      "render_ms": 337
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 1519,
+      "view_switch": 264,
+      "search": 283,
+      "search_clear": 267,
+      "filter": 167,
+      "refresh_one": 757,
+      "refresh_all": 811
+     },
+     "facts": {
+      "heap_after_load_mb": 12,
+      "building_code_rows": 2000,
+      "heap_end_mb": 14,
+      "dom_nodes": 76223,
+      "parse_ms": {
+       "main": 53,
+       "historic": 1,
+       "tasks": 40
+      },
+      "render_ms": 375
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 1533,
+      "view_switch": 258,
+      "search": 319,
+      "search_clear": 301,
+      "filter": 180,
+      "refresh_one": 893,
+      "refresh_all": 688
+     },
+     "facts": {
+      "heap_after_load_mb": 12,
+      "building_code_rows": 2000,
+      "heap_end_mb": 14,
+      "dom_nodes": 76223,
+      "parse_ms": {
+       "main": 40,
+       "historic": 1,
+       "tasks": 33
+      },
+      "render_ms": 303
+     }
+    }
+   ]
+  },
+  "issued": {
+   "sizes": {
+    "main": 20,
+    "tasks": 40,
+    "issued": 50000,
+    "issuedContacts": 150000,
+    "issuedInspectionSummaries": 50000,
+    "completedInspections": 100000,
+    "sitePlanRecords": 0,
+    "sitePlanSubtasks": 0
+   },
+   "payloadMb": {
+    "/ssrs.xml": 0,
+    "/db/tasks.xml": 0,
+    "/historic.xml": 0,
+    "/landuse.xml": 0,
+    "/db/issued.xml": 14.3,
+    "/db/issued_contacts.xml": 29,
+    "/db/issued_inspections.xml": 9.1
+   },
+   "summary": {
+    "cold_load": {
+     "median": 321,
+     "p95": 375
+    },
+    "issued_open": {
+     "median": 7847,
+     "p95": 9144
+    },
+    "issued_filter": {
+     "median": 998,
+     "p95": 1132
+    },
+    "issued_view_switch": {
+     "median": 814,
+     "p95": 1123
+    },
+    "issued_search": {
+     "median": 866,
+     "p95": 1061
+    },
+    "issued_search_clear": {
+     "median": 754,
+     "p95": 761
+    },
+    "issued_refresh_one": {
+     "median": 5241,
+     "p95": 5605
+    },
+    "issued_refresh_all": {
+     "median": 9489,
+     "p95": 10840
+    },
+    "heap_after_load_mb": {
+     "median": 3,
+     "p95": 3
+    },
+    "heap_end_mb": {
+     "median": 146,
+     "p95": 147
+    },
+    "render_ms": {
+     "median": 2637,
+     "p95": 2815
+    },
+    "dom_nodes": {
+     "median": 80778,
+     "p95": 80778
+    }
+   },
+   "parseMsMedian": {
+    "main": 1,
+    "historic": 1,
+    "tasks": 1,
+    "issuedInspections": 378,
+    "issued": 596,
+    "issuedContacts": 1308
+   },
+   "runs": [
+    {
+     "ms": {
+      "cold_load": 298,
+      "issued_open": 7069,
+      "issued_filter": 998,
+      "issued_view_switch": 717,
+      "issued_search": 799,
+      "issued_search_clear": 711,
+      "issued_refresh_one": 4805,
+      "issued_refresh_all": 9224
+     },
+     "facts": {
+      "heap_after_load_mb": 3,
+      "heap_end_mb": 146,
+      "dom_nodes": 80778,
+      "parse_ms": {
+       "main": 1,
+       "historic": 1,
+       "tasks": 1,
+       "issuedInspections": 342,
+       "issued": 522,
+       "issuedContacts": 1241
+      },
+      "render_ms": 2815
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 375,
+      "issued_open": 7983,
+      "issued_filter": 1099,
+      "issued_view_switch": 1123,
+      "issued_search": 899,
+      "issued_search_clear": 761,
+      "issued_refresh_one": 5243,
+      "issued_refresh_all": 9489
+     },
+     "facts": {
+      "heap_after_load_mb": 3,
+      "heap_end_mb": 146,
+      "dom_nodes": 80778,
+      "parse_ms": {
+       "main": 1,
+       "historic": 1,
+       "tasks": 1,
+       "issuedContacts": 1123,
+       "issued": 611,
+       "issuedInspections": 378
+      },
+      "render_ms": 2687
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 324,
+      "issued_open": 9144,
+      "issued_filter": 1132,
+      "issued_view_switch": 859,
+      "issued_search": 866,
+      "issued_search_clear": 754,
+      "issued_refresh_one": 5605,
+      "issued_refresh_all": 10840
+     },
+     "facts": {
+      "heap_after_load_mb": 3,
+      "heap_end_mb": 146,
+      "dom_nodes": 80778,
+      "parse_ms": {
+       "main": 1,
+       "historic": 1,
+       "tasks": 1,
+       "issuedContacts": 1717,
+       "issued": 574,
+       "issuedInspections": 475
+      },
+      "render_ms": 2491
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 263,
+      "issued_open": 7847,
+      "issued_filter": 964,
+      "issued_view_switch": 814,
+      "issued_search": 1061,
+      "issued_search_clear": 761,
+      "issued_refresh_one": 5062,
+      "issued_refresh_all": 10719
+     },
+     "facts": {
+      "heap_after_load_mb": 3,
+      "heap_end_mb": 147,
+      "dom_nodes": 80778,
+      "parse_ms": {
+       "main": 2,
+       "historic": 1,
+       "tasks": 1,
+       "issuedContacts": 1326,
+       "issued": 749,
+       "issuedInspections": 367
+      },
+      "render_ms": 2637
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 321,
+      "issued_open": 7268,
+      "issued_filter": 921,
+      "issued_view_switch": 745,
+      "issued_search": 765,
+      "issued_search_clear": 693,
+      "issued_refresh_one": 5241,
+      "issued_refresh_all": 8738
+     },
+     "facts": {
+      "heap_after_load_mb": 3,
+      "heap_end_mb": 147,
+      "dom_nodes": 80778,
+      "parse_ms": {
+       "main": 1,
+       "historic": 1,
+       "tasks": 1,
+       "issuedContacts": 1308,
+       "issued": 596,
+       "issuedInspections": 400
+      },
+      "render_ms": 2350
+     }
+    }
+   ]
+  },
+  "siteplan": {
+   "sizes": {
+    "main": 20,
+    "tasks": 40,
+    "issued": 0,
+    "issuedContacts": 0,
+    "issuedInspectionSummaries": 0,
+    "completedInspections": 0,
+    "sitePlanRecords": 2000,
+    "sitePlanSubtasks": 25000
+   },
+   "payloadMb": {
+    "/ssrs.xml": 0,
+    "/db/tasks.xml": 0,
+    "/historic.xml": 0,
+    "/landuse.xml": 25.7,
+    "/db/issued.xml": 0
+   },
+   "summary": {
+    "cold_load": {
+     "median": 268,
+     "p95": 287
+    },
+    "siteplan_open": {
+     "median": 3242,
+     "p95": 4112
+    },
+    "siteplan_search": {
+     "median": 663,
+     "p95": 850
+    },
+    "siteplan_search_clear": {
+     "median": 539,
+     "p95": 603
+    },
+    "siteplan_filter": {
+     "median": 332,
+     "p95": 362
+    },
+    "siteplan_refresh_one": {
+     "median": 3718,
+     "p95": 3916
+    },
+    "heap_after_load_mb": {
+     "median": 3,
+     "p95": 3
+    },
+    "heap_end_mb": {
+     "median": 84,
+     "p95": 84
+    },
+    "render_ms": {
+     "median": 1214,
+     "p95": 1300
+    },
+    "dom_nodes": {
+     "median": 342784,
+     "p95": 342784
+    }
+   },
+   "parseMsMedian": {
+    "main": 3,
+    "historic": 1,
+    "tasks": 1,
+    "landuse": 1347
+   },
+   "runs": [
+    {
+     "ms": {
+      "cold_load": 268,
+      "siteplan_open": 3030,
+      "siteplan_search": 727,
+      "siteplan_search_clear": 512,
+      "siteplan_filter": 350,
+      "siteplan_refresh_one": 3564
+     },
+     "facts": {
+      "heap_after_load_mb": 3,
+      "heap_end_mb": 84,
+      "dom_nodes": 342784,
+      "parse_ms": {
+       "main": 3,
+       "historic": 1,
+       "tasks": 1,
+       "landuse": 1244
+      },
+      "render_ms": 1214
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 233,
+      "siteplan_open": 3242,
+      "siteplan_search": 607,
+      "siteplan_search_clear": 530,
+      "siteplan_filter": 332,
+      "siteplan_refresh_one": 3876
+     },
+     "facts": {
+      "heap_after_load_mb": 3,
+      "heap_end_mb": 84,
+      "dom_nodes": 342784,
+      "parse_ms": {
+       "main": 3,
+       "historic": 1,
+       "tasks": 1,
+       "landuse": 1402
+      },
+      "render_ms": 1219
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 287,
+      "siteplan_open": 4112,
+      "siteplan_search": 850,
+      "siteplan_search_clear": 603,
+      "siteplan_filter": 362,
+      "siteplan_refresh_one": 3916
+     },
+     "facts": {
+      "heap_after_load_mb": 3,
+      "heap_end_mb": 84,
+      "dom_nodes": 342784,
+      "parse_ms": {
+       "main": 3,
+       "historic": 1,
+       "tasks": 1,
+       "landuse": 1367
+      },
+      "render_ms": 1300
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 276,
+      "siteplan_open": 3582,
+      "siteplan_search": 651,
+      "siteplan_search_clear": 551,
+      "siteplan_filter": 297,
+      "siteplan_refresh_one": 3267
+     },
+     "facts": {
+      "heap_after_load_mb": 3,
+      "heap_end_mb": 84,
+      "dom_nodes": 342784,
+      "parse_ms": {
+       "main": 3,
+       "historic": 1,
+       "tasks": 1,
+       "landuse": 1285
+      },
+      "render_ms": 1016
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 252,
+      "siteplan_open": 3117,
+      "siteplan_search": 663,
+      "siteplan_search_clear": 539,
+      "siteplan_filter": 317,
+      "siteplan_refresh_one": 3718
+     },
+     "facts": {
+      "heap_after_load_mb": 3,
+      "heap_end_mb": 84,
+      "dom_nodes": 342784,
+      "parse_ms": {
+       "main": 4,
+       "historic": 1,
+       "tasks": 1,
+       "landuse": 1347
+      },
+      "render_ms": 1192
+     }
+    }
+   ]
+  },
+  "combined": {
+   "sizes": {
+    "main": 2000,
+    "tasks": 4000,
+    "issued": 50000,
+    "issuedContacts": 150000,
+    "issuedInspectionSummaries": 50000,
+    "completedInspections": 100000,
+    "sitePlanRecords": 2000,
+    "sitePlanSubtasks": 25000
+   },
+   "payloadMb": {
+    "/ssrs.xml": 1,
+    "/db/tasks.xml": 1,
+    "/historic.xml": 0,
+    "/landuse.xml": 25.7,
+    "/db/issued.xml": 14.3,
+    "/db/issued_contacts.xml": 29,
+    "/db/issued_inspections.xml": 9.1
+   },
+   "summary": {
+    "cold_load": {
+     "median": 1639,
+     "p95": 1704
+    },
+    "view_switch": {
+     "median": 269,
+     "p95": 313
+    },
+    "search": {
+     "median": 283,
+     "p95": 303
+    },
+    "search_clear": {
+     "median": 284,
+     "p95": 320
+    },
+    "filter": {
+     "median": 176,
+     "p95": 184
+    },
+    "refresh_one": {
+     "median": 841,
+     "p95": 953
+    },
+    "refresh_all": {
+     "median": 806,
+     "p95": 823
+    },
+    "issued_open": {
+     "median": 7029,
+     "p95": 7312
+    },
+    "issued_filter": {
+     "median": 1030,
+     "p95": 1194
+    },
+    "issued_view_switch": {
+     "median": 750,
+     "p95": 767
+    },
+    "issued_search": {
+     "median": 799,
+     "p95": 1023
+    },
+    "issued_search_clear": {
+     "median": 708,
+     "p95": 919
+    },
+    "issued_refresh_one": {
+     "median": 4848,
+     "p95": 5596
+    },
+    "issued_refresh_all": {
+     "median": 8914,
+     "p95": 10411
+    },
+    "siteplan_open": {
+     "median": 7041,
+     "p95": 7689
+    },
+    "siteplan_search": {
+     "median": 786,
+     "p95": 905
+    },
+    "siteplan_search_clear": {
+     "median": 580,
+     "p95": 640
+    },
+    "siteplan_filter": {
+     "median": 447,
+     "p95": 527
+    },
+    "siteplan_refresh_one": {
+     "median": 6009,
+     "p95": 6521
+    },
+    "heap_after_load_mb": {
+     "median": 12,
+     "p95": 12
+    },
+    "heap_end_mb": {
+     "median": 335,
+     "p95": 335
+    },
+    "render_ms": {
+     "median": 2245,
+     "p95": 2301
+    },
+    "dom_nodes": {
+     "median": 417428,
+     "p95": 417428
+    }
+   },
+   "parseMsMedian": {
+    "main": 72,
+    "historic": 1,
+    "tasks": 43,
+    "issuedContacts": 1221,
+    "issued": 608,
+    "issuedInspections": 392,
+    "landuse": 1197
+   },
+   "runs": [
+    {
+     "ms": {
+      "cold_load": 1704,
+      "view_switch": 313,
+      "search": 303,
+      "search_clear": 314,
+      "filter": 171,
+      "refresh_one": 894,
+      "refresh_all": 823,
+      "issued_open": 7141,
+      "issued_filter": 1036,
+      "issued_view_switch": 750,
+      "issued_search": 799,
+      "issued_search_clear": 708,
+      "issued_refresh_one": 4656,
+      "issued_refresh_all": 8585,
+      "siteplan_open": 7076,
+      "siteplan_search": 756,
+      "siteplan_search_clear": 541,
+      "siteplan_filter": 447,
+      "siteplan_refresh_one": 5922
+     },
+     "facts": {
+      "heap_after_load_mb": 12,
+      "building_code_rows": 2000,
+      "heap_end_mb": 335,
+      "dom_nodes": 417428,
+      "parse_ms": {
+       "main": 68,
+       "historic": 1,
+       "tasks": 43,
+       "issuedContacts": 1030,
+       "issued": 631,
+       "issuedInspections": 392,
+       "landuse": 1197
+      },
+      "render_ms": 2212
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 1601,
+      "view_switch": 269,
+      "search": 280,
+      "search_clear": 320,
+      "filter": 184,
+      "refresh_one": 953,
+      "refresh_all": 764,
+      "issued_open": 7029,
+      "issued_filter": 1194,
+      "issued_view_switch": 767,
+      "issued_search": 748,
+      "issued_search_clear": 919,
+      "issued_refresh_one": 5596,
+      "issued_refresh_all": 10411,
+      "siteplan_open": 7041,
+      "siteplan_search": 765,
+      "siteplan_search_clear": 524,
+      "siteplan_filter": 468,
+      "siteplan_refresh_one": 5679
+     },
+     "facts": {
+      "heap_after_load_mb": 12,
+      "building_code_rows": 2000,
+      "heap_end_mb": 335,
+      "dom_nodes": 417428,
+      "parse_ms": {
+       "main": 95,
+       "historic": 1,
+       "tasks": 60,
+       "issued": 495,
+       "issuedContacts": 1657,
+       "issuedInspections": 591,
+       "landuse": 1054
+      },
+      "render_ms": 2301
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 1540,
+      "view_switch": 237,
+      "search": 283,
+      "search_clear": 275,
+      "filter": 176,
+      "refresh_one": 704,
+      "refresh_all": 806,
+      "issued_open": 6477,
+      "issued_filter": 969,
+      "issued_view_switch": 750,
+      "issued_search": 758,
+      "issued_search_clear": 780,
+      "issued_refresh_one": 4848,
+      "issued_refresh_all": 8100,
+      "siteplan_open": 6467,
+      "siteplan_search": 812,
+      "siteplan_search_clear": 639,
+      "siteplan_filter": 527,
+      "siteplan_refresh_one": 6521
+     },
+     "facts": {
+      "heap_after_load_mb": 12,
+      "building_code_rows": 2000,
+      "heap_end_mb": 335,
+      "dom_nodes": 417428,
+      "parse_ms": {
+       "main": 68,
+       "historic": 1,
+       "tasks": 30,
+       "issuedContacts": 1043,
+       "issued": 494,
+       "issuedInspections": 310,
+       "landuse": 1671
+      },
+      "render_ms": 2245
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 1639,
+      "view_switch": 269,
+      "search": 269,
+      "search_clear": 280,
+      "filter": 184,
+      "refresh_one": 841,
+      "refresh_all": 742,
+      "issued_open": 7312,
+      "issued_filter": 1004,
+      "issued_view_switch": 730,
+      "issued_search": 806,
+      "issued_search_clear": 685,
+      "issued_refresh_one": 4760,
+      "issued_refresh_all": 8914,
+      "siteplan_open": 5890,
+      "siteplan_search": 905,
+      "siteplan_search_clear": 580,
+      "siteplan_filter": 430,
+      "siteplan_refresh_one": 6009
+     },
+     "facts": {
+      "heap_after_load_mb": 12,
+      "building_code_rows": 2000,
+      "heap_end_mb": 335,
+      "dom_nodes": 417428,
+      "parse_ms": {
+       "main": 72,
+       "historic": 1,
+       "tasks": 33,
+       "issuedInspections": 371,
+       "issuedContacts": 1221,
+       "issued": 608,
+       "landuse": 1168
+      },
+      "render_ms": 2293
+     }
+    },
+    {
+     "ms": {
+      "cold_load": 1655,
+      "view_switch": 310,
+      "search": 300,
+      "search_clear": 284,
+      "filter": 163,
+      "refresh_one": 693,
+      "refresh_all": 819,
+      "issued_open": 6998,
+      "issued_filter": 1030,
+      "issued_view_switch": 736,
+      "issued_search": 1023,
+      "issued_search_clear": 653,
+      "issued_refresh_one": 5445,
+      "issued_refresh_all": 9935,
+      "siteplan_open": 7689,
+      "siteplan_search": 786,
+      "siteplan_search_clear": 640,
+      "siteplan_filter": 439,
+      "siteplan_refresh_one": 6011
+     },
+     "facts": {
+      "heap_after_load_mb": 12,
+      "building_code_rows": 2000,
+      "heap_end_mb": 335,
+      "dom_nodes": 417428,
+      "parse_ms": {
+       "main": 102,
+       "historic": 1,
+       "tasks": 48,
+       "issuedInspections": 592,
+       "issued": 718,
+       "issuedContacts": 1409,
+       "landuse": 1389
+      },
+      "render_ms": 2016
+     }
+    }
+   ]
+  }
+ }
+}

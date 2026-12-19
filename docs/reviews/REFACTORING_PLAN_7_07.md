@@ -28,8 +28,11 @@ as they are.
 
 ## R1: fix registration and set a baseline
 
-**Status:** the registration fix is done in 7.08. The performance baseline
-is still open.
+**Status:** done. The registration fix shipped in 7.08. The performance
+baseline was recorded on 2026-12-19 with `tools/perf_baseline.cjs`. The
+results are in
+[PERFORMANCE.md](../PERFORMANCE.md#refactoring-baseline-708-plan-r1), and
+every run is in [perf/baseline_7_08.json](../perf/baseline_7_08.json).
 
 **The bug.** Registering a synthetic view whose timeout setting did not
 exist raised a `KeyError` while its cache was built. The view, its report
@@ -44,8 +47,9 @@ setting.
 
 **Tests** are in `tests/test_source_contracts.py`.
 
-**Still to do:** measure the current build on the R7 synthetic workloads.
-Record the fixture sizes, browser, machine and timings.
+**Baseline:** the four R7 workloads were measured with 5 cold runs each.
+The record holds the median, the p95, the heap and the page size for each
+step.
 
 ## R2: share record, task and aging rules
 
