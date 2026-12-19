@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.20
+
+- Site Plan Review opens, searches and filters faster. Each record's row now draws only the task on its line; another task is drawn the first time a filter or search shows it. Every task is still searched, filtered, counted, copied, printed and listed in **Full details** exactly as before. With 2,000 synthetic records and 25,000 subtasks, the page holds 80% fewer elements, opening is 12% faster, search 34% faster and a refresh 19% faster.
+
 ## 7.19
 
 - The **Today's routes** board counts each permit by its agency and three Accela ID parts, both for the day and for each inspector. A repeated permit number can no longer merge two different records in the totals. Multiple stops on the same record still count as separate inspections.

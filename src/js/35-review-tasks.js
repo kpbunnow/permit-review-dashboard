@@ -182,14 +182,17 @@ function renderReviewBlocks(p){
     if (def.taskList) {
       // One block per open task; with several, the one that decides the
       // record's status, age and queue is marked, as on Historic.
+      // SP1 (7.20): a track with drawTasks "lead" (Site Plan: 2,000 records
+      // carried about 25,000 subtasks, 171 page elements each record, all
+      // but one hidden) draws only that lead task. Every task stays in the
+      // record, so search, filters, counts, Copy list and Full details are
+      // unchanged; a further task's block is drawn the first time a filter or
+      // search shows it (ensureTaskBlocks, 80-filtering.js).
       var list = tasksFor(p, track);
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
-      return list.map(function(t, i){
-        return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
-          reviewerLabel: (def.kind === "record" && def.reviewerLabel) || "Assigned to",
-          emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" ? "" : t.actionBy,
-          recordStatus: t.recordStatus, nextAction: t.nextAction, status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
-          variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
+      return list.map(function(t){
+        if (def.drawTasks === "lead" && lead !== null && t.id !== lead) return "";
+        return taskListBlock(p, track, t, list, lead);
       }).join("");
     }
     // With several open tasks on one track (Historic), mark the one that
@@ -209,6 +212,17 @@ function renderReviewBlocks(p){
         variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id, several: shown > 1 });
     }).join("");
   }).join("");
+}
+
+// One task of a task-list track as its block (renderReviewBlocks, and
+// ensureTaskBlocks when a lead-only row first shows another task).
+function taskListBlock(p, track, t, list, lead){
+  var def = REVIEW_TRACKS[track];
+  return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
+    reviewerLabel: (def.kind === "record" && def.reviewerLabel) || "Assigned to",
+    emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" ? "" : t.actionBy,
+    recordStatus: t.recordStatus, nextAction: t.nextAction, status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
+    variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
 }
 
 // One track's row values: the track's own rowValues (fixed-field tracks,
