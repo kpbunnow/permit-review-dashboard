@@ -47,6 +47,7 @@ function listCopyRow(r, rt){
   var status = task ? taskStatusText(trk, task.status, task.sub, task.recordStatus) : "";
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && task.sub === SUB_ISS_VERIFY && task.blockers) status += " — " + task.blockers;
+  if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   return [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
     task ? taskStaff(task) : "", status,

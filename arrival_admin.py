@@ -313,11 +313,14 @@ def cmd_drives(args, reader):
     return 0
 
 
-def _published_model(folder):
+def _published_model(folder, *, pins=None):
     """The published pack as an engine Model, or None (with why)."""
     try:
         _name, data, sidecar = arrival_model.read_share(folder)
-        return arrival_model.make_model(arrival_model.parse_pack_bytes(data, sidecar, _name)), None
+        model = arrival_model.make_model(arrival_model.parse_pack_bytes(data, sidecar, _name))
+        if pins is not None:
+            pins["current_model"] = hashlib.sha256(data).hexdigest()
+        return model, None
     except arrival_model.PackError as exc:
         return None, getattr(exc, "category", "invalid")
 
@@ -421,7 +424,8 @@ def cmd_train(args, reader):
 def cmd_calibrate(args, reader):
     folder = _folder(args)
     approvals = arrival_actuals.load_approvals(folder)
-    street_map = arrival_streets.load_map(folder)
+    pins = {"holdout": args.holdout}
+    street_map = arrival_streets.load_map(folder, pins=pins)
     wanted = arrival_actuals.training_days(approvals)
     if not wanted:
         raise arrival_actuals.ApprovalError("No approved days to calibrate on. Approve checked days first.")
@@ -433,13 +437,8 @@ def cmd_calibrate(args, reader):
             continue
         days.append((day, arrival_train.day_visits(rows)))
         pins_days[day] = arrival_actuals.fingerprint(rows)
-    pins = {"days": pins_days, "holdout": args.holdout}
-    with open(os.path.join(folder, arrival_streets.MAP_NAME), "rb") as fh:
-        pins["street_map"] = hashlib.sha256(fh.read()).hexdigest()
-    current, why = _published_model(folder)
-    if current is not None:
-        _name, data, _sidecar = arrival_model.read_share(folder)
-        pins["current_model"] = hashlib.sha256(data).hexdigest()
+    pins["days"] = pins_days
+    current, why = _published_model(folder, pins=pins)
     try:
         report = arrival_calibration.calibrate(days, street_map, args.holdout, current, pins=pins)
     except ValueError as exc:
@@ -471,8 +470,11 @@ def cmd_calibrate(args, reader):
         _out("The report %s the expected report." % (
             "matches" if args.expect.strip().lower() == report["report_hash"] else "does NOT match"))
     if args.out:
-        with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(arrival_calibration.canonical(report) + "\n")
+        try:
+            with open(args.out, "x", encoding="utf-8", newline="\n") as fh:
+                fh.write(arrival_calibration.canonical(report) + "\n")
+        except FileExistsError:
+            raise arrival_actuals.ApprovalError("Choose a new --out file. The existing file was left unchanged.") from None
         _out("Wrote the report.")
     _out("Nothing was published.")
     return 0 if not args.expect or args.expect.strip().lower() == report["report_hash"] else 1
@@ -553,7 +555,7 @@ def build_parser():
     c = sub.add_parser("calibrate", help="compare the published model and a candidate on held-out days (publishes nothing)")
     c.add_argument("--folder")
     c.add_argument("--holdout", type=int, default=10, help="most recent approved days kept out of training to score on")
-    c.add_argument("--out", help="write the report as JSON (counts, errors and input hashes only)")
+    c.add_argument("--out", help="write the report to a new file as JSON (counts, errors and input hashes only)")
     c.add_argument("--expect", metavar="HASH", help="check the report reproduces this report hash")
     act = sub.add_parser("activate", help="activate a checked exported pack, or roll back to an older compatible pack")
     act.add_argument("--folder")

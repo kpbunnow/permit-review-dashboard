@@ -294,6 +294,8 @@ function landUseReadiness(p){
   // its explicit flags); every other child is explicitly complete. Uncertain,
   // conflicting or inactive unfinished children stay in Check LM workflow.
   var unfinished = children.filter(function(t){ return !taskCompleted(t); });
+  var uncertain = unfinished.filter(function(t){ return t.completionKnown && !landUseTaskOpen(t) && !taskSetAside(t); });
+  if (uncertain.length) problems.push("Check activity for " + uncertain.map(function(t){ return t.task; }).join(", ") + ".");
   var one = open && !!parent && !problems.length && !inactive.length &&
     unfinished.length === 1 && landUseTaskOpen(unfinished[0]);
   return {ready: open && !!parent && !problems.length && completed === children.length,

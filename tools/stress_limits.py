@@ -104,8 +104,14 @@ def main(argv):
     print("|---|---:|---:|---:|---:|---|")
     added = {}
     answers = {}
-    for view_id, name in VIEW_FILES.items():
-        data, added[view_id] = complete(view_id, open(os.path.join(folder, name), "rb").read())
+    # CO1 is a separate on-demand read. Approximate the original population
+    # with synthetic records only, even when using an older --dump directory.
+    sources = dict(VIEW_FILES, certificates=os.path.join(ROOT, "tests", "fixtures", "certificates_report.xml"))
+    for view_id, name in sources.items():
+        with open(os.path.join(folder, name), "rb") as fh:
+            data, added[view_id] = complete(view_id, fh.read())
+        if view_id == "certificates":
+            data = with_rows(data, 5279)
         answers[view_id] = data
         rows, problem, refused = check(view_id, data)
         budget = sd.DATABASE_VIEWS[view_id].get("payload") or {}
@@ -121,7 +127,7 @@ def main(argv):
         print("| %s | %d | %.1f | none | none | %s |" % (label, seen[0] if seen else 0, len(data) / 1e6, result))
 
     print("\n| Edge | Expected | Result |\n|---|---|---|")
-    for view_id, name in VIEW_FILES.items():
+    for view_id in sources:
         budget = sd.DATABASE_VIEWS[view_id].get("payload")
         if not budget:
             continue

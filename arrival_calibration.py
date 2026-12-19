@@ -119,6 +119,8 @@ def split_days(days, holdout):
     overlap = sorted(set(d for d, _v in train) & set(d for d, _v in test))
     if overlap:
         raise ValueError("Training and held-out days overlap: %s." % ", ".join(overlap))
+    if any(a[0] >= b[0] for a, b in zip(usable, usable[1:])):
+        raise ValueError("Usable days must be distinct and ordered oldest first.")
     return train, test
 
 
@@ -144,7 +146,11 @@ def calibrate(days, street_map, holdout, current_model, pins=None, thresholds=No
                   "added_visits_primary": 0, "routes_without_route_order": 0, "visits_without_route_order": 0}
     replays = {"primary": [], "all_visits": []}
     held_visits = {"primary": 0, "all_visits": 0}
-    days_with_order = set()
+    days_with_order, paired_days = set(), set()
+    # Street packs retain their training dates. Legacy packs have no such field.
+    published = getattr(getattr(current_model, "model", None), "m", {})
+    current_days = (published.get("trained_on") or {}).get("days") or []
+    current_overlap = sorted(set(current_days).intersection(test_days))
     for day, visits_by in test_part:
         for who in sorted(visits_by):
             visits = visits_by[who]
@@ -167,6 +173,8 @@ def calibrate(days, street_map, holdout, current_model, pins=None, thresholds=No
                         exclusions["routes_current_cannot_project"] += 1
                         exclusions["visits_current_cannot_project"] += len(seq)
                     continue
+                if name == "primary" and theirs is not None:
+                    paired_days.add(day)
                 ours = sm.predict(who, seq)
                 for i, v in enumerate(seq):
                     row = {"trade": arrival_review.category_group("", v["raw_type"], homes.get(who)),
@@ -193,8 +201,10 @@ def calibrate(days, street_map, holdout, current_model, pins=None, thresholds=No
     if missing_days:
         flags.append("days_without_route_orders")
     primary = report_replays["primary"]
-    if primary["scored_visits"] < limits["min_visits"] or len(days_with_order) < limits["min_test_days"]:
+    if primary["scored_visits"] < limits["min_visits"] or len(paired_days) < limits["min_test_days"]:
         flags.append("small_sample")
+    if current_overlap:
+        flags.append("current_training_overlap")
     if current_model is None:
         flags.append("no_current_model")
     report = {
@@ -202,7 +212,8 @@ def calibrate(days, street_map, holdout, current_model, pins=None, thresholds=No
         "pins": dict(pins or {}),
         "baseline": {"transition_minutes": transition, "expected_transition_minutes": BASELINE_TRANSITION_MINUTES},
         "train_days": train_days, "test_days": test_days, "days_overlap": [],
-        "days_without_route_orders": missing_days,
+        "days_without_route_orders": missing_days, "paired_days": sorted(paired_days),
+        "current_training_overlap": current_overlap if current_days else None,
         "scored_before_refit": True,
         "replays": report_replays, "exclusions": exclusions, "flags": flags, "thresholds": limits,
         "decision": decide(primary, limits, flags),
@@ -218,22 +229,25 @@ def decide(primary, limits, flags):
     reasons = []
     if "no_current_model" in flags:
         return {"verdict": "insufficient_evidence", "reasons": ["There is no published model to compare."]}
+    if "current_training_overlap" in flags:
+        return {"verdict": "insufficient_evidence",
+                "reasons": ["The published model trained on held-out days. Use later comparison days."]}
     if "transition_not_baseline" in flags:
         return {"verdict": "insufficient_evidence",
                 "reasons": ["The transition per leg is not the three-minute baseline."]}
     if "small_sample" in flags:
         return {"verdict": "insufficient_evidence",
-                "reasons": ["Fewer than %d paired routed visits or %d held-out days with route orders."
+                "reasons": ["Fewer than %d paired routed visits or %d held-out days with paired routed visits."
                             % (limits["min_visits"], limits["min_test_days"])]}
     cur, cand = primary["current"]["overall"], primary["candidate"]["overall"]
-    gain = cur["mean_abs"] - cand["mean_abs"]
+    gain = round(cur["mean_abs"] - cand["mean_abs"], 2)
     if gain < limits["min_mae_gain"]:
         reasons.append("Mean error improves by %.1f minutes; %.1f are needed." % (gain, limits["min_mae_gain"]))
-    if cand["p90_abs"] - cur["p90_abs"] > limits["max_p90_worse"]:
+    if round(cand["p90_abs"] - cur["p90_abs"], 2) > limits["max_p90_worse"]:
         reasons.append("The 90th-percentile error gets worse by %.1f minutes." % (cand["p90_abs"] - cur["p90_abs"]))
-    if abs(cand["bias"]) - abs(cur["bias"]) > limits["max_bias_worse"]:
+    if round(abs(cand["bias"]) - abs(cur["bias"]), 2) > limits["max_bias_worse"]:
         reasons.append("The bias gets worse by %.1f minutes." % (abs(cand["bias"]) - abs(cur["bias"])))
-    if cur["inside"] - cand["inside"] > limits["max_inside_drop"]:
+    if round(cur["inside"] - cand["inside"], 4) > limits["max_inside_drop"]:
         reasons.append("The share inside the window drops by %d points." % round(100 * (cur["inside"] - cand["inside"])))
     if reasons:
         return {"verdict": "keep", "reasons": reasons}

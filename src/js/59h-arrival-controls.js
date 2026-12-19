@@ -223,11 +223,12 @@ function readArrivalControls(){
 
 // Rebuild a choice list only when its values change, so a refresh keeps
 // what is chosen and where the focus is (R-UI-11).
-function arrivalsSyncSelect(id, values, anyLabel){
+function arrivalsSyncSelect(id, values, anyLabel, restore){
   var el = document.getElementById(id);
   if (!el) return;
   // Do not widen a same-day filter when its last matching stop disappears.
   var keep = el.getAttribute("data-day") === ARR.date ? el.value : "";
+  if (restore !== undefined) keep = restore;
   var missing = keep && values.indexOf(keep) < 0 ? keep : "";
   var key = JSON.stringify([ARR.date, values, missing]);
   if (el.getAttribute("data-values") === key) return;
@@ -240,13 +241,18 @@ function arrivalsSyncSelect(id, values, anyLabel){
   el.value = keep;
 }
 
-function arrivalsSyncInspectors(env){
+function arrivalsSyncInspectors(env, restore){
   var box = document.getElementById("arrInspectors");
   if (!box) return;
   var routes = env && !env.failed ? env.routes : [];
   var options = routes.map(function(r){ return {id: r.inspector_id, name: r.inspector_name}; });
   var keep = [];
-  if (ARR.pending && routes.length) {
+  if (restore) {
+    keep = restore.inspectors;
+    keep.forEach(function(id){
+      if (!options.some(function(o){ return o.id === id; })) options.push({id: id, missing: true});
+    });
+  } else if (ARR.pending && routes.length) {
     keep = ARR.pending.inspectors;
   } else if (box.getAttribute("data-day") === ARR.date) {
     var present = new Set(options.map(function(o){ return o.id; }));
@@ -297,18 +303,22 @@ function arrivalsTrustNow(env, today){
   return trust;
 }
 
+function arrivalsSyncChoices(env, restore){
+  arrivalsSyncInspectors(env, restore);
+  var categories = arrivalsDistinct(env, "category");
+  arrivalsSyncSelect("arrCategory", ARRIVAL_CATEGORIES.filter(function(c){
+    return categories.indexOf(c) >= 0;
+  }), "All categories", restore && (restore.categories[0] || ""));
+  arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses", restore && (restore.statuses[0] || ""));
+}
+
 function renderArrivals(){
   var board = document.getElementById("arrivalsBoard");
   if (!board || !ARR.registered) return;
   var env = ARR.env, today = chicagoDateIso();
   var trust = arrivalsTrustNow(env, today);
   if (arrivalSynthetic(env)) trust.lines.unshift("Synthetic test data from a developer file: not real inspections.");
-  arrivalsSyncInspectors(env);
-  var categories = arrivalsDistinct(env, "category");
-  arrivalsSyncSelect("arrCategory", ARRIVAL_CATEGORIES.filter(function(c){
-    return categories.indexOf(c) >= 0;
-  }), "All categories");
-  arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
+  arrivalsSyncChoices(env);
   // Saved choices wait for the first day's answer that has their options;
   // one not on today's routes is skipped (the saved choice stays saved).
   if (ARR.pending && env && !env.failed && env.stops.length) {
@@ -408,7 +418,7 @@ function arrivalsGoto(key){
   if (!env || env.failed || !env.byKey[key]) return;
   var fromList = !arrivalsOpen();
   var record = drawerIsOpen() ? _drawer.id : null;
-  var back = fromList ? {rt: reviewType(), recordId: record, y: window.scrollY, controls: readArrivalControls(), cleared: false} : ARR.back;
+  var back = fromList ? {date: ARR.date, rt: reviewType(), recordId: record, y: window.scrollY, controls: readArrivalControls(), cleared: false} : ARR.back;
   if (drawerIsOpen()) closeDrawer();
   if (fromList) {
     ARR.back = back;
@@ -723,7 +733,13 @@ function arrivalsClosed(){
   // to show its stop are put back.
   var b = ARR.back;
   ARR.back = null;
-  if (b && b.cleared) arrivalsControlsApply(b.controls);
+  if (b && b.cleared) {
+    var c = b.controls;
+    // A temporary reset can remove same-day "(no stops)" choices.
+    if (b.date === ARR.date) arrivalsSyncChoices(ARR.env, c);
+    else c = Object.assign({}, c, {categories: [], statuses: [], inspectors: []});
+    arrivalsControlsApply(c);
+  }
   arrivalsSyncBack();
 }
 

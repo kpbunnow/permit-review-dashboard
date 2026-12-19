@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime **[v7.19](../CHANGELOG.md#719)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime **[v7.28](../CHANGELOG.md#728)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
 
 This document owns each open item's current status: what is being done now, what is next and what waits on someone. Linked plans give objectives and instructions; dated reviews (in [reviews/](reviews/)) give evidence. Finished items, the dated preamble and the closed-items table moved to [the roadmap history](archive/ROADMAP_HISTORY.md) on December 11, 2026 (6.53); their regression tests must keep passing.
 
@@ -116,7 +116,8 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | INSP1 | [Needs attention queue for Inspections](#insp1--needs-attention-queue-for-inspections) | P1 / **implemented in 7.22**; check retained and cleared route orders on a city PC | Surface unassigned stops and gaps in result entry. | IA progress and route evidence / developer and inspection staff |
 | INSP2 | [Cross-view inspection integration](#insp2--cross-view-inspection-integration) | P2 / **implemented in 7.23**; second staff account and pilot workstation check pending | Open the exact inspection from a permit and return to the same row. | IA parent identity / developer and pilot staff |
 | INSP3 | [Prediction accuracy calibration](#insp3--prediction-accuracy-calibration) | P2 / **tool implemented in 7.24** ([runbook](INSPECTION_STREET_MODEL.md#calibrate-before-changing-the-model-724-insp3)); thresholds to agree, city-PC run and decision pending | Measure error and bias on held-out days before changing the model. | IA3 and original forecasts / maintainer and source owner |
-| CO1 | Certificate of Occupancy tab | P1 / **rules decided and tables confirmed 2026-12-19** (SSMS run of the 7.25 checks: 1,358 listed, 508 ready before the paid rule, 3,921 in clean-up); 7.26 tab built (trial): `co` view from `CO_SQL`, rules on the page (`certificateVerdict`); city-PC run of the full query and a spot-check against Accela pending | List issued BLDNRC/BLDNCC permits with an invoiced and paid COO1 fee until the Certificate of Occupancy task is completed, as Ready to issue or Waiting, from the building permit's and every linked trade permit's latest Final (and Fire Inspection on BLDNCC), flagging missing and closed-out trades and BLDNCC permits with no Fire Inspection task; every old permit listed; task open with no COO1 fee as a clean-up group. [Intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md), [probe tests](../tests/test_co_probes.py) | Maintainer (rules), DBA/source owner (tables); clerical staff |
+| CO1 | Certificate of Occupancy tab | P1 / **trial implemented in [7.26](https://github.com/kpbunnow/permit-review-dashboard/pull/278), corrected in [7.27](https://github.com/kpbunnow/permit-review-dashboard/pull/279)**. Aggregate probes confirmed on 2026-12-19. Full SQL Server query and staff comparisons pending. | Include all ages of issued BLDNRC and BLDNCC until task completion. Invoiced COO1 permits split into Ready and Waiting. An outstanding task without an invoice is clean-up. [Rules and workstation checks](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md#after-the-probe-run) | Maintainer, DBA and clerical staff |
+| CO2 | [Certificate decision and scale audit](#co2--certificate-decision-and-scale-audit) | P1 / **next development priority this week** | Verify every stage from related records and payments to staff decisions and recovery. | CO1, M1, Q1–Q6 and source owner |
 | E1 | Additional inspection audience | Later / deferred | Discover a new audience and its authorization after a separate request; current staff inspection details/queues are I1. | Maintainer |
 | E2 | Enforcement audience | Later / deferred | Discover needs and enforce access at the query boundary after a separate request. | Maintainer |
 
@@ -124,7 +125,9 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 **Before wider rollout** use the [updated pilot checklist](DEPLOYMENT_CHECKS_2026-12-14.md), pin the application/model, keep rollback ready and record the second-account, Q-7, live-progress and comparison results. Failed or unavailable cases remain Fail/Blocked. Keep existing defaults; use explicit per-computer switches if a pilot feature needs to be held. Freeze new features during this check. Automated evidence does not promote S1/I1/N1/OP1 or IA acceptance.
 
-Keep maintainability as the first developer focus within the foundation priority:
+**This week's compute goes to [CO2](#co2--certificate-decision-and-scale-audit).** Start with an automated comparison of the permit, its trades and its fees. A wrong Ready decision can affect certificate issuance. Use the same cases for the city pilot and keep the trial label until CO1 is accepted.
+
+Keep the maintainability and foundation safeguards in place:
 retain the reviewed module boundaries, extend standalone module/failure tests
 when behavior changes, and use a synthetic registered-view scenario before
 adding another source. Preserve package-import and exact-head CI gates. Avoid
@@ -137,7 +140,7 @@ this work; source/business acceptance remains with its existing items below.
 
 **Continue IA from the recorded city run.** Complete the [remaining intake comparisons](SQL_INTAKE_IA_ROUTE_DAY.md) and [pilot checks](PLAN_INSPECTION_ARRIVALS.md#10-recommended-next-development-slices). Preserve the active model and current settings during validation. Training and activation remain separate decisions.
 
-**After the pilot freeze**, follow the [Site Plan and Inspections development sequence](#site-plan-and-inspections-development). Start with SP1's paired measurements, then SP2 and INSP1. Complete INSP2 and INSP3 as their identity and forecast evidence becomes available.
+**Finish the [Site Plan and Inspections checks](#site-plan-and-inspections-development)** on a staff PC. Measure SP1, compare SP2 and INSP1 with Accela, verify INSP2 under a second account and agree INSP3 thresholds before scoring. Keep the current model active.
 
 1. **Validate Online Permits and the display on a city PC (OP1, UX2).**
    Compare unfiltered BLD queues with Accela, including Historic-only
@@ -177,11 +180,29 @@ Use additional development capacity for the [compute work plan](DEVELOPMENT_COMP
 repeatable synthetic scale/recovery checks and GUI compatibility (DEV2 is done). Keep
 live database checks manual on the authorized city workstation.
 
+## Certificate of Occupancy development
+
+### CO2 — Certificate decision and scale audit
+
+**Objective.** Catch a false Ready, an incorrect clean-up action or a missing permit before staff rely on this view. The [original count of 508](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md#results-city-pc-2026-12-19) predates the payment check. It is not an acceptance target.
+
+**Dependencies.** Use the [CO1 rules](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md), [registered source](SOURCE_MANIFEST.json) and the [no-Git kit](SQL_DEVELOPMENT_LOOP.md). Confirm how multiple invoiced COO1 lines, conflicting Fire decisions and reopened certificate tasks should work with the owner. Preserve existing rules until clarified. Keep all ages and the on-demand read.
+
+**Implementation order and compute allocation**
+
+1. **60% on decision accuracy.** Build a seeded synthetic case table with independently specified expected groups, reasons, flags and removals. Extend the [SQL probes](../tests/test_co_probes.py) and [verdict tests](../tests/js/certificates.test.js) to consume it. Cover split payments, credits, voids, two linked permits of one trade, ties on Final date, subsequent failure, rescheduling, unrelated records, absent Fire, no task and conflicting IDs. Shuffle rows and add duplicates. Compare by full parent key. Report the first differing stage and seed.
+2. **25% on the staff workflow.** Feed the same cases through the XML reader and [browser scenarios](../tools/smoke/issuance.cjs). Compare row, card, detail, search, copy and print. Test payment, task completion, reopen, malformed evidence, timeout, old copy and recovery with a detail window open and a filter selected.
+3. **15% on load and recovery.** Extend [browser timings](../tools/perf_baseline.cjs) with 5,279 synthetic permits and a 20,000-row case with multiple trades. Use [server limits](../tools/stress_limits.py) for the 8,192-character and 32 MiB edges. Record five paired cold and warm runs on the same machine, reporting median and p95 for first open, search and refresh, plus heap and element counts. Investigate repeatable slowdowns before changing limits.
+
+**Automated acceptance.** Every valid permit appears once in its expected group. Completed records disappear. Require zero unexplained differences or false Ready decisions. An over-limit response is rejected whole. Failed refreshes offer no issuance or close instruction. Recovery clears the warning and restores the correct group without clearing filters. Save the seed, revision and aggregate results.
+
+**City acceptance.** The source owner runs the full read-only query and counts at the same cutoff on a city PC. Two staff accounts check each group and exceptions against Accela using the [intake checklist](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md#after-the-probe-run). Record dated totals, reasons for differences, timings and unresolved cases only. A missing sample remains pending. Keep any unexplained false Ready out of wider rollout.
+
 ## Site Plan and Inspections development
 
 Follow the [status register](#authoritative-status-register) for priority and
-ownership. The order below is the recommended build sequence. Keep the
-existing pilot and release checks separate from development work.
+ownership. The five merged changes span [SP1](https://github.com/kpbunnow/permit-review-dashboard/pull/271) through [INSP3](https://github.com/kpbunnow/permit-review-dashboard/pull/275).
+The [7.28 review](../CHANGELOG.md#728) adds checks for [uncertain activity](../tests/js/parse.test.js), [route ties](../tests/js/arrivals.test.js), [return filters](../tools/smoke/inspections.cjs) and [paired calibration days](../tests/test_arrival_calibration.py).
 Use synthetic cases for development and record dated, aggregate workstation
 evidence for staff acceptance. Leave unavailable cases open.
 
@@ -243,8 +264,8 @@ completion rules and [progress logic](../arrival_progress.py). Check retained
 and cleared route orders against the [pilot cases](DEPLOYMENT_CHECKS_2026-12-14.md#inspection-checks).
 
 **Implementation.** Add a **Needs attention** filter to Today's routes. Include
-unassigned work and stops marked passed with no result after a later stop has a
-result. Give each stop a reason. Show stale data, incomplete routes, unavailable
+unassigned work and stops with no result when a strictly later positive
+route order has a result. Ignore ambiguous orders and same-site ties. Give each stop a reason. Show stale data, incomplete routes, unavailable
 results and missing projections separately. Suppress claims that depend on
 missing evidence. Keep route order and intersect with existing filters.
 

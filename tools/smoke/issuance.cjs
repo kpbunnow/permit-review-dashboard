@@ -913,6 +913,19 @@ module.exports = async function (scenario, origin) {
       }
     });
 
+    await scenario("certificates: copied Ready status keeps the manual check warning", async p=>{
+      const body=fs.readFileSync(path.join(root,"tests","fixtures","certificates_report.xml"),"utf8")
+        .replace(/ Links="ELE-2099-00311[^"]*"/,"");
+      await p.route("**/db/certificates.xml",r=>r.fulfill({contentType:"application/xml",
+        headers:{"X-Dashboard-Freshness":"live","X-Dashboard-Schema":"1"},body}));
+      await p.goto(origin); await count(p,4);
+      await p.locator('input[name=rt][value=co]').locator("..").click(); await count(p,3);
+      await p.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator("#copyListBtn").click(); await p.waitForFunction(()=>!!window.__clip);
+      const copied=await p.evaluate(()=>window.__clip.split("\r\n").find(s=>s.startsWith("BLDNRC-2099-00301")));
+      assert.match(copied,/Ready to issue.*check by hand/i);
+    });
+
     await scenario("certificates: the Certificate of Occupancy tab groups, flags and Full details",async p=>{
       // 7.26 (trial): its own tab, loaded on opening; synthetic rows only.
       const body=fs.readFileSync(path.join(root,'tests','fixtures','certificates_report.xml'),'utf8');

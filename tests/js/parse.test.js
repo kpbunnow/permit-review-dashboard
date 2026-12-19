@@ -695,6 +695,7 @@ test("SP2: one agency remaining needs one active unfinished child, every other e
     closed:[{...parent,RecordStatus:"Closed"},{...done,RecordStatus:"Closed"},{...open,RecordStatus:"Closed"}]
   };
   for(const [name,rows] of Object.entries(cases)) assert.equal(evaluate(rows).r.remainingId,"",name);
+  assert.equal(evaluate(cases.missingActive).r.check,true,"an unfinished child without activity needs a workflow check");
   // Completing the last child makes the record ready; reopening reverses it.
   const finished=evaluate([parent,done,{...open,IsActive:"N",IsComplete:"Y",TaskStatus:"Approved"}]).r;
   assert.equal(finished.ready,true);assert.equal(finished.remainingId,"");

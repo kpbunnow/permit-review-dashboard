@@ -717,6 +717,17 @@ test('needs attention: unassigned work and stops waiting for a result, each once
   assert.equal(JSON.stringify(Object.keys(D.arrivalAttention(env(moved)))), JSON.stringify([s['810002'].key]));
 });
 
+test('needs attention: a display position is not evidence of a later route order', () => {
+  for (const order of ['2', '2.7', '0', '-1', null, 'bad']) {
+    const e = env(PROGRESS), s = byId(e);
+    s['810003'].route_order = order;
+    assert.equal(D.arrivalAttention(e)[s['810002'].key], undefined, String(order));
+  }
+  const e = env(PROGRESS), s = byId(e);
+  s['810002'].route_order = '0';
+  assert.equal(D.arrivalAttention(e)[s['810002'].key], undefined);
+});
+
 test('needs attention: an elapsed time alone never flags, and unread results never look clean', () => {
   const e = env(PROGRESS);
   // A projected time long past (the clock is not evidence): still only two.
