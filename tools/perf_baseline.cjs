@@ -4,6 +4,7 @@
 // real is used. It prints durations, sizes and counts only.
 //
 //   NODE_PATH=$(npm root -g) node tools/perf_baseline.cjs [workload ...]
+//   node tools/perf_baseline.cjs --dump DIR    (the stress answers, for tools/stress_limits.py)
 //
 // Workloads (all by default), each measured in a fresh browser context per
 // run so every run starts cold:
@@ -232,5 +233,17 @@ async function main(){
     for (const [k, v] of Object.entries(r.summary)) console.log('| ' + k + ' | ' + v.median + ' | ' + v.p95 + ' |');
   }
 }
-if (require.main === module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports = {landUseXml, bodiesFor, median, p95};
+// --dump DIR writes the combined workload's answers (the plan's stress sizes)
+// to DIR, one file per path, for tools/stress_limits.py.
+function dump(dir){
+  const {bodies, sizes} = bodiesFor('combined', '');
+  fs.mkdirSync(dir, {recursive: true});
+  for (const [url, [body]] of Object.entries(bodies)) if (url.endsWith('.xml'))
+    fs.writeFileSync(path.join(dir, url.slice(1).replace(/\//g, '_')), body);
+  fs.writeFileSync(path.join(dir, 'sizes.json'), JSON.stringify(sizes) + '\n');
+}
+if (require.main === module) {
+  if (process.argv[2] === '--dump') dump(process.argv[3]);
+  else main().catch(e => { console.error(e); process.exitCode = 1; });
+}
+module.exports = {landUseXml, bodiesFor, median, p95, dump};

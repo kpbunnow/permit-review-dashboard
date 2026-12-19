@@ -81,6 +81,11 @@ row key by `tests/test_source_fixtures.py`; add a new source's fixture there.
 Growth with row count is checked by `tests/js/performance.test.js` and
 `tests/test_work_states.py` (four times the rows must stay under eight times
 the time); a new whole-dataset pass belongs in one of them.
+Before a release that changes loading or drawing (7.16, plan R7; never in CI):
+`node tools/perf_baseline.cjs` measures the plan's sizes (`BASELINE_HTML` for an
+older build), `python tools/stress_limits.py` checks every load limit at its
+edge, and `node tools/compare_releases.cjs OLD.html NEW.html` compares what
+staff read in every view in eight situations; results in `docs/PERFORMANCE.md`.
 
 Icon (only if the artwork changes): the source is `assets/app-icon.png`
 (512 px, transparent background). `python tools/make_icon.py --import NEW.png`
