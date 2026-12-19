@@ -14,10 +14,8 @@
 // read the same way. Unlike the Historic report the names say what each
 // column holds, so a re-ordered report cannot be misread.
 //
-// The report currently returns records opened in the last 30 days only (a
-// limit in its query, kept while it is tested). Nothing here depends on that:
-// when the query is widened to every open land use record, older records
-// simply appear, and their ages count from their open date as usual.
+// Both database queries cover records opened in the past calendar year.
+// A published report or downloaded file may cover a shorter period.
 
 // A row's value by column name (the parser has already dropped the
 // textboxes' Det_ prefix, so both spellings arrive as one).
@@ -61,7 +59,7 @@ function landUseCategory(t){
     if (rules[i].match.test(status)) {
       // Explicit workflow flags beat an approved-looking status: an active
       // Approved task can still need its assignee to finish/advance it.
-      if (rules[i].cat === "done" && t.completionKnown && !t.complete) return [CAT_NEEDS_REV, SUB_UNDER];
+      if (rules[i].cat === "done" && !t.complete) return [CAT_NEEDS_REV, SUB_UNDER];
       return LU_RULE_CATEGORIES[rules[i].cat](rules[i].sub);
     }
   }
@@ -106,9 +104,9 @@ function parseLandUseXmlContent(text, where){
       return !rows.some(function(r){ return Object.prototype.hasOwnProperty.call(r, col); });
     });
     var badIds = rows.filter(function(r){ return !LAND_USE_ID_RE.test(luVal(r, "RecordId")); }).length;
-    if (missing.length || badIds * 10 > rows.length) {
+    if (missing.length || badIds || rows.some(function(r){ return !luVal(r, "Task"); })) {
       throw new Error(where + " has a different layout than this dashboard expects, so it was not used. " +
-        (missing.length ? "Missing column(s): " + missing.join(", ") + "." : "The RecordId column does not hold record numbers.") +
+        (missing.length ? "Missing column(s): " + missing.join(", ") + "." : badIds ? "The RecordId column does not hold record numbers." : "A row is missing its task name.") +
         " The report was probably edited; 56-land-use.js in the dashboard needs updating to match.");
     }
   }
@@ -120,26 +118,37 @@ function parseLandUseXmlContent(text, where){
 // already there, address, description and ids are only filled where empty.
 // The rows themselves are never changed (the snapshot is reused on refresh).
 function mergeLandUseRows(permits, rows){
-  var skipped = 0, seen = new Set();
+  var skipped = 0, seen = new Map();
   rows.forEach(function(row){
     var rid = luVal(row, "RecordId");
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
     if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (!seen.has(p)) { seen.add(p); p.lu_tasks = []; }
-    mergeLandUseRow(p, row);
+    if (!seen.has(p)) seen.set(p, new Map());
+    mergeLandUseRow(p, row, seen.get(p));
   });
-  seen.forEach(function(p){ landUseTaskKeys(p.lu_tasks); });
+  seen.forEach(function(groups, p){
+    p.lu_tasks = [];
+    groups.forEach(function(rows){
+      var t = landUseLatestTask(rows);
+      t.id = "lu" + p.lu_tasks.length;
+      p.lu_tasks.push(t);
+    });
+    landUseTaskKeys(p.lu_tasks);
+  });
   return { rows: rows.length, skipped: skipped };
 }
 
-function mergeLandUseRow(p, row){
+function mergeLandUseRow(p, row, groups){
   p.has_lu = true;
   offerRecordIdentity(p, [luVal(row, "TID1"), luVal(row, "TID2"), luVal(row, "TID3")], "landuse");
   takeFirst(p, "address", luStreet(luVal(row, "SiteAddress")));
   takeFirst(p, "description", luVal(row, "DetailedDescription"));
   takeFirst(p, "lu_type", luVal(row, "RecordType"));
-  takeFirst(p, "lu_record_status", luVal(row, "RecordStatus"));
+  var recordStatus = luVal(row, "RecordStatus");
+  // A later row must not silently undo a Closed record.
+  if (collapse(recordStatus) === "closed") p.lu_record_status = recordStatus;
+  else takeFirst(p, "lu_record_status", recordStatus);
   if (!p.intake_raw) {
     var opened = luVal(row, "RecordOpenDate");
     if (opened) { p.intake_raw = opened; p.intake_date = parseDate(opened); }
@@ -151,10 +160,10 @@ function mergeLandUseRow(p, row){
     luVal(row, "RespPartyEmail"));
 
   var parent = luVal(row, "ParentTask"), task = luVal(row, "Task");
-  if (!task) return;
+  if (!task) { p.lu_missing_task = true; return; }
   // The LM Agency Verification subtasks are named under their parent, so
   // "Traffic Engineering" reads as the agency review it is.
-  var label = parent && parent !== task && collapse(parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) ? parent + " › " + task : task;
+  var label = parent && collapse(parent) !== collapse(task) && collapse(parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) ? parent + " › " + task : task;
   var rawDate = luVal(row, "DateStatus");
   // Roadmap B2: the workflow row's own keys (TID4/TID5), when the source
   // fills them, tell a repeated task (same name, another process or step)
@@ -173,22 +182,32 @@ function mergeLandUseRow(p, row){
     dept: luVal(row, "AssignedDept"),
     actionBy: reviewerName(luVal(row, "ActionBy")), actionDept: luVal(row, "ActionByDept"),
     date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
-  // One entry per task: a repeated row (the report joins can duplicate one)
-  // keeps the later status date.
-  for (var i = 0; i < p.lu_tasks.length; i++) {
-    var old = p.lu_tasks[i];
-    if (old.parent === t.parent && old.task === t.task && old.instance === t.instance) {
-      // Ordering retains the full validated workflow timestamp; date above
-      // deliberately stays day-only for business-day ages and display.
-      if ((t.time !== null && (old.time === null || t.time > old.time)) ||
-          (t.time === old.time && !old.status && t.status)) {
-        t.id = old.id; p.lu_tasks[i] = t;
-      }
-      return;
-    }
+  var key = JSON.stringify([collapse(parent), collapse(task), instance]);
+  if (!groups.has(key)) groups.set(key, []);
+  groups.get(key).push(t);
+}
+
+// Select by the full workflow timestamp, not the displayed day. An undated
+// copy cannot safely contradict the latest flags. Ties with incompatible
+// flags have no verified owner or completion state, regardless of row order.
+function landUseLatestTask(rows){
+  if (rows.length === 1) return rows[0];
+  var latest = rows.reduce(function(a, b){
+    if (a.time !== b.time) return a.time === null || (b.time !== null && b.time > a.time) ? b : a;
+    if (!!a.status !== !!b.status) return a.status ? a : b;
+    return JSON.stringify(a) < JSON.stringify(b) ? a : b;
+  });
+  var disputed = rows.some(function(t){
+    return (t.time === null || t.time === latest.time) &&
+      (t.active !== latest.active || t.activityKnown !== latest.activityKnown ||
+       t.complete !== latest.complete || t.completionKnown !== latest.completionKnown);
+  });
+  if (disputed) {
+    latest.active = latest.activityKnown = latest.complete = latest.completionKnown = false;
+    latest.reviewer = latest.actionBy = latest.dept = latest.actionDept = "";
+    latest.status = "Check workflow flags";
   }
-  t.id = "lu" + p.lu_tasks.length;
-  p.lu_tasks.push(t);
+  return latest;
 }
 
 // The key change observations remember a task by (personal notes are kept
@@ -208,7 +227,7 @@ function mergeLandUseRow(p, row){
 // guaranteed identity across loads (keyVerified: false), which is all a
 // report without workflow keys can support.
 function landUseTaskKeys(tasks){
-  var byLabel = {};
+  var byLabel = Object.create(null);
   tasks.forEach(function(t){ (byLabel[t.label] = byLabel[t.label] || []).push(t); });
   Object.keys(byLabel).forEach(function(label){
     var same = byLabel[label];
@@ -229,7 +248,7 @@ function landUseTaskKeys(tasks){
 // Open-task filters require explicit workflow flags, rather than guessing
 // from a status label (an Approved task can still be active awaiting advance).
 function landUseTaskOpen(task){
-  return taskOutstanding(task);
+  return taskOutstanding(task) && !STATUS_INACTIVE[collapse(task.status)];
 }
 
 function landUseRecordOpen(p){ return collapse(p.lu_record_status) !== "closed"; }
@@ -239,39 +258,59 @@ function landUseRecordOpen(p){ return collapse(p.lu_record_status) !== "closed";
 function landUseReadiness(p){
   var name = collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK);
   var tasks = p.lu_tasks || [];
-  var parent = tasks.filter(function(t){ return collapse(t.task) === name && landUseTaskOpen(t); })[0];
+  var parents = tasks.filter(function(t){ return collapse(t.task) === name && !taskCompleted(t) && (t.active || !t.activityKnown); });
+  var parent = parents.filter(landUseTaskOpen)[0];
   var children = tasks.filter(function(t){ return collapse(t.parent) === name && collapse(t.task) !== name; });
   var completed = children.filter(taskCompleted).length;
-  return {ready: !identityConflict(p) && landUseRecordOpen(p) && !!parent && children.length > 0 && completed === children.length,
+  var problems = [];
+  if (identityConflict(p)) problems.push("Record identifiers disagree.");
+  if (parents.length > 1) problems.push("Multiple possible parent tasks.");
+  if (!parent && parents.length) problems.push("Parent workflow flags are missing or inconsistent.");
+  if (p.lu_missing_task) problems.push("A task name is missing.");
+  if (!children.length) problems.push("No subtasks reported.");
+  var unknown = children.filter(function(t){ return !t.completionKnown; });
+  if (unknown.length) problems.push("Check completion for " + unknown.map(function(t){ return t.task; }).join(", ") + ".");
+  var inactive = children.filter(taskSetAside).map(function(t){ return t.task; });
+  var open = landUseRecordOpen(p);
+  return {ready: open && !!parent && !problems.length && completed === children.length,
+    check: open && !!parents.length && !!(problems.length || inactive.length),
     parentId: parent ? parent.id : "", total: children.length, completed: completed,
-    // Subtasks set aside unfinished: the rule lives here, the words below.
-    setAside: children.filter(taskSetAside).map(function(t){ return t.task; })};
+    problems: problems, setAside: inactive};
 }
 
 function landUseReadyHtml(p, detail){
+  if (!p.has_lu) return "";
   var result = landUseReadiness(p);
   if (!result.ready) {
-    if (!detail || !result.parentId || !result.total) return "";
-    var inactive = result.setAside;
+    if (!result.parentId && !result.check) return "";
+    var progress = result.completed + " of " + result.total + " reported subtasks explicitly complete.";
+    var reasons = result.problems.slice();
+    if (result.setAside.length) reasons.push("Inactive unfinished subtasks: " + result.setAside.join(", ") + ".");
+    if (!detail) {
+      var label = result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete";
+      return '<span class="land-progress' + (result.check ? ' is-check' : '') + '" title="' +
+        esc([progress].concat(reasons).join(" ")) + '">' + esc(label) + '</span>';
+    }
     return '<div class="land-ready-detail is-pending"><strong>LM Agency Verification not ready to advance</strong><p>' +
-      result.completed + ' of ' + result.total + ' reported subtasks explicitly complete.' +
-      (identityConflict(p) ? ' Sources disagree on the record identity; verify it in Accela.' : '') +
-      (inactive.length ? ' Inactive unfinished subtasks: ' + esc(inactive.join(", ")) + '.' : '') + '</p></div>';
+      esc([progress].concat(reasons).join(" ")) + '</p></div>';
   }
-  var text = "LM Agency Verification ready to advance";
+  var copy = '<span class="land-copy-note"> in loaded copy</span>';
   var why = "All " + result.total + " reported subtasks are explicitly complete and the parent task is active. " +
     "Verify the current workflow before advancing in Accela.";
-  return detail ? '<div class="land-ready-detail"><strong>' + esc(text) + '</strong><p>' + esc(why) + '</p></div>'
-    : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready to advance</span>';
+  return detail ? '<div class="land-ready-detail"><strong>LM Agency Verification ready to advance' + copy + '</strong><p>' + esc(why) + '</p></div>'
+    : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready' + copy + '</span>';
 }
 
 // Visible even when list filters exclude a ready record; the section count
 // also makes readiness discoverable while staff are in Building Code Review.
 function renderLandUseAdvanceAlert(){
-  var ready = 0;
-  (STATE.landReadiness || new Map()).forEach(function(r){ if (r.ready) ready++; });
+  var ready = 0, checks = 0;
+  (STATE.landReadiness || new Map()).forEach(function(r){ if (r.ready) ready++; if (r.check) checks++; });
+  var checkOption = document.querySelector('#queuePreset option[value="lmcheck"]');
+  if (checkOption) checkOption.textContent = "Check LM workflow (" + checks + ")";
   var meta = (STATE.reports || {}).landuse;
-  var current = !!meta && freshnessState(meta, new Date()) === "current";
+  var current = !!meta && meta.via === "database" && meta.freshness === "live" && freshnessState(meta, new Date()) === "current";
+  document.body.classList.toggle("land-live", current);
   var section = document.querySelector('#sectionSwitch input[value="lu"]');
   if (section) {
     var pill = section.parentNode.querySelector(".land-ready-count");
@@ -300,14 +339,14 @@ function buildLandTaskOptions(rt){
   STATE.permits.forEach(function(p){
     var seen = Object.create(null);
     tasksFor(p, track).forEach(function(t){
-      if (!t.taskType) return;
+      if (!t.taskType || !landUseTaskOpen(t)) return;
       var names = [t.taskType];
       (view.taskTypeParents || []).forEach(function(parent){
         if (names.indexOf(parent) < 0 && taskTypeMatches(view, t, parent)) names.push(parent);
       });
       names.forEach(function(name){
         if (!Object.prototype.hasOwnProperty.call(counts, name)) counts[name] = 0;
-        if ((track !== "lu" || landUseRecordOpen(p)) && landUseTaskOpen(t) && !seen[name]) { counts[name]++; seen[name] = true; }
+        if (!seen[name]) { counts[name]++; seen[name] = true; }
       });
     });
   });

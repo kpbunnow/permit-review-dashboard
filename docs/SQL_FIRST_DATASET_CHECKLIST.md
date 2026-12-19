@@ -14,7 +14,7 @@ Use the [source recipe](SQL_SOURCE_RECIPE.md) and copy the
   issued permits. Specify included record types, agency, void/cancelled and
   withdrawn treatment. Do not assume an open application is an issued permit.
 - [ ] Choose the initial issued-date range and whether staff need a date filter.
-  The Site Plan 30-day test window does not apply to this dataset.
+  The Site Plan one-year SQL window does not apply to this dataset.
 - [ ] Agree the smallest useful columns: public number, verified internal key,
   type, current status, authoritative issued date, address if available.
   Identify fields that may legitimately be missing.

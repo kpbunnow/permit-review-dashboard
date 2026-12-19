@@ -96,13 +96,17 @@ var _loadedMetaRecords = null, _loadedMetaDay = null, _loadedMetaCounts = {};
 function refreshLoadedTime(data){
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
   var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
+  STATE.loadedText = reportLoadedText(loadedAt);
+  updateLoadedMeta(reviewType());
+}
+
+function reportLoadedText(loadedAt){
   var genTime = loadedAt.toLocaleString("en-US", {
     month: "long", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit", hour12: true,
     timeZone: "America/Chicago"
   });
-  STATE.loadedText = "Loaded " + genTime + " CT";
-  updateLoadedMeta(reviewType());
+  return "Loaded " + genTime + " CT";
 }
 
 function updateLoadedMeta(rt){
@@ -120,7 +124,13 @@ function updateLoadedMeta(rt){
   }
   var n = _loadedMetaCounts[key];
   var moduleNote = metaEl.getAttribute("data-module-note");
-  metaEl.textContent = STATE.loadedText + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
+  var loaded = STATE.loadedText;
+  if (rt === "lu") {
+    var meta = (STATE.reports || {}).landuse;
+    loaded = meta && meta.at ? reportLoadedText(meta.at) + " · " + landUseScopeText(meta) :
+      (meta && meta.message ? "Site Plan unavailable" : "Loading Site Plan…");
+  }
+  metaEl.textContent = loaded + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
     (moduleNote ? " \u00b7 " + moduleNote : "");
 }
 
@@ -279,6 +289,7 @@ function buildGroupOptions(){
       STATE.permits.forEach(function(p){
         if (view.online && (!p.has_itk || !permitInReviewType(p, view.id))) return;
         tasksFor(p, view.track).forEach(function(t){
+          if (view.taskTypeFilter && !trackTaskOpen(view.track, t)) return;
           var g = view.taskGroup(t);
           if (g && values.indexOf(g) < 0) values.push(g);
         });
@@ -305,7 +316,7 @@ function syncSectionPills(rt){
     return !s || s.split(" ").indexOf(section) >= 0;
   };
   document.querySelectorAll("#reviewerList .revpill").forEach(function(label){
-    label.classList.toggle("hidden", !inSection(label));
+    label.classList.toggle("hidden", !inSection(label) && !(rt === "lu" && label.querySelector(".f-rev:checked")));
   });
   document.querySelectorAll("#myReviewer option[data-sections]").forEach(function(opt){
     opt.hidden = !inSection(opt);
@@ -328,7 +339,7 @@ function countCategories(plist){
 }
 
 function buildReviewerRoster(plist){
-  var names = {};
+  var names = Object.create(null);
   // Which sections show each track (Zoning is read by two views, one section).
   var trackSections = {};
   REVIEW_TYPES.forEach(function(t){
@@ -740,6 +751,9 @@ function trackRowHtml(b, def, iss){
   var stTxt = taskStatusText(b.track, b.status, b.sub, b.recordStatus);
   if ((b.track === "iss" || b.track === "itk") && !b.reviewer) {
     who = {name: true, text: "Unassigned", label: "Staff", title: "No assigned staff reported"};
+  }
+  if (b.track === "lu" && !b.reviewer && b.cat !== CAT_REV_DONE) {
+    who = {name: true, label: "Staff", title: who.title, text: b.status === "Check workflow flags" ? "Verify in Accela" : "Unassigned"};
   }
   var action = onlineAction(b);
   var named = trackNamesTasks(def, b.several);

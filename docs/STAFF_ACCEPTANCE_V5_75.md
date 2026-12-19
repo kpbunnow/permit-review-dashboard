@@ -146,7 +146,7 @@ remains understandable. A missing case remains Blocked.
 
 **Who:** Site Plan reviewer. **Related:** A4/A6/B2.
 
-1. Use records opened within the approved 30-day test window. An older open
+1. Use records opened within the approved one-year SQL window. An older open
    record being absent is expected under this limit; record coverage separately.
 2. Test task type alone, assigned staff alone and both together. Include a
    record whose two different tasks match each filter separately.

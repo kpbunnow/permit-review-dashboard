@@ -50,10 +50,10 @@ var REPORT_SOURCES = {
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   landuse: { label: "Site Plan", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
-    contract: {grain: "one row per active workflow task on a land use record", keys: ["RecordId", "TID4", "TID5"], home: "lu",
-      scope: "LNDUSE/LNDMAP/LNDMAC/LNDSPR tasks on records opened in the approved 30-day test window", complete: true,
+    contract: {grain: "one row per active Site Plan task or reported child of an active LM verification", keys: ["RecordId", "TID4", "TID5"], home: "lu",
+      scope: "LNDUSE/LNDMAP/LNDMAC/LNDSPR tasks on records opened in the last year (SQL only)", complete: true,
       schema: 1, nullable: ["TID4", "TID5", "AssignedTo", "TaskStatus", "ParentTask", "contacts"],
-      depends: [], enriches: [], bounds: {window: "records opened in the last 30 days", limit: null, paging: false}},
+      depends: [], enriches: [], bounds: {window: "records opened in the last year through today (SQL only)", limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59-issuance.js): the Online Permits tab's Ready To Issue
   // and No-review queues' own report. Before
@@ -947,6 +947,8 @@ function sourceIsQuiet(f, meta){
 
 function renderReportStatus(viewReport){
   syncSourceRefresh();
+  if (reviewType() === "lu") updateLoadedMeta("lu");
+  renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
   var badges = Object.keys(REPORT_SOURCES).filter(function(id){ return shown.indexOf(id) >= 0; }).map(function(id){

@@ -42,6 +42,7 @@ function listCopyRow(r, rt){
   var p = (STATE.byId && STATE.byId.get(id)) || {};
   var trk = trackFor(rt);
   var task = p.record_id ? primaryReviewTask(tasksFor(p, trk), trk) : null;
+  if (trk === "lu" && r._landLine) task = r._landLine;
   var clock = rowClock(r, rt);
   var status = task ? taskStatusText(trk, task.status, task.sub, task.recordStatus) : "";
   // Only controlled reason labels, never free-form comments or names.

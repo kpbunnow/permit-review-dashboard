@@ -394,9 +394,8 @@ var CONFIG = {
                  "LandUseActiveWorkflowTasks", "Land_Use_Active_Workflow_Tasks"],
     // Headings for the two contacts the report carries, in the Contact panel.
     CONTACT_LABELS: { contacts: "Applicant", designers: "Responsible party" },
-    // The window the Site Plan queries use (records opened in the last 30
-    // days), named in the Site Plan view's notes.
-    WINDOW_NOTE: "30-day record-open-date test window",
+    // SQL uses the anniversary of today through today. SSRS controls its own dates.
+    WINDOW_NOTE: "Records opened in the past year",
     KNOWN_WORK_STATUSES: ["in review", "assigned for review", "under review", "in progress", "not started", "application in line"],
     // How a land use task's status becomes a card category. PROVISIONAL:
     // written before a real export was available, from the usual Accela

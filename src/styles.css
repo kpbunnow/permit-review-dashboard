@@ -147,7 +147,8 @@
   .kv-dept { color:var(--muted); }
   /* Display settings: density and theme in one small menu (6.21). */
   .display-wrap { position:relative; }
-  .display-menu { position:absolute; right:0; top:calc(100% + 6px); z-index:60; display:flex; gap:8px; align-items:center;
+  /* Above the sticky filter bar (120), below the drawer backdrop (199). */
+  .display-menu { position:absolute; right:0; top:calc(100% + 6px); z-index:130; display:flex; gap:8px; align-items:center;
     padding:8px; border-radius:var(--radius-sm); background:#162340; border:1px solid rgba(255,255,255,.25);
     box-shadow:0 8px 24px rgba(0,0,0,.3); }
   .display-menu.hidden { display:none; }
@@ -1291,7 +1292,14 @@
 
   .land-ready-count { margin-left:6px; font-size:12px; font-weight:700; background:var(--success-bg); color:var(--success); padding:2px 6px; border-radius:999px;white-space:nowrap; }
   .section-opt > span { flex-wrap:wrap; }
-  .land-ready-badge { display:inline-flex; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
+  .land-live .land-copy-note { display:none; }
+  body:not(.land-live) :is(.land-ready-badge,.land-ready-count,.land-ready-detail:not(.is-pending)) {
+    color:var(--warn-ink); background:var(--warn-bg); border-color:var(--warn-ink);
+  }
+  .land-progress { padding:3px 7px; border-radius:6px; font-size:var(--fs-meta); font-weight:600; color:var(--accent-text); background:var(--accent-bg); }
+  .land-progress.is-check { color:var(--warn-ink); background:var(--warn-bg); }
+  #list:not([data-rt="lu"]) :is(.land-progress,.land-ready-badge) { display:none; }
+  .land-ready-badge { display:inline-block; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
   .land-advance-alert, .land-ready-detail { padding:12px 14px; margin:0 0 12px; border:1px solid var(--success); border-radius:var(--radius-sm); color:var(--success); background:var(--success-bg); }
   .land-advance-alert { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; }
   .land-advance-alert > div { flex:1 1 22em; }
@@ -1299,7 +1307,7 @@
   .land-advance-alert.is-cached { color:var(--warn-ink); background:var(--warn-bg); border-color:var(--warn-bd); }
 
   #landTaskTypeLabel { min-width:0; max-width:100%; }
-  #landTaskType { min-width:0; max-width:320px; width:220px; flex:1 1 180px; }
+  #landTaskType { min-width:0; max-width:100%; width:clamp(220px,24vw,370px); flex:1 1 180px; }
   @media (pointer:coarse), (max-width:640px) { #landTaskType { min-height:36px; } }
 
   .land-ready-detail.is-pending { color:var(--body); background:var(--track-bg); border-color:var(--line); }
@@ -1417,6 +1425,7 @@
   .rec .addr { grid-area:1 / 2; font-size:inherit; font-weight:600; justify-self:start; }
   .rec-dcell { grid-area:1 / 3; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; }
   .rec-dcell > .rec-desc { flex:1 1 5em; min-width:0; }
+  #list[data-rt="lu"] .rec-dcell > .rec-desc { flex-basis:14em; }
   .rec .rec-desc {
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
     color:var(--body); font-size:inherit; min-width:0;

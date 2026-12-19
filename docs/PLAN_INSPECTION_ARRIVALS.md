@@ -21,7 +21,7 @@ a model. Existing activated packs remain in use until explicitly replaced.**
 
 Preserve the dependency-free Python/PowerShell runtime, loopback-only server,
 fixed read-only SQL, existing F/Q infrastructure and no-Git DEV1 workflow.
-Keep personal tracking, the approved 30-day Site Plan window, no new formal
+Keep personal tracking, the approved one-year Site Plan window, no new formal
 Site Plan deadlines and explicit Permitting link preferences. My work & team
 staff acceptance remains deferred. No live city services are used in CI.
 

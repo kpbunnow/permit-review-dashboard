@@ -330,9 +330,10 @@ Open [Full details](#full-details) for completed inspection results and contacts
 
 ![The Site Plan view](images/view-site-plan.png "Site Plan shows land use records and their workflow tasks.")
 
-This section covers LNDUSE, LNDMAP, LNDMAC and LNDSPR records. The current
-**test window covers records opened in the last 30 days**. An older open record
-may be absent. It is not a complete list of all open land use work.
+Site Plan covers LNDUSE, LNDMAP, LNDMAC and LNDSPR records. The database
+includes open records **from the same date last year through today**. Older
+open records can be missing. Check the date range under the title. A file
+or report server may cover a shorter period.
 
 To find open work by task and staff:
 
@@ -344,8 +345,10 @@ To find open work by task and staff:
 4. Choosing **LM Agency Verification** also includes its open subtasks. For
    example, a staff member's open Fire Review subtask can match that parent filter.
 
-A row may show only its main or matching tasks. Use **Show all … tasks** to see
-more, or **Show matching tasks** to return to the filtered tasks.
+Use **Full details** to check other tasks on the record. The date, age and
+**Copy list** follow the task shown on the row. A past action alone does
+not mean that person owns the task. If a saved filter has no open tasks
+after a refresh, clear that filter to see other work.
 
 The cards count records with matching tasks. One record can be in more than
 one card. **Has completed tasks** does not mean the whole record is complete.
@@ -357,6 +360,10 @@ This alert appears when **LM Agency Verification is active and unfinished**,
 at least one subtask is reported, and **every reported subtask is explicitly
 marked complete**. Approved-looking text alone is not enough.
 
+The LM count shows how many reported subtasks are complete. Choose
+**Check LM workflow** in Queue to find records with missing or conflicting
+details or inactive, unfinished subtasks. Open **Full details** for the reason.
+
 After Site Plan data loads, a ready count can appear on its section button,
 even when you are in another section. In Site Plan, use **Show ready records**
 or choose **LM ready to advance** from Queue. **Show ready records** clears
@@ -365,7 +372,7 @@ other list filters so a ready record is not hidden.
 An asterisk or “ready in the loaded copy” means the data may be old.
 Refresh and verify the current workflow in Accela before advancing it.
 No alert does not prove that no record is ready; check the load state and
-30-day coverage. See [Data freshness](#refreshing-data-and-report-status).
+date range. See [Data freshness](#refreshing-data-and-report-status).
 
 ## Reading a permit row
 
@@ -840,7 +847,7 @@ refresh again. Your current filters may also hide the record you expect.
 
 Check the view, queue, selected cards, filters and search. Use
 [Reset](#reset) to clear them. Then check source warnings and coverage:
-Site Plan has a 30-day test window; Issued permits has a 1,097-day window;
+Site Plan covers one year by opening date in the database; Issued permits has a 1,097-day window;
 Historic leaves out finished-only work. Online Permits leaves out permits
 worked from Building Code, Zoning and Sign/Letter. Search is not a search of all Accela records.
 

@@ -140,9 +140,9 @@ class SourceOrderTests(unittest.TestCase):
 
 class CandidatePopulationTests(unittest.TestCase):
     """The live filter's meaning on SQLite: record types, not closed, opened
-    in the last 30 days, active tasks plus every child of an active LM Agency
+    in the last year, active tasks plus every child of an active LM Agency
     Verification parent; and the probe counts exactly those rows."""
-    WINDOW = "DATEADD(day, -30, CAST(GETDATE() AS date))"
+    WINDOW = "DATEADD(year, -1, CAST(GETDATE() AS date))"
 
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
@@ -161,11 +161,12 @@ class CandidatePopulationTests(unittest.TestCase):
         match = re.search(r"OUTER APPLY \((SELECT CASE[\s\S]*?)\) AS PG\n", shared)
         self.assertIsNotNone(match)
         portable = shared.replace(match.group(0), "").replace("PG.PARENT", "(%s)" % match.group(1))
-        portable = portable.replace(self.WINDOW, "date('now', '-30 day')")
+        portable = portable.replace(self.WINDOW, "'2027-03-01'")
+        portable = portable.replace("DATEADD(day, 1, CAST(GETDATE() AS date))", "'2028-03-02'")
         self.portable = portable.replace("ISNULL(", "IFNULL(")
 
     def record(self, rid, opened_days_ago=3, status="Submitted", rec="A", agency="MADISON"):
-        when = self.db.execute("SELECT date('now', ?)", ("-%d day" % opened_days_ago,)).fetchone()[0]
+        when = self.db.execute("SELECT date('2028-03-01', ?)", ("-%d day" % opened_days_ago,)).fetchone()[0]
         self.db.execute("INSERT INTO dbo.B1PERMIT VALUES (?,?,?,?,?,?,?,?)",
                         (agency, rid, "00", "01", rec, rid, status, when))
 
@@ -207,13 +208,25 @@ class CandidatePopulationTests(unittest.TestCase):
         self.task("LNDUSE-7", 1, 1, "Planning Review", "Y")
         self.record("LNDUSE-8", agency="EXAMPLE")
         self.assertEqual(self.listed(), [
+            ("LNDMAC-4", "Planning Review"),
             ("LNDMAC-5", "Planning Review"),
             ("LNDSPR-2", "Zoning Review"),
             ("LNDUSE-1", "Fire Review"),
             ("LNDUSE-1", "LM Agency Verification"),
             ("LNDUSE-1", "Planning Review"),
         ])
-        self.assertEqual(self.probe(), 5)
+        self.assertEqual(self.probe(), 6)
+
+    def test_calendar_anniversary_includes_leap_day_and_excludes_future_dates(self):
+        for days in (367, 366, 365, 0, -1):
+            rid = "LNDSPR-" + str(days)
+            self.record(rid, opened_days_ago=days)
+            self.task(rid, 1, 1, "Review", "Y")
+        self.assertEqual(self.listed(), [("LNDSPR-" + str(d), "Review") for d in (0, 365, 366)])
+        self.assertEqual(self.probe(), 3)
+        for sql in (rs.LAND_USE_SQL, dict(rs.DB_PROBES)["db_site_plan"], dict(rs.DB_PROBES)["db_site_plan_repeats"]):
+            self.assertIn("RECORD_OPEN_DATE >= " + self.WINDOW, sql)
+            self.assertIn("RECORD_OPEN_DATE < DATEADD(day, 1, CAST(GETDATE() AS date))", sql)
 
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))

@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime **[v7.06](../CHANGELOG.md#706)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime **[v7.07](../CHANGELOG.md#707)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
 
 This document owns each open item's current status: what is being done now, what is next and what waits on someone. Linked plans give objectives and instructions; dated reviews (in [reviews/](reviews/)) give evidence. Finished items, the dated preamble and the closed-items table moved to [the roadmap history](archive/ROADMAP_HISTORY.md) on December 11, 2026 (6.53); their regression tests must keep passing.
 
@@ -42,6 +42,10 @@ and acceptance precede another view expansion.
 see how current and complete the evidence is, and open the correct Accela record.
 New views reuse source loading, identity, selectors, details and personal tracking.
 
+### Site Plan release check
+
+The [single email editor](https://github.com/kpbunnow/permit-review-dashboard/pull/255) and [one-year Site Plan changes](../CHANGELOG.md#707) are implemented. Before rollout, follow the [Site Plan acceptance steps](RELEASE_ACCEPTANCE.md#site-plan-review-707) on a city workstation. Record aggregate timing and compare the cutoff, workflow and saved filters with Accela. Earlier acceptance covers the original window only. [SQL boundary tests](../tests/test_land_use_live.py) and [browser scenarios](../tools/smoke/landuse.cjs) use synthetic data.
+
 ## Standing rules (apply to all work)
 
 1. **Correctness first.** Preserve R1–R10, dependency, identity, observation,
@@ -58,7 +62,7 @@ New views reuse source loading, identity, selectors, details and personal tracki
    or extensions still need their own request and verified mappings. N1
    remains its own trial; do not add empty placeholder tabs.
 4. **Existing decisions stay.** Personal tracking stays on each computer;
-   shared messaging is on hold. Keep the approved 30-day Site Plan
+   shared messaging is on hold. Keep the approved one-year Site Plan
    record-open-date window, existing warnings and no formal new deadlines.
    That window does not define S1's scope. All My work & team workstation
    acceptance is deferred at the maintainer's request. Explicit assignees win;
@@ -232,7 +236,7 @@ Current status and remaining acceptance live in the register.
 **Dependencies:** city counts and timings for 6.26 or later. The old
 244,165-task / 62.7 MB / 78-second result describes the removed scope. The
 [decision](PERF1_PROPOSAL.md#decision-december-10-2026) approved options A
-and E; both shipped in 6.29. No new Site Plan deadline or date cutoff.
+and E; both shipped in 6.29. Site Plan uses its own opening-date window and has no formal deadlines.
 
 **Instructions:** retain every eligible Plan, Zoning, Landmark and Local
 Historic Review assignment, independent of age. Compare source and count probe,
@@ -347,7 +351,7 @@ extension rules and new E1/E2 audiences. Existing authorized completed-result
 details and the six age/inspection queues are covered by I1, not deferred.
 Each needs its own authoritative fields, relationships, access, freshness and
 rules. Empty results do not prove no inspection is required. Elapsed time since
-issuance does not prove expiration. Wider Site Plan scope and shared messaging
+issuance does not prove expiration. Any further Site Plan expansion and shared messaging
 remain separate maintainer decisions. Optimize large lists after measurement;
 keep search/count/print semantics honest.
 

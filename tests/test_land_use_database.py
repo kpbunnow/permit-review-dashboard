@@ -56,7 +56,7 @@ class FallbackTests(unittest.TestCase):
         fetch.assert_not_called()
 
     def test_an_empty_site_plan_answer_is_legitimate(self):
-        # The 30-day window can genuinely be empty; only the active workflow is never empty.
+        # The one-year window can genuinely be empty; only the active workflow is never empty.
         empty = (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" Name="Land Use Active Workflow Tasks" '
                  b'DashboardSource="database"><TaskTablix><Details_Collection /></TaskTablix></Report>')
         with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \

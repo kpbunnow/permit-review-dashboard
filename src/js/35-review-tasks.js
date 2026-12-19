@@ -251,10 +251,11 @@ function trackAttrs(p, f, a, onlyTrack){
 // (issuance, issued) name nobody. The reviewer pills and filter use this name
 // too (6.33): a filter that matched only assignees returned nothing for a name
 // the Staff column showed (staff report, Terry Smith on Needs Review).
-// Queues, My work and Metrics still use the assignee alone.
+// Site Plan filters on the assigned person only. A previous actor stays
+// searchable by name. Queues, My work and Metrics use the assignee alone.
 function taskStaff(t){
   if (t.rev) return t.rev;
-  if (t.track === "iss" || (REVIEW_TRACKS[t.track] || {}).kind === "record" || !clean(t.status)) return "";
+  if (t.track === "lu" || t.track === "iss" || (REVIEW_TRACKS[t.track] || {}).kind === "record" || !clean(t.status)) return "";
   return clean(t.actionBy);
 }
 
