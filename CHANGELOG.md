@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.13
+
+- Maintenance (refactoring plan R6, first step): registering the database sources and describing each one moved out of the server into its own program file, `source_registry.py`, which ships with every release. No change to what staff see.
+
 ## 7.12
 
 - Maintenance (refactoring plan R5): every data source now has one definition on the server (its query, key, fields, time limit, load policy and checks), and the page's expectations of each source are checked against it before a release. Every view declares its settings in one place; no other part of the page checks a view by name. A test-only view is added, shown and removed without changing any other view. No change to what staff see.

@@ -67,6 +67,9 @@ import source_requests
 import sql_workers
 import report_cache
 import email_drafts
+# And (7.13, refactoring plan R6) registering database views and the one
+# definition of each data source.
+import source_registry
 # And (6.65) the Inspections section's arrival engine, model-pack reader and
 # derived answer (docs/PLAN_INSPECTION_ARRIVALS.md). The page shows nothing
 # from them until a verified route source exists.
@@ -81,7 +84,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.12"
+VERSION = "7.13"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -2162,144 +2165,44 @@ _database_view_caches = {}
 DATABASE_VIEW_PATHS.clear()
 
 
+# Registration and the per-source definitions live in source_registry.py
+# (refactoring plan R6, 7.13); these names keep the server's callers, tools
+# and tests unchanged. Each passes this module, so a setting a test replaces
+# here is the one used there.
+_THIS = sys.modules[__name__]
+
+
 def _new_view_cache(view_id, request=None):
-    spec = DATABASE_VIEWS[view_id]
-    return _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
-                      globals()[_SQL_REPORTS[spec["report"]]["timeout"]] + 30 + 5,
-                      func=(lambda: _fetch_database_view(view_id, request)))
+    return source_registry.new_view_cache(_THIS, view_id, request)
 
 
 def _report_reference_problems(spec):
-    """The names a view's report gives for its query and deadline must exist
-    before anything is published. A missing timeout setting used to raise
-    KeyError while the cache was built, after the view's path was already
-    registered, so a corrected retry in the same process was refused as a
-    duplicate (maintenance plan R1)."""
-    report = _SQL_REPORTS.get(spec.get("report"))
-    if not isinstance(report, dict):
-        return ["report %r is not a registered SQL report" % (spec.get("report"),)]
-    problems = []
-    sql = globals().get(report.get("sql")) if isinstance(report.get("sql"), str) else None
-    if not isinstance(sql, str) or not sql.strip():
-        problems.append("sql %r does not name fixed query text" % (report.get("sql"),))
-    timeout = globals().get(report.get("timeout")) if isinstance(report.get("timeout"), str) else None
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
-        problems.append("timeout %r does not name a positive number of seconds" % (report.get("timeout"),))
-    return problems
+    return source_registry.report_reference_problems(_THIS, spec)
 
 
 def _install_database_view(view_id):
-    spec = DATABASE_VIEWS[view_id]
-    problems = source_contract_problems(view_id, spec) or _report_reference_problems(spec)
-    if problems:
-        raise ValueError("Database view %s is not registered correctly: %s" % (view_id, "; ".join(problems)))
-    # Build everything first, then publish: a failure here leaves no path
-    # without a cache.
-    cache = _new_view_cache(view_id)
-    DATABASE_VIEW_PATHS[DATABASE_VIEW_PREFIX + view_id + ".xml"] = view_id
-    _database_view_caches[view_id] = cache
+    source_registry.install(_THIS, view_id)
 
 
 def register_database_view(view_id, spec, sql_report=None):
-    """Register one more database view (a test-only or future dataset) through
-    the same checks, path, cache and request handling as the shipped ones.
-    `sql_report` adds its _SQL_REPORTS entry (named by spec["report"]).
-    Returns a function that removes it again. Raise ValueError when the
-    contract is incomplete; nothing is left registered then."""
-    if view_id in DATABASE_VIEWS or (sql_report is not None and spec.get("report") in _SQL_REPORTS):
-        raise ValueError("Database view %s (or its report) is already registered" % view_id)
-    path = DATABASE_VIEW_PREFIX + view_id + ".xml"
-    if path in DATABASE_VIEW_PATHS or view_id in _database_view_caches:
-        raise ValueError("Database view %s is already registered" % view_id)
-    if sql_report is not None:
-        _SQL_REPORTS[spec["report"]] = sql_report
-    DATABASE_VIEWS[view_id] = spec
-    try:
-        _install_database_view(view_id)
-    except BaseException:
-        # Remove only what this attempt added (checked absent above), so a
-        # corrected retry works without restarting.
-        DATABASE_VIEWS.pop(view_id, None)
-        DATABASE_VIEW_PATHS.pop(path, None)
-        _database_view_caches.pop(view_id, None)
-        if sql_report is not None:
-            _SQL_REPORTS.pop(spec["report"], None)
-        raise
-
-    def unregister():
-        DATABASE_VIEWS.pop(view_id, None)
-        DATABASE_VIEW_PATHS.pop(DATABASE_VIEW_PREFIX + view_id + ".xml", None)
-        _database_view_caches.pop(view_id, None)
-        _scoped_caches.drop_view(view_id)
-        if sql_report is not None:
-            _SQL_REPORTS.pop(spec["report"], None)
-    return unregister
+    """Register one more database view through the same checks, path, cache
+    and request handling as the shipped ones; return a function that removes
+    it again (source_registry.register)."""
+    return source_registry.register(_THIS, view_id, spec, sql_report)
 
 
-# -- One definition per source (refactoring plan R5, 7.12) ------------------
-# Everything the release says about one data source, gathered from the
-# registries above into one answer: its fixed query (or, for a report
-# endpoint, the queries "auto" tries), the fields and key every row must
-# carry, what may be missing, how long it may take, when the page loads it,
-# what it fills in, its answer limits and the --diagnose check that covers
-# it. docs/SOURCE_MANIFEST.json is these definitions written out, and the
-# page's REPORT_SOURCES descriptors are checked against them
-# (tests/js/source-manifest.test.js), so the two sides cannot drift.
 def _query_definition(report_id):
-    report = _SQL_REPORTS[report_id]
-    return {"id": report_id, "query": report["query_name"], "linked": report.get("linked"),
-            "namespace": report["ns"], "name": report["name"], "key": tuple(report.get("key", ())),
-            "timeout_s": globals()[report["timeout"]]}
+    return source_registry.query_definition(_THIS, report_id)
 
 
 def source_definition(source):
-    """One source's definition: a DATABASE_VIEWS id or a REPORT_ENDPOINTS
-    path. Raise KeyError for anything else."""
-    if source in REPORT_ENDPOINTS:
-        return {"kind": "report", "path": source, "schema": REPORT_SCHEMA[source],
-                "freshness": REPORT_PROVENANCE[source][1], "load": "with section",
-                "queries": tuple(_query_definition(q) for q in REPORT_QUERIES[source]),
-                "report_server_timeout_s": SSRS_TIMEOUT,
-                "answer_budget_s": REPORT_FETCH_BUDGETS[source]}
-    spec = DATABASE_VIEWS[source]
-    query = _query_definition(spec["report"])
-    return {"kind": "database view", "id": source, "path": DATABASE_VIEW_PREFIX + source + ".xml",
-            "schema": spec["schema"], "freshness": spec["freshness"], "role": spec["role"],
-            "load": spec["load"], "reader": spec.get("reader", "page"),
-            "grain": spec["grain"], "scope": spec["scope"],
-            "queries": (query,), "key": query["key"], "required": tuple(spec["required"]),
-            "optional": tuple(spec.get("columns", ())), "need_rows": spec["need_rows"],
-            "params": tuple(spec.get("params", ())), "paging": spec.get("paging"),
-            "payload": spec.get("payload"), "bounds": spec.get("bounds"), "covers": spec.get("covers"),
-            # The query's own limit, its PowerShell margin, and the wait for
-            # a request that arrives while another is fetching (_new_view_cache).
-            "answer_budget_s": query["timeout_s"] + 30 + 5,
-            "probe": spec["probe"], "acceptance": spec["acceptance"], "deprecated": spec.get("deprecated")}
+    """One source's definition (source_registry.definition)."""
+    return source_registry.definition(_THIS, source)
 
 
 def source_definition_problems(source):
     """What is inconsistent in one source's definition, as sentences."""
-    d = source_definition(source)
-    problems = []
-    probes = [p[0] if isinstance(p, tuple) else p for p in DB_PROBES]
-    for q in d["queries"]:
-        if not q["key"]:
-            problems.append("query %s declares no row key" % q["id"])
-    if d["kind"] == "database view":
-        if d["probe"] is not None and d["probe"] not in probes:
-            problems.append("probe %s is not a --diagnose --database check" % d["probe"])
-        if not set(d["key"]) & set(d["required"]):
-            problems.append("its row key %s shares nothing with the fields every row must carry" % (d["key"],))
-        if set(d["required"]) & set(d["optional"]):
-            problems.append("a field cannot be both required and optional")
-        if d["covers"] and d["covers"]["view"] not in DATABASE_VIEWS:
-            problems.append("it covers %s, which is not a database view" % d["covers"]["view"])
-    else:
-        keys = set(q["key"] for q in d["queries"])
-        names = set((q["namespace"], q["name"]) for q in d["queries"])
-        if len(keys) > 1 or len(names) > 1:
-            problems.append("its queries disagree on the row key or answer format")
-    return problems
+    return source_registry.definition_problems(_THIS, source)
 
 
 class _ScopedCaches:
