@@ -368,3 +368,101 @@ At 1,000 permits the total is about the same because the slowest report sets
 it; the page is busy for less of it. With E, My work's saved change history
 holds only the chosen person's tasks instead of every task (about 1 MB per
 1,000 permits before, 4.2 MB at 5,000).
+
+## Refactoring baseline (7.08, plan R1)
+
+This is the starting point for [the refactoring plan](reviews/REFACTORING_PLAN_7_07.md). R7 repeats this run on the same machine, browser and data, and compares the results.
+
+Run it with:
+
+```bash
+BASELINE_OUT=baseline.json NODE_PATH=$(npm root -g) node tools/perf_baseline.cjs
+```
+
+- **What it runs:** every workload by default, or name some: `main`, `issued`, `siteplan`, `combined`.
+- **Runs:** `BASELINE_RUNS` sets the number (default 5). Each run starts in a fresh browser, so every load is cold.
+- **Older builds:** `BASELINE_HTML` measures another built page.
+- **Raw results:** every run of this baseline is in [perf/baseline_7_08.json](perf/baseline_7_08.json).
+- **Timing:** each step waits for the page's own signals, never a fixed delay: a finished filter pass, a new answer from the source, the Refresh button enabled again.
+- **Fails on bad data, not slowness:** a wrong row count, a page error or a crash fails the run.
+
+### Machine and data
+
+**Machine:** Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, 17 GB, Linux, Chromium 158.0.8127.88 headless, viewport 1600x900, Node v22.23.5. This is a development container, not a city PC, so treat the numbers as relative. Run on 2026-12-19, 5 runs per workload.
+
+All data is synthetic. In the workloads that don't test it, Active workflow is a small stand-in of 20 permits.
+
+| Workload | Data | Answer sizes (MB) |
+|---|---|---|
+| main | 2,000 permits, 4,000 Assignments tasks | 1 + 1 |
+| issued | 50,000 permits; 50,000 inspection summaries totalling 100,000 completed inspections; 150,000 contacts | 14.3 + 9.1 + 29.0 |
+| siteplan | 2,000 records, each with an active LM Agency Verification parent, plus 25,000 subtasks | 25.7 |
+| combined | all of the above in one page | 80.1 |
+
+The page has no list of individual inspection results. The database adds them up into one summary row per issued permit. So the plan's 100,000 inspection results arrive here as the total the summaries count.
+
+### Results (ms, median and p95)
+
+p95 is nearest rank, so with 5 runs it is the slowest run.
+
+| Step | Median | p95 |
+|---|---:|---:|
+| **main** | | |
+| Cold load to ready | 1,509 | 1,533 |
+| Building Code → Zoning | 258 | 274 |
+| Search | 270 | 319 |
+| Clear search | 267 | 301 |
+| Category filter | 169 | 184 |
+| Refresh Assignments only | 743 | 893 |
+| Refresh all | 730 | 811 |
+| **issued** | | |
+| Open Issued permits (load all 3 answers) | 7,847 | 9,144 |
+| Queue: Needs Next Inspection | 998 | 1,132 |
+| Back to all issued | 814 | 1,123 |
+| Search | 866 | 1,061 |
+| Clear search | 754 | 761 |
+| Refresh inspection summary only | 5,241 | 5,605 |
+| Refresh all | 9,489 | 10,840 |
+| **siteplan** | | |
+| Open Site Plan Review (load) | 3,242 | 4,112 |
+| Search | 663 | 850 |
+| Clear search | 539 | 603 |
+| Category filter | 332 | 362 |
+| Refresh Site Plan only | 3,718 | 3,916 |
+| **combined** | | |
+| Cold load | 1,639 | 1,704 |
+| Open Issued permits | 7,029 | 7,312 |
+| Refresh all (Issued) | 8,914 | 10,411 |
+| Open Site Plan Review | 7,041 | 7,689 |
+| Refresh Site Plan only | 6,009 | 6,521 |
+
+### Memory, render and page size (median)
+
+| Workload | Heap after load (MB) | Heap at end (MB) | Last full render (ms) | DOM nodes |
+|---|---:|---:|---:|---:|
+| main | 12 | 14 | 342 | 76,223 |
+| issued | 3 | 146 | 2,637 | 80,778 |
+| siteplan | 3 | 84 | 1,214 | 342,784 |
+| combined | 12 | 335 | 2,245 | 417,428 |
+
+The heap is measured after a forced garbage collection, using the browser's own heap count. Parse medians in ms:
+- main: main 50, tasks 39
+- issued: issuedContacts 1308, issued 596, issuedInspections 378
+- siteplan: landuse 1347
+- combined: issuedContacts 1221, landuse 1197, issued 608, issuedInspections 392, main 72, tasks 43
+
+### What it shows (starting points for R4, not conclusions)
+
+- **Site Plan slows down when Issued permits are loaded.**
+  - Opening Site Plan Review takes 3.2 s on its own but 7.0 s in `combined`. Refreshing Site Plan takes 3.7 s on its own but 6.0 s.
+  - Its own data is the same in both runs. The difference is the 50,000 issued permits already in the page.
+  - So a Site Plan refresh probably still walks every loaded record.
+  - This matches the plan's description of `renderAll` rebuilding task collections across all loaded records.
+- **The issued answers are large.**
+  - Contacts are the largest answer (29 MB) and take the longest to parse (1.2–1.3 s).
+  - Refreshing all three issued answers takes about 9 s. The inspection summary alone takes about 5 s.
+- **Site Plan builds a lot of page.** 2,000 records with 25,000 subtasks make about 343,000 DOM nodes, about 171 per record. Active workflow uses about 38 per permit. Each search or filter of Site Plan works through all of them.
+- **Active workflow at 2,000 permits is fast.** Every step after the load finishes in under 0.9 s.
+- **What these numbers don't cover:**
+  - The server and SQL side. Answers come instantly from a local test server.
+  - Staff PCs. City SQL timings and staff PC timings are recorded separately (plan R7).

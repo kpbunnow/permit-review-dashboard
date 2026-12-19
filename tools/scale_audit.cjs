@@ -29,7 +29,6 @@
 // a failed intake refresh loses the list or does not say so.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), os = require('node:os');
-const {chromium} = require('playwright');
 const root = path.join(__dirname, '..');
 const fixture = name => fs.readFileSync(path.join(root, 'tests', 'fixtures', name), 'utf8');
 
@@ -145,6 +144,8 @@ function pageHtml(){
 }
 
 async function main(){
+  // Loaded here so the data generators can be required without a browser.
+  const {chromium} = require('playwright');
   const records = +(process.env.SCALE_RECORDS || 5000);
   console.log(JSON.stringify({machine: {cpus: os.cpus().length, model: (os.cpus()[0] || {}).model,
     memoryGb: Math.round(os.totalmem() / 1e9), platform: os.platform(), node: process.version}}));
