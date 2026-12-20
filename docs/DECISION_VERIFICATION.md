@@ -60,7 +60,7 @@ python -m unittest tests.test_issuance_cases -v
 node --test tests/js/issuance-cases.test.js
 ```
 
-The same three steps for every phase (`make_<area>_cases.py`, `test_<area>_cases.py`, `<area>-cases.test.js`): `issuance` (DV1) and `intake` (DV2).
+The same three steps for every phase (`make_<area>_cases.py`, `test_<area>_cases.py`, `<area>-cases.test.js`): `issuance` (DV1), `intake` (DV2) and `issued` (DV3).
 
 One case and one extra seed:
 
@@ -87,7 +87,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 | Ready To Issue (`issue`), Online Permits | `issuance` (`ISSUANCE_SQL`), one row per active Permit Issuance task; record by RecordID, parent by AccelaID1–3 | Permitting/Building or Zoning, record active, not void, Permit Issuance active and unfinished; BLD records only; never a Building Code or Zoning permit | Ready to issue / Balance due / Needs verification. Blockers: Collect balance, Credit balance, Missing balance, Uninvoiced fee, Missing fee data, Hold or lock, Missing hold data, Open prerequisite, Missing task data, Inconsistent data, Conflicting evidence, Record identity, Refresh required | Live only; a file copy, an old, failed or future read withdraws Ready | `ISSUANCE_SQL` comment in `report_scripts.py`; [Online Permits review](reviews/ONLINE_PERMITS_REVIEW_7_03.md) | `issuance-cases`, `issuance.test.js`, `online-permits-scope`, smoke `issuance` | **DV1 done** |
 | No-review issuance (`noreview`), queue of Ready To Issue | same source | as above, and no Plan/Zoning Review task, or every one Not Required (both kinds kept apart) | as above; no-review never bypasses a blocker | as above | N1 in the roadmap | same | **DV1 done**; SA17 pending |
 | Intake, Needs Information, Left at Intake (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the status date) business days; Left at Intake never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
-| Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued.test.js`, `test_issued_source.py`, smoke `issuance` | DV3 |
+| Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued-cases`, `issued.test.js`, `test_issued_source.py`, smoke `issuance` | **DV3 done** |
 | Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
 | Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `dashboard.test.js`, smoke `landuse` | DV4 |
 | Building Code (`plan`), Zoning (`zon`), Sign/Letter (`sign`) | `main` report and `tasks` (Assignments) | records with a Plan or Zoning Review track; Sign/Letter by record type | In line, Needs review, Revisions needed, Approved awaiting other, Ready | report, tasks live | `STATUS_TO_CATEGORY`, `REVIEW_TRACKS` | `dashboard.test.js`, `render.test.js`, `tasks.test.js`, smoke `filters` | DV5 |
@@ -218,6 +218,102 @@ records. The OP1 reconciliation stays with the owner.
 3. Any status other than the two request statuses returns an online
    submittal to Intake, aged from that status date, not from filing
    (sequence step 3, "Resubmitted").
+
+## DV3 · Issued permits and inspections
+
+**Cases.** 58 hand-written cases in
+[`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
+fixed clock (Wednesday 18 March 2099). The queues count calendar days and
+months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
+2099-02-16; 21 months 2097-06-18, 24 months 2097-03-18, 28 months
+2096-11-18, 36 months 2096-03-18; the list window starts 1,096 days back,
+2096-03-17. They cover:
+
+- the list: issued today (with and without a time), the first day of the
+  window (listed, in no queue) and the day before it, a future-dated Issued
+  task, closed, void, an Issued task not completed or completed as something
+  else, Planning and Zoning records, another agency, an inactive record,
+  never issued, re-issued (the latest date wins, also when the first issue
+  is before the window), a record status that moved on, and the record's
+  Assigned to Staff (by user name, by staff id with the user name preferred,
+  and an id with no staff record);
+- Needs Inspection at 90 and 91 days, with only a scheduled, a cancelled, a
+  rescheduled or an inactive inspection;
+- Needs Next Inspection at 45 and 46 days, with one or two scheduled (the
+  next date is the earliest);
+- Failed Inspection Needs Follow-up at 30 and 31 days, with a new one
+  scheduled, failed then approved, approved then failed 91 days ago (in two
+  queues), a result in other case, Not Ready (denied, not Failed), and three
+  same-day pairs: higher inspection number wins, as a number (10 after 9),
+  in both directions, and a later time wins over a higher number;
+- the same record ids under another agency, a linked trade permit with its
+  own inspection, and two permits at one street address: each parent reads
+  only its own inspections;
+- About To Expire, Need Renewal Or Final Inspection and Expired Close Permit
+  on both sides of 21, 24, 28 and 36 months, and never-inspected and
+  scheduled-only permits in two queues;
+- one permit's Full details history: completed results only (cancelled,
+  rescheduled, inactive and scheduled left out), newest first, the result
+  comment from either text column, and request or withdrawn comments not
+  shown; and an undated result listed last.
+
+**Stages verified.** `tests/test_issued_cases.py` runs the registered
+`ISSUED_SQL`, `ISSUED_INSPECTIONS_SQL` and `INSPECTIONS_SQL` (one permit,
+bound parameter) and checks, by full key, who is listed, the issued date and
+staff, each permit's completed and scheduled counts, next date and latest
+completed inspection. The latest inspection must be the first row of that
+permit's own history, with the same type, result and date. Five shuffled
+loads give the same answers. `db_issued_live` and `db_issued_old_form` list
+the same parents; `db_issued_inspections_live`, `db_inspections_live`,
+`db_issued_assigned` and `db_issued_assigned_named` count what the cases
+say. All three answers pass the server's checks. A history of 501 results
+(`TOP (501)`) is refused with 413, and 500 is accepted, so a long history is
+never cut short.
+
+On the page (`tests/js/issued-cases.test.js`), for six seeds with shuffled,
+repeated and respelled rows: membership in all views, the card each queue
+files the permit under, where its inspections stand, the counts, next date,
+latest inspection and row comment. The history check reads each permit's
+scoped answer, in shuffled order: the rows are its own, newest first,
+starting with the summary's latest, with the expected comments. The test
+also covers:
+
+- the summary not loaded: no inspection queue guesses, and the month queues
+  show "Inspections not loaded";
+- a partial summary: two permits missing are counted and left out of the
+  inspection queues, and a row for a permit the list does not hold is
+  skipped and never adds one;
+- a paired swap of the Q18/Q19 same-day results;
+- one changed fact reported, then restored;
+- month-end clamping (31 March: 21 months back is 30 June);
+- refusal of foreign, malformed and duplicate answers, and of a history for
+  another permit or with no stated request.
+
+In the browser (DV3 in `tools/smoke/issuance.cjs`), on the fixed clock:
+every queue chip count, the exact permits each queue lists, and one
+permit's Full details rows and comments.
+
+**Result.** Every stage agrees with every case. No product defect was found.
+The fixtures write datetimes as the server's database writer does
+(`yyyy-MM-ddTHH:mm:ss`): a space-separated time is not a timestamp to the
+page, so same-day order then falls back to the inspection number. The
+server never writes that form, so this is not a product defect. DV1 and DV2
+fixtures keep date-only text, which the page reads the same way.
+
+**Owner decisions.**
+
+1. Same-day results: a later time wins; at the same time, the higher
+   inspection number wins (Q18–Q20). SQL, the summary and Full details
+   agree.
+2. A result recorded with no Inspection Date is completed and counted, and
+   listed last (H02).
+3. Failed means the result text Failed (any case). Other denials, such as
+   Not Ready or No Access, do not put a permit in Failed Inspection Needs
+   Follow-up (Q17).
+4. Re-issue: the latest Issued date decides the list and every month queue
+   (L15, L16).
+5. A permit older than 36 months but inside the 1,096-day window is listed
+   in no queue (L03).
 
 ## City check
 

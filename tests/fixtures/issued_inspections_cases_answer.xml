@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DV3 issued-permit cases: the answer ISSUED_INSPECTIONS_SQL returns (tools/make_issued_cases.py). Fake values only. -->
+<Report xmlns="DashboardIssuedInspections" Name="DashboardIssuedInspections" DashboardSource="database" DashboardColumns="RecordID InspectionsDone InspectionsPending NextInspectionDate LastInspectionDate LastInspectionType LastInspectionResult LastInspectionId"><Inspections><Details_Collection>
+<Details RecordID="BLDRES-2099-00001" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00002" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00003" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-03-08T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00011" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00015" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00016" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00017" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00018" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00019" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00020" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00021" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00022" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00023" InspectionsDone="0" InspectionsPending="1" NextInspectionDate="2099-03-25T00:00:00" />
+<Details RecordID="BLDRES-2099-00024" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00025" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00026" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00027" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-02-01T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00028" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-01-31T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00029" InspectionsDone="1" InspectionsPending="1" NextInspectionDate="2099-03-20T00:00:00" LastInspectionDate="2099-01-17T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00030" InspectionsDone="1" InspectionsPending="2" NextInspectionDate="2099-03-20T00:00:00" LastInspectionDate="2099-01-17T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00031" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-02-16T00:00:00" LastInspectionType="Framing" LastInspectionResult="Failed" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00032" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-02-15T00:00:00" LastInspectionType="Framing" LastInspectionResult="Failed" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00033" InspectionsDone="1" InspectionsPending="1" NextInspectionDate="2099-03-23T00:00:00" LastInspectionDate="2099-02-15T00:00:00" LastInspectionType="Framing" LastInspectionResult="Failed" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00034" InspectionsDone="2" InspectionsPending="0" LastInspectionDate="2099-01-27T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="2" />
+<Details RecordID="BLDRES-2099-00035" InspectionsDone="2" InspectionsPending="0" LastInspectionDate="2098-12-17T00:00:00" LastInspectionType="Framing" LastInspectionResult="Failed" LastInspectionId="2" />
+<Details RecordID="BLDRES-2099-00036" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-02-06T00:00:00" LastInspectionType="Framing" LastInspectionResult="FAILED" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00037" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-02-06T00:00:00" LastInspectionType="Framing" LastInspectionResult="Not Ready" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00038" InspectionsDone="2" InspectionsPending="0" LastInspectionDate="2099-02-06T00:00:00" LastInspectionType="Final" LastInspectionResult="Approved" LastInspectionId="10" />
+<Details RecordID="BLDRES-2099-00039" InspectionsDone="2" InspectionsPending="0" LastInspectionDate="2099-02-06T00:00:00" LastInspectionType="Final" LastInspectionResult="Failed" LastInspectionId="10" />
+<Details RecordID="BLDRES-2099-00040" InspectionsDone="2" InspectionsPending="0" LastInspectionDate="2099-02-06T15:30:00" LastInspectionType="Final" LastInspectionResult="Approved" LastInspectionId="11" />
+<Details RecordID="BLDRES-2099-00042" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00043" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-03-08T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00044" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00046" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00047" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-03-08T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00048" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-03-08T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00049" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-03-08T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00050" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-03-08T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00051" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-03-08T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00052" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-03-08T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00053" InspectionsDone="1" InspectionsPending="0" LastInspectionDate="2099-03-08T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="1" />
+<Details RecordID="BLDRES-2099-00054" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00055" InspectionsDone="5" InspectionsPending="1" NextInspectionDate="2099-03-30T00:00:00" LastInspectionDate="2099-01-27T00:00:00" LastInspectionType="Final" LastInspectionResult="Partial Approval" LastInspectionId="108" />
+<Details RecordID="BLDRES-2099-00056" InspectionsDone="2" InspectionsPending="0" LastInspectionDate="2098-12-08T00:00:00" LastInspectionType="Framing" LastInspectionResult="Approved" LastInspectionId="201" />
+<Details RecordID="BLDRES-2099-00057" InspectionsDone="0" InspectionsPending="0" />
+<Details RecordID="BLDRES-2099-00058" InspectionsDone="0" InspectionsPending="1" NextInspectionDate="2099-03-19T00:00:00" />
+</Details_Collection></Inspections></Report>
