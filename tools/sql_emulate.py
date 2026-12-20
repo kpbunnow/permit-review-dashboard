@@ -150,6 +150,11 @@ def _first_row(body):
     cut = _top_level(body, "FROM ")
     if cut < 0 or cut > order:
         raise ValueError("an ordered SELECT TOP 1 without FROM")
+    own = set(re.findall(r"\b(?:FROM|JOIN)\s+[\w.]+\s+(?:AS\s+)?(\w+)", body[cut:order]))
+    if set(re.findall(r"\b(\w+)\.\w", body[order:])) <= own:
+        # Only its own tables: no inward move (an extra level can overflow
+        # the fixed parser stack of SQLite before 3.46 in a deep query).
+        return "SELECT " + body.rstrip() + " LIMIT 1"
     names, outer = ["%s AS v_" % body[:cut].strip()], []
     for n, term in enumerate(_split_top(body[order + len("ORDER BY"):])):
         m = re.match(r"(.*?)(\s+(?:ASC|DESC))?$", term, re.S)

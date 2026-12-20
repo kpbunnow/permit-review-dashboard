@@ -241,7 +241,7 @@ class Translation(unittest.TestCase):
 
 
     def test_a_correlated_first_row_orders_in_an_inner_select(self):
-        # SQLite before 3.53 (the CI runner's) refuses an outer column in a
+        # SQLite before 3.53 (as on the CI runner) refuses an outer column in a
         # correlated subquery's ORDER BY; the order terms move inward.
         text = sql_emulate.translate(rs.remote_batch(
             "SELECT (SELECT TOP 1 S.GA_FNAME FROM dbo.G3STAFFS AS S WHERE S.SERV_PROV_CODE = A.SERV_PROV_CODE\n"
