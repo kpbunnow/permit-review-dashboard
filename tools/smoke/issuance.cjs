@@ -1092,4 +1092,78 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasText:'Ready to issue'}).count(),coListed.filter(c=>c.expect.group==='ready').length);
       assert.doesNotMatch(await p.locator('#viewIncomplete').innerText(),/Certificate of Occupancy/);
     });
+
+    // DV1: the issuance decision cases (tools/make_issuance_cases.py)
+    // in a browser: rows, cards, the no-review queue, Full details and Copy
+    // list agree with the hand-written cases; then one permit is refreshed
+    // through balance due, payment, a failed refresh, a new hold, its
+    // release and completion.
+    const dvDoc=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','issuance_cases.json'),'utf8'));
+    const dvAnswer=fs.readFileSync(path.join(root,'tests','fixtures','issuance_cases_answer.xml'),'utf8');
+    const dvCats={'Ready to issue':'Permit Ready To Issue','Balance due':'Revisions Needed','Needs verification':'Needs Review'};
+    const dvIn=(view)=>{const seen=new Map();for(const c of dvDoc.cases)if(c.expect.views.includes(view))seen.set(c.record,c);return [...seen.values()];};
+    const dvRoute=async(p,answer)=>{
+      await p.route('**/db/issuance.xml',r=>{const a=answer();return a===null?r.fulfill({status:503,body:'Synthetic unavailable'}):
+        r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:a});});
+    };
+    const dvRefresh=async p=>{await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);};
+    const dvPill=(p,id)=>p.locator('.rec[data-record-id="'+id+'"] .track.on-line .st-pill');
+    const dvCards=p=>p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('[data-card-count]')].map(e=>[e.getAttribute('data-card-count'),+e.textContent])));
+
+    await scenario("DV1: every issuance case shows its decision in rows, cards, the no-review queue, Full details and Copy list",async p=>{
+      await dvRoute(p,()=>dvAnswer);
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      const issue=dvIn('issue');await count(p,issue.length);
+      for(const c of issue)assert.equal(await dvPill(p,c.record).innerText(),c.expect.decision,'row: '+c.id+' ('+c.title+')');
+      // Not listed, or listed by the query but outside every Online Permits queue.
+      for(const c of dvDoc.cases.filter(x=>!x.expect.views.length))assert.equal(await p.locator('.rec[data-record-id="'+c.record+'"]:not(.hidden)').count(),0,c.id);
+      const cards=await dvCards(p);
+      for(const [d,cat] of Object.entries(dvCats))assert.equal(cards[cat],issue.filter(c=>c.expect.decision===d).length,'card '+d);
+      for(const id of ['R22','N10','U05','R23']){
+        const c=dvDoc.cases.find(x=>x.id===id);
+        await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
+        const text=await p.locator('#drawerBody').innerText();
+        assert.match(text,/needs verification/i,id);assert.doesNotMatch(text,/Ready to issue\./,id);
+        await p.keyboard.press('Escape');
+      }
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;},
+        write:async items=>{window.__clip=await (await items[0].getType('text/plain')).text();}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      const lines=await p.evaluate(()=>window.__clip.split(/\r?\n/).filter(Boolean));
+      for(const c of issue){
+        const line=lines.find(l=>l.split('\t')[0]===c.record);
+        assert.ok(line&&line.includes(c.expect.decision),'copy: '+c.id);
+        if(c.expect.decision==='Needs verification')assert.ok(line.includes(c.expect.blockers.join(', ')),'copy blockers: '+c.id+' '+line);
+      }
+      await openNoReview(p);
+      const nr=dvIn('noreview');await count(p,nr.length);
+      for(const c of nr)assert.equal(await dvPill(p,c.record).innerText(),c.expect.decision,'no-review row: '+c.id);
+    });
+
+    await scenario("DV1: one permit through balance due, payment, a failed refresh, a new hold, its release and completion",async p=>{
+      let step=0;const steps=dvDoc.sequence,id=steps[0].record;
+      await dvRoute(p,()=>step<0?null:steps[step].answer);
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,1);
+      const ready=async n=>assert.equal((await dvCards(p))['Permit Ready To Issue'],n);
+      assert.equal(await dvPill(p,id).innerText(),'Balance due');await ready(0);
+      step=1;await dvRefresh(p);
+      assert.equal(await dvPill(p,id).innerText(),'Ready to issue');await ready(1);
+      // A failed refresh keeps the row and withdraws Ready until a current read.
+      step=-1;await dvRefresh(p);
+      assert.equal(await dvPill(p,id).innerText(),'Needs verification');await ready(0);
+      assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/Refresh/);
+      step=2;await dvRefresh(p);
+      assert.equal(await dvPill(p,id).innerText(),'Needs verification');
+      assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/hold or lock applied/);
+      // The Ready filter stays chosen while the hold is released.
+      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,0);
+      step=3;await dvRefresh(p);await count(p,1);
+      assert.equal(await dvPill(p,id).innerText(),'Ready to issue');await ready(1);
+      await (await openDetails(p.locator('.rec[data-record-id="'+id+'"]'))).click();
+      assert.match(await p.locator('#drawerBody').innerText(),/Ready to issue/);await p.keyboard.press('Escape');
+      step=4;await dvRefresh(p);await count(p,0);await ready(0);
+      assert.equal(await p.locator('.rec[data-record-id="'+id+'"]').count(),0);
+    });
 };

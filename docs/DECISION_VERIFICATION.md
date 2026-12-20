@@ -1,0 +1,172 @@
+# Decision verification
+
+Automated checks that each view puts the right permit in the right queue, for
+the right reason, as often as intended. They also check that the list,
+Full details, the counts and copied text say the same thing. The plan is
+[DASHBOARD_DECISION_VERIFICATION_PROMPT.md](DASHBOARD_DECISION_VERIFICATION_PROMPT.md).
+Status per phase is in the [roadmap](ROADMAP.md#authoritative-status-register) (rows DV1–DV7).
+
+Everything here runs on synthetic data, mocks and loopback only. Nothing
+contacts city SQL Server, SSRS, Accela or email. A passing check shows what
+the registered query text and the page decide on synthetic tables. It does
+not show that SQL Server compiles the query, or what Madison's tables hold.
+That is the [city check](#city-check) at the end of this page.
+
+## How a phase is built
+
+The Certificate of Occupancy audit (CO2, 7.29) set the pattern. Each phase
+reuses it:
+
+1. **Hand-written cases.** A generator in `tools/` writes the synthetic
+   Accela rows for each case and what staff must see. The expectations are
+   written from the documented rules, never from the code under test, a
+   diagnostic count or a captured screen. Record numbers use 2099. Names are
+   Pat Example and Sam Test.
+2. **The registered query.** [`tools/sql_emulate.py`](../tools/sql_emulate.py)
+   translates the exact query text the server ships into SQLite. It handles
+   batches, temporary tables, `CROSS APPLY`/`OUTER APPLY`, `STUFF` lists,
+   `ISNULL`, `TOP 1`, `CONVERT` and string `+`. Any other construct is
+   refused with an error rather than read some other way. Tables use
+   SQL Server's case- and trailing-space-insensitive comparison.
+3. **The server contract.** The answer goes through the server's own answer
+   checks (`_database_answer_problem`) and the probes count the same
+   population.
+4. **The page.** The same answer goes through the page's reader, merge,
+   decision, view membership, details and counts (`tests/js/*-cases.test.js`).
+5. **The browser.** Rows, cards, Full details, copy and refresh sequences run
+   in Chromium (`tools/smoke/<area>.cjs`).
+
+Every comparison uses the full parent key: agency and the three Accela IDs.
+A failure names the first stage that differs, the case, the seed and how to
+replay it. Each phase has a test that changes one synthetic fact without
+changing the expectation and checks that the failure is reported.
+
+## Replay
+
+From a clean checkout, with Python 3.14 and Node:
+
+```bash
+python tools/make_issuance_cases.py --check
+```
+
+```bash
+python -m unittest tests.test_issuance_cases -v
+```
+
+```bash
+node --test tests/js/issuance-cases.test.js
+```
+
+One case and one extra seed:
+
+```bash
+ISSUANCE_CASE=R22 ISSUANCE_CASE_SEED=7 node --test tests/js/issuance-cases.test.js
+```
+
+The browser scenarios for one phase (needs the development Playwright, see
+the README):
+
+```bash
+SMOKE_ONLY='DV1' node tools/browser_smoke.cjs issuance
+```
+
+## Inventory
+
+Every shipped view, its queues and its decision panels. A view's settings are
+in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
+`REPORT_SOURCES` (`src/js/57-reports.js`) and `docs/SOURCE_MANIFEST.json`.
+"Phase" is the DV item that verifies it; "Gap" is what is not verified yet.
+
+| View (id) | Source and key | Eligibility | Decisions and blockers | Freshness | Rule reference | Tests | Phase / gap |
+|---|---|---|---|---|---|---|---|
+| Ready To Issue (`issue`), Online Permits | `issuance` (`ISSUANCE_SQL`), one row per active Permit Issuance task; record by RecordID, parent by AccelaID1–3 | Permitting/Building or Zoning, record active, not void, Permit Issuance active and unfinished; BLD records only; never a Building Code or Zoning permit | Ready to issue / Balance due / Needs verification. Blockers: Collect balance, Credit balance, Missing balance, Uninvoiced fee, Missing fee data, Hold or lock, Missing hold data, Open prerequisite, Missing task data, Inconsistent data, Conflicting evidence, Record identity, Refresh required | Live only; a file copy, an old, failed or future read withdraws Ready | `ISSUANCE_SQL` comment in `report_scripts.py`; [Online Permits review](reviews/ONLINE_PERMITS_REVIEW_7_03.md) | `issuance-cases`, `issuance.test.js`, `online-permits-scope`, smoke `issuance` | **DV1 done** |
+| No-review issuance (`noreview`), queue of Ready To Issue | same source | as above, and no Plan/Zoning Review task, or every one Not Required (both kinds kept apart) | as above; no-review never bypasses a blocker | as above | N1 in the roadmap | same | **DV1 done**; SA17 pending |
+| Intake, Needs Information, Left at Intake (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per open Intake task | BLD records at an open Intake task; split by `intakeItemQueue` | queue membership; age warnings 3/5 and 7/10 business days | live | `CONFIG.INTAKE`, OP1 | `intake.test.js`, smoke `issuance` | DV2 |
+| Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued.test.js`, `test_issued_source.py`, smoke `issuance` | DV3 |
+| Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
+| Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `dashboard.test.js`, smoke `landuse` | DV4 |
+| Building Code (`plan`), Zoning (`zon`), Sign/Letter (`sign`) | `main` report and `tasks` (Assignments) | records with a Plan or Zoning Review track; Sign/Letter by record type | In line, Needs review, Revisions needed, Approved awaiting other, Ready | report, tasks live | `STATUS_TO_CATEGORY`, `REVIEW_TRACKS` | `dashboard.test.js`, `render.test.js`, `tasks.test.js`, smoke `filters` | DV5 |
+| Historic (`hist`) | `historic` report or SQL | unfinished Historic reviews (HIST1) | Historic task groups | report or live | HIST1 | `historic-flags.test.js`, smoke `historic` | DV5 |
+| Inspections (layout section) | `arrivalPredictions` (derived), `route_day`, `inspection_actuals` | today's routed Building inspections | stop order, projected time, trust state, Needs attention | live, America/Chicago date | `docs/PLAN_INSPECTION_ARRIVALS.md` | `arrivals.test.js`, `test_arrival_*.py`, smoke `inspections` | DV6 |
+| Readiness in other views | issuance evidence (`issuanceVerdict`) | a permit at Permit Issuance shown in another view | Ready to issue only with current issuance evidence | live | R1 | `issuance.test.js`, smoke R1 | DV1 (verdict), DV5 (other views) |
+| My work & team, Metrics | the views above | personal tracking; counts | counts and handoffs | per source | PERF1, D1 | `work-center.test.js`, `history.test.js` | staff acceptance deferred; DV5 counts |
+
+## DV1 · Ready to Issue and no-review issuance
+
+**Cases.** 62 hand-written cases in
+[`tools/make_issuance_cases.py`](../tools/make_issuance_cases.py)
+(fixtures `tests/fixtures/issuance_cases.json` and
+`issuance_cases_answer.xml`; never edit them by hand). They cover:
+
+- active, completed, unreached, reopened and doubly-flagged Permit Issuance;
+  two active issuance tasks; one task row repeated;
+- absent reviews, explicit Not Required (any case and spacing), mixed and
+  blank review statuses, statuses that only begin with Not Required;
+- approval, a review still active, other prerequisites, inspection and
+  closing tasks (not prerequisites);
+- balance due, partial payment, credit, no balance row, two disagreeing
+  balance rows;
+- invoiced, uninvoiced ($0 and not), inactive and absent fee lines;
+- applied, released, inactive and notice conditions; holds and locks;
+- void and inactive records, other agencies, other record groups, PERTEM and
+  PTRM, a PERTEM recorded as Building, ZON records, a Zoning-type BLD record;
+- two permits for one project, neighbours with and without reviews, and two
+  permits under one record number.
+
+There is also a five-step refresh sequence for one permit: balance due,
+payment, a new hold, its release, completion.
+
+**Stages verified.**
+
+| Stage | Check | Where |
+|---|---|---|
+| SQL | Rows per case (exact multiplicity), parent, no-review basis, open-task names; five shuffled loads | `tests/test_issuance_cases.py` |
+| Probes | `db_issuance_live` and `db_issuance_no_review` count the same parent keys; `db_issuance_fees_new` the same fee lines | same |
+| Server | The answer passes the server's answer checks for the `issuance` view | same |
+| Reader and merge | Every row read; repeated rows and respelled flags (`y`, `n `, `PERMITTING `, ` permit issuance`) give the same permits; a malformed answer is refused whole | `tests/js/issuance-cases.test.js` |
+| Decision | Decision, blockers in order, next action, no-review basis; one permit per record | same |
+| Views | Exact list of every view that lists the permit (all 18 views asked) | same |
+| Details | `issuanceVerdict` and its text match the row | same |
+| Counts | Records per view and per decision; two tasks count once | same |
+| Freshness | Old, failed, daily-copy, future and file evidence never shows Ready; an absent permit is not a failed source | same |
+| Swap | Two permits swap outcomes; totals stay the same | same |
+| Browser | Rows, cards, no-review queue, Full details and Copy list for every case; the refresh sequence with a failed refresh, a filter kept and Full details | `tools/smoke/issuance.cjs` (DV1) |
+
+**Result.** Every stage agrees with every hand-written case on every seed. No
+product defect was found. One change one fact at a time (a hold on R01, a
+Plan Review added to N01, R01's issuance task finished) is reported at the
+right stage and case.
+
+**Not verified offline.** SQL Server compiling and planning the batch;
+Madison's real columns and values (especially `GF_ITEM_STATUS_FLAG`,
+`B1_CON_STATUS` and `B1_CON_IMPACT_CODE`); the street address line; the
+transport and PowerShell writer on Windows (covered by the existing Windows
+CI job, not by these cases).
+
+**Owner decisions (current behaviour is kept until decided).**
+
+1. A Plan or Zoning Review task that is neither active nor finished does not
+   block readiness. Only active tasks are prerequisites (case N06 is Ready).
+2. The balance is the payment authority. TotalFee and TotalPaid are shown but
+   not compared. A zero balance with less paid than assessed stays Ready.
+3. Only applied Lock and Hold conditions block. Notice and other severities
+   do not (R13).
+4. A PERTEM recorded as Permitting/Building is listed by the query and counted
+   by `db_issuance_live`, but no Online Permits queue shows it (S07; SA17).
+5. A Zoning-type permit with a BLD record number is in Ready To Issue (S10).
+6. Two active Permit Issuance tasks on one permit show as one row and count
+   once (T05, N13).
+
+## City check
+
+Keep this separate from the automated checks. Record aggregate results only:
+counts, dates and reasons, never record numbers, names or addresses in the
+repository.
+
+1. One authorized read of each phase's query at one cutoff time on a city PC
+   (the [no-Git kit](SQL_DEVELOPMENT_LOOP.md)); note the time.
+2. The probe counts from `--diagnose --database` at the same cutoff.
+3. Two staff accounts open the same view and compare five permits per
+   decision with Accela.
+4. Write down the totals and any difference with its reason. A case nobody
+   could find stays pending; do not count it as passed.
