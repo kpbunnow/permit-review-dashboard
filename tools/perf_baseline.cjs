@@ -31,7 +31,7 @@
 // never a fixed delay. BASELINE_RUNS (default 5) sets the repeats; the result
 // is the median and the 95th percentile (nearest rank: with 5 runs that is the
 // slowest run). BASELINE_OUT=file.json also writes every run. BASELINE_HTML
-// measures another built page (an older build, for comparison). Slow is
+// measures another built page. Set BASELINE_VERSION to label that build. Slow is
 // reported, never a failure; a page error, a crash or a wrong row count fails
 // the run, because a fast partial answer is not a measurement.
 'use strict';
@@ -305,16 +305,36 @@ async function runOnce(browser, origin, workload, sizes){
     if (process.env.BASELINE_TRACE) console.log('step ' + workload + ' ' + name);
     const before = await counters(), requestsBefore = requests;
     const mutationsBefore = process.env.BASELINE_MUTATIONS ? await p.evaluate(() => window.__mutations) : 0;
-    if (fresh) await p.evaluate(() => { window.__b.oldFirst = document.querySelector('#list > .rec:not(.hidden):not(.rec-capped)'); });
     const s = performance.now();
-    const first = firstId ? p.evaluate(([id, fresh]) => new Promise(done => { (function tick(){
-      const r = document.querySelector('#list > .rec:not(.hidden):not(.rec-capped)');
-      if (r && !r.classList.contains('rec-shell') && r.getAttribute('data-record-id') === id && r.getBoundingClientRect().height > 0 &&
-          !(fresh && r === window.__b.oldFirst)) done(true);
-      else requestAnimationFrame(tick); })(); }), [firstId, !!fresh]).then(() => performance.now()) : null;
+    if (firstId) await p.evaluate(([id, fresh]) => {
+      const selector = '#list > .rec:not(.hidden):not(.rec-capped)';
+      const old = fresh && document.querySelector(selector);
+      const passes = window.__b.passes;
+      const started = performance.now();
+      // Stop watching when the step settles. An incorrect first row must
+      // fail the run instead of leaving an unresolved promise forever.
+      const watch = window.__b.first = {ms: null};
+      function sample(){
+        const row = document.querySelector(selector);
+        if (window.__b.passes > passes && row && row !== old && row.getAttribute('data-record-id') === id &&
+            !row.classList.contains('rec-shell') && row.getBoundingClientRect().height > 0)
+          watch.ms = performance.now() - started;
+        else watch.frame = requestAnimationFrame(sample);
+      }
+      sample();
+    }, [firstId, !!fresh]);
     await run(); await settle();
     ms[name] = Math.round(performance.now() - s);
-    if (first) ms[name + '_first_row'] = Math.round(await first - s);
+    if (firstId) {
+      const elapsed = await p.evaluate(() => {
+        const watch = window.__b.first;
+        cancelAnimationFrame(watch.frame);
+        delete window.__b.first;
+        return watch.ms;
+      });
+      if (elapsed === null) throw Error(name + ': expected first drawn row ' + firstId + ' before the step settled');
+      ms[name + '_first_row'] = Math.round(elapsed);
+    }
     const after = await counters(), d = k => Math.round(((after[k] || 0) - (before[k] || 0)) * 1000);
     facts.steps[name] = {script_ms: d('ScriptDuration'), style_ms: d('RecalcStyleDuration'), layout_ms: d('LayoutDuration'), task_ms: d('TaskDuration'),
       requests: requests - requestsBefore, request_paths: paths.slice(requestsBefore)};
@@ -478,6 +498,11 @@ function descends(pid){
 const median = xs => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
 const p95 = xs => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(0.95 * s.length) - 1)]; };
 
+function benchmarkVersion(env){
+  if (env.BASELINE_HTML) return env.BASELINE_VERSION || 'external';
+  return (fs.readFileSync(path.join(root, 'serve_dashboard.py'), 'utf8').match(/^VERSION = "([^"]+)"/m) || [])[1];
+}
+
 async function main(){
   // Loaded here so the generators can be tested without a browser.
   const {chromium} = require('playwright');
@@ -488,7 +513,7 @@ async function main(){
   const htmlFile = process.env.BASELINE_HTML || path.join(root, 'Permit_Review_Dashboard.html');
   const browser = await chromium.launch({headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
   _browserPid = browserPid();
-  const version = (fs.readFileSync(path.join(root, 'serve_dashboard.py'), 'utf8').match(/^VERSION = "([^"]+)"/m) || [])[1];
+  const version = benchmarkVersion(process.env);
   const machine = {cpus: os.cpus().length, model: (os.cpus()[0] || {}).model, memoryGb: Math.round(os.totalmem() / 1e9),
     platform: os.platform() + ' ' + os.release(), node: process.version, browser: 'Chromium ' + browser.version() + ' headless', viewport: '1600x900'};
   const report = {version, date: new Date().toISOString().slice(0, 10), runs, machine, workloads: {}};
@@ -544,4 +569,4 @@ if (require.main === module) {
   if (process.argv[2] === '--dump') dump(process.argv[3]);
   else main().catch(e => { console.error(e); process.exitCode = 1; });
 }
-module.exports = {landUseXml, certificatesXml, bodiesFor, median, p95, dump};
+module.exports = {benchmarkVersion, landUseXml, certificatesXml, bodiesFor, median, p95, dump};

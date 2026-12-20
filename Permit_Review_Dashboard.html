@@ -6481,10 +6481,12 @@ function sourceRowsFrom(found, via, where, spec){
 // do not nest. So every error message, and every unusual answer, is exactly
 // what DOMParser gives; tests/js/xml-scan.test.js and the browser area
 // sources hold the two readers to the same rows.
-var XML_SCAN_TAG = /[ \t\r\n]*<(?:(\/)?([A-Za-z_][\w.-]*)((?:[ \t\r\n]+[A-Za-z_][\w.-]*[ \t\r\n]*=[ \t\r\n]*(?:"[^"<]*"|'[^'<]*'))*)[ \t\r\n]*(\/)?>|!--((?:[^-]|-(?!-))*)-->)/g;
+// Match only at lastIndex. Searching forward after a miss would scan
+// every remaining suffix of a long run of trailing spaces.
+var XML_SCAN_TAG = /[ \t\r\n]*<(?:(\/)?([A-Za-z_][\w.-]*)((?:[ \t\r\n]+[A-Za-z_][\w.-]*[ \t\r\n]*=[ \t\r\n]*(?:"[^"<]*"|'[^'<]*'))*)[ \t\r\n]*(\/)?>|!--((?:[^-]|-(?!-))*)-->)/y;
 var XML_SCAN_ATTR = /[ \t\r\n]+([A-Za-z_][\w.-]*)[ \t\r\n]*=[ \t\r\n]*(?:"([^"<]*)"|'([^'<]*)')/g;
 var XML_SCAN_DECL = /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.[0-9]+\1(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(["'])[A-Za-z][\w.-]*\2)?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(["'])(?:yes|no)\3)?[ \t\r\n]*\?>/;
-var XML_SCAN_BAD_CHAR = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/;
+var XML_SCAN_BAD_CHAR = /[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]/u;
 var XML_SCAN_REF = /&(?:(amp|lt|gt|quot|apos)|#([0-9]+)|#x([0-9a-fA-F]+));|&/g;
 var XML_SCAN_NAMED = {amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'"};
 function scanSourceRows(text, namespace){
@@ -6516,6 +6518,7 @@ function scanRows(text, pos, namespace, stack, rows){
       if (!stack.length) closed = true;
       continue;
     }
+    if (m[2] === "parsererror") return null;  // readXmlDocument checks this marker
     var attrs = scanAttributes(m[3]);
     if (!attrs) return null;
     if (!root) {
@@ -6551,7 +6554,8 @@ function scanAttributes(text){
   XML_SCAN_ATTR.lastIndex = 0;
   while ((a = XML_SCAN_ATTR.exec(text))) {
     var name = a[1], value = a[2] !== undefined ? a[2] : a[3];
-    if (Object.prototype.hasOwnProperty.call(row, name)) return null;
+    // A plain object's __proto__ setter would hide a repeated attribute.
+    if (name === "__proto__" || Object.prototype.hasOwnProperty.call(row, name)) return null;
     // XML 1.0 2.11 and 3.3.3: a literal CRLF, CR, LF or tab in a value is
     // one space; references are decoded after that and keep what they name.
     if (/[\t\n\r]/.test(value)) value = value.replace(/\r\n|[\t\n\r]/g, " ");
@@ -15368,6 +15372,7 @@ function hydrateRecordRow(row){
   row.replaceChildren.apply(row, Array.from(full.childNodes));
   if (full.hasAttribute("data-adaptive-tasks")) row.setAttribute("data-adaptive-tasks", "1");
   row.classList.remove("rec-shell");
+  row._highlightKey = null;  // print may have discarded a marked body
   row._layoutTrack = null; row._datesKey = null;
   return true;
 }

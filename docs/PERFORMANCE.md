@@ -734,7 +734,7 @@ The [Issued Permits performance prompt](ISSUED_PERFORMANCE_PROMPT.md) asked for 
 | First row after open | 7,096 (7,820) | 4,640 (4,903) | −34.6% |
 | First row after refresh all | 8,346 (10,209) | 4,194 (4,553) | −49.7% |
 
-All five targets met, four of them beyond 40%. Other medians, 7.32 → 7.33: JavaScript heap after the run 179 → 186 MB (+3.9%), whole renderer 518 → 444 MB (−14.5%), elements in the page 80,788 → 31,788, last full render 1,910 → 1,726 ms.
+All five targets met, three of them beyond 40%. Other medians, 7.32 → 7.33: JavaScript heap after the run 179 → 186 MB (+3.9%), whole renderer 518 → 444 MB (−14.5%), elements in the page 80,788 → 31,788, last full render 1,910 → 1,726 ms.
 
 From one counting run per build (`BASELINE_MUTATIONS=1`, a MutationObserver; never used for timing):
 
@@ -786,6 +786,29 @@ The Site Plan sets disagreed with each other (the last base set was faster on ev
 ### Rollback
 
 7.33 changes only the page and the benchmark tools. To go back, point everyone back at 7.32: `python tools/publish_release.py FOLDER --rollback 7.32` (see [DESKTOP_APP.md](DESKTOP_APP.md); 7.32 stays in its version folder, so this is instant). Saved filters, My work and notes are unaffected, because no stored identity or setting changed. To keep 7.33 but turn parked rows off, raise `CONFIG.LIST_PARK_ROWS` above the longest list and rebuild.
+
+### Independent check of 7.33
+
+The [performance change](https://github.com/kpbunnow/permit-review-dashboard/pull/293)
+was checked against 7.32 using the 7.33 benchmark in base, candidate, candidate,
+base order on Linux (three CPUs, Chromium 156, 1600 × 900). Each run used
+50,000 synthetic permits. The two-run medians below are a spot check. Keep
+the ten-run results above as the main evidence. Staff timing remains open.
+
+| Step | 7.32 ms | 7.33 ms | Reduction |
+|---|---:|---:|---:|
+| Open | 7,223.5 | 5,503 | 23.8% |
+| Next Inspection | 1,178 | 670.5 | 43.1% |
+| Search | 1,131.5 | 838 | 25.9% |
+| Refresh summaries | 5,604.5 | 3,409.5 | 39.2% |
+| Refresh all | 9,099.5 | 5,457.5 | 40.0% |
+
+The earlier benchmark labeled external HTML with the checkout's version.
+For these pairs the HTML came from commits `64a983e` and `61d0e5e`.
+From 7.34 use `BASELINE_VERSION=7.32 BASELINE_HTML=old.html` to label a saved
+build. Without a label it reports `external`. The first-row timer waits
+for a new filter pass and fails if the expected row is missing at settlement.
+Use the same harness on both builds for future comparisons.
 
 ### The next bottleneck
 

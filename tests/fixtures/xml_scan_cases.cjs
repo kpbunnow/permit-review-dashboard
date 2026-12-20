@@ -48,6 +48,8 @@ const CASES = [
   ["a less-than sign in a value", wrap(row('A="a < b"')), "invalid"],
   ["a control character in a value", wrap(row('A="a\u0001b"')), "invalid"],
   ["U+FFFE in a value", wrap(row('A="a\ufffeb"')), "invalid"],
+  ["a repeated special attribute", wrap(row('__proto__="a" __proto__="b"')), "invalid"],
+  ["a parser error element", wrap('<parsererror/>' + row('A="1"')), "invalid"],
   ["a repeated attribute", wrap(row('A="1" A="2"')), "invalid"],
   ["a no-break space between attributes", wrap(row('A="1"\u00a0B="2"')), "invalid"],
   ["a no-break space before the root", "\u00a0" + wrap(row('A="1"')).replace(/^<\?xml[^>]*\?>\n/, ""), "invalid"],

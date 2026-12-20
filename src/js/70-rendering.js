@@ -554,6 +554,7 @@ function hydrateRecordRow(row){
   row.replaceChildren.apply(row, Array.from(full.childNodes));
   if (full.hasAttribute("data-adaptive-tasks")) row.setAttribute("data-adaptive-tasks", "1");
   row.classList.remove("rec-shell");
+  row._highlightKey = null;  // print may have discarded a marked body
   row._layoutTrack = null; row._datesKey = null;
   return true;
 }

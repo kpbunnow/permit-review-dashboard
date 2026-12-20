@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.34
+
+- Search highlights stay visible when you select Show more after printing a filtered list.
+- Large blocks of trailing spaces no longer slow report loading. The browser checks ambiguous XML before the dashboard uses any rows.
+
 ## 7.33
 
 - Issued Permits opens, filters, searches and refreshes faster on large lists. A list of 5,000 permits or more keeps only the rows you can see in the page; search, sorting, Show more, Copy list, printing and Full details still reach every permit.
