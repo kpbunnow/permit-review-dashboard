@@ -53,6 +53,11 @@ test('commercial permits also need the Fire Inspection task approved; no task is
   t = item(D, {RecordID: id, FireTask: "N", FireApproved: "N"});
   assert.equal(t.verdict.group, 'ready');
   assert.deepEqual(Array.from(t.verdict.flags), ['No Fire Inspection task']);
+  for (const blocker of [{FeePaid:'N'}, {FinalResult:'Failed'}]) {
+    const held = item(D, {RecordID:id, FireTask:'N', FireApproved:'N', ...blocker});
+    assert.equal(held.verdict.group, 'waiting');
+    assert.deepEqual(Array.from(held.verdict.flags), ['No Fire Inspection task']);
+  }
   // Residential permits never need Fire.
   assert.equal(item(D, {FireTask: 'Y', FireApproved: 'N'}).verdict.group, 'ready');
 });

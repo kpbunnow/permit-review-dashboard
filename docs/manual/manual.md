@@ -357,7 +357,7 @@ is shown, however old.
 
 | Group | What it means |
 |---|---|
-| Ready to issue | The COO1 fee is invoiced and paid. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. On commercial permits, any reported Fire Inspection task must have an approval. Check missing tasks by hand. |
+| Ready to issue | At least one active invoiced COO1 fee is fully paid. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. If a commercial permit has a Fire Inspection task, it needs approval. |
 | Waiting | The row explains what to check. A payment or approval may be missing. If the data is old or a refresh failed, refresh again before you act. |
 | Clean-up: task open, no COO1 fee | The Certificate of Occupancy task is open but the permit has no invoiced COO1 fee. Close the task or correct the fee in Accela. |
 
@@ -373,9 +373,11 @@ on the row and in Full details:
   is needed before issuing. This flag alone still allows Ready to issue.
 
 Search by a linked permit number to find its building permit. If a link
-cannot be read or two sources disagree on the record, check Accela. If
-there are several invoiced COO1 fees, verify each payment. The trial checks
-whether at least one line is paid.
+cannot be read or two sources disagree on the record, check Accela.
+
+**Multiple COO1 fees.** One fully paid active invoiced line meets the payment
+rule even if another line is unpaid. Partial payments on separate lines
+do not add up to one paid line.
 
 Related records that are not trade permits, such as an Early Start permit,
 are shown in Full details but not counted. **Days** counts calendar days since

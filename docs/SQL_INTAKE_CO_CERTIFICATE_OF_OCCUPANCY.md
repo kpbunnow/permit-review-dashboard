@@ -36,14 +36,14 @@ kept in the repository.
 | Listed | From the day the permit is **issued** (Permit Issuance completed as Issued). |
 | Removed | When the **Certificate of Occupancy** workflow task is completed. |
 | Old permits | **Every** listed permit is shown, however long ago it was issued (Decided after the run: 889 were issued more than three years ago, and staff will clean them up by hand). |
-| No Fire Inspection task | A BLDNCC permit with no Fire Inspection task is **flagged** "No Fire Inspection task" for a manual check, like a missing trade (Decided after the run: 67 such permits). |
+| No Fire Inspection task | A BLDNCC permit with no Fire Inspection task stays **Ready to issue** if all other requirements pass. Show the **No Fire Inspection task** flag for a manual check. |
 | Task open, no fee | Issued BLDNRC/BLDNCC permits with the Certificate of Occupancy task open but no invoiced COO1 fee go in their **own clean-up group** (Decided after the run: 3,921). The maintainer handles them in Accela. |
-| Paid | The COO1 fee line's own payments cover the fee (`X4PAYMENT_FEEITEM`; Decided after the run, as the precise test: 1,353 of 1,358 lines paid). An invoiced line not yet paid keeps the permit in Waiting with "COO1 fee not paid". |
+| Paid | **One fully paid active invoiced COO1 line is enough**, even if another is unpaid. Sum payments from `X4PAYMENT_FEEITEM` for each line separately. If no invoiced line is fully covered, the invoiced permit stays Waiting. |
 | Trade permits | The permit's **related records** in Accela: electrical, HVAC and plumbing permits (for example BLDNRE/BLDNRH/BLDNRP under BLDNRC, BLDNCE/BLDNCH/BLDNCP under BLDNCC). Staff link them when the records are made, and the maintainer considers the links generally reliable. |
 | Not a trade permit | Any other related record, such as an Early Start permit (BLDCES). It is shown in Full details but never decides readiness. |
 | Finished | The most recent **Final** inspection (the same inspection type on every permit) has the result **Approved**, **CO Approved Open** or **CO Approved Closed**. If there is more than one Final, the most recent one decides. |
 | Building permit | Needs its own finished Final as well. |
-| Fire | On **BLDNCC** permits only, the **Fire Inspection** workflow task must be **Approved**. Residential permits never need it. |
+| Fire | On **BLDNCC** permits with a **Fire Inspection** task, an approval is required. An unreadable task flag keeps the permit Waiting. Residential permits never need Fire approval. |
 | Missing trade | If a permit has no linked electrical, HVAC or plumbing permit, the row says so, for example "No plumbing permit linked". Staff check it by hand when they issue. |
 | Closed-out trade | A linked trade permit that is voided, withdrawn or expired is **flagged** for a manual check, never ignored. It cannot be finished, so the permit stays Waiting. |
 
@@ -51,7 +51,7 @@ kept in the repository.
 
 - **Ready to issue:** the fee is invoiced and paid, the building permit's own
   Final is finished, every linked trade permit's Final is finished and, on
-  BLDNCC, Fire Inspection is Approved.
+  BLDNCC, Fire Inspection is Approved or the task is absent and flagged.
 - **Waiting:** everything else with the COO1 fee invoiced. The row names
   what is still open, for example "Electric: latest Final Failed" or "Fire
   Inspection not approved".
@@ -190,7 +190,7 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
    is about 1,358 + 3,921 permits.
 3. In 7.27 the readiness count shares payment and Fire tests with the list.
    At least one active invoiced COO1 line must be covered by its own allocations.
-   Check split invoices and multiple Fire tasks separately with the owner.
+   Test mixed paid and unpaid lines. Confirm conflicting Fire decisions with the owner.
    A missing commercial Fire task flags a manual check. An unreadable Fire
    flag, broken trade link or closed-out trade keeps an invoiced permit Waiting.
 4. Pending: run `--diagnose --database` on a city PC (`db_certificates_live`),
