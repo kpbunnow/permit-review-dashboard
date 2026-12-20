@@ -116,18 +116,18 @@ class COCaseSqlStage(unittest.TestCase):
         ready = set(co_sqlite.members(db, dict(rs.DB_PROBES)["db_co_ready"]))
         listed = set(co_sqlite.members(db, dict(rs.DB_PROBES)["db_certificates_live"]))
         self.assertEqual(listed, {key_of(r) for r in self.rows}, "stage probe: db_certificates_live")
-        explained = 0
+        # 7.30 (CO2 review): the count and the page agree on every case. The
+        # two 7.29 differences (no issue date; a doubled space in a trade
+        # category) are now read the same way by both.
         for c in self.cases:
             e = c["expect"]
             if not e["listed"]:
                 continue
             with self.subTest(case=c["id"]):
-                self.assertEqual(tuple(c["key"]) in ready, e["sql_ready"], "stage probe-ready: %s (%s)" % (c["id"], c["title"]))
-                if e["sql_ready"] != (e["group"] == "ready"):
-                    self.assertTrue(e.get("why"), "an unexplained difference: %s" % c["id"])
-                    explained += 1
-        # The differences are only where the page holds more than the count.
-        self.assertEqual(explained, 2)
+                self.assertEqual(e["sql_ready"], e["group"] == "ready", "the case expects a difference: %s" % c["id"])
+                self.assertEqual(tuple(c["key"]) in ready, e["group"] == "ready",
+                                 "stage probe-ready: %s (%s)" % (c["id"], c["title"]))
+        self.assertEqual(len(ready), sum(1 for c in self.cases if c["expect"].get("group") == "ready"))
 
     def test_the_owner_question_probes_count_their_cases(self):
         db = co_sqlite.connect()
@@ -139,13 +139,18 @@ class COCaseSqlStage(unittest.TestCase):
                 if c["expect"]["listed"] and "Fire Inspection tasks disagree: verify in Accela" in c["expect"].get("open", [])}
         self.assertTrue(want)
         self.assertEqual(conflict, want)
-        self.assertEqual(co_sqlite.members(db, probes["db_co_task_reopened"]), [])
+        def keys(*ids):
+            return sorted(tuple(c["key"]) for c in self.cases if c["id"] in ids)
+        self.assertEqual(co_sqlite.members(db, probes["db_co_task_reopened"]), keys("R12", "R14"))
+        self.assertEqual(co_sqlite.members(db, probes["db_co_task_stale"]), keys("R13"))
+        self.assertEqual(co_sqlite.members(db, probes["db_co_fee_negative"]), keys("F18", "F19", "F22"))
         self.assertEqual(co_sqlite.members(db, probes["db_co_many_links"]), [])
 
-    def test_a_reopened_certificate_task_is_counted_not_listed(self):
-        # Owner question (roadmap CO2): today a completed task removes the
-        # permit even when another certificate task is open again.
-        c = mk.ready_base(900, "Q01", "reopened").co_task()
+    def test_a_reopened_certificate_task_is_listed_and_an_old_row_is_not(self):
+        # 7.30 (CO2 review): a completed task removes the permit unless a
+        # certificate task is active and open again (reopened). An open row
+        # that is not active is history: the completed task stands.
+        c = mk.ready_base(900, "Q01", "reopened")
         c.trades()
         c.task("Certificate of Occupancy", "Issued", "N", "Y")
         for _ in range(101):
@@ -155,9 +160,14 @@ class COCaseSqlStage(unittest.TestCase):
         mk.load(db, [c.data()])
         probes = dict(rs.DB_PROBES)
         self.assertEqual(co_sqlite.members(db, probes["db_co_task_reopened"]), [c.ids])
-        self.assertEqual(co_sqlite.members(db, probes["db_certificates_live"]), [])
-        db.execute("UPDATE GPROCESS SET SD_CHK_LV2 = 'N' WHERE SD_APP_DES = 'Issued' AND SD_PRO_DES = 'Certificate of Occupancy'")
+        self.assertEqual(co_sqlite.members(db, probes["db_certificates_live"]), [c.ids])
         self.assertEqual(co_sqlite.members(db, probes["db_co_many_links"]), [c.ids])
+        self.assertEqual([r["CoTaskReopened"] for r in co_sqlite.rows(db, rs.CO_SQL)], ["Y"])
+        # The open task goes inactive: an old row, not a reopening.
+        db.execute("UPDATE GPROCESS SET SD_CHK_LV1 = 'N' WHERE SD_CHK_LV2 = 'N' AND SD_PRO_DES = 'Certificate of Occupancy'")
+        self.assertEqual(co_sqlite.members(db, probes["db_certificates_live"]), [])
+        self.assertEqual(co_sqlite.members(db, probes["db_co_task_reopened"]), [])
+        self.assertEqual(co_sqlite.members(db, probes["db_co_task_stale"]), [c.ids])
 
     def test_two_permits_with_one_record_number_are_both_returned(self):
         # Conflicting IDs: the query keeps both (by full key); the page then
@@ -177,10 +187,16 @@ class COCaseSqlStage(unittest.TestCase):
         spec = sd.DATABASE_VIEWS["certificates"]
         with open(mk.ANSWER_PATH, "rb") as fh:
             data = fh.read()
-        # Address: the street line is not translated (co_sqlite returns NULL).
-        columns = tuple(c for c in spec.get("columns", ()) if c != "Address")
+        # 7.30: Address is NULL on every row here (co_sqlite does not build
+        # the street line). The root's column list, as the database writer
+        # now writes it, keeps that legitimate all-NULL column acceptable.
+        self.assertNotIn(b" Address=", data)
         self.assertEqual(sd._database_answer_problem(data, spec["need_rows"], spec["required"], spec["report"],
-                                                     columns, spec.get("payload")), "")
+                                                     spec.get("columns", ()), spec.get("payload")), "")
+        # Without the list, the same answer is refused for that column.
+        bare = re.sub(rb' DashboardColumns="[^"]*"', b"", data, count=1)
+        self.assertIn("Address", sd._database_answer_problem(bare, spec["need_rows"], spec["required"], spec["report"],
+                                                             spec.get("columns", ()), spec.get("payload")))
         # Every other optional column a decision reads is present even where
         # the task has no status yet (an all-NULL column refuses the list).
         self.assertIn(b'CoTaskStatus=""', data)

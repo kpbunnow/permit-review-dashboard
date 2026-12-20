@@ -179,6 +179,18 @@ class AnswerCheckTests(unittest.TestCase):
                 self.assertEqual(self.problem(data, **kw), expected)
         self.assertEqual(self.problem(GOOD.replace(b'Name="Fake"', b'Name="Other"'), report=None), "")
 
+    def test_a_column_null_on_every_row_passes_when_the_writer_declares_it(self):
+        # 7.30 (CO2 review): NULLs are left out of the rows, so a column that
+        # is legitimately NULL everywhere looked missing and the whole answer
+        # was refused. The database writer now lists its columns on the root.
+        declared = GOOD.replace(b'Name="Fake"', b'Name="Fake" DashboardColumns="RecordID Kind Absent"')
+        self.assertEqual(self.problem(declared, columns=("Kind", "Absent")), "")
+        # A column the query did not return at all is still refused.
+        self.assertEqual(self.problem(declared, columns=("Renamed",)), "was missing Renamed")
+        # The list never excuses a row without its key.
+        self.assertEqual(self.problem(declared.replace(b'RecordID="X-1"', b''), required=("RecordID",)),
+                         "had 1 row without RecordID")
+
     def test_an_answer_over_its_budget_is_refused_whole(self):
         for budget in ({"max_bytes": 10}, {"max_rows": 0.5}, {"max_value_chars": 2}):
             with self.subTest(budget=budget):

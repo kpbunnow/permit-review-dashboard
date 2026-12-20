@@ -20,6 +20,7 @@
         "FeePaid",
         "CoTaskStatus",
         "CoTaskActive",
+        "CoTaskReopened",
         "FireTask",
         "FireApproved",
         "FinalResult",
@@ -69,6 +70,7 @@
         "FeePaid",
         "CoTaskStatus",
         "CoTaskActive",
+        "CoTaskReopened",
         "FireTask",
         "FireApproved",
         "FinalResult",
@@ -77,7 +79,7 @@
       ],
       "role": "records",
       "schema": 1,
-      "scope": "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed",
+      "scope": "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed",
       "timeout_s": 150
     },
     "history": {
@@ -940,6 +942,7 @@
         "FeePaid",
         "CoTaskStatus",
         "CoTaskActive",
+        "CoTaskReopened",
         "FireTask",
         "FireApproved",
         "FinalResult",

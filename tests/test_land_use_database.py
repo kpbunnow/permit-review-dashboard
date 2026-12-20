@@ -235,6 +235,9 @@ class RealPowerShellTests(unittest.TestCase):
         self.assertEqual(root.tag, NS + "Report")
         self.assertEqual(root.get("Name"), "Land Use Active Workflow Tasks")
         self.assertEqual(root.get("DashboardSource"), "database")
+        # 7.30: every column the query returned, NULL or not, so the answer
+        # check accepts a column that is NULL on every row.
+        self.assertEqual(root.get("DashboardColumns"), "Det_RecordId Det_RecordOpenDate Det_Comments")
         rows = root.findall("./%sTaskTablix/%sDetails_Collection/%sDetails" % (NS, NS, NS))
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0].get("Det_RecordId"), "LNDUSE-2026-1")

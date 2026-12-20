@@ -98,7 +98,11 @@ try {
 # element (REPORT_XML_TABLIX) and attribute names (REPORT_XML_PREFIX + column:
 # "Det_RecordId" for Land Use, plain "RECORD_ID" for the active workflow) - so
 # the page reads it exactly like the published report. The root also carries
-# DashboardSource="database" so the page can say where the data came from.
+# DashboardSource="database" so the page can say where the data came from,
+# and DashboardColumns: every column the query returned, space-separated
+# (7.30). With NULLs left out, a column that is NULL on every row would
+# otherwise look missing, and the server's answer check refused the whole
+# list for it (CO2 review); the check now reads this list when it is there.
 # SSRS leaves a NULL value's attribute out entirely; REPORT_XML_OMIT_NULL=1
 # does the same (the active workflow report), otherwise NULL is written as "".
 # Values go through XmlWriter (escaped); control characters XML cannot hold
@@ -253,6 +257,7 @@ try {
     $w.WriteStartElement("Report", $ns)
     $w.WriteAttributeString("Name", $env:REPORT_XML_NAME)
     $w.WriteAttributeString("DashboardSource", "database")
+    $w.WriteAttributeString("DashboardColumns", ((@(for ($i = 0; $i -lt $reader.FieldCount; $i++) { $prefix + $reader.GetName($i) })) -join " "))
     if ($profiling) {
         $types = @(for ($i = 0; $i -lt $reader.FieldCount; $i++) { $reader.GetName($i) + ":" + $reader.GetDataTypeName($i) })
         $w.WriteAttributeString("DashboardProfileColumns", ($types -join "|"))

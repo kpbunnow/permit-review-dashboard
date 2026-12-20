@@ -382,7 +382,12 @@ cannot be read or two sources disagree on the record, check Accela.
 
 **Multiple COO1 fees.** One fully paid active invoiced line meets the payment
 rule even if another line is unpaid. Partial payments on separate lines
-do not add up to one paid line.
+do not add up to one paid line. A negative line is a credit and never
+counts as the fee or as a payment.
+
+**Reopened certificate task.** If the Certificate of Occupancy task was
+completed and then reopened, the permit is listed again with **Certificate
+task was reopened** to check by hand.
 
 Related records that are not trade permits, such as an Early Start permit,
 are shown in Full details but not counted. **Days** counts calendar days since

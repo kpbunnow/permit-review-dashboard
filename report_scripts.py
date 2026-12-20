@@ -1591,20 +1591,44 @@ CO_TRADES = (("electrical", "New Electrical"), ("hvac", "New HVAC"), ("plumbing"
 CO_FINAL_TYPE = "Final"
 CO_FINAL_APPROVED = ("Approved", "CO Approved Open", "CO Approved Closed")
 CO_CLOSED_OUT = ("Void", "Voided", "Withdrawn", "Expired")
-_CO_TRADE_IN = "C.B1_PER_CATEGORY IN (%s)" % ", ".join("'%s'" % c for _k, c in CO_TRADES)
+
+
+def _co_norm(expr):
+    """`expr` trimmed with runs of spaces (and tabs) made one space, as the
+    page reads a category (collapse() in 59i-certificates.js). SQL Server
+    already compares without case and ignores trailing spaces; inner runs
+    it does not (7.30: 'New  Electrical' was a trade on the page and not in
+    db_co_ready). The '<>' pair is the usual run-collapsing trick."""
+    return ("REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(REPLACE(ISNULL(%s,''), CHAR(9), ' '))),"
+            " ' ', '<>'), '><', ''), '<>', ' ')" % expr)
+
+
+_CO_TRADE_IN = _co_norm("C.B1_PER_CATEGORY") + " IN (%s)" % ", ".join("'%s'" % c for _k, c in CO_TRADES)
 
 # Issued BLDNRC / BLDNCC permits (CO_ISSUED_FROM_SQL), and those whose
 # Certificate of Occupancy task is not completed (CO_PARENT_FROM_SQL; with or
 # without the fee: the fee is checked separately).
+# 7.30 (CO2 review): a completed task removes the permit unless the task was
+# reopened, that is unless a Certificate of Occupancy task is active
+# (SD_CHK_LV1 = 'Y') and not completed now. A not-completed task that is not
+# active beside a completed one is an old workflow row, not a reopening, and
+# the permit stays removed (counted by db_co_task_stale).
 CO_ISSUED_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR A.B1_ALT_ID LIKE 'BLDNCC%')
   AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
   AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE """ + _co_same("G", "A") + r"""
               AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued' AND G.SD_CHK_LV2 = 'Y')"""
-CO_PARENT_FROM_SQL = CO_ISSUED_FROM_SQL + r"""
-  AND NOT EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE """ + _co_same("G", "A") + r"""
-              AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV2 = 'Y')"""
+_CO_TASK_DONE = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
+                 " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV2 = 'Y')")
+_CO_TASK_ACTIVE_OPEN = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
+                        " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV1 = 'Y'"
+                        " AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y')")
+_CO_TASK_IDLE_OPEN = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
+                      " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND ISNULL(G.SD_CHK_LV1,'N') <> 'Y'"
+                      " AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y')")
+CO_PARENT_FROM_SQL = (CO_ISSUED_FROM_SQL + "\n  AND (NOT " + _CO_TASK_DONE +
+                      "\n       OR " + _CO_TASK_ACTIVE_OPEN + ")")
 
 
 def _co_fee(condition):
@@ -1612,7 +1636,13 @@ def _co_fee(condition):
             " AND F.REC_STATUS = 'A' AND F.GF_COD = '" + CO_FEE_CODE + "' AND " + condition + ")")
 
 
-_CO_INVOICED = _co_fee("F.GF_ITEM_STATUS_FLAG = 'INVOICED'")
+# 7.30 (CO2 review): a negative invoiced COO1 line is a credit, not a
+# certificate fee. With no payments its sum (0) was "at least" its amount, so
+# it paid itself and the permit could show Ready beside an unpaid line. It now
+# reads as credited (FeeState OTHER) and never pays; db_co_fee_negative counts
+# such lines. A zero line is still a waived fee that needs nothing paid (case
+# F17), and a line with no amount is the fee but never paid.
+_CO_INVOICED = _co_fee("F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND ISNULL(F.GF_FEE, 0) >= 0")
 # The permits the tab would list (the paid rule is settled by the fee probes).
 CO_CANDIDATE_FROM_SQL = CO_PARENT_FROM_SQL + "\n  AND " + _CO_INVOICED
 
@@ -1651,7 +1681,7 @@ def _co_linked(condition):
 
 _CO_OLD_SQL = "DATEADD(year, -3, CAST(GETDATE() AS date))"
 _CO_PAID = _co_fee(
-    "F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND (SELECT ISNULL(SUM(P.FEE_ALLOCATION),0) "
+    "F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND F.GF_FEE >= 0 AND (SELECT ISNULL(SUM(P.FEE_ALLOCATION),0) "
     "FROM dbo.X4PAYMENT_FEEITEM AS P WHERE " + _co_same("P", "F") +
     " AND P.FEEITEM_SEQ_NBR = F.FEEITEM_SEQ_NBR AND ISNULL(P.REC_STATUS,'A') = 'A') >= F.GF_FEE")
 _CO_FIRE = _co_task("'Fire Inspection'")
@@ -1668,7 +1698,12 @@ _CO_BLOCKING_LINK = _co_linked(
     " OR C.B1_APPL_STATUS IN (%s)" % ", ".join("'%s'" % s for s in CO_CLOSED_OUT) +
     " OR ISNULL(" + _co_latest_final("C") + ", '') NOT IN (%s))))"
     % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED))
-_CO_READY_SQL = (_CO_PAID + " AND " + _co_final_approved("A") +
+# 7.30: the page holds a permit with no issue date ("Verify the issue
+# date"), so the count does too; they now agree on every CO2 case.
+_CO_ISSUE_DATE = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
+                  " AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued' AND G.SD_CHK_LV2 = 'Y'"
+                  " AND G.G6_STAT_DD IS NOT NULL)")
+_CO_READY_SQL = (_CO_PAID + " AND " + _CO_ISSUE_DATE + " AND " + _co_final_approved("A") +
                  " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR NOT " + _CO_FIRE + " OR (" + _CO_FIRE_APPROVED +
                  " AND NOT " + _CO_FIRE_CONFLICT + "))"
                  " AND NOT " + _CO_BLOCKING_LINK)
@@ -1684,6 +1719,8 @@ _CO_READY_SQL = (_CO_PAID + " AND " + _co_final_approved("A") +
 #                  NONE: the best COO1 line on the permit
 #   FeePaid        Y when an invoiced COO1 line is covered by its own payments
 #                  (X4PAYMENT_FEEITEM; maintainer, December 19: 1,353 of 1,358)
+#   CoTaskReopened Y when a completed task sits beside the active open one
+#                  (7.30: listed again, flagged for a check)
 #   CoTask*        the open Certificate of Occupancy task: status, active
 #                  (CO2, 7.29: the status is '' rather than NULL. An open task
 #                  usually has none, and an optional column no row carries
@@ -1715,6 +1752,7 @@ SELECT A.B1_ALT_ID AS RecordID,
        CASE WHEN /* FEE_PAID */ THEN 'Y' ELSE 'N' END AS FeePaid,
        ISNULL(ct.SD_APP_DES, '') AS CoTaskStatus,
        CASE WHEN ct.SD_CHK_LV1 = 'Y' THEN 'Y' ELSE 'N' END AS CoTaskActive,
+       CASE WHEN /* TASK_DONE */ THEN 'Y' ELSE 'N' END AS CoTaskReopened,
        CASE WHEN /* FIRE_TASK */ THEN 'Y' ELSE 'N' END AS FireTask,
        CASE WHEN /* FIRE_APPROVED */ AND /* FIRE_CONFLICT */ THEN 'C'
             WHEN /* FIRE_APPROVED */ THEN 'Y' ELSE 'N' END AS FireApproved,
@@ -1757,6 +1795,7 @@ ORDER BY A.B1_ALT_ID;
    .replace("/* FEE_NEW */", _co_fee("F.GF_ITEM_STATUS_FLAG = 'NEW'"))
    .replace("/* FEE_ANY */", _co_fee("1 = 1"))
    .replace("/* FEE_PAID */", _CO_PAID)
+   .replace("/* TASK_DONE */", _CO_TASK_DONE)
    .replace("/* FIRE_TASK */", _CO_FIRE)
    .replace("/* FIRE_APPROVED */", _CO_FIRE_APPROVED)
    .replace("/* FIRE_CONFLICT */", _CO_FIRE_CONFLICT)
@@ -1840,13 +1879,19 @@ CO_PROBES = (
     ("db_co_fire_conflict",
      remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND A.B1_ALT_ID LIKE 'BLDNCC%' AND " + _CO_FIRE_APPROVED +
                   " AND " + _CO_FIRE_CONFLICT)),
-    # Issued permits with a completed Certificate of Occupancy task AND
-    # another one not completed (a reopened certificate?): the tab does not
-    # list them, because a completed task removes the permit.
+    # 7.30: issued permits with a completed Certificate of Occupancy task
+    # and an ACTIVE one not completed (reopened: listed again and flagged),
+    # and those whose only other task is neither completed nor active (an
+    # old workflow row: not listed; the completed task stands).
     ("db_co_task_reopened",
-     remote_count(CO_ISSUED_FROM_SQL +
-                  "\n  AND " + _co_task("'Certificate of Occupancy' AND G.SD_CHK_LV2 = 'Y'") +
-                  "\n  AND " + _co_task("'Certificate of Occupancy' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'"))),
+     remote_count(CO_ISSUED_FROM_SQL + "\n  AND " + _CO_TASK_DONE + "\n  AND " + _CO_TASK_ACTIVE_OPEN)),
+    ("db_co_task_stale",
+     remote_count(CO_ISSUED_FROM_SQL + "\n  AND " + _CO_TASK_DONE + "\n  AND " + _CO_TASK_IDLE_OPEN +
+                  "\n  AND NOT " + _CO_TASK_ACTIVE_OPEN)),
+    # 7.30: listed permits with a negative invoiced COO1 line (a credit). It
+    # never counts as the fee or as paid.
+    ("db_co_fee_negative",
+     remote_count(CO_LIST_FROM_SQL + "\n  AND " + _co_fee("F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND F.GF_FEE < 0"))),
     # Listed permits with more than 100 live related records: their Links
     # text nears the 8,192-character field limit, which refuses the whole list.
     ("db_co_many_links",

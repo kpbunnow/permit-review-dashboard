@@ -105,10 +105,13 @@ function certificateVerdict(t, current, conflict){
   if (current === false) open.push("Refresh Certificate of Occupancy before acting");
   if (conflict) open.push("Verify conflicting Accela IDs");
   if (!t.date) open.push("Verify the issue date");
+  // 7.30 (CO2 review): a completed certificate task that was reopened (an
+  // active open task beside it) is listed again; staff check why by hand.
+  if (t.coTask.reopened) flags.push("Certificate task was reopened");
   if (t.fee.state !== "INVOICED") {
     if (["NONE", "NEW", "OTHER"].indexOf(t.fee.state) < 0 || t.fee.paid) open.push("Verify the COO1 fee");
     if (open.length) return {group: "waiting", open: open, flags: flags, reason: ""};
-    return {group: "cleanup", open: [], flags: [], reason: CONFIG.CO.CLEANUP_REASONS[t.fee.state] || CONFIG.CO.CLEANUP_REASONS.NONE};
+    return {group: "cleanup", open: [], flags: flags, reason: CONFIG.CO.CLEANUP_REASONS[t.fee.state] || CONFIG.CO.CLEANUP_REASONS.NONE};
   }
   if (!t.fee.paid) open.push("COO1 fee not paid");
   if (!certificateFinalApproved(t.final.result)) open.push("Building: " + certificateFinalText(t.final.result));
@@ -151,7 +154,8 @@ function certificateItemFromRow(row){
     date: parseDate(raw), rawDate: raw, recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
-    coTask: {status: clean(row.CoTaskStatus), active: clean(row.CoTaskActive) === "Y"},
+    coTask: {status: clean(row.CoTaskStatus), active: clean(row.CoTaskActive) === "Y",
+      reopened: clean(row.CoTaskReopened) === "Y"},
     fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
       known: (fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N")},
     final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate))},
@@ -239,7 +243,8 @@ function certificateDetailHtml(p){
     '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) + '</dd>' +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>COO1 fee</dt><dd>' + esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '') + '</dd>' +
-    '<dt>Certificate task</dt><dd>' + esc(t.coTask.active ? "Active" : "No active task reported") +
+    '<dt>Certificate task</dt><dd>' + esc((t.coTask.active ? "Active" : "No active task reported") +
+      (t.coTask.reopened ? ", reopened after completion" : "")) +
       (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '') + '</dd>' +
     (t.commercial ? '<dt>Fire Inspection</dt><dd>' + esc(t.fire.conflict ? "Approved and not approved tasks" : !t.fire.known ? "Unknown" : !t.fire.task ? "No task" : t.fire.approved ? "Approved" : "Not approved") + '</dd>' : '') +
     '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) + '</dd>' +

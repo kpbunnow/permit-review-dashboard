@@ -92,7 +92,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.29"
+VERSION = "7.30"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -757,10 +757,10 @@ DATABASE_VIEWS = {
                      "required": ("RecordID", "FeeState"),
                      "columns": ("IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address",
                                  "Description", "AccelaID1", "AccelaID2", "AccelaID3", "FeePaid",
-                                 "CoTaskStatus", "CoTaskActive", "FireTask", "FireApproved",
+                                 "CoTaskStatus", "CoTaskActive", "CoTaskReopened", "FireTask", "FireApproved",
                                  "FinalResult", "FinalDate", "Links"),
                      "grain": "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed",
-                     "scope": "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed",
+                     "scope": "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed",
                      "payload": CO_PAYLOAD_BUDGET},
     "inspections": {"report": "inspections", "freshness": "live", "need_rows": False, "schema": 1,
                     "role": "detail", "load": "per record", "probe": "db_inspections_live",
