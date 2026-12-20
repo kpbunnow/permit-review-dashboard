@@ -37,17 +37,24 @@ fails loudly instead of being read some other way:
     outer column there);
   - ISNULL, TOP 1, CONVERT(varchar(10), x, 23), CONVERT(varchar(n), x),
     CAST(x AS varchar(n)), LEFT(x, n), "+" between strings (refused next to
-    a number), dbo. and COUNT_BIG get their SQLite spelling.
+    a number), dbo. and COUNT_BIG get their SQLite spelling; so do LEN,
+    N'...' literals, CAST(x AS nvarchar(n|max)) and CAST(x AS decimal(p, s));
+  - DECLARE @d date = ? (the route and actuals queries, DV6) binds one
+    parameter that the batch reads as @d: each @d becomes a numbered ?N and
+    DATEADD(day, n, @d) becomes date(?N, 'n days'); any other @variable is
+    refused.
 
 Madison's database compares text without regard to case or trailing spaces
 (a case-insensitive SQL Server collation). Tables made by connect() use the
 "CI" collation, which does the same, and every translated ISNULL and scalar
 subquery is given it. The street address (an OUTER APPLY over B3ADDRES
-named ad) is not part of any decision and is returned as NULL.
+named ad) is returned as NULL unless rows() is given address=True (the
+route answer, DV6, where the address groups same-site stops).
 
 Known differences, none of which a decision reads: CONVERT(varchar, 12.50)
 is '12.50' on SQL Server and '12.5' here (the page reads both as 12.5); the
-order of a STUFF list follows its ORDER BY on both.
+order of a STUFF list follows its ORDER BY on both; CAST(x AS decimal(p, s))
+keeps no scale here (800000.00 reads back as 800000, the same number).
 
 It proves what the query text decides on these tables. It does NOT prove
 SQL Server will compile or plan it, or that Madison's tables hold these
@@ -198,8 +205,12 @@ def _columns(body):
     return out
 
 
-def _drop_address(sql):
-    """The street-line OUTER APPLY (over B3ADDRES, alias ad) reads as NULL."""
+def _drop_address(sql, address=False):
+    """The street-line OUTER APPLY (over B3ADDRES, alias ad) reads as NULL,
+    unless address: then it is translated like any other OUTER APPLY (DV6:
+    the route stops' address and grid coordinates are decisions there)."""
+    if address:
+        return sql
     j = 0
     while True:
         j = sql.find("OUTER APPLY (", j)
@@ -338,7 +349,11 @@ def _stuff_lists(sql):
 
 def _convert(sql):
     sql = re.sub(r"CONVERT\(varchar\(10\), ([\w.]+), 23\)", r"substr(\1, 1, 10)", sql)
-    sql = re.sub(r"\bAS n?varchar\(\d+\)\)", "AS TEXT)", sql)
+    sql = re.sub(r"\bAS n?varchar\((?:\d+|max)\)\)", "AS TEXT)", sql)
+    # CAST(x AS decimal(p,s)): SQLite keeps the number without its scale
+    # (800000.00 reads back as 800000); the readers parse both.
+    sql = re.sub(r"\bAS decimal\(\d+,\s*\d+\)\)", "AS NUMERIC)", sql)
+    sql = re.sub(r"\bLEN\(", "length(", sql)
     while True:
         m = re.search(r"\bLEFT\(", sql)
         if not m:
@@ -408,11 +423,12 @@ def _limit(text):
     return m.group(1) + text[m.end():].rstrip() + "\nLIMIT " + m.group(2)
 
 
-def _expression(text):
+def _expression(text, address=False):
     text = re.sub(r"\bSELECT\s+TOP 1\s+", "SELECT TOP 1 ", text)
     text = _limit(text)
     text = _dateadd(text)
-    text = _drop_address(text)
+    text = _drop_address(text, address)
+    text = re.sub(r"(?<![\w'])N'", "'", text)
     text = _convert(text)
     text = text.replace("NCHAR(", "CHAR(").replace("LIKE '%[|~]%'", "GLOB '*[|~]*'")
     text = _stuff_lists(text)
@@ -426,15 +442,26 @@ def _expression(text):
     return text
 
 
-def translate_batch(sql, now=None, local=False):
+def translate_batch(sql, now=None, local=False, address=False):
     """The SQLite statements for a registered remote query, in order. now:
     the fixed clock ('YYYY-MM-DD HH:MM:SS') a query that reads GETDATE() needs.
-    local: a query on the daily copy (unwrap)."""
+    local: a query on the daily copy (unwrap). address: translate the
+    street-line OUTER APPLY instead of reading it as NULL."""
     text = _clock(unwrap(sql, local), now)
     text = re.sub(r"--[^\n]*", "", text)
     text = text.replace("dbo.", "").replace("COUNT_BIG(", "COUNT(")
-    out, made = [], set()
+    out, made, declared = [], set(), []
     for stmt in _statements(text):
+        m = re.match(r"DECLARE @(\w+) date = \?$", stmt)
+        if m:
+            # A bound date parameter (DECLARE @d date = ?): each later @d
+            # reads the same bound value, SQLite's numbered ?N.
+            declared.append(m.group(1))
+            continue
+        for n, name in enumerate(declared, start=1):
+            stmt = re.sub(r"@%s\b" % name, "?%d" % n, stmt)
+            stmt = re.sub(r"DATEADD\(day, (-?\d+), \?%d\)" % n,
+                          lambda d: "date(?%d, '%d days')" % (n, int(d.group(1))), stmt)
         if stmt == "SET NOCOUNT ON" or re.match(r"CREATE (?:UNIQUE )?CLUSTERED INDEX \w+ ON #\w+ \([\w, ]+\)$", stmt) \
                 or re.match(r"DROP TABLE #\w+$", stmt):
             continue
@@ -449,7 +476,9 @@ def translate_batch(sql, now=None, local=False):
         if unknown:
             raise ValueError("untranslated: temporary table #%s is read before it is made" % sorted(unknown)[0])
         stmt = re.sub(r"#(\w+)", r"tmp_\1", stmt)
-        out.append(_expression(stmt).strip())
+        if re.search(r"@\w", stmt):
+            raise ValueError("untranslated: a variable is read that no DECLARE ... = ? binds")
+        out.append(_expression(stmt, address).strip())
     if not out or out[-1].startswith("CREATE "):
         raise ValueError("the batch returns no rows")
     return out
@@ -463,19 +492,28 @@ def translate(sql, now=None):
     return out[0]
 
 
-def rows(db, sql, now=None, params=(), local=False):
+def _markers(stmt):
+    """How many values a statement binds: plain ? markers, or numbered ?N."""
+    numbered = set(re.findall(r"\?(\d+)", stmt))
+    plain = len(re.findall(r"\?(?!\d)", stmt))
+    if numbered and plain:
+        raise ValueError("both plain and numbered ? markers")
+    return max(int(n) for n in numbered) if numbered else plain
+
+
+def rows(db, sql, now=None, params=(), local=False, address=False):
     """The query's rows as dicts (column name -> value). Temporary tables a
     batch makes are dropped afterwards, as the batch itself drops them.
     params: the bound values of a parameterized query's ? markers, in order
     (bound by SQLite, never pasted into the text)."""
-    stmts = translate_batch(sql, now, local)
+    stmts = translate_batch(sql, now, local, address)
     made = []
     try:
         for stmt in stmts[:-1]:
             db.execute(stmt)
             made.append(re.match(r"CREATE TEMP TABLE (\w+)", stmt).group(1))
-        if stmts[-1].count("?") != len(params):
-            raise ValueError("the query has %d ? markers and %d values" % (stmts[-1].count("?"), len(params)))
+        if _markers(stmts[-1]) != len(params):
+            raise ValueError("the query has %d ? markers and %d values" % (_markers(stmts[-1]), len(params)))
         cur = db.execute(stmts[-1], tuple(params))
         names = [d[0] for d in cur.description]
         return [dict(zip(names, r)) for r in cur.fetchall()]
