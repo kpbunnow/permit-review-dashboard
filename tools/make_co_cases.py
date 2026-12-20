@@ -1,0 +1,582 @@
+"""Certificate of Occupancy decision cases (CO2, 7.29; development only).
+
+Writes two synthetic fixtures the decision audit reads:
+
+  tests/fixtures/co_cases.json        every case: the Accela table rows it
+                                      puts in the database, and what staff
+                                      must see (listed or not, group, the
+                                      open items and the flags), written by
+                                      hand from the maintainer's rules
+                                      (docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md),
+                                      never derived from the code under test
+  tests/fixtures/co_cases_answer.xml  the Certificate of Occupancy answer the
+                                      real CO_SQL text returns for those rows
+                                      (run on SQLite by tools/co_sqlite.py),
+                                      in the server's XML shape
+
+The hand-written cases cover one rule each. The seeded combinations
+(COMBO_SEED) join independent parts (fee, building Final, Fire, three
+trades); each part's expected items are written by hand and the combination
+expects their union, so it is a check of how parts interact, not a second
+copy of the rules.
+
+  python tools/make_co_cases.py           rewrite both fixtures
+  python tools/make_co_cases.py --check   exit 1 if either is out of date
+
+tests/test_co_cases.py (the SQL stage) and tests/js/co-cases.test.js (the
+reader and verdict stage) read them. Synthetic values only: 2099 record
+numbers, no addresses, no names.
+"""
+
+import argparse
+import json
+import os
+import random
+import sys
+from xml.sax.saxutils import quoteattr
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import co_sqlite  # noqa: E402
+import report_scripts as rs  # noqa: E402
+
+CASES_PATH = os.path.join(ROOT, "tests", "fixtures", "co_cases.json")
+ANSWER_PATH = os.path.join(ROOT, "tests", "fixtures", "co_cases_answer.xml")
+COMBO_SEED = 20261220
+COMBOS = 160
+AGENCY = "MADISON"
+TRADES = {"electrical": ("New Electrical", "Electric", "electrical", "BLDNRE"),
+          "hvac": ("New HVAC", "HVAC", "HVAC", "BLDNRH"),
+          "plumbing": ("New Plumbing", "Plumbing", "plumbing", "BLDNRP")}
+COLUMNS = {t: c.split(", ") for t, c in co_sqlite.TABLES.items()}
+
+
+class Case:
+    """One parent permit and everything the query reads about it."""
+
+    def __init__(self, n, cid, title, prefix="BLDNRC"):
+        self.n, self.id, self.title = n, cid, title
+        self.ids = (AGENCY, "99CAP", "00000", "%05d" % n)
+        self.alt = "%s-2099-%05d" % (prefix, n)
+        self.rows = {t: [] for t in COLUMNS}
+        self.children = 0
+        self.fee_seq = n * 10
+        self.act = n * 100
+        self.expect = {"listed": True}
+
+    def add(self, table, **values):
+        row = [values.get(c) for c in COLUMNS[table]]
+        self.rows[table].append(row)
+        return row
+
+    def permit(self, status="Issued", rec="A", alt=None):
+        self.add("B1PERMIT", **dict(zip(COLUMNS["B1PERMIT"][:4], self.ids)), B1_ALT_ID=alt or self.alt,
+                 REC_STATUS=rec, B1_APPL_STATUS=status, B1_PER_TYPE="Building",
+                 B1_PER_SUB_TYPE="New Construction", B1_PER_CATEGORY="Construction")
+        self.add("BWORKDES", **dict(zip(COLUMNS["BWORKDES"][:4], self.ids)), B1_WORK_DESC="Synthetic case " + self.id)
+        return self
+
+    def task(self, name, status=None, lv1="N", lv2="N", day="2026-12-01T08:00:00", ids=None):
+        self.add("GPROCESS", **dict(zip(COLUMNS["GPROCESS"][:4], ids or self.ids)), SD_PRO_DES=name,
+                 SD_APP_DES=status, SD_CHK_LV1=lv1, SD_CHK_LV2=lv2, G6_STAT_DD=day)
+        return self
+
+    def issued(self, day="2026-06-01T09:00:00"):
+        return self.task("Permit Issuance", "Issued", "N", "Y", day)
+
+    def co_task(self, status=None, lv1="Y", lv2="N"):
+        return self.task("Certificate of Occupancy", status, lv1, lv2)
+
+    def fire(self, status, lv1="N", lv2="Y"):
+        return self.task("Fire Inspection", status, lv1, lv2)
+
+    def fee(self, flag="INVOICED", amount=100, payments=(), code="COO1", rec="A"):
+        self.fee_seq += 1
+        self.add("F4FEEITEM", **dict(zip(COLUMNS["F4FEEITEM"][:4], self.ids)), FEEITEM_SEQ_NBR=self.fee_seq,
+                 REC_STATUS=rec, GF_COD=code, GF_ITEM_STATUS_FLAG=flag, GF_FEE=amount)
+        for pay in payments:
+            value, prec = pay if isinstance(pay, tuple) else (pay, "A")
+            self.add("X4PAYMENT_FEEITEM", **dict(zip(COLUMNS["X4PAYMENT_FEEITEM"][:4], self.ids)),
+                     FEEITEM_SEQ_NBR=self.fee_seq, FEE_ALLOCATION=value, REC_STATUS=prec)
+        return self
+
+    def paid(self):
+        return self.fee(payments=(100,))
+
+    def final(self, status, day="2026-11-01T10:00:00", ids=None, kind="Final", result_type="R", rec="A", num=None):
+        if num is None:
+            self.act += 1
+            num = self.act
+        self.add("G6ACTION", **dict(zip(COLUMNS["G6ACTION"][:4], ids or self.ids)), REC_STATUS=rec,
+                 G6_ACT_TYP=kind, INSP_RESULT_TYPE=result_type, G6_STATUS=status, G6_COMPL_DD=day, G6_ACT_NUM=num)
+        return self
+
+    def link(self, trade=None, status="Issued", finals=("Approved",), category=None, link_rec="A",
+             child_rec="A", alt=None, parent=None):
+        self.children += 1
+        k = self.children
+        cat = category if category is not None else TRADES[trade][0] if trade else "Early Start Program"
+        prefix = TRADES[trade][3] if trade else "BLDCES"
+        ids = (AGENCY, "99CHD", "00000", "%05d%02d" % (self.n, k))
+        number = alt if alt is not None else "%s-2099-%05d%02d" % (prefix, self.n, k)
+        self.add("B1PERMIT", **dict(zip(COLUMNS["B1PERMIT"][:4], ids)), B1_ALT_ID=number, REC_STATUS=child_rec,
+                 B1_APPL_STATUS=status, B1_PER_TYPE="Building", B1_PER_SUB_TYPE="Trade", B1_PER_CATEGORY=cat)
+        master = parent or self.ids
+        self.add("XAPP2REF", SERV_PROV_CODE=AGENCY, B1_MASTER_ID1=master[1], B1_MASTER_ID2=master[2],
+                 B1_MASTER_ID3=master[3], B1_PER_ID1=ids[1], B1_PER_ID2=ids[2], B1_PER_ID3=ids[3], REC_STATUS=link_rec)
+        for i, result in enumerate(finals):
+            self.final(result, "2026-10-%02dT10:00:00" % (10 + i), ids=ids)
+        return number
+
+    def trades(self, skip=()):
+        """Approved electrical, HVAC and plumbing permits (all but `skip`)."""
+        return {t: self.link(t) for t in TRADES if t not in skip}
+
+    def expects(self, group=None, open_=(), flags=(), reason=None, listed=True, row=None, sql_ready=None, why=None):
+        self.expect = {"listed": listed}
+        if listed:
+            self.expect.update(group=group, open=sorted(open_), flags=sorted(flags))
+            if reason:
+                self.expect["reason"] = reason
+            # The readiness probe (db_co_ready) counts the same permits as
+            # Ready, unless `why` explains the difference.
+            self.expect["sql_ready"] = (group == "ready") if sql_ready is None else sql_ready
+            if why:
+                self.expect["why"] = why
+        if row:
+            self.expect["row"] = row
+        return self
+
+    def data(self):
+        return {"id": self.id, "title": self.title, "key": list(self.ids), "record": self.alt,
+                "rows": {t: r for t, r in self.rows.items() if r}, "expect": self.expect}
+
+
+def ready_base(n, cid, title, prefix="BLDNRC"):
+    """Issued, COO1 invoiced and paid, building Final approved, three approved
+    trades, an active certificate task; commercial ones an approved Fire task."""
+    c = Case(n, cid, title, prefix).permit().issued().co_task().paid().final("Approved")
+    if prefix == "BLDNCC":
+        c.fire("Approved")
+    return c
+
+
+def label(trade):
+    return TRADES[trade][1]
+
+
+def hand_cases():
+    cases, n = [], [0]
+
+    def new(cid, title, prefix="BLDNRC", base=True):
+        n[0] += 1
+        c = ready_base(n[0], cid, title, prefix) if base else Case(n[0], cid, title, prefix)
+        cases.append(c)
+        return c
+
+    # --- Listed or not ------------------------------------------------------
+    c = new("R01", "certificate task completed: removed", base=False)
+    c.permit().issued().paid().final("Approved").task("Certificate of Occupancy", "Issued", "N", "Y").trades()
+    c.expects(listed=False)
+    c = new("R02", "not issued: Permit Issuance still open", base=False)
+    c.permit("In Process").task("Permit Issuance", None, "Y", "N").co_task().paid().trades()
+    c.expects(listed=False)
+    c = new("R03", "issuance completed but not Issued", base=False)
+    c.permit().task("Permit Issuance", "Not Issued", "N", "Y").co_task().paid().trades()
+    c.expects(listed=False)
+    n[0] += 1
+    c = Case(n[0], "R04", "not a certificate record type", "BLDRES")
+    cases.append(c)
+    c.permit().issued().co_task().paid().final("Approved").trades()
+    c.expects(listed=False)
+    c = new("R05", "parent record voided", base=False)
+    c.permit("Void").issued().co_task().paid().final("Approved").trades()
+    c.expects(listed=False)
+    c = new("R06", "parent record deleted (inactive)", base=False)
+    c.permit(rec="I").issued().co_task().paid().final("Approved").trades()
+    c.expects(listed=False)
+    c = new("R07", "no COO1 fee and no certificate task", base=False)
+    c.permit().issued().final("Approved").trades()
+    c.expects(listed=False)
+    c = new("R08", "lower-case record number is still the permit", base=False)
+    c.alt = c.alt.lower()
+    c.permit().issued().co_task().paid().final("Approved").trades()
+    c.expects("ready")
+    c = new("R09", "issued more than three years ago: still listed", base=False)
+    c.permit().issued("2021-03-01T09:00:00").co_task().paid().final("Approved", "2021-09-01T10:00:00").trades()
+    c.expects("ready")
+    c = new("R10", "invoiced fee and no certificate task at all: listed", base=False)
+    c.permit().issued().paid().final("Approved").trades()
+    c.expects("ready", row={"CoTaskActive": "N"})
+    c = new("R11", "issue date missing on the completed issuance task", base=False)
+    c.permit().task("Permit Issuance", "Issued", "N", "Y", None).co_task().paid().final("Approved").trades()
+    c.expects("waiting", ["Verify the issue date"], sql_ready=True,
+              why="the readiness count does not read the issue date; the page holds the permit")
+
+    # --- The COO1 fee ---------------------------------------------------------
+    c = new("F01", "one invoiced line fully paid")
+    c.trades()
+    c.expects("ready", row={"FeeState": "INVOICED", "FeePaid": "Y"})
+    c = new("F02", "split payments that add up", base=False)
+    c.permit().issued().co_task().fee(payments=(60, 40)).final("Approved").trades()
+    c.expects("ready", row={"FeePaid": "Y"})
+    c = new("F03", "partly paid", base=False)
+    c.permit().issued().co_task().fee(payments=(60,)).final("Approved").trades()
+    c.expects("waiting", ["COO1 fee not paid"], row={"FeePaid": "N"})
+    c = new("F04", "paid, then the payment credited back", base=False)
+    c.permit().issued().co_task().fee(payments=(100, -100)).final("Approved").trades()
+    c.expects("waiting", ["COO1 fee not paid"])
+    c = new("F05", "payment voided (inactive)", base=False)
+    c.permit().issued().co_task().fee(payments=((100, "I"),)).final("Approved").trades()
+    c.expects("waiting", ["COO1 fee not paid"])
+    c = new("F06", "one paid line is enough beside an unpaid one", base=False)
+    c.permit().issued().co_task().fee(payments=(100,)).fee().final("Approved").trades()
+    c.expects("ready")
+    c = new("F07", "payments cannot cross from one line to another", base=False)
+    c.permit().issued().co_task().fee(payments=(60,)).fee(payments=(40,)).final("Approved").trades()
+    c.expects("waiting", ["COO1 fee not paid"])
+    c = new("F08", "overpaid", base=False)
+    c.permit().issued().co_task().fee(payments=(150,)).final("Approved").trades()
+    c.expects("ready")
+    c = new("F09", "the only invoiced line is inactive", base=False)
+    c.permit().issued().co_task().fee(rec="I", payments=(100,)).final("Approved").trades()
+    c.expects("cleanup", reason="No COO1 fee", row={"FeeState": "NONE"})
+    c = new("F10", "assessed, not invoiced", base=False)
+    c.permit().issued().co_task().fee("NEW").final("Approved").trades()
+    c.expects("cleanup", reason="COO1 fee assessed, not invoiced", row={"FeeState": "NEW"})
+    c = new("F11", "voided line only", base=False)
+    c.permit().issued().co_task().fee("VOIDED", payments=(100,)).final("Approved").trades()
+    c.expects("cleanup", reason="COO1 fee voided or credited", row={"FeeState": "OTHER"})
+    c = new("F12", "credited line only", base=False)
+    c.permit().issued().co_task().fee("CREDITED").final("Approved").trades()
+    c.expects("cleanup", reason="COO1 fee voided or credited")
+    c = new("F13", "a paid voided line never pays an invoiced one", base=False)
+    c.permit().issued().co_task().fee("VOIDED", payments=(100,)).fee().final("Approved").trades()
+    c.expects("waiting", ["COO1 fee not paid"], row={"FeeState": "INVOICED", "FeePaid": "N"})
+    c = new("F14", "status flag in lower case", base=False)
+    c.permit().issued().co_task().fee("invoiced", payments=(100,)).final("Approved").trades()
+    c.expects("ready", row={"FeeState": "INVOICED"})
+    c = new("F15", "task open with no fee at all", base=False)
+    c.permit().issued().co_task().final("Approved").trades()
+    c.expects("cleanup", reason="No COO1 fee")
+    c = new("F16", "another fee paid, COO1 not", base=False)
+    c.permit().issued().co_task().fee().fee(code="BLDPRMT", payments=(500,)).final("Approved").trades()
+    c.expects("waiting", ["COO1 fee not paid"])
+    c = new("F17", "invoiced at zero", base=False)
+    c.permit().issued().co_task().fee(amount=0).final("Approved").trades()
+    c.expects("ready")
+
+    # --- The building permit's own Final -------------------------------------
+    c = new("B01", "failed after an approval", base=False)
+    c.permit().issued().co_task().paid().final("Approved", "2026-10-01T10:00:00").final("Failed", "2026-11-01T10:00:00").trades()
+    c.expects("waiting", ["Building: latest Final Failed"], row={"FinalResult": "Failed"})
+    c = new("B02", "approved after a failure", base=False)
+    c.permit().issued().co_task().paid().final("Failed", "2026-10-01T10:00:00").final("Approved", "2026-11-01T10:00:00").trades()
+    c.expects("ready")
+    c = new("B03", "a later Rescheduled entry is not a result")
+    c.final("Rescheduled", "2026-12-01T10:00:00").trades()
+    c.expects("ready")
+    c = new("B04", "no Final yet", base=False)
+    c.permit().issued().co_task().paid().trades()
+    c.expects("waiting", ["Building: no Final result yet"])
+    c = new("B05", "same day: the higher inspection number failed", base=False)
+    c.permit().issued().co_task().paid().final("Approved", num=c.act + 1).final("Failed", num=c.act + 2).trades()
+    c.expects("waiting", ["Building: latest Final Failed"])
+    c = new("B06", "same day: the higher inspection number approved", base=False)
+    c.permit().issued().co_task().paid().final("Failed", num=c.act + 1).final("Approved", num=c.act + 2).trades()
+    c.expects("ready")
+    c = new("B07", "a later Final scheduled with no result")
+    c.final(None, "2026-12-05T10:00:00", result_type="").trades()
+    c.expects("ready")
+    c = new("B08", "a later failed Final that was deleted (inactive)")
+    c.final("Failed", "2026-12-05T10:00:00", rec="I").trades()
+    c.expects("ready")
+    c = new("B09", "only another inspection type approved", base=False)
+    c.permit().issued().co_task().paid().final("Approved", kind="Framing").trades()
+    c.expects("waiting", ["Building: no Final result yet"])
+    c = new("B10", "result in lower case", base=False)
+    c.permit().issued().co_task().paid().final("co approved closed").trades()
+    c.expects("ready")
+    c = new("B11", "result with a trailing space", base=False)
+    c.permit().issued().co_task().paid().final("Approved ").trades()
+    c.expects("ready")
+    c = new("B12", "partial approval", base=False)
+    c.permit().issued().co_task().paid().final("Partial Approval").trades()
+    c.expects("waiting", ["Building: latest Final Partial Approval"])
+
+    # --- Fire Inspection (commercial permits only) ----------------------------
+    c = new("X01", "commercial with Fire approved", "BLDNCC")
+    c.trades()
+    c.expects("ready", row={"FireTask": "Y", "FireApproved": "Y"})
+    c = new("X02", "commercial with Fire pending", "BLDNCC", base=False)
+    c.permit().issued().co_task().paid().final("Approved").fire("Pending", "Y", "N").trades()
+    c.expects("waiting", ["Fire Inspection not approved"], row={"FireApproved": "N"})
+    c = new("X03", "commercial with no Fire task", "BLDNCC", base=False)
+    c.permit().issued().co_task().paid().final("Approved").trades()
+    c.expects("ready", flags=["No Fire Inspection task"], row={"FireTask": "N"})
+    c = new("X04", "commercial: an approved and a pending Fire task", "BLDNCC")
+    c.fire("Pending", "Y", "N").trades()
+    c.expects("waiting", ["Fire Inspection tasks disagree: verify in Accela"], row={"FireApproved": "C"})
+    c = new("X05", "commercial: the approved Fire task entered twice", "BLDNCC")
+    c.fire("Approved").trades()
+    c.expects("ready", row={"FireApproved": "Y"})
+    c = new("X06", "residential with a pending Fire task (not needed)")
+    c.fire("Pending", "Y", "N").trades()
+    c.expects("ready")
+    c = new("X07", "commercial, no Fire task and the building Final failed", "BLDNCC", base=False)
+    c.permit().issued().co_task().paid().final("Failed").trades()
+    c.expects("waiting", ["Building: latest Final Failed"], ["No Fire Inspection task"])
+
+    # --- Trade permits ----------------------------------------------------------
+    c = new("T01", "no electrical permit linked")
+    c.trades(skip=("electrical",))
+    c.expects("ready", flags=["No electrical permit linked"])
+    c = new("T02", "no trade permits linked")
+    c.expects("ready", flags=["No electrical permit linked", "No HVAC permit linked", "No plumbing permit linked"])
+    c = new("T03", "electrical latest Final failed")
+    e = c.link("electrical", finals=("Approved", "Failed"))
+    c.trades(skip=("electrical",))
+    c.expects("waiting", ["Electric %s: latest Final Failed" % e])
+    c = new("T04", "two electrical permits, one failed")
+    c.link("electrical")
+    e = c.link("electrical", finals=("Failed",))
+    c.trades(skip=("electrical",))
+    c.expects("waiting", ["Electric %s: latest Final Failed" % e])
+    c = new("T05", "two plumbing permits, both approved")
+    c.link("plumbing")
+    c.trades()
+    c.expects("ready")
+    for cid, status in (("T06", "Void"), ("T07", "Withdrawn"), ("T08", "Expired"), ("T09", "voided")):
+        c = new(cid, "HVAC permit %s" % status)
+        h = c.link("hvac", status=status, finals=("Approved",) if cid == "T06" else ())
+        c.trades(skip=("hvac",))
+        c.expects("waiting", ["HVAC %s: %s, cannot be finished" % (h, status)], ["HVAC permit %s is %s" % (h, status)])
+    c = new("T10", "the plumbing link was removed (inactive)")
+    c.link("plumbing", link_rec="I")
+    c.trades(skip=("plumbing",))
+    c.expects("ready", flags=["No plumbing permit linked"])
+    c = new("T11", "the linked plumbing record was deleted (inactive)")
+    c.link("plumbing", child_rec="I", finals=("Failed",))
+    c.trades(skip=("plumbing",))
+    c.expects("ready", flags=["No plumbing permit linked"])
+    c = new("T12", "electrical permit with no status")
+    e = c.link("electrical", status=None)
+    c.trades(skip=("electrical",))
+    c.expects("waiting", ["Electric %s: verify permit status" % e])
+    c = new("T13", "an Early Start permit is not a trade")
+    c.link(None, status="In Process", finals=("Failed",))
+    c.trades()
+    c.expects("ready")
+    c = new("T14", "the permit is listed under a land use record")
+    c.trades()
+    c.add("XAPP2REF", SERV_PROV_CODE=AGENCY, B1_MASTER_ID1="99LND", B1_MASTER_ID2="00000",
+          B1_MASTER_ID3="%05d" % c.n, B1_PER_ID1=c.ids[1], B1_PER_ID2=c.ids[2], B1_PER_ID3=c.ids[3], REC_STATUS="A")
+    c.add("B1PERMIT", SERV_PROV_CODE=AGENCY, B1_PER_ID1="99LND", B1_PER_ID2="00000", B1_PER_ID3="%05d" % c.n,
+          B1_ALT_ID="LNDUSE-2099-%05d" % c.n, REC_STATUS="A", B1_APPL_STATUS="Open", B1_PER_TYPE="Planning",
+          B1_PER_SUB_TYPE="Land Use", B1_PER_CATEGORY="NA")
+    c.expects("ready")
+    c = new("T15", "an HVAC permit linked to another record only")
+    c.link("hvac", finals=("Failed",), parent=(AGENCY, "99OTH", "00000", "%05d" % c.n))
+    c.trades(skip=("hvac",))
+    c.expects("ready", flags=["No HVAC permit linked"])
+    c = new("T16", "electrical permit with no Final yet")
+    e = c.link("electrical", finals=())
+    c.trades(skip=("electrical",))
+    c.expects("waiting", ["Electric %s: no Final result yet" % e])
+    c = new("T17", "a related record with no category")
+    c.link(None, category="", finals=("Failed",))
+    c.trades()
+    c.expects("waiting", ["Verify incomplete related records"], ["Some related records could not be read"])
+    c = new("T18", "a related record with no number, and no plumbing linked")
+    c.link("electrical", alt="")
+    c.trades(skip=("plumbing",))
+    # An unreadable record may be the missing trade, so no "not linked" flag.
+    c.expects("waiting", ["Verify incomplete related records"], ["Some related records could not be read"])
+    c = new("T19", "trade category in lower case")
+    c.link(None, category="new electrical")
+    c.trades(skip=("electrical",))
+    c.expects("ready")
+    c = new("T20", "trade category with a doubled space, its Final failed")
+    e = c.link(None, category="New  Electrical", finals=("Failed",))
+    c.trades(skip=("electrical",))
+    c.expects("waiting", ["Electric %s: latest Final Failed" % e], sql_ready=True,
+              why="SQL Server does not read 'New  Electrical' as a trade; the page does and holds the permit")
+    c = new("T21", "the same plumbing link entered twice")
+    c.trades()
+    c.rows["XAPP2REF"].append(list(c.rows["XAPP2REF"][-1]))
+    c.expects("ready")
+    return cases
+
+
+# Seeded combinations: independent parts, each with its own expected items.
+FEES = {
+    "paid": (lambda c: c.paid(), [], None),
+    "split": (lambda c: c.fee(payments=(30, 70)), [], None),
+    "unpaid": (lambda c: c.fee(), ["COO1 fee not paid"], None),
+    "partial": (lambda c: c.fee(payments=(99,)), ["COO1 fee not paid"], None),
+    "credited": (lambda c: c.fee(payments=(100, -40)), ["COO1 fee not paid"], None),
+    "none": (lambda c: c, [], "No COO1 fee"),
+    "new": (lambda c: c.fee("NEW"), [], "COO1 fee assessed, not invoiced"),
+    "voided": (lambda c: c.fee("VOIDED", payments=(100,)), [], "COO1 fee voided or credited"),
+}
+FINALS = {
+    "approved": (lambda c: c.final("Approved"), []),
+    "failed": (lambda c: c.final("Approved", "2026-10-01T10:00:00").final("Failed"), ["Building: latest Final Failed"]),
+    "none": (lambda c: c, ["Building: no Final result yet"]),
+    "tie": (lambda c: c.final("Failed", num=c.act + 1).final("CO Approved Open", num=c.act + 2), []),
+}
+FIRES = {
+    "approved": (lambda c: c.fire("Approved"), [], []),
+    "pending": (lambda c: c.fire("Pending", "Y", "N"), ["Fire Inspection not approved"], []),
+    "none": (lambda c: c, [], ["No Fire Inspection task"]),
+    "conflict": (lambda c: c.fire("Approved").fire(None, "Y", "N"), ["Fire Inspection tasks disagree: verify in Accela"], []),
+}
+
+
+def _trade_part(c, trade, kind):
+    lab, noun = TRADES[trade][1], TRADES[trade][2]
+    if kind == "approved":
+        c.link(trade)
+        return [], []
+    if kind == "missing":
+        return [], ["No %s permit linked" % noun]
+    if kind == "failed":
+        e = c.link(trade, finals=("Failed",))
+        return ["%s %s: latest Final Failed" % (lab, e)], []
+    if kind == "void":
+        e = c.link(trade, status="Void")
+        return ["%s %s: Void, cannot be finished" % (lab, e)], ["%s permit %s is Void" % (lab, e)]
+    if kind == "two":
+        c.link(trade)
+        e = c.link(trade, finals=("Approved", "Failed"))
+        return ["%s %s: latest Final Failed" % (lab, e)], []
+    if kind == "nofinal":
+        e = c.link(trade, finals=())
+        return ["%s %s: no Final result yet" % (lab, e)], []
+    raise ValueError(kind)
+
+
+TRADE_KINDS = ("approved", "approved", "approved", "missing", "failed", "void", "two", "nofinal")
+
+
+def combo_cases(start):
+    rnd = random.Random(COMBO_SEED)
+    cases = []
+    for i in range(COMBOS):
+        n = start + i
+        prefix = rnd.choice(("BLDNRC", "BLDNCC"))
+        fee, final = rnd.choice(sorted(FEES)), rnd.choice(sorted(FINALS))
+        fire = rnd.choice(sorted(FIRES)) if prefix == "BLDNCC" else None
+        kinds = {t: rnd.choice(TRADE_KINDS) for t in TRADES}
+        c = Case(n, "M%03d" % (i + 1), "combination: fee %s, Final %s, Fire %s, trades %s" % (
+            fee, final, fire or "-", ", ".join("%s %s" % kv for kv in sorted(kinds.items()))), prefix)
+        c.permit().issued("2026-%02d-15T09:00:00" % rnd.randint(1, 11)).co_task()
+        apply_fee, open_, reason = FEES[fee]
+        apply_fee(c)
+        open_, flags = list(open_), []
+        apply_final, more = FINALS[final]
+        apply_final(c)
+        open_ += more
+        if fire:
+            apply_fire, more, more_flags = FIRES[fire]
+            apply_fire(c)
+            open_ += more
+            flags += more_flags
+        for trade in TRADES:
+            more, more_flags = _trade_part(c, trade, kinds[trade])
+            open_ += more
+            flags += more_flags
+        if reason:
+            c.expects("cleanup", reason=reason)
+        else:
+            c.expects("waiting" if open_ else "ready", open_, flags)
+        cases.append(c)
+    return cases
+
+
+def all_cases():
+    hand = hand_cases()
+    return hand + combo_cases(len(hand) + 1)
+
+
+def load(db, cases, seed=0):
+    """Insert every case's rows. seed 0: in order; otherwise shuffled, with
+    some rows repeated (a duplicated task, link, Final or Fire task)."""
+    rows = [(t, r) for c in cases for t, rs_ in c["rows"].items() for r in rs_]
+    if seed:
+        rnd = random.Random(seed)
+        extra = [(t, r) for t, r in rows if t in ("GPROCESS", "XAPP2REF", "G6ACTION") and rnd.random() < 0.15]
+        rows = rows + extra
+        rnd.shuffle(rows)
+    for table, row in rows:
+        db.execute("INSERT INTO %s VALUES (%s)" % (table, ",".join("?" * len(row))), row)
+
+
+def answer_rows(cases, seed=0):
+    db = co_sqlite.connect()
+    try:
+        load(db, cases, seed)
+        return co_sqlite.rows(db, rs.CO_SQL)
+    finally:
+        db.close()
+
+
+def answer_xml(rows):
+    """The server's XML for these rows (omit_null: no attribute for NULL)."""
+    out = ['<?xml version="1.0" encoding="utf-8"?>',
+           '<!-- Synthetic Certificate of Occupancy decision cases (tools/make_co_cases.py). Fake values only. -->',
+           '<Report xmlns="DashboardCertificates" Name="DashboardCertificates" DashboardSource="database">'
+           '<Certificates><Details_Collection>']
+    for row in rows:
+        attrs = "".join(" %s=%s" % (k, quoteattr(_text(v))) for k, v in row.items() if v is not None)
+        out.append("<Details%s />" % attrs)
+    out.append("</Details_Collection></Certificates></Report>")
+    return "\n".join(out) + "\n"
+
+
+def _text(v):
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return str(v)
+
+
+def build():
+    cases = [c.data() for c in all_cases()]
+    doc = {"note": "Synthetic CO2 decision cases (tools/make_co_cases.py). Expected results are written by hand "
+                   "from the maintainer's rules; the combinations join hand-written parts.",
+           "combo_seed": COMBO_SEED, "cases": cases}
+    # One case per line, so a changed case is a one-line diff.
+    head = json.dumps({k: v for k, v in doc.items() if k != "cases"}, sort_keys=True)[:-1]
+    text = head + ', "cases": [\n' + ",\n".join(
+        json.dumps(c, sort_keys=True, separators=(",", ":")) for c in cases) + "\n]}\n"
+    return text, answer_xml(answer_rows(cases))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true", help="fail if the fixtures are out of date")
+    args = ap.parse_args(argv)
+    cases_text, answer = build()
+    stale = []
+    for path, text in ((CASES_PATH, cases_text), (ANSWER_PATH, answer)):
+        try:
+            with open(path, encoding="utf-8", newline="") as fh:
+                same = fh.read() == text
+        except FileNotFoundError:
+            same = False
+        if args.check:
+            if not same:
+                stale.append(os.path.relpath(path, ROOT))
+        elif not same:
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+    if stale:
+        sys.stderr.write("Out of date: %s. Run python tools/make_co_cases.py\n" % ", ".join(stale))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

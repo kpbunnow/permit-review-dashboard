@@ -89,6 +89,22 @@ def with_value(data, chars):
     return data.replace(row, padded, 1)
 
 
+def with_links(data, chars):
+    """The first row's Links value made of related-permit entries (the shape
+    CO_SQL writes) to exactly `chars` characters."""
+    row = DETAILS.search(data).group(0)
+    entries, i = [], 0
+    while len("|".join(entries)) < chars:
+        entries.append("BLDNRE-2099-%07d~New Electrical~Issued~Approved~2026-10-10" % i)
+        i += 1
+    value = "|".join(entries)[:chars]
+    if b' Links="' in row:
+        padded = re.sub(rb' Links="[^"]*"', b' Links="' + value.encode() + b'"', row, count=1)
+    else:
+        padded = row[:-2].rstrip() + b' Links="' + value.encode() + b'"/>'
+    return data.replace(row, padded, 1)
+
+
 def with_bytes(data, size):
     """The answer grown to exactly `size` bytes by padding a comment."""
     pad = size - len(data) - len(b"<!---->")
@@ -106,7 +122,9 @@ def main(argv):
     answers = {}
     # CO1 is a separate on-demand read. Approximate the original population
     # with synthetic records only, even when using an older --dump directory.
-    sources = dict(VIEW_FILES, certificates=os.path.join(ROOT, "tests", "fixtures", "certificates_report.xml"))
+    # CO2 (7.29): made from the decision cases' answer (tools/make_co_cases.py),
+    # so every group and odd value is in the 5,279 rows.
+    sources = dict(VIEW_FILES, certificates=os.path.join(ROOT, "tests", "fixtures", "co_cases_answer.xml"))
     for view_id, name in sources.items():
         with open(os.path.join(folder, name), "rb") as fh:
             data, added[view_id] = complete(view_id, fh.read())
@@ -140,6 +158,12 @@ def main(argv):
                   with_value(sample, budget["max_value_chars"] + 1), False),
                  ("%d bytes (the byte budget)" % budget["max_bytes"], with_bytes(sample, budget["max_bytes"]), True),
                  ("%d bytes (one over)" % (budget["max_bytes"] + 1), with_bytes(sample, budget["max_bytes"] + 1), False)]
+        if view_id == "certificates":
+            # The field nearest its limit is Links (every related permit in
+            # one value, 7.26): real link entries up to the edge.
+            limit = budget["max_value_chars"]
+            cases += [("Links of %d characters" % limit, with_links(sample, limit), True),
+                      ("Links of %d characters (one over)" % (limit + 1), with_links(sample, limit + 1), False)]
         for what, answer, fits in cases:
             _rows, problem, refused = check(view_id, answer)
             ok = (not refused and not problem) if fits else refused.startswith("413 ") and view_id_label(view_id) in refused

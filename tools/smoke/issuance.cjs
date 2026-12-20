@@ -952,4 +952,144 @@ module.exports = async function (scenario, origin) {
       assert.match(await dlg.innerText(),/Fire Inspection\s+Not approved/);
       assert.match(await dlg.innerText(),/No plumbing permit linked/);
     });
+    // CO2 (7.29): the decision cases (tools/make_co_cases.py) as staff see
+    // them. Every listed case's row, card, Copy list line and print view must
+    // say what its case expects; a few cases are opened in Full details.
+    const coAnswer=fs.readFileSync(path.join(root,'tests','fixtures','co_cases_answer.xml'),'utf8');
+    const coCases=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','co_cases.json'),'utf8')).cases;
+    const coListed=coCases.filter(c=>c.expect.listed);
+    const coStatus=c=>c.expect.group==='ready'?'Ready to issue':c.expect.group==='cleanup'?c.expect.reason:'Waiting: '+c.expect.open.length+' open';
+    const coRoute=async (p,state)=>p.route('**/db/certificates.xml',r=>{
+      const s=state.answer;
+      if (s==='abort') return r.abort('timedout');
+      return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:s}:s);
+    });
+    const coOpen=async p=>{
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,coListed.length);
+    };
+
+    await scenario("certificates CO2: every decision case shows its group in rows, cards, details, search, copy and print",async p=>{
+      await coRoute(p,{answer:coAnswer});await coOpen(p);
+      const shown=await p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.rec')].map(r=>
+        [r.getAttribute('data-record-id'),[r.querySelector('.st-pill').textContent,r.getAttribute('data-cof-cat')]])));
+      const cats={ready:'Permit Ready To Issue',waiting:'Needs Review',cleanup:'Other'};
+      for (const c of coListed) {
+        assert.deepEqual(shown[c.record],[coStatus(c),cats[c.expect.group]],'row: '+c.id+' ('+c.title+')');
+      }
+      const cards=await p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('[data-card-count]')].map(e=>[e.getAttribute('data-card-count'),+e.textContent])));
+      for (const g of Object.keys(cats)) assert.equal(cards[cats[g]],coListed.filter(c=>c.expect.group===g).length,'card '+g);
+      // Full details: the open items and flags of one case per kind.
+      for (const id of ['F03','X03','X04','T06','R11','F10']) {
+        const c=coCases.find(x=>x.id===id);
+        await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
+        const text=await p.locator('#drawerBody').innerText();
+        for (const item of c.expect.open.concat(c.expect.flags)) assert.ok(text.includes(item),id+': '+item);
+        if (c.expect.group!=='ready') assert.doesNotMatch(text,/Ready to issue\./,id);
+        if (c.expect.group==='cleanup') assert.match(text,new RegExp(c.expect.reason));
+        await p.keyboard.press('Escape');
+      }
+      // Search by a linked trade permit number finds its building permit.
+      const t04=coCases.find(x=>x.id==='T04');
+      const trade=t04.expect.open[0].split(' ')[1].replace(':','');
+      await p.locator('#q').fill(trade);await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),t04.record);
+      await p.locator('#q').fill('');await count(p,coListed.length);
+      // Copy list: one line per permit, each with its status.
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      const lines=await p.evaluate(()=>window.__clip.split('\r\n').filter(Boolean));
+      for (const c of coListed) {
+        const line=lines.find(l=>l.split('\t')[0]===c.record);
+        assert.ok(line&&line.includes(coStatus(c)),'copy: '+c.id);
+        if (c.expect.group==='ready'&&c.expect.flags.length) assert.match(line,/check by hand/i,'copy flag: '+c.id);
+      }
+      // Print keeps every row and its status.
+      await p.emulateMedia({media:'print'});
+      assert.equal(await p.locator('.rec:visible').count(),coListed.length);
+      assert.equal(await p.locator('.rec:visible .st-pill',{hasText:'Ready to issue'}).count(),coListed.filter(c=>c.expect.group==='ready').length);
+      await p.emulateMedia({media:'screen'});
+    });
+
+    await scenario("certificates CO2: payment, completion, reopening, a bad answer, a timeout and an old copy keep the filter and never offer an action without current data",async p=>{
+      const f03=coCases.find(x=>x.id==='F03'), f10=coCases.find(x=>x.id==='F10');
+      const rowOf=c=>coAnswer.split('\n').find(l=>l.includes('RecordID="'+c.record+'"'));
+      const paid=coAnswer.replace(rowOf(f03),rowOf(f03).replace('FeePaid="N"','FeePaid="Y"'));
+      const state={answer:coAnswer};
+      await coRoute(p,state);await coOpen(p);
+      // Each refresh is answered slowly, and the details window is opened
+      // while it runs, so the new answer lands under the open window.
+      await p.unroute('**/db/certificates.xml');
+      await p.route('**/db/certificates.xml',async r=>{
+        await new Promise(ok=>setTimeout(ok,700));
+        const s=state.answer;
+        if (s==='abort') return r.abort('timedout');
+        return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:s}:s);
+      });
+      const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const drawer=()=>p.locator('#drawerBody').innerText();
+      const refreshUnder=async c=>{
+        if (await p.locator('#drawer:not(.hidden)').count()) await p.keyboard.press('Escape');
+        await p.locator('#refreshBtn').click();
+        await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
+        await idle();
+      };
+      const waiting=coListed.filter(c=>c.expect.group==='waiting').length;
+      // A filter (the Waiting card) and a search, both kept throughout.
+      await p.locator('.card[data-cat="Needs Review"]').click();await count(p,waiting);
+      await p.locator('#q').fill('2099');await count(p,waiting);
+      const kept=async ()=>{
+        assert.equal(await p.locator('.card[data-cat="Needs Review"] input').isChecked(),true);
+        assert.equal(await p.locator('#q').inputValue(),'2099');
+      };
+      // The fee is paid: Ready in the open window; it leaves the Waiting filter.
+      state.answer=paid;await refreshUnder(f03);
+      assert.match(await drawer(),/Ready to issue\./);
+      await count(p,waiting-1);await kept();
+      // The certificate task is completed: no longer listed, never Ready.
+      await p.keyboard.press('Escape');
+      await p.locator('.card[data-cat="Needs Review"]').click();await count(p,coListed.length);
+      state.answer=paid.replace(rowOf(f03).replace('FeePaid="N"','FeePaid="Y"'),'');
+      await refreshUnder(f03);
+      assert.doesNotMatch(await drawer(),/Ready to issue\./);
+      await p.keyboard.press('Escape');
+      await count(p,coListed.length-1);
+      assert.equal(await p.locator('.rec[data-record-id="'+f03.record+'"]').count(),0);
+      // Reopened (the row returns unpaid): Waiting again.
+      state.answer=coAnswer;await refreshUnder(f10);await p.keyboard.press('Escape');
+      await count(p,coListed.length);
+      assert.match(await p.locator('.rec[data-record-id="'+f03.record+'"]').innerText(),/Waiting: 1 open/);
+      await p.locator('.card[data-cat="Needs Review"]').click();await count(p,waiting);await kept();
+      // Every kind of bad read, under an open window: nothing is Ready and no
+      // instruction to close a task is given; the earlier copy stays listed.
+      const stale={status:200,contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1',
+        'X-Dashboard-Fetched-At':new Date(Date.now()-26*3600e3).toISOString()},body:coAnswer};
+      for (const bad of ['<Report xmlns="SomethingElse"><x/></Report>','abort',stale]) {
+        state.answer=bad;await refreshUnder(f03);
+        const detail=await drawer();
+        assert.doesNotMatch(detail,/close the task|Ready to issue\./i,JSON.stringify(bad).slice(0,40));
+        assert.match(detail,/Refresh Certificate of Occupancy before acting/);
+        await p.keyboard.press('Escape');
+        await p.locator('.card[data-cat="Needs Review"]').click();
+        await count(p,coListed.length);
+        assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasText:'Ready to issue'}).count(),0,'no Ready without current data');
+        for (const c of coListed.filter(c=>c.expect.group==='cleanup').slice(0,3)) {
+          await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
+          assert.doesNotMatch(await drawer(),/close the task/i,c.id);
+          await p.keyboard.press('Escape');
+        }
+        await p.locator('.card[data-cat="Needs Review"]').click();
+        assert.equal(await p.locator('#q').inputValue(),'2099');
+      }
+      // Recovery: the warning clears, each group comes back, filters kept.
+      state.answer=coAnswer;await refreshUnder(f10);
+      const detail=await drawer();
+      assert.doesNotMatch(detail,/Refresh Certificate of Occupancy/);
+      assert.match(detail,/COO1 fee assessed, not invoiced/);
+      await p.keyboard.press('Escape');
+      await count(p,waiting);await kept();
+      await p.locator('.card[data-cat="Needs Review"]').click();await count(p,coListed.length);
+      assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasText:'Ready to issue'}).count(),coListed.filter(c=>c.expect.group==='ready').length);
+      assert.doesNotMatch(await p.locator('#viewIncomplete').innerText(),/Certificate of Occupancy/);
+    });
 };

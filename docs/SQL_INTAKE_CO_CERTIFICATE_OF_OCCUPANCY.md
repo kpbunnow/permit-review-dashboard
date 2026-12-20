@@ -43,7 +43,7 @@ kept in the repository.
 | Not a trade permit | Any other related record, such as an Early Start permit (BLDCES). It is shown in Full details but never decides readiness. |
 | Finished | The most recent **Final** inspection (the same inspection type on every permit) has the result **Approved**, **CO Approved Open** or **CO Approved Closed**. If there is more than one Final, the most recent one decides. |
 | Building permit | Needs its own finished Final as well. |
-| Fire | On **BLDNCC** permits with a **Fire Inspection** task, an approval is required. An unreadable task flag keeps the permit Waiting. Residential permits never need Fire approval. |
+| Fire | On **BLDNCC** permits with a **Fire Inspection** task, an approval is required. An unreadable task flag keeps the permit Waiting. Residential permits never need Fire approval. Since 7.29, an Approved task beside a second Fire Inspection task that is not Approved holds the permit Waiting ("Fire Inspection tasks disagree"; owner question below). |
 | Missing trade | If a permit has no linked electrical, HVAC or plumbing permit, the row says so, for example "No plumbing permit linked". Staff check it by hand when they issue. |
 | Closed-out trade | A linked trade permit that is voided, withdrawn or expired is **flagged** for a manual check, never ignored. It cannot be finished, so the permit stays Waiting. |
 
@@ -201,3 +201,62 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
    and removal after completion. Record only the version, date, aggregate
    counts, timings, pass/fail and unavailable cases. `FOR XML PATH` and `OUTER APPLY` in the full query have only
    been checked as text here.
+5. Done (7.29, CO2 audit): see below.
+
+## Decision audit (7.29, CO2)
+
+Synthetic only; no city system was contacted. `tools/make_co_cases.py`
+writes 228 cases (68 written by hand, 160 combinations from seed 20261220)
+to `tests/fixtures/co_cases.json`, each with its Accela rows and its expected
+listing, group, reason, open items and flags, specified apart from the code.
+The cases cover split payments, credits, voids, two linked permits of one
+trade, ties on Final date, a later failure, rescheduling, unrelated records,
+absent Fire, no task, conflicting IDs and a reopened task.
+
+- **SQL:** `tools/co_sqlite.py` runs the registered queries in SQLite with
+  SQL Server's comparison rules (case-insensitive, trailing spaces ignored).
+  `tests/test_co_cases.py` loads the cases in order and shuffled with
+  repeated rows (seeds 1 to 5, or `CO_CASE_SEED`), and checks the list, each
+  row's facts and the readiness count against the expectations by full
+  parent key. `db_co_ready` differs from the page on 2 cases, both explained
+  (R11: no issue date; T20: a doubled space in a trade category).
+- **Page:** `tests/js/co-cases.test.js` reads the same answer, shuffled and
+  with repeats, through the reader, merge and verdict, and names the first
+  stage that differs (reader, group, card, reason, open items, flags) and
+  the seed.
+- **Staff workflow:** two browser scenarios in `tools/smoke/issuance.cjs`
+  compare rows, cards, Full details, search, Copy list and print, then pay a
+  fee, complete and reopen a task, and send a wrong answer, a timeout and a
+  26-hour-old copy with Full details open and a filter and search selected.
+- **Result:** 221 listed permits (31 Ready, 127 Waiting, 63 Clean-up), 7
+  not listed; every listed permit appears once in its expected group, with
+  no unexplained difference and no false Ready.
+
+The audit found and fixed three faults:
+
+1. Two Fire Inspection tasks, one Approved and one not, gave Ready. The
+   query now returns `FireApproved="C"` and the page holds the permit.
+2. A permit with no issue date refused the whole list (the date was a
+   required column). It is now optional; that permit says "Verify the issue
+   date".
+3. A list where no permit had a task status would also have been refused
+   (an optional column must appear once); `CoTaskStatus` is now `''` instead
+   of NULL. Repeated related-record entries are now shown once.
+
+New counts-only probes for the owner questions:
+
+| Probe | Counts |
+|---|---|
+| `db_co_fire_conflict` | Listed commercial permits with an Approved and a not-approved Fire Inspection task (held) |
+| `db_co_task_reopened` | Issued permits with a completed and a not-completed Certificate of Occupancy task (not listed) |
+| `db_co_many_links` | Listed permits with more than 100 live related records (near the 8,192-character limit on `Links`, which refuses the whole list) |
+
+**Owner questions (open):**
+
+- **Conflicting Fire decisions.** Which Fire Inspection task counts when one
+  is Approved and another is not? Until answered, the permit is held.
+- **Reopened certificate tasks.** A permit whose task was completed and then
+  added again is not listed. Should it show? `db_co_task_reopened` gives
+  the number.
+
+Load and limits are in [PERFORMANCE.md](PERFORMANCE.md#certificate-of-occupancy-at-scale-729-co2).

@@ -30,8 +30,10 @@ function parseCertificatesXml(text, sourceLabel){
   return parseSourceRows(text, sourceLabel || "The Certificate of Occupancy list", {
     namespace: CONFIG.CO.NAMESPACE, what: "Certificate of Occupancy list",
     check: function(row){
+      // CO2 (7.29): a row without an issue date is held on its own
+      // ("Verify the issue date"); it no longer refuses every other permit.
       var id = recordNumberKey(row.RecordID);
-      if (!id || !row.IssuedDate || !row.FeeState) return "a row has no RecordID, IssuedDate or FeeState.";
+      if (!id || !row.FeeState) return "a row has no RecordID or FeeState.";
       if (seen.has(id)) return "duplicate record number. Check the source before issuing.";
       seen.add(id);
       return "";
@@ -71,8 +73,13 @@ function certificateTrade(category){
 // and counted, so Full details can say the list is incomplete.
 function parseCertificateLinks(text){
   var out = {links: [], unreadable: 0};
+  var seen = new Set();
   clean(text).split("|").forEach(function(entry){
     if (!clean(entry)) return;
+    // The same link entered twice in Accela is one related record (CO2).
+    var same = entry.split("~").map(collapse).join("~");
+    if (seen.has(same)) return;
+    seen.add(same);
     var f = entry.split("~");
     if (f.length !== 5 || !clean(f[0]) || !clean(f[1])) { out.unreadable++; return; }
     var trade = certificateTrade(f[1]);
@@ -106,7 +113,10 @@ function certificateVerdict(t, current, conflict){
   if (!t.fee.paid) open.push("COO1 fee not paid");
   if (!certificateFinalApproved(t.final.result)) open.push("Building: " + certificateFinalText(t.final.result));
   if (t.commercial) {
-    if (!t.fire.known) open.push("Verify Fire Inspection task and approval");
+    // CO2 (7.29): "C" is an Approved Fire Inspection task beside one that is
+    // not; which counts is the owner's decision, so it is never Ready.
+    if (t.fire.conflict) open.push("Fire Inspection tasks disagree: verify in Accela");
+    else if (!t.fire.known) open.push("Verify Fire Inspection task and approval");
     else if (!t.fire.task) flags.push("No Fire Inspection task");
     else if (!t.fire.approved) open.push("Fire Inspection not approved" + (t.fire.status ? " (" + t.fire.status + ")" : ""));
   }
@@ -142,7 +152,7 @@ function certificateItemFromRow(row){
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
     coTask: {status: clean(row.CoTaskStatus), active: clean(row.CoTaskActive) === "Y"},
-    fire: {task: fire === "Y", approved: approved === "Y",
+    fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
       known: (fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N")},
     final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate))},
     links: links.links, linksUnreadable: links.unreadable,
@@ -231,7 +241,7 @@ function certificateDetailHtml(p){
     '<dt>COO1 fee</dt><dd>' + esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '') + '</dd>' +
     '<dt>Certificate task</dt><dd>' + esc(t.coTask.active ? "Active" : "No active task reported") +
       (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '') + '</dd>' +
-    (t.commercial ? '<dt>Fire Inspection</dt><dd>' + esc(!t.fire.known ? "Unknown" : !t.fire.task ? "No task" : t.fire.approved ? "Approved" : "Not approved") + '</dd>' : '') +
+    (t.commercial ? '<dt>Fire Inspection</dt><dd>' + esc(t.fire.conflict ? "Approved and not approved tasks" : !t.fire.known ? "Unknown" : !t.fire.task ? "No task" : t.fire.approved ? "Approved" : "Not approved") + '</dd>' : '') +
     '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) + '</dd>' +
     '</dl>';
   if (t.links.length) {

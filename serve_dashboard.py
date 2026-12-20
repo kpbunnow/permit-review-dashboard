@@ -92,7 +92,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.28"
+VERSION = "7.29"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -751,8 +751,11 @@ DATABASE_VIEWS = {
     "certificates": {"report": "certificates", "freshness": "live", "need_rows": False, "schema": 1,
                      "role": "records", "load": "on demand", "probe": "db_certificates_live",
                      "acceptance": "none yet (7.26 trial: rules and tables confirmed by the maintainer's counts on 2026-12-19; list spot-check against Accela pending)",
-                     "required": ("RecordID", "IssuedDate", "FeeState"),
-                     "columns": ("Status", "RecordType", "RecordSubType", "RecordCategory", "Address",
+                     # CO2 (7.29): IssuedDate is not required. A missing one
+                     # holds that permit ("Verify the issue date") instead of
+                     # refusing the whole list.
+                     "required": ("RecordID", "FeeState"),
+                     "columns": ("IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address",
                                  "Description", "AccelaID1", "AccelaID2", "AccelaID3", "FeePaid",
                                  "CoTaskStatus", "CoTaskActive", "FireTask", "FireApproved",
                                  "FinalResult", "FinalDate", "Links"),

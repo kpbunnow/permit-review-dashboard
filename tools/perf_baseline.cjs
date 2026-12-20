@@ -13,6 +13,13 @@
 //             together count 100,000 completed inspections, 3 contacts each
 //   siteplan  Site Plan 2,000 records with 25,000 LM subtasks
 //   combined  all of the above in one page
+//   certificates     Certificate of Occupancy 5,279 permits (the CO1
+//                    population), made from the CO2 decision cases
+//   certificates20k  the same view at its 20,000-row budget, every permit
+//                    with three to six related trade permits
+// The certificate workloads time the first open of the tab (cold, a fresh
+// browser context) and the same steps again in that page (warm): open,
+// search, a group filter and a refresh, in pairs, so one run gives both.
 // The page has no bulk list of single inspection results: the database sums
 // them into one summary row per issued permit (59d-issued-inspections.js),
 // so "100,000 inspection results" is the total those summaries report.
@@ -33,7 +40,36 @@ const scale = require('./scale_audit.cjs');
 const root = path.join(__dirname, '..');
 const fixture = name => fs.readFileSync(path.join(root, 'tests', 'fixtures', name), 'utf8');
 
-const SIZES = {main: 2000, issued: 50000, sitePlan: 2000, siteSubtasks: 25000, smallMain: 20};
+const SIZES = {main: 2000, issued: 50000, sitePlan: 2000, siteSubtasks: 25000, smallMain: 20,
+  certificates: 5279, certificatesMax: 20000};
+
+// CO2 (7.29): the certificate answer at scale, made from the decision cases'
+// own answer rows (tools/make_co_cases.py) so every group, flag and odd value
+// is in the mix. Each copy gets its own record number and related-record
+// numbers; `extraTrades` adds that many more related permits (0 to 3, by
+// row) so the 20,000-row case carries three to six trades per permit.
+function certificatesXml(n, extraTrades){
+  const xml = fixture('co_cases_answer.xml'), rows = xml.match(/<Details\b[^>]*\/>/g);
+  const head = xml.slice(0, xml.indexOf(rows[0])), tail = xml.slice(xml.lastIndexOf(rows[rows.length - 1]) + rows[rows.length - 1].length);
+  const trades = ['BLDNRE~New Electrical', 'BLDNRH~New HVAC', 'BLDNRP~New Plumbing'];
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const num = String(i).padStart(5, '0');
+    let row = rows[i % rows.length]
+      .replace(/RecordID="(\s*\w+)-2099-\d+(\s*)"/i, 'RecordID="$1-2099-' + num + '$2"')
+      .replace(/AccelaID3="\d+"/, 'AccelaID3="' + num + '"')
+      .replace(/(BLDN\w\w)-2099-\d{5}(\d\d)/g, '$1-2099-' + num + '$2');
+    if (extraTrades) {
+      const more = [];
+      for (let k = 0; k < i % (extraTrades + 1); k++)
+        more.push(trades[k % 3].replace('~', '-2099-' + num + String(50 + k) + '~') + '~Issued~Approved~2026-10-10');
+      if (more.length) row = / Links="/.test(row) ? row.replace(/ Links="([^"]*)"/, (m, l) => ' Links="' + (l ? l + '|' : '') + more.join('|') + '"')
+        : row.replace(/\s*\/>$/, ' Links="' + more.join('|') + '" />');
+    }
+    out.push(row);
+  }
+  return head + out.join('\n') + tail;
+}
 
 // Site Plan: one active LM Agency Verification parent per record and its
 // subtasks spread evenly (12 or 13 each for the default sizes), a third of
@@ -75,6 +111,15 @@ function pageHtml(file){
 }
 
 function bodiesFor(workload, html){
+  if (workload === 'certificates' || workload === 'certificates20k') {
+    const n = workload === 'certificates' ? SIZES.certificates : SIZES.certificatesMax, xml = 'application/xml';
+    return {bodies: {'/': [html, 'text/html'], '/version': ['perf-baseline', 'text/plain'], '/ping': ['ok', 'text/plain'],
+      '/ssrs.xml': [scale.mainXml(SIZES.smallMain), xml], '/db/tasks.xml': [scale.tasksXml(SIZES.smallMain), xml],
+      '/historic.xml': [fixture('historic_report.xml'), xml], '/landuse.xml': [fixture('land_use_report.xml'), xml],
+      '/db/issued.xml': [fixture('issued_report.xml'), xml],
+      '/db/certificates.xml': [certificatesXml(n, workload === 'certificates' ? 0 : 3), xml]},
+      sizes: {certificates: n, relatedTradesPerPermit: workload === 'certificates' ? 'as in the cases (0 to 3)' : '3 to 6'}};
+  }
   const big = workload === 'combined', mainN = big || workload === 'main' ? SIZES.main : SIZES.smallMain;
   const issuedN = big || workload === 'issued' ? SIZES.issued : 0;
   const siteN = big || workload === 'siteplan' ? SIZES.sitePlan : 0;
@@ -156,6 +201,23 @@ async function runOnce(browser, origin, workload, sizes){
       await lap('issued_refresh_all', () => refreshAll(['issued', 'issuedContacts', 'issuedInspections']));
       await expect('Issued permits after refresh', sizes.issued);
     }
+    if (workload === 'certificates' || workload === 'certificates20k') {
+      const groupFilter = async () => { const b = await p.evaluate(() => window.__b.passes);
+        await p.locator('label.card[data-cat]:not(.card-empty):visible').first().click(); await p.waitForFunction(b => window.__b.passes > b, b); };
+      // Pairs: the first time in a fresh browser (cold), then again (warm).
+      for (const pass of ['cold', 'warm']) {
+        if (pass === 'warm') await view('plan');
+        await lap('co_open_' + pass, async () => { await view('co'); await ok(['certificates']); });
+        await expect('Certificate of Occupancy (' + pass + ')', sizes.certificates);
+        if (pass === 'cold') facts.co_dom_nodes = await p.evaluate(() => document.getElementsByTagName('*').length);
+        await lap('co_search_' + pass, () => search('2099-01234'));
+        await lap('co_search_clear_' + pass, () => search(''));
+        await lap('co_filter_' + pass, groupFilter);
+        await groupFilter();
+        await lap('co_refresh_' + pass, () => refreshOne('certificates'));
+        await expect('Certificate of Occupancy after refresh (' + pass + ')', sizes.certificates);
+      }
+    }
     if (workload === 'siteplan' || workload === 'combined') {
       await lap('siteplan_open', async () => { await section('lu'); await ok(['landuse']); });
       await expect('Site Plan', sizes.sitePlanRecords);
@@ -187,8 +249,9 @@ async function main(){
   // Loaded here so the generators can be tested without a browser.
   const {chromium} = require('playwright');
   const runs = +(process.env.BASELINE_RUNS || 5);
-  const picked = process.argv.slice(2).length ? process.argv.slice(2) : ['main', 'issued', 'siteplan', 'combined'];
-  for (const w of picked) if (!['main', 'issued', 'siteplan', 'combined'].includes(w)) throw Error('Unknown workload ' + w);
+  const known = ['main', 'issued', 'siteplan', 'combined', 'certificates', 'certificates20k'];
+  const picked = process.argv.slice(2).length ? process.argv.slice(2) : known;
+  for (const w of picked) if (!known.includes(w)) throw Error('Unknown workload ' + w);
   const htmlFile = process.env.BASELINE_HTML || path.join(root, 'Permit_Review_Dashboard.html');
   const browser = await chromium.launch({headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
   const version = (fs.readFileSync(path.join(root, 'serve_dashboard.py'), 'utf8').match(/^VERSION = "([^"]+)"/m) || [])[1];
@@ -216,7 +279,8 @@ async function main(){
           console.log(JSON.stringify({workload, run: i + 1, ms: one.ms, heap: [one.facts.heap_after_load_mb, one.facts.heap_end_mb]}));
         }
       } finally { server.close(); }
-      const keys = Object.keys(all[0].ms).concat(['heap_after_load_mb', 'heap_end_mb', 'render_ms', 'dom_nodes']);
+      const keys = Object.keys(all[0].ms).concat(['heap_after_load_mb', 'heap_end_mb', 'render_ms', 'dom_nodes'],
+        'co_dom_nodes' in all[0].facts ? ['co_dom_nodes'] : []);
       const summary = Object.fromEntries(keys.map(k => {
         const xs = all.map(a => k in a.ms ? a.ms[k] : a.facts[k]);
         return [k, {median: median(xs), p95: p95(xs)}];
@@ -246,4 +310,4 @@ if (require.main === module) {
   if (process.argv[2] === '--dump') dump(process.argv[3]);
   else main().catch(e => { console.error(e); process.exitCode = 1; });
 }
-module.exports = {landUseXml, bodiesFor, median, p95, dump};
+module.exports = {landUseXml, certificatesXml, bodiesFor, median, p95, dump};

@@ -1593,14 +1593,16 @@ CO_FINAL_APPROVED = ("Approved", "CO Approved Open", "CO Approved Closed")
 CO_CLOSED_OUT = ("Void", "Voided", "Withdrawn", "Expired")
 _CO_TRADE_IN = "C.B1_PER_CATEGORY IN (%s)" % ", ".join("'%s'" % c for _k, c in CO_TRADES)
 
-# Issued BLDNRC / BLDNCC permits whose Certificate of Occupancy task is not
-# completed (with or without the fee: the fee is checked separately).
-CO_PARENT_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
+# Issued BLDNRC / BLDNCC permits (CO_ISSUED_FROM_SQL), and those whose
+# Certificate of Occupancy task is not completed (CO_PARENT_FROM_SQL; with or
+# without the fee: the fee is checked separately).
+CO_ISSUED_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR A.B1_ALT_ID LIKE 'BLDNCC%')
   AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
   AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE """ + _co_same("G", "A") + r"""
-              AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued' AND G.SD_CHK_LV2 = 'Y')
+              AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued' AND G.SD_CHK_LV2 = 'Y')"""
+CO_PARENT_FROM_SQL = CO_ISSUED_FROM_SQL + r"""
   AND NOT EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE """ + _co_same("G", "A") + r"""
               AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV2 = 'Y')"""
 
@@ -1654,6 +1656,10 @@ _CO_PAID = _co_fee(
     " AND P.FEEITEM_SEQ_NBR = F.FEEITEM_SEQ_NBR AND ISNULL(P.REC_STATUS,'A') = 'A') >= F.GF_FEE")
 _CO_FIRE = _co_task("'Fire Inspection'")
 _CO_FIRE_APPROVED = _co_task("'Fire Inspection' AND G.SD_APP_DES = 'Approved'")
+# CO2 (7.29): an Approved Fire Inspection task beside another that is not
+# approved. Which one counts is the owner's decision (roadmap CO2), so the
+# row says "C" and the page holds the permit for a check, never Ready.
+_CO_FIRE_CONFLICT = _co_task("'Fire Inspection' AND ISNULL(G.SD_APP_DES,'') <> 'Approved'")
 # Keep this count comparable to the trial queue. Missing trades or an absent
 # Fire task are manual checks. An unreadable link or closed-out trade blocks.
 _CO_BLOCKING_LINK = _co_linked(
@@ -1663,7 +1669,8 @@ _CO_BLOCKING_LINK = _co_linked(
     " OR ISNULL(" + _co_latest_final("C") + ", '') NOT IN (%s))))"
     % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED))
 _CO_READY_SQL = (_CO_PAID + " AND " + _co_final_approved("A") +
-                 " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR NOT " + _CO_FIRE + " OR " + _CO_FIRE_APPROVED + ")"
+                 " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR NOT " + _CO_FIRE + " OR (" + _CO_FIRE_APPROVED +
+                 " AND NOT " + _CO_FIRE_CONFLICT + "))"
                  " AND NOT " + _CO_BLOCKING_LINK)
 
 # The Certificate of Occupancy list (CO1/CO2, 7.26; DATABASE_VIEWS
@@ -1678,8 +1685,12 @@ _CO_READY_SQL = (_CO_PAID + " AND " + _co_final_approved("A") +
 #   FeePaid        Y when an invoiced COO1 line is covered by its own payments
 #                  (X4PAYMENT_FEEITEM; maintainer, December 19: 1,353 of 1,358)
 #   CoTask*        the open Certificate of Occupancy task: status, active
+#                  (CO2, 7.29: the status is '' rather than NULL. An open task
+#                  usually has none, and an optional column no row carries
+#                  makes the server refuse the whole list.)
 #   Fire*          the Fire Inspection task (BLDNCC only matters): any, and
-#                  whether one is Approved
+#                  whether one is Approved (C: an Approved one and another
+#                  that is not; CO2, 7.29)
 #   Final*         the building permit own most recent resulted Final
 #   Links          its related records (XAPP2REF, the permit as the parent),
 #                  one per entry: number ~ category ~ status ~ latest Final
@@ -1702,10 +1713,11 @@ SELECT A.B1_ALT_ID AS RecordID,
             WHEN /* FEE_NEW */ THEN 'NEW'
             WHEN /* FEE_ANY */ THEN 'OTHER' ELSE 'NONE' END AS FeeState,
        CASE WHEN /* FEE_PAID */ THEN 'Y' ELSE 'N' END AS FeePaid,
-       ct.SD_APP_DES AS CoTaskStatus,
+       ISNULL(ct.SD_APP_DES, '') AS CoTaskStatus,
        CASE WHEN ct.SD_CHK_LV1 = 'Y' THEN 'Y' ELSE 'N' END AS CoTaskActive,
        CASE WHEN /* FIRE_TASK */ THEN 'Y' ELSE 'N' END AS FireTask,
-       CASE WHEN /* FIRE_APPROVED */ THEN 'Y' ELSE 'N' END AS FireApproved,
+       CASE WHEN /* FIRE_APPROVED */ AND /* FIRE_CONFLICT */ THEN 'C'
+            WHEN /* FIRE_APPROVED */ THEN 'Y' ELSE 'N' END AS FireApproved,
        fn.G6_STATUS AS FinalResult, fn.G6_COMPL_DD AS FinalDate,
        STUFF((SELECT '|' + ISNULL(C.B1_ALT_ID, '') + '~' + ISNULL(C.B1_PER_CATEGORY, '') + '~' + ISNULL(C.B1_APPL_STATUS, '')
                      + '~' + ISNULL(cf.G6_STATUS, '') + '~' + ISNULL(CONVERT(varchar(10), cf.G6_COMPL_DD, 23), '')
@@ -1747,6 +1759,7 @@ ORDER BY A.B1_ALT_ID;
    .replace("/* FEE_PAID */", _CO_PAID)
    .replace("/* FIRE_TASK */", _CO_FIRE)
    .replace("/* FIRE_APPROVED */", _CO_FIRE_APPROVED)
+   .replace("/* FIRE_CONFLICT */", _CO_FIRE_CONFLICT)
    .replace("/* CHILD_KEY */", _co_same("C", "R"))
    .replace("/* CHILD_FINAL_KEY */", _co_same("I", "C"))
    .replace("/* PARENT_KEY */", _co_same("A", "R", "B1_MASTER_ID"))
@@ -1820,6 +1833,26 @@ CO_PROBES = (
     ("db_co_ready", remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " + _CO_READY_SQL)),
     # 7.26: the permits the Certificate of Occupancy tab lists (CO_SQL).
     ("db_certificates_live", remote_count(CO_LIST_FROM_SQL)),
+    # CO2 (7.29): cases whose handling the owner has not decided yet. Each
+    # is a count only; a non-zero number is a question for the owner.
+    # Commercial candidates with Approved and not-approved Fire Inspection
+    # tasks (the tab holds them for a check).
+    ("db_co_fire_conflict",
+     remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND A.B1_ALT_ID LIKE 'BLDNCC%' AND " + _CO_FIRE_APPROVED +
+                  " AND " + _CO_FIRE_CONFLICT)),
+    # Issued permits with a completed Certificate of Occupancy task AND
+    # another one not completed (a reopened certificate?): the tab does not
+    # list them, because a completed task removes the permit.
+    ("db_co_task_reopened",
+     remote_count(CO_ISSUED_FROM_SQL +
+                  "\n  AND " + _co_task("'Certificate of Occupancy' AND G.SD_CHK_LV2 = 'Y'") +
+                  "\n  AND " + _co_task("'Certificate of Occupancy' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'"))),
+    # Listed permits with more than 100 live related records: their Links
+    # text nears the 8,192-character field limit, which refuses the whole list.
+    ("db_co_many_links",
+     remote_count(CO_LIST_FROM_SQL + "\n  AND (SELECT COUNT(*) FROM dbo.XAPP2REF AS R JOIN dbo.B1PERMIT AS C ON " +
+                  _co_same("C", "R") + " WHERE R.REC_STATUS = 'A' AND C.REC_STATUS = 'A' AND " +
+                  _co_same("A", "R", "B1_MASTER_ID") + ") > 100")),
 )
 
 

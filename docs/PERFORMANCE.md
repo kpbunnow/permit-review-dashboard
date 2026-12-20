@@ -691,3 +691,25 @@ Follows the [7.18 check](#post-refactor-check-for-718), which pointed at the hid
 **Same results for staff:** the browser scenario "SP1 (7.20): rows draw only the lead task…" (`tools/smoke/landuse.cjs`) was run against both builds, with only the drawn-block counts left out for 7.19. It checks a child found by a typed search, its date and open comment, keyboard focus through a refresh, Copy list, print, clearing back to the lead and a never-drawn task still filtering. Both builds gave the same results. The existing scenarios cover hiding a selected child and clearing its filter while hidden.
 
 **Not measured here:** staff PCs. Record the open and search times from Support details on a city workstation before calling SP1 accepted.
+
+## Certificate of Occupancy at scale (7.29, CO2)
+
+**How it was run:** the `certificates` and `certificates20k` workloads of `tools/perf_baseline.cjs`. The rows are copies of the CO2 decision cases' answer (`tests/fixtures/co_cases_answer.xml`), each with its own record and related-record numbers, so every group, flag and odd value is included. `certificates` has 5,279 permits (the CO1 city population, 3.0 MB). `certificates20k` has 20,000 permits, the view's row budget, each with three to six related trade permits (13.3 MB). Each of the five runs starts in a fresh browser and times the tab cold (first open), then the same steps again in that page (warm), so each run gives one cold and warm pair. Machine as in [R1](#machine-and-data). Every run passed its row-count checks. Raw runs are in [perf/co2_7_29.json](perf/co2_7_29.json).
+
+| Step (ms unless noted) | 5,279 cold | 5,279 warm | 20,000 cold | 20,000 warm |
+|---|---:|---:|---:|---:|
+| Open the tab | 705 (734) | 312 (326) | 2,163 (2,244) | 599 (622) |
+| Search | 241 (257) | 230 (245) | 482 (496) | 448 (497) |
+| Clear search | 234 (238) | 231 (242) | 407 (422) | 378 (419) |
+| Group filter | 179 (195) | 214 (241) | 347 (365) | 330 (340) |
+| Refresh the tab | 724 (792) | 646 (693) | 2,090 (2,252) | 2,272 (2,288) |
+
+Median, with p95 in brackets. Other medians: reading the answer took 98 ms (5,279) and 421 ms (20,000). The last full render took 236 ms and 726 ms. The heap at the end was 21 MB and 72 MB. The page had 35,650 and 50,134 elements.
+
+**What it shows:**
+- Four times the permits take about three times as long. No step grew faster than the rows, and the cold and warm runs repeated within about 10%, so there was no slowdown to investigate and no limit changed.
+- A warm open reuses the answer the page already holds. A refresh reads and draws everything again, so it costs about as much as a cold open.
+
+**Limits** (`python tools/stress_limits.py`, synthetic): 5,279 permits used 26% of the row budget and 9% of the byte budget. At each edge, 20,000 rows, a value of 8,192 characters, a `Links` value of 8,192 characters made of related-permit entries, and 33,554,432 bytes (32 MiB) were accepted. One row, character or byte more was refused whole (413). `db_co_many_links` counts permits with more than 100 related records. That is about 5,900 characters, so the count gives warning before the `Links` limit.
+
+**Not measured here:** staff PCs. Record the open and refresh times from Support details on a city workstation during CO2 city acceptance.

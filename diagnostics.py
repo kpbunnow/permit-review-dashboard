@@ -68,6 +68,12 @@ CO_PROBE_TEXT = {
     "db_co_ready": ("the candidates ready to issue", "%d pass fee, Final and Fire checks (manual checks may remain)"),
     "db_certificates_live": ("live Accela data for the Certificate of Occupancy list",
                         "%d permits in the Certificate of Occupancy tab"),
+    "db_co_fire_conflict": ("commercial candidates whose Fire Inspection tasks disagree",
+                            "%d have an Approved and a not-approved Fire Inspection task (held for a check; ask the owner which counts)"),
+    "db_co_task_reopened": ("permits with a completed and an open Certificate of Occupancy task",
+                            "%d have both (not listed; ask the owner whether a reopened certificate should show)"),
+    "db_co_many_links": ("listed permits with very many related records",
+                         "%d have more than 100 (near the size limit that refuses the whole list)"),
 }
 
 # What each probe is called in support output, and what passing means.

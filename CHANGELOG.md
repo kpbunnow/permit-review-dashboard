@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.29
+
+- Certificate of Occupancy no longer shows a commercial permit as Ready when one Fire Inspection task is Approved and another is not. It stays Waiting with "Fire Inspection tasks disagree: verify in Accela".
+- A permit with no issue date no longer stops the whole tab loading. That permit stays Waiting with "Verify the issue date". Related records listed twice are shown once.
+- Maintainers: `--diagnose --database` adds three counts for the owner's open questions: conflicting Fire tasks (`db_co_fire_conflict`), reopened certificate tasks (`db_co_task_reopened`) and permits with more than 100 related records (`db_co_many_links`). The decision audit (228 synthetic cases through the query, the page and the browser) and the timings for 5,279 and 20,000 permits are in `docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md` and `docs/PERFORMANCE.md`.
+
 ## 7.28
 
 - Certificate of Occupancy keeps manual warnings when you copy the list. The certificate row no longer borrows the permit issuance badge or balance from another view.

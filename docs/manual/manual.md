@@ -372,6 +372,11 @@ on the row and in Full details:
 - **No Fire Inspection task** (commercial permits only). Check whether one
   is needed before issuing. This flag alone still allows Ready to issue.
 
+If a commercial permit has two Fire Inspection tasks and only one is
+Approved, the row says **Fire Inspection tasks disagree: verify in Accela**
+and the permit stays Waiting. A permit with no issue date stays Waiting with
+**Verify the issue date**.
+
 Search by a linked permit number to find its building permit. If a link
 cannot be read or two sources disagree on the record, check Accela.
 
