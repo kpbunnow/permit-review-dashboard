@@ -1,0 +1,62 @@
+# Staff workflow plan for Issued Permits
+
+**Goal** — Staff can tell why a permit needs attention, which inspection matters, whether another is scheduled and how current the evidence is. They can follow the same permit through a refresh without losing their place or acting on another record.
+
+**Priority** — Start with A to prove the data belongs to the correct permit. B and C improve how staff read and navigate the results. Only start D after parity is established. Run E on each change.
+
+## Why these changes
+
+[PR #293](https://github.com/kpbunnow/permit-review-dashboard/pull/293) met the five browser performance goals in two environments. Even so, search still took about 0.84 seconds in the independent 50,000-permit check. The benchmark checks totals for contacts and summaries. A swap between two records can preserve those totals. Prove ownership before trying more cache reuse.
+
+In a synthetic 1536 × 780 browser, the first Issued row started about 403 pixels down. Only three full records were visible. Reset wrapped onto a line by itself. One permit had a green “Inspections” status while its latest inspection had failed. Both facts could be correct. The presentation made them easy to confuse.
+
+## Implementation
+
+Work in `kpbunnow/permit-review-dashboard`. Implement the following in order. Read AGENTS.md, docs/ROADMAP.md, docs/PERFORMANCE.md, DV3 in docs/DECISION_VERIFICATION.md and the current staff manual. Resolve GitHub main and open PRs first. Use the latest main in a clean branch. Preserve other work. Reuse existing functions, fixtures, scenarios and styles. Keep a short checkpoint after each phase with branch, SHA, tests, open risks and next task.
+
+### A. Verify ownership across refreshes
+
+Start with tools/perf_baseline.cjs, tools/scale_audit.cjs, src/js/57-reports.js, 59a-issued.js, 59b-issued-contacts.js, 59d-issued-inspections.js and tests/js/issued-performance.test.js.
+
+1. Derive expected contacts, application contact, assigned staff, latest result and scheduled date **by permit** from synthetic inputs. Today the large benchmark checks their totals. Keep those checks and add membership checks outside the measured interval. Use a fixed date and unique synthetic markers. Compare normalized values after approved deduplication.
+2. Make two neighboring permits share an address and a display name, with different IDs, emails and inspection notes. Swap their companion data without changing any counts. Demonstrate the new test fails for the intended reason. Restore the correct data. Exercise a permit missing one companion, a removed permit and a newly added permit. Test delayed, failed and recovered sources and a reply arriving after a newer refresh.
+3. Cross the 4,999 / 5,000 / 5,001 row boundary both ways. Target records around rows 1,000 and 1,001 and one at the end. Expand details, choose a contact, filter, sort, refresh one source, refresh all, print and return. Compare warm state with a clean load of the same final data. Exercise representative transitions in Chromium and Edge. Keep most combinations in fast unit tests.
+4. Assert the row, drawer, contact selection, generated draft model, Accela link and copied list each retain the intended identity. Mock external actions. When a record disappears, never transfer its selection to the row that takes its place. Treat an unreported inspection as unknown. Reproduce a confirmed product bug with a failing test before fixing it.
+
+**Done when** a deliberate equal-count swap fails, restoration passes, and the refreshed and clean views agree on ordered IDs, counts and values. Report any unverified client behavior separately.
+
+### B. Explain the decision in each Issued row
+
+Use the existing selectors and inspection facts in src/js/59a-issued.js, 59c-inspections.js and 59d-issued-inspections.js. Inspect the list renderer in 70-rendering.js, the drawer in 75-drawer.js and the current CSS. Cover All permits and all six Issued queues. Start with the Failed Inspection Needs Follow-up and Needs Next Inspection queues.
+
+- Distinguish permit status from inspection outcome. Keep the real status, use a neutral style for workflow stages, and put the actual result in words next to its date and type. Reuse the established result mapping. Do not use green to imply a pass when the status simply says “Inspections.”
+- Replace ambiguous Date and Days labels with the actual clock, such as “Issued” and “Days since issue”, where those fields use the issue date. Keep the current sort and queue definitions. Add a compact reason in the selected queue, such as “Failed 34 days ago · No inspection scheduled” or “Last completed 51 days ago · Next scheduled Dec 23”. Show a scheduled inspection even when the permit still belongs in Needs Next Inspection.
+- Separate unknown, zero completed, scheduled with no date, failed and unavailable data. Never infer “None scheduled” from missing evidence. Keep source-age warnings visible. Treat age-based expiration queues as review prompts. Do not claim a legal expiration or advise closure from age alone.
+- Use a shared presentation function for list and details. Reuse date and status helpers. Keep search text, copied facts, drafts, metrics and decision predicates stable. Avoid extra queries, a second threshold table or a large block of new text on every row. Do not add a new page or preview dialog.
+
+**Done when** staff can identify the result and next scheduled work without opening details. Test thresholds at 30/31, 45/46 and 90/91 calendar days, month ends, scheduled and unscheduled failures, H03 fractional timestamps, missing summaries and mixed freshness. Pin unchanged IDs, queue membership and counts. Include before/after screenshots using synthetic records.
+
+### C. Give staff more working space
+
+Use the same fixtures and clock as tools/manual/capture.cjs. Reproduce the existing geometry before editing. Test at 1920 × 980, 1536 × 780 and 1280 × 660 CSS pixels. Also test zoom, both densities, light and dark themes and keyboard-only navigation.
+
+- Keep search, Filters and Reset together. Remove the isolated Reset line and redundant whitespace. Try CSS layout and spacing changes first. Preserve active filters, source warnings, trial labels and easy access to Refresh, Copy list and Full details.
+- Target at least four complete Issued rows at 1536 × 780 using the same default fixture and density, up from three. At 1280 × 660 aim for two complete Online Permits rows, up from one. Do not reduce body font size or cut off essential text. Allow long content to wrap.
+- Add a Playwright check for visible, unobscured records and focus after applying or clearing filters. Check for horizontal page overflow, sticky controls hiding the selected record, and keyboard focus returning after the drawer closes. Check Building Code, Site Plan, Certificate of Occupancy and Inspections for layout regressions.
+
+**Done when** screenshots and measurements demonstrate the improvement with no lost controls, clipped warnings or inaccessible rows. Update affected manual images and text.
+
+### D. Optional search improvement
+
+Profile typing, clearing and switching queues on 50,000 permits. Separate input delay, row matching, highlighting, style and layout. Trace the path through 36-record-facts.js, 80-filtering.js and 90-metrics.js. Make **one** narrow change if the profile supports it. Favor skipping unchanged work. Avoid a cross-refresh cache redesign in this phase.
+
+Use the same benchmark for both builds, at least five runs each in alternating order, identical viewport, clock and hardware. Use BASELINE_HTML and BASELINE_VERSION for the previous page. Verify ordered results, counts, first visible record, deep and empty searches, rapid replacement, clearing, exact staff filtering and unchanged source requests. A word search for “Example Inspector 7” can match the digit in other fields. It is different from the exact staff filter.
+
+**Done when** median search time falls at least 15% with no repeatable regression over 5% in open, filter, refresh, p95 or retained heap. Keep timing outside CI. If the gain is inconclusive, keep useful tests and report the bottleneck. Drop the speculative change.
+
+### E. Verify and hand off
+
+- Use synthetic fixtures, mocked actions and loopback only. No live SQL, SSRS, Accela, mail delivery, city records, credentials or deployment. Preserve the dependency-free runtime, single built HTML, read-only queries, personal tracking, one-year Site Plan window and explicit Accela preferences. Keep staff and DBA acceptance separate.
+- Follow all AGENTS.md commands. Rebuild the HTML, run Python 3.14, Node, inline JS, pyflakes, manifest, manual and packaging checks. Run `python tools/decision_replay.py --seed 34 --browser`, relevant browser smoke tests, `python tools/stress_limits.py` and `node tools/compare_releases.cjs OLD.html Permit_Review_Dashboard.html`. Review every screen difference. Do not update expected results simply to turn a test green.
+- Keep focused PRs. Update the version, changelog, roadmap and manual as appropriate. Recheck main and the exact PR head. Merge only with passing Windows, Ubuntu, Edge and browser checks on that head.
+- Return a short report with tested revisions, PR links, measured before/after results, remaining risks, rollback and a three-step city workstation check. Do not mark staff acceptance complete from synthetic testing.

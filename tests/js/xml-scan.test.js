@@ -64,3 +64,10 @@ test('IPERF: every database fixture the server shape describes is read without D
   assert.ok(total >= 10, total + ' database fixtures');
   assert.equal(read, total, 'every database fixture is read by the scanner');
 });
+
+test('Database XML leaves unpaired surrogate handling to the browser', () => {
+  const xml = byName['plain rows'];
+  assert.equal(scan(xml.replace('two', '\uD800')), null);
+  assert.equal(scan(xml.replace('two', '\uDC00')), null);
+  assert.equal(scan(xml.replace('two', '\uD83D\uDE00')).rows[0].B, '\u{1F600}');
+});

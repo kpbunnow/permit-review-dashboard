@@ -3,7 +3,7 @@
 // is only comparable while its synthetic workloads keep the documented sizes.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {landUseXml, bodiesFor, median, p95} = require("../../tools/perf_baseline.cjs");
+const {benchmarkVersion, landUseXml, bodiesFor, median, p95} = require("../../tools/perf_baseline.cjs");
 const scale = require("../../tools/scale_audit.cjs");
 
 const count = (xml, re) => (xml.match(re) || []).length;
@@ -35,4 +35,10 @@ test("Median and nearest-rank p95", () => {
   assert.equal(median([1, 2, 3, 4]), 3);
   assert.equal(p95([1, 2, 3, 4, 5]), 5);
   assert.equal(p95(Array.from({length: 100}, (_, i) => i + 1)), 95);
+});
+
+test("An external benchmark does not inherit the current server version", () => {
+  assert.match(benchmarkVersion({}), /^\d+\.\d+$/);
+  assert.equal(benchmarkVersion({BASELINE_HTML: "old.html"}), "external");
+  assert.equal(benchmarkVersion({BASELINE_HTML: "old.html", BASELINE_VERSION: "7.32"}), "7.32");
 });

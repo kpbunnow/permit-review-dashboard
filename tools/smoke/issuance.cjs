@@ -519,10 +519,18 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.querySelector('.rec[data-record-id^="ISD-2099-"]'));
       await p.locator('input[name=rt][value=issued]').locator('..').click();
       await drawn(1000);
+      await p.locator('#q').fill('ISD');
+      await p.waitForSelector('#list .pid mark');
       await p.emulateMedia({media:'print'});
       await p.waitForFunction(n=>Array.from(document.querySelectorAll('#list > .rec')).filter(r=>getComputedStyle(r).display!=='none').length===n,n);
       await p.emulateMedia({media:'screen'});
       await drawn(1000);
+      // Rows drawn for print are discarded. Showing them again with the
+      // same search must also redraw the highlights.
+      await p.locator('#listMoreBtn').click();await drawn(2000);
+      assert.equal(await p.locator('#list > .rec .pid mark').count(),2000,'matches stay highlighted after print');
+      await p.locator('#q').fill('');
+      await p.waitForFunction(()=>!document.querySelector('#list .pid mark'));
       // A refresh with one record changed and one added: the changed row
       // reads the new answer, the new one is listed, the rest stay as they were.
       const drawnBefore=await ids();
@@ -530,7 +538,7 @@ module.exports = async function (scenario, origin) {
       await p.evaluate(()=>document.querySelector('#sourceChoices [data-source=issued]').click());
       await p.waitForFunction(n=>/^\d+ of /.test(document.getElementById('countbar').textContent)&&
         document.getElementById('countbar').textContent.indexOf(n+' of '+n)===0,n+1);
-      await drawn(1000);
+      await drawn(2000);
       assert.deepEqual(await ids(),drawnBefore,'the first batch is the same rows in the same order');
       await p.locator('#q').fill('synthetic permit 0 renamed');await drawn(1);
       assert.equal(await p.locator('#list > .rec').getAttribute('data-record-id'),'ISD-2099-10000');

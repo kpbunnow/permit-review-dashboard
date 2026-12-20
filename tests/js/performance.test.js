@@ -100,3 +100,10 @@ test('building searchable list shells scales with the number of permits', () => 
     assert.doesNotMatch(html, /details-btn|class="tracks"/);
   }, 1500);
 });
+
+test('Database XML with trailing whitespace is scanned in linear time', () => {
+  const D = load();
+  assertLinear('trailing spaces', n => '<Report xmlns="Synthetic"/>' + ' '.repeat(n), xml => {
+    assert.equal(D.scanSourceRows(xml, 'Synthetic').rows.length, 0);
+  }, 4000);
+});
