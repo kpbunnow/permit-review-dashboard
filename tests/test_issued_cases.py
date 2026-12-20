@@ -240,5 +240,21 @@ class Translation(unittest.TestCase):
             sql_emulate.translate(rs.remote_batch("SELECT DATEADD(week, 1, A.D) FROM dbo.T AS A;"))
 
 
+    def test_a_correlated_first_row_orders_in_an_inner_select(self):
+        # SQLite before 3.53 (the CI runner's) refuses an outer column in a
+        # correlated subquery's ORDER BY; the order terms move inward.
+        text = sql_emulate.translate(rs.remote_batch(
+            "SELECT (SELECT TOP 1 S.GA_FNAME FROM dbo.G3STAFFS AS S WHERE S.SERV_PROV_CODE = A.SERV_PROV_CODE\n"
+            "ORDER BY CASE WHEN S.USER_NAME = A.B1_ALT_ID THEN 0 ELSE 1 END, S.GA_LNAME DESC) AS N\n"
+            "FROM dbo.B1PERMIT AS A;"))
+        self.assertNotRegex(text, r"ORDER BY[^)]*\bA\.")
+        self.assertIn("ORDER BY o_0, o_1 DESC LIMIT 1", text)
+        db = mk.connect()
+        self.addCleanup(db.close)
+        db.execute("INSERT INTO B1PERMIT (SERV_PROV_CODE, B1_ALT_ID) VALUES ('MADISON', 'PEXAMPLE')")
+        for row in mk.STAFF:
+            sql_emulate.insert(db, "G3STAFFS", list(row))
+        self.assertEqual([r[0] for r in db.execute(text)], ["Pat"])
+
 if __name__ == "__main__":
     unittest.main()

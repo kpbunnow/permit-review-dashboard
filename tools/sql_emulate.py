@@ -139,6 +139,26 @@ def _wrap_isnull(sql):
         i = k + 1
 
 
+def _first_row(body):
+    """'expr FROM ... ORDER BY t1, t2 DESC' -> SQLite text for its first row.
+    The order terms are computed in an inner SELECT: SQLite before 3.53
+    refuses an outer query's column in a correlated subquery's ORDER BY
+    ("no such column"), which a correlated SELECT TOP 1 always has."""
+    order = _top_level(body, "ORDER BY")
+    if order < 0:
+        return "SELECT " + body.rstrip() + " LIMIT 1"
+    cut = _top_level(body, "FROM ")
+    if cut < 0 or cut > order:
+        raise ValueError("an ordered SELECT TOP 1 without FROM")
+    names, outer = ["%s AS v_" % body[:cut].strip()], []
+    for n, term in enumerate(_split_top(body[order + len("ORDER BY"):])):
+        m = re.match(r"(.*?)(\s+(?:ASC|DESC))?$", term, re.S)
+        names.append("%s AS o_%d" % (m.group(1).strip(), n))
+        outer.append("o_%d%s" % (n, m.group(2) or ""))
+    return "SELECT v_ FROM (SELECT %s %s) ORDER BY %s LIMIT 1" % (
+        ", ".join(names), body[cut:order].strip(), ", ".join(outer))
+
+
 def _top1(sql):
     """(SELECT TOP 1 ...) -> ((SELECT ... LIMIT 1) COLLATE CI)."""
     while True:
@@ -147,7 +167,7 @@ def _top1(sql):
             return sql
         k = _close(sql, j)
         body = sql[j + len("(SELECT TOP 1 "):k]
-        sql = sql[:j] + "((SELECT " + body + " LIMIT 1) COLLATE CI)" + sql[k + 1:]
+        sql = sql[:j] + "((" + _first_row(body) + ") COLLATE CI)" + sql[k + 1:]
 
 
 def _columns(body):
@@ -266,7 +286,7 @@ def _apply_subqueries(sql):
         cut = _top_level(body, "FROM ")
         cols, rest = (body[:cut], body[cut:]) if cut >= 0 else (body, "")
         for expr, name in _columns(cols):
-            scalar = "((SELECT %s %s%s) COLLATE CI)" % (expr, rest, " LIMIT 1" if top else "")
+            scalar = "((%s) COLLATE CI)" % (_first_row(expr + " " + rest) if top else "SELECT %s %s" % (expr, rest))
             sql = re.sub(r"\b%s\.%s\b" % (alias, name), lambda _m: scalar, sql)
         if re.search(r"\b%s\.\w" % alias, sql):
             raise ValueError("%s reads a column its OUTER APPLY does not return" % alias)
