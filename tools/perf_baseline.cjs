@@ -292,7 +292,9 @@ async function runOnce(browser, origin, workload, sizes){
   // timing. BASELINE_MUTATIONS=1 also counts the list's DOM mutations per
   // step with a MutationObserver; that adds work inside the timed interval,
   // so it is for a separate counting run, never for timings.
-  let requests = 0; p.on('request', () => { requests++; });
+  // The paths, not only the count, so a difference between builds can be
+  // explained (a request is a page asking the server; paths are synthetic).
+  let requests = 0; const paths = []; p.on('request', q => { requests++; paths.push(new URL(q.url()).pathname); });
   if (process.env.BASELINE_MUTATIONS) await p.addInitScript(() => {
     window.__mutations = 0;
     new MutationObserver(list => { window.__mutations += list.length; }).observe(document, {subtree: true, childList: true, attributes: true});
@@ -315,7 +317,7 @@ async function runOnce(browser, origin, workload, sizes){
     if (first) ms[name + '_first_row'] = Math.round(await first - s);
     const after = await counters(), d = k => Math.round(((after[k] || 0) - (before[k] || 0)) * 1000);
     facts.steps[name] = {script_ms: d('ScriptDuration'), style_ms: d('RecalcStyleDuration'), layout_ms: d('LayoutDuration'), task_ms: d('TaskDuration'),
-      requests: requests - requestsBefore};
+      requests: requests - requestsBefore, request_paths: paths.slice(requestsBefore)};
     if (process.env.BASELINE_MUTATIONS) facts.steps[name].mutations = (await p.evaluate(() => window.__mutations)) - mutationsBefore;
   };
   const heap = async name => {
