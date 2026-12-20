@@ -34,7 +34,7 @@ function expectations(field) {
   });
   return out;
 }
-const LISTED = Object.fromEntries(Object.entries(expectations('listed')).filter(([, v]) => v.want.listed));
+const BOARD_CASES = expectations('listed');
 
 function envOf(obj) {
   const r = D.parseArrivalEnvelope(copy(obj), E.day);
@@ -65,9 +65,13 @@ function compare(obj, only = ONLY) {
   const problems = [];
   const {trust, board, out} = rowsById(obj);
   if (!trust.showTimes) problems.push('times not shown');
-  Object.entries(LISTED).forEach(([id, {cid, key, want, record}]) => {
+  Object.entries(BOARD_CASES).forEach(([id, {cid, key, want, record}]) => {
     if (only && cid !== only) return;
     const got = out[id];
+    if (!want.listed) {
+      if (got) problems.push(cid + ' ' + key + ': unexpectedly on the board');
+      return;
+    }
     if (!got) { problems.push(cid + ' ' + key + ': not on the board'); return; }
     if (got.key !== key) problems.push(cid + ' ' + key + ': a different parent ' + got.key);
     const r = got.row;
@@ -152,10 +156,14 @@ test('shuffled stops and routes give the same board', () => {
   const base = rowsById(TODAY);
   for (const seed of SEEDS) {
     const shuffled = copy(TODAY);
-    let s = seed;
+    let s = (seed >>> 0) % 2147483646 + 1;
     const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    shuffled.stops.sort(() => rnd() - 0.5);
-    shuffled.routes.sort(() => rnd() - 0.5);
+    for (const items of [shuffled.stops, shuffled.routes]) {
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+    }
     const got = rowsById(shuffled);
     assert.deepEqual(got.order, base.order, 'seed ' + seed);
     assert.deepEqual(compare(shuffled), [], 'seed ' + seed + '; replay: ARRIVAL_CASE_SEED=' + seed);

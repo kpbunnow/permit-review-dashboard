@@ -5,7 +5,7 @@ fixed seeds the suites use and any extra seed. It reads the coverage
 register docs/DECISION_COVERAGE.json and runs, for each phase, in order:
 
   1. tools/make_<area>_cases.py --check   (the fixtures are current)
-  2. python -m unittest tests.test_<area>_cases   (SQL, probe, server stages)
+  2. python -m unittest discover -s tests -p test_<area>_cases.py   (SQL, probe, server stages)
   3. node --test tests/js/<area>-cases.test.js   (page stages)
   4. with --browser, that phase's browser scenarios (needs the development
      Playwright; see the README)
@@ -28,6 +28,7 @@ a database, a report server, Accela or a mail service.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -61,11 +62,18 @@ def smoke_areas(phase):
     return out
 
 
+def scenario_titles(phase):
+    """The register gives the distinctive start of each scenario title."""
+    return [ref.split("::", 1)[1] for ref in phase["stages"]["browser"]]
+
+
 def smoke_pattern(phase):
-    """A SMOKE_ONLY pattern matching this phase's browser scenarios."""
-    titles = [ref.split("::", 1)[1] for ref in phase["stages"].get("browser", [])]
-    prefixes = sorted({t.split(":")[0] for t in titles})
-    return "^(%s)" % "|".join(p.replace("(", "\\(").replace(")", "\\)") for p in prefixes)
+    return "^(%s)" % "|".join(re.escape(t).replace(r"\ ", " ") for t in scenario_titles(phase))
+
+
+def missing_scenarios(phase, output):
+    passed = [line[5:] for line in output.splitlines() if line.startswith("PASS ")]
+    return [t for t in scenario_titles(phase) if not any(title.startswith(t) for title in passed)]
 
 
 def case_ids(phase):
@@ -104,7 +112,8 @@ def steps(phase, case=None, seed=None, browser=False, python=None):
         env[phase["env"] + "_CASE_SEED"] = str(seed)
     out = [
         ("fixtures", [py, f["generator"], "--check"], {}),
-        ("sql, probe and server", [py, "-m", "unittest", "tests.test_%s_cases" % phase["area"]], {}),
+        ("sql, probe and server", [py, "-m", "unittest", "discover", "-s", "tests", "-p",
+                                   os.path.basename(f["python"])], dict(env)),
         ("page", ["node", "--test", f["js"]], env),
     ]
     if browser:
@@ -149,7 +158,7 @@ def main(argv=None):
     ap.add_argument("--phase", help="one phase, e.g. DV3")
     ap.add_argument("--view", help="the phase that covers this view id, e.g. needinsp")
     ap.add_argument("--case", help="one case id (needs one phase)")
-    ap.add_argument("--seed", type=int, help="one more seed for the page stage")
+    ap.add_argument("--seed", type=int, help="one more seed for SQL and page shuffles")
     ap.add_argument("--browser", action="store_true", help="also run the browser scenarios")
     ap.add_argument("--summary", action="store_true", help="print the coverage summary only")
     ap.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
@@ -164,6 +173,8 @@ def main(argv=None):
                 fh.write(text)
         return 0
     phases = choose(register, args.phase, args.view)
+    if args.seed is not None and not 0 <= args.seed <= 4294967295:
+        ap.error("--seed must be between 0 and 4294967295")
     if args.case and len(phases) != 1:
         raise SystemExit("--case needs one phase: add --phase or --view")
     if args.case and args.case not in case_ids(phases[0]):
@@ -178,13 +189,16 @@ def main(argv=None):
             sys.stdout.write("%s %s ... " % (phase["id"], stage))
             sys.stdout.flush()
             full_env = dict(os.environ)
+            # A previous hand replay must never narrow a full run.
+            for suffix in ("_CASE", "_CASE_SEED"):
+                full_env.pop(phase["env"] + suffix, None)
             full_env.update(env)
-            done = subprocess.run(cmd, cwd=ROOT, env=full_env, capture_output=True, text=True)
-            # The browser runner passes when its pattern matches nothing.
-            ran_nothing = stage == "browser" and "PASS " not in done.stdout
-            if done.returncode or ran_nothing:
-                if ran_nothing:
-                    sys.stdout.write("no browser scenario matched %s; " % env["SMOKE_ONLY"])
+            done = subprocess.run(cmd, cwd=ROOT, env=full_env, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace")
+            missing = missing_scenarios(phase, done.stdout) if stage == "browser" else []
+            if done.returncode or missing:
+                if missing:
+                    sys.stdout.write("Missing browser passes: %s\n" % ", ".join(missing))
                 sys.stdout.write("FAILED\n\n%s%s\n" % (done.stdout[-4000:], done.stderr[-4000:]))
                 sys.stdout.write("First failing stage: %s, phase %s (%s), case %s, seed %s\nReplay: %s\n"
                                  % (stage, phase["id"], phase["title"], args.case or "all",

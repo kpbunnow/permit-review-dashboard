@@ -304,6 +304,12 @@ def hand_cases():
     h2.insp(num=201, done=ago(100)).insp(num=202, done=None, status="Approved", result=A, sched=ago(90))
     add(h2.expects(["nextinsp"], ago(300), "completed", 2, last=[201, "Framing", "Approved", ago(100)],
                    history=[201, 202]))
+    h3 = Case(59, "H03", "within one millisecond the later approval wins over a higher number", ago(300))
+    h3.insp(num=302, done=ago(60, "10:00:00.2341000"), status="Failed", result="DENIED", comment="Earlier failure.")
+    h3.insp(num=301, done=ago(60, "10:00:00.2342000"), typ="Final", comment="Later approval.")
+    add(h3.expects(["nextinsp"], ago(300), "completed", 2,
+                   last=[301, "Final", "Approved", ago(60, "10:00:00.2342000")],
+                   history=[301, 302], comments={"301": "Later approval.", "302": "Earlier failure."}))
     return c
 
 

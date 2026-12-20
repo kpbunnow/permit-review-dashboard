@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.32
+
+- Full details keeps the latest inspection first when two results arrive within one second. The summary and email notes use the same inspection.
+- Decision verification now checks the selected Site Plan refusal, carries the extra seed through the SQL tests and requires every registered browser scenario to pass.
+
 ## 7.31
 
 - Certificate of Occupancy holds a permit in Waiting if the open task may predate a completed task. Check the order in Accela before issuing a certificate or closing a task. A confirmed later open task still carries a manual check.

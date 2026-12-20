@@ -65,7 +65,7 @@ function compare(D, got) {
     const v = g.t.verdict;
     if (v.group !== e.group) return 'group: ' + where + ' is ' + v.group + ', expected ' + e.group + ' [' + v.open.concat(v.flags).join('; ') + ']';
     if (D.certificateCategory(g.t)[0] !== GROUPS[e.group]) return 'card: ' + where;
-    if (e.group === 'cleanup') { if (v.reason !== e.reason) return 'reason: ' + where + ' says ' + v.reason; continue; }
+    if (e.group === 'cleanup' && v.reason !== e.reason) return 'reason: ' + where + ' says ' + v.reason;
     if (JSON.stringify(sorted(v.open)) !== JSON.stringify(e.open)) return 'open: ' + where + ' ' + JSON.stringify(sorted(v.open));
     if (JSON.stringify(sorted(v.flags)) !== JSON.stringify(e.flags)) return 'flags: ' + where + ' ' + JSON.stringify(sorted(v.flags));
   }

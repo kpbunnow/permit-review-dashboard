@@ -236,7 +236,7 @@ records. The OP1 reconciliation stays with the owner.
 
 ## DV3 · Issued permits and inspections
 
-**Cases.** 58 hand-written cases in
+**Cases.** 59 hand-written cases in
 [`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
 fixed clock (Wednesday 18 March 2099). The queues count calendar days and
 months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
@@ -305,15 +305,18 @@ also covers:
   another permit or with no stated request.
 
 In the browser (DV3 in `tools/smoke/issuance.cjs`), on the fixed clock:
-every queue chip count, the exact permits each queue lists, and one
-permit's Full details rows and comments.
+every queue chip count, the exact permits each queue lists and the Full
+details rows and comments for H01 and H03.
 
-**Result.** Every stage agrees with every case. No product defect was found.
-The fixtures write datetimes as the server's database writer does
-(`yyyy-MM-ddTHH:mm:ss`): a space-separated time is not a timestamp to the
-page, so same-day order then falls back to the inspection number. The
-server never writes that form, so this is not a product defect. DV1 and DV2
-fixtures keep date-only text, which the page reads the same way.
+**Result.** H03 exposed a mismatch between the inspection summary and Full
+details. The database writers dropped fractions of a second. This could put
+an earlier inspection first and leave the latest email notes blank. In 7.32
+both XML writers keep up to seven fractional digits for `InspectionDate`.
+The page compares all seven before using the full numeric inspection ID to
+break a tie. The [Windows test](../tests/test_active_workflow_database.py)
+uses an in-memory table. H03 checks result order, row-specific comments and
+the note selected for email. Confirm same-second results on a city PC if
+a suitable pair exists.
 
 **Owner decisions.**
 
@@ -502,7 +505,7 @@ drawing.
 
 ## DV6 · Inspections
 
-**Cases.** About 50 hand-written parents in
+**Cases.** 46 hand-written parents in
 [`tools/make_arrival_cases.py`](../tools/make_arrival_cases.py), on a fixed
 clock (2099-03-18, 10:30 Central) with a hand-written schema-1 street model
 (`dv6-hand`: first-visit and site-time levels, a 3-minute transition, the
@@ -595,6 +598,13 @@ CO2 gained them here. The respelled values in DV1–DV5 are now padded with a
 space, a tab, a line break or CRLF; changing that padding to a visible
 character fails every phase, so the variation is really read.
 
+**Targeted replay.** In 7.32 an explicit case selects its checks, including
+the refused Site Plan answer P12. Shared controls, probes and browser
+scenarios can still exercise the whole phase. Replay clears inherited case
+and seed filters, passes the extra seed (0–4294967295) to both SQL and page
+suites, and requires a pass for each registered browser scenario when
+`--browser` is set.
+
 **CI.** The suites run in the existing unit and browser jobs. The Ubuntu
 job adds the summary by phase, view and stage to its summary page
 (`python tools/decision_replay.py --summary`). Wall-clock timings stay
@@ -603,8 +613,8 @@ informational: the growth tests in `tests/js/performance.test.js` and
 `tools/stress_limits.py` and `tools/compare_releases.cjs` are run before a
 release (`docs/PERFORMANCE.md`).
 
-**Result.** Every phase, view and served source is covered or explained. No
-product defect was found.
+**Result.** The register accounts for every view and served source. The
+seven suites contain 523 cases, including 247 certificate cases.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) and the contacts
 companion have no hand-written decision cases (no list or queue decision

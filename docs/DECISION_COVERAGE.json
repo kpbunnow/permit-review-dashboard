@@ -179,7 +179,8 @@
         ],
         "server": [
           "tests/test_issued_cases.py::test_the_answers_pass_the_servers_checks",
-          "tests/test_issued_cases.py::test_a_history_over_500_is_refused_not_cut"
+          "tests/test_issued_cases.py::test_a_history_over_500_is_refused_not_cut",
+          "tests/test_active_workflow_database.py::test_inspection_writers_keep_fractions_with_the_same_whole_second_format"
         ],
         "page": [
           "tests/js/issued-cases.test.js::DV3: every case shows its hand-written views",
@@ -214,7 +215,8 @@
           "tests/js/issued-cases.test.js::DV3: a history answer for another permit"
         ],
         "tie": [
-          "tests/js/issued-cases.test.js::DV3: month boundaries at a month end"
+          "tests/js/issued-cases.test.js::DV3: month boundaries at a month end",
+          "tests/js/issued-cases.test.js::DV3: an exact timestamp tie uses the full inspection number"
         ],
         "swap": [
           "tests/js/issued-cases.test.js::DV3: swapping the same-day results"

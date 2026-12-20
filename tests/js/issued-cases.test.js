@@ -153,7 +153,12 @@ test('DV3: Full details lists each permit\'s own inspections newest first, start
       if (c.expect.done) assert.equal(listed[0], g.t.insp.lastId, 'stage history-latest: ' + where + ' (same inspection, same parent)');
       const html = D.inspectionsHtml(g.p, {rows});
       for (const [id, note] of Object.entries(c.expect.comments)) {
-        assert.match(html, new RegExp('data-inspection="' + id + '">[\\s\\S]*?' + note.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'stage history-comment: ' + where + ' #' + id);
+        const row = html.split('</tr>').find(part => part.includes('data-inspection="' + id + '"'));
+        assert.ok(row && row.includes('data-label="Result comment">' + note + '</td>'), 'stage history-comment: ' + where + ' #' + id);
+      }
+      if (c.id === 'H03') {
+        const entry = {rows, source: 'server', freshness: 'live'};
+        assert.equal(D.emailInspectionNotes(g.p, g.t.insp, entry), 'Later approval.', where);
       }
       if (!c.expect.done) assert.match(html, /No completed inspections reported/, 'stage history-empty: ' + where);
     }
@@ -251,4 +256,11 @@ test('DV3: foreign or malformed answers are refused, not read', () => {
   assert.throws(() => D.parseIssuedInspectionsXml(SUMMARY.replace(/InspectionsDone="2"/, 'InspectionsDone="two"')), /invalid inspection counts/);
   const dup = rowsOf(SUMMARY)[0];
   assert.throws(() => D.parseIssuedInspectionsXml(withRows(SUMMARY, rowsOf(SUMMARY).concat([dup]))), /more than one/);
+});
+
+test('DV3: an exact timestamp tie uses the full inspection number', () => {
+  const D = domain(), p = {record_id: 'SYNTHETIC'};
+  const ids = ['9007199254740992', '9007199254740993'];
+  const rows = ids.map(InspectionId => ({RecordID: p.record_id, InspectionId, InspectionDate: '2099-01-01T09:00:00'}));
+  assert.deepEqual(plain(D.inspectionRows(p, rows).map(r => r.InspectionId)), ids.reverse());
 });
