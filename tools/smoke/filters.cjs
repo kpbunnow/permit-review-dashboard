@@ -349,4 +349,39 @@ module.exports = async function (scenario, origin) {
       assert.equal(narrowed.length,2);assert.equal(narrowed[1].split('\t')[0],ids[1]);
       await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy list',null,{timeout:6000});
     });
+
+    // DV5: the review-view decision cases (tools/make_review_cases.py) in a
+    // browser on the cases' fixed clock (18 March 2099): the main report,
+    // Historic and the live task list as the server answers them; each view
+    // lists exactly its hand-written records, and a reassigned review names
+    // its current assignee where the report alone names the last actor.
+    await scenario("DV5: Building Code, Zoning, Sign/Letter and Historic list exactly their hand-written records with current assignees",async p=>{
+      const rvFix=n=>fs.readFileSync(path.join(root,'tests','fixtures',n),'utf8');
+      const doc=JSON.parse(rvFix('review_cases.json'));
+      const live={'X-Dashboard-Freshness':'live'};
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:rvFix('review_cases_main.xml')}));
+      await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',headers:live,body:rvFix('review_cases_historic.xml')}));
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',headers:live,body:rvFix('review_cases_tasks.xml')}));
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const shown=async()=>(await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.dataset.recordId))).sort();
+      for(const v of ['plan','zon','sign','hist']){
+        const want=doc.cases.filter(c=>c.expect.views.includes(v)).map(c=>c.record).sort();
+        await p.locator('input[name=rt][value='+v+']').locator('..').click();await count(p,want.length);
+        assert.deepEqual(await shown(),want,'view '+v);
+      }
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      const rec=id=>p.locator('.rec[data-record-id="'+doc.cases.find(c=>c.id===id).record+'"]');
+      // A02: reassigned at 14:00; the 08:00 assignee is not the owner.
+      assert.match(await rec('A02').innerText(),/Assigned to:?\s*Sam Test/);
+      // S02: no live task: the report's last actor, said as such.
+      assert.match(await rec('S02').innerText(),/Last action by:?\s*Pat Example/);
+      // A05: Building Code approved; the open Zoning and Landmark tasks do
+      // not put it back on the Needs Review card.
+      await p.locator('.card[data-cat="Needs Review"]').click();
+      const needs=doc.cases.filter(c=>c.expect.views.includes('plan')&&c.expect.plan&&c.expect.plan[0]==='Needs Review').map(c=>c.record).sort();
+      await count(p,needs.length);
+      assert.deepEqual(await shown(),needs);
+      assert.equal(await rec('A05').evaluate(e=>e.classList.contains('hidden')),true);
+    });
 };
