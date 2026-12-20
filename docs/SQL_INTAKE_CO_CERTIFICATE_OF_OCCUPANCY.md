@@ -63,13 +63,12 @@ kept in the repository.
   BLDNCC, or a fee that is invoiced but not paid. Flags appear in either group. A permit with no trade linked is
   never called ready silently: it is Ready with the flag shown.
 
-### Proposed row (for discussion when the tab is built)
+### Trial display
 
-Record number, address, description, issued date and days since; chips for
-Building, Electric, HVAC and Plumbing (plus Fire on BLDNCC), each Finished,
-Waiting (with the latest result) or Not linked; the flags. Full details lists
-the linked permits with their status and latest Final result, and the
-Inspections links already in Full details.
+The row gives a decision and reasons or manual checks. Full details lists
+the building Final, fee, task, commercial Fire evidence and related permits.
+Use the linked trade number to search for its parent. See the
+[staff guide](manual/manual.md#certificate-of-occupancy).
 
 ## Schema and meaning
 

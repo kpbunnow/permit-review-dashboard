@@ -3,6 +3,7 @@ report comparing the published model with a candidate on held-out days.
 Synthetic map and synthetic days only (the training tests' helpers)."""
 
 import copy
+import hashlib
 import io
 import json
 import os
@@ -10,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
@@ -76,6 +78,37 @@ class CalibrationTests(unittest.TestCase):
         dup.append(dup[0])
         with self.assertRaises(ValueError):
             ac.split_days(dup, 1)
+
+    def test_dates_must_be_distinct_and_oldest_first(self):
+        days = self.days()
+        for bad in (days + [days[-1]], days[::-1]):
+            with self.assertRaises(ValueError):
+                ac.split_days(bad, 5)
+
+    def test_current_pack_trained_on_a_test_day_blocks_the_decision(self):
+        published = mock.Mock(wraps=self.pack, inspector_categories={})
+        published.model = mock.Mock()
+        published.model.m = {"trained_on": {"days": WEEKDAYS[-1:]}}
+        report = ac.calibrate(self.days(), self.map, 5, published, thresholds=LOW)
+        self.assertEqual(report["decision"]["verdict"], "insufficient_evidence")
+        self.assertEqual(report["current_training_overlap"], WEEKDAYS[-1:])
+
+    def test_a_day_with_no_comparable_routes_does_not_count(self):
+        predict = at.pack_predictions
+        # Leave one paired inspector-day across a five-day holdout.
+        calls = []
+        def once(*args):
+            calls.append(1)
+            return predict(*args) if len(calls) == 1 else None
+        with mock.patch.object(at, "pack_predictions", side_effect=once):
+            report = ac.calibrate(self.days(), self.map, 5, self.pack, thresholds=dict(LOW, min_test_days=2))
+        self.assertEqual(report["decision"]["verdict"], "insufficient_evidence")
+        self.assertEqual(len(report["paired_days"]), 1)
+
+    def test_at_the_exact_five_point_coverage_limit(self):
+        primary = {"current": {"overall": dict(mean_abs=10, p90_abs=10, bias=0, inside=0.8)},
+                   "candidate": {"overall": dict(mean_abs=8, p90_abs=10, bias=0, inside=0.75)}}
+        self.assertEqual(ac.decide(primary, ac.THRESHOLDS, [])["verdict"], "change")
 
     def test_report_is_reproducible_from_pinned_inputs(self):
         pins = {"days": {d: "f" * 64 for d in WEEKDAYS}, "street_map": "a" * 64, "current_model": "b" * 64}
@@ -182,6 +215,13 @@ class CalibrateCommandTests(unittest.TestCase):
                 arrival_admin.main(["calibrate", "--folder", folder, "--holdout", "5", "--expect", report["report_hash"]],
                                    reader=reader, today="2026-12-13")
             self.assertIn("matches the expected report", buf2.getvalue())
+            self.assertEqual(report["pins"]["street_map"], hashlib.sha256(as_bytes(grid_map())).hexdigest())
+            with redirect_stdout(io.StringIO()):
+                self.assertNotEqual(arrival_admin.main(["calibrate", "--folder", folder, "--holdout", "5",
+                                                       "--out", os.path.join(folder, st.MAP_NAME)],
+                                                      reader=reader, today="2026-12-13"), 0)
+            with open(os.path.join(folder, st.MAP_NAME), "rb") as fh:
+                self.assertEqual(fh.read(), as_bytes(grid_map()))
 
 
 if __name__ == "__main__":

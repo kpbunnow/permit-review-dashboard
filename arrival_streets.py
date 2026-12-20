@@ -28,6 +28,7 @@ written settings, changed
 only by the maintainer's decision, never fitted to recorded times.
 """
 
+import hashlib
 import heapq
 from functools import lru_cache
 import json
@@ -126,7 +127,7 @@ def parse_map(data, *, build=True):
     return StreetMap(doc) if build else doc
 
 
-def load_map(folder):
+def load_map(folder, *, pins=None):
     """The StreetMap in folder/street_map.json. Raises StreetMapError (what to
     do) when it is missing or unusable."""
     path = os.path.join(folder, MAP_NAME)
@@ -138,7 +139,10 @@ def load_map(folder):
                              "and copy it there." % MAP_NAME) from None
     except OSError:
         raise StreetMapError("The street map could not be read. Check the model folder is reachable.") from None
-    return parse_map(data)
+    street_map = parse_map(data)
+    if pins is not None:
+        pins["street_map"] = hashlib.sha256(data).hexdigest()
+    return street_map
 
 
 def slowdown(clock):

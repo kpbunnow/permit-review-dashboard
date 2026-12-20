@@ -229,7 +229,7 @@ function certificateDetailHtml(p){
     '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) + '</dd>' +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>COO1 fee</dt><dd>' + esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '') + '</dd>' +
-    '<dt>Certificate task</dt><dd>' + esc(t.coTask.active ? "Active" : "Not active yet") +
+    '<dt>Certificate task</dt><dd>' + esc(t.coTask.active ? "Active" : "No active task reported") +
       (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '') + '</dd>' +
     (t.commercial ? '<dt>Fire Inspection</dt><dd>' + esc(!t.fire.known ? "Unknown" : !t.fire.task ? "No task" : t.fire.approved ? "Approved" : "Not approved") + '</dd>' : '') +
     '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) + '</dd>' +

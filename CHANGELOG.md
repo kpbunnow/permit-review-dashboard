@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.28
+
+- Certificate of Occupancy keeps manual warnings when you copy the list. The certificate row no longer borrows the permit issuance badge or balance from another view.
+
+- Site Plan sends unfinished subtasks with unclear activity to Check LM workflow. Inspections now uses distinct positive route orders to find gaps and restores same-day filters even when a selected option has no stops.
+- Prediction calibration counts days with paired routes, checks the published street model for training overlap and handles exact threshold ties. It fingerprints the files it reads and requires a new output filename. No model or travel settings changed.
+
 ## 7.27
 
 - Certificate of Occupancy now holds stale or conflicting evidence for review, rejects duplicate records and explains incomplete related records. Search by linked permit number. The readiness count now checks payment and closed-out trades and follows the same missing Fire rule as the trial.

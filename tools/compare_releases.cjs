@@ -37,6 +37,7 @@ const fixture = name => fs.readFileSync(path.join(root, 'tests', 'fixtures', nam
 const NOW = '2026-12-18T10:00:00-06:00';
 const ago = hours => new Date(new Date(NOW).getTime() - hours * 3600e3).toISOString();
 
+const certificatesXml = fixture('certificates_report.xml');
 const issuedXml = fixture('issued_report.xml'), contactsXml = fixture('issued_contacts.xml'), intakeXml = fixture('intake_report.xml');
 // One inspection summary per synthetic issued permit, spread over the queues.
 const inspectionsXml = '<Report xmlns="DashboardIssuedInspections" Name="DashboardIssuedInspections" DashboardSource="database"><Inspections><Details_Collection>' +
@@ -50,7 +51,7 @@ const issuanceXml = '<Report xmlns="DashboardPermitIssuance" Name="DashboardPerm
   '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="TEST-2026-0004" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="Example Counter" Balance="25.00" FeeItems="2" FeeNew="1" Holds="0" OtherOpenCount="0" />' +
   '</Details_Collection></Issuance></Report>';
 
-const ANSWERS = {'/ssrs.xml': xml, '/historic.xml': historicXml, '/landuse.xml': landUseXml, '/db/tasks.xml': tasksXml,
+const ANSWERS = {'/db/certificates.xml': certificatesXml, '/ssrs.xml': xml, '/historic.xml': historicXml, '/landuse.xml': landUseXml, '/db/tasks.xml': tasksXml,
   '/db/issuance.xml': issuanceXml, '/db/issued.xml': issuedXml, '/db/issued_contacts.xml': contactsXml,
   '/db/issued_inspections.xml': inspectionsXml, '/db/intake.xml': intakeXml};
 const FRESHNESS = {'/landuse.xml': 'unknown'};
@@ -71,16 +72,17 @@ const reopenedLand = landUseXml.replace(/(Det_Task="Traffic Engineering"[^>]*?)D
 // {headers, body}); unnamed paths keep ANSWERS.
 const SCENARIOS = {
   normal: [{}],
-  empty: [{'/db/issued.xml': noRows(issuedXml), '/db/issued_contacts.xml': noRows(contactsXml), '/db/issued_inspections.xml': noRows(inspectionsXml),
+  empty: [{'/db/certificates.xml': noRows(certificatesXml), '/db/issued.xml': noRows(issuedXml), '/db/issued_contacts.xml': noRows(contactsXml), '/db/issued_inspections.xml': noRows(inspectionsXml),
     '/landuse.xml': noRows(landUseXml), '/db/intake.xml': noRows(intakeXml), '/db/issuance.xml': noRows(issuanceXml), '/historic.xml': noRows(historicXml)}],
-  stale: [{'/ssrs.xml': {headers: {'X-Dashboard-Fetched-At': ago(72), 'X-Dashboard-Freshness': 'daily copy'}, body: xml},
+  stale: [{'/db/certificates.xml': {headers: {'X-Dashboard-Fetched-At': ago(26)}, body: certificatesXml},
+    '/ssrs.xml': {headers: {'X-Dashboard-Fetched-At': ago(72), 'X-Dashboard-Freshness': 'daily copy'}, body: xml},
     '/landuse.xml': {headers: {'X-Dashboard-Fetched-At': ago(30)}, body: landUseXml},
     '/db/issued.xml': {headers: {'X-Dashboard-Fetched-At': ago(26)}, body: issuedXml}}],
-  failed: [{'/historic.xml': fail(500, 'Report server: the report could not run.'), '/landuse.xml': fail(503),
+  failed: [{'/db/certificates.xml': fail(503), '/historic.xml': fail(500, 'Report server: the report could not run.'), '/landuse.xml': fail(503),
     '/db/issued.xml': fail(502, 'Database: timed out.'), '/db/intake.xml': fail(504)}],
-  failed_refresh: [{}, {'/ssrs.xml': fail(503), '/landuse.xml': fail(503), '/db/issued.xml': fail(502)}],
+  failed_refresh: [{}, {'/db/certificates.xml': fail(503), '/ssrs.xml': fail(503), '/landuse.xml': fail(503), '/db/issued.xml': fail(502)}],
   partly_loaded: [{'/db/tasks.xml': fail(502, 'database unavailable'), '/db/issued_contacts.xml': fail(500), '/db/issued_inspections.xml': fail(504)}],
-  duplicated: [{'/ssrs.xml': twice(xml, 'TEST-2026-0002'), '/db/issued.xml': twice(issuedXml, 'BLD-2099-00102'),
+  duplicated: [{'/db/certificates.xml': twice(certificatesXml, 'BLDNRC-2099-00301'), '/ssrs.xml': twice(xml, 'TEST-2026-0002'), '/db/issued.xml': twice(issuedXml, 'BLD-2099-00102'),
     '/landuse.xml': twice(landUseXml, 'LNDMAP-2026-90002'), '/db/intake.xml': twice(intakeXml, 'BLDRES-2099-00202')}],
   reopened: [{}, {'/ssrs.xml': reopenedMain, '/landuse.xml': reopenedLand}],
 };
@@ -99,7 +101,10 @@ function readScreen(){
 
 async function settle(p){
   await p.waitForLoadState('networkidle');
-  await p.waitForFunction(() => { const b = document.getElementById('refreshBtn'); return !b || !b.disabled; });
+  // A tab can trigger a lazy read after the initial networkidle event.
+  // Its own retry and batched paint do not disable the global refresh button.
+  await p.waitForFunction(() => !document.querySelector('#refreshBtn:disabled, #sourceChoices button[aria-disabled="true"]') &&
+    (!window.__comparePaints || !window.__comparePaints.size));
   await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
@@ -195,7 +200,13 @@ async function main(){
   if (!oldFile || !newFile) throw Error('Usage: node tools/compare_releases.cjs OLD.html NEW.html [OUT.json]');
   const {chromium} = require('playwright');
   const browser = await chromium.launch({headless: true});
-  const oldHtml = fs.readFileSync(oldFile, 'utf8'), newHtml = fs.readFileSync(newFile, 'utf8');
+  // The source button is re-enabled before the batched render runs.
+  // Observe the actual queue in the two local test copies only.
+  function instrument(file){
+    const marker = 'var _reportPaintBatches = new Map();';
+    return fs.readFileSync(file, 'utf8').replace(marker, marker + 'window.__comparePaints = _reportPaintBatches;');
+  }
+  const oldHtml = instrument(oldFile), newHtml = instrument(newFile);
   const report = {now: NOW, scenarios: {}};
   let total = 0;
   try {

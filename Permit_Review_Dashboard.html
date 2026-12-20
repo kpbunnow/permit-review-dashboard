@@ -7164,6 +7164,8 @@ function landUseReadiness(p){
   // its explicit flags); every other child is explicitly complete. Uncertain,
   // conflicting or inactive unfinished children stay in Check LM workflow.
   var unfinished = children.filter(function(t){ return !taskCompleted(t); });
+  var uncertain = unfinished.filter(function(t){ return t.completionKnown && !landUseTaskOpen(t) && !taskSetAside(t); });
+  if (uncertain.length) problems.push("Check activity for " + uncertain.map(function(t){ return t.task; }).join(", ") + ".");
   var one = open && !!parent && !problems.length && !inactive.length &&
     unfinished.length === 1 && landUseTaskOpen(unfinished[0]);
   return {ready: open && !!parent && !problems.length && completed === children.length,
@@ -9982,11 +9984,19 @@ function arrivalAttention(env){
   if (env.results !== "read") return out;
   env.routes.forEach(function(route){
     var members = route.stops.map(function(key){ return env.byKey[key]; });
-    function placed(s){ return !!s.position && s.flags.indexOf("duplicate_order") < 0; }
+    // Display positions separate same-site ties and put unusable orders last.
+    // Only a strictly later, positive order (arrival_engine.parse_route_order) counts.
+    function order(s){
+      if (!s.position || s.flags.indexOf("duplicate_order") >= 0 ||
+          s.reasons.indexOf("order_unusable") >= 0 || s.reasons.indexOf("order_not_positive") >= 0) return 0;
+      var n = Math.trunc(Number(s.route_order));
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
     var through = 0;
-    members.forEach(function(s){ if (placed(s) && arrivalStopDone(s) && s.position > through) through = s.position; });
+    members.forEach(function(s){ if (arrivalStopDone(s)) through = Math.max(through, order(s)); });
     members.forEach(function(s){
-      if (placed(s) && s.position < through && !arrivalStopDone(s) && !out[s.key]) out[s.key] = ["no_result"];
+      var n = order(s);
+      if (n && n < through && !arrivalStopDone(s) && !out[s.key]) out[s.key] = ["no_result"];
     });
   });
   return out;
@@ -11221,11 +11231,12 @@ function readArrivalControls(){
 
 // Rebuild a choice list only when its values change, so a refresh keeps
 // what is chosen and where the focus is (R-UI-11).
-function arrivalsSyncSelect(id, values, anyLabel){
+function arrivalsSyncSelect(id, values, anyLabel, restore){
   var el = document.getElementById(id);
   if (!el) return;
   // Do not widen a same-day filter when its last matching stop disappears.
   var keep = el.getAttribute("data-day") === ARR.date ? el.value : "";
+  if (restore !== undefined) keep = restore;
   var missing = keep && values.indexOf(keep) < 0 ? keep : "";
   var key = JSON.stringify([ARR.date, values, missing]);
   if (el.getAttribute("data-values") === key) return;
@@ -11238,13 +11249,18 @@ function arrivalsSyncSelect(id, values, anyLabel){
   el.value = keep;
 }
 
-function arrivalsSyncInspectors(env){
+function arrivalsSyncInspectors(env, restore){
   var box = document.getElementById("arrInspectors");
   if (!box) return;
   var routes = env && !env.failed ? env.routes : [];
   var options = routes.map(function(r){ return {id: r.inspector_id, name: r.inspector_name}; });
   var keep = [];
-  if (ARR.pending && routes.length) {
+  if (restore) {
+    keep = restore.inspectors;
+    keep.forEach(function(id){
+      if (!options.some(function(o){ return o.id === id; })) options.push({id: id, missing: true});
+    });
+  } else if (ARR.pending && routes.length) {
     keep = ARR.pending.inspectors;
   } else if (box.getAttribute("data-day") === ARR.date) {
     var present = new Set(options.map(function(o){ return o.id; }));
@@ -11295,18 +11311,22 @@ function arrivalsTrustNow(env, today){
   return trust;
 }
 
+function arrivalsSyncChoices(env, restore){
+  arrivalsSyncInspectors(env, restore);
+  var categories = arrivalsDistinct(env, "category");
+  arrivalsSyncSelect("arrCategory", ARRIVAL_CATEGORIES.filter(function(c){
+    return categories.indexOf(c) >= 0;
+  }), "All categories", restore && (restore.categories[0] || ""));
+  arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses", restore && (restore.statuses[0] || ""));
+}
+
 function renderArrivals(){
   var board = document.getElementById("arrivalsBoard");
   if (!board || !ARR.registered) return;
   var env = ARR.env, today = chicagoDateIso();
   var trust = arrivalsTrustNow(env, today);
   if (arrivalSynthetic(env)) trust.lines.unshift("Synthetic test data from a developer file: not real inspections.");
-  arrivalsSyncInspectors(env);
-  var categories = arrivalsDistinct(env, "category");
-  arrivalsSyncSelect("arrCategory", ARRIVAL_CATEGORIES.filter(function(c){
-    return categories.indexOf(c) >= 0;
-  }), "All categories");
-  arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
+  arrivalsSyncChoices(env);
   // Saved choices wait for the first day's answer that has their options;
   // one not on today's routes is skipped (the saved choice stays saved).
   if (ARR.pending && env && !env.failed && env.stops.length) {
@@ -11406,7 +11426,7 @@ function arrivalsGoto(key){
   if (!env || env.failed || !env.byKey[key]) return;
   var fromList = !arrivalsOpen();
   var record = drawerIsOpen() ? _drawer.id : null;
-  var back = fromList ? {rt: reviewType(), recordId: record, y: window.scrollY, controls: readArrivalControls(), cleared: false} : ARR.back;
+  var back = fromList ? {date: ARR.date, rt: reviewType(), recordId: record, y: window.scrollY, controls: readArrivalControls(), cleared: false} : ARR.back;
   if (drawerIsOpen()) closeDrawer();
   if (fromList) {
     ARR.back = back;
@@ -11721,7 +11741,13 @@ function arrivalsClosed(){
   // to show its stop are put back.
   var b = ARR.back;
   ARR.back = null;
-  if (b && b.cleared) arrivalsControlsApply(b.controls);
+  if (b && b.cleared) {
+    var c = b.controls;
+    // A temporary reset can remove same-day "(no stops)" choices.
+    if (b.date === ARR.date) arrivalsSyncChoices(ARR.env, c);
+    else c = Object.assign({}, c, {categories: [], statuses: [], inspectors: []});
+    arrivalsControlsApply(c);
+  }
   arrivalsSyncBack();
 }
 
@@ -12002,7 +12028,7 @@ function certificateDetailHtml(p){
     '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) + '</dd>' +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>COO1 fee</dt><dd>' + esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '') + '</dd>' +
-    '<dt>Certificate task</dt><dd>' + esc(t.coTask.active ? "Active" : "Not active yet") +
+    '<dt>Certificate task</dt><dd>' + esc(t.coTask.active ? "Active" : "No active task reported") +
       (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '') + '</dd>' +
     (t.commercial ? '<dt>Fire Inspection</dt><dd>' + esc(!t.fire.known ? "Unknown" : !t.fire.task ? "No task" : t.fire.approved ? "Approved" : "Not approved") + '</dd>' : '') +
     '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) + '</dd>' +
@@ -15221,7 +15247,7 @@ function renderTrackBlock(p, b){
   // Building/Zoning pair, not the independent Historic task.
   if (def.readyOverride && p.ready && !status.trim()) return "";
   if (b.cat === null && status.trim()) return "";
-  return trackOpenTag(p, b, def) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk") ? "" : recordIssHtml(p)) + trackCommentsHtml(b.comments) + '</div>';
+  return trackOpenTag(p, b, def) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk" || b.track === "cof") ? "" : recordIssHtml(p)) + trackCommentsHtml(b.comments) + '</div>';
 }
 
 // The record's stage ("Permit Issuance") and balance due, or "" for neither.
@@ -17312,6 +17338,7 @@ function listCopyRow(r, rt){
   var status = task ? taskStatusText(trk, task.status, task.sub, task.recordStatus) : "";
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && task.sub === SUB_ISS_VERIFY && task.blockers) status += " — " + task.blockers;
+  if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   return [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
     task ? taskStaff(task) : "", status,

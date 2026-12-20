@@ -410,11 +410,19 @@ function arrivalAttention(env){
   if (env.results !== "read") return out;
   env.routes.forEach(function(route){
     var members = route.stops.map(function(key){ return env.byKey[key]; });
-    function placed(s){ return !!s.position && s.flags.indexOf("duplicate_order") < 0; }
+    // Display positions separate same-site ties and put unusable orders last.
+    // Only a strictly later, positive order (arrival_engine.parse_route_order) counts.
+    function order(s){
+      if (!s.position || s.flags.indexOf("duplicate_order") >= 0 ||
+          s.reasons.indexOf("order_unusable") >= 0 || s.reasons.indexOf("order_not_positive") >= 0) return 0;
+      var n = Math.trunc(Number(s.route_order));
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
     var through = 0;
-    members.forEach(function(s){ if (placed(s) && arrivalStopDone(s) && s.position > through) through = s.position; });
+    members.forEach(function(s){ if (arrivalStopDone(s)) through = Math.max(through, order(s)); });
     members.forEach(function(s){
-      if (placed(s) && s.position < through && !arrivalStopDone(s) && !out[s.key]) out[s.key] = ["no_result"];
+      var n = order(s);
+      if (n && n < through && !arrivalStopDone(s) && !out[s.key]) out[s.key] = ["no_result"];
     });
   });
   return out;

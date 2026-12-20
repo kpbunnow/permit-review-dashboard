@@ -108,7 +108,11 @@ python arrival_admin.py calibrate --folder "MODEL_FOLDER" --holdout 10 --expect 
 exported, refitted or activated. It compares the **current** (published)
 model with a **candidate** trained only on the approved days before the
 held-out ones. Both replay the same held-out days. The training and held-out
-days are checked not to overlap, and scoring happens before any refit. The
+days must be distinct and oldest first. Scoring happens before any refit.
+From 7.28, a published street pack trained on any test day blocks a decision.
+Check `current_training_overlap` in the report. A null value means the pack
+has no training dates to compare. Verify those dates independently before
+using a legacy comparison. Only days with paired routed visits count. The
 three-minute transition per leg is the baseline: the report states it and
 refuses a decision if it differs.
 
@@ -134,11 +138,11 @@ refuses a decision if it differs.
   candidate met them. Exporting and activating still need their own approval
   (the steps above and below).
 
-`--out` writes the report as canonical JSON: counts, errors and the inputs'
+`--out` requires a new filename to avoid overwriting inputs or earlier reports. It records counts, errors and the inputs'
 hashes (each day's approval fingerprint, the street map and the published
 pack), with no record numbers and no clock time. Its `report_hash` covers all
 of it. `--expect` reruns the report from the same approved inputs and says
-whether it reproduces that hash. A different answer means an input changed
+whether it reproduces that hash. Compare runs from the same tool version. A different answer can mean an input changed
 (a day corrected in Accela, a new map or pack). Record the decision, the hash
 and the agreed thresholds with the release notes.
 

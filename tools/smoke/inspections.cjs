@@ -365,6 +365,15 @@ module.exports = async function (scenario, origin) {
     // An Inspections search that hides every stop, to be put back later.
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await stops(p).first().waitFor();
+    // Reproduce same-day filters retained when the last matching stop left.
+    await p.evaluate(() => {
+      const status = document.getElementById("arrStatus");
+      status.add(new Option("Previous (no stops)", "Previous", true, true));
+      const box = document.createElement("input");
+      box.type = "checkbox"; box.checked = true; box.value = "SYNTHETIC";
+      document.getElementById("arrInspectors").appendChild(box);
+      status.dispatchEvent(new Event("change"));
+    });
     await p.locator("#arrSearch").fill("zzzz-no-match");
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 0);
     await p.locator('#sectionSwitch input[value="bcr"], #sectionSwitch input:not([value=insp])').first().locator("..").click();
@@ -406,6 +415,10 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator(".rec[data-record-id]:not(.hidden)").count(), shownBefore);
     assert.equal(await p.evaluate(() => document.activeElement.closest(".rec") && document.activeElement.closest(".rec").getAttribute("data-record-id")), "TEST-2026-0001");
     assert.equal(await p.locator("#arrSearch").inputValue(), "zzzz-no-match", "the Inspections search is put back");
+    assert.equal(await p.locator("#arrStatus").inputValue(), "Previous");
+    assert.equal(await p.locator("#arrInspectors input:checked").inputValue(), "SYNTHETIC");
+    await p.locator("#arrInspectors input:checked").evaluate(el => { el.checked = false; });
+    await p.locator("#arrStatus").evaluate(el => { el.value = ""; });
     // From the board: Details finds the record by identity, not by label.
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.locator("#arrSearch").fill("");
