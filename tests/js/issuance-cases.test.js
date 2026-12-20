@@ -45,12 +45,15 @@ function withRows(text, rows) {
 }
 // The answer shuffled; some rows repeated exactly (the same task twice), some
 // flags and names respelled as SQL Server would still match them.
+const PADS = [' ', '&#9;', '&#10;', '&#13;&#10;'];   // DV7: a space, a tab, a line break or CRLF
+const pad = (r) => PADS[Math.floor(r() * PADS.length)];
+
 function variant(seed, text) {
   text = text || ANSWER;
   if (!seed) return text;
   const r = rng(seed);
-  let rows = rowsOf(text).map(l => r() < 0.3 ? l.replace(/ Active="Y"/, ' Active="y"').replace(/ Complete="N"/, ' Complete="n "') : l)
-    .map(l => r() < 0.3 ? l.replace(/ RecordGroup="Permitting"/, ' RecordGroup="PERMITTING "').replace(/ Task="Permit Issuance"/, ' Task=" permit issuance"') : l);
+  let rows = rowsOf(text).map(l => r() < 0.3 ? l.replace(/ Active="Y"/, ' Active="y"').replace(/ Complete="N"/, ' Complete="n' + pad(r) + '"') : l)
+    .map(l => r() < 0.3 ? l.replace(/ RecordGroup="Permitting"/, ' RecordGroup="PERMITTING' + pad(r) + '"').replace(/ Task="Permit Issuance"/, ' Task="' + pad(r) + 'permit issuance"') : l);
   rows = rows.concat(rows.filter(() => r() < 0.15));
   for (let i = rows.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rows[i], rows[j]] = [rows[j], rows[i]]; }
   return withRows(text, rows);

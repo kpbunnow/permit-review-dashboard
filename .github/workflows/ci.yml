@@ -61,6 +61,13 @@ jobs:
       - name: JS unit tests
         run: node --test
 
+      # DV7: the decision coverage register by phase, view and stage, on the
+      # job's summary page. The suites themselves ran in the two steps above;
+      # docs/DECISION_VERIFICATION.md has the replay command for a failure.
+      - name: Decision coverage summary
+        if: runner.os == 'Linux'
+        run: python tools/decision_replay.py --summary
+
   browser:
     timeout-minutes: 15
     name: Browser ${{ matrix.areas }}

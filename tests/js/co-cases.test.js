@@ -7,7 +7,8 @@
 // (tests/fixtures/co_cases.json). Rows are shuffled and link entries repeated
 // per seed; permits are matched by the full parent key. A failure names the
 // first differing stage (reader, group, reason, open, flags), the case and
-// the seed. CO_CASE_SEED=<n> adds a seed.
+// the seed. CO_CASE_SEED=<n> adds a seed; CO_CASE=<id> checks one case.
+// Replay: CO_CASE=R11 CO_CASE_SEED=7 node --test tests/js/co-cases.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -16,6 +17,7 @@ const {load} = require('./harness');
 
 const ANSWER = fs.readFileSync(path.join(__dirname, '../fixtures/co_cases_answer.xml'), 'utf8');
 const CASES = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/co_cases.json'), 'utf8')).cases;
+const ONLY = process.env.CO_CASE || '';
 const SEEDS = [0, 1, 2, 3, 4, 5].concat(process.env.CO_CASE_SEED ? [Number(process.env.CO_CASE_SEED)] : []);
 const GROUPS = {ready: 'Permit Ready To Issue', waiting: 'Needs Review', cleanup: 'Other'};
 
@@ -55,6 +57,7 @@ function run(D, text) {
 // The first stage at which a case differs, or null.
 function compare(D, got) {
   for (const c of CASES) {
+    if (ONLY && c.id !== ONLY) continue;
     const key = keyOf(c.key.slice(1)), e = c.expect, g = got.get(key);
     const where = c.id + ' (' + c.title + ')';
     if (!e.listed) { if (g) return 'reader: ' + where + ' is listed but should not be'; continue; }
@@ -66,6 +69,7 @@ function compare(D, got) {
     if (JSON.stringify(sorted(v.open)) !== JSON.stringify(e.open)) return 'open: ' + where + ' ' + JSON.stringify(sorted(v.open));
     if (JSON.stringify(sorted(v.flags)) !== JSON.stringify(e.flags)) return 'flags: ' + where + ' ' + JSON.stringify(sorted(v.flags));
   }
+  if (ONLY) return null;
   const listed = CASES.filter(c => c.expect.listed).length;
   if (got.size !== listed) return 'reader: ' + got.size + ' permits, expected ' + listed;
   return null;
@@ -74,7 +78,7 @@ function compare(D, got) {
 test('CO2: every case lands in its hand-written group with its reasons and flags, for every seed', () => {
   for (const seed of SEEDS) {
     const D = domain(), problem = compare(D, run(D, variant(seed)));
-    assert.equal(problem, null, 'stage ' + problem + ', seed ' + seed);
+    assert.equal(problem, null, 'stage ' + problem + ', seed ' + seed + '; replay: CO_CASE_SEED=' + seed);
   }
 });
 
@@ -90,6 +94,7 @@ test('CO2: the cases cover every group, every manual flag and both commercial an
 });
 
 test('CO2: a deliberately wrong expectation is reported with its stage, case and seed', () => {
+  if (ONLY) return;
   const D = domain(), got = run(D, variant(2));
   const first = CASES.find(c => c.expect.listed && c.expect.group === 'ready');
   const saved = first.expect.group;

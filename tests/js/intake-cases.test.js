@@ -42,11 +42,14 @@ function withRows(text, rows, collection) {
 }
 // Shuffled, some rows repeated (the reader keeps the first per record), some
 // statuses respelled as SQL Server would still read them.
+const PADS = [' ', '&#9;', '&#10;', '&#13;&#10;'];   // DV7: a space, a tab, a line break or CRLF
+const pad = (r) => PADS[Math.floor(r() * PADS.length)];
+
 function variant(seed) {
   if (!seed) return ANSWER;
   const r = rng(seed);
-  let rows = rowsOf(ANSWER).map(l => r() < 0.3 ? l.replace(/ RecordStatus="Online Submittal"/, ' RecordStatus=" ONLINE SUBMITTAL "') : l)
-    .map(l => r() < 0.3 ? l.replace(/ IntakeStatus="Add&apos;l Info Req&apos;d"| IntakeStatus="Add'l Info Req'd"/, ' IntakeStatus="ADD\'L INFO REQ\'D "') : l);
+  let rows = rowsOf(ANSWER).map(l => r() < 0.3 ? l.replace(/ RecordStatus="Online Submittal"/, ' RecordStatus="' + pad(r) + 'ONLINE SUBMITTAL' + pad(r) + '"') : l)
+    .map(l => r() < 0.3 ? l.replace(/ IntakeStatus="Add&apos;l Info Req&apos;d"| IntakeStatus="Add'l Info Req'd"/, ' IntakeStatus="ADD\'L INFO REQ\'D' + pad(r) + '"') : l);
   const extra = rows.filter(() => r() < 0.15);
   for (let i = rows.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rows[i], rows[j]] = [rows[j], rows[i]]; }
   return withRows(ANSWER, rows.concat(extra), 'Intake');

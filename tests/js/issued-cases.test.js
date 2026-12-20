@@ -62,10 +62,13 @@ function shuffle(rows, r) {
 }
 // Shuffled; some list rows repeated (one row per permit: the merge keeps the
 // first); results respelled as the database still compares them.
+const PADS = [' ', '&#9;', '&#10;', '&#13;&#10;'];   // DV7: a space, a tab, a line break or CRLF
+const pad = (r) => PADS[Math.floor(r() * PADS.length)];
+
 function variant(seed) {
   if (!seed) return {list: LIST, summary: SUMMARY};
   const r = rng(seed), list = rowsOf(LIST);
-  const summary = rowsOf(SUMMARY).map(l => r() < 0.5 ? l.replace(/LastInspectionResult="Failed"/, 'LastInspectionResult=" failed "') : l);
+  const summary = rowsOf(SUMMARY).map(l => r() < 0.5 ? l.replace(/LastInspectionResult="Failed"/, 'LastInspectionResult="' + pad(r) + 'failed' + pad(r) + '"') : l);
   return {list: withRows(LIST, shuffle(list.concat(list.filter(() => r() < 0.15)), r)),
           summary: withRows(SUMMARY, shuffle(summary, r))};
 }

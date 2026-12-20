@@ -371,6 +371,10 @@ not add `if (rt === ...)` branches elsewhere.
   synthetic-view proof is `tests/js/synthetic-view.test.js`.
 - Tests: `tests/js/review-types.test.js` checks every entry is complete; add a
   browser scenario in its area file under `tools/smoke/` and synthetic fixture data.
+  A new view or database source also needs hand-written decision cases and an
+  entry in `docs/DECISION_COVERAGE.json` (or a reason it has none):
+  `tests/js/decision-coverage.test.js` and `tests/test_decision_coverage.py`
+  fail without one; `python tools/decision_replay.py` replays the suites.
 - Never rename a shipped view `id`: saved filters store it.
 
 ## Versioning and changelog

@@ -1,0 +1,535 @@
+{
+  "note": "DV7 decision coverage register (docs/DECISION_VERIFICATION.md). Every view the page registers and every source the server serves is covered by a phase or listed under not_covered with a reason. Every reference is 'file::test' (a Python test method name, or the start of a node:test or browser scenario title) and must name a test that exists (tests/test_decision_coverage.py). python tools/decision_replay.py runs a phase, a view, one case or everything, and prints the summary.",
+  "stages": [
+    "sql",
+    "probe",
+    "server",
+    "runtime",
+    "page",
+    "counts",
+    "browser"
+  ],
+  "perturbations": [
+    "shuffle",
+    "repeat",
+    "respell",
+    "whitespace",
+    "absent",
+    "malformed",
+    "tie",
+    "swap",
+    "changed_fact",
+    "sequence"
+  ],
+  "phases": [
+    {
+      "id": "DV1",
+      "title": "Ready to Issue and no-review issuance",
+      "area": "issuance",
+      "env": "ISSUANCE",
+      "views": [
+        "issue",
+        "noreview"
+      ],
+      "sources": [
+        "issuance"
+      ],
+      "stages": {
+        "sql": [
+          "tests/test_issuance_cases.py::test_every_case_matches_by_full_key"
+        ],
+        "probe": [
+          "tests/test_issuance_cases.py::test_the_three_diagnostics_count_the_listed_population"
+        ],
+        "server": [
+          "tests/test_issuance_cases.py::test_the_answer_passes_the_servers_checks"
+        ],
+        "page": [
+          "tests/js/issuance-cases.test.js::DV1: every case shows its hand-written decision"
+        ],
+        "counts": [
+          "tests/js/issuance-cases.test.js::DV1: view counts equal the hand-written cases"
+        ],
+        "browser": [
+          "tools/smoke/issuance.cjs::DV1: every issuance case shows its decision",
+          "tools/smoke/issuance.cjs::DV1: one permit through balance due"
+        ]
+      },
+      "perturbations": {
+        "shuffle": [
+          "tests/test_issuance_cases.py::test_shuffled_loads_give_the_same_answer",
+          "tests/js/issuance-cases.test.js::DV1: every case shows its hand-written decision"
+        ],
+        "repeat": [
+          "tests/js/issuance-cases.test.js::DV1: every case shows its hand-written decision"
+        ],
+        "respell": [
+          "tests/js/issuance-cases.test.js::DV1: every case shows its hand-written decision"
+        ],
+        "whitespace": [
+          "tests/js/issuance-cases.test.js::DV1: every case shows its hand-written decision"
+        ],
+        "absent": [
+          "tests/js/issuance-cases.test.js::DV1: an absent task is not a failed source"
+        ],
+        "swap": [
+          "tests/js/issuance-cases.test.js::DV1: a paired swap moves two outcomes"
+        ],
+        "changed_fact": [
+          "tests/test_issuance_cases.py::test_one_changed_fact_is_reported_with_its_case",
+          "tests/js/issuance-cases.test.js::DV1: a deliberately changed fact"
+        ],
+        "sequence": [
+          "tests/test_issuance_cases.py::test_the_refresh_sequence",
+          "tests/js/issuance-cases.test.js::DV1: the refresh sequence"
+        ]
+      }
+    },
+    {
+      "id": "DV2",
+      "title": "Online intake",
+      "area": "intake",
+      "env": "INTAKE",
+      "views": [
+        "intake",
+        "needinfo",
+        "intakeother"
+      ],
+      "sources": [
+        "intake"
+      ],
+      "stages": {
+        "sql": [
+          "tests/test_intake_cases.py::test_every_case_matches_by_full_key"
+        ],
+        "probe": [
+          "tests/test_intake_cases.py::test_the_intake_probes_count_the_queues"
+        ],
+        "server": [
+          "tests/test_intake_cases.py::test_the_answer_passes_the_servers_checks"
+        ],
+        "page": [
+          "tests/js/intake-cases.test.js::DV2: every case shows its hand-written queue"
+        ],
+        "counts": [
+          "tests/js/intake-cases.test.js::DV2: the daily counts are the queues",
+          "tests/js/intake-cases.test.js::DV2: a Building Code permit at Intake leaves the queue"
+        ],
+        "browser": [
+          "tools/smoke/issuance.cjs::DV2: every intake case is in its queue",
+          "tools/smoke/issuance.cjs::DV2: one permit from online submission"
+        ]
+      },
+      "perturbations": {
+        "shuffle": [
+          "tests/test_intake_cases.py::test_shuffled_loads_give_the_same_answer",
+          "tests/js/intake-cases.test.js::DV2: every case shows its hand-written queue"
+        ],
+        "repeat": [
+          "tests/js/intake-cases.test.js::DV2: every case shows its hand-written queue"
+        ],
+        "respell": [
+          "tests/js/intake-cases.test.js::DV2: every case shows its hand-written queue"
+        ],
+        "whitespace": [
+          "tests/js/intake-cases.test.js::DV2: every case shows its hand-written queue"
+        ],
+        "malformed": [
+          "tests/js/intake-cases.test.js::DV2: a malformed or foreign answer is refused whole"
+        ],
+        "swap": [
+          "tests/js/intake-cases.test.js::DV2: a paired swap of two queues keeps the totals"
+        ],
+        "changed_fact": [
+          "tests/test_intake_cases.py::test_one_changed_fact_is_reported_with_its_case",
+          "tests/js/intake-cases.test.js::DV2: a deliberately changed fact"
+        ],
+        "sequence": [
+          "tests/test_intake_cases.py::test_the_sequence",
+          "tests/js/intake-cases.test.js::DV2: one permit from submission"
+        ]
+      }
+    },
+    {
+      "id": "DV3",
+      "title": "Issued permits and inspections",
+      "area": "issued",
+      "env": "ISSUED",
+      "views": [
+        "issued",
+        "needinsp",
+        "nextinsp",
+        "failinsp",
+        "expiring",
+        "renewal",
+        "expired"
+      ],
+      "sources": [
+        "issued",
+        "issued_inspections",
+        "inspections"
+      ],
+      "stages": {
+        "sql": [
+          "tests/test_issued_cases.py::test_every_case_matches_by_full_key",
+          "tests/test_issued_cases.py::test_every_history_matches_its_summary_and_case"
+        ],
+        "probe": [
+          "tests/test_issued_cases.py::test_the_issued_probes_count_the_list"
+        ],
+        "server": [
+          "tests/test_issued_cases.py::test_the_answers_pass_the_servers_checks",
+          "tests/test_issued_cases.py::test_a_history_over_500_is_refused_not_cut"
+        ],
+        "page": [
+          "tests/js/issued-cases.test.js::DV3: every case shows its hand-written views",
+          "tests/js/issued-cases.test.js::DV3: Full details lists each permit"
+        ],
+        "counts": [
+          "tests/js/issued-cases.test.js::DV3: a partial or out-of-date summary leaves the unreported permits out"
+        ],
+        "browser": [
+          "tools/smoke/issuance.cjs::DV3: every Issued permits queue lists exactly"
+        ]
+      },
+      "perturbations": {
+        "shuffle": [
+          "tests/test_issued_cases.py::test_shuffled_loads_give_the_same_answers",
+          "tests/js/issued-cases.test.js::DV3: every case shows its hand-written views"
+        ],
+        "repeat": [
+          "tests/js/issued-cases.test.js::DV3: every case shows its hand-written views"
+        ],
+        "respell": [
+          "tests/js/issued-cases.test.js::DV3: every case shows its hand-written views"
+        ],
+        "whitespace": [
+          "tests/js/issued-cases.test.js::DV3: every case shows its hand-written views"
+        ],
+        "absent": [
+          "tests/js/issued-cases.test.js::DV3: without the inspection summary no inspection queue guesses"
+        ],
+        "malformed": [
+          "tests/js/issued-cases.test.js::DV3: foreign or malformed answers are refused",
+          "tests/js/issued-cases.test.js::DV3: a history answer for another permit"
+        ],
+        "tie": [
+          "tests/js/issued-cases.test.js::DV3: month boundaries at a month end"
+        ],
+        "swap": [
+          "tests/js/issued-cases.test.js::DV3: swapping the same-day results"
+        ],
+        "changed_fact": [
+          "tests/test_issued_cases.py::test_one_changed_fact_is_reported_with_its_case",
+          "tests/js/issued-cases.test.js::DV3: one changed synthetic fact"
+        ]
+      }
+    },
+    {
+      "id": "DV4",
+      "title": "Site Plan Review",
+      "area": "site_plan",
+      "env": "SITE_PLAN",
+      "views": [
+        "lu"
+      ],
+      "sources": [
+        "report:landuse"
+      ],
+      "stages": {
+        "sql": [
+          "tests/test_site_plan_cases.py::test_every_case_matches_by_full_key"
+        ],
+        "probe": [
+          "tests/test_site_plan_cases.py::test_the_probe_counts_the_rows"
+        ],
+        "server": [
+          "tests/test_site_plan_cases.py::test_the_answers_pass_the_servers_check"
+        ],
+        "page": [
+          "tests/js/site-plan-cases.test.js::DV4: every case shows its hand-written tasks",
+          "tests/js/site-plan-cases.test.js::DV4: task, staff, department and LM queue filters"
+        ],
+        "counts": [
+          "tests/js/site-plan-cases.test.js::DV4: the LM counts are records"
+        ],
+        "browser": [
+          "tools/smoke/landuse.cjs::DV4: Site Plan lists exactly its hand-written records"
+        ]
+      },
+      "perturbations": {
+        "shuffle": [
+          "tests/test_site_plan_cases.py::test_shuffled_loads_give_the_same_answer",
+          "tests/js/site-plan-cases.test.js::DV4: every case shows its hand-written tasks"
+        ],
+        "repeat": [
+          "tests/js/site-plan-cases.test.js::DV4: every case shows its hand-written tasks"
+        ],
+        "respell": [
+          "tests/js/site-plan-cases.test.js::DV4: a respelled task name is its own Task type choice"
+        ],
+        "whitespace": [
+          "tests/js/site-plan-cases.test.js::DV4: every case shows its hand-written tasks"
+        ],
+        "malformed": [
+          "tests/js/site-plan-cases.test.js::DV4: a foreign or unreadable answer is refused",
+          "tests/js/site-plan-cases.test.js::DV4: an answer with an unnamed task is refused whole"
+        ],
+        "swap": [
+          "tests/js/site-plan-cases.test.js::DV4: a paired swap of the remaining subtask"
+        ],
+        "changed_fact": [
+          "tests/test_site_plan_cases.py::test_one_changed_fact_is_reported_with_its_case",
+          "tests/js/site-plan-cases.test.js::DV4: one changed synthetic fact"
+        ]
+      }
+    },
+    {
+      "id": "DV5",
+      "title": "Building Code, Zoning, Sign/Letter and Historic",
+      "area": "review",
+      "env": "REVIEW",
+      "views": [
+        "plan",
+        "zon",
+        "sign",
+        "hist"
+      ],
+      "sources": [
+        "tasks",
+        "report:ssrs",
+        "report:historic"
+      ],
+      "stages": {
+        "sql": [
+          "tests/test_review_cases.py::test_every_case_matches_by_full_key"
+        ],
+        "probe": [
+          "tests/test_review_cases.py::test_the_probes_count_the_rows"
+        ],
+        "server": [
+          "tests/test_review_cases.py::test_the_answers_pass_the_servers_check"
+        ],
+        "page": [
+          "tests/js/review-cases.test.js::DV5: every case is in its hand-written views",
+          "tests/js/review-cases.test.js::DV5: the live list alone never adds a permit"
+        ],
+        "counts": [
+          "tests/js/review-cases.test.js::DV5: workload counts records and tasks apart"
+        ],
+        "browser": [
+          "tools/smoke/filters.cjs::DV5: Building Code, Zoning, Sign/Letter and Historic list exactly"
+        ]
+      },
+      "perturbations": {
+        "shuffle": [
+          "tests/test_review_cases.py::test_shuffled_loads_give_the_same_answers",
+          "tests/js/review-cases.test.js::DV5: every case is in its hand-written views"
+        ],
+        "repeat": [
+          "tests/js/review-cases.test.js::DV5: every case is in its hand-written views"
+        ],
+        "respell": [
+          "tests/js/review-cases.test.js::DV5: every case is in its hand-written views"
+        ],
+        "whitespace": [
+          "tests/js/review-cases.test.js::DV5: every case is in its hand-written views"
+        ],
+        "absent": [
+          "tests/js/review-cases.test.js::DV5: every case is in its hand-written views"
+        ],
+        "malformed": [
+          "tests/js/review-cases.test.js::DV5: foreign or malformed answers are refused"
+        ],
+        "tie": [
+          "tests/js/review-cases.test.js::DV5: every case is in its hand-written views"
+        ],
+        "swap": [
+          "tests/js/review-cases.test.js::DV5: a paired swap of two permits"
+        ],
+        "changed_fact": [
+          "tests/test_review_cases.py::test_one_changed_fact_is_reported_with_its_case",
+          "tests/js/review-cases.test.js::DV5: one changed synthetic fact"
+        ]
+      }
+    },
+    {
+      "id": "DV6",
+      "title": "Inspections",
+      "area": "arrival",
+      "env": "ARRIVAL",
+      "views": [
+        "insp"
+      ],
+      "sources": [
+        "route_day",
+        "inspection_actuals"
+      ],
+      "stages": {
+        "sql": [
+          "tests/test_arrival_cases.py::test_the_route_answer_lists_exactly_the_routed_inspections"
+        ],
+        "probe": [
+          "tests/test_arrival_cases.py::test_the_probes_count_the_rows"
+        ],
+        "server": [
+          "tests/test_arrival_cases.py::test_the_answers_pass_the_servers_check"
+        ],
+        "runtime": [
+          "tests/test_arrival_cases.py::test_every_inspection_matches_by_full_key",
+          "tests/test_arrival_cases.py::test_the_earlier_day_matches_on_the_same_parent",
+          "tests/test_arrival_cases.py::test_reference_vectors_through_the_route_query_and_server",
+          "tests/test_arrival_cases.py::test_the_model_is_never_written_or_activated"
+        ],
+        "page": [
+          "tests/js/arrival-cases.test.js::every inspection on the board matches",
+          "tests/js/arrival-cases.test.js::Needs attention",
+          "tests/js/arrival-cases.test.js::the earlier day's results match on the same parent"
+        ],
+        "counts": [
+          "tests/js/arrival-cases.test.js::record and inspection counts stay apart"
+        ],
+        "browser": [
+          "tools/smoke/inspections.cjs::DV6: inspection routes, times, Needs attention"
+        ]
+      },
+      "perturbations": {
+        "shuffle": [
+          "tests/test_arrival_cases.py::test_shuffled_loads_give_the_same_answers",
+          "tests/js/arrival-cases.test.js::shuffled stops and routes give the same board"
+        ],
+        "absent": [
+          "tests/js/arrival-cases.test.js::the notes say why a stop has no time"
+        ],
+        "malformed": [
+          "tests/js/arrival-cases.test.js::another day, a foreign answer and a malformed one are refused"
+        ],
+        "tie": [
+          "tests/js/arrival-cases.test.js::each route lists its stops in route order"
+        ],
+        "swap": [
+          "tests/js/arrival-cases.test.js::a paired swap is caught on both stops"
+        ],
+        "changed_fact": [
+          "tests/test_arrival_cases.py::test_one_changed_fact_is_reported_with_its_case",
+          "tests/js/arrival-cases.test.js::a changed fact is reported with its case"
+        ],
+        "sequence": [
+          "tests/test_arrival_cases.py::test_madison_dates_and_the_day_boundary"
+        ]
+      }
+    },
+    {
+      "id": "CO2",
+      "title": "Certificate of Occupancy",
+      "area": "co",
+      "env": "CO",
+      "views": [
+        "co"
+      ],
+      "sources": [
+        "certificates"
+      ],
+      "stages": {
+        "sql": [
+          "tests/test_co_cases.py::test_listed_exactly_once_by_full_key",
+          "tests/test_co_cases.py::test_each_row_carries_the_expected_facts"
+        ],
+        "probe": [
+          "tests/test_co_cases.py::test_readiness_probe_counts_the_permits_staff_see_as_ready",
+          "tests/test_co_cases.py::test_the_owner_question_probes_count_their_cases"
+        ],
+        "server": [
+          "tests/test_co_cases.py::test_the_answer_passes_the_servers_checks"
+        ],
+        "page": [
+          "tests/js/co-cases.test.js::CO2: every case lands in its hand-written group"
+        ],
+        "counts": [
+          "tests/js/co-cases.test.js::CO2: the cases cover every group"
+        ],
+        "browser": [
+          "tools/smoke/issuance.cjs::certificates CO2: every decision case shows its group",
+          "tools/smoke/issuance.cjs::certificates CO2: payment, completion, reopening"
+        ]
+      },
+      "perturbations": {
+        "shuffle": [
+          "tests/test_co_cases.py::test_shuffled_and_repeated_rows_give_the_same_answer",
+          "tests/js/co-cases.test.js::CO2: every case lands in its hand-written group"
+        ],
+        "repeat": [
+          "tests/test_co_cases.py::test_seeded_load_really_shuffles_and_repeats",
+          "tests/js/co-cases.test.js::CO2: a link entered twice is one related record"
+        ],
+        "absent": [
+          "tests/js/co-cases.test.js::CO2: a missing issue date holds one permit"
+        ],
+        "malformed": [
+          "tests/js/co-cases.test.js::CO2: a repeated row or two permits under one record number refuse"
+        ],
+        "changed_fact": [
+          "tests/js/co-cases.test.js::CO2: a deliberately wrong expectation is reported"
+        ],
+        "sequence": [
+          "tests/test_co_cases.py::test_a_reopened_certificate_task_is_listed_and_an_old_row_is_not"
+        ]
+      }
+    }
+  ],
+  "recovery": {
+    "cold_load": [
+      "tools/smoke/sources.cjs::both downloaded reports can recover an offline dashboard",
+      "tools/smoke/foundation.cjs::F3/R2: required dependencies load once"
+    ],
+    "partial": [
+      "tests/js/issued-cases.test.js::DV3: a partial or out-of-date summary",
+      "tools/smoke/foundation.cjs::Q6: page cache pressure keeps partial rows"
+    ],
+    "malformed": [
+      "tools/smoke/sources.cjs::parse recovery help diagnoses report content",
+      "tests/js/parse.test.js::an over-limit answer names its own source"
+    ],
+    "timeout": [
+      "tools/smoke/inspections.cjs::Inspections: an unanswered refresh times out",
+      "tools/smoke/issuance.cjs::certificates CO2: payment, completion, reopening"
+    ],
+    "stale": [
+      "tests/js/issuance-cases.test.js::DV1: stale, failed, file and future evidence never shows Ready",
+      "tests/js/parse.test.js::historic: a failed refresh keeps the last good Historic copy"
+    ],
+    "out_of_order": [
+      "tools/smoke/historic.cjs::superseded Historic responses cannot replace newer fallback data",
+      "tests/js/identity.test.js::authority is the fixed source order, not arrival order"
+    ],
+    "recovery": [
+      "tools/smoke/sources.cjs::failed refresh keeps data, successful retry clears stale notice",
+      "tools/smoke/inspections.cjs::Inspections: wrong-day comparison answers are refused and a retry recovers"
+    ],
+    "limits": [
+      "tools/smoke/issuance.cjs::7.16 (plan R7): an over-limit answer is refused whole",
+      "tests/js/history-payload.test.js::history row and value limits reject the whole answer"
+    ]
+  },
+  "performance": {
+    "growth": [
+      "tests/js/performance.test.js::main report ingest and categories grow linearly",
+      "tests/js/performance.test.js::issued summary, its inspection companion and the six queues grow linearly",
+      "tests/js/performance.test.js::the check itself catches work that grows with the square of the rows"
+    ],
+    "informational": "node tools/perf_baseline.cjs, python tools/stress_limits.py and node tools/compare_releases.cjs measure load, merge, first render, filter p95, refresh and memory before a release; wall-clock timings stay informational (docs/PERFORMANCE.md)."
+  },
+  "not_covered": {
+    "views": {},
+    "sources": {
+      "issued_contacts": "Contact fields for Full details and email; no list, card or queue decision reads them.",
+      "history": "Review history in Metrics (HISTORY_SQL); its bounds and refusals are checked by history-payload tests, not by hand-written decision cases."
+    },
+    "stages": [
+      "SSRS reports themselves (the report server fallback): only their database copies are emulated.",
+      "SQL Server compile and plan, and Madison's real tables: the city-PC run.",
+      "Actual arrival accuracy: needs authorized entered times (arrival_admin.py calibrate).",
+      "My work & team: acceptance deferred; no decision case."
+    ]
+  }
+}
