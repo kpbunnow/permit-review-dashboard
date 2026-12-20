@@ -194,7 +194,7 @@ def _drop_address(sql):
         k = _close(sql, j + len("OUTER APPLY "))
         m = re.match(r"\s*AS ad\b", sql[k + 1:])
         if m and "B3ADDRES" in sql[j:k]:
-            sql = (sql[:j] + sql[k + 1 + m.end():]).replace("ad.AddrLine", "NULL")
+            sql = re.sub(r"\bad\.\w+", "NULL", sql[:j] + sql[k + 1 + m.end():])
         else:
             j = k
 
@@ -292,6 +292,9 @@ def _apply_subqueries(sql):
         cols, rest = (body[:cut], body[cut:]) if cut >= 0 else (body, "")
         for expr, name in _columns(cols):
             scalar = "((%s) COLLATE CI)" % (_first_row(expr + " " + rest) if top else "SELECT %s %s" % (expr, rest))
+            # A bare select-list entry keeps its column name.
+            sql = re.sub(r"(?<=[,\s])%s\.%s(?=\s*(?:,|\bINTO\b|\bFROM\b))" % (alias, name),
+                         lambda _m: scalar + " AS " + name, sql)
             sql = re.sub(r"\b%s\.%s\b" % (alias, name), lambda _m: scalar, sql)
         if re.search(r"\b%s\.\w" % alias, sql):
             raise ValueError("%s reads a column its OUTER APPLY does not return" % alias)
