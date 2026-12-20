@@ -205,7 +205,8 @@ class ArrivalCasesTest(unittest.TestCase):
         self.assertIsNone(by_id["2101"]["ResultType"], "no result while Scheduled")
 
     def test_shuffled_loads_give_the_same_answers(self):
-        for seed in range(1, 6):
+        extra = os.environ.get("ARRIVAL_CASE_SEED")
+        for seed in list(range(1, 6)) + ([int(extra)] if extra else []):
             xml = mk.answers(CASES, seed)
             today, review = mk.server_answers(xml)
             self.assertEqual(today, self.today, "seed %d" % seed)

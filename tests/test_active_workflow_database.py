@@ -237,6 +237,20 @@ class LauncherSettingTests(unittest.TestCase):
 @unittest.skipUnless(sys.platform == "win32" and shutil.which("powershell.exe"),
                      "runs the real PowerShell script, Windows only")
 class RealPowerShellTests(unittest.TestCase):
+    def test_inspection_writers_keep_fractions_with_the_same_whole_second_format(self):
+        # Reuse the in-memory DataTable. No connection or live rows.
+        script = sd._PS_SQL_SCRIPT.replace('"RecordOpenDate"', '"InspectionDate"')
+        start = script.index("(Get-Date -Year 2026")
+        end = script.index(")", start) + 1
+        for ticks, suffix in ((0, ""), (2342000, ".2342"), (1, ".0000001")):
+            date = "([datetime]::new(2099,1,1,12,0,0).AddTicks(%d))" % ticks
+            with mock.patch.object(sd, "_PS_SQL_SCRIPT", script[:start] + date + script[end:]):
+                for writer in ("", "script"):
+                    with self.subTest(writer=writer, ticks=ticks), mock.patch.dict(os.environ, {"REPORT_XML_WRITER": writer}):
+                        root = ET.fromstring(sd._run_powershell_active_sql(selftest=True))
+                        row = root.find(".//" + NS + "Details")
+                        self.assertEqual(row.get("InspectionDate"), "2099-01-01T12:00:00" + suffix)
+
     def test_rows_are_written_as_the_active_workflow_report_exports_them(self):
         root = ET.fromstring(sd._run_powershell_active_sql(selftest=True))
         self.assertEqual(root.tag, NS + "Report")

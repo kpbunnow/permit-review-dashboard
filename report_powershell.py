@@ -193,7 +193,10 @@ public static class DashboardXmlRows {
                         if (chars > maxChars) throw new InvalidOperationException("DASHBOARD_PAYLOAD_LIMIT");
                     }
                     object o = reader.GetValue(i);
-                    if (o is DateTime) v = ((DateTime)o).ToString("yyyy-MM-ddTHH:mm:ss", inv);
+                    // Inspection history must retain SQL order within a second.
+                    if (o is DateTime && names[i] == "InspectionDate")
+                        v = ((DateTime)o).ToString("yyyy-MM-ddTHH:mm:ss.FFFFFFF", inv);
+                    else if (o is DateTime) v = ((DateTime)o).ToString("yyyy-MM-ddTHH:mm:ss", inv);
                     else v = Bad.Replace(Convert.ToString(o, inv), " ");
                 }
                 w.WriteAttributeString(names[i], v);
@@ -317,7 +320,10 @@ try {
                         if ($chars -gt $maxChars) { throw "DASHBOARD_PAYLOAD_LIMIT" }
                     }
                     $o = $reader.GetValue($i)
-                    if ($o -is [datetime]) { $v = $o.ToString("yyyy-MM-ddTHH:mm:ss", $inv) }
+                    if ($o -is [datetime] -and $names[$i] -ceq "InspectionDate") {
+                        $v = $o.ToString("yyyy-MM-ddTHH:mm:ss.FFFFFFF", $inv)
+                    }
+                    elseif ($o -is [datetime]) { $v = $o.ToString("yyyy-MM-ddTHH:mm:ss", $inv) }
                     else { $v = $bad.Replace([System.Convert]::ToString($o, $inv), " ") }
                 }
                 $w.WriteAttributeString($names[$i], $v)

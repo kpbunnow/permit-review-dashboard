@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -118,10 +119,37 @@ class Replay(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(text.splitlines(), [
             "DV3 fixtures: python tools/make_issued_cases.py --check",
-            "DV3 sql, probe and server: python -m unittest tests.test_issued_cases",
+            "DV3 sql, probe and server: ISSUED_CASE=Q18 ISSUED_CASE_SEED=7 python -m unittest discover -s tests -p test_issued_cases.py",
             "DV3 page: ISSUED_CASE=Q18 ISSUED_CASE_SEED=7 node --test tests/js/issued-cases.test.js",
-            "DV3 browser: SMOKE_ONLY='^(DV3)' node tools/browser_smoke.cjs issuance",
+            "DV3 browser: SMOKE_ONLY='^(DV3: every Issued permits queue lists exactly)' node tools/browser_smoke.cjs issuance",
         ])
+
+    def test_a_partial_browser_run_cannot_pass(self):
+        phase = dr.choose(REG, "DV1")[0]
+        titles = dr.scenario_titles(phase)
+        self.assertGreater(len(titles), 1)
+        lines = ["PASS " + t + " and further details" for t in titles]
+        with mock.patch.object(dr.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout=lines[0] + "\nPASS DV10: unrelated", stderr="")
+            rc, text = self.run_main("--phase", "DV1", "--browser")
+            self.assertEqual(rc, 1)
+            self.assertIn(titles[1], text)
+            self.assertIn("First failing stage: browser", text)
+            run.return_value.stdout = "\n".join(lines)
+            self.assertEqual(self.run_main("--phase", "DV1", "--browser")[0], 0)
+
+    def test_external_case_filters_cannot_silently_narrow_a_replay(self):
+        with mock.patch.dict(os.environ, {"SITE_PLAN_CASE": "OLD", "SITE_PLAN_CASE_SEED": "42"}), \
+                mock.patch.object(dr.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
+            self.run_main("--phase", "DV4")
+            for call in run.call_args_list:
+                self.assertNotIn("SITE_PLAN_CASE", call.kwargs["env"])
+                self.assertNotIn("SITE_PLAN_CASE_SEED", call.kwargs["env"])
+            run.reset_mock()
+            self.run_main("--phase", "DV4", "--case", "P12", "--seed", "8")
+            for call in run.call_args_list[1:]:
+                self.assertEqual(call.kwargs["env"]["SITE_PLAN_CASE"], "P12")
+                self.assertEqual(call.kwargs["env"]["SITE_PLAN_CASE_SEED"], "8")
 
     def test_the_full_suite_runs_every_phase(self):
         rc, text = self.run_main("--dry-run")

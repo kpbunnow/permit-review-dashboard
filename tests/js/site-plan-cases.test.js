@@ -166,8 +166,7 @@ test('DV4: a paired swap of the remaining subtask moves One agency remaining wit
 });
 
 test('DV4: an answer with an unnamed task is refused whole, and the server alone would have sent it (owner decision)', () => {
-  if (ONLY) return;
-  for (const c of DOC.cases.filter(x => x.expect.refused)) {
+  for (const c of DOC.cases.filter(x => x.expect.refused && (!ONLY || x.id === ONLY))) {
     assert.throws(() => domain().parseLandUseXml(c.answer), /missing its task name/, c.id);
   }
 });

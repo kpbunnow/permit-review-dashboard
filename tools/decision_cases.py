@@ -70,7 +70,7 @@ def _text(v):
     return str(v)
 
 
-def server_datetime(v):
+def server_datetime(v, inspection=False):
     """A datetime column as the server's database writer writes it
     (report_powershell: ToString("yyyy-MM-ddTHH:mm:ss"))."""
     if v is None:
@@ -78,9 +78,14 @@ def server_datetime(v):
     v = str(v)
     if len(v) == 10:
         v += " 00:00:00"
+    v, dot, fraction = v.partition(".")
+    if dot and (not fraction.isdigit() or len(fraction) > 7):
+        raise ValueError("invalid fractional seconds")
     if len(v) != 19 or v[10] != " ":
         raise ValueError("not a stored date or datetime: %r" % v)
-    return v.replace(" ", "T")
+    # Only the InspectionDate column keeps fractional seconds in both writers.
+    fraction = fraction.rstrip("0") if inspection else ""
+    return v.replace(" ", "T") + ("." + fraction if fraction else "")
 
 
 def server_answer(report, rows, comment, dates=()):
@@ -98,7 +103,7 @@ def answer_xml(rows, namespace, collection, comment, dates=(), name=None, prefix
     dates: the answer columns that are SQL datetime values, written as the
     server writes them (DV1 and DV2 fixtures keep the stored text; the page
     reads both, and DV3's same-day order needs the time)."""
-    rows = [{k: (server_datetime(v) if k in dates else v) for k, v in row.items()} for row in rows]
+    rows = [{k: (server_datetime(v, k == "InspectionDate") if k in dates else v) for k, v in row.items()} for row in rows]
     out = ['<?xml version="1.0" encoding="utf-8"?>',
            '<!-- %s Fake values only. -->' % comment,
            '<Report xmlns="%s" Name=%s DashboardSource="database"' % (namespace, quoteattr(name or namespace)) +

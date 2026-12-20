@@ -1258,13 +1258,15 @@ module.exports = async function (scenario, origin) {
         assert.deepEqual(shown,want,'queue '+q);
       }
       await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
-      const h01=isDoc.cases.find(c=>c.id==='H01');
-      const rec=p.locator('.rec[data-record-id="'+h01.record+'"]');
-      await (await openDetails(rec)).click();
-      const sec=p.locator('#drawer [data-section=inspections]');await sec.locator('table.insp-table').waitFor();
-      assert.deepEqual(asked,[h01.record]);
-      assert.deepEqual(await sec.locator('tr[data-inspection]').evaluateAll(els=>els.map(e=>Number(e.dataset.inspection))),h01.expect.history);
-      for(const [id,note] of Object.entries(h01.expect.comments))assert.match(await sec.locator('tr[data-inspection="'+id+'"]').innerText(),new RegExp(note.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),'comment #'+id);
-      await p.locator('#drawerClose').click();
+      for(const id of ['H01','H03']){
+        const current=isDoc.cases.find(c=>c.id===id);
+        const rec=p.locator('.rec[data-record-id="'+current.record+'"]');
+        await (await openDetails(rec)).click();
+        const sec=p.locator('#drawer [data-section=inspections]');await sec.locator('table.insp-table').waitFor();
+        assert.equal(asked.at(-1),current.record);
+        assert.deepEqual(await sec.locator('tr[data-inspection]').evaluateAll(els=>els.map(e=>Number(e.dataset.inspection))),current.expect.history);
+        for(const [id,note] of Object.entries(current.expect.comments))assert.match(await sec.locator('tr[data-inspection="'+id+'"]').innerText(),new RegExp(note.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),'comment #'+id);
+        await p.locator('#drawerClose').click();
+      }
     });
 };

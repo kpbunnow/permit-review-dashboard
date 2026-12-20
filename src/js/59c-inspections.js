@@ -37,10 +37,16 @@ function inspectionTone(row){
 // another permit are never shown (parseScopedAnswer refuses them too).
 function inspectionRows(p, rows){
   return rows.filter(function(r){ return clean(r.RecordID) === p.record_id; }).map(function(r){
-    return { row: r, time: workflowTime(r.InspectionDate), num: Number(r.InspectionId) || 0 };
+    // workflowTime ranks milliseconds. SQL datetime2 can distinguish four
+    // more digits. Keep numeric IDs exact even above Number.MAX_SAFE_INTEGER.
+    var time = workflowTime(r.InspectionDate);
+    var fraction = time === null ? null : clean(r.InspectionDate).match(/\.(\d{1,7})/);
+    var id = clean(r.InspectionId);
+    return { row: r, time: time, ticks: fraction ? Number(fraction[1].padEnd(7, "0").slice(3)) : 0,
+      num: (/^\d+$/.test(id) ? id : "0").padStart(20, "0") };
   }).sort(function(a, b){
     var at = a.time !== null ? a.time : -Infinity, bt = b.time !== null ? b.time : -Infinity;
-    return bt - at || b.num - a.num;
+    return bt - at || b.ticks - a.ticks || (a.num === b.num ? 0 : a.num > b.num ? -1 : 1);
   }).map(function(x){ return x.row; });
 }
 
