@@ -60,7 +60,7 @@ python -m unittest tests.test_issuance_cases -v
 node --test tests/js/issuance-cases.test.js
 ```
 
-The same three steps for every phase (`make_<area>_cases.py`, `test_<area>_cases.py`, `<area>-cases.test.js`): `issuance` (DV1), `intake` (DV2), `issued` (DV3) and `site_plan` (DV4; the page test is `site-plan-cases.test.js`).
+The same three steps for every phase (`make_<area>_cases.py`, `test_<area>_cases.py`, `<area>-cases.test.js`): `issuance` (DV1), `intake` (DV2), `issued` (DV3) and `site_plan` (DV4; the page test is `site-plan-cases.test.js`) and `review` (DV5).
 
 One case and one extra seed:
 
@@ -90,8 +90,8 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 | Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued-cases`, `issued.test.js`, `test_issued_source.py`, smoke `issuance` | **DV3 done** |
 | Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
 | Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `site-plan-cases`, `dashboard.test.js`, smoke `landuse` | **DV4 done** |
-| Building Code (`plan`), Zoning (`zon`), Sign/Letter (`sign`) | `main` report and `tasks` (Assignments) | records with a Plan or Zoning Review track; Sign/Letter by record type | In line, Needs review, Revisions needed, Approved awaiting other, Ready | report, tasks live | `STATUS_TO_CATEGORY`, `REVIEW_TRACKS` | `dashboard.test.js`, `render.test.js`, `tasks.test.js`, smoke `filters` | DV5 |
-| Historic (`hist`) | `historic` report or SQL | unfinished Historic reviews (HIST1) | Historic task groups | report or live | HIST1 | `historic-flags.test.js`, smoke `historic` | DV5 |
+| Building Code (`plan`), Zoning (`zon`), Sign/Letter (`sign`) | `main` report and `tasks` (Assignments) | records with a Plan or Zoning Review track; Sign/Letter by record type | In line, Needs review, Revisions needed, Approved awaiting other, Ready | report, tasks live | `STATUS_TO_CATEGORY`, `REVIEW_TRACKS` | `review-cases`, `dashboard.test.js`, `render.test.js`, `tasks.test.js`, smoke `filters` | **DV5 done** |
+| Historic (`hist`) | `historic` report or SQL | unfinished Historic reviews (HIST1) | Historic task groups | report or live | HIST1 | `review-cases`, `historic-flags.test.js`, smoke `historic` | **DV5 done** |
 | Inspections (layout section) | `arrivalPredictions` (derived), `route_day`, `inspection_actuals` | today's routed Building inspections | stop order, projected time, trust state, Needs attention | live, America/Chicago date | `docs/PLAN_INSPECTION_ARRIVALS.md` | `arrivals.test.js`, `test_arrival_*.py`, smoke `inspections` | DV6 |
 | Readiness in other views | issuance evidence (`issuanceVerdict`) | a permit at Permit Issuance shown in another view | Ready to issue only with current issuance evidence | live | R1 | `issuance.test.js`, smoke R1 | DV1 (verdict), DV5 (other views) |
 | My work & team, Metrics | the views above | personal tracking; counts | counts and handoffs | per source | PERF1, D1 | `work-center.test.js`, `history.test.js` | staff acceptance deferred; DV5 counts |
@@ -387,6 +387,103 @@ subtask, and Lee, who only finished a task, is not offered.
 5. Site Plan has no age limits: ages are shown and never flagged.
 
 Not covered: `LAND_USE_SQL` (the daily copy) and the report server fallback.
+
+## DV5 · Building Code, Zoning, Sign/Letter and Historic
+
+**Cases.** 43 hand-written cases in
+[`tools/make_review_cases.py`](../tools/make_review_cases.py) on the same
+fixed clock. Each puts rows in the tables three registered queries read:
+`ACTIVE_WORKFLOW_SQL` (the daily copy's active-workflow view, passed
+through), `TASKS_SQL` (the live current assignment) and `HISTORIC_SQL`.
+They cover:
+
+- every status category: not started, assigned, Revision Received (a
+  resubmission), the four statuses that wait on the applicant, approved
+  with the other review still open, both approved at Permit Issuance, Not
+  Required, Withdrawn and Closed (no review), an unknown status, Approved
+  with Conditions, and status text in other case with extra spaces;
+- distinct view scope: a ZON sign permit (Sign/Letter only, its Building
+  Code columns ignored), and BLDCRZ and BLDRRZ permits (no Building Code
+  review);
+- conflicting rows for one permit: the newer status date wins in either
+  order, a dated row beats an undated one, and on the same date the fuller
+  row wins;
+- current assignment: reassigned, two open instances (the later assignment
+  time is current, the other is listed), an open task with nobody assigned,
+  a finished task left out, completed Building Code work that an open Zoning
+  or Landmark task does not bring back, and inactive, void and other-agency
+  records left out of the live list;
+- Zoning Letters, which only the live list names: one open Zoning Review
+  (listed), finished (not), only a Plan Review open (not), and two open
+  (the newer status sets the review);
+- Historic: Landmark open, both reviews open (one record, two tasks),
+  approved at Permit Issuance (in the answer, not review work), approved
+  without Permit Issuance (not in the answer), a newer open instance beside
+  an older approval, another agency, an inactive or Planning record, an
+  incomplete application, and a permit with both Building Code and Historic
+  reviews.
+
+**Stages verified.** `tests/test_review_cases.py` runs the three queries.
+By full parent key, it checks the main answer's permits, each task row the
+live list returns, and the permits Historic lists, with no row on another
+record and no repeated task key. Five shuffled loads give the same answers,
+and one changed fact in each query is reported with its case. `db_tasks_live`
+counts the live list's rows. All three answers pass the server's checks.
+
+On the page (`tests/js/review-cases.test.js`), the answers go through the
+readers and the page's combine (main snapshot, then Historic, then the live
+list). This runs for six seeds, with shuffled and repeated rows, respelled
+status text and flags in other case. For each case it checks:
+
+- the views that list it;
+- its Accela ids;
+- each review's category and sub-status;
+- the current assignee and how the row labels them ("Assigned to" or "Last
+  action by");
+- the other open instances.
+
+The test also covers:
+
+- each view's record count and task count, kept apart (T02 is one record
+  with two tasks);
+- that reading and counting write nothing to personal tracking;
+- one changed fact per source reported, then restored;
+- a paired swap of two permits' statuses;
+- that the live list adds only Zoning Letters;
+- refusal of foreign and malformed answers.
+
+In the browser (DV5 in `tools/smoke/filters.cjs`), on the fixed clock, each
+of the four views lists exactly its records. A reassigned review names its
+current assignee, a review with no live task names its last actor as such,
+and the Needs Review card leaves out completed Building Code work.
+
+**Result.** Every stage agrees with every case. No product defect was found.
+`db_historic_live` counts 9 where Historic lists 6. The probe is an access
+check: it counts every open Landmark and Local Historic Review task in the
+agency, whatever the record (inactive, Planning, incomplete) and twice on a
+record with both reviews. This is an explained difference; the test pins
+both numbers.
+
+**Owner decisions.**
+
+1. Approved with Conditions is not a recognised review status: it shows
+   on the Other card, though it names the approver as the assignee (S14).
+2. A permit at Permit Issuance shows Permit Ready To Issue on both
+   reviews, whatever their status text (S09), and stays listed in Zoning,
+   which has no card for it.
+3. A review not yet started must reach the page as an empty status, not
+   NULL: a NULL status with no reviewer or comment means the permit has no
+   such review. The city check should confirm which the daily copy's view
+   sends (S01).
+4. A row with a status date beats a newer-looking row without one; on the
+   same date the fuller row wins (H02, H03).
+5. An open task assigned to nobody says so; it never names the last actor
+   as the owner (A03).
+
+Not covered: which permits the daily copy's BI_PERMIT_ACTIVE_WORKFLOW view
+lists (the city's own view), the SSRS reports, Historic district and
+landmark attributes, review history (`HISTORY_SQL`) and the Metrics panel's
+drawing.
 
 ## City check
 

@@ -7,10 +7,12 @@ SQLite. It translates only the constructs the registered queries use and
 raises ValueError on anything it does not recognise, so a new construct
 fails loudly instead of being read some other way:
 
-  - the batch inside remote_batch / remote_count (EXEC ... AT ERDBPROD);
-  - several statements: SELECT ... INTO #t becomes CREATE TEMP TABLE tmp_t AS
-    SELECT ...; SET NOCOUNT ON, CREATE CLUSTERED INDEX and DROP TABLE #t are
-    dropped (they change no answer);
+  - the batch inside remote_batch / remote_count (EXEC ... AT ERDBPROD), or
+    with local=True a query run on the daily copy itself (ACTIVE_WORKFLOW_SQL);
+  - several statements: SELECT ... INTO #t (also after WITH ...) becomes
+    CREATE TEMP TABLE tmp_t AS [WITH ...] SELECT ...; SET NOCOUNT ON, CREATE
+    [UNIQUE] CLUSTERED INDEX and DROP TABLE #t are dropped (they change no
+    answer);
   - CROSS APPLY (SELECT expr AS name) AS x, with no FROM (one row always),
     becomes the expression itself wherever x.name is read; CROSS APPLY
     (SELECT TOP 1 ... FROM ...) becomes the OUTER APPLY below, and the row
@@ -27,9 +29,15 @@ fails loudly instead of being read some other way:
     scalar subquery per x.col that the query reads;
   - STUFF((SELECT 'sep' + e FROM ... ORDER BY ... FOR XML PATH(''), TYPE)
     .value(...), 1, len(sep), '') becomes group_concat over the same rows;
-  - ISNULL, TOP 1, CONVERT(varchar(10), x, 23) and CONVERT(varchar(n), x),
-    "+" between strings (refused next to a number), dbo. and COUNT_BIG get
-    their SQLite spelling.
+  - STRING_AGG(e, sep) WITHIN GROUP (ORDER BY o) becomes SQLite's
+    string_agg(e, sep ORDER BY o) (SQLite 3.44 or newer); without WITHIN
+    GROUP its order is undefined, so it is refused;
+  - an ordered TOP 1 whose ORDER BY names an outer query's column computes
+    its order terms in an inner SELECT (SQLite before 3.53 refuses the
+    outer column there);
+  - ISNULL, TOP 1, CONVERT(varchar(10), x, 23), CONVERT(varchar(n), x),
+    CAST(x AS varchar(n)), LEFT(x, n), "+" between strings (refused next to
+    a number), dbo. and COUNT_BIG get their SQLite spelling.
 
 Madison's database compares text without regard to case or trailing spaces
 (a case-insensitive SQL Server collation). Tables made by connect() use the
@@ -69,8 +77,14 @@ def insert(db, table, row):
     db.execute("INSERT INTO %s VALUES (%s)" % (table, ",".join("?" * len(row))), row)
 
 
-def unwrap(sql):
-    """The query inside remote_batch / remote_count (EXEC ... AT ERDBPROD)."""
+def unwrap(sql, local=False):
+    """The query inside remote_batch / remote_count (EXEC ... AT ERDBPROD).
+    local: a query run on the daily copy itself (ACTIVE_WORKFLOW_SQL), read
+    as it is; it must not name the linked server."""
+    if local:
+        if "ERDBPROD" in sql or "EXEC" in sql:
+            raise ValueError("a local query names the linked server")
+        return sql
     m = re.match(r"\s*DECLARE @q nvarchar\(max\) = N'(.*)';\s*EXEC \(@q(?:, @p_\w+)*\) AT ERDBPROD;\s*$", sql, re.S)
     if not m:
         m = re.match(r"\s*EXEC \('(.*)'\) AT ERDBPROD\s*$", sql, re.S)
@@ -324,6 +338,28 @@ def _stuff_lists(sql):
 
 def _convert(sql):
     sql = re.sub(r"CONVERT\(varchar\(10\), ([\w.]+), 23\)", r"substr(\1, 1, 10)", sql)
+    sql = re.sub(r"\bAS n?varchar\(\d+\)\)", "AS TEXT)", sql)
+    while True:
+        m = re.search(r"\bLEFT\(", sql)
+        if not m:
+            break
+        k = _close(sql, m.end() - 1)
+        parts = _split_top(sql[m.end():k])
+        if len(parts) != 2 or not re.match(r"\d+$", parts[1]):
+            raise ValueError("unsupported LEFT: %s" % sql[m.start():k + 1])
+        sql = sql[:m.start()] + "substr(%s, 1, %s)" % (parts[0], parts[1]) + sql[k + 1:]
+    # STRING_AGG(e, sep) WITHIN GROUP (ORDER BY o) -> SQLite 3.44+ string_agg.
+    while True:
+        m = re.search(r"\bSTRING_AGG\(", sql)
+        if not m:
+            break
+        k = _close(sql, m.end() - 1)
+        w = re.match(r"\s*WITHIN GROUP \(ORDER BY ", sql[k + 1:])
+        if not w:
+            raise ValueError("STRING_AGG without WITHIN GROUP (ORDER BY ...): its order is not defined")
+        e = _close(sql, k + 1 + w.end() - len("(ORDER BY ") )
+        order = sql[k + 1 + w.end():e]
+        sql = sql[:m.start()] + "string_agg(%s ORDER BY %s)" % (sql[m.end():k], order) + sql[e + 1:]
     while True:
         m = re.search(r"CONVERT\(n?varchar\(\d+\), ", sql)
         if not m:
@@ -390,18 +426,19 @@ def _expression(text):
     return text
 
 
-def translate_batch(sql, now=None):
+def translate_batch(sql, now=None, local=False):
     """The SQLite statements for a registered remote query, in order. now:
-    the fixed clock ('YYYY-MM-DD HH:MM:SS') a query that reads GETDATE() needs."""
-    text = _clock(unwrap(sql), now)
+    the fixed clock ('YYYY-MM-DD HH:MM:SS') a query that reads GETDATE() needs.
+    local: a query on the daily copy (unwrap)."""
+    text = _clock(unwrap(sql, local), now)
     text = re.sub(r"--[^\n]*", "", text)
     text = text.replace("dbo.", "").replace("COUNT_BIG(", "COUNT(")
     out, made = [], set()
     for stmt in _statements(text):
-        if stmt == "SET NOCOUNT ON" or re.match(r"CREATE CLUSTERED INDEX \w+ ON #\w+ \([\w, ]+\)$", stmt) \
+        if stmt == "SET NOCOUNT ON" or re.match(r"CREATE (?:UNIQUE )?CLUSTERED INDEX \w+ ON #\w+ \([\w, ]+\)$", stmt) \
                 or re.match(r"DROP TABLE #\w+$", stmt):
             continue
-        if not stmt.startswith("SELECT "):
+        if not stmt.startswith(("SELECT ", "WITH ")):
             raise ValueError("unsupported statement: %s" % stmt.split("\n")[0][:60])
         into = _top_level(stmt, "INTO #")
         if into >= 0:
@@ -426,12 +463,12 @@ def translate(sql, now=None):
     return out[0]
 
 
-def rows(db, sql, now=None, params=()):
+def rows(db, sql, now=None, params=(), local=False):
     """The query's rows as dicts (column name -> value). Temporary tables a
     batch makes are dropped afterwards, as the batch itself drops them.
     params: the bound values of a parameterized query's ? markers, in order
     (bound by SQLite, never pasted into the text)."""
-    stmts = translate_batch(sql, now)
+    stmts = translate_batch(sql, now, local)
     made = []
     try:
         for stmt in stmts[:-1]:
