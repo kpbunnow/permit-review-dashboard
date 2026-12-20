@@ -60,7 +60,7 @@ python -m unittest tests.test_issuance_cases -v
 node --test tests/js/issuance-cases.test.js
 ```
 
-The same three steps for every phase (`make_<area>_cases.py`, `test_<area>_cases.py`, `<area>-cases.test.js`): `issuance` (DV1), `intake` (DV2) and `issued` (DV3).
+The same three steps for every phase (`make_<area>_cases.py`, `test_<area>_cases.py`, `<area>-cases.test.js`): `issuance` (DV1), `intake` (DV2), `issued` (DV3) and `site_plan` (DV4; the page test is `site-plan-cases.test.js`).
 
 One case and one extra seed:
 
@@ -89,7 +89,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 | Intake, Needs Information, Left at Intake (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the status date) business days; Left at Intake never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
 | Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued-cases`, `issued.test.js`, `test_issued_source.py`, smoke `issuance` | **DV3 done** |
 | Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
-| Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `dashboard.test.js`, smoke `landuse` | DV4 |
+| Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `site-plan-cases`, `dashboard.test.js`, smoke `landuse` | **DV4 done** |
 | Building Code (`plan`), Zoning (`zon`), Sign/Letter (`sign`) | `main` report and `tasks` (Assignments) | records with a Plan or Zoning Review track; Sign/Letter by record type | In line, Needs review, Revisions needed, Approved awaiting other, Ready | report, tasks live | `STATUS_TO_CATEGORY`, `REVIEW_TRACKS` | `dashboard.test.js`, `render.test.js`, `tasks.test.js`, smoke `filters` | DV5 |
 | Historic (`hist`) | `historic` report or SQL | unfinished Historic reviews (HIST1) | Historic task groups | report or live | HIST1 | `historic-flags.test.js`, smoke `historic` | DV5 |
 | Inspections (layout section) | `arrivalPredictions` (derived), `route_day`, `inspection_actuals` | today's routed Building inspections | stop order, projected time, trust state, Needs attention | live, America/Chicago date | `docs/PLAN_INSPECTION_ARRIVALS.md` | `arrivals.test.js`, `test_arrival_*.py`, smoke `inspections` | DV6 |
@@ -314,6 +314,79 @@ fixtures keep date-only text, which the page reads the same way.
    (L15, L16).
 5. A permit older than 36 months but inside the 1,096-day window is listed
    in no queue (L03).
+
+## DV4 · Site Plan Review
+
+**Cases.** 32 hand-written cases and 15 filter checks in
+[`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
+same fixed clock (Wednesday 18 March 2099). The window is records opened
+from 18 March 2098, a year back to the day. They cover:
+
+- the list: opened today, exactly a year ago (listed) and a year and a day
+  ago (not), opened tomorrow, each land use prefix (LNDUSE, LNDMAP, LNDMAC,
+  LNDSPR) and another one, a building permit, a closed record (also Closed in
+  other case with a trailing space), an inactive record, another agency,
+  only finished or inactive tasks, one active task beside an inactive
+  finished one, and an active, complete task awaiting advance;
+- LM Agency Verification: every subtask complete (ready), one agency left,
+  two left, an inactive unfinished subtask (check, and not shown as work),
+  no subtasks reported, a subtask with no completion flag, a finished parent
+  (its subtasks not read), two open parents, a reopened subtask, Approved
+  text without the completion flag (not complete), a subprocess naming two
+  parents, a subtask with no name, a closed record with everything complete
+  (not listed), and a parent whose status says Approved while still open;
+- filters: two people on two tasks and a finished task's assignee (F01),
+  department alone, staff and department on the same task or on different
+  tasks, Task type (LM Agency Verification includes its open subtasks), and
+  the Ready to advance, One agency remaining and Check LM workflow queues;
+- ages: a task with no status counts from the record's opening, one with a
+  status from its status date.
+
+**Stages verified.** `tests/test_site_plan_cases.py` runs the registered
+`LAND_USE_LIVE_SQL` and checks, per case, which task rows it returns. Five
+shuffled loads give the same answer; keys are unique; one changed fact (P04's
+parent made inactive, W02's date a day earlier) is reported, then restored.
+`db_site_plan_live` counts what the cases say. The answer, and the refused
+P12 answer on its own, pass the server's checks.
+
+On the page (`tests/js/site-plan-cases.test.js`), for six seeds with
+shuffled, repeated and respelled rows (completion flags in other case, the
+parent's name in capitals with a trailing space): membership, the tasks
+shown, the LM verdict (ready, one remaining, in progress, check), done and
+total subtasks, the remaining agency, each task's age, and that no age is
+flagged (Site Plan has no age limits yet). The 15 filter checks run through
+`filteredTasks`. The test also covers:
+
+- the LM counts: records, one per verdict, never a check counted as ready;
+- one changed fact (a P01 subtask reopened) reported, then restored;
+- a paired swap of P02 and P03;
+- the unnamed subtask refusing the whole answer;
+- a respelled parent name becoming its own Task type choice;
+- refusal of an answer from another report.
+
+In the browser (DV4 in `tools/smoke/landuse.cjs`), on the fixed clock: the
+records listed, the records each of Ready to advance, One agency remaining
+and Check LM workflow lists, the One agency remaining count, and F01's staff
+and department filters set with the real controls: Pat with Traffic
+Engineering lists nothing, Sam with Traffic Engineering lists the Traffic
+subtask, and Lee, who only finished a task, is not offered.
+
+**Result.** Every stage agrees with every case. No product defect was found.
+
+**Owner decisions.**
+
+1. One task row with no name refuses the whole Site Plan answer (7.07, all
+   or nothing; P12). A single bad row hides every record until it is fixed.
+2. Task type choices use Accela's exact spelling: a name spelled two ways
+   is two choices. LM readiness compares names ignoring case and spaces, so
+   the verdict is the same either way.
+3. A subprocess whose rows name two parents reports no subtasks, so the
+   record shows Check LM workflow (P11).
+4. A parent whose status text says Approved but is still open can be ready
+   to advance when every subtask is complete (P14).
+5. Site Plan has no age limits: ages are shown and never flagged.
+
+Not covered: `LAND_USE_SQL` (the daily copy) and the report server fallback.
 
 ## City check
 

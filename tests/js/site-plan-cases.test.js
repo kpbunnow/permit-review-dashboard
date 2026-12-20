@@ -1,0 +1,188 @@
+"use strict";
+// DV4 decision verification, page stages: Site Plan Review. The answer the
+// real LAND_USE_LIVE_SQL returns for the synthetic cases
+// (tests/fixtures/site_plan_cases_answer.xml; tools/make_site_plan_cases.py,
+// checked by tests/test_site_plan_cases.py) goes through the page's reader,
+// merge, task list, LM Agency Verification readiness, ages and filters on a
+// fixed clock (Wednesday 18 March 2099), and each record must show what was
+// written by hand for its case. Rows are shuffled, repeated and respelled
+// per seed. A failure names the stage, the case and the seed.
+// Replay: SITE_PLAN_CASE=P04 SITE_PLAN_CASE_SEED=7 node --test tests/js/site-plan-cases.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const {load} = require('./harness');
+
+const ANSWER = fs.readFileSync(path.join(__dirname, '../fixtures/site_plan_cases_answer.xml'), 'utf8');
+const DOC = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/site_plan_cases.json'), 'utf8'));
+const ONLY = process.env.SITE_PLAN_CASE || '';
+const CASES = DOC.cases.filter(c => (!ONLY || c.id === ONLY) && !c.expect.refused);
+const SEEDS = [0, 1, 2, 3, 4, 5].concat(process.env.SITE_PLAN_CASE_SEED ? [Number(process.env.SITE_PLAN_CASE_SEED)] : []);
+const TODAY = new Date(2099, 2, 18, 9, 0, 0);
+
+function domain() {
+  const D = load({document:{readyState:'loading',addEventListener(){},querySelector(){return {value:'plan'};}}});
+  D.STATE.today = new Date(TODAY);
+  return D;
+}
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const rowsOf = text => text.split('\n').filter(l => l.startsWith('<Details '));
+function withRows(text, rows) {
+  const head = text.split('\n').filter(l => !l.startsWith('<Details ') && !l.startsWith('</Details_Collection>'));
+  const tail = text.split('\n').find(l => l.startsWith('</Details_Collection>'));
+  return head.join('\n') + '\n' + rows.join('\n') + '\n' + tail + '\n';
+}
+// Shuffled; some rows repeated (the same task key: one task); flags and
+// task names respelled as the database still compares them.
+// names: respell the parent task's name too. The Task type list offers each
+// spelling as its own choice (exact names, buildLandTaskOptions), so the
+// filter stage keeps Accela's spelling; readiness compares ignoring case.
+function variant(seed, names = true) {
+  if (!seed) return ANSWER;
+  const r = rng(seed);
+  let rows = rowsOf(ANSWER).map(l => r() < 0.3 ? l.replace(/Det_IsComplete="Y"/, 'Det_IsComplete="y"') : l)
+    .map(l => r() < 0.3 && names ? l.replace(/Det_Task="LM Agency Verification"/, 'Det_Task="LM AGENCY VERIFICATION "') : l);
+  rows = rows.concat(rows.filter(() => r() < 0.15));
+  for (let i = rows.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rows[i], rows[j]] = [rows[j], rows[i]]; }
+  return withRows(ANSWER, rows);
+}
+const plain = v => JSON.parse(JSON.stringify(v));
+const norm = s => s.replace(/\s+/g, ' ').trim().toLowerCase();
+
+function run(D, text) {
+  const permits = new Map();
+  D.mergeLandUseRows(permits, D.parseLandUseXml(text));
+  const records = Array.from(permits.values()), out = new Map();
+  permits.forEach(p => {
+    const tasks = D.tasksFor(p, 'lu'), ready = D.landUseReadiness(p);
+    const lm = ready.ready ? 'ready' : ready.remainingId ? 'one' : ready.check ? 'check' : ready.parentId ? 'progress' : null;
+    out.set(['MADISON', p.accela_id1 || '', p.accela_id2 || '', p.accela_id3 || ''].join('/'), {p, tasks, ready, lm,
+      inView: D.permitInReviewType(p, 'lu', records, TODAY)});
+  });
+  return {out, permits, records};
+}
+const keyOf = c => c.key.join('/');
+function byRecord(got, c) {
+  for (const g of got.out.values()) if (g.p.record_id === c.record) return g;
+  return null;
+}
+
+function compare(D, got, cases) {
+  for (const c of cases || CASES) {
+    const e = c.expect, g = byRecord(got, c), where = c.id + ' (' + c.title + ')';
+    if (!e.listed) { if (g && g.inView) return 'reader: ' + where + ' is listed but should not be'; continue; }
+    if (!g || !g.inView) return 'reader: ' + where + ' is missing from Site Plan';
+    const shown = g.tasks.map(t => norm(t.label)).sort();
+    if (JSON.stringify(shown) !== JSON.stringify(e.shown.map(norm).sort())) return 'tasks: ' + where + ' shows ' + JSON.stringify(shown);
+    if (g.lm !== e.lm) return 'readiness: ' + where + ' is ' + g.lm + ', expected ' + e.lm + ' ' + JSON.stringify(plain(g.ready.problems));
+    if (e.lm && (g.ready.total !== e.total || g.ready.completed !== e.completed)) return 'readiness-count: ' + where + ' ' + g.ready.completed + '/' + g.ready.total;
+    if ((g.ready.remaining || null) !== e.remaining) return 'remaining: ' + where + ' ' + JSON.stringify(g.ready.remaining);
+    for (const [label, days] of Object.entries(e.ages)) {
+      const t = g.tasks.find(x => norm(x.label) === norm(label));
+      if (!t || t.days !== days) return 'age: ' + where + ' ' + label + ' is ' + (t && t.days) + ', expected ' + days;
+    }
+    for (const t of g.tasks) {
+      const state = D.ageUrgency(t.days, D.thresholdsFor(t.cat, t.sub, 'lu')).state;
+      if (state === 'warn' || state === 'alert') return 'age-warning: ' + where + ' ' + t.label + ' is flagged ' + state + ' (Site Plan has no limits yet)';
+    }
+  }
+  return null;
+}
+
+// The filter the controls build (readFilters, 80-filtering.js) for these
+// choices; the browser scenario sets the real controls.
+function filterOf(D, choice) {
+  const view = D.REVIEW_TYPES.find(v => v.id === 'lu'), preset = choice.preset || 'all';
+  const revs = choice.revs || [], groups = choice.groups || [], taskType = choice.taskType || '';
+  return {view, track: 'lu', rt: 'lu', preset, myReviewer: '', revs, taskGroups: groups, recordGroups: [],
+    landTaskType: taskType, cats: [], needSubs: [],
+    openTasksOnly: !!(taskType || revs.length || groups.length || ['mine', 'unassigned', 'ready'].includes(preset))};
+}
+
+test('DV4: every case shows its hand-written tasks, LM verdict, remaining agency and ages, for every seed', () => {
+  for (const seed of SEEDS) {
+    const D = domain(), problem = compare(D, run(D, variant(seed)));
+    assert.equal(problem, null, 'stage ' + problem + ', seed ' + seed + '; replay: SITE_PLAN_CASE_SEED=' + seed);
+  }
+});
+
+test('DV4: task, staff, department and LM queue filters match the same open task', () => {
+  for (const seed of SEEDS) {
+    const D = domain(), got = run(D, variant(seed, false));
+    for (const f of DOC.filters.filter(x => !ONLY || x.case === ONLY)) {
+      const c = DOC.cases.find(x => x.id === f.case), g = byRecord(got, c);
+      const kept = D.filteredTasks(filterOf(D, f.filter), g.p, g.tasks).map(t => norm(t.label)).sort();
+      assert.deepEqual(plain(kept), f.tasks.map(norm).sort(), 'stage filter ' + f.id + ' (' + f.title + '), seed ' + seed);
+    }
+  }
+});
+
+test('DV4: the LM counts are records, one per verdict, and never count a check as ready', () => {
+  if (ONLY) return;
+  const D = domain(), got = run(D, ANSWER), readiness = new Map();
+  got.permits.forEach(p => readiness.set(p.record_id, D.landUseReadiness(p)));
+  const listed = CASES.filter(c => c.expect.listed);
+  const n = v => listed.filter(c => c.expect.lm === v).length;
+  assert.deepEqual(plain(D.landReadyCounts(readiness)), {ready: n('ready'), check: n('check'), one: n('one')});
+});
+
+test('DV4: one changed synthetic fact fails with its case, and restoring it passes', () => {
+  if (ONLY) return;
+  const p01 = DOC.cases.find(c => c.id === 'P01');
+  // One of P01's subtasks loses its completion flag: no longer ready.
+  const lines = rowsOf(ANSWER), i = lines.findIndex(l => l.includes(p01.record) && l.includes('Det_Task="Fire Prevention"'));
+  const changed = lines.slice(); changed[i] = changed[i].replace('Det_IsComplete="Y"', 'Det_IsComplete="N"').replace('Det_IsActive="N"', 'Det_IsActive="Y"');
+  let D = domain();
+  assert.match(compare(D, run(D, withRows(ANSWER, changed))), /^readiness: P01 /);
+  D = domain();
+  assert.equal(compare(D, run(D, ANSWER)), null, 'restored');
+});
+
+test('DV4: a paired swap of the remaining subtask moves One agency remaining with it', () => {
+  if (ONLY) return;
+  // P02 and P03 swap Traffic Engineering's flags: P02 then has no open
+  // subtask left (ready), and P03 has one left (Zoning Office).
+  const [a, b] = ['P02', 'P03'].map(id => DOC.cases.find(c => c.id === id));
+  const flags = (l) => l.match(/Det_IsActive="[^"]*" Det_IsComplete="[^"]*"/)[0];
+  const lines = rowsOf(ANSWER);
+  const ia = lines.findIndex(l => l.includes(a.record) && l.includes('Det_Task="Traffic Engineering"'));
+  const ib = lines.findIndex(l => l.includes(b.record) && l.includes('Det_Task="Traffic Engineering"'));
+  const done = 'Det_IsActive="N" Det_IsComplete="Y"', fa = flags(lines[ia]), fb = flags(lines[ib]);
+  assert.equal(fa, fb, 'both open before the swap');
+  const swapped = lines.slice(); swapped[ia] = swapped[ia].replace(fa, done);
+  const D = domain(), got = run(D, withRows(ANSWER, swapped));
+  assert.equal(byRecord(got, a).lm, 'ready', 'P02 with nothing left');
+  const swapped2 = lines.slice(); swapped2[ib] = swapped2[ib].replace(fb, done);
+  const g3 = byRecord(run(domain(), withRows(ANSWER, swapped2)), b);
+  assert.equal(g3.lm, 'one'); assert.equal(g3.ready.remaining, 'Zoning Office');
+});
+
+test('DV4: an answer with an unnamed task is refused whole, and the server alone would have sent it (owner decision)', () => {
+  if (ONLY) return;
+  for (const c of DOC.cases.filter(x => x.expect.refused)) {
+    assert.throws(() => domain().parseLandUseXml(c.answer), /missing its task name/, c.id);
+  }
+});
+
+test('DV4: a respelled task name is its own Task type choice (explained difference)', () => {
+  if (ONLY) return;
+  const f01 = DOC.cases.find(c => c.id === 'F01');
+  const lines = rowsOf(ANSWER).map(l => l.includes(f01.record) ? l.replace('Det_Task="LM Agency Verification"', 'Det_Task="LM AGENCY VERIFICATION"') : l);
+  const D = domain(), g = byRecord(run(D, withRows(ANSWER, lines)), f01);
+  const kept = name => D.filteredTasks(filterOf(D, {taskType: name}), g.p, g.tasks).map(t => norm(t.label)).sort();
+  assert.deepEqual(plain(kept('LM Agency Verification')), ['lm agency verification › traffic engineering']);
+  assert.deepEqual(plain(kept('LM AGENCY VERIFICATION')), ['lm agency verification', 'lm agency verification › traffic engineering']);
+  assert.equal(byRecord(run(domain(), withRows(ANSWER, lines)), f01).lm, 'one', 'readiness still finds the parent');
+});
+
+test('DV4: a foreign or unreadable answer is refused, not read', () => {
+  if (ONLY) return;
+  const D = domain();
+  assert.throws(() => D.parseLandUseXml(ANSWER.replace(/Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks/g, 'Other').replace(/Name="Land Use Active Workflow Tasks"/, 'Name="Other"')));
+  assert.throws(() => D.parseLandUseXml(ANSWER.slice(0, ANSWER.length / 2)));
+});

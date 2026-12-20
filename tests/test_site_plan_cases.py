@@ -1,0 +1,150 @@
+"""DV4 decision verification, SQL, probe and server stages: Site Plan Review.
+
+tools/make_site_plan_cases.py writes the cases (Accela rows and what staff
+must see, written by hand, on a fixed clock) and the answer the real
+LAND_USE_LIVE_SQL returns for them through tools/sql_emulate.py. This test
+checks who is listed (by full parent key), which task rows each record
+returns (only active tasks, and every reported subtask of an active LM
+Agency Verification parent), that the row keys are unique, that shuffled
+loads agree, that db_site_plan_live counts the same rows, and that the
+answer passes the server's check. The page stages are
+tests/js/site-plan-cases.test.js.
+
+Replay one case: SITE_PLAN_CASE=P04 python -m unittest tests.test_site_plan_cases -v
+Not covered here: LAND_USE_SQL (the daily copy's reporting views) and the
+SSRS report, the fallbacks after the live read; and whether SQL Server
+compiles the query or what Madison's tables hold
+(docs/DECISION_VERIFICATION.md#city-check).
+"""
+
+import copy
+import json
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import make_site_plan_cases as mk  # noqa: E402
+import report_scripts as rs  # noqa: E402
+import serve_dashboard as sd  # noqa: E402
+import sql_emulate  # noqa: E402
+
+SEEDS = [1, 2, 3, 4, 5] + ([int(os.environ["SITE_PLAN_CASE_SEED"])] if os.environ.get("SITE_PLAN_CASE_SEED") else [])
+ONLY = os.environ.get("SITE_PLAN_CASE", "")
+
+
+def load_doc():
+    with open(mk.CASES_PATH, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def key_of(row):
+    return (row["AgencyId"], row["TID1"], row["TID2"], row["TID3"])
+
+
+def label(row):
+    """The task as the page names it (a subtask under its LM parent)."""
+    if row["ParentTask"] == mk.LM and row["Task"] != mk.LM:
+        return mk.lm_child(row["Task"])
+    return row["Task"]
+
+
+def compare(cases, rows):
+    """The first stage at which the SQL answer differs from a case, or None."""
+    by_key, seen = {}, set()
+    for r in rows:
+        k = (r["RecordId"], r["TID4"], r["TID5"])
+        if k in seen:
+            return "sql-key: the row key %r is repeated" % (k,)
+        seen.add(k)
+        by_key.setdefault(key_of(r), []).append(r)
+    known = {tuple(c["key"]) for c in cases}
+    for key in by_key:
+        if key not in known:
+            return "sql-membership: a row for no case %r" % (key,)
+    for c in cases:
+        e, got = c["expect"], by_key.get(tuple(c["key"]), [])
+        where = "%s (%s)" % (c["id"], c["title"])
+        if bool(got) != e["listed"]:
+            return "sql-membership: %s listed=%s, expected %s" % (where, bool(got), e["listed"])
+        if any(r["RecordId"] != c["record"] for r in got):
+            return "sql-parent: %s has another record's row" % where
+        labels = sorted(label(r) if r["Task"] else mk.lm_child("") for r in got)
+        want = sorted(x for x in e["rows"])
+        if [x for x in labels if x != mk.lm_child("")] != want:
+            return "sql-tasks: %s returns %r" % (where, labels)
+    return None
+
+
+class SitePlanCaseFixtures(unittest.TestCase):
+    def test_fixtures_are_current(self):
+        self.assertEqual(mk.main(["--check"]), 0, "run python tools/make_site_plan_cases.py")
+
+    def test_cases_cover_every_verdict(self):
+        doc = load_doc()
+        cases = doc["cases"]
+        self.assertEqual(len({c["id"] for c in cases}), len(cases))
+        self.assertEqual(len({tuple(c["key"]) for c in cases}), len(cases))
+        verdicts = {c["expect"]["lm"] for c in cases if c["expect"]["listed"]}
+        self.assertEqual(verdicts, {None, "ready", "one", "check", "progress"})
+        self.assertGreaterEqual(sum(1 for c in cases if not c["expect"]["listed"]), 9)
+        ids = {c["id"] for c in cases}
+        self.assertTrue(all(f["case"] in ids for f in doc["filters"]))
+
+
+class SitePlanSqlStage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = load_doc()["cases"]
+        cls.rows = mk.answer_rows(cls.cases)
+        cls.shared = [c for c in cls.cases if not c["expect"]["refused"]]
+
+    def test_every_case_matches_by_full_key(self):
+        cases = [c for c in self.cases if not ONLY or c["id"] == ONLY]
+        keys = {tuple(c["key"]) for c in cases}
+        self.assertIsNone(compare(cases, [r for r in self.rows if key_of(r) in keys]))
+
+    def test_shuffled_loads_give_the_same_answer(self):
+        for seed in SEEDS:
+            got = mk.answer_rows(self.cases, seed)
+            self.assertIsNone(compare(self.cases, got), "seed %d" % seed)
+            self.assertEqual(got, self.rows, "stage sql-load, seed %d" % seed)
+
+    def test_one_changed_fact_is_reported_with_its_case(self):
+        # P04's set-aside subtask: its parent becomes inactive, so neither the
+        # parent nor its subtasks are read.
+        cases = copy.deepcopy(self.cases)
+        p04 = next(c for c in cases if c["id"] == "P04")
+        active = mk.COLUMNS["GPROCESS"].index("SD_CHK_LV1")
+        p04["rows"]["GPROCESS"][0][active] = "N"
+        self.assertRegex(compare(cases, mk.answer_rows(cases)), r"^sql-membership: P04 ")
+        # W02 opened one day earlier leaves the window.
+        cases = copy.deepcopy(self.cases)
+        w02 = next(c for c in cases if c["id"] == "W02")
+        w02["rows"]["B1PERMIT"][0][mk.COLUMNS["B1PERMIT"].index("B1_FILE_DD")] = "2098-03-17"
+        self.assertRegex(compare(cases, mk.answer_rows(cases)), r"^sql-membership: W02 ")
+
+    def test_the_probe_counts_the_rows(self):
+        db = mk.connect()
+        self.addCleanup(db.close)
+        mk.load(db, self.cases)
+        want = sum(len(c["expect"]["rows"]) for c in self.cases) + sum(
+            1 for c in self.cases if c["id"] == "P12")              # P12's unnamed subtask is a row too
+        self.assertEqual(sql_emulate.count(db, dict(rs.DB_PROBES)["db_site_plan_live"], mk.NOW), want)
+
+    def test_the_answers_pass_the_servers_check(self):
+        with open(mk.ANSWER_PATH, "rb") as fh:
+            data = fh.read()
+        self.assertEqual(sd._database_answer_problem(data, False, ("Det_RecordId",), "land_use_live"), "")
+        # The server sends an answer with an unnamed task on; the page is the
+        # one that refuses it (tests/js/site-plan-cases.test.js).
+        for c in load_doc()["cases"]:
+            if c["expect"]["refused"]:
+                self.assertEqual(sd._database_answer_problem(c["answer"].encode("utf-8"), False, ("Det_RecordId",),
+                                                             "land_use_live"), "", c["id"])
+
+
+if __name__ == "__main__":
+    unittest.main()

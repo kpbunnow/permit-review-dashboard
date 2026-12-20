@@ -616,4 +616,43 @@ module.exports = async function (scenario, origin) {
       await p.selectOption('#queuePreset','lmcheck');
       assert.ok(await p.locator('.rec:not(.hidden)[data-record-id="LNDUSE-2026-88043"]').count()===1);
     });
+
+    // DV4: the Site Plan decision cases (tools/make_site_plan_cases.py) in a
+    // browser on the cases' fixed clock (18 March 2099): the list, each LM
+    // queue's records, and one case's staff and department filters set with
+    // the real controls (the same open task, or nothing).
+    await scenario("DV4: Site Plan lists exactly its hand-written records, each LM queue its verdict, and staff with department match one open task",async p=>{
+      const spFix=n=>fs.readFileSync(path.join(root,'tests','fixtures',n),'utf8');
+      const doc=JSON.parse(spFix('site_plan_cases.json')),answer=spFix('site_plan_cases_answer.xml');
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:answer}));
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      const cases=doc.cases.filter(c=>!c.expect.refused),listed=cases.filter(c=>c.expect.listed);
+      await count(p,listed.length);
+      const shown=async()=>(await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.dataset.recordId))).sort();
+      assert.deepEqual(await shown(),listed.map(c=>c.record).sort());
+      for(const [preset,lm] of [['ready','ready'],['lmone','one'],['lmcheck','check']]){
+        const want=listed.filter(c=>c.expect.lm===lm).map(c=>c.record).sort();
+        await p.selectOption('#queuePreset',preset);await count(p,want.length);
+        assert.deepEqual(await shown(),want,'queue '+preset);
+      }
+      assert.match(await p.locator('#queuePreset option[value="lmone"]').innerText(),new RegExp('\\('+listed.filter(c=>c.expect.lm==='one').length+'\\)$'));
+      await p.selectOption('#queuePreset','all');await count(p,listed.length);
+      const f01=doc.cases.find(c=>c.id==='F01').record,row=p.locator('.rec[data-record-id="'+f01+'"]');
+      const isShown=async()=>(await row.count())===1&&!(await row.evaluate(e=>e.classList.contains('hidden')));
+      await openFilters(p);
+      const staff=n=>p.locator('.f-rev[value="'+n+'"]').locator('..'),dept=n=>p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="'+n+'"]').locator('..');
+      // FT02: Pat's task and the Traffic task are different tasks.
+      await staff('Pat Example').click();await dept('Traffic Engineering').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await isShown(),false,'FT02');
+      // FT03: Sam holds the open Traffic subtask itself.
+      await staff('Pat Example').click();await staff('Sam Test').click();
+      assert.equal(await isShown(),true,'FT03');
+      assert.match(await row.locator('.track.on-line').innerText(),/Traffic Engineering[\s\S]*Sam Test/);
+      // FT04: Lee only finished a task: history, never offered as open-task staff.
+      const lee=p.locator('.f-rev[value="Lee Placeholder"]').locator('..');
+      assert.equal((await lee.count())===0||!(await lee.isVisible()),true,'FT04');
+    });
 };

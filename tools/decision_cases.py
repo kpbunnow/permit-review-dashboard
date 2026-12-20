@@ -83,7 +83,17 @@ def server_datetime(v):
     return v.replace(" ", "T")
 
 
-def answer_xml(rows, namespace, collection, comment, dates=()):
+def server_answer(report, rows, comment, dates=()):
+    """The answer the server writes for a registered SQL report
+    (serve_dashboard._SQL_REPORTS[report]: its namespace, root name, tablix,
+    column prefix and NULL rule), as report_powershell's writer does."""
+    import serve_dashboard as sd
+    spec = sd._SQL_REPORTS[report]
+    return answer_xml(rows, spec["ns"], spec["tablix"], comment, dates, name=spec["name"],
+                      prefix=spec.get("prefix", ""), omit_null=spec.get("omit_null", True))
+
+
+def answer_xml(rows, namespace, collection, comment, dates=(), name=None, prefix="", omit_null=True):
     """The server's XML for these rows (omit_null: no attribute for NULL).
     dates: the answer columns that are SQL datetime values, written as the
     server writes them (DV1 and DV2 fixtures keep the stored text; the page
@@ -91,11 +101,12 @@ def answer_xml(rows, namespace, collection, comment, dates=()):
     rows = [{k: (server_datetime(v) if k in dates else v) for k, v in row.items()} for row in rows]
     out = ['<?xml version="1.0" encoding="utf-8"?>',
            '<!-- %s Fake values only. -->' % comment,
-           '<Report xmlns="%s" Name="%s" DashboardSource="database"' % (namespace, namespace) +
-           ' DashboardColumns=%s>' % quoteattr(" ".join(rows[0]) if rows else "") +
+           '<Report xmlns="%s" Name=%s DashboardSource="database"' % (namespace, quoteattr(name or namespace)) +
+           ' DashboardColumns=%s>' % quoteattr(" ".join(prefix + k for k in rows[0]) if rows else "") +
            '<%s><Details_Collection>' % collection]
     for row in rows:
-        attrs = "".join(" %s=%s" % (k, quoteattr(_text(v))) for k, v in row.items() if v is not None)
+        attrs = "".join(" %s%s=%s" % (prefix, k, quoteattr("" if v is None else _text(v)))
+                        for k, v in row.items() if v is not None or not omit_null)
         out.append("<Details%s />" % attrs)
     out.append("</Details_Collection></%s></Report>" % collection)
     return "\n".join(out) + "\n"
