@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.31
+
+- Certificate of Occupancy holds a permit in Waiting if the open task may predate a completed task. Check the order in Accela before issuing a certificate or closing a task. A confirmed later open task still carries a manual check.
+- The Ready count and trade diagnostics now handle extra spaces, tabs and line breaks in trade categories, statuses and Final results. A related record with an unreadable separator blocks Ready.
+- The certificate audit covers 247 synthetic cases. City verification remains open.
+
 ## 7.30
 
 - Certificate of Occupancy no longer counts a negative (credit) COO1 fee line as paid. Before, such a line beside an unpaid one could show the permit as Ready.

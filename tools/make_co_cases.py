@@ -406,15 +406,15 @@ def hand_cases():
     # 7.30 (CO2 review): a reopened task lists the permit again; an old open
     # row that is not active does not.
     c = new("R12", "certificate task completed, then reopened (active again)")
-    c.task("Certificate of Occupancy", "Issued", "N", "Y").trades()
+    c.task("Certificate of Occupancy", "Issued", "N", "Y", "2026-11-30").trades()
     c.expects("ready", flags=["Certificate task was reopened"], row={"CoTaskReopened": "Y", "CoTaskActive": "Y"})
     c = new("R13", "completed task beside an old open row that is not active", base=False)
     c.permit().issued().paid().final("Approved").trades()
-    c.task("Certificate of Occupancy", "Issued", "N", "Y").co_task(lv1="N")
+    c.task("Certificate of Occupancy", "Issued", "N", "Y", "2026-11-30").co_task(lv1="N")
     c.expects(listed=False)
     c = new("R14", "reopened with no COO1 fee: clean-up, still flagged", base=False)
     c.permit().issued().final("Approved").trades()
-    c.task("Certificate of Occupancy", "Issued", "N", "Y").co_task()
+    c.task("Certificate of Occupancy", "Issued", "N", "Y", "2026-11-30").co_task()
     c.expects("cleanup", reason="No COO1 fee", flags=["Certificate task was reopened"])
     # 7.30 (CO2 review): a negative invoiced line (a credit) is never the fee
     # and never pays; before, its empty payment sum "covered" it.
@@ -522,9 +522,49 @@ def combo_cases(start):
     return cases
 
 
+def review_cases():
+    """Keep the original combination keys stable as the audit grows."""
+    task = "Certificate of Occupancy"
+    for n, (cid, label, done, active, flag) in enumerate((
+        ("R15", "active predates completion", "2026-12-02", "2026-12-01", "N"),
+        ("R16", "equal dates", "2026-12-01", "2026-12-01", "N"),
+        ("R17", "undated completion beside older dated completion", None, "2026-12-01", "N"),
+        ("R18", "undated active task", "2026-12-01", None, "N"),
+        ("R19", "later active task missing completion flag", "2026-12-01", "2026-12-02", None),
+        ("R20", "no fee, uncertain reopening", "2026-12-02", "2026-12-01", "N"),
+    ), 1001):
+        c = Case(n, cid, label).permit().issued().final("Approved")
+        if cid != "R20":
+            c.paid()
+        c.trades()
+        c.task(task, "Issued", "N", "Y", "2026-11-30").task(task, "Issued", "N", "Y", done)
+        c.task(task, None, "Y", flag, active)
+        yield c.expects("waiting", ["Verify certificate task order in Accela"], row={"CoTaskReopened": "U"})
+
+    c = ready_base(1007, "T22", "leading space on expired trade")
+    e = c.link("electrical", status=" Expired")
+    c.trades(skip=("electrical",))
+    yield c.expects("waiting", ["Electric %s: Expired, cannot be finished" % e],
+                    ["Electric permit %s is Expired" % e])
+    c = ready_base(1008, "T23", "line break in failed electrical category")
+    e = c.link("electrical", category="New\r\nElectrical", finals=("Failed",))
+    c.trades(skip=("electrical",))
+    yield c.expects("waiting", ["Electric %s: latest Final Failed" % e])
+    c = ready_base(1009, "T24", "extra whitespace in building and trade approvals")
+    c.final("CO  Approved Open", day="2026-11-05")
+    c.link("electrical", category="new\tElectrical", finals=(" CO  Approved Closed",))
+    c.trades(skip=("electrical",))
+    yield c.expects("ready")
+    for n, field in enumerate(({"category": "New|Electrical"}, {"status": "Expired~Approved"}), 1):
+        c = ready_base(1009 + n, "T%d" % (24 + n), "wire delimiter in related record")
+        c.link("electrical", **field)
+        c.trades(skip=("electrical",))
+        yield c.expects("waiting", ["Verify incomplete related records"], ["Some related records could not be read"])
+
+
 def all_cases():
     hand = hand_cases()
-    return hand + combo_cases(len(hand) + 1)
+    return hand + combo_cases(len(hand) + 1) + list(review_cases())
 
 
 def load(db, cases, seed=0):

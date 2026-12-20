@@ -980,7 +980,7 @@ module.exports = async function (scenario, origin) {
       const cards=await p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('[data-card-count]')].map(e=>[e.getAttribute('data-card-count'),+e.textContent])));
       for (const g of Object.keys(cats)) assert.equal(cards[cats[g]],coListed.filter(c=>c.expect.group===g).length,'card '+g);
       // Full details: the open items and flags of one case per kind.
-      for (const id of ['F03','X03','X04','T06','R11','F10']) {
+      for (const id of ['F03','X03','X04','T06','R11','F10','R12','R15','R20']) {
         const c=coCases.find(x=>x.id===id);
         await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
         const text=await p.locator('#drawerBody').innerText();

@@ -5,7 +5,7 @@
 //
 // serve_dashboard.DATABASE_VIEWS "certificates" (report_scripts.CO_SQL): one
 // row per issued BLDNRC / BLDNCC permit whose Certificate of Occupancy task
-// is not completed, with an invoiced COO1 fee or that task open without one.
+// is open, including possible reopenings, or whose invoiced fee needs review.
 // Each row carries its fee, task, Fire Inspection and Final facts and its
 // related records; the rules are applied here (certificateVerdict), so they
 // are tested in one place. The maintainer's rules (December 19, 2026;
@@ -105,8 +105,8 @@ function certificateVerdict(t, current, conflict){
   if (current === false) open.push("Refresh Certificate of Occupancy before acting");
   if (conflict) open.push("Verify conflicting Accela IDs");
   if (!t.date) open.push("Verify the issue date");
-  // 7.30 (CO2 review): a completed certificate task that was reopened (an
-  // active open task beside it) is listed again; staff check why by hand.
+  // A completed task plus an active row alone cannot establish the order.
+  if (t.coTask.uncertain) open.push("Verify certificate task order in Accela");
   if (t.coTask.reopened) flags.push("Certificate task was reopened");
   if (t.fee.state !== "INVOICED") {
     if (["NONE", "NEW", "OTHER"].indexOf(t.fee.state) < 0 || t.fee.paid) open.push("Verify the COO1 fee");
@@ -148,14 +148,16 @@ function certificateVerdict(t, current, conflict){
 function certificateItemFromRow(row){
   var raw = clean(row.IssuedDate), links = parseCertificateLinks(row.Links);
   var feeState = clean(row.FeeState).toUpperCase();
+  var reopened = clean(row.CoTaskReopened), taskActive = clean(row.CoTaskActive) === "Y";
   var fire = clean(row.FireTask), approved = clean(row.FireApproved);
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate of Occupancy",
     date: parseDate(raw), rawDate: raw, recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
-    coTask: {status: clean(row.CoTaskStatus), active: clean(row.CoTaskActive) === "Y",
-      reopened: clean(row.CoTaskReopened) === "Y"},
+    coTask: {status: clean(row.CoTaskStatus), active: taskActive,
+      reopened: reopened === "Y" && taskActive,
+      uncertain: reopened === "Y" ? !taskActive : !!reopened && reopened !== "N"},
     fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
       known: (fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N")},
     final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate))},
@@ -244,7 +246,7 @@ function certificateDetailHtml(p){
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>COO1 fee</dt><dd>' + esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '') + '</dd>' +
     '<dt>Certificate task</dt><dd>' + esc((t.coTask.active ? "Active" : "No active task reported") +
-      (t.coTask.reopened ? ", reopened after completion" : "")) +
+      (t.coTask.uncertain ? ", reopening unconfirmed" : t.coTask.reopened ? ", reopened after completion" : "")) +
       (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '') + '</dd>' +
     (t.commercial ? '<dt>Fire Inspection</dt><dd>' + esc(t.fire.conflict ? "Approved and not approved tasks" : !t.fire.known ? "Unknown" : !t.fire.task ? "No task" : t.fire.approved ? "Approved" : "Not approved") + '</dd>' : '') +
     '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) + '</dd>' +

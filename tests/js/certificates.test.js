@@ -169,3 +169,16 @@ test('CO1: time, coverage and identity can revoke both actionable groups without
     assert.equal(t.status,original);
   }
 });
+
+test('an uncertain or contradictory reopening holds both issuance and clean-up', () => {
+  const D = domain();
+  for (const FeeState of ['INVOICED', 'NONE']) {
+    for (const CoTaskReopened of ['U', '?', 'Y']) {
+      const t = item(D, {FeeState, FeePaid: FeeState === 'NONE' ? 'N' : 'Y',
+        CoTaskReopened, CoTaskActive: CoTaskReopened === 'Y' ? 'N' : 'Y'});
+      assert.equal(t.verdict.group, 'waiting');
+      assert.deepEqual(Array.from(t.verdict.open), ['Verify certificate task order in Accela']);
+      assert.equal(t.verdict.flags.length, 0);
+    }
+  }
+});

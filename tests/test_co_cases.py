@@ -142,7 +142,12 @@ class COCaseSqlStage(unittest.TestCase):
         def keys(*ids):
             return sorted(tuple(c["key"]) for c in self.cases if c["id"] in ids)
         self.assertEqual(co_sqlite.members(db, probes["db_co_task_reopened"]), keys("R12", "R14"))
+        self.assertEqual(co_sqlite.members(db, probes["db_co_task_uncertain"]),
+                         keys("R15", "R16", "R17", "R18", "R19", "R20"))
         self.assertEqual(co_sqlite.members(db, probes["db_co_task_stale"]), keys("R13"))
+        linked = co_sqlite.members(db, probes["db_co_linked_electrical"])
+        for key in keys("T20", "T23", "T24"):
+            self.assertIn(key, linked)
         self.assertEqual(co_sqlite.members(db, probes["db_co_fee_negative"]), keys("F18", "F19", "F22"))
         self.assertEqual(co_sqlite.members(db, probes["db_co_many_links"]), [])
 
@@ -152,7 +157,7 @@ class COCaseSqlStage(unittest.TestCase):
         # that is not active is history: the completed task stands.
         c = mk.ready_base(900, "Q01", "reopened")
         c.trades()
-        c.task("Certificate of Occupancy", "Issued", "N", "Y")
+        c.task("Certificate of Occupancy", "Issued", "N", "Y", "2026-11-30")
         for _ in range(101):
             c.link(None)
         db = co_sqlite.connect()

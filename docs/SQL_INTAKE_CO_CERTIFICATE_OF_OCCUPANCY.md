@@ -34,7 +34,8 @@ kept in the repository.
 | Record types | Building permits whose number starts **BLDNRC** (residential) or **BLDNCC** (commercial). No other permit has a certificate of occupancy. |
 | Needs a certificate | The permit has a **COO1** fee line ("First Certificate of Occupancy"), **invoiced and paid**. A voided line never counts. No other fee code matters. |
 | Listed | From the day the permit is **issued** (Permit Issuance completed as Issued). |
-| Removed | When the **Certificate of Occupancy** workflow task is completed. A completed task that was **reopened** (an active Certificate of Occupancy task that is not completed) lists the permit again with the flag **Certificate task was reopened**. An open task row that is not active beside a completed one is an old workflow row: the permit stays removed (7.30). |
+| Removed | A completed certificate task removes the permit unless another task is active and appears open. An inactive row cannot reopen a permit. |
+| Reopened (trial) | A task marked active and explicitly unfinished must have a status date later than **every** completion on the same parent. Flag **Certificate task was reopened** for a manual check. If order is unclear, including an older active task, tied or missing dates or a missing completion flag, keep the permit in Waiting even if it has no fee. |
 | Old permits | **Every** listed permit is shown, however long ago it was issued (Decided after the run: 889 were issued more than three years ago, and staff will clean them up by hand). |
 | No Fire Inspection task | A BLDNCC permit with no Fire Inspection task stays **Ready to issue** if all other requirements pass. Show the **No Fire Inspection task** flag for a manual check. |
 | Task open, no fee | Issued BLDNRC/BLDNCC permits with the Certificate of Occupancy task open but no invoiced COO1 fee go in their **own clean-up group** (Decided after the run: 3,921). The maintainer handles them in Accela. |
@@ -196,7 +197,7 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
 4. Pending: run `--diagnose --database` on a city PC (`db_certificates_live`),
    open the tab under both pilot accounts, compare unfiltered totals and
    `db_co_ready` at the same time, and reconcile discrepancies against Accela.
-   Check residential and commercial, several fees, absent and pending Fire,
+   Check residential and commercial, several fees, reopened tasks, absent and pending Fire,
    older permits, later failed Finals, missing and voided trades, clean-up
    and removal after completion. Record only the version, date, aggregate
    counts, timings, pass/fail and unavailable cases. `FOR XML PATH` and `OUTER APPLY` in the full query have only
@@ -206,7 +207,7 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
 ## Decision audit (7.29, CO2)
 
 Synthetic only; no city system was contacted. `tools/make_co_cases.py`
-writes 228 cases (68 written by hand, 160 combinations from seed 20261220)
+writes 247 cases (87 written by hand, 160 combinations from seed 20261220)
 to `tests/fixtures/co_cases.json`, each with its Accela rows and its expected
 listing, group, reason, open items and flags, specified apart from the code.
 The cases cover split payments, credits, voids, two linked permits of one
@@ -218,10 +219,9 @@ absent Fire, no task, conflicting IDs and a reopened task.
   `tests/test_co_cases.py` loads the cases in order and shuffled with
   repeated rows (seeds 1 to 5, or `CO_CASE_SEED`), and checks the list, each
   row's facts and the readiness count against the expectations by full
-  parent key. Since 7.30, `db_co_ready` counts exactly the permits the page
-  calls Ready. In 7.29 it differed on 2 cases, both now aligned: a permit
-  with no issue date is not counted, and the count reads a trade category
-  with spaces collapsed, as the page does.
+  parent key. The 7.31 checks include uncertain reopenings, missing dates,
+  spacing in trade categories, statuses and Final results, and reserved
+  separators in related records. Compare membership as well as counts.
 - **Page:** `tests/js/co-cases.test.js` reads the same answer, shuffled and
   with repeats, through the reader, merge and verdict, and names the first
   stage that differs (reader, group, card, reason, open items, flags) and
@@ -230,7 +230,7 @@ absent Fire, no task, conflicting IDs and a reopened task.
   compare rows, cards, Full details, search, Copy list and print, then pay a
   fee, complete and reopen a task, and send a wrong answer, a timeout and a
   26-hour-old copy with Full details open and a filter and search selected.
-- **Result (7.30):** 236 cases, 227 listed permits (33 Ready, 129 Waiting,
+- **Result (7.31):** 247 cases, 238 listed permits (34 Ready, 139 Waiting,
   65 Clean-up) and 9 not listed. Every listed permit appears once in its
   expected group. The count and the page agree on every case, with no false
   Ready.
@@ -251,7 +251,8 @@ New counts-only probes for the owner questions:
 | Probe | Counts |
 |---|---|
 | `db_co_fire_conflict` | Listed commercial permits with an Approved and a not-approved Fire Inspection task (held) |
-| `db_co_task_reopened` | Issued permits with a completed task and an active task that is not completed (7.30: listed again, flagged) |
+| `db_co_task_reopened` | Active, explicitly open task dated after every completion (flagged) |
+| `db_co_task_uncertain` | Active and completed tasks without a confirmed reopening (Waiting) |
 | `db_co_task_stale` | Issued permits with a completed task and an open task that is not active (7.30: not listed) |
 | `db_co_fee_negative` | Listed permits with a negative invoiced COO1 line (7.30: a credit; never the fee, never paid) |
 | `db_co_many_links` | Listed permits with more than 100 live related records (near the 8,192-character limit on `Links`, which refuses the whole list) |
@@ -262,11 +263,8 @@ New counts-only probes for the owner questions:
    payment sum of 0 was at least its amount, so it counted as paid. Beside an
    unpaid line it could make the permit Ready. Only a line of zero or more
    now counts (cases F18 to F22).
-2. **Reopened tasks.** Any completed task removed the permit, even after the
-   task was reopened. A permit is now removed only when no Certificate of
-   Occupancy task is active and open. An open row that is not active is an
-   old workflow row, and the completed task stands (cases R12 to R14).
-3. **Count and page.** `db_co_ready` now agrees with the page (above).
+2. **Reopened tasks.** Active and completed tasks on one permit are listed again. The 7.31 ordering rule above separates confirmed and uncertain cases (R12–R20).
+3. **Count and page.** The audit compares the full set of Ready keys with `db_co_ready`.
 4. **Empty columns.** The server refused an answer when an optional column
    was NULL on every row. It now accepts it, because the database writer
    lists its columns on the root element (`DashboardColumns`) and the check
@@ -276,9 +274,9 @@ New counts-only probes for the owner questions:
 
 - **Conflicting Fire decisions.** Which Fire Inspection task counts when one
   is Approved and another is not? Until answered, the permit is held.
-- **Reopened certificate tasks.** The rule above (an active open task means
-  reopened) is the dashboard's reading of Accela. Confirm it with the owner.
-  `db_co_task_reopened` and `db_co_task_stale` give the two counts.
+- **Reopened certificate tasks.** Confirm that `G6_STAT_DD` establishes
+  the sequence in Accela. Compare later, uncertain and inactive cases
+  using the three task counts above. Include missing dates and ties.
 - **Zero invoiced fee.** A zero COO1 line is treated as waived (Ready if the
   rest passes). Confirm this with the owner.
 
