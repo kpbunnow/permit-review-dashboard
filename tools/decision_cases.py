@@ -70,8 +70,25 @@ def _text(v):
     return str(v)
 
 
-def answer_xml(rows, namespace, collection, comment):
-    """The server's XML for these rows (omit_null: no attribute for NULL)."""
+def server_datetime(v):
+    """A datetime column as the server's database writer writes it
+    (report_powershell: ToString("yyyy-MM-ddTHH:mm:ss"))."""
+    if v is None:
+        return v
+    v = str(v)
+    if len(v) == 10:
+        v += " 00:00:00"
+    if len(v) != 19 or v[10] != " ":
+        raise ValueError("not a stored date or datetime: %r" % v)
+    return v.replace(" ", "T")
+
+
+def answer_xml(rows, namespace, collection, comment, dates=()):
+    """The server's XML for these rows (omit_null: no attribute for NULL).
+    dates: the answer columns that are SQL datetime values, written as the
+    server writes them (DV1 and DV2 fixtures keep the stored text; the page
+    reads both, and DV3's same-day order needs the time)."""
+    rows = [{k: (server_datetime(v) if k in dates else v) for k, v in row.items()} for row in rows]
     out = ['<?xml version="1.0" encoding="utf-8"?>',
            '<!-- %s Fake values only. -->' % comment,
            '<Report xmlns="%s" Name="%s" DashboardSource="database"' % (namespace, namespace) +

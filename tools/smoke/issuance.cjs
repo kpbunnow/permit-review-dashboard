@@ -1224,4 +1224,47 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(seen,['intake','needinfo','intake','issue']);
       assert.equal(await dvPill(p,id).innerText(),'Ready to issue');
     });
+
+    // DV3: the issued-permit decision cases (tools/make_issued_cases.py) in
+    // a browser on the cases' fixed clock (18 March 2099): every Issued
+    // permits queue's chip and rows, and one permit's Full details history.
+    const isFix=n=>fs.readFileSync(path.join(root,'tests','fixtures',n),'utf8');
+    const isDoc=JSON.parse(isFix('issued_cases.json')),isList=isFix('issued_cases_answer.xml'),isSummary=isFix('issued_inspections_cases_answer.xml');
+    const isHistory=JSON.parse(isFix('inspections_cases_answers.json'));
+    const isRoute=async(p,asked)=>{
+      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s});
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:live('3'),body:isList}));
+      await p.route('**/db/issued_contacts.xml',r=>r.fulfill({contentType:'application/xml',headers:live('1'),
+        body:'<Report xmlns="DashboardIssuedContacts" Name="DashboardIssuedContacts" DashboardSource="database"><Contacts><Details_Collection></Details_Collection></Contacts></Report>'}));
+      await p.route('**/db/issued_inspections.xml',r=>r.fulfill({contentType:'application/xml',headers:live('1'),body:isSummary}));
+      await p.route('**/db/inspections.xml*',r=>{const rid=new URL(r.request().url()).searchParams.get('record');asked.push(rid);
+        return r.fulfill({contentType:'application/xml',headers:live('1'),body:isHistory[rid]});});
+    };
+
+    await scenario("DV3: every Issued permits queue lists exactly its hand-written permits, and Full details lists one permit's own history",async p=>{
+      const asked=[];await isRoute(p,asked);
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const listed=isDoc.cases.filter(c=>c.expect.listed);
+      await count(p,listed.length);
+      for(const c of isDoc.cases.filter(x=>!x.expect.listed))assert.equal(await p.locator('.rec[data-record-id="'+c.record+'"]').count(),0,c.id);
+      for(const q of ['needinsp','nextinsp','failinsp','expiring','renewal','expired']){
+        const want=listed.filter(c=>c.expect.views.includes(q)).map(c=>c.record).sort();
+        await p.waitForFunction(([q,k])=>new RegExp('^'+k+'(?!\\d)').test((document.querySelector('#queueChips [data-queue-view='+q+']')||{}).innerText||''),[q,want.length]);
+        await p.locator('#queueChips [data-queue-view="'+q+'"]').click();await count(p,want.length);
+        const shown=(await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.dataset.recordId))).sort();
+        assert.deepEqual(shown,want,'queue '+q);
+      }
+      await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
+      const h01=isDoc.cases.find(c=>c.id==='H01');
+      const rec=p.locator('.rec[data-record-id="'+h01.record+'"]');
+      await (await openDetails(rec)).click();
+      const sec=p.locator('#drawer [data-section=inspections]');await sec.locator('table.insp-table').waitFor();
+      assert.deepEqual(asked,[h01.record]);
+      assert.deepEqual(await sec.locator('tr[data-inspection]').evaluateAll(els=>els.map(e=>Number(e.dataset.inspection))),h01.expect.history);
+      for(const [id,note] of Object.entries(h01.expect.comments))assert.match(await sec.locator('tr[data-inspection="'+id+'"]').innerText(),new RegExp(note.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),'comment #'+id);
+      await p.locator('#drawerClose').click();
+    });
 };

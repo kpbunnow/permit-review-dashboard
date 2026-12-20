@@ -15,7 +15,13 @@ fails loudly instead of being read some other way:
     becomes the expression itself wherever x.name is read; CROSS APPLY
     (SELECT TOP 1 ... FROM ...) becomes the OUTER APPLY below, and the row
     is kept only when that SELECT finds a row (EXISTS in the same WHERE);
+    CROSS APPLY (SELECT MAX(...) ... FROM ...) with only aggregates and no
+    GROUP BY always yields one row, so it reads as that OUTER APPLY;
     any other CROSS APPLY is refused;
+  - a parameterized batch (EXEC (@q, @p_x) AT ...) keeps its ? markers,
+    bound to the values rows() is given; SELECT TOP (n) becomes LIMIT n;
+  - DATEADD(day|month|year, n, d) becomes date(d, 'n days'), compared as
+    text with the stored 'YYYY-MM-DD[ hh:mm:ss]' values;
   - GETDATE() is a fixed clock the caller gives (refused without one);
   - OUTER APPLY (SELECT [TOP 1] cols [FROM ...]) AS x becomes one correlated
     scalar subquery per x.col that the query reads;
@@ -65,7 +71,7 @@ def insert(db, table, row):
 
 def unwrap(sql):
     """The query inside remote_batch / remote_count (EXEC ... AT ERDBPROD)."""
-    m = re.match(r"\s*DECLARE @q nvarchar\(max\) = N'(.*)';\s*EXEC \(@q\) AT ERDBPROD;\s*$", sql, re.S)
+    m = re.match(r"\s*DECLARE @q nvarchar\(max\) = N'(.*)';\s*EXEC \(@q(?:, @p_\w+)*\) AT ERDBPROD;\s*$", sql, re.S)
     if not m:
         m = re.match(r"\s*EXEC \('(.*)'\) AT ERDBPROD\s*$", sql, re.S)
     if not m:
@@ -133,6 +139,31 @@ def _wrap_isnull(sql):
         i = k + 1
 
 
+def _first_row(body):
+    """'expr FROM ... ORDER BY t1, t2 DESC' -> SQLite text for its first row.
+    The order terms are computed in an inner SELECT: SQLite before 3.53
+    refuses an outer query's column in a correlated subquery's ORDER BY
+    ("no such column"), which a correlated SELECT TOP 1 always has."""
+    order = _top_level(body, "ORDER BY")
+    if order < 0:
+        return "SELECT " + body.rstrip() + " LIMIT 1"
+    cut = _top_level(body, "FROM ")
+    if cut < 0 or cut > order:
+        raise ValueError("an ordered SELECT TOP 1 without FROM")
+    own = set(re.findall(r"\b(?:FROM|JOIN)\s+[\w.]+\s+(?:AS\s+)?(\w+)", body[cut:order]))
+    if set(re.findall(r"\b(\w+)\.\w", body[order:])) <= own:
+        # Only its own tables: no inward move (an extra level can overflow
+        # the fixed parser stack of SQLite before 3.46 in a deep query).
+        return "SELECT " + body.rstrip() + " LIMIT 1"
+    names, outer = ["%s AS v_" % body[:cut].strip()], []
+    for n, term in enumerate(_split_top(body[order + len("ORDER BY"):])):
+        m = re.match(r"(.*?)(\s+(?:ASC|DESC))?$", term, re.S)
+        names.append("%s AS o_%d" % (m.group(1).strip(), n))
+        outer.append("o_%d%s" % (n, m.group(2) or ""))
+    return "SELECT v_ FROM (SELECT %s %s) ORDER BY %s LIMIT 1" % (
+        ", ".join(names), body[cut:order].strip(), ", ".join(outer))
+
+
 def _top1(sql):
     """(SELECT TOP 1 ...) -> ((SELECT ... LIMIT 1) COLLATE CI)."""
     while True:
@@ -141,7 +172,7 @@ def _top1(sql):
             return sql
         k = _close(sql, j)
         body = sql[j + len("(SELECT TOP 1 "):k]
-        sql = sql[:j] + "((SELECT " + body + " LIMIT 1) COLLATE CI)" + sql[k + 1:]
+        sql = sql[:j] + "((" + _first_row(body) + ") COLLATE CI)" + sql[k + 1:]
 
 
 def _columns(body):
@@ -213,7 +244,7 @@ def _cross_apply(sql):
         m = re.match(r"\s*AS (\w+)", sql[k + 1:])
         if not m:
             raise ValueError("CROSS APPLY without an alias")
-        alias, body = m.group(1), sql[j + len("CROSS APPLY ("):k].strip()
+        alias, body = m.group(1), re.sub(r"^SELECT\s+", "SELECT ", sql[j + len("CROSS APPLY ("):k].strip())
         if body.startswith("SELECT TOP 1 ") and _top_level(body, "FROM ") >= 0:
             rest = body[_top_level(body, "FROM "):]
             order = _top_level(rest, "ORDER BY")
@@ -221,8 +252,15 @@ def _cross_apply(sql):
             sql = sql[:j] + "OUTER APPLY (" + body + ") AS " + alias + sql[k + 1 + m.end():]
             sql = _require_row(sql, j, exists)
             continue
+        if body.startswith("SELECT ") and _top_level(body, "FROM ") >= 0 and _top_level(body, "GROUP BY") < 0 \
+                and all(re.match(r"(MAX|MIN|COUNT|SUM)\(", e) for e, _ in
+                        _columns(body[len("SELECT "):_top_level(body, "FROM ")])):
+            # Only aggregates and no GROUP BY: always exactly one row (NULL
+            # when nothing matches), so it reads as an OUTER APPLY.
+            sql = sql[:j] + "OUTER APPLY (" + body + ") AS " + alias + sql[k + 1 + m.end():]
+            continue
         if not body.startswith("SELECT ") or _top_level(body, "FROM ") >= 0:
-            raise ValueError("unsupported CROSS APPLY %s: only a SELECT without FROM, or SELECT TOP 1, is translated" % alias)
+            raise ValueError("unsupported CROSS APPLY %s: only a SELECT without FROM, SELECT TOP 1 or one aggregate row is translated" % alias)
         sql = sql[:j] + sql[k + 1 + m.end():]
         for expr, name in _columns(body[len("SELECT "):]):
             # A bare select-list entry keeps its column name.
@@ -253,7 +291,7 @@ def _apply_subqueries(sql):
         cut = _top_level(body, "FROM ")
         cols, rest = (body[:cut], body[cut:]) if cut >= 0 else (body, "")
         for expr, name in _columns(cols):
-            scalar = "((SELECT %s %s%s) COLLATE CI)" % (expr, rest, " LIMIT 1" if top else "")
+            scalar = "((%s) COLLATE CI)" % (_first_row(expr + " " + rest) if top else "SELECT %s %s" % (expr, rest))
             sql = re.sub(r"\b%s\.%s\b" % (alias, name), lambda _m: scalar, sql)
         if re.search(r"\b%s\.\w" % alias, sql):
             raise ValueError("%s reads a column its OUTER APPLY does not return" % alias)
@@ -315,8 +353,26 @@ def _clock(text, now):
     return text.replace("CAST(GETDATE() AS date)", "'%s'" % now[:10]).replace("GETDATE()", "'%s'" % now)
 
 
+def _dateadd(text):
+    """DATEADD(day|month|year, n, d) on a date literal or column -> SQLite
+    date(d, 'n days'); any other DATEADD is left and refused below."""
+    return re.sub(r"DATEADD\((day|month|year), (-?\d+), ('[^']*'|[\w.]+)\)",
+                  lambda m: "date(%s, '%d %ss')" % (m.group(3), int(m.group(2)), m.group(1)), text)
+
+
+def _limit(text):
+    """A statement's own SELECT TOP (n) ... -> SELECT ... LIMIT n (TOP 1 inside
+    it is left to _top1; any other TOP is refused as untranslated)."""
+    m = re.match(r"((?:CREATE TEMP TABLE \w+ AS )?SELECT )TOP \((\d+)\) ", text)
+    if not m:
+        return text
+    return m.group(1) + text[m.end():].rstrip() + "\nLIMIT " + m.group(2)
+
+
 def _expression(text):
     text = re.sub(r"\bSELECT\s+TOP 1\s+", "SELECT TOP 1 ", text)
+    text = _limit(text)
+    text = _dateadd(text)
     text = _drop_address(text)
     text = _convert(text)
     text = text.replace("NCHAR(", "CHAR(").replace("LIKE '%[|~]%'", "GLOB '*[|~]*'")
@@ -326,7 +382,7 @@ def _expression(text):
     text = _top1(text)
     text = _wrap_isnull(text)
     text = _string_plus(text)
-    if re.search(r"\b(TOP|APPLY|ISNULL|CONVERT|STUFF|INTO|NOLOCK|PIVOT|MERGE)\b|#|FOR XML", text):
+    if re.search(r"\b(TOP|APPLY|ISNULL|CONVERT|STUFF|INTO|NOLOCK|PIVOT|MERGE|DATEADD|DATEDIFF)\b|#|FOR XML", text):
         raise ValueError("untranslated SQL Server syntax remains")
     return text
 
@@ -367,16 +423,20 @@ def translate(sql, now=None):
     return out[0]
 
 
-def rows(db, sql, now=None):
+def rows(db, sql, now=None, params=()):
     """The query's rows as dicts (column name -> value). Temporary tables a
-    batch makes are dropped afterwards, as the batch itself drops them."""
+    batch makes are dropped afterwards, as the batch itself drops them.
+    params: the bound values of a parameterized query's ? markers, in order
+    (bound by SQLite, never pasted into the text)."""
     stmts = translate_batch(sql, now)
     made = []
     try:
         for stmt in stmts[:-1]:
             db.execute(stmt)
             made.append(re.match(r"CREATE TEMP TABLE (\w+)", stmt).group(1))
-        cur = db.execute(stmts[-1])
+        if stmts[-1].count("?") != len(params):
+            raise ValueError("the query has %d ? markers and %d values" % (stmts[-1].count("?"), len(params)))
+        cur = db.execute(stmts[-1], tuple(params))
         names = [d[0] for d in cur.description]
         return [dict(zip(names, r)) for r in cur.fetchall()]
     finally:
@@ -389,9 +449,12 @@ KEY_SELECT = "SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3"
 
 def members(db, count_sql, now=None):
     """The full parent keys a COUNT probe counts. Two shapes are read: a
-    count over B1PERMIT AS A, and a count of SELECT DISTINCT parent keys."""
+    count over B1PERMIT AS A (first or joined), and a count of SELECT DISTINCT
+    parent keys."""
     text = translate(count_sql, now)
-    if text.startswith("SELECT COUNT(*) FROM B1PERMIT AS A"):
+    distinct = "SELECT COUNT(*) FROM (" + KEY_SELECT.replace("SELECT ", "SELECT DISTINCT ")
+    if text.startswith("SELECT COUNT(*) FROM ") and not text.startswith(distinct) \
+            and re.search(r"\bJOIN B1PERMIT AS A\b|^SELECT COUNT\(\*\) FROM B1PERMIT AS A\b", text):
         text = KEY_SELECT + text[len("SELECT COUNT(*)"):]
     elif text.startswith("SELECT COUNT(*) FROM (" + KEY_SELECT.replace("SELECT ", "SELECT DISTINCT ")) \
             and text.endswith(") AS permits"):
