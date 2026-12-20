@@ -12,8 +12,11 @@ fails loudly instead of being read some other way:
     SELECT ...; SET NOCOUNT ON, CREATE CLUSTERED INDEX and DROP TABLE #t are
     dropped (they change no answer);
   - CROSS APPLY (SELECT expr AS name) AS x, with no FROM (one row always),
-    becomes the expression itself wherever x.name is read; a CROSS APPLY
-    that reads a table (it could drop rows) is refused;
+    becomes the expression itself wherever x.name is read; CROSS APPLY
+    (SELECT TOP 1 ... FROM ...) becomes the OUTER APPLY below, and the row
+    is kept only when that SELECT finds a row (EXISTS in the same WHERE);
+    any other CROSS APPLY is refused;
+  - GETDATE() is a fixed clock the caller gives (refused without one);
   - OUTER APPLY (SELECT [TOP 1] cols [FROM ...]) AS x becomes one correlated
     scalar subquery per x.col that the query reads;
   - STUFF((SELECT 'sep' + e FROM ... ORDER BY ... FOR XML PATH(''), TYPE)
@@ -165,8 +168,43 @@ def _drop_address(sql):
             j = k
 
 
+def _scope_end(sql, j):
+    """Where the query level that holds position j ends: the parenthesis
+    closing it, or the end of the statement."""
+    depth, quoted = 0, False
+    for i in range(j, len(sql)):
+        ch = sql[i]
+        if ch == "'":
+            quoted = not quoted
+        elif not quoted:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                if depth == 0:
+                    return i
+                depth -= 1
+    return len(sql)
+
+
+def _require_row(sql, j, exists):
+    """Add `exists` to the WHERE of the query level at position j (a CROSS
+    APPLY drops the rows it finds nothing for)."""
+    end = _scope_end(sql, j)
+    level = sql[j:end]
+    cut = min([x for x in (_top_level(level, "ORDER BY"), _top_level(level, "GROUP BY")) if x >= 0] or [len(level)])
+    where = _top_level(level[:cut], "WHERE ")
+    if where >= 0:
+        body = level[where + len("WHERE "):cut].rstrip()
+        level = level[:where] + "WHERE " + exists + " AND (" + body + ")\n" + level[cut:]
+    else:
+        level = level[:cut].rstrip() + "\nWHERE " + exists + "\n" + level[cut:]
+    return sql[:j] + level + sql[end:]
+
+
 def _cross_apply(sql):
-    """CROSS APPLY (SELECT expr AS name) AS x -> expr wherever x.name is read."""
+    """CROSS APPLY (SELECT expr AS name) AS x -> expr wherever x.name is read.
+    CROSS APPLY (SELECT TOP 1 cols FROM ...) AS x -> an OUTER APPLY of the
+    same rows, and the row is kept only when that SELECT finds one."""
     while True:
         j = sql.find("CROSS APPLY (")
         if j < 0:
@@ -176,8 +214,15 @@ def _cross_apply(sql):
         if not m:
             raise ValueError("CROSS APPLY without an alias")
         alias, body = m.group(1), sql[j + len("CROSS APPLY ("):k].strip()
+        if body.startswith("SELECT TOP 1 ") and _top_level(body, "FROM ") >= 0:
+            rest = body[_top_level(body, "FROM "):]
+            order = _top_level(rest, "ORDER BY")
+            exists = "EXISTS (SELECT 1 %s)" % (rest[:order] if order >= 0 else rest).strip()
+            sql = sql[:j] + "OUTER APPLY (" + body + ") AS " + alias + sql[k + 1 + m.end():]
+            sql = _require_row(sql, j, exists)
+            continue
         if not body.startswith("SELECT ") or _top_level(body, "FROM ") >= 0:
-            raise ValueError("unsupported CROSS APPLY %s: only a SELECT without FROM is translated" % alias)
+            raise ValueError("unsupported CROSS APPLY %s: only a SELECT without FROM, or SELECT TOP 1, is translated" % alias)
         sql = sql[:j] + sql[k + 1 + m.end():]
         for expr, name in _columns(body[len("SELECT "):]):
             # A bare select-list entry keeps its column name.
@@ -261,7 +306,17 @@ def _statements(text):
     return [s for s in out if s]
 
 
+def _clock(text, now):
+    """GETDATE() is the case's fixed clock (never the computer's)."""
+    if "GETDATE()" not in text:
+        return text
+    if not now:
+        raise ValueError("the query reads GETDATE(): give a fixed clock")
+    return text.replace("CAST(GETDATE() AS date)", "'%s'" % now[:10]).replace("GETDATE()", "'%s'" % now)
+
+
 def _expression(text):
+    text = re.sub(r"\bSELECT\s+TOP 1\s+", "SELECT TOP 1 ", text)
     text = _drop_address(text)
     text = _convert(text)
     text = text.replace("NCHAR(", "CHAR(").replace("LIKE '%[|~]%'", "GLOB '*[|~]*'")
@@ -276,9 +331,10 @@ def _expression(text):
     return text
 
 
-def translate_batch(sql):
-    """The SQLite statements for a registered remote query, in order."""
-    text = unwrap(sql)
+def translate_batch(sql, now=None):
+    """The SQLite statements for a registered remote query, in order. now:
+    the fixed clock ('YYYY-MM-DD HH:MM:SS') a query that reads GETDATE() needs."""
+    text = _clock(unwrap(sql), now)
     text = re.sub(r"--[^\n]*", "", text)
     text = text.replace("dbo.", "").replace("COUNT_BIG(", "COUNT(")
     out, made = [], set()
@@ -303,18 +359,18 @@ def translate_batch(sql):
     return out
 
 
-def translate(sql):
+def translate(sql, now=None):
     """SQLite text for a one-statement query (remote_batch or remote_count)."""
-    out = translate_batch(sql)
+    out = translate_batch(sql, now)
     if len(out) != 1:
         raise ValueError("a batch of %d statements: use rows()" % len(out))
     return out[0]
 
 
-def rows(db, sql):
+def rows(db, sql, now=None):
     """The query's rows as dicts (column name -> value). Temporary tables a
     batch makes are dropped afterwards, as the batch itself drops them."""
-    stmts = translate_batch(sql)
+    stmts = translate_batch(sql, now)
     made = []
     try:
         for stmt in stmts[:-1]:
@@ -331,10 +387,10 @@ def rows(db, sql):
 KEY_SELECT = "SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3"
 
 
-def members(db, count_sql):
+def members(db, count_sql, now=None):
     """The full parent keys a COUNT probe counts. Two shapes are read: a
     count over B1PERMIT AS A, and a count of SELECT DISTINCT parent keys."""
-    text = translate(count_sql)
+    text = translate(count_sql, now)
     if text.startswith("SELECT COUNT(*) FROM B1PERMIT AS A"):
         text = KEY_SELECT + text[len("SELECT COUNT(*)"):]
     elif text.startswith("SELECT COUNT(*) FROM (" + KEY_SELECT.replace("SELECT ", "SELECT DISTINCT ")) \
@@ -345,6 +401,6 @@ def members(db, count_sql):
     return sorted(db.execute(text).fetchall())
 
 
-def count(db, count_sql):
+def count(db, count_sql, now=None):
     """What a COUNT probe returns."""
-    return db.execute(translate(count_sql)).fetchone()[0]
+    return db.execute(translate(count_sql, now)).fetchone()[0]

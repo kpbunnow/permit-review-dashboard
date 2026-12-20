@@ -22,12 +22,15 @@ reuses it:
    written from the documented rules, never from the code under test, a
    diagnostic count or a captured screen. Record numbers use 2099. Names are
    Pat Example and Sam Test.
+   Shared pieces (identity, loading, the answer's XML shape, writing the
+   fixtures) are in [`tools/decision_cases.py`](../tools/decision_cases.py).
 2. **The registered query.** [`tools/sql_emulate.py`](../tools/sql_emulate.py)
    translates the exact query text the server ships into SQLite. It handles
    batches, temporary tables, `CROSS APPLY`/`OUTER APPLY`, `STUFF` lists,
    `ISNULL`, `TOP 1`, `CONVERT` and string `+`. Any other construct is
    refused with an error rather than read some other way. Tables use
-   SQL Server's case- and trailing-space-insensitive comparison.
+   SQL Server's case- and trailing-space-insensitive comparison. A query that
+   reads `GETDATE()` is given the case's fixed clock.
 3. **The server contract.** The answer goes through the server's own answer
    checks (`_database_answer_problem`) and the probes count the same
    population.
@@ -57,6 +60,8 @@ python -m unittest tests.test_issuance_cases -v
 node --test tests/js/issuance-cases.test.js
 ```
 
+The same three steps for every phase (`make_<area>_cases.py`, `test_<area>_cases.py`, `<area>-cases.test.js`): `issuance` (DV1) and `intake` (DV2).
+
 One case and one extra seed:
 
 ```bash
@@ -81,7 +86,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 |---|---|---|---|---|---|---|---|
 | Ready To Issue (`issue`), Online Permits | `issuance` (`ISSUANCE_SQL`), one row per active Permit Issuance task; record by RecordID, parent by AccelaID1–3 | Permitting/Building or Zoning, record active, not void, Permit Issuance active and unfinished; BLD records only; never a Building Code or Zoning permit | Ready to issue / Balance due / Needs verification. Blockers: Collect balance, Credit balance, Missing balance, Uninvoiced fee, Missing fee data, Hold or lock, Missing hold data, Open prerequisite, Missing task data, Inconsistent data, Conflicting evidence, Record identity, Refresh required | Live only; a file copy, an old, failed or future read withdraws Ready | `ISSUANCE_SQL` comment in `report_scripts.py`; [Online Permits review](reviews/ONLINE_PERMITS_REVIEW_7_03.md) | `issuance-cases`, `issuance.test.js`, `online-permits-scope`, smoke `issuance` | **DV1 done** |
 | No-review issuance (`noreview`), queue of Ready To Issue | same source | as above, and no Plan/Zoning Review task, or every one Not Required (both kinds kept apart) | as above; no-review never bypasses a blocker | as above | N1 in the roadmap | same | **DV1 done**; SA17 pending |
-| Intake, Needs Information, Left at Intake (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per open Intake task | BLD records at an open Intake task; split by `intakeItemQueue` | queue membership; age warnings 3/5 and 7/10 business days | live | `CONFIG.INTAKE`, OP1 | `intake.test.js`, smoke `issuance` | DV2 |
+| Intake, Needs Information, Left at Intake (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the status date) business days; Left at Intake never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
 | Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued.test.js`, `test_issued_source.py`, smoke `issuance` | DV3 |
 | Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
 | Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `dashboard.test.js`, smoke `landuse` | DV4 |
@@ -156,6 +161,63 @@ CI job, not by these cases).
 5. A Zoning-type permit with a BLD record number is in Ready To Issue (S10).
 6. Two active Permit Issuance tasks on one permit show as one row and count
    once (T05, N13).
+
+## DV2 · Online intake
+
+**Cases.** 34 hand-written cases in
+[`tools/make_intake_cases.py`](../tools/make_intake_cases.py) on a fixed
+clock, Wednesday 18 March 2099 (a month with no city holiday, so ages are
+counted by hand). They cover:
+
+- Intake ages at 0, 2, 3, 4 and 5 business days, a Saturday filing, a filing
+  with a time of day, other spellings, an assigned clerk, a balance due and
+  contacts (including an applicant whose contact ended the day before, and
+  one ending today);
+- Needs Information at 6, 7 and 10 business days, Application Incomplete, a
+  request made only on the record status, and other spellings;
+- Left at Intake (In Process, Issued, no record status), never flagged;
+- not listed: completed or inactive Intake, ZON and PERTEM records, inactive
+  records, other agencies, no Intake task; and listed with no completion flag
+  or an Intake task named in other case;
+- two open Intake tasks: older request and newer blank, older blank and newer
+  request, and two on one day (the later step).
+
+There is also one permit's sequence: online submission, a request for
+information, resubmission, then accepted and at Permit Issuance. Each step
+has its intake and issuance answers.
+
+**Stages verified.** SQL rows, the Intake task read and its contacts by full
+key, with five shuffled loads (`tests/test_intake_cases.py`).
+`db_intake_live` lists the same parents. The three queue probes count the
+same queues the page draws. The server's answer checks pass. The translation
+of `CROSS APPLY (SELECT TOP 1 …)` drops a row with no match.
+
+On the page (`tests/js/intake-cases.test.js`): queue, status shown,
+business-day age, warning level, all 18 views and contacts. It runs on six
+seeds with shuffled, repeated and respelled rows. Daily counts equal the
+queues, and failed, file, daily-copy, future, old and loading reads add no
+count. It also covers a paired swap, one changed fact reported, refusal of
+malformed answers, and the sequence through to Ready To Issue. In the
+browser (DV2 in `tools/smoke/issuance.cjs`), on the same fixed clock: every
+chip count, every row's age badge and day count, the daily counts stored,
+and the sequence across refreshes.
+
+**Result.** Every stage agrees with every case. No product defect was found.
+
+**Explained difference.** The daily counts include records another view owns.
+A Building Code permit still at Intake is counted, but the Online Permits
+queues leave it out (6.95). The test pins the difference to exactly those
+records. The OP1 reconciliation stays with the owner.
+
+**Owner decisions.**
+
+1. Two open Intake tasks with the same status date: the later workflow step
+   decides (T03). SQL and the page agree.
+2. A request made only on the record status (Additional Info Required, task
+   blank) is Needs Information, aged from the record status date (N05).
+3. Any status other than the two request statuses returns an online
+   submittal to Intake, aged from that status date, not from filing
+   (sequence step 3, "Resubmitted").
 
 ## City check
 

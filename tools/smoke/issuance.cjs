@@ -1166,4 +1166,62 @@ module.exports = async function (scenario, origin) {
       step=4;await dvRefresh(p);await count(p,0);await ready(0);
       assert.equal(await p.locator('.rec[data-record-id="'+id+'"]').count(),0);
     });
+
+    // DV2: the intake decision cases (tools/make_intake_cases.py) in a
+    // browser on the cases' fixed clock (18 March 2099): chips, rows, age
+    // warnings and daily counts per queue; then one permit from submission
+    // to Ready To Issue across refreshes.
+    const itDoc=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','intake_cases.json'),'utf8'));
+    const itAnswer=fs.readFileSync(path.join(root,'tests','fixtures','intake_cases_answer.xml'),'utf8');
+    const itEmpty=itDoc.sequence[0].issuance_answer;
+    const itRoute=async(p,intake,issuance)=>{
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:intake()}));
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:issuance()}));
+    };
+    const itOpen=async p=>{
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+    };
+    const itChip=(p,id)=>p.locator('#queueChips [data-queue-view="'+id+'"]');
+
+    await scenario("DV2: every intake case is in its queue with its age warning, and the chips and daily counts agree",async p=>{
+      await itRoute(p,()=>itAnswer,()=>itEmpty);await itOpen(p);
+      const views={intake:'intake',needinfo:'needinfo',other:'intakeother'};
+      const listed=itDoc.cases.filter(c=>c.expect.listed);
+      const n=q=>listed.filter(c=>c.expect.queue===q).length;
+      for(const [q,v] of Object.entries(views)){
+        await p.waitForFunction(([v,k])=>new RegExp('^'+k+'\\b').test((document.querySelector('#queueChips [data-queue-view='+v+']')||{}).innerText||''),[v,n(q)]);
+        await itChip(p,v).click();await count(p,n(q));
+        for(const c of listed.filter(x=>x.expect.queue===q)){
+          const cls=await p.locator('.rec[data-record-id="'+c.record+'"] .age').getAttribute('class');
+          assert.ok(cls.includes('age-'+c.expect.level),'age: '+c.id+' '+cls);
+          assert.match(await p.locator('.rec[data-record-id="'+c.record+'"] .age').innerText(),new RegExp('^\\s*'+c.expect.days+'\\b'),'days: '+c.id);
+        }
+      }
+      for(const c of itDoc.cases.filter(x=>!x.expect.listed))assert.equal(await p.locator('.rec[data-record-id="'+c.record+'"]').count(),0,c.id);
+      assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[n('intake'),n('needinfo'),n('other')]]);
+    });
+
+    await scenario("DV2: one permit from online submission through missing information and resubmission to Ready To Issue",async p=>{
+      let step=0;const steps=itDoc.sequence,id=steps[0].record;
+      await itRoute(p,()=>steps[step].answer,()=>steps[step].issuance_answer);await itOpen(p);
+      const where=async()=>{
+        const out=[];
+        for(const v of ['intake','needinfo','intakeother','issue']){
+          await itChip(p,v).click();
+          await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+          if(await p.locator('.rec[data-record-id="'+id+'"]:not(.hidden)').count())out.push(v);
+        }
+        return out.join('+')||'none';
+      };
+      const seen=[];
+      for(step=0;step<steps.length;step++){
+        if(step)await dvRefresh(p);
+        seen.push(await where());
+      }
+      assert.deepEqual(seen,['intake','needinfo','intake','issue']);
+      assert.equal(await dvPill(p,id).innerText(),'Ready to issue');
+    });
 };
