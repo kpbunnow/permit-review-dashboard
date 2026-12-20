@@ -7,6 +7,7 @@
       "bound": [],
       "bounds": null,
       "columns": [
+        "IssuedDate",
         "Status",
         "RecordType",
         "RecordSubType",
@@ -50,7 +51,6 @@
       "reader": "page",
       "required": [
         "RecordID",
-        "IssuedDate",
         "FeeState"
       ],
       "result_columns": [
