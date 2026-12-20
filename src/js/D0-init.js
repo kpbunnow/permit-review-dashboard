@@ -552,6 +552,25 @@ function healthNotes(counts, skipped){
   return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn};
 }
 
+// IPERF (7.33): the counts read only the permits and their tasks, yet were
+// made again on every source start and finish of a Refresh (eight times
+// over 50,000 Issued permits). Kept for the same permits, tasks, day and
+// section; any new snapshot counts again.
+var _healthCountsFor = null;
+function sectionHealthCounts(data, section){
+  var key = {permits: data.permits, tasks: STATE.tasks, day: STATE.taskCacheDay, section: section};
+  var last = _healthCountsFor;
+  if (last && last.key.permits === key.permits && last.key.tasks === key.tasks &&
+      last.key.day === key.day && last.key.section === key.section) return last.counts;
+  // Health explains excluded source records too. A work-list selector must
+  // not hide an inactive-only record from its section's quality notes.
+  var counts = healthCounts(Array.from(data.permits.values()).filter(function(p){
+    return recordHome(p) === section || permitInSection(p, section);
+  }));
+  _healthCountsFor = {key: key, counts: counts};
+  return counts;
+}
+
 var HEALTH_OPEN_KEY = "permit-dash-health-open";
 function updateDataHealth(data){
   // When and where each report came from is on its badge (renderReportStatus);
@@ -559,15 +578,10 @@ function updateDataHealth(data){
   // so Site Plan Review does not carry the building reports' notes.
   if (!data) return;
   var section = sectionOf(reviewType());
-  // Health explains excluded source records too. A work-list selector must
-  // not hide an inactive-only record from its section's quality notes.
-  var permits = Array.from(data.permits.values()).filter(function(p){
-    return recordHome(p) === section || permitInSection(p, section);
-  });
   var skipped = 0;
   reportsInSection(section).forEach(function(id){ skipped += ((data.reports || {})[id] || {}).skipped || 0; });
   if (!data.reports) skipped = data.skipped;
-  var notes = healthNotes(healthCounts(permits), skipped);
+  var notes = healthNotes(sectionHealthCounts(data, section), skipped);
   var box = document.getElementById("dataHealthBox");
   box.classList.toggle("hidden", !notes.items.length);
   var warn = document.getElementById("dataWarn");

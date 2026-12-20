@@ -128,12 +128,12 @@ function captureRecordUi(){
 function restoreRecordUi(saved, focus){
   if (!saved) return;
   if (!focus && saved.focus) {
-    var focusedRow = document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.focus.record) + '"]');
+    var focusedRow = listRowFor(saved.focus.record);
     if (focusedRow) hydrateRecordRow(focusedRow);
   }
   if (!focus)
     saved.rows.forEach(function(state, id){
-      var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(id) + '"]');
+      var row = listRowFor(id);
       if (!row) return;
       hydrateRecordRow(row);
       state.comments.forEach(function(key){
@@ -166,7 +166,7 @@ function restoreRecordUi(saved, focus){
       }
     });
   if (focus && saved.focus) {
-    var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.focus.record) + '"]');
+    var row = listRowFor(saved.focus.record);
     drawThroughRecord(row);
     var target = row && saved.focus.selector && row.querySelector(saved.focus.selector);
     // The control is gone or now filtered out: put focus somewhere sensible
@@ -178,7 +178,7 @@ function restoreRecordUi(saved, focus){
     target.focus({ preventScroll: true });
   }
   if (focus && (saved.anchor || saved.focus)) {
-    var anchor = saved.anchor && document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.anchor.id) + '"]');
+    var anchor = saved.anchor && listRowFor(saved.anchor.id);
     drawThroughRecord(anchor);
     if (anchor && anchor.getClientRects().length)
       alignReadingPosition(anchor, saved.anchor.top, 3);

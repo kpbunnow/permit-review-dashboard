@@ -45,23 +45,77 @@ function issuedContactName(row){
 // professionals and record contacts to p.contacts, the application contact
 // to p.designers. The same person reported twice (as a professional and as a
 // record contact, say) is shown once, the first kind winning.
+//
+// IPERF (7.33): every paint builds the permits again from every source, so
+// a Refresh of only the inspection summaries merged all 150,000 contact rows
+// once more (about 0.4 s), though the contacts answer was the same. A
+// permit's contacts depend only on that answer's rows for it, on whether the
+// issued list has it, and on what earlier sources had already filed for it.
+// So the merge keeps, for the answer it last merged, each permit's finished
+// lists when nothing had been filed before them, and the next merge of the
+// same answer gives a permit whose lists start empty copies of those (no
+// later source adds contacts). Any other answer, or a permit an earlier
+// source gave contacts, is merged row by row as before. Kept: one entry per
+// permit, for one answer only.
+var _issuedContactMerge = null;
+function bucketEmpty(bucket){
+  for (var k in bucket) if (Object.prototype.hasOwnProperty.call(bucket, k)) return false;
+  return true;
+}
+// The rows in SortOrder order (no number: 9), keeping the answer's order
+// within one SortOrder: exactly a stable sort on that number, in one pass
+// over 150,000 rows instead of a comparison sort.
+function contactRowsInOrder(rows){
+  var groups = new Map();
+  rows.forEach(function(row){
+    var n = Number(row.SortOrder) || 9, list = groups.get(n);
+    if (!list) groups.set(n, list = []);
+    list.push(row);
+  });
+  var keys = Array.from(groups.keys()).sort(function(a, b){ return a - b; }), out = [];
+  keys.forEach(function(n){ var list = groups.get(n); for (var i = 0; i < list.length; i++) out.push(list[i]); });
+  return out;
+}
 function mergeIssuedContactRows(permits, rows){
   var skipped = rows.kindSkipped || 0, seen = Object.create(null);
-  var ordered = rows.slice().sort(function(a, b){ return (Number(a.SortOrder) || 9) - (Number(b.SortOrder) || 9); });
+  var last = _issuedContactMerge && _issuedContactMerge.rows === rows ? _issuedContactMerge : null;
+  var ordered = contactRowsInOrder(rows);
+  // made: rid -> the permit whose lists started empty (its finished lists
+  // once the loop ends); reused: rid -> true for permits given kept lists;
+  // other: rid -> true for permits merged row by row on top of earlier ones.
+  var made = new Map(), reused = Object.create(null), other = Object.create(null);
   ordered.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid || !permits.has(rid)) return;
     var p = permits.get(rid);
-    if (!p || !p.has_isd) return;
-    var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email);
+    if (!p || !p.has_isd || reused[rid]) return;
+    if (!other[rid] && !made.has(rid)) {
+      if (!bucketEmpty(p.contacts) || !bucketEmpty(p.designers)) other[rid] = true;
+      else {
+        var kept = last && last.made.get(rid);
+        if (kept) {
+          p.contacts = Object.assign({}, kept.contacts);
+          p.designers = Object.assign({}, kept.designers);
+          if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+          reused[rid] = true;
+          made.set(rid, p);
+          return;
+        }
+        made.set(rid, p);
+      }
+    }
+    var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var who = [clean(row.Business), clean(row.Name)].join("|").toLowerCase();
-    var key = p.record_id + "|" + who + "|" + phoneDigits(phone) + "|" + email.toLowerCase();
+    var key = p.record_id + "|" + who + "|" + digits + "|" + email.toLowerCase();
     if (seen[key]) return;
     seen[key] = true;
-    addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email);
+    // IPERF (7.33): the digits are passed on, not worked out a second time.
+    addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email, digits);
     // Headings for a permit only this view lists; a permit a review view
     // also lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
   });
+  made.forEach(function(p, rid){ made.set(rid, {contacts: p.contacts, designers: p.designers}); });
+  _issuedContactMerge = {rows: rows, made: made};
   return { rows: rows.length, skipped: skipped };
 }

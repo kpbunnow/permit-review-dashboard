@@ -322,4 +322,4 @@ async function main(){
   } finally { await browser.close(); server.close(); }
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports = {mainXml, tasksXml, issuedXml, issuedContactsXml, issuedInspectionsXml, intakeXml, intakeSplit};
+module.exports = {mainXml, tasksXml, issuedRow, issuedXml, issuedContactsXml, issuedInspectionsXml, intakeXml, intakeSplit};

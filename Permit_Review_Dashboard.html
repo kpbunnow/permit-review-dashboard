@@ -2371,6 +2371,9 @@ var CONFIG = {
   // 6.46: the most matching rows drawn at once; "Show more" adds this many
   // again. Only the Issued permits list (about 37,000) comes near it.
   LIST_PAGE_ROWS: 1000,
+  // IPERF (7.33): a placeholder list this long keeps only its drawn rows in
+  // the page (syncParkedRows); a shorter one keeps every row there.
+  LIST_PARK_ROWS: 5000,
   WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Longest a Refresh holds the list unchanged waiting for every report
@@ -4414,7 +4417,10 @@ function searchWords(term){
   return String(term || "").split(/\s+/).filter(function(w){ return !!w; });
 }
 function textHasTerm(text, term){
-  var words = searchWords(term);
+  return textHasWords(text, searchWords(term));
+}
+// The same test with the words already split (a filter pass splits once).
+function textHasWords(text, words){
   if (!words.length) return true;
   text = String(text || "");
   for (var i = 0; i < words.length; i++) if (text.indexOf(words[i]) < 0) return false;
@@ -4570,12 +4576,16 @@ function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate){
 // before its "(type)") and the same phone is the one already listed: its
 // types are added to that entry, "(Applicant, GENERAL)", and the fuller name
 // is kept.
-function addContact(bucket, name, phone, email){
+// digits: phoneDigits(phone), when the caller has it already (IPERF, 7.33).
+function addContact(bucket, name, phone, email, digits){
   if (!name && !phone && !email) return;
-  var key = (name || "").toLowerCase() + "|" + phoneDigits(phone) + "|" + (email || "").toLowerCase();
+  if (digits === undefined) digits = phoneDigits(phone);
+  var key = (name || "").toLowerCase() + "|" + digits + "|" + (email || "").toLowerCase();
   if (bucket[key]) return;
-  var mine = contactNameParts(name), digits = phoneDigits(phone), mail = (email || "").toLowerCase();
-  var same = Object.keys(bucket).filter(function(k){
+  var keys = Object.keys(bucket);
+  if (!keys.length) { bucket[key] = [name, phone, email]; return; }
+  var mine = contactNameParts(name), mail = (email || "").toLowerCase();
+  var same = keys.filter(function(k){
     var c = bucket[k];
     if (phoneDigits(c[1]) !== digits || (c[2] || "").toLowerCase() !== mail) return false;
     return mail ? true : (!!mine.base && contactNameParts(c[0]).base.toLowerCase() === mine.base.toLowerCase());
@@ -5420,7 +5430,23 @@ var STAFF = null;
 
 // One spelling, parsed: lower-case key, first name, middle initial, last
 // name (empty for a partial name), and the spelling as written.
+// IPERF (7.33): one snapshot names the same few hundred people tens of
+// thousands of times (every issued permit's inspector), and each paint parsed
+// every one of those spellings twice. A spelling's parse depends on the text
+// alone, and a display name without hints on the text and the index; both are
+// remembered until the next index is built (combineStaffNames), at most
+// STAFF_MEMO_LIMIT spellings each (beyond that they are worked out each time).
+// The parsed objects are shared and never changed.
+var STAFF_MEMO_LIMIT = 5000, _staffParsed = new Map(), _staffNamed = new Map(), _staffNamedFor = null;
 function staffParse(raw){
+  if (typeof raw !== "string") return staffParseText(raw);
+  var hit = _staffParsed.get(raw);
+  if (hit !== undefined) return hit;
+  var s = staffParseText(raw);
+  if (_staffParsed.size < STAFF_MEMO_LIMIT) _staffParsed.set(raw, s);
+  return s;
+}
+function staffParseText(raw){
   var text = clean(raw).replace(/\s+/g, " ");
   var tokens = text.replace(/[.,]/g, " ").split(/\s+/).filter(function(t){ return !!t; });
   while (tokens.length > 1 && STAFF_SUFFIXES.indexOf(tokens[tokens.length - 1].toLowerCase()) >= 0) tokens.pop();
@@ -5510,6 +5536,17 @@ function staffSpelling(entry){
 // The one display name for a spelling. hints: other names on the SAME task,
 // used only to settle a partial name that fits several people (rule 3).
 function staffName(raw, hints){
+  if (typeof raw === "string" && !(hints && hints.length)) {
+    if (_staffNamedFor !== STAFF) { _staffNamed = new Map(); _staffNamedFor = STAFF; }
+    var named = _staffNamed.get(raw);
+    if (named !== undefined) return named;
+    named = staffNameFrom(raw, null);
+    if (_staffNamed.size < STAFF_MEMO_LIMIT) _staffNamed.set(raw, named);
+    return named;
+  }
+  return staffNameFrom(raw, hints);
+}
+function staffNameFrom(raw, hints){
   var s = staffParse(raw);
   if (!s) return "";
   if (!STAFF) return s.text;
@@ -5536,6 +5573,7 @@ var STAFF_FIXED_TASKS = [["plan", "plan"], ["zon", "zon"], ["land", "land"], ["h
 // snapshots are never touched) to its one display name. Run once per
 // combined data set, before the views, filters and caches read it.
 function combineStaffNames(permits){
+  _staffParsed = new Map();
   var seen = Object.create(null), pairs = Object.create(null);
   function note(raw){
     var s = staffParse(raw);
@@ -5678,14 +5716,51 @@ function reviewTasks(p, track){
 // the Issued permits queues file the same task under cards that suit the
 // queue (where its inspections stand) instead of the track's age cards. The
 // cached tasks are never changed; the view counts and filters copies.
+// IPERF (7.33): a filter pass asked for every permit's copies afresh, about
+// 19,000 permits per Issued queue pass. The copies depend only on the view,
+// the permit snapshot, its task list and the day, so the open view's are kept
+// (by permit, with the task list they came from) and made again whenever any
+// of these differ. Only the open view asks for them (the filter pass, its
+// drawn rows, Metrics), so opening another view, a new snapshot or a new day
+// starts again: the store holds at most one view's copies of one snapshot.
+// It holds permits, so it is dropped as soon as the snapshot or the view
+// changes (forgetViewTasks): kept any longer, it would keep a refreshed-away
+// snapshot alive. Callers never change the copies.
+var _viewTaskCopies = null;
+function forgetViewTasks(){ _viewTaskCopies = null; }
 function viewTasks(view, p, tasks){
   if (!view || !view.regroup || !tasks.length) return tasks;
+  var day = STATE.today ? STATE.today.getTime() : 0, kept = _viewTaskCopies;
+  if (!kept || kept.view !== view.id || kept.regroup !== view.regroup || kept.day !== day || kept.permits !== STATE.permits)
+    kept = _viewTaskCopies = {view: view.id, regroup: view.regroup, day: day, permits: STATE.permits, byRecord: new Map()};
+  var hit = kept.byRecord.get(p);
+  if (hit && hit.tasks === tasks) return hit.out;
+  var out = regroupTasks(view, p, tasks);
+  kept.byRecord.set(p, {tasks: tasks, out: out});
+  return out;
+}
+
+function regroupTasks(view, p, tasks){
   return tasks.map(function(t){
-    var tr = view.regroup(t, p, STATE.today), copy = {};
-    for (var k in t) if (Object.prototype.hasOwnProperty.call(t, k)) copy[k] = t[k];
+    // IPERF (7.33): a list track's task (the literal in reviewTasks) is
+    // copied field by field, about five times faster than Object.assign over
+    // 19,000 tasks; any other task by Object.assign. Both copy the same own
+    // fields as the for-in with hasOwnProperty they replace.
+    var tr = view.regroup(t, p, STATE.today);
+    var copy = (REVIEW_TRACKS[t.track] || {}).taskList ? copyListTask(t) : Object.assign({}, t);
     copy.cat = tr[0]; copy.sub = tr[1] || "";
     return copy;
   });
+}
+// Every field of the list-track literal in reviewTasks, and nothing else.
+// A field added there must be added here: tests/js/issued-performance.test.js
+// compares the two for every list track.
+function copyListTask(t){
+  return { assignment: t.assignment, id: t.id, v: t.v, key: t.key, legacyKey: t.legacyKey, keyVerified: t.keyVerified, track: t.track, label: t.label, rev: t.rev,
+    status: t.status, date: t.date, startDate: t.startDate, cat: t.cat, sub: t.sub,
+    recordStatus: t.recordStatus, blockers: t.blockers, nextAction: t.nextAction, comments: t.comments, dept: t.dept, taskType: t.taskType, parent: t.parent,
+    active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
+    actionBy: t.actionBy, actionDept: t.actionDept, days: t.days };
 }
 
 // Only reuse normalized tasks for the exact immutable snapshot and age day.
@@ -6360,6 +6435,10 @@ function reportRootMatches(root, namespace){
 // not unreachable). rows.via is the root's DashboardSource.
 function parseSourceRows(text, where, spec){
   try {
+    // IPERF (7.33): a server answer in the plain shape it is written in is
+    // read by scanSourceRows; anything else (and every error) by DOMParser.
+    var scanned = scanSourceRows(checkedReportText(text, where), spec.namespace);
+    if (scanned) return sourceRowsFrom(scanned.rows, scanned.via, where, spec);
     var doc = readXmlDocument(text, where);
     var root = doc.documentElement;
     if (!reportRootMatches(root, spec.namespace)) {
@@ -6367,22 +6446,152 @@ function parseSourceRows(text, where, spec){
     }
     var details = doc.getElementsByTagNameNS(spec.namespace, "Details");
     if (spec.maxRows && details.length > spec.maxRows) throw reportLimitError(where);
-    var rows = [], skipKey = spec.skipCount || "scopeSkipped";
-    for (var i = 0; i < details.length; i++) {
-      var row = attributeRow(details[i]);
-      var problem = spec.check(row, where);
-      if (problem) throw new Error(where + " has an unexpected layout: " + problem);
-      if (spec.inScope && !spec.inScope(row)) { rows[skipKey] = (rows[skipKey] || 0) + 1; continue; }
-      rows.push(row);
-    }
-    rows.via = root.getAttribute("DashboardSource") || "";
-    return rows;
+    return sourceRowsFrom(Array.prototype.map.call(details, attributeRow), root.getAttribute("DashboardSource") || "", where, spec);
   } catch (err) { err.stage = "parse"; throw err; }
+}
+
+// The checks and scope of parseSourceRows over rows already read, by either
+// reader: one definition, so the two can never decide differently.
+function sourceRowsFrom(found, via, where, spec){
+  if (spec.maxRows && found.length > spec.maxRows) throw reportLimitError(where);
+  var rows = [], skipKey = spec.skipCount || "scopeSkipped";
+  for (var i = 0; i < found.length; i++) {
+    var row = found[i];
+    var problem = spec.check(row, where);
+    if (problem) throw new Error(where + " has an unexpected layout: " + problem);
+    if (spec.inScope && !spec.inScope(row)) { rows[skipKey] = (rows[skipKey] || 0) + 1; continue; }
+    rows.push(row);
+  }
+  rows.via = via;
+  return rows;
+}
+
+// IPERF (7.33): the server writes every database answer as one <Report
+// xmlns="<namespace>"> holding attribute-only <Details .../> rows. DOMParser
+// built a full document for it (150,000 contact rows took about 1.5 s) and
+// every value then crossed into script one getAttribute at a time. This reads
+// that one plain shape straight from the text, with the XML rules for it:
+// attribute values normalised (a literal tab, line break or CRLF is one
+// space), the five named and numeric character references decoded, and names
+// matched exactly. It returns null, and the caller uses DOMParser instead,
+// for anything else at all: another root or namespace, a prefix or a second
+// namespace declaration, a DOCTYPE, CDATA, a processing instruction other
+// than the opening declaration, text between elements, a character XML does
+// not allow, a bad or unknown reference, a repeated attribute, or tags that
+// do not nest. So every error message, and every unusual answer, is exactly
+// what DOMParser gives; tests/js/xml-scan.test.js and the browser area
+// sources hold the two readers to the same rows.
+var XML_SCAN_TAG = /[ \t\r\n]*<(?:(\/)?([A-Za-z_][\w.-]*)((?:[ \t\r\n]+[A-Za-z_][\w.-]*[ \t\r\n]*=[ \t\r\n]*(?:"[^"<]*"|'[^'<]*'))*)[ \t\r\n]*(\/)?>|!--((?:[^-]|-(?!-))*)-->)/g;
+var XML_SCAN_ATTR = /[ \t\r\n]+([A-Za-z_][\w.-]*)[ \t\r\n]*=[ \t\r\n]*(?:"([^"<]*)"|'([^'<]*)')/g;
+var XML_SCAN_DECL = /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.[0-9]+\1(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(["'])[A-Za-z][\w.-]*\2)?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(["'])(?:yes|no)\3)?[ \t\r\n]*\?>/;
+var XML_SCAN_BAD_CHAR = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/;
+var XML_SCAN_REF = /&(?:(amp|lt|gt|quot|apos)|#([0-9]+)|#x([0-9a-fA-F]+));|&/g;
+var XML_SCAN_NAMED = {amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'"};
+function scanSourceRows(text, namespace){
+  if (XML_SCAN_BAD_CHAR.test(text)) return null;
+  var pos = 0, decl = XML_SCAN_DECL.exec(text);
+  if (decl) pos = decl[0].length;
+  _scanValues = new Map();
+  try { return scanRows(text, pos, namespace, [], []); }
+  finally { _scanValues = null; }
+}
+function scanRows(text, pos, namespace, stack, rows){
+  var root = null, closed = false, m;
+  XML_SCAN_TAG.lastIndex = pos;
+  while (pos < text.length) {
+    m = XML_SCAN_TAG.exec(text);
+    if (!m || m.index !== pos) {
+      // Only white space may be left, and only after the root has closed.
+      if (closed && !/[^ \t\r\n]/.test(text.slice(pos))) break;
+      return null;
+    }
+    pos = XML_SCAN_TAG.lastIndex;
+    if (m[2] === undefined) {                              // a comment
+      if (m[5].charAt(m[5].length - 1) === "-") return null;
+      continue;
+    }
+    if (closed) return null;                               // a second root
+    if (m[1]) {                                            // a closing tag
+      if (m[3] || m[4] || stack.pop() !== m[2]) return null;
+      if (!stack.length) closed = true;
+      continue;
+    }
+    var attrs = scanAttributes(m[3]);
+    if (!attrs) return null;
+    if (!root) {
+      if (m[2] !== "Report" || attrs.xmlns !== namespace) return null;
+      root = attrs;
+    } else if (Object.prototype.hasOwnProperty.call(attrs, "xmlns")) return null;
+    else if (m[2] === "Details") rows.push(attrs);
+    if (m[4]) { if (!stack.length) closed = true; }
+    else stack.push(m[2]);
+  }
+  if (!closed) return null;
+  return {rows: rows, via: root.DashboardSource || ""};
+}
+// Each distinct value is kept once per answer, as DOMParser's documents
+// keep attribute values (shared strings): dates, statuses, types and names
+// repeat across tens of thousands of rows. The copy also matters: a value
+// matched out of the answer can be a slice of the whole answer text (V8
+// keeps a substring of 13 or more characters as a view of its parent), and
+// one kept slice would keep all 30 MB of it.
+var _scanValues = null;
+function scanShared(text){
+  var kept = _scanValues.get(text);
+  if (kept === undefined) {
+    kept = text.length < 13 ? text : (text + " ").slice(0, -1);
+    _scanValues.set(kept, kept);
+  }
+  return kept;
+}
+// One tag's attributes in document order, or null to use DOMParser.
+function scanAttributes(text){
+  var row = {}, a;
+  if (!text) return row;
+  XML_SCAN_ATTR.lastIndex = 0;
+  while ((a = XML_SCAN_ATTR.exec(text))) {
+    var name = a[1], value = a[2] !== undefined ? a[2] : a[3];
+    if (Object.prototype.hasOwnProperty.call(row, name)) return null;
+    // XML 1.0 2.11 and 3.3.3: a literal CRLF, CR, LF or tab in a value is
+    // one space; references are decoded after that and keep what they name.
+    if (/[\t\n\r]/.test(value)) value = value.replace(/\r\n|[\t\n\r]/g, " ");
+    if (value.indexOf("&") >= 0 && (value = scanDecode(value)) === null) return null;
+    row[name] = scanShared(value);
+  }
+  return row;
+}
+function scanDecode(value){
+  var bad = false;
+  var out = value.replace(XML_SCAN_REF, function(m, named, dec, hex){
+    if (named) return XML_SCAN_NAMED[named];
+    var n = dec !== undefined ? parseInt(dec, 10) : hex !== undefined ? parseInt(hex, 16) : -1;
+    if (!(n === 0x9 || n === 0xA || n === 0xD || (n >= 0x20 && n <= 0xD7FF) ||
+          (n >= 0xE000 && n <= 0xFFFD) || (n >= 0x10000 && n <= 0x10FFFF))) { bad = true; return ""; }
+    return String.fromCodePoint ? String.fromCodePoint(n) : String.fromCharCode(n);
+  });
+  return bad ? null : out;
 }
 
 // The checks every report needs before its own structure is looked at:
 // not empty, not a web page, well-formed XML. Returns the parsed document.
 function readXmlDocument(text, where){
+  text = checkedReportText(text, where);
+
+  // Diagnose the content BEFORE complaining about its size, so a small but
+  // structurally wrong response gets the accurate message rather than a
+  // generic "too small".
+  var parser = new DOMParser();
+  var doc = parser.parseFromString(text, "application/xml");
+  var parserErr = doc.querySelector("parsererror");
+  if (parserErr) {
+    throw new Error("Could not read " + where.toLowerCase() + " as XML.\n\n" +
+      "The response was not valid XML. First part of what came back:\n" +
+      text.slice(0, 200));
+  }
+  return doc;
+}
+// Not empty and not a web page; a leading byte-order mark removed.
+function checkedReportText(text, where){
   if (!text || !text.trim()) {
     throw new Error(where + " came back empty. Nothing was returned at all - " +
       "the report server may be unreachable or the download may have failed.");
@@ -6398,19 +6607,7 @@ function readXmlDocument(text, where){
       "This usually means the request returned a sign-in page or an error " +
       "page instead of the report.");
   }
-
-  // Diagnose the content BEFORE complaining about its size, so a small but
-  // structurally wrong response gets the accurate message rather than a
-  // generic "too small".
-  var parser = new DOMParser();
-  var doc = parser.parseFromString(text, "application/xml");
-  var parserErr = doc.querySelector("parsererror");
-  if (parserErr) {
-    throw new Error("Could not read " + where.toLowerCase() + " as XML.\n\n" +
-      "The response was not valid XML. First part of what came back:\n" +
-      text.slice(0, 200));
-  }
-  return doc;
+  return text;
 }
 
 function parseReportXmlContent(text, sourceLabel){
@@ -7779,7 +7976,7 @@ function updateReportMetadata(){
   STATE.historic = _lastGoodData.historic;
   // A metadata-only change (a refresh that started or failed, roadmap R1)
   // can end the issuance evidence: then everything is drawn again.
-  if (!rerenderIfEvidenceChanged()) { updateDataHealth(_lastGoodData); apply(); }
+  if (!rerenderIfEvidenceChanged()) { updateDataHealth(_lastGoodData); apply({metaOnly: true}); }
   updateSupportSummary();
 }
 function paintAvailableReports(){
@@ -9176,24 +9373,78 @@ function issuedContactName(row){
 // professionals and record contacts to p.contacts, the application contact
 // to p.designers. The same person reported twice (as a professional and as a
 // record contact, say) is shown once, the first kind winning.
+//
+// IPERF (7.33): every paint builds the permits again from every source, so
+// a Refresh of only the inspection summaries merged all 150,000 contact rows
+// once more (about 0.4 s), though the contacts answer was the same. A
+// permit's contacts depend only on that answer's rows for it, on whether the
+// issued list has it, and on what earlier sources had already filed for it.
+// So the merge keeps, for the answer it last merged, each permit's finished
+// lists when nothing had been filed before them, and the next merge of the
+// same answer gives a permit whose lists start empty copies of those (no
+// later source adds contacts). Any other answer, or a permit an earlier
+// source gave contacts, is merged row by row as before. Kept: one entry per
+// permit, for one answer only.
+var _issuedContactMerge = null;
+function bucketEmpty(bucket){
+  for (var k in bucket) if (Object.prototype.hasOwnProperty.call(bucket, k)) return false;
+  return true;
+}
+// The rows in SortOrder order (no number: 9), keeping the answer's order
+// within one SortOrder: exactly a stable sort on that number, in one pass
+// over 150,000 rows instead of a comparison sort.
+function contactRowsInOrder(rows){
+  var groups = new Map();
+  rows.forEach(function(row){
+    var n = Number(row.SortOrder) || 9, list = groups.get(n);
+    if (!list) groups.set(n, list = []);
+    list.push(row);
+  });
+  var keys = Array.from(groups.keys()).sort(function(a, b){ return a - b; }), out = [];
+  keys.forEach(function(n){ var list = groups.get(n); for (var i = 0; i < list.length; i++) out.push(list[i]); });
+  return out;
+}
 function mergeIssuedContactRows(permits, rows){
   var skipped = rows.kindSkipped || 0, seen = Object.create(null);
-  var ordered = rows.slice().sort(function(a, b){ return (Number(a.SortOrder) || 9) - (Number(b.SortOrder) || 9); });
+  var last = _issuedContactMerge && _issuedContactMerge.rows === rows ? _issuedContactMerge : null;
+  var ordered = contactRowsInOrder(rows);
+  // made: rid -> the permit whose lists started empty (its finished lists
+  // once the loop ends); reused: rid -> true for permits given kept lists;
+  // other: rid -> true for permits merged row by row on top of earlier ones.
+  var made = new Map(), reused = Object.create(null), other = Object.create(null);
   ordered.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid || !permits.has(rid)) return;
     var p = permits.get(rid);
-    if (!p || !p.has_isd) return;
-    var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email);
+    if (!p || !p.has_isd || reused[rid]) return;
+    if (!other[rid] && !made.has(rid)) {
+      if (!bucketEmpty(p.contacts) || !bucketEmpty(p.designers)) other[rid] = true;
+      else {
+        var kept = last && last.made.get(rid);
+        if (kept) {
+          p.contacts = Object.assign({}, kept.contacts);
+          p.designers = Object.assign({}, kept.designers);
+          if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+          reused[rid] = true;
+          made.set(rid, p);
+          return;
+        }
+        made.set(rid, p);
+      }
+    }
+    var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var who = [clean(row.Business), clean(row.Name)].join("|").toLowerCase();
-    var key = p.record_id + "|" + who + "|" + phoneDigits(phone) + "|" + email.toLowerCase();
+    var key = p.record_id + "|" + who + "|" + digits + "|" + email.toLowerCase();
     if (seen[key]) return;
     seen[key] = true;
-    addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email);
+    // IPERF (7.33): the digits are passed on, not worked out a second time.
+    addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email, digits);
     // Headings for a permit only this view lists; a permit a review view
     // also lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
   });
+  made.forEach(function(p, rid){ made.set(rid, {contacts: p.contacts, designers: p.designers}); });
+  _issuedContactMerge = {rows: rows, made: made};
   return { rows: rows.length, skipped: skipped };
 }
 // ============================================================================
@@ -12282,12 +12533,12 @@ function captureRecordUi(){
 function restoreRecordUi(saved, focus){
   if (!saved) return;
   if (!focus && saved.focus) {
-    var focusedRow = document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.focus.record) + '"]');
+    var focusedRow = listRowFor(saved.focus.record);
     if (focusedRow) hydrateRecordRow(focusedRow);
   }
   if (!focus)
     saved.rows.forEach(function(state, id){
-      var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(id) + '"]');
+      var row = listRowFor(id);
       if (!row) return;
       hydrateRecordRow(row);
       state.comments.forEach(function(key){
@@ -12320,7 +12571,7 @@ function restoreRecordUi(saved, focus){
       }
     });
   if (focus && saved.focus) {
-    var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.focus.record) + '"]');
+    var row = listRowFor(saved.focus.record);
     drawThroughRecord(row);
     var target = row && saved.focus.selector && row.querySelector(saved.focus.selector);
     // The control is gone or now filtered out: put focus somewhere sensible
@@ -12332,7 +12583,7 @@ function restoreRecordUi(saved, focus){
     target.focus({ preventScroll: true });
   }
   if (focus && (saved.anchor || saved.focus)) {
-    var anchor = saved.anchor && document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.anchor.id) + '"]');
+    var anchor = saved.anchor && listRowFor(saved.anchor.id);
     drawThroughRecord(anchor);
     if (anchor && anchor.getClientRects().length)
       alignReadingPosition(anchor, saved.anchor.top, 3);
@@ -14624,6 +14875,7 @@ function renderAll(data){
   STATE.rowAges = new Map();       // rows' sort ages (rowAge)
   STATE.taskCacheDay = STATE.today.getTime();
   STATE.tasks = new Map();
+  forgetViewTasks();                // the last view's task copies belong to the old snapshot
   STATE.permits.forEach(function(p){
     if (p.cof_item) setCertificateVerdict(p.cof_item, STATE.certificateCurrent, identityConflict(p));
     var tracks = {};
@@ -14989,20 +15241,112 @@ function renderRecordList(rt){
   var onlyTrack = _rowFamily === "review" ? null : trackFor(rt);
   var permits = permitsForFamily(_rowFamily);
   list.classList.toggle("large-report", permits.length >= CONFIG.WORK.LARGE_REPORT);
-  list.innerHTML = "";
-  forgetListRows();
-  for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
-    var rows = [];
-    for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
-      rows.push(onlyTrack ? renderRecordPlaceholder(permits[i], onlyTrack) : renderOneRecord(permits[i]));
+  // The family's permit order: the sort's tie-break (sortByAge), so a list
+  // built afresh and one whose rows were kept sort the same way.
+  _rowOrder = new Map();
+  permits.forEach(function(p, i){ _rowOrder.set(p.record_id, i); });
+  // Parked rows (syncParkedRows): only a long placeholder list.
+  var park = !!onlyTrack && permits.length >= (CONFIG.LIST_PARK_ROWS || Infinity);
+  var shellKey = onlyTrack ? _rowFamily + "|" + onlyTrack + "|" + (park ? "park" : "page") : null;
+  var reuse = shellKey && shellKey === _shellKey;
+  _shellKey = shellKey;
+  if (reuse) renderShellRowsKeeping(list, permits, onlyTrack, park);
+  else {
+    list.innerHTML = "";
+    parkRows(null);
+    forgetListRows();
+    // Parked rows are built outside the page; capRows draws the first batch.
+    var into = park ? document.createElement("div") : list, made = [];
+    for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
+      var rows = [];
+      for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
+        rows.push(onlyTrack ? renderRecordPlaceholder(permits[i], onlyTrack) : renderOneRecord(permits[i]));
+      }
+      if (onlyTrack) made.push.apply(made, appendShellRows(into, rows, null));
+      else list.insertAdjacentHTML("beforeend", rows.join(""));
     }
-    list.insertAdjacentHTML("beforeend", rows.join(""));
+    if (park) parkRows(made);
   }
   forgetListRows();
+  _rowsBuilt++;                 // new row elements: no earlier filter result applies to them
   _tmplRt = null;               // new radios: the template choices must be synced again
   // Note: click handlers are delegated and wired ONCE in init() via
   // wireRecordHandlers(); they survive innerHTML replacement because they
   // live on #list and document, not on the per-record elements.
+}
+
+// IPERF (7.33): a redraw of a placeholder list (Issued permits and other
+// record views) keeps every row element whose placeholder would be exactly
+// what it was built from, instead of making all of them again. On a refresh
+// of 50,000 Issued permits, parsing and styling the new rows was about
+// 0.6 s, though nearly every placeholder was unchanged. Only a row still a
+// placeholder is kept (a drawn row is redrawn from the new data); a kept row
+// forgets its dates and layout, so both are worked out again from the new
+// snapshot like a new row's. Which placeholder built a row is remembered as
+// one 52-bit number made from two hashes of its HTML and its length, in a
+// WeakMap, never the HTML itself (that would hold tens of megabytes; a
+// string fingerprint held 3.5 MB for 50,000 rows). A changed placeholder
+// replaces its row in place; a new record's row is added and a gone record's
+// removed. The sort then orders every row by age and, on a tie, by the
+// family's permit order (_rowOrder), so the order is what a fresh list gives.
+var _shellPrints = new WeakMap(), _shellKey = null, _rowOrder = new Map();
+function shellPrint(html){
+  var a = 0x811c9dc5 ^ html.length, b = 0x01000193 ^ Math.imul(html.length, 0x9e3779b1);
+  for (var i = 0; i < html.length; i++) {
+    var c = html.charCodeAt(i);
+    a = Math.imul(a ^ c, 16777619);
+    b = Math.imul(b ^ c, 2246822519) ^ (b >>> 15);
+  }
+  // 32 bits of one hash and 20 of the other: exact in a double.
+  return (a >>> 0) * 1048576 + (b >>> 12);
+}
+// Parse placeholders and append them (before `before`, or at the end),
+// remembering what built each. Returns the new elements in order.
+function appendShellRows(list, htmls, before){
+  var template = document.createElement("template");
+  template.innerHTML = htmls.join("");
+  var made = Array.prototype.slice.call(template.content.children);
+  made.forEach(function(el, i){ _shellPrints.set(el, shellPrint(htmls[i])); });
+  list.insertBefore(template.content, before || null);
+  return made;
+}
+function renderShellRowsKeeping(list, permits, onlyTrack, park){
+  var old = new Map();
+  listRows().forEach(function(r){ old.set(r.getAttribute("data-record-id"), r); });
+  // `next` is the new list in permit order, for parked rows (the page then
+  // holds whichever of them capRows draws).
+  var changed = [], added = [], next = [];
+  permits.forEach(function(p){
+    var html = renderRecordPlaceholder(p, onlyTrack), el = old.get(p.record_id);
+    if (el) old.delete(p.record_id);
+    if (el && el.classList.contains("rec-shell") && _shellPrints.get(el) === shellPrint(html)) {
+      el._datesKey = null; el._layoutTrack = null;
+      next.push(el);
+      return;
+    }
+    var item = {el: el, html: html, at: next.length};
+    next.push(null);
+    (el ? changed : added).push(item);
+  });
+  // Records the new snapshot no longer lists.
+  old.forEach(function(el){ el.remove(); });
+  var holder = document.createElement("div");
+  for (var start = 0; start < changed.length; start += RECORD_CHUNK) {
+    var part = changed.slice(start, start + RECORD_CHUNK);
+    var made = appendShellRows(holder, part.map(function(c){ return c.html; }), null);
+    part.forEach(function(c, i){
+      // A row in the page is swapped where it stands; a parked one has no
+      // place in the page, so dropping it is enough.
+      if (c.el.parentNode === list) c.el.replaceWith(made[i]); else c.el.remove();
+      next[c.at] = made[i];
+    });
+  }
+  for (var at = 0; at < added.length; at += RECORD_CHUNK) {
+    var some = added.slice(at, at + RECORD_CHUNK);
+    var built = appendShellRows(park ? holder : list, some.map(function(c){ return c.html; }), null);
+    some.forEach(function(c, i){ next[c.at] = built[i]; });
+  }
+  if (park) parkRows(next);
 }
 
 // Keep filter/search/sort evidence for every record, without constructing
@@ -15415,9 +15759,13 @@ function buildSearchBlob(p, contacts, designers){
   // review searches (and renders) exactly as it did before that view existed.
   [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
+  // IPERF (7.33): the snapshot's task lists, looked up once per record
+  // rather than once per track (tasksFor's own test, ten tracks a record).
+  var cached = STATE.tasks && STATE.byId && STATE.byId.get(p.record_id) === p &&
+    STATE.taskCacheDay === STATE.today.getTime() ? STATE.tasks.get(p.record_id) : null;
   Object.keys(REVIEW_TRACKS).forEach(function(track){
-    tasksFor(p, track).forEach(function(task){
-      var def = REVIEW_TRACKS[track] || {};
+    var def = REVIEW_TRACKS[track] || {};
+    (cached && cached[track] ? cached[track] : reviewTasks(p, track)).forEach(function(task){
       if (!def.searchInRecord) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
@@ -16311,9 +16659,11 @@ function closeDrawer(){
 }
 
 function markDrawerRow(id, open){
-  var btn = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .details-btn');
+  // Through listRowFor: a row outside the page (7.33, a long Issued list)
+  // still loses its open mark when the window closes.
+  var row = listRowFor(id), btn = row && row.querySelector(".details-btn");
   if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
-  if (btn) btn.closest(".rec").classList.toggle("is-drawer", open);
+  if (btn) row.classList.toggle("is-drawer", open);
 }
 
 // While it is open everything else is inert, as under the status overlay.
@@ -16435,6 +16785,7 @@ function barOne(sel){ return filterBarRoot().querySelector(sel); }
 // filter pass reads it about ten times. Callers must not change the array.
 var _listRows = null, _listRowsOf = null, _listRowsOther = 0;
 function listRows(){
+  if (_parkRows) return _parkRows;
   var list = document.getElementById("list");
   if (!list) return [];
   if (_listRows && _listRowsOf === list && list.childElementCount === _listRows.length + _listRowsOther) return _listRows;
@@ -16446,6 +16797,54 @@ function listRows(){
   return out;
 }
 function forgetListRows(){ _listRows = null; }
+
+// IPERF (7.33): in a list of thousands of placeholder rows (Issued permits)
+// only the rows being drawn are in the page; every other row element is
+// kept here, in list order, outside the document ("parked"). A row the
+// filter hides or the batch holds back is not shown either way, but while it
+// sat in the page with display:none the browser restyled each one whose
+// classes a filter or search changed (about 4 microseconds a row, some
+// 200 ms for 30,000 rows, whatever the style sheet says), and every open,
+// refresh and sort laid out all 50,000. Every reader goes through listRows
+// and listRowFor, so the filters, counts, sort, Copy list, Metrics and print
+// still read every row; Find in the browser never found a hidden row anyway.
+// syncParkedRows puts exactly the drawn rows into the page, in list order,
+// moving as few as it can; capRows calls it after each pass. Smaller lists
+// (below CONFIG.LIST_PARK_ROWS) keep every row in the page as before.
+// A parked row is found by record from _parkInOrder, the rows in the
+// family's permit order, at its _rowOrder position (renderRecordList): one
+// array, not a second map of 50,000 entries.
+var _parkRows = null, _parkInOrder = null;
+function rowDrawn(r){ return !r.classList.contains("hidden") && !r.classList.contains("rec-capped"); }
+function listRowFor(id){
+  if (id === null || id === undefined) return null;
+  if (_parkRows) {
+    var row = _parkInOrder[_rowOrder.get(String(id))];
+    return row && row.getAttribute("data-record-id") === String(id) ? row : null;
+  }
+  return document.querySelector('#list .rec[data-record-id="' + cssEscape(String(id)) + '"]');
+}
+function parkRows(rows){
+  _parkRows = rows;
+  _parkInOrder = rows;
+}
+function syncParkedRows(){
+  if (!_parkRows) return;
+  var list = document.getElementById("list");
+  var drawn = new Set();
+  _parkRows.forEach(function(r){ if (rowDrawn(r)) drawn.add(r); });
+  for (var el = list.firstElementChild; el; ) {
+    var next = el.nextElementSibling;
+    if (!drawn.has(el)) el.remove();
+    el = next;
+  }
+  var cur = list.firstElementChild;
+  _parkRows.forEach(function(r){
+    if (!drawn.has(r)) return;
+    if (r === cur) { cur = cur.nextElementSibling; return; }
+    list.insertBefore(r, cur);
+  });
+}
 
 function checkedVals(cls){
   return Array.prototype.slice.call(barAll("." + cls + ":checked"))
@@ -16470,7 +16869,9 @@ function applyFilters(opts){
   var f = readFilters();
   if (syncRowFamily(f.rt)) { _appliedView = null; opts = null; }
   syncFilterControls(f, opts);
-  var result = filterRecords(f);
+  var result = opts && opts.metaOnly ? reusedFilterResult(f) : null;
+  var reused = !!result;
+  if (!reused) result = filterRecords(f);
   var blocked = onlineUnavailable(f.view);
   document.getElementById("copyListBtn").disabled = blocked;
   document.getElementById("countbar").textContent = blocked ? "Queue unverified" :
@@ -16479,7 +16880,7 @@ function applyFilters(opts){
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
   if (_appliedView !== f.rt)
     _rowLimit = opts && typeof opts.restoreLimit === "number" ? opts.restoreLimit : CONFIG.LIST_PAGE_ROWS || 0;
-  capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
+  if (!reused) capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
   recountCards(result.chipCounts);
   syncQueueChips(f.rt);
   if (blocked) document.getElementById("cardsArea").classList.add("hidden");
@@ -16487,7 +16888,34 @@ function applyFilters(opts){
   updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
-  applyHighlight(f.term, true);
+  if (!reused) applyHighlight(f.term, true);
+  rememberFilterResult(f, result);
+}
+
+// IPERF (7.33): a source starting or finishing during a held Refresh changes
+// its badge, banners and notices, never which rows match, while the rows on
+// screen still belong to the same snapshot. Each such step ran the whole
+// filter pass again (eight times in one Issued refresh, about 2 s). A
+// metadata-only pass (updateReportMetadata) reuses the last pass's result
+// when every input to the row decisions is the same object or value: the
+// filters, the snapshot, its tasks, the rows, the day, the Online Permits
+// scope and the batch size. Anything else runs the full pass.
+var _lastFilter = null, _rowsBuilt = 0;
+function filterInputs(f){
+  return {key: JSON.stringify([f.rt, f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups,
+      f.landTaskType, f.openTasksOnly, f.narrowsTasks]),
+    permits: STATE.permits, tasks: STATE.tasks, rows: _rowsBuilt, count: listRows().length, membership: STATE.viewMembership,
+    day: STATE.today ? STATE.today.getTime() : 0, blocked: !!STATE.onlineBlocked, limit: _rowLimit,
+    view: _appliedView};
+}
+function reusedFilterResult(f){
+  var now = filterInputs(f), last = _lastFilter;
+  if (!last || now.view !== f.rt) return null;
+  for (var k in now) if (now[k] !== last.inputs[k]) return null;
+  return last.result;
+}
+function rememberFilterResult(f, result){
+  _lastFilter = {inputs: filterInputs(f), result: result};
 }
 
 // 6.46 (staff request, speed): drawing tens of thousands of matching rows at
@@ -16498,12 +16926,18 @@ var _rowLimit = 0;
 function capRows(shown, noun, deferBody){
   var limit = _rowLimit, n = 0, capped = 0, drawn = [];
   listRows().forEach(function(r){
-    var over = false;
-    if (!r.classList.contains("hidden")) { n++; over = limit > 0 && n > limit; }
+    // IPERF (7.33): a hidden row keeps whatever batch mark it had. Either
+    // way it is not drawn, and every reader asks "capped and not hidden".
+    // Clearing the mark on each row a filter hid cost a second style pass
+    // over tens of thousands of rows (about 200 ms on Issued permits).
+    if (r.classList.contains("hidden")) return;
+    n++;
+    var over = limit > 0 && n > limit;
     if (over) capped++;
     if (over !== r.classList.contains("rec-capped")) r.classList.toggle("rec-capped", over);
-    if (!deferBody && !over && !r.classList.contains("hidden") && hydrateRecordRow(r)) drawn.push(r);
+    if (!deferBody && !over && hydrateRecordRow(r)) drawn.push(r);
   });
+  syncParkedRows();
   if (drawn.length) {
     layoutTracks(reviewType(), drawn);
     updateHeaderDates(reviewType(), drawn);
@@ -16576,6 +17010,7 @@ function endListPrint(){
 function readFilters(){
   var f = {};
   f.term = document.getElementById("q").value.trim().toLowerCase();
+  f.words = searchWords(f.term);   // split once per pass, not once per row
   // A card the view hides cannot be seen to be selected, so it never
   // filters (6.46: a saved choice of an Issued permits age card would
   // otherwise empty the list with nothing on screen to say why).
@@ -16674,7 +17109,7 @@ function filteredTasks(f, permit, allTasks){
 // Does the record pass the record-level filters (view, search, groups)?
 function recordPasses(f, r){
   // The caller has checked membership and open state once for the count.
-  if (f.term && !textHasTerm(rowSearchText(r), f.term)) return false;
+  if (f.term && !textHasWords(rowSearchText(r), f.words)) return false;
   if (f.recordGroups.length) {
     var mine = (r.getAttribute("data-hist-groups") || "").split("|");
     if (!f.recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) return false;
@@ -16786,6 +17221,9 @@ function renderEmptyState(f, shown){
 function applyViewChange(f){
   var rt = f.rt;
   _appliedView = rt;
+  // A view that regroups has just filled the store (viewTasks) for itself;
+  // any other leaves the previous view's copies behind, so they go.
+  if (!f.view.regroup) forgetViewTasks();
   syncSectionUi(rt);
   ensureSources();                    // the new section's reports, if not loaded yet
   syncSectionPills(rt);
@@ -17256,9 +17694,11 @@ function sortByAge(){
   // Intake: by record status), then by age within each group.
   var sortGroup = reviewTypeDef(reviewType()).sortGroup;
   // Each row's sort values, read once by record identity, never off the row.
+  // A tie keeps the family's permit order (_rowOrder, renderRecordList),
+  // which is also the order a freshly built list starts in.
   var items = before.map(function(r, i){
-    var id = r.getAttribute("data-record-id");
-    return { r: r, i: i, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
+    var id = r.getAttribute("data-record-id"), ord = _rowOrder.get(id);
+    return { r: r, i: ord === undefined ? before.length + i : ord, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
   items.sort(function(a, b){
     if (sortGroup && a.group !== b.group) return a.group.localeCompare(b.group);
@@ -17278,6 +17718,9 @@ function sortByAge(){
     if (recs[i] !== before[i]) { moved = true; break; }
   }
   if (!moved) return;
+  // Parked rows are reordered in the model only; the next capRows puts the
+  // drawn ones into the page in the new order (every caller runs it next).
+  if (_parkRows) { _parkRows = recs; return; }
   recs.forEach(function(r){ list.appendChild(r); });
   forgetListRows();
 }
@@ -20402,7 +20845,7 @@ function problemSelections(){
     s.preset = document.getElementById("queuePreset").value; s.myReviewer = f.myReviewer;
     var bar = document.getElementById("countbar");
     s.count = bar ? bar.textContent : "";
-    s.capped = document.querySelectorAll("#list .rec-capped:not(.hidden)").length;
+    s.capped = listRows().filter(function(r){ return r.classList.contains("rec-capped") && !r.classList.contains("hidden"); }).length;
   }
   var drawer = document.getElementById("drawer");
   s.drawerOpen = !!(drawer && !drawer.classList.contains("hidden") && _drawer.id !== null);
@@ -21065,6 +21508,25 @@ function healthNotes(counts, skipped){
   return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn};
 }
 
+// IPERF (7.33): the counts read only the permits and their tasks, yet were
+// made again on every source start and finish of a Refresh (eight times
+// over 50,000 Issued permits). Kept for the same permits, tasks, day and
+// section; any new snapshot counts again.
+var _healthCountsFor = null;
+function sectionHealthCounts(data, section){
+  var key = {permits: data.permits, tasks: STATE.tasks, day: STATE.taskCacheDay, section: section};
+  var last = _healthCountsFor;
+  if (last && last.key.permits === key.permits && last.key.tasks === key.tasks &&
+      last.key.day === key.day && last.key.section === key.section) return last.counts;
+  // Health explains excluded source records too. A work-list selector must
+  // not hide an inactive-only record from its section's quality notes.
+  var counts = healthCounts(Array.from(data.permits.values()).filter(function(p){
+    return recordHome(p) === section || permitInSection(p, section);
+  }));
+  _healthCountsFor = {key: key, counts: counts};
+  return counts;
+}
+
 var HEALTH_OPEN_KEY = "permit-dash-health-open";
 function updateDataHealth(data){
   // When and where each report came from is on its badge (renderReportStatus);
@@ -21072,15 +21534,10 @@ function updateDataHealth(data){
   // so Site Plan Review does not carry the building reports' notes.
   if (!data) return;
   var section = sectionOf(reviewType());
-  // Health explains excluded source records too. A work-list selector must
-  // not hide an inactive-only record from its section's quality notes.
-  var permits = Array.from(data.permits.values()).filter(function(p){
-    return recordHome(p) === section || permitInSection(p, section);
-  });
   var skipped = 0;
   reportsInSection(section).forEach(function(id){ skipped += ((data.reports || {})[id] || {}).skipped || 0; });
   if (!data.reports) skipped = data.skipped;
-  var notes = healthNotes(healthCounts(permits), skipped);
+  var notes = healthNotes(sectionHealthCounts(data, section), skipped);
   var box = document.getElementById("dataHealthBox");
   box.classList.toggle("hidden", !notes.items.length);
   var warn = document.getElementById("dataWarn");

@@ -83,14 +83,51 @@ function reviewTasks(p, track){
 // the Issued permits queues file the same task under cards that suit the
 // queue (where its inspections stand) instead of the track's age cards. The
 // cached tasks are never changed; the view counts and filters copies.
+// IPERF (7.33): a filter pass asked for every permit's copies afresh, about
+// 19,000 permits per Issued queue pass. The copies depend only on the view,
+// the permit snapshot, its task list and the day, so the open view's are kept
+// (by permit, with the task list they came from) and made again whenever any
+// of these differ. Only the open view asks for them (the filter pass, its
+// drawn rows, Metrics), so opening another view, a new snapshot or a new day
+// starts again: the store holds at most one view's copies of one snapshot.
+// It holds permits, so it is dropped as soon as the snapshot or the view
+// changes (forgetViewTasks): kept any longer, it would keep a refreshed-away
+// snapshot alive. Callers never change the copies.
+var _viewTaskCopies = null;
+function forgetViewTasks(){ _viewTaskCopies = null; }
 function viewTasks(view, p, tasks){
   if (!view || !view.regroup || !tasks.length) return tasks;
+  var day = STATE.today ? STATE.today.getTime() : 0, kept = _viewTaskCopies;
+  if (!kept || kept.view !== view.id || kept.regroup !== view.regroup || kept.day !== day || kept.permits !== STATE.permits)
+    kept = _viewTaskCopies = {view: view.id, regroup: view.regroup, day: day, permits: STATE.permits, byRecord: new Map()};
+  var hit = kept.byRecord.get(p);
+  if (hit && hit.tasks === tasks) return hit.out;
+  var out = regroupTasks(view, p, tasks);
+  kept.byRecord.set(p, {tasks: tasks, out: out});
+  return out;
+}
+
+function regroupTasks(view, p, tasks){
   return tasks.map(function(t){
-    var tr = view.regroup(t, p, STATE.today), copy = {};
-    for (var k in t) if (Object.prototype.hasOwnProperty.call(t, k)) copy[k] = t[k];
+    // IPERF (7.33): a list track's task (the literal in reviewTasks) is
+    // copied field by field, about five times faster than Object.assign over
+    // 19,000 tasks; any other task by Object.assign. Both copy the same own
+    // fields as the for-in with hasOwnProperty they replace.
+    var tr = view.regroup(t, p, STATE.today);
+    var copy = (REVIEW_TRACKS[t.track] || {}).taskList ? copyListTask(t) : Object.assign({}, t);
     copy.cat = tr[0]; copy.sub = tr[1] || "";
     return copy;
   });
+}
+// Every field of the list-track literal in reviewTasks, and nothing else.
+// A field added there must be added here: tests/js/issued-performance.test.js
+// compares the two for every list track.
+function copyListTask(t){
+  return { assignment: t.assignment, id: t.id, v: t.v, key: t.key, legacyKey: t.legacyKey, keyVerified: t.keyVerified, track: t.track, label: t.label, rev: t.rev,
+    status: t.status, date: t.date, startDate: t.startDate, cat: t.cat, sub: t.sub,
+    recordStatus: t.recordStatus, blockers: t.blockers, nextAction: t.nextAction, comments: t.comments, dept: t.dept, taskType: t.taskType, parent: t.parent,
+    active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
+    actionBy: t.actionBy, actionDept: t.actionDept, days: t.days };
 }
 
 // Only reuse normalized tasks for the exact immutable snapshot and age day.

@@ -143,12 +143,16 @@ function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate){
 // before its "(type)") and the same phone is the one already listed: its
 // types are added to that entry, "(Applicant, GENERAL)", and the fuller name
 // is kept.
-function addContact(bucket, name, phone, email){
+// digits: phoneDigits(phone), when the caller has it already (IPERF, 7.33).
+function addContact(bucket, name, phone, email, digits){
   if (!name && !phone && !email) return;
-  var key = (name || "").toLowerCase() + "|" + phoneDigits(phone) + "|" + (email || "").toLowerCase();
+  if (digits === undefined) digits = phoneDigits(phone);
+  var key = (name || "").toLowerCase() + "|" + digits + "|" + (email || "").toLowerCase();
   if (bucket[key]) return;
-  var mine = contactNameParts(name), digits = phoneDigits(phone), mail = (email || "").toLowerCase();
-  var same = Object.keys(bucket).filter(function(k){
+  var keys = Object.keys(bucket);
+  if (!keys.length) { bucket[key] = [name, phone, email]; return; }
+  var mine = contactNameParts(name), mail = (email || "").toLowerCase();
+  var same = keys.filter(function(k){
     var c = bucket[k];
     if (phoneDigits(c[1]) !== digits || (c[2] || "").toLowerCase() !== mail) return false;
     return mail ? true : (!!mine.base && contactNameParts(c[0]).base.toLowerCase() === mine.base.toLowerCase());

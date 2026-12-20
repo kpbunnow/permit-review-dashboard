@@ -8,7 +8,7 @@ module.exports = async function (scenario, origin) {
       const rows=[];for(let i=0;i<1005;i++) rows.push('<Details RECORD_ID="BLD-2099-'+(7100+i)+'" PlanReview_STATUS="Assigned for Review" PlanReview_ACTION_BY_NAME_FML="Example Reviewer"/>');
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'+rows.join('')+'</Details_Collection></Tablix1></Report>'}));
       await p.goto(origin);await count(p,1005);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      const id=await p.locator('#list > .rec.rec-capped').last().getAttribute('data-record-id');
+      const id=await p.locator('#list > .rec.rec-capped:not(.hidden)').last().getAttribute('data-record-id');
       await p.locator('#metricsBtn').click();
       await p.locator('.m-drill[data-rev="Example Reviewer"][data-bucket="ours"]').click();
       await p.locator('.m-jump[data-id="'+id+'"]').click();
