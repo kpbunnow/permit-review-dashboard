@@ -342,11 +342,22 @@ queue rule.
 
 These are follow-up lists based on the issue date. They do not prove that a
 permit is legally expired or may be closed. Check the record and office rules.
-**Days** in this view counts calendar days since issue, not business days.
+The columns read **Issued** (the issue date) and **Days since issue**, which
+counts calendar days, not business days.
 
-The row shows the last completed inspection and any next scheduled inspection
-when those data have loaded. Missing inspection data does not mean “none.”
-Open [Full details](#full-details) for completed inspection results and contacts.
+Under each permit, one line shows the latest inspection result in words, with
+its type and date, then the next scheduled inspection. A failed result is
+amber; the green style is used only for a passed result. The status pill
+**Inspections** is a workflow stage, not a result, so it has no colour. When
+the inspection summary has not loaded or does not list the permit, the line
+reads **Inspections not reported**. That does not mean that nothing is
+scheduled.
+
+In a queue, the line starts with a short reason in bold, such as *Failed 34
+days ago · No inspection scheduled since*. The age queues state only how long
+ago the permit was issued.
+Open [Full details](#full-details) for the latest and next inspections, the
+completed count, how current the summary is, and contacts.
 
 ### Certificate of Occupancy
 

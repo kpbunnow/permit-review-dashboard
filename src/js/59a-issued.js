@@ -165,6 +165,125 @@ function issuedFailedCategory(t, p, now){
   return [calendarDaysBetween(insp.lastDate, now) > CONFIG.ISSUED.QUEUES.FAILED_LONG_AGO_DAYS ? CAT_ON_APPL : CAT_NEEDS_REV, null];
 }
 
+// --- How a row explains its permit (IWF-B, 7.35) ---------------------------
+// docs/ISSUED_STAFF_WORKFLOW_PLAN.md B. The row, Full details and the queue
+// reasons read one presentation model (issuedInspectionFacts), so the list
+// and the window never disagree. It only reads facts the queues already
+// decide by: the row's comment (search text, Copy list, drafts) and every
+// selector are unchanged. A permit whose status says "Inspections" is in
+// the inspection stage; whether its latest inspection passed is the result,
+// shown in words beside its date and type. A summary that has not reported
+// the permit is "not reported", never "nothing scheduled".
+
+// What a reported result means: Failed is the queue's own failed result
+// (CONFIG.ISSUED.QUEUES.FAILED_RESULT); otherwise the shared result mapping
+// (inspectionOutcome). Anything else is shown in words with no colour.
+function issuedResultOutcome(text){
+  var v = collapse(text);
+  if (!v) return "";
+  if (v === collapse(CONFIG.ISSUED.QUEUES.FAILED_RESULT)) return "failed";
+  return inspectionOutcome(text);
+}
+
+// The presentation model of a permit's inspections on `now`. Pure.
+//   state: inspectionSummaryState ("unknown", "none", "completed", "scheduled")
+//   last:  the latest completed inspection, or null (none completed, or unknown)
+//   next:  {date, count} when one is scheduled (date null if none reported),
+//          null when none is (only meaningful once known)
+function issuedInspectionFacts(item, now){
+  var insp = item && item.insp, state = inspectionSummaryState(insp);
+  var out = {state: state, known: state !== "unknown", done: 0, last: null, next: null};
+  if (!out.known) return out;
+  out.done = insp.done;
+  if (insp.done) out.last = {result: insp.lastResult, outcome: issuedResultOutcome(insp.lastResult), type: insp.lastType,
+    date: insp.lastDate, days: insp.lastDate ? calendarDaysBetween(insp.lastDate, now) : null};
+  if (insp.pending) out.next = {date: insp.nextDate, count: insp.pending};
+  return out;
+}
+
+// "today", "1 day ago", "34 days ago".
+function issuedAgo(days){
+  if (days === null || days === undefined || isNaN(days)) return "";
+  if (days <= 0) return "today";
+  return days === 1 ? "1 day ago" : days + " days ago";
+}
+// Whole calendar months from `from` to `now` (a month counts once its day is
+// reached; Jan 31 to Feb 28 is 0), as the age queues count them.
+function issuedMonthsAgo(from, now){
+  var a = dayStart(from), b = dayStart(now);
+  var m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
+  return issuedMonthsBefore(b, m).getTime() < a.getTime() ? m - 1 : m;
+}
+
+// What is scheduled next, in words, or "" while the summary is unknown.
+function issuedNextText(f){
+  if (!f.known) return "";
+  if (!f.next) return "Nothing scheduled";
+  return f.next.date ? "Next scheduled " + fmtDate(f.next.date) : "Scheduled, no date reported";
+}
+
+// The latest inspection, in words: "Failed · Rough Electrical · 11/10/2026".
+function issuedLastParts(f){
+  if (!f.last) return null;
+  return {result: f.last.result || "Result not reported", outcome: f.last.outcome,
+    type: f.last.type, date: f.last.date ? fmtDate(f.last.date) : "Date not reported"};
+}
+
+// The queue reasons, each the first clause of the row's line in that queue
+// (REVIEW_TYPES rowReason, which asks the queue's own rule first). The facts after it say the rest. Pure. Age
+// queues are review prompts: their reason states the age only, never an
+// expiry or a closure (age alone decides neither).
+function issuedReasonNeedsInspection(p, now){
+  var t = issuedQueueItem(p);
+  return t ? "Issued " + issuedAgo(calendarDaysBetween(t.date, now)) + " \u00b7 No completed inspection" : "";
+}
+function issuedReasonNextInspection(p, now){
+  var t = issuedQueueItem(p), f = issuedInspectionFacts(t, now);
+  return f.last ? "Last completed " + issuedAgo(f.last.days) : "";
+}
+function issuedReasonFailed(p, now){
+  var t = issuedQueueItem(p), f = issuedInspectionFacts(t, now);
+  return f.last ? "Failed " + issuedAgo(f.last.days) + " \u00b7 No inspection scheduled since" : "";
+}
+function issuedReasonAge(p, now){
+  var t = issuedQueueItem(p);
+  if (!t) return "";
+  var m = issuedMonthsAgo(t.date, now);
+  return "Issued " + m + (m === 1 ? " month" : " months") + " ago";
+}
+
+// The row's inspection line (track isd): one reason per queue that lists the
+// permit (shown only in that queue; syncRowReasons), then the latest
+// result and what is next. Replaces the plain comment line on screen only.
+function issuedRowLineHtml(p, item, now){
+  var f = issuedInspectionFacts(item, now), why = "";
+  REVIEW_TYPES.forEach(function(v){
+    if (!v.rowReason || v.track !== "isd") return;
+    var text = v.rowReason(p, now);  // "" unless the queue lists the permit
+    if (text) why += '<span class="row-why isd-why" data-why="' + esc(v.id) + '">' + esc(text) + '</span>';
+  });
+  var parts = [];
+  if (!f.known) {
+    parts.push('<span class="isd-unk" title="The inspection summary has not reported this permit: still loading, failed, or not listed. The notice above the list says which.">Inspections not reported</span>');
+  } else {
+    var last = issuedLastParts(f);
+    if (last) parts.push('<span class="isd-last"><span class="isd-k">Last inspection</span> ' + issuedResultPill(last) +
+      (last.type ? ' <span class="isd-type">' + esc(last.type) + '</span>' : '') + ' <span class="isd-date">' + esc(last.date) + '</span></span>');
+    else parts.push('<span class="isd-last isd-none">No completed inspections</span>');
+    parts.push('<span class="isd-next' + (f.next ? ' is-booked' : '') + '">' + esc(issuedNextText(f)) + '</span>');
+  }
+  if (item.balanceNote) parts.push('<span class="isd-bal">' + esc(item.balanceNote) + '</span>');
+  return '<div class="isd-line">' + why + '<span class="isd-facts">' + parts.join('<span class="isd-sep" aria-hidden="true"> \u00b7 </span>') + '</span></div>';
+}
+// A result in words, toned by its outcome (failed amber, passed green, any
+// other result neutral). The words are always shown, so colour is never the
+// only signal.
+function issuedResultPill(last){
+  var tone = last.outcome === "failed" ? " st-warn" : last.outcome === "passed" ? " st-ok" : " st-stage";
+  return '<span class="st-pill isd-result' + tone + '">' + esc(last.result) + '</span>';
+}
+
+
 // Issued more than `from` and up to `to` calendar months ago (6.43). The
 // day exactly `from` months back belongs to the queue before.
 function issuedIssuedBetweenMonths(p, now, from, to){
@@ -219,6 +338,27 @@ function issuedCategory(t){
   return [CAT_READY, null];
 }
 
+// Full details' inspection lines, from the same model as the row
+// (issuedInspectionFacts). An unknown summary says why: still loading,
+// failed, or loaded without this permit. Its own freshness is shown, since
+// it can differ from the issued list's.
+function issuedDetailInspectionsHtml(t, now){
+  var f = issuedInspectionFacts(t, now), rep = (STATE.reports || {}).issuedInspections;
+  var muted = function(text){ return '<span class="dr-muted">' + esc(text) + '</span>'; };
+  if (!f.known) {
+    var why = rep && rep.error && !rep.loading ? "The inspection summary did not load, so nothing is known about this permit's inspections." :
+      !rep || !rep.ok ? "The inspection summary has not loaded yet." :
+      "The inspection summary does not list this permit. Check its inspections in Accela.";
+    return '<dt>Inspections</dt><dd>' + muted(why) + '</dd>';
+  }
+  var last = issuedLastParts(f);
+  return '<dt>Latest inspection</dt><dd>' + (last ? issuedResultPill(last) + (last.type ? " " + esc(last.type) : "") + " " +
+      esc(last.date) + (f.last.days !== null ? " " + muted("(" + issuedAgo(f.last.days) + ")") : "") : muted("No completed inspections")) + '</dd>' +
+    '<dt>Next</dt><dd>' + esc(issuedNextText(f)) + (f.next && f.next.count > 1 ? " " + muted("(" + f.next.count + " scheduled)") : "") + '</dd>' +
+    '<dt>Completed</dt><dd>' + esc(String(f.done)) + '</dd>' +
+    '<dt>Inspection summary</dt><dd>' + muted(reportFreshness("issuedInspections", rep, new Date()).short) + '</dd>';
+}
+
 // Full details: what the source reported about the issuance.
 function issuedDetailHtml(p){
   var t = p.isd_item;
@@ -229,8 +369,7 @@ function issuedDetailHtml(p){
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : '<span class="dr-muted">Not reported</span>') + '</dd>' +
     '<dt>Balance</dt><dd>' + (t.balance === null ? '<span class="dr-muted">Not reported</span>' :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
-    (t.insp && t.insp.known ? '<dt>Inspections</dt><dd>' + esc(t.insp.done + " completed" +
-      (t.insp.pending ? ", " + t.insp.pending + " scheduled" + (t.insp.nextDate ? " (next " + fmtDate(t.insp.nextDate) + ")" : "") : "")) + '</dd>' : '') +
+    issuedDetailInspectionsHtml(t, STATE.today) +
     '</dl><p class="dr-muted">Issued within the source\'s ' + CONFIG.ISSUED.WINDOW_DAYS + '-day window and not closed (trial). Source: ' +
       esc(reportFreshness("issued", (STATE.reports || {}).issued, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }

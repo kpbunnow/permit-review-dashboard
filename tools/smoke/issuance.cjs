@@ -963,6 +963,54 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0302"]').innerText(), /Last inspection .*\(Approved, Example Framing\)/);
     });
+    await scenario("7.35 (IWF-B): an Issued row says why its queue lists it, and the result in words", async p => {
+      const ago = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return d.toISOString().slice(0,10) + 'T09:00:00'; };
+      const summary = [];
+      const row = (id, issued, a) => {
+        if (a) summary.push('<Details RecordID="'+id+'" '+Object.entries(a).map(([k,v]) => k+'="'+v+'"').join(' ')+'/>');
+        return '<Details RecordID="'+id+'" IssuedDate="'+issued+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>';
+      };
+      const issued = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
+        row('ISD-2099-0401', ago(300), {InspectionsDone:'3', InspectionsPending:'0', LastInspectionDate: ago(34),
+            LastInspectionType:'Example Framing', LastInspectionResult:'Failed'})+                                         // Failed follow-up
+        row('ISD-2099-0402', ago(200), {InspectionsDone:'2', InspectionsPending:'1', NextInspectionDate: ago(-3),
+            LastInspectionDate: ago(51), LastInspectionType:'Example Rough', LastInspectionResult:'Approved'})+          // Needs Next, but booked
+        row('ISD-2099-0403', ago(120))+                                                                                     // no summary row
+        '</Details_Collection></Issued></Report>';
+      const summaryXml = '<Report xmlns="DashboardIssuedInspections" Name="DashboardIssuedInspections" DashboardSource="database"><Inspections><Details_Collection>'+
+        summary.join('')+'</Details_Collection></Inspections></Report>';
+      await p.route('**/db/issued.xml', r => r.fulfill({contentType:'application/xml', headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'}, body:issued}));
+      await p.route('**/db/issued_inspections.xml', r => r.fulfill({contentType:'application/xml', headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'}, body:summaryXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 3);
+      await p.waitForFunction(() => /Example Framing/.test((document.querySelector('.rec[data-record-id="ISD-2099-0401"]') || {}).innerText || ''));
+      assert.equal(await p.locator('#lhDate').innerText(), 'Issued');
+      assert.equal(await p.locator('#lhDays').innerText(), 'Days since issue');
+      const text = id => p.locator('.rec[data-record-id="'+id+'"]').innerText();
+      // All permits: no queue reason, the result in words, the stage pill neutral.
+      assert.equal(await p.locator('.row-why:visible').count(), 0);
+      assert.match(await text('ISD-2099-0401'), /Failed\s*Example Framing/);
+      assert.match(await text('ISD-2099-0403'), /Inspections not reported/);
+      assert.doesNotMatch(await text('ISD-2099-0403'), /Nothing scheduled/);
+      assert.equal(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-ok').count(), 0);
+      assert.ok(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-warn.isd-result').count() === 1);
+      // The failed queue says why, once, and only there.
+      await p.locator('#queuePreset').selectOption('view:failinsp'); await count(p, 1);
+      assert.match(await text('ISD-2099-0401'), /Failed 34 days ago \u00b7 No inspection scheduled since/);
+      assert.equal(await p.locator('.row-why:visible').count(), 1);
+      // Needs Next Inspection shows the booked inspection.
+      await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);
+      assert.match(await text('ISD-2099-0402'), /Last completed 51 days ago/);
+      assert.match(await text('ISD-2099-0402'), /Next scheduled \d\d\/\d\d\/\d{4}/);
+      // Full details reads the same facts.
+      await (await openDetails(p.locator('.rec[data-record-id="ISD-2099-0402"]'))).click();
+      await p.waitForFunction(() => /Latest inspection/.test(document.getElementById('drawer').innerText));
+      const d = await p.locator('#drawer').innerText();
+      assert.match(d, /Latest inspection\s+Approved\s+Example Rough/);
+      assert.match(d, /Next\s+Next scheduled \d\d\/\d\d\/\d{4}/);
+      await noSidewaysScroll(p, 'issued row reasons');
+    });
     await scenario("7.16 (plan R7): an over-limit answer is refused whole; a refresh keeps the earlier copy and says so", async p=>{
       const day=new Date();day.setDate(day.getDate()-5);
       const iso=day.getFullYear()+'-'+String(day.getMonth()+1).padStart(2,'0')+'-'+String(day.getDate()).padStart(2,'0')+'T09:00:00';

@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.35
+
+- Issued Permits rows now show the latest inspection result in words, with its type and date, and the next scheduled inspection. When the summary is missing, the row says **Inspections not reported**. It never says that nothing is scheduled.
+- Each Issued queue now gives a short reason on its own rows. For example: "Failed 34 days ago · No inspection scheduled since". The age queues state only the permit's age. They make no claim about expiry or closure.
+- The workflow stage "Inspections" now uses a neutral style. Green no longer implies that an inspection passed.
+- The Issued column headings now read **Issued** and **Days since issue**.
+- Full details lists the latest inspection, the next one, the completed count and how current the inspection summary is. It also says why the summary is missing.
+- Queue membership, counts, sorting, search, Copy list and email drafts are unchanged.
+
 ## 7.34
 
 - Search highlights stay visible when you select Show more after printing a filtered list.

@@ -36,6 +36,8 @@ Use the existing selectors and inspection facts in src/js/59a-issued.js, 59c-ins
 
 **Done when** staff can identify the result and next scheduled work without opening details. Test thresholds at 30/31, 45/46 and 90/91 calendar days, month ends, scheduled and unscheduled failures, H03 fractional timestamps, missing summaries and mixed freshness. Pin unchanged IDs, queue membership and counts. Include before/after screenshots using synthetic records.
 
+**Checkpoint B (7.35)** — Done offline. The row's inspection line, queue reasons, neutral stage pill, headings and Full details all read one model, `issuedInspectionFacts`. The comment text, search, Copy list, drafts and queue rules are unchanged. `tests/js/issued-workflow.test.js` pins the thresholds, month ends, H03 timestamps, unknown and unavailable summaries, and reason-equals-membership over 1,221 days. The browser scenario "7.35 (IWF-B)" is in `tools/smoke/issuance.cjs`. Staff acceptance is still open.
+
 ### C. Give staff more working space
 
 Use the same fixtures and clock as tools/manual/capture.cjs. Reproduce the existing geometry before editing. Test at 1920 × 980, 1536 × 780 and 1280 × 660 CSS pixels. Also test zoom, both densities, light and dark themes and keyboard-only navigation.
