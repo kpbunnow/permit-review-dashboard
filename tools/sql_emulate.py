@@ -1,0 +1,350 @@
+"""Run a registered SQL Server query on SQLite (decision verification; development only).
+
+The decision audits (CO2 7.29, DV1 onward) run the query text the
+server ships, not a hand-written copy of it, on synthetic Accela tables.
+This module is the shared, mechanical translation from that T-SQL into
+SQLite. It translates only the constructs the registered queries use and
+raises ValueError on anything it does not recognise, so a new construct
+fails loudly instead of being read some other way:
+
+  - the batch inside remote_batch / remote_count (EXEC ... AT ERDBPROD);
+  - several statements: SELECT ... INTO #t becomes CREATE TEMP TABLE tmp_t AS
+    SELECT ...; SET NOCOUNT ON, CREATE CLUSTERED INDEX and DROP TABLE #t are
+    dropped (they change no answer);
+  - CROSS APPLY (SELECT expr AS name) AS x, with no FROM (one row always),
+    becomes the expression itself wherever x.name is read; a CROSS APPLY
+    that reads a table (it could drop rows) is refused;
+  - OUTER APPLY (SELECT [TOP 1] cols [FROM ...]) AS x becomes one correlated
+    scalar subquery per x.col that the query reads;
+  - STUFF((SELECT 'sep' + e FROM ... ORDER BY ... FOR XML PATH(''), TYPE)
+    .value(...), 1, len(sep), '') becomes group_concat over the same rows;
+  - ISNULL, TOP 1, CONVERT(varchar(10), x, 23) and CONVERT(varchar(n), x),
+    "+" between strings (refused next to a number), dbo. and COUNT_BIG get
+    their SQLite spelling.
+
+Madison's database compares text without regard to case or trailing spaces
+(a case-insensitive SQL Server collation). Tables made by connect() use the
+"CI" collation, which does the same, and every translated ISNULL and scalar
+subquery is given it. The street address (an OUTER APPLY over B3ADDRES
+named ad) is not part of any decision and is returned as NULL.
+
+Known differences, none of which a decision reads: CONVERT(varchar, 12.50)
+is '12.50' on SQL Server and '12.5' here (the page reads both as 12.5); the
+order of a STUFF list follows its ORDER BY on both.
+
+It proves what the query text decides on these tables. It does NOT prove
+SQL Server will compile or plan it, or that Madison's tables hold these
+columns; that is the city-PC run.
+"""
+
+import re
+import sqlite3
+
+
+def _ci(a, b):
+    a, b = a.rstrip(" ").casefold(), b.rstrip(" ").casefold()
+    return (a > b) - (a < b)
+
+
+def connect(tables, numeric=()):
+    """An in-memory database with one table per entry: {name: "COL, COL"}."""
+    db = sqlite3.connect(":memory:")
+    db.create_collation("CI", _ci)
+    for table, cols in tables.items():
+        spec = ", ".join(c + (" NUMERIC" if c in numeric else " TEXT COLLATE CI") for c in cols.split(", "))
+        db.execute("CREATE TABLE %s (%s)" % (table, spec))
+    return db
+
+
+def insert(db, table, row):
+    db.execute("INSERT INTO %s VALUES (%s)" % (table, ",".join("?" * len(row))), row)
+
+
+def unwrap(sql):
+    """The query inside remote_batch / remote_count (EXEC ... AT ERDBPROD)."""
+    m = re.match(r"\s*DECLARE @q nvarchar\(max\) = N'(.*)';\s*EXEC \(@q\) AT ERDBPROD;\s*$", sql, re.S)
+    if not m:
+        m = re.match(r"\s*EXEC \('(.*)'\) AT ERDBPROD\s*$", sql, re.S)
+    if not m:
+        raise ValueError("not a remote batch or count")
+    return m.group(1).replace("''", "'")
+
+
+def _close(text, start):
+    """Index of the parenthesis closing the one at text[start]."""
+    depth, i, quoted = 0, start, False
+    while i < len(text):
+        ch = text[i]
+        if ch == "'":
+            quoted = not quoted
+        elif not quoted:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return i
+        i += 1
+    raise ValueError("unbalanced parenthesis at %d" % start)
+
+
+def _split_top(text, sep=","):
+    parts, depth, quoted, last = [], 0, False, 0
+    for i, ch in enumerate(text):
+        if ch == "'":
+            quoted = not quoted
+        elif not quoted:
+            depth += ch == "("
+            depth -= ch == ")"
+            if ch == sep and depth == 0:
+                parts.append(text[last:i])
+                last = i + 1
+    parts.append(text[last:])
+    return [p.strip() for p in parts]
+
+
+def _top_level(text, word):
+    """Position of `word` at parenthesis depth 0 in text, or -1."""
+    depth, quoted = 0, False
+    for i, ch in enumerate(text):
+        if ch == "'":
+            quoted = not quoted
+        elif not quoted:
+            depth += ch == "("
+            depth -= ch == ")"
+            if depth == 0 and text.startswith(word, i):
+                return i
+    return -1
+
+
+def _wrap_isnull(sql):
+    out, i = [], 0
+    while True:
+        j = sql.find("ISNULL(", i)
+        if j < 0:
+            out.append(sql[i:])
+            return "".join(out)
+        k = _close(sql, j + len("ISNULL"))
+        inner = _wrap_isnull(sql[j + len("ISNULL("):k])
+        out.append(sql[i:j] + "(IFNULL(" + inner + ") COLLATE CI)")
+        i = k + 1
+
+
+def _top1(sql):
+    """(SELECT TOP 1 ...) -> ((SELECT ... LIMIT 1) COLLATE CI)."""
+    while True:
+        j = sql.find("(SELECT TOP 1 ")
+        if j < 0:
+            return sql
+        k = _close(sql, j)
+        body = sql[j + len("(SELECT TOP 1 "):k]
+        sql = sql[:j] + "((SELECT " + body + " LIMIT 1) COLLATE CI)" + sql[k + 1:]
+
+
+def _columns(body):
+    """[(expression, name)] of a select list."""
+    out = []
+    for col in _split_top(body):
+        m = re.match(r"(.*?)(?:\s+AS\s+(\w+))?$", col, re.S)
+        out.append((m.group(1).strip(), m.group(2) or m.group(1).strip().split(".")[-1]))
+    return out
+
+
+def _drop_address(sql):
+    """The street-line OUTER APPLY (over B3ADDRES, alias ad) reads as NULL."""
+    j = 0
+    while True:
+        j = sql.find("OUTER APPLY (", j)
+        if j < 0:
+            return sql
+        k = _close(sql, j + len("OUTER APPLY "))
+        m = re.match(r"\s*AS ad\b", sql[k + 1:])
+        if m and "B3ADDRES" in sql[j:k]:
+            sql = (sql[:j] + sql[k + 1 + m.end():]).replace("ad.AddrLine", "NULL")
+        else:
+            j = k
+
+
+def _cross_apply(sql):
+    """CROSS APPLY (SELECT expr AS name) AS x -> expr wherever x.name is read."""
+    while True:
+        j = sql.find("CROSS APPLY (")
+        if j < 0:
+            return sql
+        k = _close(sql, j + len("CROSS APPLY "))
+        m = re.match(r"\s*AS (\w+)", sql[k + 1:])
+        if not m:
+            raise ValueError("CROSS APPLY without an alias")
+        alias, body = m.group(1), sql[j + len("CROSS APPLY ("):k].strip()
+        if not body.startswith("SELECT ") or _top_level(body, "FROM ") >= 0:
+            raise ValueError("unsupported CROSS APPLY %s: only a SELECT without FROM is translated" % alias)
+        sql = sql[:j] + sql[k + 1 + m.end():]
+        for expr, name in _columns(body[len("SELECT "):]):
+            # A bare select-list entry keeps its column name.
+            sql = re.sub(r"(?<=[,\s])%s\.%s(?=\s*(?:,|\bINTO\b|\bFROM\b))" % (alias, name),
+                         lambda _m: "(" + expr + ") AS " + name, sql)
+            sql = re.sub(r"\b%s\.%s\b" % (alias, name), lambda _m: "(" + expr + ")", sql)
+        if re.search(r"\b%s\.\w" % alias, sql):
+            raise ValueError("%s reads a column its CROSS APPLY does not return" % alias)
+
+
+def _apply_subqueries(sql):
+    """Every OUTER APPLY (...) AS x becomes scalar subqueries for x.col."""
+    while True:
+        j = sql.rfind("OUTER APPLY (")
+        if j < 0:
+            return sql
+        k = _close(sql, j + len("OUTER APPLY "))
+        m = re.match(r"\s*AS (\w+)", sql[k + 1:])
+        if not m:
+            raise ValueError("OUTER APPLY without an alias")
+        alias = m.group(1)
+        body = sql[j + len("OUTER APPLY ("):k].strip()
+        sql = sql[:j] + sql[k + 1 + m.end():]
+        top = body.startswith("SELECT TOP 1 ")
+        if not top and not body.startswith("SELECT "):
+            raise ValueError("unsupported OUTER APPLY %s" % alias)
+        body = body[len("SELECT TOP 1 " if top else "SELECT "):]
+        cut = _top_level(body, "FROM ")
+        cols, rest = (body[:cut], body[cut:]) if cut >= 0 else (body, "")
+        for expr, name in _columns(cols):
+            scalar = "((SELECT %s %s%s) COLLATE CI)" % (expr, rest, " LIMIT 1" if top else "")
+            sql = re.sub(r"\b%s\.%s\b" % (alias, name), lambda _m: scalar, sql)
+        if re.search(r"\b%s\.\w" % alias, sql):
+            raise ValueError("%s reads a column its OUTER APPLY does not return" % alias)
+
+
+def _stuff_lists(sql):
+    while True:
+        m = re.search(r"STUFF\(\(\s*SELECT '([^']*)' \+ ", sql)
+        if not m:
+            if "STUFF(" in sql:
+                raise ValueError("unexpected STUFF shape")
+            return sql
+        j, sep = m.start(), m.group(1)
+        k = _close(sql, j + len("STUFF"))
+        inner_start = j + len("STUFF(")
+        inner_end = _close(sql, inner_start)
+        select = sql[inner_start + 1:inner_end].strip()
+        if not sql[inner_end:k].startswith(").value('.', 'nvarchar(max)'), 1, %d, ''" % len(sep)):
+            raise ValueError("unexpected STUFF shape")
+        select = select[len("SELECT '%s' + " % sep):]
+        cut = _top_level(select, "FROM ")
+        entry, rest = select[:cut].strip(), select[cut:]
+        rest = rest[:rest.index("FOR XML PATH('')")].rstrip().rstrip(",")
+        entry = entry.replace(" + ", " || ")
+        sql = sql[:j] + "(SELECT group_concat(e, '%s') FROM (SELECT %s AS e %s))" % (sep, entry, rest) + sql[k + 1:]
+
+
+def _convert(sql):
+    sql = re.sub(r"CONVERT\(varchar\(10\), ([\w.]+), 23\)", r"substr(\1, 1, 10)", sql)
+    while True:
+        m = re.search(r"CONVERT\(n?varchar\(\d+\), ", sql)
+        if not m:
+            return sql
+        k = _close(sql, m.start() + len("CONVERT"))
+        inner = sql[m.end():k]
+        if len(_split_top(inner)) != 1:
+            raise ValueError("unsupported CONVERT style: %s" % sql[m.start():k + 1])
+        sql = sql[:m.start()] + "CAST(" + inner + " AS TEXT)" + sql[k + 1:]
+
+
+def _string_plus(sql):
+    if re.search(r"(?<![\w.'])\d+(?:\.\d+)?\s*\+|\+\s*\d", sql):
+        raise ValueError("'+' next to a number: numeric addition is not translated")
+    return sql.replace(" + ", " || ")
+
+
+def _statements(text):
+    """Top-level statements of a batch (split on ; outside quotes and brackets)."""
+    out = _split_top(text, ";")
+    return [s for s in out if s]
+
+
+def _expression(text):
+    text = _drop_address(text)
+    text = _convert(text)
+    text = text.replace("NCHAR(", "CHAR(").replace("LIKE '%[|~]%'", "GLOB '*[|~]*'")
+    text = _stuff_lists(text)
+    text = _cross_apply(text)
+    text = _apply_subqueries(text)
+    text = _top1(text)
+    text = _wrap_isnull(text)
+    text = _string_plus(text)
+    if re.search(r"\b(TOP|APPLY|ISNULL|CONVERT|STUFF|INTO|NOLOCK|PIVOT|MERGE)\b|#|FOR XML", text):
+        raise ValueError("untranslated SQL Server syntax remains")
+    return text
+
+
+def translate_batch(sql):
+    """The SQLite statements for a registered remote query, in order."""
+    text = unwrap(sql)
+    text = re.sub(r"--[^\n]*", "", text)
+    text = text.replace("dbo.", "").replace("COUNT_BIG(", "COUNT(")
+    out, made = [], set()
+    for stmt in _statements(text):
+        if stmt == "SET NOCOUNT ON" or re.match(r"CREATE CLUSTERED INDEX \w+ ON #\w+ \([\w, ]+\)$", stmt) \
+                or re.match(r"DROP TABLE #\w+$", stmt):
+            continue
+        if not stmt.startswith("SELECT "):
+            raise ValueError("unsupported statement: %s" % stmt.split("\n")[0][:60])
+        into = _top_level(stmt, "INTO #")
+        if into >= 0:
+            m = re.match(r"INTO #(\w+)\s+", stmt[into:])
+            stmt = "CREATE TEMP TABLE tmp_%s AS %s %s" % (m.group(1), stmt[:into].rstrip(), stmt[into + m.end():])
+            made.add(m.group(1))
+        unknown = set(re.findall(r"#(\w+)", stmt)) - made
+        if unknown:
+            raise ValueError("untranslated: temporary table #%s is read before it is made" % sorted(unknown)[0])
+        stmt = re.sub(r"#(\w+)", r"tmp_\1", stmt)
+        out.append(_expression(stmt).strip())
+    if not out or out[-1].startswith("CREATE "):
+        raise ValueError("the batch returns no rows")
+    return out
+
+
+def translate(sql):
+    """SQLite text for a one-statement query (remote_batch or remote_count)."""
+    out = translate_batch(sql)
+    if len(out) != 1:
+        raise ValueError("a batch of %d statements: use rows()" % len(out))
+    return out[0]
+
+
+def rows(db, sql):
+    """The query's rows as dicts (column name -> value). Temporary tables a
+    batch makes are dropped afterwards, as the batch itself drops them."""
+    stmts = translate_batch(sql)
+    made = []
+    try:
+        for stmt in stmts[:-1]:
+            db.execute(stmt)
+            made.append(re.match(r"CREATE TEMP TABLE (\w+)", stmt).group(1))
+        cur = db.execute(stmts[-1])
+        names = [d[0] for d in cur.description]
+        return [dict(zip(names, r)) for r in cur.fetchall()]
+    finally:
+        for name in made:
+            db.execute("DROP TABLE IF EXISTS %s" % name)
+
+
+KEY_SELECT = "SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3"
+
+
+def members(db, count_sql):
+    """The full parent keys a COUNT probe counts. Two shapes are read: a
+    count over B1PERMIT AS A, and a count of SELECT DISTINCT parent keys."""
+    text = translate(count_sql)
+    if text.startswith("SELECT COUNT(*) FROM B1PERMIT AS A"):
+        text = KEY_SELECT + text[len("SELECT COUNT(*)"):]
+    elif text.startswith("SELECT COUNT(*) FROM (" + KEY_SELECT.replace("SELECT ", "SELECT DISTINCT ")) \
+            and text.endswith(") AS permits"):
+        text = text[len("SELECT COUNT(*) FROM ("):-len(") AS permits")]
+    else:
+        raise ValueError("not a count of parent permits")
+    return sorted(db.execute(text).fetchall())
+
+
+def count(db, count_sql):
+    """What a COUNT probe returns."""
+    return db.execute(translate(count_sql)).fetchone()[0]
