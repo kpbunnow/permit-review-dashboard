@@ -192,6 +192,7 @@ def translate(sql):
         text = text[:j] + text[k + 1 + m.end():]
         text = text.replace("ad.AddrLine", "NULL")
     text = re.sub(r"CONVERT\(varchar\(10\), ([\w.]+), 23\)", r"substr(\1, 1, 10)", text)
+    text = text.replace("NCHAR(", "CHAR(").replace("LIKE '%[|~]%'", "GLOB '*[|~]*'")
     text = _stuff_lists(text)
     text = _apply_subqueries(text)
     text = _top1(text)

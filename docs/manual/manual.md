@@ -385,9 +385,10 @@ rule even if another line is unpaid. Partial payments on separate lines
 do not add up to one paid line. A negative line is a credit and never
 counts as the fee or as a payment.
 
-**Reopened certificate task.** If the Certificate of Occupancy task was
-completed and then reopened, the permit is listed again with **Certificate
-task was reopened** to check by hand.
+**Reopened certificate task.** If you see **Certificate task was reopened**,
+check the reason in Accela. If the dates or task details are unclear, the
+permit stays in **Waiting**. Check which task came last in Accela before
+you issue a certificate or close a task.
 
 Related records that are not trade permits, such as an Early Start permit,
 are shown in Full details but not counted. **Days** counts calendar days since

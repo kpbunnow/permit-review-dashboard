@@ -1594,25 +1594,29 @@ CO_CLOSED_OUT = ("Void", "Voided", "Withdrawn", "Expired")
 
 
 def _co_norm(expr):
-    """`expr` trimmed with runs of spaces (and tabs) made one space, as the
-    page reads a category (collapse() in 59i-certificates.js). SQL Server
-    already compares without case and ignores trailing spaces; inner runs
-    it does not (7.30: 'New  Electrical' was a trade on the page and not in
-    db_co_ready). The '<>' pair is the usual run-collapsing trick."""
-    return ("REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(REPLACE(ISNULL(%s,''), CHAR(9), ' '))),"
-            " ' ', '<>'), '><', ''), '<>', ' ')" % expr)
+    """Normalize certificate labels like the page, preserving punctuation.
+    Eight passes fold runs of up to 256 spaces in the short status labels.
+    Keep the column's case-insensitive comparison in the SQLite audit too.
+    """
+    text = "ISNULL(%s,'')" % expr
+    for code in (9, 10, 13, 160):
+        text = "REPLACE(%s, NCHAR(%d), ' ')" % (text, code)
+    text = "LTRIM(RTRIM(%s))" % text
+    for _ in range(8):
+        text = "REPLACE(%s, '  ', ' ')" % text
+    return "ISNULL(%s,'')" % text
 
 
-_CO_TRADE_IN = _co_norm("C.B1_PER_CATEGORY") + " IN (%s)" % ", ".join("'%s'" % c for _k, c in CO_TRADES)
+_CO_CATEGORY = _co_norm("C.B1_PER_CATEGORY")
+_CO_TRADE_IN = _CO_CATEGORY + " IN (%s)" % ", ".join("'%s'" % c for _k, c in CO_TRADES)
+_CO_STATUS = _co_norm("C.B1_APPL_STATUS")
+_CO_CLOSED = _CO_STATUS + " IN (%s)" % ", ".join("'%s'" % s for s in CO_CLOSED_OUT)
 
 # Issued BLDNRC / BLDNCC permits (CO_ISSUED_FROM_SQL), and those whose
 # Certificate of Occupancy task is not completed (CO_PARENT_FROM_SQL; with or
 # without the fee: the fee is checked separately).
-# 7.30 (CO2 review): a completed task removes the permit unless the task was
-# reopened, that is unless a Certificate of Occupancy task is active
-# (SD_CHK_LV1 = 'Y') and not completed now. A not-completed task that is not
-# active beside a completed one is an old workflow row, not a reopening, and
-# the permit stays removed (counted by db_co_task_stale).
+# Keep active/completed overlaps visible even if the order is unclear.
+# An inactive open row beside a completion stays excluded.
 CO_ISSUED_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR A.B1_ALT_ID LIKE 'BLDNCC%')
@@ -1624,6 +1628,14 @@ _CO_TASK_DONE = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G"
 _CO_TASK_ACTIVE_OPEN = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
                         " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV1 = 'Y'"
                         " AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y')")
+# Require a dated, explicitly unfinished active task later than EVERY
+# completion for this parent. An undated completion makes the order unknown.
+_CO_LATER_OPEN = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
+                  " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV1 = 'Y'"
+                  " AND G.SD_CHK_LV2 = 'N' AND G.G6_STAT_DD IS NOT NULL"
+                  " AND NOT EXISTS (SELECT 1 FROM dbo.GPROCESS AS D WHERE " + _co_same("D", "G") +
+                  " AND D.SD_PRO_DES = 'Certificate of Occupancy' AND D.SD_CHK_LV2 = 'Y'"
+                  " AND (D.G6_STAT_DD IS NULL OR D.G6_STAT_DD >= G.G6_STAT_DD)))")
 _CO_TASK_IDLE_OPEN = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
                       " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND ISNULL(G.SD_CHK_LV1,'N') <> 'Y'"
                       " AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y')")
@@ -1662,7 +1674,7 @@ def _co_latest_final(alias):
 
 
 def _co_final_approved(alias):
-    return _co_latest_final(alias) + " IN (%s)" % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED)
+    return _co_norm(_co_latest_final(alias)) + " IN (%s)" % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED)
 
 
 # The related records of a listed permit (R.REC_STATUS: only live links).
@@ -1690,27 +1702,34 @@ _CO_FIRE_APPROVED = _co_task("'Fire Inspection' AND G.SD_APP_DES = 'Approved'")
 # approved. Which one counts is the owner's decision (roadmap CO2), so the
 # row says "C" and the page holds the permit for a check, never Ready.
 _CO_FIRE_CONFLICT = _co_task("'Fire Inspection' AND ISNULL(G.SD_APP_DES,'') <> 'Approved'")
+
+
+def _co_broken_link(result):
+    """A field containing either wire delimiter cannot be read reliably."""
+    return " OR ".join(field + " LIKE '%[|~]%'" for field in
+                       ("C.B1_ALT_ID", "C.B1_PER_CATEGORY", "C.B1_APPL_STATUS", result))
+
+
 # Keep this count comparable to the trial queue. Missing trades or an absent
 # Fire task are manual checks. An unreadable link or closed-out trade blocks.
 _CO_BLOCKING_LINK = _co_linked(
-    "(LTRIM(RTRIM(ISNULL(C.B1_ALT_ID,''))) = '' OR LTRIM(RTRIM(ISNULL(C.B1_PER_CATEGORY,''))) = ''"
-    " OR (" + _CO_TRADE_IN + " AND (LTRIM(RTRIM(ISNULL(C.B1_APPL_STATUS,''))) = ''"
-    " OR C.B1_APPL_STATUS IN (%s)" % ", ".join("'%s'" % s for s in CO_CLOSED_OUT) +
-    " OR ISNULL(" + _co_latest_final("C") + ", '') NOT IN (%s))))"
-    % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED))
+    "(" + _co_broken_link(_co_latest_final("C")) + " OR " + _co_norm("C.B1_ALT_ID") + " = '' OR " + _CO_CATEGORY + " = ''"
+    " OR (" + _CO_TRADE_IN + " AND (" + _CO_STATUS + " = ''"
+    " OR " + _CO_CLOSED + " OR NOT (" + _co_final_approved("C") + "))))")
 # 7.30: the page holds a permit with no issue date ("Verify the issue
 # date"), so the count does too; they now agree on every CO2 case.
 _CO_ISSUE_DATE = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
                   " AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued' AND G.SD_CHK_LV2 = 'Y'"
                   " AND G.G6_STAT_DD IS NOT NULL)")
-_CO_READY_SQL = (_CO_PAID + " AND " + _CO_ISSUE_DATE + " AND " + _co_final_approved("A") +
+_CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OPEN + ")"
+                 " AND " + _CO_ISSUE_DATE + " AND " + _co_final_approved("A") +
                  " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR NOT " + _CO_FIRE + " OR (" + _CO_FIRE_APPROVED +
                  " AND NOT " + _CO_FIRE_CONFLICT + "))"
                  " AND NOT " + _CO_BLOCKING_LINK)
 
 # The Certificate of Occupancy list (CO1/CO2, 7.26; DATABASE_VIEWS
 # "certificates"). One row per issued BLDNRC / BLDNCC permit whose
-# Certificate of Occupancy task is not completed and that either carries an
+# certificate task is unfinished (including potential reopenings), with an
 # invoiced COO1 fee (the permits needing a certificate) or has that task open
 # without one (the clean-up group the maintainer asked for). 5,279 permits on
 # the December 19, 2026 city run. The row carries the facts; the page applies
@@ -1719,8 +1738,8 @@ _CO_READY_SQL = (_CO_PAID + " AND " + _CO_ISSUE_DATE + " AND " + _co_final_appro
 #                  NONE: the best COO1 line on the permit
 #   FeePaid        Y when an invoiced COO1 line is covered by its own payments
 #                  (X4PAYMENT_FEEITEM; maintainer, December 19: 1,353 of 1,358)
-#   CoTaskReopened Y when a completed task sits beside the active open one
-#                  (7.30: listed again, flagged for a check)
+#   CoTaskReopened N without completion, Y for a later open task, U for
+#                  uncertain order (verify before issue or clean-up).
 #   CoTask*        the open Certificate of Occupancy task: status, active
 #                  (CO2, 7.29: the status is '' rather than NULL. An open task
 #                  usually has none, and an optional column no row carries
@@ -1752,13 +1771,15 @@ SELECT A.B1_ALT_ID AS RecordID,
        CASE WHEN /* FEE_PAID */ THEN 'Y' ELSE 'N' END AS FeePaid,
        ISNULL(ct.SD_APP_DES, '') AS CoTaskStatus,
        CASE WHEN ct.SD_CHK_LV1 = 'Y' THEN 'Y' ELSE 'N' END AS CoTaskActive,
-       CASE WHEN /* TASK_DONE */ THEN 'Y' ELSE 'N' END AS CoTaskReopened,
+       CASE WHEN NOT /* TASK_DONE */ THEN 'N'
+            WHEN /* LATER_OPEN */ THEN 'Y' ELSE 'U' END AS CoTaskReopened,
        CASE WHEN /* FIRE_TASK */ THEN 'Y' ELSE 'N' END AS FireTask,
        CASE WHEN /* FIRE_APPROVED */ AND /* FIRE_CONFLICT */ THEN 'C'
             WHEN /* FIRE_APPROVED */ THEN 'Y' ELSE 'N' END AS FireApproved,
        fn.G6_STATUS AS FinalResult, fn.G6_COMPL_DD AS FinalDate,
-       STUFF((SELECT '|' + ISNULL(C.B1_ALT_ID, '') + '~' + ISNULL(C.B1_PER_CATEGORY, '') + '~' + ISNULL(C.B1_APPL_STATUS, '')
-                     + '~' + ISNULL(cf.G6_STATUS, '') + '~' + ISNULL(CONVERT(varchar(10), cf.G6_COMPL_DD, 23), '')
+       STUFF((SELECT '|' + CASE WHEN /* BROKEN_LINK */ THEN '~~~~'
+                     ELSE ISNULL(C.B1_ALT_ID, '') + '~' + ISNULL(C.B1_PER_CATEGORY, '') + '~' + ISNULL(C.B1_APPL_STATUS, '')
+                     + '~' + ISNULL(cf.G6_STATUS, '') + '~' + ISNULL(CONVERT(varchar(10), cf.G6_COMPL_DD, 23), '') END
               FROM dbo.XAPP2REF AS R
               JOIN dbo.B1PERMIT AS C ON /* CHILD_KEY */
               OUTER APPLY (SELECT TOP 1 I.G6_STATUS, I.G6_COMPL_DD FROM dbo.G6ACTION AS I
@@ -1796,10 +1817,12 @@ ORDER BY A.B1_ALT_ID;
    .replace("/* FEE_ANY */", _co_fee("1 = 1"))
    .replace("/* FEE_PAID */", _CO_PAID)
    .replace("/* TASK_DONE */", _CO_TASK_DONE)
+   .replace("/* LATER_OPEN */", _CO_LATER_OPEN)
    .replace("/* FIRE_TASK */", _CO_FIRE)
    .replace("/* FIRE_APPROVED */", _CO_FIRE_APPROVED)
    .replace("/* FIRE_CONFLICT */", _CO_FIRE_CONFLICT)
    .replace("/* CHILD_KEY */", _co_same("C", "R"))
+   .replace("/* BROKEN_LINK */", _co_broken_link("cf.G6_STATUS"))
    .replace("/* CHILD_FINAL_KEY */", _co_same("I", "C"))
    .replace("/* PARENT_KEY */", _co_same("A", "R", "B1_MASTER_ID"))
    .replace("/* TASK_KEY */", _co_same("G", "A"))
@@ -1846,20 +1869,19 @@ CO_PROBES = (
                   " AND G.SD_CHK_LV2 = 'Y' AND G.G6_STAT_DD >= " + _CO_OLD_SQL + ")")),
 ) + tuple(
     ("db_co_linked_" + key, remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " +
-                                         _co_linked("C.B1_PER_CATEGORY = '%s'" % category)))
+                                         _co_linked(_CO_CATEGORY + " = '%s'" % category)))
     for key, category in CO_TRADES
 ) + (
     ("db_co_no_trade", remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND NOT " + _co_linked(_CO_TRADE_IN))),
     ("db_co_trade_links", remote_count(CO_LINKED_FROM_SQL + "\n  AND " + _CO_TRADE_IN)),
     ("db_co_other_links", remote_count(CO_LINKED_FROM_SQL + "\n  AND NOT (" + _CO_TRADE_IN + ")")),
     ("db_co_trade_closed_out",
-     remote_count(CO_LINKED_FROM_SQL + "\n  AND " + _CO_TRADE_IN + " AND C.B1_APPL_STATUS IN (%s)"
-                  % ", ".join("'%s'" % s for s in CO_CLOSED_OUT))),
+     remote_count(CO_LINKED_FROM_SQL + "\n  AND " + _CO_TRADE_IN + " AND " + _CO_CLOSED)),
     ("db_co_trade_final_approved",
      remote_count(CO_LINKED_FROM_SQL + "\n  AND " + _CO_TRADE_IN + " AND " + _co_final_approved("C"))),
     ("db_co_trade_final_other",
      remote_count(CO_LINKED_FROM_SQL + "\n  AND " + _CO_TRADE_IN + " AND " + _co_latest_final("C") +
-                  " NOT IN (%s)" % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED))),
+                  " IS NOT NULL AND NOT (" + _co_final_approved("C") + ")")),
     ("db_co_building_final",
      remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " + _co_latest_final("A") + " IS NOT NULL")),
     ("db_co_building_final_approved",
@@ -1879,12 +1901,12 @@ CO_PROBES = (
     ("db_co_fire_conflict",
      remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND A.B1_ALT_ID LIKE 'BLDNCC%' AND " + _CO_FIRE_APPROVED +
                   " AND " + _CO_FIRE_CONFLICT)),
-    # 7.30: issued permits with a completed Certificate of Occupancy task
-    # and an ACTIVE one not completed (reopened: listed again and flagged),
-    # and those whose only other task is neither completed nor active (an
-    # old workflow row: not listed; the completed task stands).
+    # Separate verified order from overlaps that require a staff check.
     ("db_co_task_reopened",
-     remote_count(CO_ISSUED_FROM_SQL + "\n  AND " + _CO_TASK_DONE + "\n  AND " + _CO_TASK_ACTIVE_OPEN)),
+     remote_count(CO_ISSUED_FROM_SQL + "\n  AND " + _CO_TASK_DONE + "\n  AND " + _CO_LATER_OPEN)),
+    ("db_co_task_uncertain",
+     remote_count(CO_ISSUED_FROM_SQL + "\n  AND " + _CO_TASK_DONE + "\n  AND " + _CO_TASK_ACTIVE_OPEN +
+                  "\n  AND NOT " + _CO_LATER_OPEN)),
     ("db_co_task_stale",
      remote_count(CO_ISSUED_FROM_SQL + "\n  AND " + _CO_TASK_DONE + "\n  AND " + _CO_TASK_IDLE_OPEN +
                   "\n  AND NOT " + _CO_TASK_ACTIVE_OPEN)),
