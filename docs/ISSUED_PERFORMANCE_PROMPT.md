@@ -30,7 +30,7 @@ Repeat in reverse order with separate filenames. Match browser, viewport, data, 
 
 ## 2. Prove the benchmark measures completed work
 
-- Extend tools/perf_baseline.cjs to verify the full ordered result against independent fixture expectations. Check queue totals, missing summaries and companion counts. Include a deep match, no matches, clearing search and the existing “Example Inspector 7” search (2,000 assigned permits). Change one synthetic fact to show the assertions catch it.
+- Extend tools/perf_baseline.cjs to verify the full ordered result against independent fixture expectations. Check queue totals, missing summaries and companion counts. Include a deep match, no matches, clearing search and the existing “Example Inspector 7” search. Search matches words anywhere in the record. In a 7.32 spot check this returned 25,829 matches, including records with a 7 outside the inspector name. Check exact assignment separately (2,000 permits). Derive expected IDs from the fixed inputs and published search rules instead of hard-coding that observed count. Change one synthetic fact to show the assertions catch it.
 - Time from user input through correct totals, usable visible rows and settled sources. Include debounce and the last required update. Also report time to the first usable row. Run expensive full-set assertions outside the timed interval. For a virtual list verify full membership from the list model and scroll to check rendered samples at the start, middle and end.
 - Profile XML parsing, merging, derived facts, filtering, rendering and layout separately. Count scans, DOM mutations and requests. Identify the dominant cost before selecting a fix.
 
