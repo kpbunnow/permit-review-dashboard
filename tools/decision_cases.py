@@ -1,0 +1,117 @@
+"""Shared parts of the decision-case generators (decision verification; development only).
+
+Each phase (tools/make_issuance_cases.py, tools/make_intake_cases.py, ...)
+keeps its own rules and fixtures and uses these small helpers for what is
+the same everywhere:
+
+  - identity: one synthetic parent per case, with the full Accela key
+    (agency and the three record IDs) and a 2099 record number;
+  - loading the case rows into the emulated database, in order or shuffled
+    by a fixed seed;
+  - the answer in the server's XML shape (no attribute for NULL, the
+    database writer's DashboardColumns list on the root);
+  - writing the fixtures, one case per line, or checking they are current.
+
+See docs/DECISION_VERIFICATION.md.
+"""
+
+import json
+import os
+import random
+import sys
+from xml.sax.saxutils import quoteattr
+
+import sql_emulate
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AGENCY = "MADISON"
+KEY = "SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3"
+KEY_COLUMNS = KEY.split(", ")
+
+
+class Case:
+    """One synthetic parent and the table rows a query reads about it.
+    columns: {table: [column names]}; a table whose first four columns are
+    the parent key gets them filled in by add()."""
+
+    def __init__(self, columns, n, cid, title, alt, id1, agency=AGENCY):
+        self.columns = columns
+        self.n, self.id, self.title, self.alt = n, cid, title, alt
+        self.ids = (agency, id1, "00000", "%05d" % n)
+        self.rows = {t: [] for t in columns}
+        self.expect = {}
+
+    def add(self, table, **values):
+        cols = self.columns[table]
+        if cols[:4] == KEY_COLUMNS:
+            values.update(dict(zip(KEY_COLUMNS, self.ids)))
+        row = [values.get(c) for c in cols]
+        self.rows[table].append(row)
+        return row
+
+    def data(self):
+        return {"id": self.id, "title": self.title, "record": self.alt, "key": list(self.ids),
+                "rows": self.rows, "expect": self.expect}
+
+
+def load(db, cases, seed=0):
+    """Insert every case's rows. seed 0: in order; otherwise shuffled (the
+    answer must not depend on the order the database stores rows in)."""
+    rows = [(t, r) for c in cases for t, rs_ in c["rows"].items() for r in rs_]
+    if seed:
+        random.Random(seed).shuffle(rows)
+    for table, row in rows:
+        sql_emulate.insert(db, table, row)
+
+
+def _text(v):
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return str(v)
+
+
+def answer_xml(rows, namespace, collection, comment):
+    """The server's XML for these rows (omit_null: no attribute for NULL)."""
+    out = ['<?xml version="1.0" encoding="utf-8"?>',
+           '<!-- %s Fake values only. -->' % comment,
+           '<Report xmlns="%s" Name="%s" DashboardSource="database"' % (namespace, namespace) +
+           ' DashboardColumns=%s>' % quoteattr(" ".join(rows[0]) if rows else "") +
+           '<%s><Details_Collection>' % collection]
+    for row in rows:
+        attrs = "".join(" %s=%s" % (k, quoteattr(_text(v))) for k, v in row.items() if v is not None)
+        out.append("<Details%s />" % attrs)
+    out.append("</Details_Collection></%s></Report>" % collection)
+    return "\n".join(out) + "\n"
+
+
+def dump(note, sections):
+    """The cases file: one case per line, so a changed case is a one-line
+    diff. sections: [(name, [case dicts])], written in that order."""
+    text = json.dumps({"note": note})[:-1]
+    for name, items in sections:
+        text += ', "%s": [\n' % name + ",\n".join(
+            json.dumps(c, sort_keys=True, separators=(",", ":")) for c in items) + "\n]"
+    return text + "}\n"
+
+
+def write_or_check(files, check, script):
+    """files: [(path, text)]. Write the ones that changed, or with check
+    report them and return 1."""
+    stale = []
+    for path, text in files:
+        try:
+            with open(path, encoding="utf-8", newline="") as fh:
+                same = fh.read() == text
+        except FileNotFoundError:
+            same = False
+        if same:
+            continue
+        if check:
+            stale.append(os.path.relpath(path, ROOT))
+        else:
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+    if stale:
+        sys.stderr.write("Out of date: %s. Run python %s\n" % (", ".join(stale), script))
+        return 1
+    return 0

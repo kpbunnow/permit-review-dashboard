@@ -34,23 +34,21 @@ no addresses, the names Pat Example and Sam Test.
 """
 
 import argparse
-import json
 import os
-import random
 import sys
-from xml.sax.saxutils import quoteattr
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
+import decision_cases as dc  # noqa: E402
 import report_scripts as rs  # noqa: E402
 import sql_emulate  # noqa: E402
 
 CASES_PATH = os.path.join(ROOT, "tests", "fixtures", "issuance_cases.json")
 ANSWER_PATH = os.path.join(ROOT, "tests", "fixtures", "issuance_cases_answer.xml")
-AGENCY = "MADISON"
-KEY = "SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3"
+AGENCY = dc.AGENCY
+KEY = dc.KEY
 TABLES = {
     "B1PERMIT": KEY + ", B1_ALT_ID, REC_STATUS, B1_APPL_STATUS, B1_PER_GROUP, B1_PER_TYPE",
     "GPROCESS": KEY + ", RELATION_SEQ_ID, SD_STP_NUM, SD_PRO_DES, SD_APP_DES, G6_STAT_DD, SD_CHK_LV1, SD_CHK_LV2, "
@@ -77,26 +75,16 @@ def connect():
     return db
 
 
-class Case:
+class Case(dc.Case):
     """One permit and every table row the query reads about it."""
 
     def __init__(self, n, cid, title, prefix="BLDRES", group="Permitting", ptype="Building", status="Ready",
                  rec="A", agency=AGENCY):
-        self.n, self.id, self.title = n, cid, title
-        self.ids = (agency, "99ISS", "00000", "%05d" % n)
-        self.alt = "%s-2099-%05d" % (prefix, n)
-        self.rows = {t: [] for t in COLUMNS}
+        super().__init__(COLUMNS, n, cid, title, "%s-2099-%05d" % (prefix, n), "99ISS", agency)
         self.step = 0
-        self.expect = {}
         self.add("B1PERMIT", B1_ALT_ID=self.alt, REC_STATUS=rec, B1_APPL_STATUS=status, B1_PER_GROUP=group,
                  B1_PER_TYPE=ptype)
         self.add("BWORKDES", B1_WORK_DESC="Synthetic case " + cid)
-
-    def add(self, table, **values):
-        values.update(dict(zip(COLUMNS[table][:4], self.ids)) if table != "G3DPTTYP" else {})
-        row = [values.get(c) for c in COLUMNS[table]]
-        self.rows[table].append(row)
-        return row
 
     def task(self, name, status=None, active="N", done="Y", process=1, step=None, date="2099-01-05"):
         self.step = step or self.step + 1
@@ -147,10 +135,6 @@ class Case:
         self.expect = {"rows": rows, "views": sorted(views), "decision": decision, "blockers": list(blockers),
                        "basis": basis, "other": other, "action": action}
         return self
-
-    def data(self):
-        return {"id": self.id, "title": self.title, "record": self.alt, "key": list(self.ids),
-                "rows": self.rows, "expect": self.expect}
 
 
 ACTIONS = {"Collect balance": "Check payment", "Credit balance": "Check credit balance",
@@ -314,14 +298,7 @@ def sequence():
     return steps
 
 
-def load(db, cases, seed=0):
-    """Insert every case's rows. seed 0: in order; otherwise shuffled (the
-    answer must not depend on the order the database stores rows in)."""
-    rows = [(t, r) for c in cases for t, rs_ in c["rows"].items() for r in rs_]
-    if seed:
-        random.Random(seed).shuffle(rows)
-    for table, row in rows:
-        sql_emulate.insert(db, table, row)
+load = dc.load
 
 
 def answer_rows(cases, seed=0):
@@ -334,23 +311,8 @@ def answer_rows(cases, seed=0):
 
 
 def answer_xml(rows):
-    """The server's XML for these rows (omit_null: no attribute for NULL)."""
-    out = ['<?xml version="1.0" encoding="utf-8"?>',
-           '<!-- Synthetic issuance decision cases (tools/make_issuance_cases.py). Fake values only. -->',
-           '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"'
-           ' DashboardColumns=%s>' % quoteattr(" ".join(rows[0]) if rows else "") +
-           '<Issuance><Details_Collection>']
-    for row in rows:
-        attrs = "".join(" %s=%s" % (k, quoteattr(_text(v))) for k, v in row.items() if v is not None)
-        out.append("<Details%s />" % attrs)
-    out.append("</Details_Collection></Issuance></Report>")
-    return "\n".join(out) + "\n"
-
-
-def _text(v):
-    if isinstance(v, float) and v.is_integer():
-        v = int(v)
-    return str(v)
+    return dc.answer_xml(rows, "DashboardPermitIssuance", "Issuance",
+                         "Synthetic issuance decision cases (tools/make_issuance_cases.py).")
 
 
 def build():
@@ -358,37 +320,17 @@ def build():
     steps = sequence()
     for s in steps:
         s["answer"] = answer_xml(answer_rows([s]))
-    doc = {"note": "Synthetic DV1 issuance decision cases (tools/make_issuance_cases.py). Expected results are "
-                   "written by hand from the documented rules.", "cases": cases, "sequence": steps}
-    head = json.dumps({"note": doc["note"]})[:-1]
-    text = head + ', "cases": [\n' + ",\n".join(
-        json.dumps(c, sort_keys=True, separators=(",", ":")) for c in cases) + '\n], "sequence": [\n' + ",\n".join(
-        json.dumps(s, sort_keys=True, separators=(",", ":")) for s in steps) + "\n]}\n"
-    return text, answer_xml(answer_rows(cases))
+    note = ("Synthetic DV1 issuance decision cases (tools/make_issuance_cases.py). Expected results are "
+            "written by hand from the documented rules.")
+    return dc.dump(note, [("cases", cases), ("sequence", steps)]), answer_xml(answer_rows(cases))
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="fail if the fixtures are out of date")
     args = ap.parse_args(argv)
-    stale = []
-    for path, text in zip((CASES_PATH, ANSWER_PATH), build()):
-        try:
-            with open(path, encoding="utf-8", newline="") as fh:
-                same = fh.read() == text
-        except FileNotFoundError:
-            same = False
-        if same:
-            continue
-        if args.check:
-            stale.append(os.path.relpath(path, ROOT))
-        else:
-            with open(path, "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(text)
-    if stale:
-        sys.stderr.write("Out of date: %s. Run python tools/make_issuance_cases.py\n" % ", ".join(stale))
-        return 1
-    return 0
+    return dc.write_or_check(list(zip((CASES_PATH, ANSWER_PATH), build())), args.check,
+                             "tools/make_issuance_cases.py")
 
 
 if __name__ == "__main__":

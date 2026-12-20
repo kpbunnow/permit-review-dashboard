@@ -177,7 +177,7 @@ class IssuanceTranslation(unittest.TestCase):
 
     def test_unsupported_constructs_fail_loudly(self):
         bad = {
-            "CROSS APPLY (SELECT TOP 1 x FROM T) AS y": "unsupported CROSS APPLY",
+            "CROSS APPLY (SELECT x FROM T) AS y": "unsupported CROSS APPLY",
             "SELECT 1 + B.N FROM T AS B": "numeric addition",
             "UPDATE T SET x = 1": "unsupported statement",
             "SELECT x FROM T WITH (NOLOCK) WHERE x = #y": "untranslated",
