@@ -48,10 +48,13 @@ function withRows(text, rows) {
 }
 // Shuffled; some rows repeated; status text respelled as Accela's does
 // (case and spaces); the task list's flags in other case.
+const PADS = [' ', '&#9;', '&#10;', '&#13;&#10;'];   // DV7: a space, a tab, a line break or CRLF
+const pad = (r) => PADS[Math.floor(r() * PADS.length)];
+
 function variant(text, seed) {
   if (!seed) return text;
   const r = rng(seed);
-  let rows = rowsOf(text).map(l => r() < 0.3 ? l.replace(/(STATUS|Status)="Assigned for Review"/, '$1="ASSIGNED FOR  REVIEW"') : l)
+  let rows = rowsOf(text).map(l => r() < 0.3 ? l.replace(/(STATUS|Status)="Assigned for Review"/, '$1="ASSIGNED FOR  REVIEW' + pad(r) + '"') : l)
     .map(l => r() < 0.3 ? l.replace(/Active="Y"/, 'Active="y"') : l);
   rows = rows.concat(rows.filter(() => r() < 0.15));
   for (let i = rows.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rows[i], rows[j]] = [rows[j], rows[i]]; }

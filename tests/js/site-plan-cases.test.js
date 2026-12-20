@@ -42,11 +42,14 @@ function withRows(text, rows) {
 // names: respell the parent task's name too. The Task type list offers each
 // spelling as its own choice (exact names, buildLandTaskOptions), so the
 // filter stage keeps Accela's spelling; readiness compares ignoring case.
+const PADS = [' ', '&#9;', '&#10;', '&#13;&#10;'];   // DV7: a space, a tab, a line break or CRLF
+const pad = (r) => PADS[Math.floor(r() * PADS.length)];
+
 function variant(seed, names = true) {
   if (!seed) return ANSWER;
   const r = rng(seed);
   let rows = rowsOf(ANSWER).map(l => r() < 0.3 ? l.replace(/Det_IsComplete="Y"/, 'Det_IsComplete="y"') : l)
-    .map(l => r() < 0.3 && names ? l.replace(/Det_Task="LM Agency Verification"/, 'Det_Task="LM AGENCY VERIFICATION "') : l);
+    .map(l => r() < 0.3 && names ? l.replace(/Det_Task="LM Agency Verification"/, 'Det_Task="LM AGENCY VERIFICATION' + pad(r) + '"') : l);
   rows = rows.concat(rows.filter(() => r() < 0.15));
   for (let i = rows.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rows[i], rows[j]] = [rows[j], rows[i]]; }
   return withRows(ANSWER, rows);

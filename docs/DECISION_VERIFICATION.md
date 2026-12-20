@@ -46,7 +46,22 @@ changing the expectation and checks that the failure is reported.
 
 ## Replay
 
-From a clean checkout, with Python 3.14 and Node:
+From a clean checkout, with Python 3.14 and Node, one command (DV7) replays
+everything, one phase, the phase covering a view, or one case with one more
+seed:
+
+```bash
+python tools/decision_replay.py
+```
+
+```bash
+python tools/decision_replay.py --view needinsp --case Q18 --seed 7
+```
+
+It stops at the first failing stage and prints the phase, stage, case, seed
+and the command that replays that stage; `--dry-run` prints the commands,
+`--browser` adds the phase's browser scenarios and `--summary` prints the
+coverage summary. The steps it runs, by hand:
 
 ```bash
 python tools/make_issuance_cases.py --check
@@ -556,6 +571,46 @@ Not covered: actual accuracy. That needs authorized entered times on city
 data (`arrival_admin.py calibrate`, the accuracy history); no accuracy is
 claimed here. Also not covered: the street map built from OpenStreetMap,
 schema-2 packs and model training.
+
+## DV7 · Coverage register and CI summary
+
+**Register.** [`DECISION_COVERAGE.json`](DECISION_COVERAGE.json) lists each
+phase (DV1–DV6 and the certificate audit CO2): its views, the sources it
+reads, and for each stage (SQL, probe, server, runtime, page, counts,
+browser) and each input variation (shuffled, repeated, respelled, tabs and
+line breaks, absent values, malformed answers, ties, a paired swap, one
+changed fact, a sequence) the tests that check it, as `file::test`. It also
+lists the tests for cold load, partial sources, malformed answers, timeouts,
+stale copies, out-of-order replies, recovery and limits, and the growth
+checks. Sources and stages no phase covers are listed with a reason.
+
+**Checks.** `tests/test_decision_coverage.py` fails when a reference names
+no test, a served database view or report has no phase and no reason, a
+phase lacks its generator, tests, replay variables or a SQL, server, page or
+browser stage, or a case suite or generator is not in the register.
+`tests/js/decision-coverage.test.js` fails when a view in `REVIEW_TYPES` or
+a layout section has no phase. Both show the failure on one changed fact.
+Every phase's page test takes `<AREA>_CASE` and `<AREA>_CASE_SEED`; DV6 and
+CO2 gained them here. The respelled values in DV1–DV5 are now padded with a
+space, a tab, a line break or CRLF; changing that padding to a visible
+character fails every phase, so the variation is really read.
+
+**CI.** The suites run in the existing unit and browser jobs. The Ubuntu
+job adds the summary by phase, view and stage to its summary page
+(`python tools/decision_replay.py --summary`). Wall-clock timings stay
+informational: the growth tests in `tests/js/performance.test.js` and
+`tests/test_work_states.py` are the CI limits, and `tools/perf_baseline.cjs`,
+`tools/stress_limits.py` and `tools/compare_releases.cjs` are run before a
+release (`docs/PERFORMANCE.md`).
+
+**Result.** Every phase, view and served source is covered or explained. No
+product defect was found.
+
+Not covered: Review history in Metrics (`HISTORY_SQL`) and the contacts
+companion have no hand-written decision cases (no list or queue decision
+reads them), the SSRS reports themselves, SQL Server compile and plan on
+Madison's tables, actual arrival accuracy, and My work & team (acceptance
+deferred).
 
 ## City check
 

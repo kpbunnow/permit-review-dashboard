@@ -4,6 +4,7 @@
 // INSPECTION_ACTUALS_SQL on SQLite and the server's arrival runtime over
 // them); the expectations in arrival_cases.json are written by hand from the
 // documented rules and the hand-written model. Synthetic values only.
+// Replay: ARRIVAL_CASE=P4 ARRIVAL_CASE_SEED=7 node --test tests/js/arrival-cases.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -15,6 +16,8 @@ const DOC = JSON.parse(fs.readFileSync(path.join(FIX, 'arrival_cases.json'), 'ut
 const TODAY = JSON.parse(fs.readFileSync(path.join(FIX, 'arrival_cases_today.json'), 'utf8'));
 const REVIEW = JSON.parse(fs.readFileSync(path.join(FIX, 'arrival_cases_review.json'), 'utf8'));
 const E = DOC.expected[0];
+const ONLY = process.env.ARRIVAL_CASE || '';
+const SEEDS = [1, 2, 3, 4, 5].concat(process.env.ARRIVAL_CASE_SEED ? [Number(process.env.ARRIVAL_CASE_SEED)] : []);
 const NOW = Date.parse(E.fetched) + 60000;
 let writes = null;
 const storage = {getItem: () => null, removeItem() {}, setItem(k) { if (writes) writes.push(k); }};
@@ -56,12 +59,14 @@ function rowsById(obj) {
 
 const COL = Object.fromEntries(D.ARRIVAL_COPY_COLUMNS.map((c, i) => [c, i]));
 
-// Every difference between the page and the hand expectations.
-function compare(obj) {
+// Every difference between the page and the hand expectations (one case
+// with ARRIVAL_CASE; the tests that change a fact always compare every case).
+function compare(obj, only = ONLY) {
   const problems = [];
   const {trust, board, out} = rowsById(obj);
   if (!trust.showTimes) problems.push('times not shown');
   Object.entries(LISTED).forEach(([id, {cid, key, want, record}]) => {
+    if (only && cid !== only) return;
     const got = out[id];
     if (!got) { problems.push(cid + ' ' + key + ': not on the board'); return; }
     if (got.key !== key) problems.push(cid + ' ' + key + ': a different parent ' + got.key);
@@ -77,6 +82,7 @@ function compare(obj) {
     });
     if (want.status && r[COL.Status] !== want.status) problems.push(cid + ' ' + key + ': status ' + r[COL.Status]);
   });
+  if (only) return problems;
   if (board.counts.inspections !== E.counts.stops) problems.push('inspections ' + board.counts.inspections);
   if (board.counts.permits !== E.counts.permits) problems.push('permits ' + board.counts.permits);
   if (board.counts.unassigned !== E.counts.unassigned) problems.push('unassigned ' + board.counts.unassigned);
@@ -144,7 +150,7 @@ test('record and inspection counts stay apart, and reading writes nothing', () =
 
 test('shuffled stops and routes give the same board', () => {
   const base = rowsById(TODAY);
-  for (let seed = 1; seed <= 5; seed++) {
+  for (const seed of SEEDS) {
     const shuffled = copy(TODAY);
     let s = seed;
     const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -152,7 +158,7 @@ test('shuffled stops and routes give the same board', () => {
     shuffled.routes.sort(() => rnd() - 0.5);
     const got = rowsById(shuffled);
     assert.deepEqual(got.order, base.order, 'seed ' + seed);
-    assert.deepEqual(compare(shuffled), [], 'seed ' + seed);
+    assert.deepEqual(compare(shuffled), [], 'seed ' + seed + '; replay: ARRIVAL_CASE_SEED=' + seed);
   }
 });
 
@@ -160,10 +166,10 @@ test('a changed fact is reported with its case, then restored', () => {
   const changed = copy(TODAY);
   const p4 = changed.stops.find((s) => s.inspection_id === '1102');
   p4.prediction.projected = '9:56 AM';
-  const problems = compare(changed);
+  const problems = compare(changed, '');
   assert.equal(problems.length, 1, problems.join('\n'));
   assert.match(problems[0], /^P4 MADISON\|99ARR\|00000\|00004\|1102: projected expected "9:46 AM", got "9:56 AM"$/);
-  assert.deepEqual(compare(TODAY), []);
+  assert.deepEqual(compare(TODAY, ''), []);
 });
 
 test('a paired swap is caught on both stops; swapped parents are refused', () => {
@@ -171,7 +177,7 @@ test('a paired swap is caught on both stops; swapped parents are refused', () =>
   const a = swapped.stops.find((s) => s.inspection_id === '1102');
   const b = swapped.stops.find((s) => s.inspection_id === '1104');
   [a.prediction, b.prediction] = [b.prediction, a.prediction];
-  const problems = compare(swapped);
+  const problems = compare(swapped, '');
   assert.equal(problems.length, 2, problems.join('\n'));
   assert.match(problems[0] + problems[1], /P4 .*projected expected "9:46 AM", got "10:26 AM"/);
   assert.match(problems[0] + problems[1], /P5 .*projected expected "10:26 AM", got "9:46 AM"/);
