@@ -1,0 +1,560 @@
+"""Inspection arrival decision cases (DV6; development only).
+
+Writes synthetic fixtures the decision audit reads:
+
+  tests/fixtures/arrival_cases.json            every inspection: the table
+                                               rows it puts in the database and
+                                               what staff must see, written by
+                                               hand from the documented rules
+                                               (report_scripts.py ROUTE_DAY_SQL
+                                               and INSPECTION_ACTUALS_SQL
+                                               comments, arrival_service.py,
+                                               arrival_progress.py,
+                                               arrival_review.py,
+                                               arrival_streets.py and
+                                               arrival_train.py docstrings,
+                                               docs/PLAN_INSPECTION_ARRIVALS.md),
+                                               never derived from the code
+                                               under test. Times are worked
+                                               out on paper from the model
+                                               below.
+  tests/fixtures/arrival_cases_<view>_<day>.xml the answers ROUTE_DAY_SQL and
+                                               INSPECTION_ACTUALS_SQL return
+                                               for the day and the day before
+  tests/fixtures/arrival_cases_today.json      /arrival_predictions.json, as
+                                               the server's runtime answers it
+                                               from those XML answers
+  tests/fixtures/arrival_cases_review.json     /arrival_review.json for the
+                                               previous working day
+
+The clock is fixed: Wednesday 18 March 2099, 10:30 in Madison (15:30 UTC,
+daylight time). The day before is Tuesday 17 March.
+
+The model is written here by hand, never trained: a street-model pack
+(arrival_street_model.py) whose tables give round numbers, and one straight
+synthetic street (20 mph residential, so one mile is 3 minutes) on Accela's
+grid. Each leg adds the written three-minute transition. Nothing is
+published or activated; the pack exists only in memory.
+
+  python tools/make_arrival_cases.py           rewrite the fixtures
+  python tools/make_arrival_cases.py --check   exit 1 if any is out of date
+
+tests/test_arrival_cases.py (SQL, server, runtime) and
+tests/js/arrival-cases.test.js (reader, board, copy, review) read them.
+Synthetic values only: 2099 record numbers, EXAMPLE streets.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import sys
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import decision_cases as dc  # noqa: E402
+import report_scripts as rs  # noqa: E402
+import sql_emulate  # noqa: E402
+
+FIX = os.path.join(ROOT, "tests", "fixtures")
+CASES_PATH = os.path.join(FIX, "arrival_cases.json")
+TODAY_PATH = os.path.join(FIX, "arrival_cases_today.json")
+REVIEW_PATH = os.path.join(FIX, "arrival_cases_review.json")
+DAY, PRIOR, NEXT = "2099-03-18", "2099-03-17", "2099-03-19"
+CLOCK = datetime.datetime(2099, 3, 18, 15, 30, tzinfo=datetime.timezone.utc)
+STAMP = "2099-03-18T15:30:00Z"
+FETCHED_EPOCH = 4077530940   # 2099-03-18T15:29:00Z: when the answers were read
+KEY = dc.KEY
+TABLES = {
+    "B1PERMIT": KEY + ", B1_ALT_ID, REC_STATUS, B1_PER_GROUP, B1_PER_TYPE, B1_PER_CATEGORY",
+    "G6ACTION": KEY + ", G6_ACT_NUM, REC_STATUS, G6_ACT_DD, G6_COMPL_DD, G6_COMPL_T1, G6_COMPL_T2, GA_USERID, "
+                "GA_FNAME, GA_LNAME, G6_REC_TYP, G6_ACT_TYP, G6_STATUS, INSP_RESULT_TYPE",
+    "B3ADDRES": KEY + ", B1_ADDRESS_NBR, REC_STATUS, B1_PRIMARY_ADDR_FLG, B1_HSE_NBR_START, B1_HSE_FRAC_NBR_START, "
+                "B1_STR_DIR, B1_UNIT_START, B1_STR_NAME, B1_STR_SUFFIX, B1_STR_SUFFIX_DIR, B1_X_COORD, B1_Y_COORD",
+    "BACTIVITY_COMMENT": KEY + ", G6_ACT_NUM, COMMENT_TYPE, REC_STATUS, TEXT, CLOBTEXT",
+}
+NUMERIC = {"G6_ACT_NUM", "B1_ADDRESS_NBR", "B1_HSE_NBR_START", "B1_X_COORD", "B1_Y_COORD"}
+COLUMNS = {t: c.split(", ") for t, c in TABLES.items()}
+
+# The synthetic street: Accela grid feet, one mile = 5,280 feet = 3 minutes
+# at the residential 20 mph. A, B and C lie on it a mile apart; OFF is on
+# the grid but more than SNAP_FEET from any street (no road route: the
+# drive is the model's fallback); NONE has no coordinates at all.
+SITES = {
+    "A": (100, None, None, "Example", "Ave", 800000, 480000),
+    "B": (200, None, None, "Example", "Ave", 805280, 480000),
+    "C": (300, None, None, "Example", "Ave", 810560, 480000),
+    "OFF": (400, None, None, "Example", "Ave", 900000, 590000),
+    "NONE": (12, "1/2", "N", "Example", "St", None, None),
+    "W": (150, None, None, "Example", "Ave", 810560, 480000),   # a non-primary address of P1
+    "V": (160, None, None, "Example", "Ave", 810560, 480000),   # an inactive address of P1
+}
+ADDRESS = {"A": "100 EXAMPLE AVE", "B": "200 EXAMPLE AVE", "C": "300 EXAMPLE AVE", "OFF": "400 EXAMPLE AVE",
+           "NONE": "12 1/2 N EXAMPLE ST"}
+NAMES = {"BIZPA": ("Pat", "Example"), "BIZTI": ("Pat", "Example"), "BIZSL": ("Sam", "Test"),
+         "EIZXX": ("Sam", "Test"), "BIZLT": ("Lee", "Placeholder"), "BIZOU": ("Lee", "Placeholder"),
+         "BIZCL": ("Alex", "Sample"), "BIZNA": ("Alex", "Sample"), "BIZRV": ("Alex", "Sample"),
+         "BIZEV": ("Lee", "Placeholder"), "BIZXD": ("Sam", "Test")}
+LONG_NOTE = ("Synthetic result note. " * 15).strip()           # 344 characters: the query keeps 297 and "..."
+
+
+def model_pack():
+    """The hand-written street-model pack (schema 1: the lab's fixed rules,
+    no fitted day rules). First visit: 9:00 AM for anyone not listed, 8:30
+    for BIZPA, 11:30 for BIZSL and 2:00 PM for BIZLT. Time at a site: 30
+    minutes, 20 after BIZPA's Final inspections. A leg with no road route
+    takes 10 minutes."""
+    import arrival_streets
+    import arrival_street_model
+    import arrival_train
+    road = {"format": arrival_streets.FORMAT, "schema": 1, "source": "synthetic road",
+            "attribution": "Synthetic test map", "license": "none", "built": "2099-03-01",
+            "crs": "EPSG:7599", "units": "US survey feet", "classes": list(arrival_streets.CLASSES),
+            "nodes": [[800000, 480000], [810560, 480000]],
+            "edges": [[0, 1, arrival_streets.CLASSES.index("residential"), 0, 0, 10560, []]]}
+    gaps = dict.fromkeys(("gaps", "long_gap", "no_coordinates", "off_map", "too_short", "slowdown_ambiguous"), 0)
+    model = {"format": arrival_train.FORMAT, "schema": 1, "settings": dict(arrival_train.SETTINGS_V1),
+             "drive_settings": arrival_streets.settings(),
+             "globals": {"first": [540.0, 15.0, 40], "site": [30.0, 5.0, 200], "drive_fallback": 10.0,
+                         "z_early": 1.15, "z_late": 1.15},
+             "tables": {"FL1": {}, "FL2": {"BIZPA": [510.0, 15.0, 20], "BIZSL": [690.0, 15.0, 20],
+                                           "BIZLT": [840.0, 15.0, 20]},
+                        "FL3": {}, "SL1": {"BIZPA|FINAL": [20.0, 5.0, 20]}, "SL2": {}, "SL3": {}},
+             "trained_on": {"days": ["2099-02-27"], "first_visits": 40, "site_visits": 200, "gaps": gaps}}
+    fingerprints = {"2099-02-27": [40, "0" * 64], "2099-03-02": [10, "0" * 64]}
+    return {"format": arrival_street_model.FORMAT, "schema": 1,
+            "engine_contract": arrival_street_model.ENGINE_CONTRACT,
+            "normalization_contract": arrival_street_model.NORMALIZATION_CONTRACT,
+            "model_version": "dv6-hand", "base_fingerprint": arrival_street_model.digest(fingerprints),
+            "input_fingerprints": fingerprints,
+            "provenance": {"exported_at": "2099-03-02T12:00:00Z", "calibrated_through": "2099-02-27",
+                           "code_sha256": "0" * 64, "approvals_sha256": "0" * 64, "source_query_sha256": "0" * 64},
+            "model": model, "map": road, "map_sha256": arrival_street_model.digest(road),
+            "drive_settings": arrival_streets.settings(),
+            "inspector_categories": {"BIZPA": "Building", "BIZTI": "Building", "BIZSL": "Plumbing",
+                                     "BIZLT": "Building", "BIZCL": "Building", "BIZOU": "Building",
+                                     "BIZNA": "Building", "BIZRV": "Building", "BIZEV": "Building",
+                                     "BIZXD": "Building"},
+            "validation": {"method": "recorded-order-holdout", "fidelity": "directional",
+                           "date_from": "2099-03-02", "date_to": "2099-03-02", "samples": 10, "days": ["2099-03-02"],
+                           "inspectors": 3, "coverage": 0.75, "bias": 0, "mae": 5}}
+
+
+class Case(dc.Case):
+    """One parent (permit) and its inspections. expect: {inspection id:
+    what the board or the review must show}."""
+
+    def __init__(self, n, cid, title, rec="A", ptype="Building", group="Permitting", category="Building",
+                 agency=dc.AGENCY):
+        super().__init__(COLUMNS, n, cid, title, "BLDNRC-2099-%05d" % n, "99ARR", agency)
+        self.add("B1PERMIT", B1_ALT_ID=self.alt, REC_STATUS=rec, B1_PER_GROUP=group, B1_PER_TYPE=ptype,
+                 B1_PER_CATEGORY=category)
+
+    def site(self, name, nbr=1, primary="Y", rec="A"):
+        num, frac, dirn, street, suffix, x, y = SITES[name]
+        self.add("B3ADDRES", B1_ADDRESS_NBR=nbr, REC_STATUS=rec, B1_PRIMARY_ADDR_FLG=primary, B1_HSE_NBR_START=num,
+                 B1_HSE_FRAC_NBR_START=frac, B1_STR_DIR=dirn, B1_STR_NAME=street, B1_STR_SUFFIX=suffix,
+                 B1_X_COORD=x, B1_Y_COORD=y)
+        return self
+
+    def visit(self, num, who, order, typ="Rough", day=DAY, time="08:00:00", status="Scheduled", result=None,
+              done=None, clock=None, half=None, rec="A", first=None, last=None, note=None):
+        """One inspection (G6ACTION row). done: its completion date."""
+        f, l_ = NAMES.get((who or "").strip().upper(), (None, None))
+        self.add("G6ACTION", G6_ACT_NUM=num, REC_STATUS=rec, G6_ACT_DD=("%s %s" % (day, time)) if day else None,
+                 G6_COMPL_DD=("%s 00:00:00" % done) if done else None, G6_COMPL_T1=half, G6_COMPL_T2=clock,
+                 GA_USERID=who, GA_FNAME=first if first is not None else f,
+                 GA_LNAME=last if last is not None else l_, G6_REC_TYP=order, G6_ACT_TYP=typ,
+                 G6_STATUS=status, INSP_RESULT_TYPE=result)
+        if note:
+            self.add("BACTIVITY_COMMENT", G6_ACT_NUM=num, COMMENT_TYPE="Inspection Result Comment",
+                     REC_STATUS="A", TEXT=note, CLOBTEXT=None)
+        return self
+
+    def expects(self, num, **what):
+        self.expect[str(num)] = what
+        return self
+
+
+def stop(route, position=None, projected=None, method=None, progress=None, flags=(), reasons=(), entered=None,
+         status=None, note=None, address=None, morning=None):
+    """What today's board shows for one inspection. projected: the time
+    shown now (after live progress); morning: the route-sheet projection
+    when progress moved it."""
+    return {"listed": True, "route": route, "position": position, "projected": projected, "method": method,
+            "progress": progress, "flags": sorted(flags), "reasons": list(reasons), "entered": entered,
+            "status": status, "note": note, "address": address, "morning": morning or projected}
+
+
+ABSENT = {"listed": False}
+
+
+def hand_cases():
+    out = []
+
+    def case(*a, **k):
+        c = Case(*a, **k)
+        out.append(c)
+        return c
+
+    # -- BIZPA: route order, a same-address different-parent visit, live
+    # progress from an entered result, fallback drives. Morning: P1 8:30
+    # (BIZPA's first visit); P2 8:30 + 30 + 6 = 9:06; P3 shares P2's
+    # address (one visit) 9:06; P4 9:06 + 20 (after a Final) + 6 = 9:32; P5
+    # has no coordinates: 9:32 + 30 + 10 = 10:12; P6 is off the street map:
+    # 10:12 + 30 + 10 = 10:52. P2's result was entered at 9:20 AM with its
+    # route order kept (a web entry), so P1 is passed (probably done, not
+    # entered) and the rest follow 9:20: P3 at the same address 9:20, P4
+    # 9:20 + 20 + 6 = 9:46, P5 9:46 + 30 + 10 = 10:26, P6 10:26 + 30 + 10
+    # = 11:06.
+    case(1, "P1", "first stop; primary address chosen over a non-primary and an inactive one") \
+        .site("V", nbr=0, primary="Y", rec="I").site("W", nbr=1, primary="N").site("A", nbr=2, primary="Y") \
+        .visit(1105, "BIZPA", "1", "Footing") \
+        .expects(1105, **stop("BIZPA", 1, "8:30 AM", None, "passed", address=ADDRESS["A"]))
+    case(2, "P2", "result entered at 9:20 AM, route order kept; its note is shown") \
+        .site("B").visit(1101, "bizpa ", " 2 ", "final ", status="Approved", result="Approved", done=DAY,
+                         clock="9:20", half="AM", note="Footings poured to plan.") \
+        .expects(1101, **stop("BIZPA", 2, "9:06 AM", "road_network", "done", entered="9:20 AM", status="Approved",
+                              note="Footings poured to plan.", address=ADDRESS["B"]))
+    case(3, "P3", "another permit at P2's address: one visit, its own parent") \
+        .site("B").visit(1103, "BIZPA", "3") \
+        .expects(1103, **stop("BIZPA", 3, "9:20 AM", None, "updated", morning="9:06 AM", address=ADDRESS["B"]))
+    case(4, "P4", "after P2's Final: 20 minutes on site, then a mile") \
+        .site("C").visit(1102, "BIZPA", "4") \
+        .expects(1102, **stop("BIZPA", 4, "9:46 AM", "road_network", "updated", morning="9:32 AM",
+                              address=ADDRESS["C"]))
+    case(5, "P5", "no coordinates: the fallback drive; the address written from its parts") \
+        .site("NONE").visit(1104, "BIZPA", "5") \
+        .expects(1104, **stop("BIZPA", 5, "10:26 AM", "drive_fallback", "updated", morning="10:12 AM",
+                              address=ADDRESS["NONE"]))
+    case(6, "P6", "coordinates off every street: the fallback drive") \
+        .site("OFF").visit(1106, "BIZPA", "6") \
+        .expects(1106, **stop("BIZPA", 6, "11:06 AM", "drive_fallback", "updated", morning="10:52 AM",
+                              address=ADDRESS["OFF"]))
+    # Yesterday's BIZPA stop, its result entered this morning at 11:50: on
+    # yesterday's route, not today's; a result dated off its scheduled day
+    # is never today's anchor (else BIZPA would follow 11:50).
+    case(7, "L1", "yesterday's stop whose result was entered today (a late result)") \
+        .site("A").visit(1201, "BIZPA", "1", day=PRIOR, status="Approved", result="Approved", done=DAY,
+                         clock="11:50", half="AM") \
+        .expects(1201, **ABSENT)
+
+    # -- BIZSL: the 11:30-1:00 slowdown (drives take 1.15 times as long).
+    # S1 11:30; S2 leaves 12:00: 3 x 1.15 + 3 = 6.45, 12:06; S3 leaves
+    # 12:36.45, 12:42.9 -> 12:43. S3 has a result whose time was entered
+    # without AM/PM: shown as typed, finished, but no anchor (no progress).
+    case(11, "S1", "first visit 11:30 AM; no record category (the inspector's own)", category="").site("A") \
+        .visit(2101, "BIZSL", "1") \
+        .expects(2101, **stop("BIZSL", 1, "11:30 AM", None, "planned", address=ADDRESS["A"]))
+    case(12, "S2", "a drive starting in the midday slowdown").site("B").visit(2102, "BIZSL", "2") \
+        .expects(2102, **stop("BIZSL", 2, "12:06 PM", "road_network", "planned", address=ADDRESS["B"]))
+    case(13, "S3", "result entered with no AM/PM: finished, never an anchor").site("C") \
+        .visit(2103, "BIZSL", "3", status="Approved", result="Approved", done=DAY, clock="10:15") \
+        .expects(2103, **stop("BIZSL", 3, "12:43 PM", "road_network", "done", entered="10:15", status="Approved",
+                              address=ADDRESS["C"]))
+
+    # -- BIZLT: a route running past 3:15 PM is compressed into the day.
+    # Uncompressed: 2:00, 2:36, 3:12, then a drive leaving 3:42 (the
+    # afternoon slowdown, 1.25): 3.75 + 3 = 6.75, 3:48.75. Compressed so the
+    # last is 3:15 (k = 75 / 108.75): 2:00, 2:24.8 -> 2:25, 2:49.7 -> 2:50,
+    # 3:15.
+    for n, (cid, site, order, shown) in enumerate([("C1", "A", "1", "2:00 PM"), ("C2", "B", "2", "2:25 PM"),
+                                                    ("C3", "C", "3", "2:50 PM"), ("C4", "B", "4", "3:15 PM")]):
+        case(21 + n, "LT" + cid[1], "compressed into the day (%s)" % shown).site(site) \
+            .visit(2201 + n, "BIZLT", order) \
+            .expects(2201 + n, **stop("BIZLT", n + 1, shown, None if n == 0 else "road_network", "planned",
+                                      address=ADDRESS[site]))
+
+    # -- BIZCL: two results whose route order Accela cleared when they were
+    # saved (6.85): first, without a position or time, in the order their
+    # results were entered (K1 9:40 before K2 10:05, although K2 has the
+    # lower inspection number). Morning: C1 9:00, C2 9:36. They follow the
+    # latest result (K2 at C, 10:05): C1 10:05 + 30 + 2 miles (6) + 3 =
+    # 10:44, C2 10:44 + 30 + 6 = 11:20.
+    case(31, "K1", "route order cleared, result entered 9:40 AM").site("NONE") \
+        .visit(2302, "BIZCL", None, status="Approved", result="Approved", done=DAY, clock="9:40", half="AM") \
+        .expects(2302, **stop("BIZCL", None, None, None, None, ["order_cleared"], entered="9:40 AM",
+                              status="Approved", address=ADDRESS["NONE"]))
+    case(32, "K2", "route order cleared, result entered 10:05 AM; a long note trimmed by the query").site("C") \
+        .visit(2301, "BIZCL", "", status="Disapproved", result="Disapproved", done=DAY, clock="10:05", half="AM",
+               note=LONG_NOTE) \
+        .expects(2301, **stop("BIZCL", None, None, None, None, ["order_cleared"], entered="10:05 AM",
+                              status="Disapproved", note=LONG_NOTE[:297] + "...", address=ADDRESS["C"]))
+    case(33, "K3", "first planned stop, moved by the 10:05 result").site("A").visit(2303, "BIZCL", "1") \
+        .expects(2303, **stop("BIZCL", 1, "10:44 AM", "road_network", "updated", morning="9:00 AM",
+                              address=ADDRESS["A"]))
+    case(34, "K4", "second planned stop").site("B").visit(2304, "BIZCL", "2") \
+        .expects(2304, **stop("BIZCL", 2, "11:20 AM", "road_network", "updated", morning="9:36 AM",
+                              address=ADDRESS["B"]))
+
+    # -- BIZTI: a fractional order (2.5 reads as 2, the reference's
+    # truncation) tied with an order 2 at another site: lowest inspection
+    # number first, both noted. Two permits at one address share order 4:
+    # one visit, no note. 9:00; T3 9:00 + 30 + 2 miles = 9:39; T2 9:39 + 30
+    # + 6 = 10:15; T4 and T5 10:15 + 30 + 6 = 10:51.
+    case(41, "T1", "order 1").site("A").visit(5005, "BIZTI", "1") \
+        .expects(5005, **stop("BIZTI", 1, "9:00 AM", None, "planned", address=ADDRESS["A"]))
+    case(42, "T2", "order 2, tied with T3 at another site").site("B").visit(5002, "BIZTI", "2") \
+        .expects(5002, **stop("BIZTI", 3, "10:15 AM", "road_network", "planned", ["duplicate_order"],
+                              address=ADDRESS["B"]))
+    case(43, "T3", "order 2.5: read as 2, lower inspection number goes first").site("C") \
+        .visit(5001, "BIZTI", "2.5") \
+        .expects(5001, **stop("BIZTI", 2, "9:39 AM", "road_network", "planned",
+                              ["duplicate_order", "fractional_order"], address=ADDRESS["C"]))
+    case(44, "T4", "order 4 at one address with T5 (another permit)").site("C").visit(5003, "BIZTI", "4") \
+        .expects(5003, **stop("BIZTI", 4, "10:51 AM", "road_network", "planned", address=ADDRESS["C"]))
+    case(45, "T5", "order 4 at T4's address: same visit, no tie note").site("C").visit(5004, "BIZTI", "4") \
+        .expects(5004, **stop("BIZTI", 5, "10:51 AM", None, "planned", address=ADDRESS["C"]))
+
+    # -- BIZOU: orders the dashboard will not guess about. The route keeps
+    # its order (0 first, unreadable last) and gets no times.
+    case(51, "U1", "order 0: meaning not verified").site("A").visit(5101, "BIZOU", "0") \
+        .expects(5101, **stop("BIZOU", 1, reasons=["order_not_positive"], address=ADDRESS["A"]))
+    case(52, "U2", "a usable stop on a route that cannot be projected").site("B").visit(5102, "BIZOU", "1") \
+        .expects(5102, **stop("BIZOU", 2, reasons=["route_incomplete"], address=ADDRESS["B"]))
+    case(53, "U3", "order that is not a number goes last").site("C").visit(5103, "BIZOU", "abc") \
+        .expects(5103, **stop("BIZOU", 3, reasons=["order_unusable"], address=ADDRESS["C"]))
+
+    # -- BIZNA: missing inputs. No address row, no inspection type.
+    case(61, "N1", "no address").visit(6101, "BIZNA", "1") \
+        .expects(6101, **stop("BIZNA", 1, reasons=["address_unusable"]))
+    case(62, "N2", "no inspection type").site("B").visit(6102, "BIZNA", "2", typ=None) \
+        .expects(6102, **stop("BIZNA", 2, reasons=["type_unusable"], address=ADDRESS["B"]))
+    case(63, "N3", "usable, but its route is incomplete").site("C").visit(6103, "BIZNA", "3") \
+        .expects(6103, **stop("BIZNA", 3, reasons=["route_incomplete"], address=ADDRESS["C"]))
+
+    # -- Not projected, unassigned, a late-evening stop.
+    case(71, "E1", "an inspector code the model does not project (not BI)").site("A").visit(7101, "EIZXX", "1") \
+        .expects(7101, **stop("EIZXX", 1, reasons=["inspector_not_modeled"], address=ADDRESS["A"]))
+    case(72, "Q1", "no inspector").site("B").visit(7201, None, "1") \
+        .expects(7201, **stop(None, reasons=["unassigned"], address=ADDRESS["B"]))
+    case(73, "D1", "scheduled 11:59 PM: still today").site("A").visit(7301, "BIZEV", "1", time="23:59:00") \
+        .expects(7301, **stop("BIZEV", 1, "9:00 AM", None, "planned", address=ADDRESS["A"]))
+
+    # -- Not on today's routes.
+    case(81, "X1", "rescheduled (status in capitals)").site("A") \
+        .visit(8101, "BIZPA", "7", status="RESCHEDULED").expects(8101, **ABSENT)
+    case(82, "X2", "scheduled with no route order (spaces only)").site("A") \
+        .visit(8201, "BIZPA", "  ").expects(8201, **ABSENT)
+    case(83, "X3", "inspection row inactive").site("A").visit(8301, "BIZPA", "8", rec="I").expects(8301, **ABSENT)
+    case(84, "X4", "a Zoning record", ptype="Zoning").site("A").visit(8401, "BIZPA", "9").expects(8401, **ABSENT)
+    case(85, "X5", "scheduled tomorrow at midnight").site("A") \
+        .visit(8501, "BIZPA", "10", day=NEXT, time="00:00:00").expects(8501, **ABSENT)
+    case(86, "X6", "scheduled yesterday at 11:59 PM (on yesterday's route)").site("A") \
+        .visit(8601, "BIZXD", "1", day=PRIOR, time="23:59:00").expects(8601, **ABSENT)
+    case(87, "X7", "record inactive", rec="I").site("A").visit(8701, "BIZPA", "11").expects(8701, **ABSENT)
+    case(88, "X8", "another agency", agency="OTHERCO").site("A").visit(8801, "BIZPA", "12").expects(8801, **ABSENT)
+
+    # -- Yesterday (the earlier-day review). BIZRV's route: R1 at A 9:00
+    # (result 9:10, order kept: within, +10); R2's order was cleared by its
+    # result (no projection); R3 at C 9:00 + 30 + 2 miles = 9:39 (no
+    # result); another permit at R3's address had its own inspection
+    # entered at 10:30 (cleared order: no projection, never R3's); R5 at B
+    # 9:39 + 30 + 6 = 10:15, and its permit's inspection with the type
+    # changed on site (Final, no scheduled day) entered at 10:40: the same
+    # parent, site and inspector, so it is R5's (+25, within). R6 at A
+    # 10:15 + 30 + 6 = 10:51; its permit's Final was entered as a new
+    # inspection scheduled that day (on the route, order cleared), so it is
+    # no projection and R6 stays unentered (owner decision 2).
+    case(91, "R1", "result at 9:10, order kept").site("A") \
+        .visit(9101, "BIZRV", "1", day=PRIOR, status="Approved", result="Approved", done=PRIOR, clock="9:10",
+               half="AM") \
+        .expects(9101, review="within", diff=10, position=1, projected="9:00 AM")
+    case(92, "R2", "result at 9:45, order cleared").site("B") \
+        .visit(9102, "BIZRV", None, day=PRIOR, status="Approved", result="Approved", done=PRIOR, clock="9:45",
+               half="AM") \
+        .expects(9102, review="no_projection", position=None)
+    case(93, "R3", "no result entered").site("C").visit(9103, "BIZRV", "2", day=PRIOR) \
+        .expects(9103, review="unentered", position=2, projected="9:39 AM")
+    case(94, "R4", "another permit at R3's address: its own result").site("C") \
+        .visit(9104, "BIZRV", None, typ="Final", day=PRIOR, status="Approved", result="Approved", done=PRIOR,
+               clock="10:30", half="AM") \
+        .expects(9104, review="no_projection", position=None)
+    case(95, "R5", "type changed on site: the result matches the planned stop").site("B") \
+        .visit(9105, "BIZRV", "3", day=PRIOR) \
+        .visit(9115, "BIZRV", None, typ="Final", day=None, status="Approved", result="Approved", done=PRIOR,
+               clock="10:40", half="AM") \
+        .expects(9105, review="matched", position=3, projected="10:15 AM") \
+        .expects(9115, review="within", diff=25, position=3, type_changed=True, projected_type="Rough")
+    case(96, "R6", "a new inspection scheduled that day: not a replacement").site("A") \
+        .visit(9106, "BIZRV", "4", day=PRIOR) \
+        .visit(9116, "BIZRV", None, typ="Final", day=PRIOR, status="Approved", result="Approved", done=PRIOR,
+               clock="11:30", half="AM") \
+        .expects(9106, review="unentered", position=4, projected="10:51 AM") \
+        .expects(9116, review="no_projection", position=None)
+    return out
+
+
+def route_expectations():
+    """Each route on today's board, in display order of its stops."""
+    return {
+        "BIZPA": {"name": "Pat Example", "state": "projected", "flags": [], "permits": 6,
+                  "stops": ["1105", "1101", "1103", "1102", "1104", "1106"],
+                  "progress": {"through": "9:20 AM", "completed": 1, "updated": 4}},
+        "BIZSL": {"name": "Sam Test", "state": "projected", "flags": [], "permits": 3,
+                  "stops": ["2101", "2102", "2103"], "progress": None},
+        "BIZLT": {"name": "Lee Placeholder", "state": "projected", "flags": [], "permits": 4,
+                  "stops": ["2201", "2202", "2203", "2204"], "progress": None},
+        "BIZCL": {"name": "Alex Sample", "state": "projected", "flags": [], "permits": 4,
+                  "stops": ["2302", "2301", "2303", "2304"],
+                  "progress": {"through": "10:05 AM", "completed": 2, "updated": 2}},
+        "BIZTI": {"name": "Pat Example", "state": "projected", "flags": ["duplicate_orders"], "permits": 5,
+                  "stops": ["5005", "5001", "5002", "5003", "5004"], "progress": None},
+        "BIZOU": {"name": "Lee Placeholder", "state": "incomplete", "flags": [], "permits": 3,
+                  "stops": ["5101", "5102", "5103"], "progress": None},
+        "BIZNA": {"name": "Alex Sample", "state": "incomplete", "flags": [], "permits": 3,
+                  "stops": ["6101", "6102", "6103"], "progress": None},
+        "EIZXX": {"name": "Sam Test", "state": "not_projected", "flags": ["single_stop"], "permits": 1,
+                  "stops": ["7101"], "progress": None},
+        "BIZEV": {"name": "Lee Placeholder", "state": "projected", "flags": ["single_stop"], "permits": 1,
+                  "stops": ["7301"], "progress": None},
+    }
+
+
+# Counts staff see: inspections (stops) and permits (parents) apart.
+TODAY_COUNTS = {"stops": 31, "routes": 9, "unassigned": 1, "permits": 31, "projected_routes": 6,
+                "incomplete_routes": 2, "not_projected_routes": 1, "projected_stops": 21}
+PROGRESS = {"state": "applied", "results": 3, "updated": 6}
+# Yesterday's review: R1 and R5's changed inspection are compared; R2, R4
+# and R6's new inspection have no projection; R3, R6 and the two single
+# stops (BIZPA's late result and BIZXD's 11:59 PM stop) were not entered.
+REVIEW_SUMMARY = {"completed": 5, "matched": 2, "within": 2, "outside": 0, "no_projection": 3, "not_usable": 0,
+                  "unentered": 4, "projected": 6, "order_cleared": 3}
+REVIEW_UNENTERED = ["1201", "8601", "9103", "9106"]
+# The operational date in Madison (UTC instant -> day), written from the US
+# rule: daylight time from 2:00 AM on the second Sunday in March (8 March
+# 2099) to 2:00 AM on the first Sunday in November (1 November 2099).
+DATES = [["2099-03-18T04:59:00Z", "2099-03-17"], ["2099-03-18T05:00:00Z", "2099-03-18"],
+         ["2099-03-19T04:59:00Z", "2099-03-18"], ["2099-03-19T05:00:00Z", "2099-03-19"],
+         ["2099-03-08T05:59:00Z", "2099-03-07"], ["2099-03-08T06:00:00Z", "2099-03-08"],
+         ["2099-03-09T04:59:00Z", "2099-03-08"], ["2099-03-09T05:00:00Z", "2099-03-09"],
+         ["2099-11-01T04:59:00Z", "2099-10-31"], ["2099-11-01T05:00:00Z", "2099-11-01"],
+         ["2099-11-02T05:59:00Z", "2099-11-01"], ["2099-11-02T06:00:00Z", "2099-11-02"]]
+
+
+def connect():
+    return sql_emulate.connect(TABLES, NUMERIC)
+
+
+def run(cases, sql, day, seed=0):
+    db = connect()
+    try:
+        dc.load(db, cases, seed)
+        return sql_emulate.rows(db, sql, None, params=(day,), address=True)
+    finally:
+        db.close()
+
+
+def answers(cases, seed=0):
+    """{(view, day): the server's XML answer} for both views and both days."""
+    comment = "DV6 arrival cases: the answer %s returns for %s (tools/make_arrival_cases.py)."
+    out = {}
+    for view, sql, name in (("route_day", rs.ROUTE_DAY_SQL, "ROUTE_DAY_SQL"),
+                            ("inspection_actuals", rs.INSPECTION_ACTUALS_SQL, "INSPECTION_ACTUALS_SQL")):
+        for day in (DAY, PRIOR):
+            out[(view, day)] = dc.server_answer(view, run(cases, sql, day, seed), comment % (name, day))
+    return out
+
+
+def answer_path(view, day):
+    return os.path.join(FIX, "arrival_cases_%s_%s.xml" % ("routes" if view == "route_day" else "actuals",
+                                                          "today" if day == DAY else "prior"))
+
+
+class _Cache(object):
+    def fetched_at_for(self, _data):
+        return FETCHED_EPOCH
+
+
+class _Packs(object):
+    """A pack source that always holds the hand-written pack."""
+
+    def __init__(self, state):
+        self.state = state
+
+    def current(self, refresh=False):
+        return self.state
+
+
+def pack_state(pack=None, data=None):
+    """A ready pack state for the runtime: the hand-written pack, or a
+    given pack and its bytes (already checked)."""
+    import arrival_model
+    import arrival_street_model
+    if pack is None:
+        pack = model_pack()
+        data = arrival_street_model.canonical(pack)
+        arrival_model.parse_pack_bytes(data)
+    return {"pack": pack, "data": data, "identity": arrival_model.identity(pack, data), "origin": "share",
+            "category": None}
+
+
+def runtime(xml, clock=CLOCK, state=None):
+    """The server's arrival runtime over these answers: the live route
+    source reading the route_day and inspection_actuals views through the
+    server's own reader (serve_dashboard._view_rows), answers fixed by
+    (view, day). Returns (runtime, patcher); stop the patcher when done."""
+    import arrival_service
+    import serve_dashboard as sd
+    state = state or pack_state()
+
+    def fetch(view, request):
+        day = dict(request.values)["date"] if hasattr(request, "values") else request.params["date"]
+        if (view, day) not in xml:
+            return dc.answer_xml([], sd._SQL_REPORTS[view]["ns"], sd._SQL_REPORTS[view]["tablix"],
+                                 "no rows", name=sd._SQL_REPORTS[view]["name"]).encode("utf-8"), _Cache()
+        return xml[(view, day)].encode("utf-8"), _Cache()
+    patcher = mock.patch.object(sd, "fetch_database_view_with_cache", fetch)
+    patcher.start()
+    source = arrival_service.LiveRouteSource(sd._live_route_rows, sd._live_actual_rows)
+    return arrival_service.ArrivalRuntime(_Packs(state), source, clock=lambda: clock, times=True), patcher
+
+
+def server_answers(xml):
+    """(today's /arrival_predictions.json, yesterday's /arrival_review.json)
+    as parsed JSON. calculated_at is the fixed clock (the runtime stamps
+    today's answer with the computer's time)."""
+    rt, patcher = runtime(xml)
+    try:
+        status, body = rt.predictions()
+        if status != 200:
+            raise AssertionError("predictions answered %d" % status)
+        today = json.loads(body)
+        today["calculated_at"] = STAMP
+        status, body = rt.review()
+        if status != 200:
+            raise AssertionError("review answered %d" % status)
+        return today, json.loads(body)
+    finally:
+        patcher.stop()
+
+
+def build():
+    cases = [c.data() for c in hand_cases()]
+    note = ("DV6 inspection arrival cases (tools/make_arrival_cases.py). Expectations written by hand from the "
+            "documented rules and the hand-written model on a fixed clock, Wednesday 18 March 2099 10:30 AM in "
+            "Madison. Synthetic values only.")
+    expected = [{"routes": route_expectations(), "counts": TODAY_COUNTS, "progress": PROGRESS,
+                 "review": REVIEW_SUMMARY, "unentered": REVIEW_UNENTERED, "dates": DATES, "day": DAY,
+                 "prior": PRIOR, "clock": STAMP, "fetched": "2099-03-18T15:29:00Z"}]
+    xml = answers(cases)
+    today, review = server_answers(xml)
+    files = [(CASES_PATH, dc.dump(note, [("expected", expected), ("cases", cases)]))]
+    files += [(answer_path(v, d), text) for (v, d), text in sorted(xml.items())]
+    files += [(TODAY_PATH, json.dumps(today, indent=1, sort_keys=True) + "\n"),
+              (REVIEW_PATH, json.dumps(review, indent=1, sort_keys=True) + "\n")]
+    return files
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true", help="exit 1 if a fixture is out of date")
+    args = ap.parse_args(argv)
+    return dc.write_or_check(build(), args.check, "tools/make_arrival_cases.py")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -890,4 +890,45 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.evaluate(() => document.documentElement.getAttribute("data-layout")), null, "opens on the permit lists again");
     assert.equal(await p.evaluate(() => localStorage.getItem("permit-dash-inspections-defaults")), null);
   });
+
+  // DV6: the arrival decision cases (tools/make_arrival_cases.py) on their
+  // fixed clock (10:31 AM in Madison, 18 March 2099): the server's own
+  // answers for today and the day before. Each route lists its stops in the
+  // hand-written order, results with a cleared route order first; times
+  // moved by an entered result, compressed into the day and slowed at midday
+  // are the ones worked out by hand; Needs attention, Copy list and the
+  // earlier day's same-parent match follow.
+  await scenario("DV6: inspection routes, times, Needs attention and the earlier day match the hand-written cases", async p => {
+    const fix = n => JSON.parse(fs.readFileSync(path.join(root, "tests", "fixtures", n), "utf8"));
+    const doc = fix("arrival_cases.json"), expected = doc.expected[0];
+    const today = fix("arrival_cases_today.json"), review = fix("arrival_cases_review.json");
+    await captureMail(p, "record");
+    await p.clock.setFixedTime(new Date("2099-03-18T15:31:00Z"));
+    await serveArrivals(p, {answer: today, status: {route_source: "live"}});
+    await p.route("**/arrival_review.json*", r => r.fulfill({json: review}));
+    await p.goto(origin);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(n => document.querySelectorAll("#arrivalsBoard .arr-stop").length === n, expected.counts.stops);
+    for (const [who, route] of Object.entries(expected.routes)) {
+      const keys = await p.locator('#arrivalsBoard [data-group="i:' + who + '"] .arr-stop').evaluateAll(els => els.map(e => e.getAttribute("data-stop").split("|").pop()));
+      assert.deepEqual(keys, route.stops, who);
+    }
+    // textContent: groups below the fold are drawn later (content-visibility).
+    const time = id => p.locator('#arrivalsBoard [data-stop$="|' + id + '"] .arr-time').textContent();
+    assert.equal(await time("1103"), "9:20 AM");    // follows P2's 9:20 result at the same address
+    assert.equal(await time("2303"), "10:44 AM");   // follows the 10:05 result
+    assert.equal(await time("2102"), "12:06 PM");   // a drive in the midday slowdown
+    assert.equal(await time("2204"), "3:15 PM");    // compressed into the day
+    assert.match(await p.locator('#arrivalsBoard [data-stop$="|2302"]').textContent(), /Resulted; route order cleared in Accela/);
+    assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs attention (4)");
+    await p.locator("#arrCopy").click();
+    await p.waitForFunction(() => window.__clip.length === 1);
+    const lines = (await p.evaluate(() => window.__clip[0])).split("\r\n");
+    assert.equal(lines.length, expected.counts.stops + 1);
+    await p.locator("#arrModeReview").click();
+    await p.waitForFunction(() => /was rough/i.test(document.getElementById("arrReviewBody").textContent));
+    const changed = await p.locator('#arrReviewBody [data-stop$="|9115"]').textContent();
+    assert.match(changed, /Within/);
+    assert.match(changed, /BLDNRC-2099-00095/);
+  });
 };

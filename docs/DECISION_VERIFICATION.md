@@ -60,7 +60,7 @@ python -m unittest tests.test_issuance_cases -v
 node --test tests/js/issuance-cases.test.js
 ```
 
-The same three steps for every phase (`make_<area>_cases.py`, `test_<area>_cases.py`, `<area>-cases.test.js`): `issuance` (DV1), `intake` (DV2), `issued` (DV3) and `site_plan` (DV4; the page test is `site-plan-cases.test.js`) and `review` (DV5).
+The same three steps for every phase (`make_<area>_cases.py`, `test_<area>_cases.py`, `<area>-cases.test.js`): `issuance` (DV1), `intake` (DV2), `issued` (DV3) and `site_plan` (DV4; the page test is `site-plan-cases.test.js`), `review` (DV5) and `arrival` (DV6).
 
 One case and one extra seed:
 
@@ -92,7 +92,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 | Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `site-plan-cases`, `dashboard.test.js`, smoke `landuse` | **DV4 done** |
 | Building Code (`plan`), Zoning (`zon`), Sign/Letter (`sign`) | `main` report and `tasks` (Assignments) | records with a Plan or Zoning Review track; Sign/Letter by record type | In line, Needs review, Revisions needed, Approved awaiting other, Ready | report, tasks live | `STATUS_TO_CATEGORY`, `REVIEW_TRACKS` | `review-cases`, `dashboard.test.js`, `render.test.js`, `tasks.test.js`, smoke `filters` | **DV5 done** |
 | Historic (`hist`) | `historic` report or SQL | unfinished Historic reviews (HIST1) | Historic task groups | report or live | HIST1 | `review-cases`, `historic-flags.test.js`, smoke `historic` | **DV5 done** |
-| Inspections (layout section) | `arrivalPredictions` (derived), `route_day`, `inspection_actuals` | today's routed Building inspections | stop order, projected time, trust state, Needs attention | live, America/Chicago date | `docs/PLAN_INSPECTION_ARRIVALS.md` | `arrivals.test.js`, `test_arrival_*.py`, smoke `inspections` | DV6 |
+| Inspections (layout section) | `arrivalPredictions` (derived), `route_day`, `inspection_actuals` | today's routed Building inspections | stop order, projected time, trust state, Needs attention | live, America/Chicago date | `docs/PLAN_INSPECTION_ARRIVALS.md` | `arrivals.test.js`, `test_arrival_*.py`, smoke `inspections` | **DV6 done** |
 | Readiness in other views | issuance evidence (`issuanceVerdict`) | a permit at Permit Issuance shown in another view | Ready to issue only with current issuance evidence | live | R1 | `issuance.test.js`, smoke R1 | DV1 (verdict), DV5 (other views) |
 | My work & team, Metrics | the views above | personal tracking; counts | counts and handoffs | per source | PERF1, D1 | `work-center.test.js`, `history.test.js` | staff acceptance deferred; DV5 counts |
 
@@ -484,6 +484,78 @@ Not covered: which permits the daily copy's BI_PERMIT_ACTIVE_WORKFLOW view
 lists (the city's own view), the SSRS reports, Historic district and
 landmark attributes, review history (`HISTORY_SQL`) and the Metrics panel's
 drawing.
+
+## DV6 · Inspections
+
+**Cases.** About 50 hand-written parents in
+[`tools/make_arrival_cases.py`](../tools/make_arrival_cases.py), on a fixed
+clock (2099-03-18, 10:30 Central) with a hand-written schema-1 street model
+(`dv6-hand`: first-visit and site-time levels, a 3-minute transition, the
+midday and late-afternoon slowdowns, a 10-minute fallback) and three sites
+on one synthetic 20 mph street, one far site and one address with no
+coordinates. Each case puts rows in the tables `ROUTE_DAY_SQL` and
+`INSPECTION_ACTUALS_SQL` read. They cover:
+
+- route order on one inspector's day, fractional and tied orders, and
+  several inspections at one address (one visit, the lowest inspection
+  number represents it);
+- street routing, the far site, the address with no coordinates (fallback
+  drive), and an unknown first-visit or site-time level;
+- compression of a long day to the end-of-day point;
+- orders Accela cleared after a result (6.85), results entered in the
+  morning (progress anchors on the latest kept visit), a result entered
+  the next day, a resulted stop with an unreadable time, and a stop with no
+  inspector;
+- exclusions: cancelled, other day, other agency, inactive, Planning and
+  void records, and non-Building types;
+- the earlier day: matched within and outside the window, cleared orders,
+  unentered stops, and one address used by two different parents.
+
+**Stages verified.** `tests/test_arrival_cases.py` runs both queries
+through the emulator (the address is translated, not dropped), the
+server's view reader and answer checks, `arrival_service`'s runtime with
+the pack and a fixed clock, and the two probes. By full parent key it
+checks every stop's position, projected time, flag and reason, today's
+counts, progress and the earlier day's review summary and unentered list;
+a result never crosses to another parent at the same address. Five
+shuffled loads give the same answers. One changed fact (an entered time, a
+result set back to Scheduled) is reported on the stops it moves. The Madison
+day boundary is checked at 04:59Z and 05:00Z, and the next day is refused.
+More than 250 lab reference stops go through the route query and server and
+match the lab's times. No model is written, published or activated.
+
+On the page (`tests/js/arrival-cases.test.js`) the server's answers go
+through `parseArrivalEnvelope`, `arrivalTrust`, `arrivalBoard` and the Copy
+list: each stop's row, group order, projection notes, Needs attention, the
+counts (no storage writes), shuffled stops, one changed fact, a paired swap
+of two stops' times, crossed parents refused, another day's and malformed
+answers refused, and the earlier day's rows. In the browser (DV6 in
+`tools/smoke/inspections.cjs`) the board, Needs attention and the earlier
+day agree with the cases.
+
+**Result.** Every stage agrees with every case. No product defect was
+found. The emulator learned `DECLARE @d date = ?`, the address apply,
+`LEN`, `N'...'` and two casts; SQLite keeps no decimal scale (the same
+number).
+
+**Owner decisions.**
+
+1. A new inspection scheduled on a permit after its result cleared the
+   order is listed as a cleared stop, so the review never treats it as the
+   planned stop's replacement: the planned stop stays unentered and the new
+   one shows No projection. A changed type matches only for results not on
+   the route answer. The city check should find how Accela records a type
+   changed on site.
+2. On an earlier day, resulted stops have lost their order, so comparisons
+   cover only the remaining route (as the page says).
+3. Needs attention counts any finished stop, even one with an unreadable
+   time; the server's progress needs a readable time to anchor.
+4. A result entered on the next day is never that day's anchor.
+
+Not covered: actual accuracy. That needs authorized entered times on city
+data (`arrival_admin.py calibrate`, the accuracy history); no accuracy is
+claimed here. Also not covered: the street map built from OpenStreetMap,
+schema-2 packs and model training.
 
 ## City check
 
