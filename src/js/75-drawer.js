@@ -304,9 +304,11 @@ function closeDrawer(){
 }
 
 function markDrawerRow(id, open){
-  var btn = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .details-btn');
+  // Through listRowFor: a row outside the page (7.33, a long Issued list)
+  // still loses its open mark when the window closes.
+  var row = listRowFor(id), btn = row && row.querySelector(".details-btn");
   if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
-  if (btn) btn.closest(".rec").classList.toggle("is-drawer", open);
+  if (btn) row.classList.toggle("is-drawer", open);
 }
 
 // While it is open everything else is inert, as under the status overlay.

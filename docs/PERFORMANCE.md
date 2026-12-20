@@ -713,3 +713,81 @@ Median, with p95 in brackets. Other medians: reading the answer took 98 ms (5,27
 **Limits** (`python tools/stress_limits.py`, synthetic): 5,279 permits used 26% of the row budget and 9% of the byte budget. At each edge, 20,000 rows, a value of 8,192 characters, a `Links` value of 8,192 characters made of related-permit entries, and 33,554,432 bytes (32 MiB) were accepted. One row, character or byte more was refused whole (413). `db_co_many_links` counts permits with more than 100 related records. That is about 5,900 characters, so the count gives warning before the `Links` limit.
 
 **Not measured here:** staff PCs. Record the open and refresh times from Support details on a city workstation during CO2 city acceptance.
+
+## Issued Permits performance (7.33, IPERF)
+
+The [Issued Permits performance prompt](ISSUED_PERFORMANCE_PROMPT.md) asked for at least 20% less time (aim 40%) to open, filter, search and refresh the 50,000-permit `issued` workload, with no change to what staff see and no control workload more than 5% slower.
+
+**How it was run:** `tools/perf_baseline.cjs` with the same benchmark for both builds. Base is 7.32 (main at 64a983e), candidate is 7.33. Each workload ran base 5, candidate 5, candidate 5, base 5 (fresh browser for each set), and the table pools the 10 runs of each build. Site Plan was also run alternating one run at a time (10 each), and its card filter was clicked 280 times per build, alternating builds, to separate a real change from machine drift. Machine: 4-core Xeon 2.1 GHz, 17 GB, Linux, Chromium 158 headless, 1600×900. Raw runs, the counting run and the alternating runs are in [perf/iperf_7_33.json](perf/iperf_7_33.json).
+
+**What every run proves before its time counts:** the full ordered list (ids and order) against expectations computed outside the page, each queue's total, permits with no inspection summary, contact and inspection companion counts, a deep search match, a search with no match, clearing, "Example Inspector 7", the Staff filter (exactly 2,000 permits), and, since 7.33, that the rows in the page are exactly the drawn rows. `BASELINE_MUTATE=1` changes one synthetic fact and the run must fail. These checks run outside the timed interval. "First row" is the time until the first matching row is drawn and visible.
+
+| Step (ms) | 7.32 median (p95) | 7.33 median (p95) | Change (median) |
+|---|---:|---:|---:|
+| Open Issued (target) | 7,259 (8,003) | 4,672 (4,932) | **−35.6%** |
+| Next Inspection queue (target) | 986 (1,103) | 536 (620) | **−45.6%** |
+| Search (target) | 1,076 (1,358) | 704 (861) | **−34.6%** |
+| Refresh `issuedInspections` (target) | 5,022 (5,175) | 2,817 (2,996) | **−43.9%** |
+| Refresh all (target) | 8,486 (10,384) | 4,224 (4,589) | **−50.2%** |
+| Switch view | 764 (882) | 568 (628) | −25.6% |
+| Clear search | 700 (822) | 414 (566) | −40.9% |
+| First row after open | 7,096 (7,820) | 4,640 (4,903) | −34.6% |
+| First row after refresh all | 8,346 (10,209) | 4,194 (4,553) | −49.7% |
+
+All five targets met, four of them beyond 40%. Other medians, 7.32 → 7.33: JavaScript heap after the run 179 → 186 MB (+3.9%), whole renderer 518 → 444 MB (−14.5%), elements in the page 80,788 → 31,788, last full render 1,910 → 1,726 ms.
+
+From one counting run per build (`BASELINE_MUTATIONS=1`, a MutationObserver; never used for timing):
+
+| Step | Page changes 7.32 → 7.33 | Style time (ms) 7.32 → 7.33 | Requests |
+|---|---:|---:|---|
+| Open Issued | 316,476 → 20,473 | 314 → 20 | 3 and 3 (`issued`, `issued_contacts`, `issued_inspections`) |
+| Next Inspection queue | 76,840 → 18,116 | 226 → 16 | 0 |
+| Search | 60,394 → 12,553 | 235 → 20 | 0 |
+| Refresh `issuedInspections` | 316,331 → 29,127 | 354 → 20 | 1 each (7.32's run also caught the 20-second `/ping` heartbeat) |
+| Refresh all | 316,763 → 29,543 | 348 → 22 | 7 and 7 |
+
+Reading the answers (same run): `issued` 562 → 248 ms, `issued_contacts` 1,311 → 444 ms, `issued_inspections` 312 → 142 ms. Render phases: staff names 178 → 85 ms, rows 574 → 461 ms, filter 932 → 812 ms; facts unchanged (263 → 274 ms).
+
+### What changed
+
+1. **Unchanged work is reused on a companion refresh.** Contacts: when the contacts answer is the same rows, each permit gets copies of its kept contacts instead of a row-by-row merge, and the rows are put in order with a stable bucket sort instead of a full sort. Staff names: parsed and resolved names are remembered (at most 5,000 of each, reset when the staff list changes). The Issued view's regrouped tasks are kept for one view and dropped on a new snapshot or a view without regrouping. Row shells are kept when their 52-bit fingerprint matches. A source's start/finish notice no longer reruns the filter when nothing it reads changed (`reusedFilterResult`).
+2. **Matches come from the data, not the page.** Search compares the pre-split words with each record's search text (`textHasWords`). A hidden row keeps whatever "capped" mark it had, which removed a second style pass over every hidden row (about 200 ms). Sorting by age breaks ties by list order without reading the page.
+3. **Bounded rendering.** A placeholder list of `CONFIG.LIST_PARK_ROWS` (5,000) or more keeps only its drawn rows (at most `LIST_PAGE_ROWS`, 1,000, plus Show more) in the page. The rest are kept by the page script in list order and added when drawn (`syncParkedRows`). Every reader goes through `listRows` / `listRowFor`, so search, every filter, the count, sort, Show more, Show all, Copy list, printing (all rows), Full details from any row, the problem report and My work reach every permit. What is in the page is real rows with their headings and labels, so screen readers and the browser's Find work on the drawn rows as before. In the benchmark workloads only the Issued list (50,000) and Certificate of Occupancy (5,279) are long enough to use it. A row beyond the drawn batch was already hidden in 7.32, so Find never reached it there either.
+4. **Faster reading.** A plain database answer is read by a direct scanner (`scanSourceRows`), which falls back to the browser's XML parser for anything it does not recognise (entities it does not know, CDATA, comments, processing instructions, attributes in another form). `tests/js/xml-scan.test.js` checks the two give the same rows for every case in `tests/fixtures/xml_scan_cases.cjs`.
+
+Nothing was truncated. No validation, row budget or decision rule changed. Every cache is bounded or tied to one snapshot.
+
+### Controls (10 runs each build, same protocol)
+
+| Workload | Median change, every step | p95 above +5% |
+|---|---|---|
+| Building Code (main) | −9.1% to +1.6% | none |
+| Certificate of Occupancy | −19.7% to −3.3% | `cold_load` +5.8% and `render_ms` +14.0%: each one slow run (348 and 382 ms) among ten |
+| Site Plan | −8.4% to +13.2% (sets); alternating: −6.2% to +3.4% | alternating: filter p95 +6.8% (5 ms) |
+| Combined | −15.6% to +3.9% | Site Plan filter +7.1% (median −8.1%) |
+
+Retained heap: main 15 → 15 MB, Site Plan 85 → 85, certificates 22 → 23 (+4.5%, under 1 MB), combined 344 → 334.
+
+The Site Plan sets disagreed with each other (the last base set was faster on every step, including steps 7.33 does not touch), so the filter was measured again by alternating builds click by click. Three rounds of 80 to 120 clicks per build gave identical medians (161–164 ms wall, 27–29 ms script). The p95 differed by 0, +16 and +16 ms. Style, layout, script and heap per click were the same. Nothing 7.33 changed runs differently in Site Plan: it is not long enough for parked rows, and the extra filter work is one short JSON key. These are read as machine noise, not a regression, but by the letter of the 5% rule three single-run p95 values were over.
+
+### Parity
+
+- `node tools/compare_releases.cjs` (7.32 against 7.33): 0 differences in 8 situations, every view.
+- `python tools/decision_replay.py --seed 27 --browser`: every phase passed (DV1–DV6, CO2).
+- `python tools/stress_limits.py`: every limit accepted at its edge and refused one over.
+- Full browser smoke (202 scenarios) passed, including the new scenario that searches, sorts, shows more, copies, prints, refreshes and opens Full details from a parked row.
+- New tests: `tests/js/issued-performance.test.js` (each reused result equals a fresh one, including invalidation) and `tests/js/xml-scan.test.js`.
+
+### Acceptance gaps
+
+- Staff PCs were not measured. Record the Issued open and refresh times from Support details on a city workstation during the pilot.
+- p95 on 10 runs is close to the slowest run. A noisy machine can push a control's p95 over 5% with one slow run, as above.
+
+### Rollback
+
+7.33 changes only the page and the benchmark tools. To go back, point everyone back at 7.32: `python tools/publish_release.py FOLDER --rollback 7.32` (see [DESKTOP_APP.md](DESKTOP_APP.md); 7.32 stays in its version folder, so this is instant). Saved filters, My work and notes are unaffected, because no stored identity or setting changed. To keep 7.33 but turn parked rows off, raise `CONFIG.LIST_PARK_ROWS` above the longest list and rebuild.
+
+### The next bottleneck
+
+- **Open:** building 50,000 placeholder rows (about 370 ms), reading the three answers (about 830 ms) and garbage collection. Parking rows that were never drawn without creating them would remove most of the first.
+- **Refresh:** combining the reports (about 600 ms), per-record facts (about 470 ms, not reused across snapshots), rows (about 460 ms) and the filter (about 810 ms). Reusing a permit's facts when none of its inputs changed is the largest remaining saving.

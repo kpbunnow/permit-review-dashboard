@@ -502,7 +502,7 @@ function updateReportMetadata(){
   STATE.historic = _lastGoodData.historic;
   // A metadata-only change (a refresh that started or failed, roadmap R1)
   // can end the issuance evidence: then everything is drawn again.
-  if (!rerenderIfEvidenceChanged()) { updateDataHealth(_lastGoodData); apply(); }
+  if (!rerenderIfEvidenceChanged()) { updateDataHealth(_lastGoodData); apply({metaOnly: true}); }
   updateSupportSummary();
 }
 function paintAvailableReports(){

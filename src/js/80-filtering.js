@@ -64,6 +64,7 @@ function barOne(sel){ return filterBarRoot().querySelector(sel); }
 // filter pass reads it about ten times. Callers must not change the array.
 var _listRows = null, _listRowsOf = null, _listRowsOther = 0;
 function listRows(){
+  if (_parkRows) return _parkRows;
   var list = document.getElementById("list");
   if (!list) return [];
   if (_listRows && _listRowsOf === list && list.childElementCount === _listRows.length + _listRowsOther) return _listRows;
@@ -75,6 +76,54 @@ function listRows(){
   return out;
 }
 function forgetListRows(){ _listRows = null; }
+
+// IPERF (7.33): in a list of thousands of placeholder rows (Issued permits)
+// only the rows being drawn are in the page; every other row element is
+// kept here, in list order, outside the document ("parked"). A row the
+// filter hides or the batch holds back is not shown either way, but while it
+// sat in the page with display:none the browser restyled each one whose
+// classes a filter or search changed (about 4 microseconds a row, some
+// 200 ms for 30,000 rows, whatever the style sheet says), and every open,
+// refresh and sort laid out all 50,000. Every reader goes through listRows
+// and listRowFor, so the filters, counts, sort, Copy list, Metrics and print
+// still read every row; Find in the browser never found a hidden row anyway.
+// syncParkedRows puts exactly the drawn rows into the page, in list order,
+// moving as few as it can; capRows calls it after each pass. Smaller lists
+// (below CONFIG.LIST_PARK_ROWS) keep every row in the page as before.
+// A parked row is found by record from _parkInOrder, the rows in the
+// family's permit order, at its _rowOrder position (renderRecordList): one
+// array, not a second map of 50,000 entries.
+var _parkRows = null, _parkInOrder = null;
+function rowDrawn(r){ return !r.classList.contains("hidden") && !r.classList.contains("rec-capped"); }
+function listRowFor(id){
+  if (id === null || id === undefined) return null;
+  if (_parkRows) {
+    var row = _parkInOrder[_rowOrder.get(String(id))];
+    return row && row.getAttribute("data-record-id") === String(id) ? row : null;
+  }
+  return document.querySelector('#list .rec[data-record-id="' + cssEscape(String(id)) + '"]');
+}
+function parkRows(rows){
+  _parkRows = rows;
+  _parkInOrder = rows;
+}
+function syncParkedRows(){
+  if (!_parkRows) return;
+  var list = document.getElementById("list");
+  var drawn = new Set();
+  _parkRows.forEach(function(r){ if (rowDrawn(r)) drawn.add(r); });
+  for (var el = list.firstElementChild; el; ) {
+    var next = el.nextElementSibling;
+    if (!drawn.has(el)) el.remove();
+    el = next;
+  }
+  var cur = list.firstElementChild;
+  _parkRows.forEach(function(r){
+    if (!drawn.has(r)) return;
+    if (r === cur) { cur = cur.nextElementSibling; return; }
+    list.insertBefore(r, cur);
+  });
+}
 
 function checkedVals(cls){
   return Array.prototype.slice.call(barAll("." + cls + ":checked"))
@@ -99,7 +148,9 @@ function applyFilters(opts){
   var f = readFilters();
   if (syncRowFamily(f.rt)) { _appliedView = null; opts = null; }
   syncFilterControls(f, opts);
-  var result = filterRecords(f);
+  var result = opts && opts.metaOnly ? reusedFilterResult(f) : null;
+  var reused = !!result;
+  if (!reused) result = filterRecords(f);
   var blocked = onlineUnavailable(f.view);
   document.getElementById("copyListBtn").disabled = blocked;
   document.getElementById("countbar").textContent = blocked ? "Queue unverified" :
@@ -108,7 +159,7 @@ function applyFilters(opts){
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
   if (_appliedView !== f.rt)
     _rowLimit = opts && typeof opts.restoreLimit === "number" ? opts.restoreLimit : CONFIG.LIST_PAGE_ROWS || 0;
-  capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
+  if (!reused) capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
   recountCards(result.chipCounts);
   syncQueueChips(f.rt);
   if (blocked) document.getElementById("cardsArea").classList.add("hidden");
@@ -116,7 +167,34 @@ function applyFilters(opts){
   updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
-  applyHighlight(f.term, true);
+  if (!reused) applyHighlight(f.term, true);
+  rememberFilterResult(f, result);
+}
+
+// IPERF (7.33): a source starting or finishing during a held Refresh changes
+// its badge, banners and notices, never which rows match, while the rows on
+// screen still belong to the same snapshot. Each such step ran the whole
+// filter pass again (eight times in one Issued refresh, about 2 s). A
+// metadata-only pass (updateReportMetadata) reuses the last pass's result
+// when every input to the row decisions is the same object or value: the
+// filters, the snapshot, its tasks, the rows, the day, the Online Permits
+// scope and the batch size. Anything else runs the full pass.
+var _lastFilter = null, _rowsBuilt = 0;
+function filterInputs(f){
+  return {key: JSON.stringify([f.rt, f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups,
+      f.landTaskType, f.openTasksOnly, f.narrowsTasks]),
+    permits: STATE.permits, tasks: STATE.tasks, rows: _rowsBuilt, count: listRows().length, membership: STATE.viewMembership,
+    day: STATE.today ? STATE.today.getTime() : 0, blocked: !!STATE.onlineBlocked, limit: _rowLimit,
+    view: _appliedView};
+}
+function reusedFilterResult(f){
+  var now = filterInputs(f), last = _lastFilter;
+  if (!last || now.view !== f.rt) return null;
+  for (var k in now) if (now[k] !== last.inputs[k]) return null;
+  return last.result;
+}
+function rememberFilterResult(f, result){
+  _lastFilter = {inputs: filterInputs(f), result: result};
 }
 
 // 6.46 (staff request, speed): drawing tens of thousands of matching rows at
@@ -127,12 +205,18 @@ var _rowLimit = 0;
 function capRows(shown, noun, deferBody){
   var limit = _rowLimit, n = 0, capped = 0, drawn = [];
   listRows().forEach(function(r){
-    var over = false;
-    if (!r.classList.contains("hidden")) { n++; over = limit > 0 && n > limit; }
+    // IPERF (7.33): a hidden row keeps whatever batch mark it had. Either
+    // way it is not drawn, and every reader asks "capped and not hidden".
+    // Clearing the mark on each row a filter hid cost a second style pass
+    // over tens of thousands of rows (about 200 ms on Issued permits).
+    if (r.classList.contains("hidden")) return;
+    n++;
+    var over = limit > 0 && n > limit;
     if (over) capped++;
     if (over !== r.classList.contains("rec-capped")) r.classList.toggle("rec-capped", over);
-    if (!deferBody && !over && !r.classList.contains("hidden") && hydrateRecordRow(r)) drawn.push(r);
+    if (!deferBody && !over && hydrateRecordRow(r)) drawn.push(r);
   });
+  syncParkedRows();
   if (drawn.length) {
     layoutTracks(reviewType(), drawn);
     updateHeaderDates(reviewType(), drawn);
@@ -205,6 +289,7 @@ function endListPrint(){
 function readFilters(){
   var f = {};
   f.term = document.getElementById("q").value.trim().toLowerCase();
+  f.words = searchWords(f.term);   // split once per pass, not once per row
   // A card the view hides cannot be seen to be selected, so it never
   // filters (6.46: a saved choice of an Issued permits age card would
   // otherwise empty the list with nothing on screen to say why).
@@ -303,7 +388,7 @@ function filteredTasks(f, permit, allTasks){
 // Does the record pass the record-level filters (view, search, groups)?
 function recordPasses(f, r){
   // The caller has checked membership and open state once for the count.
-  if (f.term && !textHasTerm(rowSearchText(r), f.term)) return false;
+  if (f.term && !textHasWords(rowSearchText(r), f.words)) return false;
   if (f.recordGroups.length) {
     var mine = (r.getAttribute("data-hist-groups") || "").split("|");
     if (!f.recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) return false;
@@ -415,6 +500,9 @@ function renderEmptyState(f, shown){
 function applyViewChange(f){
   var rt = f.rt;
   _appliedView = rt;
+  // A view that regroups has just filled the store (viewTasks) for itself;
+  // any other leaves the previous view's copies behind, so they go.
+  if (!f.view.regroup) forgetViewTasks();
   syncSectionUi(rt);
   ensureSources();                    // the new section's reports, if not loaded yet
   syncSectionPills(rt);
@@ -885,9 +973,11 @@ function sortByAge(){
   // Intake: by record status), then by age within each group.
   var sortGroup = reviewTypeDef(reviewType()).sortGroup;
   // Each row's sort values, read once by record identity, never off the row.
+  // A tie keeps the family's permit order (_rowOrder, renderRecordList),
+  // which is also the order a freshly built list starts in.
   var items = before.map(function(r, i){
-    var id = r.getAttribute("data-record-id");
-    return { r: r, i: i, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
+    var id = r.getAttribute("data-record-id"), ord = _rowOrder.get(id);
+    return { r: r, i: ord === undefined ? before.length + i : ord, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
   items.sort(function(a, b){
     if (sortGroup && a.group !== b.group) return a.group.localeCompare(b.group);
@@ -907,6 +997,9 @@ function sortByAge(){
     if (recs[i] !== before[i]) { moved = true; break; }
   }
   if (!moved) return;
+  // Parked rows are reordered in the model only; the next capRows puts the
+  // drawn ones into the page in the new order (every caller runs it next).
+  if (_parkRows) { _parkRows = recs; return; }
   recs.forEach(function(r){ list.appendChild(r); });
   forgetListRows();
 }

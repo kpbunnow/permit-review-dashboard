@@ -61,6 +61,7 @@ function renderAll(data){
   STATE.rowAges = new Map();       // rows' sort ages (rowAge)
   STATE.taskCacheDay = STATE.today.getTime();
   STATE.tasks = new Map();
+  forgetViewTasks();                // the last view's task copies belong to the old snapshot
   STATE.permits.forEach(function(p){
     if (p.cof_item) setCertificateVerdict(p.cof_item, STATE.certificateCurrent, identityConflict(p));
     var tracks = {};
@@ -426,20 +427,112 @@ function renderRecordList(rt){
   var onlyTrack = _rowFamily === "review" ? null : trackFor(rt);
   var permits = permitsForFamily(_rowFamily);
   list.classList.toggle("large-report", permits.length >= CONFIG.WORK.LARGE_REPORT);
-  list.innerHTML = "";
-  forgetListRows();
-  for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
-    var rows = [];
-    for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
-      rows.push(onlyTrack ? renderRecordPlaceholder(permits[i], onlyTrack) : renderOneRecord(permits[i]));
+  // The family's permit order: the sort's tie-break (sortByAge), so a list
+  // built afresh and one whose rows were kept sort the same way.
+  _rowOrder = new Map();
+  permits.forEach(function(p, i){ _rowOrder.set(p.record_id, i); });
+  // Parked rows (syncParkedRows): only a long placeholder list.
+  var park = !!onlyTrack && permits.length >= (CONFIG.LIST_PARK_ROWS || Infinity);
+  var shellKey = onlyTrack ? _rowFamily + "|" + onlyTrack + "|" + (park ? "park" : "page") : null;
+  var reuse = shellKey && shellKey === _shellKey;
+  _shellKey = shellKey;
+  if (reuse) renderShellRowsKeeping(list, permits, onlyTrack, park);
+  else {
+    list.innerHTML = "";
+    parkRows(null);
+    forgetListRows();
+    // Parked rows are built outside the page; capRows draws the first batch.
+    var into = park ? document.createElement("div") : list, made = [];
+    for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
+      var rows = [];
+      for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
+        rows.push(onlyTrack ? renderRecordPlaceholder(permits[i], onlyTrack) : renderOneRecord(permits[i]));
+      }
+      if (onlyTrack) made.push.apply(made, appendShellRows(into, rows, null));
+      else list.insertAdjacentHTML("beforeend", rows.join(""));
     }
-    list.insertAdjacentHTML("beforeend", rows.join(""));
+    if (park) parkRows(made);
   }
   forgetListRows();
+  _rowsBuilt++;                 // new row elements: no earlier filter result applies to them
   _tmplRt = null;               // new radios: the template choices must be synced again
   // Note: click handlers are delegated and wired ONCE in init() via
   // wireRecordHandlers(); they survive innerHTML replacement because they
   // live on #list and document, not on the per-record elements.
+}
+
+// IPERF (7.33): a redraw of a placeholder list (Issued permits and other
+// record views) keeps every row element whose placeholder would be exactly
+// what it was built from, instead of making all of them again. On a refresh
+// of 50,000 Issued permits, parsing and styling the new rows was about
+// 0.6 s, though nearly every placeholder was unchanged. Only a row still a
+// placeholder is kept (a drawn row is redrawn from the new data); a kept row
+// forgets its dates and layout, so both are worked out again from the new
+// snapshot like a new row's. Which placeholder built a row is remembered as
+// one 52-bit number made from two hashes of its HTML and its length, in a
+// WeakMap, never the HTML itself (that would hold tens of megabytes; a
+// string fingerprint held 3.5 MB for 50,000 rows). A changed placeholder
+// replaces its row in place; a new record's row is added and a gone record's
+// removed. The sort then orders every row by age and, on a tie, by the
+// family's permit order (_rowOrder), so the order is what a fresh list gives.
+var _shellPrints = new WeakMap(), _shellKey = null, _rowOrder = new Map();
+function shellPrint(html){
+  var a = 0x811c9dc5 ^ html.length, b = 0x01000193 ^ Math.imul(html.length, 0x9e3779b1);
+  for (var i = 0; i < html.length; i++) {
+    var c = html.charCodeAt(i);
+    a = Math.imul(a ^ c, 16777619);
+    b = Math.imul(b ^ c, 2246822519) ^ (b >>> 15);
+  }
+  // 32 bits of one hash and 20 of the other: exact in a double.
+  return (a >>> 0) * 1048576 + (b >>> 12);
+}
+// Parse placeholders and append them (before `before`, or at the end),
+// remembering what built each. Returns the new elements in order.
+function appendShellRows(list, htmls, before){
+  var template = document.createElement("template");
+  template.innerHTML = htmls.join("");
+  var made = Array.prototype.slice.call(template.content.children);
+  made.forEach(function(el, i){ _shellPrints.set(el, shellPrint(htmls[i])); });
+  list.insertBefore(template.content, before || null);
+  return made;
+}
+function renderShellRowsKeeping(list, permits, onlyTrack, park){
+  var old = new Map();
+  listRows().forEach(function(r){ old.set(r.getAttribute("data-record-id"), r); });
+  // `next` is the new list in permit order, for parked rows (the page then
+  // holds whichever of them capRows draws).
+  var changed = [], added = [], next = [];
+  permits.forEach(function(p){
+    var html = renderRecordPlaceholder(p, onlyTrack), el = old.get(p.record_id);
+    if (el) old.delete(p.record_id);
+    if (el && el.classList.contains("rec-shell") && _shellPrints.get(el) === shellPrint(html)) {
+      el._datesKey = null; el._layoutTrack = null;
+      next.push(el);
+      return;
+    }
+    var item = {el: el, html: html, at: next.length};
+    next.push(null);
+    (el ? changed : added).push(item);
+  });
+  // Records the new snapshot no longer lists.
+  old.forEach(function(el){ el.remove(); });
+  var holder = document.createElement("div");
+  for (var start = 0; start < changed.length; start += RECORD_CHUNK) {
+    var part = changed.slice(start, start + RECORD_CHUNK);
+    var made = appendShellRows(holder, part.map(function(c){ return c.html; }), null);
+    part.forEach(function(c, i){
+      // A row in the page is swapped where it stands; a parked one has no
+      // place in the page, so dropping it is enough.
+      if (c.el.parentNode === list) c.el.replaceWith(made[i]); else c.el.remove();
+      next[c.at] = made[i];
+    });
+  }
+  for (var at = 0; at < added.length; at += RECORD_CHUNK) {
+    var some = added.slice(at, at + RECORD_CHUNK);
+    var built = appendShellRows(park ? holder : list, some.map(function(c){ return c.html; }), null);
+    some.forEach(function(c, i){ next[c.at] = built[i]; });
+  }
+  if (park) parkRows(next);
 }
 
 // Keep filter/search/sort evidence for every record, without constructing
@@ -852,9 +945,13 @@ function buildSearchBlob(p, contacts, designers){
   // review searches (and renders) exactly as it did before that view existed.
   [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
+  // IPERF (7.33): the snapshot's task lists, looked up once per record
+  // rather than once per track (tasksFor's own test, ten tracks a record).
+  var cached = STATE.tasks && STATE.byId && STATE.byId.get(p.record_id) === p &&
+    STATE.taskCacheDay === STATE.today.getTime() ? STATE.tasks.get(p.record_id) : null;
   Object.keys(REVIEW_TRACKS).forEach(function(track){
-    tasksFor(p, track).forEach(function(task){
-      var def = REVIEW_TRACKS[track] || {};
+    var def = REVIEW_TRACKS[track] || {};
+    (cached && cached[track] ? cached[track] : reviewTasks(p, track)).forEach(function(task){
       if (!def.searchInRecord) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it

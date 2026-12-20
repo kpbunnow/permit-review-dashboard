@@ -420,7 +420,10 @@ function searchWords(term){
   return String(term || "").split(/\s+/).filter(function(w){ return !!w; });
 }
 function textHasTerm(text, term){
-  var words = searchWords(term);
+  return textHasWords(text, searchWords(term));
+}
+// The same test with the words already split (a filter pass splits once).
+function textHasWords(text, words){
   if (!words.length) return true;
   text = String(text || "");
   for (var i = 0; i < words.length; i++) if (text.indexOf(words[i]) < 0) return false;

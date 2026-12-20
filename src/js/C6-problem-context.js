@@ -201,7 +201,7 @@ function problemSelections(){
     s.preset = document.getElementById("queuePreset").value; s.myReviewer = f.myReviewer;
     var bar = document.getElementById("countbar");
     s.count = bar ? bar.textContent : "";
-    s.capped = document.querySelectorAll("#list .rec-capped:not(.hidden)").length;
+    s.capped = listRows().filter(function(r){ return r.classList.contains("rec-capped") && !r.classList.contains("hidden"); }).length;
   }
   var drawer = document.getElementById("drawer");
   s.drawerOpen = !!(drawer && !drawer.classList.contains("hidden") && _drawer.id !== null);

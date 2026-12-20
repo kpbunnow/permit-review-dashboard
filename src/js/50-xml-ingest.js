@@ -55,6 +55,10 @@ function reportRootMatches(root, namespace){
 // not unreachable). rows.via is the root's DashboardSource.
 function parseSourceRows(text, where, spec){
   try {
+    // IPERF (7.33): a server answer in the plain shape it is written in is
+    // read by scanSourceRows; anything else (and every error) by DOMParser.
+    var scanned = scanSourceRows(checkedReportText(text, where), spec.namespace);
+    if (scanned) return sourceRowsFrom(scanned.rows, scanned.via, where, spec);
     var doc = readXmlDocument(text, where);
     var root = doc.documentElement;
     if (!reportRootMatches(root, spec.namespace)) {
@@ -62,22 +66,152 @@ function parseSourceRows(text, where, spec){
     }
     var details = doc.getElementsByTagNameNS(spec.namespace, "Details");
     if (spec.maxRows && details.length > spec.maxRows) throw reportLimitError(where);
-    var rows = [], skipKey = spec.skipCount || "scopeSkipped";
-    for (var i = 0; i < details.length; i++) {
-      var row = attributeRow(details[i]);
-      var problem = spec.check(row, where);
-      if (problem) throw new Error(where + " has an unexpected layout: " + problem);
-      if (spec.inScope && !spec.inScope(row)) { rows[skipKey] = (rows[skipKey] || 0) + 1; continue; }
-      rows.push(row);
-    }
-    rows.via = root.getAttribute("DashboardSource") || "";
-    return rows;
+    return sourceRowsFrom(Array.prototype.map.call(details, attributeRow), root.getAttribute("DashboardSource") || "", where, spec);
   } catch (err) { err.stage = "parse"; throw err; }
+}
+
+// The checks and scope of parseSourceRows over rows already read, by either
+// reader: one definition, so the two can never decide differently.
+function sourceRowsFrom(found, via, where, spec){
+  if (spec.maxRows && found.length > spec.maxRows) throw reportLimitError(where);
+  var rows = [], skipKey = spec.skipCount || "scopeSkipped";
+  for (var i = 0; i < found.length; i++) {
+    var row = found[i];
+    var problem = spec.check(row, where);
+    if (problem) throw new Error(where + " has an unexpected layout: " + problem);
+    if (spec.inScope && !spec.inScope(row)) { rows[skipKey] = (rows[skipKey] || 0) + 1; continue; }
+    rows.push(row);
+  }
+  rows.via = via;
+  return rows;
+}
+
+// IPERF (7.33): the server writes every database answer as one <Report
+// xmlns="<namespace>"> holding attribute-only <Details .../> rows. DOMParser
+// built a full document for it (150,000 contact rows took about 1.5 s) and
+// every value then crossed into script one getAttribute at a time. This reads
+// that one plain shape straight from the text, with the XML rules for it:
+// attribute values normalised (a literal tab, line break or CRLF is one
+// space), the five named and numeric character references decoded, and names
+// matched exactly. It returns null, and the caller uses DOMParser instead,
+// for anything else at all: another root or namespace, a prefix or a second
+// namespace declaration, a DOCTYPE, CDATA, a processing instruction other
+// than the opening declaration, text between elements, a character XML does
+// not allow, a bad or unknown reference, a repeated attribute, or tags that
+// do not nest. So every error message, and every unusual answer, is exactly
+// what DOMParser gives; tests/js/xml-scan.test.js and the browser area
+// sources hold the two readers to the same rows.
+var XML_SCAN_TAG = /[ \t\r\n]*<(?:(\/)?([A-Za-z_][\w.-]*)((?:[ \t\r\n]+[A-Za-z_][\w.-]*[ \t\r\n]*=[ \t\r\n]*(?:"[^"<]*"|'[^'<]*'))*)[ \t\r\n]*(\/)?>|!--((?:[^-]|-(?!-))*)-->)/g;
+var XML_SCAN_ATTR = /[ \t\r\n]+([A-Za-z_][\w.-]*)[ \t\r\n]*=[ \t\r\n]*(?:"([^"<]*)"|'([^'<]*)')/g;
+var XML_SCAN_DECL = /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.[0-9]+\1(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(["'])[A-Za-z][\w.-]*\2)?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(["'])(?:yes|no)\3)?[ \t\r\n]*\?>/;
+var XML_SCAN_BAD_CHAR = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/;
+var XML_SCAN_REF = /&(?:(amp|lt|gt|quot|apos)|#([0-9]+)|#x([0-9a-fA-F]+));|&/g;
+var XML_SCAN_NAMED = {amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'"};
+function scanSourceRows(text, namespace){
+  if (XML_SCAN_BAD_CHAR.test(text)) return null;
+  var pos = 0, decl = XML_SCAN_DECL.exec(text);
+  if (decl) pos = decl[0].length;
+  _scanValues = new Map();
+  try { return scanRows(text, pos, namespace, [], []); }
+  finally { _scanValues = null; }
+}
+function scanRows(text, pos, namespace, stack, rows){
+  var root = null, closed = false, m;
+  XML_SCAN_TAG.lastIndex = pos;
+  while (pos < text.length) {
+    m = XML_SCAN_TAG.exec(text);
+    if (!m || m.index !== pos) {
+      // Only white space may be left, and only after the root has closed.
+      if (closed && !/[^ \t\r\n]/.test(text.slice(pos))) break;
+      return null;
+    }
+    pos = XML_SCAN_TAG.lastIndex;
+    if (m[2] === undefined) {                              // a comment
+      if (m[5].charAt(m[5].length - 1) === "-") return null;
+      continue;
+    }
+    if (closed) return null;                               // a second root
+    if (m[1]) {                                            // a closing tag
+      if (m[3] || m[4] || stack.pop() !== m[2]) return null;
+      if (!stack.length) closed = true;
+      continue;
+    }
+    var attrs = scanAttributes(m[3]);
+    if (!attrs) return null;
+    if (!root) {
+      if (m[2] !== "Report" || attrs.xmlns !== namespace) return null;
+      root = attrs;
+    } else if (Object.prototype.hasOwnProperty.call(attrs, "xmlns")) return null;
+    else if (m[2] === "Details") rows.push(attrs);
+    if (m[4]) { if (!stack.length) closed = true; }
+    else stack.push(m[2]);
+  }
+  if (!closed) return null;
+  return {rows: rows, via: root.DashboardSource || ""};
+}
+// Each distinct value is kept once per answer, as DOMParser's documents
+// keep attribute values (shared strings): dates, statuses, types and names
+// repeat across tens of thousands of rows. The copy also matters: a value
+// matched out of the answer can be a slice of the whole answer text (V8
+// keeps a substring of 13 or more characters as a view of its parent), and
+// one kept slice would keep all 30 MB of it.
+var _scanValues = null;
+function scanShared(text){
+  var kept = _scanValues.get(text);
+  if (kept === undefined) {
+    kept = text.length < 13 ? text : (text + " ").slice(0, -1);
+    _scanValues.set(kept, kept);
+  }
+  return kept;
+}
+// One tag's attributes in document order, or null to use DOMParser.
+function scanAttributes(text){
+  var row = {}, a;
+  if (!text) return row;
+  XML_SCAN_ATTR.lastIndex = 0;
+  while ((a = XML_SCAN_ATTR.exec(text))) {
+    var name = a[1], value = a[2] !== undefined ? a[2] : a[3];
+    if (Object.prototype.hasOwnProperty.call(row, name)) return null;
+    // XML 1.0 2.11 and 3.3.3: a literal CRLF, CR, LF or tab in a value is
+    // one space; references are decoded after that and keep what they name.
+    if (/[\t\n\r]/.test(value)) value = value.replace(/\r\n|[\t\n\r]/g, " ");
+    if (value.indexOf("&") >= 0 && (value = scanDecode(value)) === null) return null;
+    row[name] = scanShared(value);
+  }
+  return row;
+}
+function scanDecode(value){
+  var bad = false;
+  var out = value.replace(XML_SCAN_REF, function(m, named, dec, hex){
+    if (named) return XML_SCAN_NAMED[named];
+    var n = dec !== undefined ? parseInt(dec, 10) : hex !== undefined ? parseInt(hex, 16) : -1;
+    if (!(n === 0x9 || n === 0xA || n === 0xD || (n >= 0x20 && n <= 0xD7FF) ||
+          (n >= 0xE000 && n <= 0xFFFD) || (n >= 0x10000 && n <= 0x10FFFF))) { bad = true; return ""; }
+    return String.fromCodePoint ? String.fromCodePoint(n) : String.fromCharCode(n);
+  });
+  return bad ? null : out;
 }
 
 // The checks every report needs before its own structure is looked at:
 // not empty, not a web page, well-formed XML. Returns the parsed document.
 function readXmlDocument(text, where){
+  text = checkedReportText(text, where);
+
+  // Diagnose the content BEFORE complaining about its size, so a small but
+  // structurally wrong response gets the accurate message rather than a
+  // generic "too small".
+  var parser = new DOMParser();
+  var doc = parser.parseFromString(text, "application/xml");
+  var parserErr = doc.querySelector("parsererror");
+  if (parserErr) {
+    throw new Error("Could not read " + where.toLowerCase() + " as XML.\n\n" +
+      "The response was not valid XML. First part of what came back:\n" +
+      text.slice(0, 200));
+  }
+  return doc;
+}
+// Not empty and not a web page; a leading byte-order mark removed.
+function checkedReportText(text, where){
   if (!text || !text.trim()) {
     throw new Error(where + " came back empty. Nothing was returned at all - " +
       "the report server may be unreachable or the download may have failed.");
@@ -93,19 +227,7 @@ function readXmlDocument(text, where){
       "This usually means the request returned a sign-in page or an error " +
       "page instead of the report.");
   }
-
-  // Diagnose the content BEFORE complaining about its size, so a small but
-  // structurally wrong response gets the accurate message rather than a
-  // generic "too small".
-  var parser = new DOMParser();
-  var doc = parser.parseFromString(text, "application/xml");
-  var parserErr = doc.querySelector("parsererror");
-  if (parserErr) {
-    throw new Error("Could not read " + where.toLowerCase() + " as XML.\n\n" +
-      "The response was not valid XML. First part of what came back:\n" +
-      text.slice(0, 200));
-  }
-  return doc;
+  return text;
 }
 
 function parseReportXmlContent(text, sourceLabel){

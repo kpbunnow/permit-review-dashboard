@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.33
+
+- Issued Permits opens, filters, searches and refreshes faster on large lists. A list of 5,000 permits or more keeps only the rows you can see in the page; search, sorting, Show more, Copy list, printing and Full details still reach every permit.
+- A refresh reuses the work it already did for permits whose details did not change, and changes in loading status no longer redo the filter.
+- Maintainers: the timings, the method and how to roll back to 7.32 are in `docs/PERFORMANCE.md` ("Issued Permits performance").
+
 ## 7.32
 
 - Full details keeps the latest inspection first when two results arrive within one second. The summary and email notes use the same inspection.

@@ -85,7 +85,23 @@ var STAFF = null;
 
 // One spelling, parsed: lower-case key, first name, middle initial, last
 // name (empty for a partial name), and the spelling as written.
+// IPERF (7.33): one snapshot names the same few hundred people tens of
+// thousands of times (every issued permit's inspector), and each paint parsed
+// every one of those spellings twice. A spelling's parse depends on the text
+// alone, and a display name without hints on the text and the index; both are
+// remembered until the next index is built (combineStaffNames), at most
+// STAFF_MEMO_LIMIT spellings each (beyond that they are worked out each time).
+// The parsed objects are shared and never changed.
+var STAFF_MEMO_LIMIT = 5000, _staffParsed = new Map(), _staffNamed = new Map(), _staffNamedFor = null;
 function staffParse(raw){
+  if (typeof raw !== "string") return staffParseText(raw);
+  var hit = _staffParsed.get(raw);
+  if (hit !== undefined) return hit;
+  var s = staffParseText(raw);
+  if (_staffParsed.size < STAFF_MEMO_LIMIT) _staffParsed.set(raw, s);
+  return s;
+}
+function staffParseText(raw){
   var text = clean(raw).replace(/\s+/g, " ");
   var tokens = text.replace(/[.,]/g, " ").split(/\s+/).filter(function(t){ return !!t; });
   while (tokens.length > 1 && STAFF_SUFFIXES.indexOf(tokens[tokens.length - 1].toLowerCase()) >= 0) tokens.pop();
@@ -175,6 +191,17 @@ function staffSpelling(entry){
 // The one display name for a spelling. hints: other names on the SAME task,
 // used only to settle a partial name that fits several people (rule 3).
 function staffName(raw, hints){
+  if (typeof raw === "string" && !(hints && hints.length)) {
+    if (_staffNamedFor !== STAFF) { _staffNamed = new Map(); _staffNamedFor = STAFF; }
+    var named = _staffNamed.get(raw);
+    if (named !== undefined) return named;
+    named = staffNameFrom(raw, null);
+    if (_staffNamed.size < STAFF_MEMO_LIMIT) _staffNamed.set(raw, named);
+    return named;
+  }
+  return staffNameFrom(raw, hints);
+}
+function staffNameFrom(raw, hints){
   var s = staffParse(raw);
   if (!s) return "";
   if (!STAFF) return s.text;
@@ -201,6 +228,7 @@ var STAFF_FIXED_TASKS = [["plan", "plan"], ["zon", "zon"], ["land", "land"], ["h
 // snapshots are never touched) to its one display name. Run once per
 // combined data set, before the views, filters and caches read it.
 function combineStaffNames(permits){
+  _staffParsed = new Map();
   var seen = Object.create(null), pairs = Object.create(null);
   function note(raw){
     var s = staffParse(raw);

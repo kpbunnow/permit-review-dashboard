@@ -486,4 +486,45 @@ module.exports = async function (scenario, origin) {
       const fresh = await snapshot();
       for (const key of Object.keys(fresh)) assert.deepEqual(refreshed[key], fresh[key], key + ': the refresh equals a fresh load');
     });
+    // IPERF (7.33): the plain-answer reader (scanSourceRows) is the page's
+    // own code, taken from the built file, run beside this browser's
+    // DOMParser on every case and every database fixture: it reads exactly
+    // DOMParser's rows or refuses the answer, and never accepts what
+    // DOMParser rejects.
+    await scenario("IPERF: the plain-answer reader gives DOMParser's rows for every fixture and refuses what DOMParser refuses", async p=>{
+      const html=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8');
+      const src=(/var XML_SCAN_TAG[\s\S]*?\nfunction scanDecode[\s\S]*?\n}\n/.exec(html)||[])[0];
+      assert.ok(src&&/function scanSourceRows/.test(src),'scanner source not found in the built page');
+      const {NS,CASES}=require(path.join(root,'tests/fixtures/xml_scan_cases.cjs'));
+      const dir=path.join(root,'tests/fixtures'), fixtures=[];
+      for(const name of fs.readdirSync(dir).filter(n=>n.endsWith('.xml'))){
+        const text=fs.readFileSync(path.join(dir,name),'utf8').replace(/^\uFEFF/,'');
+        const ns=(/<Report\b[^>]*\bxmlns="([^"]+)"/.exec(text)||[])[1];
+        if(ns&&/^Dashboard/.test(ns))fixtures.push([name,text,'rows',ns]);
+      }
+      await p.goto(origin);
+      const problems=await p.evaluate(({src,cases})=>{
+        const scanSourceRows=new Function(src+'\nreturn scanSourceRows;')();
+        const ref=(text,ns)=>{
+          const doc=new DOMParser().parseFromString(text,'application/xml');
+          if(doc.querySelector('parsererror'))return null;
+          const root=doc.documentElement;
+          const rows=Array.from(doc.getElementsByTagNameNS(ns,'Details'),el=>{const o={};el.getAttributeNames().forEach(n=>{o[n]=el.getAttribute(n);});return o;});
+          return {rows,via:root.getAttribute('DashboardSource')||'',root:root.localName,ns:root.namespaceURI};
+        };
+        const out=[];
+        for(const [name,text,expect,ns] of cases){
+          const got=scanSourceRows(text,ns), want=ref(text,ns);
+          if(expect==='invalid'&&want)out.push(name+': DOMParser reads it');
+          if(expect!=='invalid'&&!want)out.push(name+': DOMParser refuses it');
+          if(expect==='rows'&&!got)out.push(name+': the scanner refused it');
+          if(expect!=='rows'&&got)out.push(name+': the scanner read it');
+          if(got&&(!want||want.root!=='Report'||want.ns!==ns||JSON.stringify(got)!==JSON.stringify({rows:want.rows,via:want.via})))
+            out.push(name+': rows differ '+JSON.stringify(got).slice(0,160)+' / '+JSON.stringify(want).slice(0,160));
+        }
+        return out;
+      },{src,cases:CASES.map(c=>c.concat([NS])).concat(fixtures)});
+      assert.deepEqual(problems,[]);
+      assert.ok(fixtures.length>=10,fixtures.length+' database fixtures');
+    });
 };

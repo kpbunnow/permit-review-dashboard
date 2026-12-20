@@ -101,11 +101,71 @@ function landUseXml(records, subtasks){
   return parts.join('');
 }
 
+// IPERF (7.33): what a correct Issued permits answer is, worked out here from
+// the generator's own inputs (scale_audit.issuedRow and the answers built
+// from it) and the documented rules (10-config.js CONFIG.ISSUED.QUEUES,
+// 59a-issued.js), never read from the page. A timed step only counts when
+// the page then shows exactly this: every queue's total, the full ordered
+// list, the companions on every permit, each search and an exact staff
+// filter. The checks run after the timed interval. BASELINE_MUTATE=1 serves
+// one changed inspection date the expectations do not know about, and the
+// run must fail: proof that the checks can catch a wrong answer.
+const ISSUED_RULES = {noInspectionAfter: 90, nextAfter: 45, failedAfter: 30,
+  expire: [21, 24], renewal: [24, 28], expired: [28, 36], pageRows: 1000};
+function localDayDiff(iso, now){
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(y, m - 1, d)) / 86400000);
+}
+function localMonthsBefore(now, months){
+  const y = now.getFullYear(), m = now.getMonth() - months, last = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(now.getDate(), last)).getTime();
+}
+const usDate = iso => iso.slice(5, 7) + '/' + iso.slice(8, 10) + '/' + iso.slice(0, 4);
+function issuedExpect(n, now){
+  const R = ISSUED_RULES, permits = [];
+  const mb = k => localMonthsBefore(now, k);
+  for (let r = 0; r < n; r++) {
+    const {id, day, done, age} = scale.issuedRow(r), issued = day(age).slice(0, 10);
+    const pending = r % 3 ? 0 : 1, last = done ? day(Math.min(age, r % 90)).slice(0, 10) : null;
+    const days = localDayDiff(issued, now), lastDays = last ? localDayDiff(last, now) : null;
+    const [y, m, d] = issued.split('-').map(Number), at = new Date(y, m - 1, d).getTime();
+    permits.push({r, id, days, queues: {
+      needinsp: done === 0 && days > R.noInspectionAfter,
+      nextinsp: done > 0 && lastDays > R.nextAfter,
+      failinsp: done > 0 && !pending && r % 4 === 0 && lastDays > R.failedAfter,
+      expiring: at <= mb(R.expire[0]) && at >= mb(R.expire[1]),
+      renewal: at < mb(R.renewal[0]) && at >= mb(R.renewal[1]),
+      expired: at < mb(R.expired[0]) && at >= mb(R.expired[1])},
+      // Everything the generator gave this permit that a search reads.
+      text: [id, (100 + r) + ' Example Ave', 'Synthetic issued permit ' + r, 'Example Inspector ' + (r % 25),
+        'Example Builder ' + (r % 300), 'Pat Example ' + (r % 500), 'pat' + (r % 500) + '@example.com',
+        '(608) 555-0100 6085550100 (608) 555-0101 6085550101 (608) 555-0102 6085550102',
+        // The inspection summary as the row says it (59a-issued.js), dates as
+        // staff read them (MM/DD/YYYY).
+        last ? 'Last inspection ' + usDate(last) + ' (' + (r % 4 ? 'Approved' : 'Failed') + ', Example Framing)' : '',
+        pending ? 'next scheduled ' + usDate(day(-3).slice(0, 10)) : ''].join(' ').toLowerCase(),
+      staff: 'Example Inspector ' + (r % 25)});
+  }
+  // The list's order: newest first (STATE.ageDir 1), a tie in the record order.
+  const ordered = list => list.slice().sort((a, b) => a.days - b.days || a.r - b.r).map(x => x.id);
+  const queues = {};
+  for (const q of Object.keys(permits[0].queues)) queues[q] = ordered(permits.filter(x => x.queues[q]));
+  const search = term => { const words = term.toLowerCase().split(/\s+/).filter(Boolean);
+    return ordered(permits.filter(x => words.every(w => x.text.includes(w)))); };
+  return {all: ordered(permits), queues, search, staff: name => ordered(permits.filter(x => x.staff === name)), n};
+}
+// One changed fact (BASELINE_MUTATE): permit 1's last inspection moved 100
+// days back, which puts it in Needs Next Inspection.
+function mutateInspections(xml){
+  const back = new Date(); back.setDate(back.getDate() - 100);
+  return xml.replace(/(RecordID="ISD-2025-000001"[^>]*LastInspectionDate=")[^"]*/, '$1' + back.toISOString().slice(0, 10) + 'T09:00:00');
+}
+
 function pageHtml(file){
   let html = fs.readFileSync(file, 'utf8');
   const end = html.lastIndexOf('})();');
   return html.slice(0, end) +
-    'window.__b={STATE:STATE,PERF:PERF,passes:0,loads:{}};var bFilter=perfFilter;perfFilter=function(ms){window.__b.passes++;return bFilter(ms);};' +
+    'window.__b={STATE:STATE,PERF:PERF,rows:listRows,passes:0,loads:{}};var bFilter=perfFilter;perfFilter=function(ms){window.__b.passes++;return bFilter(ms);};' +
     'var bSource=perfSource;perfSource=function(id,facts){window.__b.loads[id]=(window.__b.loads[id]||0)+1;return bSource(id,facts);};' +
     html.slice(end);
 }
@@ -132,10 +192,85 @@ function bodiesFor(workload, html){
   };
   if (issuedN) {
     b['/db/issued_contacts.xml'] = [scale.issuedContactsXml(issuedN), xml];
-    b['/db/issued_inspections.xml'] = [scale.issuedInspectionsXml(issuedN), xml];
+    const inspections = scale.issuedInspectionsXml(issuedN);
+    b['/db/issued_inspections.xml'] = [process.env.BASELINE_MUTATE ? mutateInspections(inspections) : inspections, xml];
   }
   return {bodies: b, sizes: {main: mainN, tasks: mainN * 2, issued: issuedN, issuedContacts: issuedN * 3,
     issuedInspectionSummaries: issuedN, completedInspections: issuedN * 2, sitePlanRecords: siteN, sitePlanSubtasks: siteN ? SIZES.siteSubtasks : 0}};
+}
+
+// The checks behind each Issued step (IPERF, 7.33). Each reads the page's
+// model and rows once, after the timed interval, and throws on any
+// difference, naming what differed.
+function issuedChecks(p, workload, want){
+  const fail = (what, msg) => { throw Error(workload + ': ' + what + ': ' + msg); };
+  const sameList = (what, got, ids) => {
+    if (got.length !== ids.length) fail(what, 'lists ' + got.length + ', expected ' + ids.length);
+    for (let i = 0; i < ids.length; i++) if (got[i] !== ids[i]) fail(what, 'row ' + (i + 1) + ' is ' + got[i] + ', expected ' + ids[i]);
+  };
+  return {
+    // The full ordered list from the rows the filter left shown, how many
+    // are drawn, the count line, and three drawn rows (first, middle, last)
+    // scrolled into view and read as staff see them.
+    async list(what, ids){
+      const got = await p.evaluate(rows => {
+        // Every row, from the page's own list (listRows; 7.33 keeps rows not
+        // drawn outside the page), and the rows actually in the page.
+        const shown = window.__b.rows().filter(e => !e.classList.contains('hidden'));
+        const drawn = shown.filter(e => !e.classList.contains('rec-capped') && !e.classList.contains('rec-shell'));
+        const onPage = Array.from(document.querySelectorAll('#list > .rec'))
+          .filter(e => !e.classList.contains('hidden') && !e.classList.contains('rec-capped'));
+        const pageIds = onPage.map(e => e.getAttribute('data-record-id'));
+        const inView = drawn.length ? [0, drawn.length >> 1, drawn.length - 1].map(i => {
+          drawn[i].scrollIntoView({block: 'center'});
+          const box = drawn[i].getBoundingClientRect();
+          return {at: i, id: drawn[i].getAttribute('data-record-id'), seen: box.height > 0 && box.bottom > 0 && box.top < innerHeight,
+            text: (drawn[i].querySelector('.pid') || drawn[i]).textContent.indexOf(drawn[i].getAttribute('data-record-id')) >= 0};
+        }) : [];
+        window.scrollTo(0, 0);
+        return {ids: shown.map(e => e.getAttribute('data-record-id')), drawn: drawn.length, inView, pageIds,
+          drawnIds: drawn.map(e => e.getAttribute('data-record-id')),
+          count: document.getElementById('countbar').textContent, more: !document.getElementById('listMore').classList.contains('hidden')};
+      });
+      sameList(what, got.ids, ids);
+      const drawn = Math.min(ids.length, ISSUED_RULES.pageRows);
+      if (got.drawn !== drawn) fail(what, got.drawn + ' rows drawn, expected ' + drawn);
+      sameList(what + ' (on the page)', got.pageIds, got.drawnIds);
+      if (got.more !== ids.length > ISSUED_RULES.pageRows) fail(what, 'the "Show more" note is ' + (got.more ? 'shown' : 'missing'));
+      if (!got.count.startsWith(ids.length + ' of ')) fail(what, 'the count says "' + got.count + '"');
+      for (const v of got.inView) if (!v.seen || !v.text || v.id !== ids[v.at]) fail(what, 'drawn row ' + (v.at + 1) + ' is not readable on screen');
+    },
+    // Every queue chip's total on the Issued permits view.
+    async queues(){
+      const got = await p.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll('#queueChips [data-queue-view]'))
+        .map(b => [b.getAttribute('data-queue-view'), (b.querySelector('.card-n, .subchip-n') || {}).textContent])));
+      for (const [q, ids] of Object.entries(want.queues))
+        if (got[q] !== String(ids.length)) fail('queue ' + q, 'its chip says ' + got[q] + ', expected ' + ids.length);
+    },
+    // The companions on every permit: contacts (professional and record
+    // contact) and the application contact, and an inspection summary each.
+    async companions(){
+      const got = await p.evaluate(() => { const out = {issued: 0, contacts: 0, designers: 0, summaries: 0, missing: 0};
+        window.__b.STATE.permits.forEach(x => { if (!x.has_isd) return; out.issued++;
+          out.contacts += Object.keys(x.contacts).length; out.designers += Object.keys(x.designers).length;
+          if (x.isd_item && x.isd_item.insp && x.isd_item.insp.known) out.summaries++; else out.missing++; });
+        out.reportMissing = (window.__b.STATE.reports.issuedInspections || {}).missingPermits || 0;
+        return out; });
+      const exp = {issued: want.n, contacts: 2 * want.n, designers: want.n, summaries: want.n, missing: 0, reportMissing: 0};
+      for (const k of Object.keys(exp)) if (got[k] !== exp[k]) fail('companions', k + ' is ' + got[k] + ', expected ' + exp[k]);
+    },
+    // The exact staff filter: tick one name, read the list, untick it.
+    async staff(name, ids){
+      const pass = async checked => { const b = await p.evaluate(() => window.__b.passes);
+        const found = await p.evaluate(([name, checked]) => { const box = Array.from(document.querySelectorAll('.f-rev')).find(e => e.value === name);
+          if (!box) return false; box.checked = checked; box.dispatchEvent(new Event('change', {bubbles: true})); return true; }, [name, checked]);
+        if (!found) fail('staff filter', 'no "' + name + '" choice');
+        await p.waitForFunction(b => window.__b.passes > b, b); };
+      await pass(true);
+      await this.list('staff ' + name, ids);
+      await pass(false);
+    }
+  };
 }
 
 async function runOnce(browser, origin, workload, sizes){
@@ -146,11 +281,53 @@ async function runOnce(browser, origin, workload, sizes){
   p.on('crash', () => errors.push('page crashed'));
   const cdp = await context.newCDPSession(p);
   const settle = () => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const lap = async (name, run) => { if (process.env.BASELINE_TRACE) console.log('step ' + workload + ' ' + name); const s = performance.now(); await run(); await settle(); ms[name] = Math.round(performance.now() - s); };
+  // Each step's main-thread split (script, style, layout) from the browser's
+  // own counters, and, where a first row is named, when it was usable: drawn,
+  // shown and the expected record (polled each frame, so it is within one
+  // frame of the truth).
+  await cdp.send('Performance.enable');
+  const counters = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
+  facts.steps = {};
+  // Requests the page made in each step (and in all), counted outside the
+  // timing. BASELINE_MUTATIONS=1 also counts the list's DOM mutations per
+  // step with a MutationObserver; that adds work inside the timed interval,
+  // so it is for a separate counting run, never for timings.
+  // The paths, not only the count, so a difference between builds can be
+  // explained (a request is a page asking the server; paths are synthetic).
+  let requests = 0; const paths = []; p.on('request', q => { requests++; paths.push(new URL(q.url()).pathname); });
+  if (process.env.BASELINE_MUTATIONS) await p.addInitScript(() => {
+    window.__mutations = 0;
+    new MutationObserver(list => { window.__mutations += list.length; }).observe(document, {subtree: true, childList: true, attributes: true});
+  });
+  // A refresh keeps the earlier rows on screen until the new answer is
+  // drawn (fresh): its first row counts only once it is a new element.
+  const lap = async (name, run, firstId, fresh) => {
+    if (process.env.BASELINE_TRACE) console.log('step ' + workload + ' ' + name);
+    const before = await counters(), requestsBefore = requests;
+    const mutationsBefore = process.env.BASELINE_MUTATIONS ? await p.evaluate(() => window.__mutations) : 0;
+    if (fresh) await p.evaluate(() => { window.__b.oldFirst = document.querySelector('#list > .rec:not(.hidden):not(.rec-capped)'); });
+    const s = performance.now();
+    const first = firstId ? p.evaluate(([id, fresh]) => new Promise(done => { (function tick(){
+      const r = document.querySelector('#list > .rec:not(.hidden):not(.rec-capped)');
+      if (r && !r.classList.contains('rec-shell') && r.getAttribute('data-record-id') === id && r.getBoundingClientRect().height > 0 &&
+          !(fresh && r === window.__b.oldFirst)) done(true);
+      else requestAnimationFrame(tick); })(); }), [firstId, !!fresh]).then(() => performance.now()) : null;
+    await run(); await settle();
+    ms[name] = Math.round(performance.now() - s);
+    if (first) ms[name + '_first_row'] = Math.round(await first - s);
+    const after = await counters(), d = k => Math.round(((after[k] || 0) - (before[k] || 0)) * 1000);
+    facts.steps[name] = {script_ms: d('ScriptDuration'), style_ms: d('RecalcStyleDuration'), layout_ms: d('LayoutDuration'), task_ms: d('TaskDuration'),
+      requests: requests - requestsBefore, request_paths: paths.slice(requestsBefore)};
+    if (process.env.BASELINE_MUTATIONS) facts.steps[name].mutations = (await p.evaluate(() => window.__mutations)) - mutationsBefore;
+  };
   const heap = async name => {
     await cdp.send('HeapProfiler.collectGarbage');
     facts[name] = Math.round((await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6);
   };
+  // IPERF (7.33): the V8 heap leaves out what the page's DOM holds (a parsed
+  // XML document's attribute strings live there), so the renderer's whole
+  // proportional memory is reported beside it where the system tells it.
+  const renderer = async name => { await cdp.send('HeapProfiler.collectGarbage'); facts[name] = rendererMb(); };
   const loads = () => p.evaluate(() => Object.assign({}, window.__b.loads));
   const ok = ids => p.waitForFunction(ids => !document.getElementById('refreshBtn').disabled &&
     ids.every(id => window.__b.STATE.reports && window.__b.STATE.reports[id] && window.__b.STATE.reports[id].ok), ids);
@@ -161,7 +338,7 @@ async function runOnce(browser, origin, workload, sizes){
     await p.locator('#q').fill(text);
     await p.waitForFunction(b => window.__b.passes > b, before);
   };
-  const shown = () => p.evaluate(() => document.querySelectorAll('#list .rec:not(.hidden)').length);
+  const shown = () => p.evaluate(() => window.__b.rows().filter(e => !e.classList.contains('hidden')).length);
   const view = v => p.locator('input[name=rt][value="' + v + '"]').locator('..').click();
   const section = s => p.locator('input[name=section][value="' + s + '"]').locator('..').click();
   const queue = v => p.evaluate(v => { const q = document.getElementById('queuePreset'); q.value = v; q.dispatchEvent(new Event('change', {bubbles: true})); }, v);
@@ -189,17 +366,38 @@ async function runOnce(browser, origin, workload, sizes){
       await lap('refresh_all', () => refreshAll(['main', 'tasks']));
     }
     if (workload === 'issued' || workload === 'combined') {
-      await lap('issued_open', async () => { await view('issued'); await ok(['issued', 'issuedContacts', 'issuedInspections']); });
+      const want = issuedExpect(sizes.issued, new Date());
+      const check = issuedChecks(p, workload, want);
+      await lap('issued_open', async () => { await view('issued'); await ok(['issued', 'issuedContacts', 'issuedInspections']); }, want.all[0]);
       await expect('Issued permits', sizes.issued);
+      await check.list('Issued permits', want.all);
+      await check.queues();
+      await check.companions();
       await lap('issued_filter', async () => { await queue('view:nextinsp');
-        await p.waitForFunction(() => document.querySelector('input[name=rt][value=nextinsp]').checked); });
+        await p.waitForFunction(() => document.querySelector('input[name=rt][value=nextinsp]').checked); }, want.queues.nextinsp[0]);
+      await check.list('Needs Next Inspection', want.queues.nextinsp);
       await lap('issued_view_switch', async () => { await queue('all');
-        await p.waitForFunction(() => document.querySelector('input[name=rt][value=issued]').checked); });
-      await lap('issued_search', () => search('Example Inspector 7'));
-      await lap('issued_search_clear', () => search(''));
-      await lap('issued_refresh_one', () => refreshOne('issuedInspections'));
-      await lap('issued_refresh_all', () => refreshAll(['issued', 'issuedContacts', 'issuedInspections']));
+        await p.waitForFunction(() => document.querySelector('input[name=rt][value=issued]').checked); }, want.all[0]);
+      await check.list('Issued permits again', want.all);
+      await lap('issued_search', () => search('Example Inspector 7'), want.search('Example Inspector 7')[0]);
+      await check.list('search "Example Inspector 7"', want.search('Example Inspector 7'));
+      await lap('issued_search_clear', () => search(''), want.all[0]);
+      await check.list('search cleared', want.all);
+      // Untimed: a deep match, no match, and the exact staff filter.
+      for (const term of ['Synthetic issued permit 49999', 'zz9 no such permit']) {
+        await search(term); await settle(); await check.list('search "' + term + '"', want.search(term));
+      }
+      await search(''); await settle();
+      await check.staff('Example Inspector 7', want.staff('Example Inspector 7'));
+      await lap('issued_refresh_one', () => refreshOne('issuedInspections'), want.all[0], true);
+      await check.list('after refreshing the inspections', want.all);
+      await check.queues();
+      await check.companions();
+      await lap('issued_refresh_all', () => refreshAll(['issued', 'issuedContacts', 'issuedInspections']), want.all[0], true);
       await expect('Issued permits after refresh', sizes.issued);
+      await check.list('after refreshing everything', want.all);
+      await check.queues();
+      await check.companions();
     }
     if (workload === 'certificates' || workload === 'certificates20k') {
       const groupFilter = async () => { const b = await p.evaluate(() => window.__b.passes);
@@ -230,6 +428,7 @@ async function runOnce(browser, origin, workload, sizes){
       await expect('Site Plan after refresh', sizes.sitePlanRecords);
     }
     await heap('heap_end_mb');
+    await renderer('renderer_end_mb');
     facts.dom_nodes = await p.evaluate(() => document.getElementsByTagName('*').length);
     facts.parse_ms = await p.evaluate(() => Object.fromEntries(Object.entries(window.__b.PERF.sources)
       .map(([k, v]) => [k, Math.round(v.parseMs || 0)])));
@@ -237,9 +436,43 @@ async function runOnce(browser, origin, workload, sizes){
     // 7.11 (plan R4): the last redraw's steps, so a slower redraw shows where.
     facts.render_phases = await p.evaluate(() => Object.fromEntries(Object.entries(window.__b.PERF.phases || {})
       .map(([k, v]) => [k, Math.round(v)])));
+    facts.requests = requests;
     if (errors.length) throw Error(workload + ': ' + errors.join('; '));
     return {ms, facts};
   } finally { await context.close(); }
+}
+
+// The renderers' proportional set size in MB (Linux /proc only; null
+// elsewhere): what the page really holds, DOM and V8 together.
+function rendererMb(){
+  if (process.platform !== 'linux') return null;
+  let kb = 0, any = false;
+  for (const pid of fs.readdirSync('/proc').filter(n => /^\d+$/.test(n))) {
+    try {
+      if (!/--type=renderer/.test(fs.readFileSync('/proc/' + pid + '/cmdline', 'utf8'))) continue;
+      if (_browserPid && !descends(pid)) continue;
+      const m = /^Pss:\s+(\d+) kB/m.exec(fs.readFileSync('/proc/' + pid + '/smaps_rollup', 'utf8'));
+      if (m) { kb += +m[1]; any = true; }
+    } catch (e) { /* the process ended */ }
+  }
+  return any ? Math.round(kb / 1024) : null;
+}
+let _browserPid = null;
+// The headless shell this run launched: the newest chrome process whose
+// parent is this Node process.
+function browserPid(){
+  if (process.platform !== 'linux') return null;
+  const mine = fs.readdirSync('/proc').filter(n => /^\d+$/.test(n)).filter(pid => {
+    try { return +/^PPid:\s+(\d+)/m.exec(fs.readFileSync('/proc/' + pid + '/status', 'utf8'))[1] === process.pid; } catch (e) { return false; }
+  });
+  return mine.length ? Math.max.apply(null, mine.map(Number)) : null;
+}
+function descends(pid){
+  for (let cur = pid, i = 0; cur && cur !== '1' && i < 20; i++) {
+    if (+cur === _browserPid) return true;
+    try { cur = /^PPid:\s+(\d+)/m.exec(fs.readFileSync('/proc/' + cur + '/status', 'utf8'))[1]; } catch (e) { return false; }
+  }
+  return false;
 }
 
 const median = xs => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
@@ -254,6 +487,7 @@ async function main(){
   for (const w of picked) if (!known.includes(w)) throw Error('Unknown workload ' + w);
   const htmlFile = process.env.BASELINE_HTML || path.join(root, 'Permit_Review_Dashboard.html');
   const browser = await chromium.launch({headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
+  _browserPid = browserPid();
   const version = (fs.readFileSync(path.join(root, 'serve_dashboard.py'), 'utf8').match(/^VERSION = "([^"]+)"/m) || [])[1];
   const machine = {cpus: os.cpus().length, model: (os.cpus()[0] || {}).model, memoryGb: Math.round(os.totalmem() / 1e9),
     platform: os.platform() + ' ' + os.release(), node: process.version, browser: 'Chromium ' + browser.version() + ' headless', viewport: '1600x900'};
@@ -276,10 +510,10 @@ async function main(){
         for (let i = 0; i < runs; i++) {
           const one = await runOnce(browser, 'http://127.0.0.1:' + server.address().port + '/', workload, sizes);
           all.push(one);
-          console.log(JSON.stringify({workload, run: i + 1, ms: one.ms, heap: [one.facts.heap_after_load_mb, one.facts.heap_end_mb]}));
+          console.log(JSON.stringify({workload, run: i + 1, ms: one.ms, heap: [one.facts.heap_after_load_mb, one.facts.heap_end_mb], renderer_mb: one.facts.renderer_end_mb}));
         }
       } finally { server.close(); }
-      const keys = Object.keys(all[0].ms).concat(['heap_after_load_mb', 'heap_end_mb', 'render_ms', 'dom_nodes'],
+      const keys = Object.keys(all[0].ms).concat(['heap_after_load_mb', 'heap_end_mb', 'renderer_end_mb', 'render_ms', 'dom_nodes', 'requests'],
         'co_dom_nodes' in all[0].facts ? ['co_dom_nodes'] : []);
       const summary = Object.fromEntries(keys.map(k => {
         const xs = all.map(a => k in a.ms ? a.ms[k] : a.facts[k]);

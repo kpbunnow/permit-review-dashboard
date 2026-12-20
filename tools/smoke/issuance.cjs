@@ -400,7 +400,7 @@ module.exports = async function (scenario, origin) {
       assert.equal((await p.evaluate(()=>window.__clip)).split('\r\n').length,1006,'a header and 1,005 permits');
       assert.match(await p.locator('#copyListBtn').innerText(),/Copied 1,005/);
       assert.equal(await p.locator('#list .rec-shell').count(),5,'unopened row bodies have not been constructed');
-      const laterId=await p.locator('#list .rec.rec-capped').last().getAttribute('data-record-id');
+      const laterId=await p.locator('#list .rec.rec-capped:not(.hidden)').last().getAttribute('data-record-id');
       await p.locator('#q').fill(laterId);await count(p,1);
       assert.equal(await p.locator('.rec[data-record-id="'+laterId+'"] .details-btn').isVisible(),true,'search reaches an unopened batch');
       await p.emulateMedia({media:'print'});
@@ -413,7 +413,7 @@ module.exports = async function (scenario, origin) {
       await p.emulateMedia({media:'screen'});
       await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1000);
       assert.equal(await p.locator('#list .rec-shell').count(),4,'print-only bodies are released; the searched row stays built');
-      const cappedId=await p.locator('#list .rec.rec-capped').last().getAttribute('data-record-id');
+      const cappedId=await p.locator('#list .rec.rec-capped:not(.hidden)').last().getAttribute('data-record-id');
       await p.locator('.rec:not(.hidden):not(.rec-capped) .age').first().click();
       assert.equal(await p.locator('.rec[data-record-id="'+cappedId+'"] .details-btn').isVisible(),true,'sorting draws the first batch in its new order');
       await p.locator('#listMoreBtn').click();
@@ -455,6 +455,103 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1000);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(hits.issued,2);
+    });
+
+    // IPERF (7.33): a list of CONFIG.LIST_PARK_ROWS or more keeps only its
+    // drawn rows in the page. Everything staff do still reaches every row.
+    await scenario("IPERF: a long Issued list keeps only its drawn rows in the page; search, Show more, sort, print, Copy list and a refresh reach the rest", async p=>{
+      const day=new Date().toISOString().slice(0,10), n=6000;
+      const row=(i,extra)=>{const date=new Date(day);date.setUTCDate(date.getUTCDate()-(i%900));
+        return '<Details RecordID="ISD-2099-'+String(10000+i)+'" IssuedDate="'+date.toISOString().slice(0,10)+'" RecordGroup="Permitting" RecordType="Building" Status="Issued" Description="Synthetic permit '+i+(extra||'')+'"/>';};
+      const answer=rows=>'<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+rows.join('')+'</Details_Collection></Issued></Report>';
+      const rows=[];for(let i=0;i<n;i++)rows.push(row(i));
+      let body=answer(rows);
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body}));
+      await p.route('**/db/issued_contacts.xml',r=>r.fulfill({status:404,body:'no'}));
+      await p.route('**/db/issued_inspections.xml',r=>r.fulfill({status:404,body:'no'}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      const inPage=()=>p.evaluate(()=>document.querySelectorAll('#list > .rec').length);
+      const drawn=k=>p.waitForFunction(k=>document.querySelectorAll('#list > .rec:not(.hidden):not(.rec-capped)').length===k&&
+        document.querySelectorAll('#list > .rec').length===k,k);
+      await drawn(1000);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.match(await p.locator('#countbar').innerText(),/^6000 of 6000 /);
+      assert.match(await p.locator('#listMore').innerText(),/first 1,000 of 6,000/);
+      // Only the drawn rows are in the page, newest first, and all are readable.
+      const ids=()=>p.evaluate(()=>Array.from(document.querySelectorAll('#list > .rec'),r=>r.getAttribute('data-record-id')));
+      const first=await ids();
+      assert.equal(new Set(first).size,1000);
+      assert.equal(await p.locator('#list > .rec-shell').count(),0,'every row in the page is drawn');
+      // A search finds a row that was outside the page, by text no drawn row has.
+      await p.locator('#q').fill('synthetic permit 5998');
+      await drawn(1);
+      assert.match(await p.locator('#countbar').innerText(),/^1 of 6000 /);
+      const found=p.locator('#list > .rec');
+      assert.equal(await found.getAttribute('data-record-id'),'ISD-2099-15998');
+      assert.equal(await found.locator('.details-btn').isVisible(),true);
+      assert.equal(await p.locator('#listMore').isVisible(),false);
+      // Clearing it puts the same first batch back, in the same order.
+      await p.locator('#q').fill('');await drawn(1000);
+      assert.deepEqual(await ids(),first);
+      // Show more adds the next batch; Show all draws every row.
+      await p.locator('#listMoreBtn').click();await drawn(2000);
+      assert.deepEqual((await ids()).slice(0,1000),first);
+      await p.locator('#listAllBtn').click();await drawn(n);
+      assert.equal(await p.locator('#listMore').isVisible(),false);
+      // Sorting the other way draws the oldest first, all of them still drawn.
+      await p.locator('.rec:not(.hidden):not(.rec-capped) .age').first().click();
+      await p.waitForFunction(f=>document.querySelector('#list > .rec').getAttribute('data-record-id')!==f,first[0]);
+      const back=await ids();
+      assert.equal(back.length,n);
+      assert.equal(new Set(back).size,n);
+      await p.locator('.rec:not(.hidden):not(.rec-capped) .age').first().click();
+      await p.waitForFunction(f=>document.querySelector('#list > .rec').getAttribute('data-record-id')===f,first[0]);
+      // Copy list copies every match.
+      await p.evaluate(()=>{window.__clip=null;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        write:async items=>{window.__clip=await (await items[0].getType('text/plain')).text();},
+        writeText:async t=>{window.__clip=t;}}});});
+      await p.locator('#copyListBtn').click();
+      await p.waitForFunction(()=>window.__clip!==null);
+      assert.equal((await p.evaluate(()=>window.__clip)).split('\r\n').length,n+1,'a header and every permit');
+      // A new view starts at one batch again; print draws every match.
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      await p.waitForFunction(()=>!document.querySelector('.rec[data-record-id^="ISD-2099-"]'));
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await drawn(1000);
+      await p.emulateMedia({media:'print'});
+      await p.waitForFunction(n=>Array.from(document.querySelectorAll('#list > .rec')).filter(r=>getComputedStyle(r).display!=='none').length===n,n);
+      await p.emulateMedia({media:'screen'});
+      await drawn(1000);
+      // A refresh with one record changed and one added: the changed row
+      // reads the new answer, the new one is listed, the rest stay as they were.
+      const drawnBefore=await ids();
+      rows[0]=row(0,' renamed');rows.push(row(n));body=answer(rows);
+      await p.evaluate(()=>document.querySelector('#sourceChoices [data-source=issued]').click());
+      await p.waitForFunction(n=>/^\d+ of /.test(document.getElementById('countbar').textContent)&&
+        document.getElementById('countbar').textContent.indexOf(n+' of '+n)===0,n+1);
+      await drawn(1000);
+      assert.deepEqual(await ids(),drawnBefore,'the first batch is the same rows in the same order');
+      await p.locator('#q').fill('synthetic permit 0 renamed');await drawn(1);
+      assert.equal(await p.locator('#list > .rec').getAttribute('data-record-id'),'ISD-2099-10000');
+      await p.locator('#q').fill('synthetic permit '+n);
+      await p.waitForFunction(id=>{const r=document.querySelectorAll('#list > .rec');return r.length===1&&r[0].getAttribute('data-record-id')===id;},'ISD-2099-'+(10000+n));
+      // Full details opens from a row that had been outside the page.
+      await p.locator('#list > .rec .details-btn').click();
+      await p.waitForSelector('#drawer:not(.hidden)');
+      assert.match(await p.locator('#drawer').innerText(),new RegExp('ISD-2099-'+(10000+n)));
+      // Hide that row while its window is open, close the window, then show
+      // the row again: it is no longer marked open.
+      await p.evaluate(()=>{const q=document.getElementById('q');q.value='synthetic permit 1';q.dispatchEvent(new Event('input',{bubbles:true}));});
+      await p.waitForFunction(id=>!document.querySelector('#list .rec[data-record-id="'+id+'"]'),'ISD-2099-'+(10000+n));
+      await p.keyboard.press('Escape');
+      await p.waitForSelector('#drawer.hidden',{state:'attached'});
+      await p.locator('#q').fill('synthetic permit '+n);
+      await p.waitForFunction(id=>{const r=document.querySelectorAll('#list > .rec');return r.length===1&&r[0].getAttribute('data-record-id')===id;},'ISD-2099-'+(10000+n));
+      const reopened=p.locator('#list > .rec');
+      assert.equal(await reopened.evaluate(r=>r.classList.contains('is-drawer')),false);
+      assert.equal(await reopened.locator('.details-btn').getAttribute('aria-expanded'),'false');
+      assert.ok(await inPage()<=1000);
     });
 
     await scenario("intake review: the filed clock stays independent of a joined review's intake date",async p=>{
