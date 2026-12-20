@@ -186,7 +186,7 @@ live database checks manual on the authorized city workstation.
 
 **Objective.** Catch a false Ready, an incorrect clean-up action or a missing permit before staff rely on this view. The [original count of 508](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md#results-city-pc-2026-12-19) predates the payment check. It is not an acceptance target.
 
-**Dependencies.** Use the [CO1 rules](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md), [registered source](SOURCE_MANIFEST.json) and the [no-Git kit](SQL_DEVELOPMENT_LOOP.md). Confirm how multiple invoiced COO1 lines, conflicting Fire decisions and reopened certificate tasks should work with the owner. Preserve existing rules until clarified. Keep all ages and the on-demand read.
+**Dependencies.** Use the [CO1 rules](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md), [registered source](SOURCE_MANIFEST.json) and the [no-Git kit](SQL_DEVELOPMENT_LOOP.md). The maintainer confirmed that one fully paid active invoiced COO1 line is enough. A commercial permit without a Fire Inspection task stays Ready with a manual-check flag if every other requirement passes. Confirm conflicting Fire decisions and reopened certificate tasks with the owner. Keep all ages and the on-demand read.
 
 **Implementation order and compute allocation**
 

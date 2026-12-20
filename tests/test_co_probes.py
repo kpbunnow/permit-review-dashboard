@@ -179,6 +179,21 @@ class COProbeTests(unittest.TestCase):
         self.db.execute("DELETE FROM GPROCESS WHERE SD_PRO_DES = 'Fire Inspection' AND B1_PER_ID1 = '4'")
         self.assertEqual(self.count("db_co_ready"), 4)
 
+    def test_one_paid_invoice_is_enough_but_partial_payments_cannot_cross_lines(self):
+        # Permit 1 already qualifies with one paid $10 line. A second
+        # unpaid line must neither remove it nor duplicate the permit.
+        self.db.execute("INSERT INTO F4FEEITEM VALUES ('MADISON','1','X','Y',901,'A','COO1','INVOICED',10)")
+        self.assertEqual(self.count("db_co_fee_paid"), 4)
+        self.assertEqual(self.count("db_co_ready"), 3)
+        self.db.execute("UPDATE X4PAYMENT_FEEITEM SET FEE_ALLOCATION=6 WHERE B1_PER_ID1='1'")
+        self.db.execute("INSERT INTO X4PAYMENT_FEEITEM VALUES ('MADISON','1','X','Y',901,4,'A')")
+        self.assertEqual(self.count("db_co_fee_paid"), 3)
+        self.assertEqual(self.count("db_co_ready"), 2)
+        self.db.execute("INSERT INTO X4PAYMENT_FEEITEM VALUES ('MADISON','1','X','Y',901,6,'A')")
+        self.assertEqual(self.count("db_co_ready"), 3)
+        self.db.execute("UPDATE F4FEEITEM SET REC_STATUS='I' WHERE FEEITEM_SEQ_NBR=901")
+        self.assertEqual(self.count("db_co_ready"), 2)
+
     def test_unreadable_trade_is_not_a_missing_trade(self):
         for field in ("B1_ALT_ID", "B1_PER_CATEGORY", "B1_APPL_STATUS"):
             with self.subTest(field=field):
