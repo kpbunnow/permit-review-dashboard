@@ -157,6 +157,7 @@ class COProbeTests(unittest.TestCase):
             "db_co_building_final": 5, "db_co_building_final_approved": 4,
             "db_co_fire_task": 2, "db_co_fire_approved": 1, "db_co_ready": 3,
             "db_co_fire_conflict": 0, "db_co_task_reopened": 0, "db_co_many_links": 0,
+            "db_co_task_stale": 0, "db_co_fee_negative": 0,
             # 7.26: the tab lists the candidates and the clean-up group.
             "db_certificates_live": len(CANDIDATES) + 2,
         }

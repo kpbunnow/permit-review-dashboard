@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.30
+
+- Certificate of Occupancy no longer counts a negative (credit) COO1 fee line as paid. Before, such a line beside an unpaid one could show the permit as Ready.
+- A completed Certificate of Occupancy task that is reopened (active again) now lists the permit again, flagged **Certificate task was reopened**. An old task row that is not active does not bring it back.
+- An optional column that is empty on every row no longer stops a database list from loading. The database answer now names its columns, and the check reads that list.
+- Maintainers: `db_co_ready` now counts exactly the permits the tab calls Ready: it skips a permit with no issue date and reads trade categories with extra spaces. New counts: `db_co_task_stale` and `db_co_fee_negative`. `db_co_task_reopened` now counts reopened tasks that are listed.
+
 ## 7.29
 
 - Certificate of Occupancy no longer shows a commercial permit as Ready when one Fire Inspection task is Approved and another is not. It stays Waiting with "Fire Inspection tasks disagree: verify in Accela".

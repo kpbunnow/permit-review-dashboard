@@ -134,17 +134,15 @@ class Case:
         """Approved electrical, HVAC and plumbing permits (all but `skip`)."""
         return {t: self.link(t) for t in TRADES if t not in skip}
 
-    def expects(self, group=None, open_=(), flags=(), reason=None, listed=True, row=None, sql_ready=None, why=None):
+    def expects(self, group=None, open_=(), flags=(), reason=None, listed=True, row=None):
         self.expect = {"listed": listed}
         if listed:
             self.expect.update(group=group, open=sorted(open_), flags=sorted(flags))
             if reason:
                 self.expect["reason"] = reason
-            # The readiness probe (db_co_ready) counts the same permits as
-            # Ready, unless `why` explains the difference.
-            self.expect["sql_ready"] = (group == "ready") if sql_ready is None else sql_ready
-            if why:
-                self.expect["why"] = why
+            # The readiness probe (db_co_ready) counts exactly the permits the
+            # page calls Ready (7.30: no explained differences remain).
+            self.expect["sql_ready"] = group == "ready"
         if row:
             self.expect["row"] = row
         return self
@@ -212,8 +210,7 @@ def hand_cases():
     c.expects("ready", row={"CoTaskActive": "N"})
     c = new("R11", "issue date missing on the completed issuance task", base=False)
     c.permit().task("Permit Issuance", "Issued", "N", "Y", None).co_task().paid().final("Approved").trades()
-    c.expects("waiting", ["Verify the issue date"], sql_ready=True,
-              why="the readiness count does not read the issue date; the page holds the permit")
+    c.expects("waiting", ["Verify the issue date"])
 
     # --- The COO1 fee ---------------------------------------------------------
     c = new("F01", "one invoiced line fully paid")
@@ -401,12 +398,41 @@ def hand_cases():
     c = new("T20", "trade category with a doubled space, its Final failed")
     e = c.link(None, category="New  Electrical", finals=("Failed",))
     c.trades(skip=("electrical",))
-    c.expects("waiting", ["Electric %s: latest Final Failed" % e], sql_ready=True,
-              why="SQL Server does not read 'New  Electrical' as a trade; the page does and holds the permit")
+    c.expects("waiting", ["Electric %s: latest Final Failed" % e])
     c = new("T21", "the same plumbing link entered twice")
     c.trades()
     c.rows["XAPP2REF"].append(list(c.rows["XAPP2REF"][-1]))
     c.expects("ready")
+    # 7.30 (CO2 review): a reopened task lists the permit again; an old open
+    # row that is not active does not.
+    c = new("R12", "certificate task completed, then reopened (active again)")
+    c.task("Certificate of Occupancy", "Issued", "N", "Y").trades()
+    c.expects("ready", flags=["Certificate task was reopened"], row={"CoTaskReopened": "Y", "CoTaskActive": "Y"})
+    c = new("R13", "completed task beside an old open row that is not active", base=False)
+    c.permit().issued().paid().final("Approved").trades()
+    c.task("Certificate of Occupancy", "Issued", "N", "Y").co_task(lv1="N")
+    c.expects(listed=False)
+    c = new("R14", "reopened with no COO1 fee: clean-up, still flagged", base=False)
+    c.permit().issued().final("Approved").trades()
+    c.task("Certificate of Occupancy", "Issued", "N", "Y").co_task()
+    c.expects("cleanup", reason="No COO1 fee", flags=["Certificate task was reopened"])
+    # 7.30 (CO2 review): a negative invoiced line (a credit) is never the fee
+    # and never pays; before, its empty payment sum "covered" it.
+    c = new("F18", "negative invoiced line beside an unpaid one", base=False)
+    c.permit().issued().co_task().fee(amount=-100).fee().final("Approved").trades()
+    c.expects("waiting", ["COO1 fee not paid"], row={"FeeState": "INVOICED", "FeePaid": "N"})
+    c = new("F19", "only a negative invoiced line", base=False)
+    c.permit().issued().co_task().fee(amount=-100).final("Approved").trades()
+    c.expects("cleanup", reason="COO1 fee voided or credited", row={"FeeState": "OTHER", "FeePaid": "N"})
+    c = new("F20", "an invoiced line with no amount is the fee, never paid", base=False)
+    c.permit().issued().co_task().fee(amount=None, payments=(100,)).final("Approved").trades()
+    c.expects("waiting", ["COO1 fee not paid"], row={"FeeState": "INVOICED", "FeePaid": "N"})
+    c = new("F21", "negative invoiced line, no task: not listed", base=False)
+    c.permit().issued().fee(amount=-100).final("Approved").trades()
+    c.expects(listed=False)
+    c = new("F22", "a paid line beside a negative one is enough", base=False)
+    c.permit().issued().co_task().fee(amount=-100).paid().final("Approved").trades()
+    c.expects("ready", row={"FeePaid": "Y"})
     return cases
 
 
@@ -527,7 +553,9 @@ def answer_xml(rows):
     """The server's XML for these rows (omit_null: no attribute for NULL)."""
     out = ['<?xml version="1.0" encoding="utf-8"?>',
            '<!-- Synthetic Certificate of Occupancy decision cases (tools/make_co_cases.py). Fake values only. -->',
-           '<Report xmlns="DashboardCertificates" Name="DashboardCertificates" DashboardSource="database">'
+           '<Report xmlns="DashboardCertificates" Name="DashboardCertificates" DashboardSource="database"'
+           # 7.30: the database writer lists every column it returned.
+           ' DashboardColumns=%s>' % quoteattr(" ".join(rows[0]) if rows else "") +
            '<Certificates><Details_Collection>']
     for row in rows:
         attrs = "".join(" %s=%s" % (k, quoteattr(_text(v))) for k, v in row.items() if v is not None)

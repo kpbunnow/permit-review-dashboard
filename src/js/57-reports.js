@@ -104,9 +104,9 @@ var REPORT_SOURCES = {
   certificates: { label: "Certificate of Occupancy", url: CONFIG.CERTIFICATES_PROXY_URL, timeoutMs: CONFIG.CERTIFICATES_REPORT_TIMEOUT_MS,
     parse: parseCertificatesXml, merge: mergeCertificateRows, matches: certificatesRootMatches,
     contract: {grain: "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed", keys: ["RecordID"], home: null,
-      scope: "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed", complete: true,
+      scope: "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed", complete: true,
       schema: 1, nullable: ["IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address", "Description", "AccelaID1", "AccelaID2", "AccelaID3",
-        "FeePaid", "CoTaskStatus", "CoTaskActive", "FireTask", "FireApproved", "FinalResult", "FinalDate", "Links"],
+        "FeePaid", "CoTaskStatus", "CoTaskActive", "CoTaskReopened", "FireTask", "FireApproved", "FinalResult", "FinalDate", "Links"],
       depends: [], enriches: [], bounds: {window: null, limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59b-issued-contacts.js; 6.33): the contacts on those

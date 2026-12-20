@@ -52,7 +52,8 @@ def hold_row_to_budget(el, rows, budget, label, limit_hint):
 def report_rows(data, required, budget, label, limit_hint):
     """What report-shaped XML holds: (rows, names, root, bad_rows, foreign_rows). rows counts
     <Details> elements by name in any namespace; names is every attribute name
-    seen on them; root is (namespace, local name, Name attribute) of the
+    seen on them, plus any the root declares in DashboardColumns (7.30; the
+    database writer lists every column there, NULL or not); root is (namespace, local name, Name attribute) of the
     document element; bad_rows counts rows missing any `required` attribute or
     carrying it empty; foreign_rows counts Details outside the root namespace.
     None when it is not XML at all.
@@ -66,11 +67,15 @@ def report_rows(data, required, budget, label, limit_hint):
     rows = bad = foreign = 0
     names = set()
     root = None
+    columns_declared = None
     try:
         for event, el in ET.iterparse(io.BytesIO(data), events=("start", "end")):
             if event == "start":
                 if root is None:
                     root = (tag_namespace(el.tag), el.tag.rsplit("}", 1)[-1], el.get("Name", ""))
+                    declared = el.get("DashboardColumns")
+                    if declared is not None:
+                        columns_declared = set(declared.split())
                 continue
             if el.tag.rsplit("}", 1)[-1] != "Details":
                 continue
@@ -84,6 +89,10 @@ def report_rows(data, required, budget, label, limit_hint):
             el.clear()
     except ET.ParseError:
         return None
+    if columns_declared is not None:
+        # 7.30: the writer's own column list (DashboardColumns) is the
+        # schema, so a column NULL on every row is still present.
+        names |= columns_declared
     return rows, names, root, bad, foreign
 
 
@@ -93,8 +102,10 @@ def answer_problem(data, need_rows, required, report, columns, budget, limit_hin
     own document (report: the _SQL_REPORTS entry whose namespace and Name the
     root must carry, or None), does it hold rows when the source is never
     legitimately empty, does EVERY row carry its key (`required`, non-empty),
-    and is each optional column present on at least one row. Business rules
-    stay in the page; NULL optional values are legitimate."""
+    and is each optional column present: on at least one row, or (7.30) in
+    the column list the database writer puts on the root, so a column that is
+    legitimately NULL on every row no longer refuses the answer. Business
+    rules stay in the page; NULL optional values are legitimate."""
     seen = report_rows(data, required, budget, report["label"] if report else None, limit_hint)
     if seen is None:
         return "was not readable XML"
