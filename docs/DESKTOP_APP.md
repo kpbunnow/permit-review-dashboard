@@ -155,6 +155,12 @@ It writes `<folder>\<version>\` (the program files and `RELEASE_FILES.txt`)
 atomic rename. A computer that looks mid-publish still sees the previous
 version. Older version folders stay, which is what makes rollback instant.
 
+Use a **new version number** whenever program files or packaged settings change.
+The publisher refuses to overwrite a version. You can publish with `--no-latest`
+and repeat the same command without that flag to activate an identical build.
+Keep one publisher at a time. For rollback, keep the complete original folder
+and manifest. The tool checks the files before switching the pointer.
+
 Each time a staff member opens the shortcut, the app reads `latest.txt`. If it
 names a different version than the installed one, it copies that version into
 the user's own `versions\<number>` folder, then restarts on it. It does this
