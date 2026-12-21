@@ -335,7 +335,7 @@ a suitable pair exists.
 
 ## DV4 · Site Plan Review
 
-**Cases.** 32 hand-written cases and 15 filter checks in
+**Cases.** 49 hand-written cases and 20 filter checks in
 [`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
 same fixed clock (Wednesday 18 March 2099). The window is records opened
 from 18 March 2098, a year back to the day. They cover:
@@ -358,7 +358,22 @@ from 18 March 2098, a year back to the day. They cover:
   tasks, Task type (LM Agency Verification includes its open subtasks), and
   the Ready to advance, One agency remaining and Check LM workflow queues;
 - ages: a task with no status counts from the record's opening, one with a
-  status from its status date.
+  status from its status date;
+- task orders (O01 to O03): subtasks stored and numbered before their parent,
+  tasks stored out of order (the workflow number decides, as a number), and a
+  later task opened while an earlier one is still open;
+- every task finished (E01, E02): not listed; with the LM parent still active
+  and complete, listed with no verdict, because the parent is not unfinished;
+- reopened tasks (R01 to R04; P09 is one reopened in place): the LM parent or
+  a subtask reopened as a second row beside its finished one, one task
+  reopened after every task finished, and a subtask reopened after its parent
+  finished (work, but no verdict);
+- duplicate rows (D01 to D03): a repeated join row counts each task once, a
+  subprocess stored twice under one parent, and two steps with the same name
+  (two tasks);
+- the live query and the daily copy disagreeing (C01 to C05): the last agency
+  finished today, a subtask reopened today, a record closed, opened, or moved
+  to its next tasks today.
 
 **Stages verified.** `tests/test_site_plan_cases.py` runs the registered
 `LAND_USE_LIVE_SQL` and checks, per case, which task rows it returns. Five
@@ -367,12 +382,21 @@ parent made inactive, W02's date a day earlier) is reported, then restored.
 `db_site_plan_live` counts what the cases say. The answer, and the refused
 P12 answer on its own, pass the server's checks.
 
+`LAND_USE_SQL`, the daily copy read when the live query fails, runs on the
+same cases with its view rows built by the mapping documented above
+`LAND_USE_LIVE_SQL`. Where nothing changed since yesterday it gives the same
+rows and values, except contacts for the record types `PL_LNDUSE` leaves out;
+in C01 to C05 it gives yesterday's. It lists tasks by parent and name, not in
+workflow order. Three cases are left out because nothing documents what the
+views hold there: an inactive record (W12), another agency (W13) and a
+subprocess naming two parents (P11).
+
 On the page (`tests/js/site-plan-cases.test.js`), for six seeds with
 shuffled, repeated and respelled rows (completion flags in other case, the
 parent's name in capitals with a trailing space): membership, the tasks
 shown, the LM verdict (ready, one remaining, in progress, check), done and
 total subtasks, the remaining agency, each task's age, and that no age is
-flagged (Site Plan has no age limits yet). The 15 filter checks run through
+flagged (Site Plan has no age limits yet). The 20 filter checks run through
 `filteredTasks`. The test also covers:
 
 - the LM counts: records, one per verdict, never a check counted as ready;
@@ -380,7 +404,10 @@ flagged (Site Plan has no age limits yet). The 15 filter checks run through
 - a paired swap of P02 and P03;
 - the unnamed subtask refusing the whole answer;
 - a respelled parent name becoming its own Task type choice;
-- refusal of an answer from another report.
+- refusal of an answer from another report;
+- the tasks in the answer's order;
+- the daily copy's answer: its own rows and verdicts, the same task keys as
+  the live answer, and never called current.
 
 In the browser (DV4 in `tools/smoke/landuse.cjs`), on the fixed clock: the
 records listed, the records each of Ready to advance, One agency remaining
@@ -404,7 +431,8 @@ subtask, and Lee, who only finished a task, is not offered.
    to advance when every subtask is complete (P14).
 5. Site Plan has no age limits: ages are shown and never flagged.
 
-Not covered: `LAND_USE_SQL` (the daily copy) and the report server fallback.
+Not covered: what the daily copy's views really hold (their rows here follow the
+documented mapping) and the report server fallback.
 
 ## DV5 · Building Code, Zoning, Sign/Letter and Historic
 
