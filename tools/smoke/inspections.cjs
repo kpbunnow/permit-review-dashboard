@@ -631,6 +631,29 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator(".list-wrap").isVisible(), false);
   });
 
+  await scenario("7.36 (IWF-C): the Inspections board keeps its layout under the shorter header", async p => {
+    await serveArrivals(p);
+    for (const [width, height] of [[1920, 980], [1536, 780], [1280, 660]]) {
+      await p.setViewportSize({width, height});
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+      await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+      await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+      const g = await p.evaluate(() => {
+        const r = s => document.querySelector(s).getBoundingClientRect();
+        return {overflow: document.documentElement.scrollWidth > innerWidth, header: r("header").bottom,
+          refresh: r("#refreshBtn").top, sections: r("#sectionSwitch").top, search: r("#arrSearch").bottom,
+          stop: r("#arrivalsBoard .arr-stop").top, vh: innerHeight};
+      });
+      const label = width + "x" + height + " " + JSON.stringify(g);
+      assert.equal(g.overflow, false, label);
+      // The buttons share the title's line and the section switch the next one.
+      assert.ok(g.refresh < g.sections, label);
+      assert.ok(g.header <= 160, label);
+      assert.ok(g.search > g.header && g.stop < g.vh, label);
+    }
+  });
+
   await scenario("Inspections: keyboard folding survives a refresh with focus kept; Copy list copies the shown stops", async p => {
     await captureMail(p, "record");
     await serveArrivals(p);

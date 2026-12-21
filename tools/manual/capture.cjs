@@ -70,6 +70,9 @@ const ready = async page => {
   await page.waitForTimeout(400);
 };
 const view = async (page, id) => { await page.locator("input[name=rt][value=" + id + "]").locator("..").click(); await page.waitForTimeout(500); };
+// 7.36 (IWF-C): crops start from the header's measured bottom (it was a
+// fixed 134px before the header lost its separate load-time line).
+const hdrBottom = page => page.evaluate(() => Math.round(document.querySelector("header").getBoundingClientRect().bottom));
 async function shot(page, name, opts) {
   opts = opts || {};
   const file = path.join(OUT, name + ".png");
@@ -91,14 +94,14 @@ SHOTS["overview"] = async p => {
 };
 SHOTS["header"] = async p => {
   await ready(p);
-  await mark(p, [["#refreshBtn", 1, "below"], ["#workCenterBtn", 2, "below"], ["#metricsBtn", 3, "below"], ["#saveFiltersBtn", 4, "below"],
+  await mark(p, [["#refreshBtn", 1, "left"], ["#workCenterBtn", 2, "below"], ["#metricsBtn", 3, "below"], ["#saveFiltersBtn", 4, "below"],
     ["#problemBtn", 5, "below"], ["#manualBtn", 6, "below"], ["#displayBtn", 7, "below"]]);
-  await shot(p, "header", {clip: {x: 0, y: 0, width: 1440, height: 160}});
+  await shot(p, "header", {clip: {x: 0, y: 0, width: 1440, height: await hdrBottom(p) + 8}});
 };
 SHOTS["filterbar"] = async p => {
   await ready(p);
   await mark(p, [["#reviewTypes", 1, "left"], ["#queuePreset", 2, "above"], ["#q", 3, "left"], ["#moreFilters", 4, "above"], ["#clear", 5, "above"], ["#cardsArea", 6, "below"]]);
-  await shot(p, "filterbar", {clip: {x: 0, y: 100, width: 1440, height: 235}});
+  await shot(p, "filterbar", {clip: {x: 0, y: await hdrBottom(p) - 34, width: 1440, height: 235}});
 };
 SHOTS["row-anatomy"] = async p => {
   await ready(p);
@@ -130,18 +133,18 @@ SHOTS["age-colors"] = async p => {
 SHOTS["status-card-selected"] = async p => {
   await ready(p);
   await p.locator('.f-cat').nth(2).locator("..").click(); await p.waitForTimeout(500);
-  await shot(p, "status-card-selected", {clip: {x: 0, y: 134, width: 1440, height: 420}});
+  await shot(p, "status-card-selected", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 420}});
 };
 SHOTS["search"] = async p => {
   await ready(p);
   await p.locator("#q").fill("garage"); await p.waitForTimeout(600);
-  await shot(p, "search", {clip: {x: 0, y: 134, width: 1440, height: 330}});
+  await shot(p, "search", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 330}});
 };
 SHOTS["filters-open"] = async p => {
   await ready(p);
   await p.locator("#moreFilters").click(); await p.waitForTimeout(300);
   await p.locator('#reviewerList .revpill:not(.hidden)').first().click(); await p.waitForTimeout(500);
-  await shot(p, "filters-open", {clip: {x: 0, y: 134, width: 1440, height: 420}});
+  await shot(p, "filters-open", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 420}});
 };
 SHOTS["permit-link-menu"] = async p => {
   await ready(p);
@@ -185,7 +188,7 @@ SHOTS["view-online-permits"] = async p => {
 SHOTS["view-online-intake"] = async p => {
   await ready(p); await view(p, "issue"); await p.waitForTimeout(800);
   await p.locator('#queueChips button, #queueChips label').filter({hasText: "Intake"}).first().click(); await p.waitForTimeout(800);
-  await shot(p, "view-online-intake", {clip: {x: 0, y: 134, width: 1440, height: 560}});
+  await shot(p, "view-online-intake", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 560}});
 };
 SHOTS["view-issued"] = async p => {
   await ready(p); await view(p, "issued"); await p.waitForTimeout(1200);
@@ -198,7 +201,7 @@ SHOTS["view-site-plan"] = async p => {
 };
 SHOTS["sign-view"] = async p => {
   await ready(p); await view(p, "sign");
-  await shot(p, "sign-view", {clip: {x: 0, y: 134, width: 1440, height: 490}});
+  await shot(p, "sign-view", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 490}});
 };
 SHOTS["my-work"] = async p => {
   await ready(p);
@@ -207,18 +210,18 @@ SHOTS["my-work"] = async p => {
     const opts = await p.locator("#workPerson option").allInnerTexts(); throw new Error("names: " + opts.join(", "));
   });
   await p.waitForTimeout(700);
-  await shot(p, "my-work", {clip: {x: 0, y: 120, width: 1440, height: 780}});
+  await shot(p, "my-work", {clip: {x: 0, y: await hdrBottom(p) - 14, width: 1440, height: 780}});
 };
 SHOTS["team-workload"] = async p => {
   await ready(p);
   await p.locator("#workCenterBtn").click(); await p.waitForTimeout(400);
   await p.locator("#workTabTeam").click(); await p.waitForTimeout(600);
-  await shot(p, "team-workload", {clip: {x: 0, y: 120, width: 1440, height: 780}});
+  await shot(p, "team-workload", {clip: {x: 0, y: await hdrBottom(p) - 14, width: 1440, height: 780}});
 };
 SHOTS["metrics"] = async p => {
   await ready(p);
   await p.locator("#metricsBtn").click(); await p.waitForTimeout(900);
-  await shot(p, "metrics", {clip: {x: 0, y: 120, width: 1440, height: 780}});
+  await shot(p, "metrics", {clip: {x: 0, y: await hdrBottom(p) - 14, width: 1440, height: 780}});
 };
 SHOTS["display-menu"] = async p => {
   await ready(p);
@@ -235,7 +238,7 @@ SHOTS["save-filters"] = async p => {
   await ready(p);
   await view(p, "zon");
   await p.locator("#saveFiltersBtn").click(); await p.waitForTimeout(400);
-  await shot(p, "save-filters", {clip: {x: 700, y: 0, width: 740, height: 134}});
+  await shot(p, "save-filters", {clip: {x: 700, y: 0, width: 740, height: await hdrBottom(p)}});
 };
 SHOTS["copy-list"] = async p => {
   await ready(p);
@@ -251,7 +254,7 @@ SHOTS["needs-review-chips"] = async p => {
   await p.locator('#cardsArea .card', {hasText: "Needs Review"}).first().click(); await p.waitForTimeout(400);
   await mark(p, [["#subChips .subchip:last-child", 1, "right"]]);
   const b = await p.locator("#subChips").boundingBox();
-  await shot(p, "needs-review-chips", {clip: {x: 0, y: 134, width: 1440, height: b.y + b.height - 134 + 70}});
+  await shot(p, "needs-review-chips", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: b.y + b.height - await hdrBottom(p) + 70}});
 };
 SHOTS["support-details"] = async p => {
   await ready(p);

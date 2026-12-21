@@ -122,6 +122,23 @@
   .hdr-btn:disabled { opacity:.6; cursor:default; }
   .theme-toggle { font-size:18px; padding:6px 10px; display:inline-flex; align-items:center; justify-content:center; min-height:32px; }
   /* Section switch in the header: Building Code Review | Site Plan Review. */
+  /* 7.36 (IWF-C): the load time shares the section switch's line (it had a
+     line of its own, about 24px of every screen). It wraps below on a
+     narrow window. */
+  .hdr-sub { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; margin-top:8px; }
+  /* On a desktop the title and the header buttons share the first line, and
+     the section switch and load time the second, across the whole width.
+     As a flex row, a wider left column pushed the buttons onto a line of
+     their own. */
+  @media screen and (min-width:1000px) {
+    .hdr-row { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:16px; row-gap:8px; align-items:center; }
+    .hdr-row > div:first-child { display:contents; }
+    .hdr-row h1 { grid-column:1; grid-row:1; }
+    .hdr-row .hdr-actions { grid-column:2; grid-row:1; justify-content:flex-end; margin-top:0; }
+    .hdr-row .hdr-sub { grid-column:1 / -1; grid-row:2; margin-top:0; }
+  }
+  .hdr-sub .section-switch { margin:0; }
+  header .hdr-sub .meta { margin-top:0; }
   .section-switch { display:inline-flex; margin:10px 0 4px; border:1px solid rgba(255,255,255,.3);
     border-radius:var(--radius-sm); overflow:hidden; max-width:100%; }
   .section-opt { position:relative; display:inline-flex; }
@@ -358,6 +375,10 @@
   @keyframes spin { to { transform:rotate(360deg); } }
 
 
+  /* 7.36 (IWF-C): keyboard focus and scrolled-to rows stay below the sticky
+     filter bar (its height is set by syncStickyOffset in D0-init.js). */
+  html { scroll-padding-top:calc(var(--sticky-top, 0px) + 8px); }
+
   /* ── Filter bar ───────────────────────────────────────────────────
      Everything that narrows the list, in one horizontal band pinned to
      the top of the window. Replaces the old left column, which spent
@@ -388,6 +409,13 @@
   .fb-field select:focus-visible { outline:3px solid var(--focus); outline-offset:1px; }
   .fb-search { flex:1 1 260px; min-width:200px; display:flex; }
   .fb-search .search { flex:1 1 auto; padding:7px 12px; min-height:34px; }
+  /* 7.36 (IWF-C, staff workflow plan): search, Filters and Reset are one
+     group that wraps as a whole. Before, a narrower window moved the search
+     box up beside Queue and left Filters and Reset on a line of their own,
+     with Reset at the far right edge. */
+  .fb-find { display:flex; align-items:center; gap:8px 10px; flex:1 1 440px; min-width:min(100%, 360px); }
+  .fb-find .fb-search { flex:1 1 auto; min-width:160px; }
+  .fb-find .fb-clear { margin-left:0; }
   .fb-btn {
     display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;
     border:1px solid var(--line); background:var(--panel);
@@ -1258,7 +1286,8 @@
     .card, .subchip { flex:0 0 auto; scroll-snap-align:start; }
     .card-l { white-space:nowrap; }
     .src-banner { padding:8px 10px; }
-    .fb-search { flex:1 1 100%; min-width:0; }   /* Filters and Reset share the next row */
+    .fb-find { flex-wrap:wrap; }
+    .fb-search, .fb-find .fb-search { flex:1 1 100%; min-width:0; }   /* Filters and Reset share the next row */
   }
 
   @media print {
@@ -1374,6 +1403,15 @@
   .hdr-actions { flex:0 1 auto; justify-content:flex-end; }
   .filterbar { padding-top:10px; padding-bottom:8px; }
   .fb-row { margin-bottom:8px; }
+  /* 7.36 (IWF-C): less empty space between the controls and the first
+     permit; the text sizes are unchanged. */
+  .queue-chips, .queue-chips.queue-chips-cards { margin-bottom:8px; }
+  .cards { margin-bottom:8px; }
+  /* A view with no status cards (Issued permits' main view) kept the empty
+     row's margin below its queue cards. */
+  .cards:empty { margin-bottom:0; }
+  main { padding-top:10px; }
+  .status-strip { margin-bottom:6px; }
   .work-center > p, .work-record > p, .work-record li p { max-width:100ch; }
 }
 /* Keep all records searchable/countable while allowing the browser to defer
