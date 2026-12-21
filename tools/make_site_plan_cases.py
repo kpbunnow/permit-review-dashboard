@@ -213,7 +213,7 @@ def hand_cases():
     add(Case(16, "W16", "active and complete (awaiting advance): listed, Review done")
         .task(PR, active="Y", done="Y", status="Approved").expects([PR]))
 
-    # --- LM Agency Verification readiness (the parent active, at least one
+    # --- LM Agency Verification readiness (the parent active and unfinished, at least one
     # reported subtask, every subtask explicitly complete).
     te, fp, ze = "Traffic Engineering", "Fire Prevention", "Zoning Office"
     add(Case(21, "P01", "every subtask complete: ready").lm().sub(te).sub(fp).sub(ze, active="Y")
@@ -439,28 +439,43 @@ def copy_rows(case):
     return {"PL_LAND_WORKFLOW": tasks, "PL_LNDUSE": contacts, "BWORKDES": t["BWORKDES"]}
 
 
+def emulated(text):
+    """The view columns named X# as copy_rows() names them."""
+    return re.sub(r"\[(\w+)#\]", r"\1_NO", text)
+
+
 def copy_sql():
     """LAND_USE_SQL with the spellings the emulator does not read changed: the
     view columns named X#, TRY_CAST(... AS int) (NULL above an int) and the
     line break after the first SELECT."""
-    sql = re.sub(r"\[(\w+)#\]", r"\1_NO", rs.LAND_USE_SQL).replace("SELECT\n", "SELECT ", 1)
+    sql = emulated(rs.LAND_USE_SQL).replace("SELECT\n", "SELECT ", 1)
     order = "TRY_CAST(wf.STEPORDER AS int)"
     if sql.count(order) != 1:
         raise ValueError("LAND_USE_SQL no longer orders by " + order)
     return sql.replace(order, "CASE WHEN CAST(wf.STEPORDER AS INTEGER) <= 2147483647 THEN CAST(wf.STEPORDER AS INTEGER) END")
 
 
-def copy_answer_rows(cases):
-    """What LAND_USE_SQL returns for cases (from in_copy) on the daily copy."""
+def copy_query(cases, sql):
+    """The rows a query on the daily copy returns for cases (from in_copy)."""
     db = sql_emulate.connect(COPY_TABLES)
     try:
         for c in cases:
             for table, rows in copy_rows(c).items():
                 for row in rows:
                     sql_emulate.insert(db, table, [row.get(col) for col in COPY_TABLES[table].split(", ")])
-        return sql_emulate.rows(db, copy_sql(), NOW, local=True)
+        return sql_emulate.rows(db, sql, NOW, local=True)
     finally:
         db.close()
+
+
+def copy_answer_rows(cases):
+    """What LAND_USE_SQL returns."""
+    return copy_query(cases, copy_sql())
+
+
+def copy_count(cases):
+    """What the db_site_plan probe returns."""
+    return list(copy_query(cases, emulated(dict(rs.DB_PROBES)["db_site_plan"]))[0].values())[0]
 
 
 def copy_answer_xml(rows):

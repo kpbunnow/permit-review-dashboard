@@ -403,7 +403,8 @@ from 18 March 2098, a year back to the day. They cover:
 `LAND_USE_LIVE_SQL` and checks, per case, which task rows it returns. Five
 shuffled loads give the same answer; keys are unique; one changed fact (P04's
 parent made inactive, W02's date a day earlier) is reported, then restored.
-`db_site_plan_live` counts what the cases say. The answer, and the refused
+`db_site_plan_live` counts what the cases say, and `db_site_plan` (the daily
+copy) counts the same tasks: equal on the same data, case by case. The answer, and the refused
 P12 answer on its own, pass the server's checks.
 
 `LAND_USE_SQL`, the daily copy read when the live query fails, runs on the

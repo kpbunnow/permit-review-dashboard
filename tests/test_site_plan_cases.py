@@ -181,6 +181,27 @@ class SitePlanSqlStage(unittest.TestCase):
             1 for c in self.cases if c["id"] == "P12")              # P12's unnamed subtask is a row too
         self.assertEqual(sql_emulate.count(db, dict(rs.DB_PROBES)["db_site_plan_live"], mk.NOW), want)
 
+    def test_both_probes_count_the_same_tasks_on_the_same_data(self):
+        def live(cases):
+            db = mk.connect()
+            try:
+                mk.load(db, cases)
+                return sql_emulate.count(db, dict(rs.DB_PROBES)["db_site_plan_live"], mk.NOW)
+            finally:
+                db.close()
+        # The live tables and the copy hold the same rows: equal, for all
+        # the cases together and each one alone (so no two errors cancel).
+        same = [c for c in self.cases if c["id"] not in mk.NOT_IN_COPY and "copy" not in c]
+        self.assertGreater(live(same), 60)
+        self.assertEqual(mk.copy_count(same), live(same))
+        for c in same:
+            self.assertEqual(mk.copy_count([c]), live([c]), c["id"])
+        # A day of change: each count follows its own rows. C03 closed (one
+        # task gone live), C04 opened and C05 moved from one task to two.
+        for cid, now, before in (("C03", 0, 1), ("C04", 1, 0), ("C05", 2, 1)):
+            c = next(x for x in self.cases if x["id"] == cid)
+            self.assertEqual((live([c]), mk.copy_count([mk.copy_case(c)])), (now, before), cid)
+
     def test_the_answers_pass_the_servers_check(self):
         with open(mk.ANSWER_PATH, "rb") as fh:
             data = fh.read()
