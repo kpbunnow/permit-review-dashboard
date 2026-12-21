@@ -52,12 +52,10 @@ report (no record numbers: counts, errors and the inputs' hashes), and
 import argparse
 import datetime
 import hashlib
-import io
 import os
 import re
 import sys
 import urllib.parse
-import xml.etree.ElementTree as ET
 
 import arrival_actuals
 import arrival_calibration
@@ -71,7 +69,7 @@ import arrival_train
 VIEW = "inspection_actuals"
 
 
-def export_street_model(folder, version, result, days, fingerprints, approvals, street_map, categories,
+def export_street_model(folder, version, result, fingerprints, approvals, street_map, categories,
                         refit=None):
     """Write immutable checked artifacts. current.txt is deliberately untouched.
     The exported tables are exactly those scored (holdout days not refitted),
@@ -153,12 +151,7 @@ def read_day(day):
         raise arrival_actuals.ApprovalError(
             "Completed inspections for %s could not be read (%s). Check this computer can run the "
             "SQL Developer Kit's inspection_actuals check, then try again." % (day, getattr(exc, "http_code", "error"))) from None
-    rows = []
-    for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
-        if el.tag.rsplit("}", 1)[-1] == "Details":
-            rows.append(dict(el.attrib))
-            el.clear()
-    return rows
+    return sd.answer_details_rows(data)
 
 
 def _folder(args):
@@ -414,7 +407,7 @@ def cmd_train(args, reader):
             _out("Refitted on all %d usable day(s) through %s for export: %+.1f minutes per visit; end by %s."
                  % (len(refit["trained_on"]["days"]), refit["trained_on"]["days"][-1], rg["leg_extra"],
                     arrival_engine.format_minutes(rg["end_max"])))
-        name = export_street_model(folder, args.export, result, days, fingerprints, approvals, street_map, categories,
+        name = export_street_model(folder, args.export, result, fingerprints, approvals, street_map, categories,
                                    refit=refit)
         _out("Exported a checked street-model pack: %s" % name)
         _out("Review its held-out scores, then activate it with: arrival_admin.py activate --folder MODEL_FOLDER " + name)

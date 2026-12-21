@@ -139,8 +139,7 @@ function mergeLandUseRows(permits, rows){
   rows.forEach(function(row){
     var rid = luVal(row, "RecordId");
     if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    var p = permitFor(permits, rid);
     if (!seen.has(p)) seen.set(p, new Map());
     mergeLandUseRow(p, row, seen.get(p));
   });

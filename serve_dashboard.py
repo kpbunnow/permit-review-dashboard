@@ -92,7 +92,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.43"
+VERSION = "7.44"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -475,6 +475,18 @@ def _arrival_route_source(routes=""):
         return arrival_service.UnverifiedRouteSource()
 
 
+def answer_details_rows(data):
+    """Each <Details> row of a database answer as a dict of its attributes,
+    read as a stream so a large answer is never held twice. Raises
+    ET.ParseError for an unreadable answer."""
+    rows = []
+    for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
+        if el.tag.rsplit("}", 1)[-1] == "Details":
+            rows.append(dict(el.attrib))
+            el.clear()
+    return rows
+
+
 def _view_rows(view, date):
     """One day's rows of a date-keyed database view, through its cache,
     budget and answer checks. Failures become a RouteError category."""
@@ -486,12 +498,8 @@ def _view_rows(view, date):
     except SSRSError as exc:
         category = "too_large" if exc.http_code == 413 else "unavailable"
         raise arrival_service.RouteError(category, "the inspection answer could not be read") from None
-    rows = []
     try:
-        for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
-            if el.tag.rsplit("}", 1)[-1] == "Details":
-                rows.append(dict(el.attrib))
-                el.clear()
+        rows = answer_details_rows(data)
     except ET.ParseError:
         raise arrival_service.RouteError("invalid", "the inspection answer is not readable") from None
     return rows, data, cache
@@ -1276,6 +1284,26 @@ def _land_use_connection_string():
             % (LAND_USE_SQL_SERVER, LAND_USE_SQL_DATABASE))
 
 
+def _live_only(subject, verb="is"):
+    """The staff advice for a source read only from live Accela data."""
+    return (subject + " " + verb + " read only from live Accela data, through the reporting database's "
+            "link to it, which your own account must be allowed to use. Ask the database "
+            "administrator for that access. The rest of the dashboard keeps working without it.")
+
+
+def _live_report(sql, ns, tablix, label, key, where, why, omit_null=True):
+    """A query run AT the ERDBPROD link whose answer is named like its own
+    report (ns), with fields under their own names (no prefix)."""
+    return {"sql": sql, "timeout": sql + "_TIMEOUT", "linked": "ERDBPROD", "ns": ns, "name": ns,
+            "tablix": tablix, "prefix": "", "omit_null": omit_null, "label": label, "query_name": sql,
+            "key": key, "where": where, "why": why}
+
+
+# The record-contact answers have no natural row identity (every person
+# contact is SortOrder 3), so every identifying column is the key.
+_CONTACT_KEY = ("RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email")
+
+
 # What differs between the reports read straight from the database: the
 # query, how long it may run, how its XML must look so the page reads it like
 # the report's own export (see PS_SQL_SCRIPT), and what to tell staff.
@@ -1311,166 +1339,66 @@ _SQL_REPORTS = {
                 "dashboard uses the daily copy (a day behind). Ask the database administrator "
                 "for that access."),
     },
-    "historic": {
-        "sql": "HISTORIC_SQL", "timeout": "HISTORIC_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "ActiveLandmarkHistoricReviewPermits", "name": "ActiveLandmarkHistoricReviewPermits",
-        "tablix": "Tablix1", "prefix": "", "omit_null": True,
-        "label": "Historic", "query_name": "HISTORIC_SQL", "key": ("RecordID",),
-        "where": "live Accela data for the Historic view",
-        "why": ("This computer is set to read the Historic data straight from the database "
-                "(historic_source in settings.ini). It reads live Accela data through the "
-                "reporting database's link to it, which your own account must be allowed to use. "
-                "Ask the database administrator for that access, or set historic_source = report "
-                "to use the report server again."),
-    },
-    "tasks": {
-        "sql": "TASKS_SQL", "timeout": "TASKS_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardWorkflowTasks", "name": "DashboardWorkflowTasks", "tablix": "Tasks",
-        "prefix": "", "omit_null": True,
-        "label": "workflow task", "query_name": "TASKS_SQL", "key": ("RecordID", "ProcessId", "StepId"),
-        "where": "live Accela data for the workflow task list",
-        "why": ("The workflow task list (who each review is assigned to now, and the other "
-                "reviews on each permit) is read only from live Accela data, through the "
-                "reporting database's link to it, which your own account must be allowed to "
-                "use. Ask the database administrator for that access. The rest of the "
-                "dashboard keeps working without it."),
-    },
-    "history": {
-        "sql": "HISTORY_SQL", "timeout": "HISTORY_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardReviewHistory", "name": "DashboardReviewHistory", "tablix": "History",
-        "prefix": "", "omit_null": True,
-        "label": "review history", "query_name": "HISTORY_SQL", "key": ("RecordID", "ProcessId", "StepId", "Seq"),
-        "where": "live Accela data for the review history",
-        "why": ("The review history behind the Metrics panel's turnaround figures is read only "
-                "from live Accela data, through the reporting database's link to it, which your "
-                "own account must be allowed to use. Ask the database administrator for that "
-                "access. The rest of the dashboard keeps working without it."),
-    },
-    "issuance": {
-        "sql": "ISSUANCE_SQL", "timeout": "ISSUANCE_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardPermitIssuance", "name": "DashboardPermitIssuance", "tablix": "Issuance",
-        "prefix": "", "omit_null": True,
-        "label": "permit issuance", "query_name": "ISSUANCE_SQL", "key": ("RecordID", "ProcessId", "StepId"),
-        "where": "live Accela data for the issuance queue",
-        "why": ("The issuance queue (permits at Permit Issuance, with their balance, fees not "
-                "yet invoiced and holds) is read only from live Accela data, through the "
-                "reporting database's link to it, which your own account must be allowed to "
-                "use. Ask the database administrator for that access. The rest of the "
-                "dashboard keeps working without it."),
-    },
-    "issued": {
-        "sql": "ISSUED_SQL", "timeout": "ISSUED_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardIssuedPermits", "name": "DashboardIssuedPermits", "tablix": "Issued",
-        "prefix": "", "omit_null": True,
-        "label": "issued permits", "query_name": "ISSUED_SQL", "key": ("RecordID",),
-        "where": "live Accela data for the issued-permit summary",
-        "why": ("The issued-permit summary is read only from live Accela data, through the "
-                "reporting database's link to it, which your own account must be allowed to "
-                "use. Ask the database administrator for that access. The rest of the "
-                "dashboard keeps working without it."),
-    },
-    "issued_contacts": {
-        "sql": "ISSUED_CONTACTS_SQL", "timeout": "ISSUED_CONTACTS_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardIssuedContacts", "name": "DashboardIssuedContacts", "tablix": "Contacts",
-        "prefix": "", "omit_null": True,
-        "label": "issued-permit contacts", "query_name": "ISSUED_CONTACTS_SQL", "key": ("RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"),
-        "where": "live Accela data for the issued-permit contacts",
-        "why": ("The contacts on issued permits are read only from live Accela data, through the "
-                "reporting database's link to it, which your own account must be allowed to "
-                "use. Ask the database administrator for that access. The rest of the "
-                "dashboard keeps working without it."),
-    },
-    "issued_inspections": {
-        "sql": "ISSUED_INSPECTIONS_SQL", "timeout": "ISSUED_INSPECTIONS_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardIssuedInspections", "name": "DashboardIssuedInspections", "tablix": "Inspections",
-        "prefix": "", "omit_null": True,
-        "label": "issued-permit inspection summary", "query_name": "ISSUED_INSPECTIONS_SQL", "key": ("RecordID",),
-        "where": "live Accela data for the issued permits' inspection summary",
-        "why": ("The inspection summary of issued permits is read only from live Accela data, "
-                "through the reporting database's link to it, which your own account must be "
-                "allowed to use. Ask the database administrator for that access. The rest of the "
-                "dashboard keeps working without it."),
-    },
-    "intake": {
-        "sql": "INTAKE_SQL", "timeout": "INTAKE_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardOnlineIntake", "name": "DashboardOnlineIntake", "tablix": "Intake",
-        "prefix": "", "omit_null": True,
-        "label": "online intake", "query_name": "INTAKE_SQL", "key": ("RecordID",),
-        "where": "live Accela data for the online intake queue",
-        "why": ("The online intake queue (records left at an open Intake task) is read only "
-                "from live Accela data, through the reporting database's link to it, which "
-                "your own account must be allowed to use. Ask the database administrator for "
-                "that access. The rest of the dashboard keeps working without it."),
-    },
-    "certificates": {
-        "sql": "CO_SQL", "timeout": "CO_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardCertificates", "name": "DashboardCertificates", "tablix": "Certificates",
-        "prefix": "", "omit_null": True,
-        "label": "Certificate of Occupancy list", "query_name": "CO_SQL", "key": ("RecordID",),
-        "where": "live Accela data for the Certificate of Occupancy list",
-        "why": ("The Certificate of Occupancy list is read only from live Accela data, through "
-                "the reporting database's link to it, which your own account must be allowed "
-                "to use. Ask the database administrator for that access. The rest of the "
-                "dashboard keeps working without it."),
-    },
-    "certificate_contacts": {
-        "sql": "CO_CONTACTS_SQL", "timeout": "CO_CONTACTS_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardCertificateContacts", "name": "DashboardCertificateContacts", "tablix": "Contacts",
-        "prefix": "", "omit_null": True,
-        "label": "Certificate of Occupancy contacts", "query_name": "CO_CONTACTS_SQL",
-        "key": ("RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"),
-        "where": "live Accela data for the Certificate of Occupancy contacts",
-        "why": ("The contacts on the Certificate of Occupancy permits are read only from live "
-                "Accela data, through the reporting database's link to it, which your own account "
-                "must be allowed to use. Ask the database administrator for that access. The rest "
-                "of the dashboard keeps working without it."),
-    },
-    "inspections": {
-        "sql": "INSPECTIONS_SQL", "timeout": "INSPECTIONS_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardInspections", "name": "DashboardInspections", "tablix": "Inspections",
-        "prefix": "", "omit_null": True,
-        "label": "inspections", "query_name": "INSPECTIONS_SQL", "key": ("RecordID", "InspectionId"),
-        "where": "live Accela data for inspections",
-        "why": ("A permit's inspections are read only from live Accela data, through the "
-                "reporting database's link to it, which your own account must be allowed to "
-                "use. Ask the database administrator for that access. The rest of the "
-                "dashboard keeps working without it."),
-    },
-    "route_day": {
-        "sql": "ROUTE_DAY_SQL", "timeout": "ROUTE_DAY_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardRouteDay", "name": "DashboardRouteDay", "tablix": "RouteDay",
-        "prefix": "", "omit_null": False,
-        "label": "inspection routes", "query_name": "ROUTE_DAY_SQL", "key": ("Agency", "InspectionId"),
-        "where": "live Accela data for today's inspection routes",
-        "why": ("Today's inspection routes are read only from live Accela data, through the "
-                "reporting database's link to it, which your own account must be allowed to "
-                "use. Ask the database administrator for that access. The rest of the "
-                "dashboard keeps working without it."),
-    },
-    "inspection_actuals": {
-        "sql": "INSPECTION_ACTUALS_SQL", "timeout": "INSPECTION_ACTUALS_SQL_TIMEOUT",
-        "linked": "ERDBPROD",
-        "ns": "DashboardInspectionActuals", "name": "DashboardInspectionActuals", "tablix": "Actuals",
-        "prefix": "", "omit_null": False,
-        "label": "completed inspections", "query_name": "INSPECTION_ACTUALS_SQL", "key": ("Agency", "InspectionId"),
-        "where": "live Accela data for completed inspections",
-        "why": ("Completed inspections are read only from live Accela data, through the "
-                "reporting database's link to it, which your own account must be allowed to "
-                "use. Ask the database administrator for that access. The rest of the "
-                "dashboard keeps working without it."),
-    },
+    "historic": _live_report(
+        "HISTORIC_SQL", "ActiveLandmarkHistoricReviewPermits", "Tablix1", "Historic", ("RecordID",),
+        "live Accela data for the Historic view",
+        "This computer is set to read the Historic data straight from the database "
+        "(historic_source in settings.ini). It reads live Accela data through the "
+        "reporting database's link to it, which your own account must be allowed to use. "
+        "Ask the database administrator for that access, or set historic_source = report "
+        "to use the report server again."),
+    "tasks": _live_report(
+        "TASKS_SQL", "DashboardWorkflowTasks", "Tasks", "workflow task", ("RecordID", "ProcessId", "StepId"),
+        "live Accela data for the workflow task list",
+        _live_only("The workflow task list (who each review is assigned to now, and the other "
+                   "reviews on each permit)")),
+    "history": _live_report(
+        "HISTORY_SQL", "DashboardReviewHistory", "History", "review history", ("RecordID", "ProcessId", "StepId", "Seq"),
+        "live Accela data for the review history",
+        _live_only("The review history behind the Metrics panel's turnaround figures")),
+    "issuance": _live_report(
+        "ISSUANCE_SQL", "DashboardPermitIssuance", "Issuance", "permit issuance", ("RecordID", "ProcessId", "StepId"),
+        "live Accela data for the issuance queue",
+        _live_only("The issuance queue (permits at Permit Issuance, with their balance, fees not "
+                   "yet invoiced and holds)")),
+    "issued": _live_report(
+        "ISSUED_SQL", "DashboardIssuedPermits", "Issued", "issued permits", ("RecordID",),
+        "live Accela data for the issued-permit summary",
+        _live_only("The issued-permit summary")),
+    "issued_contacts": _live_report(
+        "ISSUED_CONTACTS_SQL", "DashboardIssuedContacts", "Contacts", "issued-permit contacts", _CONTACT_KEY,
+        "live Accela data for the issued-permit contacts",
+        _live_only("The contacts on issued permits", "are")),
+    "issued_inspections": _live_report(
+        "ISSUED_INSPECTIONS_SQL", "DashboardIssuedInspections", "Inspections", "issued-permit inspection summary",
+        ("RecordID",), "live Accela data for the issued permits' inspection summary",
+        _live_only("The inspection summary of issued permits")),
+    "intake": _live_report(
+        "INTAKE_SQL", "DashboardOnlineIntake", "Intake", "online intake", ("RecordID",),
+        "live Accela data for the online intake queue",
+        _live_only("The online intake queue (records left at an open Intake task)")),
+    "certificates": _live_report(
+        "CO_SQL", "DashboardCertificates", "Certificates", "Certificate of Occupancy list", ("RecordID",),
+        "live Accela data for the Certificate of Occupancy list",
+        _live_only("The Certificate of Occupancy list")),
+    "certificate_contacts": _live_report(
+        "CO_CONTACTS_SQL", "DashboardCertificateContacts", "Contacts", "Certificate of Occupancy contacts", _CONTACT_KEY,
+        "live Accela data for the Certificate of Occupancy contacts",
+        _live_only("The contacts on the Certificate of Occupancy permits", "are")),
+    "inspections": _live_report(
+        "INSPECTIONS_SQL", "DashboardInspections", "Inspections", "inspections", ("RecordID", "InspectionId"),
+        "live Accela data for inspections",
+        _live_only("A permit's inspections", "are")),
+    # The two Inspections answers write an empty attribute for a NULL
+    # (omit_null False; docs/SQL_INTAKE_IA_ROUTE_DAY.md).
+    "route_day": _live_report(
+        "ROUTE_DAY_SQL", "DashboardRouteDay", "RouteDay", "inspection routes", ("Agency", "InspectionId"),
+        "live Accela data for today's inspection routes",
+        _live_only("Today's inspection routes", "are"), omit_null=False),
+    "inspection_actuals": _live_report(
+        "INSPECTION_ACTUALS_SQL", "DashboardInspectionActuals", "Actuals", "completed inspections",
+        ("Agency", "InspectionId"), "live Accela data for completed inspections",
+        _live_only("Completed inspections", "are"), omit_null=False),
     "active_workflow": {
         "sql": "ACTIVE_WORKFLOW_SQL", "timeout": "ACTIVE_WORKFLOW_SQL_TIMEOUT",
         "ns": "Permit_Active_Workflow", "name": "Permit_Active_Workflow", "tablix": "Tablix1",
@@ -1798,11 +1726,7 @@ def _run_powershell_db_probes(selftest=False):
 
 
 # What the database checks say lives in diagnostics.py (refactoring plan R6,
-# 7.15); these names keep the server's callers and tests unchanged.
-_DB_PROBE_LABELS = diagnostics.DB_PROBE_LABELS
-_sentence = diagnostics.sentence
-
-
+# 7.15).
 def _db_probe_failure(name, code):
     return diagnostics.db_probe_failure(_THIS, name, code)
 
@@ -1856,13 +1780,6 @@ def _report_rows(data, required=(), budget=None, label=None):
     """What report-shaped XML holds: (rows, names, root, bad_rows,
     foreign_rows), or None when it is not XML (source_fallback.report_rows)."""
     return source_fallback.report_rows(data, required, budget, label, _limit_hint)
-
-
-_tag_namespace = source_fallback.tag_namespace
-
-
-def _hold_row_to_budget(el, rows, budget, label=None):
-    source_fallback.hold_row_to_budget(el, rows, budget, label, _limit_hint)
 
 
 def _database_answer_problem(data, need_rows, required, report=None, columns=(), budget=None):
@@ -2037,10 +1954,6 @@ def _new_view_cache(view_id, request=None):
     return source_registry.new_view_cache(_THIS, view_id, request)
 
 
-def _report_reference_problems(spec):
-    return source_registry.report_reference_problems(_THIS, spec)
-
-
 def _install_database_view(view_id):
     source_registry.install(_THIS, view_id)
 
@@ -2050,10 +1963,6 @@ def register_database_view(view_id, spec, sql_report=None):
     and request handling as the shipped ones; return a function that removes
     it again (source_registry.register)."""
     return source_registry.register(_THIS, view_id, spec, sql_report)
-
-
-def _query_definition(report_id):
-    return source_registry.query_definition(_THIS, report_id)
 
 
 def source_definition(source):
@@ -2252,14 +2161,10 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self.send_error(404, "Not found")
 
     def _arrival_predictions(self, runtime):
-        query = self.path.split("?", 1)[1] if "?" in self.path else ""
-        try:
-            pairs = urllib.parse.parse_qsl(query, keep_blank_values=True, strict_parsing=bool(query))
-        except ValueError:
-            pairs = None
-        if pairs is None or any(name != "date" for name, _ in pairs) or len(pairs) > 1:
+        date = self._arrival_date()
+        if date is False:
             return 400, b'{"error": "request", "message": "Only a date may be asked for."}'
-        return runtime.predictions(pairs[0][1] if pairs else None)
+        return runtime.predictions(date)
 
     def _arrival_date(self):
         """The one optional ?date= of an Inspections request, or False."""
@@ -2747,9 +2652,6 @@ def page_diagnostics(report, state, age_seconds):
     """The --diagnose report as the page's connection checks see it
     (diagnostics.for_page)."""
     return diagnostics.for_page(_THIS, report, state, age_seconds)
-
-
-_DIAG_TOKEN = diagnostics.TOKEN
 
 
 def _arrival_diagnostics():

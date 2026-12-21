@@ -883,7 +883,7 @@ class DeploymentTests(Base):
         inst.install(package, self.root, shortcuts=False, verify=False)
         settings = os.path.join(self.root, la.SETTINGS_NAME)
         self.assertIn("X:\\test", read_file(settings))
-        publish_release.write_installer(self.share, version, *publish_release.build()[1:], "Y:\\production")
+        publish_release.write_installer(self.share, *publish_release.build()[1:], "Y:\\production")
         inst.install(package, self.root, shortcuts=False, verify=False)
         self.assertIn("Y:\\production", read_file(settings))
         self.assertNotIn("X:\\test", read_file(settings))

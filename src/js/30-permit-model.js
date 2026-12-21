@@ -90,6 +90,35 @@ function takeFirst(p, attr, value){
   else noteFieldOffer(p, attr, value, false);
 }
 
+// The record `rid` names, added to `permits` when no source has listed it yet.
+function permitFor(permits, rid){
+  var p = permits.get(rid);
+  if (!p) { p = makePermit(rid); permits.set(rid, p); }
+  return p;
+}
+
+// The shared merge of a source with one row per record (Issued permits,
+// Online Permits intake, Certificate of Occupancy): the first row's item is
+// kept as p[track + "_item"] and a repeated row is ignored; the row offers
+// the address, description and Accela ids; `more(p, row)` adds what only
+// that source knows.
+function mergeRecordItemRows(permits, rows, track, source, itemFromRow, more){
+  var skipped = rows.scopeSkipped || 0, itemKey = track + "_item";
+  rows.forEach(function(row){
+    var rid = clean(row.RecordID);
+    if (!rid) { skipped++; return; }
+    var p = permitFor(permits, rid);
+    if (p[itemKey]) return;
+    p[itemKey] = itemFromRow(row);
+    p["has_" + track] = true;
+    takeFirst(p, "address", clean(row.Address));
+    takeFirst(p, "description", clean(row.Description));
+    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], source);
+    if (more) more(p, row);
+  });
+  return { rows: rows.length, skipped: skipped };
+}
+
 // Score one row's snapshot of one review track, for choosing between rows.
 // A row carrying a status date beats one without; a later date beats an
 // earlier one; then the fuller row; then the text itself. The last two are

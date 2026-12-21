@@ -226,7 +226,7 @@ test('daily observations require successful live coverage and retain their fetch
   const good={ok:true,loading:false,source:'server',freshness:'live',at};
   const observation=D.intakeTrendObservation([...permits.values()],good,now);
   assert.deepEqual({...observation.counts},{intake:1,needinfo:3,other:1});
-  assert.equal(D.intakeDayKey(observation.at),'2026-12-11');
+  assert.equal(D.dateKey(observation.at),'2026-12-11');
   for(const change of [{source:'file'},{freshness:'unknown'},{freshness:'daily'},{ok:false},{loading:true},{at:null},
     {at:new Date(2026,11,1)},{at:new Date(2026,11,13)}]) {
     assert.equal(D.intakeTrendObservation([...permits.values()],{...good,...change},now),null);

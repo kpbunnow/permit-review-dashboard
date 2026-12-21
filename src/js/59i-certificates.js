@@ -230,20 +230,7 @@ function certificateCardBlurbs(){
 // Adds the permits to the record map. One row per permit (the source's key);
 // a repeated row keeps the first.
 function mergeCertificateRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0;
-  rows.forEach(function(row){
-    var rid = clean(row.RecordID);
-    if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (p.cof_item) return;
-    p.cof_item = certificateItemFromRow(row);
-    p.has_cof = true;
-    takeFirst(p, "address", clean(row.Address));
-    takeFirst(p, "description", clean(row.Description));
-    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "certificates");
-  });
-  return { rows: rows.length, skipped: skipped };
+  return mergeRecordItemRows(permits, rows, "cof", "certificates", certificateItemFromRow);
 }
 
 // The sign-off table (7.43): Building, Electric, Plumbing, HVAC, Fire.

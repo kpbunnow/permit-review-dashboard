@@ -124,27 +124,19 @@ def _remaining_projections(projected, used):
     return groups
 
 
-def compare(env, actual_rows, actual_raw=None):
-    """The comparison for ``env`` (arrival_service.build_envelope for the
-    day, without progress) and that day's completed rows. Returns the
-    answer's "rows", "unentered", "summary" and "inspectors" blocks."""
-    actual_raw = actual_raw or {}
-    every, reasons = arrival_actuals.stop_reasons(actual_rows)
-    raw_by_id = dict(zip([id(s) for s in every], actual_rows))
-    # 6.83 (maintainer): a result entered in the same minute as one at
-    # another site is still compared with its projection here; the entered
-    # time is what staff see. Training keeps leaving such stops out
-    # (arrival_actuals.training_stops), and the row says it shared a minute.
-    same_minute = set(k for k, v in reasons.items() if v == "same_time_apart")
-    for k in same_minute:
-        del reasons[k]
-        if arrival_actuals.inspection_cancelled(raw_by_id[k].get("Status")):
-            reasons[k] = "cancelled"
-    route_keys = {s["key"] for s in env["stops"]}
-    projected = {s["key"]: s for s in env["stops"] if s["prediction"] is not None}
-    # 6.83 (maintainer): the inspector is the one on the inspection itself:
-    # its code and name come from the entered result; the day's route sheet
-    # names only inspectors with no entered result.
+def _projection(p):
+    """The projected time a row shows (the engine's prediction, unchanged)."""
+    return {"pred_min": p["pred_min"], "earliest_min": p["earliest_min"],
+            "latest_min": p["latest_min"], "projected": p["projected"],
+            "earliest": p["earliest"], "latest": p["latest"],
+            "low_confidence": p["low_confidence"]}
+
+
+def _inspector_names(env, every, raw_by_id):
+    """Each inspector code's display name. 6.83 (maintainer): the inspector
+    is the one on the inspection itself: its code and name come from the
+    entered result; the day's route sheet names only inspectors with no
+    entered result."""
     from_results = {}
     for s in every:
         raw = raw_by_id[id(s)]
@@ -154,7 +146,15 @@ def compare(env, actual_rows, actual_raw=None):
     names = dict((r["inspector_id"], r["inspector_name"]) for r in env["routes"])
     for who, given in from_results.items():
         names[who] = route_name(given) or names.get(who)
-    homes = dict((r["inspector_id"], r.get("home_category")) for r in env["routes"])
+    return names
+
+
+def _match_results(every, env, projected, reasons):
+    """Pair each entered result with the projection it answers:
+    (result, projected stop or None, type changed), and the projection keys
+    used. A result not on the route sheet may answer one planned inspection
+    whose type was changed, only when that match is unambiguous."""
+    route_keys = {s["key"] for s in env["stops"]}
     used = set()
     pairs = []
     late = []
@@ -194,6 +194,45 @@ def compare(env, actual_rows, actual_raw=None):
             pairs.append((s, projected[found], True))
         else:
             pairs.append((s, None, False))
+    return pairs, used
+
+
+def _scored(row, minutes, p):
+    """Set the row's result (and, when it has a projection, how far the
+    entered time fell from it)."""
+    if row["reason"] is not None:
+        row["result"] = "not_usable"
+    elif p is None:
+        row["result"] = "no_projection"
+    else:
+        row["diff"] = int(round(minutes - p["pred_min"]))
+        below, above = p["earliest_min"] - minutes, minutes - p["latest_min"]
+        outside = max(below, above, 0)
+        row["outside_by"] = int(math.ceil(outside))
+        row["result"] = "within" if below <= 0 and above <= 0 else "outside"
+        row["flag"] = outside > FLAG_MINUTES
+    return row
+
+
+def compare(env, actual_rows):
+    """The comparison for ``env`` (arrival_service.build_envelope for the
+    day, without progress) and that day's completed rows. Returns the
+    answer's "rows", "unentered", "summary" and "inspectors" blocks."""
+    every, reasons = arrival_actuals.stop_reasons(actual_rows)
+    raw_by_id = dict(zip([id(s) for s in every], actual_rows))
+    # 6.83 (maintainer): a result entered in the same minute as one at
+    # another site is still compared with its projection here; the entered
+    # time is what staff see. Training keeps leaving such stops out
+    # (arrival_actuals.training_stops), and the row says it shared a minute.
+    same_minute = set(k for k, v in reasons.items() if v == "same_time_apart")
+    for k in same_minute:
+        del reasons[k]
+        if arrival_actuals.inspection_cancelled(raw_by_id[k].get("Status")):
+            reasons[k] = "cancelled"
+    projected = {s["key"]: s for s in env["stops"] if s["prediction"] is not None}
+    names = _inspector_names(env, every, raw_by_id)
+    homes = dict((r["inspector_id"], r.get("home_category")) for r in env["routes"])
+    pairs, used = _match_results(every, env, projected, reasons)
     rows = []
     for s, stop, changed in pairs:
         raw = raw_by_id.get(id(s)) or {}
@@ -212,26 +251,9 @@ def compare(env, actual_rows, actual_raw=None):
                "actual": None if s["minutes"] is None else {"minutes": s["minutes"],
                                                            "time": arrival_engine.format_minutes(s["minutes"])},
                "actual_text": s["time_text"] or None,
-               "projected": None, "diff": None, "outside_by": None, "flag": False,
+               "projected": None if p is None else _projection(p), "diff": None, "outside_by": None, "flag": False,
                "type_changed": changed, "reason": reasons.get(id(s)), "same_minute": id(s) in same_minute}
-        if p is not None:
-            row["projected"] = {"pred_min": p["pred_min"], "earliest_min": p["earliest_min"],
-                                "latest_min": p["latest_min"], "projected": p["projected"],
-                                "earliest": p["earliest"], "latest": p["latest"],
-                                "low_confidence": p["low_confidence"]}
-        if row["reason"] is not None:
-            row["result"] = "not_usable"
-        elif p is None:
-            row["result"] = "no_projection"
-        else:
-            t = s["minutes"]
-            row["diff"] = int(round(t - p["pred_min"]))
-            below, above = p["earliest_min"] - t, t - p["latest_min"]
-            outside = max(below, above, 0)
-            row["outside_by"] = int(math.ceil(outside))
-            row["result"] = "within" if below <= 0 and above <= 0 else "outside"
-            row["flag"] = outside > FLAG_MINUTES
-        rows.append(row)
+        rows.append(_scored(row, s["minutes"], p))
 
     def order(r):
         return (r["result"] in ("no_projection", "not_usable"), r["inspector_id"] or "~",
@@ -241,7 +263,6 @@ def compare(env, actual_rows, actual_raw=None):
     for key, stop in projected.items():
         if key in used:
             continue
-        p = stop["prediction"]
         unentered.append({"key": key, "inspector_id": stop["inspector_id"],
                           "inspector_name": names.get(stop["inspector_id"]) or stop["inspector_name"],
                           "parent": stop["parent"], "inspection_id": stop["inspection_id"],
@@ -249,11 +270,7 @@ def compare(env, actual_rows, actual_raw=None):
                           "inspection_category": stop["inspection_category"], "status": stop["status"],
                           "category": category_group(stop["inspection_category"], stop["inspection_type"],
                                                      homes.get(stop["inspector_id"])),
-                          "position": stop["position"],
-                          "projected": {"pred_min": p["pred_min"], "earliest_min": p["earliest_min"],
-                                        "latest_min": p["latest_min"], "projected": p["projected"],
-                                        "earliest": p["earliest"], "latest": p["latest"],
-                                        "low_confidence": p["low_confidence"]}})
+                          "position": stop["position"], "projected": _projection(stop["prediction"])})
     unentered.sort(key=lambda u: (u["inspector_id"] or "~", u["projected"]["pred_min"]))
     inspectors = []
     by_inspector, outstanding = {}, {}

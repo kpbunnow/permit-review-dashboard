@@ -183,11 +183,7 @@ function searchAllLoad(){
       if (p && !p.loading && ids.indexOf(id) < 0 && !p.at) ids.push(id);
     });
   });
-  if (!ids.length) return;
-  loadReports(_loadSeq, ids).catch(function(err){
-    console.error("Permit dashboard load failed:", err);
-    showStatusError(err);
-  });
+  loadMoreReports(ids);
 }
 
 function wireSearchAll(){

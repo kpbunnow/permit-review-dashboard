@@ -631,6 +631,23 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator(".list-wrap").isVisible(), false);
   });
 
+  // 7.44: a middle-click on a stop's permit number in the desktop window
+  // takes the dashboard's Accela handoff, as in the permit lists.
+  await scenario("Inspections: a middle-click on a permit number takes the Accela handoff in the desktop window", async p => {
+    await serveArrivals(p);
+    const posts = [];
+    await p.route("**/open-accela", r => { posts.push(JSON.parse(r.request().postData())); return r.fulfill({status: 200, body: "ok"}); });
+    await p.goto(origin + "/?window=app"); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+    const link = p.locator("#arrivalsBoard .arr-permit a.pid").first();
+    await link.click({button: "middle"});
+    await p.waitForFunction(() => /handoff accepted/.test(document.getElementById("supportSummary").textContent));
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].url, await link.getAttribute("href"));
+  });
+
   await scenario("7.36 (IWF-C): the Inspections board keeps its layout under the shorter header", async p => {
     await serveArrivals(p);
     for (const [width, height] of [[1920, 980], [1536, 780], [1280, 660]]) {

@@ -229,7 +229,7 @@ class BindingProofTests(unittest.TestCase):
                        ({"name": "a", "type": "cursor"},),                  # cursor without paging
                        ({"name": "d", "type": "date", "default": "2026-02-30"},),
                        ({"name": "a", "type": "date"}, {"name": "a", "type": "date"})):
-            problems = sd.query_parameter_problems("v", dict(base, params=params))
+            problems = sd.query_parameter_problems(dict(base, params=params))
             self.assertNotEqual(problems, [], params)
 
     def test_the_powershell_bridge_binds_with_explicit_types(self):

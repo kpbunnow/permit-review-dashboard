@@ -138,7 +138,7 @@ def source_contract_problems(view_id, spec):
     if spec.get("probe") is None and not spec.get("test_only"):
         problems.append("probe is required: --diagnose --database must be able to check this view")
     if not problems:
-        problems.extend(query_parameter_problems(view_id, spec))
+        problems.extend(query_parameter_problems(spec))
     return problems
 
 
@@ -292,7 +292,7 @@ def _paging_problems(spec, params):
     return problems
 
 
-def query_parameter_problems(view_id, spec):
+def query_parameter_problems(spec):
     """Problems with a view's declared parameters, paging and query binding."""
     problems = []
     params = _param_defs(spec)

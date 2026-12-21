@@ -40,11 +40,11 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
   var labels = p.contact_labels || { contacts: "Contractor", designers: "Designer" };
   if (contacts.length) {
     bits.push('<div class="csection">' + esc(labels.contacts) + '</div>');
-    for (var i = 0; i < contacts.length; i++) bits.push(renderOneContact(contacts[i], p.record_id));
+    for (var i = 0; i < contacts.length; i++) bits.push(renderOneContact(contacts[i]));
   }
   if (designers.length) {
     bits.push('<div class="csection">' + esc(labels.designers) + '</div>');
-    for (var j = 0; j < designers.length; j++) bits.push(renderOneContact(designers[j], p.record_id));
+    for (var j = 0; j < designers.length; j++) bits.push(renderOneContact(designers[j]));
   }
   if (!bits.length) bits.push('<div class="contact muted">No contact on file</div>');
 
@@ -116,7 +116,7 @@ function mailtoHref(rawEmail){
   }).join(CONFIG.EMAIL_SEPARATOR);
 }
 
-function renderOneContact(triple, recordId){
+function renderOneContact(triple){
   var name = triple[0], phone = triple[1], email = triple[2];
   var bits = ['<div class="contact">'];
   if (name)  bits.push('<div class="cn">' + esc(name) + '</div>');

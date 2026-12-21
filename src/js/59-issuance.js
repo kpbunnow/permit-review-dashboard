@@ -87,9 +87,9 @@ function issuanceTaskFromRow(row){
     status: clean(row.Status), date: parseDate(rawDate), rawDate: rawDate,
     active: flags.active, activityKnown: flags.activityKnown,
     complete: flags.complete, completionKnown: flags.completionKnown,
-    reviewer: reviewerName(clean(row.AssignedTo)), dept: clean(row.AssignedDept),
+    reviewer: reviewerName(row.AssignedTo), dept: clean(row.AssignedDept),
     assignedDate: parseDate(clean(row.AssignedDate)),
-    actionBy: reviewerName(clean(row.ActionBy)), actionDept: "",
+    actionBy: reviewerName(row.ActionBy), actionDept: "",
     evidence: e, reasons: issuanceReasons(e), comments: ""
   };
 }
@@ -102,8 +102,7 @@ function mergeIssuanceRows(permits, rows){
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    var p = permitFor(permits, rid);
     var reason = clean(row.NoReviewReason).toLowerCase();
     // Legacy schema 1's Y only meant explicit Not Required. Schema 2 adds
     // no_tasks with its own reason; unknown reasons never imply exemption.

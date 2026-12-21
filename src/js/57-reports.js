@@ -619,6 +619,12 @@ function ensureSources(){
     var p = REPORT_SOURCES[id];
     return (!p.requested || p.reloadOnOpen) && !p.loading;
   });
+  loadMoreReports(ids);
+}
+
+// Load reports beside the ones on screen (a section switch, My work, Search
+// all views); a failure is said as on any other load.
+function loadMoreReports(ids){
   if (!ids.length) return;
   loadReports(_loadSeq, ids).catch(function(err){
     console.error("Permit dashboard load failed:", err);
@@ -655,6 +661,67 @@ function scheduleReportPaint(seq, group){
   _reportPaintBatches.set(seq, pending);
   return pending;
 }
+
+// One report's fetch for load `seq` (`ids`: the reports of the same load,
+// for holding the paint until the last answers). Shares a fetch already in
+// flight for the same load; a newer load or a file makes its answer stale.
+function reportJob(id, seq, ids){
+  var provider = REPORT_SOURCES[id];
+  if (provider.inFlight && provider.inFlightSeq === seq && provider.loading) return provider.inFlight;
+  var token = {}; provider.fetchToken = token;
+  var current = function(){ return provider.fetchSeq === seq && provider.fetchToken === token; };
+  var got = null, started = perfNow(), parsing = 0;
+  provider.inFlightSeq = seq;
+  provider.started = started;
+  var pending = fetchReportText(provider).then(function(answer){
+      if (!current()) return null;
+      got = answer; parsing = perfNow();
+      schemaProblem(provider, answer.schema);
+      if (answer.unchanged) return provider.snapshot;
+      return provider.parse(answer.text, provider.label + " report");
+    })
+    .then(function(snapshot){
+      if (!current()) return;
+      provider.confirmed = got.unchanged;
+      provider.snapshotToken = got.token;
+      perfSource(id, {unchanged: got.unchanged, serverMs: got.serverMs, waitMs: parsing - started, parseMs: perfNow() - parsing,
+        bytes: got.bytes, rows: snapshot.total !== undefined ? snapshot.total : (snapshot.length || 0)});
+      provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
+      provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
+      provider.freshness = got.freshness;
+      provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
+    }, function(err){
+      if (!current()) return;
+      err.report = id; provider.error = err;
+      // 6.94: the problem report's trail says which report failed, and how.
+      noteProblemAction(provider.label + " could not be loaded (" + problemErrorCode(err) + ")");
+    })
+    .then(function(){
+      if (!current()) return;
+      provider.loading = false;
+      syncSourceRefresh();
+      // PERF1 A (loadData): during a held Refresh only the last answer redraws.
+      if (_holdPaintSeq === seq && ids.some(function(other){
+        var o = REPORT_SOURCES[other]; return o.loading && o.fetchSeq === seq;
+      })) { updateReportMetadata(); return; }
+      // Review views keep their immediate delivery; batch only the large
+      // record-view joins whose repeated rebuilds dominate loading time.
+      if (viewFamily(reviewType()) !== "review") {
+        var parent = provider.companionOf || id;
+        return scheduleReportPaint(seq, [parent].concat(reportCompanions(parent)));
+      }
+      paintAvailableReports();
+    });
+  provider.inFlight = pending;
+  return pending.then(function(value){
+    if (provider.inFlight === pending) provider.inFlight = null;
+    return value;
+  }, function(err){
+    if (provider.inFlight === pending) provider.inFlight = null;
+    throw err;
+  });
+}
+
 function loadReports(seq, only){
   var roots = only || sourcesNeeded(), plan = sourceLoadPlan(roots);
   // A full refresh that leaves out a report already loaded (onlyLoadedOnOpen)
@@ -683,62 +750,7 @@ function loadReports(seq, only){
     }
   });
   if (_lastGoodData) updateReportMetadata();
-  var jobs = ids.map(function(id){
-    var provider = REPORT_SOURCES[id];
-    if (provider.inFlight && provider.inFlightSeq === seq && provider.loading) return provider.inFlight;
-    var token = {}; provider.fetchToken = token;
-    var current = function(){ return provider.fetchSeq === seq && provider.fetchToken === token; };
-    var got = null, started = perfNow(), parsing = 0;
-    provider.inFlightSeq = seq;
-    provider.started = started;
-    var pending = fetchReportText(provider).then(function(answer){
-        if (!current()) return null;
-        got = answer; parsing = perfNow();
-        schemaProblem(provider, answer.schema);
-        if (answer.unchanged) return provider.snapshot;
-        return provider.parse(answer.text, provider.label + " report");
-      })
-      .then(function(snapshot){
-        if (!current()) return;
-        provider.confirmed = got.unchanged;
-        provider.snapshotToken = got.token;
-        perfSource(id, {unchanged: got.unchanged, serverMs: got.serverMs, waitMs: parsing - started, parseMs: perfNow() - parsing,
-          bytes: got.bytes, rows: snapshot.total !== undefined ? snapshot.total : (snapshot.length || 0)});
-        provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
-        provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
-        provider.freshness = got.freshness;
-        provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
-      }, function(err){
-        if (!current()) return;
-        err.report = id; provider.error = err;
-        // 6.94: the problem report's trail says which report failed, and how.
-        noteProblemAction(provider.label + " could not be loaded (" + problemErrorCode(err) + ")");
-      })
-      .then(function(){
-        if (!current()) return;
-        provider.loading = false;
-        syncSourceRefresh();
-        // PERF1 A (loadData): during a held Refresh only the last answer redraws.
-        if (_holdPaintSeq === seq && ids.some(function(other){
-          var o = REPORT_SOURCES[other]; return o.loading && o.fetchSeq === seq;
-        })) { updateReportMetadata(); return; }
-        // Review views keep their immediate delivery; batch only the large
-        // record-view joins whose repeated rebuilds dominate loading time.
-        if (viewFamily(reviewType()) !== "review") {
-          var parent = provider.companionOf || id;
-          return scheduleReportPaint(seq, [parent].concat(reportCompanions(parent)));
-        }
-        paintAvailableReports();
-      });
-    provider.inFlight = pending;
-    return pending.then(function(value){
-      if (provider.inFlight === pending) provider.inFlight = null;
-      return value;
-    }, function(err){
-      if (provider.inFlight === pending) provider.inFlight = null;
-      throw err;
-    });
-  });
+  var jobs = ids.map(function(id){ return reportJob(id, seq, ids); });
   syncSourceRefresh();
   if (Object.keys(plan.errors).length) {
     // Normal error UI remains scoped to its report, including an empty root.
