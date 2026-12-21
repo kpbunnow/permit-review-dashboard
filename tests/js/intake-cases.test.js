@@ -88,6 +88,8 @@ function compare(D, got, cases) {
     if (JSON.stringify(g.views) !== JSON.stringify(e.views)) return 'views: ' + where + ' ' + JSON.stringify(g.views);
     const people = Object.keys(g.p.contacts).length + Object.keys(g.p.designers).length;
     if (people !== e.contacts) return 'contacts: ' + where + ' has ' + people;
+    const staff = D.taskStaff(D.reviewTasks(g.p, 'itk')[0]);
+    if (staff !== (e.staff || '')) return 'staff: ' + where + ' names ' + JSON.stringify(staff);
     if ((g.t.comments || '') !== e.comments) return 'comments: ' + where + ' ' + JSON.stringify(g.t.comments);
   }
   return null;
@@ -164,6 +166,63 @@ test('DV2: one permit from submission through missing information and resubmissi
     seen.push(views.join('+') || 'none');
   }
   assert.deepEqual(seen, ['intake', 'needinfo', 'intake', 'issue']);
+});
+
+test('DV2: the age warnings skip City holidays', () => {
+  if (ONLY) return;
+  // Weekdays only, counted here day by day: what the age would be if the
+  // office never closed. It confirms the case spans a closure.
+  const weekdays = (from, to) => {
+    let n = 0;
+    for (const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1); d <= to; d.setDate(d.getDate() + 1))
+      if (d.getDay() % 6) n++;
+    return n;
+  };
+  for (const c of DOC.holidays) {
+    const D = domain();
+    D.STATE.today = new Date(c.now.replace(' ', 'T'));
+    const got = run(D, c.answer);
+    assert.equal(compare(D, got, [c]), null, 'stage holidays ' + c.id + ' on ' + c.now);
+    const p = got.permits.get(c.record), start = p.itk_item.date || p.itk_item.filed;
+    assert.equal(weekdays(start, D.STATE.today), c.plain, c.id + ' weekdays');
+    assert.equal(c.plain === c.expect.days, c.id === 'H14', c.id + ' spans a closure');
+  }
+});
+
+// The real refresh path: the page keeps running, each source's answer is
+// replaced and every record is built again (combineReports).
+test('DV2: refreshes in one page move permits between queues and change assignees, and nothing else', () => {
+  if (ONLY) return;
+  const D = domain(), queues = {intake: 'intake', needinfo: 'needinfo', other: 'intakeother'};
+  const assigned = [], issued = [];
+  for (const step of DOC.refreshes) {
+    const where = step.id + ' (' + step.title + ')';
+    D.REPORT_SOURCES.intake.snapshot = D.parseIntakeXml(step.answer);
+    D.REPORT_SOURCES.issuance.snapshot = D.parseIssuanceXml(step.issuance_answer);
+    const records = Array.from(D.combineReports().permits.values());
+    D.STATE.permits = records;
+    const listed = v => records.filter(p => D.permitInReviewType(p, v, records, NOW)).map(p => p.record_id).sort();
+    for (const [queue, view] of Object.entries(queues)) {
+      const want = step.cases.filter(c => c.expect.queue === queue).map(c => c.record).sort();
+      assert.deepEqual(plain(listed(view)), want, view + ' ' + where);
+      assert.equal(D.queueChipCount(D.reviewTypeDef(view), 'issue', D.STATE.reports), String(want.length), view + ' chip ' + where);
+    }
+    for (const c of step.cases.filter(x => x.expect.listed)) {
+      const p = records.find(x => x.record_id === c.record), t = D.reviewTasks(p, 'itk')[0], e = c.expect;
+      const clock = D.recordClock(p, queues[e.queue]);
+      assert.equal(clock.days, e.days, 'age ' + c.id + ' ' + where);
+      assert.equal(D.ageUrgency(clock.days, D.thresholdsFor(clock.cat, clock.sub, 'itk')).state, e.level, 'warning ' + c.id + ' ' + where);
+      assert.equal(D.taskStaff(t), e.staff || '', 'staff ' + c.id + ' ' + where);
+      // Unassigned only lists a record exactly while nobody has it.
+      assert.equal(D.taskMatchesQueue(t, 'online-unassigned', ''), !e.staff, 'unassigned ' + c.id + ' ' + where);
+      if (c.id === 'A') assigned.push(D.taskStaff(t));
+    }
+    const atIssuance = listed('issue');
+    assert.deepEqual(plain(atIssuance), step.issue_staff ? [step.cases[2].record] : [], 'issue ' + where);
+    if (atIssuance.length) issued.push(D.taskStaff(D.reviewTasks(records.find(p => p.record_id === atIssuance[0]), 'iss')[0]));
+  }
+  assert.deepEqual(assigned, ['', 'Pat Example', 'Sam Test', '', '']);
+  assert.deepEqual(issued, ['Pat Example', 'Sam Test']);
 });
 
 test('DV2: a malformed or foreign answer is refused whole', () => {

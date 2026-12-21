@@ -179,7 +179,7 @@ CI job, not by these cases).
 
 ## DV2 · Online intake
 
-**Cases.** 34 hand-written cases in
+**Cases.** 41 hand-written cases in
 [`tools/make_intake_cases.py`](../tools/make_intake_cases.py) on a fixed
 clock, Wednesday 18 March 2099 (a month with no city holiday, so ages are
 counted by hand). They cover:
@@ -195,11 +195,35 @@ counted by hand). They cover:
   records, other agencies, no Intake task; and listed with no completion flag
   or an Intake task named in other case;
 - two open Intake tasks: older request and newer blank, older blank and newer
-  request, and two on one day (the later step).
+  request, and two on one day (the later step); the assignee is the one on the
+  task that is read;
+- queue boundaries: a request on a record that moved on is Needs Information;
+  a task status that is not a request, or a record status that only begins with
+  Online Submittal, does not make a record that moved on a new submission.
 
 There is also one permit's sequence: online submission, a request for
 information, resubmission, then accepted and at Permit Issuance. Each step
 has its intake and issuance answers.
+
+**Holidays.** 21 more cases, each on its own clock, put the warnings across a
+City closure: Thanksgiving week, Christmas to New Year (into the next year),
+MLK Day, Memorial Day, Juneteenth, Labor Day, and 4 July on a Saturday, which
+closes nothing. They check the day before, and the day of, the Intake 3/5 and
+Needs Information 7/10 limits. A test counts plain weekdays separately to
+confirm that every case but the Saturday one spans a closure.
+
+**Refreshes.** Four permits go through five refreshes of one running page. One
+only changes assignee (nobody, Pat Example, Sam Test, nobody), which never
+restarts its age. One moves from Intake to Left at Intake to Needs Information
+and out. One is asked, resubmits, is asked again, then reaches Permit Issuance,
+where it is reassigned. One never changes. Queues, chips, ages, the Staff
+column and **Unassigned only** are checked at each step.
+
+**Exclusions.** `tests/js/online-permits-scope.test.js` offers one permit per
+Online Permits queue with each kind of owner: Building Code, Zoning, both, an
+approved review, and reviews that are both Not Required (which no review view
+lists, so the permit stays). It repeats this across refreshes and offers a sign
+and a Zoning letter to the queues.
 
 **Stages verified.** SQL rows, the Intake task read and its contacts by full
 key, with five shuffled loads (`tests/test_intake_cases.py`).

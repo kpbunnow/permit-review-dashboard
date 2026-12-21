@@ -109,7 +109,9 @@
           "tests/test_intake_cases.py::test_the_answer_passes_the_servers_checks"
         ],
         "page": [
-          "tests/js/intake-cases.test.js::DV2: every case shows its hand-written queue"
+          "tests/js/intake-cases.test.js::DV2: every case shows its hand-written queue",
+          "tests/js/intake-cases.test.js::DV2: the age warnings skip City holidays",
+          "tests/js/online-permits-scope.test.js::each queue leaves out a permit exactly while"
         ],
         "counts": [
           "tests/js/intake-cases.test.js::DV2: the daily counts are the queues",
@@ -117,7 +119,8 @@
         ],
         "browser": [
           "tools/smoke/issuance.cjs::DV2: every intake case is in its queue",
-          "tools/smoke/issuance.cjs::DV2: one permit from online submission"
+          "tools/smoke/issuance.cjs::DV2: one permit from online submission",
+          "tools/smoke/issuance.cjs::DV2: refreshes move permits between the intake queues"
         ]
       },
       "perturbations": {
@@ -146,7 +149,9 @@
         ],
         "sequence": [
           "tests/test_intake_cases.py::test_the_sequence",
-          "tests/js/intake-cases.test.js::DV2: one permit from submission"
+          "tests/js/intake-cases.test.js::DV2: one permit from submission",
+          "tests/test_intake_cases.py::test_every_refresh_step",
+          "tests/js/intake-cases.test.js::DV2: refreshes in one page move permits"
         ]
       }
     },
