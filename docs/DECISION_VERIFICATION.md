@@ -236,7 +236,7 @@ records. The OP1 reconciliation stays with the owner.
 
 ## DV3 · Issued permits and inspections
 
-**Cases.** 59 hand-written cases in
+**Cases.** 78 hand-written cases in
 [`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
 fixed clock (Wednesday 18 March 2099). The queues count calendar days and
 months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
@@ -270,7 +270,13 @@ months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
 - one permit's Full details history: completed results only (cancelled,
   rescheduled, inactive and scheduled left out), newest first, the result
   comment from either text column, and request or withdrawn comments not
-  shown; and an undated result listed last.
+  shown; and an undated result listed last;
+- added by the coverage survey: the VOIDED spelling, no record status, two
+  staff records for one user name, the four age cards at 30, 31, 90, 91, 365
+  and 366 days, a balance due, credit or missing balance, a cancelled
+  inspection after a failure, a failure exactly 90 days ago, a scheduled
+  inspection with no date, and permits in a month queue and an inspection
+  queue at once.
 
 **Stages verified.** `tests/test_issued_cases.py` runs the registered
 `ISSUED_SQL`, `ISSUED_INSPECTIONS_SQL` and `INSPECTIONS_SQL` (one permit,
@@ -408,7 +414,7 @@ Not covered: `LAND_USE_SQL` (the daily copy) and the report server fallback.
 
 ## DV5 · Building Code, Zoning, Sign/Letter and Historic
 
-**Cases.** 43 hand-written cases in
+**Cases.** 110 hand-written cases in
 [`tools/make_review_cases.py`](../tools/make_review_cases.py) on the same
 fixed clock. Each puts rows in the tables three registered queries read:
 `ACTIVE_WORKFLOW_SQL` (the daily copy's active-workflow view, passed
@@ -439,7 +445,15 @@ They cover:
   without Permit Issuance (not in the answer), a newer open instance beside
   an older approval, another agency, an inactive or Planning record, an
   incomplete application, and a permit with both Building Code and Historic
-  reviews.
+  reviews;
+- added by the coverage survey: every age limit one business day either side
+  (one across a City holiday), what an age counts from, what a finished
+  review still waits on, both reviews Not Required at Permit Issuance, the
+  live list's ties (status time, then process number as a number), missing
+  completion flags, an approved task nobody is assigned to, the VOIDED
+  spelling, which of two open Historic reviews decides the row, a finished
+  or never-reached Historic review kept as context, approval at Permit
+  Issuance by its latest instance, and the district and landmark groups.
 
 **Stages verified.** `tests/test_review_cases.py` runs the three queries.
 By full parent key, it checks the main answer's permits, each task row the
@@ -458,6 +472,9 @@ status text and flags in other case. For each case it checks:
 - each review's category and sub-status;
 - the current assignee and how the row labels them ("Assigned to" or "Last
   action by");
+- where a case gives them, each review's age and colour, what a finished
+  review waits on, the Historic review that decides the row, the groups and
+  the context kept for Full details;
 - the other open instances.
 
 The test also covers:
@@ -468,6 +485,8 @@ The test also covers:
 - one changed fact per source reported, then restored;
 - a paired swap of two permits' statuses;
 - that the live list adds only Zoning Letters;
+- the Queue choices (mine, unassigned, applicant, overdue);
+- the report server's Historic layout, which has no workflow flags;
 - refusal of foreign and malformed answers.
 
 In the browser (DV5 in `tools/smoke/filters.cjs`), on the fixed clock, each
@@ -499,8 +518,7 @@ both numbers.
    as the owner (A03).
 
 Not covered: which permits the daily copy's BI_PERMIT_ACTIVE_WORKFLOW view
-lists (the city's own view), the SSRS reports, Historic district and
-landmark attributes, review history (`HISTORY_SQL`) and the Metrics panel's
+lists (the city's own view), the SSRS reports' own queries, review history (`HISTORY_SQL`) and the Metrics panel's
 drawing.
 
 ## DV6 · Inspections
@@ -614,7 +632,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-seven suites contain 523 cases, including 247 certificate cases.
+seven suites contain 626 cases, including 264 certificate cases.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) and the contacts
 companion have no hand-written decision cases (no list or queue decision

@@ -98,14 +98,14 @@ class Case(dc.Case):
     """One permit. issued: the Issued task's date (YYYY-MM-DD) or None."""
 
     def __init__(self, n, cid, title, issued, group="Permitting", rtype="Building", status="Issued", rec="A",
-                 closed=None, agency=dc.AGENCY, staff=None, done="Y", task_status="Issued", id3=None):
+                 closed=None, agency=dc.AGENCY, staff=None, done="Y", task_status="Issued", id3=None, balance=0):
         super().__init__(COLUMNS, n, cid, title, "BLDRES-2099-%05d" % n, "99ISD", agency)
         if id3:
             self.ids = (agency, "99ISD", "00000", id3)
         self.add("B1PERMIT", B1_ALT_ID=self.alt, REC_STATUS=rec, B1_APPL_STATUS=status,
                  B1_APPL_STATUS_DATE=issued or "2099-01-04", B1_PER_GROUP=group, B1_PER_TYPE=rtype,
                  B1_PER_SUB_TYPE="Residential", B1_PER_CATEGORY="Alteration")
-        self.add("BPERMIT_DETAIL", BALANCE=0, B1_ASGN_STAFF=staff, B1_CLOSED_DATE=closed)
+        self.add("BPERMIT_DETAIL", BALANCE=balance, B1_ASGN_STAFF=staff, B1_CLOSED_DATE=closed)
         self.add("BWORKDES", B1_WORK_DESC="Synthetic case " + cid)
         self.step = 0
         if issued:
@@ -134,13 +134,15 @@ class Case(dc.Case):
         return self.insp(typ=typ, sched=day, done=None, status="Scheduled", result=None)
 
     def expects(self, views=(), issued=None, state="none", done=0, pending=0, nxt=None, last=None, staff=None,
-                failed=None, history=None, comments=None):
+                failed=None, history=None, comments=None, age=None, balance=None):
         """By hand. views: every Issued permits view it is in (empty: not
         listed). state: where its inspections stand (none, scheduled,
         completed). last: [id, type, result, date] of the latest completed
         inspection. failed: for Failed Inspection Needs Follow-up, "recent"
         (31-90 days) or "long" (more than 90). history: the inspection numbers
-        Full details lists, newest first; comments: {id: text} there."""
+        Full details lists, newest first; comments: {id: text} there. age: the Issued permits card
+        ("month", "quarter", "year" or "older"), where a case gives it.
+        balance: the balance the row names, or None."""
         views = list(views)
         listed = bool(views)
         if listed and "issued" not in views:
@@ -149,6 +151,10 @@ class Case(dc.Case):
                        "state": state if listed else None, "done": done, "pending": pending, "next": nxt,
                        "last": last, "staff": staff, "failed": failed, "history": history,
                        "comments": comments or {}}
+        if age:
+            self.expect["age"] = age
+        if balance:
+            self.expect["balance"] = balance
         return self
 
 
@@ -310,10 +316,62 @@ def hand_cases():
     add(h3.expects(["nextinsp"], ago(300), "completed", 2,
                    last=[301, "Final", "Approved", ago(60, "10:00:00.2342000")],
                    history=[301, 302], comments={"301": "Later approval.", "302": "Earlier failure."}))
+    return c + survey_cases()
+
+
+def survey_cases():
+    """Rules the first cases left out (the decision coverage survey)."""
+    c = []
+    add = c.append
+    A = "APPROVED"
+    # --- The list and its age cards: 30, 90 and 365 calendar days, each the
+    # last day of its card.
+    add(Case(60, "L21", "record status spelled VOIDED", ago(5), status="VOIDED").expects())
+    add(Case(61, "L22", "no record status", ago(5), status=None).expects(["issued"], ago(5), age="month"))
+    add(Case(62, "L23", "two staff records for one user name: the active one is shown", ago(5), staff="TWICE")
+        .expects(["issued"], ago(5), staff="Alex Sample"))
+    for n, cid, days, card in ((63, "A01", 30, "month"), (64, "A02", 31, "quarter"), (65, "A03", 90, "quarter"),
+                               (66, "A04", 91, "year"), (67, "A05", 365, "year"), (68, "A06", 366, "older")):
+        add(Case(n, cid, "issued %d days ago, inspected 10 days ago" % days, ago(days)).insp(done=ago(10))
+            .expects(["issued"], ago(days), "completed", 1, last=[1, "Framing", "Approved", ago(10)], age=card))
+    # --- A balance left on an issued permit is named on its row; a credit,
+    # zero or missing balance is not.
+    add(Case(69, "B01", "balance due", ago(5), balance=1234.5).expects(["issued"], ago(5), balance="$1,234.50"))
+    add(Case(70, "B02", "credit balance", ago(5), balance=-25).expects(["issued"], ago(5)))
+    add(Case(71, "B03", "no balance reported", ago(5), balance=None).expects(["issued"], ago(5)))
+    # --- The inspection queues.
+    add(Case(72, "Q27", "failed 31 days ago, the new one was cancelled: nothing is scheduled", ago(200))
+        .insp(done=ago(31), status="Failed", result="DENIED")
+        .insp(sched=ago(5), done=None, status="Cancelled", result=None)
+        .expects(["failinsp"], ago(200), "completed", 1, last=[1, "Framing", "Failed", ago(31)], failed="recent"))
+    add(Case(73, "Q28", "failed exactly 90 days ago: still the 31 to 90 day card", ago(200))
+        .insp(done=ago(90), status="Failed", result="DENIED")
+        .expects(["nextinsp", "failinsp"], ago(200), "completed", 1, last=[1, "Framing", "Failed", ago(90)],
+                 failed="recent"))
+    add(Case(74, "Q29", "scheduled with no date reported: scheduled, without a date", ago(120)).scheduled(None)
+        .expects(["needinsp"], ago(120), "scheduled", 0, 1))
+    add(Case(75, "Q30", "failed, then a later partial approval: the approval is the last", ago(200))
+        .insp(done=ago(60), status="Failed", result="DENIED").insp(done=ago(40), status="Partial Approval", result=A)
+        .expects(["issued"], ago(200), "completed", 2, last=[2, "Framing", "Partial Approval", ago(40)]))
+    # --- Queues that overlap: a month queue and an inspection queue.
+    add(Case(76, "M11", "exactly 24 months, last inspected 46 days ago: About To Expire and Needs Next Inspection",
+             "2097-03-18").insp(done=ago(46))
+        .expects(["expiring", "nextinsp"], "2097-03-18", "completed", 1, last=[1, "Framing", "Approved", ago(46)]))
+    add(Case(77, "M12", "past 28 months, failed 31 days ago: Expired Close Permit and Failed Inspection", "2096-11-17")
+        .insp(done=ago(31), status="Failed", result="DENIED")
+        .expects(["expired", "failinsp"], "2096-11-17", "completed", 1, last=[1, "Framing", "Failed", ago(31)],
+                 failed="recent"))
+    # --- A result comment whose own status is blank is still shown.
+    h = Case(78, "H04", "a result comment with no record status", ago(300))
+    h.insp(num=401, done=ago(60), comment="Comment with no status.", comment_rec=None)
+    add(h.expects(["nextinsp"], ago(300), "completed", 1, last=[401, "Framing", "Approved", ago(60)], history=[401],
+                  comments={"401": "Comment with no status."}))
     return c
 
 
-STAFF = [("MADISON", "PEXAMPLE", "U1", "Pat", "Example", "A"),
+STAFF = [("MADISON", "TWICE", "U5", "Old", "Record", "I"),
+         ("MADISON", "TWICE", "U6", "Alex", "Sample", "A"),
+         ("MADISON", "PEXAMPLE", "U1", "Pat", "Example", "A"),
          ("MADISON", "OTHER", "LPLACE", "Wrong", "Match", "A"),
          ("MADISON", "LPLACE", "U3", "Lee", "Placeholder", "A"),
          ("OTHERTOWN", "NOSUCH", "U4", "Not", "Here", "A")]

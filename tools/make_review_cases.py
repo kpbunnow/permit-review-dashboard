@@ -101,6 +101,9 @@ def connect():
 
 
 def march(day, time=None):
+    """A day of March 2099, or another date written out."""
+    if isinstance(day, str):
+        return day + (" " + time if time else "")
     return "2099-03-%02d" % day + (" " + time if time else "")
 
 
@@ -154,22 +157,44 @@ class Case(dc.Case):
                  G6_ASGN_DD=(assigned or march(day)) if who else None, **names)
         return self
 
-    def intake(self, day=2):
-        self.add("GPROCESS_HISTORY", REC_STATUS="A", SD_PRO_DES="Intake", SD_APP_DD=march(day))
+    def intake(self, day=2, rec="A"):
+        self.add("GPROCESS_HISTORY", REC_STATUS=rec, SD_PRO_DES="Intake", SD_APP_DD=march(day))
+        return self
+
+    def address(self, district=None, landmark=None, primary="Y", rec="A", n=1):
+        """One address and its two ADDRESS attributes (HISTORIC_SQL reads
+        the district and the landmark designation from them)."""
+        nbr = self.n * 10 + n
+        self.add("B3ADDRES", L1_ADDRESS_NBR=nbr, B1_ADDRESS_NBR=nbr, B1_PRIMARY_ADDR_FLG=primary, REC_STATUS="A")
+        self.add("XPARADDR", L1_ADDRESS_NBR=nbr, SOURCE_SEQ_NBR=155, REC_STATUS=rec, L1_PARCEL_NBR="P%d" % nbr)
+        for name, value in (("LOCAL HISTORIC DISTRICT", district), ("LANDMARK", landmark)):
+            if value is not None:
+                self.add("L3APO_ATTRIBUTE", L1_APO_NBR=str(nbr), SOURCE_SEQ_NBR=155, L1_APO_TYPE="ADDRESS",
+                         L1_ATTRIBUTE_NAME=name, L1_ATTRIBUTE_VALUE=value)
         return self
 
     def expects(self, views=(), plan=None, zon=None, land=None, hld=None, plan_rev=None, zon_rev=None,
-                land_rev=None, others=(), tasks=(), historic=False, main=True):
+                land_rev=None, others=(), tasks=(), historic=False, main=True, lead=None, ages=None, waits=None,
+                groups=None, context=None):
         """By hand. views: the review views that list the record. plan, zon,
         land, hld: [category, sub-status] of that review on the record (None:
         not on it). *_rev: [name, how the row labels it] ('Assigned to' or
         'Last action by'). others: other open instances' assignees on the
         record's Building Code or Zoning review. tasks: the
         'Task/AssignedTo' rows TASKS_SQL returns. historic: HISTORIC_SQL
-        lists it. main: the active-workflow answer lists it."""
+        lists it. main: the active-workflow answer lists it.
+        Checked only where a case gives them (absent: not checked):
+        lead: the Historic review that decides the row ('land' or 'hld').
+        ages: {review: [business days, colour]}, counted by hand (AGES).
+        waits: {track: what a finished review still waits on}.
+        groups: the Historic district and landmark groups, in order.
+        context: [[review, status]] kept for Full details only."""
         self.expect = {"views": sorted(views), "plan": plan, "zon": zon, "land": land, "hld": hld,
                        "plan_rev": plan_rev, "zon_rev": zon_rev, "land_rev": land_rev, "others": sorted(others),
                        "tasks": sorted(tasks), "historic": historic, "main": main}
+        for name, value in (("lead", lead), ("ages", ages), ("waits", waits), ("groups", groups), ("context", context)):
+            if value is not None:
+                self.expect[name] = value
         return self
 
 
@@ -351,6 +376,258 @@ def hand_cases():
         .task(LOCAL, who="Alex Sample", by="Alex Sample", day=13).intake()
         .expects(["hist", "plan"], plan=[REVISIONS, NEEDED], hld=[NEEDS, UNDER], plan_rev=["Sam Test", A],
                  tasks=[LOCAL + "/Alex Sample", PLAN + "/Sam Test"], historic=True))
+    return c + age_cases() + more_cases() + historic_cases()
+
+
+# Business days from a date to the clock (Wednesday 18 March 2099), counted by
+# hand on a calendar: weekends and the City's closed days left out. In the
+# span those are Thanksgiving and the day after (27 and 28 November), 24, 25
+# and 31 December, 1 January and Martin Luther King Day (19 January).
+AGES = {"2099-03-13": 3, "2099-03-12": 4, "2099-03-11": 5, "2099-03-05": 9, "2099-03-04": 10, "2099-03-02": 12,
+        "2099-02-26": 14, "2099-02-25": 15, "2099-02-05": 29, "2099-02-04": 30, "2099-01-14": 44, "2099-01-13": 45,
+        "2098-12-18": 59, "2098-12-17": 60, "2098-09-23": 119, "2098-09-22": 120}
+
+
+def age_cases():
+    """The age limits (CONFIG.AGE_THRESHOLDS), one day either side of each:
+    In Line 15 and 30, Needs Review 5 and 10, Revisions Needed 30 and 45, At
+    Permit Issuance 60 and 120, any other status 15 and 30; a finished review
+    is never flagged. Two reviews on one permit are aged apart."""
+    c = []
+    pat, lee = "Pat Example", "Lee Placeholder"
+
+    def pair(n, cid, title, status, days, colours, cat, workflow="Plan Review", views=("plan", "zon")):
+        c.append(Case(n, cid, title)
+                 .main(plan=status, plan_by=pat, plan_day=days[0], zon=status, zon_by=lee, zon_day=days[1],
+                       workflow=workflow)
+                 .expects(views, plan=cat, zon=cat, ages={"plan": [AGES[days[0]], colours[0]],
+                                                          "zon": [AGES[days[1]], colours[1]]}))
+
+    pair(44, "G01", "Needs Review at 4 and 5 business days", "Revision Received", ("2099-03-12", "2099-03-11"),
+         ("green", "yellow"), [NEEDS, RECEIVED])
+    pair(45, "G02", "Needs Review at 9 and 10 business days", "Revision Received", ("2099-03-05", "2099-03-04"),
+         ("yellow", "red"), [NEEDS, RECEIVED])
+    for n, cid, day, colour in ((46, "G03", "2099-02-26", "green"), (47, "G04", "2099-02-25", "yellow"),
+                                (48, "G05", "2099-02-05", "yellow"), (49, "G06", "2099-02-04", "red")):
+        c.append(Case(n, cid, "In Line at %d business days since intake" % AGES[day]).main(plan="", intake=day)
+                 .expects(["plan"], plan=[IN_LINE, ""], ages={"plan": [AGES[day], colour]}))
+    pair(50, "G07", "Revisions Needed at 29 and 30 business days", "Additional Info Required",
+         ("2099-02-05", "2099-02-04"), ("green", "yellow"), [REVISIONS, NEEDED])
+    pair(51, "G08", "Revisions Needed at 44 and 45 business days, across a City holiday", "Resubmit",
+         ("2099-01-14", "2099-01-13"), ("yellow", "red"), [REVISIONS, NEEDED])
+    pair(52, "G09", "At Permit Issuance for 59 and 60 business days", "Approved", ("2098-12-18", "2098-12-17"),
+         ("green", "yellow"), [READY, "Readiness not verified"], workflow="Permit Issuance")
+    pair(53, "G10", "At Permit Issuance for 119 and 120 business days", "Approved", ("2098-09-23", "2098-09-22"),
+         ("yellow", "red"), [READY, "Readiness not verified"], workflow="Permit Issuance")
+    pair(54, "G11", "an unrecognised status at 14 and 15 business days", "On Hold", ("2099-02-26", "2099-02-25"),
+         ("green", "yellow"), [OTHER, ""])
+    pair(55, "G12", "an unrecognised status at 29 and 30 business days", "On Hold", ("2099-02-05", "2099-02-04"),
+         ("yellow", "red"), [OTHER, ""])
+    c.append(Case(56, "G13", "a finished review is never flagged; it waits on the other review")
+             .main(plan="Approved", plan_by=pat, plan_day="2098-09-22", zon="Additional Info Required", zon_by=lee,
+                   zon_day=13)
+             .expects(["plan", "zon"], plan=[DONE, APPROVED], zon=[REVISIONS, NEEDED],
+                      ages={"plan": [120, "green"], "zon": [3, "green"]}, waits={"plan": [NEEDED]}))
+    c.append(Case(57, "G14", "assigned yesterday, filed 10 business days ago: assignment does not restart the age")
+             .main(plan="Assigned for Review", plan_by=pat, plan_day=17, intake=4)
+             .expects(["plan"], plan=[NEEDS, UNDER], ages={"plan": [10, "red"]}))
+    c.append(Case(58, "G15", "a status with no date is aged from intake")
+             .main(plan="Revision Received", plan_by=pat, intake=5)
+             .expects(["plan"], plan=[NEEDS, RECEIVED], ages={"plan": [9, "yellow"]}))
+    return c
+
+
+def more_cases():
+    """Building Code, Zoning, Sign/Letter and assignment rules the first
+    cases left out (the decision coverage survey)."""
+    c = []
+    add = c.append
+    A, L = "Assigned to", "Last action by"
+    pat, sam, lee = "Pat Example", "Sam Test", "Lee Placeholder"
+    add(Case(59, "S16", "both reviews Not Required and at Permit Issuance: still listed there")
+        .main(plan="Not Required", plan_by=pat, plan_day=5, zon="Not Required", zon_by=lee, zon_day=5,
+              workflow="Permit Issuance")
+        .expects(["plan", "zon"], plan=[READY, "Readiness not verified"], zon=[READY, "Readiness not verified"]))
+    add(Case(60, "S17", "both approved, not yet at Permit Issuance: neither waits on a review")
+        .main(plan="Approved", plan_by=pat, plan_day=11, zon="Approved", zon_by=lee, zon_day=12)
+        .expects(["plan", "zon"], plan=[DONE, APPROVED], zon=[DONE, APPROVED], plan_rev=[pat, A], zon_rev=[lee, A],
+                 waits={"plan": [], "zon": []}))
+    add(Case(61, "S18", "Zoning approved, Building Code not started: Zoning waits on it")
+        .main(plan="", zon="Approved", zon_by=lee, zon_day=12)
+        .expects(["plan", "zon"], plan=[IN_LINE, ""], zon=[DONE, APPROVED], waits={"zon": [IN_LINE]}))
+    add(Case(62, "H04", "two rows, Permit Issuance active on one of them: at Permit Issuance")
+        .main(plan="Approved", plan_by=pat, plan_day=11, workflow="Permit Issuance")
+        .main(plan="Approved", plan_by=pat, plan_day=11, workflow="Plan Review")
+        .expects(["plan"], plan=[READY, "Readiness not verified"]))
+
+    # --- The live task list.
+    add(Case(63, "A09", "a VOIDED record's tasks are not in the live list", status="VOIDED")
+        .main(plan="Assigned for Review", plan_by=pat, plan_day=10).task(PLAN, who=sam, day=10)
+        .expects(["plan"], plan=[NEEDS, UNDER], plan_rev=[pat, L]))
+    for n, cid, flag in ((64, "A10", None), (65, "A11", "")):
+        add(Case(n, cid, "an active task with %s completion flag is current work" % ("no" if flag is None else "a blank"))
+            .main(plan="Assigned for Review", plan_by=pat, plan_day=10).task(PLAN, who=sam, done=flag, day=10)
+            .expects(["plan"], plan=[NEEDS, UNDER], plan_rev=[sam, A], tasks=[PLAN + "/" + sam]))
+    add(Case(66, "A12", "an approved task still open with nobody assigned: with the person who approved it")
+        .main(plan="Approved", plan_by=pat, plan_day=10).task(PLAN, status="Approved", by=pat, day=10)
+        .expects(["plan"], plan=[DONE, APPROVED], plan_rev=[pat, A], tasks=[PLAN + "/"]))
+    add(Case(67, "A13", "an approved task still open and assigned: its assignee, not the approver")
+        .main(plan="Approved", plan_by=pat, plan_day=10).task(PLAN, status="Approved", who=sam, by=pat, day=10)
+        .expects(["plan"], plan=[DONE, APPROVED], plan_rev=[sam, A], tasks=[PLAN + "/" + sam]))
+    add(Case(68, "A14", "a second open instance, approved and unassigned, names its approver")
+        .main(plan="Assigned for Review", plan_by=pat, plan_day=10)
+        .task(PLAN, who=sam, day=10).task(PLAN, status="Approved", by=pat, day=11, proc=2)
+        .expects(["plan"], plan=[NEEDS, UNDER], plan_rev=[sam, A], others=[pat],
+                 tasks=[PLAN + "/", PLAN + "/" + sam]))
+    add(Case(69, "A15", "same assignment time: the later status time is current")
+        .main(plan="Assigned for Review", plan_by=pat, plan_day=10)
+        .task(PLAN, who=sam, assigned=march(9), day=12).task(PLAN, who=pat, assigned=march(9), day=11, proc=2)
+        .expects(["plan"], plan=[NEEDS, UNDER], plan_rev=[sam, A], others=[pat],
+                 tasks=[PLAN + "/" + pat, PLAN + "/" + sam]))
+    add(Case(70, "A16", "same times: the higher process number is current, 10 after 9 (numbers, not text)")
+        .main(plan="Assigned for Review", plan_by=pat, plan_day=10)
+        .task(PLAN, who=sam, day=10, proc=10).task(PLAN, who=pat, day=10, proc=9)
+        .expects(["plan"], plan=[NEEDS, UNDER], plan_rev=[sam, A], others=[pat],
+                 tasks=[PLAN + "/" + pat, PLAN + "/" + sam]))
+    add(Case(71, "A17", "an assigned instance is current over a newer one with no assignment")
+        .main(plan="Assigned for Review", plan_by=pat, plan_day=10)
+        .task(PLAN, who=sam, day=5).task(PLAN, by=pat, day=12, proc=2)
+        .expects(["plan"], plan=[NEEDS, UNDER], plan_rev=[sam, A], others=[""],
+                 tasks=[PLAN + "/", PLAN + "/" + sam]))
+
+    # --- Zoning Letters: aged from the earliest assignment or status date.
+    add(Case(72, "Z05", "a Zoning Letter assigned before its status date: aged from the assignment", prefix="ZONZL",
+             ptype="Zoning")
+        .task(ZONING, who=lee, assigned=march(4), day=11)
+        .expects(["sign"], zon=[NEEDS, UNDER], zon_rev=[lee, A], tasks=[ZONING + "/" + lee], main=False,
+                 ages={"zon": [10, "red"]}))
+    add(Case(73, "Z06", "a Zoning Letter with a status date before its assignment: aged from the status", prefix="ZONZL",
+             ptype="Zoning")
+        .task(ZONING, who=lee, assigned=march(13), day=11)
+        .expects(["sign"], zon=[NEEDS, UNDER], zon_rev=[lee, A], tasks=[ZONING + "/" + lee], main=False,
+                 ages={"zon": [5, "yellow"]}))
+    for n, cid, how in ((74, "Z07", dict(status="VOID")), (75, "Z08", dict(rec="I"))):
+        add(Case(n, cid, "a Zoning Letter on %s record: not listed" % ("a void" if "status" in how else "an inactive"),
+                 prefix="ZONZL", ptype="Zoning", **how)
+            .task(ZONING, who=lee, day=11).expects([], main=False))
+    return c
+
+
+def historic_cases():
+    """Historic: who is listed, which of two reviews decides the row, what is
+    kept as context, its age, and the district and landmark groups."""
+    c = []
+    add = c.append
+    alex, A = "Alex Sample", "Assigned to"
+
+    def both(n, cid, title, land, hld, lead, land_cat, hld_cat, **more):
+        add(Case(n, cid, title).task(LANDMARK, status=land, who=alex, by=alex, day=12)
+            .task(LOCAL, status=hld, who=alex, by=alex, day=12).intake()
+            .expects(["hist"], land=land_cat, hld=hld_cat, lead=lead, historic=True, main=False,
+                     tasks=[LANDMARK + "/" + alex, LOCAL + "/" + alex], **more))
+
+    for n, cid, status in ((76, "T11", "VOID"), (77, "T12", "VOIDED")):
+        add(Case(n, cid, "Historic on a %s record: not listed" % status, status=status).task(LANDMARK, who=alex, day=9)
+            .expects([], main=False))
+    add(Case(78, "T13", "Historic on a Zoning permit: listed", ptype="Zoning").task(LANDMARK, who=alex, day=9).intake()
+        .expects(["hist"], land=[NEEDS, UNDER], land_rev=[alex, A], lead="land", tasks=[LANDMARK + "/" + alex],
+                 historic=True, main=False))
+    for n, cid, cls in ((79, "T14", None), (80, "T15", "")):
+        add(Case(n, cid, "no application class (%s): listed" % ("absent" if cls is None else "blank"), aclass=cls)
+            .task(LOCAL, who=alex, day=9).intake()
+            .expects(["hist"], hld=[NEEDS, UNDER], lead="hld", tasks=[LOCAL + "/" + alex], historic=True, main=False))
+    add(Case(81, "T16", "at Permit Issuance, a newer approved Landmark beside an open one: the open one decides")
+        .task(LANDMARK, status="Approved", active="N", done="Y", by=alex, day=14)
+        .task(LANDMARK, status="Revision Received", who=alex, by=alex, day=12, proc=2)
+        .task("Permit Issuance", status="In Review", day=14).intake()
+        .expects(["hist"], land=[NEEDS, RECEIVED], land_rev=[alex, A], lead="land", tasks=[LANDMARK + "/" + alex],
+                 historic=True, main=False))
+    add(Case(82, "T17", "Landmark open beside a finished Local Historic at Permit Issuance: the finished one is context")
+        .task(LANDMARK, who=alex, by=alex, day=9)
+        .task(LOCAL, status="Approved", active="N", done="Y", by=alex, day=6)
+        .task("Permit Issuance", status="In Review", day=10).intake()
+        .expects(["hist"], land=[NEEDS, UNDER], land_rev=[alex, A], lead="land", tasks=[LANDMARK + "/" + alex],
+                 historic=True, main=False, context=[[LOCAL, "Approved"]]))
+    add(Case(83, "T18", "at Permit Issuance, Local Historic approved and Landmark never reached: no Historic work")
+        .task(LANDMARK, status=None, active="N", done="N", day=None)
+        .task(LOCAL, status="Approved", active="N", done="Y", by=alex, day=6)
+        .task("Permit Issuance", status="In Review", day=10).intake()
+        .expects([], hld=[DONE, APPROVED], historic=True, main=False, context=[[LANDMARK, ""]]))
+    add(Case(84, "T19", "an open Local Historic with no status yet: In Line, aged from intake")
+        .task(LOCAL, status=None, day=None).intake("2099-02-25")
+        .expects(["hist"], hld=[IN_LINE, ""], lead="hld", tasks=[LOCAL + "/"], historic=True, main=False,
+                 ages={"hld": [15, "yellow"]}))
+    add(Case(85, "T20", "Landmark approved but still active, nothing else open: not Historic work")
+        .task(LANDMARK, status="Approved", who=alex, by=alex, day=9).intake()
+        .expects([], land=[DONE, APPROVED], tasks=[LANDMARK + "/" + alex], historic=True, main=False))
+    add(Case(86, "T21", "an active Landmark marked Not Required: not Historic work")
+        .task(LANDMARK, status="Not Required", who=alex, by=alex, day=9).intake()
+        .expects([], tasks=[LANDMARK + "/" + alex], historic=True, main=False))
+    # Which review decides the row when both are open: with a reviewer, then
+    # not started, then with the applicant, then unrecognised, then finished;
+    # a tie goes to Landmark (55-historic.js).
+    info, back, hold = "Additional Info Required", "Revision Received", "On Hold"
+    both(87, "T22", "both with a reviewer: Landmark decides", back, "Assigned for Review", "land",
+         [NEEDS, RECEIVED], [NEEDS, UNDER], ages={"land": [4, "green"], "hld": [12, "red"]})
+    both(88, "T23", "Landmark with the applicant, Local Historic with a reviewer: Local Historic decides", info, back,
+         "hld", [REVISIONS, NEEDED], [NEEDS, RECEIVED])
+    both(89, "T24", "Landmark with a reviewer, Local Historic not started: Landmark decides", back, None, "land",
+         [NEEDS, RECEIVED], [IN_LINE, ""])
+    both(90, "T25", "Landmark with the applicant, Local Historic not started: Local Historic decides", info, None,
+         "hld", [REVISIONS, NEEDED], [IN_LINE, ""])
+    both(91, "T26", "Landmark unrecognised, Local Historic with the applicant: Local Historic decides", hold, info,
+         "hld", [OTHER, ""], [REVISIONS, NEEDED])
+    both(92, "T27", "Landmark approved but still active, Local Historic unrecognised: Local Historic decides",
+         "Approved", hold, "hld", [DONE, APPROVED], [OTHER, ""])
+    add(Case(93, "T28", "aged from the latest Intake, a withdrawn Intake entry left out")
+        .task(LANDMARK, who=alex, by=alex, day=16).intake("2099-02-05").intake(5).intake(16, rec="I")
+        .expects(["hist"], land=[NEEDS, UNDER], land_rev=[alex, A], lead="land", tasks=[LANDMARK + "/" + alex],
+                 historic=True, main=False, ages={"land": [9, "yellow"]}))
+    # --- At Permit Issuance: only an approved review, by its latest instance.
+    add(Case(107, "T29", "at Permit Issuance with Landmark finished as Not Required: not listed")
+        .task(LANDMARK, status="Not Required", active="N", done="Y", by=alex, day=9)
+        .task("Permit Issuance", status="In Review", day=10).intake().expects([], main=False))
+    add(Case(108, "T30", "at Permit Issuance, Landmark open beside a Local Historic finished as Not Required: listed")
+        .task(LANDMARK, who=alex, by=alex, day=9)
+        .task(LOCAL, status="Not Required", active="N", done="Y", by=alex, day=6)
+        .task("Permit Issuance", status="In Review", day=10).intake()
+        .expects(["hist"], land=[NEEDS, UNDER], land_rev=[alex, A], lead="land", tasks=[LANDMARK + "/" + alex],
+                 historic=True, main=False, context=[[LOCAL, "Not Required"]]))
+    add(Case(109, "T31", "Landmark approved and the permit already issued: not listed")
+        .task(LANDMARK, status="Approved", active="N", done="Y", by=alex, day=9)
+        .task("Permit Issuance", status="Issued", active="N", done="Y", day=10).intake().expects([], main=False))
+    add(Case(110, "T32", "at Permit Issuance, Landmark sent back and later approved: the approval counts")
+        .task(LANDMARK, status="Additional Info Required", active="N", done="Y", by=alex, day=5)
+        .task(LANDMARK, status="Approved", active="N", done="Y", by=alex, day=12, proc=2)
+        .task("Permit Issuance", status="In Review", day=13).intake()
+        .expects([], land=[DONE, APPROVED], historic=True, main=False))
+
+    # --- District and landmark groups (the address attributes).
+    def grouped(n, cid, title, groups, *addresses):
+        k = Case(n, cid, title).task(LANDMARK, who=alex, by=alex, day=9).intake()
+        for i, a in enumerate(addresses):
+            k.address(n=i + 1, **a)
+        add(k.expects(["hist"], land=[NEEDS, UNDER], lead="land", tasks=[LANDMARK + "/" + alex], historic=True,
+                      main=False, groups=groups))
+
+    for n, cid, code, name in ((94, "D01", "1", "Mansion Hill"), (95, "D02", "2", "Third Lake Ridge"),
+                               (96, "D03", "3", "University Heights"), (97, "D04", "4", "Marquette Bungalows"),
+                               (98, "D05", "5", "First Settlement")):
+        grouped(n, cid, "district %s is %s" % (code, name), [name], dict(district=code))
+    grouped(99, "D06", "a district and a landmark: both groups", ["Third Lake Ridge", "Landmark"],
+            dict(district="2", landmark="L"))
+    grouped(100, "D07", "district 0 is no district; adjacent to a landmark is not a landmark", ["Adjacent to Landmark"],
+            dict(district="0", landmark="A"))
+    grouped(101, "D08", "a district number the dashboard does not know is shown, not dropped", ["District 7"],
+            dict(district="7"))
+    grouped(102, "D09", "no district and no landmark: no group", [], dict())
+    grouped(103, "D10", "two addresses: the primary one decides", ["University Heights"],
+            dict(district="1", landmark="L", primary="N"), dict(district="3"))
+    grouped(104, "D11", "attributes of an inactive address link are not read", [], dict(district="1", rec="I"))
+    grouped(105, "D12", "a district written as text", ["Third Lake Ridge"],
+            dict(district="2 Third Lake Ridge Local Historic District"))
+    grouped(106, "D13", "a text district the dashboard does not know, and another designation", ["Example Hill", "N"],
+            dict(district="9 Example Hill Local Historic District", landmark="N"))
     return c
 
 

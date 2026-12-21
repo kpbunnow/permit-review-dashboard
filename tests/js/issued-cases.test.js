@@ -36,6 +36,9 @@ const CARD = {
   expiring: {none: 'Never inspected', completed: 'Inspected, nothing scheduled', scheduled: 'Inspection scheduled'}
 };
 CARD.renewal = CARD.expired = CARD.expiring;
+// The Issued permits list's own cards, by calendar days since issued (6.38).
+const AGE_CARD = {month: 'Issued in the last 30 days', quarter: 'Issued 31\u201390 days ago',
+  year: 'Issued 91 days to a year ago', older: 'Issued over a year ago'};
 const NOT_LOADED = 'Inspections not loaded';
 
 function domain(today) {
@@ -94,16 +97,18 @@ function run(D, listText, summaryText, today) {
       const task = D.viewTasks(rt, p, D.tasksFor(p, 'isd'))[0];
       cards[v] = rt.categoryNames[task.cat];
     });
-    out.set(k, {p, t, views: member, cards, state: D.inspectionSummaryState(t.insp)});
+    const own = D.REVIEW_TYPES.find(x => x.id === 'issued');
+    const age = own.categoryNames[D.viewTasks(own, p, D.tasksFor(p, 'isd'))[0].cat];
+    out.set(k, {p, t, views: member, cards, age, state: D.inspectionSummaryState(t.insp)});
   }
   return {out, permits, merged, companion};
 }
 
 function expectedComments(e) {
-  const parts = [];
+  const parts = e.balance ? ['Balance due ' + e.balance] : [];
   if (!e.done) parts.push('No completed inspections');
   else if (e.last) parts.push('Last inspection ' + dayText(e.last[3]) + ' (' + e.last[2] + ', ' + e.last[1] + ')');
-  if (e.pending) parts.push('Next scheduled ' + dayText(e.next));
+  if (e.pending) parts.push(e.next ? 'Next scheduled ' + dayText(e.next) : 'Inspection scheduled');
   return parts.join('; ');
 }
 
@@ -125,6 +130,7 @@ function compare(D, got, cases) {
     if (JSON.stringify([i.lastId, i.lastType, D.fmtDate(i.lastDate)]) !== JSON.stringify(last)) {
       return 'latest: ' + where + ' ' + JSON.stringify([i.lastId, i.lastType, D.fmtDate(i.lastDate)]);
     }
+    if (e.age && g.age !== AGE_CARD[e.age]) return 'age-card: ' + where + ' is ' + JSON.stringify(g.age);
     for (const q of Object.keys(g.cards)) {
       const want = CARD[q][q === 'failinsp' ? e.failed : e.state];
       if (g.cards[q] !== want) return 'card: ' + where + ' in ' + q + ' is ' + JSON.stringify(g.cards[q]) + ', expected ' + JSON.stringify(want);
