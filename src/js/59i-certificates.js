@@ -167,10 +167,13 @@ function certificateItemFromRow(row){
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
     coTask: {status: clean(row.CoTaskStatus), active: taskActive, start: start,
+      // 7.43: T = Accela's track start, P = when the step before finished.
+      startFrom: start ? (clean(row.CoTaskStartFrom) === "P" ? "previous" : "track") : "",
       reopened: reopened === "Y" && taskActive,
       uncertain: reopened === "Y" ? !taskActive : !!reopened && reopened !== "N"},
     fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
-      known: (fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N")},
+      known: (fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N"),
+      taskStatus: clean(row.FireStatus), date: parseDate(clean(row.FireDate)), inspector: clean(row.FireInspector)},
     final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate)), inspector: clean(row.FinalInspector)},
     links: links.links, linksUnreadable: links.unreadable,
     active: true, activityKnown: true, complete: false, completionKnown: true,
@@ -243,6 +246,37 @@ function mergeCertificateRows(permits, rows){
   return { rows: rows.length, skipped: skipped };
 }
 
+// The sign-off table (7.43): Building, Electric, Plumbing, HVAC, Fire.
+function certificateSignoffHtml(recordId, t, finalText, inspectorText){
+  var muted = function(s){ return '<span class="dr-muted">' + esc(s) + '</span>'; };
+  function row(label, record, status, result, inspector, cls){
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + esc(label) + '</th><td>' + record + '</td><td>' + status +
+      '</td><td>' + result + '</td><td>' + inspector + '</td></tr>';
+  }
+  var rows = [row("Building", esc(recordId || ""), t.recordStatus ? esc(t.recordStatus) : muted("Not reported"),
+    finalText(t.final.result, t.final.date), inspectorText(t.final.result, t.final.inspector))];
+  ["electrical", "plumbing", "hvac"].forEach(function(key){
+    var trade = CONFIG.CO.TRADES.filter(function(x){ return x.key === key; })[0];
+    if (!trade) return;
+    var mine = t.links.filter(function(l){ return l.trade === key; });
+    if (!mine.length) { rows.push(row(trade.label, muted("No " + trade.noun + " permit linked"), "", "", "")); return; }
+    mine.forEach(function(l){
+      rows.push(row(trade.label, esc(l.id), esc(l.status || "Not reported"), finalText(l.final, l.finalDate),
+        inspectorText(l.final, l.inspector), l.closedOut ? "cof-closed" : ""));
+    });
+  });
+  if (t.commercial || t.fire.task || t.fire.taskStatus) {
+    var fire = t.fire, status = fire.conflict ? "Approved and not approved tasks" : fire.taskStatus ||
+      (!fire.known ? "Unknown" : !fire.task ? "No Fire Inspection task" : fire.approved ? "Approved" : "Not approved");
+    rows.push(row("Fire", muted("Workflow task"), "",
+      esc(status) + (fire.date ? ' <span class="dr-muted">' + esc(fmtDate(fire.date)) + '</span>' : ''),
+      fire.taskStatus ? (fire.inspector ? esc(fire.inspector) : muted("Not reported")) : ""));
+  }
+  return '<div class="rd-wrap"><table class="rd-table cof-links cof-signoff"><thead><tr><th scope="col">Inspection</th>' +
+    '<th scope="col">Record</th><th scope="col">Record status</th><th scope="col">Latest result</th>' +
+    '<th scope="col">Inspector</th></tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
+}
+
 // Full details: the facts the rules read, the linked permits and the verdict.
 function certificateDetailHtml(p){
   var t = p.cof_item, none = '<span class="dr-muted">Not reported</span>';
@@ -254,32 +288,34 @@ function certificateDetailHtml(p){
   function inspectorText(result, name){
     return !clean(result) ? '' : name ? esc(name) : '<span class="dr-muted">Not reported</span>';
   }
+  // 7.43: staff asked for one table in the order they sign off a
+  // certificate: the building permit's own Final, then Electric, Plumbing
+  // and HVAC (each linked trade permit, or a row saying none is linked),
+  // then the Fire Inspection task (commercial permits, or wherever one
+  // exists) with its status, date and who signed it off. Related records
+  // that are not trade permits follow in their own short table.
+  var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; days are counted from issue</span>' :
+    esc(fmtDate(t.coTask.start)) + (t.coTask.startFrom === "previous" ?
+      ' <span class="dr-muted">(when the workflow step before it finished)</span>' : '');
   var html = '<dl class="dr-kv">' +
     '<dt>Issued</dt><dd>' + (t.issued ? esc(fmtDate(t.issued)) : none) + '</dd>' +
-    '<dt>Task active since</dt><dd>' + (t.coTask.start ? esc(fmtDate(t.coTask.start)) :
-      '<span class="dr-muted">Not reported; days are counted from issue</span>') + '</dd>' +
+    '<dt>Task active since</dt><dd>' + startText + '</dd>' +
     '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) + '</dd>' +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>COO1 fee</dt><dd>' + esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '') + '</dd>' +
     '<dt>Certificate task</dt><dd>' + esc((t.coTask.active ? "Active" : "No active task reported") +
       (t.coTask.uncertain ? ", reopening unconfirmed" : t.coTask.reopened ? ", reopened after completion" : "")) +
       (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '') + '</dd>' +
-    (t.commercial ? '<dt>Fire Inspection</dt><dd>' + esc(t.fire.conflict ? "Approved and not approved tasks" : !t.fire.known ? "Unknown" : !t.fire.task ? "No task" : t.fire.approved ? "Approved" : "Not approved") + '</dd>' : '') +
-    '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) +
-      (clean(t.final.result) ? ' <span class="dr-muted">\u00B7</span> ' + inspectorText(t.final.result, t.final.inspector) : '') + '</dd>' +
     '</dl>';
-  if (t.links.length) {
-    html += '<div class="rd-wrap"><table class="rd-table cof-links"><thead><tr><th scope="col">Related record</th><th scope="col">Trade</th>' +
-      '<th scope="col">Status</th><th scope="col">Latest Final</th><th scope="col">Final inspector</th></tr></thead><tbody>' +
-      t.links.map(function(l){
-        var trade = certificateTrade(l.category);
-        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><td>' + esc(l.id) + '</td><td>' +
-          esc(trade ? trade.label : (l.category || "Other") + " (not a trade permit)") + '</td><td>' + esc(l.status || "Not reported") +
-          '</td><td>' + (trade ? finalText(l.final, l.finalDate) : '<span class="dr-muted">Not counted</span>') +
-          '</td><td>' + (trade ? inspectorText(l.final, l.inspector) : '') + '</td></tr>';
+  html += certificateSignoffHtml(p.record_id, t, finalText, inspectorText);
+  var others = t.links.filter(function(l){ return !certificateTrade(l.category); });
+  if (others.length) {
+    html += '<p class="dr-muted">Other related records (not counted):</p><div class="rd-wrap"><table class="rd-table cof-links cof-other">' +
+      '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
+      others.map(function(l){
+        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><td>' + esc(l.id) + '</td><td>' + esc(l.category || "Other") +
+          '</td><td>' + esc(l.status || "Not reported") + '</td></tr>';
       }).join("") + '</tbody></table></div>';
-  } else if (!t.linksUnreadable) {
-    html += '<p class="dr-muted">No related records are linked to this permit in Accela.</p>';
   }
   if (t.linksUnreadable) html += '<p>Related record list incomplete. Check Accela.</p>';
   if (v.group === "cleanup") {

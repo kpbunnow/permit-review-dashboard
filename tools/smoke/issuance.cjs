@@ -1311,7 +1311,7 @@ module.exports = async function (scenario, origin) {
       const body=fs.readFileSync(path.join(root,'tests','fixtures/certificates_report.xml'),'utf8');
       let fail=false;
       await p.route('**/db/certificates.xml',r=>r.fulfill(fail ? {status:503,body:'unavailable'} :
-        {contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body}));
+        {contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body}));
       const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.goto(origin);await count(p,4);await idle();
       await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,3);await idle();
@@ -1345,7 +1345,7 @@ module.exports = async function (scenario, origin) {
       // 7.26 (trial): its own tab, loaded on opening; synthetic rows only.
       const body=fs.readFileSync(path.join(root,'tests','fixtures','certificates_report.xml'),'utf8');
       let hits=0;
-      await p.route('**/db/certificates.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body});});
+      await p.route('**/db/certificates.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body});});
       // 7.41: the tab's contacts come with it.
       let contactHits=0;
       const contacts=fs.readFileSync(path.join(root,'tests','fixtures','certificate_contacts.xml'),'utf8');
@@ -1371,11 +1371,12 @@ module.exports = async function (scenario, origin) {
       await (await openDetails(waiting)).click();
       const dlg=p.locator('#drawer');
       assert.match(await dlg.innerText(),/Certificate of Occupancy/);
-      assert.match(await dlg.innerText(),/Early Start \(not a trade permit\)/);
-      assert.match(await dlg.innerText(),/Fire Inspection\s+Not approved/);
+      assert.match(await dlg.innerText(),/Other related records \(not counted\)[\s\S]*Early Start/);
+      // 7.43: one sign-off table, Building first and Fire last.
+      assert.match(await dlg.innerText(),/Building[\s\S]*Electric[\s\S]*Plumbing[\s\S]*HVAC[\s\S]*Fire\s+Workflow task/);
       assert.match(await dlg.innerText(),/No plumbing permit linked/);
       assert.match(await dlg.innerText(),/Alex Sample/);
-      assert.match(await dlg.innerText(),/days are counted from issue/);
+      assert.match(await dlg.innerText(),/when the workflow step before it finished/);
       await p.keyboard.press('Escape');
       // 7.41: contacts, the task start and each Final's inspector.
       await (await openDetails(ready)).click();
@@ -1383,7 +1384,7 @@ module.exports = async function (scenario, origin) {
       assert.match(text,/Pat Example/);
       assert.doesNotMatch(text,/No contact on file/);
       assert.match(text,/Task active since/);
-      assert.match(text,/Final inspector/);
+      assert.match(text,/Inspector/);
       assert.match(text,/Lee Placeholder/);
       assert.match(text,/Sam Test/);
     });
@@ -1402,7 +1403,7 @@ module.exports = async function (scenario, origin) {
       p.route('**/db/certificates.xml',r=>{
       const s=state.answer;
       if (s==='abort') return r.abort('timedout');
-      return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body:s}:s);
+      return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:s}:s);
     }));
     const coOpen=async p=>{
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -1464,7 +1465,7 @@ module.exports = async function (scenario, origin) {
         await new Promise(ok=>setTimeout(ok,700));
         const s=state.answer;
         if (s==='abort') return r.abort('timedout');
-        return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body:s}:s);
+        return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:s}:s);
       });
       const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const drawer=()=>p.locator('#drawerBody').innerText();

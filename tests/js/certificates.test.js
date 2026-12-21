@@ -120,7 +120,8 @@ test('parses the synthetic answer, merges one item per permit and escapes Full d
   assert.equal(p.address, '200 SAMPLE AVE');
   // The Early Start record is shown but not counted as a trade.
   const html = D.certificateDetailHtml(p);
-  assert.match(html, /Early Start \(not a trade permit\)/);
+  // 7.43: non-trade records are listed apart, not counted.
+  assert.match(html, /Other related records \(not counted\)[\s\S]*Early Start/);
   assert.match(html, /HVAC permit HVA-2099-00322 is Withdrawn/);
   assert.match(html, /No plumbing permit linked/);
   const evil = D.certificateItemFromRow(row({Links: 'X<b>~New Electrical~<i>~<s>~'}));
@@ -237,8 +238,40 @@ test('7.41: Full details names the inspector of each Final', () => {
   const t = item(D, {Links: links, FinalInspector: 'Alex <Sample>'});
   assert.equal(t.verdict.group, 'ready');
   const html = D.certificateDetailHtml({cof_item: t});
-  assert.match(html, /Final inspector<\/th>/);
+  assert.match(html, /Inspector<\/th>/);
   assert.match(html, /Sam Test/);
   assert.match(html, /Lee Placeholder/);
   assert.match(html, /Alex &lt;Sample&gt;/);
+});
+
+test('7.43: Full details is one sign-off table: Building, Electric, Plumbing, HVAC, then Fire', () => {
+  const D = domain();
+  const links = 'ELE-2099-1~New Electrical~Closed~Approved~2099-02-20~Sam Test|' +
+    'HVA-2099-2~New HVAC~Closed~CO Approved Closed~2099-02-21~Lee Placeholder|EAR-2099-9~Early Start~Closed~~';
+  const t = D.certificateItemFromRow(row({RecordID: 'BLDNCC-2099-00009', Links: links, FinalInspector: 'Alex Sample',
+    FireTask: 'Y', FireApproved: 'Y', FireStatus: 'Approved', FireDate: '2099-02-25T09:00:00', FireInspector: 'Pat <Example>'}));
+  const html = D.certificateDetailHtml({record_id: 'BLDNCC-2099-00009', cof_item: t});
+  const table = html.slice(html.indexOf('cof-signoff'), html.indexOf('</table>', html.indexOf('cof-signoff')));
+  const labels = Array.from(table.matchAll(/<th scope="row">([^<]*)<\/th>/g), m => m[1]);
+  assert.deepEqual(labels, ['Building', 'Electric', 'Plumbing', 'HVAC', 'Fire']);
+  assert.match(table, /Building<\/th><td>BLDNCC-2099-00009/);
+  assert.match(table, /Alex Sample/);
+  assert.match(table, /No plumbing permit linked/);
+  assert.match(table, /Fire<\/th>[\s\S]*Approved[\s\S]*Pat &lt;Example&gt;/);
+  assert.doesNotMatch(table, /Early Start/);
+  assert.match(html, /Other related records \(not counted\)[\s\S]*EAR-2099-9/);
+  // The old separate lines are gone.
+  assert.doesNotMatch(html, /<dt>Fire Inspection<\/dt>|<dt>Building Final<\/dt>/);
+  // A residential permit with no Fire task has no Fire row.
+  const r = D.certificateItemFromRow(row());
+  assert.doesNotMatch(D.certificateDetailHtml({cof_item: r}), /<th scope="row">Fire<\/th>/);
+});
+
+test('7.43: the task start says when it was read from the step before', () => {
+  const D = domain();
+  const t = item(D, {CoTaskStart: '2099-03-01T15:00:00', CoTaskStartFrom: 'P'});
+  assert.equal(D.fmtDate(t.date), D.fmtDate(new Date(2099, 2, 1)));
+  assert.match(D.certificateDetailHtml({cof_item: t}), /when the workflow step before it finished/);
+  const u = item(D, {CoTaskStart: '2099-03-01T15:00:00', CoTaskStartFrom: 'T'});
+  assert.doesNotMatch(D.certificateDetailHtml({cof_item: u}), /step before/);
 });

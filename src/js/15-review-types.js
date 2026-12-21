@@ -580,7 +580,7 @@ var REVIEW_TYPES = [
   // maintainer 2026-12-19): its own tab for the staff who issue
   // certificates. Never rename the id "co": saved filters store it.
   { id: "co", label: "Certificate of Occupancy", track: "cof", templateScope: "certificates", report: "certificates", section: "bcr",
-    selector: "co", reportSchema: 2, requires: ["hascof"], excludes: [], loadOnOpen: true,
+    selector: "co", reportSchema: 3, requires: ["hascof"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 7.41: staff asked for the age of the certificate task, not the permit.
     dateHeading: "Task active", daysHeading: "Days active",

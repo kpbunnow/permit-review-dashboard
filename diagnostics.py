@@ -86,6 +86,8 @@ CO_PROBE_TEXT = {
                                 "%d (1: the Days column can count from when the certificate task became active)"),
     "db_co_task_start": ("the certificate tasks' start dates",
                          "%d listed permits have an active certificate task with a start date (compare with the task-active count)"),
+    "db_co_task_start_previous": ("the step before the certificate task",
+                                  "%d listed permits have an active certificate task after a completed earlier step (compare with the task-active count)"),
 }
 
 # What each probe is called in support output, and what passing means.
