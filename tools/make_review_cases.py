@@ -175,7 +175,7 @@ class Case(dc.Case):
 
     def expects(self, views=(), plan=None, zon=None, land=None, hld=None, plan_rev=None, zon_rev=None,
                 land_rev=None, others=(), tasks=(), historic=False, main=True, lead=None, ages=None, waits=None,
-                groups=None, context=None):
+                groups=None, context=None, hld_rev=None):
         """By hand. views: the review views that list the record. plan, zon,
         land, hld: [category, sub-status] of that review on the record (None:
         not on it). *_rev: [name, how the row labels it] ('Assigned to' or
@@ -183,7 +183,7 @@ class Case(dc.Case):
         record's Building Code or Zoning review. tasks: the
         'Task/AssignedTo' rows TASKS_SQL returns. historic: HISTORIC_SQL
         lists it. main: the active-workflow answer lists it.
-        Checked only where a case gives them (absent: not checked):
+        hld_rev: as land_rev. Checked only where a case gives them (absent: not checked):
         lead: the Historic review that decides the row ('land' or 'hld').
         ages: {review: [business days, colour]}, counted by hand (AGES).
         waits: {track: what a finished review still waits on}.
@@ -192,7 +192,8 @@ class Case(dc.Case):
         self.expect = {"views": sorted(views), "plan": plan, "zon": zon, "land": land, "hld": hld,
                        "plan_rev": plan_rev, "zon_rev": zon_rev, "land_rev": land_rev, "others": sorted(others),
                        "tasks": sorted(tasks), "historic": historic, "main": main}
-        for name, value in (("lead", lead), ("ages", ages), ("waits", waits), ("groups", groups), ("context", context)):
+        for name, value in (("lead", lead), ("ages", ages), ("waits", waits), ("groups", groups), ("context", context),
+                            ("hld_rev", hld_rev)):
             if value is not None:
                 self.expect[name] = value
         return self
@@ -303,7 +304,8 @@ def hand_cases():
         .intake()
         .expects(["plan", "zon", "hist"], plan=[DONE, APPROVED], zon=[NEEDS, UNDER], land=[NEEDS, UNDER],
                  plan_rev=["Pat Example", A], zon_rev=["Lee Placeholder", A], land_rev=["Alex Sample", A],
-                 tasks=[LANDMARK + "/Alex Sample", ZONING + "/Lee Placeholder"], historic=True))
+                 tasks=[LANDMARK + "/Alex Sample", ZONING + "/Lee Placeholder"], historic=True,
+                 waits={"plan": [UNDER], "hist": ["Zoning: Under Review"]}))
     add(Case(27, "A06", "an inactive record's tasks are not in the live list", rec="I")
         .main(plan="Assigned for Review", plan_by="Pat Example", plan_day=10)
         .task(PLAN, who="Sam Test", day=10)
@@ -375,7 +377,8 @@ def hand_cases():
         .task(PLAN, status="Additional Info Required", who="Sam Test", day=7)
         .task(LOCAL, who="Alex Sample", by="Alex Sample", day=13).intake()
         .expects(["hist", "plan"], plan=[REVISIONS, NEEDED], hld=[NEEDS, UNDER], plan_rev=["Sam Test", A],
-                 tasks=[LOCAL + "/Alex Sample", PLAN + "/Sam Test"], historic=True))
+                 tasks=[LOCAL + "/Alex Sample", PLAN + "/Sam Test"], historic=True,
+                 waits={"hist": ["Building: Revisions Needed"]}))
     return c + age_cases() + more_cases() + historic_cases()
 
 
@@ -459,6 +462,10 @@ def more_cases():
         .main(plan="Approved", plan_by=pat, plan_day=11, workflow="Permit Issuance")
         .main(plan="Approved", plan_by=pat, plan_day=11, workflow="Plan Review")
         .expects(["plan"], plan=[READY, "Readiness not verified"]))
+    add(Case(111, "H05", "same date: the fuller row wins whatever its status text")
+        .main(plan="Revision Received", plan_day=8)
+        .main(plan="Assigned for Review", plan_by=pat, plan_day=8, comments="First set.")
+        .expects(["plan"], plan=[NEEDS, UNDER], plan_rev=[pat, L]))
 
     # --- The live task list.
     add(Case(63, "A09", "a VOIDED record's tasks are not in the live list", status="VOIDED")
@@ -563,6 +570,10 @@ def historic_cases():
     add(Case(86, "T21", "an active Landmark marked Not Required: not Historic work")
         .task(LANDMARK, status="Not Required", who=alex, by=alex, day=9).intake()
         .expects([], tasks=[LANDMARK + "/" + alex], historic=True, main=False))
+    add(Case(112, "T33", "Local Historic reassigned: the current assignee, not the last actor")
+        .task(LOCAL, who="Sam Test", by=alex, day=9).intake()
+        .expects(["hist"], hld=[NEEDS, UNDER], hld_rev=["Sam Test", A], lead="hld", tasks=[LOCAL + "/Sam Test"],
+                 historic=True, main=False))
     # Which review decides the row when both are open: with a reviewer, then
     # not started, then with the applicant, then unrecognised, then finished;
     # a tie goes to Landmark (55-historic.js).

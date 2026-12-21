@@ -260,6 +260,11 @@ test('DV3: foreign or malformed answers are refused, not read', () => {
   assert.throws(() => D.parseIssuedXml(LIST.replace(/DashboardIssuedPermits/g, 'Other')));
   assert.throws(() => D.parseIssuedInspectionsXml(SUMMARY.replace(/DashboardIssuedInspections/g, 'Other')));
   assert.throws(() => D.parseIssuedInspectionsXml(SUMMARY.replace(/InspectionsDone="2"/, 'InspectionsDone="two"')), /invalid inspection counts/);
+  assert.throws(() => D.parseIssuedInspectionsXml(SUMMARY.replace(/InspectionsPending="1"/, 'InspectionsPending="one"')), /invalid inspection counts/);
+  assert.throws(() => D.parseIssuedInspectionsXml(SUMMARY.replace(/<Details RecordID="[^"]*"/, '<Details RecordID=" "')), /no RecordID/);
+  // A listed permit must name its number, issued date and record type.
+  for (const field of ['RecordID', 'IssuedDate', 'RecordGroup', 'RecordType'])
+    assert.throws(() => D.parseIssuedXml(LIST.replace(new RegExp('(<Details [^>]*?)' + field + '="[^"]*"'), '$1')), /no RecordID, IssuedDate or record type/, field);
   const dup = rowsOf(SUMMARY)[0];
   assert.throws(() => D.parseIssuedInspectionsXml(withRows(SUMMARY, rowsOf(SUMMARY).concat([dup]))), /more than one/);
 });

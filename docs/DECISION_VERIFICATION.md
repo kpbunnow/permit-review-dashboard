@@ -414,7 +414,7 @@ Not covered: `LAND_USE_SQL` (the daily copy) and the report server fallback.
 
 ## DV5 · Building Code, Zoning, Sign/Letter and Historic
 
-**Cases.** 110 hand-written cases in
+**Cases.** 112 hand-written cases in
 [`tools/make_review_cases.py`](../tools/make_review_cases.py) on the same
 fixed clock. Each puts rows in the tables three registered queries read:
 `ACTIVE_WORKFLOW_SQL` (the daily copy's active-workflow view, passed
@@ -485,7 +485,8 @@ The test also covers:
 - one changed fact per source reported, then restored;
 - a paired swap of two permits' statuses;
 - that the live list adds only Zoning Letters;
-- the Queue choices (mine, unassigned, applicant, overdue);
+- the Queue choices (mine, unassigned, applicant, overdue) and the name in
+  the Staff column;
 - the report server's Historic layout, which has no workflow flags;
 - refusal of foreign and malformed answers.
 
@@ -632,7 +633,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-seven suites contain 626 cases, including 264 certificate cases.
+seven suites contain 628 cases, including 264 certificate cases.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) and the contacts
 companion have no hand-written decision cases (no list or queue decision

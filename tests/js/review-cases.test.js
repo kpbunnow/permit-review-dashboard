@@ -218,6 +218,19 @@ test('DV5: the Queue choices match exactly the hand-written reviews', () => {
   }
 });
 
+// The name in the Staff column, by hand: the assignee; with nobody assigned,
+// the last person who acted; nobody on a review that has not started or is
+// Not Required (at Permit Issuance).
+const STAFF = [['A01', 'plan', 'Sam Test'], ['A03', 'plan', 'Pat Example'], ['A12', 'plan', 'Pat Example'],
+  ['A13', 'plan', 'Sam Test'], ['S01', 'plan', ''], ['S16', 'plan', ''], ['T19', 'hld', ''], ['T33', 'hld', 'Sam Test']];
+test('DV5: the Staff column names the hand-written person', () => {
+  const D = domain(), got = run(D, ...answers(0));
+  for (const [id, which, name] of STAFF.filter(x => !ONLY || x[0] === ONLY)) {
+    const [track, task] = TRACKS[which], p = got.permits.get(DOC.cases.find(c => c.id === id).record);
+    assert.equal(D.taskStaff(D.reviewTasks(p, track).find(x => x.id === task)), name, 'stage staff: ' + id + ' ' + which);
+  }
+});
+
 // The report server's Historic layout (the fallback) has no workflow flags:
 // a review is shown when it has data; with none, one block says not started
 // (55-historic.js, histTasksFromData). [open tasks, Landmark cells, Local
@@ -250,4 +263,7 @@ test('DV5: foreign or malformed answers are refused, not read', () => {
   assert.throws(() => D.parseHistoricXml(TASKS));
   assert.throws(() => D.parseTasksXml(TASKS.replace(/ Task="[^"]*"/, '')), /no RecordID or Task/);
   assert.throws(() => D.parseReportXml(TASKS));
+  // A Historic status column that holds dates or amounts is another layout.
+  assert.throws(() => D.parseHistoricXml(HISTORIC.replace(/HistoricStatus="[^"]+"/g, 'HistoricStatus="2099-03-02"')), /does not hold statuses/);
+  assert.throws(() => D.parseHistoricXml(HISTORIC.replace(/HistoricStatus="[^"]+"/g, 'HistoricStatus="1,250.00"')), /does not hold statuses/);
 });

@@ -317,6 +317,7 @@
           "tests/js/review-cases.test.js::DV5: the live list alone never adds a permit",
           "tests/js/review-cases.test.js::DV5: each row is aged from the date its rule names",
           "tests/js/review-cases.test.js::DV5: the Queue choices match exactly",
+          "tests/js/review-cases.test.js::DV5: the Staff column names",
           "tests/js/review-cases.test.js::DV5: the report server layout shows a review by its data"
         ],
         "counts": [

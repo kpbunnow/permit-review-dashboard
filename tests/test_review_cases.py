@@ -160,10 +160,10 @@ class ReviewSqlStage(unittest.TestCase):
         # records Historic lists. Written by hand: A05, T01, T02 (two), T05,
         # T07, T08, T09 and T10 (explained difference, DV5): 9. Then T11 to
         # T17 and T19 to T21 (10; T18's are finished or never reached), T22 to
-        # T27 (two each, 12), T28, D01 to D13, and T30: 37 more.
-        self.assertEqual(sql_emulate.count(db, probes["db_historic_live"], mk.NOW), 9 + 37)
-        # Listed: 6 of the first cases, then T13 to T28 (16), D01 to D13, T30 and T32.
-        self.assertEqual(len(historic), 6 + 16 + 13 + 2)
+        # T27 (two each, 12), T28, D01 to D13, T30 and T33: 38 more.
+        self.assertEqual(sql_emulate.count(db, probes["db_historic_live"], mk.NOW), 9 + 38)
+        # Listed: 6 of the first cases, then T13 to T28 (16), D01 to D13, T30, T32, T33.
+        self.assertEqual(len(historic), 6 + 16 + 13 + 3)
 
     def test_the_answers_pass_the_servers_check(self):
         for path, report, key in [(mk.MAIN_PATH, "active_workflow", ("RECORD_ID",)),
