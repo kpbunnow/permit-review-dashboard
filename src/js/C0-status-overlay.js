@@ -29,9 +29,6 @@ function showStatusError(err, forceOverlay){
   }
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
-  var errBox  = document.getElementById("statusErr");
-  var actions = document.getElementById("statusActions");
-  var manual  = document.getElementById("manualLoad");
   openStatusOverlay();
   document.getElementById("returnToDataBtn").classList.toggle("hidden", !_lastGoodData);
   title.textContent = titles[stage] || "Could not load the report";
@@ -44,11 +41,18 @@ function showStatusError(err, forceOverlay){
       : stage === "file"
         ? "Check that the file is available, then choose or drop it again."
         : "Check your city network or VPN connection and retry. You can also download the report and load the XML file below.";
-  errBox.textContent = (err && err.message) ? err.message : String(err);
-  errBox.classList.remove("hidden");
-  actions.classList.remove("hidden");
-  manual.classList.remove("hidden");   // offer the always-works fallback
-  document.getElementById("statusSupport").classList.remove("hidden");
+  setStatusRecovery((err && err.message) ? err.message : String(err));
+}
+
+// The overlay's error text, actions, file loading (the always-works
+// fallback) and Support details: shown with `errorText` after a failure,
+// hidden (null) while loading.
+function setStatusRecovery(errorText){
+  var hide = errorText === null;
+  document.getElementById("statusErr").textContent = hide ? "" : errorText;
+  ["statusErr", "statusActions", "manualLoad", "statusSupport"].forEach(function(id){
+    document.getElementById(id).classList.toggle("hidden", hide);
+  });
 }
 
 // Recovery help for one report that could not be fetched, naming its sources
@@ -77,9 +81,6 @@ function showStatusLoading(customMsg){
   }
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
-  var errBox  = document.getElementById("statusErr");
-  var actions = document.getElementById("statusActions");
-  var manual  = document.getElementById("manualLoad");
   openStatusOverlay();
   title.innerHTML = '<span class="spinner"></span>Loading permit data\u2026';
   // textContent, not innerHTML: the caller passes a filename here, and a
@@ -87,11 +88,7 @@ function showStatusLoading(customMsg){
   // controlled, so this line never needs to carry markup.
   msg.textContent = customMsg ||
     "Fetching the latest data from the database or the report server. This usually takes a few seconds.";
-  errBox.classList.add("hidden");
-  errBox.textContent = "";
-  actions.classList.add("hidden");
-  manual.classList.add("hidden");
-  document.getElementById("statusSupport").classList.add("hidden");
+  setStatusRecovery(null);
 }
 
 var _statusReturnFocus = null;

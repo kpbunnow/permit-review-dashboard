@@ -30,7 +30,7 @@ def synthetic_pack(folder):
     days = [(d, train.day_visits(raw[d])) for d in WEEKDAYS]
     result = train.evaluate(days, network, 3)
     approvals = aa.approve(aa.empty_approvals(), {d: raw.get(d, []) for d in aa.days_between(WEEKDAYS[0], WEEKDAYS[-1])}, "checked")
-    name = admin.export_street_model(folder, "synthetic", result, days,
+    name = admin.export_street_model(folder, "synthetic", result,
                                     {d: aa.fingerprint(rows) for d, rows in raw.items()},
                                     approvals, network, {"BIZAA": "Building", "BIZBB": "Building"})
     with open(os.path.join(folder, name), "rb") as f:

@@ -701,6 +701,17 @@ class ArrivalRuntime(object):
                 self._models[sha] = arrival_model.make_model(state["pack"])
             return self._models[sha]
 
+    def _usable_model(self, state):
+        """(model, state) for a pack state: no model without a pack, and a
+        pack the engine cannot load reads as incompatible (never an error
+        answer: the board still shows the route order)."""
+        if state is None:
+            return None, None
+        try:
+            return self._model_for(state), state
+        except Exception:                                    # pylint: disable=broad-except
+            return None, {"identity": None, "category": "incompatible"}
+
     def predictions(self, date=None):
         """(http_status, body) for /arrival_predictions.json?date=."""
         today = self.today()
@@ -744,10 +755,7 @@ class ArrivalRuntime(object):
                 if self.history is not None:
                     self._record_history(json.loads(cached[1]))
                 return 200, cached[1]
-            try:
-                model = self._model_for(state) if state is not None else None
-            except Exception:                                # pylint: disable=broad-except
-                model, state = None, {"identity": None, "category": "incompatible"}
+            model, state = self._usable_model(state)
             env = build_envelope(date, clean, meta, state, model, actual_rows=actual_rows,
                                  actuals_failed=actuals_failed)
             read["legs"] = leg_methods(env)
@@ -789,10 +797,7 @@ class ArrivalRuntime(object):
             cached = self._reviews.get(date)
             if cached is not None and cached[0] == key:
                 return 200, cached[1]
-            try:
-                model = self._model_for(state) if state is not None else None
-            except Exception:                                # pylint: disable=broad-except
-                model, state = None, {"identity": None, "category": "incompatible"}
+            model, state = self._usable_model(state)
             env = build_envelope(date, clean, meta, state, model, calculated_at=stamp)
             body = encode(arrival_review.answer(date, env, actual_rows, today, stamp))
             if len(self._reviews) >= 5:

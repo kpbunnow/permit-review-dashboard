@@ -16,7 +16,7 @@ function mergeCertificateContactRows(permits, rows){
     var rid = clean(row.RecordID), p = rid ? permits.get(rid) : null;
     if (!p || !p.has_cof) return;
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
-    var key = rid + "|" + [clean(row.Business), clean(row.Name)].join("|").toLowerCase() + "|" + digits + "|" + email.toLowerCase();
+    var key = recordContactKey(rid, row, digits, email);
     if (seen[key]) return;
     seen[key] = true;
     addRecordContactRow(p, row, phone, email, digits);

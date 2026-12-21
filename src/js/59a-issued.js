@@ -309,21 +309,9 @@ function issuedExpiredToClose(p, now){
 // Adds the issued permits to the record map. One row per permit (the
 // source's key); a repeated row keeps the first.
 function mergeIssuedRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0;
-  rows.forEach(function(row){
-    var rid = clean(row.RecordID);
-    if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (p.isd_item) return;
-    p.isd_item = issuedItemFromRow(row);
-    p.has_isd = true;
-    takeFirst(p, "address", clean(row.Address));
-    takeFirst(p, "description", clean(row.Description));
-    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issued");
+  return mergeRecordItemRows(permits, rows, "isd", "issued", issuedItemFromRow, function(p){
     if (p.isd_item.date) recordFact(p, {kind: "issued", value: true, at: p.isd_item.date, source: "issued"});
   });
-  return { rows: rows.length, skipped: skipped };
 }
 
 // The status cards split the three years by how recently the permit was

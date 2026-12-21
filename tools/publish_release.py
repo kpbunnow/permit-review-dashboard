@@ -84,7 +84,7 @@ def with_support_email(settings, address):
     return text.replace(line, "support_email = %s\r\n" % address).encode("utf-8")
 
 
-def write_installer(folder, version, program, staging, manifest, update_source):
+def write_installer(folder, program, staging, manifest, update_source):
     """FOLDER/Install: the flat release a person double-clicks to install."""
     target = os.path.join(folder, "Install")
     os.makedirs(target, exist_ok=True)
@@ -125,7 +125,7 @@ def publish(folder, with_installer=False, update_source=None, test_version=None,
         write_file(os.path.join(target, name), data)
     write_file(os.path.join(target, make_release.MANIFEST_NAME), manifest.encode("utf-8"))
     if with_installer:
-        write_installer(folder, version, program, staging, manifest, update_source or folder)
+        write_installer(folder, program, staging, manifest, update_source or folder)
     if make_live:
         set_latest(folder, version)                   # last: this is what makes it live
     return version, target

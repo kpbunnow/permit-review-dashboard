@@ -370,6 +370,17 @@ function intakeCardBlurbs(){
 // viewDeclarationProblems refuses anything else. No other file may test a
 // view id (tests/js/review-types.test.js scans for it): give the view a
 // setting here instead. docs/ADDING_A_VIEW.md has the minimum steps.
+
+// The category names of Ready To Issue and No-review issuance (one track,
+// one readiness rule; only their blurbs differ).
+function issuanceCategoryNames(){
+  var n = {};
+  n[CAT_NEEDS_REV] = "Needs verification";
+  n[CAT_ON_APPL] = "Balance due";
+  n[CAT_READY] = "Ready to issue";
+  return n;
+}
+
 // One eligibility rule for every Online Permits queue and count. Historic
 // alone is allowed. Building Code and Zoning (including Sign) take priority.
 function onlinePermitView(view){
@@ -430,13 +441,7 @@ var REVIEW_TYPES = [
     // (6.55: a cold start on an intake queue briefly counted those permits).
     requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
-    categoryNames: (function(){
-      var n = {};
-      n[CAT_NEEDS_REV] = "Needs verification";
-      n[CAT_ON_APPL] = "Balance due";
-      n[CAT_READY] = "Ready to issue";
-      return n;
-    })(),
+    categoryNames: issuanceCategoryNames(),
     categoryBlurbs: (function(){
       var b = {};
       b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Read the reason on each row.";
@@ -457,13 +462,7 @@ var REVIEW_TYPES = [
     queueOf: "issue", queueLabel: "No review needed (trial)",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
-    categoryNames: (function(){
-      var n = {};
-      n[CAT_NEEDS_REV] = "Needs verification";
-      n[CAT_ON_APPL] = "Balance due";
-      n[CAT_READY] = "Ready to issue";
-      return n;
-    })(),
+    categoryNames: issuanceCategoryNames(),
     categoryBlurbs: (function(){
       var b = {};
       b[CAT_NEEDS_REV] = "Even without review, check fees, holds, prerequisites and missing information.";

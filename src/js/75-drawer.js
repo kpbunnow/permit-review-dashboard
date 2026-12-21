@@ -31,17 +31,23 @@ function drawerRecord(id){
 
 function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 
+// Open in Accela, Copy Permit Number and Copy address: the buttons at the top
+// of every Full details window.
+function drawerActionsHtml(p, accela){
+  return '<div class="dr-actions">' +
+    (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
+      ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
+    '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+    (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
+    '</div>';
+}
+
 // A route-only permit's window: what the route says, with the same Accela
 // link (module preference included) and copy buttons as any permit.
 function routeOnlyDrawerHtml(p){
   var accela = accelaLinkFor(p);
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
-    '<div class="dr-top"><div class="dr-actions">' +
-      (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
-        ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
-      '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
-      (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
-    '</div></div>' +
+    '<div class="dr-top">' + drawerActionsHtml(p, accela) + '</div>' +
     '<p class="dr-note">This permit is not in any list loaded on this computer. Only today\'s inspections are shown.</p>' +
     detailSectionsHtml(p, []) + '</div>';
 }
@@ -181,12 +187,7 @@ function drawerHtml(p, rt){
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
     (lead ? '' : workContextHtml(p)) + landUseReadyHtml(p, true) + '<div class="dr-top">' +
-      '<div class="dr-actions">' +
-        (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
-          ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
-        '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
-        (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
-      '</div>' +
+      drawerActionsHtml(p, accela) +
       (facts.length ? '<dl class="dr-facts">' + facts.map(function(f){
         return '<div class="dr-fact"><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>';
       }).join("") + '</dl>' : '') +
@@ -350,10 +351,7 @@ function cssEscape(s){
 function wireDrawer(){
   var drawer = document.getElementById("drawer");
   drawer.addEventListener("click", recordClick);
-  drawer.addEventListener("auxclick", function(ev){
-    var link = ev.target.closest("a.pid");
-    if (link && ev.button === 1 && inAppWindow()) openPermitLink(link, ev);
-  });
+  drawer.addEventListener("auxclick", permitLinkAuxClick);
   drawer.addEventListener("keydown", drawerKeydown);
   document.getElementById("drawerClose").addEventListener("click", closeDrawer);
   document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);

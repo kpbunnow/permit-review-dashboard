@@ -332,8 +332,7 @@ function mergeHistoricRows(permits, rows){
   rows.forEach(function(row){
     var rid = cellVal(row, C.RECORD_ID);
     if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    var p = permitFor(permits, rid);
     mergeHistoricRow(p, row);
   });
   return { rows: rows.length, skipped: skipped };

@@ -261,6 +261,22 @@ function copyPermitNumber(btn, ev){
   flashLabel(btn, "Copied!", 800, {color: "var(--success)"});
 }
 
+// A click on a permit number outside the main list's own handler (the
+// Inspections boards): open it in Accela, or copy it, as in the main list.
+function permitNumberClick(ev){
+  var link = ev.target.closest("a.pid");
+  if (link) { openPermitLink(link, ev); return; }
+  var copy = ev.target.closest(".pid-copy");
+  if (copy) copyPermitNumber(copy, ev);
+}
+
+// A middle-click on a permit number in the desktop window takes the same
+// handoff as a click (openPermitLink).
+function permitLinkAuxClick(ev){
+  var link = ev.target.closest("a.pid");
+  if (link && ev.button === 1 && inAppWindow()) openPermitLink(link, ev);
+}
+
 // Address / Balance click-to-copy.
 function copyButtonValue(btn){
   // Read the value from the attribute, not from the button's text:
@@ -327,10 +343,7 @@ function wireRecordHandlers(){
   var list = document.getElementById("list");
 
   list.addEventListener("click", recordClick);
-  list.addEventListener("auxclick", function(ev){
-    var link = ev.target.closest("a.pid");
-    if (link && ev.button === 1 && inAppWindow()) openPermitLink(link, ev);
-  });
+  list.addEventListener("auxclick", permitLinkAuxClick);
 
   list.addEventListener("keydown", function(ev){
     if (ev.key !== "Escape") return;

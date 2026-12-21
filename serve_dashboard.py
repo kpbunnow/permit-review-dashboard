@@ -475,6 +475,18 @@ def _arrival_route_source(routes=""):
         return arrival_service.UnverifiedRouteSource()
 
 
+def answer_details_rows(data):
+    """Each <Details> row of a database answer as a dict of its attributes,
+    read as a stream so a large answer is never held twice. Raises
+    ET.ParseError for an unreadable answer."""
+    rows = []
+    for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
+        if el.tag.rsplit("}", 1)[-1] == "Details":
+            rows.append(dict(el.attrib))
+            el.clear()
+    return rows
+
+
 def _view_rows(view, date):
     """One day's rows of a date-keyed database view, through its cache,
     budget and answer checks. Failures become a RouteError category."""
@@ -486,12 +498,8 @@ def _view_rows(view, date):
     except SSRSError as exc:
         category = "too_large" if exc.http_code == 413 else "unavailable"
         raise arrival_service.RouteError(category, "the inspection answer could not be read") from None
-    rows = []
     try:
-        for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
-            if el.tag.rsplit("}", 1)[-1] == "Details":
-                rows.append(dict(el.attrib))
-                el.clear()
+        rows = answer_details_rows(data)
     except ET.ParseError:
         raise arrival_service.RouteError("invalid", "the inspection answer is not readable") from None
     return rows, data, cache
@@ -2252,14 +2260,10 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self.send_error(404, "Not found")
 
     def _arrival_predictions(self, runtime):
-        query = self.path.split("?", 1)[1] if "?" in self.path else ""
-        try:
-            pairs = urllib.parse.parse_qsl(query, keep_blank_values=True, strict_parsing=bool(query))
-        except ValueError:
-            pairs = None
-        if pairs is None or any(name != "date" for name, _ in pairs) or len(pairs) > 1:
+        date = self._arrival_date()
+        if date is False:
             return 400, b'{"error": "request", "message": "Only a date may be asked for."}'
-        return runtime.predictions(pairs[0][1] if pairs else None)
+        return runtime.predictions(date)
 
     def _arrival_date(self):
         """The one optional ?date= of an Inspections request, or False."""

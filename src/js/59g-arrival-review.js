@@ -589,9 +589,7 @@ function arrivalReviewWire(){
     }
     var toggle = ev.target.closest(".arr-toggle");
     if (toggle) { arrivalsToggleGroup(toggle, ARV.collapsed); return; }
-    var link = ev.target.closest("a.pid");
-    if (link) { openPermitLink(link, ev); return; }
-    var copy = ev.target.closest(".pid-copy");
-    if (copy) copyPermitNumber(copy, ev);
+    permitNumberClick(ev);
   });
+  on("arrReviewBody", "auxclick", permitLinkAuxClick);
 }

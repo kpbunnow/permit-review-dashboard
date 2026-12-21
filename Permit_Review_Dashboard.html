@@ -3631,6 +3631,17 @@ function intakeCardBlurbs(){
 // viewDeclarationProblems refuses anything else. No other file may test a
 // view id (tests/js/review-types.test.js scans for it): give the view a
 // setting here instead. docs/ADDING_A_VIEW.md has the minimum steps.
+
+// The category names of Ready To Issue and No-review issuance (one track,
+// one readiness rule; only their blurbs differ).
+function issuanceCategoryNames(){
+  var n = {};
+  n[CAT_NEEDS_REV] = "Needs verification";
+  n[CAT_ON_APPL] = "Balance due";
+  n[CAT_READY] = "Ready to issue";
+  return n;
+}
+
 // One eligibility rule for every Online Permits queue and count. Historic
 // alone is allowed. Building Code and Zoning (including Sign) take priority.
 function onlinePermitView(view){
@@ -3691,13 +3702,7 @@ var REVIEW_TYPES = [
     // (6.55: a cold start on an intake queue briefly counted those permits).
     requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
-    categoryNames: (function(){
-      var n = {};
-      n[CAT_NEEDS_REV] = "Needs verification";
-      n[CAT_ON_APPL] = "Balance due";
-      n[CAT_READY] = "Ready to issue";
-      return n;
-    })(),
+    categoryNames: issuanceCategoryNames(),
     categoryBlurbs: (function(){
       var b = {};
       b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Read the reason on each row.";
@@ -3718,13 +3723,7 @@ var REVIEW_TYPES = [
     queueOf: "issue", queueLabel: "No review needed (trial)",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
-    categoryNames: (function(){
-      var n = {};
-      n[CAT_NEEDS_REV] = "Needs verification";
-      n[CAT_ON_APPL] = "Balance due";
-      n[CAT_READY] = "Ready to issue";
-      return n;
-    })(),
+    categoryNames: issuanceCategoryNames(),
     categoryBlurbs: (function(){
       var b = {};
       b[CAT_NEEDS_REV] = "Even without review, check fees, holds, prerequisites and missing information.";
@@ -4650,6 +4649,35 @@ function takeFirst(p, attr, value){
   if (!value) return;
   if (!p[attr]) { p[attr] = value; noteFieldOffer(p, attr, value, true); }
   else noteFieldOffer(p, attr, value, false);
+}
+
+// The record `rid` names, added to `permits` when no source has listed it yet.
+function permitFor(permits, rid){
+  var p = permits.get(rid);
+  if (!p) { p = makePermit(rid); permits.set(rid, p); }
+  return p;
+}
+
+// The shared merge of a source with one row per record (Issued permits,
+// Online Permits intake, Certificate of Occupancy): the first row's item is
+// kept as p[track + "_item"] and a repeated row is ignored; the row offers
+// the address, description and Accela ids; `more(p, row)` adds what only
+// that source knows.
+function mergeRecordItemRows(permits, rows, track, source, itemFromRow, more){
+  var skipped = rows.scopeSkipped || 0, itemKey = track + "_item";
+  rows.forEach(function(row){
+    var rid = clean(row.RecordID);
+    if (!rid) { skipped++; return; }
+    var p = permitFor(permits, rid);
+    if (p[itemKey]) return;
+    p[itemKey] = itemFromRow(row);
+    p["has_" + track] = true;
+    takeFirst(p, "address", clean(row.Address));
+    takeFirst(p, "description", clean(row.Description));
+    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], source);
+    if (more) more(p, row);
+  });
+  return { rows: rows.length, skipped: skipped };
 }
 
 // Score one row's snapshot of one review track, for choosing between rows.
@@ -7161,8 +7189,7 @@ function mergeHistoricRows(permits, rows){
   rows.forEach(function(row){
     var rid = cellVal(row, C.RECORD_ID);
     if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    var p = permitFor(permits, rid);
     mergeHistoricRow(p, row);
   });
   return { rows: rows.length, skipped: skipped };
@@ -7339,8 +7366,7 @@ function mergeLandUseRows(permits, rows){
   rows.forEach(function(row){
     var rid = luVal(row, "RecordId");
     if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    var p = permitFor(permits, rid);
     if (!seen.has(p)) seen.set(p, new Map());
     mergeLandUseRow(p, row, seen.get(p));
   });
@@ -8226,6 +8252,12 @@ function ensureSources(){
     var p = REPORT_SOURCES[id];
     return (!p.requested || p.reloadOnOpen) && !p.loading;
   });
+  loadMoreReports(ids);
+}
+
+// Load reports beside the ones on screen (a section switch, My work, Search
+// all views); a failure is said as on any other load.
+function loadMoreReports(ids){
   if (!ids.length) return;
   loadReports(_loadSeq, ids).catch(function(err){
     console.error("Permit dashboard load failed:", err);
@@ -9080,9 +9112,9 @@ function issuanceTaskFromRow(row){
     status: clean(row.Status), date: parseDate(rawDate), rawDate: rawDate,
     active: flags.active, activityKnown: flags.activityKnown,
     complete: flags.complete, completionKnown: flags.completionKnown,
-    reviewer: reviewerName(clean(row.AssignedTo)), dept: clean(row.AssignedDept),
+    reviewer: reviewerName(row.AssignedTo), dept: clean(row.AssignedDept),
     assignedDate: parseDate(clean(row.AssignedDate)),
-    actionBy: reviewerName(clean(row.ActionBy)), actionDept: "",
+    actionBy: reviewerName(row.ActionBy), actionDept: "",
     evidence: e, reasons: issuanceReasons(e), comments: ""
   };
 }
@@ -9095,8 +9127,7 @@ function mergeIssuanceRows(permits, rows){
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    var p = permitFor(permits, rid);
     var reason = clean(row.NoReviewReason).toLowerCase();
     // Legacy schema 1's Y only meant explicit Not Required. Schema 2 adds
     // no_tasks with its own reason; unknown reasons never imply exemption.
@@ -9549,21 +9580,9 @@ function issuedExpiredToClose(p, now){
 // Adds the issued permits to the record map. One row per permit (the
 // source's key); a repeated row keeps the first.
 function mergeIssuedRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0;
-  rows.forEach(function(row){
-    var rid = clean(row.RecordID);
-    if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (p.isd_item) return;
-    p.isd_item = issuedItemFromRow(row);
-    p.has_isd = true;
-    takeFirst(p, "address", clean(row.Address));
-    takeFirst(p, "description", clean(row.Description));
-    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issued");
+  return mergeRecordItemRows(permits, rows, "isd", "issued", issuedItemFromRow, function(p){
     if (p.isd_item.date) recordFact(p, {kind: "issued", value: true, at: p.isd_item.date, source: "issued"});
   });
-  return { rows: rows.length, skipped: skipped };
 }
 
 // The status cards split the three years by how recently the permit was
@@ -9662,6 +9681,12 @@ function issuedContactName(row){
   return name;
 }
 
+// One person on one permit, for skipping a repeated contact row: business
+// and name (any case), phone digits and email.
+function recordContactKey(rid, row, digits, email){
+  return rid + "|" + [clean(row.Business), clean(row.Name)].join("|").toLowerCase() + "|" + digits + "|" + email.toLowerCase();
+}
+
 // One contact row on its permit: licensed professionals and record contacts
 // to p.contacts, the application contact to p.designers (digits passed on,
 // IPERF 7.33). Headings for a permit only record views list; a permit a
@@ -9735,8 +9760,7 @@ function mergeIssuedContactRows(permits, rows){
       }
     }
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
-    var who = [clean(row.Business), clean(row.Name)].join("|").toLowerCase();
-    var key = p.record_id + "|" + who + "|" + digits + "|" + email.toLowerCase();
+    var key = recordContactKey(p.record_id, row, digits, email);
     if (seen[key]) return;
     seen[key] = true;
     addRecordContactRow(p, row, phone, email, digits);
@@ -9993,19 +10017,8 @@ function intakeItemQueue(t){
 // and the primary professional under the first heading, the application
 // contact fields under the second.
 function mergeIntakeRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0;
-  rows.forEach(function(row){
-    var rid = clean(row.RecordID);
-    if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (p.itk_item) return;
-    p.itk_item = intakeItemFromRow(row);
-    p.has_itk = true;
+  return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
-    takeFirst(p, "address", clean(row.Address));
-    takeFirst(p, "description", clean(row.Description));
-    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "intake");
     var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
     if (clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail))
       addContact(p.contacts, ap, fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail));
@@ -10017,7 +10030,6 @@ function mergeIntakeRows(permits, rows){
     // lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu && !p.has_isd) p.contact_labels = CONFIG.INTAKE.LABELS;
   });
-  return { rows: rows.length, skipped: skipped };
 }
 
 // ---- The queues' daily counts (6.53) -------------------------------------
@@ -10027,7 +10039,6 @@ function mergeIntakeRows(permits, rows){
 // days; the Metrics panel of the intake queues shows them.
 var INTAKE_TREND_KEY = "permit-dash-intake-trend";
 
-function intakeDayKey(d){ return dateKey(d); }
 function readIntakeTrend(){
   try {
     var v = JSON.parse(localStorage.getItem(INTAKE_TREND_KEY) || "{}");
@@ -10073,7 +10084,7 @@ function intakeTrendWith(history, day, counts, keep){
 function noteIntakeTrend(counts, now){
   if (typeof localStorage === "undefined") return false;
   try {
-    var next = intakeTrendWith(readIntakeTrend(), intakeDayKey(now), counts, CONFIG.INTAKE.TREND_DAYS);
+    var next = intakeTrendWith(readIntakeTrend(), dateKey(now), counts, CONFIG.INTAKE.TREND_DAYS);
     var text = JSON.stringify(next);
     if (localStorage.getItem(INTAKE_TREND_KEY) === text) return false;
     localStorage.setItem(INTAKE_TREND_KEY, text);
@@ -11555,11 +11566,9 @@ function arrivalReviewWire(){
     }
     var toggle = ev.target.closest(".arr-toggle");
     if (toggle) { arrivalsToggleGroup(toggle, ARV.collapsed); return; }
-    var link = ev.target.closest("a.pid");
-    if (link) { openPermitLink(link, ev); return; }
-    var copy = ev.target.closest(".pid-copy");
-    if (copy) copyPermitNumber(copy, ev);
+    permitNumberClick(ev);
   });
+  on("arrReviewBody", "auxclick", permitLinkAuxClick);
 }
 // ---------------------------------------------------------------------------
 // The Inspections section on the page (plan 10.1, 10.6). Its layout is
@@ -12346,11 +12355,9 @@ function arrivalsWire(){
     if (details) { arrivalsOpenDetails(details.getAttribute("data-arr-details"), details); return; }
     var toggle = ev.target.closest(".arr-toggle");
     if (toggle) { arrivalsToggleGroup(toggle, ARR.collapsed); return; }
-    var link = ev.target.closest("a.pid");
-    if (link) { openPermitLink(link, ev); return; }
-    var copy = ev.target.closest(".pid-copy");
-    if (copy) copyPermitNumber(copy, ev);
+    permitNumberClick(ev);
   });
+  if (board) board.addEventListener("auxclick", permitLinkAuxClick);
 }
 // ============================================================================
 // CERTIFICATE OF OCCUPANCY — the permits that need a certificate, and which
@@ -12584,20 +12591,7 @@ function certificateCardBlurbs(){
 // Adds the permits to the record map. One row per permit (the source's key);
 // a repeated row keeps the first.
 function mergeCertificateRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0;
-  rows.forEach(function(row){
-    var rid = clean(row.RecordID);
-    if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (p.cof_item) return;
-    p.cof_item = certificateItemFromRow(row);
-    p.has_cof = true;
-    takeFirst(p, "address", clean(row.Address));
-    takeFirst(p, "description", clean(row.Description));
-    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "certificates");
-  });
-  return { rows: rows.length, skipped: skipped };
+  return mergeRecordItemRows(permits, rows, "cof", "certificates", certificateItemFromRow);
 }
 
 // The sign-off table (7.43): Building, Electric, Plumbing, HVAC, Fire.
@@ -12701,7 +12695,7 @@ function mergeCertificateContactRows(permits, rows){
     var rid = clean(row.RecordID), p = rid ? permits.get(rid) : null;
     if (!p || !p.has_cof) return;
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
-    var key = rid + "|" + [clean(row.Business), clean(row.Name)].join("|").toLowerCase() + "|" + digits + "|" + email.toLowerCase();
+    var key = recordContactKey(rid, row, digits, email);
     if (seen[key]) return;
     seen[key] = true;
     addRecordContactRow(p, row, phone, email, digits);
@@ -16769,17 +16763,23 @@ function drawerRecord(id){
 
 function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 
+// Open in Accela, Copy Permit Number and Copy address: the buttons at the top
+// of every Full details window.
+function drawerActionsHtml(p, accela){
+  return '<div class="dr-actions">' +
+    (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
+      ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
+    '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+    (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
+    '</div>';
+}
+
 // A route-only permit's window: what the route says, with the same Accela
 // link (module preference included) and copy buttons as any permit.
 function routeOnlyDrawerHtml(p){
   var accela = accelaLinkFor(p);
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
-    '<div class="dr-top"><div class="dr-actions">' +
-      (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
-        ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
-      '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
-      (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
-    '</div></div>' +
+    '<div class="dr-top">' + drawerActionsHtml(p, accela) + '</div>' +
     '<p class="dr-note">This permit is not in any list loaded on this computer. Only today\'s inspections are shown.</p>' +
     detailSectionsHtml(p, []) + '</div>';
 }
@@ -16919,12 +16919,7 @@ function drawerHtml(p, rt){
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
     (lead ? '' : workContextHtml(p)) + landUseReadyHtml(p, true) + '<div class="dr-top">' +
-      '<div class="dr-actions">' +
-        (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
-          ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
-        '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
-        (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
-      '</div>' +
+      drawerActionsHtml(p, accela) +
       (facts.length ? '<dl class="dr-facts">' + facts.map(function(f){
         return '<div class="dr-fact"><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>';
       }).join("") + '</dl>' : '') +
@@ -17088,10 +17083,7 @@ function cssEscape(s){
 function wireDrawer(){
   var drawer = document.getElementById("drawer");
   drawer.addEventListener("click", recordClick);
-  drawer.addEventListener("auxclick", function(ev){
-    var link = ev.target.closest("a.pid");
-    if (link && ev.button === 1 && inAppWindow()) openPermitLink(link, ev);
-  });
+  drawer.addEventListener("auxclick", permitLinkAuxClick);
   drawer.addEventListener("keydown", drawerKeydown);
   document.getElementById("drawerClose").addEventListener("click", closeDrawer);
   document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
@@ -18467,11 +18459,7 @@ function searchAllLoad(){
       if (p && !p.loading && ids.indexOf(id) < 0 && !p.at) ids.push(id);
     });
   });
-  if (!ids.length) return;
-  loadReports(_loadSeq, ids).catch(function(err){
-    console.error("Permit dashboard load failed:", err);
-    showStatusError(err);
-  });
+  loadMoreReports(ids);
 }
 
 function wireSearchAll(){
@@ -19998,6 +19986,22 @@ function copyPermitNumber(btn, ev){
   flashLabel(btn, "Copied!", 800, {color: "var(--success)"});
 }
 
+// A click on a permit number outside the main list's own handler (the
+// Inspections boards): open it in Accela, or copy it, as in the main list.
+function permitNumberClick(ev){
+  var link = ev.target.closest("a.pid");
+  if (link) { openPermitLink(link, ev); return; }
+  var copy = ev.target.closest(".pid-copy");
+  if (copy) copyPermitNumber(copy, ev);
+}
+
+// A middle-click on a permit number in the desktop window takes the same
+// handoff as a click (openPermitLink).
+function permitLinkAuxClick(ev){
+  var link = ev.target.closest("a.pid");
+  if (link && ev.button === 1 && inAppWindow()) openPermitLink(link, ev);
+}
+
 // Address / Balance click-to-copy.
 function copyButtonValue(btn){
   // Read the value from the attribute, not from the button's text:
@@ -20064,10 +20068,7 @@ function wireRecordHandlers(){
   var list = document.getElementById("list");
 
   list.addEventListener("click", recordClick);
-  list.addEventListener("auxclick", function(ev){
-    var link = ev.target.closest("a.pid");
-    if (link && ev.button === 1 && inAppWindow()) openPermitLink(link, ev);
-  });
+  list.addEventListener("auxclick", permitLinkAuxClick);
 
   list.addEventListener("keydown", function(ev){
     if (ev.key !== "Escape") return;
@@ -20580,9 +20581,6 @@ function showStatusError(err, forceOverlay){
   }
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
-  var errBox  = document.getElementById("statusErr");
-  var actions = document.getElementById("statusActions");
-  var manual  = document.getElementById("manualLoad");
   openStatusOverlay();
   document.getElementById("returnToDataBtn").classList.toggle("hidden", !_lastGoodData);
   title.textContent = titles[stage] || "Could not load the report";
@@ -20595,11 +20593,18 @@ function showStatusError(err, forceOverlay){
       : stage === "file"
         ? "Check that the file is available, then choose or drop it again."
         : "Check your city network or VPN connection and retry. You can also download the report and load the XML file below.";
-  errBox.textContent = (err && err.message) ? err.message : String(err);
-  errBox.classList.remove("hidden");
-  actions.classList.remove("hidden");
-  manual.classList.remove("hidden");   // offer the always-works fallback
-  document.getElementById("statusSupport").classList.remove("hidden");
+  setStatusRecovery((err && err.message) ? err.message : String(err));
+}
+
+// The overlay's error text, actions, file loading (the always-works
+// fallback) and Support details: shown with `errorText` after a failure,
+// hidden (null) while loading.
+function setStatusRecovery(errorText){
+  var hide = errorText === null;
+  document.getElementById("statusErr").textContent = hide ? "" : errorText;
+  ["statusErr", "statusActions", "manualLoad", "statusSupport"].forEach(function(id){
+    document.getElementById(id).classList.toggle("hidden", hide);
+  });
 }
 
 // Recovery help for one report that could not be fetched, naming its sources
@@ -20628,9 +20633,6 @@ function showStatusLoading(customMsg){
   }
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
-  var errBox  = document.getElementById("statusErr");
-  var actions = document.getElementById("statusActions");
-  var manual  = document.getElementById("manualLoad");
   openStatusOverlay();
   title.innerHTML = '<span class="spinner"></span>Loading permit data\u2026';
   // textContent, not innerHTML: the caller passes a filename here, and a
@@ -20638,11 +20640,7 @@ function showStatusLoading(customMsg){
   // controlled, so this line never needs to carry markup.
   msg.textContent = customMsg ||
     "Fetching the latest data from the database or the report server. This usually takes a few seconds.";
-  errBox.classList.add("hidden");
-  errBox.textContent = "";
-  actions.classList.add("hidden");
-  manual.classList.add("hidden");
-  document.getElementById("statusSupport").classList.add("hidden");
+  setStatusRecovery(null);
 }
 
 var _statusReturnFocus = null;

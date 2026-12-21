@@ -619,6 +619,12 @@ function ensureSources(){
     var p = REPORT_SOURCES[id];
     return (!p.requested || p.reloadOnOpen) && !p.loading;
   });
+  loadMoreReports(ids);
+}
+
+// Load reports beside the ones on screen (a section switch, My work, Search
+// all views); a failure is said as on any other load.
+function loadMoreReports(ids){
   if (!ids.length) return;
   loadReports(_loadSeq, ids).catch(function(err){
     console.error("Permit dashboard load failed:", err);

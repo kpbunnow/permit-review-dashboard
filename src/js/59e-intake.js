@@ -121,19 +121,8 @@ function intakeItemQueue(t){
 // and the primary professional under the first heading, the application
 // contact fields under the second.
 function mergeIntakeRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0;
-  rows.forEach(function(row){
-    var rid = clean(row.RecordID);
-    if (!rid) { skipped++; return; }
-    var p = permits.get(rid);
-    if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (p.itk_item) return;
-    p.itk_item = intakeItemFromRow(row);
-    p.has_itk = true;
+  return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
-    takeFirst(p, "address", clean(row.Address));
-    takeFirst(p, "description", clean(row.Description));
-    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "intake");
     var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
     if (clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail))
       addContact(p.contacts, ap, fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail));
@@ -145,7 +134,6 @@ function mergeIntakeRows(permits, rows){
     // lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu && !p.has_isd) p.contact_labels = CONFIG.INTAKE.LABELS;
   });
-  return { rows: rows.length, skipped: skipped };
 }
 
 // ---- The queues' daily counts (6.53) -------------------------------------
@@ -155,7 +143,6 @@ function mergeIntakeRows(permits, rows){
 // days; the Metrics panel of the intake queues shows them.
 var INTAKE_TREND_KEY = "permit-dash-intake-trend";
 
-function intakeDayKey(d){ return dateKey(d); }
 function readIntakeTrend(){
   try {
     var v = JSON.parse(localStorage.getItem(INTAKE_TREND_KEY) || "{}");
@@ -201,7 +188,7 @@ function intakeTrendWith(history, day, counts, keep){
 function noteIntakeTrend(counts, now){
   if (typeof localStorage === "undefined") return false;
   try {
-    var next = intakeTrendWith(readIntakeTrend(), intakeDayKey(now), counts, CONFIG.INTAKE.TREND_DAYS);
+    var next = intakeTrendWith(readIntakeTrend(), dateKey(now), counts, CONFIG.INTAKE.TREND_DAYS);
     var text = JSON.stringify(next);
     if (localStorage.getItem(INTAKE_TREND_KEY) === text) return false;
     localStorage.setItem(INTAKE_TREND_KEY, text);
