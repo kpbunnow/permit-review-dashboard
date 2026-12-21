@@ -108,3 +108,81 @@ test('Zoning and Sign/Letter permits stay out; Historic permits qualify', () => 
   assert.equal(D.permitInReviewType(hist, 'hist'), true);
   assert.equal(D.permitInReviewType(hist, 'issue'), true);
 });
+
+// Every Online Permits queue against every kind of owner, through the real
+// readers and the refresh path (combineReports). The expected column is the
+// 6.95/6.96 rule: a permit the Building Code, Zoning or Sign/Letter view
+// lists is worked there; a review that is Not Required puts it in no review
+// view, so it stays; Historic never excludes.
+const REPORT = (ns, collection, rows) => '<Report xmlns="' + ns + '" Name="' + ns + '" DashboardSource="database"><' + collection +
+  '><Details_Collection>' + rows.join('') + '</Details_Collection></' + collection + '></Report>';
+const attrs = o => '<Details ' + Object.entries(o).map(([k, v]) => k + '="' + v + '"').join(' ') + ' />';
+const intakeRow = (id, record, task) => attrs({RecordID: id, FiledDate: '2099-03-16T00:00:00', RecordStatus: record, RecordStatusDate: '2099-03-16T00:00:00',
+  RecordGroup: 'Permitting', RecordType: 'Building', IntakeStatus: task, IntakeStatusDate: '2099-03-16T00:00:00'});
+const issuanceRow = id => attrs({RecordID: id, RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N', Task: 'Permit Issuance',
+  ProcessId: '1', StepId: '2', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', NoReview: 'Y', NoReviewReason: 'no_tasks'});
+const mainRow = (id, plan, zoning) => attrs(Object.assign({RECORD_ID: id, Intake_STATUS_DATE: '2099-03-16T00:00:00', ACTIVE_WORKFLOW: 'Intake'},
+  plan ? {PlanReview_STATUS: plan} : {}, zoning ? {ZoningReview_STATUS: zoning} : {}));
+
+function pageWith(main) {
+  const D = domain(), live = {ok: true, loading: false, requested: true, at: new Date(), source: 'server', freshness: 'live'};
+  D.STATE.reports = {main: live, intake: live, issuance: live};
+  D.STATE.onlineBlocked = false;
+  const id = n => 'BLDRES-2099-0070' + n;
+  D.REPORT_SOURCES.intake.snapshot = D.parseIntakeXml(REPORT('DashboardOnlineIntake', 'Intake', [
+    intakeRow(id(1), 'Online Submittal', ''), intakeRow(id(2), 'Online Submittal', 'Application Incomplete'), intakeRow(id(3), 'In Process', '')]));
+  D.REPORT_SOURCES.issuance.snapshot = D.parseIssuanceXml(REPORT('DashboardPermitIssuance', 'Issuance', [issuanceRow(id(4))]));
+  const refresh = reviews => {
+    D.REPORT_SOURCES.main.snapshot = D.parseReportXml(REPORT('Permit_Active_Workflow', 'Tablix1',
+      reviews ? [1, 2, 3, 4].map(n => mainRow(id(n), reviews[0], reviews[1])) : []));
+    D.STATE.permits = Array.from(D.combineReports().permits.values());
+    return D.STATE.permits;
+  };
+  const shown = view => D.STATE.permits.filter(p => D.permitInReviewType(p, view)).map(p => p.record_id).sort().join();
+  refresh(main);
+  return {D, refresh, shown, id};
+}
+const HOME = {intake: 1, needinfo: 2, intakeother: 3, issue: 4, noreview: 4};
+
+test('each queue leaves out a permit exactly while Building Code or Zoning lists it', () => {
+  const owners = [
+    ['no review', null, true, []],
+    ['Building Code', ['In Review', ''], false, ['plan']],
+    ['Zoning', ['', 'In Review'], false, ['zon']],
+    ['both reviews', ['Approved', 'In Review'], false, ['plan', 'zon']],
+    ['an approved Building Code review', ['Approved', 'Not Required'], false, ['plan']],
+    ['reviews that are both Not Required', ['Not Required', 'Not Required'], true, []]];
+  for (const [name, reviews, stays, views] of owners) {
+    const {D, shown, id} = pageWith(reviews);
+    for (const [queue, n] of Object.entries(HOME)) {
+      assert.equal(shown(queue), stays ? id(n) : '', queue + ' with ' + name);
+      assert.equal(D.queueChipCount(D.reviewTypeDef(queue), 'issue', D.STATE.reports), stays ? '1' : '0', queue + ' chip with ' + name);
+    }
+    for (const view of ['plan', 'zon']) assert.equal(shown(view), views.includes(view) ? [1, 2, 3, 4].map(id).join() : '', view + ' with ' + name);
+    assert.equal(shown('sign'), '', name);        // a BLD permit is never a sign or letter
+  }
+});
+
+test('a refresh that gives a permit a review moves it out of its queue, and one that ends the review brings it back', () => {
+  const {refresh, shown, id} = pageWith(null);
+  for (const [reviews, stays] of [[null, true], [['In Review', ''], false], [null, true], [['', 'In Review'], false], [['Not Required', 'Not Required'], true]]) {
+    refresh(reviews);
+    for (const [queue, n] of Object.entries(HOME)) assert.equal(shown(queue), stays ? id(n) : '', queue + ' ' + JSON.stringify(reviews));
+  }
+});
+
+// A letter's workflow has no Permit Issuance step (CONFIG.TASKS), so only the
+// sign is offered there; both are offered at an open Intake.
+test('signs and Zoning letters stay in Sign/Letter, never in an Online Permits queue', () => {
+  const {D, shown, id} = pageWith(null), sign = 'ZONSGN-2099-00801', letter = 'ZONZL-2099-00802';
+  const add = (source, parse, ns, collection, rows) => { D.REPORT_SOURCES[source].snapshot = parse(REPORT(ns, collection, rows)); };
+  add('main', D.parseReportXml, 'Permit_Active_Workflow', 'Tablix1', [mainRow(sign, '', 'In Review')]);
+  add('tasks', D.parseTasksXml, 'DashboardWorkflowTasks', 'Tasks', [attrs({RecordID: letter, ProcessId: '1', StepId: '1', Task: 'Zoning Review',
+    Status: 'In Review', Active: 'Y', Complete: 'N', StatusDate: '2099-03-16T00:00:00'})]);
+  add('intake', D.parseIntakeXml, 'DashboardOnlineIntake', 'Intake', [intakeRow(id(1), 'Online Submittal', ''),
+    intakeRow(sign, 'Online Submittal', ''), intakeRow(letter, 'In Process', '')]);
+  add('issuance', D.parseIssuanceXml, 'DashboardPermitIssuance', 'Issuance', [issuanceRow(id(4)), issuanceRow(sign)]);
+  D.STATE.permits = Array.from(D.combineReports().permits.values());
+  assert.equal(shown('sign'), [sign, letter].sort().join());
+  assert.deepEqual(Object.keys(HOME).map(shown), [id(1), '', '', id(4), id(4)]);
+});

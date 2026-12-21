@@ -1666,6 +1666,39 @@ module.exports = async function (scenario, origin) {
       assert.equal(await dvPill(p,id).innerText(),'Ready to issue');
     });
 
+    await scenario("DV2: refreshes move permits between the intake queues and change assignees while Unassigned only stays on",async p=>{
+      let step=0;const steps=itDoc.refreshes,views={intake:'intake',needinfo:'needinfo',other:'intakeother'};
+      await itRoute(p,()=>steps[step].answer,()=>steps[step].issuance_answer);await itOpen(p);
+      const row=c=>p.locator('.rec[data-record-id="'+c.record+'"]:not(.hidden)');
+      const shown=()=>p.evaluate(()=>[...document.querySelectorAll('.rec:not(.hidden)')].map(r=>r.getAttribute('data-record-id')).sort());
+      for(step=0;step<steps.length;step++){
+        const s=steps[step],where=s.id+' ('+s.title+')';
+        if(step)await dvRefresh(p);
+        for(const [q,v] of Object.entries(views)){
+          const want=s.cases.filter(c=>c.expect.queue===q);
+          await p.waitForFunction(([v,k])=>new RegExp('^'+k+'\\b').test((document.querySelector('#queueChips [data-queue-view='+v+']')||{}).innerText||''),[v,want.length]);
+          await itChip(p,v).click();await count(p,want.length);
+          assert.deepEqual(await shown(),want.map(c=>c.record).sort(),v+' '+where);
+          for(const c of want){
+            const text=await row(c).innerText();
+            for(const n of ['Pat Example','Sam Test'])assert.equal(text.includes(n),c.expect.staff===n,n+' on '+c.id+' '+where);
+            assert.match(await row(c).locator('.age').innerText(),new RegExp('^\\s*'+c.expect.days+'\\b'),'days: '+c.id+' '+where);
+          }
+        }
+        await itChip(p,'issue').click();await count(p,s.issue_staff?1:0);
+        if(s.issue_staff)assert.ok((await row(s.cases[2]).innerText()).includes(s.issue_staff),'issuance staff '+where);
+      }
+      // Unassigned only, kept across refreshes: A leaves the list when it is
+      // assigned and returns when nobody has it.
+      const free=s=>s.cases.filter(c=>c.expect.queue==='intake'&&!c.expect.staff).map(c=>c.record).sort();
+      step=0;await dvRefresh(p);await itChip(p,'intake').click();await count(p,free(steps[0]).length);
+      await p.locator('#onlineFree').click();
+      for(step=0;step<steps.length;step++){
+        if(step)await dvRefresh(p);
+        await count(p,free(steps[step]).length);assert.deepEqual(await shown(),free(steps[step]),'unassigned '+steps[step].id);
+      }
+    });
+
     // DV3: the issued-permit decision cases (tools/make_issued_cases.py) in
     // a browser on the cases' fixed clock (18 March 2099): every Issued
     // permits queue's chip and rows, and one permit's Full details history.

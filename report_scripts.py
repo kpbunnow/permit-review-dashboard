@@ -81,6 +81,31 @@ def remote_count(sql, link=LIVE_LINK):
 # Change it together with the report. The column aliases are what the
 # dashboard reads (56-land-use.js). For strict readiness it also includes inactive unfinished children of an active LM
 # Agency Verification parent; mirror that coverage when publishing SSRS.
+# The task rows it lists. The db_site_plan probe counts the same text, so the
+# count cannot drift from the list.
+LAND_USE_WHERE_SQL = r"""WHERE (   wf.RECORD_ID LIKE 'LNDUSE%'
+       OR wf.RECORD_ID LIKE 'LNDMAP%'
+       OR wf.RECORD_ID LIKE 'LNDMAC%'
+       OR wf.RECORD_ID LIKE 'LNDSPR%')
+  AND ISNULL(wf.RECORD_STATUS, '') <> 'Closed'
+  AND wf.RECORD_OPEN_DATE >= DATEADD(year, -1, CAST(GETDATE() AS date))
+  AND wf.RECORD_OPEN_DATE < DATEADD(day, 1, CAST(GETDATE() AS date))
+  AND (
+        wf.TASK_IS_ACTIVE = 'Y'
+        OR (
+              wf.[PARENT_TASK#] = 'LM Agency Verification'
+          -- Include every reported child, even inactive/unfinished ones:
+          -- omitting them could incorrectly imply all agency work is complete.
+          AND EXISTS (
+                SELECT 1
+                FROM dbo.PL_LAND_WORKFLOW AS p
+                WHERE p.RECORD_ID      = wf.RECORD_ID
+                  AND p.TASK           = 'LM Agency Verification'
+                  AND p.TASK_IS_ACTIVE = 'Y'
+              )
+           )
+      )
+"""
 LAND_USE_SQL = r"""
 SELECT
     wf.RECORD_ID                        AS RecordId,
@@ -154,29 +179,7 @@ OUTER APPLY (
     ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG, ''), 'N') DESC,
              y.B1_ADDRESS_NBR
 ) AS ad
-WHERE (   wf.RECORD_ID LIKE 'LNDUSE%'
-       OR wf.RECORD_ID LIKE 'LNDMAP%'
-       OR wf.RECORD_ID LIKE 'LNDMAC%'
-       OR wf.RECORD_ID LIKE 'LNDSPR%')
-  AND ISNULL(wf.RECORD_STATUS, '') <> 'Closed'
-  AND wf.RECORD_OPEN_DATE >= DATEADD(year, -1, CAST(GETDATE() AS date))
-  AND wf.RECORD_OPEN_DATE < DATEADD(day, 1, CAST(GETDATE() AS date))
-  AND (
-        wf.TASK_IS_ACTIVE = 'Y'
-        OR (
-              wf.[PARENT_TASK#] = 'LM Agency Verification'
-          -- Include every reported child, even inactive/unfinished ones:
-          -- omitting them could incorrectly imply all agency work is complete.
-          AND EXISTS (
-                SELECT 1
-                FROM dbo.PL_LAND_WORKFLOW AS p
-                WHERE p.RECORD_ID      = wf.RECORD_ID
-                  AND p.TASK           = 'LM Agency Verification'
-                  AND p.TASK_IS_ACTIVE = 'Y'
-              )
-           )
-      )
-ORDER BY wf.RECORD_ID, TRY_CAST(wf.STEPORDER AS int), wf.[PARENT_TASK#], wf.TASK;
+""" + LAND_USE_WHERE_SQL + r"""ORDER BY wf.RECORD_ID, TRY_CAST(wf.STEPORDER AS int), wf.[PARENT_TASK#], wf.TASK;
 """
 
 
@@ -2043,9 +2046,17 @@ CO_PROBES = (
 #                       tables, which are a DAILY copy of Accela (December 2026:
 #                       a day behind). Measures the latest recorded activity
 #                       in the copy, not when the copy ran (roadmap A4).
-#   db_site_plan        active tasks LAND_USE_SQL would list (same record
+#   db_site_plan        tasks LAND_USE_SQL lists, from the daily copy: the
+#                       active tasks, plus every subtask of an active LM
+#                       Agency Verification, finished or not (same record
 #                       types, not Closed, opened in the last year; 5.61
 #                       counted the whole table: 68,666 on a real PC)
+#   db_site_plan_live   the same tasks from LAND_USE_LIVE_SQL's tables. On the
+#                       same data the two counts are equal
+#                       (tests/test_site_plan_cases.py), so a difference is
+#                       what changed since the copy was made. Up to 7.45
+#                       db_site_plan left out the inactive subtasks, so do not
+#                       compare it with a count recorded before that.
 #   db_historic_live    active Landmark / Local Historic Review tasks read live
 #                       through the ERDBPROD linked server, the route the
 #                       Historic query takes (EXEC ... AT runs it remotely;
@@ -2057,11 +2068,7 @@ DB_PROBES = (
      "SELECT DATEDIFF(hour, MAX(REC_DATE), GETDATE()) FROM dbo.GPROCESS "
      "WHERE SERV_PROV_CODE = 'MADISON'"),
     ("db_site_plan",
-     "SELECT COUNT_BIG(*) FROM dbo.PL_LAND_WORKFLOW WHERE TASK_IS_ACTIVE = 'Y' "
-     "AND (RECORD_ID LIKE 'LNDUSE%' OR RECORD_ID LIKE 'LNDMAP%' OR RECORD_ID LIKE 'LNDMAC%' "
-     "OR RECORD_ID LIKE 'LNDSPR%') AND ISNULL(RECORD_STATUS, '') <> 'Closed' "
-     "AND RECORD_OPEN_DATE >= DATEADD(year, -1, CAST(GETDATE() AS date)) "
-     "AND RECORD_OPEN_DATE < DATEADD(day, 1, CAST(GETDATE() AS date))"),
+     "SELECT COUNT_BIG(*) FROM dbo.PL_LAND_WORKFLOW AS wf\n" + LAND_USE_WHERE_SQL),
     # Roadmap B2: active Site Plan tasks whose name repeats on the same record
     # with different workflow keys (T_ID4/T_ID5). Above 0 means real repeated
     # tasks exist, which the page keeps apart by those keys (5.71); 0 means
@@ -2093,8 +2100,8 @@ DB_PROBES = (
      "AND F.GF_ITEM_STATUS_FLAG = 'NEW' AND EXISTS (SELECT 1 " + ISSUANCE_CANDIDATE_FROM_SQL +
      " AND A.SERV_PROV_CODE = F.SERV_PROV_CODE AND A.B1_PER_ID1 = F.B1_PER_ID1 "
      "AND A.B1_PER_ID2 = F.B1_PER_ID2 AND A.B1_PER_ID3 = F.B1_PER_ID3)")),
-    # 6.14: the tasks LAND_USE_LIVE_SQL lists, live; compare with db_site_plan
-    # (the daily copy) to see a day of change.
+    # 6.14: the tasks LAND_USE_LIVE_SQL lists, live; db_site_plan counts the
+    # same tasks in the daily copy, so the difference is a day of change.
     ("db_site_plan_live",
      remote_count(LAND_USE_LIVE_CANDIDATE_FROM_SQL)),
     # Issued-permit summary (S1, 6.10): the same population ISSUED_SQL lists.
