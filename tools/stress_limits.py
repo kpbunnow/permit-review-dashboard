@@ -124,7 +124,9 @@ def main(argv):
     # with synthetic records only, even when using an older --dump directory.
     # CO2 (7.29): made from the decision cases' answer (tools/make_co_cases.py),
     # so every group and odd value is in the 5,279 rows.
-    sources = dict(VIEW_FILES, certificates=os.path.join(ROOT, "tests", "fixtures", "co_cases_answer.xml"))
+    # 7.41: the certificate contacts from their synthetic fixture.
+    sources = dict(VIEW_FILES, certificates=os.path.join(ROOT, "tests", "fixtures", "co_cases_answer.xml"),
+                   certificate_contacts=os.path.join(ROOT, "tests", "fixtures", "certificate_contacts.xml"))
     for view_id, name in sources.items():
         with open(os.path.join(folder, name), "rb") as fh:
             data, added[view_id] = complete(view_id, fh.read())

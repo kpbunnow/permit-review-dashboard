@@ -128,8 +128,10 @@ class RegistryTests(unittest.TestCase):
         pages = {"tasks": "58-tasks.js", "issuance": "59-issuance.js", "issued": "59a-issued.js",
                  "issued_contacts": "59b-issued-contacts.js", "inspections": "59c-inspections.js",
                  "issued_inspections": "59d-issued-inspections.js", "intake": "59e-intake.js",
-                 "certificates": "59i-certificates.js",
+                 "certificates": "59i-certificates.js", "certificate_contacts": "59b-issued-contacts.js",
                  "history": "91-history.js"}
+        # 7.41: the certificate contacts are read by the Issued contacts
+        # parser (parseContactRowsXml), so its row checks live in 59b.
         # 6.70: a server-read view (the Inspections routes) has no page URL.
         server_read = set(v for v, s in sd.DATABASE_VIEWS.items() if s.get("reader") == "server")
         self.assertEqual(server_read, {"route_day", "inspection_actuals"})
@@ -474,6 +476,7 @@ class FoundationContractTests(unittest.TestCase):
                   "issuedInspections": sd.DATABASE_VIEWS["issued_inspections"]["schema"],
                   "intake": sd.DATABASE_VIEWS["intake"]["schema"],
                   "certificates": sd.DATABASE_VIEWS["certificates"]["schema"],
+                  "certificateContacts": sd.DATABASE_VIEWS["certificate_contacts"]["schema"],
                   "tasks": sd.DATABASE_VIEWS["tasks"]["schema"]}
         self.assertEqual(set(blocks), set(server))
         for name, version in server.items():

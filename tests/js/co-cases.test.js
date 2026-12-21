@@ -114,7 +114,9 @@ test('CO2: a missing issue date holds one permit and keeps every other one', () 
   const D = domain(), got = run(D, ANSWER);
   const held = CASES.find(c => c.id === 'R11');
   const g = got.get(keyOf(held.key.slice(1)));
-  assert.equal(g.t.date, null);
+  assert.equal(g.t.issued, null);
+  // 7.41: Days count from the certificate task start, which is still known.
+  assert.ok(g.t.date instanceof Date && g.t.coTask.start === g.t.date);
   assert.deepEqual(Array.from(g.t.verdict.open), ['Verify the issue date']);
   assert.ok(Array.from(got.values()).filter(x => x.t.verdict.group === 'ready').length > 20);
 });

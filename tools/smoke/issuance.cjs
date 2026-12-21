@@ -1289,7 +1289,7 @@ module.exports = async function (scenario, origin) {
       const body=fs.readFileSync(path.join(root,'tests','fixtures/certificates_report.xml'),'utf8');
       let fail=false;
       await p.route('**/db/certificates.xml',r=>r.fulfill(fail ? {status:503,body:'unavailable'} :
-        {contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+        {contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body}));
       const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.goto(origin);await count(p,4);await idle();
       await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,3);await idle();
@@ -1310,7 +1310,7 @@ module.exports = async function (scenario, origin) {
       const body=fs.readFileSync(path.join(root,"tests","fixtures","certificates_report.xml"),"utf8")
         .replace(/ Links="ELE-2099-00311[^"]*"/,"");
       await p.route("**/db/certificates.xml",r=>r.fulfill({contentType:"application/xml",
-        headers:{"X-Dashboard-Freshness":"live","X-Dashboard-Schema":"1"},body}));
+        headers:{"X-Dashboard-Freshness":"live","X-Dashboard-Schema":"2"},body}));
       await p.goto(origin); await count(p,4);
       await p.locator('input[name=rt][value=co]').locator("..").click(); await count(p,3);
       await p.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
@@ -1323,11 +1323,19 @@ module.exports = async function (scenario, origin) {
       // 7.26 (trial): its own tab, loaded on opening; synthetic rows only.
       const body=fs.readFileSync(path.join(root,'tests','fixtures','certificates_report.xml'),'utf8');
       let hits=0;
-      await p.route('**/db/certificates.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body});});
+      await p.route('**/db/certificates.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body});});
+      // 7.41: the tab's contacts come with it.
+      let contactHits=0;
+      const contacts=fs.readFileSync(path.join(root,'tests','fixtures','certificate_contacts.xml'),'utf8');
+      await p.route('**/db/certificate_contacts.xml',r=>{contactHits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:contacts});});
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(hits,0);
       await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,3);
       assert.equal(hits,1);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(contactHits,1);
+      // 7.41: the list counts from the certificate task start.
+      assert.deepEqual([await p.locator('#lhDate').innerText(),await p.locator('#lhDays').innerText()],['Task active','Days active']);
       const ready=p.locator('.rec[data-record-id="BLDNRC-2099-00301"]');
       const waiting=p.locator('.rec[data-record-id="BLDNCC-2099-00302"]');
       assert.match(await ready.innerText(),/Ready to issue/);
@@ -1344,6 +1352,18 @@ module.exports = async function (scenario, origin) {
       assert.match(await dlg.innerText(),/Early Start \(not a trade permit\)/);
       assert.match(await dlg.innerText(),/Fire Inspection\s+Not approved/);
       assert.match(await dlg.innerText(),/No plumbing permit linked/);
+      assert.match(await dlg.innerText(),/Alex Sample/);
+      assert.match(await dlg.innerText(),/days are counted from issue/);
+      await p.keyboard.press('Escape');
+      // 7.41: contacts, the task start and each Final's inspector.
+      await (await openDetails(ready)).click();
+      const text=await dlg.innerText();
+      assert.match(text,/Pat Example/);
+      assert.doesNotMatch(text,/No contact on file/);
+      assert.match(text,/Task active since/);
+      assert.match(text,/Final inspector/);
+      assert.match(text,/Lee Placeholder/);
+      assert.match(text,/Sam Test/);
     });
     // CO2 (7.29): the decision cases (tools/make_co_cases.py) as staff see
     // them. Every listed case's row, card, Copy list line and print view must
@@ -1352,11 +1372,16 @@ module.exports = async function (scenario, origin) {
     const coCases=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','co_cases.json'),'utf8')).cases;
     const coListed=coCases.filter(c=>c.expect.listed);
     const coStatus=c=>c.expect.group==='ready'?'Ready to issue':c.expect.group==='cleanup'?c.expect.reason:'Waiting: '+c.expect.open.length+' open';
-    const coRoute=async (p,state)=>p.route('**/db/certificates.xml',r=>{
+    // 7.41: the tab's contacts companion, answered so only the list's own
+    // state decides what the incomplete-information flag says.
+    const coContacts=fs.readFileSync(path.join(root,'tests','fixtures','certificate_contacts.xml'),'utf8');
+    const coRoute=async (p,state)=>(await p.route('**/db/certificate_contacts.xml',r=>r.fulfill({contentType:'application/xml',
+      headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:coContacts})),
+      p.route('**/db/certificates.xml',r=>{
       const s=state.answer;
       if (s==='abort') return r.abort('timedout');
-      return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:s}:s);
-    });
+      return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body:s}:s);
+    }));
     const coOpen=async p=>{
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,coListed.length);
@@ -1417,7 +1442,7 @@ module.exports = async function (scenario, origin) {
         await new Promise(ok=>setTimeout(ok,700));
         const s=state.answer;
         if (s==='abort') return r.abort('timedout');
-        return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:s}:s);
+        return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body:s}:s);
       });
       const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const drawer=()=>p.locator('#drawerBody').innerText();

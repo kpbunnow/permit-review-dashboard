@@ -78,16 +78,19 @@ class Case:
         self.add("BWORKDES", **dict(zip(COLUMNS["BWORKDES"][:4], self.ids)), B1_WORK_DESC="Synthetic case " + self.id)
         return self
 
-    def task(self, name, status=None, lv1="N", lv2="N", day="2026-12-01T08:00:00", ids=None):
+    def task(self, name, status=None, lv1="N", lv2="N", day="2026-12-01T08:00:00", ids=None, start=None):
         self.add("GPROCESS", **dict(zip(COLUMNS["GPROCESS"][:4], ids or self.ids)), SD_PRO_DES=name,
-                 SD_APP_DES=status, SD_CHK_LV1=lv1, SD_CHK_LV2=lv2, G6_STAT_DD=day)
+                 SD_APP_DES=status, SD_CHK_LV1=lv1, SD_CHK_LV2=lv2, G6_STAT_DD=day, SD_TRACK_START_DATE=start)
         return self
 
     def issued(self, day="2026-06-01T09:00:00"):
         return self.task("Permit Issuance", "Issued", "N", "Y", day)
 
-    def co_task(self, status=None, lv1="Y", lv2="N"):
-        return self.task("Certificate of Occupancy", status, lv1, lv2)
+    # 7.41: an active task records when it became active (the Days column
+    # counts from it); start=None leaves it out, as a database without the
+    # column answers.
+    def co_task(self, status=None, lv1="Y", lv2="N", start="2026-11-20T08:00:00"):
+        return self.task("Certificate of Occupancy", status, lv1, lv2, start=start if lv1 == "Y" else None)
 
     def fire(self, status, lv1="N", lv2="Y"):
         return self.task("Fire Inspection", status, lv1, lv2)
@@ -105,12 +108,14 @@ class Case:
     def paid(self):
         return self.fee(payments=(100,))
 
-    def final(self, status, day="2026-11-01T10:00:00", ids=None, kind="Final", result_type="R", rec="A", num=None):
+    def final(self, status, day="2026-11-01T10:00:00", ids=None, kind="Final", result_type="R", rec="A", num=None,
+              inspector=("Sam", "Test")):
         if num is None:
             self.act += 1
             num = self.act
         self.add("G6ACTION", **dict(zip(COLUMNS["G6ACTION"][:4], ids or self.ids)), REC_STATUS=rec,
-                 G6_ACT_TYP=kind, INSP_RESULT_TYPE=result_type, G6_STATUS=status, G6_COMPL_DD=day, G6_ACT_NUM=num)
+                 G6_ACT_TYP=kind, INSP_RESULT_TYPE=result_type, G6_STATUS=status, G6_COMPL_DD=day, G6_ACT_NUM=num,
+                 GA_FNAME=inspector[0] if inspector else None, GA_LNAME=inspector[1] if inspector else None)
         return self
 
     def link(self, trade=None, status="Issued", finals=("Approved",), category=None, link_rec="A",

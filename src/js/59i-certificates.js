@@ -23,7 +23,11 @@
 //     permit with no Fire Inspection task.
 //   - Every listed permit is shown, however old (889 issued more than three
 //     years ago, to clean up by hand).
-// Ages are calendar days since the permit was issued.
+// Ages are calendar days since the certificate task became active (7.41,
+// CoTaskStart); a permit whose task start is not reported counts from issue
+// and its Full details says so.
+// Contacts come beside the list (certificate_contacts, 7.41), from the same
+// query body as the Issued permits contacts.
 
 function parseCertificatesXml(text, sourceLabel){
   var seen = new Set();
@@ -69,8 +73,10 @@ function certificateTrade(category){
 }
 
 // The Links column: entries joined by "|", each number ~ category ~ status ~
-// latest Final result ~ its date (yyyy-mm-dd). A malformed entry is dropped
-// and counted, so Full details can say the list is incomplete.
+// latest Final result ~ its date (yyyy-mm-dd) ~ (7.41) the inspector who
+// resulted it. A malformed entry is dropped and counted, so Full details can
+// say the list is incomplete; a five-field entry (before 7.41) has no
+// inspector.
 function parseCertificateLinks(text){
   var out = {links: [], unreadable: 0};
   var seen = new Set();
@@ -81,12 +87,12 @@ function parseCertificateLinks(text){
     if (seen.has(same)) return;
     seen.add(same);
     var f = entry.split("~");
-    if (f.length !== 5 || !clean(f[0]) || !clean(f[1])) { out.unreadable++; return; }
+    if ((f.length !== 5 && f.length !== 6) || !clean(f[0]) || !clean(f[1])) { out.unreadable++; return; }
     var trade = certificateTrade(f[1]);
     out.links.push({
       id: clean(f[0]), category: clean(f[1]), trade: trade ? trade.key : null,
       status: clean(f[2]), closedOut: certificateListed(CONFIG.CO.CLOSED_OUT, f[2]),
-      final: clean(f[3]), finalDate: parseDate(clean(f[4]))
+      final: clean(f[3]), finalDate: parseDate(clean(f[4])), inspector: clean(f[5])
     });
   });
   return out;
@@ -104,7 +110,7 @@ function certificateVerdict(t, current, conflict){
   var open = [], flags = [];
   if (current === false) open.push("Refresh Certificate of Occupancy before acting");
   if (conflict) open.push("Verify conflicting Accela IDs");
-  if (!t.date) open.push("Verify the issue date");
+  if (!t.issued) open.push("Verify the issue date");
   // A completed task plus an active row alone cannot establish the order.
   if (t.coTask.uncertain) open.push("Verify certificate task order in Accela");
   if (t.coTask.reopened) flags.push("Certificate task was reopened");
@@ -143,24 +149,29 @@ function certificateVerdict(t, current, conflict){
   return {group: open.length ? "waiting" : "ready", open: open, flags: flags, reason: ""};
 }
 
-// One permit's single item on the certificate track. The issued date is the
-// item's date, so the Days column counts from it.
+// One permit's single item on the certificate track. Its date is when the
+// certificate task became active (7.41; the Days column counts from it), or
+// the issue date when that is not reported (Full details says so; not a
+// flag, since a computer whose database lacks the column would flag every
+// permit).
 function certificateItemFromRow(row){
   var raw = clean(row.IssuedDate), links = parseCertificateLinks(row.Links);
+  var issued = parseDate(raw), start = parseDate(clean(row.CoTaskStart));
   var feeState = clean(row.FeeState).toUpperCase();
   var reopened = clean(row.CoTaskReopened), taskActive = clean(row.CoTaskActive) === "Y";
   var fire = clean(row.FireTask), approved = clean(row.FireApproved);
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate of Occupancy",
-    date: parseDate(raw), rawDate: raw, recordStatus: clean(row.Status), type: issuedTypeText(row),
+    date: start || issued, rawDate: start ? clean(row.CoTaskStart) : raw, issued: issued,
+    recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
-    coTask: {status: clean(row.CoTaskStatus), active: taskActive,
+    coTask: {status: clean(row.CoTaskStatus), active: taskActive, start: start,
       reopened: reopened === "Y" && taskActive,
       uncertain: reopened === "Y" ? !taskActive : !!reopened && reopened !== "N"},
     fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
       known: (fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N")},
-    final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate))},
+    final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate)), inspector: clean(row.FinalInspector)},
     links: links.links, linksUnreadable: links.unreadable,
     active: true, activityKnown: true, complete: false, completionKnown: true,
     reviewer: "", dept: ""
@@ -240,8 +251,13 @@ function certificateDetailHtml(p){
     return clean(result) ? esc(result) + (date ? ' <span class="dr-muted">' + esc(fmtDate(date)) + '</span>' : '') :
       '<span class="dr-muted">No Final result yet</span>';
   }
+  function inspectorText(result, name){
+    return !clean(result) ? '' : name ? esc(name) : '<span class="dr-muted">Not reported</span>';
+  }
   var html = '<dl class="dr-kv">' +
-    '<dt>Issued</dt><dd>' + (t.date ? esc(fmtDate(t.date)) : none) + '</dd>' +
+    '<dt>Issued</dt><dd>' + (t.issued ? esc(fmtDate(t.issued)) : none) + '</dd>' +
+    '<dt>Task active since</dt><dd>' + (t.coTask.start ? esc(fmtDate(t.coTask.start)) :
+      '<span class="dr-muted">Not reported; days are counted from issue</span>') + '</dd>' +
     '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) + '</dd>' +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>COO1 fee</dt><dd>' + esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '') + '</dd>' +
@@ -249,16 +265,18 @@ function certificateDetailHtml(p){
       (t.coTask.uncertain ? ", reopening unconfirmed" : t.coTask.reopened ? ", reopened after completion" : "")) +
       (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '') + '</dd>' +
     (t.commercial ? '<dt>Fire Inspection</dt><dd>' + esc(t.fire.conflict ? "Approved and not approved tasks" : !t.fire.known ? "Unknown" : !t.fire.task ? "No task" : t.fire.approved ? "Approved" : "Not approved") + '</dd>' : '') +
-    '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) + '</dd>' +
+    '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) +
+      (clean(t.final.result) ? ' <span class="dr-muted">\u00B7</span> ' + inspectorText(t.final.result, t.final.inspector) : '') + '</dd>' +
     '</dl>';
   if (t.links.length) {
     html += '<div class="rd-wrap"><table class="rd-table cof-links"><thead><tr><th scope="col">Related record</th><th scope="col">Trade</th>' +
-      '<th scope="col">Status</th><th scope="col">Latest Final</th></tr></thead><tbody>' +
+      '<th scope="col">Status</th><th scope="col">Latest Final</th><th scope="col">Final inspector</th></tr></thead><tbody>' +
       t.links.map(function(l){
         var trade = certificateTrade(l.category);
         return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><td>' + esc(l.id) + '</td><td>' +
           esc(trade ? trade.label : (l.category || "Other") + " (not a trade permit)") + '</td><td>' + esc(l.status || "Not reported") +
-          '</td><td>' + (trade ? finalText(l.final, l.finalDate) : '<span class="dr-muted">Not counted</span>') + '</td></tr>';
+          '</td><td>' + (trade ? finalText(l.final, l.finalDate) : '<span class="dr-muted">Not counted</span>') +
+          '</td><td>' + (trade ? inspectorText(l.final, l.inspector) : '') + '</td></tr>';
       }).join("") + '</tbody></table></div>';
   } else if (!t.linksUnreadable) {
     html += '<p class="dr-muted">No related records are linked to this permit in Accela.</p>';

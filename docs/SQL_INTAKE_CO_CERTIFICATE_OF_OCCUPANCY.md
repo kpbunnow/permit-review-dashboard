@@ -86,6 +86,9 @@ Use the linked trade number to search for its parent. See the
 | Final inspection | `G6ACTION`: `G6_ACT_TYP` Final, result in `G6_STATUS`, resulted = `INSP_RESULT_TYPE` set and not Rescheduled, latest by completed date then number (as the issued inspection summary) | Type and results Decided; mapping as existing queries |
 | Closed-out statuses | `B1_APPL_STATUS` Void, Voided, Withdrawn or Expired | Found 60 linked trade permits, 2026-12-19; other wordings are not ruled out |
 | Final inspection results | Final, Approved / CO Approved Open / CO Approved Closed | Verified 2026-12-19: 835 of 963 building permits with a resulted Final are approved; 1,309 linked trade permits approved, 162 another result |
+| Certificate task start (7.41, `CoTaskStart`) | `GPROCESS.SD_TRACK_START_DATE` on the active, open Certificate of Occupancy task (Accela's date a task became active) | **Not verified.** Read so that a database without the column answers no date (the query does not fail); Days then count from issue |
+| Final inspector (7.41, `FinalInspector`, sixth Links field) | `G6ACTION.GA_FNAME` + `GA_LNAME` on the same latest resulted Final | Same columns the Inspections routes read; not yet compared with Accela for this tab |
+| Contacts (7.41, `certificate_contacts`) | The Issued permits contacts query (`B3CONTRA`, `B3CONTACT`, application contact) on the certificate list | Same rules as the verified Issued contacts |
 
 ## Counts-only probes (7.25)
 
@@ -281,3 +284,34 @@ New counts-only probes for the owner questions:
   rest passes). Confirm this with the owner.
 
 Load and limits are in [PERFORMANCE.md](PERFORMANCE.md#certificate-of-occupancy-at-scale-729-co2).
+
+## Contacts, task start and inspectors (7.41)
+
+Staff asked for three changes: contacts in the tab, Days counted from when
+the Certificate of Occupancy task became active, and the inspector of each
+trade's Final in Full details.
+
+- **Why the tab had no contacts.** `CO_SQL` returned none, and the Issued
+  permits contacts only reach permits that list names (issued in the last
+  1,097 days and not closed). The companion `certificate_contacts`
+  (`CO_CONTACTS_SQL`) runs the same contacts query on the certificate list.
+- **Days.** `CoTaskStart` is the task's `SD_TRACK_START_DATE`. That column is
+  Accela's standard track start date, but it has not been checked on
+  Madison's database. Without it, or with it empty, Days count from issue and
+  Full details says "Not reported; days are counted from issue".
+
+**City check (counts only, nothing leaves the PC):** run
+`--diagnose --database` and send back these three lines:
+
+| Check | What it tells us |
+|---|---|
+| `db_certificate_contacts_live` | Contacts found on the listed permits (expect most permits to have some) |
+| `db_co_task_start_column` | 1 if `GPROCESS` has `SD_TRACK_START_DATE`, 0 if not |
+| `db_co_task_start` | Listed permits whose open certificate task has a start date |
+
+If `db_co_task_start` is close to the number of listed permits, spot-check
+two permits in Accela (the date the Certificate of Occupancy task became
+active against **Task active since** in Full details). If it is 0, a
+different column holds the date: list the columns with
+`python tools/sql_discovery.py columns dbo GPROCESS --live --linked` and
+send the names (not the values) back.

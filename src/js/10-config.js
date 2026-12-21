@@ -86,6 +86,9 @@ var CONFIG = {
   // loaded only while the tab is open. The server allows the query 150
   // seconds plus its 35-second margin.
   CERTIFICATES_PROXY_URL: "/db/certificates.xml",
+  // Their contacts (DATABASE_VIEWS "certificate_contacts", 7.41), loaded with
+  // the tab like the Issued permits contacts.
+  CERTIFICATE_CONTACTS_PROXY_URL: "/db/certificate_contacts.xml",
   CERTIFICATES_REPORT_TIMEOUT_MS: 200000,
   // One permit's completed inspections (DATABASE_VIEWS "inspections", 6.33),
   // asked for when Full details opens on an issued permit. The server allows
@@ -245,6 +248,7 @@ var CONFIG = {
   // and is flagged. TRADES are the related-record categories that count.
   CO: {
     NAMESPACE: "DashboardCertificates",
+    CONTACTS_NAMESPACE: "DashboardCertificateContacts",
     PREFIXES: ["BLDNRC", "BLDNCC"],
     COMMERCIAL_PREFIX: "BLDNCC",
     FINAL_APPROVED: ["Approved", "CO Approved Open", "CO Approved Closed"],

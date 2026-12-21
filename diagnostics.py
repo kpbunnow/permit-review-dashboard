@@ -80,6 +80,12 @@ CO_PROBE_TEXT = {
                               "%d have one (a credit: it never counts as the fee or as paid)"),
     "db_co_many_links": ("listed permits with very many related records",
                          "%d have more than 100 (near the size limit that refuses the whole list)"),
+    "db_certificate_contacts_live": ("live Accela data for the Certificate of Occupancy contacts",
+                                     "%d professionals and contacts on the listed permits"),
+    "db_co_task_start_column": ("the workflow task start-date column",
+                                "%d (1: the Days column can count from when the certificate task became active)"),
+    "db_co_task_start": ("the certificate tasks' start dates",
+                         "%d listed permits have an active certificate task with a start date (compare with the task-active count)"),
 }
 
 # What each probe is called in support output, and what passing means.

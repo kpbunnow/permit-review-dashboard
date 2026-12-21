@@ -46,7 +46,9 @@ class GeneratorTests(unittest.TestCase):
         linked = [spec["sql"] for spec in sd._SQL_REPORTS.values() if spec.get("linked")]
         self.assertTrue(linked)
         for name in linked:
-            self.assertRegex(SOURCE, r"\n" + name + r" = remote_batch\(", name)
+            # 7.41: record_contacts_sql is remote_batch over one shared body.
+            self.assertRegex(SOURCE, r"\n" + name + r" = (remote_batch|record_contacts_sql)\(", name)
+        self.assertIn("    return remote_batch(_RECORD_CONTACTS_SQL.replace(", SOURCE)
 
     def test_live_queries_share_one_street_address_expression(self):
         # 6.30 audit: the four copies became ADDRESS_LINE_SQL; keep it one.

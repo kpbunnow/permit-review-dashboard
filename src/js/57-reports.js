@@ -105,9 +105,23 @@ var REPORT_SOURCES = {
     parse: parseCertificatesXml, merge: mergeCertificateRows, matches: certificatesRootMatches,
     contract: {grain: "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed", keys: ["RecordID"], home: null,
       scope: "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed", complete: true,
-      schema: 1, nullable: ["IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address", "Description", "AccelaID1", "AccelaID2", "AccelaID3",
-        "FeePaid", "CoTaskStatus", "CoTaskActive", "CoTaskReopened", "FireTask", "FireApproved", "FinalResult", "FinalDate", "Links"],
+      schema: 2, nullable: ["IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address", "Description", "AccelaID1", "AccelaID2", "AccelaID3",
+        "FeePaid", "CoTaskStatus", "CoTaskActive", "CoTaskReopened", "CoTaskStart", "FireTask", "FireApproved", "FinalResult", "FinalDate", "FinalInspector", "Links"],
       depends: [], enriches: [], bounds: {window: null, limit: 20000, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59j-certificate-contacts.js; 7.41): the contacts on the permits
+  // the Certificate of Occupancy tab lists, its companion. Before 7.41 the
+  // tab had none: the Issued permits contacts reach only permits that list
+  // names, and many certificate permits are older or closed. It sits before
+  // issuedContacts because that merge remembers its last answer and assumes
+  // no later source adds contacts.
+  certificateContacts: { label: "Certificate of Occupancy contacts", url: CONFIG.CERTIFICATE_CONTACTS_PROXY_URL, timeoutMs: CONFIG.CERTIFICATES_REPORT_TIMEOUT_MS,
+    parse: parseCertificateContactsXml, merge: mergeCertificateContactRows, matches: certificateContactsRootMatches,
+    records: false, companionOf: "certificates", usedBy: "the Contact button in the Certificate of Occupancy tab",
+    contract: {grain: "one row per contact on a permit the Certificate of Occupancy tab lists", keys: ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"], home: null,
+      scope: "licensed professionals, active record contacts and the application contact on the permits the Certificate of Occupancy list names; says nothing about other permits", complete: true,
+      schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
+      depends: [], enriches: ["certificates"], bounds: {window: null, limit: 100000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59b-issued-contacts.js; 6.33): the contacts on those
   // permits. Its companion: asked for whenever the Issued permits view asks
