@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.44
+
+- **Inspections**: a middle-click on a permit number in Today's routes or Earlier day's results now opens Accela through the dashboard's own handoff (and copies the number), as it already did in every other list. Before, the desktop window let the browser open it on its own.
+- Maintainers: a refactoring pass with no other change in behaviour.
+  - Page: `mergeRecordItemRows` and `permitFor` (one merge for Issued permits, Online Permits intake and Certificate of Occupancy); `drawerActionsHtml`, `recordContactKey`, `useRecordContactLabels`, `loadMoreReports`, `permitNumberClick`, `permitLinkAuxClick`, `setStatusRecovery`, `issuanceCategoryNames`; `reportJob` (one report's fetch, out of `loadReports`); `arrivalReviewTilesHtml`, `arrivalReviewSummaryHtml`, `arrivalReviewUnenteredRowHtml` (out of `arrivalReviewHtml`). `intakeDayKey` is gone (`dateKey`), as are three unused style rules.
+  - Server: `_live_report` / `_live_only` build the 13 live ERDBPROD entries of `_SQL_REPORTS` (value for value the same registry); `answer_details_rows` (one reader for database answer rows); `ArrivalRuntime._usable_model`; `arrival_review.compare` is split into `_inspector_names`, `_match_results`, `_scored` and `_projection`. Unused aliases and parameters removed.
+
 ## 7.43
 
 - **Certificate of Occupancy**, Full details: the inspections are one table, in sign-off order: **Building** (the permit's own Final), **Electric**, **Plumbing**, **HVAC**, and **Fire** for a permit with a Fire Inspection task. Each row shows the record, its status, the latest result and date, and the inspector. The Fire row shows the Fire Inspection task's status, date and the inspector who set it. The separate Fire Inspection and Building Final lines are gone. Related records that are not trade permits (such as an Early Start) are listed below the table under **Other related records (not counted)**.
