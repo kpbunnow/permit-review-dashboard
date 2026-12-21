@@ -89,6 +89,8 @@ Use the linked trade number to search for its parent. See the
 | Closed-out statuses | `B1_APPL_STATUS` Void, Voided, Withdrawn or Expired | Found 60 linked trade permits, 2026-12-19; other wordings are not ruled out |
 | Final inspection results | Final, Approved / CO Approved Open / CO Approved Closed | Verified 2026-12-19: 835 of 963 building permits with a resulted Final are approved; 1,309 linked trade permits approved, 162 another result |
 | Certificate task start (7.41, `CoTaskStart`) | `GPROCESS.SD_TRACK_START_DATE` on the active, open Certificate of Occupancy task (Accela's date a task became active) | **Not verified.** Read so that a database without the column answers no date (the query does not fail); Days then count from issue |
+| Task start fallback (7.43, `CoTaskStartFrom` P) | Latest `GPROCESS.G6_STAT_DD` of a completed task (`SD_CHK_LV2 = 'Y'`) whose `SD_STP_NUM` is lower than the active certificate task's | **Not verified.** Assumes step numbers follow the workflow order; check with `db_co_task_start_previous` |
+| Fire Inspection status, date, inspector (7.43, `FireStatus`, `FireDate`, `FireInspector`) | Latest `GPROCESS` Fire Inspection task: `SD_APP_DES`, `G6_STAT_DD`, `GA_FNAME` + `GA_LNAME` | Same action-by columns the Assignments query reads; not yet compared with Accela for this tab |
 | Final inspector (7.41, `FinalInspector`, sixth Links field) | `G6ACTION.GA_FNAME` + `GA_LNAME` on the same latest resulted Final | Same columns the Inspections routes read; not yet compared with Accela for this tab |
 | Contacts (7.41, `certificate_contacts`) | The Issued permits contacts query (`B3CONTRA`, `B3CONTACT`, application contact) on the certificate list | Same rules as the verified Issued contacts |
 
@@ -304,6 +306,12 @@ trade's Final in Full details.
   Accela's standard track start date, but it has not been checked on
   Madison's database. Without it, or with it empty, Days count from issue and
   Full details says "Not reported; days are counted from issue".
+- **Days, 7.43.** Madison answered no track start date, so every row counted
+  from issue. `CO_SQL` now falls back to the latest completed task at a lower
+  step (`SD_STP_NUM`), normally the Inspection task, whose completion makes
+  the certificate task active (`CoTaskStartFrom` = P; Full details says "when
+  the workflow step before it finished"). Send back `db_co_task_start_previous`
+  beside `db_co_task_active`: close numbers mean the step order holds.
 
 **City check (counts only, nothing leaves the PC):** run
 `--diagnose --database` and send back these three lines:

@@ -53,6 +53,9 @@ TRADES = {"electrical": ("New Electrical", "Electric", "electrical", "BLDNRE"),
 COLUMNS = {t: c.split(", ") for t, c in co_sqlite.TABLES.items()}
 
 
+
+STEPS = {"Permit Issuance": 5, "Fire Inspection": 6, "Inspection": 7, "Certificate of Occupancy": 8}
+
 class Case:
     """One parent permit and everything the query reads about it."""
 
@@ -78,9 +81,14 @@ class Case:
         self.add("BWORKDES", **dict(zip(COLUMNS["BWORKDES"][:4], self.ids)), B1_WORK_DESC="Synthetic case " + self.id)
         return self
 
-    def task(self, name, status=None, lv1="N", lv2="N", day="2026-12-01T08:00:00", ids=None, start=None):
+    def task(self, name, status=None, lv1="N", lv2="N", day="2026-12-01T08:00:00", ids=None, start=None,
+             step=None, by=("Lee", "Placeholder")):
+        # 7.43: workflow order (SD_STP_NUM) as a building permit's: Permit
+        # Issuance, Fire Inspection, Inspection, Certificate of Occupancy.
+        step = step if step is not None else STEPS.get(name, 1)
         self.add("GPROCESS", **dict(zip(COLUMNS["GPROCESS"][:4], ids or self.ids)), SD_PRO_DES=name,
-                 SD_APP_DES=status, SD_CHK_LV1=lv1, SD_CHK_LV2=lv2, G6_STAT_DD=day, SD_TRACK_START_DATE=start)
+                 SD_APP_DES=status, SD_CHK_LV1=lv1, SD_CHK_LV2=lv2, G6_STAT_DD=day, SD_TRACK_START_DATE=start,
+                 SD_STP_NUM=step, GA_FNAME=by[0] if by else None, GA_LNAME=by[1] if by else None)
         return self
 
     def issued(self, day="2026-06-01T09:00:00"):
@@ -270,6 +278,24 @@ def hand_cases():
     c = new("F25", "certificate task not active yet, fee paid: listed for the fee", base=False)
     c.permit().issued().co_task(lv1="N").paid().final("Approved").trades()
     c.expects("ready")
+    # 7.43: Madison's GPROCESS answered no track start date, so the task's
+    # start is when the step before it finished.
+    c = new("S01", "no track start: the start is when the step before finished", base=False)
+    c.permit().issued().paid().final("Approved").co_task(start=None).trades()
+    c.task("Inspection", "Complete", "N", "Y", "2026-12-14T15:00:00")
+    c.expects("ready", row={"CoTaskStart": "2026-12-14T15:00:00", "CoTaskStartFrom": "P"})
+    c = new("S02", "a task finished after the certificate step never starts it", base=False)
+    c.permit().issued().paid().final("Approved").co_task(start=None).trades()
+    c.task("Closed", "Closed", "N", "Y", "2026-12-20T15:00:00", step=9)
+    c.expects("ready", row={"CoTaskStart": "2026-06-01T09:00:00", "CoTaskStartFrom": "P"})
+    c = new("S03", "the track start date wins over the step before", base=False)
+    c.permit().issued().paid().final("Approved").co_task(start="2026-12-15T08:00:00").trades()
+    c.task("Inspection", "Complete", "N", "Y", "2026-12-14T15:00:00")
+    c.expects("ready", row={"CoTaskStart": "2026-12-15T08:00:00", "CoTaskStartFrom": "T"})
+    c = new("S04", "Fire Inspection status, date and who signed off", "BLDNCC", base=False)
+    c.permit().issued().paid().final("Approved").co_task().trades()
+    c.task("Fire Inspection", "Approved", "N", "Y", "2026-11-30T10:00:00", by=("Alex", "Sample"))
+    c.expects("ready", row={"FireStatus": "Approved", "FireDate": "2026-11-30T10:00:00", "FireInspector": "Alex Sample"})
     c = new("F15", "task open with no fee at all", base=False)
     c.permit().issued().co_task().final("Approved").trades()
     c.expects("cleanup", reason="No COO1 fee")

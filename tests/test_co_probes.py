@@ -169,7 +169,8 @@ class COProbeTests(unittest.TestCase):
         # 7.41: read the contact tables and the server's column list, which
         # this SQLite copy does not have (the contacts query's own tests
         # cover what it reads; test_task_start_reads_the_column_when_present).
-        elsewhere = {"db_certificate_contacts_live", "db_co_task_start_column"}
+        elsewhere = {"db_certificate_contacts_live", "db_co_task_start_column",
+                     "db_co_task_start_previous"}  # 7.43: needs step numbers
         self.assertEqual(set(expected) | elsewhere, set(dict(rs.CO_PROBES)))
         self.assertEqual({name: self.count(name) for name in expected}, expected)
 
@@ -185,6 +186,20 @@ class COProbeTests(unittest.TestCase):
         self.db.execute("UPDATE GPROCESS SET SD_TRACK_START_DATE = '2026-12-02' WHERE B1_PER_ID1 = '2' "
                         "AND SD_PRO_DES = 'Certificate of Occupancy'")
         self.assertEqual(self.count("db_co_task_start"), 1)
+
+    def test_task_start_previous_needs_a_completed_earlier_step(self):
+        # 7.43: the Days fallback. Permits 1 and 4 have an active certificate
+        # task; Permit Issuance (completed) comes before it only when its step
+        # number is lower, and a step after it never counts.
+        self.db.execute("ALTER TABLE GPROCESS ADD COLUMN SD_STP_NUM INTEGER")
+        self.db.execute("UPDATE GPROCESS SET SD_STP_NUM = 8 WHERE SD_PRO_DES = 'Certificate of Occupancy'")
+        self.db.execute("UPDATE GPROCESS SET SD_STP_NUM = 9 WHERE SD_PRO_DES = 'Permit Issuance'")
+        self.assertEqual(self.count("db_co_task_start_previous"), 0)
+        self.db.execute("UPDATE GPROCESS SET SD_STP_NUM = 5 WHERE SD_PRO_DES = 'Permit Issuance' AND B1_PER_ID1 = '1'")
+        self.assertEqual(self.count("db_co_task_start_previous"), 1)
+        # An inactive certificate task (permit 2) never counts.
+        self.db.execute("UPDATE GPROCESS SET SD_STP_NUM = 5 WHERE SD_PRO_DES = 'Permit Issuance' AND B1_PER_ID1 = '2'")
+        self.assertEqual(self.count("db_co_task_start_previous"), 1)
 
     def test_ready_follows_the_maintainers_rules(self):
         # 1 residential, every Final approved; 4 commercial with Fire Inspection

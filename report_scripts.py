@@ -1760,12 +1760,16 @@ _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OP
 #   Fire*          the Fire Inspection task (BLDNCC only matters): any, and
 #                  whether one is Approved (C: an Approved one and another
 #                  that is not; CO2, 7.29)
-#   CoTaskStart    7.41: when the open certificate task became active
-#                  (GPROCESS's track start date; the Days column counts
-#                  from it). Read so that a table without that column
-#                  answers NULL instead of failing: the unqualified name in
-#                  the subquery binds to GPROCESS's column when it has one,
-#                  and otherwise to the NULL of the same name on A.
+#   CoTaskStart    7.41: when the open certificate task became active (the
+#                  Days column counts from it): GPROCESS's track start date
+#                  (read so that a table without that column answers NULL
+#                  instead of failing: the unqualified name binds to
+#                  GPROCESS's column when it has one, and otherwise to the
+#                  NULL of the same name on A), or (7.43; Madison's answered
+#                  none) the latest completed task earlier in the workflow.
+#                  CoTaskStartFrom says which: T, P, or empty.
+#   Fire{Status,Date,Inspector}  7.43: the latest Fire Inspection task, for
+#                  Full details
 #   Final*         the building permit own most recent resulted Final, and
 #                  (7.41) the inspector who resulted it
 #   Links          its related records (XAPP2REF, the permit as the parent),
@@ -1797,15 +1801,15 @@ SELECT A.B1_ALT_ID AS RecordID,
        CASE WHEN /* FEE_PAID */ THEN 'Y' ELSE 'N' END AS FeePaid,
        ISNULL(ct.SD_APP_DES, '') AS CoTaskStatus,
        CASE WHEN ct.SD_CHK_LV1 = 'Y' THEN 'Y' ELSE 'N' END AS CoTaskActive,
-       (SELECT TOP 1 SD_TRACK_START_DATE FROM dbo.GPROCESS AS G
-        WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Certificate of Occupancy'
-          AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'
-        ORDER BY G.G6_STAT_DD DESC) AS CoTaskStart,
+       COALESCE(st.TrackStart, pv.PreviousDone) AS CoTaskStart,
+       CASE WHEN st.TrackStart IS NOT NULL THEN 'T' WHEN pv.PreviousDone IS NOT NULL THEN 'P' END AS CoTaskStartFrom,
        CASE WHEN NOT /* TASK_DONE */ THEN 'N'
             WHEN /* LATER_OPEN */ THEN 'Y' ELSE 'U' END AS CoTaskReopened,
        CASE WHEN /* FIRE_TASK */ THEN 'Y' ELSE 'N' END AS FireTask,
        CASE WHEN /* FIRE_APPROVED */ AND /* FIRE_CONFLICT */ THEN 'C'
             WHEN /* FIRE_APPROVED */ THEN 'Y' ELSE 'N' END AS FireApproved,
+       fi.SD_APP_DES AS FireStatus, fi.G6_STAT_DD AS FireDate,
+       NULLIF(LTRIM(RTRIM(ISNULL(fi.GA_FNAME,'') + ' ' + ISNULL(fi.GA_LNAME,''))),'') AS FireInspector,
        fn.G6_STATUS AS FinalResult, fn.G6_COMPL_DD AS FinalDate,
        NULLIF(LTRIM(RTRIM(ISNULL(fn.GA_FNAME,'') + ' ' + ISNULL(fn.GA_LNAME,''))),'') AS FinalInspector,
        STUFF((SELECT '|' + CASE WHEN /* BROKEN_LINK */ THEN '~~~~'
@@ -1828,10 +1832,33 @@ FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_AL
 OUTER APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate FROM dbo.GPROCESS AS G
              WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
                AND G.SD_CHK_LV2 = 'Y') AS iss
-OUTER APPLY (SELECT TOP 1 G.SD_APP_DES, G.SD_CHK_LV1 FROM dbo.GPROCESS AS G
+OUTER APPLY (SELECT TOP 1 G.SD_APP_DES, G.SD_CHK_LV1, G.SD_STP_NUM FROM dbo.GPROCESS AS G
              WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Certificate of Occupancy'
                AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'
              ORDER BY CASE WHEN G.SD_CHK_LV1 = 'Y' THEN 0 ELSE 1 END, G.G6_STAT_DD DESC) AS ct
+-- 7.43: when the active certificate task began. Accela's track start date
+-- where the table has one (the unqualified name binds to A's NULL where it
+-- does not); otherwise the latest status date of a completed task earlier
+-- in the workflow (lower step), since Accela makes the certificate task
+-- active when the step before it finishes. Neither is read for a task that
+-- is not active.
+OUTER APPLY (SELECT TOP 1 SD_TRACK_START_DATE AS TrackStart FROM dbo.GPROCESS AS G
+             WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Certificate of Occupancy'
+               AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'
+             ORDER BY G.G6_STAT_DD DESC) AS st
+OUTER APPLY (SELECT MAX(G.G6_STAT_DD) AS PreviousDone FROM dbo.GPROCESS AS G
+             WHERE /* TASK_KEY */ AND ct.SD_CHK_LV1 = 'Y' AND G.SD_CHK_LV2 = 'Y'
+               AND G.SD_PRO_DES <> 'Certificate of Occupancy' AND G.SD_STP_NUM < ct.SD_STP_NUM) AS pv
+-- 7.43: the Fire Inspection task as staff read it in Full details: its
+-- status, status date and who set it (GPROCESS's action-by names, as
+-- TASKS_SQL). The latest status first; the Fire rules still use FireTask and
+-- FireApproved.
+OUTER APPLY (SELECT TOP 1 G.SD_APP_DES, G.G6_STAT_DD, G.GA_FNAME, G.GA_LNAME FROM dbo.GPROCESS AS G
+             WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Fire Inspection'
+             -- Same date: a not-approved task first (the cautious answer;
+             -- FireApproved "C" already says the two disagree), then a fixed order.
+             ORDER BY G.G6_STAT_DD DESC, CASE WHEN G.SD_APP_DES = 'Approved' THEN 1 ELSE 0 END,
+                      G.SD_APP_DES, G.GA_LNAME, G.GA_FNAME) AS fi
 OUTER APPLY (SELECT TOP 1 I.G6_STATUS, I.G6_COMPL_DD, I.GA_FNAME, I.GA_LNAME FROM dbo.G6ACTION AS I
              WHERE /* FINAL_KEY */ AND I.REC_STATUS = 'A' AND I.G6_ACT_TYP = 'Final'
                AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'
@@ -1958,6 +1985,16 @@ CO_PROBES = (
      "WHERE (SELECT TOP 1 SD_TRACK_START_DATE FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
      " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'"
      " ORDER BY G.G6_STAT_DD DESC) IS NOT NULL")),
+    # 7.43: listed permits whose active open certificate task has a completed
+    # task at a lower step, the date Days falls back to (CoTaskStartFrom P).
+    # Compare with db_co_task_active: a large gap means the step numbers do
+    # not order Madison's workflow the way the query assumes.
+    ("db_co_task_start_previous",
+     remote_count(CO_LIST_FROM_SQL + "\n  AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS C "
+     "JOIN dbo.GPROCESS AS G ON " + _co_same("G", "C") + " AND G.SD_CHK_LV2 = 'Y' "
+     "AND G.SD_PRO_DES <> 'Certificate of Occupancy' AND G.SD_STP_NUM < C.SD_STP_NUM "
+     "WHERE " + _co_same("C", "A") + " AND C.SD_PRO_DES = 'Certificate of Occupancy' "
+     "AND C.SD_CHK_LV1 = 'Y' AND ISNULL(C.SD_CHK_LV2,'N') <> 'Y')")),
     # CO2 (7.29): cases whose handling the owner has not decided yet. Each
     # is a count only; a non-zero number is a question for the owner.
     # Commercial candidates with Approved and not-approved Fire Inspection

@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.43
+
+- **Certificate of Occupancy**, Full details: the inspections are one table, in sign-off order: **Building** (the permit's own Final), **Electric**, **Plumbing**, **HVAC**, and **Fire** for a permit with a Fire Inspection task. Each row shows the record, its status, the latest result and date, and the inspector. The Fire row shows the Fire Inspection task's status, date and the inspector who set it. The separate Fire Inspection and Building Final lines are gone. Related records that are not trade permits (such as an Early Start) are listed below the table under **Other related records (not counted)**.
+- **Days active** in this tab now counts from when the Certificate of Occupancy task became active, also when Accela does not report that date (Madison's database did not). It then uses the date the workflow step before the certificate task was completed, since Accela makes the task active at that moment, and Full details says "when the workflow step before it finished". Only if neither is known does it count from the issue date.
+- Maintainers: `CO_SQL` (schema 3) adds `CoTaskStartFrom` (T track start, P the latest completed task at a lower `SD_STP_NUM`), and `FireStatus`, `FireDate` and `FireInspector` (GPROCESS action-by names on the latest Fire Inspection task). The step order is not yet confirmed on Madison's data: new `--diagnose --database` check `db_co_task_start_previous` (compare with `db_co_task_active`). New decision cases S01 to S04.
+
 ## 7.42
 
 - **Left at Intake** (Online Permits) now sorts by **Days**, oldest or newest first, like every other queue. Before, it sorted by record status first (Closed, then Expired, then In Process, and so on) and by age only within each status, and nothing on the screen showed where one status ended. So the Days column looked out of order. Records of the same age are still ordered by record status, and **Filters** → **Record status** still shows one status. The hint under the queue now says "Sorted by age".
