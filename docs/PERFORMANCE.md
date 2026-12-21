@@ -864,3 +864,14 @@ The target was a 15% faster median search. It is met for clearing (and for later
 ### Rollback
 
 Revert the 7.38 pull request. `termFreeRows` is the only runtime change.
+
+## All views search (7.39)
+
+The opt-in **All views** panel costs nothing while its box is off: `renderSearchAll` returns at once. With it on, 50,000 synthetic Issued permits, the Issued view open, medians of three runs (scratch measurement, not part of `perf_baseline.cjs`):
+
+| Search | Box off | Box on | Added |
+|---|---:|---:|---:|
+| A word no record has | 330 ms | 341 ms | about 10 ms |
+| A word every record has ("2025", 50,020 records) | 452 ms | 623 ms | about 170 ms |
+
+The added time is working out each matching record's views (about 30 membership tests per record). Records the words exclude are skipped by the search text first. Only 100 are listed, but all are counted, so the total is honest. Staff narrow a broad search by adding words.
