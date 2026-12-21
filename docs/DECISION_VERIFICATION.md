@@ -551,8 +551,32 @@ answers refused, and the earlier day's rows. In the browser (DV6 in
 `tools/smoke/inspections.cjs`) the board, Needs attention and the earlier
 day agree with the cases.
 
+**Repeated reads.** Six more reads (`day_reads` in the same tool, fixture
+`arrival_cases_days.json`) go through one runtime in order, as a page left
+open makes them, and are checked by `tests/test_arrival_days.py` and
+`tests/js/arrival-days.test.js`:
+
+- Monday 9 March 2099, the day after daylight time starts, at 8:00 AM,
+  10:30 AM and 1:00 PM: a first result, an inspector whose only stop is
+  rescheduled (no route), results entered in the opposite order to the plan
+  (order cleared, and order kept), and a stop added after the morning. The
+  earlier day opens on Friday, in standard time.
+- Thursday 24 December 2099 (offices closed, no stops), Monday 28 and
+  Tuesday 29: the earlier day skips the closure and the weekend, and
+  Wednesday's results entered on Monday move nothing on Monday's route and
+  are marked as another day's.
+- Both clock-change weekends minute by minute: the day, its default earlier
+  day and the minute a time was shown. A shown time is scored only when it
+  was shown before the result.
+
+These cases do not state a stop's number after an earlier stop's order was
+cleared: the documents disagree on it (the 6.85 notes say the other stops
+keep their numbers; `59f-arrivals.js` says they are numbered from 1), so it
+waits for the maintainer.
+
 **Result.** Every stage agrees with every case. No product defect was
-found. The emulator learned `DECLARE @d date = ?`, the address apply,
+found by the 46 parents above; what the repeated-read review found was
+reported to the maintainer. The emulator learned `DECLARE @d date = ?`, the address apply,
 `LEN`, `N'...'` and two casts; SQLite keeps no decimal scale (the same
 number).
 
