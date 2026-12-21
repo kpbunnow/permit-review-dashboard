@@ -294,6 +294,58 @@ var ARRIVAL_REVIEW_HEAD = arrivalReviewHead(false);
 var ARRIVAL_REVIEW_TILE_FILTERS = ["flag", "no_projection", "unentered"];
 
 // The whole view's HTML (pure). `opts`: {inspector, show}.
+// The day's figures as tiles; the last four filter the list (`show` is the
+// one pressed). Pure.
+function arrivalReviewTilesHtml(s, flagMinutes, show){
+  function tile(n, label, cls, filter){
+    var inner = '<span class="m-n">' + esc(String(n)) + '</span><span class="m-l">' + esc(label) + '</span>';
+    if (!filter) return '<div class="m-tile' + (cls ? " " + cls : "") + '">' + inner + '</div>';
+    var on = show === filter;
+    return '<button type="button" class="m-tile arr-rv-filter' + (cls ? " " + cls : "") + '" data-show="' + esc(filter) +
+      '" aria-pressed="' + (on ? "true" : "false") + '" title="' + esc(on ? "Show every inspection" : "Show only these") + '">' + inner + '</button>';
+  }
+  return '<div class="m-tiles arr-rv-tiles">' +
+    tile(s.completed, "completed inspections") + tile(s.matched, "matched to a projection") +
+    tile(arrivalShare(s.within_share), s.within + " within the window", "m-done") +
+    tile(s.outside, "outside the window", s.outside ? "m-unassigned" : "m-muted") +
+    tile(s.mean_diff === null || s.mean_diff === undefined ? "–" : arrivalSignedMinutes(s.mean_diff), "average difference", "m-muted") +
+    tile(s.mean_abs === null || s.mean_abs === undefined ? "–" : Math.round(s.mean_abs) + " min", "average miss", "m-muted") +
+    tile(s.flagged, "more than " + flagMinutes + " min outside", s.flagged ? "m-alert" : "m-muted", "flag") +
+    tile(s.no_projection + s.not_usable, "entered, not compared", "m-muted", "no_projection") +
+    tile(s.unentered, "projected, no result", "m-muted", "unentered") + '</div>';
+}
+
+// One row per inspector and the day's total. Pure.
+function arrivalReviewSummaryHtml(byName, total, flagMinutes){
+  function sumCells(x){
+    return '<td>' + x.completed + '</td><td>' + x.matched + '</td><td>' + x.within + '</td><td>' + x.outside + '</td>' +
+      '<td>' + esc(arrivalShare(x.within_share)) + '</td><td>' + esc(arrivalSignedMinutes(x.mean_diff) || "–") + '</td>' +
+      '<td>' + esc(arrivalReviewNumber(x.mean_abs) ? Math.round(x.mean_abs) + " min" : "–") + '</td>' +
+      '<td>' + x.flagged + '</td><td>' + x.unentered + '</td>';
+  }
+  return '<div class="arr-acc-wrap"><table class="arr-acc arr-rv-sum"><thead><tr><th scope="col">Inspector</th>' +
+    ["Completed", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
+     "More than " + flagMinutes + " min", "Projected, no result"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
+    '</tr></thead><tbody>' + byName.map(function(ins){
+      return '<tr><th scope="row">' + esc(arrivalReviewWho(ins.inspector_id, ins.inspector_name)) + '</th>' + sumCells(ins) + '</tr>';
+    }).join("") + '</tbody><tfoot><tr class="arr-acc-total"><th scope="row">All inspectors</th>' + sumCells(total) +
+    '</tr></tfoot></table></div>';
+}
+
+// A projected stop with no entered result. 6.83 (maintainer): a stop no
+// longer Scheduled with no result (cancelled, rescheduled, ...) stands out.
+// Pure.
+function arrivalReviewUnenteredRowHtml(u, names){
+  var unsched = String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
+  return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
+    (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
+    '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
+    '<td>' + arrivalReviewPermitHtml(u) + '</td><td>' + esc(u.address || "No address") + '</td>' +
+    '<td class="arr-type">' + esc(u.inspection_type || "Type not given") + '</td><td>' + esc(u.category) + '</td>' +
+    '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(u.projected) + '</td>' +
+    '<td class="arr-status">' + esc(u.status || "") + '</td></tr>';
+}
+
 function arrivalReviewHtml(review, opts){
   opts = opts || {};
   if (!review) return '<div class="arr-board"><div class="arr-trust"><p>Choose a day to compare.</p></div></div>';
@@ -312,39 +364,10 @@ function arrivalReviewHtml(review, opts){
       esc(arrivalCount(review.source.order_cleared, "inspection")) +
       '. These stops have no projected time. Comparisons cover only the remaining route.</p></div>');
   }
-  function tile(n, label, cls, show){
-    var inner = '<span class="m-n">' + esc(String(n)) + '</span><span class="m-l">' + esc(label) + '</span>';
-    if (!show) return '<div class="m-tile' + (cls ? " " + cls : "") + '">' + inner + '</div>';
-    var on = opts.show === show;
-    return '<button type="button" class="m-tile arr-rv-filter' + (cls ? " " + cls : "") + '" data-show="' + esc(show) +
-      '" aria-pressed="' + (on ? "true" : "false") + '" title="' + esc(on ? "Show every inspection" : "Show only these") + '">' + inner + '</button>';
-  }
-  out.push('<div class="m-tiles arr-rv-tiles">' +
-    tile(s.completed, "completed inspections") + tile(s.matched, "matched to a projection") +
-    tile(arrivalShare(s.within_share), s.within + " within the window", "m-done") +
-    tile(s.outside, "outside the window", s.outside ? "m-unassigned" : "m-muted") +
-    tile(s.mean_diff === null || s.mean_diff === undefined ? "–" : arrivalSignedMinutes(s.mean_diff), "average difference", "m-muted") +
-    tile(s.mean_abs === null || s.mean_abs === undefined ? "–" : Math.round(s.mean_abs) + " min", "average miss", "m-muted") +
-    tile(s.flagged, "more than " + review.flagMinutes + " min outside", s.flagged ? "m-alert" : "m-muted", "flag") +
-    tile(s.no_projection + s.not_usable, "entered, not compared", "m-muted", "no_projection") +
-    tile(s.unentered, "projected, no result", "m-muted", "unentered") + '</div>');
+  out.push(arrivalReviewTilesHtml(s, review.flagMinutes, opts.show));
   var byName = arrivalReviewByName(review);
   var names = arrivalReviewNames(review);
-  function sumCells(x){
-    return '<td>' + x.completed + '</td><td>' + x.matched + '</td><td>' + x.within + '</td><td>' + x.outside + '</td>' +
-      '<td>' + esc(arrivalShare(x.within_share)) + '</td><td>' + esc(arrivalSignedMinutes(x.mean_diff) || "–") + '</td>' +
-      '<td>' + esc(arrivalReviewNumber(x.mean_abs) ? Math.round(x.mean_abs) + " min" : "–") + '</td>' +
-      '<td>' + x.flagged + '</td><td>' + x.unentered + '</td>';
-  }
-  if (byName.length) {
-    out.push('<div class="arr-acc-wrap"><table class="arr-acc arr-rv-sum"><thead><tr><th scope="col">Inspector</th>' +
-      ["Completed", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
-       "More than " + review.flagMinutes + " min", "Projected, no result"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
-      '</tr></thead><tbody>' + byName.map(function(ins){
-        return '<tr><th scope="row">' + esc(arrivalReviewWho(ins.inspector_id, ins.inspector_name)) + '</th>' + sumCells(ins) + '</tr>';
-      }).join("") + '</tbody><tfoot><tr class="arr-acc-total"><th scope="row">All inspectors</th>' + sumCells(s) +
-      '</tr></tfoot></table></div>');
-  }
+  if (byName.length) out.push(arrivalReviewSummaryHtml(byName, s, review.flagMinutes));
   var mine = Object.create(null), nobody = [], ampm = [];
   review.rows.forEach(function(r){
     if (!arrivalReviewShown(r, opts, names)) return;
@@ -399,18 +422,8 @@ function arrivalReviewHtml(review, opts){
       wrap(uhead) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
         "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
       '</tr></thead><tbody>' +
-      unentered.map(function(u){
-        // 6.83 (maintainer): a stop no longer Scheduled with no result
-        // (cancelled, rescheduled, ...) stands out.
-        var unsched = String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
-        return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
-          (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
-          '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
-          '<td>' + arrivalReviewPermitHtml(u) + '</td><td>' + esc(u.address || "No address") + '</td>' +
-          '<td class="arr-type">' + esc(u.inspection_type || "Type not given") + '</td><td>' + esc(u.category) + '</td>' +
-          '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(u.projected) + '</td>' +
-          '<td class="arr-status">' + esc(u.status || "") + '</td></tr>';
-      }).join("") + '</tbody></table></div></section>');
+      unentered.map(function(u){ return arrivalReviewUnenteredRowHtml(u, names); }).join("") +
+      '</tbody></table></div></section>');
   }
   if (!review.rows.length && !review.unentered.length) {
     var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "

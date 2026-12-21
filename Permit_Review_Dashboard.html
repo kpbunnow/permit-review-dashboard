@@ -1779,15 +1779,12 @@
 .arr-detail { border-collapse: collapse; font-size: 13px; margin: 4px 0; }
 .arr-detail th, .arr-detail td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line, #ddd); }
 @media print { .arr-details, .arr-back { display: none; } }
-.arr-acc-help { font-size: 12.5px; color: var(--muted); margin: 6px 0; }
 .arr-acc-wrap { overflow-x: auto; }
 .arr-acc { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .arr-acc th, .arr-acc td { border: 1px solid var(--line); padding: 3px 8px; text-align: right; color: var(--body); }
 .arr-acc th[scope=row] { text-align: left; white-space: nowrap; }
 .arr-acc thead th { background: var(--accent-bg); text-align: center; }
 .arr-acc-total th, .arr-acc-total td { font-weight: 700; }
-.arr-acc-note { color: var(--muted); font-weight: 400; font-size: 11.5px; }
-.arr-acc-none { text-align: center; color: var(--muted); }
 /* 6.79: the switch between today's board and an earlier day's results, and
    that day's comparison tables (one row per entered inspection). */
 /* 6.83: the switch looks like the view buttons of Building Code Review (.seg). */
@@ -8294,6 +8291,67 @@ function scheduleReportPaint(seq, group){
   _reportPaintBatches.set(seq, pending);
   return pending;
 }
+
+// One report's fetch for load `seq` (`ids`: the reports of the same load,
+// for holding the paint until the last answers). Shares a fetch already in
+// flight for the same load; a newer load or a file makes its answer stale.
+function reportJob(id, seq, ids){
+  var provider = REPORT_SOURCES[id];
+  if (provider.inFlight && provider.inFlightSeq === seq && provider.loading) return provider.inFlight;
+  var token = {}; provider.fetchToken = token;
+  var current = function(){ return provider.fetchSeq === seq && provider.fetchToken === token; };
+  var got = null, started = perfNow(), parsing = 0;
+  provider.inFlightSeq = seq;
+  provider.started = started;
+  var pending = fetchReportText(provider).then(function(answer){
+      if (!current()) return null;
+      got = answer; parsing = perfNow();
+      schemaProblem(provider, answer.schema);
+      if (answer.unchanged) return provider.snapshot;
+      return provider.parse(answer.text, provider.label + " report");
+    })
+    .then(function(snapshot){
+      if (!current()) return;
+      provider.confirmed = got.unchanged;
+      provider.snapshotToken = got.token;
+      perfSource(id, {unchanged: got.unchanged, serverMs: got.serverMs, waitMs: parsing - started, parseMs: perfNow() - parsing,
+        bytes: got.bytes, rows: snapshot.total !== undefined ? snapshot.total : (snapshot.length || 0)});
+      provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
+      provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
+      provider.freshness = got.freshness;
+      provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
+    }, function(err){
+      if (!current()) return;
+      err.report = id; provider.error = err;
+      // 6.94: the problem report's trail says which report failed, and how.
+      noteProblemAction(provider.label + " could not be loaded (" + problemErrorCode(err) + ")");
+    })
+    .then(function(){
+      if (!current()) return;
+      provider.loading = false;
+      syncSourceRefresh();
+      // PERF1 A (loadData): during a held Refresh only the last answer redraws.
+      if (_holdPaintSeq === seq && ids.some(function(other){
+        var o = REPORT_SOURCES[other]; return o.loading && o.fetchSeq === seq;
+      })) { updateReportMetadata(); return; }
+      // Review views keep their immediate delivery; batch only the large
+      // record-view joins whose repeated rebuilds dominate loading time.
+      if (viewFamily(reviewType()) !== "review") {
+        var parent = provider.companionOf || id;
+        return scheduleReportPaint(seq, [parent].concat(reportCompanions(parent)));
+      }
+      paintAvailableReports();
+    });
+  provider.inFlight = pending;
+  return pending.then(function(value){
+    if (provider.inFlight === pending) provider.inFlight = null;
+    return value;
+  }, function(err){
+    if (provider.inFlight === pending) provider.inFlight = null;
+    throw err;
+  });
+}
+
 function loadReports(seq, only){
   var roots = only || sourcesNeeded(), plan = sourceLoadPlan(roots);
   // A full refresh that leaves out a report already loaded (onlyLoadedOnOpen)
@@ -8322,62 +8380,7 @@ function loadReports(seq, only){
     }
   });
   if (_lastGoodData) updateReportMetadata();
-  var jobs = ids.map(function(id){
-    var provider = REPORT_SOURCES[id];
-    if (provider.inFlight && provider.inFlightSeq === seq && provider.loading) return provider.inFlight;
-    var token = {}; provider.fetchToken = token;
-    var current = function(){ return provider.fetchSeq === seq && provider.fetchToken === token; };
-    var got = null, started = perfNow(), parsing = 0;
-    provider.inFlightSeq = seq;
-    provider.started = started;
-    var pending = fetchReportText(provider).then(function(answer){
-        if (!current()) return null;
-        got = answer; parsing = perfNow();
-        schemaProblem(provider, answer.schema);
-        if (answer.unchanged) return provider.snapshot;
-        return provider.parse(answer.text, provider.label + " report");
-      })
-      .then(function(snapshot){
-        if (!current()) return;
-        provider.confirmed = got.unchanged;
-        provider.snapshotToken = got.token;
-        perfSource(id, {unchanged: got.unchanged, serverMs: got.serverMs, waitMs: parsing - started, parseMs: perfNow() - parsing,
-          bytes: got.bytes, rows: snapshot.total !== undefined ? snapshot.total : (snapshot.length || 0)});
-        provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
-        provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
-        provider.freshness = got.freshness;
-        provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
-      }, function(err){
-        if (!current()) return;
-        err.report = id; provider.error = err;
-        // 6.94: the problem report's trail says which report failed, and how.
-        noteProblemAction(provider.label + " could not be loaded (" + problemErrorCode(err) + ")");
-      })
-      .then(function(){
-        if (!current()) return;
-        provider.loading = false;
-        syncSourceRefresh();
-        // PERF1 A (loadData): during a held Refresh only the last answer redraws.
-        if (_holdPaintSeq === seq && ids.some(function(other){
-          var o = REPORT_SOURCES[other]; return o.loading && o.fetchSeq === seq;
-        })) { updateReportMetadata(); return; }
-        // Review views keep their immediate delivery; batch only the large
-        // record-view joins whose repeated rebuilds dominate loading time.
-        if (viewFamily(reviewType()) !== "review") {
-          var parent = provider.companionOf || id;
-          return scheduleReportPaint(seq, [parent].concat(reportCompanions(parent)));
-        }
-        paintAvailableReports();
-      });
-    provider.inFlight = pending;
-    return pending.then(function(value){
-      if (provider.inFlight === pending) provider.inFlight = null;
-      return value;
-    }, function(err){
-      if (provider.inFlight === pending) provider.inFlight = null;
-      throw err;
-    });
-  });
+  var jobs = ids.map(function(id){ return reportJob(id, seq, ids); });
   syncSourceRefresh();
   if (Object.keys(plan.errors).length) {
     // Normal error UI remains scoped to its report, including an empty root.
@@ -9687,13 +9690,18 @@ function recordContactKey(rid, row, digits, email){
   return rid + "|" + [clean(row.Business), clean(row.Name)].join("|").toLowerCase() + "|" + digits + "|" + email.toLowerCase();
 }
 
+// Headings for a permit only record views list; a permit a review view also
+// lists keeps that view's Contractor / Designer headings.
+function useRecordContactLabels(p){
+  if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+}
+
 // One contact row on its permit: licensed professionals and record contacts
 // to p.contacts, the application contact to p.designers (digits passed on,
-// IPERF 7.33). Headings for a permit only record views list; a permit a
-// review view also lists keeps that view's Contractor / Designer headings.
+// IPERF 7.33).
 function addRecordContactRow(p, row, phone, email, digits){
   addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email, digits);
-  if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+  useRecordContactLabels(p);
 }
 
 // Adds the rows to the permits the issued source listed (has_isd): licensed
@@ -9751,7 +9759,7 @@ function mergeIssuedContactRows(permits, rows){
         if (kept) {
           p.contacts = Object.assign({}, kept.contacts);
           p.designers = Object.assign({}, kept.designers);
-          if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+          useRecordContactLabels(p);
           reused[rid] = true;
           made.set(rid, p);
           return;
@@ -11271,6 +11279,58 @@ var ARRIVAL_REVIEW_HEAD = arrivalReviewHead(false);
 var ARRIVAL_REVIEW_TILE_FILTERS = ["flag", "no_projection", "unentered"];
 
 // The whole view's HTML (pure). `opts`: {inspector, show}.
+// The day's figures as tiles; the last four filter the list (`show` is the
+// one pressed). Pure.
+function arrivalReviewTilesHtml(s, flagMinutes, show){
+  function tile(n, label, cls, filter){
+    var inner = '<span class="m-n">' + esc(String(n)) + '</span><span class="m-l">' + esc(label) + '</span>';
+    if (!filter) return '<div class="m-tile' + (cls ? " " + cls : "") + '">' + inner + '</div>';
+    var on = show === filter;
+    return '<button type="button" class="m-tile arr-rv-filter' + (cls ? " " + cls : "") + '" data-show="' + esc(filter) +
+      '" aria-pressed="' + (on ? "true" : "false") + '" title="' + esc(on ? "Show every inspection" : "Show only these") + '">' + inner + '</button>';
+  }
+  return '<div class="m-tiles arr-rv-tiles">' +
+    tile(s.completed, "completed inspections") + tile(s.matched, "matched to a projection") +
+    tile(arrivalShare(s.within_share), s.within + " within the window", "m-done") +
+    tile(s.outside, "outside the window", s.outside ? "m-unassigned" : "m-muted") +
+    tile(s.mean_diff === null || s.mean_diff === undefined ? "–" : arrivalSignedMinutes(s.mean_diff), "average difference", "m-muted") +
+    tile(s.mean_abs === null || s.mean_abs === undefined ? "–" : Math.round(s.mean_abs) + " min", "average miss", "m-muted") +
+    tile(s.flagged, "more than " + flagMinutes + " min outside", s.flagged ? "m-alert" : "m-muted", "flag") +
+    tile(s.no_projection + s.not_usable, "entered, not compared", "m-muted", "no_projection") +
+    tile(s.unentered, "projected, no result", "m-muted", "unentered") + '</div>';
+}
+
+// One row per inspector and the day's total. Pure.
+function arrivalReviewSummaryHtml(byName, total, flagMinutes){
+  function sumCells(x){
+    return '<td>' + x.completed + '</td><td>' + x.matched + '</td><td>' + x.within + '</td><td>' + x.outside + '</td>' +
+      '<td>' + esc(arrivalShare(x.within_share)) + '</td><td>' + esc(arrivalSignedMinutes(x.mean_diff) || "–") + '</td>' +
+      '<td>' + esc(arrivalReviewNumber(x.mean_abs) ? Math.round(x.mean_abs) + " min" : "–") + '</td>' +
+      '<td>' + x.flagged + '</td><td>' + x.unentered + '</td>';
+  }
+  return '<div class="arr-acc-wrap"><table class="arr-acc arr-rv-sum"><thead><tr><th scope="col">Inspector</th>' +
+    ["Completed", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
+     "More than " + flagMinutes + " min", "Projected, no result"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
+    '</tr></thead><tbody>' + byName.map(function(ins){
+      return '<tr><th scope="row">' + esc(arrivalReviewWho(ins.inspector_id, ins.inspector_name)) + '</th>' + sumCells(ins) + '</tr>';
+    }).join("") + '</tbody><tfoot><tr class="arr-acc-total"><th scope="row">All inspectors</th>' + sumCells(total) +
+    '</tr></tfoot></table></div>';
+}
+
+// A projected stop with no entered result. 6.83 (maintainer): a stop no
+// longer Scheduled with no result (cancelled, rescheduled, ...) stands out.
+// Pure.
+function arrivalReviewUnenteredRowHtml(u, names){
+  var unsched = String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
+  return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
+    (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
+    '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
+    '<td>' + arrivalReviewPermitHtml(u) + '</td><td>' + esc(u.address || "No address") + '</td>' +
+    '<td class="arr-type">' + esc(u.inspection_type || "Type not given") + '</td><td>' + esc(u.category) + '</td>' +
+    '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(u.projected) + '</td>' +
+    '<td class="arr-status">' + esc(u.status || "") + '</td></tr>';
+}
+
 function arrivalReviewHtml(review, opts){
   opts = opts || {};
   if (!review) return '<div class="arr-board"><div class="arr-trust"><p>Choose a day to compare.</p></div></div>';
@@ -11289,39 +11349,10 @@ function arrivalReviewHtml(review, opts){
       esc(arrivalCount(review.source.order_cleared, "inspection")) +
       '. These stops have no projected time. Comparisons cover only the remaining route.</p></div>');
   }
-  function tile(n, label, cls, show){
-    var inner = '<span class="m-n">' + esc(String(n)) + '</span><span class="m-l">' + esc(label) + '</span>';
-    if (!show) return '<div class="m-tile' + (cls ? " " + cls : "") + '">' + inner + '</div>';
-    var on = opts.show === show;
-    return '<button type="button" class="m-tile arr-rv-filter' + (cls ? " " + cls : "") + '" data-show="' + esc(show) +
-      '" aria-pressed="' + (on ? "true" : "false") + '" title="' + esc(on ? "Show every inspection" : "Show only these") + '">' + inner + '</button>';
-  }
-  out.push('<div class="m-tiles arr-rv-tiles">' +
-    tile(s.completed, "completed inspections") + tile(s.matched, "matched to a projection") +
-    tile(arrivalShare(s.within_share), s.within + " within the window", "m-done") +
-    tile(s.outside, "outside the window", s.outside ? "m-unassigned" : "m-muted") +
-    tile(s.mean_diff === null || s.mean_diff === undefined ? "–" : arrivalSignedMinutes(s.mean_diff), "average difference", "m-muted") +
-    tile(s.mean_abs === null || s.mean_abs === undefined ? "–" : Math.round(s.mean_abs) + " min", "average miss", "m-muted") +
-    tile(s.flagged, "more than " + review.flagMinutes + " min outside", s.flagged ? "m-alert" : "m-muted", "flag") +
-    tile(s.no_projection + s.not_usable, "entered, not compared", "m-muted", "no_projection") +
-    tile(s.unentered, "projected, no result", "m-muted", "unentered") + '</div>');
+  out.push(arrivalReviewTilesHtml(s, review.flagMinutes, opts.show));
   var byName = arrivalReviewByName(review);
   var names = arrivalReviewNames(review);
-  function sumCells(x){
-    return '<td>' + x.completed + '</td><td>' + x.matched + '</td><td>' + x.within + '</td><td>' + x.outside + '</td>' +
-      '<td>' + esc(arrivalShare(x.within_share)) + '</td><td>' + esc(arrivalSignedMinutes(x.mean_diff) || "–") + '</td>' +
-      '<td>' + esc(arrivalReviewNumber(x.mean_abs) ? Math.round(x.mean_abs) + " min" : "–") + '</td>' +
-      '<td>' + x.flagged + '</td><td>' + x.unentered + '</td>';
-  }
-  if (byName.length) {
-    out.push('<div class="arr-acc-wrap"><table class="arr-acc arr-rv-sum"><thead><tr><th scope="col">Inspector</th>' +
-      ["Completed", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
-       "More than " + review.flagMinutes + " min", "Projected, no result"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
-      '</tr></thead><tbody>' + byName.map(function(ins){
-        return '<tr><th scope="row">' + esc(arrivalReviewWho(ins.inspector_id, ins.inspector_name)) + '</th>' + sumCells(ins) + '</tr>';
-      }).join("") + '</tbody><tfoot><tr class="arr-acc-total"><th scope="row">All inspectors</th>' + sumCells(s) +
-      '</tr></tfoot></table></div>');
-  }
+  if (byName.length) out.push(arrivalReviewSummaryHtml(byName, s, review.flagMinutes));
   var mine = Object.create(null), nobody = [], ampm = [];
   review.rows.forEach(function(r){
     if (!arrivalReviewShown(r, opts, names)) return;
@@ -11376,18 +11407,8 @@ function arrivalReviewHtml(review, opts){
       wrap(uhead) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
         "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
       '</tr></thead><tbody>' +
-      unentered.map(function(u){
-        // 6.83 (maintainer): a stop no longer Scheduled with no result
-        // (cancelled, rescheduled, ...) stands out.
-        var unsched = String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
-        return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
-          (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
-          '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
-          '<td>' + arrivalReviewPermitHtml(u) + '</td><td>' + esc(u.address || "No address") + '</td>' +
-          '<td class="arr-type">' + esc(u.inspection_type || "Type not given") + '</td><td>' + esc(u.category) + '</td>' +
-          '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(u.projected) + '</td>' +
-          '<td class="arr-status">' + esc(u.status || "") + '</td></tr>';
-      }).join("") + '</tbody></table></div></section>');
+      unentered.map(function(u){ return arrivalReviewUnenteredRowHtml(u, names); }).join("") +
+      '</tbody></table></div></section>');
   }
   if (!review.rows.length && !review.unentered.length) {
     var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "

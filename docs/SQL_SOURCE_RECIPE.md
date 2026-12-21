@@ -84,6 +84,9 @@ and `tests/js/source-manifest.test.js` checks the page's descriptor against it
    contract adds `covers` (the view it fills in, and whether every record
    there must have a row). `tests/test_sql_audit.py` and
    `python tools/sql_dev.py audit` check it; regenerate the manifest.
+   A query read live through ERDBPROD whose answer is named like its own
+   report is one `_live_report(...)` call; `_live_only(subject)` writes the
+   usual staff advice.
 4. **Contract** (one `DATABASE_VIEWS` entry; tests use
    `register_database_view`). Every field is checked by `SOURCE_CONTRACT`:
    - `role`: `records` (adds records to a list), `enrichment`, `history` or

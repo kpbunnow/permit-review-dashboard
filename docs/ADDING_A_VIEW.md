@@ -19,7 +19,8 @@ source `sqlsyn_events`.
 On the server, one definition per source. Follow
 [SQL_SOURCE_RECIPE.md](SQL_SOURCE_RECIPE.md) for the details.
 1. A fixed `SELECT` in `report_scripts.py`.
-2. An `_SQL_REPORTS` row with its `key`, timeout and namespace.
+2. An `_SQL_REPORTS` row with its `key`, timeout and namespace (for a live
+   ERDBPROD query, one `_live_report(...)` call).
 3. One `DATABASE_VIEWS` entry with its contract: grain, required and optional
    fields, parameters, paging, bounds and load policy.
 4. A `db_*` probe in `DB_PROBES`.

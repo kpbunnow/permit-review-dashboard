@@ -1771,15 +1771,12 @@
 .arr-detail { border-collapse: collapse; font-size: 13px; margin: 4px 0; }
 .arr-detail th, .arr-detail td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line, #ddd); }
 @media print { .arr-details, .arr-back { display: none; } }
-.arr-acc-help { font-size: 12.5px; color: var(--muted); margin: 6px 0; }
 .arr-acc-wrap { overflow-x: auto; }
 .arr-acc { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .arr-acc th, .arr-acc td { border: 1px solid var(--line); padding: 3px 8px; text-align: right; color: var(--body); }
 .arr-acc th[scope=row] { text-align: left; white-space: nowrap; }
 .arr-acc thead th { background: var(--accent-bg); text-align: center; }
 .arr-acc-total th, .arr-acc-total td { font-weight: 700; }
-.arr-acc-note { color: var(--muted); font-weight: 400; font-size: 11.5px; }
-.arr-acc-none { text-align: center; color: var(--muted); }
 /* 6.79: the switch between today's board and an earlier day's results, and
    that day's comparison tables (one row per entered inspection). */
 /* 6.83: the switch looks like the view buttons of Building Code Review (.seg). */

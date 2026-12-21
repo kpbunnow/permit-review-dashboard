@@ -53,13 +53,18 @@ function recordContactKey(rid, row, digits, email){
   return rid + "|" + [clean(row.Business), clean(row.Name)].join("|").toLowerCase() + "|" + digits + "|" + email.toLowerCase();
 }
 
+// Headings for a permit only record views list; a permit a review view also
+// lists keeps that view's Contractor / Designer headings.
+function useRecordContactLabels(p){
+  if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+}
+
 // One contact row on its permit: licensed professionals and record contacts
 // to p.contacts, the application contact to p.designers (digits passed on,
-// IPERF 7.33). Headings for a permit only record views list; a permit a
-// review view also lists keeps that view's Contractor / Designer headings.
+// IPERF 7.33).
 function addRecordContactRow(p, row, phone, email, digits){
   addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email, digits);
-  if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+  useRecordContactLabels(p);
 }
 
 // Adds the rows to the permits the issued source listed (has_isd): licensed
@@ -117,7 +122,7 @@ function mergeIssuedContactRows(permits, rows){
         if (kept) {
           p.contacts = Object.assign({}, kept.contacts);
           p.designers = Object.assign({}, kept.designers);
-          if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+          useRecordContactLabels(p);
           reused[rid] = true;
           made.set(rid, p);
           return;
