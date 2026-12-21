@@ -87,6 +87,8 @@ Use the same benchmark for both builds, at least five runs each in alternating o
 
 The 15% target is met for clearing and later typing, not for the first search after opening. That search is bound by building the search text once, and by drawing and highlighting about 1,000 newly matching rows. The browser scenario "IWF-D" checks the lists through fast typing, staff and queue changes and a refresh.
 
+**Search across all views (7.39)**: an opt-in **All views** box beside the search, added at the maintainer's request. It lists every loaded record with all the words and the views that show it, each a button that opens that view on that record. It is off on every load, never saved, cleared by Reset, and loads nothing until **Load and search them** is selected; it names every view it did not search, and why. It reads each view's own membership test with no other filter, over the records (not the drawn rows, which belong to one family of views). The browser scenario "all views search" checks that each listed view shows the record and each unlisted one does not. Staff should confirm in the pilot that it answers "where is this permit?".
+
 ### E. Verify and hand off
 
 - Use synthetic fixtures, mocked actions and loopback only. No live SQL, SSRS, Accela, mail delivery, city records, credentials or deployment. Preserve the dependency-free runtime, single built HTML, read-only queries, personal tracking, one-year Site Plan window and explicit Accela preferences. Keep staff and DBA acceptance separate.

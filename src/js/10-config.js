@@ -13,6 +13,9 @@ var CONFIG = {
   // IPERF (7.33): a placeholder list this long keeps only its drawn rows in
   // the page (syncParkedRows); a shorter one keeps every row there.
   LIST_PARK_ROWS: 5000,
+  // IWF-D (7.39): the most records the "All views" search lists at once;
+  // the panel says how many more match and asks for more words.
+  SEARCH_ALL_ROWS: 100,
   WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Longest a Refresh holds the list unchanged waiting for every report

@@ -140,6 +140,13 @@ SHOTS["search"] = async p => {
   await p.locator("#q").fill("garage"); await p.waitForTimeout(600);
   await shot(p, "search", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 330}});
 };
+SHOTS["search-all"] = async p => {
+  await ready(p);
+  await p.locator("#q").fill("garage"); await p.locator("#qAll").check();
+  await p.locator("#searchAll .sa-summary").waitFor(); await p.waitForTimeout(400);
+  const box = await p.locator("#searchAll").boundingBox();
+  await shot(p, "search-all", {clip: {x: 0, y: box.y - 70, width: 1440, height: Math.min(420, box.height + 90)}});
+};
 SHOTS["filters-open"] = async p => {
   await ready(p);
   await p.locator("#moreFilters").click(); await p.waitForTimeout(300);

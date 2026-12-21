@@ -384,4 +384,84 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(await shown(),needs);
       assert.equal(await rec('A05').evaluate(e=>e.classList.contains('hidden')),true);
     });
+
+    // 7.39: "All views" search. Off by default and never saved; lists each
+    // matching record with exactly the views whose own list shows it; opens
+    // one; names the views it could not search and loads them only on a click.
+    await scenario("all views search: opt-in, honest about each view, opens the record", async p=>{
+      const day=new Date().toISOString().slice(0,10);
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',body:'<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
+        '<Details RecordID="ISD-2099-7390" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued" AssignedStaff="Example Alpha"/></Details_Collection></Issued></Report>'}));
+      const asked=[];p.on('request',r=>{const u=new URL(r.url());if(/\.xml$/.test(u.pathname))asked.push(u.pathname);});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#qAll').isChecked(),false,'off when the page opens');
+      assert.equal(await p.locator('#searchAll').isHidden(),true);
+      await p.locator('#q').fill('test-2026');
+      await p.waitForFunction(()=>document.getElementById('q').value==='test-2026');
+      assert.equal(await p.locator('#searchAll').isHidden(),true,'the ordinary search does not open the panel');
+      const before=asked.length;
+      await p.locator('#qAll').check();
+      await p.locator('#searchAll .sa-summary').waitFor();
+      const listed=await p.$$eval('#searchAll tbody tr',rs=>rs.map(r=>({id:r.getAttribute('data-record-id'),
+        views:[...r.querySelectorAll('.sa-open')].map(b=>b.getAttribute('data-view'))})));
+      assert.ok(listed.length>=2,'several fixture records match: '+JSON.stringify(listed));
+      assert.match(await p.locator('#searchAll .sa-missing').innerText(),/Not searched: .*not loaded/);
+      assert.equal(asked.length,before,'ticking the box loads nothing');
+      // Parity: every view of the page's tabs, for every listed record, either
+      // shows the record with the same words or is not listed for it.
+      for(const v of [...new Set(listed.flatMap(x=>x.views))]){
+        await p.locator('#qAll').check();await p.locator('#searchAll .sa-summary').waitFor();
+        await p.locator('#searchAll .sa-open[data-view="'+v+'"]').first().click();
+        assert.equal(await p.locator('#qAll').isChecked(),false,'opening a view turns the box off');
+        assert.equal(await p.locator('input[name=rt][value="'+v+'"]').isChecked()||await p.locator('#queuePreset').inputValue()==='view:'+v,true,'opened '+v);
+        assert.equal(await p.locator('#q').inputValue(),'test-2026','the words stay');
+        const shown=await p.$$eval('.rec:not(.hidden)',rs=>rs.map(r=>r.getAttribute('data-record-id')));
+        for(const x of listed){
+          assert.equal(shown.includes(x.id),x.views.includes(v),x.id+' in '+v+': panel '+x.views.join(',')+' list '+shown.join(','));
+        }
+      }
+      // Opening focuses the record.
+      await p.locator('#qAll').check();await p.locator('#searchAll .sa-summary').waitFor();
+      const first=listed[0];
+      await p.locator('#searchAll .sa-open[data-record-id="'+first.id+'"][data-view="'+first.views[0]+'"]').click();
+      await p.waitForFunction(id=>{const r=document.activeElement&&document.activeElement.closest('.rec');return r&&r.getAttribute('data-record-id')===id;},first.id);
+      // A word no record has.
+      await p.locator('#qAll').check();
+      await p.locator('#q').fill('zzzz-nothing');
+      await p.waitForFunction(()=>/No loaded record/.test(document.getElementById('searchAll').innerText));
+      // Load and search the rest: only now are the other reports asked for.
+      await p.locator('#q').fill('2099');
+      await p.locator('#searchAll .sa-summary').waitFor();
+      const n0=asked.length;
+      await p.locator('#searchAllLoad').click();
+      // A record view's record is found from a review view: the page draws
+      // one family of views at a time, and the search reads the records.
+      await p.locator('#searchAll tr[data-record-id="ISD-2099-7390"] .sa-open[data-view="issued"]').waitFor({timeout:20000});
+      await p.waitForFunction(()=>!/\(loading\)/.test(document.getElementById('searchAll').innerText),null,{timeout:20000});
+      assert.ok(asked.includes('/db/issued.xml'),'the Load button asks for the views not loaded');
+      // The smoke server has no other database views: those say so, and can be asked for again.
+      assert.match(await p.locator('#searchAll .sa-missing').innerText(),/could not be loaded/);
+      assert.doesNotMatch(await p.locator('#searchAll .sa-missing').innerText(),/Issued permits/);
+      await p.locator('#searchAll .sa-open[data-view="issued"][data-record-id="ISD-2099-7390"]').click();
+      await p.waitForFunction(()=>{const r=document.activeElement&&document.activeElement.closest('.rec');return r&&r.getAttribute('data-record-id')==='ISD-2099-7390';});
+      assert.equal(await p.locator('input[name=rt][value=issued]').isChecked(),true);
+      await p.locator('#qAll').check();await p.locator('#searchAll .sa-summary').waitFor();
+      // Print leaves it out; a phone does not scroll sideways.
+      await p.emulateMedia({media:'print'});
+      assert.equal(await p.locator('#searchAll').isVisible(),false,'not printed');
+      await p.emulateMedia({media:'screen'});
+      await p.setViewportSize({width:390,height:800});
+      await noSidewaysScroll(p,'all views panel');
+      await p.setViewportSize({width:1280,height:900});
+      // Not saved, and Reset clears it.
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      await p.locator('#q').fill('');
+      await p.locator('#saveFiltersBtn').click();
+      await p.reload();await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#qAll').isChecked(),false,'never restored on a reload');
+      await p.locator('#qAll').check();
+      await p.locator('#clear').click();
+      assert.equal(await p.locator('#qAll').isChecked(),false,'Reset clears it');
+      assert.equal(await p.locator('#searchAll').isHidden(),true);
+    });
 };

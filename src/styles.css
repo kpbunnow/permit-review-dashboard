@@ -416,6 +416,30 @@
   .fb-find { display:flex; align-items:center; gap:8px 10px; flex:1 1 440px; min-width:min(100%, 360px); }
   .fb-find .fb-search { flex:1 1 auto; min-width:160px; }
   .fb-find .fb-clear { margin-left:0; }
+  /* IWF-D (7.39): the opt-in "All views" box, and its panel above the list. */
+  .fb-all { display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; min-height:34px;
+    font-size:13px; font-weight:600; color:var(--body); cursor:pointer; white-space:nowrap; }
+  .fb-all input { width:16px; height:16px; margin:0; accent-color:var(--accent); }
+  .fb-all input:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+  .search-all { margin:0 0 14px; padding:12px 16px; background:var(--panel); border:1px solid var(--accent);
+    border-radius:var(--radius-sm); }
+  .search-all .sa-title { margin:0 0 4px; font-size:15px; color:var(--ink); }
+  .search-all .sa-summary { margin:0 0 6px; color:var(--body); }
+  .search-all .sa-missing { margin:0 0 8px; color:var(--muted); font-size:13px; }
+  .sa-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .sa-table th, .sa-table td { text-align:left; vertical-align:top; padding:5px 8px; border-top:1px solid var(--line); }
+  .sa-table thead th { border-top:0; color:var(--muted); font-weight:600; }
+  .sa-table tbody th { font-weight:700; color:var(--ink); white-space:nowrap; }
+  .sa-open { margin:0 4px 4px 0; padding:2px 8px; min-height:26px; font:inherit; font-size:12px; font-weight:600;
+    border:1px solid var(--line); border-radius:100px; background:var(--bg); color:var(--accent); cursor:pointer; }
+  .sa-open:hover { border-color:var(--accent); }
+  .sa-open:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+  @media print { .search-all { display:none !important; } }
+  @media (max-width: 700px) {
+    .sa-table thead { display:none; }
+    .sa-table tr { display:block; padding:6px 0; border-top:1px solid var(--line); }
+    .sa-table th, .sa-table td { display:block; border:0; padding:2px 0; }
+  }
   .fb-btn {
     display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;
     border:1px solid var(--line); background:var(--panel);
@@ -1829,7 +1853,7 @@ html:not([data-layout="routes"]) .arr-panel { display: none; }
 html[data-layout="routes"] .filterbar, html[data-layout="routes"] .status-strip,
 html[data-layout="routes"] .list-wrap, html[data-layout="routes"] #metricsPanel,
 html[data-layout="routes"] #emptyState, html[data-layout="routes"] #workCenter,
-html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #metricsBtn,
+html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #searchAll, html[data-layout="routes"] #metricsBtn,
 html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCenterBtn { display: none !important; }
 /* 6.83: the Inspections choices sit in a white band across the window, as
    Building Code Review's filter bar does (same controls: .seg, .fb-field,
