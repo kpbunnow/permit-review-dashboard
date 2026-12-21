@@ -18,11 +18,17 @@ other wording, and whether the sentence around a name is true.
 import ast
 import configparser
 import fnmatch
+import functools
 import os
 import re
+import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tools")]
+
+import sql_dev  # noqa: E402  (projection: a query's result columns)
+
 SKIP_DIRS = {".git", "node_modules", "dist", "__pycache__"}
 AGENTS = "AGENTS.md"
 ADDING = "docs/ADDING_A_VIEW.md"
@@ -52,23 +58,30 @@ JS_TOKEN = re.compile(r"""
   | (?P<op>[=!]==?|.)
 """, re.X | re.S)
 OPEN, CLOSE = "([{", ")]}"
+BEFORE_REGEX = ("return", "typeof", "case", "in", "else", "do", "void", "delete", "new", "throw", "instanceof")
+CONDITIONS = (("name", "if"), ("name", "while"), ("name", "for"))
 
 
+@functools.lru_cache(maxsize=None)            # most files are the same in every Code
 def js_tokens(text):
     """[(kind, value)] without comments. A "/" after a value divides; anywhere
-    else it starts a regex."""
+    else, and after the condition of an if, while or for, it starts a regex."""
     out, pos = [], 0
+    opened, after_condition = [], False         # is each open "(" an if/while/for condition?
     while pos < len(text):
         match = JS_TOKEN.match(text, pos)
-        if match.lastgroup == "regex" and out and (
+        if match.lastgroup == "regex" and out and not after_condition and (
                 out[-1][0] in ("string", "number") or out[-1][1] in (")", "]", "}")
-                or (out[-1][0] == "name" and out[-1][1] not in ("return", "typeof", "case", "in"))):
+                or (out[-1][0] == "name" and out[-1][1] not in BEFORE_REGEX)):
             out.append(("op", "/"))
             pos += 1
             continue
         pos = match.end()
         if match.lastgroup != "skip":
             value = match.group()
+            if value == "(":
+                opened.append(bool(out) and out[-1] in CONDITIONS)
+            after_condition = value == ")" and bool(opened) and opened.pop()
             out.append((match.lastgroup, value[1:-1] if match.lastgroup == "string" else value))
     return out
 
@@ -110,6 +123,35 @@ def js_literal(tokens, i):
     return result, i
 
 
+@functools.lru_cache(maxsize=None)
+def python_file(text):
+    """(names, methods, imports, strings, dictionary keys, database checks)
+    of one Python file. Callers must not change them."""
+    tree = ast.parse(text)
+    names, methods, imports = {}, set(), {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            names[node.name] = "function" if isinstance(node, ast.FunctionDef) else "class"
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                names.update((n.id, "constant") for n in ast.walk(target) if isinstance(n, ast.Name))
+        elif isinstance(node, ast.ImportFrom):
+            imports.update((a.asname or a.name, (node.module, a.name)) for a in node.names)
+        if isinstance(node, ast.ClassDef):
+            methods.update(n.name for n in node.body if isinstance(n, ast.FunctionDef))
+    notes = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}   # docstrings
+    strings, keys, probes = set(), set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in notes:
+            strings.add(node.value)
+        elif isinstance(node, ast.Dict):
+            keys.update(k.value for k in node.keys if isinstance(k, ast.Constant))
+        elif (isinstance(node, ast.Tuple) and len(node.elts) == 2
+              and isinstance(node.elts[0], ast.Constant) and str(node.elts[0].value).startswith("db_")):
+            probes.add(node.elts[0].value)
+    return names, methods, imports, strings, keys, probes
+
+
 class Code:
     """What the repository defines. `changes` replaces a file's text (None:
     the file is gone), so a test can break the code without touching it."""
@@ -131,11 +173,12 @@ class Code:
         self.element_ids.update(re.findall(r'\bid="([\w-]+)"', self.text("src/template.html")))
         self.py_names, self.py_methods, self.py_imports = {}, {}, {}
         self.py_strings, self.py_keys = {}, set()
-        self.probes, self.columns = set(), set()
+        self.probes = set()
         for path in self.matching("*.py", "*.pyw", "tools/*.py"):
             self._read_py(path)
         self._read_registries()
-        settings = configparser.ConfigParser()
+        self._read_queries()
+        settings = configparser.ConfigParser(interpolation=None)   # as launch_app.py reads it
         settings.read_string(self.text("launcher_settings.ini"))
         self.settings = {key: value for section in settings.sections() for key, value in settings[section].items()}
 
@@ -162,36 +205,28 @@ class Code:
             elif depth == 0 and value == "function" and tokens[i + 1][0] == "name":
                 self.js_functions[tokens[i + 1][1]] = path
             elif depth == 0 and value == "var":
-                literal = js_literal(tokens, i + 3)[0] if tokens[i + 2] == ("op", "=") else None
-                self.js_vars[tokens[i + 1][1]] = (path, literal)
+                at = i                          # var a = 1, b, c = {}: each name
+                while tokens[at] in (("name", "var"), ("op", ",")):
+                    name, literal, at = tokens[at + 1][1], None, at + 2
+                    if tokens[at] == ("op", "="):
+                        literal, at = js_literal(tokens, at + 1)
+                    self.js_vars[name] = (path, literal)
 
     def _read_py(self, path):
         module = os.path.splitext(os.path.basename(path))[0]
-        tree = ast.parse(self.text(path))
-        names, methods, imports = {}, set(), {}
-        for node in tree.body:
-            if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
-                names[node.name] = "function" if isinstance(node, ast.FunctionDef) else "class"
-            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-                for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
-                    names.update((n.id, "constant") for n in ast.walk(target) if isinstance(n, ast.Name))
-            elif isinstance(node, ast.ImportFrom):
-                imports.update((a.asname or a.name, (node.module, a.name)) for a in node.names)
-            if isinstance(node, ast.ClassDef):
-                methods.update(n.name for n in node.body if isinstance(n, ast.FunctionDef))
+        names, methods, imports, strings, keys, probes = python_file(self.text(path))
         self.py_names[module], self.py_methods[module], self.py_imports[module] = names, methods, imports
-        notes = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}   # docstrings
-        strings = self.py_strings[path] = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in notes:
-                strings.add(node.value)
-                if module == "report_scripts":
-                    self.columns.update(re.findall(r"\bAS\s+\[?(\w+)", re.sub(r"--[^\n]*", "", node.value)))
-            elif isinstance(node, ast.Dict):
-                self.py_keys.update(k.value for k in node.keys if isinstance(k, ast.Constant))
-            elif (module == "report_scripts" and isinstance(node, ast.Tuple) and len(node.elts) == 2
-                  and isinstance(node.elts[0], ast.Constant) and str(node.elts[0].value).startswith("db_")):
-                self.probes.add(node.elts[0].value)
+        self.py_strings[path] = strings
+        self.py_keys |= keys
+        if module == "report_scripts":
+            self.probes |= probes
+
+    def _read_queries(self):
+        """Each query's result columns, as the source manifest reads them."""
+        scripts = {"__name__": "report_scripts"}
+        exec(compile(self.text("report_scripts.py"), "report_scripts.py", "exec"), scripts)
+        self.columns = {name: set(sql_dev.projection(value) or ()) for name, value in scripts.items()
+                        if name.endswith("_SQL") and isinstance(value, str)}
 
     def _read_registries(self):
         """The ids and fields of the page's views, tracks and sources."""
@@ -255,6 +290,8 @@ class Checker:
         return None
 
     def dotted(self, name):
+        if "." not in name:
+            return self.word(name)
         first, rest = name.split(".", 1)
         if first in self.code.py_names:
             return self.code.python_name(first, rest) and "Python " + self.code.python_name(first, rest)
@@ -265,9 +302,10 @@ class Checker:
             value = value[key]
         return "key of " + first
 
-    def word(self, name):
+    def word(self, name, queries=()):
         """A single name. Which definitions count depends on how it is written,
-        so that a renamed function is not excused by a data key."""
+        so that a renamed function is not excused by a data key. A column must
+        be in one of `queries` when the text names any."""
         code = self.code
         if name in code.js_functions:
             return "page function"
@@ -281,7 +319,7 @@ class Checker:
             # A plain word such as "apply" is not a Python name unless dotted.
             if "_" in name and name in code.py_names[module]:
                 return "Python " + code.py_names[module][name]
-        if name in code.columns:
+        if any(name in columns for query, columns in code.columns.items() if query in (queries or code.columns)):
             return "query column"
         if name in code.probes:
             return "database check"
@@ -312,12 +350,13 @@ class Checker:
         where = [s for p, s in self.code.py_strings.items() if p in paths or not paths]
         return "command" if all(any(f in s for s in where) for f in flags) else None
 
-    def find(self, name, before=None):
+    def find(self, name, before=None, queries=()):
         """(known form?, what it is or None). `before` is the name it continues,
-        as in `module.inspection_completed` / `_resulted`."""
+        as in `module.inspection_completed` / `_resulted`; `queries` are those
+        the text says a column is in."""
         code = self.code
         if before and name.startswith("_"):
-            return True, self.dotted(before.rsplit("_", 1)[0] + name)
+            return True, self.dotted(before.rsplit("_", 1)[0] + name) or self.word(name)
         if re.fullmatch(r"\d\d", name):
             return True, "script prefix" if code.matching("src/js/%s-*.js" % name) else None
         if re.match(r"(python|node) ", name) or name.startswith("--") or re.match(r"\S+\.py --", name):
@@ -331,13 +370,15 @@ class Checker:
         if re.fullmatch(r"db_[a-z_]*\*", name):
             return True, "database checks" if fnmatch.filter(code.probes, name) else None
         if re.fullmatch(IDENT, name):
-            return True, self.word(name)
+            return True, self.word(name, queries)
         if re.fullmatch(IDENT + r"(\.%s)+" % IDENT, name):
             return True, self.dotted(name)
         match = re.fullmatch(r"(%s)\[\.\.\]\.(\w+)" % IDENT, name)
         if match:
-            entries = code.literal(match[1]) or {}
-            return True, "field of every entry" if entries and all(isinstance(e, dict) and match[2] in e for e in entries.values()) else None
+            value = code.literal(match[1])
+            entries = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+            entries = [e for e in entries if isinstance(e, dict)]       # not one a call builds
+            return True, "field of every entry" if entries and all(match[2] in e for e in entries) else None
         match = re.fullmatch(r"([\w.]+)\(([\w, .]*)\)", name)
         if match:
             found = self.dotted(match[1]) if "." in match[1] else self.word(match[1])
@@ -350,7 +391,7 @@ class Checker:
         if re.match(r'(var )?%s ?[:=] ?["\[{A-Z]' % IDENT, name) or re.fullmatch(r'"[^"]+"', name):
             wanted = js_tokens(name)
             if wanted[-1] == ("op", "]"):
-                wanted.pop()                    # the list may hold more
+                wanted = wanted[:-1]            # the list may hold more
             return True, "code" if code.has_sequence(wanted) else None
         match = re.fullmatch(r"(X-[\w-]+): (\w+)", name)
         if match:
@@ -388,6 +429,15 @@ def names_in(text):
     plain = re.sub(r"\]\([^)]*\)", "]", plain)      # links: tests/test_docs_links.py
     out.extend((match[0], None) for match in FILE_NAME.finditer(plain))
     return out
+
+
+def queries_for(name, text):
+    """The queries a column must be in: "`A`, `B` in `X_SQL`" says which;
+    otherwise any query the line names."""
+    for listed, query in re.findall(r"((?:`\w+`, )*`\w+`) in `(\w+_SQL)`", text):
+        if "`%s`" % name in listed:
+            return {query}
+    return set(re.findall(r"`(\w+_SQL)`", text))
 
 
 def places_in(text):
@@ -429,7 +479,7 @@ def problems(code, exempt=EXEMPT):
                 if (document, name) in exempt:
                     used.add((document, name))
                     continue
-                known, found = checker.find(name, before)
+                known, found = checker.find(name, before, queries_for(name, text))
                 if not known:
                     out.append(where + "`%s` is of a form this test cannot classify" % name)
                 elif not found:
@@ -498,6 +548,40 @@ class DocsNamesTests(unittest.TestCase):
                          r"^docs/ADDING_A_VIEW\.md:\d+: `view => declaration` is of a form this test cannot classify$")
         self.assertNames(self.broken(ADDING, "`viewDeclaration(view)`", "`viewDeclaration(view)"),
                          r"^docs/ADDING_A_VIEW\.md:\d+: backticks do not pair up")
+
+    def test_a_column_must_be_in_the_query_the_text_names(self):
+        text = self.code.text("report_scripts.py")
+        start = text.index("\nINTAKE_SQL = ")
+        end = text.index('"""', text.index('"""', start) + 3)
+        query = text[start:end]
+        self.assertIn(" AS AssignedTo,", query)
+        renamed = text[:start] + query.replace(" AS AssignedTo,", " AS Assignee,") + text[end:]
+        self.assertNames(problems(Code({"report_scripts.py": renamed})),
+                         r"^AGENTS\.md:\d+: `AssignedTo` is not defined in the code$")
+        self.assertNames(self.broken(ADDING, "`viewDeclaration(view)`", "`nvarchar`"),    # CAST(... AS nvarchar)
+                         r"^docs/ADDING_A_VIEW\.md:\d+: `nvarchar` is not defined in the code$")
+
+    def test_a_continued_name_or_a_list_s_field_is_looked_up(self):
+        for name, missing in (("`taskCompleted` / `_outstanding`", "_outstanding"), ("`REVIEW_TYPES[..].nothing`", r"REVIEW_TYPES\[\.\.\]\.nothing"),
+                              ("`CONFIG[..].id`", r"CONFIG\[\.\.\]\.id")):
+            self.assertNames(self.broken(ADDING, "`viewDeclaration(view)`", name),
+                             r"^docs/ADDING_A_VIEW\.md:\d+: `%s` is not defined in the code$" % missing)
+        for name in ("`REVIEW_TYPES[..].id`", "`_live_report` / `_live_only`"):
+            self.assertEqual(self.broken(ADDING, "`viewDeclaration(view)`", name), [])
+
+    def test_a_regex_after_a_condition_is_not_a_division(self):
+        path = "src/js/70-rendering.js"
+        for line in ("if (x) /\\(/.test(y);", "while (f(x)) /[(]/.exec(y);", "if (x) y(); else /\\(/.test(y);", "var z = (a) / 2 / (b);"):
+            self.assertEqual(problems(Code({path: line + "\n" + self.code.text(path)})), [], line)
+
+    def test_every_name_of_one_var_is_read(self):
+        code = Code({"src/js/60-state.js": self.code.text("src/js/60-state.js") + "\nvar a1 = [1, 2], b1, C1 = {D: 3};\n"})
+        self.assertLessEqual({"a1", "b1", "C1"}, set(code.js_vars))
+        self.assertEqual(Checker(code).find("C1.D"), (True, "key of C1"))
+
+    def test_a_percent_sign_in_the_settings_is_read(self):
+        path = "launcher_settings.ini"
+        self.assertEqual(self.broken(path, "update_source =", "update_source = %x%"), [])
 
     def test_an_unused_exemption_is_reported(self):
         self.assertEqual(problems(self.code, {**EXEMPT, (AGENTS, "gone"): "x"}),
