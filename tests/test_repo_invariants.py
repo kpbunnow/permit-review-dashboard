@@ -256,6 +256,22 @@ class BuildTests(unittest.TestCase):
 
 class RuntimeFilesTests(unittest.TestCase):
 
+    def test_every_shipped_module_is_linted_and_released(self):
+        # CI left two shipped modules out of its lint line until December 2026.
+        with open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as fh:
+            ci = fh.read()
+        with open(os.path.join(ROOT, "AGENTS.md"), encoding="utf-8") as fh:
+            agents = fh.read()
+        with open(os.path.join(ROOT, "tools", "make_release.py"), encoding="utf-8") as fh:
+            released = set(re.findall(r'^    "([^"]+)",', fh.read(), re.M))
+        modules = {name for name in os.listdir(ROOT) if name.endswith((".py", ".pyw"))}
+        self.assertIn("serve_dashboard.py", modules)
+        self.assertEqual(modules - released, set(), "add to tools/make_release.py")
+        for where, text in ((".github/workflows/ci.yml", ci), ("AGENTS.md", agents)):
+            lines = re.findall(r"^\s*python -m pyflakes (.+?)(?:\s+#.*)?$", text, re.M)
+            self.assertEqual(len(lines), 1, where)
+            self.assertEqual(modules - set(lines[0].split()), set(), "add to the pyflakes line in " + where)
+
     def test_runtime_files_present(self):
         for name in ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "arrival_calibration.py", "diagnostics.py", "source_fallback.py", "source_registry.py", "email_drafts.py", "project_email_links.py",
                      "arrival_engine.py", "arrival_model.py", "arrival_service.py", "arrival_actuals.py", "arrival_admin.py", "arrival_streets.py", "arrival_train.py", "arrival_street_model.py", "arrival_progress.py", "arrival_accuracy.py", "arrival_review.py", "Permit_Review_Dashboard.html",
