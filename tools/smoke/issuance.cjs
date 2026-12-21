@@ -958,10 +958,11 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#subChips').isVisible(), false);
       await p.locator('#cardsArea .card[data-cat="Needs Review"]').click();
       await p.locator('#queuePreset').selectOption('view:expiring'); await count(p, 1);
-      // The row says where its inspections stand.
-      assert.match(await p.locator('.rec[data-record-id="ISD-2026-0304"]').innerText(), /Last inspection .*\(Failed\).*Next scheduled/);
+      // The row says where its inspections stand (7.35: the result in words
+      // before its type and date, then the next inspection).
+      assert.match(await p.locator('.rec[data-record-id="ISD-2026-0304"]').innerText(), /Issued 22 months ago\s+Failed \d\d\/\d\d\/\d{4}[\s\S]*Next scheduled/);
       await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);
-      assert.match(await p.locator('.rec[data-record-id="ISD-2026-0302"]').innerText(), /Last inspection .*\(Approved, Example Framing\)/);
+      assert.match(await p.locator('.rec[data-record-id="ISD-2026-0302"]').innerText(), /Approved\s*Example Framing/);
     });
     await scenario("7.35 (IWF-B): an Issued row says why its queue lists it, and the result in words", async p => {
       const ago = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return d.toISOString().slice(0,10) + 'T09:00:00'; };
