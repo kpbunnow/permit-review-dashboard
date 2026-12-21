@@ -393,9 +393,16 @@ test('Full details shows the inspection counts when the source reports them', ()
   const D = domain();
   const [p] = queueRows(D, [{RecordID: 'BLD-2099-00241', IssuedDate: '2026-02-01T08:00:00', InspectionsDone: '4',
     InspectionsPending: '1', NextInspectionDate: '2026-12-15T09:00:00'}]);
-  assert.match(D.issuedDetailHtml(p), /<dt>Inspections<\/dt><dd>4 completed, 1 scheduled \(next [^)]*2026\)<\/dd>/);
+  // 7.35 (IWF-B): the same model as the row. The count, what is next and
+  // the latest result each have a line; nothing completed is said in words.
+  const html = D.issuedDetailHtml(p);
+  assert.match(html, /<dt>Next<\/dt><dd>Next scheduled 12\/15\/2026<\/dd>/);
+  assert.match(html, /<dt>Completed<\/dt><dd>4<\/dd><dt>Inspection summary<\/dt>/);
+  assert.match(html, /<dt>Latest inspection<\/dt><dd><span class="st-pill isd-result st-stage">Result not reported<\/span>/);
+  // A permit the summary has not reported says why, never "nothing scheduled".
   const [old] = queueRows(D, [{RecordID: 'BLD-2099-00242', IssuedDate: '2026-02-01T08:00:00'}]);
-  assert.doesNotMatch(D.issuedDetailHtml(old), /<dt>Inspections/);
+  assert.match(D.issuedDetailHtml(old), /<dt>Inspections<\/dt><dd><span class="dr-muted">The inspection summary/);
+  assert.doesNotMatch(D.issuedDetailHtml(old), /Nothing scheduled/);
 });
 
 test('6.39: the inspection summary is a companion: the list never waits for it, and nothing is guessed before it arrives', () => {

@@ -313,5 +313,5 @@ async function main_() {
     }
   } finally { await browser.close(); server.close(); }
 }
-module.exports = {SHOTS};
+module.exports = {SHOTS, setup, ready, view};
 if (require.main === module) main_().catch(e => { console.error(e); process.exit(1); });

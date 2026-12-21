@@ -364,7 +364,33 @@ function syncFilterControls(f, opts){
   document.getElementById("histGroupWrap").classList.toggle("hidden", !f.hasGroups);
   document.getElementById("list").setAttribute("data-rt", f.rt);
   document.getElementById("list").setAttribute("data-groups", f.view.groupFilter ? "1" : "0");
+  syncRowReasons(f.rt);
+  syncListHeadings(f.view);
 }
+
+// The Date and Days headings name the clock the view shows (IWF-B, 7.35:
+// "Issued" and "Days since issue" on Issued permits); the rest keep theirs.
+function syncListHeadings(view){
+  var date = document.getElementById("lhDate"), days = document.getElementById("lhDays");
+  if (date) date.textContent = view.dateHeading || "Date";
+  if (days) days.textContent = view.daysHeading || "Days";
+}
+
+// Only the open view's reasons show: one rule, rewritten when the view
+// changes (applyViewChange), so rows built for another queue need no redraw.
+function syncRowReasons(rt){
+  var el = document.getElementById("viewReasonStyle");
+  if (!el) {
+    el = document.createElement("style"); el.id = "viewReasonStyle";
+    document.head.appendChild(el);
+  }
+  // A row showing its reason drops the "Last inspection" label the reason
+  // already implies (where the browser supports :has; elsewhere it stays).
+  var css = /^[A-Za-z0-9_-]+$/.test(rt || "") ? '#list[data-rt="' + rt + '"] .row-why[data-why="' + rt + '"]{display:inline}' +
+    '#list[data-rt="' + rt + '"] .isd-line:has(.row-why[data-why="' + rt + '"]) .isd-k{display:none}' : "";
+  if (el.textContent !== css) el.textContent = css;
+}
+
 
 // The record's tasks on the view's track that pass the queue, reviewer,
 // task-type and group filters. A parent type may include its children; every

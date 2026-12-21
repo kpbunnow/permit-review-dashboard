@@ -801,7 +801,11 @@ function renderTrackBlock(p, b){
   // Building/Zoning pair, not the independent Historic task.
   if (def.readyOverride && p.ready && !status.trim()) return "";
   if (b.cat === null && status.trim()) return "";
-  return trackOpenTag(p, b, def) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk" || b.track === "cof") ? "" : recordIssHtml(p)) + trackCommentsHtml(b.comments) + '</div>';
+  // A track may draw its own line in place of the plain comment (lineHtml;
+  // Issued permits, 7.35). The comment itself stays the task's: search,
+  // Copy list and drafts read it, not the screen.
+  return trackOpenTag(p, b, def) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk" || b.track === "cof") ? "" : recordIssHtml(p)) +
+    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(b.comments)) + '</div>';
 }
 
 // The record's stage ("Permit Issuance") and balance due, or "" for neither.
@@ -915,6 +919,7 @@ function statusPillHtml(text, cat, sub, track){
   var owner = stageOwner(cat, sub || "", track);
   var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : "st-city";
   if (track === "itk") tone = cat === CAT_ON_APPL ? "st-warn" : "st-city";
+  if (REVIEW_TRACKS[track] && REVIEW_TRACKS[track].statusTone) tone = REVIEW_TRACKS[track].statusTone;
   return '<span class="st-pill ' + tone + '">' + esc(text) + '</span>';
 }
 

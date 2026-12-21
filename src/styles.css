@@ -770,6 +770,8 @@
   .st-pill.st-city { background:var(--accent-bg); color:var(--accent-text); }
   .st-pill.st-warn { background:var(--warn-chip-bg); color:var(--warn-chip-ink); }
   .st-pill.st-ok   { background:var(--success-bg); color:var(--success); }
+  /* A workflow stage, not a result (IWF-B, 7.35): no pass or fail colour. */
+  .st-pill.st-stage { background:transparent; color:var(--body); border-color:var(--line); }
   @media (forced-colors:active) { .st-pill { border-color:CanvasText; } }
   .kv-none { color:var(--muted); font-style:italic; }
   /* The two Historic tasks, told apart at a glance by the left edge. */
@@ -1519,6 +1521,28 @@
   .rec .trk-c {
     margin:0; max-width:none; border-left:0; padding:5px 10px; font-size:.93em;
   }
+  /* Issued permits (IWF-B, 7.35): the row's inspection line. The queue's
+     reason leads in that queue only (syncRowReasons); then the latest result
+     in words with its type and date, then what is scheduled next. */
+  .isd-line {
+    display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; min-width:0;
+    padding:4px 10px; border-radius:var(--radius-xs); background:var(--comment-bg);
+    font-size:.93em; color:var(--body); line-height:1.5;
+  }
+  .track.on-line .isd-line { grid-column:3 / -1; margin:0; }
+  .row-why { display:none; }
+  .isd-why { font-weight:700; color:var(--ink); }
+  .isd-why::after { content:"\00b7"; margin-left:10px; font-weight:400; color:var(--muted); }
+  .isd-facts { display:inline-flex; flex-wrap:wrap; align-items:center; gap:2px 0; min-width:0; }
+  .isd-k { color:var(--muted); }
+  .isd-last .st-pill.isd-result { margin:0 2px; padding:1px 8px; font-size:.9em; }
+  .isd-type { color:var(--ink); }
+  .isd-date { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .isd-sep { color:var(--muted); white-space:pre; }
+  .isd-next.is-booked { color:var(--ink); font-weight:600; }
+  .isd-unk, .isd-none { color:var(--muted); font-style:italic; }
+  .isd-bal { color:var(--warn-chip-ink); font-weight:600; }
+  .list-head #lhDays { white-space:nowrap; justify-self:end; }
   .rec .task-comments summary {
     list-style:none; cursor:pointer; padding:5px 10px; border-radius:var(--radius-xs);
     background:var(--comment-bg); font-size:.93em; font-weight:400; color:var(--body);
@@ -1545,7 +1569,7 @@
     .rec .rec-date { grid-area:3 / 5; }
     .rec .age { grid-area:3 / 6; }
     .track.on-line .trk-h { grid-area:4 / 1; }
-    .track.on-line .trk-c, .track.on-line .task-comments { grid-column:1 / -1; }
+    .track.on-line .trk-c, .track.on-line .task-comments, .track.on-line .isd-line { grid-column:1 / -1; }
     .rec .track:not(.on-line) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
     .rec .track:not(.on-line) .trk-c, .rec .track:not(.on-line) .task-comments { flex-basis:100%; }
     .rec .track:not(.on-line) .trk-days { margin-left:auto; }

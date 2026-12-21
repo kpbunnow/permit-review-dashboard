@@ -140,7 +140,12 @@ var REVIEW_TRACKS = {
          // issued, not business days; an issued permit is not waiting on staff.
          calendarAge: true,
          ageThresholds: [], // record age is not a review deadline
-         ageDefault: { warn: null, alert: null } },
+         ageDefault: { warn: null, alert: null },
+         // IWF-B (7.35): the status is the permit's workflow stage
+         // ("Inspections"), not a result, so it is never green; the row's
+         // line says what the latest inspection found and what is next.
+         statusTone: "st-stage",
+         lineHtml: function(p){ return issuedRowLineHtml(p, p.isd_item, STATE.today); } },
   // Online intake (59e-intake.js; 6.50 trial): one item per BLD record left
   // at an open Intake task. A record track (F6): it shows the Intake
   // task's assignee (6.98) but is not a review, so no review queue, My work or review
@@ -242,7 +247,11 @@ function issuedCategoryBlurbs(why){
 // the review views' (In Line, Needs Review, ...), not the age cards: the
 // view regroups its tasks (viewTasks) and names the cards. `cards` maps a
 // category to [name, blurb]; categories it leaves out are hidden.
-function issuedQueueView(id, label, why, regroup, cards, byInspections){
+// `rule` is the queue's own test of one permit (the record selector applies
+// it to every permit) and `reason` the row's first clause in that queue
+// (59a-issued.js, IWF-B 7.35): rowReason is "" for a permit the queue does
+// not list, so a row never explains a queue it is not in.
+function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, reason){
   var names = {}, blurbs = {}, hide = [];
   CATEGORY_ORDER.forEach(function(cat){
     if (cards[cat]) { names[cat] = cards[cat][0]; blurbs[cat] = why + " " + cards[cat][1]; }
@@ -256,6 +265,8 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections){
     regroup: regroup, hideCategories: hide,
     // A queue picked by its inspections counts only once they have loaded.
     countsNeed: byInspections ? "issuedInspections" : "",
+    dateHeading: "Issued", daysHeading: "Days since issue",
+    rowReason: function(p, now){ return rule(p, now) ? reason(p, now) : ""; },
     categoryNames: names, categoryBlurbs: blurbs };
 }
 // The cards by where a permit's inspections stand. `none`, `since` and
@@ -531,6 +542,8 @@ var REVIEW_TYPES = [
     // unreadable" can still show, as it is a data error to correct.
     hideCategories: [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL, CAT_REV_DONE, CAT_READY],
     queueCards: true,
+    // IWF-B (7.35): the columns name the clock they show.
+    dateHeading: "Issued", daysHeading: "Days since issue",
     categoryNames: issuedCategoryNames(),
     categoryBlurbs: issuedCategoryBlurbs("") },
   // The Issued permits queues (6.38, staff request December 2026): choices in
@@ -539,23 +552,29 @@ var REVIEW_TYPES = [
   // these ids: saved filters store them.
   issuedQueueView("needinsp", "Needs Inspection",
     "Issued more than 90 days ago with no completed inspection.",
-    issuedInspectionCategory, issuedInspectionCards("Not scheduled", "", "Inspection scheduled"), true),
+    issuedInspectionCategory, issuedInspectionCards("Not scheduled", "", "Inspection scheduled"), true,
+    issuedNeedsInspection, issuedReasonNeedsInspection),
   issuedQueueView("nextinsp", "Needs Next Inspection",
     "The last completed inspection was more than 45 days ago.",
-    issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true),
+    issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true,
+    issuedNeedsNextInspection, issuedReasonNextInspection),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
     "The last inspection failed more than 30 days ago and nothing has been scheduled since.",
-    issuedFailedCategory, issuedFailedCards(), true),
+    issuedFailedCategory, issuedFailedCards(), true,
+    issuedFailedNeedsFollowUp, issuedReasonFailed),
   issuedQueueView("expiring", "About To Expire",
     "Issued 21 to 24 months ago.",
-    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
+    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled"), false,
+    issuedAboutToExpire, issuedReasonAge),
   // 6.43 (staff request).
   issuedQueueView("renewal", "Need Renewal Or Final Inspection",
     "Issued more than 24 and up to 28 months ago.",
-    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
+    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled"), false,
+    issuedNeedsRenewal, issuedReasonAge),
   issuedQueueView("expired", "Expired Close Permit",
     "Issued more than 28 and up to 36 months ago.",
-    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
+    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled"), false,
+    issuedExpiredToClose, issuedReasonAge),
   // Certificate of Occupancy (roadmap CO1, 7.26 trial; rules decided by the
   // maintainer 2026-12-19): its own tab for the staff who issue
   // certificates. Never rename the id "co": saved filters store it.
@@ -602,7 +621,8 @@ var VIEW_FIELDS = {
   online: ["eligibility", "boolean"],
   report: ["sources", "string"], reportSchema: ["sources", "number"], loadOnOpen: ["sources", "boolean"],
   countsNeed: ["sources", "string"], letterSource: ["sources", "string"], loadedText: ["sources", "function"],
-  noun: ["fields", "string"], startLabel: ["fields", "string"], statusDateLabel: ["fields", "string"],
+  noun: ["fields", "string"], startLabel: ["fields", "string"],
+  dateHeading: ["fields", "string"], daysHeading: ["fields", "string"], rowReason: ["fields", "function"], statusDateLabel: ["fields", "string"],
   approvedLabel: ["fields", "string"], why: ["fields", "string"], detailLead: ["fields", "string"],
   detailSkip: ["fields", "array"], metricsExtra: ["fields", "function"],
   groupFilter: ["filters", "boolean"], groupLabel: ["filters", "string"], taskGroup: ["filters", "function"],
