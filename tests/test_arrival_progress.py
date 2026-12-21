@@ -287,6 +287,16 @@ class AccuracyTests(unittest.TestCase):
         h = acc.record(h, self.env([{"key": self.key("1"), "prediction": p3, "actual": {"minutes": 555}}]), 600)
         self.assertEqual(h["stops"][self.key("1")]["last"][0], 560)            # frozen once entered
 
+    def test_same_minute_revisions_use_last_eligible_forecast(self):
+        history = None
+        for at, pred in [(480, 540), (480, 570), (570, 600)]:
+            p, _ = entry(pred, at)
+            history = acc.record(history, self.env([{"key": self.key("1"), "prediction": p}]), at)
+        score = acc.score(history, [self.actual("1", "9:30")])
+        self.assertEqual(score["first"]["mae"], 30)
+        self.assertEqual(score["last"]["mae"], 0)
+        self.assertEqual(score["last"]["inside"], 1)
+
     def test_score_counts_only_forecasts(self):
         h = None
         for ins, pred in (("1", 540), ("2", 600)):

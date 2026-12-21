@@ -40,6 +40,32 @@ class CalibrationTests(unittest.TestCase):
         data = data or self.data
         return [(d, at.day_visits(data[d])) for d in WEEKDAYS]
 
+    def test_interval_score_penalizes_misses_and_unnecessary_width(self):
+        stats = ac.metrics([(540, a, 530, 550) for a in (525, 530, 550, 555)])
+        self.assertEqual((stats["before_window"], stats["after_window"], stats["inside"]), (1, 1, .5))
+        self.assertEqual(stats["interval75"], 40)
+        self.assertLess(ac.metrics([(540, 540, 530, 550)])["interval75"],
+                        ac.metrics([(540, 540, 520, 560)])["interval75"])
+
+    def test_next_stop_is_paired_and_does_not_use_the_target_clock(self):
+        days = self.days()
+        visits = days[-1][1]["BIZAA"]
+        days[-1][1].pop("BIZBB")
+        del visits[2:]
+        visits[0]["minutes"] += 30
+        visits[1]["minutes"] += 30
+        pairs = ac.calibrate(days, self.map, 1, self.pack)["next_stop"]
+        self.assertEqual((pairs["possible_pairs"], pairs["scored_pairs"]), (1, 1))
+        self.assertNotIn("current", pairs)  # reference pack has no progress model
+        self.assertGreater(pairs["candidate"]["morning"]["mean_abs"], 25)
+        self.assertLess(pairs["candidate"]["updated"]["mean_abs"], 1)
+        visits[1]["minutes"] += 15
+        after = ac.calibrate(days, self.map, 1, self.pack)["next_stop"]
+        self.assertAlmostEqual(after["candidate"]["updated"]["bias"],
+                               pairs["candidate"]["updated"]["bias"] - 15)
+        visits[1]["stop"]["route_order"] = "1"
+        self.assertEqual(ac.calibrate(days, self.map, 1, self.pack)["next_stop"]["scored_pairs"], 0)
+
     def test_bias_is_predicted_minus_actual(self):
         late = ac.metrics([(600, 590, 580, 620), (610, 600, 600, 640)])     # projected 10 minutes late
         early = ac.metrics([(580, 590, 570, 600)])                           # projected 10 minutes early
@@ -204,6 +230,7 @@ class CalibrateCommandTests(unittest.TestCase):
                                           reader=reader, today="2026-12-13")
             text = buf.getvalue()
             self.assertEqual(code, 0, text)
+            self.assertIn("Next stop after an entered result", text)
             self.assertIn("Decision: insufficient evidence", text)
             self.assertIn("Nothing was published", text)
             with open(out_path, encoding="utf-8") as fh:

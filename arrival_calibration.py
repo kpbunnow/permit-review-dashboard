@@ -36,6 +36,7 @@ Pure and standard library only; never prints (arrival_admin.py reports).
 import hashlib
 import json
 
+import arrival_engine
 import arrival_review
 import arrival_streets
 import arrival_train
@@ -88,9 +89,15 @@ def metrics(points):
     errs = [p - a for p, a, _e, _l in points]
     absd = [abs(e) for e in errs]
     n = len(points)
+    # Central 75% interval score. Each minute outside costs 2 / .25
+    # minutes on top of the width, so widening alone cannot win.
+    interval = sum(l - e + 8 * max(e - a, a - l, 0) for _p, a, e, l in points)
     return {"n": n, "mean_abs": round(sum(absd) / n, 2), "median_abs": round(_quantile(absd, 0.5), 2),
             "p90_abs": round(_quantile(absd, 0.9), 2), "bias": round(sum(errs) / n, 2),
             "window": round(sum(l - e for _p, _a, e, l in points) / n, 2),
+            "before_window": sum(a < e for _p, a, e, _l in points),
+            "after_window": sum(a > l for _p, a, _e, l in points),
+            "interval75": round(interval / n, 2),
             "inside": round(sum(1 for p, a, e, l in points if e <= a <= l) / float(n), 4)}
 
 
@@ -124,6 +131,33 @@ def split_days(days, holdout):
     return train, test
 
 
+def _ordered_route(visits):
+    """Conservative diagnostic only. The surviving results must follow
+    increasing sheet order, with distinct visit times and no added stops.
+    Skip repeated tasks at a site (they share one arrival)."""
+    groups = arrival_train.site_groups(visits)
+    if len(groups) != len(visits) or not all(site and site != "NAN" for site, _g in groups):
+        return False
+    previous = 0
+    for v in visits:
+        order, fractional = arrival_engine.parse_route_order(v["stop"]["route_order"])
+        if not v["routed"] or fractional or order is None or order <= previous:
+            return False
+        previous = order
+    return all(a["minutes"] < b["minutes"] for a, b in zip(visits, visits[1:]))
+
+
+def _compare_next(points, model, who, visits, plan):
+    """One-step replay. Pass only the previous entered visit and next
+    scheduled site's features. Never supply the target time to the model."""
+    for i in range(1, len(visits)):
+        target = visits[i]
+        stop = {"type": target["type"], "xy": target["xy"]}
+        updated = model.predict_with_legs(who, [stop], anchor=visits[i - 1], total=len(visits))[0][0]
+        for label, p in (("morning", plan[i]), ("updated", updated)):
+            points[label].append((p[0], target["minutes"], p[2], p[3]))
+
+
 def calibrate(days, street_map, holdout, current_model, pins=None, thresholds=None, candidate=None):
     """The calibration report (a dict). ``days``: [(day, arrival_train.
     day_visits(rows))] oldest first; ``current_model``: the published pack's
@@ -145,6 +179,11 @@ def calibrate(days, street_map, holdout, current_model, pins=None, thresholds=No
     exclusions = {"routes_current_cannot_project": 0, "visits_current_cannot_project": 0,
                   "added_visits_primary": 0, "routes_without_route_order": 0, "visits_without_route_order": 0}
     replays = {"primary": [], "all_visits": []}
+    active = getattr(current_model, "model", None)
+    next_stops = {"candidate": {"morning": [], "updated": []}}
+    if isinstance(active, arrival_train.StreetModel):
+        next_stops["current"] = {"morning": [], "updated": []}
+    possible = 0
     held_visits = {"primary": 0, "all_visits": 0}
     days_with_order, paired_days = set(), set()
     # Street packs retain their training dates. Legacy packs have no such field.
@@ -156,6 +195,7 @@ def calibrate(days, street_map, holdout, current_model, pins=None, thresholds=No
             visits = visits_by[who]
             if not visits:
                 continue
+            possible += len(visits) - 1
             routed = arrival_train.board_visits(visits)
             if routed:
                 days_with_order.add(day)
@@ -176,6 +216,10 @@ def calibrate(days, street_map, holdout, current_model, pins=None, thresholds=No
                 if name == "primary" and theirs is not None:
                     paired_days.add(day)
                 ours = sm.predict(who, seq)
+                if name == "primary" and len(seq) == len(visits) and _ordered_route(seq):
+                    _compare_next(next_stops["candidate"], sm, who, seq, ours)
+                    if "current" in next_stops:
+                        _compare_next(next_stops["current"], active, who, seq, theirs)
                 for i, v in enumerate(seq):
                     row = {"trade": arrival_review.category_group("", v["raw_type"], homes.get(who)),
                            "time": _band(TIME_BANDS, v["minutes"]), "position": _band(POSITION_BANDS, i + 1),
@@ -191,6 +235,10 @@ def calibrate(days, street_map, holdout, current_model, pins=None, thresholds=No
                  "scored_visits": len(rows), "held_out_visits": held_visits[name]}
         entry["current"] = _breakdown(rows, "current", small) if current_model is not None else None
         report_replays[name] = entry
+    paired = len(next_stops["candidate"]["morning"])
+    diagnostic = {"possible_pairs": possible, "scored_pairs": paired, "small": paired < small}
+    for name, series in next_stops.items():
+        diagnostic[name] = {key: metrics(points) for key, points in series.items()}
     transition = float(arrival_streets.TRIP_ALLOWANCE_MINUTES)
     flags = []
     if transition != BASELINE_TRANSITION_MINUTES:
@@ -215,6 +263,7 @@ def calibrate(days, street_map, holdout, current_model, pins=None, thresholds=No
         "days_without_route_orders": missing_days, "paired_days": sorted(paired_days),
         "current_training_overlap": current_overlap if current_days else None,
         "scored_before_refit": True,
+        "next_stop": diagnostic,
         "replays": report_replays, "exclusions": exclusions, "flags": flags, "thresholds": limits,
         "decision": decide(primary, limits, flags),
         "note": ("Replays of recorded visits, not what staff saw when the forecast was made (only the original "

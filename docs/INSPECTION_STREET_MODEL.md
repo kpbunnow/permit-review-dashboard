@@ -17,8 +17,8 @@ supply the separate site-duration tables. Street packs from 6.76 (model schema
 Update all clients before activating a newer-format pack. Version 6.81 fixes
 live progress and local comparison/history handling; it does not retrain,
 activate or change the parameters in the existing street-001 pack. The fitted
-end-of-day compression policy remains in use and can still make overloaded
-late-day routes optimistic; do not silently change a pack's written rules.
+end-of-day compression policy still applies to the morning plan. It can
+make overloaded routes look optimistic.
 
 Since 6.78 the board also follows the day (`arrival_progress.py`): the stops
 after an inspector's latest entered result today are projected from that
@@ -28,9 +28,30 @@ and compares them with the entered times under **How close were the projected
 times?**. These figures compare retained forecasts supplied to this computer, including
 progress updates; the `train` tables remain the way to compare models.
 
+### What changes in 7.40
+
+- After an entered result, start from its recorded minute. Add the learned
+  time at that site, any fitted adjustment and the calculated trip. Repeat
+  for each remaining site. Keep the full trip and the uncertainty in the
+  estimate even near the planned finish. A result one minute before that
+  finish used to squeeze all remaining work into one minute.
+- The updated window starts no earlier than the last entry plus the trips
+  to that stop. It can end after 4:15 PM. An entered time can itself be late.
+  An update is an estimate, never evidence that the inspector left a site.
+- Existing street packs use these live rules on updated clients. Their
+  coefficients, morning limits and three-minute transitions are unchanged.
+  Compare like client versions. Reverting a pack alone cannot undo a client
+  change.
+- For future training, use the first routed entry and routed site count
+  when available. Days without order retain the all-visit fallback. Site
+  durations still use added work. Consecutive tasks at one address share
+  the first entry time and use the lowest numbered inspection for type and
+  location. The drive check follows that same rule. Paired replays give
+  every eligible entry at that site the same prediction.
+
 ## Prepare on the city workstation
 
-1. Use the reviewed 6.81 application or developer kit. Staff need no extra Python
+1. Use the reviewed 7.40 or newer application or developer kit. Staff need no extra Python
    packages, map download, Git or database permissions beyond the existing
    approved sources. Update pilot clients before activating the new format;
    an older client rejects it and uses its compatible last-good pack, if any.
@@ -124,8 +145,22 @@ refuses a decision if it differs.
   to 1, 1 PM or later) and route position (1st, 2nd to 3rd, 4th to 6th, 7th or
   later): sample size, mean, median and 90th-percentile absolute error,
   **signed bias as predicted minus actual** (positive means the projection was
-  later than the inspector arrived), window width and the share inside the
+  later than the recorded entry), window width and the share inside the
   window. A row with fewer than 30 visits is marked `*`.
+- Check the counts before and after the window. A well-calibrated central
+  75% window aims for roughly one in eight entries on each side. Compare
+  `interval75` on the same observations. This is the mean window width
+  plus eight minutes for each minute an entry falls outside it, averaged
+  over all observations. Lower is better. This catches improvements in
+  coverage bought by making the window too wide.
+- **Next stop** compares the morning and updated estimates for the same
+  visits, excluding the first stop. For each street model the replay uses
+  only the preceding entry as an anchor. It excludes inspector-days with
+  added work, unusable addresses, consecutive tasks at one site, tied times
+  or orders that are missing, fractional or out of sequence. Read the pair
+  count first. Surviving rows can omit visits and the result may have been
+  entered late. Treat this as a diagnostic for orderly routes. It does
+  not affect the promotion decision or establish live accuracy.
 - Exclusions and coverage: inspector-days the current model cannot project,
   added visits left out of the primary replay, and inspector-days or whole days
   with no route order (flagged as missing original orders).

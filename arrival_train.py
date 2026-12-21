@@ -100,6 +100,38 @@ def day_visits(rows):
     return out
 
 
+def site_groups(stops):
+    """Consecutive inspections at one address form one arrival. Used for
+    board stops (site/key) and recorded visits (address/stop) alike."""
+    groups = []
+    for stop in stops:
+        site = arrival_engine.address_key(stop.get("site") or stop.get("address") or "")
+        if groups and site and site != "NAN" and site == groups[-1][0]:
+            groups[-1][1].append(stop)
+        else:
+            groups.append((site, [stop]))
+    return groups
+
+
+def inspection_number(stop):
+    return stop.get("key", "").rsplit("|", 1)[-1] or stop.get("stop", stop).get("inspection", "")
+
+
+def representative(members):
+    """Use the same task type and coordinates as the deployed board."""
+    def order(stop):
+        number = inspection_number(stop)
+        return (0, int(number)) if number.isdecimal() else (1, number)
+    return min(members, key=order)
+
+
+def site_visits(visits):
+    """Use the first entered minute at each site. Time between tasks there
+    belongs to the visit, never to a trip to the same site."""
+    return [dict(representative(group), minutes=group[0]["minutes"])
+            for _site, group in site_groups(visits)]
+
+
 def samples(days, street_map):
     """(first, site, drives, counts) from [(day, {inspector: visits})]."""
     first, site, drives = [], [], []
@@ -109,8 +141,13 @@ def samples(days, street_map):
         for who, visits in visits_by.items():
             if not visits:
                 continue
-            first.append({"inspector": who, "band": arrival_engine.stop_band(len(visits)),
-                          "value": float(visits[0]["minutes"]), "day": day})
+            # Match the morning board's load band and first arrival target.
+            # Keep all visits for learning gaps, including added work.
+            board = board_visits(visits)
+            visits = site_visits(visits)
+            planned = site_visits(board) if board else visits
+            first.append({"inspector": who, "band": arrival_engine.stop_band(len(planned)),
+                          "value": float(planned[0]["minutes"]), "day": day})
             for a, b in zip(visits, visits[1:]):
                 counts["gaps"] += 1
                 gap = b["minutes"] - a["minutes"]
@@ -268,7 +305,11 @@ class StreetModel(object):
     def predict(self, inspector, stops, z=None, compress=True):
         """[(minutes, sd, earliest, latest)] for stops in order; each stop a
         dict with "type" (type_key) and "xy" (or None)."""
-        return self.predict_with_legs(inspector, stops, z, compress)[0]
+        groups = site_groups(stops)
+        inputs = [representative(g) for _site, g in groups]
+        predictions = self.predict_with_legs(inspector, inputs, z, compress)[0]
+        # Keep each eligible recorded observation for paired scoring.
+        return [p for p, (_site, group) in zip(predictions, groups) for _ in group]
 
     def predict_with_legs(self, inspector, stops, z=None, compress=True, anchor=None, total=None):
         """The same projections plus travel provenance for the staff API.
@@ -305,25 +346,34 @@ class StreetModel(object):
             var += ((ssd * widen) ** 2) * s["VARIANCE_DAMPEN"]
             out.append([max(leave + minutes, out[-1][0]), math.sqrt(var)])
         end = self.end_max
-        if compress and out[-1][0] > end:
+        # The fitted finish and window cap describe a morning plan. Once
+        # anchored, preserve the actual clock, all site and travel minutes
+        # and their uncertainty, even one minute before the planned finish.
+        if anchor is None and compress and out[-1][0] > end:
             f0 = out[0][0]
             if f0 < end:
                 k = (end - f0) / (out[-1][0] - f0)
                 for p in out:
                     p[0] = f0 + (p[0] - f0) * k
                     p[1] *= k
-            elif anchor is None:
+            else:
                 for p in out:
                     p[0] = end
-            # A recorded visit already past the end of the day: the rest
-            # follow it uncompressed (never earlier than what happened).
         if anchor is not None:
             out, legs = out[1:], legs[1:]
         ze, zl = z or (self.m["globals"]["z_early"], self.m["globals"]["z_late"])
-        # The floor and cap never put the window on the wrong side of the
-        # projection (a late recorded visit can project past the cap).
-        return ([(p[0], p[1], min(max(p[0] - p[1] * ze, s["EARLIEST_FLOOR"]), p[0]),
-                  max(min(p[0] + p[1] * zl, s["LATEST_CAP"]), p[0])) for p in out], legs)
+        windows = []
+        earliest_trip = mean
+        for (center, sd), leg in zip(out, legs):
+            lower, upper = center - sd * ze, center + sd * zl
+            if anchor is None:
+                upper = min(upper, s["LATEST_CAP"])
+            else:
+                # Even with zero site work, the route still entails travel.
+                earliest_trip += leg["travel_minutes"]
+                lower = max(lower, earliest_trip)
+            windows.append((center, sd, min(max(lower, s["EARLIEST_FLOOR"]), center), max(upper, center)))
+        return windows, legs
 
 
 def board_visits(visits):
@@ -341,13 +391,16 @@ def _board_days(days):
                 yield who, board
 
 
-def _board_mae(model, street_map, days):
+def _board_mae(model, street_map, boards):
     sm = StreetModel(model, street_map)
-    errors = []
-    for who, visits in _board_days(days):
-        for v, p in zip(visits, sm.predict(who, visits, z=(0.0, 0.0))):
-            errors.append(abs(p[0] - v["minutes"]))
-    return sum(errors) / len(errors) if errors else None
+    total, count = 0.0, 0
+    for who, inputs, groups in boards:
+        projections, _legs = sm.predict_with_legs(who, inputs, z=(0.0, 0.0))
+        for prediction, (_site, members) in zip(projections, groups):
+            for visit in members:
+                total += abs(prediction[0] - visit["minutes"])
+                count += 1
+    return total / count
 
 
 def fit_day_rules(model, street_map, days):
@@ -365,7 +418,13 @@ def fit_day_rules(model, street_map, days):
     g = model["globals"]
     s = model["settings"]
     g["leg_extra"], g["end_max"] = 0.0, max(s["END_MAX_CHOICES"])
-    if _board_mae(model, street_map, days) is None:
+    # Every trial uses the same stops. Normalize each address and choose
+    # each site's representative once, outside the parameter search.
+    boards = []
+    for who, visits in _board_days(days):
+        groups = site_groups(visits)
+        boards.append((who, [representative(g) for _site, g in groups], groups))
+    if not boards:
         g["end_max"] = s["END_MAX"]
         return model
     choices = {"leg_extra": [float(x) for x in range(-10, int(s["LEG_EXTRA_LIMIT"]) + 1)],
@@ -375,7 +434,7 @@ def fit_day_rules(model, street_map, days):
             best = None
             for value in choices[rule]:
                 g[rule] = value
-                key = (round(_board_mae(model, street_map, days), 6), value)
+                key = (round(_board_mae(model, street_map, boards), 6), value)
                 if best is None or key < best:
                     best = key
             g[rule] = best[1]
@@ -453,9 +512,9 @@ def pack_predictions(pack_model, who, visits):
     for v in visits:
         typ = pack_model.normalize_type(v["raw_type"])
         site = (v["address"] or "").strip().upper()
-        if typ is None or not site:
+        if typ is None or not site or site == "NAN":
             return None
-        stops.append({"inspector": who, "site": site, "type": typ, "xy": v["xy"]})
+        stops.append({"inspector": who, "key": inspection_number(v), "site": site, "type": typ, "xy": v["xy"]})
     return [(r["pred_min"], r["pred_sd"], r["earliest_min"], r["latest_min"])
             for r in pack_model.predict_route(stops)]
 

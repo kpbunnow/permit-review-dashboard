@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.40
+
+- **Inspections** keeps the full trip, site time and uncertainty after an entered result, even near the planned finish. Updated windows can extend beyond 4:15 PM. The morning plan still uses the published model's day limits.
+- Accuracy history now uses the last eligible update when several arrive in the same minute. Saved scores are recalculated on the next accuracy check.
+- Future street models learn one visit for consecutive tasks at one address and use the morning route size for the first stop when available. The [calibration report](docs/INSPECTION_STREET_MODEL.md#calibrate-before-changing-the-model-724-insp3) compares morning and updated estimates for the same next stops and measures window misses. No model was published.
+
 ## 7.39
 
 - New **All views** box beside the search. Tick it to see every loaded record that has all your search words, in any view, with a button for each view that lists it. A button opens that view on that record. It is off each time the dashboard opens, is never saved with your filters, and **Reset** turns it off. The ordinary search is unchanged.
