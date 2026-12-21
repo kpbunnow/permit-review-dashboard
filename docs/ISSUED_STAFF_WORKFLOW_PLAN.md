@@ -25,6 +25,12 @@ Start with tools/perf_baseline.cjs, tools/scale_audit.cjs, src/js/57-reports.js,
 
 **Done when** a deliberate equal-count swap fails, restoration passes, and the refreshed and clean views agree on ordered IDs, counts and values. Report any unverified client behavior separately.
 
+**Checkpoint A (7.37)** — Done offline; no product change was needed. `tools/issued_ownership.cjs` builds the three Issued answers with markers unique to each permit (emails, phones, Accela key, staff, inspection id and type) and two twins with the same address and names. It works out each permit's facts from the inputs and lists differences by permit and field.
+- `tests/js/issued-ownership.test.js`: an equal-count swap of the twins' companion rows keeps every total and fails, naming only the twins; restored rows pass. It also covers a missing companion (unknown, never "nothing scheduled"), removed and added permits, a warm re-merge sequence equal to a clean merge, and the row, Full details, contact panel, email fields, Accela link and Copy list row of each twin.
+- `tools/perf_baseline.cjs`: the 50,000-permit run now checks every permit's facts outside the timed interval. `BASELINE_MUTATE=swap` exchanges two permits' contact rows and fails on them alone.
+- Browser scenario "IWF-A" (`tools/smoke/issuance.cjs`, Chromium and Edge in CI): 4,999 → 5,001 → 5,000 → 4,999 → 5,000 rows with the twins at rows 1,000 and 1,001. It opens Full details, ticks a contact and drafts an email (mocked), removes a permit while its window is open, delays the contacts answer, fails it and recovers it. It also filters, sorts, prints and copies the list, then compares the warm page with a clean load. Deliberately swapping the twins' contacts makes it fail at the first load.
+- Not covered: a reply arriving after a *newer* refresh. The page runs one load at a time, so the controls cannot start a newer refresh while one is still waiting. The generic case is covered by "late replies cannot end a newer refresh" in `tools/smoke/sources.cjs`. Staff workstation behaviour is unverified.
+
 ### B. Explain the decision in each Issued row
 
 Use the existing selectors and inspection facts in src/js/59a-issued.js, 59c-inspections.js and 59d-issued-inspections.js. Inspect the list renderer in 70-rendering.js, the drawer in 75-drawer.js and the current CSS. Cover All permits and all six Issued queues. Start with the Failed Inspection Needs Follow-up and Needs Next Inspection queues.

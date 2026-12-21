@@ -81,6 +81,7 @@ row key by `tests/test_source_fixtures.py`; add a new source's fixture there.
 Growth with row count is checked by `tests/js/performance.test.js` and
 `tests/test_work_states.py` (four times the rows must stay under eight times
 the time); a new whole-dataset pass belongs in one of them.
+Each Issued permit's facts (contacts, staff, inspection summary) must be its own after any refresh, not just add up (7.37): `tools/issued_ownership.cjs` builds unique-marker answers and `ownershipDiff`; `tests/js/issued-ownership.test.js`, the benchmark (`BASELINE_MUTATE=swap`) and the "IWF-A" scenario use it.
 Before a release that changes loading or drawing (7.16, plan R7; never in CI):
 `node tools/perf_baseline.cjs` measures the plan's sizes (`BASELINE_HTML` for an
 older build), `python tools/stress_limits.py` checks every load limit at its

@@ -42,3 +42,24 @@ test("An external benchmark does not inherit the current server version", () => 
   assert.equal(benchmarkVersion({BASELINE_HTML: "old.html"}), "external");
   assert.equal(benchmarkVersion({BASELINE_HTML: "old.html", BASELINE_VERSION: "7.32"}), "7.32");
 });
+
+// IWF-A (7.37): the benchmark's per-permit expectations agree with what the
+// page's own merge makes of the generated answers, and a swap of two
+// permits' contact rows (BASELINE_MUTATE=swap) is caught by them alone.
+test("The Issued benchmark's per-permit facts match the merge, and a contact swap is caught", () => {
+  const {issuedExpect, swapContacts} = require("../../tools/perf_baseline.cjs");
+  const own = require("../../tools/issued_ownership.cjs");
+  const {load} = require("./harness");
+  const n = 620, D = load({document: {readyState: "loading", addEventListener(){}, querySelector(){ return {value: "plan"}; }}});
+  D.STATE.today = new Date();
+  const merge = contacts => {
+    D.REPORT_SOURCES.issued.snapshot = D.parseIssuedXml(scale.issuedXml(n));
+    D.REPORT_SOURCES.issuedContacts.snapshot = D.parseIssuedContactsXml(contacts);
+    D.REPORT_SOURCES.issuedInspections.snapshot = D.parseIssuedInspectionsXml(scale.issuedInspectionsXml(n));
+    return own.pageFacts(D.combineReports().permits);
+  };
+  const want = issuedExpect(n, new Date()).facts;
+  assert.deepEqual(own.ownershipDiff(want, merge(scale.issuedContactsXml(n))), []);
+  const wrong = own.ownershipDiff(want, merge(swapContacts(scale.issuedContactsXml(n))));
+  assert.deepEqual(Array.from(new Set(wrong.map(d => d.id))).sort(), ["ISD-2025-000001", "ISD-2025-000002"]);
+});
