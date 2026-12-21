@@ -664,7 +664,7 @@ function syncOnlineTools(f){
   var hint = {
     issue: "Includes blocked permits. Choose Ready to issue for final checks.",
     noreview: "Also counted in At Permit Issuance. Confirm fees and holds in Accela.",
-    intakeother: "Grouped by record status. Use Filters to select a group.",
+    intakeother: "Sorted by age. Use Filters to show one record status.",
     intake: "Ages start at filing until Intake has a status date.",
     needinfo: "Waiting on the applicant. Check the date shown before following up."
   };
@@ -1029,8 +1029,11 @@ function thresholdText(th){
 function sortByAge(){
   var list = document.getElementById("list");
   var before = listRows();
-  // A view may sort into groups first (its sortGroup; Records left at
-  // Intake: by record status), then by age within each group.
+  // Age decides the order. A view's sortGroup (Records left at Intake: the
+  // record status) only orders rows of the same age. 7.42: it used to come
+  // first, so the list ran Closed, Expired, In Process, each by age, with
+  // nothing on the screen marking a group, and staff read the Days column
+  // as not sorted.
   var sortGroup = reviewTypeDef(reviewType()).sortGroup;
   // Each row's sort values, read once by record identity, never off the row.
   // A tie keeps the family's permit order (_rowOrder, renderRecordList),
@@ -1040,12 +1043,11 @@ function sortByAge(){
     return { r: r, i: ord === undefined ? before.length + i : ord, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
   items.sort(function(a, b){
-    if (sortGroup && a.group !== b.group) return a.group.localeCompare(b.group);
     var nx = a.days, ny = b.days;
-    if (nx === null && ny === null) return a.i - b.i;
+    if (nx === null && ny === null) return a.group.localeCompare(b.group) || a.i - b.i;
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * STATE.ageDir || a.i - b.i;
+    return (nx - ny) * STATE.ageDir || a.group.localeCompare(b.group) || a.i - b.i;
   });
   var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,

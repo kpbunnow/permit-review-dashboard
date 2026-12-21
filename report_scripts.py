@@ -1775,8 +1775,12 @@ _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OP
 #                  replaced by a space, so a name cannot break the list.
 # Read-only, live through ERDBPROD. The contacts come beside it
 # (CO_CONTACTS_SQL, 7.41).
-CO_LIST_FROM_SQL = CO_PARENT_FROM_SQL + "\n  AND (" + _CO_INVOICED + "\n       OR " + _co_task(
-    "'Certificate of Occupancy'") + ")"
+# 7.42: without an invoiced COO1 fee, only an ACTIVE, unfinished certificate
+# task lists the permit (clean-up: "task open, no COO1 fee"). Before, any
+# certificate task row did, including the inactive one Accela shows under
+# "Up Next" while inspections are still in progress, so staff saw thousands
+# of newly issued permits as clean-up that had nothing to clean up.
+CO_LIST_FROM_SQL = CO_PARENT_FROM_SQL + "\n  AND (" + _CO_INVOICED + "\n       OR " + _CO_TASK_ACTIVE_OPEN + ")"
 
 CO_SQL = remote_batch(r"""
 SET NOCOUNT ON;

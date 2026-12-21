@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.42
+
+- **Left at Intake** (Online Permits) now sorts by **Days**, oldest or newest first, like every other queue. Before, it sorted by record status first (Closed, then Expired, then In Process, and so on) and by age only within each status, and nothing on the screen showed where one status ended. So the Days column looked out of order. Records of the same age are still ordered by record status, and **Filters** → **Record status** still shows one status. The hint under the queue now says "Sorted by age".
+- **Certificate of Occupancy**: a permit whose Certificate of Occupancy task is not active yet (Accela shows it under **Up Next** while inspections are in progress) no longer appears under **Clean-up: task open, no COO1 fee**. Only an active task that is not completed counts as open. Expect the Clean-up count to drop sharply. A permit with an invoiced COO1 fee is listed as before.
+- Maintainers: `CO_LIST_FROM_SQL` admits a permit without an invoiced fee only through `_CO_TASK_ACTIVE_OPEN` (was: any certificate task row). New decision cases F24 and F25; the probe test's synthetic permits 6 and 7 leave the list.
+- Maintainers: a view's `sortGroup` now only breaks ties in age (`sortByAge`, `80-filtering.js`). The browser scenario "Records left at Intake follow the Days column" fails on 7.41.
+
 ## 7.41
 
 - **Certificate of Occupancy** now shows each permit's contacts. Full details lists the licensed professionals, record contacts and application contact, and **Contact** and the email templates work. Before, the tab read no contacts at all, so every permit said "No contact on file".

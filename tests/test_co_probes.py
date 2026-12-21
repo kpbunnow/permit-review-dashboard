@@ -160,7 +160,9 @@ class COProbeTests(unittest.TestCase):
             "db_co_fire_conflict": 0, "db_co_task_reopened": 0, "db_co_many_links": 0,
             "db_co_task_stale": 0, "db_co_task_uncertain": 0, "db_co_fee_negative": 0,
             # 7.26: the tab lists the candidates and the clean-up group.
-            "db_certificates_live": len(CANDIDATES) + 2,
+            # 7.42: permits 6 and 7 have only a certificate task that is not
+            # active yet and no fee, so they are no longer listed.
+            "db_certificates_live": len(CANDIDATES),
             # 7.41: these tables have no task start date column, so none.
             "db_co_task_start": 0,
         }
