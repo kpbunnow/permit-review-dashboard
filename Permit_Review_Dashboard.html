@@ -17396,15 +17396,48 @@ function taskCategoryMatches(f, t){
 // checkboxes themselves. A deselected chip therefore still shows how many
 // permits it is holding back, instead of collapsing to zero and hiding the
 // very thing the reader wants to know.
+// IWF-D (7.38): what a row's decision takes from everything except the
+// search words. Typing or clearing a search changes only the words, yet each
+// pass worked out again, for every row, its view membership, its view's tasks
+// and the queue, staff and group filters on them (about a third of a search
+// pass on 50,000 Issued permits). Those answers are kept per record for the
+// pass's other inputs (termFreeInputs) and used while every one of them is
+// the same object or value; any other change works them out again. The words
+// are still tested on every row, so which rows match never comes from here.
+var _termFree = null;
+function termFreeInputs(f){
+  var now = filterInputs(f);
+  now.key = JSON.stringify([f.rt, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups,
+    f.landTaskType, f.openTasksOnly]);
+  delete now.limit;
+  return now;
+}
+function termFreeRows(f){
+  var now = termFreeInputs(f), last = _termFree;
+  if (last && last.view === f.rt) {
+    var same = true;
+    for (var k in now) if (now[k] !== last.inputs[k]) { same = false; break; }
+    if (same) return last.rows;
+  }
+  _termFree = {inputs: now, view: f.rt, rows: new Map()};
+  return _termFree.rows;
+}
 function filterRecords(f){
   var out = { shown: 0, inType: 0, chipCounts: {}, subChipCounts: {} };
-  var changedClocks = [];
+  var changedClocks = [], kept = termFreeRows(f);
   listRows().forEach(function(r){
-    var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    var inType = inReviewType(r, f.rt) && viewRecordOpen(f.view, permit);
+    var id = r.getAttribute("data-record-id"), permit = STATE.byId.get(id);
+    var row = kept.get(id);
+    if (!row || row.permit !== permit) {
+      var member = inReviewType(r, f.rt) && viewRecordOpen(f.view, permit);
+      var all = member ? viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []) : [];
+      row = {permit: permit, inType: member, all: all, tasks: member ? filteredTasks(f, permit, all) : []};
+      kept.set(id, row);
+    }
+    var inType = row.inType;
     if (inType) out.inType++;
-    var allTasks = inType ? viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []) : [];
-    var tasks = inType && recordPasses(f, r) ? filteredTasks(f, permit, allTasks) : [];
+    var allTasks = row.all;
+    var tasks = inType && recordPasses(f, r) ? row.tasks : [];
     if (tasks.length) {
       countChips(tasks, out);
       tasks = tasks.filter(function(t){ return taskCategoryMatches(f, t); });

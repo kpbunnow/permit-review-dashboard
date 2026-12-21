@@ -814,3 +814,53 @@ Use the same harness on both builds for future comparisons.
 
 - **Open:** building 50,000 placeholder rows (about 370 ms), reading the three answers (about 830 ms) and garbage collection. Parking rows that were never drawn without creating them would remove most of the first.
 - **Refresh:** combining the reports (about 600 ms), per-record facts (about 470 ms, not reused across snapshots), rows (about 460 ms) and the filter (about 810 ms). Reusing a permit's facts when none of its inputs changed is the largest remaining saving.
+
+## Issued search (7.38, IWF-D)
+
+Plan: `docs/ISSUED_STAFF_WORKFLOW_PLAN.md`, phase D. Workload: `node tools/perf_baseline.cjs issued` (50,000 permits, 150,000 contacts), 1600 × 900, headless Chromium, 4 CPUs. Five runs per build in alternating order (7.36/7.37 page, then 7.38, repeated), `BASELINE_RUNS=1`, `BASELINE_HTML` and `BASELINE_VERSION` for each. Every run passed the benchmark's checks: ordered lists, counts, first drawn row, deep and empty searches, the exact staff filter, queue totals and (since 7.37) every permit's own contacts and inspection summary.
+
+### Where a search pass spends its time
+
+Profiled with timing wrappers on each step (the wrappers add cost; read the shares, not the totals). A pass starts 120 ms after the last keystroke, which is the input delay.
+
+| Step | First search after opening | Later search or clear |
+|---|---:|---:|
+| Building every permit's search text (once per snapshot) | about 130 ms | none |
+| The row loop: view membership, the view's tasks, queue and staff filters | about 150 ms | about 150 ms |
+| Testing the words | about 40 ms | about 40 ms |
+| Drawing newly matching rows (`capRows`) and moving rows in and out of the page | 100 to 200 ms | 30 to 60 ms |
+| Highlighting | 40 to 90 ms | 10 to 30 ms |
+| Style and layout | about 50 ms | about 50 ms |
+
+The row loop's membership and filter answers do not depend on the search words.
+
+### The change
+
+`termFreeRows` (`80-filtering.js`) keeps, per record, its view membership, its view's tasks and the queue, staff and group filters on them. It reuses them while every other input to the pass is the same object or value: the view, queue, staff, cards, groups, task type, snapshot, tasks, rows, membership index, day and Online Permits scope. The words are still tested on every row. A refresh makes a new snapshot, so nothing carries across refreshes.
+
+### Results (median of 5, ms; the maximum in brackets)
+
+| Step | 7.36 | 7.38 | Change |
+|---|---:|---:|---:|
+| Search "Example Inspector 7" | 722 (947) | 685 (753) | −5% |
+| Clear the search | 472 (632) | 378 (452) | **−20%** |
+| Open Issued permits | 4,748 (5,430) | 4,787 (5,137) | +1% |
+| Filter (Needs Next Inspection) | 594 (855) | 606 (727) | +2% |
+| Back to all | 638 (899) | 654 (671) | +3% |
+| Refresh one source | 2,939 (3,612) | 2,880 (3,076) | −2% |
+| Refresh all | 4,875 (5,018) | 4,458 (4,720) | −9% |
+| Heap at the end (MB) | 186 | 192 | +3% |
+| Renderer memory at the end (MB) | 443 | 453 | +2% |
+
+No step got slower by more than 5%. Script time for a clear fell from 226 to 152 ms. No step asked for a source it did not ask for before.
+
+The target was a 15% faster median search. It is met for clearing (and for later passes while typing), not for the first search after opening. That search is dominated by work this change does not skip: building the search text once, drawing about 1,000 newly matching rows and highlighting them. Building the search text while the page is idle after opening would move about 130 ms out of the first search. That is a separate change, and it needs its own check that opening and filtering stay as fast.
+
+### Correctness checks
+
+- The benchmark's checks above, on all 10 runs.
+- Browser scenario "IWF-D" (`tools/smoke/issuance.cjs`): fast replacement and clearing, deep and empty searches, a staff filter and a queue changed mid-search, and a refresh adding permits. Every list must equal the rules worked out from the inputs, and typing fetches nothing. If the reuse ignores a changed filter, the scenario fails at "search and staff".
+
+### Rollback
+
+Revert the 7.38 pull request. `termFreeRows` is the only runtime change.

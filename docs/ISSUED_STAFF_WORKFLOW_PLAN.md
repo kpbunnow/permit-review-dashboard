@@ -80,6 +80,13 @@ Use the same benchmark for both builds, at least five runs each in alternating o
 
 **Done when** median search time falls at least 15% with no repeatable regression over 5% in open, filter, refresh, p95 or retained heap. Keep timing outside CI. If the gain is inconclusive, keep useful tests and report the bottleneck. Drop the speculative change.
 
+**Checkpoint D, search speed (7.38)**: done offline; see `docs/PERFORMANCE.md` ("Issued search, 7.38"). The profile showed a third of each pass going on view membership and queue and staff filters that do not depend on the words. `termFreeRows` reuses them while only the words change. Medians of five alternating runs:
+- clear: 472 → 378 ms (−20%);
+- first search: 722 → 685 ms (−5%);
+- no other step slower by more than 5%.
+
+The 15% target is met for clearing and later typing, not for the first search after opening. That search is bound by building the search text once, and by drawing and highlighting about 1,000 newly matching rows. The browser scenario "IWF-D" checks the lists through fast typing, staff and queue changes and a refresh.
+
 ### E. Verify and hand off
 
 - Use synthetic fixtures, mocked actions and loopback only. No live SQL, SSRS, Accela, mail delivery, city records, credentials or deployment. Preserve the dependency-free runtime, single built HTML, read-only queries, personal tracking, one-year Site Plan window and explicit Accela preferences. Keep staff and DBA acceptance separate.
