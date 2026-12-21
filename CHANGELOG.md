@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.36
+
+- More permits fit on the screen. On a 1536 × 780 window, four complete Issued Permits rows now show (three before). On 1280 × 660, two Online Permits rows show (one before). Text sizes are unchanged.
+- The load time now sits beside the section switch, and the header buttons share the title's line.
+- Search, **Filters** and **Reset** stay together and wrap as one group. **Reset** is no longer alone on the right.
+- A permit you reach with the keyboard, for example with Shift+Tab, now scrolls out from under the filter bar. Before, it could be hidden behind the bar.
+- The manual's pictures show the new layout.
+
 ## 7.35
 
 - Issued Permits rows now show the latest inspection result in words, with its type and date, and the next scheduled inspection. When the summary is missing, the row says **Inspections not reported**. It never says that nothing is scheduled.

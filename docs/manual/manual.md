@@ -49,7 +49,8 @@ windows and open the shortcut again.
 
 ### When the data was loaded
 
-Look under the title for the last load time and record count. A review list
+Look beside the section switch (Building Code Review, Site Plan Review)
+for the last load time and record count. A review list
 does not update from Accela by itself while you work. Click **Refresh data**
 after a change in Accela. See [Data freshness](#refreshing-data-and-report-status).
 
@@ -412,7 +413,7 @@ in Accela before you issue it.
 
 Site Plan covers LNDUSE, LNDMAP, LNDMAC and LNDSPR records. The database
 includes open records **from the same date last year through today**. Older
-open records can be missing. Check the date range under the title. A file
+open records can be missing. Check the date range beside the section switch. A file
 or report server may cover a shorter period. If the dashboard rejects a
 file, check the update time. You may still see the earlier copy. Confirm
 the subtasks in Accela before advancing a record.
@@ -579,7 +580,8 @@ the current filters and search without leaving the view.
 
 ### Reset
 
-**Reset** clears list filters, cards and search, then returns to the first view
+**Reset** sits beside **Filters**, at the end of the search box. It clears
+list filters, cards and search, then returns to the first view
 of your **current section**. In Building Code Review it returns to Building
 Code. In Site Plan it stays in Site Plan. Saved filters are not erased.
 See [Saved filters](#save-my-filters) to remove a saved starting view.

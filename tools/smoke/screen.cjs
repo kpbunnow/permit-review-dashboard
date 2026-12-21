@@ -58,6 +58,110 @@ module.exports = async function (scenario, origin) {
       }
     });
 
+    await scenario("7.36 (IWF-C): controls stay together, records start higher and stay visible, focus is kept", async p => {
+      const ago = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return d.toISOString().slice(0,10) + 'T09:00:00'; };
+      let rows = '', insp = '', contacts = '';
+      for (let i = 0; i < 30; i++) {
+        const id = 'ISD-2099-05' + String(i).padStart(2, '0');
+        rows += '<Details RecordID="' + id + '" IssuedDate="' + ago(5 + i * 7) +
+          '" RecordGroup="Permitting" RecordType="Building" Status="Issued" Address="' + (100 + i) + ' EXAMPLE ST"/>';
+        insp += '<Details RecordID="' + id + '" InspectionsDone="' + (i % 3) + '" InspectionsPending="' + (i % 2) + '"' +
+          (i % 3 ? ' LastInspectionDate="' + ago(i + 2) + '" LastInspectionType="Example Rough" LastInspectionResult="' + (i % 4 ? 'Approved' : 'Failed') + '"' : '') +
+          (i % 2 ? ' NextInspectionDate="' + ago(-3) + '"' : '') + '/>';
+        contacts += '<Details RecordID="' + id + '" Kind="application" ContactType="Application contact" Email="test@example.com" Name="Pat Example" SortOrder="4"/>';
+      }
+      const db = (name, schema, body) => r => r.fulfill({contentType:'application/xml', headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},
+        body:'<Report xmlns="' + name + '" Name="' + name + '" DashboardSource="database"><Rows><Details_Collection>' + body + '</Details_Collection></Rows></Report>'});
+      await p.route('**/db/issued_inspections.xml', db('DashboardIssuedInspections', '1', insp));
+      await p.route('**/db/issued_contacts.xml', db('DashboardIssuedContacts', '1', contacts));
+      await p.route('**/db/issued.xml', r => r.fulfill({contentType:'application/xml', headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},
+        body:'<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>' + rows + '</Details_Collection></Issued></Report>'}));
+      await p.route('**/landuse.xml', r => r.fulfill({contentType:'application/xml', body:landUseXml}));
+      const geometry = () => p.evaluate(() => {
+        const box = s => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return r && r.height ? r : null; };
+        const bar = box('.filterbar'), q = box('#q'), f = box('#moreFilters'), c = box('#clear');
+        const first = box('#list > .rec:not(.hidden)');
+        const sticky = getComputedStyle(document.querySelector('.filterbar')).position === 'sticky';
+        return {overflow: document.documentElement.scrollWidth > innerWidth, barBottom: bar.bottom, barRight: bar.right, sticky,
+          q: q.top + q.height / 2, f: f.top + f.height / 2, c: c.top + c.height / 2, cRight: c.right,
+          firstTop: first && first.top, firstBottom: first && first.bottom, vh: innerHeight,
+          font: first && parseFloat(getComputedStyle(document.querySelector('#list > .rec:not(.hidden)')).fontSize)};
+      });
+      const check = async (label, needRow) => {
+        const g = await geometry();
+        assert.equal(g.overflow, false, label + ': sideways scroll');
+        // Search, Filters and Reset share one line (Reset was alone on the right).
+        assert.ok(Math.abs(g.q - g.f) < 6 && Math.abs(g.f - g.c) < 6, label + ': controls apart ' + JSON.stringify(g));
+        assert.ok(g.cRight <= g.barRight + 1, label + ': Reset outside the bar');
+        if (needRow) {
+          assert.ok(g.firstTop >= g.barBottom - 1, label + ': first record under the controls');
+          assert.ok(g.firstBottom <= g.vh, label + ': no complete record visible');
+          // Compact density has always used smaller row text (6.21).
+          if (!/compact/.test(label)) assert.ok(g.font >= 15, label + ': row text smaller than 15px');
+        }
+        return g;
+      };
+      for (const [width, height] of [[1920, 980], [1536, 780], [1280, 660]]) for (const density of ['comfortable', 'compact']) for (const scheme of ['light', 'dark']) {
+        const label = width + 'x' + height + ' ' + density + ' ' + scheme;
+        await p.setViewportSize({width, height}); await p.emulateMedia({colorScheme: scheme});
+        await p.goto(origin); await count(p, 4);
+        await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+        if (density === 'compact') { await openDisplay(p); await p.locator('input[name=density][value=compact]').locator('..').click(); await p.keyboard.press('Escape'); }
+        await check(label + ' Building Code', true);
+        await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 30);
+        const g = await check(label + ' Issued', true);
+        // 7.36 target: four complete Issued rows at 1536 x 780 (it was three).
+        if (width === 1536 && density === 'comfortable') {
+          const full = await p.evaluate(() => [...document.querySelectorAll('#list > .rec:not(.hidden)')].filter(r => r.getBoundingClientRect().bottom <= innerHeight).length);
+          assert.ok(full >= 4, label + ': ' + full + ' complete Issued rows ' + JSON.stringify(g) + await p.evaluate(() => [...document.querySelectorAll('#list > .rec:not(.hidden)')].slice(0,5).map(r => Math.round(r.getBoundingClientRect().top)+':'+Math.round(r.getBoundingClientRect().height)).join(',') + ' strip ' + document.querySelector('.status-strip').innerText.replace(/\s+/g, ' ')));
+        }
+        // Searching keeps focus in the box; Reset keeps it on Reset.
+        await p.locator('#q').fill('ISD-2099-0501'); await count(p, 1);
+        assert.equal(await p.evaluate(() => document.activeElement.id), 'q');
+        await p.locator('#clear').focus(); await p.keyboard.press('Enter'); await count(p, 4);
+        assert.equal(await p.evaluate(() => document.activeElement.id), 'clear', label + ': focus after Reset');
+        assert.equal(await p.locator('#q').inputValue(), '');
+        // A record reached by keyboard further down is not under the sticky
+        // controls, and focus returns to it when Full details closes.
+        await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 30);
+        // Scroll so ISD-2099-0512 sits under the sticky controls, start below
+        // them and move back up with Shift+Tab, as a keyboard user would.
+        await p.evaluate(() => { const r = document.querySelector('.rec[data-record-id="ISD-2099-0512"]'); window.scrollTo(0, r.getBoundingClientRect().top + scrollY - 20); });
+        await p.locator('.rec[data-record-id="ISD-2099-0515"] .details-btn').focus({preventScroll: true});
+        for (let k = 0; k < 40; k++) {
+          await p.keyboard.press('Shift+Tab');
+          if (await p.evaluate(() => document.activeElement.classList.contains('details-btn') && document.activeElement.closest('.rec').getAttribute('data-record-id') === 'ISD-2099-0512')) break;
+        }
+        assert.equal(await p.evaluate(() => document.activeElement.closest('.rec') && document.activeElement.closest('.rec').getAttribute('data-record-id')), 'ISD-2099-0512');
+        const under = async () => p.evaluate(() => {
+          const r = document.activeElement.getBoundingClientRect(), bar = document.querySelector('.filterbar').getBoundingClientRect();
+          return {top: r.top, bottom: r.bottom, bar: getComputedStyle(document.querySelector('.filterbar')).position === 'sticky' ? bar.bottom : -1, vh: innerHeight};
+        });
+        let u = await under();
+        assert.ok(u.top >= u.bar && u.bottom <= u.vh, label + ': focused record hidden ' + JSON.stringify(u));
+        await p.keyboard.press('Enter'); await p.locator('#drawer').waitFor();
+        await p.keyboard.press('Escape'); await p.locator('#drawer').waitFor({state: 'hidden'});
+        assert.equal(await p.evaluate(() => document.activeElement.closest('.rec') && document.activeElement.closest('.rec').getAttribute('data-record-id')), 'ISD-2099-0512', label + ': focus after Full details');
+        u = await under();
+        assert.ok(u.top >= u.bar && u.bottom <= u.vh, label + ': returned record hidden ' + JSON.stringify(u));
+        // Filters open and closed by keyboard; focus stays on the button.
+        await p.evaluate(() => window.scrollTo(0, 0));
+        await p.locator('#moreFilters').focus(); await p.keyboard.press('Enter');
+        assert.equal(await p.locator('#moreFilters').getAttribute('aria-expanded'), 'true');
+        assert.equal(await p.evaluate(() => document.activeElement.id), 'moreFilters');
+        await p.keyboard.press('Enter');
+        // Site Plan and Certificate of Occupancy keep the same layout.
+        await p.locator('input[name=section][value=lu]').locator('..').click();
+        await p.waitForFunction(() => document.querySelectorAll('#list > .rec:not(.hidden)').length > 0);
+        await check(label + ' Site Plan', true);
+        await p.locator('input[name=section][value=bcr]').locator('..').click();
+        await p.locator('input[name=rt][value=co]').locator('..').click();
+        await check(label + ' Certificate of Occupancy', false);
+        if (density === 'compact') { await openDisplay(p); await p.locator('input[name=density][value=comfortable]').locator('..').click(); await p.keyboard.press('Escape'); }
+      }
+      await p.emulateMedia({colorScheme: 'light'});
+    });
+
     await scenario("the drawer's Copy address button keeps its label after copying", async p => {
       await p.goto(origin); await count(p, 4);
       await (await openDetails(p.locator('.rec:not(.hidden)').first())).click();

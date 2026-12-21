@@ -48,6 +48,24 @@ Use the same fixtures and clock as tools/manual/capture.cjs. Reproduce the exist
 
 **Done when** screenshots and measurements demonstrate the improvement with no lost controls, clipped warnings or inaccessible rows. Update affected manual images and text.
 
+**Checkpoint C (7.36)** — Done offline, CSS first, with one script change: the sticky bar's height becomes `scroll-padding-top` (`syncStickyOffset`, `D0-init.js`). Measured with the manual's fixtures and clock, first complete row top and complete rows (before → after):
+
+| Window | Issued permits | Online Permits (At Permit Issuance) | Site Plan |
+|---|---|---|---|
+| 1920 × 980 | 358 px, 5 → 302 px, 6 | 425 px, 5 → 370 px, 6 | 344 px, 8 → 294 px, 9 |
+| 1536 × 780 | 403 px, 3 → 346 px, **4** | 469 px, 3 → 415 px, 4 | 389 px, 5 → 338 px, 6 |
+| 1280 × 660 | 403 px, 2 → 346 px, 2 | 469 px, 1 → 415 px, **2** | 389 px, 3 → 338 px, 3 |
+| 1229 × 624 (125% zoom) | 504 px, 1 → 402 px, 2 | 515 px, 1 → 415 px, 2 | 435 px, 2 → 338 px, 3 |
+
+No size got worse, from 390 px phones to 1920 px, and no page scrolls sideways. The browser scenarios "7.36 (IWF-C)" in `tools/smoke/screen.cjs` and `inspections.cjs` check the following at three sizes, both densities and both themes:
+
+- controls stay together;
+- records are visible and not covered;
+- focus after search, Reset, Filters and Full details;
+- Building Code, Issued, Site Plan, Certificate of Occupancy and Inspections.
+
+The Shift+Tab check found the covered-record fault fixed here. Staff acceptance is still open.
+
 ### D. Optional search improvement
 
 Profile typing, clearing and switching queues on 50,000 permits. Separate input delay, row matching, highlighting, style and layout. Trace the path through 36-record-facts.js, 80-filtering.js and 90-metrics.js. Make **one** narrow change if the profile supports it. Favor skipping unchanged work. Avoid a cross-refresh cache redesign in this phase.

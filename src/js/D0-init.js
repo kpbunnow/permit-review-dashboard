@@ -65,6 +65,7 @@ function init(){
   wireFilterControls();
   startDayRefresh();
   wireResetButton();
+  wireStickyOffset();
   wireHeaderButtons();
   wireMetricsPanel();
   wireRecoveryButtons();
@@ -139,6 +140,26 @@ function wireFilterControls(){
     try { localStorage.setItem("permit-dash-my-reviewer", this.value); } catch (e) {}
     apply();
   });
+}
+
+// 7.36 (IWF-C): the filter bar sticks to the top of the window, so a
+// keyboard user moving up the list with Shift+Tab landed on rows hidden
+// under it: the browser counted them as on screen. scroll-padding-top
+// (styles.css, --sticky-top) tells it how much of the top the bar covers.
+// The bar's height changes with the view, the Filters area and the window,
+// and it stops sticking on a phone or a short window.
+function syncStickyOffset(){
+  var bar = document.querySelector(".filterbar");
+  if (!bar) return;
+  var sticky = window.getComputedStyle(bar).position === "sticky";
+  document.documentElement.style.setProperty("--sticky-top", sticky ? bar.offsetHeight + "px" : "0px");
+}
+function wireStickyOffset(){
+  var bar = document.querySelector(".filterbar");
+  if (!bar) return;
+  if (window.ResizeObserver) new window.ResizeObserver(function(){ syncStickyOffset(); }).observe(bar);
+  window.addEventListener("resize", syncStickyOffset);
+  syncStickyOffset();
 }
 
 // "Reset filters": everything back to the section's first view, unfiltered.
