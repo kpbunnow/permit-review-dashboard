@@ -90,6 +90,9 @@
       "title": "Online intake",
       "area": "intake",
       "env": "INTAKE",
+      "suites": [
+        "tests/js/online-permits-scope.test.js"
+      ],
       "views": [
         "intake",
         "needinfo",
