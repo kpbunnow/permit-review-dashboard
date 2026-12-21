@@ -440,6 +440,17 @@ def hand_cases():
     e = c.link(None, category="New  Electrical", finals=("Failed",))
     c.trades(skip=("electrical",))
     c.expects("waiting", ["Electric %s: latest Final Failed" % e])
+    # 7.45: staff treat a plain "Electrical", "Plumbing" or "HVAC" record
+    # the same as a "New ..." one.
+    c = new("T27", "trade categories without \"New\"")
+    c.link(None, category="Electrical")
+    c.link(None, category="Plumbing")
+    c.link(None, category="hvac")
+    c.expects("ready")
+    c = new("T28", "plain Electrical permit with its Final failed")
+    e = c.link(None, category="Electrical", finals=("Failed",))
+    c.trades(skip=("electrical",))
+    c.expects("waiting", ["Electric %s: latest Final Failed" % e])
     c = new("T21", "the same plumbing link entered twice")
     c.trades()
     c.rows["XAPP2REF"].append(list(c.rows["XAPP2REF"][-1]))

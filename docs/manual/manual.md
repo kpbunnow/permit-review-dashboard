@@ -379,8 +379,10 @@ Some things are flagged for you to **check by hand**, after "Check by hand"
 on the row and in Full details:
 
 - **No electrical (HVAC, plumbing) permit linked.** No related record of
-  that trade is linked to the permit. The work may not need one, or the link
-  may be missing. The permit can still be Ready to issue.
+  that trade is linked to the permit. A record of the type "New Electrical"
+  or plain "Electrical" (and the same for HVAC and Plumbing) counts. The work
+  may not need one, or the link may be missing. The permit can still be Ready
+  to issue.
 - **A trade permit is Void, Withdrawn or Expired.** It can never get its
   Final, so the permit stays Waiting until the records are sorted out.
 - **No Fire Inspection task** (commercial permits only). Check whether one

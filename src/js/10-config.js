@@ -246,6 +246,8 @@ var CONFIG = {
   // Final inspection is finished with one of FINAL_APPROVED (the most recent
   // Final decides); a linked trade permit in one of CLOSED_OUT cannot finish
   // and is flagged. TRADES are the related-record categories that count.
+  // 7.45: staff treat a plain "Electrical", "Plumbing" or "HVAC" record the
+  // same as a "New ..." one, so each trade lists both names.
   CO: {
     NAMESPACE: "DashboardCertificates",
     CONTACTS_NAMESPACE: "DashboardCertificateContacts",
@@ -254,9 +256,9 @@ var CONFIG = {
     FINAL_APPROVED: ["Approved", "CO Approved Open", "CO Approved Closed"],
     CLOSED_OUT: ["Void", "Voided", "Withdrawn", "Expired"],
     TRADES: [
-      { key: "electrical", label: "Electric", noun: "electrical", category: "New Electrical" },
-      { key: "hvac", label: "HVAC", noun: "HVAC", category: "New HVAC" },
-      { key: "plumbing", label: "Plumbing", noun: "plumbing", category: "New Plumbing" }
+      { key: "electrical", label: "Electric", noun: "electrical", categories: ["New Electrical", "Electrical"] },
+      { key: "hvac", label: "HVAC", noun: "HVAC", categories: ["New HVAC", "HVAC"] },
+      { key: "plumbing", label: "Plumbing", noun: "plumbing", categories: ["New Plumbing", "Plumbing"] }
     ],
     // The clean-up group's row text, by the COO1 fee's state.
     CLEANUP_REASONS: {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.45
+
+- **Certificate of Occupancy**: a related record whose type is plain **Electrical**, **Plumbing** or **HVAC** now counts as that trade's permit, the same as **New Electrical**, **New Plumbing** or **New HVAC**. Before, such a permit was flagged "No electrical permit linked" and its record was listed under Other related records. Its Final now decides readiness like any other trade permit. The trade counts in `--diagnose --database` (`db_co_linked_*`, `db_co_no_trade`, `db_co_trade_*`) count both names.
+- Maintainers: `CONFIG.CO.TRADES[].categories` and `report_scripts.CO_TRADES` list every name of a trade; decision cases T27 and T28.
+
 ## 7.44
 
 - **Inspections**: a middle-click on a permit number in Today's routes or Earlier day's results now opens Accela through the dashboard's own handoff (and copies the number), as it already did in every other list. Before, the desktop window let the browser open it on its own.

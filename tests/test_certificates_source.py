@@ -68,8 +68,8 @@ class CertificatePageAgreementTests(unittest.TestCase):
             self.assertIn('"%s"' % value, config, value)
         for value in rs.CO_CLOSED_OUT:
             self.assertIn('"%s"' % value, config, value)
-        for _key, category in rs.CO_TRADES:
-            self.assertIn('category: "%s"' % category, config, category)
+        for _key, names in rs.CO_TRADES:
+            self.assertIn("categories: [%s]" % ", ".join('"%s"' % n for n in names), config, names)
 
 
 if __name__ == "__main__":

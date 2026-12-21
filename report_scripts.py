@@ -1584,7 +1584,8 @@ ORDER BY A.B1_FILE_DD, A.B1_ALT_ID;
 # taken to be XAPP2REF (Accela standard: the parent in B1_MASTER_ID1..3, the
 # related record in B1_PER_ID1..3), the fee code in F4FEEITEM.GF_COD, the
 # payments in X4PAYMENT_FEEITEM (FEEITEM_SEQ_NBR, FEE_ALLOCATION), the trade
-# in the related record category (New Electrical, New HVAC, New Plumbing) and
+# in the related record category (New Electrical, New HVAC, New Plumbing, or
+# the same without "New") and
 # the closed-out statuses as named below. A probe that touches only one of
 # these tables fails alone if its name or columns differ. Counts only, never
 # rows; read-only, run live through ERDBPROD like the other live probes.
@@ -1600,7 +1601,10 @@ def _co_same(a, b, prefix="B1_PER_ID"):
 
 CO_PREFIXES = ("BLDNRC", "BLDNCC")
 CO_FEE_CODE = "COO1"
-CO_TRADES = (("electrical", "New Electrical"), ("hvac", "New HVAC"), ("plumbing", "New Plumbing"))
+# 7.45: a plain "Electrical", "Plumbing" or "HVAC" record counts the same as
+# a "New ..." one (staff treat them alike).
+CO_TRADES = (("electrical", ("New Electrical", "Electrical")), ("hvac", ("New HVAC", "HVAC")),
+             ("plumbing", ("New Plumbing", "Plumbing")))
 CO_FINAL_TYPE = "Final"
 CO_FINAL_APPROVED = ("Approved", "CO Approved Open", "CO Approved Closed")
 CO_CLOSED_OUT = ("Void", "Voided", "Withdrawn", "Expired")
@@ -1621,7 +1625,11 @@ def _co_norm(expr):
 
 
 _CO_CATEGORY = _co_norm("C.B1_PER_CATEGORY")
-_CO_TRADE_IN = _CO_CATEGORY + " IN (%s)" % ", ".join("'%s'" % c for _k, c in CO_TRADES)
+def _co_category_in(categories):
+    return _CO_CATEGORY + " IN (%s)" % ", ".join("'%s'" % c for c in categories)
+
+
+_CO_TRADE_IN = _co_category_in(c for _k, names in CO_TRADES for c in names)
 _CO_STATUS = _co_norm("C.B1_APPL_STATUS")
 _CO_CLOSED = _CO_STATUS + " IN (%s)" % ", ".join("'%s'" % s for s in CO_CLOSED_OUT)
 
@@ -1937,8 +1945,8 @@ CO_PROBES = (
                   " AND G.SD_CHK_LV2 = 'Y' AND G.G6_STAT_DD >= " + _CO_OLD_SQL + ")")),
 ) + tuple(
     ("db_co_linked_" + key, remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " +
-                                         _co_linked(_CO_CATEGORY + " = '%s'" % category)))
-    for key, category in CO_TRADES
+                                         _co_linked(_co_category_in(names))))
+    for key, names in CO_TRADES
 ) + (
     ("db_co_no_trade", remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND NOT " + _co_linked(_CO_TRADE_IN))),
     ("db_co_trade_links", remote_count(CO_LINKED_FROM_SQL + "\n  AND " + _CO_TRADE_IN)),
