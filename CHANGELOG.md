@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.38
+
+- Clearing a search on a long Issued Permits list is about 20% faster (472 → 378 ms on 50,000 synthetic permits). A first search is about 5% faster. Typing more words is faster too. Search results, counts, order and highlights are unchanged.
+- Maintainers: while only the search words change, the filter keeps each row's view membership and queue and staff answers (`termFreeRows`, `80-filtering.js`). Any other filter, view, refresh or day change works them out again. Measurements are in `docs/PERFORMANCE.md` ("Issued search, 7.38").
+
 ## 7.37
 
 - Nothing changes on screen. This release adds checks that every contact, staff name and inspection result on an Issued permit belongs to that permit. The checks cover refreshes, the 5,000-permit limit for rows kept outside the page, and companion answers that are slow, fail or recover.

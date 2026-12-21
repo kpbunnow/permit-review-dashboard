@@ -732,6 +732,75 @@ module.exports = async function (scenario, origin) {
       assert.ok(clean.ids.includes(LAST)||st.opts.remove.includes(last));
     });
 
+    // IWF-D (7.38): while only the search words change, a pass reuses each
+    // row's view membership and queue/staff answers (termFreeRows,
+    // 80-filtering.js). Whatever it reuses, every list must equal the rules
+    // worked out from the inputs (tools/perf_baseline.cjs issuedExpect): rapid
+    // replacement and clearing, deep and empty searches, a staff filter and a
+    // queue changed mid-search, and a refresh; and typing asks for nothing.
+    await scenario("IWF-D: search with reused row answers lists exactly what the rules say through rapid typing, staff and queue changes and a refresh, and fetches nothing", async p=>{
+      const {issuedExpect}=require('../perf_baseline.cjs');
+      const scale=require('../scale_audit.cjs');
+      let n=600;
+      const html=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8').replace(/\}\)\(\);\s*<\/script>/,
+        'window.__sr={STATE:STATE,rows:listRows,passes:0};var __pf=perfFilter;perfFilter=function(ms){window.__sr.passes++;return __pf(ms);};})();</script>');
+      await p.route(origin+'/',r=>r.fulfill({contentType:'text/html',body:html}));
+      const db=(name,schema,build)=>p.route('**/db/'+name+'.xml',r=>r.fulfill({contentType:'application/xml',
+        headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},body:build(n)}));
+      await db('issued','3',scale.issuedXml);await db('issued_contacts','1',scale.issuedContactsXml);await db('issued_inspections','1',scale.issuedInspectionsXml);
+      const asked=[];p.on('request',q=>{if(/\.xml(\?|$)/.test(q.url()))asked.push(q.url());});
+      const ids=()=>p.evaluate(()=>window.__sr.rows().filter(r=>!r.classList.contains('hidden')).map(r=>r.getAttribute('data-record-id')));
+      // Settled: no search timer can still fire, and the count says the list.
+      const settle=async()=>{const b=await p.evaluate(()=>window.__sr.passes);await p.waitForTimeout(300);
+        await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);return b;};
+      const expectList=async(what,want)=>{await settle();
+        assert.deepEqual(await ids(),want,what);
+        assert.match(await p.locator('#countbar').innerText(),new RegExp('^'+want.length+' of '),what+': the count');
+        if(want.length)assert.equal(await p.locator('#list > .rec:not(.hidden):not(.rec-capped)').first().getAttribute('data-record-id'),want[0],what+': the first row');};
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(n=>document.getElementById('countbar').textContent.indexOf(n+' of '+n)===0,n);
+      await settle();
+      let want=issuedExpect(n,new Date());
+      const both=(a,b)=>a.filter(id=>b.includes(id));
+      // Rapid replacement: each fill replaces the last before its pass runs.
+      const before=asked.length;
+      for(const t of ['E','Ex','Example','Example Inspector','Example Inspector 7'])await p.locator('#q').fill(t);
+      await expectList('typed fast',want.search('Example Inspector 7'));
+      await p.locator('#q').fill('');await p.locator('#q').fill('pat1');await p.locator('#q').fill('');
+      await expectList('cleared fast',want.all);
+      for(const t of ['Synthetic issued permit 599','zz9 no such permit','approved example framing','']){
+        await p.locator('#q').fill(t);await expectList('search "'+t+'"',t?want.search(t):want.all);
+      }
+      // A staff filter ticked mid-search is applied to the reused rows.
+      await p.locator('#q').fill('Example Builder 1');
+      await expectList('before the staff filter',want.search('Example Builder 1'));
+      await openFilters(p);
+      await p.locator('.f-rev[value="Example Inspector 7"]').locator('..').click();
+      await expectList('search and staff',both(want.search('Example Builder 1'),want.staff('Example Inspector 7')));
+      await p.locator('#q').fill('pat 7');
+      await expectList('new words, same staff',both(want.search('pat 7'),want.staff('Example Inspector 7')));
+      await p.locator('.f-rev[value="Example Inspector 7"]').locator('..').click();
+      await expectList('staff filter off',want.search('pat 7'));
+      // A queue picked mid-search.
+      await p.locator('#queuePreset').selectOption('view:nextinsp');
+      await expectList('queue and search',both(want.queues.nextinsp,want.search('pat 7')));
+      await p.locator('#q').fill('');
+      await expectList('queue alone',want.queues.nextinsp);
+      await p.locator('#queuePreset').selectOption('all');
+      await p.locator('#q').fill('pat 7');
+      await expectList('back to the whole list',want.search('pat 7'));
+      assert.equal(asked.length,before,'typing, filters and queues fetch nothing');
+      // A refresh with more permits: the reused answers belong to the old
+      // snapshot and are not used for the new one.
+      n=630;want=issuedExpect(n,new Date());
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled&&window.__sr.STATE.reports.issued.ok);
+      await expectList('after a refresh',want.search('pat 7'));
+      await p.locator('#q').fill('Synthetic issued permit 62');
+      await expectList('a new permit found',want.search('Synthetic issued permit 62'));
+    });
+
     await scenario("intake review: the filed clock stays independent of a joined review's intake date",async p=>{
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
       // 6.96: a main-report row with no review (a Building Code, Zoning or Sign/Letter one would leave every Online Permits queue).
