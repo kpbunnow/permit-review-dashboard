@@ -240,7 +240,8 @@
       ],
       "stages": {
         "sql": [
-          "tests/test_site_plan_cases.py::test_every_case_matches_by_full_key"
+          "tests/test_site_plan_cases.py::test_every_case_matches_by_full_key",
+          "tests/test_site_plan_cases.py::test_the_daily_copy_answers_every_case_from_its_own_rows"
         ],
         "probe": [
           "tests/test_site_plan_cases.py::test_the_probe_counts_the_rows"
@@ -250,7 +251,8 @@
         ],
         "page": [
           "tests/js/site-plan-cases.test.js::DV4: every case shows its hand-written tasks",
-          "tests/js/site-plan-cases.test.js::DV4: task, staff, department and LM queue filters"
+          "tests/js/site-plan-cases.test.js::DV4: task, staff, department and LM queue filters",
+          "tests/js/site-plan-cases.test.js::DV4: the daily copy shows yesterday"
         ],
         "counts": [
           "tests/js/site-plan-cases.test.js::DV4: the LM counts are records"

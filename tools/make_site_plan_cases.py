@@ -21,13 +21,16 @@ Writes synthetic fixtures the decision audit reads:
   tests/fixtures/site_plan_cases_answer.xml  the answer the real
                                              LAND_USE_LIVE_SQL returns for the
                                              cases, in the server's XML shape
+  tests/fixtures/site_plan_cases_copy.xml    what LAND_USE_SQL (the daily copy,
+                                             read when the live query fails)
+                                             returns for the same cases
 
 The clock is fixed: Wednesday 18 March 2099, 9:00 (a month with no city
 holiday). The window is records opened from the same day a year back
 (2098-03-18) through today.
 
-  python tools/make_site_plan_cases.py           rewrite both fixtures
-  python tools/make_site_plan_cases.py --check   exit 1 if either is out of date
+  python tools/make_site_plan_cases.py           rewrite the fixtures
+  python tools/make_site_plan_cases.py --check   exit 1 if one is out of date
 
 tests/test_site_plan_cases.py (SQL, probe, server) and
 tests/js/site-plan-cases.test.js (reader, tasks, readiness, filters, ages)
@@ -36,6 +39,7 @@ read them. Synthetic values only: 2099 record numbers, example.com.
 
 import argparse
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,6 +52,7 @@ import sql_emulate  # noqa: E402
 
 CASES_PATH = os.path.join(ROOT, "tests", "fixtures", "site_plan_cases.json")
 ANSWER_PATH = os.path.join(ROOT, "tests", "fixtures", "site_plan_cases_answer.xml")
+COPY_PATH = os.path.join(ROOT, "tests", "fixtures", "site_plan_cases_copy.xml")
 NOW = "2099-03-18 09:00:00"
 KEY = dc.KEY
 ORG = ["AGENCY_CODE", "BUREAU_CODE", "DIVISION_CODE", "SECTION_CODE", "GROUP_CODE", "OFFICE_CODE"]
@@ -66,9 +71,32 @@ COLUMNS = {t: c.split(", ") for t, c in TABLES.items()}
 LM = "LM Agency Verification"
 # Departments by their six organisation codes (G3DPTTYP).
 DEPTS = {"Planning Division": "PLN", "Traffic Engineering": "TRF", "Fire Prevention": "FIR", "Zoning Office": "ZON"}
-# People and their departments.
+# People and their departments. Lee never holds an open task (FT04 and the
+# browser scenario check that Lee is not offered as open-task staff).
 STAFF = {"Pat Example": "Planning Division", "Sam Test": "Traffic Engineering", "Lee Placeholder": "Zoning Office",
          "Alex Sample": "Fire Prevention"}
+
+
+# The daily copy's reporting views LAND_USE_SQL reads. copy_rows() fills them
+# from the same case rows by the mapping documented above LAND_USE_LIVE_SQL
+# (checked on the city PC: 479 task rows, no mismatch). A view column named
+# X# is X_NO here: the emulator keeps "#" for temporary tables.
+COPY_TABLES = {
+    "PL_LAND_WORKFLOW": "RECORD_ID, AGENCY_ID, T_ID1, T_ID2, T_ID3, T_ID4, T_ID5, RECORD_TYPE, RECORD_STATUS, "
+                        "RECORD_OPEN_DATE, PARENT_TASK_NO, TASK, STATUS, TASK_IS_ACTIVE, TASK_IS_COMPLETE, "
+                        "ACTION_BY_NAME_FML_NO, ACTION_BY_DEPT, ASSIGNED_NAME_FML_NO, ASSIGNED_DEPT, DATE_ASSIGNED, "
+                        "DATE_STATUS, COMMENTS, STEPORDER",
+    "PL_LNDUSE": "RECORD_RecordID, CONTACT_RespParty_FirstName, CONTACT_RespParty_LastName, CONTACT_RespParty_OrgName, "
+                 "CONTACT_RespParty_Email, CONTACT_Applicant_FirstName, CONTACT_Applicant_LastName, "
+                 "CONTACT_Applicant_OrgName, CONTACT_Applicant_Email",
+    "BWORKDES": TABLES["BWORKDES"],
+}
+# Cases the copy is not asked about: nothing documents what its views do there.
+NOT_IN_COPY = {
+    "W12": "whether PL_LAND_WORKFLOW holds inactive records",
+    "W13": "whether PL_LAND_WORKFLOW holds another agency's records (LAND_USE_SQL has no agency filter)",
+    "P11": "what PARENT_TASK# says when a subprocess names two parents",
+}
 
 
 def connect():
@@ -93,6 +121,7 @@ class Case(dc.Case):
         self.add("B3CONTACT", B1_CONTACT_NBR=1, B1_CONTACT_TYPE="Applicant", B1_FNAME="Pat", B1_LNAME="Example",
                  B1_BUSINESS_NAME="Example Builders", B1_EMAIL="pat@example.com", REC_STATUS="A")
         self.step, self.groups = 0, set()
+        self.copy = None
 
     def task(self, name, active="Y", done="N", status="In Review", proc=1, who=None, day=16, order=None):
         """One GPROCESS row. who: the assigned person (their department is the
@@ -114,30 +143,48 @@ class Case(dc.Case):
         self.add("GPROCESS_GROUP", RELATION_SEQ_ID=proc, PARENTTASKNAME=parent)
         return self
 
-    def lm(self, active="Y", done="N", status="In Review", proc=2):
+    def lm(self, active="Y", done="N", status="In Review", proc=2, order=None):
         """The LM Agency Verification parent task and its subprocess."""
-        self.task(LM, active, done, status)
+        self.task(LM, active, done, status, order=order)
         if proc not in self.groups:
             self.groups.add(proc)
             self.group(proc)
         return self
 
-    def sub(self, name, active="N", done="Y", status="Approved", who=None, day=16, proc=2):
-        return self.task(name, active, done, status, proc, who, day)
+    def sub(self, name, active="N", done="Y", status="Approved", who=None, day=16, proc=2, order=None):
+        return self.task(name, active, done, status, proc, who, day, order)
 
-    def expects(self, rows=(), shown=None, lm=None, total=0, completed=0, remaining=None, ages=None, refused=False):
+    def expects(self, rows=(), shown=None, lm=None, total=0, completed=0, remaining=None, ages=None, refused=False,
+                order=None, repeats=0):
         """By hand. rows: the task labels the query returns (empty: not
         listed). shown: the tasks the record shows (default: every row).
         lm: the LM Agency Verification verdict (ready, one, check, progress,
         or None with no open parent); total/completed: its subtasks;
         remaining: the one agency left. ages: {label: business days}.
         refused: the page refuses the whole answer that holds this record
-        (it gets its own answer, kept out of the shared one)."""
+        (it gets its own answer, kept out of the shared one). order: the
+        tasks in the order the query returns them, where the case is about
+        it. repeats: rows the query returns again with the same task key,
+        which the page reads as one task."""
         rows = list(rows)
         self.expect = {"listed": bool(rows), "rows": sorted(rows),
                        "shown": sorted(rows if shown is None else shown), "lm": lm, "total": total,
-                       "completed": completed, "remaining": remaining, "ages": ages or {}, "refused": refused}
+                       "completed": completed, "remaining": remaining, "ages": ages or {}, "refused": refused,
+                       "order": order, "repeats": repeats}
         return self
+
+    def yesterday(self, before=None):
+        """What the daily copy still holds, a day behind the live tables:
+        the same record as it was (a Case with its own expects()), or None
+        for a record the copy has not received yet."""
+        self.copy = before.data() if before else {"rows": {t: [] for t in TABLES}, "expect": {"listed": False}}
+        return self
+
+    def data(self):
+        out = super().data()
+        if self.copy:
+            out["copy"] = {"rows": self.copy["rows"], "expect": self.copy["expect"]}
+        return out
 
 
 def hand_cases():
@@ -205,6 +252,81 @@ def hand_cases():
     add(Case(34, "P14", "the parent status says Approved but it is still open: ready").lm(status="Approved").sub(fp)
         .expects([LM, lm_child(fp)], lm="ready", total=1, completed=1))
 
+    # --- Unusual task orders. The verdict reads flags and parents, never the
+    # order; the list is in workflow order (SD_PRO_ORD, a number).
+    fr = "Final Review"
+    add(Case(51, "O01", "subtasks stored and numbered before their parent: ready").sub(te).sub(fp).lm()
+        .expects([LM, lm_child(te), lm_child(fp)], lm="ready", total=2, completed=2,
+                 order=[lm_child(te), lm_child(fp), LM]))
+    add(Case(52, "O02", "stored out of order: the workflow number decides, as a number (4, 10, 30)")
+        .task(fr, order=30).task(PR, order=4).task("Zoning Review", order=10)
+        .expects([PR, "Zoning Review", fr], order=[PR, "Zoning Review", fr]))
+    add(Case(53, "O03", "a later task opened while an earlier one and an agency are still open: all are work")
+        .task(PR, who="Pat Example", order=1).task(fr, who="Alex Sample", order=90)
+        .lm(order=5).sub(fp, order=6).sub(te, active="Y", done="N", status="In Review", who="Sam Test", order=7)
+        .expects([PR, LM, lm_child(fp), lm_child(te), fr], lm="one", total=2, completed=1, remaining=te,
+                 order=[PR, LM, lm_child(fp), lm_child(te), fr]))
+
+    # --- Every task finished.
+    add(Case(61, "E01", "every task finished, the LM parent and its subtasks too: not listed")
+        .task(PR, active="N", done="Y", status="Approved").lm(active="N", done="Y", status="Approved").sub(te).sub(fp)
+        .expects())
+    add(Case(62, "E02", "every task finished, the LM parent still active (awaiting advance): no verdict, the parent "
+                        "is not unfinished")
+        .task(PR, active="N", done="Y", status="Approved").lm(active="Y", done="Y", status="Approved").sub(te).sub(fp)
+        .expects([LM, lm_child(te), lm_child(fp)]))
+
+    # --- Reopened tasks (P09 is a subtask reopened in place).
+    add(Case(71, "R01", "the LM parent reopened as a second row, its finished row kept: one open parent, ready")
+        .lm(active="N", done="Y", status="Approved").sub(te).sub(fp).lm(status="Reopened")
+        .expects([LM, lm_child(te), lm_child(fp)], lm="ready", total=2, completed=2))
+    add(Case(72, "R02", "a subtask reopened as a second row, its finished row kept: that agency is left")
+        .lm().sub(fp).sub(te).sub(te, active="Y", done="N", status="Reopened", who="Sam Test", day=17)
+        .expects([LM, lm_child(fp), lm_child(te), lm_child(te)], lm="one", total=3, completed=2, remaining=te))
+    add(Case(73, "R03", "every task finished, then one reopened: listed again, for that task only")
+        .task(PR, status="Reopened", who="Pat Example", day=17).lm(active="N", done="Y", status="Approved").sub(te).sub(fp)
+        .expects([PR], ages={PR: 1}))
+    add(Case(74, "R04", "a subtask reopened after its parent finished: listed as work, no verdict without an open parent")
+        .lm(active="N", done="Y", status="Approved").sub(fp)
+        .sub(te, active="Y", done="N", status="Reopened", who="Sam Test", day=17)
+        .expects([lm_child(te)], ages={lm_child(te): 1}))
+
+    # --- Duplicate rows: the same task key again is one task; another key
+    # is another task, even with the same name.
+    d01 = Case(81, "D01", "the work description stored twice: every row comes twice, each task counts once").lm().sub(te).sub(fp)
+    d01.add("BWORKDES", B1_WORK_DESC="Synthetic case D01")
+    add(d01.expects([LM, lm_child(te), lm_child(fp)], lm="ready", total=2, completed=2, repeats=3))
+    add(Case(82, "D02", "the subprocess stored twice with the same parent: one parent, no repeated subtask")
+        .lm().group().sub(fp).sub(te, active="Y", done="N", status="In Review", who="Sam Test")
+        .expects([LM, lm_child(fp), lm_child(te)], lm="one", total=2, completed=1, remaining=te))
+    add(Case(83, "D03", "two open tasks with the same name in different steps: two tasks")
+        .task(PR, who="Pat Example", day=13).task(PR, who="Alex Sample", day=11)
+        .expects([PR, PR]))
+
+    # --- The live query and the daily copy disagreeing: the copy is a day
+    # behind, and each answer follows its own rows.
+    def lm_two(n, cid, title, **last):
+        return Case(n, cid, title).lm().sub(fp).sub(te, **last)
+    left = dict(active="Y", done="N", status="In Review", who="Sam Test")
+    names = [LM, lm_child(fp), lm_child(te)]
+    title = "the last agency finished today: ready live, one left in the copy"
+    add(lm_two(91, "C01", title, day=18).expects(names, lm="ready", total=2, completed=2)
+        .yesterday(lm_two(91, "C01", title, **left).expects(names, lm="one", total=2, completed=1, remaining=te)))
+    title = "a subtask reopened today: one left live, still ready in the copy"
+    add(lm_two(92, "C02", title, **dict(left, status="Reopened", day=18))
+        .expects(names, lm="one", total=2, completed=1, remaining=te)
+        .yesterday(lm_two(92, "C02", title).expects(names, lm="ready", total=2, completed=2)))
+    title = "closed today: gone live, still listed in the copy"
+    add(Case(93, "C03", title, status="Closed").task(PR).expects()
+        .yesterday(Case(93, "C03", title).task(PR).expects([PR])))
+    add(Case(94, "C04", "opened today: listed live, not in the copy yet", opened=march(18)).task(PR, day=18)
+        .expects([PR]).yesterday())
+    title = "a task started today: two live, one in the copy"
+    add(Case(95, "C05", title).task(PR, active="N", done="Y", status="Approved").task("Zoning Review", day=18)
+        .task(fr, day=18).expects(["Zoning Review", fr])
+        .yesterday(Case(95, "C05", title).task(PR).task("Zoning Review", active="N", done="N", status=None)
+                   .task(fr, active="N", done="N", status=None).expects([PR])))
+
     # --- Staff, department and task filters on the same open task.
     f = Case(41, "F01", "two people on two tasks, and a finished task's assignee")
     f.task(PR, who="Pat Example", day=13).lm().sub(te, active="Y", done="N", status="In Review", who="Sam Test", day=11)
@@ -244,6 +366,12 @@ def filters():
         ("FT14", "P01", "ready: not in Check LM workflow", {"preset": "lmcheck"}, []),
         ("FT15", "P04", "the set-aside subtask's type matches no open task",
          {"taskType": "Traffic Engineering"}, []),
+        ("FT16", "R02", "one agency remaining lists the reopened row, not the finished one", {"preset": "lmone"}, [te]),
+        ("FT17", "R04", "LM Agency Verification finds its open subtask after the parent finished", {"taskType": LM}, [te]),
+        ("FT18", "E02", "a finished parent awaiting advance is no open task", {"taskType": LM}, []),
+        ("FT19", "D01", "ready lists the parent once", {"preset": "ready"}, [LM]),
+        ("FT20", "D03", "one of two tasks with the same name, by its own staff", {"revs": ["Alex Sample"]},
+         ["Planning Review"]),
     ]
     return [{"id": i, "case": c, "title": t, "filter": f, "tasks": sorted(m)} for i, c, t, f, m in rows]
 
@@ -269,6 +397,78 @@ def answer_xml(rows):
                             ("RecordOpenDate", "DateAssigned", "DateStatus"))
 
 
+def copy_case(c):
+    """A case as the daily copy holds it: yesterday's rows and what the copy's
+    answer must say, or today's when the case gives no yesterday."""
+    return dict(c, **c["copy"]) if "copy" in c else c
+
+
+def in_copy(cases):
+    return [copy_case(c) for c in cases if c["id"] not in NOT_IN_COPY]
+
+
+def copy_rows(case):
+    """The case's rows as PL_LAND_WORKFLOW and PL_LNDUSE hold them, by the
+    mapping documented above LAND_USE_LIVE_SQL: {table: [row dicts]}."""
+    t = {name: [dict(zip(COLUMNS[name], r)) for r in case["rows"][name]] for name in TABLES}
+    depts = {code: name for name, code in DEPTS.items()}
+
+    def person(g, prefix):
+        return " ".join(x for x in (g[prefix + "_FNAME"], g[prefix + "_MNAME"], g[prefix + "_LNAME"]) if x)
+    tasks, contacts = [], []
+    for b in t["B1PERMIT"]:
+        for g in t["GPROCESS"]:
+            parents = {x["PARENTTASKNAME"] for x in t["GPROCESS_GROUP"] if x["RELATION_SEQ_ID"] == g["RELATION_SEQ_ID"]}
+            tasks.append({
+                "RECORD_ID": b["B1_ALT_ID"], "AGENCY_ID": b["SERV_PROV_CODE"], "T_ID1": b["B1_PER_ID1"],
+                "T_ID2": b["B1_PER_ID2"], "T_ID3": b["B1_PER_ID3"], "T_ID4": g["RELATION_SEQ_ID"],
+                "T_ID5": g["SD_STP_NUM"], "RECORD_TYPE": b["B1_APP_TYPE_ALIAS"], "RECORD_STATUS": b["B1_APPL_STATUS"],
+                "RECORD_OPEN_DATE": b["B1_FILE_DD"], "PARENT_TASK_NO": min(parents) if parents else None,
+                "TASK": g["SD_PRO_DES"], "STATUS": g["SD_APP_DES"], "TASK_IS_ACTIVE": g["SD_CHK_LV1"],
+                "TASK_IS_COMPLETE": g["SD_CHK_LV2"], "ACTION_BY_NAME_FML_NO": person(g, "GA"),
+                "ACTION_BY_DEPT": depts.get(g["SD_AGENCY_CODE"]), "ASSIGNED_NAME_FML_NO": person(g, "ASGN"),
+                "ASSIGNED_DEPT": depts.get(g["ASGN_AGENCY_CODE"]), "DATE_ASSIGNED": g["G6_ASGN_DD"],
+                "DATE_STATUS": g["G6_STAT_DD"], "COMMENTS": g["SD_COMMENT"],
+                # 15 digits: more than an int holds, so TRY_CAST gives NULL.
+                "STEPORDER": "1%014d" % g["SD_PRO_ORD"]})
+        # PL_LNDUSE covers only some record types (here, LNDUSE).
+        for x in t["B3CONTACT"] if b["B1_ALT_ID"].startswith("LNDUSE") else []:
+            contacts.append({"RECORD_RecordID": b["B1_ALT_ID"], "CONTACT_Applicant_FirstName": x["B1_FNAME"],
+                             "CONTACT_Applicant_LastName": x["B1_LNAME"], "CONTACT_Applicant_OrgName": x["B1_BUSINESS_NAME"],
+                             "CONTACT_Applicant_Email": x["B1_EMAIL"]})
+    return {"PL_LAND_WORKFLOW": tasks, "PL_LNDUSE": contacts, "BWORKDES": t["BWORKDES"]}
+
+
+def copy_sql():
+    """LAND_USE_SQL with the spellings the emulator does not read changed: the
+    view columns named X#, TRY_CAST(... AS int) (NULL above an int) and the
+    line break after the first SELECT."""
+    sql = re.sub(r"\[(\w+)#\]", r"\1_NO", rs.LAND_USE_SQL).replace("SELECT\n", "SELECT ", 1)
+    order = "TRY_CAST(wf.STEPORDER AS int)"
+    if sql.count(order) != 1:
+        raise ValueError("LAND_USE_SQL no longer orders by " + order)
+    return sql.replace(order, "CASE WHEN CAST(wf.STEPORDER AS INTEGER) <= 2147483647 THEN CAST(wf.STEPORDER AS INTEGER) END")
+
+
+def copy_answer_rows(cases):
+    """What LAND_USE_SQL returns for cases (from in_copy) on the daily copy."""
+    db = sql_emulate.connect(COPY_TABLES)
+    try:
+        for c in cases:
+            for table, rows in copy_rows(c).items():
+                for row in rows:
+                    sql_emulate.insert(db, table, [row.get(col) for col in COPY_TABLES[table].split(", ")])
+        return sql_emulate.rows(db, copy_sql(), NOW, local=True)
+    finally:
+        db.close()
+
+
+def copy_answer_xml(rows):
+    return dc.server_answer("land_use", rows,
+                            "DV4 Site Plan cases: the answer LAND_USE_SQL returns (tools/make_site_plan_cases.py).",
+                            ("RecordOpenDate", "DateAssigned", "DateStatus"))
+
+
 def build():
     cases = [c.data() for c in hand_cases()]
     note = ("DV4 decision cases (tools/make_site_plan_cases.py). Expectations written by hand from the "
@@ -277,15 +477,17 @@ def build():
         if c["expect"]["refused"]:
             c["answer"] = answer_xml(answer_rows([c]))
     shared = [c for c in cases if not c["expect"]["refused"]]
-    return dc.dump(note, [("cases", cases), ("filters", filters())]), answer_xml(answer_rows(shared))
+    return dc.dump(note, [("cases", cases), ("filters", filters())]), answer_xml(answer_rows(shared)), \
+        copy_answer_xml(copy_answer_rows(in_copy(shared)))
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="exit 1 if a fixture is out of date")
     args = ap.parse_args(argv)
-    cases, answer = build()
-    return dc.write_or_check([(CASES_PATH, cases), (ANSWER_PATH, answer)], args.check, "tools/make_site_plan_cases.py")
+    cases, answer, copy = build()
+    return dc.write_or_check([(CASES_PATH, cases), (ANSWER_PATH, answer), (COPY_PATH, copy)], args.check,
+                             "tools/make_site_plan_cases.py")
 
 
 if __name__ == "__main__":

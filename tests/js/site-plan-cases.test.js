@@ -15,6 +15,7 @@ const path = require('path');
 const {load} = require('./harness');
 
 const ANSWER = fs.readFileSync(path.join(__dirname, '../fixtures/site_plan_cases_answer.xml'), 'utf8');
+const COPY = fs.readFileSync(path.join(__dirname, '../fixtures/site_plan_cases_copy.xml'), 'utf8');
 const DOC = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/site_plan_cases.json'), 'utf8'));
 const ONLY = process.env.SITE_PLAN_CASE || '';
 const CASES = DOC.cases.filter(c => (!ONLY || c.id === ONLY) && !c.expect.refused);
@@ -45,14 +46,14 @@ function withRows(text, rows) {
 const PADS = [' ', '&#9;', '&#10;', '&#13;&#10;'];   // DV7: a space, a tab, a line break or CRLF
 const pad = (r) => PADS[Math.floor(r() * PADS.length)];
 
-function variant(seed, names = true) {
-  if (!seed) return ANSWER;
+function variant(seed, names = true, answer = ANSWER) {
+  if (!seed) return answer;
   const r = rng(seed);
-  let rows = rowsOf(ANSWER).map(l => r() < 0.3 ? l.replace(/Det_IsComplete="Y"/, 'Det_IsComplete="y"') : l)
+  let rows = rowsOf(answer).map(l => r() < 0.3 ? l.replace(/Det_IsComplete="Y"/, 'Det_IsComplete="y"') : l)
     .map(l => r() < 0.3 && names ? l.replace(/Det_Task="LM Agency Verification"/, 'Det_Task="LM AGENCY VERIFICATION' + pad(r) + '"') : l);
   rows = rows.concat(rows.filter(() => r() < 0.15));
   for (let i = rows.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rows[i], rows[j]] = [rows[j], rows[i]]; }
-  return withRows(ANSWER, rows);
+  return withRows(answer, rows);
 }
 const plain = v => JSON.parse(JSON.stringify(v));
 const norm = s => s.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -123,6 +124,44 @@ test('DV4: task, staff, department and LM queue filters match the same open task
       assert.deepEqual(plain(kept), f.tasks.map(norm).sort(), 'stage filter ' + f.id + ' (' + f.title + '), seed ' + seed);
     }
   }
+});
+
+test('DV4: tasks keep the order of the answer, and the verdict does not depend on it', () => {
+  const D = domain(), got = run(D, ANSWER);
+  for (const c of CASES.filter(x => x.expect.order)) {
+    assert.deepEqual(plain(byRecord(got, c).tasks.map(t => t.label)), c.expect.order, 'stage order: ' + c.id + ' (' + c.title + ')');
+  }
+  // The verdict under every shuffled order is the first test above.
+});
+
+// The daily copy (LAND_USE_SQL) is what staff see when the live query fails:
+// a day behind, so it may disagree with the live answer. Each answer must
+// show its own rows; the task keys must agree, or change tracking would
+// report every task as new when the source switches.
+test('DV4: the daily copy shows yesterday where the live answer has changed, under the same task keys', () => {
+  // P11 is not in the copy fixture (NOT_IN_COPY in the generator).
+  const cases = CASES.filter(c => c.id !== 'P11').map(c => c.copy ? Object.assign({}, c, {expect: c.copy.expect}) : c);
+  for (const seed of SEEDS) {
+    const D = domain(), problem = compare(D, run(D, variant(seed, true, COPY)), cases);
+    assert.equal(problem, null, 'copy stage ' + problem + ', seed ' + seed);
+  }
+  const live = run(domain(), ANSWER), copy = run(domain(), COPY);
+  let same = 0;
+  for (const c of CASES) {
+    const a = byRecord(live, c), b = byRecord(copy, c);
+    if (!a || !b || c.copy) continue;
+    assert.deepEqual(plain(a.tasks.map(t => t.key)).sort(), plain(b.tasks.map(t => t.key)).sort(), c.id);
+    same++;
+  }
+  if (!ONLY) assert.ok(same > 25, 'records compared: ' + same);
+  const verdict = (got, id) => { const g = byRecord(got, DOC.cases.find(c => c.id === id)); return g && g.inView ? g.lm : 'not listed'; };
+  if (!ONLY) assert.deepEqual(['C01', 'C02', 'C03', 'C04'].map(id => [verdict(live, id), verdict(copy, id)]),
+    [['ready', 'one'], ['one', 'ready'], ['not listed', null], [null, 'not listed']]);
+  // Only the live answer may be called current, so a verdict from the copy
+  // is worded "in the loaded copy".
+  const D = domain(), now = new Date(TODAY), meta = {ok: true, at: now, source: 'server', via: 'database'};
+  assert.equal(D.landSourceCurrent(Object.assign({freshness: 'live'}, meta), now), true);
+  assert.equal(D.landSourceCurrent(Object.assign({freshness: 'unknown'}, meta), now), false);
 });
 
 test('DV4: the LM counts are records, one per verdict, and never count a check as ready', () => {
