@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.39
+
+- New **All views** box beside the search. Tick it to see every loaded record that has all your search words, in any view, with a button for each view that lists it. A button opens that view on that record. It is off each time the dashboard opens, is never saved with your filters, and **Reset** turns it off. The ordinary search is unchanged.
+- The panel names any view it could not search: not loaded yet, still loading, could not be loaded, or (Online Permits) unverified. **Load and search them** loads those views' reports; nothing is loaded until you select it.
+- Maintainers: `src/js/82-search-all.js`. It reads the same search text and the same view membership as each view's own list, with no other filter, and reads the records rather than the drawn rows (the page draws one family of views at a time). `tests/js/search-all.test.js` and the browser scenario "all views search" (filters area) check that each listed view really shows the record and an unlisted one does not.
+
 ## 7.38
 
 - Clearing a search on a long Issued Permits list is about 20% faster (472 → 378 ms on 50,000 synthetic permits). A first search is about 5% faster. Typing more words is faster too. Search results, counts, order and highlights are unchanged.

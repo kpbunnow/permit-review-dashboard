@@ -169,6 +169,7 @@ function applyFilters(opts){
   if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
   if (!reused) applyHighlight(f.term, true);
   rememberFilterResult(f, result);
+  renderSearchAll(f.term);             // the opt-in All views panel (82-search-all.js); nothing while off
 }
 
 // IPERF (7.33): a source starting or finishing during a held Refresh changes

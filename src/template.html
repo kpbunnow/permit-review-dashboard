@@ -165,6 +165,10 @@
         placeholder="Search permit, address, description, reviewer, contact…"
         aria-label="Search permits by number, address, or name">
     </div>
+    <!-- IWF-D (7.39): opt-in search of every view (82-search-all.js). Off
+         when the page opens, never saved, cleared by Reset. -->
+    <label class="fb-all" title="Also list matches from every other view, with buttons to open them">
+      <input type="checkbox" id="qAll" aria-controls="searchAll"> All views</label>
     <button id="moreFilters" class="fb-btn" type="button" aria-expanded="false" aria-controls="moreFilterArea">
       <span aria-hidden="true">&#x2630;</span> Filters <span class="fb-count hidden" id="moreFiltersCount"></span>
     </button>
@@ -343,6 +347,7 @@
       <div id="arrReviewBody"></div>
     </div>
   </section>
+  <section id="searchAll" class="search-all hidden" aria-label="Matches in all views"></section>
   <div class="list-wrap">
     <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span class="online-action">Next action</span><span id="lhDate">Date</span><span id="lhDays" class="lh-r">Days</span></div>
     <div id="list" aria-label="Permit list"></div>

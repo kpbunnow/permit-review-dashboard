@@ -65,6 +65,7 @@ function init(){
   wireFilterControls();
   startDayRefresh();
   wireResetButton();
+  wireSearchAll();
   wireStickyOffset();
   wireHeaderButtons();
   wireMetricsPanel();
@@ -166,6 +167,7 @@ function wireStickyOffset(){
 function wireResetButton(){
   document.getElementById("clear").addEventListener("click", function(){
     document.getElementById("q").value = "";
+    document.getElementById("qAll").checked = false;   // the All views search is opt-in each time
     document.getElementById("queuePreset").value = "all";
     document.getElementById("landTaskType").value = "";
     _viewFilters = {};

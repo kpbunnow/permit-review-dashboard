@@ -81,6 +81,7 @@ For land use work, use [Site Plan Review](#site-plan-review).
    and Display settings.
 3. **View tabs:** the kind of work you want to see.
 4. **Search:** find a record by number, address, description, staff or contact.
+   Tick **All views** beside it to look in every view at once.
 5. **Status cards:** counts by stage. Select a card to narrow the list.
 6. **Count and Copy list:** the matching records and a way to copy them.
 7. **Permit rows:** the work list. Select an age to reverse the age order.
@@ -566,6 +567,22 @@ name. Search only covers data loaded for the current view. It does not search
 all of Accela. Clear the box to remove the search; other filters stay on.
 Search text is not saved with your filters.
 
+### Search all views
+
+![All views search for garage](images/search-all.png "The All views panel lists each matching record and the views that show it.")
+
+To find where a permit, address or contact appears anywhere in the dashboard,
+type in the search box and tick **All views**. A panel above the list shows
+every loaded record that has all your words, and **Found in** lists each view
+that shows it. Select a view's button to open that view on that record. The
+open view's list is not changed by the box.
+
+The panel only searches data already loaded. It names the views it did not
+search and why. **Load and search them** loads those views; this can take a
+while for large views such as Issued permits. Up to 100 records are listed;
+add words to narrow the search. **All views** is off each time the dashboard
+opens, is not saved with your filters, and **Reset** turns it off.
+
 ### Filters
 
 ![Filters with a reviewer chosen](images/filters-open.png "The chip below the cards shows the active reviewer filter.")
@@ -581,7 +598,7 @@ the current filters and search without leaving the view.
 ### Reset
 
 **Reset** sits beside **Filters**, at the end of the search box. It clears
-list filters, cards and search, then returns to the first view
+list filters, cards, search and **All views**, then returns to the first view
 of your **current section**. In Building Code Review it returns to Building
 Code. In Site Plan it stays in Site Plan. Saved filters are not erased.
 See [Saved filters](#save-my-filters) to remove a saved starting view.
