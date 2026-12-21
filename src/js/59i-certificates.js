@@ -65,9 +65,9 @@ function certificateListed(list, value){
 // Which trade a related record is (CONFIG.CO.TRADES), from its record
 // category; null for anything else (an Early Start permit and the like).
 function certificateTrade(category){
-  var v = collapse(category);
+  if (!collapse(category)) return null;
   for (var i = 0; i < CONFIG.CO.TRADES.length; i++) {
-    if (collapse(CONFIG.CO.TRADES[i].category) === v) return CONFIG.CO.TRADES[i];
+    if (certificateListed(CONFIG.CO.TRADES[i].categories, category)) return CONFIG.CO.TRADES[i];
   }
   return null;
 }
