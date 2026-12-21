@@ -153,8 +153,11 @@ the end-of-day compression point (3:15-4:15 PM, replacing the lab's fixed
 3:15 PM). Both minimize average error on route-sheet visits replayed in recorded order;
 `train` reports that view first. This is separate from measuring the actual
 planned order or forecasts delivered to staff. `--refit` exports a model
-refitted on every approved day after scoring. Schema-1 (6.76) packs run
-unchanged. Per-inspector extra time remains a possible later refinement.
+refitted on every approved day after scoring. The morning rules for schema-1 packs still apply.
+For [7.40 live projections](INSPECTION_STREET_MODEL.md#what-changes-in-740),
+verify late-day remaining trips and windows on both street pack versions.
+Compare matched next stops with and without progress, then check original
+snapshots separately. Per-inspector extra time remains a possible later refinement.
 
 **Completion criteria:** a dated run summary names eligible/held-out days,
 refused days, paired coverage, routed/all-visit scope, errors and limitations.

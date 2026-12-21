@@ -12,6 +12,7 @@ from unittest import mock
 
 import arrival_actuals as aa
 import arrival_admin as admin
+import arrival_calibration
 import arrival_engine
 import arrival_model
 import arrival_service as svc
@@ -53,6 +54,84 @@ class StreetIntegrationTests(unittest.TestCase):
         data = sm.canonical(pack)
         return {"pack": pack, "data": data, "identity": arrival_model.identity(pack, data),
                 "origin": "share", "category": None}
+
+    def test_same_street_model_scores_identically_for_next_stop(self):
+        model = sm.Model(self.pack)
+        days = [(day, train.day_visits(make_day(model.streets, day))) for day in WEEKDAYS]
+        report = arrival_calibration.calibrate(days, model.streets, 3, model, candidate=self.pack["model"])
+        pairs = report["next_stop"]
+        self.assertEqual(pairs["scored_pairs"], 30)
+        self.assertEqual(pairs["current"], pairs["candidate"])
+        self.assertEqual(report["replays"]["primary"]["current"], report["replays"]["primary"]["candidate"])
+
+    def test_live_projection_respects_travel_and_spread_across_end_of_day(self):
+        pack = copy.deepcopy(self.pack)
+        pack["model"]["globals"].update(z_early=1.15, z_late=1.15, end_max=915)
+        model = sm.Model(pack)
+        stops = [{"inspector": "BIZAA", "site": "200 SAMPLE ST", "type": "FINAL", "xy": (X0 + 1900, Y0)},
+                 {"inspector": "BIZAA", "site": "300 SAMPLE ST", "type": "FINAL", "xy": None}]
+        previous = None
+        for minute in (914, 915, 916, 978):
+            anchor = {"minutes": minute, "type": "FINAL", "xy": (X0 + 1100, Y0)}
+            rows = model.predict_route_from(anchor, stops, 6)
+            self.assertEqual([r["distance_method"] for r in rows], ["road_network", "drive_fallback"])
+            start = minute
+            for r in rows:
+                self.assertGreaterEqual(r["pred_min"] - start + 1e-8, r["travel_minutes"])
+                self.assertEqual(r["transition_minutes"], 3)
+                self.assertGreater(r["latest_min"], r["pred_min"])
+                self.assertGreater(r["pred_sd"], 4)
+                start = r["pred_min"]
+            if previous is not None and minute <= 916:
+                self.assertAlmostEqual(rows[-1]["pred_min"] - previous, 1.0)
+            previous = rows[-1]["pred_min"]
+        model.model.m["globals"]["z_early"] = 30
+        rows = model.predict_route_from(anchor, stops, 6)
+        for prediction in rows:
+            minute += prediction["travel_minutes"]
+            self.assertAlmostEqual(prediction["earliest_min"], minute)
+
+    def test_afternoon_sweep_across_all_fitted_finish_times(self):
+        model = sm.Model(copy.deepcopy(self.pack)).model
+        model.m["globals"].update(z_early=1.15, z_late=1.15)
+        visits = train.day_visits(make_day(model.streets, WEEKDAYS[0]))["BIZAA"]
+        for end in train.SETTINGS["END_MAX_CHOICES"]:
+            model.end_max = end
+            for fallback in (True, False):
+                for size in (1, 2, 5):
+                    stops = [dict(v, xy=None if fallback else v["xy"]) for v in visits[1:1 + size]]
+                    last = None
+                    for minute in range(840, 1021):
+                        anchor = dict(visits[0], minutes=minute)
+                        preds, legs = model.predict_with_legs("BIZAA", stops, anchor=anchor, total=6)
+                        if last is not None:
+                            # A one-minute change may cross a traffic boundary.
+                            self.assertLess(abs(preds[-1][0] - last), 2)
+                        last = preds[-1][0]
+                        clock = floor = minute
+                        for (center, _sd, lower, upper), leg in zip(preds, legs):
+                            floor += leg["travel_minutes"]
+                            self.assertGreaterEqual(lower + 1e-6, floor)
+                            self.assertGreaterEqual(center - clock + 1e-6, leg["travel_minutes"])
+                            self.assertGreater(upper, center)
+                            clock = center
+
+    def test_replay_matches_staff_for_multiple_tasks_at_one_site(self):
+        model = sm.Model(self.pack)
+        visits = train.day_visits(make_day(model.streets, WEEKDAYS[0]))["BIZAA"]
+        visits[0]["stop"]["inspection"] = "10"
+        visits[1]["stop"]["inspection"] = "2"
+        visits[1]["address"] = "  " + visits[0]["address"].lower()
+        staff = model.predict_route([{"inspector": "BIZAA", "key": "syn|" + v["stop"]["inspection"],
+                                      "site": v["address"], "type": v["type"], "xy": v["xy"]} for v in visits])
+        expected = [(r["pred_min"], r["pred_sd"], r["earliest_min"], r["latest_min"]) for r in staff]
+        self.assertEqual(expected[0], expected[1])
+        self.assertEqual(train.pack_predictions(model, "BIZAA", visits), expected)
+        self.assertEqual(model.model.predict("BIZAA", visits), expected)
+        _first, sites, drives, counts = train.samples([(WEEKDAYS[0], {"BIZAA": visits})], model.streets)
+        self.assertEqual((counts["gaps"], len(drives)), (4, 4))
+        self.assertEqual(sites[0]["type"], visits[1]["type"])
+        self.assertAlmostEqual(sites[0]["value"] + drives[0], visits[2]["minutes"] - visits[0]["minutes"])
 
     def test_transition_is_three_minutes_and_added_once(self):
         network = streets.parse_map(as_bytes(grid_map()))

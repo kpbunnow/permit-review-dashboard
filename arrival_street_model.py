@@ -181,33 +181,15 @@ class Model:
         morning's first-visit time. ``total`` is the whole route's size."""
         return self._route(stops, anchor, total)
 
-    @staticmethod
-    def _groups(stops):
-        # The board keeps one row per inspection, while training learns
-        # visits. Consecutive inspections at the same address share an
-        # arrival: no invented drive/transition between tasks at one site.
-        groups = []
-        for s in stops:
-            site = arrival_engine.address_key(s.get("site") or "")
-            if groups and site and site == groups[-1][0]:
-                groups[-1][1].append(s)
-            else:
-                groups.append((site, [s]))
-        return groups
-
     def visit_count(self, stops):
-        return len(self._groups(stops))
+        return len(arrival_train.site_groups(stops))
 
     def _route(self, stops, anchor=None, total=None):
         if not stops:
             return []
-        groups = self._groups(stops)
-        def representative(members):
-            def order(s):
-                number = s.get("key", "").rsplit("|", 1)[-1]
-                return (0, int(number)) if number.isdecimal() else (1, number)
-            return min(members, key=order)
-        inputs = [{"type": representative(g)["type"], "xy": representative(g).get("xy")} for _site, g in groups]
+        groups = arrival_train.site_groups(stops)
+        inputs = [{"type": task["type"], "xy": task.get("xy")}
+                  for task in (arrival_train.representative(g) for _site, g in groups)]
         size = len(inputs) if total is None else total
         same_site = anchor is not None and groups[0][0] and groups[0][0] == anchor.get("site")
         predictions, legs = self.model.predict_with_legs(stops[0]["inspector"], inputs[1:] if same_site else inputs,

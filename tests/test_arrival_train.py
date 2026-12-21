@@ -78,6 +78,14 @@ class TrainTests(unittest.TestCase):
         self.assertEqual(visits["BIZAA"][1]["type"], "FOOTING")
         self.assertEqual(at.type_key("  rough   framing "), "ROUGH FRAMING")
 
+    def test_added_work_changes_site_samples_but_not_the_morning_load_band(self):
+        rows = make_day(self.map, WEEKDAYS[0], inspectors=("BIZAA",))
+        rows[0]["RouteOrder"] = ""
+        first, _site, _drives, counts = at.samples([(WEEKDAYS[0], at.day_visits(rows))], self.map)
+        self.assertEqual(first[0]["band"], "1-5")
+        self.assertEqual(first[0]["value"], _minutes(rows[1]))
+        self.assertEqual(counts["gaps"], 5)
+
     def test_gap_minus_calculated_drive_recovers_site_time(self):
         model = at.train(self.days(), self.map)
         sl1 = model["tables"]["SL1"]

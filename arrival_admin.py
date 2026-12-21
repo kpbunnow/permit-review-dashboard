@@ -268,9 +268,10 @@ def _median(values):
 def day_drives(rows, street_map):
     """(inspector, from stop, to stop, gap minutes, Trip or None) for each
     inspector's consecutive visits that training would use, in time order.
-    Stops recorded in the same minute at the same site are one visit."""
+    Consecutive tasks at the same site share one arrival."""
     out = []
     for who, visits in arrival_actuals.visits_by_inspector(rows).items():
+        visits = arrival_train.site_visits(visits)
         for a, b in zip(visits, visits[1:]):
             pa = arrival_engine.parse_coords(a["x"], a["y"])
             pb = arrival_engine.parse_coords(b["x"], b["y"])
@@ -454,6 +455,15 @@ def cmd_calibrate(args, reader):
         part = report["replays"][name]
         _out("%s: %d of %d visits scored." % (title, part["scored_visits"], part["held_out_visits"]))
         _calibration_table(part)
+    pairs = report["next_stop"]
+    _out("Next stop after an entered result (diagnostic only). %d of %d pairs with usable order%s." %
+         (pairs["scored_pairs"], pairs["possible_pairs"], " (small sample)" if pairs["small"] else ""))
+    for name in ("current", "candidate"):
+        for label, m in pairs.get(name, {}).items():
+            if m:
+                _out("  %s %s    mean error %.1f min    inside %.1f%%    width %.1f min    interval score %.1f" %
+                     (name, label, m["mean_abs"], 100 * m["inside"], m["window"], m["interval75"]))
+    _out("  Lower interval scores are better. Each minute outside costs eight extra minutes.")
     ex = report["exclusions"]
     _out("Left out: %d inspector-days the published model could not project, %d added visits (primary), "
          "%d inspector-days with no route order." % (ex["routes_current_cannot_project"], ex["added_visits_primary"],
@@ -496,10 +506,15 @@ def _calibration_table(part):
     _out("  %-16s %s   %s" % ("", head, head))
     cur, cand = part["current"], part["candidate"]
     line("overall", cur and cur["overall"], cand["overall"])
+    for name, series in (("current", cur), ("candidate", cand)):
+        if series and series["overall"]:
+            m = series["overall"]
+            _out("  %s    entered before window %d    after window %d    75%% interval score %.1f" %
+                 (name, m["before_window"], m["after_window"], m["interval75"]))
     for key in ("by_trade", "by_time", "by_position"):
         for group in sorted(cand[key]):
             line(group, cur and cur[key].get(group), cand[key][group])
-    _out("  (minutes; bias + = projected later than the inspector arrived; in = share inside the window;"
+    _out("  (minutes; bias + = projected later than result entry; in = share inside the window;"
          " * fewer visits than the small-sample size)")
 
 

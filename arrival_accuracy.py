@@ -37,7 +37,7 @@ MAX_STOPS = 3000
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_UPDATES = 16
 REPORT_SECONDS = 90
-SCORE_POLICY = "before-result-workday-v2"
+SCORE_POLICY = "before-result-workday-v3"
 NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.json$")
 
 
@@ -105,7 +105,11 @@ def score(history, actual_rows):
         errors, inside = [], 0
         for key, rec in history["stops"].items():
             t = times.get(key)
-            candidates = [rec["first"]] if which == "first" else rec.get("updates", []) + [rec["first"], rec["last"]]
+            # Keep observation order when several revisions share a minute.
+            candidates = [rec["first"]]
+            if which == "last":
+                candidates.extend(rec.get("updates", []))
+                candidates.append(rec["last"])
             eligible = [p for p in candidates if t is not None and p[3] < t]
             if not eligible:
                 continue
