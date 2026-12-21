@@ -7,6 +7,8 @@ register docs/DECISION_COVERAGE.json and runs, for each phase, in order:
   1. tools/make_<area>_cases.py --check   (the fixtures are current)
   2. python -m unittest discover -s tests -p test_<area>_cases.py   (SQL, probe, server stages)
   3. node --test tests/js/<area>-cases.test.js   (page stages)
+     then each extra suite the phase names in "suites", whole (a case id
+     selects from the phase's own case fixture only)
   4. with --browser, that phase's browser scenarios (needs the development
      Playwright; see the README)
 
@@ -116,6 +118,15 @@ def steps(phase, case=None, seed=None, browser=False, python=None):
                                    os.path.basename(f["python"])], dict(env)),
         ("page", ["node", "--test", f["js"]], env),
     ]
+    # Suites beside the <area>-cases pair. No case filter: their ids are not
+    # in the case fixture, and a filter they ignore would only mislead.
+    extra = dict((k, v) for k, v in env.items() if k.endswith("_SEED"))
+    for rel in phase.get("suites", []):
+        if rel.endswith(".py"):
+            cmd = [py, "-m", "unittest", "discover", "-s", "tests", "-p", os.path.basename(rel)]
+        else:
+            cmd = ["node", "--test", rel]
+        out.append((os.path.basename(rel), cmd, dict(extra)))
     if browser:
         out.append(("browser", ["node", "tools/browser_smoke.cjs"] + smoke_areas(phase),
                     {"SMOKE_ONLY": smoke_pattern(phase)}))

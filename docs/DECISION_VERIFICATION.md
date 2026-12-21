@@ -653,7 +653,8 @@ character fails every phase, so the variation is really read.
 **Targeted replay.** In 7.32 an explicit case selects its checks, including
 the refused Site Plan answer P12. Shared controls, probes and browser
 scenarios can still exercise the whole phase. Replay clears inherited case
-and seed filters, passes the extra seed (0–4294967295) to both SQL and page
+and seed filters, runs whole any extra suite a phase names in `suites` (DV6's
+repeated reads), passes the extra seed (0–4294967295) to both SQL and page
 suites, and requires a pass for each registered browser scenario when
 `--browser` is set.
 
