@@ -35,9 +35,6 @@ DAY = "2026-12-14"
 SOURCE = {"schema": 1, "query_hash": "0123456789abcdef", "fetched_at": "2026-12-14T14:00:00Z",
           "freshness": "live"}
 STAMP = "2026-12-14T14:00:05Z"
-OUTPUTS = {"derived_projected.json": "projected", "derived_route_only.json": "route_only",
-           "derived_street.json": "street", "derived_progress.json": "progress",
-           "derived_review.json": "review", "derived_review_empty.json": "review_empty"}
 
 
 def _row(n, inspector, order, address, typ, record, first="Pat", last="Example", category="",

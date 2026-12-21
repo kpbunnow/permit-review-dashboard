@@ -804,7 +804,7 @@ function renderTrackBlock(p, b){
   // A track may draw its own line in place of the plain comment (lineHtml;
   // Issued permits, 7.35). The comment itself stays the task's: search,
   // Copy list and drafts read it, not the screen.
-  return trackOpenTag(p, b, def) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk" || b.track === "cof") ? "" : recordIssHtml(p)) +
+  return trackOpenTag(p, b) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk" || b.track === "cof") ? "" : recordIssHtml(p)) +
     (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(b.comments)) + '</div>';
 }
 
@@ -821,7 +821,7 @@ function recordIssHtml(p){
   return (taskBadge || balPill) ? '<span class="rec-iss">' + balPill + taskBadge + '</span>' : "";
 }
 
-function trackOpenTag(p, b, def){
+function trackOpenTag(p, b){
   var trk = b.track, variant = b.variant;
   // Easter egg: celebration styling on the Building Code Review track only,
   // when the permit's intake date lands on a date in CONFIG.CELEBRATIONS.

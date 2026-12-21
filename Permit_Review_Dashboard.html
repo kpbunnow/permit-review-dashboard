@@ -16010,7 +16010,7 @@ function renderTrackBlock(p, b){
   // A track may draw its own line in place of the plain comment (lineHtml;
   // Issued permits, 7.35). The comment itself stays the task's: search,
   // Copy list and drafts read it, not the screen.
-  return trackOpenTag(p, b, def) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk" || b.track === "cof") ? "" : recordIssHtml(p)) +
+  return trackOpenTag(p, b) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk" || b.track === "cof") ? "" : recordIssHtml(p)) +
     (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(b.comments)) + '</div>';
 }
 
@@ -16027,7 +16027,7 @@ function recordIssHtml(p){
   return (taskBadge || balPill) ? '<span class="rec-iss">' + balPill + taskBadge + '</span>' : "";
 }
 
-function trackOpenTag(p, b, def){
+function trackOpenTag(p, b){
   var trk = b.track, variant = b.variant;
   // Easter egg: celebration styling on the Building Code Review track only,
   // when the permit's intake date lands on a date in CONFIG.CELEBRATIONS.
@@ -16433,11 +16433,11 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
   var labels = p.contact_labels || { contacts: "Contractor", designers: "Designer" };
   if (contacts.length) {
     bits.push('<div class="csection">' + esc(labels.contacts) + '</div>');
-    for (var i = 0; i < contacts.length; i++) bits.push(renderOneContact(contacts[i], p.record_id));
+    for (var i = 0; i < contacts.length; i++) bits.push(renderOneContact(contacts[i]));
   }
   if (designers.length) {
     bits.push('<div class="csection">' + esc(labels.designers) + '</div>');
-    for (var j = 0; j < designers.length; j++) bits.push(renderOneContact(designers[j], p.record_id));
+    for (var j = 0; j < designers.length; j++) bits.push(renderOneContact(designers[j]));
   }
   if (!bits.length) bits.push('<div class="contact muted">No contact on file</div>');
 
@@ -16509,7 +16509,7 @@ function mailtoHref(rawEmail){
   }).join(CONFIG.EMAIL_SEPARATOR);
 }
 
-function renderOneContact(triple, recordId){
+function renderOneContact(triple){
   var name = triple[0], phone = triple[1], email = triple[2];
   var bits = ['<div class="contact">'];
   if (name)  bits.push('<div class="cn">' + esc(name) + '</div>');

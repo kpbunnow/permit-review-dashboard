@@ -1726,11 +1726,7 @@ def _run_powershell_db_probes(selftest=False):
 
 
 # What the database checks say lives in diagnostics.py (refactoring plan R6,
-# 7.15); these names keep the server's callers and tests unchanged.
-_DB_PROBE_LABELS = diagnostics.DB_PROBE_LABELS
-_sentence = diagnostics.sentence
-
-
+# 7.15).
 def _db_probe_failure(name, code):
     return diagnostics.db_probe_failure(_THIS, name, code)
 
@@ -1784,13 +1780,6 @@ def _report_rows(data, required=(), budget=None, label=None):
     """What report-shaped XML holds: (rows, names, root, bad_rows,
     foreign_rows), or None when it is not XML (source_fallback.report_rows)."""
     return source_fallback.report_rows(data, required, budget, label, _limit_hint)
-
-
-_tag_namespace = source_fallback.tag_namespace
-
-
-def _hold_row_to_budget(el, rows, budget, label=None):
-    source_fallback.hold_row_to_budget(el, rows, budget, label, _limit_hint)
 
 
 def _database_answer_problem(data, need_rows, required, report=None, columns=(), budget=None):
@@ -1965,10 +1954,6 @@ def _new_view_cache(view_id, request=None):
     return source_registry.new_view_cache(_THIS, view_id, request)
 
 
-def _report_reference_problems(spec):
-    return source_registry.report_reference_problems(_THIS, spec)
-
-
 def _install_database_view(view_id):
     source_registry.install(_THIS, view_id)
 
@@ -1978,10 +1963,6 @@ def register_database_view(view_id, spec, sql_report=None):
     and request handling as the shipped ones; return a function that removes
     it again (source_registry.register)."""
     return source_registry.register(_THIS, view_id, spec, sql_report)
-
-
-def _query_definition(report_id):
-    return source_registry.query_definition(_THIS, report_id)
 
 
 def source_definition(source):
@@ -2671,9 +2652,6 @@ def page_diagnostics(report, state, age_seconds):
     """The --diagnose report as the page's connection checks see it
     (diagnostics.for_page)."""
     return diagnostics.for_page(_THIS, report, state, age_seconds)
-
-
-_DIAG_TOKEN = diagnostics.TOKEN
 
 
 def _arrival_diagnostics():
