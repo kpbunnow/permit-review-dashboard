@@ -37,6 +37,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), os = require('node:os');
 const scale = require('./scale_audit.cjs');
+const ownership = require('./issued_ownership.cjs');
 const root = path.join(__dirname, '..');
 const fixture = name => fs.readFileSync(path.join(root, 'tests', 'fixtures', name), 'utf8');
 
@@ -144,7 +145,15 @@ function issuedExpect(n, now){
         // staff read them (MM/DD/YYYY).
         last ? 'Last inspection ' + usDate(last) + ' (' + (r % 4 ? 'Approved' : 'Failed') + ', Example Framing)' : '',
         pending ? 'next scheduled ' + usDate(day(-3).slice(0, 10)) : ''].join(' ').toLowerCase(),
-      staff: 'Example Inspector ' + (r % 25)});
+      staff: 'Example Inspector ' + (r % 25),
+      // IWF-A (7.37): what this one permit must show, in the shape
+      // tools/issued_ownership.cjs pageFacts reads back. The professional and
+      // the record contact share a name and an email but not a phone, so
+      // both are kept; the application contact is the designer.
+      facts: {address: (100 + r) + ' Example Ave', staff: 'Example Inspector ' + (r % 25),
+        contacts: 'pat' + (r % 500) + '@example.com pat' + (r % 500) + '@example.com', designers: 'pat' + (r % 500) + '@example.com',
+        known: true, lastId: '', lastDate: last || '', lastType: last ? 'Example Framing' : '', lastResult: last ? (r % 4 ? 'Approved' : 'Failed') : '',
+        nextDate: pending ? day(-3).slice(0, 10) : ''}});
   }
   // The list's order: newest first (STATE.ageDir 1), a tie in the record order.
   const ordered = list => list.slice().sort((a, b) => a.days - b.days || a.r - b.r).map(x => x.id);
@@ -152,13 +161,21 @@ function issuedExpect(n, now){
   for (const q of Object.keys(permits[0].queues)) queues[q] = ordered(permits.filter(x => x.queues[q]));
   const search = term => { const words = term.toLowerCase().split(/\s+/).filter(Boolean);
     return ordered(permits.filter(x => words.every(w => x.text.includes(w)))); };
-  return {all: ordered(permits), queues, search, staff: name => ordered(permits.filter(x => x.staff === name)), n};
+  return {all: ordered(permits), queues, search, staff: name => ordered(permits.filter(x => x.staff === name)), n,
+    facts: new Map(permits.map(x => [x.id, x.facts]))};
 }
 // One changed fact (BASELINE_MUTATE): permit 1's last inspection moved 100
 // days back, which puts it in Needs Next Inspection.
 function mutateInspections(xml){
   const back = new Date(); back.setDate(back.getDate() - 100);
   return xml.replace(/(RecordID="ISD-2025-000001"[^>]*LastInspectionDate=")[^"]*/, '$1' + back.toISOString().slice(0, 10) + 'T09:00:00');
+}
+
+// BASELINE_MUTATE=swap (IWF-A, 7.37): permits 1 and 2 exchange their
+// contact rows. Every total stays the same, so only the per-permit check
+// (issuedChecks companions) can fail the run, which is the point.
+function swapContacts(xml){
+  return xml.replace(/RecordID="ISD-2025-00000([12])"/g, (m, d) => 'RecordID="ISD-2025-00000' + (d === '1' ? '2' : '1') + '"');
 }
 
 function pageHtml(file){
@@ -191,9 +208,10 @@ function bodiesFor(workload, html){
     '/db/issued.xml': [issuedN ? scale.issuedXml(issuedN) : fixture('issued_report.xml'), xml],
   };
   if (issuedN) {
-    b['/db/issued_contacts.xml'] = [scale.issuedContactsXml(issuedN), xml];
+    const swap = process.env.BASELINE_MUTATE === 'swap', contacts = scale.issuedContactsXml(issuedN);
+    b['/db/issued_contacts.xml'] = [swap ? swapContacts(contacts) : contacts, xml];
     const inspections = scale.issuedInspectionsXml(issuedN);
-    b['/db/issued_inspections.xml'] = [process.env.BASELINE_MUTATE ? mutateInspections(inspections) : inspections, xml];
+    b['/db/issued_inspections.xml'] = [process.env.BASELINE_MUTATE && !swap ? mutateInspections(inspections) : inspections, xml];
   }
   return {bodies: b, sizes: {main: mainN, tasks: mainN * 2, issued: issuedN, issuedContacts: issuedN * 3,
     issuedInspectionSummaries: issuedN, completedInspections: issuedN * 2, sitePlanRecords: siteN, sitePlanSubtasks: siteN ? SIZES.siteSubtasks : 0}};
@@ -258,6 +276,12 @@ function issuedChecks(p, workload, want){
         return out; });
       const exp = {issued: want.n, contacts: 2 * want.n, designers: want.n, summaries: want.n, missing: 0, reportMissing: 0};
       for (const k of Object.keys(exp)) if (got[k] !== exp[k]) fail('companions', k + ' is ' + got[k] + ', expected ' + exp[k]);
+      // IWF-A (7.37): totals cannot see two permits exchanging their rows.
+      // Each permit's own facts, read by the same function the unit tests
+      // use (tools/issued_ownership.cjs), outside the timed interval.
+      const facts = await p.evaluate(src => (0, eval)('(' + src + ')')(window.__b.STATE.permits), ownership.pageFacts.toString());
+      const wrong = ownership.ownershipDiff(want.facts, facts);
+      if (wrong.length) fail('companions', wrong.length + ' facts on the wrong permit, first ' + wrong.slice(0, 3).map(d => d.id + ' ' + d.field + ' is "' + d.got + '", expected "' + d.want + '"').join('; '));
     },
     // The exact staff filter: tick one name, read the list, untick it.
     async staff(name, ids){
@@ -569,4 +593,4 @@ if (require.main === module) {
   if (process.argv[2] === '--dump') dump(process.argv[3]);
   else main().catch(e => { console.error(e); process.exitCode = 1; });
 }
-module.exports = {benchmarkVersion, landUseXml, certificatesXml, bodiesFor, median, p95, dump};
+module.exports = {benchmarkVersion, landUseXml, certificatesXml, bodiesFor, median, p95, dump, issuedExpect, swapContacts};

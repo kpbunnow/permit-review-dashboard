@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.37
+
+- Nothing changes on screen. This release adds checks that every contact, staff name and inspection result on an Issued permit belongs to that permit. The checks cover refreshes, the 5,000-permit limit for rows kept outside the page, and companion answers that are slow, fail or recover.
+- Maintainers: `tools/issued_ownership.cjs` builds synthetic answers with values unique to each permit. `tests/js/issued-ownership.test.js`, the scale benchmark (`BASELINE_MUTATE=swap` must fail) and the browser scenario "IWF-A" compare what each permit shows with what it should show.
+
 ## 7.36
 
 - More permits fit on the screen. On a 1536 × 780 window, four complete Issued Permits rows now show (three before). On 1280 × 660, two Online Permits rows show (one before). Text sizes are unchanged.

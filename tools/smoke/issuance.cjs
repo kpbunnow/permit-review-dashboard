@@ -1,7 +1,7 @@
 // Browser scenarios: Issuance, No-review issuance, Issued permits and Online Permits (intake).
 // Run just these with: node tools/browser_smoke.cjs issuance
 "use strict";
-const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("Issuance: ready only on full evidence, reasons on every other row", async p=>{
@@ -560,6 +560,176 @@ module.exports = async function (scenario, origin) {
       assert.equal(await reopened.evaluate(r=>r.classList.contains('is-drawer')),false);
       assert.equal(await reopened.locator('.details-btn').getAttribute('aria-expanded'),'false');
       assert.ok(await inPage()<=1000);
+    });
+
+    // IWF-A (7.37): every fact on an Issued permit belongs to that permit,
+    // across the 5,000-row boundary (CONFIG.LIST_PARK_ROWS) both ways, and
+    // through delayed, failed and recovered companion answers. Two twins
+    // (same address and names, different numbers, emails and inspections)
+    // sit at rows 1,000 and 1,001, the edge of the first drawn batch. The
+    // per-permit facts come from tools/issued_ownership.cjs, the same
+    // function the unit tests use; the warm page must then equal a clean load.
+    await scenario("IWF-A: across 4,999/5,000/5,001 rows and delayed, failed and recovered companions, each Issued permit keeps its own facts, and the warm page equals a clean load", async p=>{
+      const own=require('../issued_ownership.cjs');
+      await captureMail(p,'record');
+      const html=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8').replace(/\}\)\(\);\s*<\/script>/,
+        'window.__own={STATE:STATE,rows:listRows};})();</script>');
+      await p.route(origin+'/',r=>r.fulfill({contentType:'text/html',body:html}));
+      // The list order (newest first, a tie in the answer's order) worked out
+      // here, so the twins can be put at rows 1,000 and 1,001.
+      const order=specs=>specs.slice().sort((a,b)=>(a.issued<b.issued?1:a.issued>b.issued?-1:a.r-b.r)).map(s=>s.id);
+      const base=own.ownershipPermits(5001);
+      const at=order(base.slice(0,4999)).map(id=>+id.slice(-6));
+      const rA=at[999],rB=at[1000],last=at[4998];
+      const A=own.permitSpec(rA).id,B=own.permitSpec(rB).id,LAST=own.permitSpec(last).id;
+      const st={n:4999,opts:{twins:[[rA,rB]]},hold:{},fail:{},drop:{}};
+      const specs=()=>own.ownershipPermits(st.n,st.opts);
+      const serve=(name,build,schema)=>async r=>{
+        const body=build(specs());
+        if(st.fail[name])return r.fulfill({status:503,contentType:'text/plain',body:'synthetic outage'});
+        if(st.hold[name]){const gate=st.hold[name];st.hold[name]=null;await gate;}
+        await r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},body});
+      };
+      await p.route('**/db/issued.xml',serve('issued',own.issuedXml,'3'));
+      await p.route('**/db/issued_contacts.xml',serve('contacts',own.contactsXml,'1'));
+      await p.route('**/db/issued_inspections.xml',serve('inspections',own.inspectionsXml,'1'));
+      const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const listed=n=>p.waitForFunction(n=>document.getElementById('countbar').textContent.indexOf(n+' of '+n+' ')===0,n);
+      const settled=()=>p.waitForFunction(()=>['issued','issuedContacts','issuedInspections'].every(id=>{
+        const r=window.__own.STATE.reports[id];return r&&!r.loading;})&&!document.getElementById('refreshBtn').disabled);
+      const facts=()=>p.evaluate(src=>(0,eval)('('+src+')')(window.__own.STATE.permits),own.pageFacts.toString());
+      // Every permit's facts as expected; drop names the permits a companion
+      // has (deliberately) not answered for.
+      const whole=async what=>{
+        const wrong=own.ownershipDiff(own.ownershipExpect(specs(),{drop:st.drop}),await facts());
+        assert.deepEqual(wrong.slice(0,4),[],what+': '+wrong.length+' facts differ');
+      };
+      const ids=()=>p.evaluate(()=>window.__own.rows().filter(r=>!r.classList.contains('hidden')).map(r=>r.getAttribute('data-record-id')));
+      const sameOrder=async what=>assert.deepEqual(await ids(),order(specs()),what+': the list order');
+      // A ticked contact is always one of its own row's contacts.
+      const picksOwned=async what=>{
+        const picks=await p.evaluate(()=>Array.from(document.querySelectorAll('.pick:checked'),e=>[e.closest('[data-record-id]').getAttribute('data-record-id'),e.getAttribute('data-email')]));
+        for(const [id,mail] of picks){const s=specs().find(x=>x.id===id);
+          assert.ok(s&&s.contacts.some(c=>c.Email===mail),what+': '+id+' shows a ticked '+mail);}
+        return picks;
+      };
+      const refreshAll=async n=>{await p.evaluate(()=>document.getElementById('refreshBtn').click());await listed(n);await settled();};
+      await p.goto(origin);await count(p,4);await idle();
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await listed(4999);await settled();
+      await whole('first load');await sameOrder('first load');
+      assert.equal((await ids())[999],A);assert.equal((await ids())[1000],B);
+      assert.equal(await p.locator('#list > .rec:not(.rec-capped)').count(),1000,'below the limit every row is in the page, 1,000 drawn');
+      // Row 1,000: Full details is that permit's, with its own contacts and inspection.
+      await p.locator('.rec[data-record-id="'+A+'"] .details-btn').click();
+      await p.waitForSelector('#drawer:not(.hidden)');
+      let text=await p.locator('#drawer').innerText();
+      assert.match(text,new RegExp(A));assert.match(text,new RegExp('pro'+rA+'@example\\.com'));
+      assert.doesNotMatch(text,new RegExp(B+'|pro'+rB+'@|own'+rB+'@|OWN-INSP-'+rB+'\\b|Example Check '+rB+'\\b'));
+      // The Accela link names the same permit's key.
+      assert.match(await p.locator('#drawer a.pid').first().getAttribute('href'),new RegExp('ID3='+own.permitSpec(rA).accela[2]+'&'));
+      await p.keyboard.press('Escape');await p.waitForSelector('#drawer.hidden',{state:'attached'});
+      // Row 1,001 is drawn by Show more; tick its owner and draft an email.
+      await p.locator('#listMoreBtn').click();
+      await p.waitForFunction(()=>document.querySelectorAll('#list > .rec:not(.hidden):not(.rec-capped)').length===2000);
+      const rowB=p.locator('.rec[data-record-id="'+B+'"]');
+      await rowB.locator('.cbtn').click();
+      const mails=await rowB.locator('.pick').evaluateAll(els=>els.map(e=>e.getAttribute('data-email')).sort());
+      assert.deepEqual(mails,own.permitSpec(rB).contacts.map(c=>c.Email).sort(),'the twin lists only its own contacts');
+      await rowB.locator('.pick[data-email="own'+rB+'@example.com"]').check();
+      await rowB.locator('.emailsel').click();
+      await p.selectOption('#emMethod','plain');await p.click('#emOpen');
+      const mail=decodeURIComponent((await p.evaluate(()=>window.__mail))[0]);
+      assert.match(mail,new RegExp('^mailto:own'+rB+'@example\\.com\\?'));
+      assert.match(mail,new RegExp(B));assert.doesNotMatch(mail,new RegExp(A+'|own'+rA+'@'));
+      await p.click('#emCancel');
+      // Up to 5,001 (rows are now kept outside the page): two new permits.
+      st.n=5001;await refreshAll(5001);
+      await whole('5,001 rows');await sameOrder('5,001 rows');
+      await picksOwned('5,001 rows');
+      assert.ok(await p.locator('#list > .rec').count()<5001,'above the limit only drawn rows are in the page');
+      // Full details on the twin at row 1,001, then a refresh that removes it:
+      // the window says it is gone and never shows the permit now in its place.
+      await p.locator('#q').fill(B);await p.waitForFunction(()=>document.querySelectorAll('#list > .rec:not(.hidden)').length===1);
+      await p.locator('#list > .rec:not(.hidden) .details-btn').click();await p.waitForSelector('#drawer:not(.hidden)');
+      st.opts={twins:[[rA,rB]],remove:[rB]};
+      await p.evaluate(()=>document.getElementById('refreshBtn').click());
+      await p.waitForFunction(()=>document.getElementById('countbar').textContent.indexOf('0 of 5000 ')===0);
+      await settled();
+      await p.waitForFunction(()=>/no longer in the report/.test(document.getElementById('drawer').innerText));
+      text=await p.locator('#drawer').innerText();
+      assert.doesNotMatch(text,new RegExp(A+'|@example\\.com|Example Check'),'nothing of another permit');
+      await p.keyboard.press('Escape');await p.waitForSelector('#drawer.hidden',{state:'attached'});
+      await p.locator('#q').fill('');await listed(5000);
+      await whole('5,000 rows');await sameOrder('5,000 rows');await picksOwned('5,000 rows');
+      // Down to 4,999 with the contacts answer delayed: the list and the
+      // inspections show first, and no permit borrows another's contacts.
+      let release;st.hold.contacts=new Promise(r=>{release=r;});
+      st.opts={twins:[[rA,rB]],remove:[rB,4999]};
+      await p.evaluate(()=>document.getElementById('refreshBtn').click());
+      await listed(4999);
+      await p.waitForFunction(()=>window.__own.STATE.reports.issuedInspections&&!window.__own.STATE.reports.issuedInspections.loading);
+      await whole('4,999 rows, contacts still loading');
+      release();await settled();
+      await whole('4,999 rows, contacts in');await sameOrder('4,999 rows');
+      // A failed contacts refresh keeps the last good answer; a permit added
+      // meanwhile has no contacts (not another permit's) until it recovers.
+      const before=new Set(specs().map(s=>s.id));
+      st.fail.contacts=true;st.opts={twins:[[rA,rB]],remove:[rB,4999],add:3};st.n=4999;
+      await refreshAll(5000);
+      // Only a permit the last good answer never named lacks contacts: one
+      // it did name keeps them (they are its own, from that answer).
+      const added=specs().filter(s=>!before.has(s.id)).map(s=>s.id);
+      assert.equal(added.length,1);
+      st.drop={contacts:added};
+      await whole('contacts failed');
+      st.fail.contacts=false;st.drop={};
+      await p.locator('#sourceRefresh summary').click();
+      await p.locator('#sourceChoices button[data-source="issuedContacts"]').click();
+      await p.waitForFunction(()=>!window.__own.STATE.reports.issuedContacts.loading&&window.__own.STATE.reports.issuedContacts.ok);
+      await settled();
+      await whole('contacts recovered');await sameOrder('contacts recovered');
+      // Filter, sort and print reach the whole list and return to it.
+      await p.locator('#queuePreset').selectOption('view:nextinsp');
+      await p.waitForFunction(()=>document.querySelector('input[name=rt][value=nextinsp]').checked);
+      const queue=await ids();
+      assert.ok(queue.length>0&&queue.length<5000);
+      assert.deepEqual(queue,order(specs()).filter(id=>queue.includes(id)),'a queue keeps the list order');
+      await p.locator('#queuePreset').selectOption('all');
+      await p.waitForFunction(()=>document.querySelector('input[name=rt][value=issued]').checked);
+      await listed(5000);
+      const first=(await ids())[0];
+      await p.locator('.rec:not(.hidden):not(.rec-capped) .age').first().click();
+      await p.waitForFunction(f=>window.__own.rows().filter(r=>!r.classList.contains('hidden'))[0].getAttribute('data-record-id')!==f,first);
+      await p.locator('.rec:not(.hidden):not(.rec-capped) .age').first().click();
+      await p.waitForFunction(f=>window.__own.rows().filter(r=>!r.classList.contains('hidden'))[0].getAttribute('data-record-id')===f,first);
+      await sameOrder('sorted back');
+      await p.emulateMedia({media:'print'});
+      await p.waitForFunction(()=>Array.from(document.querySelectorAll('#list > .rec')).filter(r=>getComputedStyle(r).display!=='none').length===5000);
+      const printed=await p.evaluate(()=>Array.from(document.querySelectorAll('#list > .rec')).filter(r=>getComputedStyle(r).display!=='none').map(r=>r.getAttribute('data-record-id')));
+      assert.deepEqual(printed,order(specs()),'print lists every permit in order');
+      await p.emulateMedia({media:'screen'});
+      // Copy list: every row, each with its own staff.
+      // (captureMail records the clipboard text in window.__clip.)
+      const clips=await p.evaluate(()=>window.__clip.length);
+      await p.locator('#copyListBtn').click();await p.waitForFunction(n=>window.__clip.length>n,clips);
+      const lines=(await p.evaluate(()=>window.__clip[window.__clip.length-1])).split('\r\n').slice(1).map(l=>l.split('\t'));
+      const staff=new Map(specs().map(s=>[s.id,s.staff]));
+      assert.equal(lines.length,5000);
+      for(const l of lines)assert.equal(l[3],staff.get(l[0]),l[0]+' is copied with its own staff');
+      assert.equal(lines[lines.length-1][0],order(specs())[4999]);
+      // The warm page equals a clean load of the same answers.
+      const snap=async()=>({count:await p.locator('#countbar').innerText(),
+        chips:await p.locator('#queueChips [data-queue-view]').evaluateAll(els=>els.map(b=>b.getAttribute('data-queue-view')+' '+b.innerText.replace(/\s+/g,' ').trim())),
+        ids:await ids(),facts:await facts(),
+        drawn:await p.locator('#list > .rec:not(.hidden):not(.rec-capped)').evaluateAll(els=>els.slice(0,50).map(e=>e.getAttribute('data-record-id')+' | '+e.innerText.replace(/\s+/g,' ').trim()))});
+      const warm=await snap();
+      await p.reload();await count(p,4);await idle();
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await listed(5000);await settled();
+      const clean=await snap();
+      assert.deepEqual(warm,clean,'the refreshed page and a clean load agree');
+      assert.ok(clean.ids.includes(LAST)||st.opts.remove.includes(last));
     });
 
     await scenario("intake review: the filed clock stays independent of a joined review's intake date",async p=>{
