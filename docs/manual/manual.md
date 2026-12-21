@@ -404,9 +404,20 @@ permit stays in **Waiting**. Check which task came last in Accela before
 you issue a certificate or close a task.
 
 Related records that are not trade permits, such as an Early Start permit,
-are shown in Full details but not counted. **Days** counts calendar days since
-the permit was issued. The dashboard does not issue the certificate. Confirm
-in Accela before you issue it.
+are shown in Full details but not counted. **Days active** counts calendar
+days since the Certificate of Occupancy task became active, and **Task
+active** is that date. If Accela does not report when the task became
+active, both use the issue date instead; Full details says so beside
+**Task active since**.
+
+Full details also shows the permit's contacts (licensed professionals,
+record contacts and the application contact), so **Contact** and the email
+templates work in this view. It names the inspector who resulted the
+building Final and, in the related-records table, the inspector who resulted
+each electrical, HVAC and plumbing permit's latest Final.
+
+The dashboard does not issue the certificate. Confirm in Accela before you
+issue it.
 
 ### Site Plan Review
 

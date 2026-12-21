@@ -161,9 +161,28 @@ class COProbeTests(unittest.TestCase):
             "db_co_task_stale": 0, "db_co_task_uncertain": 0, "db_co_fee_negative": 0,
             # 7.26: the tab lists the candidates and the clean-up group.
             "db_certificates_live": len(CANDIDATES) + 2,
+            # 7.41: these tables have no task start date column, so none.
+            "db_co_task_start": 0,
         }
-        self.assertEqual(set(expected), set(dict(rs.CO_PROBES)))
+        # 7.41: read the contact tables and the server's column list, which
+        # this SQLite copy does not have (the contacts query's own tests
+        # cover what it reads; test_task_start_reads_the_column_when_present).
+        elsewhere = {"db_certificate_contacts_live", "db_co_task_start_column"}
+        self.assertEqual(set(expected) | elsewhere, set(dict(rs.CO_PROBES)))
         self.assertEqual({name: self.count(name) for name in expected}, expected)
+
+    def test_task_start_reads_the_column_when_present(self):
+        # 7.41: without the column the unqualified name binds to the NULL on
+        # A (0 above); with it, to GPROCESS's own value on the active task.
+        self.db.execute("ALTER TABLE GPROCESS ADD COLUMN SD_TRACK_START_DATE TEXT")
+        self.assertEqual(self.count("db_co_task_start"), 0)
+        self.db.execute("UPDATE GPROCESS SET SD_TRACK_START_DATE = '2026-12-02' WHERE B1_PER_ID1 = '1' "
+                        "AND SD_PRO_DES = 'Certificate of Occupancy'")
+        self.assertEqual(self.count("db_co_task_start"), 1)
+        # Only an active, unfinished task counts.
+        self.db.execute("UPDATE GPROCESS SET SD_TRACK_START_DATE = '2026-12-02' WHERE B1_PER_ID1 = '2' "
+                        "AND SD_PRO_DES = 'Certificate of Occupancy'")
+        self.assertEqual(self.count("db_co_task_start"), 1)
 
     def test_ready_follows_the_maintainers_rules(self):
         # 1 residential, every Final approved; 4 commercial with Fire Inspection

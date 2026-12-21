@@ -175,8 +175,9 @@ var REVIEW_TRACKS = {
   // Certificate of Occupancy (59i-certificates.js; 7.26 trial): one item per
   // issued BLDNRC / BLDNCC permit whose certificate task is not completed.
   // A record track (F6): nobody is assigned it, so no queue, My work or
-  // review metric counts it. Days are calendar days since issue, never
-  // flagged (889 listed permits were issued over three years ago).
+  // review metric counts it. Days are calendar days since the certificate
+  // task became active (7.41; since issue before, and still when the task
+  // start is not reported, which the row then says), never flagged.
   cof: { kind: "record", name: "Certificate of Occupancy", otherName: "", others: [], present: "has_cof", pickup: false,
          namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate of Occupancy", emptyStatus: "Not reported",
          taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
@@ -579,8 +580,10 @@ var REVIEW_TYPES = [
   // maintainer 2026-12-19): its own tab for the staff who issue
   // certificates. Never rename the id "co": saved filters store it.
   { id: "co", label: "Certificate of Occupancy", track: "cof", templateScope: "certificates", report: "certificates", section: "bcr",
-    selector: "co", reportSchema: 1, requires: ["hascof"], excludes: [], loadOnOpen: true,
+    selector: "co", reportSchema: 2, requires: ["hascof"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
+    // 7.41: staff asked for the age of the certificate task, not the permit.
+    dateHeading: "Task active", daysHeading: "Days active",
     detailLead: "certificate", detailSkip: ["noreview"],
     hideCategories: [CAT_IN_LINE, CAT_ON_APPL, CAT_REV_DONE],
     categoryNames: certificateCardNames(),

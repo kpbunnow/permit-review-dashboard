@@ -17,8 +17,14 @@
 var ISSUED_CONTACT_KINDS = ["professional", "contact", "application"];
 
 function parseIssuedContactsXml(text, sourceLabel){
-  return parseSourceRows(text, sourceLabel || "The issued-permit contacts", {
-    namespace: CONFIG.ISSUED.CONTACTS.NAMESPACE, what: "issued-permit contacts",
+  return parseContactRowsXml(text, sourceLabel || "The issued-permit contacts", CONFIG.ISSUED.CONTACTS.NAMESPACE, "issued-permit contacts");
+}
+
+// 7.41: the Certificate of Occupancy contacts come from the same query body
+// (report_scripts.record_contacts_sql), so they are read the same way.
+function parseContactRowsXml(text, sourceLabel, namespace, what){
+  return parseSourceRows(text, sourceLabel, {
+    namespace: namespace, what: what,
     check: function(row){
       return !row.RecordID || !row.Kind || !row.SortOrder ? "a row has no RecordID, Kind or SortOrder." : "";
     },
@@ -39,6 +45,15 @@ function issuedContactName(row){
   var name = parts.join(" · "), type = clean(row.ContactType);
   if (row.Kind !== "application" && type) name = name ? name + " (" + type + ")" : type;
   return name;
+}
+
+// One contact row on its permit: licensed professionals and record contacts
+// to p.contacts, the application contact to p.designers (digits passed on,
+// IPERF 7.33). Headings for a permit only record views list; a permit a
+// review view also lists keeps that view's Contractor / Designer headings.
+function addRecordContactRow(p, row, phone, email, digits){
+  addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email, digits);
+  if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
 }
 
 // Adds the rows to the permits the issued source listed (has_isd): licensed
@@ -109,11 +124,7 @@ function mergeIssuedContactRows(permits, rows){
     var key = p.record_id + "|" + who + "|" + digits + "|" + email.toLowerCase();
     if (seen[key]) return;
     seen[key] = true;
-    // IPERF (7.33): the digits are passed on, not worked out a second time.
-    addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email, digits);
-    // Headings for a permit only this view lists; a permit a review view
-    // also lists keeps that view's Contractor / Designer headings.
-    if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+    addRecordContactRow(p, row, phone, email, digits);
   });
   made.forEach(function(p, rid){ made.set(rid, {contacts: p.contacts, designers: p.designers}); });
   _issuedContactMerge = {rows: rows, made: made};

@@ -45,14 +45,22 @@ class ContactsQueryTests(unittest.TestCase):
         for name in REFUSED_COLUMNS:
             self.assertNotIn(name, text, name)
         # Every column is named: no star selects anywhere near the contact tables.
-        for sql in (rs.ISSUED_CONTACTS_SQL, rs.INSPECTIONS_SQL):
+        for sql in (rs.ISSUED_CONTACTS_SQL, rs.CO_CONTACTS_SQL, rs.INSPECTIONS_SQL):
             self.assertIsNone(re.search(r"\b\w+\.\*|SELECT\s+\*", sql, re.I))
 
     def test_the_answer_columns_are_only_type_name_business_phone_and_email(self):
-        sql = body(rs.ISSUED_CONTACTS_SQL)
-        final = sql[sql.rindex("SELECT x."):]
-        self.assertEqual(re.findall(r"x\.(\w+)", final.split("FROM")[0]),
-                         ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email", "SortOrder"])
+        # 7.41: the Certificate of Occupancy contacts are the same query on
+        # the certificate list, so they answer the same columns.
+        for query in (rs.ISSUED_CONTACTS_SQL, rs.CO_CONTACTS_SQL):
+            sql = body(query)
+            final = sql[sql.rindex("SELECT x."):]
+            self.assertEqual(re.findall(r"x\.(\w+)", final.split("FROM")[0]),
+                             ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email", "SortOrder"])
+
+    def test_certificate_contacts_differ_only_in_the_permits_they_name(self):
+        self.assertIn(rs.ISSUED_CANDIDATE_FROM_SQL.replace("'", "''"), rs.ISSUED_CONTACTS_SQL)
+        self.assertIn(rs.CO_LIST_FROM_SQL.replace("'", "''"), rs.CO_CONTACTS_SQL)
+        self.assertEqual(rs.CO_CONTACTS_SQL, rs.record_contacts_sql(rs.CO_LIST_FROM_SQL))
         spec = sd.DATABASE_VIEWS["issued_contacts"]
         self.assertEqual(set(spec["required"]) | set(spec["columns"]),
                          {"RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email", "SortOrder"})

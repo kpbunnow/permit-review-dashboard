@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.41
+
+- **Certificate of Occupancy** now shows each permit's contacts. Full details lists the licensed professionals, record contacts and application contact, and **Contact** and the email templates work. Before, the tab read no contacts at all, so every permit said "No contact on file".
+- **Days active** now counts from the day the Certificate of Occupancy task became active, not from the issue date; the list heading says **Task active**. If Accela does not report when the task became active, the count falls back to the issue date and Full details says so.
+- Full details names the inspector who resulted the building Final, and adds a **Final inspector** column for each electrical, HVAC and plumbing permit.
+- Maintainers: the contacts are a companion source, `certificate_contacts` (`CO_CONTACTS_SQL`: the Issued permits contacts query, `record_contacts_sql`, on the certificate list; page `59j-certificate-contacts.js`). `CO_SQL` (schema 2) adds `CoTaskStart` (GPROCESS `SD_TRACK_START_DATE`, read so that a database without the column returns no date rather than failing) and `FinalInspector`; each Links entry gains a sixth field, the inspector. New `--diagnose --database` checks: `db_certificate_contacts_live`, `db_co_task_start_column` and `db_co_task_start`. The task start column is not yet confirmed for Madison: see [the intake](docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md).
+
 ## 7.40
 
 - **Inspections** keeps the full trip, site time and uncertainty after an entered result, even near the planned finish. Updated windows can extend beyond 4:15 PM. The morning plan still uses the published model's day limits.

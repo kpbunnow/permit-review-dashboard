@@ -525,6 +525,7 @@
     "views": {},
     "sources": {
       "issued_contacts": "Contact fields for Full details and email; no list, card or queue decision reads them.",
+      "certificate_contacts": "Contact fields for the Certificate of Occupancy tab's Full details and email (the Issued permits contacts query on the certificate list); no list, card or queue decision reads them.",
       "history": "Review history in Metrics (HISTORY_SQL); its bounds and refusals are checked by history-payload tests, not by hand-written decision cases."
     },
     "stages": [

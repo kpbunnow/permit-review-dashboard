@@ -12,7 +12,8 @@ against the report server or the database takes a new release.
   TASKS_SQL          the live workflow-task list (/db/tasks.xml)
   ISSUANCE_SQL       the live permit-issuance queue (/db/issuance.xml)
   INTAKE_SQL         BLD records left at an open Intake task (/db/intake.xml, 6.50)
-  CO_SQL             the Certificate of Occupancy tab (/db/certificates.xml, 7.26)
+  CO_SQL             the Certificate of Occupancy tab (/db/certificates.xml, 7.26),
+                     with CO_CONTACTS_SQL beside it (7.41)
   HISTORY_SQL        review history for the Metrics panel (/db/history.xml)
   ISSUED_SQL         issued permits not closed (/db/issued.xml, S1, 6.10), with
                      ISSUED_CONTACTS_SQL and ISSUED_INSPECTIONS_SQL beside it
@@ -1064,7 +1065,10 @@ ORDER BY A.IssuedDate DESC, A.B1_ALT_ID;
 # dashboard must never read (tests/test_issued_contacts.py refuses them here).
 # The candidates are saved once in #c (as HISTORIC_SQL saves #rp), so the
 # three lookups do not each repeat the issued-date scan. Read-only otherwise.
-ISSUED_CONTACTS_SQL = remote_batch(r"""
+# 7.41: the same body serves the Certificate of Occupancy tab
+# (CO_CONTACTS_SQL), filled with that tab's candidates instead; one text, so
+# the two never read contacts differently.
+_RECORD_CONTACTS_SQL = r"""
 SET NOCOUNT ON;
 
 SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID
@@ -1117,7 +1121,16 @@ FROM (
 ) AS x
 WHERE x.Name IS NOT NULL OR x.Business IS NOT NULL OR x.Phone IS NOT NULL OR x.Email IS NOT NULL
 ORDER BY x.RecordID, x.SortOrder, x.Business, x.Name;
-""".replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL))
+"""
+
+
+def record_contacts_sql(candidates):
+    """The contacts query over the permits `candidates` lists (a FROM ...
+    WHERE clause whose permit is A)."""
+    return remote_batch(_RECORD_CONTACTS_SQL.replace("/* ISSUED_CANDIDATES */", candidates))
+
+
+ISSUED_CONTACTS_SQL = record_contacts_sql(ISSUED_CANDIDATE_FROM_SQL)
 
 # The inspection summary of the issued permits (6.39; the 6.38 queues).
 # One row per permit ISSUED_SQL lists (the same candidates), loaded beside
@@ -1747,12 +1760,21 @@ _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OP
 #   Fire*          the Fire Inspection task (BLDNCC only matters): any, and
 #                  whether one is Approved (C: an Approved one and another
 #                  that is not; CO2, 7.29)
-#   Final*         the building permit own most recent resulted Final
+#   CoTaskStart    7.41: when the open certificate task became active
+#                  (GPROCESS's track start date; the Days column counts
+#                  from it). Read so that a table without that column
+#                  answers NULL instead of failing: the unqualified name in
+#                  the subquery binds to GPROCESS's column when it has one,
+#                  and otherwise to the NULL of the same name on A.
+#   Final*         the building permit own most recent resulted Final, and
+#                  (7.41) the inspector who resulted it
 #   Links          its related records (XAPP2REF, the permit as the parent),
 #                  one per entry: number ~ category ~ status ~ latest Final
-#                  result ~ its date, entries joined by a vertical bar
-# Read-only, live through ERDBPROD; no contacts (Full details has the
-# record own contact button once a later source adds them).
+#                  result ~ its date ~ (7.41) its inspector, entries joined
+#                  by a vertical bar. The inspector's name has any | or ~
+#                  replaced by a space, so a name cannot break the list.
+# Read-only, live through ERDBPROD. The contacts come beside it
+# (CO_CONTACTS_SQL, 7.41).
 CO_LIST_FROM_SQL = CO_PARENT_FROM_SQL + "\n  AND (" + _CO_INVOICED + "\n       OR " + _co_task(
     "'Certificate of Occupancy'") + ")"
 
@@ -1771,18 +1793,24 @@ SELECT A.B1_ALT_ID AS RecordID,
        CASE WHEN /* FEE_PAID */ THEN 'Y' ELSE 'N' END AS FeePaid,
        ISNULL(ct.SD_APP_DES, '') AS CoTaskStatus,
        CASE WHEN ct.SD_CHK_LV1 = 'Y' THEN 'Y' ELSE 'N' END AS CoTaskActive,
+       (SELECT TOP 1 SD_TRACK_START_DATE FROM dbo.GPROCESS AS G
+        WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Certificate of Occupancy'
+          AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'
+        ORDER BY G.G6_STAT_DD DESC) AS CoTaskStart,
        CASE WHEN NOT /* TASK_DONE */ THEN 'N'
             WHEN /* LATER_OPEN */ THEN 'Y' ELSE 'U' END AS CoTaskReopened,
        CASE WHEN /* FIRE_TASK */ THEN 'Y' ELSE 'N' END AS FireTask,
        CASE WHEN /* FIRE_APPROVED */ AND /* FIRE_CONFLICT */ THEN 'C'
             WHEN /* FIRE_APPROVED */ THEN 'Y' ELSE 'N' END AS FireApproved,
        fn.G6_STATUS AS FinalResult, fn.G6_COMPL_DD AS FinalDate,
+       NULLIF(LTRIM(RTRIM(ISNULL(fn.GA_FNAME,'') + ' ' + ISNULL(fn.GA_LNAME,''))),'') AS FinalInspector,
        STUFF((SELECT '|' + CASE WHEN /* BROKEN_LINK */ THEN '~~~~'
                      ELSE ISNULL(C.B1_ALT_ID, '') + '~' + ISNULL(C.B1_PER_CATEGORY, '') + '~' + ISNULL(C.B1_APPL_STATUS, '')
-                     + '~' + ISNULL(cf.G6_STATUS, '') + '~' + ISNULL(CONVERT(varchar(10), cf.G6_COMPL_DD, 23), '') END
+                     + '~' + ISNULL(cf.G6_STATUS, '') + '~' + ISNULL(CONVERT(varchar(10), cf.G6_COMPL_DD, 23), '')
+                     + '~' + REPLACE(REPLACE(LTRIM(RTRIM(ISNULL(cf.GA_FNAME,'') + ' ' + ISNULL(cf.GA_LNAME,''))), '|', ' '), '~', ' ') END
               FROM dbo.XAPP2REF AS R
               JOIN dbo.B1PERMIT AS C ON /* CHILD_KEY */
-              OUTER APPLY (SELECT TOP 1 I.G6_STATUS, I.G6_COMPL_DD FROM dbo.G6ACTION AS I
+              OUTER APPLY (SELECT TOP 1 I.G6_STATUS, I.G6_COMPL_DD, I.GA_FNAME, I.GA_LNAME FROM dbo.G6ACTION AS I
                            WHERE /* CHILD_FINAL_KEY */ AND I.REC_STATUS = 'A' AND I.G6_ACT_TYP = 'Final'
                              AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'
                            ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC) AS cf
@@ -1790,7 +1818,8 @@ SELECT A.B1_ALT_ID AS RecordID,
               ORDER BY C.B1_ALT_ID
               FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, '') AS Links
 FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID,
-             A.B1_APPL_STATUS, A.B1_PER_TYPE, A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY
+             A.B1_APPL_STATUS, A.B1_PER_TYPE, A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY,
+             CAST(NULL AS datetime) AS SD_TRACK_START_DATE   -- CoTaskStart when GPROCESS has none
 /* CO_CANDIDATES */) AS A
 OUTER APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate FROM dbo.GPROCESS AS G
              WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
@@ -1799,7 +1828,7 @@ OUTER APPLY (SELECT TOP 1 G.SD_APP_DES, G.SD_CHK_LV1 FROM dbo.GPROCESS AS G
              WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Certificate of Occupancy'
                AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'
              ORDER BY CASE WHEN G.SD_CHK_LV1 = 'Y' THEN 0 ELSE 1 END, G.G6_STAT_DD DESC) AS ct
-OUTER APPLY (SELECT TOP 1 I.G6_STATUS, I.G6_COMPL_DD FROM dbo.G6ACTION AS I
+OUTER APPLY (SELECT TOP 1 I.G6_STATUS, I.G6_COMPL_DD, I.GA_FNAME, I.GA_LNAME FROM dbo.G6ACTION AS I
              WHERE /* FINAL_KEY */ AND I.REC_STATUS = 'A' AND I.G6_ACT_TYP = 'Final'
                AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'
              ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC) AS fn
@@ -1827,6 +1856,14 @@ ORDER BY A.B1_ALT_ID;
    .replace("/* PARENT_KEY */", _co_same("A", "R", "B1_MASTER_ID"))
    .replace("/* TASK_KEY */", _co_same("G", "A"))
    .replace("/* FINAL_KEY */", _co_same("I", "A")))
+
+# The contacts on the permits the Certificate of Occupancy tab lists (7.41):
+# the issued-permit contacts query (record_contacts_sql) over CO_SQL's own
+# candidates. Until 7.41 the tab had no contacts at all ("No contact on
+# file" on every permit), though Accela lists licensed professionals and
+# contacts on them; a CO permit issued more than three years ago, or closed,
+# is not in the Issued permits list, so that list's contacts cannot stand in.
+CO_CONTACTS_SQL = record_contacts_sql(CO_LIST_FROM_SQL)
 
 
 CO_PROBES = (
@@ -1894,6 +1931,29 @@ CO_PROBES = (
     ("db_co_ready", remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " + _CO_READY_SQL)),
     # 7.26: the permits the Certificate of Occupancy tab lists (CO_SQL).
     ("db_certificates_live", remote_count(CO_LIST_FROM_SQL)),
+    # 7.41: the contacts CO_CONTACTS_SQL reads on those permits (licensed
+    # professionals and record contacts), as db_issued_contacts_live does
+    # for the issued list.
+    ("db_certificate_contacts_live",
+     remote_count("FROM (SELECT L.B1_PER_ID1 FROM dbo.B3CONTRA AS L WHERE ISNULL(L.REC_STATUS,'A') = 'A' "
+     "AND EXISTS (SELECT 1 " + CO_LIST_FROM_SQL + " AND " + _co_same("A", "L") + ") "
+     "UNION ALL SELECT C.B1_PER_ID1 FROM dbo.B3CONTACT AS C WHERE C.REC_STATUS = 'A' "
+     "AND EXISTS (SELECT 1 " + CO_LIST_FROM_SQL + " AND " + _co_same("A", "C") + ")) AS contacts")),
+    # 7.41: the Days column counts from when the open certificate task became
+    # active (CoTaskStart, GPROCESS's track start date). 1 when GPROCESS has
+    # that column, 0 when it does not (then every row counts from the issue
+    # date and says so).
+    ("db_co_task_start_column",
+     remote_count("FROM sys.columns AS c WHERE c.object_id = OBJECT_ID('dbo.GPROCESS') AND c.name = 'SD_TRACK_START_DATE' "
+                  "AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE G.SERV_PROV_CODE = 'MADISON')")),
+    # Listed permits whose active open certificate task has that date, read
+    # as CO_SQL reads it (compare with db_co_task_active).
+    ("db_co_task_start",
+     remote_count("FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, "
+     "CAST(NULL AS datetime) AS SD_TRACK_START_DATE " + CO_LIST_FROM_SQL + ") AS A "
+     "WHERE (SELECT TOP 1 SD_TRACK_START_DATE FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
+     " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'"
+     " ORDER BY G.G6_STAT_DD DESC) IS NOT NULL")),
     # CO2 (7.29): cases whose handling the owner has not decided yet. Each
     # is a count only; a non-zero number is a question for the owner.
     # Commercial candidates with Approved and not-approved Fire Inspection

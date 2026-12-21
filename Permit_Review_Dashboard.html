@@ -2546,6 +2546,9 @@ var CONFIG = {
   // loaded only while the tab is open. The server allows the query 150
   // seconds plus its 35-second margin.
   CERTIFICATES_PROXY_URL: "/db/certificates.xml",
+  // Their contacts (DATABASE_VIEWS "certificate_contacts", 7.41), loaded with
+  // the tab like the Issued permits contacts.
+  CERTIFICATE_CONTACTS_PROXY_URL: "/db/certificate_contacts.xml",
   CERTIFICATES_REPORT_TIMEOUT_MS: 200000,
   // One permit's completed inspections (DATABASE_VIEWS "inspections", 6.33),
   // asked for when Full details opens on an issued permit. The server allows
@@ -2705,6 +2708,7 @@ var CONFIG = {
   // and is flagged. TRADES are the related-record categories that count.
   CO: {
     NAMESPACE: "DashboardCertificates",
+    CONTACTS_NAMESPACE: "DashboardCertificateContacts",
     PREFIXES: ["BLDNRC", "BLDNCC"],
     COMMERCIAL_PREFIX: "BLDNCC",
     FINAL_APPROVED: ["Approved", "CO Approved Open", "CO Approved Closed"],
@@ -3432,8 +3436,9 @@ var REVIEW_TRACKS = {
   // Certificate of Occupancy (59i-certificates.js; 7.26 trial): one item per
   // issued BLDNRC / BLDNCC permit whose certificate task is not completed.
   // A record track (F6): nobody is assigned it, so no queue, My work or
-  // review metric counts it. Days are calendar days since issue, never
-  // flagged (889 listed permits were issued over three years ago).
+  // review metric counts it. Days are calendar days since the certificate
+  // task became active (7.41; since issue before, and still when the task
+  // start is not reported, which the row then says), never flagged.
   cof: { kind: "record", name: "Certificate of Occupancy", otherName: "", others: [], present: "has_cof", pickup: false,
          namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate of Occupancy", emptyStatus: "Not reported",
          taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
@@ -3836,8 +3841,10 @@ var REVIEW_TYPES = [
   // maintainer 2026-12-19): its own tab for the staff who issue
   // certificates. Never rename the id "co": saved filters store it.
   { id: "co", label: "Certificate of Occupancy", track: "cof", templateScope: "certificates", report: "certificates", section: "bcr",
-    selector: "co", reportSchema: 1, requires: ["hascof"], excludes: [], loadOnOpen: true,
+    selector: "co", reportSchema: 2, requires: ["hascof"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
+    // 7.41: staff asked for the age of the certificate task, not the permit.
+    dateHeading: "Task active", daysHeading: "Days active",
     detailLead: "certificate", detailSkip: ["noreview"],
     hideCategories: [CAT_IN_LINE, CAT_ON_APPL, CAT_REV_DONE],
     categoryNames: certificateCardNames(),
@@ -7705,9 +7712,23 @@ var REPORT_SOURCES = {
     parse: parseCertificatesXml, merge: mergeCertificateRows, matches: certificatesRootMatches,
     contract: {grain: "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed", keys: ["RecordID"], home: null,
       scope: "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed", complete: true,
-      schema: 1, nullable: ["IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address", "Description", "AccelaID1", "AccelaID2", "AccelaID3",
-        "FeePaid", "CoTaskStatus", "CoTaskActive", "CoTaskReopened", "FireTask", "FireApproved", "FinalResult", "FinalDate", "Links"],
+      schema: 2, nullable: ["IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address", "Description", "AccelaID1", "AccelaID2", "AccelaID3",
+        "FeePaid", "CoTaskStatus", "CoTaskActive", "CoTaskReopened", "CoTaskStart", "FireTask", "FireApproved", "FinalResult", "FinalDate", "FinalInspector", "Links"],
       depends: [], enriches: [], bounds: {window: null, limit: 20000, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59j-certificate-contacts.js; 7.41): the contacts on the permits
+  // the Certificate of Occupancy tab lists, its companion. Before 7.41 the
+  // tab had none: the Issued permits contacts reach only permits that list
+  // names, and many certificate permits are older or closed. It sits before
+  // issuedContacts because that merge remembers its last answer and assumes
+  // no later source adds contacts.
+  certificateContacts: { label: "Certificate of Occupancy contacts", url: CONFIG.CERTIFICATE_CONTACTS_PROXY_URL, timeoutMs: CONFIG.CERTIFICATES_REPORT_TIMEOUT_MS,
+    parse: parseCertificateContactsXml, merge: mergeCertificateContactRows, matches: certificateContactsRootMatches,
+    records: false, companionOf: "certificates", usedBy: "the Contact button in the Certificate of Occupancy tab",
+    contract: {grain: "one row per contact on a permit the Certificate of Occupancy tab lists", keys: ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"], home: null,
+      scope: "licensed professionals, active record contacts and the application contact on the permits the Certificate of Occupancy list names; says nothing about other permits", complete: true,
+      schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
+      depends: [], enriches: ["certificates"], bounds: {window: null, limit: 100000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59b-issued-contacts.js; 6.33): the contacts on those
   // permits. Its companion: asked for whenever the Issued permits view asks
@@ -9610,8 +9631,14 @@ function issuedDetailHtml(p){
 var ISSUED_CONTACT_KINDS = ["professional", "contact", "application"];
 
 function parseIssuedContactsXml(text, sourceLabel){
-  return parseSourceRows(text, sourceLabel || "The issued-permit contacts", {
-    namespace: CONFIG.ISSUED.CONTACTS.NAMESPACE, what: "issued-permit contacts",
+  return parseContactRowsXml(text, sourceLabel || "The issued-permit contacts", CONFIG.ISSUED.CONTACTS.NAMESPACE, "issued-permit contacts");
+}
+
+// 7.41: the Certificate of Occupancy contacts come from the same query body
+// (report_scripts.record_contacts_sql), so they are read the same way.
+function parseContactRowsXml(text, sourceLabel, namespace, what){
+  return parseSourceRows(text, sourceLabel, {
+    namespace: namespace, what: what,
     check: function(row){
       return !row.RecordID || !row.Kind || !row.SortOrder ? "a row has no RecordID, Kind or SortOrder." : "";
     },
@@ -9632,6 +9659,15 @@ function issuedContactName(row){
   var name = parts.join(" · "), type = clean(row.ContactType);
   if (row.Kind !== "application" && type) name = name ? name + " (" + type + ")" : type;
   return name;
+}
+
+// One contact row on its permit: licensed professionals and record contacts
+// to p.contacts, the application contact to p.designers (digits passed on,
+// IPERF 7.33). Headings for a permit only record views list; a permit a
+// review view also lists keeps that view's Contractor / Designer headings.
+function addRecordContactRow(p, row, phone, email, digits){
+  addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email, digits);
+  if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
 }
 
 // Adds the rows to the permits the issued source listed (has_isd): licensed
@@ -9702,11 +9738,7 @@ function mergeIssuedContactRows(permits, rows){
     var key = p.record_id + "|" + who + "|" + digits + "|" + email.toLowerCase();
     if (seen[key]) return;
     seen[key] = true;
-    // IPERF (7.33): the digits are passed on, not worked out a second time.
-    addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email, digits);
-    // Headings for a permit only this view lists; a permit a review view
-    // also lists keeps that view's Contractor / Designer headings.
-    if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+    addRecordContactRow(p, row, phone, email, digits);
   });
   made.forEach(function(p, rid){ made.set(rid, {contacts: p.contacts, designers: p.designers}); });
   _issuedContactMerge = {rows: rows, made: made};
@@ -12344,7 +12376,11 @@ function arrivalsWire(){
 //     permit with no Fire Inspection task.
 //   - Every listed permit is shown, however old (889 issued more than three
 //     years ago, to clean up by hand).
-// Ages are calendar days since the permit was issued.
+// Ages are calendar days since the certificate task became active (7.41,
+// CoTaskStart); a permit whose task start is not reported counts from issue
+// and its Full details says so.
+// Contacts come beside the list (certificate_contacts, 7.41), from the same
+// query body as the Issued permits contacts.
 
 function parseCertificatesXml(text, sourceLabel){
   var seen = new Set();
@@ -12390,8 +12426,10 @@ function certificateTrade(category){
 }
 
 // The Links column: entries joined by "|", each number ~ category ~ status ~
-// latest Final result ~ its date (yyyy-mm-dd). A malformed entry is dropped
-// and counted, so Full details can say the list is incomplete.
+// latest Final result ~ its date (yyyy-mm-dd) ~ (7.41) the inspector who
+// resulted it. A malformed entry is dropped and counted, so Full details can
+// say the list is incomplete; a five-field entry (before 7.41) has no
+// inspector.
 function parseCertificateLinks(text){
   var out = {links: [], unreadable: 0};
   var seen = new Set();
@@ -12402,12 +12440,12 @@ function parseCertificateLinks(text){
     if (seen.has(same)) return;
     seen.add(same);
     var f = entry.split("~");
-    if (f.length !== 5 || !clean(f[0]) || !clean(f[1])) { out.unreadable++; return; }
+    if ((f.length !== 5 && f.length !== 6) || !clean(f[0]) || !clean(f[1])) { out.unreadable++; return; }
     var trade = certificateTrade(f[1]);
     out.links.push({
       id: clean(f[0]), category: clean(f[1]), trade: trade ? trade.key : null,
       status: clean(f[2]), closedOut: certificateListed(CONFIG.CO.CLOSED_OUT, f[2]),
-      final: clean(f[3]), finalDate: parseDate(clean(f[4]))
+      final: clean(f[3]), finalDate: parseDate(clean(f[4])), inspector: clean(f[5])
     });
   });
   return out;
@@ -12425,7 +12463,7 @@ function certificateVerdict(t, current, conflict){
   var open = [], flags = [];
   if (current === false) open.push("Refresh Certificate of Occupancy before acting");
   if (conflict) open.push("Verify conflicting Accela IDs");
-  if (!t.date) open.push("Verify the issue date");
+  if (!t.issued) open.push("Verify the issue date");
   // A completed task plus an active row alone cannot establish the order.
   if (t.coTask.uncertain) open.push("Verify certificate task order in Accela");
   if (t.coTask.reopened) flags.push("Certificate task was reopened");
@@ -12464,24 +12502,29 @@ function certificateVerdict(t, current, conflict){
   return {group: open.length ? "waiting" : "ready", open: open, flags: flags, reason: ""};
 }
 
-// One permit's single item on the certificate track. The issued date is the
-// item's date, so the Days column counts from it.
+// One permit's single item on the certificate track. Its date is when the
+// certificate task became active (7.41; the Days column counts from it), or
+// the issue date when that is not reported (Full details says so; not a
+// flag, since a computer whose database lacks the column would flag every
+// permit).
 function certificateItemFromRow(row){
   var raw = clean(row.IssuedDate), links = parseCertificateLinks(row.Links);
+  var issued = parseDate(raw), start = parseDate(clean(row.CoTaskStart));
   var feeState = clean(row.FeeState).toUpperCase();
   var reopened = clean(row.CoTaskReopened), taskActive = clean(row.CoTaskActive) === "Y";
   var fire = clean(row.FireTask), approved = clean(row.FireApproved);
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate of Occupancy",
-    date: parseDate(raw), rawDate: raw, recordStatus: clean(row.Status), type: issuedTypeText(row),
+    date: start || issued, rawDate: start ? clean(row.CoTaskStart) : raw, issued: issued,
+    recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
-    coTask: {status: clean(row.CoTaskStatus), active: taskActive,
+    coTask: {status: clean(row.CoTaskStatus), active: taskActive, start: start,
       reopened: reopened === "Y" && taskActive,
       uncertain: reopened === "Y" ? !taskActive : !!reopened && reopened !== "N"},
     fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
       known: (fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N")},
-    final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate))},
+    final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate)), inspector: clean(row.FinalInspector)},
     links: links.links, linksUnreadable: links.unreadable,
     active: true, activityKnown: true, complete: false, completionKnown: true,
     reviewer: "", dept: ""
@@ -12561,8 +12604,13 @@ function certificateDetailHtml(p){
     return clean(result) ? esc(result) + (date ? ' <span class="dr-muted">' + esc(fmtDate(date)) + '</span>' : '') :
       '<span class="dr-muted">No Final result yet</span>';
   }
+  function inspectorText(result, name){
+    return !clean(result) ? '' : name ? esc(name) : '<span class="dr-muted">Not reported</span>';
+  }
   var html = '<dl class="dr-kv">' +
-    '<dt>Issued</dt><dd>' + (t.date ? esc(fmtDate(t.date)) : none) + '</dd>' +
+    '<dt>Issued</dt><dd>' + (t.issued ? esc(fmtDate(t.issued)) : none) + '</dd>' +
+    '<dt>Task active since</dt><dd>' + (t.coTask.start ? esc(fmtDate(t.coTask.start)) :
+      '<span class="dr-muted">Not reported; days are counted from issue</span>') + '</dd>' +
     '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) + '</dd>' +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>COO1 fee</dt><dd>' + esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '') + '</dd>' +
@@ -12570,16 +12618,18 @@ function certificateDetailHtml(p){
       (t.coTask.uncertain ? ", reopening unconfirmed" : t.coTask.reopened ? ", reopened after completion" : "")) +
       (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '') + '</dd>' +
     (t.commercial ? '<dt>Fire Inspection</dt><dd>' + esc(t.fire.conflict ? "Approved and not approved tasks" : !t.fire.known ? "Unknown" : !t.fire.task ? "No task" : t.fire.approved ? "Approved" : "Not approved") + '</dd>' : '') +
-    '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) + '</dd>' +
+    '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) +
+      (clean(t.final.result) ? ' <span class="dr-muted">\u00B7</span> ' + inspectorText(t.final.result, t.final.inspector) : '') + '</dd>' +
     '</dl>';
   if (t.links.length) {
     html += '<div class="rd-wrap"><table class="rd-table cof-links"><thead><tr><th scope="col">Related record</th><th scope="col">Trade</th>' +
-      '<th scope="col">Status</th><th scope="col">Latest Final</th></tr></thead><tbody>' +
+      '<th scope="col">Status</th><th scope="col">Latest Final</th><th scope="col">Final inspector</th></tr></thead><tbody>' +
       t.links.map(function(l){
         var trade = certificateTrade(l.category);
         return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><td>' + esc(l.id) + '</td><td>' +
           esc(trade ? trade.label : (l.category || "Other") + " (not a trade permit)") + '</td><td>' + esc(l.status || "Not reported") +
-          '</td><td>' + (trade ? finalText(l.final, l.finalDate) : '<span class="dr-muted">Not counted</span>') + '</td></tr>';
+          '</td><td>' + (trade ? finalText(l.final, l.finalDate) : '<span class="dr-muted">Not counted</span>') +
+          '</td><td>' + (trade ? inspectorText(l.final, l.inspector) : '') + '</td></tr>';
       }).join("") + '</tbody></table></div>';
   } else if (!t.linksUnreadable) {
     html += '<p class="dr-muted">No related records are linked to this permit in Accela.</p>';
@@ -12595,6 +12645,31 @@ function certificateDetailHtml(p){
   }
   return html + '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed (trial). Source: ' +
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
+}
+// ==========================================================================
+// CERTIFICATE OF OCCUPANCY CONTACTS (7.41): companion of 59i-certificates.js
+// ==========================================================================
+// The contacts on the listed permits (7.41; companion "certificateContacts").
+// Only permits this list named are filled; it never adds a permit. A permit
+// the Issued permits contacts already filled (it is in both lists) gets the
+// same people once: addContact keeps one entry per name, phone and email.
+function parseCertificateContactsXml(text, sourceLabel){
+  return parseContactRowsXml(text, sourceLabel || "The Certificate of Occupancy contacts", CONFIG.CO.CONTACTS_NAMESPACE,
+    "Certificate of Occupancy contacts");
+}
+function certificateContactsRootMatches(root){ return reportRootMatches(root, CONFIG.CO.CONTACTS_NAMESPACE); }
+function mergeCertificateContactRows(permits, rows){
+  var skipped = rows.kindSkipped || 0, seen = Object.create(null);
+  contactRowsInOrder(rows).forEach(function(row){
+    var rid = clean(row.RecordID), p = rid ? permits.get(rid) : null;
+    if (!p || !p.has_cof) return;
+    var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
+    var key = rid + "|" + [clean(row.Business), clean(row.Name)].join("|").toLowerCase() + "|" + digits + "|" + email.toLowerCase();
+    if (seen[key]) return;
+    seen[key] = true;
+    addRecordContactRow(p, row, phone, email, digits);
+  });
+  return { rows: rows.length, skipped: skipped };
 }
 // ============================================================================
 // STATE — the page's application state, in five groups (refactoring plan R3,

@@ -182,3 +182,63 @@ test('an uncertain or contradictory reopening holds both issuance and clean-up',
     }
   }
 });
+
+// 7.41: staff asked for three changes to the tab (synthetic data only).
+const CONTACTS = fs.readFileSync(path.join(__dirname, '../fixtures/certificate_contacts.xml'), 'utf8');
+
+test('7.41: the listed permits get their contacts; other permits are never added', () => {
+  const D = domain(), permits = new Map();
+  D.mergeCertificateRows(permits, D.parseCertificatesXml(XML));
+  const rows = D.parseCertificateContactsXml(CONTACTS);
+  D.mergeCertificateContactRows(permits, rows);
+  assert.equal(permits.has('ZZZ-2099-00999'), false);
+  const one = permits.get('BLDNRC-2099-00301'), two = permits.get('BLDNCC-2099-00302');
+  // The contractor named twice (as professional and applicant) is one person.
+  assert.equal(Object.keys(one.contacts).length, 2);
+  assert.ok(Object.keys(two.contacts).length >= 1);
+  assert.equal(Object.keys(permits.get('BLDNRC-2099-00303').contacts || {}).length, 0);
+  // A refresh adds no second copy.
+  D.mergeCertificateContactRows(permits, rows);
+  assert.equal(Object.keys(one.contacts).length, 2);
+  const html = D.drawerHtml(one, 'co');
+  assert.match(html, /Pat Example/);
+  assert.doesNotMatch(html, /No contact on file/);
+});
+
+test('7.41: the companion loads with the tab and before the Issued contacts', () => {
+  const D = domain();
+  assert.deepEqual(Array.from(D.reportsInSection('bcr', 'co')), ['certificates', 'certificateContacts']);
+  const order = Object.keys(D.REPORT_SOURCES);
+  assert.ok(order.indexOf('certificateContacts') < order.indexOf('issuedContacts'));
+});
+
+test('7.41: Days count from the certificate task start, or from issue when it is not reported', () => {
+  const D = domain();
+  let t = item(D, {CoTaskStart: '2099-02-15T08:00:00'});
+  assert.equal(D.fmtDate(t.date), D.fmtDate(new Date(2099, 1, 15)));
+  assert.equal(D.fmtDate(t.issued), D.fmtDate(new Date(2099, 0, 10)));
+  assert.match(D.certificateDetailHtml({cof_item: t}), /Task active since<\/dt><dd>/);
+  t = item(D);
+  assert.equal(D.fmtDate(t.date), D.fmtDate(new Date(2099, 0, 10)));
+  assert.match(D.certificateDetailHtml({cof_item: t}), /days are counted from issue/);
+  // A missing task start is not a reason to hold or flag the permit.
+  assert.equal(t.verdict.group, 'ready');
+  assert.deepEqual(Array.from(t.verdict.flags), []);
+});
+
+test('7.41: Full details names the inspector of each Final', () => {
+  const D = domain();
+  const links = 'ELE-2099-1~New Electrical~Closed~Approved~2099-02-20~Sam Test|' +
+    'HVA-2099-2~New HVAC~Closed~CO Approved Closed~2099-02-21~Lee Placeholder|PLU-2099-3~New Plumbing~Closed~CO Approved Open~2099-02-22';
+  const out = D.parseCertificateLinks(links);
+  assert.equal(out.unreadable, 0);
+  assert.deepEqual(Array.from(out.links, l => l.inspector), ['Sam Test', 'Lee Placeholder', '']);
+  assert.equal(D.parseCertificateLinks('A~b~c~d~e~f~g').unreadable, 1);
+  const t = item(D, {Links: links, FinalInspector: 'Alex <Sample>'});
+  assert.equal(t.verdict.group, 'ready');
+  const html = D.certificateDetailHtml({cof_item: t});
+  assert.match(html, /Final inspector<\/th>/);
+  assert.match(html, /Sam Test/);
+  assert.match(html, /Lee Placeholder/);
+  assert.match(html, /Alex &lt;Sample&gt;/);
+});

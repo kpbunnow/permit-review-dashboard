@@ -20,6 +20,7 @@ FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 SOURCE_FIXTURES = {
     "issued_report.xml": ("issued", True),
     "issued_contacts.xml": ("issued_contacts", True),
+    "certificate_contacts.xml": ("certificate_contacts", True),
     "intake_report.xml": ("intake", True),
     "certificates_report.xml": ("certificates", True),
     "land_use_report.xml": ("land_use", False),
@@ -57,7 +58,7 @@ class FixturesMeetTheirContracts(unittest.TestCase):
             src = sd._SQL_REPORTS[report]
             optional = sd.DATABASE_VIEWS[source].get("columns", ()) if is_view else ()
             rows, repeated, missing, _firsts = sql_dev.key_census(read(name), src["key"], src["prefix"], optional)
-            if source == "issued_contacts":
+            if source in ("issued_contacts", "certificate_contacts"):
                 self.assertEqual(missing, 0)
             self.assertGreater(rows, 0, name)
             self.assertEqual(repeated, 0, name)

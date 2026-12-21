@@ -53,6 +53,7 @@ const issuanceXml = '<Report xmlns="DashboardPermitIssuance" Name="DashboardPerm
 
 const ANSWERS = {'/db/certificates.xml': certificatesXml, '/ssrs.xml': xml, '/historic.xml': historicXml, '/landuse.xml': landUseXml, '/db/tasks.xml': tasksXml,
   '/db/issuance.xml': issuanceXml, '/db/issued.xml': issuedXml, '/db/issued_contacts.xml': contactsXml,
+  '/db/certificate_contacts.xml': fixture('certificate_contacts.xml'),
   '/db/issued_inspections.xml': inspectionsXml, '/db/intake.xml': intakeXml};
 const FRESHNESS = {'/landuse.xml': 'unknown'};
 const SCHEMA = {'/db/issued.xml': '3'};

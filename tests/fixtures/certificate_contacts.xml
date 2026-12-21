@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic Certificate of Occupancy contacts (7.41). Obviously fake names,
+     example.com addresses and 555-01xx phone numbers; never a real export. -->
+<Report xmlns="DashboardCertificateContacts" Name="DashboardCertificateContacts" DashboardSource="database">
+  <Contacts>
+    <Details_Collection>
+      <Details RecordID="BLDNRC-2099-00301" Kind="professional" ContactType="Contractor" Name="Pat Example" Business="Example Builders LLC" Phone="6085550101" Email="pat@example.com" SortOrder="1" />
+      <Details RecordID="BLDNRC-2099-00301" Kind="professional" ContactType="Plumber" Name="Sam Test" Business="Test Plumbing" Phone="6085550104" SortOrder="1" />
+      <Details RecordID="BLDNRC-2099-00301" Kind="contact" ContactType="Applicant" Name="Pat Example" Business="Example Builders LLC" Phone="608-555-0101" Email="PAT@example.com" SortOrder="3" />
+      <Details RecordID="BLDNCC-2099-00302" Kind="contact" ContactType="Owner" Name="Alex Sample" Phone="6085550102" SortOrder="3" />
+      <Details RecordID="BLDNCC-2099-00302" Kind="application" ContactType="Application contact" Name="Lee Placeholder" Email="lee@example.com" SortOrder="4" />
+      <Details RecordID="ZZZ-2099-00999" Kind="contact" ContactType="Applicant" Name="Not Listed" Email="nobody@example.com" SortOrder="3" />
+    </Details_Collection>
+  </Contacts>
+</Report>

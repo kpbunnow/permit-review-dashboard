@@ -92,7 +92,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.40"
+VERSION = "7.41"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -294,6 +294,13 @@ INTAKE_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 32 * 1024 * 1024, "max_
 CO_SQL_TIMEOUT = 150
 CO_SQL = report_scripts.CO_SQL
 CO_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 8192}
+
+# The contacts on those permits (report_scripts.CO_CONTACTS_SQL, 7.41):
+# loaded with the tab, as the Issued permits view loads its contacts. Usually
+# two or three per permit, so 100,000 rows leave room for 20,000 permits.
+CO_CONTACTS_SQL_TIMEOUT = 150
+CO_CONTACTS_SQL = report_scripts.CO_CONTACTS_SQL
+CO_CONTACTS_PAYLOAD_BUDGET = {"max_rows": 100000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 4000}
 
 # Completed inspections on ONE permit (report_scripts.INSPECTIONS_SQL, 6.33):
 # asked for when Full details opens on an issued permit. The most on one
@@ -748,7 +755,9 @@ DATABASE_VIEWS = {
                "grain": "one row per BLD record with an open Intake task",
                "scope": "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake",
                "payload": INTAKE_PAYLOAD_BUDGET},
-    "certificates": {"report": "certificates", "freshness": "live", "need_rows": False, "schema": 1,
+    # 7.41 (schema 2): CoTaskStart, FinalInspector, and an inspector as each
+    # Links entry's sixth field.
+    "certificates": {"report": "certificates", "freshness": "live", "need_rows": False, "schema": 2,
                      "role": "records", "load": "on demand", "probe": "db_certificates_live",
                      "acceptance": "none yet (7.26 trial: rules and tables confirmed by the maintainer's counts on 2026-12-19; list spot-check against Accela pending)",
                      # CO2 (7.29): IssuedDate is not required. A missing one
@@ -757,11 +766,20 @@ DATABASE_VIEWS = {
                      "required": ("RecordID", "FeeState"),
                      "columns": ("IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address",
                                  "Description", "AccelaID1", "AccelaID2", "AccelaID3", "FeePaid",
-                                 "CoTaskStatus", "CoTaskActive", "CoTaskReopened", "FireTask", "FireApproved",
-                                 "FinalResult", "FinalDate", "Links"),
+                                 "CoTaskStatus", "CoTaskActive", "CoTaskStart", "CoTaskReopened", "FireTask", "FireApproved",
+                                 "FinalResult", "FinalDate", "FinalInspector", "Links"),
                      "grain": "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed",
                      "scope": "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed",
                      "payload": CO_PAYLOAD_BUDGET},
+    "certificate_contacts": {"report": "certificate_contacts", "freshness": "live", "need_rows": False, "schema": 1,
+                             "role": "enrichment", "load": "on demand", "probe": "db_certificate_contacts_live",
+                             "acceptance": "none yet (7.41 trial: maintainer spot-check against Accela pending)",
+                             "required": ("RecordID", "Kind", "SortOrder"),
+                             "columns": ("ContactType", "Name", "Business", "Phone", "Email"),
+                             "grain": "one row per contact on a permit the Certificate of Occupancy tab lists",
+                             "scope": "licensed professionals, active record contacts and the application contact on the permits the Certificate of Occupancy list names; says nothing about other permits",
+                             "covers": {"view": "certificates", "every": False},
+                             "payload": CO_CONTACTS_PAYLOAD_BUDGET},
     "inspections": {"report": "inspections", "freshness": "live", "need_rows": False, "schema": 1,
                     "role": "detail", "load": "per record", "probe": "db_inspections_live",
                     "acceptance": "none yet (6.33 trial: BLDNRC-2025-11725 should show its 10 results)",
@@ -1402,6 +1420,19 @@ _SQL_REPORTS = {
                 "the reporting database's link to it, which your own account must be allowed "
                 "to use. Ask the database administrator for that access. The rest of the "
                 "dashboard keeps working without it."),
+    },
+    "certificate_contacts": {
+        "sql": "CO_CONTACTS_SQL", "timeout": "CO_CONTACTS_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
+        "ns": "DashboardCertificateContacts", "name": "DashboardCertificateContacts", "tablix": "Contacts",
+        "prefix": "", "omit_null": True,
+        "label": "Certificate of Occupancy contacts", "query_name": "CO_CONTACTS_SQL",
+        "key": ("RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"),
+        "where": "live Accela data for the Certificate of Occupancy contacts",
+        "why": ("The contacts on the Certificate of Occupancy permits are read only from live "
+                "Accela data, through the reporting database's link to it, which your own account "
+                "must be allowed to use. Ask the database administrator for that access. The rest "
+                "of the dashboard keeps working without it."),
     },
     "inspections": {
         "sql": "INSPECTIONS_SQL", "timeout": "INSPECTIONS_SQL_TIMEOUT",
