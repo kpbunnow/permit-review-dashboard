@@ -362,8 +362,8 @@ function intakeCardBlurbs(){
 //              status (Site Plan: landUseLoadedText); default the main one
 //   statusDateLabel  the date-basis name of the status date (default
 //              "Status date"; Needs information: "Waiting since")
-//   sortGroup(p)  rows sort by this group first, then by age (Other online
-//              permits: by record status)
+//   sortGroup(p)  rows of the same age sort by this group (Records left at
+//              Intake: by record status); age always decides first (7.42)
 //   keepGroupsWhileWaiting  a saved choice of sortGroup values is kept while
 //              the view's report is still loading
 // Every field must be in VIEW_FIELDS below (with its aspect and type);
@@ -509,7 +509,7 @@ var REVIEW_TYPES = [
     why: "Check the record in Accela before closing an open Intake task",
     groupLabel: "Record status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
-    // Sorted by record status, then age; a saved status stays while the
+    // Sorted by age, then record status (7.42); a saved status stays while the
     // report (or the Online Permits evidence) is not in yet.
     sortGroup: function(p){ return p && p.itk_item && p.itk_item.recordStatus || "Status unknown"; },
     keepGroupsWhileWaiting: true,
@@ -677,7 +677,7 @@ function viewDeclaration(view){
   Object.keys(view).forEach(function(k){ if (VIEW_FIELDS[k]) out[VIEW_FIELDS[k][0]][k] = view[k]; });
   var track = REVIEW_TRACKS[view.track] || {};
   out.sources.reads = viewSourceIds(view.id);
-  out.sort.by = view.sortGroup ? "group, then age" : "age";
+  out.sort.by = view.sortGroup ? "age, then group" : "age";
   out.warnings = {thresholds: track.ageThresholds || CONFIG.AGE_THRESHOLDS || [],
                   otherwise: track.ageDefault || CONFIG.AGE_DEFAULT,
                   businessDays: !track.calendarAge};

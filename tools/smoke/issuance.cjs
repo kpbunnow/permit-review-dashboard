@@ -918,6 +918,28 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id^="BLD"][data-record-id$="-00201"]').count(),0);
     });
 
+    await scenario("Online Permits: Records left at Intake follow the Days column, whatever their record status", async p=>{
+      // 7.42: staff saw 45, 449, 449, 449, 0 under "Newest first": the rows
+      // were sorted by record status first, with nothing marking a group.
+      const item=(id,status,filed)=>'<Details RecordID="BLD-DEMO-'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="'+status+'" FiledDate="'+filed+'" />';
+      const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8').replace('</Details_Collection>',
+        item('A','Closed','2026-11-02')+item('B','Expired','2025-03-10')+item('C','Expired','2025-03-11')+
+        item('D','In Process','2026-12-07')+item('E','Closed','2024-06-03')+'</Details_Collection>');
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      await p.locator('#queueChips [data-queue-view="intakeother"]').click();await count(p,6);
+      const days=()=>p.locator('.rec:not(.hidden)').evaluateAll(rows=>rows.map(r=>Number(r.dataset.age)));
+      for (const dir of ['1','-1']) {
+        await p.locator('#onlineOrder').selectOption(dir);
+        const shown=await days(), sorted=shown.slice().sort((a,b)=>dir==='1'?a-b:b-a);
+        assert.deepEqual(shown,sorted,dir);
+        const statuses=await p.locator('.rec:not(.hidden) .track.on-line .st-pill').allInnerTexts();
+        assert.notDeepEqual(statuses,statuses.slice().sort(),'not grouped by status');
+      }
+      assert.match(await p.locator('#onlineHint').innerText(),/Sorted by age/);
+    });
+
     await scenario("Online Permits: cleanup status groups, unassigned staff, saved filters and copied rows agree", async p=>{
       const item=(id,status,assigned)=>'<Details RecordID="BLD-DEMO-'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="'+status+'" AssignedTo="'+assigned+'" FiledDate="2026-10-01" />';
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8').replace('</Details_Collection>',

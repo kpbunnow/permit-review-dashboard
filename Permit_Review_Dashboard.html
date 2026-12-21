@@ -3623,8 +3623,8 @@ function intakeCardBlurbs(){
 //              status (Site Plan: landUseLoadedText); default the main one
 //   statusDateLabel  the date-basis name of the status date (default
 //              "Status date"; Needs information: "Waiting since")
-//   sortGroup(p)  rows sort by this group first, then by age (Other online
-//              permits: by record status)
+//   sortGroup(p)  rows of the same age sort by this group (Records left at
+//              Intake: by record status); age always decides first (7.42)
 //   keepGroupsWhileWaiting  a saved choice of sortGroup values is kept while
 //              the view's report is still loading
 // Every field must be in VIEW_FIELDS below (with its aspect and type);
@@ -3770,7 +3770,7 @@ var REVIEW_TYPES = [
     why: "Check the record in Accela before closing an open Intake task",
     groupLabel: "Record status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
-    // Sorted by record status, then age; a saved status stays while the
+    // Sorted by age, then record status (7.42); a saved status stays while the
     // report (or the Online Permits evidence) is not in yet.
     sortGroup: function(p){ return p && p.itk_item && p.itk_item.recordStatus || "Status unknown"; },
     keepGroupsWhileWaiting: true,
@@ -3938,7 +3938,7 @@ function viewDeclaration(view){
   Object.keys(view).forEach(function(k){ if (VIEW_FIELDS[k]) out[VIEW_FIELDS[k][0]][k] = view[k]; });
   var track = REVIEW_TRACKS[view.track] || {};
   out.sources.reads = viewSourceIds(view.id);
-  out.sort.by = view.sortGroup ? "group, then age" : "age";
+  out.sort.by = view.sortGroup ? "age, then group" : "age";
   out.warnings = {thresholds: track.ageThresholds || CONFIG.AGE_THRESHOLDS || [],
                   otherwise: track.ageDefault || CONFIG.AGE_DEFAULT,
                   businessDays: !track.calendarAge};
@@ -17731,7 +17731,7 @@ function syncOnlineTools(f){
   var hint = {
     issue: "Includes blocked permits. Choose Ready to issue for final checks.",
     noreview: "Also counted in At Permit Issuance. Confirm fees and holds in Accela.",
-    intakeother: "Grouped by record status. Use Filters to select a group.",
+    intakeother: "Sorted by age. Use Filters to show one record status.",
     intake: "Ages start at filing until Intake has a status date.",
     needinfo: "Waiting on the applicant. Check the date shown before following up."
   };
@@ -18096,8 +18096,11 @@ function thresholdText(th){
 function sortByAge(){
   var list = document.getElementById("list");
   var before = listRows();
-  // A view may sort into groups first (its sortGroup; Records left at
-  // Intake: by record status), then by age within each group.
+  // Age decides the order. A view's sortGroup (Records left at Intake: the
+  // record status) only orders rows of the same age. 7.42: it used to come
+  // first, so the list ran Closed, Expired, In Process, each by age, with
+  // nothing on the screen marking a group, and staff read the Days column
+  // as not sorted.
   var sortGroup = reviewTypeDef(reviewType()).sortGroup;
   // Each row's sort values, read once by record identity, never off the row.
   // A tie keeps the family's permit order (_rowOrder, renderRecordList),
@@ -18107,12 +18110,11 @@ function sortByAge(){
     return { r: r, i: ord === undefined ? before.length + i : ord, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
   items.sort(function(a, b){
-    if (sortGroup && a.group !== b.group) return a.group.localeCompare(b.group);
     var nx = a.days, ny = b.days;
-    if (nx === null && ny === null) return a.i - b.i;
+    if (nx === null && ny === null) return a.group.localeCompare(b.group) || a.i - b.i;
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * STATE.ageDir || a.i - b.i;
+    return (nx - ny) * STATE.ageDir || a.group.localeCompare(b.group) || a.i - b.i;
   });
   var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,

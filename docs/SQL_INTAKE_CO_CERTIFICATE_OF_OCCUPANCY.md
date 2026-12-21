@@ -57,7 +57,9 @@ kept in the repository.
   what is still open, for example "Electric: latest Final Failed" or "Fire
   Inspection not approved".
 - **Clean-up: task open, no COO1 fee:** issued BLDNRC/BLDNCC permits whose
-  Certificate of Occupancy task is open with no invoiced COO1 line. The row
+  Certificate of Occupancy task is open (active and not completed; 7.42) with
+  no invoiced COO1 line. A task Accela has added but not made active yet
+  ("Up Next" while inspections are in progress) is not open. The row
   says which: no COO1 line, COO1 assessed but not invoiced, or COO1 voided or
   credited.
 - **Flags:** a missing trade, a closed-out trade, no Fire Inspection task on
@@ -191,7 +193,10 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
    (`certificateVerdict` in `src/js/59i-certificates.js`), so they are tested
    in one place. Its population is `CO_LIST_FROM_SQL` (an invoiced COO1 fee
    or the task open), counted by `db_certificates_live`; on the city run that
-   is about 1,358 + 3,921 permits.
+   was about 1,358 + 3,921 permits. 7.42: the 3,921 counted any certificate
+   task row, including tasks not active yet, which staff then saw as
+   clean-up (3,166 on 2026-12-21). Only an active, unfinished task counts
+   now, so expect `db_certificates_live` and the clean-up group to fall.
 3. In 7.27 the readiness count shares payment and Fire tests with the list.
    At least one active invoiced COO1 line must be covered by its own allocations.
    Test mixed paid and unpaid lines. Confirm conflicting Fire decisions with the owner.

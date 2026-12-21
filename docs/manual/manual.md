@@ -302,9 +302,10 @@ in other views. Check Accela if the problem continues.
 
 ![The Intake queue](images/view-online-intake.png "Intake lists submissions that need an initial response.")
 
-In **Left at Intake**, records are grouped by status. Select **Filters** →
-**Record status** to focus on one or more groups. Age sorting works within
-each group. A missing status appears as **Status unknown**.
+In **Left at Intake**, records sort by age, like every other queue; records
+of the same age are ordered by record status. To focus on one or more
+statuses, select **Filters** → **Record status**. A missing status appears
+as **Status unknown**. Days in the Online Permits queues are business days.
 
 In **At Permit Issuance**, select a card to narrow the list.
 
@@ -372,7 +373,7 @@ is shown, however old.
 |---|---|
 | Ready to issue | At least one active invoiced COO1 fee is fully paid. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. If a commercial permit has a Fire Inspection task, it needs approval. |
 | Waiting | The row explains what to check. A payment or approval may be missing. If the data is old or a refresh failed, refresh again before you act. |
-| Clean-up: task open, no COO1 fee | The Certificate of Occupancy task is open but the permit has no invoiced COO1 fee. Close the task or correct the fee in Accela. |
+| Clean-up: task open, no COO1 fee | The Certificate of Occupancy task is active (open) but the permit has no invoiced COO1 fee. Close the task or correct the fee in Accela. A task still waiting under **Up Next** in Accela is not open, so its permit is not listed until a COO1 fee is invoiced or the task becomes active. |
 
 Some things are flagged for you to **check by hand**, after "Check by hand"
 on the row and in Full details:

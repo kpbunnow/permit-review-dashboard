@@ -260,6 +260,16 @@ def hand_cases():
     c = new("F14", "status flag in lower case", base=False)
     c.permit().issued().co_task().fee("invoiced", payments=(100,)).final("Approved").trades()
     c.expects("ready", row={"FeeState": "INVOICED"})
+    # 7.42: Accela adds the certificate task inactive ("Up Next") and makes
+    # it active only when the workflow reaches it. Not active and no fee:
+    # nothing to clean up, so the permit is not listed. With an invoiced fee
+    # it is listed for the fee, as before.
+    c = new("F24", "certificate task not active yet, no fee: not listed", base=False)
+    c.permit().issued().co_task(lv1="N").final("Approved").trades()
+    c.expects(listed=False)
+    c = new("F25", "certificate task not active yet, fee paid: listed for the fee", base=False)
+    c.permit().issued().co_task(lv1="N").paid().final("Approved").trades()
+    c.expects("ready")
     c = new("F15", "task open with no fee at all", base=False)
     c.permit().issued().co_task().final("Approved").trades()
     c.expects("cleanup", reason="No COO1 fee")
