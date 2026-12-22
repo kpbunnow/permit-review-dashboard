@@ -93,6 +93,7 @@ another permit blocks every release until fixed.** The coverage register lists
 |---|---|---|---|
 | D-35 | P | When the contacts could not be loaded, Contact says "No contact on file". Say that contacts could not be loaded instead? | Wording after a failed load |
 | D-36 | P | One person who is both Contractor and Applicant shows only "(Contractor)" in Issued permits and Certificate of Occupancy. Show both roles, as the 6.51 notes say for every view? | Role beside a name |
+| D-37 | O | At Permit Issuance with one review Not Required and the other still open: list it only in the open review's view, as D-34 does for an approved one, or in both as now? | Which view lists it |
 
 Answered:
 
