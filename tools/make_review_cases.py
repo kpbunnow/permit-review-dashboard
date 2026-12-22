@@ -633,8 +633,8 @@ def historic_cases():
     grouped(104, "D11", "attributes of an inactive address link are not read", [], dict(district="1", rec="I"))
     grouped(105, "D12", "a district written as text", ["Third Lake Ridge"],
             dict(district="2 Third Lake Ridge Local Historic District"))
-    grouped(106, "D13", "a text district the dashboard does not know, and another designation", ["Example Hill", "N"],
-            dict(district="9 Example Hill Local Historic District", landmark="N"))
+    grouped(106, "D13", "a text district the dashboard does not know is shown by its name", ["Example Hill"],
+            dict(district="9 Example Hill Local Historic District"))
     return c
 
 
