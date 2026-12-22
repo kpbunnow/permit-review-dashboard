@@ -1812,8 +1812,8 @@ SELECT A.B1_ALT_ID AS RecordID,
        CASE WHEN /* FEE_PAID */ THEN 'Y' ELSE 'N' END AS FeePaid,
        ISNULL(ct.SD_APP_DES, '') AS CoTaskStatus,
        CASE WHEN ct.SD_CHK_LV1 = 'Y' THEN 'Y' ELSE 'N' END AS CoTaskActive,
-       COALESCE(st.TrackStart, pv.PreviousDone) AS CoTaskStart,
-       CASE WHEN st.TrackStart IS NOT NULL THEN 'T' WHEN pv.PreviousDone IS NOT NULL THEN 'P' END AS CoTaskStartFrom,
+       COALESCE(ct.TrackStart, pv.PreviousDone) AS CoTaskStart,
+       CASE WHEN ct.TrackStart IS NOT NULL THEN 'T' WHEN pv.PreviousDone IS NOT NULL THEN 'P' END AS CoTaskStartFrom,
        CASE WHEN NOT /* TASK_DONE */ THEN 'N'
             WHEN /* LATER_OPEN */ THEN 'Y' ELSE 'U' END AS CoTaskReopened,
        CASE WHEN /* FIRE_TASK */ THEN 'Y' ELSE 'N' END AS FireTask,
@@ -1843,20 +1843,17 @@ FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_AL
 OUTER APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate FROM dbo.GPROCESS AS G
              WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
                AND G.SD_CHK_LV2 = 'Y') AS iss
-OUTER APPLY (SELECT TOP 1 G.SD_APP_DES, G.SD_CHK_LV1, G.SD_STP_NUM FROM dbo.GPROCESS AS G
+-- Keep the step, status and start together even when status dates tie.
+-- The optional unqualified start column binds to A's NULL when absent.
+-- An inactive task supplies neither a start nor a previous-step estimate.
+OUTER APPLY (SELECT TOP 1 G.SD_APP_DES, G.SD_CHK_LV1, G.SD_STP_NUM,
+                    CASE WHEN G.SD_CHK_LV1 = 'Y' THEN SD_TRACK_START_DATE END AS TrackStart
+             FROM dbo.GPROCESS AS G
              WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Certificate of Occupancy'
                AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'
-             ORDER BY CASE WHEN G.SD_CHK_LV1 = 'Y' THEN 0 ELSE 1 END, G.G6_STAT_DD DESC) AS ct
--- 7.43: when the active certificate task began. Accela's track start date
--- where the table has one (the unqualified name binds to A's NULL where it
--- does not); otherwise the latest status date of a completed task earlier
--- in the workflow (lower step), since Accela makes the certificate task
--- active when the step before it finishes. Neither is read for a task that
--- is not active.
-OUTER APPLY (SELECT TOP 1 SD_TRACK_START_DATE AS TrackStart FROM dbo.GPROCESS AS G
-             WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Certificate of Occupancy'
-               AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'
-             ORDER BY G.G6_STAT_DD DESC) AS st
+             ORDER BY CASE WHEN G.SD_CHK_LV1 = 'Y' THEN 0 ELSE 1 END, G.G6_STAT_DD DESC,
+                      CASE WHEN G.SD_CHK_LV1 = 'Y' THEN SD_TRACK_START_DATE END DESC,
+                      G.SD_STP_NUM DESC, G.SD_APP_DES) AS ct
 OUTER APPLY (SELECT MAX(G.G6_STAT_DD) AS PreviousDone FROM dbo.GPROCESS AS G
              WHERE /* TASK_KEY */ AND ct.SD_CHK_LV1 = 'Y' AND G.SD_CHK_LV2 = 'Y'
                AND G.SD_PRO_DES <> 'Certificate of Occupancy' AND G.SD_STP_NUM < ct.SD_STP_NUM) AS pv
@@ -1993,9 +1990,9 @@ CO_PROBES = (
     ("db_co_task_start",
      remote_count("FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, "
      "CAST(NULL AS datetime) AS SD_TRACK_START_DATE " + CO_LIST_FROM_SQL + ") AS A "
-     "WHERE (SELECT TOP 1 SD_TRACK_START_DATE FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
+     "WHERE (SELECT TOP 1 SD_TRACK_START_DATE AS TrackStart FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
      " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'"
-     " ORDER BY G.G6_STAT_DD DESC) IS NOT NULL")),
+     " ORDER BY G.G6_STAT_DD DESC, TrackStart DESC) IS NOT NULL")),
     # 7.43: listed permits whose active open certificate task has a completed
     # task at a lower step, the date Days falls back to (CoTaskStartFrom P).
     # Compare with db_co_task_active: a large gap means the step numbers do

@@ -257,6 +257,9 @@ records. The OP1 reconciliation stays with the owner.
 3. Any status other than the two request statuses returns an online
    submittal to Intake, aged from that status date, not from filing
    (sequence step 3, "Resubmitted").
+4. A task that says Resubmitted while the record status still says Additional
+   Info Required stays in Needs Information, aged from the task's status date
+   (N09).
 
 ## DV3 · Issued permits and inspections
 
