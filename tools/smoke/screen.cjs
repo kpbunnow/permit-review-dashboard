@@ -911,6 +911,8 @@ module.exports = async function (scenario, origin) {
       return [m?m[1]:text('.cn'),m?m[2].split(', '):[],text('.cp'),e.querySelector('.pick')?e.querySelector('.pick').dataset.email:''];}));
     const ctSame=(got,e,where)=>{
       const want=e.contacts.concat(e.application);
+      // any_order: the query leaves these entries tied; match them by address.
+      if (e.any_order) got=want.map(w=>got.find(g=>g[3]===w.email)||[]).concat(got.slice(want.length));
       assert.equal(got.length,want.length,where+': '+JSON.stringify(got));
       want.forEach((w,i)=>{
         assert.ok((w.names||[w.name]).includes(got[i][0]),where+' name '+got[i][0]);
