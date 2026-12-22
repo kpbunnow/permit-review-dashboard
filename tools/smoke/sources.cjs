@@ -430,6 +430,9 @@ module.exports = async function (scenario, origin) {
     });
 
     await scenario("7.11: a refresh with one changed source matches a fresh load of the same data in every view, Copy list and print", async p => {
+      // Each load samples today. Keep the comparison on one day even if a
+      // runner crosses midnight while waiting for the Copy buttons to reset.
+      await p.clock.setFixedTime(new Date('2026-11-20T16:00:00Z'));
       // Refactoring plan R4: a refresh reuses day counts and builds view
       // membership and search text once per snapshot. Whatever it reuses, the
       // page must end exactly as a fresh load of the final reports would.
