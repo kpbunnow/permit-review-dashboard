@@ -170,7 +170,9 @@ class Code:
         self.js_strings, self.element_ids = set(), set()
         for path in self.matching("src/js/*.js"):
             self._read_js(path)
-        self.element_ids.update(re.findall(r'\bid="([\w-]+)"', self.text("src/template.html")))
+        self.element_ids.update(re.findall(
+            r'\bid="([\w-]+)"', re.sub(r"<!--.*?-->", "", self.text("src/template.html"), flags=re.S)))
+        self.styles = re.sub(r"/\*.*?\*/", "", self.text("src/styles.css"), flags=re.S)
         self.py_names, self.py_methods, self.py_imports = {}, {}, {}
         self.py_strings, self.py_keys = {}, set()
         self.probes = set()
@@ -400,7 +402,7 @@ class Checker:
         if re.fullmatch(r"permit-dash(-\w+)+", name):
             return True, "browser storage key" if name in code.js_strings else None
         if re.fullmatch(r"scroll(-[a-z]+)+", name):
-            return True, "style property" if name in code.js_strings or name in code.text("src/styles.css") else None
+            return True, "style property" if name in code.js_strings or name in code.styles else None
         return False, None
 
 
@@ -555,11 +557,32 @@ class DocsNamesTests(unittest.TestCase):
         end = text.index('"""', text.index('"""', start) + 3)
         query = text[start:end]
         self.assertIn(" AS AssignedTo,", query)
-        renamed = text[:start] + query.replace(" AS AssignedTo,", " AS Assignee,") + text[end:]
-        self.assertNames(problems(Code({"report_scripts.py": renamed})),
-                         r"^AGENTS\.md:\d+: `AssignedTo` is not defined in the code$")
+        for new in (" AS Assignee,", " AS Assignee, /* AS AssignedTo, */"):     # other queries still have it
+            renamed = text[:start] + query.replace(" AS AssignedTo,", new) + text[end:]
+            self.assertNames(problems(Code({"report_scripts.py": renamed})),
+                             r"^AGENTS\.md:\d+: `AssignedTo` is not defined in the code$")
         self.assertNames(self.broken(ADDING, "`viewDeclaration(view)`", "`nvarchar`"),    # CAST(... AS nvarchar)
                          r"^docs/ADDING_A_VIEW\.md:\d+: `nvarchar` is not defined in the code$")
+
+    def test_a_mention_is_not_a_definition(self):
+        # What is left after a rename: the old name in a comment, a string or
+        # an inner function.
+        historic, config = "src/js/55-historic.js", "src/js/10-config.js"
+        server, manual = "serve_dashboard.py", '\nMANUAL_PATH = "/manual.html"'
+        box = re.search(r'<[^>]*\bid="qAll"[^>]*>', self.code.text("src/template.html"))[0]
+        padding = re.search(r"scroll-padding-top:[^;]*;", self.code.text("src/styles.css"))[0]
+        for path, old, new, name in (
+                (historic, "function histTrack(", "// function histTrack(\nfunction x(", "histTrack"),
+                (historic, "function histTrack(", 'var y = "function histTrack(){}";\nfunction x(', "histTrack"),
+                (historic, "function histTrack(", "function y(){ function histTrack(){} }\nfunction x(", "histTrack"),
+                (config, "  SEARCH_ALL_ROWS: 100,", "  /* SEARCH_ALL_ROWS: 100, */", r"CONFIG\.SEARCH_ALL_ROWS"),
+                (config, "  SEARCH_ALL_ROWS: 100,", '  X: "SEARCH_ALL_ROWS: 100",', r"CONFIG\.SEARCH_ALL_ROWS"),
+                (server, manual, "\n#" + manual[1:] + '\nX = ("MANUAL_PATH", "/manual.html")', "MANUAL_PATH"),
+                ("arrival_service.py", "def order_cleared(", 'X = "order_cleared"\ndef x(', r"arrival_service\.order_cleared"),
+                ("src/template.html", box, "<!-- " + box + " -->", "#qAll"),
+                ("src/styles.css", padding, "/* " + padding + " */", "scroll-padding-top")):
+            with self.subTest(path=path, new=new[:40]):
+                self.assertNames(self.broken(path, old, new), r"^AGENTS\.md:\d+: `%s` is not defined in the code$" % name)
 
     def test_a_continued_name_or_a_list_s_field_is_looked_up(self):
         for name, missing in (("`taskCompleted` / `_outstanding`", "_outstanding"), ("`REVIEW_TYPES[..].nothing`", r"REVIEW_TYPES\[\.\.\]\.nothing"),
