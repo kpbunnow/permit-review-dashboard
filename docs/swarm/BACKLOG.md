@@ -73,6 +73,13 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-32-I | I / P | D-08 and D-09: no projected time where cleared orders would restart the day, with the reason; a passed stop is not also updated | a free writer slot | D-23: the same rule in Earlier day's results, where a stop with no result stays listed without a time; D-24: the next time counts the passed stops in between. Expected results written first, both defects reproduced then gone, model and its vectors unchanged; screenshots; version |
 | TRIAL-33-O | O / P | D-13: no age colours in Ready To Issue and No-review issuance. The `iss` track declares none, but has no `ageThresholds`, so the review limits apply (`thresholdsFor`, `80-filtering.js`) | a free writer slot | Every group at every age shows its days and no colour; other views' colours unchanged; overdue counts, filters and the manual agree; screenshots; version |
 | TRIAL-34-P | P / S | D-21: a past Scheduled inspection does not keep a failed permit out. `ISSUED_INSPECTIONS_SQL` returns only the earliest pending date, so a later one can be hidden: it must also report the next one from today on. The row says the old one has no result, not "Next scheduled" | TRIAL-20-P | Cases for yesterday, today, tomorrow, no date, and a past one with a later one; the other queues' membership unchanged; source manifest regenerated; screenshots; version; city-PC run of the query |
+| TRIAL-35-O | O / P | D-14: resubmitted permits move to Open Intake | TRIAL-33-O | Cases for a request before, on and after the resubmission date, and missing dates; each permit in one queue; chips, daily counts and `--diagnose` agree; manual; screenshots; version |
+| TRIAL-36-O | O / P | D-15 and D-16: oldest first in the two queues; filing date and Intake status on the row | TRIAL-35-O | Other views' order unchanged, saved filters and a chosen order kept; Copy list and search agree; screenshots; version |
+| TRIAL-37-L | L / S | D-18 and D-19: two workflow flags, the completion date and the actual status | a free writer slot | R04, E02 and the Traffic example written first; D-17 pinned by a case; no new "LM ready"; `STATUS_RULES` unchanged; screenshots; version |
+| TRIAL-38-S | S / L | D-20: workflow order in `LAND_USE_SQL` | a free writer slot | Case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release |
+| TRIAL-39-P | P / O | D-22: a completed inspection with no date | TRIAL-34-P | Cases for failed, passed, scheduled and dated ones; every other permit's queues unchanged; manual; screenshots; version |
+| TRIAL-40-I | I / P | D-11: the cleared-order line above Needs attention | TRIAL-32-I | Shown only when an order was cleared, with the right count; screenshots; version |
+| TRIAL-41-S | S / G | Three low findings on the names test (G, #315) | TRIAL-13-S | Each finding reproduced, then caught or stated as a limit |
 | TRIAL-12-S | S / G | CI lint covers every shipped module; the no-console start of the desktop app is tested | TRIAL-11-S | Removing a module or the guard fails a test; nothing else in the workflow changes |
 | TRIAL-13-S | S / P | Index in the SQLite emulator: the shuffled certificate test takes about a second instead of 47 | TRIAL-12-S | Same rows in the same order for every seed; lost ordering and duplicates still caught |
 | TRIAL-14-S | S / P | Stale case counts; add `HISTORY_TRACKS` and function names to the policies list in ADDING_A_VIEW | TRIAL-02-P | The documentation name check covers the named functions |
@@ -86,19 +93,7 @@ another permit blocks every release until fixed.** The coverage register lists
 
 ## Waiting for the maintainer
 
-| ID | From | Question | What staff would notice |
-|---|---|---|---|
-| D-10 | I | After a cleared order, keep a stop's original number or count from 1? The documents disagree | Stop numbers |
-| D-11 | I | Say above Needs attention how many stops lost their order, since gaps cannot be seen then? | One line |
-| D-12 | I | Is it enough that a result entered on a later day, with its order cleared, only appears in the cleared count of its scheduled day? | None yet |
-| D-14 | O | Task Resubmitted but record status still Additional Info Required: stay in Needs Information? | Which queue |
-| D-15 | O | Open Intake and Needs Information oldest first? | Order |
-| D-16 | O | Show the filing date after a resubmission, and the Intake status in Left at Intake? | More on the row |
-| D-17 | L | Does an agency marked Not Required or Withdrawn count as finished? | Ready or not |
-| D-18 | L | Flag a finished parent that is still active, or an agency reopened after the parent finished? | A new flag |
-| D-19 | L | Show since when all agencies are complete, and name the status instead of "Check activity for Traffic"? | More on the row |
-| D-20 | L | Make the daily copy sort tasks in workflow order, as the live query does? Needs a city-PC run | The task shown while the live query is down |
-| D-22 | P | A permit whose only completed inspection has no date is in none of the inspection queues. Where should it go? | Which queue |
+Nothing is waiting.
 
 Answered:
 
@@ -110,6 +105,18 @@ Answered:
 | D-21 | Should an old inspection still marked Scheduled keep a failed permit off the follow-up list? A: no; only one scheduled for today or later counts, or one with no date | the same |
 | D-23 | Earlier day's results: show "No projection" with the reason when cleared orders make the time wrong, and leave that stop out of the averages. A: yes | December 21, 2026 (Central), in the coordinator session: "approve A for both D-23 and D-24" |
 | D-24 | When a stop is marked passed, the next stop's time still counts the travel and work of the passed stops in between. A: yes (11:01 in the example) | the same |
+| D-10 | B for now: keep numbering the remaining stops from 1; look again after the city-PC check | December 21, 2026 (Central), in the coordinator session: "Approve all" |
+| D-11 | A: one line with the number of stops whose order was cleared | the same |
+| D-12 | A: a late result with its order cleared stays as it is now | the same |
+| D-14 | A: a resubmitted permit moves to Open Intake, unless information was requested again after the resubmission | the same |
+| D-15 | A: Open Intake and Needs Information start with the oldest; staff can still change the order | the same |
+| D-16 | A: add the filing date after a resubmission; in Left at Intake show the Intake status in place of the repeated record status; ages and colours unchanged | the same |
+| D-17 | B: an agency marked Not Required or Withdrawn is finished only when Accela marks the task complete, as now | the same |
+| D-18 | A: flag a parent that is finished but still active, and an agency reopened after the parent finished | the same |
+| D-19 | A: add "All agencies complete since" with the date, and name the actual status | the same |
+| D-20 | A: workflow order in the daily copy too; city-PC run before release | the same |
+| D-22 | A: a permit whose only completed inspection has no date is listed with "Date not reported": in Failed Inspection Needs Follow-up if it failed with nothing scheduled, otherwise in Needs Next Inspection | the same |
+| Fixture | `tests/fixtures/arrival/derived_progress.json` alone may be regenerated for TRIAL-32-I with `tools/make_arrival_envelope_fixture.py`, never by hand; the reference vectors and packs stay untouched | the same |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 
