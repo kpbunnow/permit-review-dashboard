@@ -6,6 +6,7 @@
 // 6.54; shared fixtures and helpers are in tools/smoke/common.cjs). This file
 // starts the page server and the browser and runs them:
 //   node tools/browser_smoke.cjs                 every area (CI and releases)
+//   node tools/browser_smoke.cjs --parallel      all areas in two isolated processes
 //   node tools/browser_smoke.cjs historic work   just those areas
 //   SMOKE_ONLY=<regex> node tools/browser_smoke.cjs   scenarios by name
 //   SMOKE_CHANNEL=msedge node tools/browser_smoke.cjs  in installed Edge
@@ -13,7 +14,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
-const { chromium } = require("playwright");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
 const {launchOffline, isBrowsersOwn} = require("./offline_browser.cjs");
 const {assert, root, version, xml, tasksXml} = require("./smoke/common.cjs");
 // Every area, in the order they run. A new area file must be listed here.
@@ -39,8 +41,32 @@ async function checkNothingGetsOut(browser, origin) {
   browser.refusedHosts();
 }
 
+// Issuance and Accela took about as long as the other eight areas together.
+// Launch separate Node processes so each has its own browser, proxy, ephemeral
+// port and fixtures. No shell, no new runner, no changes to scoped replays.
+async function parallel(run = promisify(execFile), log = console.log) {
+  const first = ["issuance", "accela"];
+  const groups = [first, AREAS.filter(a => !first.includes(a))];
+  assert.deepEqual(groups.flat().sort(), [...AREAS].sort());
+  const results = await Promise.allSettled(groups.map(async areas => {
+    assert.ok(areas.length, "Empty browser group");
+    const {stdout, stderr} = await run(process.execPath, [__filename, ...areas]);
+    if (stderr) process.stderr.write(stderr);
+    log(stdout.trimEnd());
+    const completed = [...stdout.matchAll(/^AREA ([a-z]+) [1-9]\d* passed /gm)].map(m => m[1]);
+    assert.deepEqual(completed, areas, "Incomplete browser coverage");
+  }));
+  const errors = results.filter(r => r.status === "rejected").map(r => r.reason);
+  if (errors.length) throw new AggregateError(errors, "Browser group failed");
+}
+
 async function main() {
   const chosen = process.argv.slice(2);
+  if (chosen.includes("--parallel")) {
+    assert.ok(chosen.length === 1 && !process.env.SMOKE_ONLY, "Parallel runs require the full suite");
+    return parallel();
+  }
+  const { chromium } = require("playwright");
   const unknown = chosen.filter(a => AREAS.indexOf(a) === -1);
   if (unknown.length) throw new Error("Unknown area " + unknown.join(", ") + "; choose from " + AREAS.join(", "));
   const server = http.createServer((req, res) => {
@@ -115,12 +141,16 @@ async function main() {
     }
 
     for (const area of (chosen.length ? chosen : AREAS)) {
+      const before = passed, started = Date.now();
       await require("./smoke/" + area + ".cjs")(scenario, origin);
+      if (!process.env.SMOKE_ONLY) assert.ok(passed > before, "No scenarios ran for " + area);
+      console.log("AREA " + area + " " + (passed - before) + " passed in " + (Date.now() - started) + " ms");
     }
     assert.ok(passed, "No browser scenarios ran. Check SMOKE_ONLY and the selected areas.");
   } finally {
-    if (browser) await browser.close();
-    await new Promise(resolve => server.close(resolve));
+    try { if (browser) await browser.close(); }
+    finally { await new Promise(resolve => server.close(resolve)); }
   }
 }
-main().catch(err => { console.error(err); process.exitCode = 1; });
+module.exports = {parallel, AREAS};
+if (require.main === module) main().catch(err => { console.error(err); process.exitCode = 1; });
