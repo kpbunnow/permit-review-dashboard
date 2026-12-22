@@ -74,6 +74,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-39-P | P / O | D-22: a completed inspection with no date | TRIAL-34-P | Cases for failed, passed, scheduled and dated ones; every other permit's queues unchanged; manual; screenshots; version |
 | TRIAL-42-P | P / S | D-30: no estimated start for a reopened certificate task | TRIAL-20-P | The November example written first; tasks never completed before keep their estimate; how such rows sort and what Copy list shows is stated; screenshots; version; city-PC run if the query changes |
 | TRIAL-43-P | P / O, G | D-32, D-33 and D-34: permits at issuance whose every review is Not Required go to the issuance queues; one approved and one Not Required, only the approved review's view (`readyOverride`, `35-review-tasks.js`) | TRIAL-02-P | Cases for both, one and neither review Not Required, with the permit in the main report, the issuance answer, both, and with issuance unavailable: no permit disappears from every view; O corrects the DV2 text and scope test; counts, chips and saved filters agree; screenshots; version |
+| TRIAL-45-P | P / S, G | D-35 and D-36: contacts not loaded say so; both roles for one person | TRIAL-20-P | Loading, failed, old and truly empty contacts each read correctly in the row panel and Full details; every issued and certificate contact list compared with 7.47: only roles added, no recipient added, lost or moved between To, Cc and Bcc; large list timing unchanged; screenshots; version |
 | TRIAL-40-I | I / P | D-11: the cleared-order line above Needs attention | TRIAL-32-I | Shown only when an order was cleared, with the right count; screenshots; version |
 | TRIAL-44-S | S / G | The comment in `launch_app.py` that any `print()` would crash without a console is inaccurate: `print()` does nothing then, a direct write fails | the next release that changes `launch_app.py` | Comment corrected; no behaviour change |
 | TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | TRIAL-13-S | Each finding reproduced, then caught or stated as a limit |
@@ -92,8 +93,6 @@ another permit blocks every release until fixed.** The coverage register lists
 
 | ID | From | Question | What staff would notice |
 |---|---|---|---|
-| D-35 | P | When the contacts could not be loaded, Contact says "No contact on file". Say that contacts could not be loaded instead? | Wording after a failed load |
-| D-36 | P | One person who is both Contractor and Applicant shows only "(Contractor)" in Issued permits and Certificate of Occupancy. Show both roles, as the 6.51 notes say for every view? | Role beside a name |
 | D-37 | O | At Permit Issuance with one review Not Required and the other still open: list it only in the open review's view, as D-34 does for an approved one, or in both as now? | Which view lists it |
 
 Answered:
@@ -128,6 +127,8 @@ Answered:
 | D-32 | A: a permit at Permit Issuance with Plan Review and Zoning Review both Not Required is listed in No review needed and Ready To Issue, not in Building Code or Zoning | December 21, 2026 (Central), in the coordinator session: "A" |
 | D-33 | A: at Permit Issuance with only one review task reported, Not Required: the same as D-32 | December 21, 2026 (Central), in the coordinator session: "approve A for both D-33 and D-34" |
 | D-34 | A: at Permit Issuance with one review Not Required and the other approved: listed only in the approved review's view | the same |
+| D-35 | A: when the contacts could not be loaded, say so; "No contact on file" only when there really are none | December 21, 2026 (Central), in the coordinator session: "A for D-35 and D-36" |
+| D-36 | A: one person who is both Contractor and Applicant shows both roles in Issued permits and Certificate of Occupancy | the same |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 
