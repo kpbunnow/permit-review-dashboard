@@ -222,15 +222,18 @@ test("the earlier day's results match on the same parent", () => {
   const cols = Object.fromEntries(D.ARRIVAL_REVIEW_COPY_COLUMNS.map((c, i) => [c, i]));
   const got = rows.map((row) => [row[cols['Permit Number']], row[cols['Within / Outside']],
     row[cols['Difference (Actual - Projected, min)']], row[cols['Inspection Type']]].join(' | ')).sort();
+  // D-23: R3, R5 and R6 lost their times with the route's cleared orders;
+  // R1 was entered before every cleared stop and is still compared.
+  const gone = 'No projection: Accela cleared the route order of other stops on this route';
   assert.deepEqual(got, [
     'BLDNRC-2099-00007 | No result entered |  | Rough',
     'BLDNRC-2099-00086 | No result entered |  | Rough',
     'BLDNRC-2099-00091 | Within | 10 | Rough',
     'BLDNRC-2099-00092 | No projection |  | Rough',
-    'BLDNRC-2099-00093 | No result entered |  | Rough',
+    'BLDNRC-2099-00093 | No result entered; ' + gone + ' |  | Rough',
     'BLDNRC-2099-00094 | No projection |  | Final',
-    'BLDNRC-2099-00095 | Within | 25 | Final (was Rough)',
+    'BLDNRC-2099-00095 | ' + gone + ' |  | Final (was Rough)',
     'BLDNRC-2099-00096 | No projection |  | Final',
-    'BLDNRC-2099-00096 | No result entered |  | Rough',
+    'BLDNRC-2099-00096 | No result entered; ' + gone + ' |  | Rough',
   ]);
 });

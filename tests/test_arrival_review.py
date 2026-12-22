@@ -63,11 +63,14 @@ class CompareTests(unittest.TestCase):
         route[2] = cleared
         from unittest.mock import patch
         with patch.object(fx, "street_rows", return_value=route):
-            env = fx.street_envelope()
+            env = fx.street_envelope(keep_restarted=True)      # as the runtime's review builds it
         result = rv.answer(fx.DAY, env, fx.actual_rows(), "2026-12-15", fx.STAMP)
         self.assertEqual(rows(result)["810003"]["result"], "no_projection")
         self.assertFalse(rows(result)["810003"]["type_changed"])
-        self.assertIn("810004", {s["inspection_id"] for s in result["unentered"]})
+        # It stays listed; its time was worked out without the cleared stop (D-23).
+        left = {s["inspection_id"]: s for s in result["unentered"]}
+        self.assertIn("810004", left)
+        self.assertEqual((left["810004"]["projected"], left["810004"]["reason"]), (None, rv.ORDERS_CLEARED))
         self.assertEqual(result["source"]["order_cleared"], 1)
 
     def test_window_flag_and_signs(self):

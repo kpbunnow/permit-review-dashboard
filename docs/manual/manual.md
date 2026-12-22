@@ -191,10 +191,14 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
 - Accela may clear an inspection's route order when its result is saved. Those
   inspections stay on the board, at the top of their inspector's list in the
   order their results were entered, marked **Resulted; route order cleared in
-  Accela**, with no stop number or projected time.
+  Accela**, with no stop number or projected time. The other stops count from 1.
+  On such a route, a time that does not follow an entered result may be wrong, so
+  the stop says **No projected time: Accela cleared the route order of other stops
+  on this route** instead.
 - **Earlier day's results** uses the current model and the route order still
   in Accela. It cannot recreate a cleared order or tell you exactly what staff
-  saw that morning. You see summary cards, one row per inspector by name
+  saw that morning. A stop whose time a cleared order made wrong says **No
+  projection** with that reason and is left out of the averages. You see summary cards, one row per inspector by name
   with an **All inspectors** total, then each
   inspector's inspections: permit, site address, inspection type, category
   (Building, Plumbing, Electric or HVAC), projected arrival, actual arrival

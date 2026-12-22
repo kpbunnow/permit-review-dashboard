@@ -399,6 +399,7 @@
           "tests/test_arrival_cases.py::test_the_earlier_day_matches_on_the_same_parent",
           "tests/test_arrival_days.py::test_each_read_of_a_changing_day_matches_by_hand",
           "tests/test_arrival_days.py::test_days_beside_a_city_closure_match_by_hand",
+          "tests/test_arrival_days.py::test_cleared_orders_and_unreadable_times_match_by_hand",
           "tests/test_arrival_cases.py::test_reference_vectors_through_the_route_query_and_server",
           "tests/test_arrival_cases.py::test_the_model_is_never_written_or_activated"
         ],
@@ -413,7 +414,8 @@
           "tests/js/arrival-cases.test.js::record and inspection counts stay apart"
         ],
         "browser": [
-          "tools/smoke/inspections.cjs::DV6: inspection routes, times, Needs attention"
+          "tools/smoke/inspections.cjs::DV6: inspection routes, times, Needs attention",
+          "tools/smoke/inspections.cjs::DV6: cleared route orders show no wrong time"
         ]
       },
       "perturbations": {

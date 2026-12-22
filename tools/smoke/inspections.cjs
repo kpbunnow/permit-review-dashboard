@@ -221,7 +221,7 @@ module.exports = async function (scenario, origin) {
     assert.equal(await done.locator(".arr-actual").innerText(), "8:42 AM");
     assert.equal(await done.locator(".arr-status").innerText(), "Approved");
     assert.equal(await done.locator(".arr-note").innerText(), "Footings poured to plan. Rebar spacing checked.");
-    assert.match(await done.locator(".arr-time").innerText(), /^\d{1,2}:\d\d [AP]M$/, "the projection stays beside it");
+    assert.match(await done.locator(".arr-when").innerText(), /No projected time: Accela cleared the route order of other stops on this route/, "D-08: worked out without the cleared stop");
     // 6.85: a resulted stop whose route order Accela cleared stays, first in
     // its inspector's list, with its entered time and no projection.
     const cleared = p.locator('#arrivalsBoard [data-stop$="|810012"]');
@@ -931,6 +931,33 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.evaluate(() => localStorage.getItem("permit-dash-inspections-defaults")), null);
   });
 
+  // D-08, D-09, D-23, D-24: the cleared-order day (tools/make_arrival_cases.py,
+  // order_cases) on both boards, at its own clock.
+  await scenario("DV6: cleared route orders show no wrong time on either board, and finished stops mark earlier ones", async p => {
+    const read = JSON.parse(fs.readFileSync(path.join(root, "tests", "fixtures", "arrival_cases_days.json"), "utf8")).reads.find(r => r.expected.id === "ORD1");
+    const why = " Accela cleared the route order of other stops on this route";
+    await p.clock.setFixedTime(new Date(read.expected.at));
+    await serveArrivals(p, {answer: read.today, status: {route_source: "live"}});
+    await p.route("**/arrival_review.json*", r => r.fulfill({json: read.review}));
+    await p.goto(origin);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 40);
+    const when = (board, id, cell) => p.locator(board + ' [data-stop$="|' + id + '"] ' + cell).textContent();
+    for (const [id, want] of Object.entries(read.expected.stops)) {
+      const text = await when("#arrivalsBoard", id, ".arr-when");
+      assert.equal(text.includes("No projected time:" + why), want.reasons.length === 1, id);
+      assert.equal(/No result yet/.test(text), want.progress === "passed", id);
+      if (want.projected) assert.ok(text.startsWith(want.projected), id + " " + text);
+    }
+    assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs attention (6)");
+    await p.locator("#arrModeReview").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 16);
+    const row = id => p.locator('#arrReviewBody [data-stop$="|' + id + '"]').textContent();
+    assert.match(await row("52013"), new RegExp("No projection:" + why));     // was 80 min off
+    assert.match(await row("52031"), /\+10 min.*Within/);                      // entered before the cleared stop
+    assert.match(await row("52014"), new RegExp("No projection:" + why));     // still listed, no time
+    assert.match(await row("52024"), /10:51 AM/);
+  });
   // DV6: the arrival decision cases (tools/make_arrival_cases.py) on their
   // fixed clock (10:31 AM in Madison, 18 March 2099): the server's own
   // answers for today and the day before. Each route lists its stops in the
@@ -968,7 +995,9 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrModeReview").click();
     await p.waitForFunction(() => /was rough/i.test(document.getElementById("arrReviewBody").textContent));
     const changed = await p.locator('#arrReviewBody [data-stop$="|9115"]').textContent();
-    assert.match(changed, /Within/);
+    // Entered after two results whose orders were cleared: not compared (D-23).
+    assert.match(changed, /No projection: Accela cleared the route order of other stops on this route/);
+    assert.match(await p.locator('#arrReviewBody [data-stop$="|9101"]').textContent(), /\+10 min.*Within/);
     assert.match(changed, /BLDNRC-2099-00095/);
   });
 };

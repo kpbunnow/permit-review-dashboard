@@ -159,9 +159,9 @@ def build():
         DAY, rows, SOURCE, state, arrival_engine.Model(pack), calculated_at=STAMP)
     out["derived_route_only.json"] = arrival_service.build_envelope(DAY, rows, SOURCE, calculated_at=STAMP)
     out["derived_street.json"] = street_envelope()
-    out["derived_review_empty.json"] = arrival_review.answer(DAY, street_envelope(), [], "2026-12-15", STAMP)
+    out["derived_review_empty.json"] = arrival_review.answer(DAY, street_envelope(keep_restarted=True), [], "2026-12-15", STAMP)
     out["derived_progress.json"] = street_envelope(progress_actual_rows(), [cleared_row()])
-    out["derived_review.json"] = arrival_review.answer(DAY, street_envelope(), review_actual_rows(), "2026-12-15", STAMP)
+    out["derived_review.json"] = arrival_review.answer(DAY, street_envelope(keep_restarted=True), review_actual_rows(), "2026-12-15", STAMP)
     return dict((k, json.dumps(v, indent=1, sort_keys=True, allow_nan=False) + "\n") for k, v in out.items())
 
 
@@ -172,7 +172,7 @@ def street_rows():
     return rows
 
 
-def street_envelope(actuals=None, extra=()):
+def street_envelope(actuals=None, extra=(), **options):
     """Synthetic site-time tables plus a synthetic road, through the real
     pack checker, engine factory and service. No downloaded map or city rows.
     """
@@ -204,7 +204,7 @@ def street_envelope(actuals=None, extra=()):
     arrival_model.parse_pack_bytes(data)
     state = {"pack": pack, "data": data, "identity": arrival_model.identity(pack, data), "origin": "share", "category": None}
     return arrival_service.build_envelope(DAY, street_rows() + list(extra), SOURCE, state,
-                                          arrival_model.make_model(pack), STAMP, actual_rows=actuals)
+                                          arrival_model.make_model(pack), STAMP, actual_rows=actuals, **options)
 
 
 def main(argv=None):

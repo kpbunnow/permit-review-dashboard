@@ -22,6 +22,10 @@ result time.
     "outside_by" is the minutes past the nearer edge; "flag" when that is
     more than FLAG_MINUTES. Difference = entered - projected (positive:
     later than projected).
+  * A projection a cleared route order made wrong is not shown or compared
+    (D-23, maintainer, 2026-12-22; restarted_stops): the result is "no
+    projection" with the reason ORDERS_CLEARED and stays out of the
+    figures; a stop with no result stays listed without a time.
   * An entered time that cannot be used (unreadable, an AM/PM slip, dated
     off its scheduled day, cancelled; arrival_actuals.training_stops) is
     listed with its reason and left out of the figures.
@@ -40,6 +44,11 @@ SCHEMA = 1
 FLAG_MINUTES = 45
 MAX_DAYS_BACK = 62
 RESULTS = ("within", "outside", "no_projection", "not_usable")
+
+# Accela clears a stop's route order when its result is saved, and the day
+# is then projected without that stop: the stops left start the day over
+# (D-08 on today's board, D-23 here).
+ORDERS_CLEARED = "orders_cleared"
 
 # 6.82: every row shows one of four inspection categories (maintainer,
 # 2026-12-14). Accela's category is the RECORD's (docs/SQL_INTAKE_IA_ROUTE_DAY.md),
@@ -80,6 +89,48 @@ def category_group(raw, inspection_type, home=None):
 def _key(stop):
     agency, id1, id2, id3, _record = stop["identity"]
     return "|".join((agency, id1, id2, id3, stop["inspection"]))
+
+
+def entered_minutes(every, reasons):
+    """{route stop key: entered minutes, or None when that time cannot be
+    used} for one day's results (restarted_stops reads it)."""
+    out = {}
+    for s in every:
+        if s["inspection"]:
+            out.setdefault(_key(s), None if id(s) in reasons else s["minutes"])
+    return out
+
+
+def restarted_stops(stops, minutes):
+    """The keys of the stops whose morning projection is wrong because
+    Accela cleared the order of another stop on their inspector's route.
+    ``stops``: the envelope's; ``minutes``: {stop key: entered minutes, None
+    when that time cannot be used} for the results entered that day.
+
+    Nobody knows where a cleared stop was on the route, so a stop with no
+    result has no usable morning time on such a route. A finished one keeps
+    its time unless a cleared stop was entered before it, or that day at a
+    time that cannot be used; a cleared stop with no result that day was
+    entered later. Times that follow a result (progress) are not morning
+    times and stay."""
+    cleared = {}                 # inspector -> that day's times of the cleared stops
+    for stop in stops:
+        if "order_cleared" in stop["flags"] and stop["inspector_id"]:
+            times = cleared.setdefault(stop["inspector_id"], [])
+            if stop["key"] in minutes:
+                times.append(minutes[stop["key"]])
+    # Before any cleared stop: earlier than the first; none can be told
+    # apart when one of their times cannot be used.
+    first = dict((who, None if None in times else min(times, default=math.inf)) for who, times in cleared.items())
+    out = set()
+    for stop in stops:
+        p, who = stop["prediction"], stop["inspector_id"]
+        if p is None or p.get("basis") == "progress" or who not in first:
+            continue
+        at = minutes.get(stop["key"])
+        if at is None or first[who] is None or first[who] < at:
+            out.add(stop["key"])
+    return out
 
 
 def _summary(rows):
@@ -233,10 +284,17 @@ def compare(env, actual_rows):
     names = _inspector_names(env, every, raw_by_id)
     homes = dict((r["inspector_id"], r.get("home_category")) for r in env["routes"])
     pairs, used = _match_results(every, env, projected, reasons)
+    # A type changed on site answers its planned stop: its time is that stop's.
+    minutes = entered_minutes(every, reasons)
+    for s, stop, changed in pairs:
+        if changed:
+            minutes[stop["key"]] = None if id(s) in reasons else s["minutes"]
+    restarted = restarted_stops(env["stops"], minutes)
     rows = []
     for s, stop, changed in pairs:
         raw = raw_by_id.get(id(s)) or {}
-        p = stop["prediction"] if stop is not None else None
+        wrong = stop is not None and stop["key"] in restarted
+        p = stop["prediction"] if stop is not None and not wrong else None
         row = {"key": _key(s), "inspector_id": s["inspector"] or None,
                "inspector_name": names.get(s["inspector"] or None),
                "parent": {"agency": s["identity"][0], "id1": s["identity"][1], "id2": s["identity"][2],
@@ -254,6 +312,8 @@ def compare(env, actual_rows):
                "projected": None if p is None else _projection(p), "diff": None, "outside_by": None, "flag": False,
                "type_changed": changed, "reason": reasons.get(id(s)), "same_minute": id(s) in same_minute}
         rows.append(_scored(row, s["minutes"], p))
+        if wrong and row["reason"] is None:
+            row["reason"] = ORDERS_CLEARED
 
     def order(r):
         return (r["result"] in ("no_projection", "not_usable"), r["inspector_id"] or "~",
@@ -263,15 +323,18 @@ def compare(env, actual_rows):
     for key, stop in projected.items():
         if key in used:
             continue
-        unentered.append({"key": key, "inspector_id": stop["inspector_id"],
-                          "inspector_name": names.get(stop["inspector_id"]) or stop["inspector_name"],
-                          "parent": stop["parent"], "inspection_id": stop["inspection_id"],
-                          "address": stop["address"], "inspection_type": stop["inspection_type"],
-                          "inspection_category": stop["inspection_category"], "status": stop["status"],
-                          "category": category_group(stop["inspection_category"], stop["inspection_type"],
-                                                     homes.get(stop["inspector_id"])),
-                          "position": stop["position"], "projected": _projection(stop["prediction"])})
-    unentered.sort(key=lambda u: (u["inspector_id"] or "~", u["projected"]["pred_min"]))
+        entry = {"key": key, "inspector_id": stop["inspector_id"],
+                 "inspector_name": names.get(stop["inspector_id"]) or stop["inspector_name"],
+                 "parent": stop["parent"], "inspection_id": stop["inspection_id"],
+                 "address": stop["address"], "inspection_type": stop["inspection_type"],
+                 "inspection_category": stop["inspection_category"], "status": stop["status"],
+                 "category": category_group(stop["inspection_category"], stop["inspection_type"],
+                                            homes.get(stop["inspector_id"])),
+                 "position": stop["position"], "projected": _projection(stop["prediction"])}
+        if key in restarted:
+            entry.update(projected=None, reason=ORDERS_CLEARED)
+        unentered.append(entry)
+    unentered.sort(key=lambda u: (u["inspector_id"] or "~", projected[u["key"]]["prediction"]["pred_min"]))
     inspectors = []
     by_inspector, outstanding = {}, {}
     for r in rows:
@@ -284,7 +347,8 @@ def compare(env, actual_rows):
     for who in sorted(by_inspector.keys() | outstanding.keys()):
         inspectors.append(dict(_summary(by_inspector.get(who, [])), inspector_id=who,
                                inspector_name=names.get(who), unentered=outstanding.get(who, 0)))
-    summary = dict(_summary(rows), unentered=len(unentered), projected=len(projected))
+    summary = dict(_summary(rows), unentered=len(unentered),
+                   projected=len(projected) - len(restarted))
     return {"rows": rows, "unentered": unentered, "summary": summary, "inspectors": inspectors}
 
 
