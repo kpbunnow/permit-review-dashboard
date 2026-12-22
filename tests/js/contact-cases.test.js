@@ -1,0 +1,175 @@
+"use strict";
+// DV8 decision verification, page stages: the contacts of Issued permits and
+// Certificate of Occupancy. The answers the real queries return for the
+// synthetic cases (tests/fixtures/contact_answers.json;
+// tools/make_contact_cases.py, checked by tests/test_contact_cases.py) go
+// through the page's readers and its own combine (combineReports, every
+// source in REPORT_SOURCES order). Each permit's whole contact panel must be
+// what was written by hand: names, roles, phones and addresses, in order,
+// and nobody else's. Rows are shuffled per seed. "steps" are refreshes of
+// one page. Whether a late reply reaches the merge is the loader's work and
+// is not checked here (TRIAL-21); neither is the open dialog (TRIAL-22).
+// Replay: CONTACT_CASE=K04 CONTACT_CASE_SEED=7 node --test tests/js/contact-cases.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const {load} = require('./harness');
+
+const fixture = n => JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures', n), 'utf8'));
+const DOC = fixture('contact_cases.json'), ANSWERS = fixture('contact_answers.json');
+const ONLY = process.env.CONTACT_CASE || '';
+const CASES = DOC.cases.filter(c => !ONLY || c.id === ONLY);
+const SEEDS = [0, 1, 2, 3, 4, 5].concat(process.env.CONTACT_CASE_SEED ? [Number(process.env.CONTACT_CASE_SEED)] : []);
+const TODAY = new Date(2099, 2, 18, 9, 0, 0);
+const SOURCES = {issued: 'issued', issued_contacts: 'issuedContacts', certificates: 'certificates',
+  certificate_contacts: 'certificateContacts'};
+
+function domain() {
+  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'plan'}; }}});
+  D.STATE.today = new Date(TODAY);
+  return D;
+}
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+// Permits in another order; one permit's own rows keep theirs, as the query's
+// ORDER BY gives them.
+function shuffled(text, seed) {
+  if (!seed || text === null) return text;
+  const r = rng(seed), lines = text.split('\n'), groups = new Map();
+  lines.filter(l => l.startsWith('<Details ')).forEach(l => {
+    const id = l.match(/RecordID="([^"]*)"/)[1];
+    groups.set(id, (groups.get(id) || []).concat([l]));
+  });
+  const order = Array.from(groups.values());
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const rows = order.flat();
+  return lines.map(l => l.startsWith('<Details ') ? rows.shift() : l).join('\n');
+}
+// One load or refresh. A failed read keeps the source's last good answer.
+function refresh(D, answers, seed) {
+  Object.entries(SOURCES).forEach(([name, id], i) => {
+    if (answers[name] === null) return;
+    D.REPORT_SOURCES[id].snapshot = D.REPORT_SOURCES[id].parse(shuffled(answers[name], seed && seed + i), 'test');
+  });
+  const data = D.combineReports();
+  D.STATE.byId = data.permits;
+  D.STATE.permits = Array.from(data.permits.values());
+  return data;
+}
+
+// Every entry of a panel section as the panel shows it, in order.
+const section = bucket => Object.values(bucket).map(c => [c[0], c[1] || '', c[2] || '']);
+// A person reported in several roles (roles null): the entry names at least
+// one of them and nothing else; which ones is an open question.
+const settled = (row, s) => {
+  if (!s || s.roles) return row;
+  const m = row[0].match(/^(.*) \(([^()]*)\)$/);
+  return m && m[1] === s.name && m[2].split(', ').every(x => s.reported.includes(x)) ? [s.name].concat(row.slice(1)) : row;
+};
+const wanted = list => list.map(s => [s.roles && s.roles.length ? s.name + ' (' + s.roles.join(', ') + ')' : s.name, s.phone, s.email]);
+const addresses = (D, p) => Array.from(new Set([].concat(...Object.values(p.contacts).concat(Object.values(p.designers))
+  .map(c => Array.from(D.splitEmails(c[2]))))));
+const marks = text => (text.toLowerCase().match(/k\d\d/g) || []).map(m => m.toUpperCase());
+
+// The first difference between a permit and its hand-written expectation.
+function problem(D, p, id, e) {
+  if (!e.lists.length) return p ? 'reader: ' + id + ' is listed' : null;
+  if (!p) return 'reader: ' + id + ' is missing';
+  const lists = [p.has_isd && 'issued', p.has_cof && 'co'].filter(Boolean);
+  if (JSON.stringify(lists) !== JSON.stringify(e.lists)) return 'lists: ' + id + ' ' + lists;
+  for (const [name, bucket] of [['contacts', p.contacts], ['application', p.designers]]) {
+    if (JSON.stringify(section(bucket).map((row, i) => settled(row, e[name][i]))) !== JSON.stringify(wanted(e[name]))) return name + ': ' + id + ' ' + JSON.stringify(section(bucket));
+  }
+  const usable = addresses(D, p);
+  if (JSON.stringify(usable.slice().sort()) !== JSON.stringify(Object.keys(e.draft.as).sort())) return 'recipients: ' + id + ' ' + JSON.stringify(usable);
+  const foreign = usable.filter(a => !marks(a).includes(id));
+  return foreign.length ? 'foreign: ' + id + ' offers ' + foreign : null;
+}
+function compare(D, permits, cases) {
+  for (const c of cases) {
+    // K18 carries K01's ids under another agency; its own number is listed nowhere.
+    const found = problem(D, permits.get(c.record), c.id, c.expect);
+    if (found) return found + ' (' + c.title + ')';
+  }
+  return null;
+}
+
+test('DV8: every permit shows exactly its hand-written contacts, whole, for every seed', () => {
+  for (const seed of SEEDS) {
+    const D = domain(), data = refresh(D, ANSWERS.cases, seed);
+    assert.equal(compare(D, data.permits, CASES), null, 'stage above, seed ' + seed + '; replay: CONTACT_CASE_SEED=' + seed);
+    if (!ONLY) assert.deepEqual(Array.from(data.permits.keys()).sort(),
+      DOC.cases.filter(c => c.expect.lists.length).map(c => c.record).sort(), 'the contacts never add a permit');
+  }
+});
+
+test('DV8: the same answers merged again give the same contacts', () => {
+  const D = domain();
+  refresh(D, ANSWERS.cases, 0);
+  assert.equal(compare(D, refresh(D, {issued: null, issued_contacts: null, certificates: null, certificate_contacts: null}, 0).permits, CASES), null);
+});
+
+test('DV8: an answer whose rows arrive out of order still lists the primary professional first', () => {
+  if (ONLY) return;
+  const backwards = text => { const rows = text.split('\n').filter(l => l.startsWith('<Details '));
+    return text.split('\n').map(l => l.startsWith('<Details ') ? rows.pop() : l).join('\n'); };
+  const D = domain(), data = refresh(D, Object.assign({}, ANSWERS.cases, {issued_contacts: backwards(ANSWERS.cases.issued_contacts),
+    certificate_contacts: backwards(ANSWERS.cases.certificate_contacts)}), 0);
+  // Permits whose entries each have their own place in the order.
+  assert.equal(compare(D, data.permits, DOC.cases.filter(c => ['K01', 'K02', 'K15'].includes(c.id))), null);
+});
+
+test('DV8: the plain mail link holds exactly the addresses chosen, percent-encoded', () => {
+  const D = domain();
+  for (const c of CASES.filter(x => x.expect.draft.to.length)) {
+    const to = c.expect.draft.to, url = D.buildComposeUrl(to, 'Permit', 'Text');
+    assert.deepEqual(url.slice('mailto:'.length).split('?')[0].split(D.CONFIG.EMAIL_SEPARATOR).map(decodeURIComponent), to, c.id);
+    assert.ok(!/[?&](cc|bcc)=/i.test(url), c.id);
+  }
+});
+
+test('DV8: two permits that exchange a contact are both reported, though every count is unchanged', () => {
+  if (ONLY) return;
+  const D = domain(), swap = text => text.replace(/sam\.k0[12]@/g, m => m === 'sam.k01@' ? 'sam.k02@' : 'sam.k01@');
+  const data = refresh(D, Object.assign({}, ANSWERS.cases, {issued_contacts: swap(ANSWERS.cases.issued_contacts),
+    certificate_contacts: swap(ANSWERS.cases.certificate_contacts)}), 0);
+  for (const id of ['K01', 'K02']) assert.match(compare(D, data.permits, DOC.cases.filter(c => c.id === id)), new RegExp('^contacts: ' + id));
+  assert.equal(compare(D, data.permits, DOC.cases.filter(c => !['K01', 'K02'].includes(c.id))), null);
+});
+
+test('DV8: after each refresh every permit shows its hand-written contacts, and the end equals a clean load', () => {
+  if (ONLY) return;
+  for (const plan of DOC.steps) {
+    const D = domain();
+    plan.steps.forEach((s, i) => {
+      const where = plan.id + ' step ' + i + ' (' + s.title + ')';
+      const data = refresh(D, ANSWERS[plan.id + '/' + i], 0);
+      assert.deepEqual(Array.from(data.permits.keys()).sort(), Object.keys(s.expect).sort(), where);
+      for (const [record, e] of Object.entries(s.expect)) {
+        const p = data.permits.get(record), id = 'K' + record.slice(-2);
+        if (e !== 'unknown') { assert.equal(problem(D, p, id, e), null, where); continue; }
+        // Never read: no contact may be claimed, and the source is not current.
+        assert.deepEqual([section(p.contacts), section(p.designers)], [[], []], where);
+        for (const source of ['issuedContacts', 'certificateContacts']) {
+          assert.equal(data.reports[source].ok, false, where);
+          assert.notEqual(D.sourceCoverage(source, data.reports[source], TODAY, data.reports).current, true, where + ' ' + source);
+        }
+      }
+    });
+    const last = plan.steps.length - 1, clean = domain();
+    const fresh = refresh(clean, ANSWERS[plan.id + '/' + last], 0);
+    for (const [record, e] of Object.entries(plan.steps[last].expect))
+      assert.equal(problem(clean, fresh.permits.get(record), 'K' + record.slice(-2), e), null, plan.id + ' clean load');
+  }
+});
+
+test('DV8: an answer of another source is refused', () => {
+  const D = domain();
+  assert.throws(() => D.parseIssuedContactsXml(ANSWERS.cases.certificate_contacts));
+  assert.throws(() => D.parseCertificateContactsXml(ANSWERS.cases.issued_contacts));
+  assert.throws(() => D.parseIssuedContactsXml(ANSWERS.cases.issued_contacts.replace(/ Kind="contact"/, '')), /no RecordID, Kind or SortOrder/);
+});
