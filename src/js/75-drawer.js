@@ -36,7 +36,7 @@ function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 function drawerActionsHtml(p, accela){
   return '<div class="dr-actions">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
-      ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
+      ' title="Open this record in Accela">Open in Accela</a>' : '') +
     '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
     '</div>';

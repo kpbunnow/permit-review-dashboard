@@ -523,7 +523,7 @@ date range. See [Data freshness](#refreshing-data-and-report-status).
 
 ![Parts of a permit row](images/row-anatomy.png "The numbers match the parts below.")
 
-1. **Permit number:** open Accela in your normal browser and copy the number.
+1. **Permit number:** open the record in Accela, in your normal browser.
 2. **Address:** copy the address.
 3. **Contact (n):** show contacts, phone numbers, email addresses and templates.
 4. **Full details:** open more record facts and tasks.
@@ -542,10 +542,10 @@ A grey line can show a comment, hold or inspection summary. Check
 
 ### Copying the permit number
 
-![Copy Permit Number](images/permit-link-menu.png "Show the permit menu to copy without opening Accela.")
-
-Hover over a permit number, or reach it with **Tab**, to show **Copy Permit
-Number**. It copies the number without opening Accela. *Copied!* confirms it.
+Selecting a permit number only opens Accela. What you copied before stays on
+the clipboard. To copy the number, open [Full details](#full-details) and
+select **Copy Permit Number**. *Copied!* confirms it. You can also drag across
+the number, starting in the empty space beside it, and press **Ctrl+C**.
 
 If Accela opens blank or opens the wrong record, use
 [Accela link help](#accela-opens-blank-or-shows-the-wrong-record).

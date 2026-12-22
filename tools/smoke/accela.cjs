@@ -1,7 +1,7 @@
 // Browser scenarios: Accela links and handoff.
 // Run just these with: node tools/browser_smoke.cjs accela
 "use strict";
-const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("full Accela numbers and district tags stay in their columns at 1200 px (6.31)", async p => {
@@ -145,5 +145,80 @@ module.exports = async function (scenario, origin) {
       await a.waitForURL(first,{timeout:10000});await a.waitForLoadState();
       assert.equal(await a.evaluate(()=>window.opener),null);
       assert.deepEqual(p.context().pages().map(page=>page.url()).sort(),[p.url(),record.url(),second.href,first].sort());
+    });
+    // D-51 (TRIAL-65-G): a permit number is a link and nothing else. What was
+    // on the clipboard before stays there, whichever way the link is used, in
+    // every view of both permit sections, in Full details, in the desktop
+    // window and in a browser tab. Inspections has its own in inspections.cjs.
+    const caseAnswers = {'ssrs.xml':['review_cases_main.xml'], 'historic.xml':['review_cases_historic.xml'], 'landuse.xml':['site_plan_cases_answer.xml'],
+      'db/tasks.xml':['review_cases_tasks.xml'], 'db/issuance.xml':['issuance_cases_answer.xml','3'], 'db/issued.xml':['issued_cases_answer.xml','3'],
+      'db/issued_inspections.xml':['issued_inspections_cases_answer.xml','1'], 'db/intake.xml':['intake_cases_answer.xml','1'], 'db/certificates.xml':['co_cases_answer.xml','3']};
+    const everyView = async (p, url) => {
+      for (const [name, [file, schema]] of Object.entries(caseAnswers)) {
+        const body = fs.readFileSync(path.join(root, 'tests/fixtures', file), 'utf8');
+        await p.route('**/' + name, r => r.fulfill({contentType:'application/xml', body,
+          headers:Object.assign({'X-Dashboard-Freshness':'live'}, schema ? {'X-Dashboard-Schema':schema} : {})}));
+      }
+      await p.clock.setFixedTime(new Date(2099, 2, 18, 9, 0, 0));
+      await p.goto(url); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled && document.querySelector('.rec:not(.hidden)'));
+      return p.locator('input[name=rt]').evaluateAll(all => all.map(e => e.value));
+    };
+    const openView = async (p, rt) => {
+      await p.evaluate(rt => { const r = document.querySelector('input[name=rt][value="' + rt + '"]'); r.checked = true; r.dispatchEvent(new Event('change', {bubbles:true})); }, rt);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled && document.querySelector('.rec:not(.hidden) a.pid'));
+    };
+    for (const app of [true, false]) await scenario("D-51: in " + (app ? "the desktop window" : "a browser tab") + " a permit number only opens Accela and never touches the clipboard, in every view and Full details", async p => {
+      const opened = await watchPermitLinks(p, app);
+      const views = await everyView(p, origin + (app ? '/?window=app' : '/'));
+      assert.deepEqual(views.slice().sort(), ['co','expired','expiring','failinsp','hist','intake','intakeother','issue','issued','lu','needinfo','needinsp','nextinsp','noreview','plan','renewal','sign','zon']);
+      for (const rt of views) {
+        await openView(p, rt);
+        const row = p.locator('.rec:not(.hidden)', {has:p.locator('a.pid')}).first();
+        await usePermitLink(p, row.locator('a.pid'), opened, rt);
+        await row.locator('.details-btn').click();
+        await usePermitLink(p, p.locator('#drawer a.pid'), opened, rt + ' Full details');
+        await p.keyboard.press('Escape');
+      }
+    });
+
+    await scenario("D-51: no permit number has a copy menu or a second Tab stop, linked or not, and its text can still be selected and copied", async p => {
+      const opened = await watchPermitLinks(p, true);
+      for (const rt of await everyView(p, origin + '/?window=app')) {
+        await openView(p, rt);
+        // Rows far down a long list are placeholders until they are near.
+        const bad = await p.evaluate(() => [...document.querySelectorAll('#list .rec')].filter(r => r.querySelector('.pid')).filter(r => {
+          const pid = r.querySelector('.pid'), box = pid.parentElement;
+          return box.children.length !== 1 || box.textContent !== r.dataset.recordId || /cop(y|ies)/i.test(pid.title);
+        }).map(r => r.dataset.recordId));
+        assert.deepEqual(bad, [], rt);
+      }
+      await openView(p, 'issued');
+      const at = () => p.evaluate(() => { const e = document.activeElement, r = e.closest('.rec'); return [r && r.dataset.recordId, e.className.split(' ')[0]]; });
+      for (const kind of ['a.pid', 'span.pid']) {
+        const row = p.locator('.rec:not(.hidden)', {has:p.locator(kind)}).first(), id = await row.getAttribute('data-record-id');
+        const pid = row.locator('.pid'); await pid.scrollIntoViewIfNeeded(); const before = await row.boundingBox();
+        // Resting on it, or tabbing to it, shows nothing more and moves nothing.
+        await pid.hover(); await p.waitForTimeout(200);
+        assert.deepEqual(await row.boundingBox(), before, kind);
+        assert.equal(await row.locator('.pid-wrap').evaluate(e => e.innerText), id, kind);
+        await pid.focus(); await p.keyboard.press('Escape');
+        assert.deepEqual(await at(), [id, 'pid'], kind + ' keeps focus after Escape');
+        await p.keyboard.press('Tab');
+        assert.deepEqual(await at(), [id, 'addr'], kind + ' next Tab stop');
+        // The advice after a failed handoff: copy the number, search Accela.
+        const b = await pid.boundingBox(), y = b.y + b.height / 2;
+        await p.mouse.move(b.x + b.width + 3, y); await p.mouse.down();
+        await p.mouse.move(b.x + b.width / 2, y, {steps:5}); await p.mouse.move(b.x - 3, y, {steps:5}); await p.mouse.up();
+        assert.equal((await p.evaluate(() => getSelection().toString())).trim(), id, kind + ' selected with the mouse');
+      }
+      // Full details has it as plain text, and its own Copy Permit Number button.
+      const row = p.locator('.rec:not(.hidden)', {has:p.locator('a.pid')}).first(), id = await row.getAttribute('data-record-id');
+      await row.locator('.details-btn').click();
+      assert.ok((await p.locator('#drawerTitle').innerText()).includes(id));
+      assert.notEqual(await p.locator('#drawerTitle').evaluate(e => getComputedStyle(e).userSelect), 'none');
+      assert.equal(await clipboardText(p), 'copied earlier');
+      await p.locator('#drawer .pid-copy').click();
+      assert.equal(await clipboardText(p), id);
+      assert.deepEqual(opened, []);
     });
 };

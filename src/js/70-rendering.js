@@ -675,7 +675,8 @@ function recordAgeState(p){
 }
 
 // The permit number: a link into Accela when one can be built, plain text
-// otherwise, plus the small "copy permit number" menu.
+// otherwise. It copies nothing and has no menu (D-51, maintainer request,
+// December 22, 2026: the links work now, and the copying was in the way).
 function renderPermitIdLink(p){
   // The one Accela route CONFIG.ACCELA.MODE selects (accelaLinkFor); plain
   // text when no link can be built.
@@ -690,14 +691,11 @@ function renderPermitIdLink(p){
       // Full details uses the same accelaLinkFor and delegated open handler.
       ? '<a class="pid" href="' + esc(accela.url) + '" target="_blank"' +
           ' rel="noopener"' +
-          ' title="Open this record in Accela (also copies the permit number)">' +
+          ' title="Open this record in Accela">' +
           esc(p.record_id) +
         '</a>'
       : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
-    '<span class="pid-menu">' +
-      '<button type="button" class="pid-copy">Copy Permit Number</button>' +
-    '</span>' +
   '</span>';
 }
 

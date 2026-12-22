@@ -680,7 +680,7 @@ function arrivalsFocusKey(board){
   if (!el || !board.contains(el)) return null;
   var group = el.closest("[data-group]"), stop = el.closest("[data-stop]");
   if (el.classList.contains("arr-toggle") && group) return {group: group.getAttribute("data-group"), sel: ".arr-toggle"};
-  if (stop) return {stop: stop.getAttribute("data-stop"), sel: el.classList.contains("pid-copy") ? ".pid-copy" : ".pid"};
+  if (stop) return {stop: stop.getAttribute("data-stop"), sel: ".pid"};
   return null;
 }
 
@@ -767,8 +767,7 @@ function arrivalsWire(){
   arrivalsWirePrefs();
   var print = document.getElementById("arrPrint");
   if (print) print.addEventListener("click", function(){ window.print(); });
-  // The permit link and its Copy Permit Number menu: the shared handlers,
-  // which read the permit from the stop's data-record-id.
+  // The permit link uses the shared handler (permitNumberClick, below).
   var back = document.getElementById("arrBack");
   if (back) back.addEventListener("click", arrivalsBack);
   var drawerBody = document.getElementById("drawerBody");
