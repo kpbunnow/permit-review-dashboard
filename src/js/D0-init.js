@@ -183,6 +183,7 @@ function wireResetButton(){
     var firstRadio = document.querySelector('input[name=rt][value="' + first.id + '"]');
     if (firstRadio) firstRadio.checked = true;
     apply();
+    setAgeSort(0);                      // and each view's own age order
   });
 }
 

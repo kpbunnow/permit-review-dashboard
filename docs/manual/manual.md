@@ -290,7 +290,10 @@ view. A Historic permit still appears here when it qualifies.
 
 Choose a queue below the tabs. Use **Unassigned only** to find work without
 a staff name or **Filters** → **Staff** to see one person's work. Use **Sort
-by age** for oldest or newest first. **Next action** suggests what to check.
+by age** for oldest or newest first. **Intake** and **Needs Information**
+start with the oldest; the other queues start with the newest. An order you
+choose stays in every view until you select **Reset** or reopen the dashboard.
+**Next action** suggests what to check.
 Look above each date to see when the count starts.
 
 If **Queue unverified** appears, select **Refresh Active workflow**. Without
@@ -310,7 +313,8 @@ in other views. Check Accela if the problem continues.
 In **Left at Intake**, records sort by age, like every other queue; records
 of the same age are ordered by record status. To focus on one or more
 statuses, select **Filters** → **Record status**. A missing status appears
-as **Status unknown**. Days in the Online Permits queues are business days.
+as **Status unknown**. The line under a record gives its Intake status, if it
+has one. Days in the Online Permits queues are business days.
 
 In **At Permit Issuance**, select a card to narrow the list.
 
@@ -651,7 +655,7 @@ the current filters and search without leaving the view.
 ### Reset
 
 **Reset** sits beside **Filters**, at the end of the search box. It clears
-list filters, cards, search and **All views**, then returns to the first view
+list filters, cards, search, **All views** and the age order you chose, then returns to the first view
 of your **current section**. In Building Code Review it returns to Building
 Code. In Site Plan it stays in Site Plan. Saved filters are not erased.
 See [Saved filters](#save-my-filters) to remove a saved starting view.

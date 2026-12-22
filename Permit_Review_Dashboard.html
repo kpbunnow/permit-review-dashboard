@@ -3618,6 +3618,8 @@ function intakeCardBlurbs(){
 //              "Status date"; Needs information: "Waiting since")
 //   sortGroup(p)  rows of the same age sort by this group (Records left at
 //              Intake: by record status); age always decides first (7.42)
+//   oldestFirst  the list starts with the oldest until staff choose an order
+//              (Intake and Needs Information; ageDirection)
 //   keepGroupsWhileWaiting  a saved choice of sortGroup values is kept while
 //              the view's report is still loading
 // Every field must be in VIEW_FIELDS below (with its aspect and type);
@@ -3738,7 +3740,7 @@ var REVIEW_TYPES = [
   onlinePermitView({ id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"],
+    selector: "intake", reportSchema: 1, requires: ["hasitk"], oldestFirst: true,
     loadOnOpen: true,
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -3749,7 +3751,7 @@ var REVIEW_TYPES = [
   onlinePermitView({ id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], statusDateLabel: "Waiting since",
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting since",
     loadOnOpen: true,
     templateScope: "request", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -3887,7 +3889,7 @@ var VIEW_FIELDS = {
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
   hideCategories: ["categories", "array"], regroup: ["categories", "function"],
-  sortGroup: ["sort", "function"],
+  sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
   queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],
   queueSelfLabel: ["queue", "string"], queueCards: ["queue", "boolean"]
@@ -13024,7 +13026,8 @@ var STATE = {
   workTaskCache: null,    // My work's per-record answers for this snapshot
   workQualityCache: null,
   // View
-  ageDir: 1,              // 1 = newest first, -1 = oldest first
+  ageDir: 0,              // the age order staff chose: 1 = newest first, -1 = oldest first;
+                          // 0 = none, each view starts in its own (ageDirection)
   lineTasks: new Map(),   // record id -> the task its line shows (36-record-facts.js)
   // Display
   rowAges: new Map()      // record id -> the age its row sorts on (rowAge)
@@ -18030,7 +18033,7 @@ function syncOnlineTools(f){
   document.getElementById("list").parentElement.classList.toggle("online-list", online);
   document.getElementById("onlineTools").classList.toggle("hidden", !online || onlineUnavailable(f.view));
   if (!online) return;
-  document.getElementById("onlineOrder").value = String(STATE.ageDir);
+  document.getElementById("onlineOrder").value = String(ageDirection(f.rt));
   document.getElementById("onlineFree").setAttribute("aria-pressed",
     String(f.preset === "unassigned" || f.preset === "online-unassigned"));
   var hint = {
@@ -18401,6 +18404,13 @@ function thresholdText(th){
   return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";
 }
 
+// The age order in use in view `rt`: 1 = newest first, -1 = oldest first. The
+// order staff chose holds in every view; until they choose one, a view with
+// oldestFirst (Intake, Needs Information) starts with the oldest.
+function ageDirection(rt){
+  return STATE.ageDir || (reviewTypeDef(rt).oldestFirst ? -1 : 1);
+}
+
 function sortByAge(){
   var list = document.getElementById("list");
   var before = listRows();
@@ -18409,7 +18419,7 @@ function sortByAge(){
   // first, so the list ran Closed, Expired, In Process, each by age, with
   // nothing on the screen marking a group, and staff read the Days column
   // as not sorted.
-  var sortGroup = reviewTypeDef(reviewType()).sortGroup;
+  var rt = reviewType(), sortGroup = reviewTypeDef(rt).sortGroup, direction = ageDirection(rt);
   // Each row's sort values, read once by record identity, never off the row.
   // A tie keeps the family's permit order (_rowOrder, renderRecordList),
   // which is also the order a freshly built list starts in.
@@ -18422,7 +18432,7 @@ function sortByAge(){
     if (nx === null && ny === null) return a.group.localeCompare(b.group) || a.i - b.i;
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * STATE.ageDir || a.group.localeCompare(b.group) || a.i - b.i;
+    return (nx - ny) * direction || a.group.localeCompare(b.group) || a.i - b.i;
   });
   var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,
@@ -20295,11 +20305,12 @@ function copyButtonValue(btn){
 // Age chip: toggles the sort direction.
 function toggleAgeSort(btn, ev){
   ev.preventDefault();
-  setAgeSort(-STATE.ageDir);
+  setAgeSort(-ageDirection(reviewType()));
 }
+// direction: 1 newest first, -1 oldest first, 0 the view's own order again.
 function setAgeSort(direction){
   STATE.ageDir = direction;
-  document.getElementById("onlineOrder").value = String(direction);
+  document.getElementById("onlineOrder").value = String(ageDirection(reviewType()));
   sortByAge();
   var f = readFilters();
   capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
@@ -22062,6 +22073,7 @@ function wireResetButton(){
     var firstRadio = document.querySelector('input[name=rt][value="' + first.id + '"]');
     if (firstRadio) firstRadio.checked = true;
     apply();
+    setAgeSort(0);                      // and each view's own age order
   });
 }
 

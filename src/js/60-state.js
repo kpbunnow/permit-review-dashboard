@@ -65,7 +65,8 @@ var STATE = {
   workTaskCache: null,    // My work's per-record answers for this snapshot
   workQualityCache: null,
   // View
-  ageDir: 1,              // 1 = newest first, -1 = oldest first
+  ageDir: 0,              // the age order staff chose: 1 = newest first, -1 = oldest first;
+                          // 0 = none, each view starts in its own (ageDirection)
   lineTasks: new Map(),   // record id -> the task its line shows (36-record-facts.js)
   // Display
   rowAges: new Map()      // record id -> the age its row sorts on (rowAge)

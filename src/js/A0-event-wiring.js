@@ -291,11 +291,12 @@ function copyButtonValue(btn){
 // Age chip: toggles the sort direction.
 function toggleAgeSort(btn, ev){
   ev.preventDefault();
-  setAgeSort(-STATE.ageDir);
+  setAgeSort(-ageDirection(reviewType()));
 }
+// direction: 1 newest first, -1 oldest first, 0 the view's own order again.
 function setAgeSort(direction){
   STATE.ageDir = direction;
-  document.getElementById("onlineOrder").value = String(direction);
+  document.getElementById("onlineOrder").value = String(ageDirection(reviewType()));
   sortByAge();
   var f = readFilters();
   capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");

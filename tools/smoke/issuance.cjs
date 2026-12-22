@@ -906,7 +906,10 @@ module.exports = async function (scenario, origin) {
       await (await openDetails(withdrawn)).click();
       assert.doesNotMatch(await p.locator('#drawer').innerText(),/new submission|this review is done/i);
       await p.locator('#drawerClose').click();
-      assert.match(await p.locator('.rec[data-record-id="BLDRES-2099-00204"]').innerText(),/Record status Withdrawn/);
+      // D-16: the pill is the record status; the line under the row gives the Intake status, and there is none when that is blank.
+      assert.equal(await withdrawn.locator('.track.on-line .st-pill').innerText(),'Withdrawn');
+      assert.equal(await withdrawn.locator('.trk-c').count(),0,'a blank Intake status adds no line');
+      assert.doesNotMatch(await withdrawn.innerText(),/(Record|Intake) status/);
       // Back to Ready To Issue: the intake records are not listed there.
       await chip('issue').click();
       assert.equal(await p.locator('input[name=rt][value=issue]').isChecked(),true);
@@ -1873,6 +1876,63 @@ module.exports = async function (scenario, origin) {
       }
       for(const c of itDoc.cases.filter(x=>!x.expect.listed))assert.equal(await p.locator('.rec[data-record-id="'+c.record+'"]').count(),0,c.id);
       assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[n('intake'),n('needinfo'),n('other')]]);
+    });
+
+    await scenario("Online Permits: Intake and Needs Information start with the oldest; a chosen order holds until Reset; Left at Intake names the Intake status",async p=>{
+      await p.addInitScript(()=>{
+        if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');
+          localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'needinfo',preset:'online-unassigned'}));}
+        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+          write:async items=>{window.orderCopy=await (await items[0].getType('text/plain')).text();}}});
+      });
+      await itRoute(p,()=>itAnswer,()=>itEmpty);
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const rows=()=>p.locator('.rec:not(.hidden)').evaluateAll(l=>l.map(r=>[r.dataset.recordId,Number(r.querySelector('.age').innerText)]));
+      const inQueue=q=>itDoc.cases.filter(c=>c.expect.queue===q);
+      // The order on screen, in the control and in the copied list, for the hand-written ages.
+      const expectOrder=async(where,want,direction)=>{
+        const shown=await rows(),ages=want.map(c=>c.expect.days).sort((a,b)=>direction*(a-b));
+        assert.ok(new Set(ages).size>1,where+' can show an order');
+        assert.deepEqual(shown.map(r=>r[1]),ages,where);
+        assert.equal(await p.locator('#onlineOrder').inputValue(),String(direction),where+' control');
+        await p.evaluate(()=>{window.orderCopy='';});
+        await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.orderCopy);
+        const copied=(await p.evaluate(()=>window.orderCopy)).split('\r\n').slice(1).map(l=>l.split('\t'));
+        assert.deepEqual(copied.map(c=>[c[0],Number(c[6])]),shown,where+' copied');
+      };
+      const show=async(view,q)=>{await itChip(p,view).click();await count(p,inQueue(q).length);};
+      const unassigned=inQueue('needinfo').filter(c=>!c.expect.staff);
+      assert.ok(unassigned.length<inQueue('needinfo').length);
+      await count(p,unassigned.length);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned','the saved filter is kept');
+      await expectOrder('a saved filter opens oldest first',unassigned,-1);
+      await p.locator('#onlineFree').click();await count(p,inQueue('needinfo').length);
+      await expectOrder('needinfo',inQueue('needinfo'),-1);
+      await show('intake','intake');await expectOrder('intake',inQueue('intake'),-1);
+      // Left at Intake keeps the newest first; its one row with an Intake status names it, blank ones add no line.
+      await show('intakeother','other');await expectOrder('left',inQueue('other'),1);
+      for(const c of inQueue('other')){
+        const rec=p.locator('.rec[data-record-id="'+c.record+'"]');
+        assert.deepEqual(await rec.locator('.track.on-line .trk-c').allInnerTexts(),c.id==='O04'?['Intake status Resubmitted']:[],c.id);
+        assert.doesNotMatch(await rec.innerText(),/Record status/,c.id);
+      }
+      // Selecting an age reverses the order in use; the choice then holds in every view and across a refresh.
+      await show('needinfo','needinfo');await p.locator('.rec:not(.hidden) .age').first().click();
+      await expectOrder('reversed',inQueue('needinfo'),1);
+      await show('intake','intake');await expectOrder('chosen newest',inQueue('intake'),1);
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await expectOrder('chosen, after a refresh',inQueue('intake'),1);
+      await show('intakeother','other');await p.locator('#onlineOrder').selectOption('-1');
+      await expectOrder('chosen oldest',inQueue('other'),-1);
+      await p.locator('#clear').click();await p.locator('input[name=rt][value=plan]:checked').waitFor({state:'attached'});
+      const plan=await p.locator('.rec:not(.hidden)').evaluateAll(l=>l.map(r=>r.dataset.age===''?Infinity:Number(r.dataset.age)));   // no date: last
+      assert.ok(new Set(plan).size>1);assert.deepEqual(plan,plan.slice().sort((a,b)=>a-b),'Building Code after Reset');
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      await show('intakeother','other');await expectOrder('left after Reset',inQueue('other'),1);
+      // The saved filter applies again, as before, in the queue's own order.
+      await itChip(p,'needinfo').click();await count(p,unassigned.length);
+      await expectOrder('needinfo after Reset',unassigned,-1);
     });
 
     await scenario("DV2: one permit from online submission through missing information and resubmission to Ready To Issue",async p=>{

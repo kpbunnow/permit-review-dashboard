@@ -355,3 +355,15 @@ test('D-16: Left at Intake gives the Intake status under the row, once each, and
   assert.equal(D.taskColour(t), 'green');
   assert.equal(D.taskColour(task(D, blank)), 'green');
 });
+
+test('D-15: only Intake and Needs Information start with the oldest, and an order staff chose holds in every view', () => {
+  const D = domain(), ids = Array.from(D.reviewTypeIds());
+  const oldest = () => ids.filter(id => D.ageDirection(id) === -1);
+  assert.deepEqual(oldest(), ['intake', 'needinfo']);
+  D.STATE.ageDir = 1;
+  assert.deepEqual(oldest(), []);
+  D.STATE.ageDir = -1;
+  assert.deepEqual(oldest(), ids);
+  D.STATE.ageDir = 0;                 // Reset
+  assert.deepEqual(oldest(), ['intake', 'needinfo']);
+});

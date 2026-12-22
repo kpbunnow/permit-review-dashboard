@@ -672,7 +672,7 @@ function syncOnlineTools(f){
   document.getElementById("list").parentElement.classList.toggle("online-list", online);
   document.getElementById("onlineTools").classList.toggle("hidden", !online || onlineUnavailable(f.view));
   if (!online) return;
-  document.getElementById("onlineOrder").value = String(STATE.ageDir);
+  document.getElementById("onlineOrder").value = String(ageDirection(f.rt));
   document.getElementById("onlineFree").setAttribute("aria-pressed",
     String(f.preset === "unassigned" || f.preset === "online-unassigned"));
   var hint = {
@@ -1043,6 +1043,13 @@ function thresholdText(th){
   return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";
 }
 
+// The age order in use in view `rt`: 1 = newest first, -1 = oldest first. The
+// order staff chose holds in every view; until they choose one, a view with
+// oldestFirst (Intake, Needs Information) starts with the oldest.
+function ageDirection(rt){
+  return STATE.ageDir || (reviewTypeDef(rt).oldestFirst ? -1 : 1);
+}
+
 function sortByAge(){
   var list = document.getElementById("list");
   var before = listRows();
@@ -1051,7 +1058,7 @@ function sortByAge(){
   // first, so the list ran Closed, Expired, In Process, each by age, with
   // nothing on the screen marking a group, and staff read the Days column
   // as not sorted.
-  var sortGroup = reviewTypeDef(reviewType()).sortGroup;
+  var rt = reviewType(), sortGroup = reviewTypeDef(rt).sortGroup, direction = ageDirection(rt);
   // Each row's sort values, read once by record identity, never off the row.
   // A tie keeps the family's permit order (_rowOrder, renderRecordList),
   // which is also the order a freshly built list starts in.
@@ -1064,7 +1071,7 @@ function sortByAge(){
     if (nx === null && ny === null) return a.group.localeCompare(b.group) || a.i - b.i;
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * STATE.ageDir || a.group.localeCompare(b.group) || a.i - b.i;
+    return (nx - ny) * direction || a.group.localeCompare(b.group) || a.i - b.i;
   });
   var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,
