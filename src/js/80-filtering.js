@@ -412,6 +412,17 @@ function filteredTasks(f, permit, allTasks){
   });
 }
 
+// D-44: Check LM workflow counts records, and a record whose open tasks are
+// all marked Withdrawn or Not Required has no task to show. It is listed there
+// all the same, so the list equals the count; a filter that asks for a task
+// (staff, department, task type, card) still needs one. Without a task it is
+// no member of the view (inReviewType), so every other queue leaves it out.
+function listedWithoutTask(f, permit, allTasks){
+  return !allTasks.length && !!f.view.readyQueue && f.preset === "lmcheck" && trackPresent(permit, f.track) &&
+    !!landReadinessFor(permit).check &&
+    !f.revs.length && !f.taskGroups.length && !f.landTaskType && !f.cats.length && !f.needSubs.length;
+}
+
 // Does the record pass the record-level filters (view, search, groups)?
 function recordPasses(f, r){
   // The caller has checked membership and open state once for the count.
@@ -472,18 +483,20 @@ function filterRecords(f){
     if (!row || row.permit !== permit) {
       var member = inReviewType(r, f.rt) && viewRecordOpen(f.view, permit);
       var all = member ? viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []) : [];
-      row = {permit: permit, inType: member, all: all, tasks: member ? filteredTasks(f, permit, all) : []};
+      row = {permit: permit, inType: member, all: all, tasks: member ? filteredTasks(f, permit, all) : [],
+        bare: false};
+      if (!member && permit && listedWithoutTask(f, permit, all)) row.inType = row.bare = true;
       kept.set(id, row);
     }
     var inType = row.inType;
     if (inType) out.inType++;
     var allTasks = row.all;
-    var tasks = inType && recordPasses(f, r) ? row.tasks : [];
+    var passes = inType && recordPasses(f, r), tasks = passes ? row.tasks : [];
     if (tasks.length) {
       countChips(tasks, out);
       tasks = tasks.filter(function(t){ return taskCategoryMatches(f, t); });
     }
-    var ok = tasks.length > 0;
+    var ok = tasks.length > 0 || (passes && row.bare);
     if (ok === r.classList.contains("hidden")) r.classList.toggle("hidden", !ok);
     if (!ok) {
       // A filter can hide a non-default task and be cleared while the

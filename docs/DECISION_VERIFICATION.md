@@ -368,7 +368,7 @@ a suitable pair exists.
 
 ## DV4 · Site Plan Review
 
-**Cases.** 58 hand-written cases and 24 filter checks in
+**Cases.** 62 hand-written cases and 24 filter checks in
 [`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
 same fixed clock (Wednesday 18 March 2099). The window is records opened
 from 18 March 2098, a year back to the day. They cover:
@@ -397,11 +397,14 @@ from 18 March 2098, a year back to the day. They cover:
   later task opened while an earlier one is still open;
 - every task finished (E01, E02): not listed; with the LM parent still active
   and complete, listed and flagged "LM finished, still active", never ready;
-- reopened tasks (R01 to R07; P09 is one reopened in place): the LM parent or
+- reopened tasks (R01 to R10; P09 is one reopened in place): the LM parent or
   a subtask reopened as a second row beside its finished one, one task
   reopened after every task finished, one or two agencies open with no active
   parent (flagged), an agency open under a parent marked complete (flagged),
-  and a finished parent beside its reopened row (no flag);
+  a finished parent beside its reopened row (no flag), and an open agency
+  marked Not Required or Withdrawn (flagged when no parent is active);
+- an open parent marked Withdrawn as the only task (P21): listed in Check LM
+  workflow only, with no task to show;
 - agencies marked Not Required or Withdrawn (P15 to P18): finished only when
   Accela marks the task complete, and the reason names the status;
 - the date every agency was complete (P01, P17, P19, C01): the latest agency
@@ -460,8 +463,11 @@ subtask, and Lee, who only finished a task, is not offered.
 **Decided (December 21, 2026).** An agency marked Not Required or Withdrawn is
 finished only when Accela marks it complete (D-17). A parent that is finished
 but still active, and an agency open without an active parent, are flagged
-(D-18) and listed and counted in Check LM workflow (D-25). A ready record shows
-"All agencies complete since" with the date (D-19). The queries leave out a
+(D-18) and listed and counted in Check LM workflow (D-25). A ready record's
+Full details and hover text say "All agencies complete since" with the date
+(D-19), not its row (D-42). An open agency marked Not Required or Withdrawn
+with no active parent is flagged too (D-41). A record that queue counts with no
+task to show is listed there and nowhere else (D-44). The queries leave out a
 parent that is no longer active, so the page says "parent finished" only when
 the parent's row is there and marked complete.
 

@@ -80,7 +80,7 @@ function compare(D, got, cases) {
   for (const c of cases || CASES) {
     const e = c.expect, g = byRecord(got, c), where = c.id + ' (' + c.title + ')';
     if (!e.listed) { if (g && g.inView) return 'reader: ' + where + ' is listed but should not be'; continue; }
-    if (!g || !g.inView) return 'reader: ' + where + ' is missing from Site Plan';
+    if (!g || g.inView === !!e.bare) return 'reader: ' + where + (e.bare ? ' has a task to show' : ' is missing from Site Plan');
     const shown = g.tasks.map(t => norm(t.label)).sort();
     if (JSON.stringify(shown) !== JSON.stringify(e.shown.map(norm).sort())) return 'tasks: ' + where + ' shows ' + JSON.stringify(shown);
     if (g.lm !== e.lm) return 'readiness: ' + where + ' is ' + g.lm + ', expected ' + e.lm + ' ' + JSON.stringify(plain(g.ready.problems));
@@ -131,6 +131,22 @@ test('DV4: task, staff, department and LM queue filters match the same open task
       assert.deepEqual(plain(kept), f.tasks.map(norm).sort(), 'stage filter ' + f.id + ' (' + f.title + '), seed ' + seed);
     }
   }
+});
+
+// D-44, D-41: Check LM workflow lists what it counts. A record it counts that
+// has no task to show is listed only there, and not once a filter asks for a task.
+test('DV4: a record with no task to show is listed in Check LM workflow only', () => {
+  if (ONLY) return;
+  const D = domain(), got = run(D, ANSWER), bare = CASES.filter(c => c.expect.bare).map(c => c.id);
+  assert.deepEqual(bare, ['P21', 'R08']);
+  const lists = (choice) => CASES.filter(c => c.expect.listed).filter(c => { const g = byRecord(got, c), f = filterOf(D, choice);
+    return D.filteredTasks(f, g.p, g.tasks).length > 0 || D.listedWithoutTask(f, g.p, g.tasks); }).map(c => c.id).sort();
+  assert.deepEqual(plain(lists({preset: 'lmcheck'})), CASES.filter(c => c.expect.lm === 'check').map(c => c.id).sort());
+  for (const choice of [{}, {preset: 'ready'}, {preset: 'lmone'}, {preset: 'unassigned'}, {preset: 'applicant'}, {preset: 'mine'},
+    {preset: 'lmcheck', revs: ['Sam Test']}, {preset: 'lmcheck', groups: ['Traffic Engineering']}, {preset: 'lmcheck', taskType: 'LM Agency Verification'}])
+    assert.deepEqual(plain(lists(choice)).filter(id => bare.includes(id)), [], JSON.stringify(choice));
+  const card = Object.assign(filterOf(D, {preset: 'lmcheck'}), {cats: ['Needs Review']}), p21 = byRecord(got, CASES.find(c => c.id === 'P21'));
+  assert.equal(D.listedWithoutTask(card, p21.p, p21.tasks), false);
 });
 
 test('DV4: tasks keep the order of the answer, and the verdict does not depend on it', () => {

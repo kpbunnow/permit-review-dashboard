@@ -281,7 +281,11 @@ function landUseReadiness(p){
   var problems = [];
   if (identityConflict(p)) problems.push("Record identifiers disagree.");
   if (parents.length > 1) problems.push("Multiple possible parent tasks.");
-  if (!parent && parents.length) problems.push("Parent workflow flags are missing or inconsistent.");
+  // A parent Accela still has open but marks Withdrawn (or another status
+  // that sets a task aside) has explicit flags: name its status (D-19, D-44).
+  if (!parent && parents.length === 1 && taskOutstanding(parents[0]))
+    problems.push(CONFIG.LAND_USE.AGENCY_PARENT_TASK + ' is still open with status "' + parents[0].status + '".');
+  else if (!parent && parents.length) problems.push("Parent workflow flags are missing or inconsistent.");
   if (p.lu_missing_task) problems.push("A task name is missing.");
   if (!children.length) problems.push("No subtasks reported.");
   var unknown = children.filter(function(t){ return !t.completionKnown; });
@@ -313,12 +317,18 @@ function landUseReadiness(p){
   // a parent that is no longer active, so "finished" is said only when its
   // row is there and says so.
   var finished = tasks.filter(function(t){ return collapse(t.task) === name && taskCompleted(t); });
-  var openChildren = children.filter(landUseTaskOpen);
+  // D-41: an agency Accela still has open counts here even when marked Not
+  // Required or Withdrawn, but only when no parent row is active at all.
+  var parentActive = finished.some(taskActive);
+  var openChildren = children.filter(function(t){
+    return landUseTaskOpen(t) || (!parentActive && taskOutstanding(t) && /^(not required|withdrawn)$/.test(collapse(t.status)));
+  });
   var flag = !open || parents.length ? "" :
     openChildren.length ? (finished.length ? "open-parent-finished" : "open-no-parent") :
-    finished.some(taskActive) ? "finished-active" : "";
+    parentActive ? "finished-active" : "";
   // D-19: the latest status date among the agencies, and only when every one
-  // has a date; otherwise the latest is unknown.
+  // has a date; otherwise the latest is unknown. Said in Full details and the
+  // hover text, not on the row, which it made taller (D-42).
   var undated = ready ? children.filter(function(t){ return !t.date; }).map(function(t){ return t.task; }) : [];
   var since = ready && !undated.length ? children.reduce(function(d, t){ return !d || t.date > d ? t.date : d; }, null) : null;
   return {ready: ready, since: since, undated: undated,
@@ -360,8 +370,7 @@ function landUseReadyHtml(p, detail){
     (since ? since + ". " : "All agencies complete; status date not reported for " + result.undated.join(", ") + ". ") +
     "Verify the current workflow before advancing in Accela.";
   return detail ? '<div class="land-ready-detail"><strong>LM Agency Verification ready to advance' + copy + '</strong><p>' + esc(why) + '</p></div>'
-    : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready' + copy + '</span>' +
-      (since ? ' <span class="land-progress">' + esc(since) + '</span>' : '');
+    : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready' + copy + '</span>';
 }
 
 // D-18: the words for a flagged record: its row tag, and the heading and
@@ -387,8 +396,12 @@ function landUseFlagText(p, result, progress){
 // "Fire Review (Fire), assigned to Pat Example": an LM review with its
 // department and who has it (or that nobody does). "" for an unknown id.
 function landUseAgencyText(p, id){
-  var t = tasksFor(p, "lu").filter(function(x){ return x.id === id; })[0];
-  return t ? t.taskType + (t.dept ? " (" + t.dept + ")" : "") + ", " + (t.rev ? "assigned to " + t.rev : "not assigned") : "";
+  function same(x){ return x.id === id; }
+  var t = tasksFor(p, "lu").filter(same)[0], raw = (p.lu_tasks || []).filter(same)[0];
+  if (!raw) return "";
+  // A Not Required or Withdrawn task is not shown as work, so tasksFor has none.
+  var who = t ? t.rev : raw.reviewer;
+  return raw.task + (raw.dept ? " (" + raw.dept + ")" : "") + ", " + (who ? "assigned to " + who : "not assigned");
 }
 
 // SP2 (7.21): the one remaining LM review, as Full details and the progress tag say it.
