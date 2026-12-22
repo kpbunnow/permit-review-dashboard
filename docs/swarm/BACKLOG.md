@@ -65,7 +65,7 @@ another permit blocks every release until fixed.** The coverage register lists
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-02-P | P / O | Decision coverage survey: 97 more cases for the review views, Issued and Certificate, pushed on `claude/lane-p` (`52df798`, based on 7.45); **active** | nothing now | Regenerated on 7.46, every correction of #317 kept, each new case shown to fail when its rule is broken |
+| TRIAL-02-P | P / O | Decision coverage survey: 97 more cases for the review views, Issued and Certificate, pushed on `claude/lane-p` (`52df798`, based on 7.45); **active**, [#320](https://github.com/kpbunnow/permit-review-dashboard/pull/320), includes TRIAL-24-P | nothing now | Regenerated on 7.46, every correction of #317 kept, each new case shown to fail when its rule is broken |
 | TRIAL-28-G | G / P | D-02: labels on the stacked certificate sign-offs | TRIAL-04-G | Screenshots in a narrow window; identical at 1920x1080, 100% and 125%; version |
 | TRIAL-29-G | G / I | D-04 and D-05: readable times and no leftover header line in Inspections | TRIAL-22-G | Contrast at least 4.5:1 in both themes; screenshots; version |
 | TRIAL-30-G | G / P | D-03: no zero while loading, and one notice | TRIAL-22-G | A slow, a failed and an empty report each read correctly; a true zero still shows 0; screenshots; version |
@@ -93,7 +93,10 @@ another permit blocks every release until fixed.** The coverage register lists
 
 ## Waiting for the maintainer
 
-Nothing is waiting.
+| ID | From | Question | What staff would notice |
+|---|---|---|---|
+| D-30 | P | A certificate task reopened with no start date of its own: count days from the last inspection step before it, from its earlier completion, or show no estimate? Example: November 10, November 30 or none, for a task reopened December 5 | Days waiting |
+| D-31 | P | The same person has a different phone number in two sources: keep two entries, as now, or one entry with both numbers? | One or two lines in Contact |
 
 Answered:
 
