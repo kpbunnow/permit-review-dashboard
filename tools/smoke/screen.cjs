@@ -868,5 +868,217 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.locator('#problemWhatLabel').textContent(), /word for word/);
     });
 
+    // TRIAL-22: what staff see, and what the unsent draft holds, for the
+    // hand-written contact cases (DV8, tools/make_contact_cases.py) in Issued
+    // permits and in Certificate of Occupancy. Every expected person and
+    // address is the case's own. Delivery and the clipboard are captured:
+    // nothing is sent. Each page opens ONE of the two views. A permit read by
+    // both, with one answer older than the other, is not stated here: what it
+    // should show waits for the maintainer.
+    const ctDoc=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/contact_cases.json'),'utf8'));
+    const ctAnswers=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/contact_answers.json'),'utf8'));
+    const ctViews=[{rt:'issued',list:'issued',sql:'issued',contacts:'issued_contacts',note:'Issued permit contacts'},
+      {rt:'co',list:'co',sql:'certificates',contacts:'certificate_contacts',note:'Certificate of Occupancy contacts'}];
+    // One page on one view. go(answers) refreshes it; a null answer fails.
+    const ctOpen=async (p,v,first)=>{
+      let answers=first,held=null;const posts=[];
+      await captureMail(p,'record');
+      for (const [name,schema] of [[v.sql,'3'],[v.contacts,'1']])
+        await p.route('**/db/'+name+'.xml',async r=>{await held;return answers[name]===null?r.fulfill({status:503,contentType:'text/plain',body:'unavailable'}):
+          r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},body:answers[name]});});
+      await p.route('**/email-draft',r=>{posts.push(r.request().postDataJSON());
+        return r.fulfill({contentType:'message/rfc822',body:'X-Unsent: 1\r\n\r\nTest'});});
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.goto(origin);await idle();
+      await p.locator('input[name=rt][value='+v.rt+']').locator('..').click();
+      await p.waitForFunction(rt=>document.querySelector('input[name=rt]:checked').value===rt,v.rt);await idle();
+      const row=record=>p.locator('.rec[data-record-id="'+record+'"]');
+      return {posts,row,
+        // A refresh staff started, whose answers come only when finish() is
+        // called: after they opened a panel, a window or a draft.
+        start:async next=>{let release;held=new Promise(ok=>{release=ok;});answers=next;
+          await p.locator('#refreshBtn').click();
+          return async()=>{const done=p.waitForResponse(r=>r.url().includes('/db/'+v.contacts+'.xml'));release();held=null;await done;await idle();};},
+        go:async next=>{answers=next;const done=p.waitForResponse(r=>r.url().includes('/db/'+v.contacts+'.xml'));
+          await p.locator('#refreshBtn').click();await done;await idle();},
+        panel:async record=>{const box=row(record).locator('.cpanel');
+          if (await box.evaluate(e=>e.classList.contains('hidden'))) await row(record).locator('.cbtn').click();return box;}};
+    };
+    // The people a panel shows, in order: [name, roles, phone, address].
+    const ctPeople=box=>box.locator('.contact:not(.muted)').evaluateAll(els=>els.map(e=>{
+      const text=s=>{const x=e.querySelector(s);return x?x.textContent.trim():'';},m=/^(.*) \(([^()]*)\)$/.exec(text('.cn'));
+      return [m?m[1]:text('.cn'),m?m[2].split(', '):[],text('.cp'),e.querySelector('.pick')?e.querySelector('.pick').dataset.email:''];}));
+    const ctSame=(got,e,where)=>{
+      const want=e.contacts.concat(e.application);
+      assert.equal(got.length,want.length,where+': '+JSON.stringify(got));
+      want.forEach((w,i)=>{
+        assert.ok((w.names||[w.name]).includes(got[i][0]),where+' name '+got[i][0]);
+        // roles null: reported in several roles; shows both once D-36 ships.
+        if (w.roles) assert.deepEqual(got[i][1],w.roles,where+' roles');
+        else assert.ok(got[i][1].length&&got[i][1].every(x=>w.reported.includes(x)),where+' roles '+got[i][1]);
+        assert.deepEqual(got[i].slice(2),[w.phone,w.email],where);
+      });
+    };
+    // Ticks everybody in a panel, opens the editor and chooses To, Cc, Bcc or
+    // Exclude for each address as the case says.
+    const ctDraft=async (p,box,record,e,where)=>{
+      for (const pick of await box.locator('.pick').all()) await pick.check();
+      await box.locator('.emailsel').click();
+      assert.ok((await p.locator('#emContext').textContent()).startsWith(record+' '),where+' names its permit');
+      assert.deepEqual((await p.locator('#emPeople label > span').allTextContents()).sort(),Object.keys(e.draft.as).sort(),where+' addresses offered');
+      for (const label of await p.locator('#emPeople label').all())
+        await label.locator('select').selectOption(e.draft.as[await label.locator('span').textContent()]);
+    };
+    const ctClose=async p=>{await p.locator('#emClose').click();await p.locator('#emailDialog').waitFor({state:'hidden'});};
+    const ctOf=(plan,i)=>ctAnswers[plan+'/'+i], ctPlan=id=>ctDoc.steps.find(s=>s.id===id).steps;
+    const K20='BLDNRC-2099-00020',K21='BLDNRC-2099-00021';
+
+    for (const v of ctViews) await scenario("TRIAL-22 "+v.rt+": every permit's panel, Full details and unsent draft hold exactly its own people, To, Cc and Bcc",async p=>{
+      const page=await ctOpen(p,v,ctAnswers.cases);
+      const listed=ctDoc.cases.filter(c=>c.expect.lists.includes(v.list));
+      await count(p,listed.length);
+      let drafts=0;
+      for (const c of listed) {
+        const e=c.expect,where=c.id+' ('+c.title+')',row=page.row(c.record);
+        if (!e.contacts.length&&!e.application.length) assert.equal(await row.locator('.cbtn').count(),0,where);
+        else {
+          const box=await page.panel(c.record);
+          ctSame(await ctPeople(box),e,where+' row');
+          if (Object.keys(e.draft.as).length) {
+            await ctDraft(p,box,c.record,e,where);
+            const saved=p.waitForEvent('download');await p.locator('#emOpen').click();await saved;
+            assert.equal(page.posts.length,++drafts,where);
+            const {to,cc,bcc}=page.posts[drafts-1];
+            assert.deepEqual({to,cc,bcc},{to:e.draft.to,cc:e.draft.cc,bcc:e.draft.bcc},where+' draft');
+            await ctClose(p);
+          }
+          // Copying a phone number copies this permit's. (Saving a draft
+          // closes the row's panel, so it is opened again.)
+          await page.panel(c.record);
+          const phone=box.locator('.cp').first(),first=e.contacts.concat(e.application)[0];
+          await p.evaluate(()=>{window.__clip=[];});await phone.click();
+          await p.waitForFunction(()=>window.__clip.length===1);
+          assert.ok((await p.evaluate(()=>window.__clip[0])).endsWith(first.phone.replace(/\D/g,'')),where+' phone copied');
+        }
+        await row.locator('.details-btn').click();
+        ctSame(await ctPeople(p.locator('#drawer .cpanel')),e,where+' Full details');
+        await p.keyboard.press('Escape');
+      }
+      assert.ok(drafts>=9,'drafts '+drafts);
+      // Copy list never carries a contact's address or phone.
+      await p.evaluate(()=>{window.__clip=[];});await p.locator('#copyListBtn').click();
+      await p.waitForFunction(()=>window.__clip.length===1);
+      const copied=await p.evaluate(()=>window.__clip[0]);
+      assert.ok(copied.includes(listed[0].record));assert.doesNotMatch(copied,/@|555-01\d\d/);
+      assert.deepEqual(await p.evaluate(()=>window.__mail),[],'no mail link opened');
+    });
+
+    for (const v of ctViews) for (const plan of ctDoc.steps)
+      await scenario("TRIAL-22 "+v.rt+", "+plan.id+": after each refresh the row and Full details show only the permit's own people, and old or missing contacts are marked",async p=>{
+        const page=await ctOpen(p,v,ctOf(plan.id,0));
+        for (let i=0;i<plan.steps.length;i++) {
+          const s=plan.steps[i],where='step '+i+' ('+s.title+')';
+          if (i) await page.go(ctOf(plan.id,i));
+          const here=Object.entries(s.expect).filter(([,e])=>e==='unknown'||e.lists.includes(v.list));
+          await count(p,here.length);
+          assert.deepEqual((await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.dataset.recordId))).sort(),here.map(x=>x[0]).sort(),where);
+          const note=await p.locator('#viewIncomplete').textContent();
+          if (!s.failed.includes(v.contacts)) assert.ok(!note.includes(v.note),where+': '+note);
+          else assert.match(note,new RegExp(v.note+' could not be '+(i?'refreshed; the copy shown is from':'loaded')),where);
+          for (const [record,e] of here) {
+            if (e!=='unknown') ctSame(await ctPeople(await page.panel(record)),e,where+' row '+record);
+            else assert.equal(await page.row(record).locator('.pick').count(),0,where);
+            await page.row(record).locator('.details-btn').click();
+            const drawer=p.locator('#drawer .cpanel');
+            if (e!=='unknown') ctSame(await ctPeople(drawer),e,where+' Full details '+record);
+            else assert.equal(await drawer.locator('.contact:not(.muted)').count(),0,where);
+            await p.keyboard.press('Escape');
+          }
+        }
+        assert.deepEqual([page.posts,await p.evaluate(()=>window.__mail)],[[],[]],'nothing drafted or sent');
+      });
+
+    for (const v of ctViews) await scenario("TRIAL-22 "+v.rt+": a refresh under an open contact panel keeps the ticks of people still there and never ticks a new address",async p=>{
+      const steps=ctPlan('changed-address'),page=await ctOpen(p,v,ctOf('changed-address',0));
+      const boxes={},finish=await page.start(ctOf('changed-address',1));
+      // K21's panel is closed again (it would cover K20's); it keeps its tick.
+      boxes[K21]=await page.panel(K21);await boxes[K21].locator('.pick').check();
+      await page.row(K21).locator('.cbtn').click();
+      boxes[K20]=await page.panel(K20);await boxes[K20].locator('.pick').check();
+      ctSame(await ctPeople(boxes[K20]),steps[0].expect[K20],'K20 before the answer');
+      await finish();
+      assert.equal(await boxes[K20].isVisible(),true,'the open panel stays open');
+      for (const id of [K20,K21]) ctSame(await ctPeople(boxes[id]),steps[1].expect[id],id);
+      // K20's address is new, so nobody has chosen it; K21's choice stays.
+      assert.equal(await boxes[K20].locator('.pick').isChecked(),false);
+      assert.equal(await boxes[K21].locator('.pick').isChecked(),true);
+      await page.row(K20).locator('.cbtn').click();await page.panel(K21);
+      await ctDraft(p,boxes[K21],K21,steps[1].expect[K21],'K21 after the refresh');
+      const saved=p.waitForEvent('download');await p.locator('#emOpen').click();await saved;
+      assert.deepEqual([page.posts[0].to,page.posts[0].cc,page.posts[0].bcc],[steps[1].expect[K21].draft.to,[],[]]);
+      await ctClose(p);
+      // The same under Full details.
+      const back=await page.start(ctOf('changed-address',0));
+      await page.row(K20).locator('.details-btn').click();
+      const drawer=p.locator('#drawer .cpanel');await drawer.locator('.pick').check();
+      await back();
+      ctSame(await ctPeople(drawer),steps[0].expect[K20],'K20 Full details');
+      assert.equal(await drawer.locator('.pick').isChecked(),false);
+      assert.equal(page.posts.length,1);
+    });
+
+    for (const v of ctViews) await scenario("TRIAL-22 "+v.rt+": a draft open while its permit changes, moves or leaves is never written with an old or another permit's address",async p=>{
+      const page=await ctOpen(p,v,ctOf('changed-address',0));
+      const chosen=ctPlan('changed-address')[0].expect[K20];
+      const refused=/This record changed\. Copy any edits you need, then reopen Contacts/;
+      const start=async (box,e,where)=>{await ctDraft(p,box,K20,e,where);await p.fill('#emBody','Synthetic edit');};
+      const stillOurs=async (e,where)=>{
+        // The dialog keeps what staff chose and typed, for the same permit.
+        assert.ok((await p.locator('#emContext').textContent()).startsWith(K20+' '),where);
+        assert.deepEqual(await p.locator('#emPeople label > span').allTextContents(),e.draft.to,where);
+        assert.equal(await p.inputValue('#emBody'),'Synthetic edit',where);
+      };
+      // 1. The address changes under the dialog: refused in every way of
+      //    opening a draft, then the new address is offered.
+      let finish=await page.start(ctOf('changed-address',1));
+      await start(await page.panel(K20),chosen,'before');
+      await finish();await stillOurs(chosen,'address changed');
+      for (const method of ['download','plain']) {
+        await p.selectOption('#emMethod',method);await p.locator('#emOpen').click();
+        assert.match(await p.locator('#emNotice').textContent(),refused,method);
+        assert.equal(await p.isDisabled('#emOpen'),true,method);
+      }
+      await ctClose(p);
+      const changed=ctPlan('changed-address')[1].expect[K20];
+      await ctDraft(p,await page.panel(K20),K20,changed,'reopened');
+      const saved=p.waitForEvent('download');await p.locator('#emOpen').click();await saved;
+      assert.deepEqual(page.posts.map(x=>x.to),[changed.draft.to]);
+      await ctClose(p);
+      // 2. The permits change places: still K20's draft, never K21's.
+      await page.go(ctOf('swapped-positions',0));
+      finish=await page.start(ctOf('swapped-positions',1));
+      await start(await page.panel(K20),chosen,'before the swap');
+      await finish();await stillOurs(chosen,'positions swapped');
+      await p.locator('#emOpen').click();
+      assert.match(await p.locator('#emNotice').textContent(),refused);
+      await ctClose(p);
+      // 3. The permit leaves while its Full details and draft are open.
+      const gone=Object.assign({},ctOf('swapped-positions',1));
+      for (const name of [v.sql,v.contacts]) gone[name]=gone[name].split('\n').filter(l=>!l.includes('RecordID="'+K20+'"')).join('\n');
+      finish=await page.start(gone);
+      await page.row(K20).locator('.details-btn').click();
+      await start(p.locator('#drawer .cpanel'),chosen,'from Full details');
+      await finish();await stillOurs(chosen,'permit gone');
+      await p.locator('#emOpen').click();
+      assert.match(await p.locator('#emNotice').textContent(),refused);
+      await ctClose(p);
+      assert.match(await p.locator('#drawerBody').textContent(),/no longer in the report/);
+      assert.equal(await p.locator('#drawer .pick').count(),0);
+      await p.keyboard.press('Escape');
+      assert.equal(await page.row(K20).count(),0);
+      assert.deepEqual([page.posts.length,await p.evaluate(()=>window.__mail)],[1,[]],'only the checked draft was written, and nothing was sent');
+    });
+
     await require('../manual/smoke.cjs')(scenario, origin);
 };
