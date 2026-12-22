@@ -9,9 +9,10 @@ on:
 permissions:
   contents: read
 
+# Manual reruns belong to their original run ID, away from new PR pushes.
 concurrency:
-  group: dashboard-ci-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: dashboard-ci-${{ github.run_attempt == '1' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
 
 jobs:
   test:
