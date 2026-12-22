@@ -96,10 +96,12 @@ class Case(dc.Case):
                  B1_PER_TYPE="Building", B1_PER_SUB_TYPE="Residential", B1_PER_CATEGORY="Alteration")
         self.add("BWORKDES", B1_WORK_DESC="Synthetic case " + cid)
 
-    def intake(self, status=None, day=18, active="Y", done="N", step=None, comment=None, staff=None):
-        """staff: the task's assignee, "First Last" (None: nobody)."""
+    def intake(self, status=None, day=18, active="Y", done="N", step=None, comment=None, staff=None,
+               assigned=None):
+        """staff: the task's assignee, "First Last" (None: nobody). assigned:
+        the day they were given it (None: the status day)."""
         self.step = step or self.step + 1
-        names = dict(zip(("ASGN_FNAME", "ASGN_LNAME"), staff.split()), G6_ASGN_DD=march(day)) if staff else {}
+        names = dict(zip(("ASGN_FNAME", "ASGN_LNAME"), staff.split()), G6_ASGN_DD=march(assigned or day)) if staff else {}
         self.add("GPROCESS", SD_PRO_DES="Intake", SD_APP_DES=status, G6_STAT_DD=march(day), SD_COMMENT=comment,
                  SD_CHK_LV1=active, SD_CHK_LV2=done, SD_STP_NUM=self.step, **names)
         return self
@@ -208,8 +210,8 @@ def hand_cases():
         .expects("needinfo", INFO, days=1))
     add(Case(52, "T03", "two on one day: the later step", filed=2).intake(None, day=17, step=1)
         .intake(INFO, day=17, step=2).expects("needinfo", INFO, days=1))
-    add(Case(53, "T04", "two open tasks, two assignees: the one read is the newer task's", filed=2)
-        .intake(None, day=2, staff="Pat Example").intake(INFO, day=17, staff="Sam Test")
+    add(Case(53, "T04", "two open tasks, two assignees: the one read is the newer task's, aged from its status date", filed=2)
+        .intake(None, day=2, staff="Pat Example").intake(INFO, day=17, staff="Sam Test", assigned=18)
         .expects("needinfo", INFO, days=1, staff="Sam Test"))
     add(Case(54, "T05", "an older assigned task, a newer one nobody has", filed=2)
         .intake(None, day=2, staff="Pat Example").intake(INFO, day=17).expects("needinfo", INFO, days=1))
@@ -281,10 +283,10 @@ def refreshes():
         return x.expects(queue, shown, days, level, staff=task.get("staff") or "",
                          comments="Record status " + moved if moved else "").data()
 
-    def at(title, a, b, c, issue_staff=None):
-        """a: A's assignee. b, c: (intake task, expected, record fields)."""
-        # Assigning somebody sets no status, so A still ages from filing.
-        cases = [permit(91, "A", title, 12, dict(day=12, staff=a), ("intake", "", 4, "warn")),
+    def at(title, a, b, c, issue_staff=None, given=None):
+        """a: A's assignee, given it on day `given`. b, c: (intake task, expected, record fields)."""
+        # Assigning somebody later sets no status, so A still ages from filing.
+        cases = [permit(91, "A", title, 12, dict(day=12, staff=a, assigned=given), ("intake", "", 4, "warn")),
                  permit(92, "B", title, 2, b[0], b[1], **b[2]), permit(93, "C", title, 2, c[0], c[1]),
                  permit(94, "D", title, 17, dict(day=17), ("intake", "", 1, "ok"))]
         i = iss.Case(93, "C", title)
@@ -305,9 +307,9 @@ def refreshes():
     at("first load", None, (blank, ("intake", "", 12, "alert"), {}),
        (dict(status=INFO, day=10), ("needinfo", INFO, 6, "ok")))
     at("A assigned; B moved on with Intake open; C resubmitted", "Pat Example",
-       (blank, ("other", "", 12, "done"), moved), (dict(status="Resubmitted", day=16), ("intake", "Resubmitted", 2, "ok")))
+       (blank, ("other", "", 12, "done"), moved), (dict(status="Resubmitted", day=16), ("intake", "Resubmitted", 2, "ok")), given=16)
     at("A reassigned; B asked for information; C asked again", "Sam Test",
-       (b_asked, ("needinfo", INFO, 1, "ok"), moved), (dict(status=INFO, day=17), ("needinfo", INFO, 1, "ok")))
+       (b_asked, ("needinfo", INFO, 1, "ok"), moved), (dict(status=INFO, day=17), ("needinfo", INFO, 1, "ok")), given=17)
     at("A unassigned; B's record inactive; C accepted and at Permit Issuance", None,
        (b_asked, None, dict(moved, rec="I")), accepted, "Pat Example")
     at("C reassigned at Permit Issuance", None, (b_asked, None, dict(moved, rec="I")), accepted, "Sam Test")

@@ -251,6 +251,41 @@ class PublishTests(Base):
         latest.assert_called_once()
         self.assertEqual(la.read_published(self.share), version)
 
+    def test_publish_can_activate_identical_staging_but_cannot_replace_a_version(self):
+        self.publish("5.1")
+        version, target = publish_release.publish(self.share, test_version="5.2", make_live=False)
+        self.assertEqual(la.read_published(self.share), "5.1")
+        settings = os.path.join(target, "launcher_settings.ini")
+        original = read_file(settings, "rb")
+        with self.assertRaisesRegex(SystemExit, "5.2"):
+            publish_release.publish(self.share, test_version=version, with_installer=True,
+                                    support_email="test@example.com")
+        self.assertEqual(read_file(settings, "rb"), original)
+        self.assertFalse(os.path.exists(os.path.join(self.share, "Install")))
+        self.assertEqual(la.read_published(self.share), "5.1")
+        publish_release.publish(self.share, test_version=version)
+        self.assertEqual(la.read_published(self.share), version)
+
+    def test_interrupted_publication_leaves_no_partial_version_or_pointer(self):
+        self.publish("5.1")
+        with mock.patch.object(publish_release, "write_file", side_effect=OSError("full")):
+            with self.assertRaises(OSError):
+                publish_release.publish(self.share, test_version="5.2")
+        self.assertEqual(sorted(os.listdir(self.share)), ["5.1", "latest.txt"])
+        self.assertEqual(la.read_published(self.share), "5.1")
+
+    def test_rollback_rejects_incomplete_version_and_truncated_manifest(self):
+        self.publish("5.1")
+        self.publish("5.2")
+        old = os.path.join(self.share, "5.1")
+        os.remove(os.path.join(old, "report_scripts.py"))
+        with self.assertRaises(SystemExit):
+            publish_release.rollback(self.share, "5.1")
+        write_file(os.path.join(old, la.MANIFEST_NAME), "serve_dashboard.py\n")
+        with self.assertRaises(SystemExit):
+            publish_release.rollback(self.share, "5.1")
+        self.assertEqual(la.read_published(self.share), "5.2")
+
     def test_rollback_needs_an_existing_published_version(self):
         self.publish("5.1")
         self.publish("5.2")

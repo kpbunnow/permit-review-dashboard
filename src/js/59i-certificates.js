@@ -11,8 +11,8 @@
 // are tested in one place. The maintainer's rules (December 19, 2026;
 // docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md):
 //   - A permit needs a certificate when its COO1 fee is invoiced and paid; a
-//     voided line never counts. One with the task open but no invoiced COO1
-//     fee goes in the clean-up group (3,921 on the city run).
+//     voided line never counts. Clean-up requires an active, unfinished
+//     task and no invoiced COO1 fee.
 //   - Ready to issue: the building permit's own most recent Final and that of
 //     every linked electrical, HVAC and plumbing permit is Approved, CO
 //     Approved Open or CO Approved Closed, and on BLDNCC the Fire Inspection
@@ -24,8 +24,8 @@
 //   - Every listed permit is shown, however old (889 issued more than three
 //     years ago, to clean up by hand).
 // Ages are calendar days since the certificate task became active (7.41,
-// CoTaskStart); a permit whose task start is not reported counts from issue
-// and its Full details says so.
+// CoTaskStart). An earlier step can supply an estimated start. With neither
+// date available the clock uses issue and Full details says so.
 // Contacts come beside the list (certificate_contacts, 7.41), from the same
 // query body as the Issued permits contacts.
 
@@ -115,6 +115,7 @@ function certificateVerdict(t, current, conflict){
   if (t.coTask.uncertain) open.push("Verify certificate task order in Accela");
   if (t.coTask.reopened) flags.push("Certificate task was reopened");
   if (t.fee.state !== "INVOICED") {
+    if (!t.coTask.active && !t.coTask.uncertain) open.push("Verify an active certificate task in Accela");
     if (["NONE", "NEW", "OTHER"].indexOf(t.fee.state) < 0 || t.fee.paid) open.push("Verify the COO1 fee");
     if (open.length) return {group: "waiting", open: open, flags: flags, reason: ""};
     return {group: "cleanup", open: [], flags: flags, reason: CONFIG.CO.CLEANUP_REASONS[t.fee.state] || CONFIG.CO.CLEANUP_REASONS.NONE};
@@ -127,7 +128,7 @@ function certificateVerdict(t, current, conflict){
     if (t.fire.conflict) open.push("Fire Inspection tasks disagree: verify in Accela");
     else if (!t.fire.known) open.push("Verify Fire Inspection task and approval");
     else if (!t.fire.task) flags.push("No Fire Inspection task");
-    else if (!t.fire.approved) open.push("Fire Inspection not approved" + (t.fire.status ? " (" + t.fire.status + ")" : ""));
+    else if (!t.fire.approved) open.push("Fire Inspection not approved" + (t.fire.taskStatus ? " (" + t.fire.taskStatus + ")" : ""));
   }
   CONFIG.CO.TRADES.forEach(function(trade){
     var links = t.links.filter(function(l){ return l.trade === trade.key; });
@@ -156,10 +157,15 @@ function certificateVerdict(t, current, conflict){
 // permit).
 function certificateItemFromRow(row){
   var raw = clean(row.IssuedDate), links = parseCertificateLinks(row.Links);
-  var issued = parseDate(raw), start = parseDate(clean(row.CoTaskStart));
+  var issued = parseDate(raw);
   var feeState = clean(row.FeeState).toUpperCase();
   var reopened = clean(row.CoTaskReopened), taskActive = clean(row.CoTaskActive) === "Y";
+  var start = taskActive ? parseDate(clean(row.CoTaskStart)) : null;
   var fire = clean(row.FireTask), approved = clean(row.FireApproved);
+  // Older answers can omit the display status. When supplied, it must
+  // agree with the task and approval flags before staff can rely on them.
+  var fireStatus = clean(row.FireStatus);
+  var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === (approved === "Y"));
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate of Occupancy",
     date: start || issued, rawDate: start ? clean(row.CoTaskStart) : raw, issued: issued,
@@ -172,8 +178,8 @@ function certificateItemFromRow(row){
       reopened: reopened === "Y" && taskActive,
       uncertain: reopened === "Y" ? !taskActive : !!reopened && reopened !== "N"},
     fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
-      known: (fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N"),
-      taskStatus: clean(row.FireStatus), date: parseDate(clean(row.FireDate)), inspector: clean(row.FireInspector)},
+      known: consistent && ((fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N")),
+      taskStatus: fireStatus, date: parseDate(clean(row.FireDate)), inspector: clean(row.FireInspector)},
     final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate)), inspector: clean(row.FinalInspector)},
     links: links.links, linksUnreadable: links.unreadable,
     active: true, activityKnown: true, complete: false, completionKnown: true,
@@ -246,7 +252,11 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
     var trade = CONFIG.CO.TRADES.filter(function(x){ return x.key === key; })[0];
     if (!trade) return;
     var mine = t.links.filter(function(l){ return l.trade === key; });
-    if (!mine.length) { rows.push(row(trade.label, muted("No " + trade.noun + " permit linked"), "", "", "")); return; }
+    if (!mine.length) {
+      var missing = t.linksUnreadable ? "Link unknown. Check Accela." : "No " + trade.noun + " permit linked";
+      rows.push(row(trade.label, muted(missing), "", "", ""));
+      return;
+    }
     mine.forEach(function(l){
       rows.push(row(trade.label, esc(l.id), esc(l.status || "Not reported"), finalText(l.final, l.finalDate),
         inspectorText(l.final, l.inspector), l.closedOut ? "cof-closed" : ""));
@@ -283,7 +293,7 @@ function certificateDetailHtml(p){
   // that are not trade permits follow in their own short table.
   var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; days are counted from issue</span>' :
     esc(fmtDate(t.coTask.start)) + (t.coTask.startFrom === "previous" ?
-      ' <span class="dr-muted">(when the workflow step before it finished)</span>' : '');
+      ' <span class="dr-muted">(estimated from the latest completed earlier workflow step)</span>' : '');
   var html = '<dl class="dr-kv">' +
     '<dt>Issued</dt><dd>' + (t.issued ? esc(fmtDate(t.issued)) : none) + '</dd>' +
     '<dt>Task active since</dt><dd>' + startText + '</dd>' +

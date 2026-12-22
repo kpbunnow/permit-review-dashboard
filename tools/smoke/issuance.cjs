@@ -1365,6 +1365,8 @@ module.exports = async function (scenario, origin) {
       assert.match(await ready.innerText(),/Ready to issue/);
       await p.locator('#q').fill('');await count(p,3);
       assert.match(await waiting.innerText(),/Waiting: 3 open/);
+      assert.match(await waiting.innerText(),/Fire Inspection not approved \(Pending\)/);
+      await waiting.locator(".trk-c-more").click();
       assert.match(await waiting.innerText(),/Withdrawn, cannot be finished; Check by hand: HVAC permit/);
       assert.match(await p.locator('.rec[data-record-id="BLDNRC-2099-00303"]').innerText(),/No COO1 fee/);
       assert.match(await p.locator('#cardsArea').innerText(),/Ready to issue[\s\S]*Clean-up: task open, no COO1 fee/);
@@ -1376,7 +1378,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await dlg.innerText(),/Building[\s\S]*Electric[\s\S]*Plumbing[\s\S]*HVAC[\s\S]*Fire\s+Workflow task/);
       assert.match(await dlg.innerText(),/No plumbing permit linked/);
       assert.match(await dlg.innerText(),/Alex Sample/);
-      assert.match(await dlg.innerText(),/when the workflow step before it finished/);
+      assert.match(await dlg.innerText(),/estimated from the latest completed earlier workflow step/);
       await p.keyboard.press('Escape');
       // 7.41: contacts, the task start and each Final's inspector.
       await (await openDetails(ready)).click();

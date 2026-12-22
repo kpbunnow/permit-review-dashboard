@@ -38,7 +38,7 @@ kept in the repository.
 | Reopened (trial) | A task marked active and explicitly unfinished must have a status date later than **every** completion on the same parent. Flag **Certificate task was reopened** for a manual check. If order is unclear, including an older active task, tied or missing dates or a missing completion flag, keep the permit in Waiting even if it has no fee. |
 | Old permits | **Every** listed permit is shown, however long ago it was issued (Decided after the run: 889 were issued more than three years ago, and staff will clean them up by hand). |
 | No Fire Inspection task | A BLDNCC permit with no Fire Inspection task stays **Ready to issue** if all other requirements pass. Show the **No Fire Inspection task** flag for a manual check. |
-| Task open, no fee | Issued BLDNRC/BLDNCC permits with the Certificate of Occupancy task open but no invoiced COO1 fee go in their **own clean-up group** (Decided after the run: 3,921). The maintainer handles them in Accela. |
+| Task open, no fee | Issued BLDNRC/BLDNCC permits with the Certificate of Occupancy task active and unfinished but no invoiced COO1 fee go in their **own clean-up group** (Decided after the run: 3,921). The maintainer handles them in Accela. |
 | Paid | **One fully paid active invoiced COO1 line is enough**, even if another is unpaid. Sum payments from `X4PAYMENT_FEEITEM` for each line separately. If no invoiced line is fully covered, the invoiced permit stays Waiting. A **negative** invoiced COO1 line is a credit: it never counts as the fee or as paid (7.30). A zero line is a waived fee and needs no payment. A line with no amount is never paid. |
 | Trade permits | The permit's **related records** in Accela: electrical, HVAC and plumbing permits (for example BLDNRE/BLDNRH/BLDNRP under BLDNRC, BLDNCE/BLDNCH/BLDNCP under BLDNCC). Staff link them when the records are made, and the maintainer considers the links generally reliable. |
 | Not a trade permit | Any other related record, such as an Early Start permit (BLDCES). It is shown in Full details but never decides readiness. |
@@ -88,7 +88,7 @@ Use the linked trade number to search for its parent. See the
 | Final inspection | `G6ACTION`: `G6_ACT_TYP` Final, result in `G6_STATUS`, resulted = `INSP_RESULT_TYPE` set and not Rescheduled, latest by completed date then number (as the issued inspection summary) | Type and results Decided; mapping as existing queries |
 | Closed-out statuses | `B1_APPL_STATUS` Void, Voided, Withdrawn or Expired | Found 60 linked trade permits, 2026-12-19; other wordings are not ruled out |
 | Final inspection results | Final, Approved / CO Approved Open / CO Approved Closed | Verified 2026-12-19: 835 of 963 building permits with a resulted Final are approved; 1,309 linked trade permits approved, 162 another result |
-| Certificate task start (7.41, `CoTaskStart`) | `GPROCESS.SD_TRACK_START_DATE` on the active, open Certificate of Occupancy task (Accela's date a task became active) | **Not verified.** Read so that a database without the column answers no date (the query does not fail); Days then count from issue |
+| Certificate task start (7.41, `CoTaskStart`) | `GPROCESS.SD_TRACK_START_DATE` on the active, open Certificate of Occupancy task (Accela's date a task became active) | **Not verified.** Read so that a database without the column answers no date (the query does not fail). Try the earlier step before falling back to issue |
 | Task start fallback (7.43, `CoTaskStartFrom` P) | Latest `GPROCESS.G6_STAT_DD` of a completed task (`SD_CHK_LV2 = 'Y'`) whose `SD_STP_NUM` is lower than the active certificate task's | **Not verified.** Assumes step numbers follow the workflow order; check with `db_co_task_start_previous` |
 | Fire Inspection status, date, inspector (7.43, `FireStatus`, `FireDate`, `FireInspector`) | Latest `GPROCESS` Fire Inspection task: `SD_APP_DES`, `G6_STAT_DD`, `GA_FNAME` + `GA_LNAME` | Same action-by columns the Assignments query reads; not yet compared with Accela for this tab |
 | Final inspector (7.41, `FinalInspector`, sixth Links field) | `G6ACTION.GA_FNAME` + `GA_LNAME` on the same latest resulted Final | Same columns the Inspections routes read; not yet compared with Accela for this tab |
@@ -164,7 +164,7 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
 | `db_co_commercial` | 1,112 | BLDNCC (82%) |
 | `db_co_task_active` | 771 | Certificate task active now |
 | `db_co_no_task` | 0 | Every candidate has the task |
-| `db_co_task_no_fee` | 3,921 | Task open, no invoiced COO1: the clean-up group |
+| `db_co_task_no_fee` | 3,921 | Historical count before the active-task requirement. Recount for 7.42 and later |
 | `db_co_older` | 889 | Issued more than three years ago (all listed) |
 | `db_co_building_final` | 963 | Building permit has a resulted Final (395 have none) |
 | `db_co_building_final_approved` | 835 | Its latest Final approved |
@@ -217,7 +217,7 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
 ## Decision audit (7.29, CO2)
 
 Synthetic only; no city system was contacted. `tools/make_co_cases.py`
-writes 247 cases (87 written by hand, 160 combinations from seed 20261220)
+writes the current cases (hand-written examples and combinations from seed 20261220)
 to `tests/fixtures/co_cases.json`, each with its Accela rows and its expected
 listing, group, reason, open items and flags, specified apart from the code.
 The cases cover split payments, credits, voids, two linked permits of one
@@ -302,29 +302,29 @@ trade's Final in Full details.
   permits contacts only reach permits that list names (issued in the last
   1,097 days and not closed). The companion `certificate_contacts`
   (`CO_CONTACTS_SQL`) runs the same contacts query on the certificate list.
-- **Days.** `CoTaskStart` is the task's `SD_TRACK_START_DATE`. That column is
-  Accela's standard track start date, but it has not been checked on
-  Madison's database. Without it, or with it empty, Days count from issue and
-  Full details says "Not reported; days are counted from issue".
-- **Days, 7.43.** Madison answered no track start date, so every row counted
-  from issue. `CO_SQL` now falls back to the latest completed task at a lower
-  step (`SD_STP_NUM`), normally the Inspection task, whose completion makes
-  the certificate task active (`CoTaskStartFrom` = P; Full details says "when
-  the workflow step before it finished"). Send back `db_co_task_start_previous`
-  beside `db_co_task_active`: close numbers mean the step order holds.
+- **Days active (7.46).** Read the active task's track start first. For
+  equal status dates, prefer the latest known start, then the higher step
+  and status text. Keep the status, step and date on the same task.
+  If the start is missing, use the latest completion date at a lower step.
+  This is an estimate. A parallel step or reopening can make it inaccurate.
+  Without either date, use the permit issue date.
+- **Sign-offs.** Verify a pending Fire status and a missing Fire task on
+  separate commercial permits. Missing Fire still allows Ready with a manual
+  check when all other conditions pass. Inconsistent evidence requires review.
+  A clean-up instruction requires a confirmed active task.
 
-**City check (counts only, nothing leaves the PC):** run
-`--diagnose --database` and send back these three lines:
+**City check.** Run `--diagnose --database` and record aggregate counts only.
 
 | Check | What it tells us |
 |---|---|
-| `db_certificate_contacts_live` | Contacts found on the listed permits (expect most permits to have some) |
-| `db_co_task_start_column` | 1 if `GPROCESS` has `SD_TRACK_START_DATE`, 0 if not |
-| `db_co_task_start` | Listed permits whose open certificate task has a start date |
+| `db_certificate_contacts_live` | Contacts found on the listed permits |
+| `db_co_task_active` | Permits with an active certificate task |
+| `db_co_task_start_column` | Whether the track start column exists |
+| `db_co_task_start` | Permits whose selected active task has a start date |
+| `db_co_task_start_previous` | Permits with a completed step before an active task |
 
-If `db_co_task_start` is close to the number of listed permits, spot-check
-two permits in Accela (the date the Certificate of Occupancy task became
-active against **Task active since** in Full details). If it is 0, a
-different column holds the date: list the columns with
-`python tools/sql_discovery.py columns dbo GPROCESS --live --linked` and
-send the names (not the values) back.
+The last two counts can overlap. Compare two available examples per date
+source against Accela, including a reopened task if available. Check the
+date, age, status and sign-offs together. Similar counts alone cannot prove
+that a lower step triggered activation. Record mismatches and missing samples
+without including permit or staff details.
