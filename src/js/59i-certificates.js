@@ -269,7 +269,7 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
       esc(status) + (fire.date ? ' <span class="dr-muted">' + esc(fmtDate(fire.date)) + '</span>' : ''),
       fire.taskStatus ? (fire.inspector ? esc(fire.inspector) : muted("Not reported")) : ""));
   }
-  return '<div class="rd-wrap"><table class="rd-table cof-links cof-signoff"><thead><tr><th scope="col">Inspection</th>' +
+  return '<div class="rd-wrap"><table class="rd-table cof-links cof-signoff"><caption class="visually-hidden">Sign-offs for this certificate</caption><thead><tr><th scope="col">Inspection</th>' +
     '<th scope="col">Record</th><th scope="col">Record status</th><th scope="col">Latest result</th>' +
     '<th scope="col">Inspector</th></tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
 }
@@ -308,9 +308,10 @@ function certificateDetailHtml(p){
   var others = t.links.filter(function(l){ return !certificateTrade(l.category); });
   if (others.length) {
     html += '<p class="dr-muted">Other related records (not counted):</p><div class="rd-wrap"><table class="rd-table cof-links cof-other">' +
+      '<caption class="visually-hidden">Other related records, not counted</caption>' +
       '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
       others.map(function(l){
-        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><td>' + esc(l.id) + '</td><td>' + esc(l.category || "Other") +
+        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td>' + esc(l.category || "Other") +
           '</td><td>' + esc(l.status || "Not reported") + '</td></tr>';
       }).join("") + '</tbody></table></div>';
   }
