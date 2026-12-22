@@ -1,8 +1,14 @@
 # Worker brief
 
-The shared rules for every agent of the [swarm](README.md). Read
-[AGENTS.md](../../AGENTS.md) first, then this, then your own prompt in
-[agents/](agents/), then your record in the [backlog](BACKLOG.md).
+The shared rules for every agent of the [swarm](README.md). Read once:
+[AGENTS.md](../../AGENTS.md), this, your own prompt in [agents/](agents/), and your
+record in the [backlog](BACKLOG.md). Read them again only when they have changed.
+
+**Spend your thinking on engineering**: understanding the requirement, finding the
+root cause, choosing the smallest maintainable correction, and proving it with a
+case that fails without it. Leave repetition to scripts and to GitHub. Stay in the
+code your assignment needs, and stop when it is done. Think longer when that makes
+the result more correct, reliable, fast or maintainable.
 
 ## Rules
 
@@ -84,23 +90,20 @@ Playwright and Chromium are already installed; do not install them again.
 
 ## Checks
 
-Use the [repository script](../../tools/check-dashboard.sh). It stops with an
-error at the first failure and keeps every log. Earlier trial scripts could
-report success after a failure: delete them.
-
-```bash
-bash tools/check-dashboard.sh "$SP/checks" issuance
-```
-
-- Name the browser areas you affect while working. With no area it runs them
-  all, which is what verification uses. Run long checks in the background, and
-  nothing heavy beside them: some tests measure time.
-- Judge a run by its **exit code**, not by reading its output. A pipe such as
-  `| tail` hides the exit code.
-- `SMOKE_ONLY` and a single-case replay are for diagnosis only, never evidence.
-- On a failure keep the first failing case, the exact command and the seed. Fix
-  the cause, then rerun.
-- Report the test counts, the number of skips and why they are skipped.
+- **While working**, run only the tests your change affects: one test file, one
+  browser area (`node tools/browser_smoke.cjs issuance`), the linter.
+- **Before the final push, once:** rebuild generated files; the affected suites; the
+  repository and document tests; and what GitHub does not run, named in
+  [how much checking](COORDINATOR.md#how-much-checking). GitHub then runs everything,
+  on Windows and in Edge too. This is how the swarm meets the "run all of these" in
+  AGENTS.md.
+- The [full script](../../tools/check-dashboard.sh) is for level 4 changes with
+  uncertain coverage, for suspect evidence, and for finding a cause. Run nothing
+  heavy beside it: some tests measure time.
+- Judge a run by its **exit code**; a pipe such as `| tail` hides it. `SMOKE_ONLY`
+  and a single-case replay are for diagnosis, never evidence.
+- On a failure read the first relevant excerpt, keep the command and seed, and fix
+  the cause. Passing logs stay in files.
 
 ## Pull requests
 
@@ -110,41 +113,38 @@ bash tools/check-dashboard.sh "$SP/checks" issuance
   waits, if they do not change the same source or test files. The built HTML does
   not count: it is rebuilt when either merges. The only
   exception is an approved [batch](COORDINATOR.md#coupled-pull-requests).
-- Before opening one, merge current `main` and run the checks on the result,
-  unless the coordinator says in the pull request why not. The head that merges
-  always contains current `main`. Commit the rebuilt HTML with any `src/` change.
-  If the built HTML conflicts, take either side and rebuild it.
+- Before opening one, merge current `main`. After the final push only the
+  coordinator, or the integration owner it names, brings `main` in again. Commit the
+  rebuilt HTML with any `src/` change. If it conflicts, take either side and rebuild.
 - After a visible change, check the user manual's text and pictures and say what
   you found. After a change to loading or drawing, say so: the
   [release runs](../PERFORMANCE.md) are then needed.
 - Subscribe to it with `subscribe_pr_activity` and fix your own red checks.
-- When you push what you believe is the final head, write the UTC time as
-  **Finished** in its text. When it is green and reviewed, write **Ready for V**, tell
-  the coordinator and push nothing more. Any push after
-  verification means verifying again. **Only the coordinator merges.**
+- When you push the final head, write the UTC time as **Finished** in its text, tell
+  the coordinator, and push nothing more unless something is returned to you. V and
+  the reviewers start then. **Only the coordinator merges.**
 - After the merge, restart your branch from `main` under the same name.
 - Screenshots go on your branch's `-shots` twin, which is never merged; link
   them by commit.
 
 ## Reports
 
-Use `send_message` to the coordinator, when a pull request is ready, when you
-are blocked, and at the end of an assignment:
+Write to the coordinator when a pull request is finished, when you are blocked, and
+at the end of an assignment. At most 150 words, longer only for real findings:
 
 ```text
-Trial ID / pull request / exact base and head
-What changed, and whether a shipped file or anything staff see changed
-Checks: exact commands, exit codes, counts, skips and why
-First failure and seed, if any
-Not verified / risks / questions for the maintainer
+Trial ID / pull request / head / base
+What changed; does it ship; would staff see it
+Evidence: links, or the command and its exit code
+Risks, what is not verified, questions for the maintainer
 ```
 
-Separate what you ran from what you only read. Correct your own mistakes as soon
-as you see them. Proposals, at most five: problem, evidence, change, risk,
-whether staff would see it, whether a rule changes. Do not poll or wait in a
-loop: end your turn and a message will wake you. Do not start other agents. If
-there is nothing worth doing, say so and stop.
+- Say what you ran and what you only read. Correct your own mistakes at once.
+- Link evidence instead of repeating it. Do not send acknowledgements or progress,
+  and do not check work another agent has finished.
+- Do not poll or wait in a loop: end your turn and a message will wake you. Do not
+  start other agents. If there is nothing worth doing, say so and stop.
 
-When asked to review another agent's change, read the diff and run what you need
-in a separate checkout, state expected results from the rules before looking at
-the code's answer, and report. Do not edit their branch.
+When asked to review, read only the part of the diff in your files and what it
+affects. State the expected result from the rule before looking at the code's
+answer. Report PASS, HOLD or NEEDS DECISION. Do not edit their branch.

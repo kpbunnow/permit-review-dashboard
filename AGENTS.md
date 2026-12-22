@@ -57,7 +57,10 @@ package, CSV). **None of that code exists here. Do not follow it.**
 
 ## Commands
 
-Run all of these before finishing any task. All must pass.
+Run all of these before finishing any task. All must pass. (Agents of the
+[swarm](docs/swarm/README.md) run the affected ones while working, and GitHub
+Actions runs all of them on the final commit; see its
+[levels](docs/swarm/COORDINATOR.md#how-much-checking).)
 
 ```bash
 python tools/build_dashboard.py                  # rebuild the HTML after ANY change under src/
@@ -413,10 +416,11 @@ not add `if (rt === ...)` branches elsewhere.
 See `docs/ROADMAP.md` (what is planned and why) and `docs/BACKLOG.md`
 (older items and decisions).
 
-For the coordinated Claude trial, see the [swarm handoff](docs/SWARM_HANDOFF.md)
-and [7.46 review](docs/reviews/SWARM_REVIEW_7_46.md). The handoff includes a
-local check script, independent review steps and the proposed next assignment.
-Its operating rules, agent prompts and live task list are in
-[docs/swarm/](docs/swarm/README.md); an agent of the trial starts there. An
+The coordinated Claude swarm has its operating rules, agent prompts and live
+task list in [docs/swarm/](docs/swarm/README.md); an agent of the trial starts
+there. The [handoff](docs/SWARM_HANDOFF.md) and [7.46
+review](docs/reviews/SWARM_REVIEW_7_46.md) are its history. **Claude's reasoning
+is for engineering decisions, finding defects and solving problems; scripts and
+GitHub Actions do the repeated checking, counting and timing.** An
 agent of the trial does not bump `VERSION` or edit `CHANGELOG.md` until the
 maintainer has approved the number.

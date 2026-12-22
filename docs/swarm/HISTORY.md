@@ -1,0 +1,190 @@
+# Swarm history
+
+Answered decisions, merged work and measures, moved out of the [backlog](BACKLOG.md) so
+that it stays short. Look things up here; it is not needed to start an assignment.
+
+## Measures
+
+An **escaped defect** is one found after its merge. An **integration conflict**
+is a textual conflict, or a clean merge whose combined tests fail. A **flaky
+test** gives different results on the same commit. **Turnaround** runs from the
+pull request's opening to its merge; from round 2, from the ready report.
+
+| Round | Merged | Escaped defects | Integration conflicts | Flaky tests | Turnaround, median (range) |
+|---|---|---|---|---|---|
+| 1 (baseline) | 7 | 2: #311 changed shipped files under the published number 7.45; the trial check script returned success after failures | 1: #312 with #309, merged cleanly but failed; caught before merging | 2: `test_work_states` under load; a Windows Edge comparison across UTC midnight (fixed in #317) | 10.4 min (7.7 to 12.9) |
+| 2 (so far) | 5 | 1: a former contact stays offered after a refresh (D-48), from 7.41, before the trial | 0 | 0 | 6.1 h (2.3 to 10.6), from opening, because the times of the ready reports were not kept; it includes an overnight stop at the usage limit and waits for V |
+| 3 | 10, with #330 | 0 known; V has not checked 7.48 | 1: #324 with #325, in `15-review-types.js` | 2, both on #329 before its merge: its new browser scenario read the page too early (fixed); a 40-second Windows limit (TRIAL-60-S) | #328: 23 min; the others merged as one batch |
+| 4 | 5 (#331 to #335), two of them verified by V | 1 found: seven Python tests started a real database connection attempt, older than the trial (TRIAL-69-S) | 1: #332 with #335, in `test_browser_ci.py` | 0 new | #332: 7 min to green, V 10 min; #331: 9 and 23 |
+
+### Before the second directive
+
+Tokens, read from the sessions' own counters on December 22, 2026, 22:45 UTC, from the
+start of the trial; 26 of the swarm's pull requests had merged (#306 to #315, #319 to
+#329, #331 to #335). Whether the coordinator's count includes the agents it started is
+not known.
+
+| | Read again from context | Newly written | Output |
+|---|---|---|---|
+| Six workers | 664.9 million | 15.6 million | 1.43 million |
+| Coordinator | 180.1 million | 9.3 million | 0.70 million |
+| For each merged pull request | 32.5 million | 0.96 million | 0.08 million |
+
+Reading the conversation again is by far the largest number, and it grows with the
+length of a session: the workers' stood at 235,000 (S), 540,000 (G), 603,000 (L),
+715,000 (P), 739,000 (I) and 779,000 (O) tokens. Hence new sessions for new assignments.
+
+| V run | Time | Tokens reported | Full suites V repeated |
+|---|---|---|---|
+| #331, documents | 23 min | 179,938 | 1, and the replay |
+| #332, workflow | 10 min | 126,846 | 1, and the replay |
+
+GitHub: median 480 s, 95th percentile 714 s (28 runs, below). After #337 there is one
+run on a pull request, 323 s, and one on `main`, 371 s: **pending**.
+
+### Check times before the changes
+
+The last 30 finished pull request runs, December 22, 2026, 07:40 to 13:54 UTC (S):
+28 passed, 2 failed, none cancelled or repeated. Seconds, median / 95th percentile;
+run times are of successful jobs.
+
+| Job | Waiting for a machine | Running |
+|---|---|---|
+| Python on Windows | 2 / 206 | 464 / 511 |
+| Edge on Windows | 2 / 255 | 400 / 448 |
+| Chromium: issuance, Accela | 2 / 201 | 168 / 181 |
+| Python on Ubuntu | 2 / 249 | 147 / 191 |
+| Chromium: foundation, sources, filters | 2 / 274 | 145 / 161 |
+| Chromium: Land Use, Historic, Inspections | 2 / 193 | 94 / 109 |
+| Chromium: screen, work | 2 / 251 | 88 / 101 |
+| Whole run (28 passed) | | 480 / 714 |
+
+The two Windows jobs set the pace. Most of these runs are older than #328, which
+shortened one Windows test, so they are not all a fair "before" for later changes.
+When authors finished was not recorded then.
+
+## Answered decisions
+
+| ID | Question | Answer |
+|---|---|---|
+| D-01 | "Do you approve 310 as version 7.47, provided V finds no visible change and recommends merging?" | December 21, 2026 (Central), in the coordinator session: "version 7.47 is ok" |
+| D-02 to D-09 | The coordinator's recommendations, below | December 21, 2026 (Central), in the coordinator session: "Approve D-02 to D-09 as you recommend" |
+| D-13 | When should ages in Ready To Issue turn yellow or red? A: no colours, ages still show, nothing flagged until limits are agreed | December 21, 2026 (Central), in the coordinator session: "D-13 A, D-21 A" |
+| D-21 | Should an old inspection still marked Scheduled keep a failed permit off the follow-up list? A: no; only one scheduled for today or later counts, or one with no date | the same |
+| D-23 | Earlier day's results: show "No projection" with the reason when cleared orders make the time wrong, and leave that stop out of the averages. A: yes | December 21, 2026 (Central), in the coordinator session: "approve A for both D-23 and D-24" |
+| D-24 | When a stop is marked passed, the next stop's time still counts the travel and work of the passed stops in between. A: yes (11:01 in the example) | the same |
+| D-10 | B for now: keep numbering the remaining stops from 1; look again after the city-PC check | December 21, 2026 (Central), in the coordinator session: "Approve all" |
+| D-11 | A: one line with the number of stops whose order was cleared | the same |
+| D-12 | A: a late result with its order cleared stays as it is now | the same |
+| D-14 | A: a resubmitted permit moves to Open Intake, unless information was requested again after the resubmission. **Superseded by D-26** | the same |
+| D-15 | A: Open Intake and Needs Information start with the oldest; staff can still change the order | the same |
+| D-16 | A: add the filing date after a resubmission; in Left at Intake show the Intake status in place of the repeated record status; ages and colours unchanged | the same |
+| D-17 | B: an agency marked Not Required or Withdrawn is finished only when Accela marks the task complete, as now | the same |
+| D-18 | A: flag a parent that is finished but still active, and an agency reopened after the parent finished | the same |
+| D-19 | A: add "All agencies complete since" with the date, and name the actual status | the same |
+| D-20 | A: workflow order in the daily copy too; city-PC run before release | the same |
+| D-22 | A: a permit whose only completed inspection has no date is listed with "Date not reported": in Failed Inspection Needs Follow-up if it failed with nothing scheduled, otherwise in Needs Next Inspection | the same |
+| Fixture | `tests/fixtures/arrival/derived_progress.json` alone may be regenerated for TRIAL-32-I with `tools/make_arrival_envelope_fixture.py`, never by hand; the reference vectors and packs stay untouched | the same |
+| D-25 | A: records flagged under D-18 are also listed in the Check LM workflow queue and its count | December 21, 2026 (Central), in the coordinator session: "A" |
+| D-27 | A: a request dated the same day as the resubmission, or a missing date, goes to Open Intake; asked again later, the age counts from the new request | December 21, 2026 (Central), in the coordinator session: "D-27 A, D-28 B, D-29 A, will check Accela for D-26" |
+| D-28 | B: no "In Line For Review" email on these permits while Accela still says Additional Info Required. **Superseded by D-26** | the same |
+| D-29 | A: hide the "Overdue" choice in Ready To Issue | the same |
+| D-26 | There is no resubmitted status. The record keeps saying Additional Info Required, and a new date on it means that what was received is not sufficient. So D-14's move to Open Intake and D-28 have nothing to act on; the permit stays in Needs Information and its age counts from the newest request (D-27) | December 21, 2026 (Central), in the coordinator session: "For D26, the record will still say additional info required. Staff will simply update it with the new date, representing that what was received is insufficient." |
+| D-30 | C: a reopened certificate task with no start date shows no estimate and says the start date is not reported | December 21, 2026 (Central), in the coordinator session: "approve C for D-30 and A for D-31" |
+| D-31 | A: the same person with a different phone in two sources stays as two entries, as now | the same |
+| D-32 | A: a permit at Permit Issuance with Plan Review and Zoning Review both Not Required is listed in No review needed and Ready To Issue, not in Building Code or Zoning | December 21, 2026 (Central), in the coordinator session: "A" |
+| D-33 | A: at Permit Issuance with only one review task reported, Not Required: the same as D-32 | December 21, 2026 (Central), in the coordinator session: "approve A for both D-33 and D-34" |
+| D-34 | A: at Permit Issuance with one review Not Required and the other approved: listed only in the approved review's view | the same |
+| D-35 | A: when the contacts could not be loaded, say so; "No contact on file" only when there really are none | December 21, 2026 (Central), in the coordinator session: "A for D-35 and D-36" |
+| D-36 | A: one person who is both Contractor and Applicant shows both roles in Issued permits and Certificate of Occupancy | the same |
+| D-37 | A: at Permit Issuance with one review Not Required and the other still open: listed only in the open review's view | December 21, 2026 (Central), in the coordinator session: "A for D-37" |
+| D-38 | A finished stop whose order was cleared and whose time cannot be read: show a time for the next stop? | December 22, 2026 (Central), in the coordinator session: "No time, with the reason" |
+| D-39 | Should a cancelled inspection with no route order also withhold the route's times? | December 22, 2026 (Central), in the coordinator session: "If an inspection is cancelled or rescheduled I want you to show this information but no longer project an arrival time for the day." (TRIAL-52-I) |
+| D-40 | Results entered out of order: count passed stops only after the furthest stop with a readable time? | December 22, 2026 (Central), in the coordinator session: "Yes, as built" |
+| D-41 | Site Plan: flag an agency still open as Not Required or Withdrawn when its LM parent is not active? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-42 | Show "All agencies complete since" on the row? | December 22, 2026 (Central), in the coordinator session: "No, only in Full details and hover text" |
+| D-43 | The wording "LM agency open, parent finished" | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-44 | A record whose only LM task is a withdrawn parent that is still active is counted in Check LM workflow but not listed. List it? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-45 | Remove Overdue from the menu in the other Online Permits queues too? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-46 | Hide Overdue in Issued permits and Certificate of Occupancy? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-47 | Historic: what should an unknown landmark code show? | December 22, 2026 (Central), in the coordinator session: "Keep today's behavior until a city PC count" |
+| D-48 | Use only the contacts from whichever of the two views loaded successfully most recently? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-49 | Allow only one open Contact panel at a time? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| Rules | "Do you approve the swarm operating rules in pull request 319, to merge once V passes them?" (as they stood at `7740d54`) | December 22, 2026 (Central), in the coordinator session: "Approve the swarm rules" |
+| Rules, again | "Do you approve the updated swarm rules in pull request 319, and should later stops' times skip a cancelled stop?" (rules as they stood at `57484bc`) | December 22, 2026 (Central), in the coordinator session: "Approve rules and skip" |
+| D-50 | The same question: later stops' times skip a cancelled stop's travel and work (stops 3 and 4 at 9:39 and 10:18 in the example, not 10:12 and 10:51) | the same |
+| D-51 | The maintainer's own request | December 22, 2026 (Central), in the coordinator session: "Each of the permit or record IDs contains a copy function built into the link. Since the links now work correctly, that copy function has become less desirable and more of a barrier in the usability of the dashboard. Please remove the copy function from each of the record IDs so that no longer exists." (TRIAL-65-G) |
+| 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
+
+What D-02 to D-09 approved, as recommended to the maintainer:
+
+- D-02: label the certificate sign-offs in narrow windows ("Inspector: Not reported").
+- D-03: show "..." instead of "0 Ready to issue" while loading, and keep only the yellow "Incomplete information" notice.
+- D-04: make finished stops' projected times readable in Inspections.
+- D-05: hide the header line left over from another section in Inspections.
+- D-06: one layout for "nothing matches", with a Reset filters button everywhere.
+- D-07: one size and wording for the Full details button, and sentence case for button labels.
+- D-08: show no time instead of a wrong one when earlier stops lose their order.
+- D-09: mark a stop as passed, not also "updated".
+
+The maintainer was told that each change still comes back with before and after
+screenshots and a version number before it merges.
+| D-52 | "Do you allow each agent to push a second branch, named after its lane, in this repository only?" | December 22, 2026, in the coordinator session: "Allow second branches" |
+| 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
+| #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
+
+Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.md).
+
+## Merged
+
+V's result is on the pull request from #328 on. For the earlier ones the reviews and
+verifications named here were reported in agent sessions and left no trace on GitHub.
+
+| ID | Pull request |
+|---|---|
+| TRIAL-01-S documentation name check | [#306](https://github.com/kpbunnow/permit-review-dashboard/pull/306) |
+| TRIAL-03-L Site Plan cases | [#308](https://github.com/kpbunnow/permit-review-dashboard/pull/308) |
+| TRIAL-05-O Online Permits cases | [#309](https://github.com/kpbunnow/permit-review-dashboard/pull/309) |
+| TRIAL-06-I Inspections cases | [#307](https://github.com/kpbunnow/permit-review-dashboard/pull/307) |
+| TRIAL-07-L Site Plan diagnostic counts | [#311](https://github.com/kpbunnow/permit-review-dashboard/pull/311) |
+| TRIAL-08-S documentation corrections | [#313](https://github.com/kpbunnow/permit-review-dashboard/pull/313) |
+| **#336 batch**, 7.49: assembled, corrected and checked by Codex, merged under the maintainer's one-time decision, **without V** | [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336) |
+| TRIAL-65-G a permit number only opens Accela (7.49); reviewed by P and I | [#333](https://github.com/kpbunnow/permit-review-dashboard/pull/333), in the batch |
+| TRIAL-69-S no test can reach a city server; seven could until then. Closes TRIAL-15-S. Reviewed by G and P | [#335](https://github.com/kpbunnow/permit-review-dashboard/pull/335), in the batch |
+| TRIAL-70-G test browsers reach only this computer; reviewed by S | [#334](https://github.com/kpbunnow/permit-review-dashboard/pull/334), in the batch |
+| TRIAL-61-S, the Edge half: two groups in one job, one dependency audit, times per area; by Codex | [#337](https://github.com/kpbunnow/permit-review-dashboard/pull/337) |
+| TRIAL-58-S a new push stops the older run; reviewed by G, verified by V. Reruns were isolated later in #336 | [#332](https://github.com/kpbunnow/permit-review-dashboard/pull/332) |
+| TRIAL-64-C the first performance directive in the rules; reviewed by G, verified by V | [#331](https://github.com/kpbunnow/permit-review-dashboard/pull/331) |
+| **7.48**, assembled and checked by Codex, merged under the maintainer's one-time exception, **without V** | [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330) |
+| TRIAL-18-C these rules; reviewed by G. V held `83129d4` for damaged rows, repaired in `85383cf`; the V for that head stopped at the usage limit | [#319](https://github.com/kpbunnow/permit-review-dashboard/pull/319), in 7.48 |
+| TRIAL-20-P contact cases (DV8); reviewed by G | [#326](https://github.com/kpbunnow/permit-review-dashboard/pull/326), in 7.48 |
+| TRIAL-49-P one contact answer for a permit in both views; reviewed by G | [#329](https://github.com/kpbunnow/permit-review-dashboard/pull/329), in 7.48 |
+| TRIAL-32-I no time that a cleared route order made wrong; reviewed by P | [#322](https://github.com/kpbunnow/permit-review-dashboard/pull/322), in 7.48 |
+| TRIAL-37-L with TRIAL-48-L, Site Plan workflow flags; reviewed by O and P | [#324](https://github.com/kpbunnow/permit-review-dashboard/pull/324), in 7.48 |
+| TRIAL-33-O no age colours in Ready To Issue, no Overdue where nothing is; reviewed by L | [#325](https://github.com/kpbunnow/permit-review-dashboard/pull/325), in 7.48 |
+| TRIAL-28-G with TRIAL-47-G, certificate labels in narrow windows; reviewed by P | [#323](https://github.com/kpbunnow/permit-review-dashboard/pull/323), in 7.48 |
+| TRIAL-50-G one Contact panel at a time; reviewed by P | [#327](https://github.com/kpbunnow/permit-review-dashboard/pull/327), in 7.48 |
+| TRIAL-13-S the shuffled certificate test takes 1.4 s instead of 55; reviewed by O, verified by V | [#328](https://github.com/kpbunnow/permit-review-dashboard/pull/328) |
+| TRIAL-12-S lint for every shipped module and the no-console start; reviewed by G, verified by V | [#321](https://github.com/kpbunnow/permit-review-dashboard/pull/321) |
+| TRIAL-02-P and TRIAL-24-P, 99 hand-worked cases for the review views, Issued permits and certificates; reviewed by O. V first held it: case D13 recorded an undecided outcome (now D-47) | [#320](https://github.com/kpbunnow/permit-review-dashboard/pull/320) |
+| TRIAL-04-G version 7.47, keyboard and screen reader fixes in Full details; reviewed by P, verified by V | [#310](https://github.com/kpbunnow/permit-review-dashboard/pull/310) |
+| TRIAL-11-S names in the documents are checked against their definitions; reviewed by G, verified by V | [#315](https://github.com/kpbunnow/permit-review-dashboard/pull/315) |
+| TRIAL-10-I decision replay runs every counted suite; reviewed by O and P, verified by V | [#312](https://github.com/kpbunnow/permit-review-dashboard/pull/312) |
+| TRIAL-09-O reassignment never restarts the age | [#314](https://github.com/kpbunnow/permit-review-dashboard/pull/314) |
+
+Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
+the page the tests already on `main` caught all but one of them (S); that case is
+TRIAL-66-P.
+
+Dropped: TRIAL-19-S, a guard in `show_message`. The desktop app already replaces
+a missing console when it starts; the first reproduction was wrong.
+
+TRIAL-57-C, two gaps in the rules (V, #319), settled by the limits and the approval check of TRIAL-76-C.
+TRIAL-22-G, the contact scenarios: its 12 planted faults were all caught by tests on
+`main` (G). One check of what the screen shows is TRIAL-74-G.
+TRIAL-59-P, finished: 15 alternating pairs at 50,000 permits. The slowdown suspected in
+7.48 did not repeat (open +2.2%, one source +2.5%, everything -1.7%, all within the
+spread). One real cost was found: when Issued permits and Certificate of Occupancy share
+permits and nothing changed, returning to a view redraws it once, 1,975 to 4,662 ms and
+743 to 2,547 ms (medians of five). TRIAL-73-P corrects it.
+TRIAL-23-V, the check of 7.48 by V, is part of TRIAL-73-P, which changes the same code.

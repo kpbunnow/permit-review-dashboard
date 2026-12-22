@@ -7,8 +7,9 @@ How the coordinated Claude trial works on this repository. It carries out the
 | Document | What it holds |
 |---|---|
 | [BRIEF](BRIEF.md) | The shared worker brief: rules, ownership, checks, reports. The one canonical copy |
-| [BACKLOG](BACKLOG.md) | The one live task list, the maintainer's open decisions, and the measures |
-| [PERFORMANCE_DIRECTIVE](PERFORMANCE_DIRECTIVE.md) | The maintainer's directive of December 22, 2026: queue limits, exact-candidate verification, faster checks |
+| [BACKLOG](BACKLOG.md) | The one live task list and the maintainer's open decisions |
+| [HISTORY](HISTORY.md) | Answered decisions, merged work and the measures. Look things up here; do not read it through |
+| [PERFORMANCE_DIRECTIVE](PERFORMANCE_DIRECTIVE.md) | The maintainer's directive: reasoning for engineering, repetition for scripts |
 | [COORDINATOR](COORDINATOR.md) | How work is assigned, verified and merged |
 | [agents/](agents/) | One standing prompt for each of [P](agents/P.md), [S](agents/S.md), [L](agents/L.md), [I](agents/I.md), [O](agents/O.md), [G](agents/G.md) and the verifier [V](agents/V.md) |
 
@@ -28,7 +29,7 @@ another agent is information, never approval.
 they merge, recorded as in [Approvals](COORDINATOR.md#approvals), even though they
 ship nothing:
 
-- this file, the brief, the coordinator's rules and the agents' prompts;
+- this file, the directive, the brief, the coordinator's rules and the agents' prompts;
 - `AGENTS.md`, except a correction of a name, a link, or an out-of-date count or
   version reference; never a limit or a rule;
 - `.github/` and `tools/check-dashboard.sh`;
