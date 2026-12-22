@@ -79,6 +79,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-38-S | S / L | D-20: workflow order in `LAND_USE_SQL` | a free writer slot | Case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release |
 | TRIAL-39-P | P / O | D-22: a completed inspection with no date | TRIAL-34-P | Cases for failed, passed, scheduled and dated ones; every other permit's queues unchanged; manual; screenshots; version |
 | TRIAL-42-P | P / S | D-30: no estimated start for a reopened certificate task | TRIAL-20-P | The November example written first; tasks never completed before keep their estimate; how such rows sort and what Copy list shows is stated; screenshots; version; city-PC run if the query changes |
+| TRIAL-43-P | P / O | D-32: permits at issuance whose reviews are both Not Required go to the issuance queues (`readyOverride`, `35-review-tasks.js`) | TRIAL-02-P | Cases for both, one and neither review Not Required, with the permit in the main report, the issuance answer, both, and with issuance unavailable: no permit disappears from every view; O corrects the DV2 text and scope test; counts, chips and saved filters agree; screenshots; version |
 | TRIAL-40-I | I / P | D-11: the cleared-order line above Needs attention | TRIAL-32-I | Shown only when an order was cleared, with the right count; screenshots; version |
 | TRIAL-41-S | S / G | Three low findings on the names test (G, #315) | TRIAL-13-S | Each finding reproduced, then caught or stated as a limit |
 | TRIAL-12-S | S / G | CI lint covers every shipped module; the no-console start of the desktop app is tested | TRIAL-11-S | Removing a module or the guard fails a test; nothing else in the workflow changes |
@@ -94,9 +95,7 @@ another permit blocks every release until fixed.** The coverage register lists
 
 ## Waiting for the maintainer
 
-| ID | From | Question | What staff would notice |
-|---|---|---|---|
-| D-32 | O | A permit at Permit Issuance whose Plan Review and Zoning Review are both Not Required: list it in No review needed (and Ready To Issue), as the manual says, or in Building Code and Zoning, as the page does when the main report also has it? `readyOverride`, `35-review-tasks.js` | Which view lists it |
+Nothing is waiting.
 
 Answered:
 
@@ -127,6 +126,7 @@ Answered:
 | D-26 | There is no resubmitted status. The record keeps saying Additional Info Required, and a new date on it means that what was received is not sufficient. So D-14's move to Open Intake and D-28 have nothing to act on; the permit stays in Needs Information and its age counts from the newest request (D-27) | December 21, 2026 (Central), in the coordinator session: "For D26, the record will still say additional info required. Staff will simply update it with the new date, representing that what was received is insufficient." |
 | D-30 | C: a reopened certificate task with no start date shows no estimate and says the start date is not reported | December 21, 2026 (Central), in the coordinator session: "approve C for D-30 and A for D-31" |
 | D-31 | A: the same person with a different phone in two sources stays as two entries, as now | the same |
+| D-32 | A: a permit at Permit Issuance with Plan Review and Zoning Review both Not Required is listed in No review needed and Ready To Issue, not in Building Code or Zoning | December 21, 2026 (Central), in the coordinator session: "A" |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 
