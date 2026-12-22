@@ -2,7 +2,7 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Product status stays in [ROADMAP](../ROADMAP.md). As of December 22, 2026,
-`main` at 7.47 (`e8c1ac3`).
+`main` at 7.47 (`77f2e33`).
 
 States: **proposed**, **ready** (may start when a writer slot is free),
 **active** (holds a slot), **verifying**, **decision** (waits for the
@@ -83,12 +83,12 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-46-G | G / P | A wide table in a section below the contacts cannot be reached by keyboard to scroll it (P, reviewing #310; by reading only, older than 7.47) | TRIAL-04-G | Reproduced first; then reachable in both Tab directions, with focus still kept in the window; version |
 | TRIAL-44-S | S / G | The comment in `launch_app.py` that any `print()` would crash without a console is inaccurate: `print()` does nothing then, a direct write fails | the next release that changes `launch_app.py` | Comment corrected; no behaviour change |
 | TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | TRIAL-13-S | Each finding reproduced, then caught or stated as a limit |
-| TRIAL-12-S | S / G | CI lint covers every shipped module; the no-console start of the desktop app is tested; **active**, [#321](https://github.com/kpbunnow/permit-review-dashboard/pull/321) | nothing now | Removing a module or the guard fails a test; nothing else in the workflow changes |
 | TRIAL-13-S | S / P | Index in the SQLite emulator: the shuffled certificate test takes about a second instead of 47 | TRIAL-12-S | Same rows in the same order for every seed; lost ordering and duplicates still caught |
 | TRIAL-14-S | S / P | Stale case counts; add `HISTORY_TRACKS` and function names to the policies list in ADDING_A_VIEW | TRIAL-02-P | The documentation name check covers the named functions |
 | TRIAL-15-S | S / G | Why single diagnostics tests take 15 to 18 seconds on Windows | none | Cause reported before any change |
 | TRIAL-16-G | G / P | Do the queue buttons also run number and name together for screen readers? | TRIAL-04-G | Shown in the accessibility tree; fixed if so; ships, so needs a version |
 | TRIAL-17-P | P / O | A Zoning letter in both the task list and the issuance answer would be listed nowhere (`58-tasks.js`) | TRIAL-02-P | Confirmed or refuted with a synthetic case; no rule change |
+| TRIAL-51-S | S / G | V's gaps on #321: the no-console test does not run `Permit_Dashboard.pyw`, whose code comes before the guard; the CI lint step could be switched off without a test failing | TRIAL-13-S | A write added before `import launch_app` fails a test; so does `continue-on-error` or `if: false` on the lint step |
 | TRIAL-25-S | S / G | Make `tools/check-dashboard.sh` faster without losing a failure | TRIAL-13-S | Every injected failure still gives a non-zero exit; same counts; timing tests alone |
 | TRIAL-26-O | O / P | DV1 covers the views the Online Permits scope suite checks, but does not count it: with the Zoning exclusion removed, `--phase DV1` still passes (found reviewing #312) | TRIAL-02-P | The same fault fails the DV1 replay |
 | TRIAL-27-S | S / P | The decision replay hides skips: DV3's one counted test in `test_active_workflow_database.py` runs only on Windows, so elsewhere the stage says ok without running it. Print each stage's skips and reasons, and have the guard test read `perturbations` too (found reviewing #312; V found it too) | TRIAL-14-S | A skipped counted test is named in the output; an uncounted perturbation suite fails the guard |
@@ -179,6 +179,7 @@ Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.m
 | TRIAL-06-I Inspections cases | [#307](https://github.com/kpbunnow/permit-review-dashboard/pull/307) |
 | TRIAL-07-L Site Plan diagnostic counts | [#311](https://github.com/kpbunnow/permit-review-dashboard/pull/311) |
 | TRIAL-08-S documentation corrections | [#313](https://github.com/kpbunnow/permit-review-dashboard/pull/313) |
+| TRIAL-12-S lint for every shipped module and the no-console start; reviewed by G, verified by V | [#321](https://github.com/kpbunnow/permit-review-dashboard/pull/321) |
 | TRIAL-02-P and TRIAL-24-P, 99 hand-worked cases for the review views, Issued permits and certificates; reviewed by O. V first held it: case D13 recorded an undecided outcome (now D-47) | [#320](https://github.com/kpbunnow/permit-review-dashboard/pull/320) |
 | TRIAL-04-G version 7.47, keyboard and screen reader fixes in Full details; reviewed by P, verified by V | [#310](https://github.com/kpbunnow/permit-review-dashboard/pull/310) |
 | TRIAL-11-S names in the documents are checked against their definitions; reviewed by G, verified by V | [#315](https://github.com/kpbunnow/permit-review-dashboard/pull/315) |
@@ -198,5 +199,5 @@ pull request's opening to its merge; from round 2, from the ready report.
 | Round | Merged | Escaped defects | Integration conflicts | Flaky tests | Turnaround, median (range) |
 |---|---|---|---|---|---|
 | 1 (baseline) | 7 | 2: #311 changed shipped files under the published number 7.45; the trial check script returned success after failures | 1: #312 with #309, merged cleanly but failed; caught before merging | 2: `test_work_states` under load; a Windows Edge comparison across UTC midnight (fixed in #317) | 10.4 min (7.7 to 12.9) |
-| 2 (so far) | 4 | 1: a former contact stays offered after a refresh (D-48), from 7.41, before the trial | 0 | 0 | |
+| 2 (so far) | 5 | 1: a former contact stays offered after a refresh (D-48), from 7.41, before the trial | 0 | 0 | |
 | 3 | 0 | | | | |
