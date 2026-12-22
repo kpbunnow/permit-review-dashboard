@@ -274,6 +274,86 @@ module.exports = async function (scenario, origin) {
       assert.match(text,/Later Reviewer/);assert.match(text,/Also active: Earlier Reviewer since 12\/01\/2026/);
     });
 
+    await scenario("contact panels: opening one row's closes any other, in both orders, by mouse and keyboard, and a refresh keeps the open one", async p => {
+      // Two panels could be open at once: the lower row's covered the upper
+      // one's, and a panel does not name its permit.
+      await p.setViewportSize({width:1920,height:1080});
+      let hold=null;
+      await p.route('**/ssrs.xml',async r=>{await hold;return r.fulfill({contentType:'application/xml',body:xml});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const ids=await p.locator('.rec:not(.hidden)').filter({has:p.locator('.cbtn')}).evaluateAll(els=>els.map(e=>e.dataset.recordId));
+      assert.ok(ids.length>=2,'two rows with contacts: '+ids);
+      const btn=id=>p.locator('.rec[data-record-id="'+id+'"] .cbtn'),box=id=>p.locator('.rec[data-record-id="'+id+'"] .cpanel');
+      // The rows whose panel shows, and those whose button says so.
+      const open=()=>p.evaluate(()=>['.cbubble > .cpanel:not(.hidden)','.cbtn[aria-expanded="true"]'].map(s=>
+        [...document.querySelectorAll('#list '+s)].map(e=>e.closest('.rec').dataset.recordId)));
+      const only=async (id,where)=>assert.deepEqual(await open(),id?[[id],[id]]:[[],[]],where);
+      const focused=()=>p.evaluate(()=>{const e=document.activeElement;return [e.className,(e.closest('.rec')||{dataset:{}}).dataset.recordId||''];});
+      const mouse=async id=>btn(id).click(),key=k=>async id=>{await btn(id).focus();await p.keyboard.press(k);};
+      const ways=[['mouse',mouse],['Enter',key('Enter')],['Space',key('Space')]];
+      for (const [upper,lower] of [[ids[0],ids[1]],[ids[1],ids[0]]]) for (const [name,press] of ways) {
+        const where=name+', '+upper+' then '+lower;
+        // By script where a panel lies over the other row's button, as it
+        // does over the next row; the keyboard reaches it either way.
+        await press(upper);await only(upper,where);
+        if (name==='mouse') await btn(lower).evaluate(e=>e.click());else await press(lower);
+        await only(lower,where);
+        // Opening moves focus into the panel, as before.
+        assert.deepEqual(await p.evaluate(()=>{const e=document.activeElement;return [!!e.closest('.cpanel'),e.closest('.rec').dataset.recordId];}),[true,lower],where+' focus');
+        // Nothing of the first covers the second: its heading can be clicked.
+        assert.equal(await box(lower).evaluate(e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.x+30,r.y+15);return e.contains(h);}),true,where);
+        // The same button closes its own panel, and Escape returns to it.
+        await press(lower);await only(null,where+' closed');
+        await press(lower);await box(lower).locator('.tmpl-toggle').focus();await p.keyboard.press('Escape');
+        await only(null,where+' Escape');assert.deepEqual(await focused(),['cbtn',lower],where+' Escape focus');
+      }
+      // Ticks and the chosen template survive being closed by another panel.
+      const [a,b]=ids;
+      await mouse(a);await box(a).locator('.pick').first().check();await box(a).locator('.tmpl-toggle').click();
+      await btn(b).focus();await p.keyboard.press('Enter');await only(b,'b replaces a');
+      assert.equal(await box(b).locator('.pick:checked').count(),0,'nobody is ticked in the new panel');
+      await btn(a).focus();await p.keyboard.press('Enter');await only(a,'a again');
+      assert.equal(await box(a).locator('.pick').first().isChecked(),true);
+      assert.equal(await box(a).locator('.tmpl-body').evaluate(e=>e.classList.contains('open')),true);
+      // A click inside the panel leaves it; one outside closes it, as before.
+      await box(a).locator('.csection').first().click();await only(a,'inside');
+      await p.locator('#countbar').click();await only(null,'outside');
+      // A refresh that arrives under an open panel keeps that one, with its ticks.
+      let release;hold=new Promise(ok=>{release=ok;});
+      await p.locator('#refreshBtn').click();await mouse(b);await btn(a).evaluate(e=>e.click());
+      release();hold=null;await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await only(a,'after a refresh');assert.equal(await box(a).locator('.pick').first().isChecked(),true);
+    });
+
+    await scenario("contact panels: a panel left open in a row the search took out of a long Issued list closes when another opens", async p => {
+      // 5,100 permits: a row the search does not match leaves the page (7.33)
+      // and comes back as it was.
+      const rows=(name,row)=>{const text=fs.readFileSync(path.join(root,'tests/fixtures',name),'utf8'),at=text.indexOf('<Details ');
+        return text.slice(0,at)+Array.from({length:5100},(_,i)=>row('ISD-2099-'+String(10000+i),i)).join('\n')+'\n</Details_Collection>'+text.split('</Details_Collection>')[1];};
+      const serve=(name,schema,body)=>p.route('**/db/'+name+'.xml',r=>r.fulfill({contentType:'application/xml',
+        headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},body}));
+      await serve('issued','3',rows('issued_report.xml',id=>'<Details RecordID="'+id+'" IssuedDate="2026-11-02T00:00:00" Status="Issued" RecordGroup="Permitting" RecordType="Building" RecordSubType="Residential" RecordCategory="Alteration" />'));
+      await serve('issued_contacts','1',rows('issued_contacts.xml',(id,i)=>'<Details RecordID="'+id+'" Kind="contact" ContactType="Owner" Name="Pat Example '+i+'" Phone="608-555-0100" Email="p'+i+'@example.com" SortOrder="3" />'));
+      await p.clock.setFixedTime(new Date(2026,10,20,10,0,0));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled&&document.querySelectorAll('.rec:not(.hidden) .cbtn').length>0);
+      const rec=id=>p.locator('.rec[data-record-id="'+id+'"]');
+      const shown=()=>p.evaluate(()=>[...document.querySelectorAll('.cbubble > .cpanel:not(.hidden)')].map(e=>e.closest('.rec').dataset.recordId));
+      const search=async (text,first,n)=>{await p.locator('#q').focus();await p.keyboard.press('Control+A');await p.keyboard.type(text);
+        await rec(first).locator('.cbtn').waitFor();await count(p,n);};
+      const [a,b]=['ISD-2099-10000','ISD-2099-10001'];
+      await search(a,a,1);await rec(a).locator('.cbtn').focus();await p.keyboard.press('Enter');
+      await rec(a).locator('.pick').check();assert.deepEqual(await shown(),[a]);
+      await search(b,b,1);assert.equal(await rec(a).count(),0,'the first row left the page');
+      await rec(b).locator('.cbtn').focus();await p.keyboard.press('Enter');
+      await search('ISD-2099-1000',a,10);
+      assert.deepEqual(await shown(),[b]);
+      assert.equal(await rec(a).locator('.cbtn').getAttribute('aria-expanded'),'false');
+      await rec(a).locator('.cbtn').focus();await p.keyboard.press('Enter');
+      assert.deepEqual(await shown(),[a]);assert.equal(await rec(a).locator('.pick').isChecked(),true);
+    });
+
     await scenario("large reports: an open contact panel is not clipped by its card and sits above the next card", async p => {
       await p.goto(origin); await count(p, 4);
       // The large-report rendering (content-visibility) clipped the panel at

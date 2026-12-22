@@ -314,6 +314,24 @@ function copyPhone(btn){
   flashLabel(btn, "Copied " + dial, 1200, {cls: "copied", after: rehighlightSearch});
 }
 
+// Closes every row's Contact panel except `keep`; what was ticked in it stays.
+// Two open at once overlapped, and a panel does not name its permit, so staff
+// could have ticked another permit's contact. _contactRecord is the record
+// whose panel opened last: its row can be out of the page (listRowFor, 7.33)
+// and would come back with its panel still open.
+var _contactRecord = null;
+function closeContactPanels(keep){
+  var panels = Array.from(document.querySelectorAll(".cbubble > .cpanel:not(.hidden)"));
+  var row = listRowFor(_contactRecord), away = row && !row.isConnected && row.querySelector(".cbubble > .cpanel:not(.hidden)");
+  if (away) panels.push(away);
+  panels.forEach(function(panel){
+    if (panel === keep) return;
+    panel.classList.add("hidden");
+    var btn = panel.parentNode.querySelector(".cbtn");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  });
+}
+
 // Contact bubble: built on first open (hydrateContactPanel), then toggled.
 function toggleContactPanel(btn, ev){
   ev.preventDefault();
@@ -323,6 +341,8 @@ function toggleContactPanel(btn, ev){
   var open = panel.classList.toggle("hidden") === false;
   btn.setAttribute("aria-expanded", open ? "true" : "false");
   if (open) {
+    closeContactPanels(panel);
+    _contactRecord = btn.closest(".rec").getAttribute("data-record-id");
     applyHighlight(document.getElementById("q").value.trim().toLowerCase());
     var first = panel.querySelector("button, a[href], input:not(:disabled)");
     if (first) first.focus();
@@ -377,11 +397,7 @@ function wireRecordHandlers(){
   // This prevents stale open panels from overlaying other records' buttons.
   document.addEventListener("click", function(ev){
     if (ev.target.closest(".cbubble, #emailDialog")) return;
-    document.querySelectorAll(".cbubble > .cpanel:not(.hidden)").forEach(function(panel){
-      panel.classList.add("hidden");
-      var btn = panel.parentNode.querySelector(".cbtn");
-      if (btn) btn.setAttribute("aria-expanded", "false");
-    });
+    closeContactPanels(null);
   });
 
   // "More filters" shows or hides the less-used filters; each active
