@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.46
+
+- **Certificate of Occupancy** requires a confirmed active task before suggesting clean-up. Conflicting Fire evidence stays in Waiting. Staff can see the reported Fire status and can distinguish an unreadable list of links from a missing trade.
+- Days active identifies the date used. A single task supplies the start, status and step. Tied status dates prefer the latest reported start. The date of an earlier completed step is an estimate.
+- Includes the Site Plan diagnostic correction from [#311](https://github.com/kpbunnow/permit-review-dashboard/pull/311). Use a fresh version for updates even if an earlier build was labelled 7.45.
+
 ## 7.45
 
 - **Certificate of Occupancy**: a related record whose type is plain **Electrical**, **Plumbing** or **HVAC** now counts as that trade's permit, the same as **New Electrical**, **New Plumbing** or **New HVAC**. Before, such a permit was flagged "No electrical permit linked" and its record was listed under Other related records. Its Final now decides readiness like any other trade permit. The trade counts in `--diagnose --database` (`db_co_linked_*`, `db_co_no_trade`, `db_co_trade_*`) count both names.

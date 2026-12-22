@@ -151,6 +151,17 @@ class COCaseSqlStage(unittest.TestCase):
         self.assertEqual(co_sqlite.members(db, probes["db_co_fee_negative"]), keys("F18", "F19", "F22"))
         self.assertEqual(co_sqlite.members(db, probes["db_co_many_links"]), [])
 
+    def test_equal_status_dates_keep_the_task_and_its_start_together(self):
+        c = mk.ready_base(903, "Q04", "two active tasks with tied status dates")
+        c.task("Certificate of Occupancy", "Pending", "Y", "N", start="2026-11-27T09:00:00")
+        for seed in (0, 1):
+            db = co_sqlite.connect()
+            self.addCleanup(db.close)
+            mk.load(db, [c.data()], seed=seed)
+            row, = co_sqlite.rows(db, rs.CO_SQL)
+            self.assertEqual((row["CoTaskStatus"], row["CoTaskStart"], row["CoTaskStartFrom"]),
+                             ("Pending", "2026-11-27T09:00:00", "T"))
+
     def test_a_reopened_certificate_task_is_listed_and_an_old_row_is_not(self):
         # 7.30 (CO2 review): a completed task removes the permit unless a
         # certificate task is active and open again (reopened). An open row

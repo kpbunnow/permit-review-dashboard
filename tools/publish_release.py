@@ -27,10 +27,16 @@ import argparse
 import os
 import re
 import sys
+import tempfile
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import make_release  # noqa: E402
+
+sys.path.insert(0, make_release.ROOT)
+import install_dashboard  # noqa: E402
+import launch_app  # noqa: E402
 
 VERSION_RE = re.compile(r"^[0-9]+(?:\.[0-9]+){0,3}$")
 
@@ -99,10 +105,40 @@ def write_installer(folder, program, staging, manifest, update_source):
 
 def write_file(path, data):
     """Write via a temp file and an atomic rename."""
-    tmp = path + ".tmp"
-    with open(tmp, "wb") as fh:
-        fh.write(data)
-    os.replace(tmp, path)
+    tmp = path + "." + uuid.uuid4().hex + ".tmp"
+    try:
+        with open(tmp, "xb") as fh:
+            fh.write(data)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def stage_version(folder, version, files):
+    """A version already cached on staff computers must never change."""
+    target = os.path.join(folder, version)
+    os.makedirs(folder, exist_ok=True)
+    if os.path.lexists(target):
+        # Allow --no-latest followed by activation of the identical build.
+        for name, data in files.items():
+            path = os.path.join(target, name)
+            if os.path.isfile(path):
+                with open(path, "rb") as fh:
+                    if fh.read() == data:
+                        continue
+            sys.exit("Version %s already exists with different or missing %s. "
+                     "Publish changes under a new version." % (version, name))
+    else:
+        # Stage on the same share. A competing publish cannot replace a
+        # populated directory with rename, and failures leave no partial version.
+        with tempfile.TemporaryDirectory(dir=folder, prefix=".incoming-") as temp:
+            staged = os.path.join(temp, version)
+            os.mkdir(staged)
+            for name, data in files.items():
+                write_file(os.path.join(staged, name), data)
+            os.rename(staged, target)
+    return target
 
 
 def set_latest(folder, version):
@@ -119,11 +155,8 @@ def publish(folder, with_installer=False, update_source=None, test_version=None,
     version, program, staging, manifest = build(test_version)
     if support_email:
         program["launcher_settings.ini"] = with_support_email(program["launcher_settings.ini"], support_email)
-    target = os.path.join(folder, version)
-    os.makedirs(target, exist_ok=True)
-    for name, data in program.items():
-        write_file(os.path.join(target, name), data)
-    write_file(os.path.join(target, make_release.MANIFEST_NAME), manifest.encode("utf-8"))
+    files = {**program, make_release.MANIFEST_NAME: manifest.encode("utf-8")}
+    target = stage_version(folder, version, files)
     if with_installer:
         write_installer(folder, program, staging, manifest, update_source or folder)
     if make_live:
@@ -139,6 +172,12 @@ def rollback(folder, version):
         have = sorted(n for n in os.listdir(folder) if VERSION_RE.match(n)) if os.path.isdir(folder) else []
         sys.exit("%s is not published in %s (published: %s)"
                  % (version, folder, ", ".join(have) or "none"))
+    problem = install_dashboard.version_folder_problem(folder, version)
+    if problem:
+        sys.exit("Cannot roll back to %s: %s" % (version, problem))
+    names = launch_app.read_manifest(os.path.join(folder, version))
+    if not set(launch_app.REQUIRED_FILES).issubset(names):
+        sys.exit("Cannot roll back to %s: manifest omits required files" % version)
     set_latest(folder, version)
     return version
 

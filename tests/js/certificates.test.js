@@ -19,7 +19,7 @@ const LINKS = 'ELE-2099-1~New Electrical~Closed~Approved~2099-02-20|' +
   'HVA-2099-2~New HVAC~Closed~CO Approved Closed~2099-02-21|PLU-2099-3~New Plumbing~Closed~CO Approved Open~2099-02-22';
 function row(extra) {
   return Object.assign({RecordID: 'BLDNRC-2099-00001', IssuedDate: '2099-01-10T09:00:00', FeeState: 'INVOICED',
-    FeePaid: 'Y', FinalResult: 'Approved', Links: LINKS}, extra || {});
+    FeePaid: 'Y', CoTaskActive: 'Y', FinalResult: 'Approved', Links: LINKS}, extra || {});
 }
 const item = (D, extra) => D.certificateItemFromRow(row(extra));
 
@@ -271,7 +271,47 @@ test('7.43: the task start says when it was read from the step before', () => {
   const D = domain();
   const t = item(D, {CoTaskStart: '2099-03-01T15:00:00', CoTaskStartFrom: 'P'});
   assert.equal(D.fmtDate(t.date), D.fmtDate(new Date(2099, 2, 1)));
-  assert.match(D.certificateDetailHtml({cof_item: t}), /when the workflow step before it finished/);
+  assert.match(D.certificateDetailHtml({cof_item: t}), /estimated from the latest completed earlier workflow step/);
   const u = item(D, {CoTaskStart: '2099-03-01T15:00:00', CoTaskStartFrom: 'T'});
-  assert.doesNotMatch(D.certificateDetailHtml({cof_item: u}), /step before/);
+  assert.doesNotMatch(D.certificateDetailHtml({cof_item: u}), /earlier workflow step/);
+});
+
+test('clean-up needs positive evidence of an active certificate task', () => {
+  const D = domain();
+  for (const CoTaskActive of ['N', '', '?', undefined]) {
+    const t = item(D, {CoTaskActive, FeeState: 'NONE', FeePaid: 'N'});
+    assert.equal(t.verdict.group, 'waiting');
+    assert.doesNotMatch(D.certificateDetailHtml({cof_item: t}), /close the task/i);
+  }
+  const inactive = item(D, {CoTaskActive: 'N', CoTaskStart: '2099-02-01'});
+  assert.equal(inactive.verdict.group, 'ready', 'invoiced permits have separate rules');
+  assert.equal(inactive.date, inactive.issued, 'an inactive task cannot supply an activation date');
+});
+
+test('commercial Fire evidence agrees across the decision and sign-off table', () => {
+  const D = domain(), RecordID = 'BLDNCC-2099-00991';
+  const fire = (FireTask, FireApproved, FireStatus) => item(D, {RecordID, FireTask, FireApproved, FireStatus});
+  assert.match(fire('Y', 'N', 'Pending').comments, /Fire Inspection not approved \(Pending\)/);
+  assert.equal(fire('Y', 'Y', 'approved ').verdict.group, 'ready');
+  for (const t of [fire('N', 'N', 'Pending'), fire('Y', 'Y', 'Pending'), fire('Y', 'N', 'Approved')]) {
+    assert.equal(t.verdict.group, 'waiting');
+    assert.match(t.comments, /Verify Fire Inspection/);
+  }
+});
+
+test('unreadable links cannot support a claim that a trade is missing', () => {
+  const D = domain(), t = item(D, {Links: 'broken'});
+  const html = D.certificateDetailHtml({cof_item: t});
+  assert.doesNotMatch(html, /permit linked/);
+  assert.match(html, /Link unknown/);
+});
+
+test('the certificate age explains which date staff are reading, even on fallback', () => {
+  const D = domain(), permits = new Map();
+  D.mergeCertificateRows(permits, D.parseCertificatesXml(XML));
+  const clocks = Array.from(permits.values(), p => D.recordClock(p, 'co'));
+  assert.match(clocks[0].from, /certificate task start/);
+  assert.match(clocks[1].from, /earlier workflow step/);
+  assert.match(clocks[2].from, /issue date/);
+  for (const clock of clocks) assert.doesNotMatch(clock.label, /Since status/);
 });

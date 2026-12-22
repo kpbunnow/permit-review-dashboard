@@ -118,14 +118,26 @@ first view (Building Code; `reviewTypeDef`).
 
 ## Track policies not yet declared
 
-Some track-level wording still checks a track id in shared code:
-- `35-review-tasks.js`: the intake status text, and the Site Plan and
-  issuance status lines and unassigned rule;
-- `70-rendering.js`: the issuance and intake rows, and the Site Plan
-  unassigned line;
-- `75-drawer.js`: the "whose turn" wording;
-- `36-record-facts.js` / `65-work-center.js`: Site Plan's default task;
-- `80-filtering.js`: "All records".
+Some track-level wording and rules still check a track id in shared code:
+- `35-review-tasks.js`: the intake status text (`taskStatusText`), the Staff
+  name for Site Plan and issuance tasks (`taskStaff`), and the unassigned
+  queue's rule for issuance (`taskMatchesQueue`);
+- `36-record-facts.js`: Site Plan's clock reads its default task
+  (`clockTask`);
+- `65-work-center.js`: closed Site Plan records are left out
+  (`calculateWorkTasks`), and an LM verification's owner is its Site Plan
+  parent task's;
+- `70-rendering.js`: the issuance and intake next action (`onlineAction`),
+  "Unassigned" on issuance, intake and Site Plan rows (`trackRowHtml`), the
+  stage and balance left off issuance, intake and certificate rows, the
+  intake status colour (`statusPillHtml`), the issuance and intake words a
+  search finds (`buildSearchBlob`), and the Building Code date styling
+  (`trackOpenTag`);
+- `75-drawer.js`: the "whose turn" wording and the issuance workflow status,
+  and Site Plan's workflow flags (`reviewFlagsHtml`);
+- `80-filtering.js`: "All records" on Site Plan;
+- `81-list-copy.js`: the status notes for issuance, intake and certificates
+  (`listCopyRow`).
 
 A new track needs none of these: the synthetic track uses none. Move one into
 a `REVIEW_TRACKS` field when a second track needs the same behaviour.

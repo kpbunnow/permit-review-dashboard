@@ -15,14 +15,20 @@ Writes two synthetic fixtures the decision audit reads:
                                           permit's sequence (submission,
                                           missing information, resubmission,
                                           issuance) with the intake and
-                                          issuance answers of each step
+                                          issuance answers of each step; the
+                                          same rules across City holidays,
+                                          each case on its own clock; and
+                                          four permits through five refreshes
+                                          (queue moves, assignee changes)
   tests/fixtures/intake_cases_answer.xml  the intake answer the real
                                           INTAKE_SQL returns for the cases
                                           (tools/sql_emulate.py), in the
                                           server's XML shape
 
 The clock is fixed: Wednesday 18 March 2099, 9:00 (a month with no city
-holiday), so business-day ages are counted by hand.
+holiday), so business-day ages are counted by hand. The holiday cases carry
+their own clock ("now"); 2099 has the calendar of 2026 (1 January is a
+Thursday), and the days the City is closed are listed above holiday_cases().
 
   python tools/make_intake_cases.py           rewrite both fixtures
   python tools/make_intake_cases.py --check   exit 1 if either is out of date
@@ -76,7 +82,8 @@ def connect():
 
 
 def march(day):
-    return "2099-03-%02d" % day
+    """A day of March 2099, or a full date as written."""
+    return day if isinstance(day, str) else "2099-03-%02d" % day
 
 
 class Case(dc.Case):
@@ -89,9 +96,12 @@ class Case(dc.Case):
                  B1_PER_TYPE="Building", B1_PER_SUB_TYPE="Residential", B1_PER_CATEGORY="Alteration")
         self.add("BWORKDES", B1_WORK_DESC="Synthetic case " + cid)
 
-    def intake(self, status=None, day=18, active="Y", done="N", step=None, comment=None, assigned=False):
+    def intake(self, status=None, day=18, active="Y", done="N", step=None, comment=None, staff=None,
+               assigned=None):
+        """staff: the task's assignee, "First Last" (None: nobody). assigned:
+        the day they were given it (None: the status day)."""
         self.step = step or self.step + 1
-        names = dict(ASGN_FNAME="Pat", ASGN_LNAME="Example", G6_ASGN_DD=march(day)) if assigned else {}
+        names = dict(zip(("ASGN_FNAME", "ASGN_LNAME"), staff.split()), G6_ASGN_DD=march(assigned or day)) if staff else {}
         self.add("GPROCESS", SD_PRO_DES="Intake", SD_APP_DES=status, G6_STAT_DD=march(day), SD_COMMENT=comment,
                  SD_CHK_LV1=active, SD_CHK_LV2=done, SD_STP_NUM=self.step, **names)
         return self
@@ -112,13 +122,16 @@ class Case(dc.Case):
         self.add("BCHCKBOX", B1_CHECKBOX_DESC="Email", B1_CHECKLIST_COMMENT="lee@example.com", REC_STATUS="A")
         return self
 
-    def expects(self, queue=None, shown="", days=None, level="ok", contacts=0, comments=""):
+    def expects(self, queue=None, shown="", days=None, level="ok", contacts=0, comments="", staff=""):
         """By hand. queue: intake / needinfo / other (None: not listed).
         shown: the status the row shows. days: business days on the clock.
-        level: ok, warn, alert or done (never flagged)."""
+        level: ok, warn, alert or done (never flagged). staff: the Intake
+        task's assignee as the Staff column names it ("": Not assigned)."""
         self.expect = {"listed": queue is not None, "queue": queue, "views": [QUEUE_VIEW[queue]] if queue else [],
                        "shown": shown, "days": days, "level": level if queue else None,
                        "contacts": contacts, "comments": comments}
+        if staff:
+            self.expect["staff"] = staff
         return self
 
 
@@ -137,7 +150,8 @@ def hand_cases():
     add(Case(7, "I07", "filed with a time of day", filed_text="2099-03-13T16:45:00").intake(day=13)
         .expects("intake", days=3, level="warn"))
     add(Case(8, "I08", "record status in other case", status="online submittal").intake().expects("intake", days=0))
-    add(Case(9, "I09", "assigned to a clerk: still Intake").intake(assigned=True).expects("intake", days=0))
+    add(Case(9, "I09", "assigned to a clerk: still Intake").intake(staff="Pat Example")
+        .expects("intake", days=0, staff="Pat Example"))
     add(Case(10, "I10", "balance due is shown, not a queue", filed=17).intake(day=17).expects(
         "intake", days=1, comments="Balance due $25.00"))
     c[-1].add("BPERMIT_DETAIL", BALANCE=25)
@@ -160,12 +174,25 @@ def hand_cases():
         .expects("needinfo", "Additional Info Required", days=2, comments=""))
     add(Case(25, "N06", "the task status in other case", filed=2).intake("add'l info req'd", day=17)
         .expects("needinfo", "add'l info req'd", days=1))
+    add(Case(26, "N07", "requested 9 business days ago: still warn, the last day before alert", filed=2)
+        .intake(INFO, day=5).expects("needinfo", INFO, days=9, level="warn"))
+    add(Case(27, "N08", "a request on a record that moved on: waiting on the applicant, not Left at Intake",
+             status="In Process", filed=2).intake(INFO, day=17)
+        .expects("needinfo", INFO, days=1, comments="Record status In Process"))
+    add(Case(28, "N09", "the record status still asks for more after the task says Resubmitted",
+             status="Additional Info Required", filed=2, status_date=march(10)).intake("Resubmitted", day=17)
+        .expects("needinfo", "Resubmitted", days=1, comments="Record status Additional Info Required"))
     # Left at Intake: the record moved on with Intake still open; never flagged.
     add(Case(30, "O01", "in process with Intake open", status="In Process", filed=2).intake(day=2)
         .expects("other", days=12, level="done", comments="Record status In Process"))
     add(Case(31, "O02", "issued with Intake open", status="Issued", filed=2).intake(day=2)
         .expects("other", days=12, level="done", comments="Record status Issued"))
     add(Case(32, "O03", "no record status", status=None, filed=2).intake(day=2).expects("other", days=12, level="done"))
+    add(Case(33, "O04", "moved on with a task status that is not a request", status="In Process", filed=2)
+        .intake("Resubmitted", day=4).expects("other", "Resubmitted", days=10, level="done",
+                                              comments="Record status In Process"))
+    add(Case(34, "O05", "a record status that only begins with Online Submittal", status="Online Submittal Hold", filed=2)
+        .intake(day=2).expects("other", days=12, level="done", comments="Record status Online Submittal Hold"))
     # Not listed.
     add(Case(40, "X01", "Intake completed").intake("Package Submitted", active="N", done="Y").expects())
     add(Case(41, "X02", "Intake not active").intake(active="N", done="N").expects())
@@ -183,7 +210,110 @@ def hand_cases():
         .expects("needinfo", INFO, days=1))
     add(Case(52, "T03", "two on one day: the later step", filed=2).intake(None, day=17, step=1)
         .intake(INFO, day=17, step=2).expects("needinfo", INFO, days=1))
+    add(Case(53, "T04", "two open tasks, two assignees: the one read is the newer task's, aged from its status date", filed=2)
+        .intake(None, day=2, staff="Pat Example").intake(INFO, day=17, staff="Sam Test", assigned=18)
+        .expects("needinfo", INFO, days=1, staff="Sam Test"))
+    add(Case(54, "T05", "an older assigned task, a newer one nobody has", filed=2)
+        .intake(None, day=2, staff="Pat Example").intake(INFO, day=17).expects("needinfo", INFO, days=1))
     return c
+
+
+# City closures used below, from the holiday rule (src/js/20-helpers.js: the
+# eight paid holidays, Ho-Chunk Day, Christmas Eve and New Year's Eve; a
+# Sunday holiday closes Monday, a Saturday holiday closes nothing):
+#   Mon 19 Jan MLK Day; Mon 25 May Memorial Day; Fri 19 Jun Juneteenth;
+#   Sat 4 Jul (no closure); Mon 7 Sep Labor Day; Thu 26 and Fri 27 Nov;
+#   Thu 24, Fri 25 and Thu 31 Dec; Fri 1 Jan 2100.
+def holiday_cases():
+    """The 3/5 and 7/10 business-day warnings when the wait spans a closure.
+    `plain` is the age if closures were counted as business days: every case
+    but the Saturday one differs from it."""
+    c = []
+
+    def add(cid, title, start, now, days, level, plain, status=None, queue="intake", record=ONLINE):
+        x = Case(100 + len(c), cid, title, status=record, filed=start).intake(status, day=start)
+        x.expects(queue, status or "", days, level,
+                  comments="" if record == ONLINE else "Record status " + record)
+        d = x.data()
+        d["now"], d["plain"] = now + " 09:00:00", plain
+        d["answer"] = answer_xml(answer_rows([d], now=d["now"]))
+        c.append(d)
+
+    # Filed Wednesday 25 November. Counted: 30 Nov, 1, 2, 3, 4 Dec.
+    add("H01", "Thanksgiving week: 1 day on Monday, not 3", "2099-11-25", "2099-11-30", 1, "ok", 3)
+    add("H02", "Thanksgiving week: the last day before the warning", "2099-11-25", "2099-12-01", 2, "ok", 4)
+    add("H03", "Thanksgiving week: warn on the third open day", "2099-11-25", "2099-12-02", 3, "warn", 5)
+    add("H04", "Thanksgiving week: the last day before the alert", "2099-11-25", "2099-12-03", 4, "warn", 6)
+    add("H05", "Thanksgiving week: alert on the fifth open day", "2099-11-25", "2099-12-04", 5, "alert", 7)
+    # The portal is open when the office is closed.
+    add("H06", "filed on Thanksgiving Day", "2099-11-26", "2099-12-01", 2, "ok", 3)
+    # Filed Wednesday 23 December. Counted: 28, 29, 30 Dec, 4, 5 Jan.
+    add("H07", "Christmas to New Year: warn on 30 December", "2099-12-23", "2099-12-30", 3, "warn", 5)
+    add("H08", "read on New Year's Eve, a closure: no day is added", "2099-12-23", "2099-12-31", 3, "warn", 6)
+    add("H09", "into the next year: the last day before the alert", "2099-12-23", "2100-01-04", 4, "warn", 8)
+    add("H10", "into the next year: alert", "2099-12-23", "2100-01-05", 5, "alert", 9)
+    add("H11", "MLK Day", "2099-01-16", "2099-01-21", 2, "ok", 3)
+    add("H12", "Memorial Day", "2099-05-22", "2099-05-28", 3, "warn", 4)
+    add("H13", "Juneteenth, a Friday", "2099-06-16", "2099-06-22", 3, "warn", 4)
+    add("H14", "4 July on a Saturday closes nothing", "2099-07-01", "2099-07-06", 3, "warn", 3)
+    # Needs Information, asked Friday 28 August: 31 Aug, 1-4, 8, 9 Sep.
+    add("H15", "Labor Day: a request the day before its warning", "2099-08-28", "2099-09-08", 6, "ok", 7, INFO, "needinfo")
+    add("H16", "Labor Day: a request on its warning day", "2099-08-28", "2099-09-09", 7, "warn", 8, INFO, "needinfo")
+    # Asked Friday 18 December: 21, 22, 23, 28, 29, 30 Dec, 4, 5, 6, 7 Jan.
+    add("H17", "the year end: a request the day before its warning", "2099-12-18", "2099-12-30", 6, "ok", 8, INFO, "needinfo")
+    add("H18", "the year end: a request on its warning day", "2099-12-18", "2100-01-04", 7, "warn", 11, INFO, "needinfo")
+    add("H19", "the year end: a request the day before its alert", "2099-12-18", "2100-01-06", 9, "warn", 13, INFO, "needinfo")
+    add("H20", "the year end: a request on its alert day", "2099-12-18", "2100-01-07", 10, "alert", 14, INFO, "needinfo")
+    add("H21", "Left at Intake is never flagged, holidays or not", "2099-12-18", "2100-01-07", 10, "done", 14,
+        queue="other", record="In Process")
+    return c
+
+
+def refreshes():
+    """Four permits through five refreshes on the fixed clock. A: only its
+    assignee changes. B: moves queue at each refresh, then its record is made
+    inactive. C: asked, resubmitted, asked again, then accepted and at Permit
+    Issuance, where it is reassigned. D: never changes."""
+    steps = []
+
+    def permit(n, cid, title, filed, task, expect, **record):
+        x = Case(n, cid, title, filed=filed, **record).intake(**task)
+        queue, shown, days, level = expect or (None, "", None, "ok")
+        moved = record.get("status")
+        return x.expects(queue, shown, days, level, staff=task.get("staff") or "",
+                         comments="Record status " + moved if moved else "").data()
+
+    def at(title, a, b, c, issue_staff=None, given=None):
+        """a: A's assignee, given it on day `given`. b, c: (intake task, expected, record fields)."""
+        # Assigning somebody later sets no status, so A still ages from filing.
+        cases = [permit(91, "A", title, 12, dict(day=12, staff=a, assigned=given), ("intake", "", 4, "warn")),
+                 permit(92, "B", title, 2, b[0], b[1], **b[2]), permit(93, "C", title, 2, c[0], c[1]),
+                 permit(94, "D", title, 17, dict(day=17), ("intake", "", 1, "ok"))]
+        i = iss.Case(93, "C", title)
+        i.ids, i.alt = tuple(cases[2]["key"]), cases[2]["record"]
+        i.rows = {t: [] for t in iss.COLUMNS}
+        i.add("B1PERMIT", B1_ALT_ID=i.alt, REC_STATUS="A", B1_APPL_STATUS="Ready", B1_PER_GROUP="Permitting",
+              B1_PER_TYPE="Building")
+        if issue_staff:
+            i.reviews().issuance(staff=issue_staff).detail().fee()
+        steps.append({"id": "S%d" % (len(steps) + 1), "title": title, "cases": cases,
+                      "answer": answer_xml(answer_rows(cases)),
+                      "issuance_answer": iss.answer_xml(iss.answer_rows([i.data()])),
+                      "issuance_rows": i.data()["rows"], "issue_staff": issue_staff})
+
+    moved, blank = dict(status="In Process"), dict(day=2)
+    b_asked = dict(status=INFO, day=17, staff="Pat Example")
+    accepted = (dict(status="Package Submitted", day=18, active="N", done="Y"), None)
+    at("first load", None, (blank, ("intake", "", 12, "alert"), {}),
+       (dict(status=INFO, day=10), ("needinfo", INFO, 6, "ok")))
+    at("A assigned; B moved on with Intake open; C resubmitted", "Pat Example",
+       (blank, ("other", "", 12, "done"), moved), (dict(status="Resubmitted", day=16), ("intake", "Resubmitted", 2, "ok")), given=16)
+    at("A reassigned; B asked for information; C asked again", "Sam Test",
+       (b_asked, ("needinfo", INFO, 1, "ok"), moved), (dict(status=INFO, day=17), ("needinfo", INFO, 1, "ok")), given=17)
+    at("A unassigned; B's record inactive; C accepted and at Permit Issuance", None,
+       (b_asked, None, dict(moved, rec="I")), accepted, "Pat Example")
+    at("C reassigned at Permit Issuance", None, (b_asked, None, dict(moved, rec="I")), accepted, "Sam Test")
+    return steps
 
 
 def sequence():
@@ -218,11 +348,11 @@ def sequence():
     return steps
 
 
-def answer_rows(cases, seed=0):
+def answer_rows(cases, seed=0, now=NOW):
     db = connect()
     try:
         dc.load(db, cases, seed)
-        return sql_emulate.rows(db, rs.INTAKE_SQL, NOW)
+        return sql_emulate.rows(db, rs.INTAKE_SQL, now)
     finally:
         db.close()
 
@@ -236,7 +366,8 @@ def build():
     cases = [c.data() for c in hand_cases()]
     note = ("Synthetic DV2 online intake decision cases (tools/make_intake_cases.py). Expected results are "
             "written by hand from the documented rules; the clock is %s." % NOW)
-    return dc.dump(note, [("cases", cases), ("sequence", sequence())]), answer_xml(answer_rows(cases))
+    return dc.dump(note, [("cases", cases), ("sequence", sequence()), ("holidays", holiday_cases()),
+                          ("refreshes", refreshes())]), answer_xml(answer_rows(cases))
 
 
 def main(argv=None):
