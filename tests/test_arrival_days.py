@@ -65,8 +65,9 @@ class ArrivalDaysTest(unittest.TestCase):
         self.check("closure", self.answers["closure"])
 
     def test_shuffled_loads_give_the_same_reads(self):
+        extra = os.environ.get("ARRIVAL_CASE_SEED")
         for name, reads in self.sequences.items():
-            for seed in (1, 2, 3):
+            for seed in [1, 2, 3] + ([int(extra)] if extra else []):
                 self.assertEqual(mk.play(reads, seed=seed), self.answers[name], "%s seed %d" % (name, seed))
 
     def test_an_earlier_read_never_leaks_into_a_later_one(self):
@@ -146,6 +147,11 @@ class ArrivalDaysTest(unittest.TestCase):
                     self.assertEqual(rt._chicago_minutes(), minute)
                 finally:
                     patcher.stop()
+
+    def test_no_read_shares_an_id_with_a_case(self):
+        # decision_replay --case would silently replay the case instead.
+        ids = [r["id"] for r in mk.day_reads()] + [c.id for c in mk.hand_cases()]
+        self.assertEqual(sorted(i for i in set(ids) if ids.count(i) > 1), [])
 
     def test_the_expected_days_are_the_calendar_days_named(self):
         names = {mk.SPRING_FRI: "Friday", mk.SPRING_MON: "Monday", mk.CLOSED_WED: "Wednesday",

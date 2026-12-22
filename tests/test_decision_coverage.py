@@ -88,6 +88,8 @@ class CoverageRegister(unittest.TestCase):
             js = _read(f["js"])
             for var in (p["env"] + "_CASE", p["env"] + "_CASE_SEED"):
                 self.assertIn("process.env." + var, js, p["id"] + " replay variable " + var)
+            for rel in p.get("suites", []):
+                self.assertTrue(os.path.exists(os.path.join(ROOT, rel)), p["id"] + ": " + rel)
             for stage in REQUIRED_STAGES:
                 self.assertTrue(p["stages"].get(stage), "%s has no %s stage" % (p["id"], stage))
             self.assertEqual(sorted(set(p["stages"]) - set(REG["stages"])), [], p["id"])
@@ -121,6 +123,8 @@ class Replay(unittest.TestCase):
             "DV3 fixtures: python tools/make_issued_cases.py --check",
             "DV3 sql, probe and server: ISSUED_CASE=Q18 ISSUED_CASE_SEED=7 python -m unittest discover -s tests -p test_issued_cases.py",
             "DV3 page: ISSUED_CASE=Q18 ISSUED_CASE_SEED=7 node --test tests/js/issued-cases.test.js",
+            # An extra suite runs whole: the seed, never the case filter.
+            "DV3 test_active_workflow_database.py: ISSUED_CASE_SEED=7 python -m unittest discover -s tests -p test_active_workflow_database.py",
             "DV3 browser: SMOKE_ONLY='^(DV3: every Issued permits queue lists exactly)' node tools/browser_smoke.cjs issuance",
         ])
 
@@ -154,7 +158,29 @@ class Replay(unittest.TestCase):
     def test_the_full_suite_runs_every_phase(self):
         rc, text = self.run_main("--dry-run")
         self.assertEqual(rc, 0)
-        self.assertEqual(len(text.splitlines()), 3 * len(REG["phases"]))
+        extra = sum(len(p.get("suites", [])) for p in REG["phases"])
+        self.assertEqual(len(text.splitlines()), 3 * len(REG["phases"]) + extra)
+
+    def test_a_replay_runs_every_suite_its_stages_count(self):
+        # A suite the register counts but the replay skips would let a broken
+        # expectation replay as ok (the browser stage runs with --browser).
+        skipped = []
+        for p in REG["phases"]:
+            run = " ".join(" ".join(cmd) for _stage, cmd, _env in dr.steps(p))
+            for stage, refs in p["stages"].items():
+                for rel in sorted({ref.split("::")[0] for ref in refs}):
+                    if stage != "browser" and os.path.basename(rel) not in run:
+                        skipped.append("%s %s: %s" % (p["id"], stage, rel))
+        self.assertEqual(skipped, [])
+
+    def test_an_extra_suite_that_fails_fails_the_replay(self):
+        def run(cmd, **_kw):
+            return mock.Mock(returncode=int("test_arrival_days.py" in cmd), stdout="", stderr="")
+        with mock.patch.object(dr.subprocess, "run", side_effect=run):
+            rc, text = self.run_main("--phase", "DV6", "--case", "P4", "--seed", "7")
+        self.assertEqual(rc, 1)
+        self.assertIn("First failing stage: test_arrival_days.py", text)
+        self.assertIn("Replay: ARRIVAL_CASE_SEED=7 python -m unittest", text)
 
     def test_it_refuses_what_it_cannot_check(self):
         for argv in (["--phase", "DV9"], ["--view", "nosuchview"], ["--case", "R22"],

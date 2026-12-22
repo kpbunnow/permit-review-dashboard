@@ -572,32 +572,34 @@ def day_reads():
     wed = {"date": CLOSED_WED, "rows": {"4101": ["within", 10, None]}, "inspectors": ["BIZRV"]}
     spring, closed = [SPRING_MON, SPRING_FRI], [CLOSED_THU, CLOSED_WED, CLOSED_MON, CLOSED_TUE]
     return [
-        {"sequence": "spring", "id": "S1", "title": "Monday after daylight time starts, 8:00 AM: the morning plan",
+        {"sequence": "spring", "id": "MON1", "title": "Monday after daylight time starts, 8:00 AM: the morning plan",
          "at": "2099-03-09T13:00:00Z", "local": "8:00 AM", "day": SPRING_MON, "days": spring, "cases": spring_cases(1),
          "routes": {"BIZRV": ["3101", "3102", "3103", "3104"], "BIZEV": ev, "BIZTI": ["3301"]},
          "stops": plan, "attention": {}, "review": friday},
-        {"sequence": "spring", "id": "S2", "title": "10:30 AM: one result, and an inspector left with no stops",
+        {"sequence": "spring", "id": "MON2", "title": "10:30 AM: one result, and an inspector left with no stops",
          "at": "2099-03-09T15:30:00Z", "local": "10:30 AM", "day": SPRING_MON, "days": spring, "cases": spring_cases(2),
          "routes": {"BIZRV": ["3101", "3102", "3103", "3104"], "BIZEV": ev},
          "stops": second, "attention": {}, "review": friday},
-        {"sequence": "spring", "id": "S3", "title": "1:00 PM: results entered out of order, and a stop added",
+        {"sequence": "spring", "id": "MON3", "title": "1:00 PM: results entered out of order, and a stop added",
          "at": "2099-03-09T18:00:00Z", "local": "1:00 PM", "day": SPRING_MON, "days": spring, "cases": spring_cases(3),
          "routes": {"BIZRV": ["3101", "3103", "3102", "3104", "3105"], "BIZEV": ev},
          "stops": third, "attention": {"3201": ["no_result"]}, "review": friday},
-        {"sequence": "closure", "id": "C1", "title": "Christmas Eve, offices closed: no stops, and Wednesday's results",
+        {"sequence": "closure", "id": "XMAS1", "title": "Christmas Eve, offices closed: no stops, and Wednesday's results",
          "at": "2099-12-24T16:00:00Z", "local": "10:00 AM", "day": CLOSED_THU, "days": closed, "cases": closure_cases(1),
          "routes": {}, "stops": {}, "attention": {},
          "review": dict(wed, unentered={"4102": "9:36 AM", "4103": "10:12 AM"})},
-        # The two results entered at 8:15 and 8:20 this morning are Wednesday's
-        # (owner decision 4): Monday's route is not moved by them, and on
-        # Wednesday H2 stays unentered; H3 lost its order, so nothing is
-        # projected or compared for it.
-        {"sequence": "closure", "id": "C2", "title": "Monday after the closure: Wednesday's late results move nothing",
+        # The two results entered at 8:15 and 8:20 this morning are Wednesday's.
+        # Monday's route is not moved by them: a result entered on a later day
+        # is never an anchor (owner decision 4, still open). On Wednesday H2
+        # stays "No result entered" because the comparison reads only the
+        # results completed on that date (arrival_review.py docstring); H3 lost
+        # its order, so nothing is projected or compared for it.
+        {"sequence": "closure", "id": "XMAS2", "title": "Monday after the closure: Wednesday's late results move nothing",
          "at": "2099-12-28T16:30:00Z", "local": "10:30 AM", "day": CLOSED_MON, "days": closed, "cases": closure_cases(2),
          "routes": {"BIZRV": ["4104", "4105"]},
          "stops": {"4104": shown("9:00 AM", "planned"), "4105": shown("9:36 AM", "planned")}, "attention": {},
          "review": dict(wed, unentered={"4102": "9:36 AM"})},
-        {"sequence": "closure", "id": "C3", "title": "Tuesday: Monday's results, with Wednesday's marked as another day's",
+        {"sequence": "closure", "id": "XMAS3", "title": "Tuesday: Monday's results, with Wednesday's marked as another day's",
          "at": "2099-12-29T16:30:00Z", "local": "10:30 AM", "day": CLOSED_TUE, "days": closed, "cases": closure_cases(3),
          "routes": {}, "stops": {}, "attention": {},
          "review": {"date": CLOSED_MON, "inspectors": ["BIZRV"], "unentered": {"4105": "9:36 AM"},

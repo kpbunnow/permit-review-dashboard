@@ -47,14 +47,14 @@ test('each read of a changing day shows the hand-written board', () => {
       assert.equal(/No result entered yet/.test(note), want.progress === 'passed', where);
       assert.equal(/route order cleared in Accela/.test(note), want.flags.includes('order_cleared'), where);
     });
-    // A projected time that has passed never flags a stop (S2 at 10:30 AM).
+    // A projected time that has passed never flags a stop (MON2 at 10:30 AM).
     const attention = D.arrivalAttention(env);
     assert.deepEqual(Object.fromEntries(Object.keys(attention).map((k) => [id(k), copy(attention[k])])), e.attention, e.id);
   }
 });
 
 test('results entered out of order finish both stops, and only the one never entered is flagged', () => {
-  const {board, trust} = view(READS.S3);
+  const {board, trust} = view(READS.MON3);
   const groups = Object.fromEntries(board.groups.map((g) => [g.id, g]));
   assert.deepEqual([groups.BIZRV.done, groups.BIZRV.total, groups.BIZEV.done, groups.BIZEV.total], [3, 5, 2, 4]);
   assert.equal(groups.BIZRV.progress.through, '10:40 AM');
@@ -65,20 +65,20 @@ test('results entered out of order finish both stops, and only the one never ent
 });
 
 test('an inspector whose last stop was rescheduled is not on the board; a day with no stops says so', () => {
-  assert.ok(view(READS.S1).board.groups.some((g) => g.id === 'BIZTI'));
-  assert.equal(view(READS.S2).board.groups.some((g) => g.id === 'BIZTI'), false);
+  assert.ok(view(READS.MON1).board.groups.some((g) => g.id === 'BIZTI'));
+  assert.equal(view(READS.MON2).board.groups.some((g) => g.id === 'BIZTI'), false);
   // Still chosen in the inspector filter: nothing matches, nothing else is shown.
-  const only = view(READS.S2, {inspectors: ['BIZTI']});
+  const only = view(READS.MON2, {inspectors: ['BIZTI']});
   assert.equal(only.board.counts.shown, 0);
   assert.match(D.arrivalBoardHtml(only.board, only.trust, {}), /No inspection matches these filters\./);
-  const closed = view(READS.C1);
+  const closed = view(READS.XMAS1);
   const html = D.arrivalBoardHtml(closed.board, closed.trust, {});
   assert.match(html, /No inspections are on today&#39;s routes|No inspections are on today's routes/);
   assert.doesNotMatch(html, /could not be read/);
 });
 
 test('a refresh says what changed, in Madison time on both sides of the clock change', () => {
-  const s1 = view(READS.S1), s2 = view(READS.S2), s3 = view(READS.S3);
+  const s1 = view(READS.MON1), s2 = view(READS.MON2), s3 = view(READS.MON3);
   assert.equal(D.arrivalChangeNotice(s1.env, s1.env, s1.now), '');
   assert.equal(D.arrivalChangeNotice(s1.env, s2.env, s2.now), 'Route change observed at 10:30 AM CT.');
   assert.equal(D.arrivalChangeNotice(s2.env, s3.env, s3.now), 'Route change observed at 1:00 PM CT.');
@@ -90,11 +90,11 @@ test('a refresh says what changed, in Madison time on both sides of the clock ch
 });
 
 test("an earlier read is never shown as another day's", () => {
-  const {env} = view(READS.C1);
-  const next = D.arrivalTrust(env, Date.parse(READS.C2.expected.at), READS.C2.expected.day);
+  const {env} = view(READS.XMAS1);
+  const next = D.arrivalTrust(env, Date.parse(READS.XMAS2.expected.at), READS.XMAS2.expected.day);
   assert.equal(next.state, 'other_day');
   assert.equal(next.showTimes, false);
-  assert.equal(D.parseArrivalEnvelope(copy(READS.C1.today), READS.C2.expected.day).ok, false);
+  assert.equal(D.parseArrivalEnvelope(copy(READS.XMAS1.today), READS.XMAS2.expected.day).ok, false);
 });
 
 test('the earlier day opens on the last working day, across the clock change and the closure', () => {
