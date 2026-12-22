@@ -29,7 +29,7 @@ Heads are those last reported; V is given the exact one.
 |---|---|---|---|---|
 | 1 | [#328](https://github.com/kpbunnow/permit-review-dashboard/pull/328) TRIAL-13-S, faster certificate test; reviewed by O | verifying | `551727d` | no |
 | 2 | [#326](https://github.com/kpbunnow/permit-review-dashboard/pull/326) TRIAL-20-P, contact cases; reviewed by G | verifying, after main is merged in | `8f623de` | no |
-| 3 | [#319](https://github.com/kpbunnow/permit-review-dashboard/pull/319) TRIAL-18-C, these rules | decision (the rules), then verifying | this branch | no |
+| 3 | [#319](https://github.com/kpbunnow/permit-review-dashboard/pull/319) TRIAL-18-C, these rules | verifying | this branch | no |
 | 4 | TRIAL-22-G and TRIAL-21-S, contact transitions | blocked by #326 | not opened | no |
 | 5 | [#329](https://github.com/kpbunnow/permit-review-dashboard/pull/329) TRIAL-49-P, former contact; reviewer G | review | `8ff98f2` | yes |
 | 6 | [#323](https://github.com/kpbunnow/permit-review-dashboard/pull/323) TRIAL-28-G with 47-G, certificate labels; reviewed by P | verifying | `48ad83a` | yes |
@@ -41,7 +41,7 @@ Heads are those last reported; V is given the exact one.
 Test counts and skips are in each pull request. The coordinator adds V's result
 there when it reports.
 
-### TRIAL-18-C · operating rules, prompts and this backlog · decision (the maintainer approves the changes made after G's review)
+### TRIAL-18-C · operating rules, prompts and this backlog · verifying
 - Owner coordinator / reviewer V · `docs/swarm/`, links in `AGENTS.md`, `docs/README.md` and `docs/ROADMAP.md`; reviewed by G, who held it for two of eleven findings; all are fixed · ships nothing
 - Done when: merged, every worker reads it from `main`, links and names check
 
@@ -109,7 +109,7 @@ the queue above; every other row is **proposed**.
 | TRIAL-45-P | P / S, G | D-35 and D-36: contacts not loaded say so; both roles for one person | TRIAL-20-P | Loading, failed, old and truly empty contacts each read correctly in the row panel and Full details; every issued and certificate contact list compared with 7.47: only roles added, no recipient added, lost or moved between To, Cc and Bcc; large list timing unchanged; screenshots; version |
 | TRIAL-40-I | I / P | D-11: the cleared-order line, with Needs attention ticked; designed | TRIAL-32-I | Shown only when an order was cleared, with the right count; screenshots; version |
 | TRIAL-47-G | G / P | V's findings on 7.47: in a small window a screen reader could scroll the title and Close out of sight in certificate Full details, because the hidden captions are positioned against the window (likely `position:relative` on `.rd-wrap`); no test protects the style rules that keep the change invisible | with TRIAL-28-G | The shift reproduced at 1000x900, then gone at V's nine sizes; Building Code and Zoning too; pixels identical at 1920x1080; removing either style rule fails a test; version |
-| TRIAL-52-I (cases on `claude/lane-i-cancelled`) | I / P, S | D-39: a cancelled or rescheduled inspection stays on the day's board, says so, and has no projected time. The route query leaves out Rescheduled ones, and cancelled ones with no result and no order, so it must return them. No Access, Not Ready and the like are results, not cancellations | TRIAL-32-I; D-50 | Both boards, counts, Copy list and print; status rule, never the disposition; source contract and manifest; screenshots; version; city-PC run of the query |
+| TRIAL-52-I (cases on `claude/lane-i-cancelled`) | I / P, S | D-39: a cancelled or rescheduled inspection stays on the day's board, says so, and has no projected time. The route query leaves out Rescheduled ones, and cancelled ones with no result and no order, so it must return them. No Access, Not Ready and the like are results, not cancellations | TRIAL-32-I; D-50 answered: skip | Both boards, counts, Copy list and print; status rule, never the disposition; source contract and manifest; screenshots; version; city-PC run of the query |
 | TRIAL-53-P | P / O | Certificate cases that nothing covers (O, reviewing #328): a later Final with the lower number, for the permit and for a linked trade permit, which decides Ready to issue; Fire by date and its tie-breaks; the latest, not the earliest, Permit Issuance; the task's status-text tie-break. Tests only | the pause ends | Each fault put into the query on purpose fails a case |
 | TRIAL-54-P | P / G | The manual's Certificate of Occupancy chapter still quotes "when the workflow step before it finished"; since 7.46 Full details says "estimated from the latest completed earlier workflow step" (G) | the next version | Text matches the screen; version |
 | TRIAL-46-G | G / P | A wide table in a section below the contacts cannot be reached by keyboard to scroll it (P, reviewing #310; by reading only, older than 7.47) | TRIAL-04-G | Reproduced first; then reachable in both Tab directions, with focus still kept in the window; version |
@@ -127,13 +127,8 @@ the queue above; every other row is **proposed**.
 
 ## Waiting for the maintainer
 
-| ID | From | Question | What staff would notice |
-|---|---|---|---|
-| D-50 | I | A cancelled stop that keeps its route order: should later stops' times skip its travel and work? Example with 30 minutes at each stop: stops 3 and 4 at 10:12 and 10:51 as today, 9:39 and 10:18 if skipped. Recommended: skip | Later stops' times |
-
-Also: approval of the changed rules in this pull request, [#319](https://github.com/kpbunnow/permit-review-dashboard/pull/319), and version numbers
-with final pictures for #322 to #325, #327 and TRIAL-49-P, once V has caught up.
-
+Version numbers with final pictures for #322 to #325, #327 and #329, once V has
+caught up.
 
 Answered:
 
@@ -183,6 +178,8 @@ Answered:
 | D-48 | Use only the contacts from whichever of the two views loaded successfully most recently? | December 22, 2026 (Central), in the coordinator session: "Yes" |
 | D-49 | Allow only one open Contact panel at a time? | December 22, 2026 (Central), in the coordinator session: "Yes" |
 | Rules | "Do you approve the swarm operating rules in pull request 319, to merge once V passes them?" (as they stood at `7740d54`) | December 22, 2026 (Central), in the coordinator session: "Approve the swarm rules" |
+| Rules, again | "Do you approve the updated swarm rules in pull request 319, and should later stops' times skip a cancelled stop?" (rules as they stood at `57484bc`) | December 22, 2026 (Central), in the coordinator session: "Approve rules and skip" |
+| D-50 | The same question: later stops' times skip a cancelled stop's travel and work (stops 3 and 4 at 9:39 and 10:18 in the example, not 10:12 and 10:51) | the same |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 
