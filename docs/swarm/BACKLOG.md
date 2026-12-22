@@ -71,6 +71,8 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-30-G | G / P | D-03: no zero while loading, and one notice | TRIAL-22-G | A slow, a failed and an empty report each read correctly; a true zero still shows 0; screenshots; version |
 | TRIAL-31-G | G / P, I | D-06 and D-07: one empty layout with Reset filters; one Full details button; sentence case | TRIAL-30-G | Every view compared; manual text and pictures updated; screenshots; version |
 | TRIAL-32-I | I / P | D-08 and D-09: no projected time where cleared orders would restart the day, with the reason; a passed stop is not also updated | a free writer slot | Expected results written first, both defects reproduced then gone, model and its vectors unchanged; how Earlier day's results treat such stops is brought to the maintainer; screenshots; version |
+| TRIAL-33-O | O / P | D-13: no age colours in Ready To Issue and No-review issuance. The `iss` track declares none, but has no `ageThresholds`, so the review limits apply (`thresholdsFor`, `80-filtering.js`) | a free writer slot | Every group at every age shows its days and no colour; other views' colours unchanged; overdue counts, filters and the manual agree; screenshots; version |
+| TRIAL-34-P | P / S | D-21: a past Scheduled inspection does not keep a failed permit out. `ISSUED_INSPECTIONS_SQL` returns only the earliest pending date, so a later one can be hidden: it must also report the next one from today on. The row says the old one has no result, not "Next scheduled" | TRIAL-20-P | Cases for yesterday, today, tomorrow, no date, and a past one with a later one; the other queues' membership unchanged; source manifest regenerated; screenshots; version; city-PC run of the query |
 | TRIAL-12-S | S / G | CI lint covers every shipped module; the no-console start of the desktop app is tested | TRIAL-11-S | Removing a module or the guard fails a test; nothing else in the workflow changes |
 | TRIAL-13-S | S / P | Index in the SQLite emulator: the shuffled certificate test takes about a second instead of 47 | TRIAL-12-S | Same rows in the same order for every seed; lost ordering and duplicates still caught |
 | TRIAL-14-S | S / P | Stale case counts; add `HISTORY_TRACKS` and function names to the policies list in ADDING_A_VIEW | TRIAL-02-P | The documentation name check covers the named functions |
@@ -89,7 +91,6 @@ another permit blocks every release until fixed.** The coverage register lists
 | D-10 | I | After a cleared order, keep a stop's original number or count from 1? The documents disagree | Stop numbers |
 | D-11 | I | Say above Needs attention how many stops lost their order, since gaps cannot be seen then? | One line |
 | D-12 | I | Is it enough that a result entered on a later day, with its order cleared, only appears in the cleared count of its scheduled day? | None yet |
-| D-13 | O | Permits awaiting issuance turn red at the plan-review age limits, though that view declares none. Which limits? | Colours in Ready To Issue |
 | D-14 | O | Task Resubmitted but record status still Additional Info Required: stay in Needs Information? | Which queue |
 | D-15 | O | Open Intake and Needs Information oldest first? | Order |
 | D-16 | O | Show the filing date after a resubmission, and the Intake status in Left at Intake? | More on the row |
@@ -97,7 +98,6 @@ another permit blocks every release until fixed.** The coverage register lists
 | D-18 | L | Flag a finished parent that is still active, or an agency reopened after the parent finished? | A new flag |
 | D-19 | L | Show since when all agencies are complete, and name the status instead of "Check activity for Traffic"? | More on the row |
 | D-20 | L | Make the daily copy sort tasks in workflow order, as the live query does? Needs a city-PC run | The task shown while the live query is down |
-| D-21 | P | Failed Inspection Needs Follow-up: does an old inspection still marked Scheduled in the past keep a permit out? The 6.38 changelog and the manual disagree | Which queue |
 | D-22 | P | A permit whose only completed inspection has no date is in none of the inspection queues. Where should it go? | Which queue |
 
 Answered:
@@ -106,6 +106,8 @@ Answered:
 |---|---|---|
 | D-01 | "Do you approve 310 as version 7.47, provided V finds no visible change and recommends merging?" | December 21, 2026 (Central), in the coordinator session: "version 7.47 is ok" |
 | D-02 to D-09 | The coordinator's recommendations, below | December 21, 2026 (Central), in the coordinator session: "Approve D-02 to D-09 as you recommend" |
+| D-13 | When should ages in Ready To Issue turn yellow or red? A: no colours, ages still show, nothing flagged until limits are agreed | December 21, 2026 (Central), in the coordinator session: "D-13 A, D-21 A" |
+| D-21 | Should an old inspection still marked Scheduled keep a failed permit off the follow-up list? A: no; only one scheduled for today or later counts, or one with no date | the same |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 
