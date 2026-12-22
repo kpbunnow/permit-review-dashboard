@@ -109,26 +109,36 @@ def restarted_stops(stops, minutes):
 
     Nobody knows where a cleared stop was on the route, so a stop with no
     result has no usable morning time on such a route. A finished one keeps
-    its time unless a cleared stop was entered before it, or that day at a
-    time that cannot be used; a cleared stop with no result that day was
-    entered later. Times that follow a result (progress) are not morning
-    times and stay."""
-    cleared = {}                 # inspector -> that day's times of the cleared stops
+    its time unless a cleared stop was entered before it, in the same minute
+    at another address, or that day at a time that cannot be used; a cleared
+    stop with no result that day was entered later. Times that follow a
+    result (progress) are not morning times and stay."""
+    cleared = {}                 # inspector -> [(minutes, site)] of that day's cleared stops
     for stop in stops:
-        if "order_cleared" in stop["flags"] and stop["inspector_id"]:
-            times = cleared.setdefault(stop["inspector_id"], [])
+        # D-39 is not decided: a cancelled inspection removes no time.
+        if ("order_cleared" in stop["flags"] and stop["inspector_id"]
+                and not arrival_actuals.inspection_cancelled(stop["status"])):
+            entered = cleared.setdefault(stop["inspector_id"], [])
             if stop["key"] in minutes:
-                times.append(minutes[stop["key"]])
-    # Before any cleared stop: earlier than the first; none can be told
-    # apart when one of their times cannot be used.
-    first = dict((who, None if None in times else min(times, default=math.inf)) for who, times in cleared.items())
+                entered.append((minutes[stop["key"]], arrival_engine.address_key(stop["address"] or "")))
+    first, ties = {}, {}
+    for who, entered in cleared.items():
+        # None: with an unusable time, no stop is known to come first.
+        times = [m for m, _site in entered]
+        first[who] = None if None in times else min(times, default=math.inf)
+        for m, site in entered:
+            ties.setdefault((who, m), set()).add(site)
     out = set()
     for stop in stops:
         p, who = stop["prediction"], stop["inspector_id"]
         if p is None or p.get("basis") == "progress" or who not in first:
             continue
         at = minutes.get(stop["key"])
-        if at is None or first[who] is None or first[who] < at:
+        site = arrival_engine.address_key(stop["address"] or "")
+        # Entered in the same minute: one visit at one address, otherwise
+        # nobody knows which came first.
+        tied = ties.get((who, at), set()) - ({site} if site else set())
+        if at is None or first[who] is None or first[who] < at or tied:
             out.add(stop["key"])
     return out
 

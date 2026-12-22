@@ -634,14 +634,27 @@ open makes them, and are checked by `tests/test_arrival_days.py` and
 
 - D-08, D-23: on a route with a cleared order, a time that does not follow an
   entered result is not shown, on either board, and is not compared. A
-  finished stop keeps its time unless a cleared stop was entered before it, or
-  that day at a time that cannot be used. A stop with no result stays listed.
+  finished stop keeps its time unless a cleared stop was entered before it, in
+  the same minute at another address, or that day at a time that cannot be
+  used. A stop with no result stays listed.
 - D-09: a finished stop marks the earlier ones without a result as passed,
   even when its own time cannot be read.
 - D-24: the stops ahead still count the work and travel of the stops in
-  between that have no readable time. When the latest result's own order was
-  cleared, its place is unknown and all of them are counted.
+  between: the numbered stops after the furthest one whose result has a
+  readable time, whether passed or finished at an unreadable time. When the
+  latest result's own order was cleared, its place on the route is unknown;
+  the same stops are counted.
 - D-10: the stops left on a route count from 1, for now.
+
+**Not decided; the cases name them and record no expected time.**
+
+- D-38: whether the next stop's time should count a cleared stop whose
+  entered time cannot be read. It does not today; the same stop with its order
+  kept is counted.
+- D-39: whether a cancelled inspection with a blank order is a cleared stop.
+  Until then a cancellation removes no time and marks no stop as passed.
+- D-40: whether a stop passed before the furthest readable result should be
+  counted again. It is not today.
 
 **Result.** Every stage agrees with every case. No product defect was
 found by the 46 parents above; what the repeated-read review found was

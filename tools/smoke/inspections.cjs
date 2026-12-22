@@ -941,17 +941,17 @@ module.exports = async function (scenario, origin) {
     await p.route("**/arrival_review.json*", r => r.fulfill({json: read.review}));
     await p.goto(origin);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
-    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 40);
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 48);
     const when = (board, id, cell) => p.locator(board + ' [data-stop$="|' + id + '"] ' + cell).textContent();
     for (const [id, want] of Object.entries(read.expected.stops)) {
       const text = await when("#arrivalsBoard", id, ".arr-when");
       assert.equal(text.includes("No projected time:" + why), want.reasons.length === 1, id);
       assert.equal(/No result yet/.test(text), want.progress === "passed", id);
-      if (want.projected) assert.ok(text.startsWith(want.projected), id + " " + text);
+      if (want.projected && !/^not decided/.test(want.projected)) assert.ok(text.startsWith(want.projected), id + " " + text);
     }
     assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs attention (6)");
     await p.locator("#arrModeReview").click();
-    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 16);
+    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 24);
     const row = id => p.locator('#arrReviewBody [data-stop$="|' + id + '"]').textContent();
     assert.match(await row("52013"), new RegExp("No projection:" + why));     // was 80 min off
     assert.match(await row("52031"), /\+10 min.*Within/);                      // entered before the cleared stop

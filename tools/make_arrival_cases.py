@@ -106,7 +106,8 @@ NAMES = {"BIZPA": ("Pat", "Example"), "BIZTI": ("Pat", "Example"), "BIZSL": ("Sa
          "BIZEV": ("Lee", "Placeholder"), "BIZXD": ("Sam", "Test")}
 # The inspectors of the cleared-order day (order_cases), one per example.
 NAMES.update(("BIO%d" % n, ("Pat", "Example %s" % word)) for n, word in enumerate(
-    ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"), start=1))
+    ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+     "Eleven", "Twelve"), start=1))
 LONG_NOTE = ("Synthetic result note. " * 15).strip()           # 344 characters: the query keeps 297 and "..."
 
 
@@ -547,7 +548,12 @@ def closure_cases(read):
 
 
 ORDER_DAY, ORDER_PRIOR = "2099-04-15", "2099-04-14"      # a Wednesday and the Tuesday before
-ORDER_SITES = ("A", "B", "C", "A")                      # every route of the day: 9:00, 9:36, 10:12, 10:51
+ORDER_SITES = ("A", "B", "C", "A")                      # the day's routes: 9:00, 9:36, 10:12, 10:51
+SAME_SITE = ("A", "A", "C", "A")                        # two permits at the first address: one visit
+# What a stop shows where the maintainer has not decided: never compared.
+# D-38: does the next stop's time count a cleared stop whose entered time
+# cannot be read? The same stop with its order kept is counted (D-24).
+UNDECIDED = "not decided (D-38)"
 # (inspector number, stop number): how its result was saved: (time, AM/PM,
 # order kept). AM/PM left out: a time that cannot be read. Not listed: no
 # result yet, still Scheduled.
@@ -562,13 +568,18 @@ ORDER_RESULTS = {
     8: {1: ("9:10", "AM", True), 2: ("9:50", "AM", False)},
     9: {1: ("9:10", "AM", True), 2: ("9:50", None, False)},
     10: {1: ("9:10", "AM", False), 3: ("10:15", None, True)},
+    11: {1: ("9:36", "AM", False), 2: ("9:36", "AM", True)},
+    12: {1: ("9:36", "AM", False), 2: ("9:36", "AM", True)},
 }
 ORDER_PRIOR_RESULTS = {
     1: {1: ("9:00", "AM", False), 2: ("9:36", "AM", False), 3: ("10:20", "AM", True)},
     2: {1: ("9:00", "AM", True), 2: ("9:36", "AM", True), 3: ("10:20", "AM", True)},
     3: {1: ("9:10", "AM", True), 2: ("9:50", "AM", False), 3: ("10:20", "AM", True)},
     4: {1: ("9:10", "AM", True), 2: ("9:50", None, False)},
+    5: {1: ("9:36", "AM", False), 2: ("9:36", "AM", True)},
+    6: {1: ("9:20", "AM", False), 2: ("9:20", "AM", True)},
 }
+ORDER_SAME_SITE = {(ORDER_DAY, 12), (ORDER_PRIOR, 6)}
 
 
 def order_cases():
@@ -578,7 +589,7 @@ def order_cases():
     out = []
     for base, day, results in ((5100, ORDER_DAY, ORDER_RESULTS), (5200, ORDER_PRIOR, ORDER_PRIOR_RESULTS)):
         for who, entered in results.items():
-            for n, site in enumerate(ORDER_SITES, start=1):
+            for n, site in enumerate(SAME_SITE if (day, who) in ORDER_SAME_SITE else ORDER_SITES, start=1):
                 num = (base + who) * 10 + n
                 c = Case(num, "O%d" % num, "BIO%d stop %d" % (who, n)).site(site)
                 saved = {}
@@ -612,16 +623,24 @@ def order_read():
             shown("10:51 AM", "planned")],
         6: [shown(*first), shown("9:36 AM", "passed"), shown("10:12 AM", "done", "10:15 AM"),
             shown("10:54 AM", "updated")],
-        # 7: stop 2 has no known place, so only 9:10 at A is followed: + 39, + 39.
-        7: [cleared_at("9:10 AM"), cleared_at("9:50"), shown("9:49 AM", "updated"), shown("10:28 AM", "updated")],
+        # 7: whether stop 2 is counted after 9:10 is not decided (D-38).
+        7: [cleared_at("9:10 AM"), cleared_at("9:50"), shown(UNDECIDED, "updated"), shown(UNDECIDED, "updated")],
         # 8 and 9: stop 1 keeps its 9:00 when the cleared stop was entered
         # after it, and not when that time cannot be read.
         8: [cleared_at("9:50 AM"), shown(*first), shown("10:26 AM", "updated"), shown("11:05 AM", "updated")],
-        9: [cleared_at("9:50"), shown(None, "done", "9:10 AM", **gone), shown("9:49 AM", "updated"),
-            shown("10:28 AM", "updated")],
+        9: [cleared_at("9:50"), shown(None, "done", "9:10 AM", **gone), shown(UNDECIDED, "updated"),
+            shown(UNDECIDED, "updated")],
         # 10: the 9:10 result's place is unknown, so stops 2 and 3 are counted.
         10: [cleared_at("9:10 AM"), shown(None, "passed", **gone), shown(None, "done", "10:15", **gone),
              shown("11:01 AM", "updated")],
+        # 11: two sites in one minute. Which came first cannot be known, so
+        # stop 2 loses its time; such times are never followed either.
+        11: [cleared_at("9:36 AM"), shown(None, "done", "9:36 AM", **gone), shown(None, "planned", **gone),
+             shown(None, "planned", **gone)],
+        # 12: the same minute at one address is one visit: stop 2 keeps its
+        # 9:00, and the rest follow 9:36 at A: + 39, + 39.
+        12: [cleared_at("9:36 AM"), shown("9:00 AM", "done", "9:36 AM"), shown("10:15 AM", "updated"),
+             shown("10:54 AM", "updated")],
     }
     listed = {8: (2, 1, 3, 4), 9: (2, 1, 3, 4)}              # cleared stops come first
     routes, stops = {}, {}
@@ -631,12 +650,15 @@ def order_read():
         stops.update(zip(nums, items))
     none = ["no_projection", None, None]
     withheld = ["no_projection", None, "orders_cleared"]
-    review = {"date": ORDER_PRIOR, "inspectors": ["BIO1", "BIO2", "BIO3", "BIO4"],
+    review = {"date": ORDER_PRIOR, "inspectors": ["BIO1", "BIO2", "BIO3", "BIO4", "BIO5", "BIO6"],
               "rows": {"52011": none, "52012": none, "52013": withheld,
                        "52021": ["within", 0, None], "52022": ["within", 0, None], "52023": ["within", 8, None],
                        "52031": ["within", 10, None], "52032": none, "52033": withheld,
-                       "52041": withheld, "52042": ["not_usable", None, "time_unreadable"]},
-              "unentered": {"52014": None, "52024": "10:51 AM", "52034": None, "52043": None, "52044": None}}
+                       "52041": withheld, "52042": ["not_usable", None, "time_unreadable"],
+                       # One minute: at two sites (5), and at one (6).
+                       "52051": none, "52052": withheld, "52061": none, "52062": ["within", 20, None]},
+              "unentered": {"52014": None, "52024": "10:51 AM", "52034": None, "52043": None, "52044": None,
+                            "52053": None, "52054": None, "52063": None, "52064": None}}
     return {"sequence": "orders", "id": "ORD1", "title": "Route orders cleared, and result times that cannot be read",
             "at": "2099-04-15T18:00:00Z", "local": "1:00 PM", "day": ORDER_DAY, "days": [ORDER_DAY, ORDER_PRIOR],
             "cases": order_cases(), "routes": routes, "stops": stops, "review": review,

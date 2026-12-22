@@ -40,7 +40,8 @@ test('each read of a changing day shows the hand-written board', () => {
     keys.forEach((k, i) => {
       const want = e.stops[k], row = rows[i], where = e.id + ' ' + k;
       assert.equal(row[COL['Permit Number']], e.records[k], where);
-      assert.equal(row[COL['Projected Arrival']], want.projected || '', where);
+      // A time the maintainer has not decided on is not compared (D-38).
+      if (!/^not decided/.test(want.projected || '')) assert.equal(row[COL['Projected Arrival']], want.projected || '', where);
       assert.equal(row[COL['Actual Arrival']], want.entered || '', where);
       const note = row[COL['Projection Note']];
       assert.equal(/Projected from the latest entered result/.test(note), want.progress === 'updated', where);
@@ -118,7 +119,7 @@ test('the earlier day opens on the last working day, across the clock change and
     const expected = {};
     Object.keys(want.rows).forEach((k) => {
       const [result, diff, reason] = want.rows[k];
-      const at = result !== 'within' ? '' : ['9:00 AM', '9:36 AM', '10:12 AM'][e.id === 'ORD1' ? Number(k.slice(-1)) - 1 : 0];
+      const at = result !== 'within' ? '' : ['9:00 AM', '9:36 AM', '10:12 AM'][e.id === 'ORD1' && k !== '52062' ? Number(k.slice(-1)) - 1 : 0];
       expected[e.records[k]] = [reasons[reason] || text[result], diff === null ? '' : diff, at];
     });
     Object.keys(want.unentered).forEach((k) => { expected[e.records[k]] = want.unentered[k]
@@ -137,9 +138,9 @@ test('a stop whose time a cleared order removed says so on both boards, and keep
   // Entered before every cleared stop: its projection stays beside the result.
   assert.match(D.arrivalStopHtml(stop('51081'), trust), /class="arr-time">9:00 AM</);
   const html = D.arrivalReviewHtml(D.parseArrivalReview(copy(READS.ORD1.review), '').review, {});
-  assert.match(html, /5 stops on the route sheet with no entered result that day/);
+  assert.match(html, /9 stops on the route sheet with no entered result that day/);
   assert.match(html, /No projection: Accela cleared the route order of other stops on this route/);
-  assert.equal(board.counts.shown, 40);
+  assert.equal(board.counts.shown, 48);
 });
 
 test('the reader accepts a missing time only with its reason', () => {

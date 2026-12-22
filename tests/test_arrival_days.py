@@ -53,7 +53,11 @@ class ArrivalDaysTest(unittest.TestCase):
         for read, (today, review) in zip(self.sequences[name], answers):
             with self.subTest(read=read["id"], title=read["title"]):
                 self.assertEqual(today["source"]["state"], "complete")
-                self.assertEqual(board(today), dict((k, read[k]) for k in ("day", "stops", "routes")))
+                got = board(today)
+                for num, want in read["stops"].items():
+                    if want["projected"] == mk.UNDECIDED:
+                        got["stops"][num]["projected"] = mk.UNDECIDED
+                self.assertEqual(got, dict((k, read[k]) for k in ("day", "stops", "routes")))
                 self.assertEqual(today["counts"]["stops"], len(read["stops"]))
                 self.assertEqual(today["unassigned"], [])
                 self.assertEqual(comparison(review), read["review"])
@@ -92,7 +96,7 @@ class ArrivalDaysTest(unittest.TestCase):
             patcher.stop()
         self.assertEqual(today["progress"]["state"], "unavailable")
         cleared = {s["inspector_id"] for s in today["stops"] if "order_cleared" in s["flags"]}
-        self.assertEqual(cleared, {"BIO1", "BIO2", "BIO3", "BIO7", "BIO8", "BIO9", "BIO10"})
+        self.assertEqual(cleared, {"BIO1", "BIO2", "BIO3", "BIO7", "BIO8", "BIO9", "BIO10", "BIO11", "BIO12"})
         for s in today["stops"]:
             got = (s["prediction"] or {}).get("projected")
             if s["inspector_id"] not in cleared:
@@ -100,6 +104,43 @@ class ArrivalDaysTest(unittest.TestCase):
                 continue
             self.assertIsNone(got, s["key"])
             self.assertEqual(s["reasons"], [] if s["position"] is None else ["orders_cleared"], s["key"])
+
+    def test_a_cancellation_never_triggers_the_new_rules(self):
+        # Not decided (D-39): until it is, a cancelled inspection neither
+        # removes a time as a cleared order (D-08) nor marks an earlier stop
+        # as passed (D-09), on either board.
+        def answers(order, day):
+            out = []
+            for n, site in enumerate(mk.ORDER_SITES, start=1):
+                c = mk.Case(9500 + n, "D39-%d" % n, "stop %d" % n).site(site)
+                if n == 3:
+                    c.visit(9500 + n, "BIO1", order, day=day, status="Insp Cancelled", result="Cancelled", done=day,
+                            clock="10:15", half="AM")
+                elif n == 1:
+                    c.visit(9500 + n, "BIO1", "1", day=day, status="Approved", result="Approved", done=day,
+                            clock="9:10", half="AM")
+                else:
+                    c.visit(9500 + n, "BIO1", str(n), day=day)
+                out.append(c.data())
+            return mk.answers(out, days=[mk.ORDER_DAY, mk.ORDER_PRIOR])
+        for order in (None, "3"):
+            with self.subTest(order=order):
+                rt, patcher = mk.runtime(answers(order, mk.ORDER_DAY), clock=mk.utc("2099-04-15T18:00:00Z"))
+                try:
+                    stops = dict((s["inspection_id"], s) for s in json.loads(rt.predictions()[1])["stops"])
+                finally:
+                    patcher.stop()
+                self.assertEqual([stops[k]["progress"] for k in ("9501", "9502", "9504")], ["done", "updated", "updated"])
+                self.assertTrue(all(s["prediction"] for k, s in stops.items() if k != "9503"))
+                self.assertFalse(any("orders_cleared" in s["reasons"] for s in stops.values()))
+                rt, patcher = mk.runtime(answers(order, mk.ORDER_PRIOR), clock=mk.utc("2099-04-15T18:00:00Z"))
+                try:
+                    review = json.loads(rt.review()[1])
+                finally:
+                    patcher.stop()
+                got = comparison(review)
+                self.assertEqual(got["rows"]["9501"], ["within", 10, None])
+                self.assertTrue(got["unentered"]["9502"] and got["unentered"]["9504"])
 
     def test_shuffled_loads_give_the_same_reads(self):
         extra = os.environ.get("ARRIVAL_CASE_SEED")
