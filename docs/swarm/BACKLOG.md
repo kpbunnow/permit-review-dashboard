@@ -44,7 +44,8 @@ until the round below is done, except TRIAL-65-G, which the maintainer asked for
 | TRIAL-64-C, the directive in these rules, and this backlog | coordinator / G | review; S reads the handoff note and G's prompt | `docs/swarm/`, `docs/SWARM_HANDOFF.md` |
 | TRIAL-58-S, cancel obsolete pull request runs | S / G | review, [#332](https://github.com/kpbunnow/permit-review-dashboard/pull/332) | `.github/workflows/ci.yml`, `tests/test_browser_ci.py` |
 | TRIAL-59-P, is Issued permits slower in 7.48? | P / S | measuring | none |
-| TRIAL-21-S and TRIAL-22-G against 7.48 | S, G / P | being compared, nothing written | none |
+| TRIAL-22-G against 7.48 | G / P | being compared, after TRIAL-65-G | none |
+| TRIAL-66-P, an old failure after a newer success | P / S | proposed, after TRIAL-59-P | `tests/js/contact-cases.test.js` |
 | TRIAL-65-G, no copying from a permit number | G / P, I | active | `70-rendering.js` (the permit link), `75-drawer.js` (link title), `A0-event-wiring.js` (permit link handlers), `styles.css` (`.pid-menu`, `.pid-wrap`), `59h-arrival-controls.js` (focus and click), `C6-problem-context.js`, comments in `40-accela.js`; browser areas screen, issuance, accela, inspections; `golden_render.json`; the manual and `tools/manual/` |
 | TRIAL-23-V, independent check of 7.48 | V | ready, after TRIAL-64-C and TRIAL-58-S | none |
 
@@ -55,7 +56,7 @@ were repaired in `85383cf`, but the V for that head stopped at the usage limit, 
 #319 then merged with 7.48. TRIAL-23-V settles it.
 
 **Readings owed from 7.48**, asked for before the merge and not recorded as done: G on
-`15-review-types.js` (#324, #325); S on the coverage register (#322, #325, #326); O on
+`15-review-types.js` (#324, #325); O on
 `issuance.cjs` (#323, #326).
 
 ### TRIAL-58-S · cancel obsolete runs (directive 4.1)
@@ -82,13 +83,13 @@ were repaired in `85383cf`, but the V for that head stopped at the usage limit, 
 - Owner P, repeated by S · reports only; a correction becomes its own task, verified by V
 - Done when: five alternating pairs on an idle machine, for overlapping and for disjoint contact lists, with recipients checked in every run
 
-### TRIAL-21-S · refresh transitions
-- Owner S / reviewer P · tests only · written, passed on #329's last head
-- Done when: compared with the contact tests in 7.48; opened if it catches something they do not, otherwise closed with the reason
+### TRIAL-66-P · an old failure must not spoil a newer answer
+- Owner P / reviewer S · tests only · the one case TRIAL-21-S had and the 7.48 tests lack; the page behaves correctly today
+- Done when: a failure of an earlier request that arrives after a newer success leaves the new data current, and removing that guard fails the test
 
 ### TRIAL-22-G · what staff see and what the draft holds
 - Owner G / reviewer P · browser scenarios on `claude/lane-g-contacts`
-- Done when: as TRIAL-21-S, in the list, Full details, copied details and the unsent draft, also with a dialog open during a refresh
+- Done when: compared with the contact scenarios in 7.48; opened if it catches something they do not, otherwise closed with the reason. It covers the list, Full details, copied details and the unsent draft, also with a dialog open during a refresh
 
 ### TRIAL-65-G · no copying from a permit number (D-51)
 - Owner G / reviewers P and I · ships: pictures and a version need approval
@@ -246,8 +247,33 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-10-I decision replay runs every counted suite; reviewed by O and P, verified by V | [#312](https://github.com/kpbunnow/permit-review-dashboard/pull/312) |
 | TRIAL-09-O reassignment never restarts the age | [#314](https://github.com/kpbunnow/permit-review-dashboard/pull/314) |
 
+Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
+the page the tests already on `main` caught all but one of them (S); that case is
+TRIAL-66-P.
+
 Dropped: TRIAL-19-S, a guard in `show_message`. The desktop app already replaces
 a missing console when it starts; the first reproduction was wrong.
+
+## Check times before the changes
+
+The last 30 finished pull request runs, December 22, 2026, 07:40 to 13:54 UTC (S):
+28 passed, 2 failed, none cancelled or repeated. Seconds, median / 95th percentile;
+run times are of successful jobs.
+
+| Job | Waiting for a machine | Running |
+|---|---|---|
+| Python on Windows | 2 / 206 | 464 / 511 |
+| Edge on Windows | 2 / 255 | 400 / 448 |
+| Chromium: issuance, Accela | 2 / 201 | 168 / 181 |
+| Python on Ubuntu | 2 / 249 | 147 / 191 |
+| Chromium: foundation, sources, filters | 2 / 274 | 145 / 161 |
+| Chromium: Land Use, Historic, Inspections | 2 / 193 | 94 / 109 |
+| Chromium: screen, work | 2 / 251 | 88 / 101 |
+| Whole run (28 passed) | | 480 / 714 |
+
+The two Windows jobs set the pace. Most of these runs are older than #328, which
+shortened one Windows test, so they are not all a fair "before" for later changes.
+When authors finished was not recorded then.
 
 ## Measures
 
