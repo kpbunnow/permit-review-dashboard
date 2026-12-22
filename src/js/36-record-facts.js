@@ -155,6 +155,13 @@ function clockFrom(p, facts, trk, start, line){
     stxt = fmtDate(line.date);
     cat = line.cat || ""; sub = line.sub || "";
   }
+  if (trk === "cof" && p.cof_item) {
+    var task = p.cof_item.coTask;
+    var source = !task.start ? "issue date" : task.startFrom === "previous" ?
+      "earlier workflow step (estimated start)" : "certificate task start";
+    return { days: days, date: stxt, label: "Since " + source + " " + stxt, cat: cat, sub: sub,
+             from: "the " + source + ", " + stxt };
+  }
   if (!wait && days !== null) {
     return { days: days, date: stxt, label: "Since status " + stxt, cat: cat, sub: sub,
              from: "the review's status date, " + stxt };
