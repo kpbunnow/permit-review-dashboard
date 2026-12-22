@@ -5,6 +5,7 @@ tests hand it a small stand-in with synthetic registries instead of the real
 server. The last class checks that the real server's names still answer
 exactly what the registry does.
 """
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import sys
 import types

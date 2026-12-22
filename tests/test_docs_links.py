@@ -3,6 +3,7 @@ exists (December 11, 2026: the dated reviews moved to docs/reviews/ and the
 finished plans to docs/archive/; this keeps a later move from silently
 breaking the links that carry the project's evidence)."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import unittest

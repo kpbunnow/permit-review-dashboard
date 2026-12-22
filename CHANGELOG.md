@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.49
+
+- **Permit numbers**: selecting a permit number now only opens it in Accela. It no longer replaces what you copied, and the "Copy Permit Number" menu under the number is gone, in every list and in Inspections. To copy a number, use **Copy Permit Number** at the top of Full details. **Earlier day's results** in Inspections has no Full details: drag across the number there, or use **Copy list**.
+- Maintainers: `openPermitLink` in `A0-event-wiring.js` never writes to the clipboard. Five browser scenarios check this in all 18 permit lists, both Inspections boards and Full details, in the desktop window and in a browser tab.
+
 ## 7.48
 
 - Issued Permits and Certificate of Occupancy now use the most recent contact answer for a shared permit, including removals. A refresh can change the email recipient even when each source confirms its own saved copy. Only one Contact panel stays open.

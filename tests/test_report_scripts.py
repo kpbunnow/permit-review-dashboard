@@ -1,5 +1,6 @@
 """report_scripts.py: the fixed SQL / PowerShell text serve_dashboard.py runs."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import shutil

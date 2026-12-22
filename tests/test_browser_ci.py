@@ -1,6 +1,7 @@
 """CI runs every browser scenario area (6.55): the areas in
 tools/browser_smoke.cjs, the files in tools/smoke/ and the CI groups agree.
 And CI stops only runs a newer push to the same pull request made obsolete."""
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import unittest
@@ -54,6 +55,8 @@ class BrowserAreaTests(unittest.TestCase):
 def concurrency(ci):
     """The workflow's own concurrency settings, {} without any. A job's would
     be indented, and are not read here."""
+    if len(re.findall(r"""(?m)^[ \t]*(?:concurrency|"concurrency"|'concurrency')[ \t]*:""", ci)) != 1:
+        return {}
     block = re.search(r"(?m)^concurrency:\n((?:  .*\n)+)", ci)
     return dict(line.strip().split(": ", 1) for line in block.group(1).splitlines()) if block else {}
 
@@ -65,13 +68,19 @@ class ObsoleteRunTests(unittest.TestCase):
     def test_only_an_older_run_of_the_same_pull_request_is_cancelled(self):
         ci = _read(".github", "workflows", "ci.yml")
         self.assertEqual(concurrency(ci), {
-            "group": "dashboard-ci-${{ github.event.pull_request.number || github.run_id }}",
-            "cancel-in-progress": "${{ github.event_name == 'pull_request' }}"})
-        self.assertEqual(len(re.findall(r"(?m)^\s*concurrency:", ci)), 1, "a job has concurrency settings of its own")
+            "group": "dashboard-ci-${{ github.run_attempt == '1' && github.event.pull_request.number || github.run_id }}",
+            "cancel-in-progress": "${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}"})
+
+    def test_duplicate_job_groups_and_unisolated_retries_fail(self):
+        ci = _read(".github", "workflows", "ci.yml")
+        for key in ("concurrency:", "concurrency :", '"concurrency":', "'concurrency' :"):
+            self.assertFalse(concurrency(ci + "    " + key + " shared\n"), key)
+        old = ci.replace("github.run_attempt == '1' && ", "")
+        self.assertNotEqual(concurrency(ci), concurrency(old))
 
     def test_a_group_that_could_stop_main_is_not_accepted(self):
         ci = _read(".github", "workflows", "ci.yml")
-        for old, new in (("|| github.run_id", "|| github.ref"), ("${{ github.event_name == 'pull_request' }}", "true"),
+        for old, new in (("|| github.run_id", "|| github.ref"), ("${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}", "true"),
                          ("\nconcurrency:\n", "\n# concurrency:\n")):
             self.assertEqual(ci.count(old), 1, old)
             self.assertNotEqual(concurrency(ci.replace(old, new)), concurrency(ci), new)

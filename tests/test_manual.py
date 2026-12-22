@@ -7,6 +7,7 @@ every picture it names exists, every picture is used, every internal link
 lands on a section.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import sys

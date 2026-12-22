@@ -7,6 +7,7 @@ and the replay command refuses what it cannot check. The page's views are
 checked against the register by tests/js/decision-coverage.test.js.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import io
 import os
 import re

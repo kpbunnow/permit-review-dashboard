@@ -1,6 +1,7 @@
 """The developer kit's audit (6.89): every registered query checked offline
 in CI; the live path (compile, profiled run, row keys, coverage, baselines)
 with a synthetic stand-in for SQL Server. Never contacts a database."""
+import no_city; no_city.on()  # no test may reach a city server
 import json
 from pathlib import Path
 import sys

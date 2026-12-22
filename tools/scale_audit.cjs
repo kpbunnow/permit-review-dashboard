@@ -146,6 +146,7 @@ function pageHtml(){
 async function main(){
   // Loaded here so the data generators can be required without a browser.
   const {chromium} = require('playwright');
+  const {launchOffline} = require('./offline_browser.cjs');
   const records = +(process.env.SCALE_RECORDS || 5000);
   console.log(JSON.stringify({machine: {cpus: os.cpus().length, model: (os.cpus()[0] || {}).model,
     memoryGb: Math.round(os.totalmem() / 1e9), platform: os.platform(), node: process.version}}));
@@ -174,7 +175,7 @@ async function main(){
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const origin = 'http://127.0.0.1:' + server.address().port + '/';
-  const browser = await chromium.launch({headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
+  const browser = await launchOffline(chromium);
   const errors = [], ms = {};
   try {
     const p = await (await browser.newContext({viewport: {width: 1600, height: 900}})).newPage();

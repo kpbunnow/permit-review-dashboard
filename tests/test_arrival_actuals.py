@@ -3,6 +3,7 @@ suspect-entry review, and the approvals that decide which days may train the
 arrival model (arrival_actuals.py, arrival_admin.py). Synthetic values only;
 nothing reaches a database."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import io
 import json
 import os

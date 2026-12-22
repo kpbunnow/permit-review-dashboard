@@ -6,6 +6,7 @@ SQLite, substituting only the T-SQL date expression. It proves predicate
 semantics and probe parity, not SQL Server access, execution plans or real
 staff acceptance (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md, item 6).
 """
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import sqlite3

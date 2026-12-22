@@ -403,9 +403,6 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.evaluate(() => !!document.activeElement.closest('.cpanel')), true);
       await p.keyboard.press('Escape');
       assert.equal(await trigger.evaluate(el => el === document.activeElement), true);
-      const copy = p.locator('.rec[data-record-id="TEST-2026-0001"] .pid-copy');
-      await copy.focus(); await p.keyboard.press('Escape');
-      assert.equal(await p.evaluate(() => document.activeElement.classList.contains('pid')), true);
       await p.locator('#metricsBtn').click();
       const drill = p.locator('.m-drill[data-rev="Pat Reviewer"][data-bucket="ours"]');
       await drill.focus(); await p.keyboard.press('Enter');

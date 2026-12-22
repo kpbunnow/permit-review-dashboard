@@ -1,4 +1,5 @@
 """Synthetic messages only. No application launch or network access."""
+import no_city; no_city.on()  # no test may reach a city server
 from email import policy
 from email.parser import BytesParser
 import os

@@ -6,6 +6,7 @@ database view, the setting that turns it on, and one day read through the
 real request path with the database faked (nothing reaches SQL Server).
 Synthetic values only."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import datetime
 import json

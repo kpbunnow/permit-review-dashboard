@@ -2,6 +2,7 @@
 report comparing the published model with a candidate on held-out days.
 Synthetic map and synthetic days only (the training tests' helpers)."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import copy
 import hashlib
 import io

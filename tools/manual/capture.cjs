@@ -11,6 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
 const {chromium} = require("playwright");
+const {launchOffline} = require("../offline_browser.cjs");
 const D = require("./manual_data.cjs");
 
 const root = path.join(__dirname, "..", "..");
@@ -152,12 +153,6 @@ SHOTS["filters-open"] = async p => {
   await p.locator("#moreFilters").click(); await p.waitForTimeout(300);
   await p.locator('#reviewerList .revpill:not(.hidden)').first().click(); await p.waitForTimeout(500);
   await shot(p, "filters-open", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 420}});
-};
-SHOTS["permit-link-menu"] = async p => {
-  await ready(p);
-  await p.locator(firstRec + " .pid").first().hover(); await p.waitForTimeout(400);
-  const box = await p.locator(firstRec).first().boundingBox();
-  await shot(p, "permit-link-menu", {clip: {x: 0, y: box.y - 10, width: 760, height: box.height + 70}});
 };
 SHOTS["contact-panel"] = async p => {
   await ready(p);
@@ -307,7 +302,7 @@ async function main_() {
   });
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const origin = "http://127.0.0.1:" + server.address().port;
-  const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH});
+  const browser = await launchOffline(chromium);
   try {
     for (const name of Object.keys(SHOTS)) {
       if (only.length && !only.some(o => name.indexOf(o) >= 0)) continue;

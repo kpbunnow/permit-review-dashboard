@@ -5,6 +5,7 @@ The population test runs the query's own FROM/WHERE text on synthetic
 SQLite, substituting only ISNULL. It proves predicate semantics and probe
 parity, not SQL Server access, execution plans or real staff acceptance.
 """
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import sqlite3

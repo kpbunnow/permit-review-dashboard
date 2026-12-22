@@ -94,4 +94,52 @@ async function captureMail(p, clipboard){
   }, clipboard || "");
 }
 
-module.exports = {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll};
+// D-51: a permit number is a link to Accela and nothing else. Fills the
+// clipboard, watches every way a page can write to it, and lists each Accela
+// record that opens: through the server in the desktop window; in a browser, in
+// the reused tab or (middle-click, Ctrl+click) in one the browser opens itself.
+// A tab the browser opens escapes the runner's network block, so that last step
+// is stopped here once the page has let it through, and the page is given a
+// host that does not exist: no test may ever reach the city's Accela.
+const FAKE_ACCELA = "https://accela.example.invalid";
+async function watchPermitLinks(p, app){
+  const opened = [], host = 'HOST: "https://madison-prod-av.accela.com"';
+  const html = fs.readFileSync(path.join(root, "Permit_Review_Dashboard.html"), "utf8");
+  assert.equal(html.split(host).length, 2);
+  await p.route(u => u.pathname === "/", r => r.fulfill({contentType: "text/html", body: html.replace(host, 'HOST: "' + FAKE_ACCELA + '"')}));
+  await p.addInitScript(() => {
+    window.__clipboard = "copied earlier"; window.__tab = [];
+    const put = t => { window.__clipboard = t; return Promise.resolve(); };
+    Object.defineProperty(navigator, "clipboard", {configurable: true, value: {writeText: put,
+      write: async items => put(await (await items[0].getType("text/plain")).text())}});
+    document.execCommand = c => { if (c === "copy") put(document.activeElement.value || String(getSelection())); return true; };
+    const tab = {closed: false, focus(){}, location: {set href(u){ window.__tab.push(u); }}};
+    window.open = u => { window.__tab.push(u); return tab; };
+    for (const type of ["click", "auxclick"]) window.addEventListener(type, ev => {
+      const link = ev.target.closest && ev.target.closest("a[target=_blank]");
+      if (link && !ev.defaultPrevented) { ev.preventDefault(); window.__tab.push(link.href); }
+    });
+  });
+  await p.route("**/open-accela", r => { opened.push(JSON.parse(r.request().postData()).url); return r.fulfill({status: 200, body: "ok"}); });
+  return opened;
+}
+const clipboardText = p => p.evaluate(() => window.__clipboard);
+// Uses one permit link in every way: each opens exactly its own record, once.
+async function usePermitLink(p, link, opened, where){
+  const href = await link.getAttribute("href");
+  assert.ok(href.startsWith(FAKE_ACCELA + "/"), where + " has a link");
+  const ways = {click: () => link.click(), "middle-click": () => link.click({button: "middle"}),
+    "Ctrl+click": () => link.click({modifiers: ["Control"]}), Enter: async () => { await link.focus(); await p.keyboard.press("Enter"); }};
+  for (const [way, act] of Object.entries(ways)) {
+    opened.length = 0; await p.evaluate(() => { window.__tab.length = 0; });
+    await act();
+    const seen = async () => opened.concat(await p.evaluate(() => window.__tab));
+    for (let i = 0; i < 150 && !(await seen()).length; i++) await p.waitForTimeout(20);
+    await p.waitForTimeout(30);              // a second launch would show by now
+    assert.deepEqual(await seen(), [href], where + ", " + way + " opens its record once");
+    assert.equal(await clipboardText(p), "copied earlier", where + ", " + way + " leaves the clipboard alone");
+  }
+  assert.equal(p.context().pages().length, 1, where + ": no real tab opened");
+}
+
+module.exports = {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText};

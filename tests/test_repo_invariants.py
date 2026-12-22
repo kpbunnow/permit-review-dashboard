@@ -3,6 +3,7 @@
 Each test here encodes a rule that used to live only in a code comment.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import sys

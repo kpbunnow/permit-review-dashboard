@@ -1,4 +1,5 @@
 """Final deployment review: synthetic progress/history/comparison failures."""
+import no_city; no_city.on()  # no test may reach a city server
 import datetime
 import json
 import os

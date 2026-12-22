@@ -10,6 +10,7 @@
 // fails unless exactly 20 intended passes completed.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwright');
+const {launchOffline}=require('./offline_browser.cjs');
 const root=path.join(__dirname,'..');
 function synthetic(n){
  const main=[],land=[];
@@ -24,7 +25,7 @@ function synthetic(n){
 async function main(){
  const os=require('node:os');
  console.log(JSON.stringify({machine:{cpus:os.cpus().length,model:(os.cpus()[0]||{}).model,memoryGb:Math.round(os.totalmem()/1e9),platform:os.platform(),node:process.version}}));
- const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
+ const browser=await launchOffline(chromium);
  try{for(const n of (process.env.AUDIT_SIZES || '1000,5000,10000').split(',').map(Number)){
   const context=await browser.newContext({viewport:{width:1536,height:864}}),p=await context.newPage(),data=synthetic(n),errors=[];
   p.on('pageerror',e=>errors.push(e.message));

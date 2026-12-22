@@ -1,6 +1,7 @@
 """Roadmap Q3: the developer-only discovery and validation tool.
 Synthetic metadata and a faked bridge only; nothing reaches a database."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import io
 import json

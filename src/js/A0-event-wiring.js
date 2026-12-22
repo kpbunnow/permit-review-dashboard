@@ -235,14 +235,12 @@ var RECORD_ACTIONS = [
   [".emailsel", sendSelectedEmails]        // "Create Email"
 ];
 
-// Permit ID link: copy the number as it opens.
-// The Accela record link is session-sensitive and sometimes lands on
-// "Access is denied (capTabSummary 8395R)". Putting the permit number
-// on the clipboard at click time means the recovery is always a single
-// paste into Accela's search box - no going back to the dashboard.
+// Permit ID link: opens the record in Accela, and nothing else.
+// Until 7.48 the click also copied the number, for the times the
+// session-sensitive link lands on "Access is denied (capTabSummary 8395R)".
+// The links work now, and staff lost what they had copied each time they
+// opened a record (D-51). The clipboard is the user's: never write to it here.
 function openPermitLink(link, ev){
-  var rec = link.closest("[data-record-id]");
-  if (rec) syncCopy(rec.getAttribute("data-record-id") || "");
   // In the desktop window, native modifier/middle-click would bypass the
   // handoff and open Accela in the wrong private profile. Ordinary browser
   // tabs retain the browser's normal modifier behavior.
@@ -253,7 +251,7 @@ function openPermitLink(link, ev){
   openAccela(link.getAttribute("href"));
 }
 
-// Permit ID hover-menu "Copy Permit Number".
+// The "Copy Permit Number" button at the top of Full details.
 function copyPermitNumber(btn, ev){
   ev.preventDefault();
   var rec = btn.closest("[data-record-id]");
@@ -262,12 +260,10 @@ function copyPermitNumber(btn, ev){
 }
 
 // A click on a permit number outside the main list's own handler (the
-// Inspections boards): open it in Accela, or copy it, as in the main list.
+// Inspections boards): open it in Accela, as in the main list.
 function permitNumberClick(ev){
   var link = ev.target.closest("a.pid");
-  if (link) { openPermitLink(link, ev); return; }
-  var copy = ev.target.closest(".pid-copy");
-  if (copy) copyPermitNumber(copy, ev);
+  if (link) openPermitLink(link, ev);
 }
 
 // A middle-click on a permit number in the desktop window takes the same
@@ -374,23 +370,7 @@ function wireRecordHandlers(){
       var trigger = panel.parentNode.querySelector(".cbtn");
       trigger.setAttribute("aria-expanded", "false");
       trigger.focus();
-      return;
     }
-    var wrap = ev.target.closest(".pid-wrap");
-    if (wrap) {
-      ev.preventDefault();
-      var link = wrap.querySelector(".pid");
-      if (link) link.focus();
-      wrap.classList.add("menu-dismissed");
-    }
-  });
-  list.addEventListener("focusout", function(ev){
-    var wrap = ev.target.closest(".pid-wrap");
-    if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove("menu-dismissed");
-  });
-  list.addEventListener("mouseover", function(ev){
-    var wrap = ev.target.closest(".pid-wrap");
-    if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove("menu-dismissed");
   });
 
   // Close open contact panels when clicking outside them.

@@ -8,6 +8,7 @@ difference is a bug to investigate (plan R-EN-2, R-PV-1). Regenerate them
 only from the model lab after a deliberate, versioned reference change.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import ast
 import json
 import math

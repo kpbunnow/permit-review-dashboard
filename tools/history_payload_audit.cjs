@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
+const {launchOffline}=require('./offline_browser.cjs');
 const root=path.join(__dirname,'..');
 let html=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8');
 const end=html.lastIndexOf('})();');
@@ -26,7 +27,7 @@ function fixture(instances,limit){
   parts.push(suffix);const text=parts.join('');assert.equal(Buffer.byteLength(text),limit-1024);return text;
 }
 async function main(){
- const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
+ const browser=await launchOffline(chromium);
  try{
   console.log(JSON.stringify({machine:{platform:process.platform,node:process.version,chromium:browser.version(),cpus:require('node:os').availableParallelism(),memoryMiB:Math.round(require('node:os').totalmem()/1048576)},viewport:'1536x864',synthetic:true}));
   for(const instances of [15000,1000]){

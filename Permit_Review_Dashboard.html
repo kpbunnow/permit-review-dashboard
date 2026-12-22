@@ -694,8 +694,8 @@
   .rec-top.age-warn  { background:var(--row-warn-bg); box-shadow:inset 3px 0 var(--warn-bd); }
   .rec-top.age-alert { background:var(--row-alert-bg); box-shadow:inset 3px 0 var(--alert-bd); }
 
-  /* Permit ID — wrapper with hover menu */
-  .pid-wrap { position:relative; display:inline-block; }
+  /* Permit ID: a link and nothing else (D-51) */
+  .pid-wrap { display:inline-block; }
   .pid {
     font:inherit; font-weight:700; font-size:var(--fs-primary);
     color:var(--accent); background:none; border:none; padding:0;
@@ -713,36 +713,6 @@
     color:var(--accent); cursor:default; text-decoration:none;
   }
   .pid-nolink:hover { color:var(--accent); text-decoration:none; }
-  .pid-menu {
-    position:absolute; top:100%; left:0;
-    z-index:30; min-width:180px; max-width:250px;
-    background:var(--panel); border:1px solid var(--line);
-    border-radius:var(--radius-xs); box-shadow:var(--shadow-lg);
-    padding:4px; padding-top:8px;
-    opacity:0; pointer-events:none;
-    transform:translateY(-4px);
-    transition:opacity .12s, transform .12s;
-  }
-  /* Invisible bridge: a pseudo-element that fills the gap between the
-     anchor text and the dropdown so the cursor stays inside the hover
-     zone while moving down. */
-  .pid-menu::before {
-    content:''; position:absolute;
-    top:-8px; left:0; right:0; height:8px;
-  }
-  .pid-wrap:hover .pid-menu,
-  .pid-wrap:focus-within .pid-menu { opacity:1; pointer-events:auto; transform:translateY(0); }
-  .pid-wrap.menu-dismissed .pid-menu { visibility:hidden; pointer-events:none; }
-  .pid-menu button, .pid-menu a {
-    display:block; width:100%; text-align:left;
-    background:none; border:none; cursor:pointer;
-    padding:6px 10px; font:inherit; font-size:13px;
-    color:var(--body); border-radius:var(--radius-xs);
-    text-decoration:none;
-  }
-  .pid-menu button:hover, .pid-menu a:hover {
-    background:var(--accent-bg); color:var(--accent);
-  }
 
   .addr {
     font:inherit; font-weight:600; font-size:var(--fs-primary);
@@ -1305,7 +1275,7 @@
   }
   @media (pointer:coarse), (max-width:640px) {
     .hdr-btn, .theme-toggle, .density span, .cbtn, .details-btn, .age, .balance,
-    .fchip, .fb-link, .fb-btn, .fb-clear, .src-act, .tmpl-toggle, button.cp, .pid-copy, .dr-btn, .seg-opt span,
+    .fchip, .fb-link, .fb-btn, .fb-clear, .src-act, .tmpl-toggle, button.cp, .dr-btn, .seg-opt span,
     .empty-state button, #supportDetails button, #loadFailure button {
       min-height:36px;
     }
@@ -1847,7 +1817,6 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
      Print open and folded routes as tables with repeatable headers. */
   .arr-group { overflow:visible; box-shadow:none; }
   .arr-group h3, .arr-group-meta { break-after:avoid; }
-  .arr-panel .pid-menu { display:none; }
   .arr-panel .pid { font-size:11px; white-space:nowrap; }
   .arr-stops-wrap, .arr-stops-wrap[hidden] { display:table !important; width:100%; border-collapse:collapse; }
   .arr-stops-head { display:table-header-group; }
@@ -6552,9 +6521,9 @@ function accelaCustomUrl(p){
 //
 // The classic CapTabSummary link is session-sensitive: it works when the
 // user has an active Accela session, and intermittently returns "Access
-// is denied ... (capTabSummary 8395R)" when they don't. Clicking a permit
-// number copies it to the clipboard, so recovery is a single paste into
-// Accela's own search.
+// is denied ... (capTabSummary 8395R)" when they don't. Then copy the number
+// (select it, or Copy Permit Number in Full details) and paste it into
+// Accela's own search. The link itself copies nothing (D-51).
 function accelaLinkFor(p){
   var A = CONFIG.ACCELA;
   var routes = {
@@ -12505,7 +12474,7 @@ function arrivalsFocusKey(board){
   if (!el || !board.contains(el)) return null;
   var group = el.closest("[data-group]"), stop = el.closest("[data-stop]");
   if (el.classList.contains("arr-toggle") && group) return {group: group.getAttribute("data-group"), sel: ".arr-toggle"};
-  if (stop) return {stop: stop.getAttribute("data-stop"), sel: el.classList.contains("pid-copy") ? ".pid-copy" : ".pid"};
+  if (stop) return {stop: stop.getAttribute("data-stop"), sel: ".pid"};
   return null;
 }
 
@@ -12592,8 +12561,7 @@ function arrivalsWire(){
   arrivalsWirePrefs();
   var print = document.getElementById("arrPrint");
   if (print) print.addEventListener("click", function(){ window.print(); });
-  // The permit link and its Copy Permit Number menu: the shared handlers,
-  // which read the permit from the stop's data-record-id.
+  // The permit link uses the shared handler (permitNumberClick, below).
   var back = document.getElementById("arrBack");
   if (back) back.addEventListener("click", arrivalsBack);
   var drawerBody = document.getElementById("drawerBody");
@@ -16015,7 +15983,7 @@ function hydrateRecordRow(row){
 // built from are separate so each can be read (and tested) on its own:
 //   recordFilterState  - which tracks are active, and the filter attributes
 //   recordAgeState     - the dates and ages shown and sorted on
-//   renderPermitIdLink - the permit number, its Accela link and copy menu
+//   renderPermitIdLink - the permit number and its Accela link
 //   renderContactBubble- the "Contact (n)" button and its panel
 //   recordDataAttrs    - the data-* attributes the filters and sort read
 // All of them return plain objects or strings; none touches the page.
@@ -16125,7 +16093,8 @@ function recordAgeState(p){
 }
 
 // The permit number: a link into Accela when one can be built, plain text
-// otherwise, plus the small "copy permit number" menu.
+// otherwise. It copies nothing and has no menu (D-51, maintainer request,
+// December 22, 2026: the links work now, and the copying was in the way).
 function renderPermitIdLink(p){
   // The one Accela route CONFIG.ACCELA.MODE selects (accelaLinkFor); plain
   // text when no link can be built.
@@ -16140,14 +16109,11 @@ function renderPermitIdLink(p){
       // Full details uses the same accelaLinkFor and delegated open handler.
       ? '<a class="pid" href="' + esc(accela.url) + '" target="_blank"' +
           ' rel="noopener"' +
-          ' title="Open this record in Accela (also copies the permit number)">' +
+          ' title="Open this record in Accela">' +
           esc(p.record_id) +
         '</a>'
       : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
-    '<span class="pid-menu">' +
-      '<button type="button" class="pid-copy">Copy Permit Number</button>' +
-    '</span>' +
   '</span>';
 }
 
@@ -17015,7 +16981,7 @@ function emailUnresolved(s){
 // (Internal names still say "drawer"; it began as a side drawer.)
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
-// link opens the one shared Accela window and copies the number, copy
+// link opens the one shared Accela window (and copies nothing), copy
 // buttons flash "Copied!", and "Create Email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null, temp: null};
@@ -17034,7 +17000,7 @@ function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 function drawerActionsHtml(p, accela){
   return '<div class="dr-actions">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
-      ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
+      ' title="Open this record in Accela">Open in Accela</a>' : '') +
     '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
     '</div>';
@@ -17321,7 +17287,7 @@ function syncDrawerInert(){
 
 function drawerKeydown(ev){
   if (ev.key === "Escape") {
-    // A copy menu or template list open inside? Escape still closes the
+    // A template list open inside? Escape still closes the
     // window: there is nothing nested here that Escape should close first.
     ev.preventDefault(); closeDrawer(); return;
   }
@@ -20251,14 +20217,12 @@ var RECORD_ACTIONS = [
   [".emailsel", sendSelectedEmails]        // "Create Email"
 ];
 
-// Permit ID link: copy the number as it opens.
-// The Accela record link is session-sensitive and sometimes lands on
-// "Access is denied (capTabSummary 8395R)". Putting the permit number
-// on the clipboard at click time means the recovery is always a single
-// paste into Accela's search box - no going back to the dashboard.
+// Permit ID link: opens the record in Accela, and nothing else.
+// Until 7.48 the click also copied the number, for the times the
+// session-sensitive link lands on "Access is denied (capTabSummary 8395R)".
+// The links work now, and staff lost what they had copied each time they
+// opened a record (D-51). The clipboard is the user's: never write to it here.
 function openPermitLink(link, ev){
-  var rec = link.closest("[data-record-id]");
-  if (rec) syncCopy(rec.getAttribute("data-record-id") || "");
   // In the desktop window, native modifier/middle-click would bypass the
   // handoff and open Accela in the wrong private profile. Ordinary browser
   // tabs retain the browser's normal modifier behavior.
@@ -20269,7 +20233,7 @@ function openPermitLink(link, ev){
   openAccela(link.getAttribute("href"));
 }
 
-// Permit ID hover-menu "Copy Permit Number".
+// The "Copy Permit Number" button at the top of Full details.
 function copyPermitNumber(btn, ev){
   ev.preventDefault();
   var rec = btn.closest("[data-record-id]");
@@ -20278,12 +20242,10 @@ function copyPermitNumber(btn, ev){
 }
 
 // A click on a permit number outside the main list's own handler (the
-// Inspections boards): open it in Accela, or copy it, as in the main list.
+// Inspections boards): open it in Accela, as in the main list.
 function permitNumberClick(ev){
   var link = ev.target.closest("a.pid");
-  if (link) { openPermitLink(link, ev); return; }
-  var copy = ev.target.closest(".pid-copy");
-  if (copy) copyPermitNumber(copy, ev);
+  if (link) openPermitLink(link, ev);
 }
 
 // A middle-click on a permit number in the desktop window takes the same
@@ -20390,23 +20352,7 @@ function wireRecordHandlers(){
       var trigger = panel.parentNode.querySelector(".cbtn");
       trigger.setAttribute("aria-expanded", "false");
       trigger.focus();
-      return;
     }
-    var wrap = ev.target.closest(".pid-wrap");
-    if (wrap) {
-      ev.preventDefault();
-      var link = wrap.querySelector(".pid");
-      if (link) link.focus();
-      wrap.classList.add("menu-dismissed");
-    }
-  });
-  list.addEventListener("focusout", function(ev){
-    var wrap = ev.target.closest(".pid-wrap");
-    if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove("menu-dismissed");
-  });
-  list.addEventListener("mouseover", function(ev){
-    var wrap = ev.target.closest(".pid-wrap");
-    if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove("menu-dismissed");
   });
 
   // Close open contact panels when clicking outside them.

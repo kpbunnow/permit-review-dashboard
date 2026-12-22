@@ -1,4 +1,5 @@
 """The authoring file and reviewed project exports must agree with the staff app."""
+import no_city; no_city.on()  # no test may reach a city server
 import json
 from pathlib import Path
 import re

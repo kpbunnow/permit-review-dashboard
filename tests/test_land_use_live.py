@@ -9,6 +9,7 @@ query text, the source order, and the candidate filter's semantics on SQLite
 not prove SQL Server access, plans or parity with real data
 (tools/sql_discovery.py compare-site-plan does that on a city PC).
 """
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import sqlite3

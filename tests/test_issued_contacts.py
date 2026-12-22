@@ -5,6 +5,7 @@ request through the real handler with the database faked (nothing reaches
 SQL Server). docs/PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md records the
 discovery behind each rule."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import http.client
 import json

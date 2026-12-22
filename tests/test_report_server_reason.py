@@ -12,6 +12,7 @@ PowerShell exists: the Windows CI runner and city machines. It never
 contacts a real report server.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import http.server
 import os
