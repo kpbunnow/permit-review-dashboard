@@ -99,6 +99,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | D-44 | L, O | A record whose only LM task is an active, unfinished parent with status Withdrawn is counted in Check LM workflow but not listed (confirmed, already in 7.47). List it, or leave it out of the count? L recommends listing it: the workflow does need a check | The queue or its count |
 | D-45 | O | #325 also removes the Overdue choice while Intake, Needs Information, Left at Intake or No review needed is open: choosing it there opened Ready To Issue, so it was the same choice. Confirm? | The Queue menu |
 | D-46 | O | Issued permits and Certificate of Occupancy still offer Overdue, though nothing there is ever overdue. Hide it there too? | The Queue menu |
+| D-47 | V | Historic: the query names landmark codes L (Landmark) and A (Adjacent to Landmark) and passes any other through, so a code such as "N" shows as a group named "N". What should an unknown code show? A city-PC count of the codes in use would settle it | A tag and a filter choice |
 
 Answered:
 
