@@ -50,10 +50,12 @@ function shuffled(text, seed) {
   return lines.map(l => l.startsWith('<Details ') ? rows.shift() : l).join('\n');
 }
 // One load or refresh. A failed read keeps the source's last good answer.
-function refresh(D, answers, seed) {
+// asked: when the answers were asked for (a step's own, D-48).
+function refresh(D, answers, seed, asked = 0, load = asked) {
   Object.entries(SOURCES).forEach(([name, id], i) => {
     if (answers[name] === null) return;
-    D.REPORT_SOURCES[id].snapshot = D.REPORT_SOURCES[id].parse(shuffled(answers[name], seed && seed + i), 'test');
+    Object.assign(D.REPORT_SOURCES[id], {readAt: TODAY.getTime() + asked * 60000, readSeq: load + 1,
+      snapshot: D.REPORT_SOURCES[id].parse(shuffled(answers[name], seed && seed + i), 'test')});
   });
   const data = D.combineReports();
   D.STATE.byId = data.permits;
@@ -140,8 +142,11 @@ test('DV8: two permits that exchange a contact are both reported, though every c
   // In one view's answer only, then the other's, then both.
   for (const swapped of [['issued_contacts'], ['certificate_contacts'], ['issued_contacts', 'certificate_contacts']]) {
     const D = domain(), answers = Object.assign({}, ANSWERS.cases);
-    swapped.forEach(name => { answers[name] = swap(answers[name]); });
-    const data = refresh(D, answers, 0);
+    refresh(D, answers, 0);
+    // Read last, so it is the one shown (D-48).
+    const wrong = {issued: null, issued_contacts: null, certificates: null, certificate_contacts: null};
+    swapped.forEach(name => { wrong[name] = swap(answers[name]); });
+    const data = refresh(D, wrong, 0, 1);
     for (const id of ['K01', 'K02']) assert.match(compare(D, data.permits, DOC.cases.filter(c => c.id === id)), new RegExp('^contacts: ' + id), swapped + '');
     assert.equal(compare(D, data.permits, DOC.cases.filter(c => !['K01', 'K02'].includes(c.id))), null, swapped + '');
   }
@@ -153,7 +158,7 @@ test('DV8: after each refresh every permit shows its hand-written contacts, and 
     const D = domain();
     plan.steps.forEach((s, i) => {
       const where = plan.id + ' step ' + i + ' (' + s.title + ')';
-      const data = refresh(D, ANSWERS[plan.id + '/' + i], 0);
+      const data = refresh(D, ANSWERS[plan.id + '/' + i], 0, s.asked, i);
       assert.deepEqual(Array.from(data.permits.keys()).sort(), Object.keys(s.expect).sort(), where);
       for (const [record, e] of Object.entries(s.expect)) {
         const p = data.permits.get(record), id = 'K' + record.slice(-2);
@@ -166,11 +171,50 @@ test('DV8: after each refresh every permit shows its hand-written contacts, and 
         }
       }
     });
+    // Only a step that read everything can be compared with a clean load.
     const last = plan.steps.length - 1, clean = domain();
+    if (plan.steps[last].read.length < 4 || plan.steps[last].failed.length) continue;
     const fresh = refresh(clean, ANSWERS[plan.id + '/' + last], 0);
     for (const [record, e] of Object.entries(plan.steps[last].expect))
       assert.equal(problem(clean, fresh.permits.get(record), 'K' + record.slice(-2), e), null, plan.id + ' clean load');
   }
+});
+
+// D-48: the newest answer that covers a permit is the only one shown.
+const NONE = {issued: null, issued_contacts: null, certificates: null, certificate_contacts: null};
+const K20 = 'BLDNRC-2099-00020';
+test('DV8: contacts that arrive before their own list speak for that list once it arrives', () => {
+  const D = domain(), before = ANSWERS['joins-a-list-whose-contacts-fail/0'], after = ANSWERS['issued-refresh-removed/1'];
+  refresh(D, before, 0, 0);
+  // Issued permits gains K20, whose contact is removed: first the contacts...
+  let data = refresh(D, Object.assign({}, NONE, {issued_contacts: after.issued_contacts}), 0, 1);
+  assert.equal(section(data.permits.get(K20).contacts).length, 1);
+  // ...then the list of the same load.
+  data = refresh(D, Object.assign({}, NONE, {issued: after.issued}), 0, 1);
+  assert.deepEqual(section(data.permits.get(K20).contacts), []);
+});
+
+test('DV8: contacts from any other report stay, whichever contact answer is newer', () => {
+  const D = domain();
+  const own = {parse: D.REPORT_SOURCES.main.parse, merge: D.REPORT_SOURCES.main.merge};
+  D.REPORT_SOURCES.main.snapshot = [];
+  D.REPORT_SOURCES.main.merge = permits => {
+    const p = D.makePermit(K20); permits.set(K20, p);
+    D.addContact(p.contacts, 'Lee Placeholder', '(608) 555-0199', 'lee.k20@example.com');
+    return {rows: 1, skipped: 0};
+  };
+  refresh(D, ANSWERS['issued-refresh-changed/0'], 0, 0);
+  const data = refresh(D, ANSWERS['issued-refresh-changed/1'], 0, 1);
+  assert.deepEqual(section(data.permits.get(K20).contacts).map(c => c[2]), ['lee.k20@example.com', 'newpat.k20@example.com']);
+  Object.assign(D.REPORT_SOURCES.main, own);
+});
+
+test('DV8: an answer is as new as when it was asked for, or as an earlier read the server handed back', () => {
+  const D = domain(), asked = Date.UTC(2099, 2, 18, 15, 0, 0, 400), at = ms => new Date(asked + ms);
+  assert.equal(D.answerReadAt(asked, at(60000)), asked);            // finished a minute later
+  assert.equal(D.answerReadAt(asked, at(-400)), asked);             // the server's whole seconds
+  assert.equal(D.answerReadAt(asked, at(-300000)), asked - 300000); // a kept copy
+  assert.equal(D.answerReadAt(asked, null), asked);
 });
 
 test('DV8: an answer of another source is refused', () => {

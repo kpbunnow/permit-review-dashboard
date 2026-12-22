@@ -554,7 +554,9 @@
           "tests/js/contact-cases.test.js::DV8: after each refresh every permit"
         ],
         "sequence": [
-          "tests/js/contact-cases.test.js::DV8: after each refresh every permit"
+          "tests/js/contact-cases.test.js::DV8: after each refresh every permit",
+          "tests/js/contact-cases.test.js::DV8: contacts that arrive before their own list",
+          "tools/smoke/issuance.cjs::DV8: after a refresh in either view"
         ]
       }
     }
