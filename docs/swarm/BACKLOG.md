@@ -75,7 +75,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-34-P | P / S | D-21: a past Scheduled inspection does not keep a failed permit out. `ISSUED_INSPECTIONS_SQL` returns only the earliest pending date, so a later one can be hidden: it must also report the next one from today on. The row says the old one has no result, not "Next scheduled" | TRIAL-20-P | Cases for yesterday, today, tomorrow, no date, and a past one with a later one; the other queues' membership unchanged; source manifest regenerated; screenshots; version; city-PC run of the query |
 | TRIAL-35-O | O / P | D-14: resubmitted permits move to Open Intake | TRIAL-33-O, D-26, D-27 | Cases for a request before, on and after the resubmission date, and missing dates; each permit in one queue; chips, daily counts and `--diagnose` agree; manual; screenshots; version |
 | TRIAL-36-O | O / P | D-15 and D-16: oldest first in the two queues; filing date and Intake status on the row | TRIAL-35-O | Other views' order unchanged, saved filters and a chosen order kept; Copy list and search agree; screenshots; version |
-| TRIAL-37-L | L / S | D-18 and D-19: two workflow flags, the completion date and the actual status | a free writer slot | R04, E02 and the Traffic example written first; D-17 pinned by a case; no new "LM ready"; `STATUS_RULES` unchanged; screenshots; version |
+| TRIAL-37-L | L / S | D-18 and D-19: two workflow flags, the completion date and the actual status | a free writer slot | R04, E02 and the Traffic example written first; flagged records in the Check LM workflow queue and its count (D-25); D-17 pinned by a case; no new "LM ready"; `STATUS_RULES` unchanged; screenshots; version |
 | TRIAL-38-S | S / L | D-20: workflow order in `LAND_USE_SQL` | a free writer slot | Case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release |
 | TRIAL-39-P | P / O | D-22: a completed inspection with no date | TRIAL-34-P | Cases for failed, passed, scheduled and dated ones; every other permit's queues unchanged; manual; screenshots; version |
 | TRIAL-40-I | I / P | D-11: the cleared-order line above Needs attention | TRIAL-32-I | Shown only when an order was cleared, with the right count; screenshots; version |
@@ -95,7 +95,6 @@ another permit blocks every release until fixed.** The coverage register lists
 
 | ID | From | Question | What staff would notice |
 |---|---|---|---|
-| D-25 | L | Should records flagged under D-18 also be listed in the Check LM workflow queue and its count, or show the flag only on the row and in Full details? | A longer queue, or only a flag |
 | D-26 | O | Which exact Intake task status or statuses mean the applicant resubmitted? "Resubmitted" is synthetic wording; blocks TRIAL-35-O | Whether D-14 works at all |
 | D-27 | O | For D-14: a request dated the same day as the resubmission, or a missing date, goes to Open Intake; a permit asked again counts its age from the new request | Queue and age |
 | D-28 | O | Offer the "In Line For Review" email on a resubmitted permit while Accela still says Additional Info Required? | One email choice |
@@ -123,6 +122,7 @@ Answered:
 | D-20 | A: workflow order in the daily copy too; city-PC run before release | the same |
 | D-22 | A: a permit whose only completed inspection has no date is listed with "Date not reported": in Failed Inspection Needs Follow-up if it failed with nothing scheduled, otherwise in Needs Next Inspection | the same |
 | Fixture | `tests/fixtures/arrival/derived_progress.json` alone may be regenerated for TRIAL-32-I with `tools/make_arrival_envelope_fixture.py`, never by hand; the reference vectors and packs stay untouched | the same |
+| D-25 | A: records flagged under D-18 are also listed in the Check LM workflow queue and its count | December 21, 2026 (Central), in the coordinator session: "A" |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 
