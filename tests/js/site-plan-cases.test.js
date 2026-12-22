@@ -234,3 +234,19 @@ test('DV4: a foreign or unreadable answer is refused, not read', () => {
   assert.throws(() => D.parseLandUseXml(ANSWER.replace(/Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks/g, 'Other').replace(/Name="Land Use Active Workflow Tasks"/, 'Name="Other"')));
   assert.throws(() => D.parseLandUseXml(ANSWER.slice(0, ANSWER.length / 2)));
 });
+
+// D-18, page only: the queries never return a parent that is no longer
+// active, but a loaded report file can. Finished and moved on is no flag;
+// with an agency open again, that row is the proof that the parent finished.
+test('DV4: a loaded file with a finished, inactive LM parent is flagged only when an agency is open', () => {
+  const LM = 'LM Agency Verification', base = {RecordId: 'LNDUSE-2099-00900', RecordOpenDate: '2099-03-02', RecordStatus: 'In Review', DateStatus: '2099-03-16'};
+  const parent = Object.assign({}, base, {Task: LM, IsActive: 'N', IsComplete: 'Y', TaskStatus: 'Approved'});
+  const agency = (active, complete) => Object.assign({}, base, {Task: 'Traffic Engineering', ParentTask: LM, IsActive: active, IsComplete: complete, TaskStatus: 'In Review'});
+  const read = rows => { const D = domain(), permits = new Map(); D.mergeLandUseRows(permits, rows);
+    const p = permits.get(base.RecordId); return {r: D.landUseReadiness(p), html: D.landUseReadyHtml(p, false)}; };
+  const done = read([parent, agency('N', 'Y')]);
+  assert.equal(done.r.flag, ''); assert.equal(done.r.check, false); assert.equal(done.r.ready, false); assert.equal(done.html, '');
+  const open = read([parent, agency('Y', 'N')]);
+  assert.equal(open.r.check, true); assert.equal(open.r.ready, false);
+  assert.match(open.html, />LM agency open, parent finished</);
+});
