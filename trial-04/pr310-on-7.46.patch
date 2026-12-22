@@ -1,3 +1,47 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index ade3668..0a40c17 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,14 @@
+ # Changelog
+ 
++## 7.47
++
++Nothing changes on screen. For staff who use the keyboard or a screen reader:
++
++- **Full details**: Tab and Shift+Tab now pass a table that is wider than the window and reach the contacts and **Create Email**. Before, Tab jumped back to Close.
++- **Certificate of Occupancy**, Full details: screen readers now read a name for each table, the column headings in a narrow window too, and the related record as the heading of its row.
++- The status cards above the list are read as "1 Waiting" instead of "1Waiting", in every view.
++- Maintainers: `trapTab` in `75-drawer.js` leaves Tab to the browser when focus is on something it does not list. Two browser scenarios walk Full details in both directions, in Certificate of Occupancy and in Building Code and Historic; both fail on 7.46.
++
+ ## 7.46
+ 
+ - **Certificate of Occupancy** requires a confirmed active task before suggesting clean-up. Conflicting Fire evidence stays in Waiting. Staff can see the reported Fire status and can distinguish an unreadable list of links from a missing trade.
+diff --git a/docs/ROADMAP.md b/docs/ROADMAP.md
+index e415608..a5b5c18 100644
+--- a/docs/ROADMAP.md
++++ b/docs/ROADMAP.md
+@@ -1,6 +1,6 @@
+ # Development roadmap
+ 
+-Current runtime **[v7.46](../CHANGELOG.md#746)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
++Current runtime **[v7.47](../CHANGELOG.md#747)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
+ 
+ This document owns each open item's current status: what is being done now, what is next and what waits on someone. Linked plans give objectives and instructions; dated reviews (in [reviews/](reviews/)) give evidence. Finished items, the dated preamble and the closed-items table moved to [the roadmap history](archive/ROADMAP_HISTORY.md) on December 11, 2026 (6.53); their regression tests must keep passing.
+ 
+diff --git a/serve_dashboard.py b/serve_dashboard.py
+index 8fbc264..abde2a2 100644
+--- a/serve_dashboard.py
++++ b/serve_dashboard.py
+@@ -92,7 +92,7 @@ import arrival_service
+ 
+ # Version of this server. Bump when you deploy a change; check /version from
+ # any browser to confirm which build a machine is running.
+-VERSION = "7.46"
++VERSION = "7.47"
+ 
+ # The oldest Python the program supports (AGENTS.md hard rule 9). The
+ # desktop app and installer refuse older ones with a dialog that says what to
 diff --git a/src/js/59i-certificates.js b/src/js/59i-certificates.js
 index dfffd9c..198963a 100644
 --- a/src/js/59i-certificates.js
