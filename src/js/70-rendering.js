@@ -565,7 +565,7 @@ function hydrateRecordRow(row){
 // built from are separate so each can be read (and tested) on its own:
 //   recordFilterState  - which tracks are active, and the filter attributes
 //   recordAgeState     - the dates and ages shown and sorted on
-//   renderPermitIdLink - the permit number, its Accela link and copy menu
+//   renderPermitIdLink - the permit number and its Accela link
 //   renderContactBubble- the "Contact (n)" button and its panel
 //   recordDataAttrs    - the data-* attributes the filters and sort read
 // All of them return plain objects or strings; none touches the page.

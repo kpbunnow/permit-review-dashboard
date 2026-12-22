@@ -15983,7 +15983,7 @@ function hydrateRecordRow(row){
 // built from are separate so each can be read (and tested) on its own:
 //   recordFilterState  - which tracks are active, and the filter attributes
 //   recordAgeState     - the dates and ages shown and sorted on
-//   renderPermitIdLink - the permit number, its Accela link and copy menu
+//   renderPermitIdLink - the permit number and its Accela link
 //   renderContactBubble- the "Contact (n)" button and its panel
 //   recordDataAttrs    - the data-* attributes the filters and sort read
 // All of them return plain objects or strings; none touches the page.
@@ -16981,7 +16981,7 @@ function emailUnresolved(s){
 // (Internal names still say "drawer"; it began as a side drawer.)
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
-// link opens the one shared Accela window and copies the number, copy
+// link opens the one shared Accela window (and copies nothing), copy
 // buttons flash "Copied!", and "Create Email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null, temp: null};
@@ -17287,7 +17287,7 @@ function syncDrawerInert(){
 
 function drawerKeydown(ev){
   if (ev.key === "Escape") {
-    // A copy menu or template list open inside? Escape still closes the
+    // A template list open inside? Escape still closes the
     // window: there is nothing nested here that Escape should close first.
     ev.preventDefault(); closeDrawer(); return;
   }

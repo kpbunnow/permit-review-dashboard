@@ -17,7 +17,7 @@
 // (Internal names still say "drawer"; it began as a side drawer.)
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
-// link opens the one shared Accela window and copies the number, copy
+// link opens the one shared Accela window (and copies nothing), copy
 // buttons flash "Copied!", and "Create Email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null, temp: null};
@@ -323,7 +323,7 @@ function syncDrawerInert(){
 
 function drawerKeydown(ev){
   if (ev.key === "Escape") {
-    // A copy menu or template list open inside? Escape still closes the
+    // A template list open inside? Escape still closes the
     // window: there is nothing nested here that Escape should close first.
     ev.preventDefault(); closeDrawer(); return;
   }

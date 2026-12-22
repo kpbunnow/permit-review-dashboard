@@ -546,6 +546,8 @@ Selecting a permit number only opens Accela. What you copied before stays on
 the clipboard. To copy the number, open [Full details](#full-details) and
 select **Copy Permit Number**. *Copied!* confirms it. You can also drag across
 the number, starting in the empty space beside it, and press **Ctrl+C**.
+**Earlier day's results** in Inspections has no Full details: drag across the
+number there, or use **Copy list**.
 
 If Accela opens blank or opens the wrong record, use
 [Accela link help](#accela-opens-blank-or-shows-the-wrong-record).
