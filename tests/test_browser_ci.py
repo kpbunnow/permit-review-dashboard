@@ -50,5 +50,31 @@ class BrowserAreaTests(unittest.TestCase):
         self.assertIn("needs: [test, browser-all]", job)
 
 
+def concurrency(ci):
+    """The workflow's own concurrency settings, {} without any. A job's would
+    be indented, and are not read here."""
+    block = re.search(r"(?m)^concurrency:\n((?:  .*\n)+)", ci)
+    return dict(line.strip().split(": ", 1) for line in block.group(1).splitlines()) if block else {}
+
+
+class ObsoleteRunTests(unittest.TestCase):
+    """A new push to a pull request stops that pull request's older run. No
+    other run is ever stopped: a push to main has a group of its own."""
+
+    def test_only_an_older_run_of_the_same_pull_request_is_cancelled(self):
+        ci = _read(".github", "workflows", "ci.yml")
+        self.assertEqual(concurrency(ci), {
+            "group": "dashboard-ci-${{ github.event.pull_request.number || github.run_id }}",
+            "cancel-in-progress": "${{ github.event_name == 'pull_request' }}"})
+        self.assertEqual(len(re.findall(r"(?m)^\s*concurrency:", ci)), 1, "a job has concurrency settings of its own")
+
+    def test_a_group_that_could_stop_main_is_not_accepted(self):
+        ci = _read(".github", "workflows", "ci.yml")
+        for old, new in (("|| github.run_id", "|| github.ref"), ("${{ github.event_name == 'pull_request' }}", "true"),
+                         ("\nconcurrency:\n", "\n# concurrency:\n")):
+            self.assertEqual(ci.count(old), 1, old)
+            self.assertNotEqual(concurrency(ci.replace(old, new)), concurrency(ci), new)
+
+
 if __name__ == "__main__":
     unittest.main()
