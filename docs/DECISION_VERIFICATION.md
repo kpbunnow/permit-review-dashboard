@@ -676,7 +676,7 @@ schema-2 packs and model training.
 ## DV7 · Coverage register and CI summary
 
 **Register.** [`DECISION_COVERAGE.json`](DECISION_COVERAGE.json) lists each
-phase (DV1–DV6 and the certificate audit CO2): its views, the sources it
+phase (DV1–DV6, DV8 and the certificate audit CO2): its views, the sources it
 reads, and for each stage (SQL, probe, server, runtime, page, counts,
 browser) and each input variation (shuffled, repeated, respelled, tabs and
 line breaks, absent values, malformed answers, ties, a paired swap, one
@@ -713,14 +713,54 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the seven suites hold 654 cases, including 267 certificate
+main case lists of the eight suites hold 674 cases, including 267 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
-Not covered: Review history in Metrics (`HISTORY_SQL`) and the contacts
-companion have no hand-written decision cases (no list or queue decision
-reads them), the SSRS reports themselves, SQL Server compile and plan on
+Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written
+decision cases (no list or queue decision reads it), the SSRS reports themselves, SQL Server compile and plan on
 Madison's tables, actual arrival accuracy, and My work & team (acceptance
 deferred).
+
+## DV8 · Contacts of Issued permits and Certificate of Occupancy
+
+**Cases.** 20 hand-written permits in
+[`tools/make_contact_cases.py`](../tools/make_contact_cases.py), on the same
+fixed clock, read by the four real queries (`ISSUED_SQL`,
+`ISSUED_CONTACTS_SQL`, `CO_SQL`, `CO_CONTACTS_SQL`). Every address and phone
+number names its permit, so another permit's contact is recognised wherever it
+appears. They cover two permits in both views with the same people's names, a
+person shared by two permits in different roles, one person in two roles on
+one permit, the same person under a shorter name, a repeated row, one name with two addresses, one person with two phone
+numbers (two entries, one recipient: D-31), two addresses in one
+field, values that are not addresses, ended and inactive contacts, a permit
+only one list names, nobody on file, the order of the entries, a closed
+permit, and another agency's record with the same ids.
+
+Each case states the whole Contact panel (every entry, in order) and one
+email with its exact To, Cc and Bcc. Five sequences of refreshes state the
+whole page after each step: a first read that fails, a changed address with a
+failed refresh, a permit that leaves and returns, two permits that swap
+positions, and a permit that leaves one view.
+
+**Stages verified.** The contact rows of each permit in both answers, whole,
+and the same for shuffled loads; the server's checks; the recipients of the
+message `email_drafts.py` writes; the page's readers and combine for six
+seeds; and in the browser the open panel and the addresses Create Email
+offers. Two permits that exchange one contact are reported although every
+count is unchanged, in either view's answer alone.
+
+**Not covered.** The To, Cc and Bcc lists taken from the page (TRIAL-22; here
+the page is checked for the addresses it offers). A late reply and the open panel or dialog during a refresh
+(the fixture marks the step whose answers arrive late, for TRIAL-21 and
+TRIAL-22), Outlook, and Madison's real contact tables.
+
+**Decided by the maintainer (22 December 2026); the change comes later.**
+
+1. One person in two roles shows both (D-36). Today these two views name only
+   the first, so the cases accept either until that change.
+2. When a contacts read has failed, say so; "No contact on file" is only for a
+   permit that has none (D-35). Today a failed read also says "No contact on
+   file". No case states what the panel says then.
 
 ## City check
 

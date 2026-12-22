@@ -1833,4 +1833,37 @@ module.exports = async function (scenario, origin) {
         await p.locator('#drawerClose').click();
       }
     });
+
+    // DV8: the contact cases (tools/make_contact_cases.py) in a browser on
+    // the cases' fixed clock: the open panel names exactly the permit's own
+    // people, and Create Email offers exactly its own usable addresses.
+    await scenario("DV8: each Issued permit's contact panel and email offer exactly its own hand-written people",async p=>{
+      const cDoc=JSON.parse(isFix('contact_cases.json')),cAns=JSON.parse(isFix('contact_answers.json')).cases;
+      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s});
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:live('3'),body:cAns.issued}));
+      await p.route('**/db/issued_contacts.xml',r=>r.fulfill({contentType:'application/xml',headers:live('1'),body:cAns.issued_contacts}));
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const listed=cDoc.cases.filter(c=>c.expect.lists.includes('issued'));
+      await count(p,listed.length);
+      for(const c of listed.filter(x=>['K01','K02','K04','K05','K09','K10','K13'].includes(x.id))){
+        const rec=p.locator('.rec[data-record-id="'+c.record+'"]'),want=c.expect.contacts.concat(c.expect.application);
+        if(!want.length){assert.equal(await rec.locator('.cbtn').count(),0,c.id);continue;}
+        await rec.locator('.cbtn').click();
+        assert.deepEqual(await rec.locator('.cpanel .cn').allInnerTexts(),
+          want.map(s=>s.roles.length?s.name+' ('+s.roles.join(', ')+')':s.name),c.id+' people');
+        assert.deepEqual(await rec.locator('.cpanel .pick').evaluateAll(els=>els.map(e=>e.dataset.email)),want.map(s=>s.email).filter(Boolean),c.id+' addresses');
+        const usable=Object.keys(c.expect.draft.as);
+        if(usable.length){
+          for(const box of await rec.locator('.cpanel .pick').all())await box.check();
+          await rec.locator('.emailsel').click();
+          assert.deepEqual((await p.locator('#emPeople label > span').allInnerTexts()).sort(),usable.slice().sort(),c.id+' recipients');
+          await p.keyboard.press('Escape');
+          await p.locator('#emailDialog').waitFor({state:'hidden'});
+        }
+        await rec.locator('.cbtn').click();
+      }
+    });
 };

@@ -506,6 +506,57 @@
           "tests/test_co_cases.py::test_a_reopened_certificate_task_is_listed_and_an_old_row_is_not"
         ]
       }
+    },
+    {
+      "id": "DV8",
+      "title": "Contacts of Issued permits and Certificate of Occupancy",
+      "area": "contact",
+      "env": "CONTACT",
+      "views": [],
+      "sources": [
+        "issued_contacts",
+        "certificate_contacts"
+      ],
+      "stages": {
+        "sql": [
+          "tests/test_contact_cases.py::test_every_permit_has_exactly_its_own_contacts_in_both_answers"
+        ],
+        "server": [
+          "tests/test_contact_cases.py::test_the_answers_pass_the_servers_checks"
+        ],
+        "runtime": [
+          "tests/test_contact_cases.py::test_the_written_message_has_exactly_the_hand_written_recipients"
+        ],
+        "page": [
+          "tests/js/contact-cases.test.js::DV8: every permit shows exactly its hand-written contacts",
+          "tests/js/contact-cases.test.js::DV8: the plain mail link holds exactly the addresses chosen"
+        ],
+        "browser": [
+          "tools/smoke/issuance.cjs::DV8: each Issued permit's contact panel and email"
+        ]
+      },
+      "perturbations": {
+        "shuffle": [
+          "tests/test_contact_cases.py::test_shuffled_loads_give_the_same_contacts",
+          "tests/js/contact-cases.test.js::DV8: every permit shows exactly its hand-written contacts"
+        ],
+        "repeat": [
+          "tests/js/contact-cases.test.js::DV8: the same answers merged again"
+        ],
+        "malformed": [
+          "tests/js/contact-cases.test.js::DV8: an answer of another source is refused"
+        ],
+        "swap": [
+          "tests/test_contact_cases.py::test_a_contact_moved_to_another_permit_is_reported",
+          "tests/js/contact-cases.test.js::DV8: two permits that exchange a contact"
+        ],
+        "absent": [
+          "tests/js/contact-cases.test.js::DV8: after each refresh every permit"
+        ],
+        "sequence": [
+          "tests/js/contact-cases.test.js::DV8: after each refresh every permit"
+        ]
+      }
     }
   ],
   "recovery": {
@@ -553,8 +604,6 @@
   "not_covered": {
     "views": {},
     "sources": {
-      "issued_contacts": "Contact fields for Full details and email; no list, card or queue decision reads them.",
-      "certificate_contacts": "Contact fields for the Certificate of Occupancy tab's Full details and email (the Issued permits contacts query on the certificate list); no list, card or queue decision reads them.",
       "history": "Review history in Metrics (HISTORY_SQL); its bounds and refusals are checked by history-payload tests, not by hand-written decision cases."
     },
     "stages": [
