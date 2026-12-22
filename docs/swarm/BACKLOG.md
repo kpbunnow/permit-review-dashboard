@@ -78,6 +78,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-37-L | L / S | D-18 and D-19: two workflow flags, the completion date and the actual status | a free writer slot | R04, E02 and the Traffic example written first; flagged records in the Check LM workflow queue and its count (D-25); D-17 pinned by a case; no new "LM ready"; `STATUS_RULES` unchanged; screenshots; version |
 | TRIAL-38-S | S / L | D-20: workflow order in `LAND_USE_SQL` | a free writer slot | Case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release |
 | TRIAL-39-P | P / O | D-22: a completed inspection with no date | TRIAL-34-P | Cases for failed, passed, scheduled and dated ones; every other permit's queues unchanged; manual; screenshots; version |
+| TRIAL-42-P | P / S | D-30: no estimated start for a reopened certificate task | TRIAL-20-P | The November example written first; tasks never completed before keep their estimate; how such rows sort and what Copy list shows is stated; screenshots; version; city-PC run if the query changes |
 | TRIAL-40-I | I / P | D-11: the cleared-order line above Needs attention | TRIAL-32-I | Shown only when an order was cleared, with the right count; screenshots; version |
 | TRIAL-41-S | S / G | Three low findings on the names test (G, #315) | TRIAL-13-S | Each finding reproduced, then caught or stated as a limit |
 | TRIAL-12-S | S / G | CI lint covers every shipped module; the no-console start of the desktop app is tested | TRIAL-11-S | Removing a module or the guard fails a test; nothing else in the workflow changes |
@@ -93,10 +94,7 @@ another permit blocks every release until fixed.** The coverage register lists
 
 ## Waiting for the maintainer
 
-| ID | From | Question | What staff would notice |
-|---|---|---|---|
-| D-30 | P | A certificate task reopened with no start date of its own: count days from the last inspection step before it, from its earlier completion, or show no estimate? Example: November 10, November 30 or none, for a task reopened December 5 | Days waiting |
-| D-31 | P | The same person has a different phone number in two sources: keep two entries, as now, or one entry with both numbers? | One or two lines in Contact |
+Nothing is waiting.
 
 Answered:
 
@@ -125,6 +123,8 @@ Answered:
 | D-28 | B: no "In Line For Review" email on these permits while Accela still says Additional Info Required | the same |
 | D-29 | A: hide the "Overdue" choice in Ready To Issue | the same |
 | D-26 | There is no resubmitted status. The record keeps saying Additional Info Required, and a new date on it means that what was received is not sufficient. So D-14's move to Open Intake and D-28 have nothing to act on; the permit stays in Needs Information and its age counts from the newest request (D-27) | December 21, 2026 (Central), in the coordinator session: "For D26, the record will still say additional info required. Staff will simply update it with the new date, representing that what was received is insufficient." |
+| D-30 | C: a reopened certificate task with no start date shows no estimate and says the start date is not reported | December 21, 2026 (Central), in the coordinator session: "approve C for D-30 and A for D-31" |
+| D-31 | A: the same person with a different phone in two sources stays as two entries, as now | the same |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 
