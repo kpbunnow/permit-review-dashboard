@@ -636,6 +636,12 @@ module.exports = async function (scenario, origin) {
         const want=listed.filter(c=>c.expect.lm===lm).map(c=>c.record).sort();
         await p.selectOption('#queuePreset',preset);await count(p,want.length);
         assert.deepEqual(await shown(),want,'queue '+preset);
+        // D-25: the queue's own count agrees with the records it lists.
+        if(preset==='lmcheck')assert.equal(await p.locator('#queuePreset option[value="lmcheck"]').textContent(),'Check LM workflow ('+want.length+')');
+        for(const c of listed.filter(x=>x.expect.lm===lm&&x.expect.tag)){
+          const tag=p.locator('.rec[data-record-id="'+c.record+'"] .rec-tags');
+          assert.equal((await tag.innerText()).replace(/\s+/g,' ').trim(),c.expect.tag.replace(' in loaded copy',''),c.id);
+        }
       }
       assert.match(await p.locator('#queuePreset option[value="lmone"]').innerText(),new RegExp('\\('+listed.filter(c=>c.expect.lm==='one').length+'\\)$'));
       await p.selectOption('#queuePreset','all');await count(p,listed.length);

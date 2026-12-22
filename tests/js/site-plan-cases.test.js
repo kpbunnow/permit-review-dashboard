@@ -86,6 +86,13 @@ function compare(D, got, cases) {
     if (g.lm !== e.lm) return 'readiness: ' + where + ' is ' + g.lm + ', expected ' + e.lm + ' ' + JSON.stringify(plain(g.ready.problems));
     if (e.lm && (g.ready.total !== e.total || g.ready.completed !== e.completed)) return 'readiness-count: ' + where + ' ' + g.ready.completed + '/' + g.ready.total;
     if ((g.ready.remaining || null) !== e.remaining) return 'remaining: ' + where + ' ' + JSON.stringify(g.ready.remaining);
+    // The words staff read, without the markup: the row's tag, Full details.
+    const words = detail => D.landUseReadyHtml(g.p, detail).replace(/ title="[^"]*"/g, '').replace(/<[^>]*>/g, ' ')
+      .replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+    const tag = words(false), full = words(true);
+    if (e.tag && tag !== e.tag) return 'tag: ' + where + ' reads ' + JSON.stringify(tag);
+    for (const line of e.says || []) if (!full.includes(line)) return 'details: ' + where + ' lacks ' + JSON.stringify(line) + ' in ' + JSON.stringify(full);
+    for (const line of e.never || []) if ((tag + ' ' + full).includes(line)) return 'words: ' + where + ' must not say ' + JSON.stringify(line);
     for (const [label, days] of Object.entries(e.ages)) {
       const t = g.tasks.find(x => norm(x.label) === norm(label));
       if (!t || t.days !== days) return 'age: ' + where + ' ' + label + ' is ' + (t && t.days) + ', expected ' + days;

@@ -463,11 +463,24 @@ Site Plan shows age but has no formal deadline or overdue colours.
 
 This alert appears when **LM Agency Verification is active and unfinished**,
 at least one subtask is reported, and **every reported subtask is explicitly
-marked complete**. Approved-looking text alone is not enough.
+marked complete**. Approved-looking text alone is not enough. An agency marked
+Not Required or Withdrawn counts only when Accela marks its task complete.
+
+A ready row also shows **All agencies complete since** and a date: the latest
+status date among the agency subtasks. If one of them has no date, no date is
+shown, and **Full details** names that subtask. A later change to a finished
+subtask in Accela can move the date.
 
 The LM count shows how many reported subtasks are complete. Choose
 **Check LM workflow** in Queue to find records with missing or conflicting
 details or inactive, unfinished subtasks. Open **Full details** for the reason.
+The queue also lists records with these flags:
+
+| Flag on the row | What it means |
+|---|---|
+| LM finished, still active | Accela marks LM Agency Verification complete, but it is still an active task. Check whether it needs to be advanced. |
+| LM agency open, parent not active | An agency subtask is open, but LM Agency Verification is not active. It may have been reopened after the parent finished. |
+| LM agency open, parent finished | An agency subtask is open, but LM Agency Verification is already marked complete. |
 
 After Site Plan data loads, a ready count can appear on its section button,
 even when you are in another section. In Site Plan, use **Show ready records**

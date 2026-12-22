@@ -155,7 +155,7 @@ class Case(dc.Case):
         return self.task(name, active, done, status, proc, who, day, order)
 
     def expects(self, rows=(), shown=None, lm=None, total=0, completed=0, remaining=None, ages=None, refused=False,
-                order=None, repeats=0):
+                order=None, repeats=0, tag=None, says=None, never=()):
         """By hand. rows: the task labels the query returns (empty: not
         listed). shown: the tasks the record shows (default: every row).
         lm: the LM Agency Verification verdict (ready, one, check, progress,
@@ -165,12 +165,14 @@ class Case(dc.Case):
         (it gets its own answer, kept out of the shared one). order: the
         tasks in the order the query returns them, where the case is about
         it. repeats: rows the query returns again with the same task key,
-        which the page reads as one task."""
+        which the page reads as one task. tag: the words the row's LM tag
+        shows; says: sentences Full details shows; never: words neither may
+        show."""
         rows = list(rows)
         self.expect = {"listed": bool(rows), "rows": sorted(rows),
                        "shown": sorted(rows if shown is None else shown), "lm": lm, "total": total,
                        "completed": completed, "remaining": remaining, "ages": ages or {}, "refused": refused,
-                       "order": order, "repeats": repeats}
+                       "order": order, "repeats": repeats, "tag": tag, "says": says or [], "never": list(never)}
         return self
 
     def yesterday(self, before=None):
@@ -217,7 +219,9 @@ def hand_cases():
     # reported subtask, every subtask explicitly complete).
     te, fp, ze = "Traffic Engineering", "Fire Prevention", "Zoning Office"
     add(Case(21, "P01", "every subtask complete: ready").lm().sub(te).sub(fp).sub(ze, active="Y")
-        .expects([LM, lm_child(te), lm_child(fp), lm_child(ze)], lm="ready", total=3, completed=3))
+        .expects([LM, lm_child(te), lm_child(fp), lm_child(ze)], lm="ready", total=3, completed=3,
+                 tag="LM ready in loaded copy All agencies complete since 03/16/2099",
+                 says=["All agencies complete since 03/16/2099."]))
     add(Case(22, "P02", "one agency left, assigned").lm().sub(fp).sub(te, active="Y", done="N", status="In Review",
                                                                       who="Sam Test", day=11)
         .expects([LM, lm_child(fp), lm_child(te)], lm="one", total=2, completed=1, remaining=te,
@@ -252,6 +256,37 @@ def hand_cases():
     add(Case(34, "P14", "the parent status says Approved but it is still open: ready").lm(status="Approved").sub(fp)
         .expects([LM, lm_child(fp)], lm="ready", total=1, completed=1))
 
+    # D-17: an agency marked Not Required or Withdrawn is finished only when
+    # Accela marks its task complete. D-19: the reason names the real status.
+    add(Case(40, "P15", "an agency marked Not Required, inactive and not complete: not finished").lm().sub(fp)
+        .sub(te, active="N", done="N", status="Not Required")
+        .expects([LM, lm_child(fp), lm_child(te)], shown=[LM, lm_child(fp)], lm="check", total=2, completed=1,
+                 tag="Check LM workflow", says=['Inactive unfinished subtasks: Traffic Engineering (status "Not Required").']))
+    add(Case(35, "P16", "an agency marked Withdrawn, active and not complete: not finished").lm().sub(fp)
+        .sub(te, active="Y", done="N", status="Withdrawn")
+        .expects([LM, lm_child(fp), lm_child(te)], shown=[LM, lm_child(fp)], lm="check", total=2, completed=1,
+                 tag="Check LM workflow", says=['Traffic Engineering is still open with status "Withdrawn".'],
+                 never=["Check activity"]))
+    add(Case(36, "P17", "an agency marked Not Required and complete: finished, ready").lm().sub(fp)
+        .sub(te, status="Not Required", day=12)
+        .expects([LM, lm_child(fp), lm_child(te)], lm="ready", total=2, completed=2,
+                 says=["All agencies complete since 03/16/2099."]))
+    add(Case(37, "P18", "the Traffic example: active, not complete, status Not Required").lm().sub(fp)
+        .sub(te, active="Y", done="N", status="Not Required", who="Sam Test")
+        .expects([LM, lm_child(fp), lm_child(te)], shown=[LM, lm_child(fp)], lm="check", total=2, completed=1,
+                 tag="Check LM workflow", says=['Traffic Engineering is still open with status "Not Required".'],
+                 never=["Check activity"]))
+    # D-19: no date is claimed when one agency has none.
+    add(Case(38, "P19", "every agency complete, one with no status date: ready, no date shown").lm().sub(fp)
+        .sub(te, day=None)
+        .expects([LM, lm_child(fp), lm_child(te)], lm="ready", total=2, completed=2, tag="LM ready in loaded copy",
+                 says=["All agencies complete; status date not reported for Traffic Engineering."],
+                 never=["complete since"]))
+    add(Case(39, "P20", "an unfinished subtask with no activity flag: the reason still asks for its activity")
+        .lm().sub(fp).sub(te, active=None, done="N", status="In Review")
+        .expects([LM, lm_child(fp), lm_child(te)], lm="check", total=2, completed=1, tag="Check LM workflow",
+                 says=["Check activity for Traffic Engineering."]))
+
     # --- Unusual task orders. The verdict reads flags and parents, never the
     # order; the list is in workflow order (SD_PRO_ORD, a number).
     fr = "Final Review"
@@ -271,10 +306,14 @@ def hand_cases():
     add(Case(61, "E01", "every task finished, the LM parent and its subtasks too: not listed")
         .task(PR, active="N", done="Y", status="Approved").lm(active="N", done="Y", status="Approved").sub(te).sub(fp)
         .expects())
-    add(Case(62, "E02", "every task finished, the LM parent still active (awaiting advance): no verdict, the parent "
-                        "is not unfinished")
+    add(Case(62, "E02", "every task finished, the LM parent still active: flagged, listed in Check LM workflow "
+                        "(D-18, D-25), never ready")
         .task(PR, active="N", done="Y", status="Approved").lm(active="Y", done="Y", status="Approved").sub(te).sub(fp)
-        .expects([LM, lm_child(te), lm_child(fp)]))
+        .expects([LM, lm_child(te), lm_child(fp)], lm="check", total=2, completed=2, tag="LM finished, still active",
+                 says=["LM Agency Verification finished but still active",
+                       "Accela marks LM Agency Verification complete, but it is still an active task. "
+                       "2 of 2 reported subtasks explicitly complete. Check whether it needs to be advanced in Accela."],
+                 never=["LM ready", "ready to advance"]))
 
     # --- Reopened tasks (P09 is a subtask reopened in place).
     add(Case(71, "R01", "the LM parent reopened as a second row, its finished row kept: one open parent, ready")
@@ -286,10 +325,35 @@ def hand_cases():
     add(Case(73, "R03", "every task finished, then one reopened: listed again, for that task only")
         .task(PR, status="Reopened", who="Pat Example", day=17).lm(active="N", done="Y", status="Approved").sub(te).sub(fp)
         .expects([PR], ages={PR: 1}))
-    add(Case(74, "R04", "a subtask reopened after its parent finished: listed as work, no verdict without an open parent")
+    add(Case(74, "R04", "a subtask reopened after its parent finished: work, flagged and in Check LM workflow (D-18, D-25). "
+                        "The finished parent is not in the answer, so the page says only that it is not active")
         .lm(active="N", done="Y", status="Approved").sub(fp)
         .sub(te, active="Y", done="N", status="Reopened", who="Sam Test", day=17)
-        .expects([lm_child(te)], ages={lm_child(te): 1}))
+        .expects([lm_child(te)], lm="check", total=1, completed=0, ages={lm_child(te): 1},
+                 tag="LM agency open, parent not active",
+                 says=["LM agency open without an active parent",
+                       "Traffic Engineering (Traffic Engineering), assigned to Sam Test, is open, but LM Agency "
+                       "Verification is not an active task. It may have been reopened after LM Agency Verification "
+                       "finished. Check the workflow in Accela."],
+                 never=["parent finished", "LM ready", "1 left"]))
+    add(Case(75, "R05", "two agencies open with no active parent: both named")
+        .lm(active="N", done="Y", status="Approved").sub(te, active="Y", done="N", status="Reopened", who="Sam Test")
+        .sub(fp, active="Y", done="N", status="Reopened")
+        .expects([lm_child(te), lm_child(fp)], lm="check", total=2, completed=0, tag="LM agency open, parent not active",
+                 says=["Traffic Engineering (Traffic Engineering), assigned to Sam Test", "Fire Prevention, not assigned",
+                       "are open, but LM Agency Verification is not an active task."]))
+    add(Case(76, "R06", "an agency open under a parent that is complete but still active: the answer proves it finished")
+        .lm(active="Y", done="Y", status="Approved").sub(fp).sub(te, active="Y", done="N", status="Reopened", who="Sam Test")
+        .expects([LM, lm_child(fp), lm_child(te)], lm="check", total=2, completed=1,
+                 tag="LM agency open, parent finished",
+                 says=["LM agency open after its parent finished",
+                       "Traffic Engineering (Traffic Engineering), assigned to Sam Test, is open, but LM Agency "
+                       "Verification is already marked complete. Check the workflow in Accela."],
+                 never=["still an active task", "1 left"]))
+    add(Case(77, "R07", "a finished parent still active beside its reopened row: the open parent decides, no flag")
+        .lm(active="Y", done="Y", status="Approved").sub(te).sub(fp).lm(status="Reopened")
+        .expects([LM, LM, lm_child(te), lm_child(fp)], lm="ready", total=2, completed=2,
+                 tag="LM ready in loaded copy All agencies complete since 03/16/2099", never=["still active"]))
 
     # --- Duplicate rows: the same task key again is one task; another key
     # is another task, even with the same name.
@@ -310,7 +374,8 @@ def hand_cases():
     left = dict(active="Y", done="N", status="In Review", who="Sam Test")
     names = [LM, lm_child(fp), lm_child(te)]
     title = "the last agency finished today: ready live, one left in the copy"
-    add(lm_two(91, "C01", title, day=18).expects(names, lm="ready", total=2, completed=2)
+    add(lm_two(91, "C01", title, day=18).expects(names, lm="ready", total=2, completed=2,
+                                                 says=["All agencies complete since 03/18/2099."])
         .yesterday(lm_two(91, "C01", title, **left).expects(names, lm="one", total=2, completed=1, remaining=te)))
     title = "a subtask reopened today: one left live, still ready in the copy"
     add(lm_two(92, "C02", title, **dict(left, status="Reopened", day=18))
@@ -372,6 +437,11 @@ def filters():
         ("FT19", "D01", "ready lists the parent once", {"preset": "ready"}, [LM]),
         ("FT20", "D03", "one of two tasks with the same name, by its own staff", {"revs": ["Alex Sample"]},
          ["Planning Review"]),
+        ("FT21", "R04", "the open agency without an active parent is in Check LM workflow", {"preset": "lmcheck"}, [te]),
+        ("FT22", "E02", "the finished parent still active is in Check LM workflow", {"preset": "lmcheck"},
+         [LM, te, lm_child("Fire Prevention")]),
+        ("FT23", "R04", "and not in One agency remaining", {"preset": "lmone"}, []),
+        ("FT24", "E02", "and not ready", {"preset": "ready"}, []),
     ]
     return [{"id": i, "case": c, "title": t, "filter": f, "tasks": sorted(m)} for i, c, t, f, m in rows]
 
