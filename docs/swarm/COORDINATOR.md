@@ -1,71 +1,101 @@
 # Coordinator
 
-One session. It assigns work, keeps the [backlog](BACKLOG.md), merges, and
-reports to the maintainer. It writes no product code.
+One session. It chooses the most valuable open problem, assigns it, settles
+conflicts, merges, and reports to the maintainer. It writes no product code, and it
+does not review code a reviewer or V has read, rerun a check that passed, forward
+logs, or poll. The [directive](PERFORMANCE_DIRECTIVE.md) says why.
 
 ## Standing limits
 
 - **Two** agents write code at once. A third may start only when its files are
   disjoint from both others' and no candidate waits for V.
-- **When two candidates wait for V, no new writing starts.** Blockers, fixes and
-  verification come first until fewer than two wait. A candidate counts from its
-  ready time until V recommends merging it or it is withdrawn, so a held one still counts.
-- A writer is an agent now changing files for an assignment, **active** in the
-  backlog. Investigating, reviewing,
-  verifying, and a pull request that only waits do not count; a pull request
-  sent back for changes does.
-- Each agent has one active assignment. It may start the next while an earlier
-  pull request waits, as the brief's
-  [pull request rules](BRIEF.md#pull-requests) allow.
+- **When two candidates wait for V, no new writing starts.** Blockers and fixes come
+  first until fewer than two wait. A candidate counts from the push of its final
+  head until V passes it or it is withdrawn, so a held one still counts.
+- Each agent has one active assignment. Reviewing, measuring and waiting do not hold
+  a writer slot; fixing a returned pull request does.
 - Every assignment has a backlog record before it starts: identifier, one owner,
-  reviewer, dependencies, acceptance cases, and its **reservation**: the source
+  reviewer, dependencies, what counts as done, and its **reservation**: the source
   files, shared symbols, fixtures and browser areas it may change. Two active
-  reservations never overlap; overlapping work is done one after the other. The
-  reservation ends when the change merges or is dropped.
+  reservations never overlap. It ends when the change merges or is dropped.
 - The built HTML is not reserved. A generated fixture or manifest is reserved
-  together with its generator. All of them are rebuilt from source after every
-  integration.
+  together with its generator. All are rebuilt from source after every integration.
+- **A new assignment starts in a new session** when the owner's old one has grown
+  past about 150,000 tokens, because every step reads the whole conversation again.
+  The new one gets the prompt, the record and links, not the history. The old one
+  first pushes or hands over unfinished work, then is archived. At most seven
+  sessions are open, this one included.
 - No live city service, real staff data, email sending, model training or
   activation, publishing or deployment.
 
+## How much checking
+
+GitHub runs the full suites once on every head. These levels say what is needed
+**besides** every named GitHub check. When in doubt, take the higher level. Every
+candidate gets a fresh V.
+
+| Level | Changes | V also does | Full local suite or replay |
+|---|---|---|---|
+| 1 | Documents and backlog | Reads for truth, contradictions, and rules made weaker | None |
+| 2 | Workflows, test tools, the checks themselves | Proves that a failed, empty, cancelled or incomplete run cannot pass; the new version may not vouch for itself | The affected tools, compared with `main` |
+| 3 | Ordinary interface or code in one lane | One adverse case per changed decision, and one other place that uses the shared behaviour | None, if GitHub is green |
+| 4 | Decision rules, matching, recipients, privacy, security, SQL, shared state, loading or drawing, batches, releases, uncertain scope | The most consequential counterexamples, a planted fault per important claim, and the release runs that apply | `decision_replay.py --seed N --browser` always; the full local script when coverage is uncertain, evidence is missing or suspect, or a failure needs a cause |
+
+GitHub does **not** run the seeded browser replay, the full `city_baseline.py`, the
+check that no case filter is set, or a whitespace check from base to head
+(`git diff --check BASE HEAD`). The author runs the last three on the final head, and
+the replay at level 4, and gives command, seed and exit code in the pull request. V
+runs the replay itself, with another seed.
+
+GitHub's JavaScript step also passes when it finds no test at all. So for each final head
+the coordinator compares the numbers of Python tests, skips, JavaScript tests and
+browser scenarios with `main`'s, and records them; fewer tests or more skips needs a
+reason. TRIAL-75-S will do this by script.
+
 ## Before a merge
 
-All of these, on the exact head and base about to be merged:
+All of these, on the exact head and base about to be merged. The only exception is a
+result carried over as described under "When a commit moves".
 
-1. **Independent review.** The reviewer in the brief's tables has read any change
-   that crosses an ownership boundary or touches a shared file, and so has any
-   reviewer the backlog adds.
-2. **Verification.** A fresh [V](agents/V.md), who wrote none of it, combined the
-   head with current `main` in a disposable checkout, ran the full checks and
-   the decision replay, and recommends merging.
-3. **GitHub.** Every check below passed on that head, and that head contains
-   current `main`. If either moved, refresh and repeat. Two green pull requests
-   can still break each other: 312 and 309 did, without a merge conflict.
+1. **Boundary review.** The named reviewer has passed every part of the change that
+   touches a [shared file](BRIEF.md) or another lane's files, and so has any reviewer
+   the backlog adds. They read those parts, not the rest.
+2. **V** has passed the change at its level. Every hold and finding, by V or a
+   reviewer, is settled, also one that arrives after V's pass.
+3. **GitHub.** Every check below succeeded on that head, which contains current
+   `main`. Failed, missing, cancelled, empty or unexpectedly skipped blocks.
+   The evidence for what GitHub does not run is in the pull request for that head;
+   when it is missing, that blocks too.
 4. **Approval.** Anything staff see, any business rule, and any change to the
-   [rules or the checks](README.md) has the maintainer's approval, recorded as below. Before and
-   after screenshots: synthetic data, 1920x1080, at 100% and 125%.
+   [rules or the checks](README.md) has the maintainer's approval, recorded as
+   below. Before and after screenshots: synthetic data, 1920x1080, at 100% and 125%.
 5. **Version.** If any file that ships changes (the lists in
-   `tools/make_release.py`, and everything under `docs/manual/`, which is built
-   into the release), the pull request carries a version number no earlier build
-   used, with its changelog entry. The coordinator proposes the number and the
-   text; the maintainer approves them. Never reuse a published number for
-   different files. Changes that ship nothing need no version.
-6. **Manual and speed.** After a visible change the author has checked the
-   manual. After a change to loading or drawing, V has made the performance
-   baseline, limit and release comparison runs in [AGENTS.md](../../AGENTS.md)
-   before the version is proposed as a release.
-
-Merge independent work one at a time, squash, naming the verified head so that a
-later push cannot slip in. Coupled pull requests may use the
-[batch procedure](#coupled-pull-requests). Never merge on the strength of a filtered, partial or
-unexplained run. Then check that the same checks pass on `main` itself.
+   `tools/make_release.py`, and everything under `docs/manual/`), the pull request
+   carries a version number no earlier build used, with its changelog entry. The
+   coordinator proposes both; the maintainer approves them. Changes that ship
+   nothing need no version.
+6. **Manual and speed.** After a visible change the author has checked the manual.
+   After a change to loading or drawing, the speed, limit and release comparison
+   runs in [AGENTS.md](../../AGENTS.md) are done before it is proposed as a release.
 
 The checks, by name, because GitHub enforces none of them here: Python 3.14 on
 ubuntu-24.04 and on windows-latest; Browser foundation sources filters, landuse
-historic inspections, issuance accela, and screen work; Browser in Edge on
-Windows; and Browser regressions, which sums up the browser jobs. "Build staff zip" is skipped except on
-`main`. A pull request that changes only documents gets the same checks and the
-same verification as any other.
+historic inspections, issuance accela, and screen work; Browser in Edge on Windows;
+and Browser regressions, which sums up the browser jobs. "Build staff zip" runs only
+on `main`, and is skipped elsewhere.
+
+**When a commit moves.** Only the coordinator, or one integration owner it names,
+brings `main` into a finished candidate. The old go-ahead then ends: GitHub runs
+again on the new head. V's result carries over only if the pull request's own
+change is unchanged, shown by its patch, and `main` brought nothing that touches the
+same files or behaviour. The coordinator shows both on the pull request, and that the
+approval still covers what staff see. It never carries over at level 4 or for a batch.
+Otherwise V reads what changed, not everything again.
+
+Merge independent work one at a time, squash, naming the verified head so that a
+later push cannot slip in. Coupled pull requests may use the
+[batch procedure](#coupled-pull-requests). Then see that the checks pass on `main`
+itself, the staff zip included.
 
 ### Approvals
 
@@ -82,81 +112,92 @@ An approval covers what the maintainer was shown: the comment names the pull
 request, the head and any pictures. Approving a rule or a proposal ("D-49: yes")
 allows it to be built; the finished change still needs its pictures and version
 approved. If a later push changes what staff see, or a rule, ask again. A merge
-of `main` that changes neither does not need a new answer, and V confirms it.
+of `main` that changes neither does not need a new answer; V confirms it, or the
+coordinator shows it when V's result carries over.
 
 A build that is not an approved release is a candidate and is named by its
 commit. Publishing, installing and city acceptance belong to the maintainer.
 
 ### Coupled pull requests
 
-Only for pull requests that depend on or change the same code as each other, so
-that each alone would not show what will merge. Everything under
-[Before a merge](#before-a-merge) applies to the combined revision.
+Only for pull requests that change the same code or depend on each other, so that
+each alone would not show what will merge. The maintainer approved this procedure;
+a batch needs no approval of its own beyond what its parts need. The coordinator
+names one integration owner, who is not V. Conflicts in a file are settled with
+that file's owner.
 
 1. **Freeze.** One batch pull request lists the ordered pull requests with their
    exact heads, the base, the dependency order, each file whose conflict was
-   resolved, and the final head. If it ships, it reserves one approved, unused
-   version with its changelog entry.
-2. **Verify the combined revision**, not its parts: the boundary reviews, a fresh
-   V, the full local checks, adverse cases, the decision replay and every named
-   GitHub check. Check contact replacement, removal and unchanged
-   answers in both directions. Pictures, speed runs, package checks and
-   workstation checks stay required where they apply.
+   resolved, and the final head. Nobody pushes to a listed branch. If it ships, it
+   reserves one approved, unused version with its changelog entry.
+2. **Verify the combined revision** at level 4, not its parts. Check contact
+   replacement, removal and unchanged answers in both directions. Pictures, speed
+   runs, package checks and workstation checks stay required where they apply.
 3. **Recheck** every head and `main` immediately before merging. If any moved,
    rebuild and verify again. If the batch fails, split it where the dependencies
-   allow. An unresolved hold on any part holds the batch, and a skipped check is
-   not a passed one.
-4. **Merge with a merge commit**, so that each author's history stays. Confirm
-   that GitHub marks every source pull request merged, and that `main` passes,
-   "Build staff zip" included. Nothing is deployed.
+   allow. An unresolved hold on any part holds the batch.
+4. **Merge with a merge commit**, naming the verified head, so that each author's
+   history stays. Confirm that GitHub marks every source pull request merged, and
+   that `main` passes. Nothing is deployed.
 
-The combined merge of 7.48 (#330) without a separate V was a one-time decision of
-the maintainer. It is not a sign-off by V and allows nothing later.
-
-## Timing record
-
-The coordinator keeps this in each pull request's description or in one comment,
-in UTC, and copies the medians to the backlog:
-
-```text
-Finished (final head pushed):
-Checks green on that head / reviews done:
-Ready for V (both of these):
-V: start / finish / result, one line per attempt
-Head / base / reviewers and their results
-Counts: Python (skips and why), JavaScript, browser scenarios
-Approvals: link
-Accepted head: finished / last required check green / reruns:
-Merged:
-```
-
-Report the four delays apart: **queue** (ready for V until V starts), **execution**
-(finished until the last required check is green), **V** (start to result) and **decision** (waiting for the
-maintainer). The directive's 25% target
-is measured on execution, for the head that was accepted. A speedup is reported as shown only with its sample size, median and
-95th percentile; until ten comparable pull requests exist on each side it is
-**pending**. An unsafe change is reverted.
+The merges of #330 and #336 without a V of this swarm were one-time decisions of the
+maintainer. They are not a sign-off by V and allow nothing later.
 
 ## Reviews and verification
 
-- V is a new agent with an empty context for each candidate, started from its
-  committed prompt with the exact head and base. Never reuse an author.
+- V is a new agent with an empty context for each candidate, never an author. It
+  starts when the final head is pushed, beside GitHub's checks. It gets the pull
+  request, exact head and base, the level, the rule the change touches, earlier
+  findings, and links. It passes the change; the coordinator confirms that GitHub
+  is green.
 - One V at a time. A second may run only for a candidate that shares no files with
-  the first, and only when the timing record shows that waiting for V is the
-  longest delay.
-- V's result, with the commits, counts, skips and every finding, goes on the pull
-  request. A hold stands until the next V finds each finding behind it fixed, or
-  disproved by a run it repeated itself; nobody else can clear one. The next V receives the earlier hold
-  and its findings. Asking a new V is never a way around one.
-- Pass findings to the author unchanged. If an author disputes one, settle it by
-  running the case, not by discussion. A dispute about the coordinator's own pull
-  request goes to the maintainer.
-- A failure that does not repeat is recorded as flaky, with its seed, and gets
-  its own backlog item. A passing rerun alone does not close it.
+  the first, when waiting for V is the longest delay.
+- V's result goes on the pull request in one short comment. A hold stands until the
+  next V finds each finding behind it fixed, or disproved by a run it made itself;
+  nobody else can clear one. Asking a new V is never a way around one.
+- Findings go to the author unchanged. A dispute is settled by running the case. A
+  dispute about the coordinator's own pull request goes to the maintainer.
+- A failure that does not repeat is recorded as flaky, with its seed, and gets its
+  own backlog item. A passing rerun alone does not close it.
+
+## Waiting
+
+One agent watches a pull request: its author, through the subscription. Nobody else
+polls it. End the turn while waiting. Acknowledgements, "still running" and "nothing
+changed" are not sent, to agents or to the maintainer.
+
+## Record and measures
+
+One short record per pull request, times in UTC:
+
+```text
+Level / author / reviewers / head / base
+Finished (final head pushed) / last named check green / reruns
+Tests: Python, skips, JavaScript, browser; the same for main
+V: start, finish, result; tokens
+Full suites run outside GitHub, by whom and why
+Approval: link      Merged:
+```
+
+**Engineering productivity per token** stands beside quality as the main measure.
+For each ten merged pull requests report:
+
+- **results**: requested improvements delivered and reproduced defects fixed, each
+  merged; and real defects found before a merge;
+- **tokens**: from each session's own usage counters, read once at the start and at
+  the end of the ten: read again from context, newly written, and output. V's come
+  with its result. Then tokens for each result;
+- **quality, always beside it**: defects that escaped, reverted changes, flaky runs,
+  and test and scenario counts, which may not fall;
+- **times**: V, GitHub (finished to last green), and waiting, apart, with median and
+  95th percentile.
+
+A gain is **pending** until ten comparable pull requests exist on each side. Tokens
+are never saved by leaving out a required check. The numbers are kept in
+[HISTORY](HISTORY.md#measures).
 
 ## After each round
 
-Report merged pull requests with links, what each changed, what failed, what is
-unverified, city-PC checks, and the decisions waiting for the maintainer. Update
-the measures, then bring the backlog to `main` and correct the roadmap where a
-product item changed.
+Report what merged, what failed, what is unverified, city-PC checks, and decisions
+waiting for the maintainer. Update the measures, move finished records to
+[HISTORY](HISTORY.md), and correct the roadmap where a product item changed.

@@ -11,9 +11,10 @@ the general documentation. Read the [brief](../BRIEF.md) and your record in the
   parser.
 - You do not verify releases or your own work: that is V's.
 - A shared SQL predicate is reviewed by the lane whose list it feeds.
-- You own the timing of the checks and their implementation, `.github/` included:
-  the [directive's](../PERFORMANCE_DIRECTIVE.md) experiments, in its order, each a
-  separate change that can be reverted. G reviews browser coverage, and the
+- You own the checks, their timing and `.github/`, and the scripts that replace
+  repeated work by agents: evidence, counts, timings, status. A script that finds
+  something missing, stale, cancelled or empty fails. Each change to the checks is
+  separate and can be reverted. G reviews browser coverage, and the
   maintainer approves workflow changes. Never skip a test, drop Edge or raise a
   timeout to gain speed.
 - Never edit `src/`.
