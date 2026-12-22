@@ -68,6 +68,17 @@ function compare(D, got) {
     if (e.group === 'cleanup' && v.reason !== e.reason) return 'reason: ' + where + ' says ' + v.reason;
     if (JSON.stringify(sorted(v.open)) !== JSON.stringify(e.open)) return 'open: ' + where + ' ' + JSON.stringify(sorted(v.open));
     if (JSON.stringify(sorted(v.flags)) !== JSON.stringify(e.flags)) return 'flags: ' + where + ' ' + JSON.stringify(sorted(v.flags));
+    // The row: its status, then every open item and every flag in words.
+    const says = {ready: 'Ready to issue', waiting: 'Waiting: ' + e.open.length + ' open', cleanup: e.reason}[e.group];
+    if (g.t.status !== says) return 'status: ' + where + ' says ' + g.t.status;
+    const [open, byHand] = g.t.comments.split('Check by hand: ');
+    if (e.open.some(x => !open.includes(x)) || e.flags.some(x => !(byHand || '').includes(x)) || !e.flags.length !== (byHand === undefined))
+      return 'comments: ' + where + ' ' + g.t.comments;
+    if (e.days !== undefined) {
+      const task = D.reviewTasks(g.p, 'cof')[0];
+      if (task.days !== e.days || D.taskColour(task) !== 'green') return 'days: ' + where + ' ' + task.days + ' ' + D.taskColour(task);
+    }
+    if (e.start_from !== undefined && g.t.coTask.startFrom !== e.start_from) return 'start-from: ' + where + ' ' + g.t.coTask.startFrom;
   }
   if (ONLY) return null;
   const listed = CASES.filter(c => c.expect.listed).length;
@@ -119,6 +130,21 @@ test('CO2: a missing issue date holds one permit and keeps every other one', () 
   assert.ok(g.t.date instanceof Date && g.t.coTask.start === g.t.date);
   assert.deepEqual(Array.from(g.t.verdict.open), ['Verify the issue date']);
   assert.ok(Array.from(got.values()).filter(x => x.t.verdict.group === 'ready').length > 20);
+});
+
+test('CO2: a copy that is not current, or conflicting Accela ids, holds every case: never Ready, never Clean-up', () => {
+  const D = domain(), got = run(D, ANSWER);
+  const holds = [[false, false, 'Refresh Certificate of Occupancy before acting'], [true, true, 'Verify conflicting Accela IDs']];
+  for (const c of CASES.filter(x => x.expect.listed && (!ONLY || x.id === ONLY))) {
+    const t = got.get(keyOf(c.key.slice(1))).t;
+    for (const [current, conflict, item] of holds) {
+      D.setCertificateVerdict(t, current, conflict);
+      assert.equal(t.verdict.group, 'waiting', c.id + ': ' + item);
+      assert.deepEqual(sorted(t.verdict.open), sorted(c.expect.open.concat([item])), c.id);
+    }
+    D.setCertificateVerdict(t, true, false);
+    assert.equal(t.verdict.group, c.expect.group, c.id + ' is itself again');
+  }
 });
 
 test('CO2: a link entered twice is one related record', () => {
