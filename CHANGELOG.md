@@ -1,11 +1,5 @@
 # Changelog
 
-## 7.51
-
-- **Needs Information** (Online Permits): a permit's age now counts from the newest request for information. When staff ask again and give the record's **Additional Info Required** a new date, the age, its colour and **Overdue** start again from that date. Before, a status on the Intake task hid the new date. A status that is not a request, such as Resubmitted, no longer restarts the age. No permit changes queue.
-- The row shows the status that made the newest request and names the other one below it. **Full details** says **Waiting since**, with the date and whether it comes from the Intake status or the record status. It also no longer shows a record status as the Intake status.
-- Maintainers: `intakeRequest` in `59e-intake.js`; decision cases R01 to R15 and N09.
-
 ## 7.49
 
 - **Permit numbers**: selecting a permit number now only opens it in Accela. It no longer replaces what you copied, and the "Copy Permit Number" menu under the number is gone, in every list and in Inspections. To copy a number, use **Copy Permit Number** at the top of Full details. **Earlier day's results** in Inspections has no Full details: drag across the number there, or use **Copy list**.

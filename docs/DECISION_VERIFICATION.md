@@ -197,7 +197,7 @@ counted by hand). They cover:
   one ending today);
 - Needs Information at 6, 7 and 10 business days, Application Incomplete, a
   request made only on the record status, and other spellings;
-- the newest request (7.51, R01–R15): the record's request after, on and before
+- the newest request (D-26, R01–R15): the record's request after, on and before
   the day of the task's, either or both without a date, a newer status that is
   not a request, and a date after today;
 - Left at Intake (In Process, Issued, no record status), never flagged;
@@ -267,9 +267,11 @@ records. The OP1 reconciliation stays with the owner.
 3. Any status other than the two request statuses returns an online
    submittal to Intake, aged from that status date, not from filing
    (sequence step 3, "Resubmitted").
-4. A task that says Resubmitted while the record status still says Additional
-   Info Required stays in Needs Information (N09). Since 7.51 it is aged from
-   the record's request, because Resubmitted is not a request.
+4. A status on the Intake task that is not a request does not move the age
+   while the record status still says Additional Info Required (N09). The
+   maintainer, December 22, 2026: "Intake should not say resubmitted so don't
+   worry about that.  Just additional information". Other task statuses, such
+   as Assigned for Review (R12), to be confirmed by the maintainer.
 5. The record keeps saying Additional Info Required, and a new date on it means
    that what was received was not sufficient. The age counts from the newest
    request, on the task or the record (maintainer, December 21, 2026; D-26).
