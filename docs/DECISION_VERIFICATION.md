@@ -470,7 +470,7 @@ documented mapping) and the report server fallback.
 
 ## DV5 · Building Code, Zoning, Sign/Letter and Historic
 
-**Cases.** 112 hand-written cases in
+**Cases.** 111 hand-written cases in
 [`tools/make_review_cases.py`](../tools/make_review_cases.py) on the same
 fixed clock. Each puts rows in the tables three registered queries read:
 `ACTIVE_WORKFLOW_SQL` (the daily copy's active-workflow view, passed
@@ -504,8 +504,7 @@ They cover:
   reviews;
 - added by the coverage survey: every age limit one business day either side
   (one across a City holiday), what an age counts from, what a finished
-  review still waits on, both reviews Not Required at Permit Issuance, the
-  live list's ties (status time, then process number as a number), missing
+  review still waits on, the live list's ties (status time, then process number as a number), missing
   completion flags, an approved task nobody is assigned to, the VOIDED
   spelling, which of two open Historic reviews decides the row, a finished
   or never-reached Historic review kept as context, approval at Permit
@@ -714,7 +713,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the seven suites hold 655 cases, including 267 certificate
+main case lists of the seven suites hold 654 cases, including 267 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) and the contacts

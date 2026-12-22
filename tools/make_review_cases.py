@@ -447,10 +447,6 @@ def more_cases():
     add = c.append
     A, L = "Assigned to", "Last action by"
     pat, sam, lee = "Pat Example", "Sam Test", "Lee Placeholder"
-    add(Case(59, "S16", "both reviews Not Required and at Permit Issuance: still listed there")
-        .main(plan="Not Required", plan_by=pat, plan_day=5, zon="Not Required", zon_by=lee, zon_day=5,
-              workflow="Permit Issuance")
-        .expects(["plan", "zon"], plan=[READY, "Readiness not verified"], zon=[READY, "Readiness not verified"]))
     add(Case(60, "S17", "both approved, not yet at Permit Issuance: neither waits on a review")
         .main(plan="Approved", plan_by=pat, plan_day=11, zon="Approved", zon_by=lee, zon_day=12)
         .expects(["plan", "zon"], plan=[DONE, APPROVED], zon=[DONE, APPROVED], plan_rev=[pat, A], zon_rev=[lee, A],

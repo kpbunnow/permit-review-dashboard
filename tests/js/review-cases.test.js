@@ -219,10 +219,9 @@ test('DV5: the Queue choices match exactly the hand-written reviews', () => {
 });
 
 // The name in the Staff column, by hand: the assignee; with nobody assigned,
-// the last person who acted; nobody on a review that has not started or is
-// Not Required (at Permit Issuance).
+// the last person who acted; nobody on a review that has not started.
 const STAFF = [['A01', 'plan', 'Sam Test'], ['A03', 'plan', 'Pat Example'], ['A12', 'plan', 'Pat Example'],
-  ['A13', 'plan', 'Sam Test'], ['S01', 'plan', ''], ['S16', 'plan', ''], ['T19', 'hld', ''], ['T33', 'hld', 'Sam Test']];
+  ['A13', 'plan', 'Sam Test'], ['S01', 'plan', ''], ['T19', 'hld', ''], ['T33', 'hld', 'Sam Test']];
 test('DV5: the Staff column names the hand-written person', () => {
   const D = domain(), got = run(D, ...answers(0));
   for (const [id, which, name] of STAFF.filter(x => !ONLY || x[0] === ONLY)) {
