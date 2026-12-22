@@ -143,7 +143,7 @@ function contactAnswerUsed(p, id){
   return !newest || newest.id === id;
 }
 
-// 7.50: whether anyone shown on a permit of both lists would differ if the
+// Whether anyone shown on a permit of both lists would differ if the
 // page, drawn with the answers `drawn`, were drawn with `now`. Asked only when
 // neither answer's rows changed: "unchanged" from the server says that a view
 // still holds its own copy, not that the two copies agree. Every value a

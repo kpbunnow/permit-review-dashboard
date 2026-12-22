@@ -1,10 +1,5 @@
 # Changelog
 
-## 7.50
-
-- **Issued Permits** and **Certificate of Occupancy** come back sooner. Returning to one of them no longer redraws the whole list when no contact changed. An email you are writing at that moment can still be sent. If a contact did change, the list still updates and the email is still stopped, as before.
-- Maintainers: `sharedContactsDiffer` in `59b-issued-contacts.js` compares the contacts drawn on permits of both views with the newest answers (D-48). The cases are in `tests/fixtures/contact_returns.cjs`.
-
 ## 7.49
 
 - **Permit numbers**: selecting a permit number now only opens it in Accela. It no longer replaces what you copied, and the "Copy Permit Number" menu under the number is gone, in every list and in Inspections. To copy a number, use **Copy Permit Number** at the top of Full details. **Earlier day's results** in Inspections has no Full details: drag across the number there, or use **Copy list**.

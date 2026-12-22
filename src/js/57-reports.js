@@ -550,7 +550,7 @@ function paintAvailableReports(){
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
     // Both views can confirm their own unchanged bodies (HTTP 204) yet
     // disagree on recipients. Repaint if the winning order or coverage
-    // changed anyone shown (7.50: not when both name the same people, which
+    // changed anyone shown (not when both name the same people, which
     // drew 50,000 permits again for nothing).
     if (!changed && _paintedContacts && _paintedContacts.length > 1) {
       var answers = contactAnswers();
