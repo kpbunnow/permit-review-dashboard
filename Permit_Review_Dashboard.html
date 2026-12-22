@@ -1208,7 +1208,10 @@
   .details-btn[aria-expanded="true"] { background:var(--accent); border-color:var(--accent); color:var(--panel); }
   /* The reviews table in the Full details window (5.97 in the card; 6.20 in the window). */
   .rd-note { margin:4px 0 10px; font-size:12.5px; color:var(--muted); }
-  .rd-wrap { overflow-x:auto; }
+  /* position: a table's hidden captions and headings belong to this box. Placed
+     against the whole window, a screen reader moving to one scrolled the title
+     and Close out of sight. */
+  .rd-wrap { overflow-x:auto; position:relative; }
   .rd-table { width:100%; border-collapse:collapse; font-size:var(--fs-track); color:var(--body); }
   .rd-table th, .rd-table td { text-align:left; vertical-align:top; padding:7px 10px; border-bottom:1px solid var(--line); }
   .rd-table thead th { font-size:12px; font-weight:600; color:var(--muted); padding-top:2px; }
@@ -1236,6 +1239,10 @@
     /* Stacked cells lose their column headings, so each says what it is
        (6.24: a phone showed a bare dash, a date and a number). */
     .rd-table td[data-label]::before { content:attr(data-label) ": "; font-weight:600; color:var(--muted); }
+    /* The certificate tables keep their headings for screen readers, so there
+       the label is on screen only (the empty text after the slash). */
+    .cof-links td[data-label]:not(:empty)::before { content:attr(data-label) ": " / ""; }
+    .cof-links td:empty::before { content:none; }
   }
   .rec.is-drawer { outline:2px solid var(--accent); outline-offset:1px; }
   .age, .card-n, .rec-date, .src-t { font-variant-numeric:tabular-nums; }
@@ -12838,8 +12845,9 @@ function mergeCertificateRows(permits, rows){
 function certificateSignoffHtml(recordId, t, finalText, inspectorText){
   var muted = function(s){ return '<span class="dr-muted">' + esc(s) + '</span>'; };
   function row(label, record, status, result, inspector, cls){
-    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + esc(label) + '</th><td>' + record + '</td><td>' + status +
-      '</td><td>' + result + '</td><td>' + inspector + '</td></tr>';
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + esc(label) + '</th><td data-label="Record">' + record +
+      '</td><td data-label="Record status">' + status + '</td><td data-label="Latest result">' + result +
+      '</td><td data-label="Inspector">' + inspector + '</td></tr>';
   }
   var rows = [row("Building", esc(recordId || ""), t.recordStatus ? esc(t.recordStatus) : muted("Not reported"),
     finalText(t.final.result, t.final.date), inspectorText(t.final.result, t.final.inspector))];
@@ -12906,8 +12914,8 @@ function certificateDetailHtml(p){
       '<caption class="visually-hidden">Other related records, not counted</caption>' +
       '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
       others.map(function(l){
-        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td>' + esc(l.category || "Other") +
-          '</td><td>' + esc(l.status || "Not reported") + '</td></tr>';
+        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td data-label="Category">' + esc(l.category || "Other") +
+          '</td><td data-label="Status">' + esc(l.status || "Not reported") + '</td></tr>';
       }).join("") + '</tbody></table></div>';
   }
   if (t.linksUnreadable) html += '<p>Related record list incomplete. Check Accela.</p>';

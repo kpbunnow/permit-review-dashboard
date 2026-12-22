@@ -254,7 +254,7 @@ test('7.43: Full details is one sign-off table: Building, Electric, Plumbing, HV
   const table = html.slice(html.indexOf('cof-signoff'), html.indexOf('</table>', html.indexOf('cof-signoff')));
   const labels = Array.from(table.matchAll(/<th scope="row">([^<]*)<\/th>/g), m => m[1]);
   assert.deepEqual(labels, ['Building', 'Electric', 'Plumbing', 'HVAC', 'Fire']);
-  assert.match(table, /Building<\/th><td>BLDNCC-2099-00009/);
+  assert.match(table, /Building<\/th><td data-label="Record">BLDNCC-2099-00009/);
   assert.match(table, /Alex Sample/);
   assert.match(table, /No plumbing permit linked/);
   assert.match(table, /Fire<\/th>[\s\S]*Approved[\s\S]*Pat &lt;Example&gt;/);
