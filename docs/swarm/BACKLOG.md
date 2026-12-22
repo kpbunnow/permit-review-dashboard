@@ -93,7 +93,9 @@ another permit blocks every release until fixed.** The coverage register lists
 
 ## Waiting for the maintainer
 
-Nothing is waiting.
+| ID | From | Question | What staff would notice |
+|---|---|---|---|
+| D-25 | L | Should records flagged under D-18 also be listed in the Check LM workflow queue and its count, or show the flag only on the row and in Full details? | A longer queue, or only a flag |
 
 Answered:
 
