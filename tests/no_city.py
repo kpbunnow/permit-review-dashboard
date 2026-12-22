@@ -5,23 +5,29 @@ started a real PowerShell that tried to connect to the city's SQL server; on a
 city PC it would have run the live query with that person's sign-in.
 
 `on()` makes any such attempt fail the test that made it, with what to fake.
+One made outside a test (setUpClass, a thread still running at the end) fails
+the next test, or the whole run after the last one.
 It refuses, before anything starts or connects:
 
   - a program given a report address or a database connection, unless it is the
     script's own self-test, or started with a configured server's name or on an outside address;
+  - a Python program started without this guard in its environment;
   - a query sent to a PowerShell that is kept running;
   - a network connection, or a name lookup, beyond this computer;
   - a browser or file opened on an address beyond this computer.
 
 Every test file turns it on in its first import, so it holds for one file as
 for all. Python programs a test starts are guarded too (child_guard/), unless
-started with -I or -E. What it cannot see: a program that is not Python and
-connects on its own, from an address written inside it.
+started with -I or -E. What it cannot see:
+  - a program that is not Python and connects on its own, from an address
+    written inside it or inside a longer script it is given;
+  - what a thread does that the program does not wait for (daemon) when it ends.
 """
 
 import ipaddress
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -37,6 +43,7 @@ FAKES = {
     "network": "use a server on 127.0.0.1, or fake the function that connects",
     "browser": "fake webbrowser.open",
     "program": "fake the function that starts it, or give it synthetic names",
+    "child": "start it with dict(os.environ, ...), so that it is guarded too",
 }
 
 
@@ -51,7 +58,8 @@ def city_names():
 
 
 CITY = re.compile(r"(?<![\w.-])(?:%s)(?![\w-])" % "|".join(map(re.escape, city_names())), re.I)
-_state = {"on": False, "test": "(outside a test)"}
+POPEN = subprocess.Popen                # the real one, before any test replaces it
+_state = {"on": False, "test": "Something outside a test", "file": None, "told": 0}
 
 
 class CityAccess(BaseException):
@@ -60,7 +68,7 @@ class CityAccess(BaseException):
 
 def refuse(kind, what):
     message = "%s tried to %s. No test may reach a city server: %s." % (_state["test"], what, FAKES[kind])
-    with open(os.environ[LEAKS], "a", encoding="utf-8") as fh:
+    with open(_state["file"], "a", encoding="utf-8") as fh:
         fh.write(message + "\n")
     raise CityAccess(message)
 
@@ -82,6 +90,14 @@ def tunnel(data):
     return bool(asked) and not local(asked.group(1))
 
 
+def local_database(connection):
+    """Whether a connection string names only this computer. One that names no
+    server, or that is hard to read, does not."""
+    servers = re.findall(r"(?:^|;)\s*(?:data source|server|addr|address|network address|failover partner)\s*=([^;]*)", connection, re.I)
+    hosts = [re.split(r"[,\\]", s.strip().lower().removeprefix("tcp:"))[0] for s in servers]
+    return bool(hosts) and all(h in (".", "(local)") or h and local(h) for h in hosts)
+
+
 def check_settings(settings):
     """Refuse settings (an environment, or a kept PowerShell's request) that
     send a program to a report server or a database."""
@@ -89,7 +105,7 @@ def check_settings(settings):
     if address and not local(urlsplit(address).hostname):
         refuse("report", "fetch a report from its server")
     for name, self_test in SELF_TEST.items():
-        if settings.get(name) and settings.get(self_test) != "1":
+        if settings.get(name) and settings.get(self_test) != "1" and not local_database(settings[name]):
             refuse("probe" if name.startswith("DB_PROBE") else "database", "connect to the database")
 
 
@@ -107,6 +123,15 @@ def outside(argument):
     return bool(found) and not local(urlsplit(found[1]).hostname)
 
 
+def unguarded(args, env):
+    """Whether this starts Python without the guard. A test of the guard itself
+    says so with an empty NO_CITY_LEAKS."""
+    first = (words(args) if isinstance(args, str) else [os.fsdecode(a) for a in args or ()])[:1]
+    if not first or not re.match(r"pythonw?[\d.]*(\.exe)?$", re.split(r"[\\/]", first[0])[-1], re.I):
+        return False
+    return LEAKS not in env or bool(env[LEAKS]) and "child_guard" not in env.get("PYTHONPATH", "")
+
+
 def check_program(args, env):
     env = {str(k).upper(): str(v) for k, v in dict(os.environ if env is None else env).items()}
     check_settings(env)
@@ -115,6 +140,11 @@ def check_program(args, env):
         refuse("program", "start a program with a city server's name")
     if any(outside(a) for a in (words(args) if isinstance(args, str) else map(os.fsdecode, args or ()))):
         refuse("program", "start a program on an address beyond this computer")
+    known = {"SSRS_URL", *SELF_TEST}                       # check_settings has judged these
+    if any(CITY.search(v) for k, v in env.items() if k not in known and v != os.environ.get(k)):
+        refuse("program", "give a program a city server's name in its environment")
+    if unguarded(args, env):
+        refuse("child", "start a Python program without this guard")
 
 
 def watch_worker():
@@ -127,7 +157,8 @@ def watch_worker():
             run = worker.run
 
             def watched(self, settings, timeout):
-                check_settings(settings)
+                if isinstance(self.proc, POPEN):            # not a test's stand-in, which starts nothing
+                    check_settings(settings)
                 return run(self, settings, timeout)
             watched.watched = True
             worker.run = watched
@@ -144,9 +175,11 @@ def hook(event, args):
         check_program(args[2], args[3])
     elif event == "os.system":
         check_program(os.fsdecode(args[0]), None)
-    elif event == "socket.connect" and isinstance(args[1], tuple) and not local(args[1][0]):
+    elif event in ("socket.connect", "socket.sendto", "socket.sendmsg") and isinstance(args[1], tuple) and not local(args[1][0]):
         refuse("network", "connect beyond this computer")
-    elif event == "socket.getaddrinfo" and not local(args[0]):
+    elif event in ("socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr") and not local(args[0]):
+        refuse("network", "look up a server beyond this computer")
+    elif event == "socket.getnameinfo" and not local(args[0][0]):
         refuse("network", "look up a server beyond this computer")
     elif event == "urllib.Request" and not local(urlsplit(args[0]).hostname):
         refuse("network", "ask for an address beyond this computer")
@@ -158,9 +191,22 @@ def hook(event, args):
             refuse("browser", "open an address beyond this computer")
 
 
-def _leaks():
-    with open(os.environ[LEAKS], encoding="utf-8") as fh:
-        return fh.read()
+def _new_leaks():
+    """The attempts written down since this was last asked, each told once."""
+    with open(_state["file"], encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+    new, _state["told"] = lines[_state["told"]:], len(lines)
+    return new
+
+
+def _at_exit():
+    """What was tried after the last test belongs to no test: fail the run."""
+    left = _new_leaks()
+    os.remove(_state["file"])
+    if left:
+        print("\n".join(["FAILED: after the last test:"] + left), file=sys.stderr, flush=True)
+        sys.stdout.flush()
+        os._exit(1)                     # the only way to change the answer this late
 
 
 def _watched_run(run):
@@ -169,16 +215,17 @@ def _watched_run(run):
     def watched(self, result=None):
         own = result is None
         result = self.defaultTestResult() if own else result
-        before, outer, bad = _leaks(), _state["test"], len(result.errors) + len(result.failures)
+        outer, errors, failures = _state["test"], len(result.errors), len(result.failures)
         _state["test"] = self.id()
         try:
             return run(self, result)
         finally:
             _state["test"] = outer
-            new = _leaks()[len(before):]
-            if new and len(result.errors) + len(result.failures) == bad:
+            said = "".join(text for _test, text in result.errors[errors:] + result.failures[failures:])
+            new = [line for line in _new_leaks() if line not in said]
+            if new:
                 try:
-                    raise AssertionError(new.strip())
+                    raise AssertionError("\n".join(new))
                 except AssertionError:
                     result.addFailure(self, sys.exc_info())
     return watched
@@ -188,11 +235,13 @@ def on():
     if _state["on"]:
         return
     _state["on"] = True
-    if LEAKS not in os.environ:
-        handle, os.environ[LEAKS] = tempfile.mkstemp(prefix="no_city_")
+    _state["file"] = os.environ.get(LEAKS)
+    if not _state["file"]:
+        handle, _state["file"] = tempfile.mkstemp(prefix="no_city_")
         os.close(handle)
+        os.environ[LEAKS] = _state["file"]
         import atexit
-        atexit.register(lambda path=os.environ[LEAKS]: os.path.exists(path) and os.remove(path))
+        atexit.register(_at_exit)
         # Python programs this one starts load child_guard/sitecustomize.py.
         os.environ["PYTHONPATH"] = os.pathsep.join(
             [os.path.join(HERE, "child_guard")] + [p for p in [os.environ.get("PYTHONPATH")] if p])

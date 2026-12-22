@@ -221,7 +221,7 @@ class DiagnosticTests(unittest.TestCase):
     def test_no_database_access_fails_without_names(self):
         err = sd.SSRSError(403, "Database: ... Login failed for user 'CITY\\\\someone' on sqlelam")
         with mock.patch.object(sd, "_run_powershell_fetch", side_effect=sd.SSRSError(404, "x")), \
-             mock.patch.object(sd, "_run_powershell_land_use_live_sql", side_effect=sd.SSRSError(502, "x")), \
+             mock.patch.object(sd, "_run_powershell_land_use_live_sql", side_effect=err), \
              mock.patch.object(sd, "_run_powershell_sql", side_effect=err):
             status, message = sd._diagnostic_land_use()
         self.assertEqual(status, "fail")
