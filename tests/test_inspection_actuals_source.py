@@ -4,6 +4,7 @@ The fixed query's population (the maintainer's "Inspection Data - Actual
 Results" report), its registration as a server-read database view and its
 count-only probe. Nothing reaches SQL Server. Synthetic values only."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import sys

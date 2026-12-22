@@ -1,5 +1,6 @@
 """Verify the staff artifact stays self-contained as developer tooling grows."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import pathlib
 import subprocess
 import sys

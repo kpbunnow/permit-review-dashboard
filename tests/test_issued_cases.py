@@ -18,6 +18,7 @@ It does NOT prove SQL Server compiles the queries or what Madison's tables
 hold (docs/DECISION_VERIFICATION.md#city-check).
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import copy
 import json
 import os

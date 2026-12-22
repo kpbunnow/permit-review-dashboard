@@ -1,6 +1,7 @@
 """Roadmap DEV2 (6.28): SQL authored as plain text, generated remote quoting,
 full-projection preflight and numeric SQL error places. Synthetic only: no
 SQL Server, PowerShell or city system is used."""
+import no_city; no_city.on()  # no test may reach a city server
 import subprocess
 import sys
 import unittest

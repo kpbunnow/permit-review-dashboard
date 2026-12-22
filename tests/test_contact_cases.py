@@ -13,6 +13,7 @@ Replay one case: CONTACT_CASE=K04 python -m unittest tests.test_contact_cases -v
 Not covered here: Outlook itself, and Madison's real contact tables.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import copy
 import email
 import email.policy

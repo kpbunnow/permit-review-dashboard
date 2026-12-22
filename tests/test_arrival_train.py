@@ -4,6 +4,7 @@ the lookup tables, projections, the fitted window, held-out scoring beside
 the published pack, and the maintainer's `train` command. Synthetic map and
 synthetic days only."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import io
 import json
 import os

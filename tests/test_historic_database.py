@@ -5,6 +5,7 @@ Runs with subprocess mocked, except the last class, which runs the REAL
 PowerShell script on Windows in self-test mode (no database).
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import os
 import re

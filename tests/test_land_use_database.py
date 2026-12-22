@@ -7,6 +7,7 @@ self-test mode, which writes a small built-in table instead of querying the
 database, so the XML writing is checked on Windows PowerShell 5.1 itself.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import os
 import re
@@ -213,12 +214,14 @@ class DiagnosticTests(unittest.TestCase):
     def test_an_unpublished_report_with_a_readable_database_passes(self):
         xml = b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" Name="Land Use Active Workflow Tasks" DashboardSource="database"/>'
         with mock.patch.object(sd, "_run_powershell_fetch", side_effect=sd.SSRSError(404, "x")), \
+             mock.patch.object(sd, "_run_powershell_land_use_live_sql", side_effect=sd.SSRSError(502, "x")), \
              mock.patch.object(sd, "_run_powershell_sql", return_value=xml):
             self.assertEqual(sd._diagnostic_land_use()[0], "pass")
 
     def test_no_database_access_fails_without_names(self):
         err = sd.SSRSError(403, "Database: ... Login failed for user 'CITY\\\\someone' on sqlelam")
         with mock.patch.object(sd, "_run_powershell_fetch", side_effect=sd.SSRSError(404, "x")), \
+             mock.patch.object(sd, "_run_powershell_land_use_live_sql", side_effect=err), \
              mock.patch.object(sd, "_run_powershell_sql", side_effect=err):
             status, message = sd._diagnostic_land_use()
         self.assertEqual(status, "fail")

@@ -1,4 +1,5 @@
 """Synthetic task population and staging invariants; never contacts SQL Server."""
+import no_city; no_city.on()  # no test may reach a city server
 import sqlite3
 import unittest
 

@@ -1,4 +1,5 @@
 """December 13 arrival review: synthetic approval, routing and scoring regressions."""
+import no_city; no_city.on()  # no test may reach a city server
 import copy
 import datetime
 import hashlib

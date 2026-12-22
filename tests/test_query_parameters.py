@@ -4,6 +4,7 @@ text, also across the linked-server hop), and never appear in logs or error
 text. Scoped answers say what they answer; paging positions are bound to their
 list. Nothing reaches a database (tests/synthetic_sql_views.py fakes it)."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import http.client
 import logging

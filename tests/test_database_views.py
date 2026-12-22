@@ -3,6 +3,7 @@ B1, 5.69): the registry, its /db/<id>.xml endpoints, the answer contract and
 the first view, the live workflow-task list (report_scripts.TASKS_SQL).
 Subprocess and the query are mocked; nothing reaches a database."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import http.client
 import os
 import re

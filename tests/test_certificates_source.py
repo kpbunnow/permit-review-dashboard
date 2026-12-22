@@ -7,6 +7,7 @@ text: read-only, live, every column the server expects named, and the rules
 the maintainer decided. They prove nothing about SQL Server access or plans;
 the full query needs a city-PC run.
 """
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import unittest

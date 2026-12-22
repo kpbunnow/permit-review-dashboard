@@ -21,6 +21,7 @@ It does NOT prove SQL Server compiles or plans the batch, or what Madison's
 tables hold: that is the city-PC run (docs/DECISION_VERIFICATION.md).
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import collections
 import copy
 import json

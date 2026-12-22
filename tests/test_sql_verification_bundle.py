@@ -1,5 +1,6 @@
 """The handoff kit must work standalone, offline, without the staff installer."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import ast
 import hashlib
 import json

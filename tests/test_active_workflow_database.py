@@ -7,6 +7,7 @@ small built-in table instead of the database, so the report-shaped XML is
 checked on Windows PowerShell 5.1 itself.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import configparser
 import os

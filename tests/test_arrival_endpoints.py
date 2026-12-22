@@ -1,6 +1,7 @@
 """6.65: the Inspections endpoints, the model setting and the placeholder
 route source. Synthetic routes and the synthetic fixture pack only."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import datetime
 import hashlib
 import http.client

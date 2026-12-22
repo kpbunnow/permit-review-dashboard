@@ -4,6 +4,7 @@ Synthetic only: the page fixtures' day and its synthetic completed rows
 (tools/make_arrival_envelope_fixture.py).
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import datetime
 import importlib.util
 import json

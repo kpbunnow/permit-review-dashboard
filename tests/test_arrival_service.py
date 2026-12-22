@@ -5,6 +5,7 @@ DRAFT; every row here is synthetic (the model lab's vector route sheets,
 re-keyed as route-day rows). No city source has been read.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import copy
 import datetime
 import json

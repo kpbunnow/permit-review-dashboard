@@ -5,6 +5,7 @@ line protocol (one query in, the answer and the marker line out). The real
 PowerShell is checked on Windows only, where it must give the same bytes
 as running the query in its own process, from one reused process.
 """
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import json
 import os

@@ -2,6 +2,7 @@
 test-only page profile never ship, and the demo page is the built page plus
 the profile. The browser scenario in tools/browser_smoke.cjs drives it."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import sys
 import unittest

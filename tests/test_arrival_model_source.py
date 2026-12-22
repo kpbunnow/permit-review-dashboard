@@ -4,6 +4,7 @@ Plan R-MP-2..R-MP-5, R-MP-9 and R-SV-2. Everything here uses temporary
 folders and the synthetic fixture pack; no share, no real pack.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import hashlib
 import json
 import os
