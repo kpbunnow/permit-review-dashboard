@@ -49,7 +49,7 @@ function normalizeSavedFilters(snap){
   }
   var view = reviewTypeDef(snap.rt);
   var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) :
-    ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck"] : ["overdue"]);
+    ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck"] : view.hideOverdue ? [] : ["overdue"]);
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
     revs: values(snap.revs), groups: values(snap.groups),

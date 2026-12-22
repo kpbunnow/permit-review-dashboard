@@ -356,7 +356,9 @@ function syncFilterControls(f, opts){
   document.querySelector('#queuePreset option[value="ready"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmcheck"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmone"]').hidden = !f.view.readyQueue;
-  document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue;
+  // A queue view's Overdue choice would open its parent view, so the parent decides.
+  document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
+    !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
   document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" : "All permits";
   syncQueueViews(f.rt);
   syncOnlineTools(f);

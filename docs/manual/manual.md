@@ -545,8 +545,10 @@ not legal deadlines. Hover over an age for the rule used on that row.
 Intake uses the filed date until a task status and date are available.
 Needs Information shows when the wait began. If that date is missing,
 the row labels the filed date instead.
-Left at Intake, finished reviews, Site Plan and Issued permits have no overdue
-colour rule. Other review stages use 15/30 business days unless noted on the row.
+In Online Permits, **At Permit Issuance** and **No review needed** show ages
+without colours. Left at Intake, finished reviews, Site Plan and Issued permits
+have no overdue colour rule either. Other review stages use 15/30 business days
+unless noted on the row.
 Issued permits use calendar age and separate [queue rules](#issued-permits).
 
 Days are counted again at midnight or when you return to the page.
@@ -570,7 +572,7 @@ one card; adding the card counts may not equal the record total.
 | All permits | All records in the current view. Other filters still apply. |
 | My review queue | Open work assigned to the name you choose. |
 | Unassigned | Open work with no assignee reported. |
-| Overdue | Work with a red age warning. |
+| Overdue | Work with a red age warning. Not offered in Online Permits or Site Plan Review. |
 | Waiting on Applicant | Work waiting for the applicant's response. |
 | LM ready to advance | Site Plan records with all reported verification subtasks complete. |
 | One agency remaining | Site Plan records with exactly one LM verification subtask still open. |
