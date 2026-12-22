@@ -18,10 +18,6 @@ py=${PYTHON:-python}
 head=$(git rev-parse HEAD)
 echo "HEAD $head"
 git status --short
-if [[ -n ${SMOKE_ONLY:-} ]]; then
-    echo 'Clear SMOKE_ONLY before sign-off. A filtered run is for diagnosis only.'
-    exit 2
-fi
 check() {
     local label=$1 rc
     shift
@@ -40,13 +36,7 @@ require_match() {
 }
 check interpreter "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3,14) else "Python 3.14+ required")'
 # Decision replays can leave case filters in the worker's environment.
-# Read the phase names from the register so new phases are covered too.
-check scope "$py" -c 'import json, os, sys
-with open("docs/DECISION_COVERAGE.json", encoding="utf-8") as f:
-    phases = json.load(f)["phases"]
-filters = [p["env"] + "_CASE" for p in phases if os.environ.get(p["env"] + "_CASE")]
-if filters:
-    sys.exit("Clear case filters before sign-off: " + ", ".join(filters))'
+check scope "$py" tools/evidence.py filters
 check build "$py" tools/build_dashboard.py --check
 check syntax node tools/check_inline_js.js
 check lint "$py" -m pyflakes ./*.py Permit_Dashboard.pyw tests tools
