@@ -67,6 +67,77 @@ function addRecordContactRow(p, row, phone, email, digits){
   useRecordContactLabels(p);
 }
 
+// D-48 (maintainer, 2026-12-22): a permit in both Issued permits and Certificate of
+// Occupancy takes these contacts from ONE answer, the newest that covers it.
+// A Refresh reads only the open view's contacts, and both merges only add, so
+// before this a person replaced or removed in Accela was still offered, and
+// could be emailed, from the other view's older answer.
+//   newest   when it was read (answerReadAt), then the later load, then the
+//            Issued permits one; a failed read changes neither the answer
+//            nor its time.
+//   covers   it has a contact row for the permit, or the permit is on the
+//            view's own list from the same load. A list that did not arrive
+//            with it counts as it stood then. So an answer with no row says
+//            the permit has no contact, but never for a permit it could not
+//            have known: one the list gained after it was read.
+// With no covering answer nothing is left out, and contacts of any other
+// source are not touched.
+var CONTACT_ANSWERS = [
+  {id: "issuedContacts", list: "issued", flag: "has_isd"},
+  {id: "certificateContacts", list: "certificates", flag: "has_cof"}
+];
+var _contactAnswers = null;
+
+// The list rows an answer speaks for, remembered with the answer.
+function contactAnswerList(source, list){
+  var mine = source.covers;
+  if (!mine || mine.answer !== source.snapshot || mine.readAt !== source.readAt || mine.readSeq !== source.readSeq)
+    mine = source.covers = {answer: source.snapshot, readAt: source.readAt, readSeq: source.readSeq, rows: list.snapshot, settled: false};
+  // Its own load's list may arrive after it; a list of a later load may not
+  // change what this answer knew.
+  if (!mine.settled && list.snapshot && list.readSeq === source.readSeq) { mine.rows = list.snapshot; mine.settled = true; }
+  return mine.rows;
+}
+// The record numbers in an answer, once per answer (150,000 contact rows).
+var _answerNumbers = new WeakMap();
+function answerNumbers(rows){
+  if (!rows) return new Set();
+  var out = _answerNumbers.get(rows), last = null;
+  if (out) return out;
+  _answerNumbers.set(rows, out = new Set());
+  rows.forEach(function(row){
+    if (row.RecordID !== last) out.add(recordNumberKey(last = row.RecordID));     // a permit's rows are together
+  });
+  return out;
+}
+// Run whenever a report is stored, so an answer remembers the list of its own
+// time even while no permit is in both views yet: the list of a later load
+// may name a permit the answer never knew.
+function noteContactCoverage(){
+  CONTACT_ANSWERS.forEach(function(a){
+    if (REPORT_SOURCES[a.id].snapshot) contactAnswerList(REPORT_SOURCES[a.id], REPORT_SOURCES[a.list]);
+  });
+}
+// The loaded contact answers, newest first. has: the permits with a row in
+// it; listed: the permits it speaks for.
+function contactAnswers(){
+  if (_contactAnswers) return _contactAnswers;
+  _contactAnswers = CONTACT_ANSWERS.map(function(a){
+    var source = REPORT_SOURCES[a.id];
+    if (!source.snapshot) return null;
+    return {id: a.id, flag: a.flag, readAt: source.readAt || 0, readSeq: source.readSeq || 0,
+      has: answerNumbers(source.snapshot), listed: answerNumbers(contactAnswerList(source, REPORT_SOURCES[a.list]))};
+  }).filter(function(a){ return !!a; }).sort(function(a, b){ return b.readAt - a.readAt || b.readSeq - a.readSeq; });
+  return _contactAnswers;
+}
+// Whether this answer's rows are the ones to show for permit p.
+function contactAnswerUsed(p, id){
+  if (!p.has_isd || !p.has_cof) return true;
+  var key = recordNumberKey(p.record_id);
+  var newest = contactAnswers().filter(function(a){ return a.has.has(key) || a.listed.has(key); })[0];
+  return !newest || newest.id === id;
+}
+
 // Adds the rows to the permits the issued source listed (has_isd): licensed
 // professionals and record contacts to p.contacts, the application contact
 // to p.designers. The same person reported twice (as a professional and as a
@@ -114,7 +185,7 @@ function mergeIssuedContactRows(permits, rows){
     var rid = clean(row.RecordID);
     if (!rid || !permits.has(rid)) return;
     var p = permits.get(rid);
-    if (!p || !p.has_isd || reused[rid]) return;
+    if (!p || !p.has_isd || reused[rid] || !contactAnswerUsed(p, "issuedContacts")) return;
     if (!other[rid] && !made.has(rid)) {
       if (!bucketEmpty(p.contacts) || !bucketEmpty(p.designers)) other[rid] = true;
       else {

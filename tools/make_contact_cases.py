@@ -297,13 +297,23 @@ def step_plan():
     state: {case: expect}, or "unknown" where no contacts read has ever
     succeeded. late: this step's contact answers arrive again AFTER the next
     step's, and must change nothing (the page's loader decides that; TRIAL-21).
+    only: the sources this step reads (default all): a Refresh reads the open
+    view's two. asked: when they were asked for, if not in step order. kept:
+    when the server read them, if it hands back an earlier read. file: they
+    are downloaded files, of unknown age. expect:
+    {case number: expect} where the page may not show the cases' own state.
     """
     def pat(n, person="pat", role="Applicant", lists=("issued", "co")):
-        k = Case(n, "refresh step", lists=lists)
+        # Issued permits lists only the last three years.
+        k = Case(n, "refresh step", lists=lists, issued_on="2099-02-16" if "issued" in lists else "2095-03-02")
         k.contact(role, "Pat", "Example", None, k.number(), k.mail(person))
         return k.expects([shown("Pat Example", [role], k.phone(), k.mail(person))], draft={k.mail(person): "to"})
 
+    def nobody(n, lists=("issued", "co")):
+        return Case(n, "refresh step", lists=lists).expects()
+
     contacts = ["issued_contacts", "certificate_contacts"]
+    issued, co = ["issued", "issued_contacts"], ["certificates", "certificate_contacts"]
     # The people a permit had keep standing while its new contacts are unread.
     return [
         {"id": "first-read-fails", "steps": [
@@ -327,6 +337,79 @@ def step_plan():
             {"title": "K20 in both views", "cases": [pat(20), pat(21)]},
             {"title": "K20's certificate is issued: only Issued permits lists it",
              "cases": [pat(20, lists=("issued",)), pat(21)]}]},
+        # D-48: K20 is in both views; a Refresh reads one view's contacts. The
+        # newest answer that covers the permit is the only one shown.
+        {"id": "issued-refresh-changed", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "K20's address changes; Refresh in Issued permits", "cases": [pat(20, "newpat"), pat(21)], "only": issued},
+            {"title": "it changes again; Refresh in Certificate of Occupancy", "cases": [pat(20, "thirdpat"), pat(21)],
+             "only": co}]},
+        {"id": "co-refresh-role", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "K20's role changes, same phone and address; Refresh in Certificate of Occupancy",
+             "cases": [pat(20, role="Owner"), pat(21)], "only": co}]},
+        {"id": "issued-refresh-removed", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "K20's contact is removed; Refresh in Issued permits", "cases": [nobody(20), pat(21)], "only": issued},
+            {"title": "K20 has a contact again; Refresh in Certificate of Occupancy", "cases": [pat(20, "returned"), pat(21)],
+             "only": co}]},
+        {"id": "co-refresh-removed", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "K20's contact is removed; Refresh in Certificate of Occupancy", "cases": [nobody(20), pat(21)],
+             "only": co},
+            {"title": "the next Refresh there cannot read contacts: the removal stands", "cases": [nobody(20), pat(21)],
+             "only": co, "failed": ["certificate_contacts"]}]},
+        {"id": "one-read-fails", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "K20's address changes; Refresh in Issued permits cannot read contacts",
+             "cases": [pat(20, "newpat"), pat(21)], "only": issued, "failed": ["issued_contacts"], "expect": {20: pat(20)}},
+            {"title": "the contacts are read, the list is not", "cases": [pat(20, "newpat"), pat(21)], "only": issued,
+             "failed": ["issued"]}]},
+        {"id": "removed-while-the-list-fails", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "K20's contact is removed; the contacts are read, the Issued list is not",
+             "cases": [nobody(20), pat(21)], "only": issued, "failed": ["issued"]}]},
+        {"id": "late-older-answer", "steps": [
+            {"title": "Issued permits was opened", "cases": [pat(20), pat(21)], "only": issued,
+             "expect": {20: pat(20, lists=("issued",)), 21: pat(21, lists=("issued",))}},
+            {"title": "K20's address changes; Refresh in Issued permits", "cases": [pat(20, "newpat"), pat(21)], "only": issued,
+             "asked": 2, "expect": {20: pat(20, "newpat", lists=("issued",)), 21: pat(21, lists=("issued",))}},
+            {"title": "the certificate contacts asked for before that Refresh arrive after it", "cases": [pat(20), pat(21)],
+             "only": co, "asked": 1.5, "expect": {20: pat(20, "newpat")}}]},
+        {"id": "leaves-the-refreshed-list", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "Issued permits no longer lists K20; Refresh there: the certificate contacts stand",
+             "cases": [pat(20, lists=("co",)), pat(21)], "only": issued}]},
+        {"id": "joins-a-list-whose-contacts-fail", "steps": [
+            {"title": "only Certificate of Occupancy lists K20", "cases": [pat(20, lists=("co",)), pat(21)]},
+            {"title": "Issued permits lists it too, but its contacts cannot be read", "cases": [pat(20), pat(21)], "only": issued,
+             "failed": ["issued_contacts"]}]},
+        # The same with no permit in both views before (G's review): what an
+        # answer covers is noted when it is read, not when a permit first
+        # turns up in both.
+        {"id": "first-permit-in-both-views", "steps": [
+            {"title": "K20 is only in Certificate of Occupancy, K22 only in Issued permits",
+             "cases": [pat(20, lists=("co",)), pat(22, lists=("issued",))]},
+            {"title": "Issued permits lists K20 too, but its contacts cannot be read",
+             "cases": [pat(20), pat(22, lists=("issued",))], "only": issued, "failed": ["issued_contacts"]}]},
+        {"id": "server-hands-back-an-older-read", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "K20's address changes; Refresh in Issued permits", "cases": [pat(20, "newpat"), pat(21)], "only": issued,
+             "asked": 2},
+            {"title": "asked for later, but read by the server before that change", "cases": [pat(20), pat(21)], "only": co,
+             "asked": 3, "kept": 1, "expect": {20: pat(20, "newpat")}}]},
+        {"id": "downloaded-file", "steps": [
+            {"title": "both views were opened", "cases": [pat(20, "newpat"), pat(21)]},
+            {"title": "an older downloaded file of the certificate contacts", "cases": [pat(20), pat(21)],
+             "only": ["certificate_contacts"], "file": True, "expect": {20: pat(20, "newpat")}}]},
+        # The rule's limit, accepted with it: the old Issued list still shows
+        # K20, and nobody can tell "left the list" from "contact removed".
+        {"id": "leaves-a-list-that-cannot-be-read", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "K20 leaves Issued permits; the contacts are read, the list is not: no contact until the next good read",
+             "cases": [pat(20, lists=("co",)), pat(21)], "only": issued, "failed": ["issued"], "expect": {20: nobody(20)}},
+            {"title": "the list is read again: the certificate contacts stand", "cases": [pat(20, lists=("co",)), pat(21)],
+             "only": issued}]},
     ]
 
 
@@ -348,10 +431,13 @@ def steps():
             got = answers(cases)
             if s.get("reverse"):
                 got = {name: _reversed(text) for name, text in got.items()}
-            failed = s.get("failed", [])
-            texts["%s/%d" % (plan["id"], i)] = {name: None if name in failed else text for name, text in got.items()}
-            out.append({"title": s["title"], "failed": failed, "late": bool(s.get("late")),
-                        "expect": {c["record"]: s.get("state") or c["expect"] for c in cases}})
+            failed, only = s.get("failed", []), s.get("only", list(got))
+            texts["%s/%d" % (plan["id"], i)] = {name: None if name in failed or name not in only else text
+                                                for name, text in got.items()}
+            shown_as = {c.alt: c.expect for c in s.get("expect", {}).values()}
+            out.append({"title": s["title"], "failed": failed, "late": bool(s.get("late")), "read": only,
+                        "asked": s.get("asked", i), "kept": s.get("kept"), "file": bool(s.get("file")),
+                        "expect": {c["record"]: s.get("state") or shown_as.get(c["record"], c["expect"]) for c in cases}})
         plans.append({"id": plan["id"], "steps": out})
     return plans, texts
 

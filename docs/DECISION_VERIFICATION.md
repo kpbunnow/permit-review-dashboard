@@ -737,10 +737,26 @@ only one list names, nobody on file, the order of the entries, a closed
 permit, and another agency's record with the same ids.
 
 Each case states the whole Contact panel (every entry, in order) and one
-email with its exact To, Cc and Bcc. Five sequences of refreshes state the
+email with its exact To, Cc and Bcc. Sequences of refreshes state the
 whole page after each step: a first read that fails, a changed address with a
 failed refresh, a permit that leaves and returns, two permits that swap
-positions, and a permit that leaves one view.
+positions, and a permit that leaves one view. Thirteen more read only one view's
+sources, as Refresh does (D-48): an address or role changed, a contact removed
+in either view, a contacts read or a list read that fails, an older answer
+that arrives late, is handed back by the server or comes from a downloaded
+file, a permit that leaves the refreshed list, and one that joins
+it while its contacts cannot be read (also as the first permit in both).
+
+**One answer per permit (D-48, maintainer, 22 December 2026).** A permit in both views takes these contacts
+from the newest answer that covers it. Newest is when the answer was asked for,
+or the server's own read time when it hands back an earlier read; a downloaded
+file is never newer than a server answer. An answer covers a permit if it has a
+row for it, or if the permit is on that view's list of the same load; a list
+that did not arrive counts as it stood then. So a permit covered without a row
+has no contact. A failed read changes nothing. Its limit: when a permit has left
+a view's list, that list cannot be read and its contacts can, the permit shows
+no contact until the next good read.
+What the page says then is part of D-35.
 
 **Stages verified.** The contact rows of each permit in both answers, whole,
 and the same for shuffled loads; the server's checks; the recipients of the
