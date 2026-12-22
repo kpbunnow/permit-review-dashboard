@@ -27,15 +27,15 @@ Heads are those last reported; V is given the exact one.
 
 | Order | Pull request | State | Head | Ships |
 |---|---|---|---|---|
-| 1 | [#319](https://github.com/kpbunnow/permit-review-dashboard/pull/319) TRIAL-18-C, these rules; reviewed by G, approved | verifying | this branch | no |
-| 2 | [#326](https://github.com/kpbunnow/permit-review-dashboard/pull/326) TRIAL-20-P, contact cases; reviewed by G | verifying, after main is merged in | `8f623de` | no |
+| 1 | [#319](https://github.com/kpbunnow/permit-review-dashboard/pull/319) TRIAL-18-C, these rules; reviewed by G, approved | verifying (V held `83129d4`: damaged backlog rows) | this branch | no |
+| 2 | [#326](https://github.com/kpbunnow/permit-review-dashboard/pull/326) TRIAL-20-P, contact cases; reviewed by G; S reads the coverage register, O `issuance.cjs` | verifying, after main is merged in | `8f623de` | no |
 | 3 | TRIAL-22-G and TRIAL-21-S, contact transitions | blocked by #326 | not opened | no |
-| 4 | [#329](https://github.com/kpbunnow/permit-review-dashboard/pull/329) TRIAL-49-P, former contact; reviewer G | active: a current contact can disappear in one rare order (G) | `2ce6895` | yes |
+| 4 | [#329](https://github.com/kpbunnow/permit-review-dashboard/pull/329) TRIAL-49-P, former contact | reviewed by G; blocked by #326, then pointed at `main` | `d274050` | yes |
 | 5 | [#327](https://github.com/kpbunnow/permit-review-dashboard/pull/327) TRIAL-50-G, one Contact panel; reviewed by P | verifying | `bc6397f` | yes |
-| 6 | [#323](https://github.com/kpbunnow/permit-review-dashboard/pull/323) TRIAL-28-G with 47-G, certificate labels; reviewed by P | verifying | `48ad83a` | yes |
-| 7 | [#322](https://github.com/kpbunnow/permit-review-dashboard/pull/322) TRIAL-32-I, wrong projected times; reviewed by P | verifying | `04af464` | yes |
-| 8 | [#324](https://github.com/kpbunnow/permit-review-dashboard/pull/324) TRIAL-37-L with 48-L, Site Plan flags; reviewed by O and P | verifying; conflicts with #325 in `15-review-types.js` | `16a110f` | yes |
-| 9 | [#325](https://github.com/kpbunnow/permit-review-dashboard/pull/325) TRIAL-33-O, Ready To Issue ages and Overdue; reviewed by L | verifying | `0a3dc05` | yes |
+| 6 | [#323](https://github.com/kpbunnow/permit-review-dashboard/pull/323) TRIAL-28-G with 47-G, certificate labels; reviewed by P; O reads `issuance.cjs` | verifying | `48ad83a` | yes |
+| 7 | [#322](https://github.com/kpbunnow/permit-review-dashboard/pull/322) TRIAL-32-I, wrong projected times; reviewed by P; S reads the coverage register | verifying | `04af464` | yes |
+| 8 | [#324](https://github.com/kpbunnow/permit-review-dashboard/pull/324) TRIAL-37-L with 48-L, Site Plan flags; reviewed by O and P; G reads `15-review-types.js` | verifying; conflicts with #325 in `15-review-types.js` | `16a110f` | yes |
+| 9 | [#325](https://github.com/kpbunnow/permit-review-dashboard/pull/325) TRIAL-33-O, Ready To Issue ages and Overdue; reviewed by L; G reads `15-review-types.js`, S the coverage register | verifying | `0a3dc05` | yes |
 
 Test counts and skips are in each pull request. The coordinator adds V's result
 there when it reports.
@@ -58,7 +58,7 @@ another permit blocks every release until fixed.** The coverage register lists
 - Scope: new contact cases for `59b-issued-contacts.js` and `59j-certificate-contacts.js`; `docs/DECISION_COVERAGE.json`
 - Done when: two permits present in both views, each with its own contacts, plus one shared person in different roles and a duplicate; expected identity, roles and exact To, Cc and Bcc written by hand, not taken from the merge code; every permit compared as a whole, never by count
 
-### TRIAL-49-P · a former contact stays offered after a refresh · review
+### TRIAL-49-P · a former contact stays offered after a refresh · blocked by TRIAL-20-P
 - Owner P / reviewer G · `59b-issued-contacts.js`, `59j-certificate-contacts.js` · ships, rule approved (D-48); pictures and version still need approval
 - Depends on: TRIAL-20-P for its case format
 - Done when: changed, replaced, removed, failed and late answers, in both views and both reading orders, give the exact expected panel and To, Cc and Bcc; the cases fail on 7.47; every other DV8 case is unchanged
@@ -75,7 +75,7 @@ another permit blocks every release until fixed.** The coverage register lists
 - Scope: the same transitions in the list, Full details, copied details and the unsent draft, with delivery and clipboard captured
 - Done when: missing or old contacts stay marked as such; the draft's recipients follow the selected permit, including when a dialog is open during a refresh; nothing is sent
 
-### TRIAL-50-G · one Contact panel at a time · review
+### TRIAL-50-G · one Contact panel at a time · verifying
 - Owner G / reviewer P · [#327](https://github.com/kpbunnow/permit-review-dashboard/pull/327) · ships; approved (D-49), a version is still needed
 - Done when: opening a row's panel closes any other, by mouse and keyboard, in both orders; ticks, focus and a refresh under an open panel behave as before
 
@@ -112,13 +112,18 @@ the queue above; every other row is **proposed**.
 | TRIAL-53-P | P / O | Certificate cases that nothing covers (O, reviewing #328): a later Final with the lower number, for the permit and for a linked trade permit, which decides Ready to issue; Fire by date and its tie-breaks; the latest, not the earliest, Permit Issuance; the task's status-text tie-break. Tests only | the pause ends | Each fault put into the query on purpose fails a case |
 | TRIAL-54-P | P / G | The manual's Certificate of Occupancy chapter still quotes "when the workflow step before it finished"; since 7.46 Full details says "estimated from the latest completed earlier workflow step" (G) | the next version | Text matches the screen; version |
 | TRIAL-55-L | L / G | On the two kinds of record with no task to show (O, reviewing #324): the age's hover text says no action was recorded, though the task has a status; Full details says both "still open" and "No open review tasks"; the total is 49 in Check LM workflow and 47 under All. Asked with the version of #324 | the pause ends; the maintainer's answer | Wording approved; screenshots; version |
+| TRIAL-56-S | S / G | A Windows test that failed once: `test_query_parameters`, `PowerShellBindingSelfTest`, "did not finish within 40 seconds" at `8ff98f2`, passed on the next head | the pause ends | The cause reported before any change; the limit is not raised without a measured reason |
+| TRIAL-57-C | coordinator / G | Two rule gaps (V, #319): the handoff allows one open pull request per writer while the brief allows a second, and the difference is not stated; V is not told to look for a visible or rule change the author did not declare | the maintainer's approval | One rule, stated in both places; V's prompt covers it |
 | TRIAL-46-G | G / P | A wide table in a section below the contacts cannot be reached by keyboard to scroll it (P, reviewing #310; by reading only, older than 7.47) | TRIAL-04-G | Reproduced first; then reachable in both Tab directions, with focus still kept in the window; version |
 | TRIAL-44-S | S / G | The comment in `launch_app.py` that any `print()` would crash without a console is inaccurate: `print()` does nothing then, a direct write fails | the next release that changes `launch_app.py` | Comment corrected; no behaviour change |
-| TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | TRIAL-14-S | S / P | Stale case counts; add `HISTORY_TRACKS` and function names to the policies list in ADDING_A_VIEW | TRIAL-02-P | The documentation name check covers the named functions |
+| TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | the pause ends | Each finding reproduced, then caught or stated as a limit |
+| TRIAL-14-S | S / P | Stale case counts; add `HISTORY_TRACKS` and function names to the policies list in ADDING_A_VIEW | TRIAL-02-P | The documentation name check covers the named functions |
 | TRIAL-15-S | S / G | Why single diagnostics tests take 15 to 18 seconds on Windows | none | Cause reported before any change |
 | TRIAL-16-G | G / P | Do the queue buttons also run number and name together for screen readers? | TRIAL-04-G | Shown in the accessibility tree; fixed if so; ships, so needs a version |
 | TRIAL-17-P | P / O | A Zoning letter in both the task list and the issuance answer would be listed nowhere (`58-tasks.js`) | TRIAL-02-P | Confirmed or refuted with a synthetic case; no rule change |
-| TRIAL-51-S | S / G | V's gaps on #321: the no-console test does not run `Permit_Dashboard.pyw`, whose code comes before the guard; the CI lint step could be switched off without a test failing | TRIAL-25-S | S / G | Make `tools/check-dashboard.sh` faster without losing a failure | TRIAL-26-O | O / P | DV1 covers the views the Online Permits scope suite checks, but does not count it: with the Zoning exclusion removed, `--phase DV1` still passes (found reviewing #312) | TRIAL-02-P | The same fault fails the DV1 replay |
+| TRIAL-51-S | S / G | V's gaps on #321: the no-console test does not run `Permit_Dashboard.pyw`, whose code comes before the guard; the CI lint step could be switched off without a test failing | the pause ends | A write added before `import launch_app` fails a test; so does `continue-on-error` or `if: false` on the lint step |
+| TRIAL-25-S | S / G | Make `tools/check-dashboard.sh` faster without losing a failure | the pause ends | Every injected failure still gives a non-zero exit; same counts; timing tests alone |
+| TRIAL-26-O | O / P | DV1 covers the views the Online Permits scope suite checks, but does not count it: with the Zoning exclusion removed, `--phase DV1` still passes (found reviewing #312) | TRIAL-02-P | The same fault fails the DV1 replay |
 | TRIAL-27-S | S / P | The decision replay hides skips: DV3's one counted test in `test_active_workflow_database.py` runs only on Windows, so elsewhere the stage says ok without running it. Print each stage's skips and reasons, and have the guard test read `perturbations` too (found reviewing #312; V found it too) | TRIAL-14-S | A skipped counted test is named in the output; an uncounted perturbation suite fails the guard |
 
 ## Waiting for the maintainer
@@ -203,6 +208,9 @@ Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.m
 
 ## Merged
 
+V's result is on the pull request from #328 on. For the earlier ones the reviews and
+verifications named here were reported in agent sessions and left no trace on GitHub.
+
 | ID | Pull request |
 |---|---|
 | TRIAL-01-S documentation name check | [#306](https://github.com/kpbunnow/permit-review-dashboard/pull/306) |
@@ -233,4 +241,4 @@ pull request's opening to its merge; from round 2, from the ready report.
 |---|---|---|---|---|---|
 | 1 (baseline) | 7 | 2: #311 changed shipped files under the published number 7.45; the trial check script returned success after failures | 1: #312 with #309, merged cleanly but failed; caught before merging | 2: `test_work_states` under load; a Windows Edge comparison across UTC midnight (fixed in #317) | 10.4 min (7.7 to 12.9) |
 | 2 (so far) | 5 | 1: a former contact stays offered after a refresh (D-48), from 7.41, before the trial | 0 | 0 | 6.1 h (2.3 to 10.6), from opening, because the times of the ready reports were not kept; it includes an overnight stop at the usage limit and waits for V |
-| 3 (so far) | 1 | 0 | 0 | 0 | 23 min |
+| 3 (so far) | 1 | 0 | 0 | 2, both on #329 before its merge: its new browser scenario read the page too early (fixed); a 40-second Windows limit (TRIAL-56-S) | 23 min |
