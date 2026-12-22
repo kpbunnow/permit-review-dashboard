@@ -30,7 +30,7 @@ def board(today):
     stops = {}
     for s in today["stops"]:
         stops[s["inspection_id"]] = mk.shown((s["prediction"] or {}).get("projected"), s["progress"],
-                                             (s["entered"] or {}).get("time"), s["flags"])
+                                             (s["entered"] or {}).get("time"), s["flags"], s["reasons"])
     return {"day": today["date"], "stops": stops,
             "routes": dict((r["inspector_id"], [ids[k] for k in r["stops"]]) for r in today["routes"])}
 
@@ -38,7 +38,7 @@ def board(today):
 def comparison(review):
     return {"date": review["date"], "inspectors": [i["inspector_id"] for i in review["inspectors"]],
             "rows": dict((r["inspection_id"], [r["result"], r["diff"], r["reason"]]) for r in review["rows"]),
-            "unentered": dict((u["inspection_id"], u["projected"]["projected"]) for u in review["unentered"])}
+            "unentered": dict((u["inspection_id"], (u["projected"] or {}).get("projected")) for u in review["unentered"])}
 
 
 class ArrivalDaysTest(unittest.TestCase):
@@ -63,6 +63,115 @@ class ArrivalDaysTest(unittest.TestCase):
 
     def test_days_beside_a_city_closure_match_by_hand(self):
         self.check("closure", self.answers["closure"])
+
+    def test_cleared_orders_and_unreadable_times_match_by_hand(self):
+        self.check("orders", self.answers["orders"])
+
+    def test_the_stops_left_on_a_route_count_from_one(self):
+        # D-10 (maintainer, 2026-12-22), for now.
+        for name, answers in self.answers.items():
+            for today, _review in answers:
+                stops = dict((s["key"], s) for s in today["stops"])
+                for r in today["routes"]:
+                    left = [stops[k]["position"] for k in r["stops"] if "order_cleared" not in stops[k]["flags"]]
+                    self.assertEqual(left, list(range(1, len(left) + 1)), (name, r["inspector_id"]))
+
+    def test_without_the_results_no_time_starts_the_day_over(self):
+        # The read of today's results fails. Routes with a cleared stop show
+        # no times; the others keep their morning times.
+        read = self.sequences["orders"][0]
+        rt, patcher = mk.runtime(mk.answers([c.data() for c in read["cases"]], days=read["days"]),
+                                 clock=mk.utc(read["at"]))
+
+        def fail(_date):
+            raise arrival_service.RouteError("unavailable", "synthetic failure")
+        rt.route_source.fetch_actuals = fail
+        try:
+            today = json.loads(rt.predictions()[1])
+        finally:
+            patcher.stop()
+        self.assertEqual(today["progress"]["state"], "unavailable")
+        cleared = {s["inspector_id"] for s in today["stops"] if "order_cleared" in s["flags"]}
+        self.assertEqual(cleared, {"BIO1", "BIO2", "BIO3", "BIO7", "BIO8", "BIO9", "BIO10", "BIO11", "BIO12"})
+        for s in today["stops"]:
+            got = (s["prediction"] or {}).get("projected")
+            if s["inspector_id"] not in cleared:
+                self.assertEqual(got, ("9:00 AM", "9:36 AM", "10:12 AM", "10:51 AM")[s["position"] - 1], s["key"])
+                continue
+            self.assertIsNone(got, s["key"])
+            self.assertEqual(s["reasons"], [] if s["position"] is None else ["orders_cleared"], s["key"])
+
+    def small_route(self, results, sites=mk.ORDER_SITES):
+        """(today's board, the earlier day's comparison) of one route
+        (mk.ORDER_SITES: 9:00, 9:36, 10:12, 10:51), inspections 9501 to 9504,
+        as each day's data. results: {stop number: visit options}."""
+        out = []
+        for day in (mk.ORDER_DAY, mk.ORDER_PRIOR):
+            cases = []
+            for n, site in enumerate(sites, start=1):
+                given = dict({"order": str(n)}, **results.get(n, {}))
+                if "clock" in given:
+                    given = dict({"status": "Approved", "result": "Approved", "done": day, "half": "AM"}, **given)
+                c = mk.Case(9500 + n, "SR%d" % n, "stop %d" % n).site(site)
+                c.visit(9500 + n, "BIO1", given.pop("order"), day=day, **given)
+                cases.append(c.data())
+            rt, patcher = mk.runtime(mk.answers(cases, days=[mk.ORDER_DAY, mk.ORDER_PRIOR]),
+                                     clock=mk.utc("2099-04-15T18:00:00Z"))
+            try:
+                out.append(board(json.loads(rt.predictions()[1]))["stops"] if day == mk.ORDER_DAY
+                           else comparison(json.loads(rt.review()[1])))
+            finally:
+                patcher.stop()
+        return out
+
+    def test_one_minute_at_one_address_is_one_visit_only_side_by_side(self):
+        # Stops 1 (cleared) and 4 (kept) share an address and a minute, with
+        # 2 and 3 between them: stop 4's time was worked out without stop 1.
+        today, review = self.small_route({1: {"clock": "9:36", "order": None}, 4: {"clock": "9:36"}})
+        gone = ("orders_cleared",)
+        self.assertEqual(today, {
+            "9501": mk.cleared_at("9:36 AM"), "9502": mk.shown(None, "passed", reasons=gone),
+            "9503": mk.shown(None, "passed", reasons=gone), "9504": mk.shown(None, "done", "9:36 AM", reasons=gone)})
+        self.assertEqual(review["rows"], {"9501": ["no_projection", None, None],
+                                          "9504": ["no_projection", None, "orders_cleared"]})
+        self.assertEqual(review["unentered"], {"9502": None, "9503": None})
+
+    def test_no_time_follows_a_result_when_another_has_no_place_or_time(self):
+        # D-38: stop 2 is finished, its order cleared and its time unreadable;
+        # stop 3's 10:15 may be before it or after it. The board says no stop
+        # follows a result, and names the latest one.
+        today, _review = self.small_route({2: {"clock": "9:50", "half": None, "order": None}, 3: {"clock": "10:15"}})
+        gone = ("orders_cleared",)
+        self.assertEqual(today, {
+            "9501": mk.shown(None, "passed", reasons=gone), "9502": mk.cleared_at("9:50"),
+            "9503": mk.shown(None, "done", "10:15 AM", reasons=gone), "9504": mk.shown(None, "planned", reasons=gone)})
+        routes = dict((r["inspector_id"], r["progress"]) for r in self.answers["orders"][0][0]["routes"])
+        self.assertEqual((routes["BIO7"]["through"], routes["BIO7"]["updated"]), ("9:10 AM", 0))
+        self.assertEqual((routes["BIO3"]["through"], routes["BIO3"]["updated"]), ("9:50 AM", 2))
+        moved = [s for s in self.answers["orders"][0][0]["stops"] if s["progress"] == "updated"]
+        self.assertEqual(self.answers["orders"][0][0]["progress"]["updated"], len(moved))
+
+    def test_a_stop_passed_before_a_readable_result_is_not_counted_again(self):
+        # D-40: stop 3 was entered at 9:10 and stop 1 at 9:50 (at B); stop 2
+        # has no result. Stop 4 follows 9:50: + 30 + 6, not 11:05 through stop 2.
+        today, _review = self.small_route({1: {"clock": "9:50"}, 3: {"clock": "9:10"}}, sites=("B", "C", "B", "A"))
+        self.assertEqual((today["9502"]["progress"], today["9504"]), ("passed", mk.shown("10:26 AM", "updated")))
+
+    def test_a_cancellation_gives_the_7_46_answer(self):
+        # Until D-39 is built, a cancelled inspection neither
+        # removes a time as a cleared order (D-08, D-23) nor marks an earlier
+        # stop as passed (D-09). These are version 7.46's answers, kept.
+        cancelled = {"status": "Insp Cancelled", "result": "Cancelled", "clock": "10:15"}
+        first = mk.shown("9:00 AM", "done", "9:10 AM")
+        after = {"9502": mk.shown("9:46 AM", "updated"), "9504": mk.shown("10:22 AM", "updated")}
+        today, review = self.small_route({1: {"clock": "9:10"}, 3: cancelled})
+        self.assertEqual(today, dict(after, **{"9501": first, "9503": mk.shown("10:12 AM", "done", "10:15 AM")}))
+        self.assertEqual(review["rows"], {"9501": ["within", 10, None], "9503": ["not_usable", None, "cancelled"]})
+        self.assertEqual(review["unentered"], {"9502": "9:36 AM", "9504": "10:51 AM"})
+        today, review = self.small_route({1: {"clock": "9:10"}, 3: dict(cancelled, order=None)})
+        self.assertEqual(today, dict(after, **{"9501": first, "9503": mk.cleared_at("10:15 AM")}))
+        self.assertEqual(review["rows"], {"9501": ["within", 10, None], "9503": ["not_usable", None, "cancelled"]})
+        self.assertEqual(review["unentered"], {"9502": "9:36 AM", "9504": "10:12 AM"})
 
     def test_shuffled_loads_give_the_same_reads(self):
         extra = os.environ.get("ARRIVAL_CASE_SEED")

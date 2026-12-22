@@ -27,6 +27,9 @@
       "title": "Ready to Issue and no-review issuance",
       "area": "issuance",
       "env": "ISSUANCE",
+      "suites": [
+        "tests/js/issuance-ages.test.js"
+      ],
       "views": [
         "issue",
         "noreview"
@@ -45,7 +48,8 @@
           "tests/test_issuance_cases.py::test_the_answer_passes_the_servers_checks"
         ],
         "page": [
-          "tests/js/issuance-cases.test.js::DV1: every case shows its hand-written decision"
+          "tests/js/issuance-cases.test.js::DV1: every case shows its hand-written decision",
+          "tests/js/issuance-ages.test.js::D-13: every group at every age"
         ],
         "counts": [
           "tests/js/issuance-cases.test.js::DV1: view counts equal the hand-written cases"
@@ -403,6 +407,7 @@
           "tests/test_arrival_cases.py::test_the_earlier_day_matches_on_the_same_parent",
           "tests/test_arrival_days.py::test_each_read_of_a_changing_day_matches_by_hand",
           "tests/test_arrival_days.py::test_days_beside_a_city_closure_match_by_hand",
+          "tests/test_arrival_days.py::test_cleared_orders_and_unreadable_times_match_by_hand",
           "tests/test_arrival_cases.py::test_reference_vectors_through_the_route_query_and_server",
           "tests/test_arrival_cases.py::test_the_model_is_never_written_or_activated"
         ],
@@ -417,7 +422,8 @@
           "tests/js/arrival-cases.test.js::record and inspection counts stay apart"
         ],
         "browser": [
-          "tools/smoke/inspections.cjs::DV6: inspection routes, times, Needs attention"
+          "tools/smoke/inspections.cjs::DV6: inspection routes, times, Needs attention",
+          "tools/smoke/inspections.cjs::DV6: cleared route orders show no wrong time"
         ]
       },
       "perturbations": {
@@ -506,6 +512,59 @@
           "tests/test_co_cases.py::test_a_reopened_certificate_task_is_listed_and_an_old_row_is_not"
         ]
       }
+    },
+    {
+      "id": "DV8",
+      "title": "Contacts of Issued permits and Certificate of Occupancy",
+      "area": "contact",
+      "env": "CONTACT",
+      "views": [],
+      "sources": [
+        "issued_contacts",
+        "certificate_contacts"
+      ],
+      "stages": {
+        "sql": [
+          "tests/test_contact_cases.py::test_every_permit_has_exactly_its_own_contacts_in_both_answers"
+        ],
+        "server": [
+          "tests/test_contact_cases.py::test_the_answers_pass_the_servers_checks"
+        ],
+        "runtime": [
+          "tests/test_contact_cases.py::test_the_written_message_has_exactly_the_hand_written_recipients"
+        ],
+        "page": [
+          "tests/js/contact-cases.test.js::DV8: every permit shows exactly its hand-written contacts",
+          "tests/js/contact-cases.test.js::DV8: the plain mail link holds exactly the addresses chosen"
+        ],
+        "browser": [
+          "tools/smoke/issuance.cjs::DV8: each Issued permit's contact panel and email"
+        ]
+      },
+      "perturbations": {
+        "shuffle": [
+          "tests/test_contact_cases.py::test_shuffled_loads_give_the_same_contacts",
+          "tests/js/contact-cases.test.js::DV8: every permit shows exactly its hand-written contacts"
+        ],
+        "repeat": [
+          "tests/js/contact-cases.test.js::DV8: the same answers merged again"
+        ],
+        "malformed": [
+          "tests/js/contact-cases.test.js::DV8: an answer of another source is refused"
+        ],
+        "swap": [
+          "tests/test_contact_cases.py::test_a_contact_moved_to_another_permit_is_reported",
+          "tests/js/contact-cases.test.js::DV8: two permits that exchange a contact"
+        ],
+        "absent": [
+          "tests/js/contact-cases.test.js::DV8: after each refresh every permit"
+        ],
+        "sequence": [
+          "tests/js/contact-cases.test.js::DV8: after each refresh every permit",
+          "tests/js/contact-cases.test.js::DV8: contacts that arrive before their own list",
+          "tools/smoke/issuance.cjs::DV8: after a refresh in either view"
+        ]
+      }
     }
   ],
   "recovery": {
@@ -553,8 +612,6 @@
   "not_covered": {
     "views": {},
     "sources": {
-      "issued_contacts": "Contact fields for Full details and email; no list, card or queue decision reads them.",
-      "certificate_contacts": "Contact fields for the Certificate of Occupancy tab's Full details and email (the Issued permits contacts query on the certificate list); no list, card or queue decision reads them.",
       "history": "Review history in Metrics (HISTORY_SQL); its bounds and refusals are checked by history-payload tests, not by hand-written decision cases."
     },
     "stages": [

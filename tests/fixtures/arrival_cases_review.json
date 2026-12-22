@@ -28,14 +28,14 @@
    "flagged": 0,
    "inspector_id": "BIZRV",
    "inspector_name": "Alex Sample",
-   "matched": 2,
-   "mean_abs": 17.5,
-   "mean_diff": 17.5,
-   "no_projection": 3,
+   "matched": 1,
+   "mean_abs": 10.0,
+   "mean_diff": 10.0,
+   "no_projection": 4,
    "not_usable": 0,
    "outside": 0,
    "unentered": 2,
-   "within": 2,
+   "within": 1,
    "within_share": 1.0
   },
   {
@@ -114,50 +114,6 @@
   },
   {
    "actual": {
-    "minutes": 640,
-    "time": "10:40 AM"
-   },
-   "actual_text": "10:40 AM",
-   "address": "200 EXAMPLE AVE",
-   "category": "Building",
-   "diff": 25,
-   "flag": false,
-   "inspection_category": "Building",
-   "inspection_id": "9115",
-   "inspection_type": "Final",
-   "inspector_id": "BIZRV",
-   "inspector_name": "Alex Sample",
-   "key": "MADISON|99ARR|00000|00095|9115",
-   "outside_by": 0,
-   "parent": {
-    "agency": "MADISON",
-    "id1": "99ARR",
-    "id2": "00000",
-    "id3": "00095",
-    "record_id": "BLDNRC-2099-00095"
-   },
-   "position": 3,
-   "projected": {
-    "earliest": "9:47 AM",
-    "earliest_min": 587.18521076837,
-    "latest": "10:43 AM",
-    "latest_min": 642.81478923163,
-    "low_confidence": true,
-    "pred_min": 615.0,
-    "projected": "10:15 AM"
-   },
-   "projected_type": "Rough",
-   "reason": null,
-   "record_type": "Building",
-   "result": "within",
-   "result_type": "Approved",
-   "route_order": null,
-   "same_minute": false,
-   "status": "Approved",
-   "type_changed": true
-  },
-  {
-   "actual": {
     "minutes": 585,
     "time": "9:45 AM"
    },
@@ -230,6 +186,42 @@
   },
   {
    "actual": {
+    "minutes": 640,
+    "time": "10:40 AM"
+   },
+   "actual_text": "10:40 AM",
+   "address": "200 EXAMPLE AVE",
+   "category": "Building",
+   "diff": null,
+   "flag": false,
+   "inspection_category": "Building",
+   "inspection_id": "9115",
+   "inspection_type": "Final",
+   "inspector_id": "BIZRV",
+   "inspector_name": "Alex Sample",
+   "key": "MADISON|99ARR|00000|00095|9115",
+   "outside_by": null,
+   "parent": {
+    "agency": "MADISON",
+    "id1": "99ARR",
+    "id2": "00000",
+    "id3": "00095",
+    "record_id": "BLDNRC-2099-00095"
+   },
+   "position": 3,
+   "projected": null,
+   "projected_type": "Rough",
+   "reason": "orders_cleared",
+   "record_type": "Building",
+   "result": "no_projection",
+   "result_type": "Approved",
+   "route_order": null,
+   "same_minute": false,
+   "status": "Approved",
+   "type_changed": true
+  },
+  {
+   "actual": {
     "minutes": 690,
     "time": "11:30 AM"
    },
@@ -277,15 +269,15 @@
  "summary": {
   "completed": 5,
   "flagged": 0,
-  "matched": 2,
-  "mean_abs": 17.5,
-  "mean_diff": 17.5,
-  "no_projection": 3,
+  "matched": 1,
+  "mean_abs": 10.0,
+  "mean_diff": 10.0,
+  "no_projection": 4,
   "not_usable": 0,
   "outside": 0,
-  "projected": 6,
+  "projected": 3,
   "unentered": 4,
-  "within": 2,
+  "within": 1,
   "within_share": 1.0
  },
  "today": "2099-03-18",
@@ -335,15 +327,8 @@
     "record_id": "BLDNRC-2099-00093"
    },
    "position": 2,
-   "projected": {
-    "earliest": "9:12 AM",
-    "earliest_min": 552.1375901583644,
-    "latest": "10:06 AM",
-    "latest_min": 605.8624098416356,
-    "low_confidence": true,
-    "pred_min": 579.0,
-    "projected": "9:39 AM"
-   },
+   "projected": null,
+   "reason": "orders_cleared",
    "status": "Scheduled"
   },
   {
@@ -363,15 +348,8 @@
     "record_id": "BLDNRC-2099-00096"
    },
    "position": 4,
-   "projected": {
-    "earliest": "10:22 AM",
-    "earliest_min": 622.264378595548,
-    "latest": "11:20 AM",
-    "latest_min": 679.735621404452,
-    "low_confidence": true,
-    "pred_min": 651.0,
-    "projected": "10:51 AM"
-   },
+   "projected": null,
+   "reason": "orders_cleared",
    "status": "Scheduled"
   },
   {

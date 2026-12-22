@@ -271,7 +271,9 @@ class RouteBoardTests(unittest.TestCase):
         # 6.85 (maintainer): saving a result clears the route order in
         # Accela. The stop stays on the inspector's day, first, without a
         # stop number, in the order its result was entered; the planned
-        # stops keep their numbers and their projected times.
+        # stops count from 1. D-08 (maintainer, 2026-12-22; 6.85 kept their
+        # times): this model cannot follow an entered result, so their times
+        # would start the day over; they show none, with the reason.
         planned = [row(InspectionId=str(i), RouteOrder=str(i * 10), Address="%d SAMPLE ST" % (100 + i))
                    for i in range(1, 4)]
         cleared = [row(InspectionId="7", RouteOrder=None, Address="7 DONE ST", Status="Approved", ResultType="APPROVED"),
@@ -293,9 +295,14 @@ class RouteBoardTests(unittest.TestCase):
         self.assertEqual([s["entered"]["time"] for s in listed[:2]], ["8:05 AM", "9:40 AM"])
         self.assertEqual(route["state"], "projected")
         self.assertTrue(all(s["prediction"] is None for s in listed[:2]))
-        # The planned stops are projected exactly as without the cleared ones.
+        self.assertEqual([(s["prediction"], s["reasons"]) for s in listed[2:]], [(None, ["orders_cleared"])] * 3)
+        # Without a cleared stop they are projected; the earlier-day review
+        # still gets the calculated times, to match results to their stops.
         alone = svc.build_envelope(DAY, planned, SOURCE, PACKS["main"][0], PACKS["main"][1], calculated_at=STAMP)
-        self.assertEqual([s["prediction"] for s in listed[2:]], [s["prediction"] for s in alone["stops"]])
+        self.assertTrue(all(s["prediction"] and not s["reasons"] for s in alone["stops"]))
+        kept = svc.build_envelope(DAY, planned + cleared, SOURCE, PACKS["main"][0], PACKS["main"][1],
+                                  calculated_at=STAMP, keep_restarted=True)
+        self.assertEqual([s["prediction"] for s in kept["stops"]][2:], [s["prediction"] for s in alone["stops"]])
         # Without entered times they keep the inspection-number order.
         env = envelope(planned + list(reversed(cleared)), mode="route_only")
         self.assertEqual([s["inspection_id"] for s in env["stops"]][:2], ["7", "8"])

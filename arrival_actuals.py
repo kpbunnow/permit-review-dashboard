@@ -280,6 +280,18 @@ def not_routed_summary(rows):
     return out
 
 
+def time_reason(minutes, scheduled, date):
+    """Why one entered time cannot be used, looking at that result alone, or
+    None (SKIP_REASONS)."""
+    if minutes is None:
+        return "time_unreadable"
+    if minutes < AM_PM_SLIP_BEFORE or minutes >= AM_PM_SLIP_AFTER:
+        return "am_pm"
+    if scheduled and scheduled != date:
+        return "date_not_scheduled"
+    return None
+
+
 def stop_reasons(rows):
     """(every stop, {id(stop): reason}) for the stops a model may not learn
     from; training_stops and the earlier-day review (arrival_review) both
@@ -298,13 +310,9 @@ def stop_reasons(rows):
                     clash.add(id(b))
     reasons = {}
     for s in all_stops:
-        m = s["minutes"]
-        if m is None:
-            reasons[id(s)] = "time_unreadable"
-        elif m < AM_PM_SLIP_BEFORE or m >= AM_PM_SLIP_AFTER:
-            reasons[id(s)] = "am_pm"
-        elif s["scheduled"] and s["scheduled"] != s["date"]:
-            reasons[id(s)] = "date_not_scheduled"
+        why = time_reason(s["minutes"], s["scheduled"], s["date"])
+        if why is not None:
+            reasons[id(s)] = why
         elif id(s) in clash:
             reasons[id(s)] = "same_time_apart"
         elif inspection_cancelled(s["status"]):

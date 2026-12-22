@@ -3,8 +3,8 @@
 // ==========================================================================
 // The contacts on the listed permits (7.41; companion "certificateContacts").
 // Only permits this list named are filled; it never adds a permit. A permit
-// the Issued permits contacts already filled (it is in both lists) gets the
-// same people once: addContact keeps one entry per name, phone and email.
+// in both lists takes its contacts from the newest answer that covers it
+// (contactAnswerUsed, D-48).
 function parseCertificateContactsXml(text, sourceLabel){
   return parseContactRowsXml(text, sourceLabel || "The Certificate of Occupancy contacts", CONFIG.CO.CONTACTS_NAMESPACE,
     "Certificate of Occupancy contacts");
@@ -14,7 +14,7 @@ function mergeCertificateContactRows(permits, rows){
   var skipped = rows.kindSkipped || 0, seen = Object.create(null);
   contactRowsInOrder(rows).forEach(function(row){
     var rid = clean(row.RecordID), p = rid ? permits.get(rid) : null;
-    if (!p || !p.has_cof) return;
+    if (!p || !p.has_cof || !contactAnswerUsed(p, "certificateContacts")) return;
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var key = recordContactKey(rid, row, digits, email);
     if (seen[key]) return;

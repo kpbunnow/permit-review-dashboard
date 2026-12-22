@@ -474,6 +474,8 @@ function reportMeta(provider){
 function combineReports(){
   var mergeStarted = perfNow();
   var data = {permits: new Map(), total: 0, skipped: 0, reports: {}};
+  _contactAnswers = null;                 // chosen again from what is loaded now (59b)
+  noteContactCoverage();
   var aliases = new Map();
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var provider = REPORT_SOURCES[id];
@@ -499,6 +501,7 @@ function combineReports(){
 }
 
 var _paintedSnapshots = null;
+var _paintedContacts = null;
 function updateReportMetadata(){
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var previous = _lastGoodData.reports[id] || {}, meta = reportMeta(REPORT_SOURCES[id]);
@@ -545,9 +548,19 @@ function paintAvailableReports(){
   }
   if (have) {
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
+    // Both views can confirm their own unchanged bodies (HTTP 204) yet
+    // disagree on recipients. Repaint if the winning order or coverage
+    // changed, while retaining the fast path for identical decisions.
+    if (!changed && _paintedContacts && _paintedContacts.length > 1) {
+      var answers = contactAnswers();
+      changed = _paintedContacts.some(function(old, i){
+        return !answers[i] || old.id !== answers[i].id || old.listed !== answers[i].listed;
+      });
+    }
     if (changed || !_lastGoodData) {
       presentLoadedData(data || combineReports());
       _paintedSnapshots = {};
+      _paintedContacts = _contactAnswers;  // only populated for overlapping permits
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
     } else {
       updateReportMetadata();
@@ -662,6 +675,15 @@ function scheduleReportPaint(seq, group){
   return pending;
 }
 
+// When an answer's data was read, for telling which of two answers is newer:
+// when it was asked for (one asked for earlier can finish later), or the
+// server's own read time when it handed back an earlier read. That time is in
+// whole seconds.
+function answerReadAt(asked, fetchedAt){
+  var at = fetchedAt ? fetchedAt.getTime() : NaN;
+  return at < asked - 1000 ? at : asked;
+}
+
 // One report's fetch for load `seq` (`ids`: the reports of the same load,
 // for holding the paint until the last answers). Shares a fetch already in
 // flight for the same load; a newer load or a file makes its answer stale.
@@ -673,6 +695,7 @@ function reportJob(id, seq, ids){
   var got = null, started = perfNow(), parsing = 0;
   provider.inFlightSeq = seq;
   provider.started = started;
+  var asked = Date.now();
   var pending = fetchReportText(provider).then(function(answer){
       if (!current()) return null;
       got = answer; parsing = perfNow();
@@ -689,6 +712,8 @@ function reportJob(id, seq, ids){
       provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
+      provider.readAt = answerReadAt(asked, got.fetchedAt); provider.readSeq = seq;
+      noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
       if (!current()) return;
@@ -772,7 +797,9 @@ function commitFileReports(results, seq){
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.confirmed = false; provider.snapshotToken = ""; delete PERF.sources[result.report];
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
+    provider.readAt = 0; provider.readSeq = null;          // how old a file's contents are is not known
   });
+  noteContactCoverage();
   // Each provider records its own file name (Support details reads it).
   paintAvailableReports();
 }

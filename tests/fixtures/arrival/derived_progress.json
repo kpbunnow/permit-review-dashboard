@@ -5,7 +5,7 @@
   "not_projected_routes": 1,
   "permits": 11,
   "projected_routes": 2,
-  "projected_stops": 7,
+  "projected_stops": 4,
   "routes": 4,
   "stops": 12,
   "unassigned": 1
@@ -181,23 +181,11 @@
     "record_id": "SYN-2026-01001"
    },
    "position": 1,
-   "prediction": {
-    "distance_band": null,
-    "distance_method": null,
-    "earliest": "8:04 AM",
-    "earliest_min": 484.125,
-    "first_level": "FL1",
-    "latest": "8:56 AM",
-    "latest_min": 535.875,
-    "low_confidence": true,
-    "pred_min": 510.0,
-    "pred_sd": 22.5,
-    "projected": "8:30 AM",
-    "rank": 1,
-    "transit_level": null
-   },
+   "prediction": null,
    "progress": "done",
-   "reasons": [],
+   "reasons": [
+    "orders_cleared"
+   ],
    "result": "Approved",
    "route_order": "1",
    "status": "Resulted"
@@ -222,27 +210,11 @@
     "record_id": "SYN-2026-01002"
    },
    "position": 2,
-   "prediction": {
-    "distance_band": null,
-    "distance_method": "road_network",
-    "drive_minutes": 0.11363636363636376,
-    "earliest": "8:26 AM",
-    "earliest_min": 506.2512265220008,
-    "first_level": null,
-    "latest": "9:20 AM",
-    "latest_min": 559.9760462052719,
-    "low_confidence": true,
-    "pred_min": 533.1136363636364,
-    "pred_sd": 23.358617253596154,
-    "projected": "8:53 AM",
-    "rank": 2,
-    "road_feet": 200.0,
-    "transit_level": null,
-    "transition_minutes": 3.0,
-    "travel_minutes": 3.1136363636363638
-   },
+   "prediction": null,
    "progress": "passed",
-   "reasons": [],
+   "reasons": [
+    "orders_cleared"
+   ],
    "result": null,
    "route_order": "2",
    "status": "Scheduled"
@@ -274,27 +246,11 @@
     "record_id": "SYN-2026-01003"
    },
    "position": 3,
-   "prediction": {
-    "distance_band": null,
-    "distance_method": "road_network",
-    "drive_minutes": 0.11363636363636376,
-    "earliest": "8:48 AM",
-    "earliest_min": 528.4124834956427,
-    "first_level": null,
-    "latest": "9:44 AM",
-    "latest_min": 584.0420619589028,
-    "low_confidence": true,
-    "pred_min": 556.2272727272727,
-    "pred_sd": 24.186773244895647,
-    "projected": "9:16 AM",
-    "rank": 3,
-    "road_feet": 200.0,
-    "transit_level": null,
-    "transition_minutes": 3.0,
-    "travel_minutes": 3.1136363636363638
-   },
+   "prediction": null,
    "progress": "done",
-   "reasons": [],
+   "reasons": [
+    "orders_cleared"
+   ],
    "result": null,
    "route_order": "3",
    "status": "Scheduled"

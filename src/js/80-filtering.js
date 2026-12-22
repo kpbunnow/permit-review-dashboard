@@ -356,7 +356,9 @@ function syncFilterControls(f, opts){
   document.querySelector('#queuePreset option[value="ready"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmcheck"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmone"]').hidden = !f.view.readyQueue;
-  document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue;
+  // A queue view's Overdue choice would open its parent view, so the parent decides.
+  document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
+    !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
   document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" : "All permits";
   syncQueueViews(f.rt);
   syncOnlineTools(f);
@@ -410,6 +412,16 @@ function filteredTasks(f, permit, allTasks){
     return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(taskStaff(t)) >= 0) &&
       (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);
   });
+}
+
+// A record with no task to show, which the view still lists in this queue
+// (listsWithoutTask, D-44). A filter that asks for a task (staff, department,
+// task type, card) finds none on it, so it drops out then. Without a task it
+// is no member of the view (inReviewType): every other queue, Metrics and the
+// section's counts leave it out.
+function listedWithoutTask(f, permit, allTasks){
+  return !!f.view.listsWithoutTask && !allTasks.length && !f.revs.length && !f.taskGroups.length &&
+    !f.landTaskType && !f.cats.length && !f.needSubs.length && f.view.listsWithoutTask(permit, f.preset);
 }
 
 // Does the record pass the record-level filters (view, search, groups)?
@@ -472,18 +484,20 @@ function filterRecords(f){
     if (!row || row.permit !== permit) {
       var member = inReviewType(r, f.rt) && viewRecordOpen(f.view, permit);
       var all = member ? viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []) : [];
-      row = {permit: permit, inType: member, all: all, tasks: member ? filteredTasks(f, permit, all) : []};
+      row = {permit: permit, inType: member, all: all, tasks: member ? filteredTasks(f, permit, all) : [],
+        bare: false};
+      if (!member && permit && listedWithoutTask(f, permit, all)) row.inType = row.bare = true;
       kept.set(id, row);
     }
     var inType = row.inType;
     if (inType) out.inType++;
     var allTasks = row.all;
-    var tasks = inType && recordPasses(f, r) ? row.tasks : [];
+    var passes = inType && recordPasses(f, r), tasks = passes ? row.tasks : [];
     if (tasks.length) {
       countChips(tasks, out);
       tasks = tasks.filter(function(t){ return taskCategoryMatches(f, t); });
     }
-    var ok = tasks.length > 0;
+    var ok = tasks.length > 0 || (passes && row.bare);
     if (ok === r.classList.contains("hidden")) r.classList.toggle("hidden", !ok);
     if (!ok) {
       // A filter can hide a non-default task and be cleared while the
@@ -680,6 +694,9 @@ function syncQueueViews(rt){
   var child = !!(view.online && view.queueOf);
   queue.querySelector('option[value="online-unassigned"]').hidden = !child;
   queue.querySelector('option[value="unassigned"]').hidden = child;
+  // Typing a letter in the closed list still picks a choice that is only
+  // hidden ("o": Overdue in Ready To Issue, D-29). A disabled one is skipped.
+  queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; });
   if (child && queue.value === "online-unassigned") return;
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";

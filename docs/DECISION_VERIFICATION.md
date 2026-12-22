@@ -136,6 +136,13 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 There is also a five-step refresh sequence for one permit: balance due,
 payment, a new hold, its release, completion.
 
+**Ages.** `tests/js/issuance-ages.test.js` puts each decision at 13 ages, on
+both sides of every limit the review views use. Ages show and are never
+coloured or overdue in Ready To Issue and No-review issuance (D-13). Building
+Code and Zoning keep their colours. Ready To Issue does not offer the Overdue
+queue, and a saved one opens as All (D-29). The same holds in Issued permits
+and Certificate of Occupancy, where no stage can be overdue at any age (D-46).
+
 **Stages verified.**
 
 | Stage | Check | Where |
@@ -368,7 +375,7 @@ a suitable pair exists.
 
 ## DV4 · Site Plan Review
 
-**Cases.** 49 hand-written cases and 20 filter checks in
+**Cases.** 62 hand-written cases and 24 filter checks in
 [`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
 same fixed clock (Wednesday 18 March 2099). The window is records opened
 from 18 March 2098, a year back to the day. They cover:
@@ -396,11 +403,19 @@ from 18 March 2098, a year back to the day. They cover:
   tasks stored out of order (the workflow number decides, as a number), and a
   later task opened while an earlier one is still open;
 - every task finished (E01, E02): not listed; with the LM parent still active
-  and complete, listed with no verdict, because the parent is not unfinished;
-- reopened tasks (R01 to R04; P09 is one reopened in place): the LM parent or
+  and complete, listed and flagged "LM finished, still active", never ready;
+- reopened tasks (R01 to R10; P09 is one reopened in place): the LM parent or
   a subtask reopened as a second row beside its finished one, one task
-  reopened after every task finished, and a subtask reopened after its parent
-  finished (work, but no verdict);
+  reopened after every task finished, one or two agencies open with no active
+  parent (flagged), an agency open under a parent marked complete (flagged),
+  a finished parent beside its reopened row (no flag), and an open agency
+  marked Not Required or Withdrawn (flagged when no parent is active);
+- an open parent marked Withdrawn as the only task (P21): listed in Check LM
+  workflow only, with no task to show;
+- agencies marked Not Required or Withdrawn (P15 to P18): finished only when
+  Accela marks the task complete, and the reason names the status;
+- the date every agency was complete (P01, P17, P19, C01): the latest agency
+  status date, or no date when one agency has none;
 - duplicate rows (D01 to D03): a repeated join row counts each task once, a
   subprocess stored twice under one parent, and two steps with the same name
   (two tasks);
@@ -430,7 +445,7 @@ shuffled, repeated and respelled rows (completion flags in other case, the
 parent's name in capitals with a trailing space): membership, the tasks
 shown, the LM verdict (ready, one remaining, in progress, check), done and
 total subtasks, the remaining agency, each task's age, and that no age is
-flagged (Site Plan has no age limits yet). The 20 filter checks run through
+flagged (Site Plan has no age limits yet). The 24 filter checks run through
 `filteredTasks`. The test also covers:
 
 - the LM counts: records, one per verdict, never a check counted as ready;
@@ -451,6 +466,17 @@ Engineering lists nothing, Sam with Traffic Engineering lists the Traffic
 subtask, and Lee, who only finished a task, is not offered.
 
 **Result.** Every stage agrees with every case. No product defect was found.
+
+**Decided (December 21, 2026).** An agency marked Not Required or Withdrawn is
+finished only when Accela marks it complete (D-17). A parent that is finished
+but still active, and an agency open without an active parent, are flagged
+(D-18) and listed and counted in Check LM workflow (D-25). A ready record's
+Full details and hover text say "All agencies complete since" with the date
+(D-19), not its row (D-42). An open agency marked Not Required or Withdrawn
+with no active parent is flagged too (D-41). A record that queue counts with no
+task to show is listed there and nowhere else (D-44). The queries leave out a
+parent that is no longer active, so the page says "parent finished" only when
+the parent's row is there and marked complete.
 
 **Owner decisions.**
 
@@ -643,10 +669,37 @@ open makes them, and are checked by `tests/test_arrival_days.py` and
   day and the minute a time was shown. A shown time is scored only when it
   was shown before the result.
 
-These cases do not state a stop's number after an earlier stop's order was
-cleared: the documents disagree on it (the 6.85 notes say the other stops
-keep their numbers; `59f-arrivals.js` says they are numbered from 1), so it
-waits for the maintainer.
+- Wednesday 15 April 2099 (`ORD1`): ten routes and the day before, for the
+  decisions below: orders cleared with readable, unreadable and unread
+  results, finished stops whose time cannot be read, and a latest result
+  whose place on the route is unknown.
+
+**Decided by the maintainer (22 December 2026).**
+
+- D-08, D-23: on a route with a cleared order, a time that does not follow an
+  entered result is not shown, on either board, and is not compared. A
+  finished stop keeps its time unless a cleared stop was entered before it, in
+  the same minute at another address, or that day at a time that cannot be
+  used. One minute at one address is one visit when no numbered stop elsewhere
+  comes before the finished one. A stop with no result stays listed.
+- D-09: a finished stop marks the earlier ones without a result as passed,
+  even when its own time cannot be read.
+- D-24: the stops ahead still count the work and travel of the stops in
+  between: the numbered stops after the furthest one whose result has a
+  readable time, whether passed or finished at an unreadable time. When the
+  latest result's own order was cleared, its place on the route is unknown;
+  the same stops are counted.
+- D-10: the stops left on a route count from 1, for now.
+
+- D-38: when a cleared stop's entered time cannot be read, no stop left on that
+  route shows a time, even after another result: nothing says when it was
+  visited. The same stop with its order kept has a place and is counted (D-24).
+- D-40: a stop passed before the furthest readable result is not counted again
+  (10:26 in the case, not 11:05).
+
+**Decided, not built here.** D-39: a cancelled or rescheduled inspection is shown
+without a projected arrival. Until that change, a cancellation removes no other
+stop's time and marks no stop as passed, as in 7.46.
 
 **Result.** Every stage agrees with every case. No product defect was
 found by the 46 parents above; what the repeated-read review found was
@@ -664,8 +717,8 @@ number).
    changed on site.
 2. On an earlier day, resulted stops have lost their order, so comparisons
    cover only the remaining route (as the page says).
-3. Needs attention counts any finished stop, even one with an unreadable
-   time; the server's progress needs a readable time to anchor.
+3. Needs attention and the passed mark (D-09) count any finished stop, even
+   one with an unreadable time; only a readable time anchors.
 4. A result entered on the next day is never that day's anchor.
 
 Not covered: actual accuracy. That needs authorized entered times on city
@@ -676,7 +729,7 @@ schema-2 packs and model training.
 ## DV7 · Coverage register and CI summary
 
 **Register.** [`DECISION_COVERAGE.json`](DECISION_COVERAGE.json) lists each
-phase (DV1–DV6 and the certificate audit CO2): its views, the sources it
+phase (DV1–DV6, DV8 and the certificate audit CO2): its views, the sources it
 reads, and for each stage (SQL, probe, server, runtime, page, counts,
 browser) and each input variation (shuffled, repeated, respelled, tabs and
 line breaks, absent values, malformed answers, ties, a paired swap, one
@@ -713,14 +766,70 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the seven suites hold 654 cases, including 267 certificate
+main case lists of the eight suites hold 674 cases, including 267 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
-Not covered: Review history in Metrics (`HISTORY_SQL`) and the contacts
-companion have no hand-written decision cases (no list or queue decision
-reads them), the SSRS reports themselves, SQL Server compile and plan on
+Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written
+decision cases (no list or queue decision reads it), the SSRS reports themselves, SQL Server compile and plan on
 Madison's tables, actual arrival accuracy, and My work & team (acceptance
 deferred).
+
+## DV8 · Contacts of Issued permits and Certificate of Occupancy
+
+**Cases.** 20 hand-written permits in
+[`tools/make_contact_cases.py`](../tools/make_contact_cases.py), on the same
+fixed clock, read by the four real queries (`ISSUED_SQL`,
+`ISSUED_CONTACTS_SQL`, `CO_SQL`, `CO_CONTACTS_SQL`). Every address and phone
+number names its permit, so another permit's contact is recognised wherever it
+appears. They cover two permits in both views with the same people's names, a
+person shared by two permits in different roles, one person in two roles on
+one permit, the same person under a shorter name, a repeated row, one name with two addresses, one person with two phone
+numbers (two entries, one recipient: D-31), two addresses in one
+field, values that are not addresses, ended and inactive contacts, a permit
+only one list names, nobody on file, the order of the entries, a closed
+permit, and another agency's record with the same ids.
+
+Each case states the whole Contact panel (every entry, in order) and one
+email with its exact To, Cc and Bcc. Sequences of refreshes state the
+whole page after each step: a first read that fails, a changed address with a
+failed refresh, a permit that leaves and returns, two permits that swap
+positions, and a permit that leaves one view. Thirteen more read only one view's
+sources, as Refresh does (D-48): an address or role changed, a contact removed
+in either view, a contacts read or a list read that fails, an older answer
+that arrives late, is handed back by the server or comes from a downloaded
+file, a permit that leaves the refreshed list, and one that joins
+it while its contacts cannot be read (also as the first permit in both).
+
+**One answer per permit (D-48, maintainer, 22 December 2026).** A permit in both views takes these contacts
+from the newest answer that covers it. Newest is when the answer was asked for,
+or the server's own read time when it hands back an earlier read; a downloaded
+file is never newer than a server answer. An answer covers a permit if it has a
+row for it, or if the permit is on that view's list of the same load; a list
+that did not arrive counts as it stood then. So a permit covered without a row
+has no contact. A failed read changes nothing. Its limit: when a permit has left
+a view's list, that list cannot be read and its contacts can, the permit shows
+no contact until the next good read.
+What the page says then is part of D-35.
+
+**Stages verified.** The contact rows of each permit in both answers, whole,
+and the same for shuffled loads; the server's checks; the recipients of the
+message `email_drafts.py` writes; the page's readers and combine for six
+seeds; and in the browser the open panel and the addresses Create Email
+offers. Two permits that exchange one contact are reported although every
+count is unchanged, in either view's answer alone.
+
+**Not covered.** The To, Cc and Bcc lists taken from the page (TRIAL-22; here
+the page is checked for the addresses it offers). A late reply and the open panel or dialog during a refresh
+(the fixture marks the step whose answers arrive late, for TRIAL-21 and
+TRIAL-22), Outlook, and Madison's real contact tables.
+
+**Decided by the maintainer (22 December 2026); the change comes later.**
+
+1. One person in two roles shows both (D-36). Today these two views name only
+   the first, so the cases accept either until that change.
+2. When a contacts read has failed, say so; "No contact on file" is only for a
+   permit that has none (D-35). Today a failed read also says "No contact on
+   file". No case states what the panel says then.
 
 ## City check
 

@@ -1,0 +1,281 @@
+"use strict";
+// DV8 decision verification, page stages: the contacts of Issued permits and
+// Certificate of Occupancy. The answers the real queries return for the
+// synthetic cases (tests/fixtures/contact_answers.json;
+// tools/make_contact_cases.py, checked by tests/test_contact_cases.py) go
+// through the page's readers and its own combine (combineReports, every
+// source in REPORT_SOURCES order). Each permit's whole contact panel must be
+// what was written by hand: names, roles, phones and addresses, in order,
+// and nobody else's. Rows are shuffled per seed. "steps" are refreshes of
+// one page. Whether a late reply reaches the merge is the loader's work and
+// is not checked here (TRIAL-21); neither is the open dialog (TRIAL-22).
+// Replay: CONTACT_CASE=K04 CONTACT_CASE_SEED=7 node --test tests/js/contact-cases.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const {load} = require('./harness');
+
+const fixture = n => JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures', n), 'utf8'));
+const DOC = fixture('contact_cases.json'), ANSWERS = fixture('contact_answers.json');
+const ONLY = process.env.CONTACT_CASE || '';
+const CASES = DOC.cases.filter(c => !ONLY || c.id === ONLY);
+const SEEDS = [0, 1, 2, 3, 4, 5].concat(process.env.CONTACT_CASE_SEED ? [Number(process.env.CONTACT_CASE_SEED)] : []);
+const TODAY = new Date(2099, 2, 18, 9, 0, 0);
+const SOURCES = {issued: 'issued', issued_contacts: 'issuedContacts', certificates: 'certificates',
+  certificate_contacts: 'certificateContacts'};
+
+function domain() {
+  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'plan'}; }}});
+  D.STATE.today = new Date(TODAY);
+  return D;
+}
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+// Permits in another order; one permit's own rows keep theirs, as the query's
+// ORDER BY gives them.
+function shuffled(text, seed) {
+  if (!seed || text === null) return text;
+  const r = rng(seed), lines = text.split('\n'), groups = new Map();
+  lines.filter(l => l.startsWith('<Details ')).forEach(l => {
+    const id = l.match(/RecordID="([^"]*)"/)[1];
+    groups.set(id, (groups.get(id) || []).concat([l]));
+  });
+  const order = Array.from(groups.values());
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const rows = order.flat();
+  return lines.map(l => l.startsWith('<Details ') ? rows.shift() : l).join('\n');
+}
+// One load or refresh. A failed read keeps the source's last good answer.
+// asked: when the answers were asked for; how: a step's kept and file (D-48).
+const minute = n => TODAY.getTime() + n * 60000;
+function refresh(D, answers, seed, asked = 0, load = asked, how = {}) {
+  const kept = how.kept === undefined || how.kept === null ? null : new Date(minute(how.kept));
+  Object.entries(SOURCES).forEach(([name, id], i) => {
+    if (answers[name] === null) return;
+    Object.assign(D.REPORT_SOURCES[id], {readAt: how.file ? 0 : D.answerReadAt(minute(asked), kept), readSeq: how.file ? null : load + 1,
+      snapshot: D.REPORT_SOURCES[id].parse(shuffled(answers[name], seed && seed + i), 'test')});
+  });
+  const data = D.combineReports();
+  D.STATE.byId = data.permits;
+  D.STATE.permits = Array.from(data.permits.values());
+  return data;
+}
+
+// Every entry of a panel section as the panel shows it, in order.
+const section = bucket => Object.values(bucket).map(c => [c[0], c[1] || '', c[2] || '']);
+// A person reported in several roles (roles null): the entry names at least
+// one of them and nothing else; which ones is an open question.
+const settled = (row, s) => {
+  if (!s || s.roles) return row;
+  const m = row[0].match(/^(.*) \(([^()]*)\)$/);
+  return m && m[1] === s.name && m[2].split(', ').every(x => s.reported.includes(x)) ? [s.name].concat(row.slice(1)) : row;
+};
+const wanted = list => list.map(s => [s.roles && s.roles.length ? s.name + ' (' + s.roles.join(', ') + ')' : s.name, s.phone, s.email]);
+const addresses = (D, p) => Array.from(new Set([].concat(...Object.values(p.contacts).concat(Object.values(p.designers))
+  .map(c => Array.from(D.splitEmails(c[2]))))));
+const marks = text => (text.toLowerCase().match(/k\d\d/g) || []).map(m => m.toUpperCase());
+
+// The first difference between a permit and its hand-written expectation.
+function problem(D, p, id, e) {
+  if (!e.lists.length) return p ? 'reader: ' + id + ' is listed' : null;
+  if (!p) return 'reader: ' + id + ' is missing';
+  const lists = [p.has_isd && 'issued', p.has_cof && 'co'].filter(Boolean);
+  if (JSON.stringify(lists) !== JSON.stringify(e.lists)) return 'lists: ' + id + ' ' + lists;
+  for (const [name, bucket] of [['contacts', p.contacts], ['application', p.designers]]) {
+    // any_order: the query's ORDER BY leaves these entries tied.
+    const order = list => e.any_order ? list.slice().sort() : list;
+    if (JSON.stringify(order(section(bucket).map((row, i) => settled(row, e[name][i])))) !== JSON.stringify(order(wanted(e[name])))) return name + ': ' + id + ' ' + JSON.stringify(section(bucket));
+  }
+  const usable = addresses(D, p);
+  if (JSON.stringify(usable.slice().sort()) !== JSON.stringify(Object.keys(e.draft.as).sort())) return 'recipients: ' + id + ' ' + JSON.stringify(usable);
+  const foreign = usable.filter(a => !marks(a).includes(id));
+  return foreign.length ? 'foreign: ' + id + ' offers ' + foreign : null;
+}
+function compare(D, permits, cases) {
+  for (const c of cases) {
+    // K18 carries K01's ids under another agency; its own number is listed nowhere.
+    const found = problem(D, permits.get(c.record), c.id, c.expect);
+    if (found) return found + ' (' + c.title + ')';
+  }
+  return null;
+}
+
+test('DV8: every permit shows exactly its hand-written contacts, whole, for every seed', () => {
+  for (const seed of SEEDS) {
+    const D = domain(), data = refresh(D, ANSWERS.cases, seed);
+    assert.equal(compare(D, data.permits, CASES), null, 'stage above, seed ' + seed + '; replay: CONTACT_CASE_SEED=' + seed);
+    if (!ONLY) assert.deepEqual(Array.from(data.permits.keys()).sort(),
+      DOC.cases.filter(c => c.expect.lists.length).map(c => c.record).sort(), 'the contacts never add a permit');
+  }
+});
+
+test('DV8: the same answers merged again give the same contacts', () => {
+  const D = domain();
+  refresh(D, ANSWERS.cases, 0);
+  assert.equal(compare(D, refresh(D, {issued: null, issued_contacts: null, certificates: null, certificate_contacts: null}, 0).permits, CASES), null);
+});
+
+test('DV8: an answer whose rows arrive out of order still lists the primary professional first', () => {
+  if (ONLY) return;
+  const backwards = text => { const rows = text.split('\n').filter(l => l.startsWith('<Details '));
+    return text.split('\n').map(l => l.startsWith('<Details ') ? rows.pop() : l).join('\n'); };
+  const D = domain(), data = refresh(D, Object.assign({}, ANSWERS.cases, {issued_contacts: backwards(ANSWERS.cases.issued_contacts),
+    certificate_contacts: backwards(ANSWERS.cases.certificate_contacts)}), 0);
+  // Permits whose entries each have their own place in the order.
+  assert.equal(compare(D, data.permits, DOC.cases.filter(c => ['K01', 'K02', 'K15'].includes(c.id))), null);
+});
+
+test('DV8: the plain mail link holds exactly the addresses chosen, percent-encoded', () => {
+  const D = domain();
+  for (const c of CASES.filter(x => x.expect.draft.to.length)) {
+    const to = c.expect.draft.to, url = D.buildComposeUrl(to, 'Permit', 'Text');
+    assert.deepEqual(url.slice('mailto:'.length).split('?')[0].split(D.CONFIG.EMAIL_SEPARATOR).map(decodeURIComponent), to, c.id);
+    assert.ok(!/[?&](cc|bcc)=/i.test(url), c.id);
+  }
+});
+
+test('DV8: two permits that exchange a contact are both reported, though every count is unchanged', () => {
+  if (ONLY) return;
+  const swap = text => text.replace(/sam\.k0[12]@/g, m => m === 'sam.k01@' ? 'sam.k02@' : 'sam.k01@');
+  // In one view's answer only, then the other's, then both.
+  for (const swapped of [['issued_contacts'], ['certificate_contacts'], ['issued_contacts', 'certificate_contacts']]) {
+    const D = domain(), answers = Object.assign({}, ANSWERS.cases);
+    refresh(D, answers, 0);
+    // Read last, so it is the one shown (D-48).
+    const wrong = {issued: null, issued_contacts: null, certificates: null, certificate_contacts: null};
+    swapped.forEach(name => { wrong[name] = swap(answers[name]); });
+    const data = refresh(D, wrong, 0, 1);
+    for (const id of ['K01', 'K02']) assert.match(compare(D, data.permits, DOC.cases.filter(c => c.id === id)), new RegExp('^contacts: ' + id), swapped + '');
+    assert.equal(compare(D, data.permits, DOC.cases.filter(c => !['K01', 'K02'].includes(c.id))), null, swapped + '');
+  }
+});
+
+test('DV8: after each refresh every permit shows its hand-written contacts, and the end equals a clean load', () => {
+  if (ONLY) return;
+  for (const plan of DOC.steps) {
+    const D = domain();
+    plan.steps.forEach((s, i) => {
+      const where = plan.id + ' step ' + i + ' (' + s.title + ')';
+      const data = refresh(D, ANSWERS[plan.id + '/' + i], 0, s.asked, i, s);
+      assert.deepEqual(Array.from(data.permits.keys()).sort(), Object.keys(s.expect).sort(), where);
+      for (const [record, e] of Object.entries(s.expect)) {
+        const p = data.permits.get(record), id = 'K' + record.slice(-2);
+        if (e !== 'unknown') { assert.equal(problem(D, p, id, e), null, where); continue; }
+        // Never read: no contact may be claimed, and the source is not current.
+        assert.deepEqual([section(p.contacts), section(p.designers)], [[], []], where);
+        for (const source of ['issuedContacts', 'certificateContacts']) {
+          assert.equal(data.reports[source].ok, false, where);
+          assert.notEqual(D.sourceCoverage(source, data.reports[source], TODAY, data.reports).current, true, where + ' ' + source);
+        }
+      }
+    });
+    // Only a step that read everything can be compared with a clean load.
+    const last = plan.steps.length - 1, clean = domain();
+    if (plan.steps[last].read.length < 4 || plan.steps[last].failed.length) continue;
+    const fresh = refresh(clean, ANSWERS[plan.id + '/' + last], 0);
+    for (const [record, e] of Object.entries(plan.steps[last].expect))
+      assert.equal(problem(clean, fresh.permits.get(record), 'K' + record.slice(-2), e), null, plan.id + ' clean load');
+  }
+});
+
+// D-48: the newest answer that covers a permit is the only one shown.
+const NONE = {issued: null, issued_contacts: null, certificates: null, certificate_contacts: null};
+const K20 = 'BLDNRC-2099-00020';
+test('DV8: contacts that arrive before their own list speak for that list once it arrives', () => {
+  const D = domain(), before = ANSWERS['joins-a-list-whose-contacts-fail/0'], after = ANSWERS['issued-refresh-removed/1'];
+  refresh(D, before, 0, 0);
+  // Issued permits gains K20, whose contact is removed: first the contacts...
+  let data = refresh(D, Object.assign({}, NONE, {issued_contacts: after.issued_contacts}), 0, 1);
+  assert.equal(section(data.permits.get(K20).contacts).length, 1);
+  // ...then the list of the same load.
+  data = refresh(D, Object.assign({}, NONE, {issued: after.issued}), 0, 1);
+  assert.deepEqual(section(data.permits.get(K20).contacts), []);
+});
+
+test('DV8: two answers read at the same moment give one fixed result, whichever arrives first', () => {
+  const older = ANSWERS['issued-refresh-changed/0'], newer = ANSWERS['issued-refresh-changed/1'];
+  const all = ANSWERS['issued-refresh-changed/0'];
+  for (const first of ['issued_contacts', 'certificate_contacts']) {
+    const D = domain(), second = first === 'issued_contacts' ? 'certificate_contacts' : 'issued_contacts';
+    const say = {issued_contacts: newer.issued_contacts, certificate_contacts: older.certificate_contacts};
+    refresh(D, Object.assign({}, all, {issued_contacts: null, certificate_contacts: null}), 0, 0);
+    refresh(D, Object.assign({}, NONE, {[first]: say[first]}), 0, 0);
+    const data = refresh(D, Object.assign({}, NONE, {[second]: say[second]}), 0, 0);
+    assert.deepEqual(section(data.permits.get(K20).contacts).map(c => c[2]), ['newpat.k20@example.com'], first + ' first');
+  }
+});
+
+test('DV8: contacts from any other report stay, whichever contact answer is newer', () => {
+  const D = domain();
+  const own = {parse: D.REPORT_SOURCES.main.parse, merge: D.REPORT_SOURCES.main.merge};
+  D.REPORT_SOURCES.main.snapshot = [];
+  D.REPORT_SOURCES.main.merge = permits => {
+    const p = D.makePermit(K20); permits.set(K20, p);
+    D.addContact(p.contacts, 'Lee Placeholder', '(608) 555-0199', 'lee.k20@example.com');
+    return {rows: 1, skipped: 0};
+  };
+  refresh(D, ANSWERS['issued-refresh-changed/0'], 0, 0);
+  const data = refresh(D, ANSWERS['issued-refresh-changed/1'], 0, 1);
+  assert.deepEqual(section(data.permits.get(K20).contacts).map(c => c[2]), ['lee.k20@example.com', 'newpat.k20@example.com']);
+  Object.assign(D.REPORT_SOURCES.main, own);
+});
+
+// The page's own loader: each answer is held until the test lets it go.
+function loader() {
+  const held = {}, clock = {now: TODAY.getTime()};
+  class Clock extends Date { constructor(...a) { super(...(a.length ? a : [clock.now])); } static now() { return clock.now; } }
+  const D = load({Date: Clock, AbortController,
+    fetch: url => new Promise(done => { held[url] = text => done({ok: true, status: 200, text: async () => text, headers: {get: () => null}}); })},
+    'paintAvailableReports = function(){}; scheduleReportPaint = function(){}; reviewType = function(){ return "plan"; }; _fileSeq = 1;');
+  D.STATE.today = new Date(TODAY);
+  const url = name => D.REPORT_SOURCES[SOURCES[name]].url;
+  return {D, clock, ask: (seq, names) => D.loadReports(seq, names.map(n => SOURCES[n])),
+    answer: async (name, text) => { held[url(name)](text); for (let i = 0; i < 20; i++) await null; },
+    k20: () => section(D.combineReports().permits.get(K20).contacts).map(c => c[2])};
+}
+const BOTH = ['issued', 'issued_contacts', 'certificates', 'certificate_contacts'];
+async function openBoth(page, answers) {
+  page.ask(1, BOTH);
+  for (const name of BOTH) await page.answer(name, answers[name]);
+}
+
+test('DV8: an answer asked for before a Refresh and arriving after it does not win', async () => {
+  const page = loader(), before = ANSWERS['issued-refresh-changed/0'], after = ANSWERS['issued-refresh-changed/1'];
+  await openBoth(page, before);
+  page.clock.now += 60000; page.ask(2, ['certificates', 'certificate_contacts']);
+  page.clock.now += 1000; page.ask(3, ['issued', 'issued_contacts']);
+  page.clock.now += 1000;
+  for (const name of ['issued', 'issued_contacts']) await page.answer(name, after[name]);
+  assert.deepEqual(page.k20(), ['newpat.k20@example.com']);
+  page.clock.now += 60000;
+  for (const name of ['certificates', 'certificate_contacts']) await page.answer(name, before[name]);
+  assert.deepEqual(page.k20(), ['newpat.k20@example.com']);
+});
+
+test('DV8: a downloaded file of old contacts, loaded after both views, does not win', async () => {
+  const page = loader(), D = page.D, now = ANSWERS['changed-address/1'], old = ANSWERS['changed-address/0'];
+  await openBoth(page, now);
+  page.clock.now += 60000;
+  D.commitFileReports([{report: 'issuedContacts', snapshot: D.parseIssuedContactsXml(old.issued_contacts), filename: 'old.xml'}], 1);
+  assert.equal(D.REPORT_SOURCES.issuedContacts.source, 'file');
+  assert.deepEqual(page.k20(), ['newpat.k20@example.com']);
+});
+
+test('DV8: an answer is as new as when it was asked for, or as an earlier read the server handed back', () => {
+  const D = domain(), asked = Date.UTC(2099, 2, 18, 15, 0, 0, 400), at = ms => new Date(asked + ms);
+  assert.equal(D.answerReadAt(asked, at(60000)), asked);            // finished a minute later
+  assert.equal(D.answerReadAt(asked, at(-400)), asked);             // the server's whole seconds
+  assert.equal(D.answerReadAt(asked, at(-300000)), asked - 300000); // a kept copy
+  assert.equal(D.answerReadAt(asked, null), asked);
+});
+
+test('DV8: an answer of another source is refused', () => {
+  const D = domain();
+  assert.throws(() => D.parseIssuedContactsXml(ANSWERS.cases.certificate_contacts));
+  assert.throws(() => D.parseCertificateContactsXml(ANSWERS.cases.issued_contacts));
+  assert.throws(() => D.parseIssuedContactsXml(ANSWERS.cases.issued_contacts.replace(/ Kind="contact"/, '')), /no RecordID, Kind or SortOrder/);
+});

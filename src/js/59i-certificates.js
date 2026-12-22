@@ -243,8 +243,9 @@ function mergeCertificateRows(permits, rows){
 function certificateSignoffHtml(recordId, t, finalText, inspectorText){
   var muted = function(s){ return '<span class="dr-muted">' + esc(s) + '</span>'; };
   function row(label, record, status, result, inspector, cls){
-    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + esc(label) + '</th><td>' + record + '</td><td>' + status +
-      '</td><td>' + result + '</td><td>' + inspector + '</td></tr>';
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + esc(label) + '</th><td data-label="Record">' + record +
+      '</td><td data-label="Record status">' + status + '</td><td data-label="Latest result">' + result +
+      '</td><td data-label="Inspector">' + inspector + '</td></tr>';
   }
   var rows = [row("Building", esc(recordId || ""), t.recordStatus ? esc(t.recordStatus) : muted("Not reported"),
     finalText(t.final.result, t.final.date), inspectorText(t.final.result, t.final.inspector))];
@@ -311,8 +312,8 @@ function certificateDetailHtml(p){
       '<caption class="visually-hidden">Other related records, not counted</caption>' +
       '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
       others.map(function(l){
-        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td>' + esc(l.category || "Other") +
-          '</td><td>' + esc(l.status || "Not reported") + '</td></tr>';
+        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td data-label="Category">' + esc(l.category || "Other") +
+          '</td><td data-label="Status">' + esc(l.status || "Not reported") + '</td></tr>';
       }).join("") + '</tbody></table></div>';
   }
   if (t.linksUnreadable) html += '<p>Related record list incomplete. Check Accela.</p>';

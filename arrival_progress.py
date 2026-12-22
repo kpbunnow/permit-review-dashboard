@@ -19,7 +19,18 @@ be later (sometimes the next morning). So:
     the route sheet (an added inspection is real time on their day);
   * a route stop without a result before the furthest route position that
     has one is "passed": probably done and not yet entered. It keeps its
-    morning projection and is not projected again;
+    morning projection and is not projected again. A result whose time
+    cannot be read counts here too (D-09, maintainer, 2026-12-22): it
+    cannot anchor, but the inspector was there. A cancelled inspection does
+    not count (as in 7.46; D-39 is a change of its own);
+  * the stops ahead still count the work and travel of the stops in
+    between (D-24): those with a stop number after the furthest one whose
+    result has a readable time, whether passed or finished at a time that
+    cannot be read. The latest result may belong to a stop whose order
+    Accela cleared: its place on the route is unknown, and the same stops
+    are counted. A cleared stop has no number and never is: when its time
+    cannot be read either, no stop left shows a time (D-38,
+    arrival_review.restarted_stops);
   * only street-model packs (arrival_street_model.Model.predict_route_from)
     can project from an anchor. The lab's reference engine keeps the
     morning projection and the answer says progress is not supported.
@@ -44,6 +55,10 @@ def _key(stop):
 def finished(stop):
     """A result ends the visit even when its time cannot anchor the route."""
     return bool(stop.get("actual") or stop.get("entered") or stop.get("result"))
+
+
+def _cancelled(stop):
+    return arrival_actuals.inspection_cancelled((stop.get("entered") or {}).get("status") or stop.get("status"))
 
 
 def results_today(actual_rows):
@@ -80,17 +95,23 @@ def apply(routes, stops, rows_by_key, actual_rows, model):
                 stop["progress"] = "done" if finished(stop) else "planned"
         done = [s for s in members if finished(s)]
         seen = visits.get(route["inspector_id"]) or []
-        if route["state"] != "projected" or not seen:
+        if route["state"] != "projected":
             continue
-        anchor_visit = seen[-1]
-        through = max([s["position"] for s in done if s["actual"] and s["position"]] or [0])
+        visited = [s for s in done if s["position"] and (s["actual"] or not _cancelled(s))]
+        through = max([s["position"] for s in visited] or [0])
+        timed = max([s["position"] for s in done if s["actual"] and s["position"]] or [0])
         ahead = [s for s in members if not finished(s) and s["position"] and s["position"] > through]
+        between = [s for s in members if s["position"] and timed < s["position"] <= through
+                   and (s in visited or not finished(s))]
         for stop in members:
             # 6.85: a stop without a position is a resulted one whose route
             # order Accela cleared (arrival_service.order_cleared): finished,
             # never "passed".
             if not finished(stop) and stop["position"] and stop["position"] <= through:
                 stop["progress"] = "passed"
+        if not seen:
+            continue
+        anchor_visit = seen[-1]
         route["progress"] = {"through": arrival_engine.format_minutes(anchor_visit["minutes"]),
                              "through_min": anchor_visit["minutes"], "completed": len(done),
                              "updated": 0}
@@ -107,10 +128,12 @@ def apply(routes, stops, rows_by_key, actual_rows, model):
                          "site": arrival_engine.address_key(row["Address"] or ""),
                          "type": model.normalize_type(row["InspectionType"]),
                          "xy": arrival_engine.parse_coords(row.get("X"), row.get("Y"))})
-        keys = {stop["key"] for stop in ahead}
+        keys = {stop["key"] for stop in between + ahead}
         calc = [s for s in all_calc if s["key"] in keys]
         total = model.visit_count(all_calc) if hasattr(model, "visit_count") else len(members)
-        for stop, result in zip(ahead, model.predict_route_from(anchor, calc, total)):
+        results = dict(zip([s["key"] for s in calc], model.predict_route_from(anchor, calc, total)))
+        for stop in ahead:
+            result = results[stop["key"]]
             result["basis"] = "progress"
             stop["prediction"] = result
             stop["progress"] = "updated"

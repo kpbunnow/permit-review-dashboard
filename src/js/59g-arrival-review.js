@@ -25,6 +25,10 @@ var ARRIVAL_REVIEW_REASON_TEXT = {
   cancelled: "Cancelled",
   same_time_apart: "Same minute as an inspection at another site"
 };
+// D-23: Accela cleared the route order of stops entered before this one (or
+// of any, for a stop with no result), so its calculated time was wrong.
+var ARRIVAL_REVIEW_CLEARED = "orders_cleared";
+var ARRIVAL_REVIEW_CLEARED_TEXT = "Accela cleared the route order of other stops on this route";
 // 6.82: the four inspection categories the comparison is shown in
 // (arrival_review.category_group folds Accela's spellings into these).
 var ARRIVAL_REVIEW_CATEGORIES = ARRIVAL_CATEGORIES;
@@ -103,6 +107,7 @@ function parseArrivalReview(obj, expectedDate){
         !(r.same_minute === undefined || typeof r.same_minute === "boolean") ||
         !(r.actual === null || (r.actual && arrivalMinutes(r.actual.minutes) && ARRIVAL_TIME_RE.test(r.actual.time || ""))) ||
         !(r.reason === null || typeof r.reason === "string") ||
+        (r.reason === ARRIVAL_REVIEW_CLEARED && (r.result !== "no_projection" || r.projected)) ||
         !arrivalText(r.projected_type === undefined ? null : r.projected_type) ||
         !arrivalText(r.result_type === undefined ? null : r.result_type)) {
       return no("a result row is malformed");
@@ -117,7 +122,9 @@ function parseArrivalReview(obj, expectedDate){
         r.flag !== (r.result === "outside" && r.outside_by > obj.flag_minutes)) return no("a comparison is inconsistent");
   }
   for (var u = 0; u < obj.unentered.length; u++) {
-    if (!arrivalReviewStopOk(obj.unentered[u]) || !place(obj.unentered[u]) || !obj.unentered[u].projected ||
+    // A stop with no time says why (D-23); any other must have one.
+    if (!arrivalReviewStopOk(obj.unentered[u]) || !place(obj.unentered[u]) ||
+        !obj.unentered[u].projected !== (obj.unentered[u].reason === ARRIVAL_REVIEW_CLEARED) ||
         model.state !== "ready") return no("a projected stop is malformed");
   }
   var counts = ["completed", "matched", "within", "outside", "flagged", "no_projection", "not_usable", "unentered"];
@@ -235,7 +242,12 @@ function arrivalReviewWindowHtml(row, flagMinutes){
       "Outside by " + esc(String(row.outside_by)) + " min</span>";
   }
   if (row.result === "not_usable") return '<span class="arr-none">' + esc(ARRIVAL_REVIEW_REASON_TEXT[row.reason] || "Not usable") + '</span>';
-  return '<span class="arr-none">No projection</span>';
+  return '<span class="arr-none">' + esc(arrivalReviewNoProjection(row)) + '</span>';
+}
+
+// "No projection", with the reason when a cleared route order removed it.
+function arrivalReviewNoProjection(row){
+  return "No projection" + (row.reason === ARRIVAL_REVIEW_CLEARED ? ": " + ARRIVAL_REVIEW_CLEARED_TEXT : "");
 }
 
 function arrivalReviewPermitHtml(row){
@@ -342,7 +354,8 @@ function arrivalReviewUnenteredRowHtml(u, names){
     '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
     '<td>' + arrivalReviewPermitHtml(u) + '</td><td>' + esc(u.address || "No address") + '</td>' +
     '<td class="arr-type">' + esc(u.inspection_type || "Type not given") + '</td><td>' + esc(u.category) + '</td>' +
-    '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(u.projected) + '</td>' +
+    '<td class="arr-rv-t">' + (u.projected ? arrivalReviewProjectedHtml(u.projected)
+      : '<span class="arr-none">' + esc(arrivalReviewNoProjection(u)) + '</span>') + '</td>' +
     '<td class="arr-status">' + esc(u.status || "") + '</td></tr>';
 }
 
@@ -418,7 +431,8 @@ function arrivalReviewHtml(review, opts){
   if (unentered.length) {
     var uhead = start("unentered", "arr-unassigned", unentered, "Projected, no result entered");
     out.push(uhead.html +
-      '<p class="arr-group-meta">' + esc(arrivalCount(unentered.length, "stop") + " on the route sheet with a projected time and no entered result that day") + '</p>' +
+      '<p class="arr-group-meta">' + esc(arrivalCount(unentered.length, "stop") + " on the route sheet" +
+      (unentered.every(function(u){ return u.projected; }) ? " with a projected time and" : " with") + " no entered result that day") + '</p>' +
       wrap(uhead) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
         "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
       '</tr></thead><tbody>' +
@@ -464,12 +478,13 @@ function arrivalReviewCopyRows(review, opts){
       .concat(times(r.projected), [r.actual ? r.actual.time : (r.actual_text || ""), compared ? Math.round(r.diff) : "",
         r.status || "",
         r.result === "within" ? "Within" : r.result === "outside" ? "Outside" :
-          r.result === "not_usable" ? (ARRIVAL_REVIEW_REASON_TEXT[r.reason] || "Not usable") : "No projection",
+          r.result === "not_usable" ? (ARRIVAL_REVIEW_REASON_TEXT[r.reason] || "Not usable") : arrivalReviewNoProjection(r),
         compared ? r.outside_by : ""]);
   });
   return rows.concat(inOrder(arrivalReviewUnenteredShown(review, opts)).map(function(u){
     return [arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]), u.parent.record_id, u.address || "",
-      u.inspection_type || "", u.category].concat(times(u.projected), ["", "", u.status || "", "No result entered", ""]);
+      u.inspection_type || "", u.category].concat(times(u.projected), ["", "", u.status || "",
+      "No result entered" + (u.projected ? "" : "; " + arrivalReviewNoProjection(u)), ""]);
   }));
 }
 

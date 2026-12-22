@@ -44,7 +44,10 @@ var ARRIVAL_REASON_TEXT = {
   order_not_positive: "Route order is zero or negative",
   address_unusable: "No usable address",
   type_unusable: "No usable inspection type",
-  route_incomplete: "Another stop on this route is missing information"
+  route_incomplete: "Another stop on this route is missing information",
+  // D-08: the day would be projected from its start without the cleared
+  // stops, so a time that follows no entered result is not shown.
+  orders_cleared: "No projected time: Accela cleared the route order of other stops on this route"
 };
 
 // Today's date in Madison, YYYY-MM-DD, whatever the workstation's zone
@@ -717,12 +720,14 @@ function arrivalStopHtml(stop, trust, attention){
     when = '<span class="arr-time"' + (p.basis === "progress" ? ' title="Projected from the inspector\'s latest entered result"' : "") +
       '>' + esc(p.projected) + '</span>' +
       '<span class="arr-window">' + esc(p.earliest) + "–" + esc(p.latest) + '</span>' +
-      (p.low_confidence ? '<span class="arr-low" title="Few comparable past routes: a wider, less certain window">Low confidence</span>' : "") +
-      (stop.progress === "passed" ? '<span class="arr-passed" title="A later stop on this route has a result; this one has none yet">No result yet</span>' : "");
+      (p.low_confidence ? '<span class="arr-low" title="Few comparable past routes: a wider, less certain window">Low confidence</span>' : "");
   } else if (stop.flags.indexOf("order_cleared") >= 0) {
     when = '<span class="arr-none arr-cleared" title="' + esc(ARRIVAL_CLEARED_TITLE) + '">' + esc(ARRIVAL_CLEARED_TEXT) + '</span>';
   } else {
     when = '<span class="arr-none">' + esc(stop.reasons.length ? arrivalReasonText(stop) : "No projected time") + '</span>';
+  }
+  if (stop.progress === "passed" && trust.showTimes) {
+    when += '<span class="arr-passed" title="A later stop on this route has a result; this one has none yet">No result yet</span>';
   }
   var permit = renderPermitIdLink({record_id: stop.parent.record_id, accela_id1: stop.parent.id1,
     accela_id2: stop.parent.id2, accela_id3: stop.parent.id3});

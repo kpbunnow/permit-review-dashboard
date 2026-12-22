@@ -104,6 +104,10 @@ NAMES = {"BIZPA": ("Pat", "Example"), "BIZTI": ("Pat", "Example"), "BIZSL": ("Sa
          "EIZXX": ("Sam", "Test"), "BIZLT": ("Lee", "Placeholder"), "BIZOU": ("Lee", "Placeholder"),
          "BIZCL": ("Alex", "Sample"), "BIZNA": ("Alex", "Sample"), "BIZRV": ("Alex", "Sample"),
          "BIZEV": ("Lee", "Placeholder"), "BIZXD": ("Sam", "Test")}
+# The inspectors of the cleared-order day (order_cases), one per example.
+NAMES.update(("BIO%d" % n, ("Pat", "Example %s" % word)) for n, word in enumerate(
+    ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+     "Eleven", "Twelve"), start=1))
 LONG_NOTE = ("Synthetic result note. " * 15).strip()           # 344 characters: the query keeps 297 and "..."
 
 
@@ -188,11 +192,13 @@ class Case(dc.Case):
 def stop(route, position=None, projected=None, method=None, progress=None, flags=(), reasons=(), entered=None,
          status=None, note=None, address=None, morning=None):
     """What today's board shows for one inspection. projected: the time
-    shown now (after live progress); morning: the route-sheet projection
+    shown now (after live progress); morning: the route-sheet projection, ""
+    for none (a route with a cleared order has no morning time to show, D-08),
     when progress moved it."""
     return {"listed": True, "route": route, "position": position, "projected": projected, "method": method,
             "progress": progress, "flags": sorted(flags), "reasons": list(reasons), "entered": entered,
-            "status": status, "note": note, "address": address, "morning": morning or projected}
+            "status": status, "note": note, "address": address,
+            "morning": projected if morning is None else morning or None}
 
 
 ABSENT = {"listed": False}
@@ -251,12 +257,13 @@ def hand_cases():
     # -- BIZSL: the 11:30-1:00 slowdown (drives take 1.15 times as long).
     # S1 11:30; S2 leaves 12:00: 3 x 1.15 + 3 = 6.45, 12:06; S3 leaves
     # 12:36.45, 12:42.9 -> 12:43. S3 has a result whose time was entered
-    # without AM/PM: shown as typed, finished, but no anchor (no progress).
+    # without AM/PM: shown as typed, finished, but no anchor (no times move);
+    # S1 and S2 come before a finished stop, so they are passed (D-09).
     case(11, "S1", "first visit 11:30 AM; no record category (the inspector's own)", category="").site("A") \
         .visit(2101, "BIZSL", "1") \
-        .expects(2101, **stop("BIZSL", 1, "11:30 AM", None, "planned", address=ADDRESS["A"]))
+        .expects(2101, **stop("BIZSL", 1, "11:30 AM", None, "passed", address=ADDRESS["A"]))
     case(12, "S2", "a drive starting in the midday slowdown").site("B").visit(2102, "BIZSL", "2") \
-        .expects(2102, **stop("BIZSL", 2, "12:06 PM", "road_network", "planned", address=ADDRESS["B"]))
+        .expects(2102, **stop("BIZSL", 2, "12:06 PM", "road_network", "passed", address=ADDRESS["B"]))
     case(13, "S3", "result entered with no AM/PM: finished, never an anchor").site("C") \
         .visit(2103, "BIZSL", "3", status="Approved", result="Approved", done=DAY, clock="10:15") \
         .expects(2103, **stop("BIZSL", 3, "12:43 PM", "road_network", "done", entered="10:15", status="Approved",
@@ -277,7 +284,7 @@ def hand_cases():
     # -- BIZCL: two results whose route order Accela cleared when they were
     # saved (6.85): first, without a position or time, in the order their
     # results were entered (K1 9:40 before K2 10:05, although K2 has the
-    # lower inspection number). Morning: C1 9:00, C2 9:36. They follow the
+    # lower inspection number). C1 and C2 follow the
     # latest result (K2 at C, 10:05): C1 10:05 + 30 + 2 miles (6) + 3 =
     # 10:44, C2 10:44 + 30 + 6 = 11:20.
     case(31, "K1", "route order cleared, result entered 9:40 AM").site("NONE") \
@@ -290,10 +297,10 @@ def hand_cases():
         .expects(2301, **stop("BIZCL", None, None, None, None, ["order_cleared"], entered="10:05 AM",
                               status="Disapproved", note=LONG_NOTE[:297] + "...", address=ADDRESS["C"]))
     case(33, "K3", "first planned stop, moved by the 10:05 result").site("A").visit(2303, "BIZCL", "1") \
-        .expects(2303, **stop("BIZCL", 1, "10:44 AM", "road_network", "updated", morning="9:00 AM",
+        .expects(2303, **stop("BIZCL", 1, "10:44 AM", "road_network", "updated", morning="",
                               address=ADDRESS["A"]))
     case(34, "K4", "second planned stop").site("B").visit(2304, "BIZCL", "2") \
-        .expects(2304, **stop("BIZCL", 2, "11:20 AM", "road_network", "updated", morning="9:36 AM",
+        .expects(2304, **stop("BIZCL", 2, "11:20 AM", "road_network", "updated", morning="",
                               address=ADDRESS["B"]))
 
     # -- BIZTI: a fractional order (2.5 reads as 2, the reference's
@@ -364,7 +371,10 @@ def hand_cases():
     # parent, site and inspector, so it is R5's (+25, within). R6 at A
     # 10:15 + 30 + 6 = 10:51; its permit's Final was entered as a new
     # inspection scheduled that day (on the route, order cleared), so it is
-    # no projection and R6 stays unentered (owner decision 2).
+    # no projection and R6 stays unentered (owner decision 2). The route
+    # lost orders, so (D-23) R3 and R6 stay listed without their times and
+    # R5's result, entered after R2's and R4's cleared ones, is not
+    # compared; R1 was entered before them all and keeps its comparison.
     case(91, "R1", "result at 9:10, order kept").site("A") \
         .visit(9101, "BIZRV", "1", day=PRIOR, status="Approved", result="Approved", done=PRIOR, clock="9:10",
                half="AM") \
@@ -374,7 +384,7 @@ def hand_cases():
                half="AM") \
         .expects(9102, review="no_projection", position=None)
     case(93, "R3", "no result entered").site("C").visit(9103, "BIZRV", "2", day=PRIOR) \
-        .expects(9103, review="unentered", position=2, projected="9:39 AM")
+        .expects(9103, review="unentered", position=2, projected=None)
     case(94, "R4", "another permit at R3's address: its own result").site("C") \
         .visit(9104, "BIZRV", None, typ="Final", day=PRIOR, status="Approved", result="Approved", done=PRIOR,
                clock="10:30", half="AM") \
@@ -383,13 +393,14 @@ def hand_cases():
         .visit(9105, "BIZRV", "3", day=PRIOR) \
         .visit(9115, "BIZRV", None, typ="Final", day=None, status="Approved", result="Approved", done=PRIOR,
                clock="10:40", half="AM") \
-        .expects(9105, review="matched", position=3, projected="10:15 AM") \
-        .expects(9115, review="within", diff=25, position=3, type_changed=True, projected_type="Rough")
+        .expects(9105, review="matched") \
+        .expects(9115, review="no_projection", diff=None, position=3, type_changed=True, projected_type="Rough",
+                 projected=None, reason="orders_cleared")
     case(96, "R6", "a new inspection scheduled that day: not a replacement").site("A") \
         .visit(9106, "BIZRV", "4", day=PRIOR) \
         .visit(9116, "BIZRV", None, typ="Final", day=PRIOR, status="Approved", result="Approved", done=PRIOR,
                clock="11:30", half="AM") \
-        .expects(9106, review="unentered", position=4, projected="10:51 AM") \
+        .expects(9106, review="unentered", position=4, projected=None) \
         .expects(9116, review="no_projection", position=None)
     return out
 
@@ -424,11 +435,11 @@ def route_expectations():
 TODAY_COUNTS = {"stops": 31, "routes": 9, "unassigned": 1, "permits": 31, "projected_routes": 6,
                 "incomplete_routes": 2, "not_projected_routes": 1, "projected_stops": 21}
 PROGRESS = {"state": "applied", "results": 3, "updated": 6}
-# Yesterday's review: R1 and R5's changed inspection are compared; R2, R4
-# and R6's new inspection have no projection; R3, R6 and the two single
+# Yesterday's review: R1 is compared; R2, R4 and R6's new inspection have no
+# projection and R5's changed one lost it (D-23); R3, R6 and the two single
 # stops (BIZPA's late result and BIZXD's 11:59 PM stop) were not entered.
-REVIEW_SUMMARY = {"completed": 5, "matched": 2, "within": 2, "outside": 0, "no_projection": 3, "not_usable": 0,
-                  "unentered": 4, "projected": 6, "order_cleared": 3}
+REVIEW_SUMMARY = {"completed": 5, "matched": 1, "within": 1, "outside": 0, "no_projection": 4, "not_usable": 0,
+                  "unentered": 4, "projected": 3, "mean_abs": 10.0, "order_cleared": 3}
 REVIEW_UNENTERED = ["1201", "8601", "9103", "9106"]
 # The operational date in Madison (UTC instant -> day), written from the US
 # rule: daylight time from 2:00 AM on the second Sunday in March (8 March
@@ -536,10 +547,130 @@ def closure_cases(read):
     return out
 
 
-def shown(projected=None, progress=None, entered=None, flags=()):
-    """One stop on a read's board. A stop's number is not stated: see
-    docs/DECISION_VERIFICATION.md, DV6 "Repeated reads"."""
-    return {"projected": projected, "progress": progress, "entered": entered, "flags": sorted(flags)}
+ORDER_DAY, ORDER_PRIOR = "2099-04-15", "2099-04-14"      # a Wednesday and the Tuesday before
+ORDER_SITES = ("A", "B", "C", "A")                      # the day's routes: 9:00, 9:36, 10:12, 10:51
+SAME_SITE = ("A", "A", "C", "A")                        # two permits at the first address: one visit
+# (inspector number, stop number): how its result was saved: (time, AM/PM,
+# order kept). AM/PM left out: a time that cannot be read. Not listed: no
+# result yet, still Scheduled.
+ORDER_RESULTS = {
+    1: {1: ("9:10", None, False), 2: ("9:50", None, False)},
+    2: {1: ("9:10", "AM", False), 3: ("10:15", "AM", True)},
+    3: {1: ("9:10", "AM", False), 2: ("9:50", "AM", False)},
+    4: {1: ("9:10", "AM", True), 3: ("10:15", None, True)},
+    5: {3: ("10:15", None, True)},
+    6: {1: ("9:10", "AM", True), 3: ("10:15", "AM", True)},
+    7: {1: ("9:10", "AM", False), 2: ("9:50", None, False)},
+    8: {1: ("9:10", "AM", True), 2: ("9:50", "AM", False)},
+    9: {1: ("9:10", "AM", True), 2: ("9:50", None, False)},
+    10: {1: ("9:10", "AM", False), 3: ("10:15", None, True)},
+    11: {1: ("9:36", "AM", False), 2: ("9:36", "AM", True)},
+    12: {1: ("9:36", "AM", False), 2: ("9:36", "AM", True)},
+}
+ORDER_PRIOR_RESULTS = {
+    1: {1: ("9:00", "AM", False), 2: ("9:36", "AM", False), 3: ("10:20", "AM", True)},
+    2: {1: ("9:00", "AM", True), 2: ("9:36", "AM", True), 3: ("10:20", "AM", True)},
+    3: {1: ("9:10", "AM", True), 2: ("9:50", "AM", False), 3: ("10:20", "AM", True)},
+    4: {1: ("9:10", "AM", True), 2: ("9:50", None, False)},
+    5: {1: ("9:36", "AM", False), 2: ("9:36", "AM", True)},
+    6: {1: ("9:20", "AM", False), 2: ("9:20", "AM", True)},
+}
+ORDER_SAME_SITE = {(ORDER_DAY, 12), (ORDER_PRIOR, 6)}
+
+
+def order_cases():
+    """Accela cleared the route order of some stops, or a result's time
+    cannot be read. Inspection 51nns is stop s of inspector BIOnn on the
+    day, 52nns on the day before."""
+    out = []
+    for base, day, results in ((5100, ORDER_DAY, ORDER_RESULTS), (5200, ORDER_PRIOR, ORDER_PRIOR_RESULTS)):
+        for who, entered in results.items():
+            for n, site in enumerate(SAME_SITE if (day, who) in ORDER_SAME_SITE else ORDER_SITES, start=1):
+                num = (base + who) * 10 + n
+                c = Case(num, "O%d" % num, "BIO%d stop %d" % (who, n)).site(site)
+                saved = {}
+                if n in entered:
+                    clock, half, _kept = entered[n]
+                    saved = {"status": "Approved", "result": "Approved", "done": day, "clock": clock, "half": half}
+                c.visit(num, "BIO%d" % who, str(n) if n not in entered or entered[n][2] else None, day=day, **saved)
+                out.append(c)
+    return out
+
+
+def order_read():
+    """The cleared-order day's one read. Decisions D-08, D-09, D-23 and D-24
+    (maintainer, 2026-12-22; docs/DECISION_VERIFICATION.md, DV6)."""
+    gone = dict(reasons=("orders_cleared",))
+    first = ("9:00 AM", "done", "9:10 AM")
+    want = {
+        # 1: two cleared, no time can be read: nothing to follow, so no times.
+        1: [cleared_at("9:10"), cleared_at("9:50"), shown(None, "planned", **gone), shown(None, "planned", **gone)],
+        # 2: stop 2 passed; stop 3's time was worked out without stop 1,
+        # entered before it. Stop 4: 10:15 at C + 30 + 9.
+        2: [cleared_at("9:10 AM"), shown(None, "passed", **gone), shown(None, "done", "10:15 AM", **gone),
+            shown("10:54 AM", "updated")],
+        # 3: 9:50 at B + 30 + 6; + 30 + 9.
+        3: [cleared_at("9:10 AM"), cleared_at("9:50 AM"), shown("10:26 AM", "updated"), shown("11:05 AM", "updated")],
+        # 4: stop 3 is finished, so stop 2 is passed; stop 4 still counts
+        # both: 9:10 + 36 = 9:46, + 36 = 10:22, + 39 = 11:01.
+        4: [shown(*first), shown("9:36 AM", "passed"), shown("10:12 AM", "done", "10:15"), shown("11:01 AM", "updated")],
+        # 5: no time to follow: the morning times stay.
+        5: [shown("9:00 AM", "passed"), shown("9:36 AM", "passed"), shown("10:12 AM", "done", "10:15"),
+            shown("10:51 AM", "planned")],
+        6: [shown(*first), shown("9:36 AM", "passed"), shown("10:12 AM", "done", "10:15 AM"),
+            shown("10:54 AM", "updated")],
+        # 7 and 9: a finished stop with no place and no readable time could
+        # have come before any stop left, so none of them has a time (D-38).
+        7: [cleared_at("9:10 AM"), cleared_at("9:50"), shown(None, "planned", **gone), shown(None, "planned", **gone)],
+        # 8 and 9: stop 1 keeps its 9:00 when the cleared stop was entered
+        # after it, and not when that time cannot be read.
+        8: [cleared_at("9:50 AM"), shown(*first), shown("10:26 AM", "updated"), shown("11:05 AM", "updated")],
+        9: [cleared_at("9:50"), shown(None, "done", "9:10 AM", **gone), shown(None, "planned", **gone),
+            shown(None, "planned", **gone)],
+        # 10: the 9:10 result's place is unknown, so stops 2 and 3 are counted.
+        10: [cleared_at("9:10 AM"), shown(None, "passed", **gone), shown(None, "done", "10:15", **gone),
+             shown("11:01 AM", "updated")],
+        # 11: two sites in one minute. Which came first cannot be known, so
+        # stop 2 loses its time; such times are never followed either.
+        11: [cleared_at("9:36 AM"), shown(None, "done", "9:36 AM", **gone), shown(None, "planned", **gone),
+             shown(None, "planned", **gone)],
+        # 12: the same minute at one address is one visit: stop 2 keeps its
+        # 9:00, and the rest follow 9:36 at A: + 39, + 39.
+        12: [cleared_at("9:36 AM"), shown("9:00 AM", "done", "9:36 AM"), shown("10:15 AM", "updated"),
+             shown("10:54 AM", "updated")],
+    }
+    listed = {8: (2, 1, 3, 4), 9: (2, 1, 3, 4)}              # cleared stops come first
+    routes, stops = {}, {}
+    for who, items in want.items():
+        nums = [str((5100 + who) * 10 + n) for n in listed.get(who, (1, 2, 3, 4))]
+        routes["BIO%d" % who] = nums
+        stops.update(zip(nums, items))
+    none = ["no_projection", None, None]
+    withheld = ["no_projection", None, "orders_cleared"]
+    review = {"date": ORDER_PRIOR, "inspectors": ["BIO1", "BIO2", "BIO3", "BIO4", "BIO5", "BIO6"],
+              "rows": {"52011": none, "52012": none, "52013": withheld,
+                       "52021": ["within", 0, None], "52022": ["within", 0, None], "52023": ["within", 8, None],
+                       "52031": ["within", 10, None], "52032": none, "52033": withheld,
+                       "52041": withheld, "52042": ["not_usable", None, "time_unreadable"],
+                       # One minute: at two sites (5), and at one (6).
+                       "52051": none, "52052": withheld, "52061": none, "52062": ["within", 20, None]},
+              "unentered": {"52014": None, "52024": "10:51 AM", "52034": None, "52043": None, "52044": None,
+                            "52053": None, "52054": None, "52063": None, "52064": None}}
+    return {"sequence": "orders", "id": "ORD1", "title": "Route orders cleared, and result times that cannot be read",
+            "at": "2099-04-15T18:00:00Z", "local": "1:00 PM", "day": ORDER_DAY, "days": [ORDER_DAY, ORDER_PRIOR],
+            "cases": order_cases(), "routes": routes, "stops": stops, "review": review,
+            "attention": dict((n, ["no_result"]) for n in ("51022", "51042", "51051", "51052", "51062", "51102"))}
+
+
+def cleared_at(entered):
+    return shown(None, None, entered, ("order_cleared",))
+
+
+def shown(projected=None, progress=None, entered=None, flags=(), reasons=()):
+    """One stop on a read's board. Its number is not stated here: the stops
+    left on a route count from 1 (tests/test_arrival_days.py)."""
+    return {"projected": projected, "progress": progress, "entered": entered, "flags": sorted(flags),
+            "reasons": list(reasons)}
 
 
 def day_reads():
@@ -591,20 +722,21 @@ def day_reads():
         # The two results entered at 8:15 and 8:20 this morning are Wednesday's.
         # Monday's route is not moved by them: a result entered on a later day
         # is never an anchor (owner decision 4, still open). On Wednesday H2
-        # stays "No result entered" because the comparison reads only the
+        # stays "No result entered", without a time (D-23), because the comparison reads only the
         # results completed on that date (arrival_review.py docstring); H3 lost
         # its order, so nothing is projected or compared for it.
         {"sequence": "closure", "id": "XMAS2", "title": "Monday after the closure: Wednesday's late results move nothing",
          "at": "2099-12-28T16:30:00Z", "local": "10:30 AM", "day": CLOSED_MON, "days": closed, "cases": closure_cases(2),
          "routes": {"BIZRV": ["4104", "4105"]},
          "stops": {"4104": shown("9:00 AM", "planned"), "4105": shown("9:36 AM", "planned")}, "attention": {},
-         "review": dict(wed, unentered={"4102": "9:36 AM"})},
+         "review": dict(wed, unentered={"4102": None})},
         {"sequence": "closure", "id": "XMAS3", "title": "Tuesday: Monday's results, with Wednesday's marked as another day's",
          "at": "2099-12-29T16:30:00Z", "local": "10:30 AM", "day": CLOSED_TUE, "days": closed, "cases": closure_cases(3),
          "routes": {}, "stops": {}, "attention": {},
          "review": {"date": CLOSED_MON, "inspectors": ["BIZRV"], "unentered": {"4105": "9:36 AM"},
                     "rows": {"4104": ["within", 5, None], "4102": ["not_usable", None, "date_not_scheduled"],
                              "4103": ["not_usable", None, "date_not_scheduled"]}}},
+        order_read(),
     ]
 
 

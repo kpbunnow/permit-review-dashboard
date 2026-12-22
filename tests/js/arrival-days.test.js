@@ -46,6 +46,8 @@ test('each read of a changing day shows the hand-written board', () => {
       assert.equal(/Projected from the latest entered result/.test(note), want.progress === 'updated', where);
       assert.equal(/No result entered yet/.test(note), want.progress === 'passed', where);
       assert.equal(/route order cleared in Accela/.test(note), want.flags.includes('order_cleared'), where);
+      assert.equal(note.includes('No projected time: Accela cleared the route order of other stops on this route'),
+        want.reasons.includes('orders_cleared'), where);
     });
     // A projected time that has passed never flags a stop (MON2 at 10:30 AM).
     const attention = D.arrivalAttention(env);
@@ -110,13 +112,41 @@ test('the earlier day opens on the last working day, across the clock change and
       got[row[REVIEW_COL['Permit Number']]] = [row[REVIEW_COL['Within / Outside']],
         row[REVIEW_COL['Difference (Actual - Projected, min)']], row[REVIEW_COL['Projected Arrival']]];
     });
-    const text = {within: 'Within', no_projection: 'No projection', not_usable: 'Entered on a different day than scheduled'};
+    const text = {within: 'Within', no_projection: 'No projection'};
+    const reasons = {date_not_scheduled: 'Entered on a different day than scheduled', time_unreadable: 'Entered time cannot be read',
+      orders_cleared: 'No projection: Accela cleared the route order of other stops on this route'};
     const expected = {};
     Object.keys(want.rows).forEach((k) => {
-      const [result, diff] = want.rows[k];
-      expected[e.records[k]] = [text[result], diff === null ? '' : diff, result === 'within' ? '9:00 AM' : ''];
+      const [result, diff, reason] = want.rows[k];
+      const at = result !== 'within' ? '' : ['9:00 AM', '9:36 AM', '10:12 AM'][e.id === 'ORD1' && k !== '52062' ? Number(k.slice(-1)) - 1 : 0];
+      expected[e.records[k]] = [reasons[reason] || text[result], diff === null ? '' : diff, at];
     });
-    Object.keys(want.unentered).forEach((k) => { expected[e.records[k]] = ['No result entered', '', want.unentered[k]]; });
+    Object.keys(want.unentered).forEach((k) => { expected[e.records[k]] = want.unentered[k]
+      ? ['No result entered', '', want.unentered[k]] : ['No result entered; ' + reasons.orders_cleared, '', '']; });
     assert.deepEqual(got, expected, e.id);
   }
+});
+
+test('a stop whose time a cleared order removed says so on both boards, and keeps No result yet', () => {
+  const {env, trust, board} = view(READS.ORD1);
+  const stop = (k) => env.stops.find((s) => s.inspection_id === k);
+  const passed = D.arrivalStopHtml(stop('51022'), trust);
+  assert.match(passed, /No projected time: Accela cleared the route order of other stops on this route/);
+  assert.match(passed, /No result yet/);
+  assert.doesNotMatch(passed, /class="arr-time"/);
+  // Entered before every cleared stop: its projection stays beside the result.
+  assert.match(D.arrivalStopHtml(stop('51081'), trust), /class="arr-time">9:00 AM</);
+  const html = D.arrivalReviewHtml(D.parseArrivalReview(copy(READS.ORD1.review), '').review, {});
+  assert.match(html, /9 stops on the route sheet with no entered result that day/);
+  assert.match(html, /No projection: Accela cleared the route order of other stops on this route/);
+  assert.equal(board.counts.shown, 48);
+});
+
+test('the reader accepts a missing time only with its reason', () => {
+  const ok = (change) => { const o = copy(READS.ORD1.review); change(o); return D.parseArrivalReview(o, '').ok; };
+  const left = (o, k) => o.unentered.find((u) => u.inspection_id === k);
+  assert.equal(ok(() => {}), true);
+  assert.equal(ok((o) => { delete left(o, '52014').reason; }), false);
+  assert.equal(ok((o) => { left(o, '52024').reason = 'orders_cleared'; }), false, 'a time and a reason for none');
+  assert.equal(ok((o) => { o.rows.find((r) => r.inspection_id === '52021').reason = 'orders_cleared'; }), false);
 });

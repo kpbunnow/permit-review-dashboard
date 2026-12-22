@@ -191,10 +191,15 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
 - Accela may clear an inspection's route order when its result is saved. Those
   inspections stay on the board, at the top of their inspector's list in the
   order their results were entered, marked **Resulted; route order cleared in
-  Accela**, with no stop number or projected time.
+  Accela**, with no stop number or projected time. The other stops count from 1.
+  On such a route, a time that does not follow an entered result may be wrong, so
+  the stop says **No projected time: Accela cleared the route order of other stops
+  on this route** instead. No stop left on the route has a time when a
+  cleared stop's entered time cannot be read, because nothing says when it was visited.
 - **Earlier day's results** uses the current model and the route order still
   in Accela. It cannot recreate a cleared order or tell you exactly what staff
-  saw that morning. You see summary cards, one row per inspector by name
+  saw that morning. A stop whose time a cleared order made wrong says **No
+  projection** with that reason and is left out of the averages. You see summary cards, one row per inspector by name
   with an **All inspectors** total, then each
   inspector's inspections: permit, site address, inspection type, category
   (Building, Plumbing, Electric or HVAC), projected arrival, actual arrival
@@ -463,11 +468,31 @@ Site Plan shows age but has no formal deadline or overdue colours.
 
 This alert appears when **LM Agency Verification is active and unfinished**,
 at least one subtask is reported, and **every reported subtask is explicitly
-marked complete**. Approved-looking text alone is not enough.
+marked complete**. Approved-looking text alone is not enough. An agency marked
+Not Required or Withdrawn counts only when Accela marks its task complete.
+
+**Full details** also says **All agencies complete since** and a date: the
+latest status date among the agency subtasks. Pointing at **LM ready** on the
+row shows the same. If one subtask has no date, no date is shown and the
+subtask is named. A later change to a finished subtask in Accela can move the
+date.
 
 The LM count shows how many reported subtasks are complete. Choose
 **Check LM workflow** in Queue to find records with missing or conflicting
 details or inactive, unfinished subtasks. Open **Full details** for the reason.
+The queue also lists records with these flags:
+
+| Flag on the row | What it means |
+|---|---|
+| LM finished, still active | Accela marks LM Agency Verification complete, but it is still an active task. Check whether it needs to be advanced. |
+| LM agency open, parent not active | An agency subtask is open, but LM Agency Verification is not active. It may have been reopened after the parent finished. |
+| LM agency open, parent finished | An agency subtask is open, but LM Agency Verification is already marked complete. |
+
+An agency marked Not Required or Withdrawn that Accela still has open is
+flagged too, and **Full details** gives its status. If every open task on a
+record is marked that way, the record has no task to show: it is listed only in
+**Check LM workflow**, with no staff or status, and its age counts from the day
+the record was opened. A staff, department, task type or card filter hides it.
 
 After Site Plan data loads, a ready count can appear on its section button,
 even when you are in another section. In Site Plan, use **Show ready records**
@@ -545,8 +570,10 @@ not legal deadlines. Hover over an age for the rule used on that row.
 Intake uses the filed date until a task status and date are available.
 Needs Information shows when the wait began. If that date is missing,
 the row labels the filed date instead.
-Left at Intake, finished reviews, Site Plan and Issued permits have no overdue
-colour rule. Other review stages use 15/30 business days unless noted on the row.
+In Online Permits, **At Permit Issuance** and **No review needed** show ages
+without colours. Left at Intake, finished reviews, Site Plan, Issued permits and
+Certificate of Occupancy have no overdue colour rule either. Other review stages use 15/30 business days
+unless noted on the row.
 Issued permits use calendar age and separate [queue rules](#issued-permits).
 
 Days are counted again at midnight or when you return to the page.
@@ -570,7 +597,7 @@ one card; adding the card counts may not equal the record total.
 | All permits | All records in the current view. Other filters still apply. |
 | My review queue | Open work assigned to the name you choose. |
 | Unassigned | Open work with no assignee reported. |
-| Overdue | Work with a red age warning. |
+| Overdue | Work with a red age warning. Not offered in Online Permits, Issued permits, Certificate of Occupancy or Site Plan Review. |
 | Waiting on Applicant | Work waiting for the applicant's response. |
 | LM ready to advance | Site Plan records with all reported verification subtasks complete. |
 | One agency remaining | Site Plan records with exactly one LM verification subtask still open. |

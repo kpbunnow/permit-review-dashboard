@@ -1478,6 +1478,49 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#drawer').isVisible(),false);
       assert.deepEqual([(await at()).what,(await at()).record],['details-btn',id]);
     });
+    await scenario("certificates: a narrow window labels each stacked sign-off, hidden text never moves the title away, and 7.47 stays invisible",async p=>{
+      const fixtureOf=n=>fs.readFileSync(path.join(root,'tests','fixtures',n),'utf8');
+      await p.route('**/db/certificates.xml',r=>r.fulfill({contentType:'application/xml',
+        headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:fixtureOf('certificates_report.xml')}));
+      await p.setViewportSize({width:1920,height:1080});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,3);
+      // The space that makes a screen reader say "1 Waiting" has no width.
+      const gaps=await p.evaluate(()=>[...document.querySelectorAll('.card')].filter(c=>c.getClientRects().length)
+        .map(c=>c.querySelector('.card-gap').getBoundingClientRect().width));
+      assert.ok(gaps.length>=3);assert.deepEqual(gaps.filter(w=>w!==0),[],'card gaps: '+gaps);
+      await (await openDetails(p.locator('.rec[data-record-id="BLDNCC-2099-00302"]'))).click();
+      // A related record is a row header that looks like the other cells.
+      const look=await p.evaluate(()=>['tbody th','tbody td'].map(s=>{const c=getComputedStyle(document.querySelector('.cof-other '+s));
+        return [c.fontWeight,c.color,c.fontSize,c.fontStyle];}));
+      assert.deepEqual(look[0],look[1]);
+      // What each cell shows on screen: its label, when it has one, and text.
+      const shown=s=>p.evaluate(s=>[...document.querySelectorAll(s+' tbody tr')].map(r=>[...r.children].map(c=>{
+        const m=/^"(.*?)"/.exec(getComputedStyle(c,'::before').content);return (m?m[1]:'')+c.textContent;})),s);
+      const wide=await shown('.cof-signoff');
+      assert.deepEqual(wide[0],['Building','BLDNCC-2099-00302','Issued','Not Approved 03/02/2099','Not reported']);
+      await p.setViewportSize({width:1000,height:900});
+      const narrow=await shown('.cof-signoff');
+      assert.deepEqual(narrow[0],['Building','Record: BLDNCC-2099-00302','Record status: Issued',
+        'Latest result: Not Approved 03/02/2099','Inspector: Not reported']);
+      assert.deepEqual(narrow[2],['Plumbing','Record: No plumbing permit linked','','','']);   // no label without a value
+      assert.deepEqual(await shown('.cof-other'),[['EAR-2099-00323','Category: Early Start','Status: Closed']]);
+      // On screen only: a screen reader already hears the column heading.
+      const cdp=await p.context().newCDPSession(p);
+      const cells=(await cdp.send('Accessibility.getFullAXTree')).nodes.filter(n=>n.role&&/^(cell|gridcell)$/.test(n.role.value)).map(n=>n.name.value.trim());
+      assert.ok(cells.includes('Issued'),'cells: '+cells);
+      assert.deepEqual(cells.filter(c=>/^(Record|Record status|Latest result|Inspector|Category|Status):/.test(c)),[]);
+      // A screen reader brings what it reads into view, hidden captions and
+      // headings too: only the part below the title may scroll.
+      for (const [width,height] of [[1920,1080],[1000,900],[1920,500],[1280,600],[960,540],[760,900],[390,900]]) {
+        await p.setViewportSize({width,height});
+        const moved=await p.evaluate(()=>{const d=document.getElementById('drawer'),out=[];
+          document.querySelectorAll('#drawerBody *').forEach(e=>{e.scrollIntoView({block:'start'});
+            if (d.scrollTop||d.scrollLeft) out.push(e.tagName+' '+d.scrollTop);d.scrollTop=d.scrollLeft=0;});
+          return out;});
+        assert.deepEqual(moved,[],'the window itself scrolled at '+width+'x'+height);
+      }
+    });
     // CO2 (7.29): the decision cases (tools/make_co_cases.py) as staff see
     // them. Every listed case's row, card, Copy list line and print view must
     // say what its case expects; a few cases are opened in Full details.
@@ -1698,6 +1741,103 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id="'+id+'"]').count(),0);
     });
 
+    // D-13 and D-29: old permits in the two issuance queues show their age
+    // without a colour, and Online Permits never offers the Overdue queue.
+    await scenario("D-13: issuance ages show without colours, Overdue is not offered, and Building Code keeps both",async p=>{
+      const old=dvAnswer.replace(/ StatusDate="[^"]*"/g,' StatusDate="2098-09-22T00:00:00"');
+      const main='<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'+
+        '<Details RECORD_ID="BLDRES-2099-09001" ACTIVE_WORKFLOW="Permit Issuance" Intake_STATUS_DATE="2098-09-01T00:00:00" PlanReview_STATUS="Approved" PlanReview_STATUS_DATE="2098-09-22T00:00:00"/></Details_Collection></Tablix1></Report>';
+      await dvRoute(p,()=>old);
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:main}));
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');
+        localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'issue',preset:'overdue'}));}});
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const overdue=()=>p.locator('#queuePreset option[value="overdue"]').evaluate(o=>o.hidden);
+      const ages=()=>p.locator('.rec:not(.hidden) .age').evaluateAll(a=>a.map(x=>[x.innerText.trim(),x.className.match(/age-(ok|warn|alert|done|nodate)/)[1]]));
+      // The saved Overdue opens as All, with every permit listed.
+      assert.equal(await p.locator('input[name=rt][value=issue]').isChecked(),true);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'all');
+      await count(p,dvIn('issue').length);
+      assert.ok((await ages()).every(([d,s])=>d==='120'&&s==='ok'));
+      assert.equal(await p.locator('.rec.age-warn:not(.hidden), .rec.age-alert:not(.hidden)').count(),0);
+      for(const v of ['intake','needinfo','intakeother','issue','noreview']){
+        await p.locator('#queueChips [data-queue-view="'+v+'"]').click();
+        await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        assert.equal(await overdue(),true,v);
+      }
+      await count(p,dvIn('noreview').length);
+      assert.ok((await ages()).every(([d,s])=>d==='120'&&s==='ok'));
+      // Typing a letter in the closed list never picks a choice that is not shown.
+      const type=async key=>{await p.waitForTimeout(1100);await p.locator('#queuePreset').focus();await p.keyboard.press(key);await p.waitForTimeout(150);
+        return p.locator('#queuePreset').inputValue();};
+      assert.equal(await type('o'),'view:noreview');await count(p,dvIn('noreview').length);
+      await p.locator('#queueChips [data-queue-view="issue"]').click();await count(p,dvIn('issue').length);
+      assert.equal(await type('o'),'all');await count(p,dvIn('issue').length);
+      assert.equal(await type('l'),'view:intakeother');       // Left at Intake, which is shown; not "LM ready to advance"
+      // Building Code: the same date is red, and Overdue finds it. The choice
+      // does not follow into Online Permits, and is kept for the way back.
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,1);
+      assert.equal(await overdue(),false);assert.deepEqual(await ages(),[['120','alert']]);
+      assert.equal(await type('o'),'overdue');await count(p,1);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,dvIn('issue').length);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'all');
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'overdue');
+    });
+
+    // Wider than D-29: a Queue choice that is not shown cannot be picked by
+    // typing its first letter in the closed list, in any view, and every
+    // choice that is shown can be.
+    await scenario("Queue list: hidden choices cannot be typed and shown ones can be chosen, in every view",async p=>{
+      await dvRoute(p,()=>dvAnswer);
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const queue=p.locator('#queuePreset');
+      const open=async rt=>{
+        await p.evaluate(rt=>{const r=document.querySelector('input[name=rt][value="'+rt+'"]');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));},rt);
+        await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      };
+      const choices=()=>queue.locator('option').evaluateAll(o=>o.map(x=>({value:x.value,hidden:x.hidden,disabled:x.disabled})));
+      const type=async key=>{await p.waitForTimeout(1100);await queue.focus();await p.keyboard.press(key);await p.waitForTimeout(150);return queue.inputValue();};
+      const views=await p.locator('input[name=rt]').evaluateAll(r=>r.map(x=>x.value));
+      const shown={};
+      for(const rt of views.concat(views[0])){                       // and back to the first
+        await open(rt);
+        const all=await choices();
+        assert.ok(all.every(c=>c.disabled===c.hidden),rt+' '+JSON.stringify(all.filter(c=>c.disabled!==c.hidden)));
+        shown[rt]=all.filter(c=>!c.hidden).map(c=>c.value);
+      }
+      // By hand: what three views show.
+      assert.deepEqual(shown.plan,['all','mine','unassigned','overdue','applicant']);
+      assert.deepEqual(shown.lu,['all','mine','unassigned','applicant','ready','lmone','lmcheck']);
+      for(const rt of ['issue','issued','co'])assert.deepEqual(shown[rt].filter(v=>!v.startsWith('view:')),['all','mine','unassigned','applicant'],rt);
+      // D-46: nor in the Issued permits queues, where it would open Issued permits.
+      for(const rt of ['needinsp','nextinsp','failinsp','expiring','renewal','expired'])assert.ok(!shown[rt].includes('overdue'),rt);
+      for(const rt of ['plan','zon','sign','hist'])assert.ok(shown[rt].includes('overdue'),rt);
+      for(const rt of ['plan','lu','issue','issued','co'])for(const value of shown[rt]){
+        await open(rt);await queue.selectOption(value);
+        assert.equal(await queue.inputValue(),value,rt+' '+value);
+        await open(rt);await queue.selectOption('all');
+      }
+      // Building Code: L would be "LM ready to advance", N "Needs Information".
+      await open('plan');
+      assert.equal(await type('l'),'all');assert.equal(await type('n'),'all');assert.equal(await type('o'),'overdue');
+      // Site Plan: O is its own choice there, not Overdue; N and I are Online Permits queues.
+      await open('lu');
+      assert.equal(await type('n'),'all');assert.equal(await type('i'),'all');assert.equal(await type('o'),'lmone');
+      for(const rt of ['issued','co']){await open(rt);assert.equal(await type('o'),'all',rt);}
+      // A saved Overdue from before opens each of the two views as All.
+      const answer=(url,file,schema)=>p.route(url,r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},
+        body:fs.readFileSync(path.join(root,'tests','fixtures',file),'utf8')}));
+      await answer('**/db/issued.xml','issued_cases_answer.xml','3');await answer('**/db/certificates.xml','co_cases_answer.xml','3');
+      for(const rt of ['issued','co']){
+        await p.evaluate(rt=>{localStorage.clear();localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt,preset:'overdue'}));},rt);
+        await p.reload();await p.waitForFunction(rt=>!document.getElementById('refreshBtn').disabled&&
+          document.querySelector('input[name=rt][value='+rt+']').checked&&document.querySelector('.rec:not(.hidden)'),rt);
+        assert.equal(await queue.inputValue(),'all',rt);
+      }
+    });
+
     // DV2: the intake decision cases (tools/make_intake_cases.py) in a
     // browser on the cases' fixed clock (18 March 2099): chips, rows, age
     // warnings and daily counts per queue; then one permit from submission
@@ -1832,5 +1972,106 @@ module.exports = async function (scenario, origin) {
         for(const [id,note] of Object.entries(current.expect.comments))assert.match(await sec.locator('tr[data-inspection="'+id+'"]').innerText(),new RegExp(note.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),'comment #'+id);
         await p.locator('#drawerClose').click();
       }
+    });
+
+    // DV8: the contact cases (tools/make_contact_cases.py) in a browser on
+    // the cases' fixed clock: the open panel names exactly the permit's own
+    // people, and Create Email offers exactly its own usable addresses.
+    await scenario("DV8: each Issued permit's contact panel and email offer exactly its own hand-written people",async p=>{
+      const cDoc=JSON.parse(isFix('contact_cases.json')),cAns=JSON.parse(isFix('contact_answers.json')).cases;
+      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s});
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:live('3'),body:cAns.issued}));
+      await p.route('**/db/issued_contacts.xml',r=>r.fulfill({contentType:'application/xml',headers:live('1'),body:cAns.issued_contacts}));
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const listed=cDoc.cases.filter(c=>c.expect.lists.includes('issued'));
+      await count(p,listed.length);
+      for(const c of listed.filter(x=>['K01','K02','K04','K05','K09','K10','K13'].includes(x.id))){
+        const rec=p.locator('.rec[data-record-id="'+c.record+'"]'),want=c.expect.contacts.concat(c.expect.application);
+        if(!want.length){assert.equal(await rec.locator('.cbtn').count(),0,c.id);continue;}
+        await rec.locator('.cbtn').click();
+        assert.deepEqual(await rec.locator('.cpanel .cn').allInnerTexts(),
+          want.map(s=>s.roles.length?s.name+' ('+s.roles.join(', ')+')':s.name),c.id+' people');
+        assert.deepEqual(await rec.locator('.cpanel .pick').evaluateAll(els=>els.map(e=>e.dataset.email)),want.map(s=>s.email).filter(Boolean),c.id+' addresses');
+        const usable=Object.keys(c.expect.draft.as);
+        if(usable.length){
+          for(const box of await rec.locator('.cpanel .pick').all())await box.check();
+          await rec.locator('.emailsel').click();
+          assert.deepEqual((await p.locator('#emPeople label > span').allInnerTexts()).sort(),usable.slice().sort(),c.id+' recipients');
+          await p.keyboard.press('Escape');
+          await p.locator('#emailDialog').waitFor({state:'hidden'});
+        }
+        await rec.locator('.cbtn').click();
+      }
+    });
+    // D-48: a Refresh reads only the open view's contacts.
+    await scenario("DV8: after a refresh in either view, a replaced or removed contact is no longer shown or offered to Create Email",async p=>{
+      const steps=JSON.parse(isFix('contact_answers.json')),k20='BLDNRC-2099-00020',asked=[];
+      let confirm=false;
+      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s,'X-Dashboard-Snapshot':'e'.repeat(64)});
+      let now=steps['issued-refresh-changed/0'];
+      // An answer a step does not read is never served by it: the page would
+      // have to ask for it.
+      for(const [name,schema] of [['issued','3'],['issued_contacts','1'],['certificates','3'],['certificate_contacts','1']])
+        await p.route('**/db/'+name+'.xml',r=>{asked.push(name);if(confirm)return r.fulfill({status:204,headers:live(schema)});return now[name]?
+          r.fulfill({contentType:'application/xml',headers:live(schema),body:now[name]}):r.fulfill({status:502,contentType:'text/plain',body:'not read in this step'});});
+      const ready=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // Both of a view's answers are in and drawn: its badges say loading or
+      // refreshing until then, however slow the computer is.
+      const reads={issued:['issued','issued_contacts'],co:['certificates','certificate_contacts']};
+      const drawn=async(view,act)=>{
+        const got=reads[view].map(n=>p.waitForResponse('**/db/'+n+'.xml'));
+        await act();await Promise.all(got);await ready();
+        await p.waitForFunction(ids=>ids.every(id=>['loading','refreshing'].indexOf(document.querySelector('#reportBadges [data-report='+id+']').dataset.state)<0),
+          view==='co'?['certificates','certificateContacts']:['issued','issuedContacts']);
+      };
+      const open=async view=>{await drawn(view,()=>p.locator('input[name=rt][value='+view+']').locator('..').click());await count(p,2);};
+      const row=p.locator('.rec[data-record-id="'+k20+'"]');
+      // Who Full details lists, and whom the email editor would write to with
+      // every address ticked.
+      const offered=async()=>{
+        await row.locator('.details-btn').click();
+        const panel=p.locator('#drawer .cpanel'),names=await panel.locator('.cn').allInnerTexts();
+        const picks=await panel.locator('.pick').all();let people=[];
+        for(const box of picks)await box.check();
+        if(picks.length){
+          await panel.locator('.emailsel').click();
+          people=await p.locator('#emPeople label > span').allInnerTexts();
+          await p.keyboard.press('Escape');await p.locator('#emailDialog').waitFor({state:'hidden'});
+        }
+        await p.keyboard.press('Escape');
+        return [names,people];
+      };
+      const refresh=async(step,view)=>{now=steps[step];asked.length=0;await p.clock.setFixedTime(new Date(clock+=60000));
+        await drawn(view,()=>p.locator('#refreshBtn').click());
+        assert.deepEqual(asked.slice().sort(),reads[view].slice().sort(),step);};
+      let clock=new Date(2099,2,18,9,0,0).getTime();
+      await p.clock.setFixedTime(new Date(clock));
+      await p.goto(origin);await ready();
+      await open('co');await open('issued');
+      assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['pat.k20@example.com']]);
+      await refresh('issued-refresh-changed/1','issued');
+      assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['newpat.k20@example.com']]);
+      // Each response matches its own stored copy, but the two views disagree.
+      confirm=true;
+      await p.clock.setFixedTime(new Date(clock+=60000));
+      await open('co');
+      assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['pat.k20@example.com']]);
+      await p.clock.setFixedTime(new Date(clock+=60000));
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await ready();
+      await refresh('issued-refresh-changed/1','issued');
+      assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['newpat.k20@example.com']]);
+      confirm=false;
+      await refresh('issued-refresh-removed/1','issued');
+      assert.deepEqual(await offered(),[[],[]]);
+      assert.equal(await row.locator('.cbtn').count(),0);
+      // The other view, whose sources reload when it opens, and its Refresh.
+      now=steps['issued-refresh-removed/2'];await p.clock.setFixedTime(new Date(clock+=60000));
+      await open('co');
+      assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['returned.k20@example.com']]);
+      await refresh('co-refresh-removed/1','co');
+      assert.deepEqual(await offered(),[[],[]]);
     });
 };

@@ -119,6 +119,11 @@ def compare_review(review):
     if unentered != EXPECTED["unentered"]:
         problems.append("unentered: expected %s, got %s" % (EXPECTED["unentered"], unentered))
     for key, (cid, want) in sorted(expectations().items()):
+        if want.get("review") == "unentered":
+            u = [x for x in review["unentered"] if x["key"] == key]
+            got = [(x["position"], (x["projected"] or {}).get("projected")) for x in u]
+            if got != [(want["position"], want["projected"])]:
+                problems.append("%s %s: unentered expected %r, got %r" % (cid, key, want, got))
         if "review" not in want or want["review"] in ("unentered", "matched"):
             continue
         got = rows.get(key)
@@ -126,7 +131,7 @@ def compare_review(review):
             problems.append("%s %s: no review row" % (cid, key))
             continue
         actual = {"review": got["result"], "position": got["position"], "diff": got["diff"],
-                  "type_changed": got["type_changed"], "projected_type": got["projected_type"],
+                  "reason": got["reason"], "type_changed": got["type_changed"], "projected_type": got["projected_type"],
                   "projected": (got["projected"] or {}).get("projected")}
         for field in want:
             if want[field] != actual[field]:

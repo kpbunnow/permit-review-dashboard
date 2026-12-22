@@ -388,18 +388,20 @@ test('entered results: done, passed and re-projected stops are read and shown', 
   assert.match(html, /No result yet/);
   assert.match(html, /3 results entered; later stops follow the one entered at 9:50 AM/);
   // 6.85: a resulted stop whose route order Accela cleared is listed first,
-  // without a stop number or a time, and the route keeps its projection.
+  // without a stop number or a time; D-08: only the times that follow a
+  // result are shown on such a route.
   const cleared = s['810012'];
   assert.equal(cleared.position, null);
   assert.equal(D.arrivalStopDone(cleared), true);
-  assert.match(html, /6 of 6 stops · 5 permits · 8:30 AM–10:15 AM/);
+  assert.match(html, /6 of 6 stops · 5 permits · 9:50 AM–10:15 AM/);
   assert.ok(html.indexOf('data-stop="' + cleared.key + '"') < html.indexOf('data-stop="' + s['810001'].key + '"'));
   assert.match(D.arrivalStopHtml(cleared, trust), /<span class="arr-none arr-cleared" title="Accela cleared[^"]*">Resulted; route order cleared in Accela<\/span>.*8:20 AM/);
   assert.match(D.arrivalStopHtml(s['810004'], trust), /Projected from the inspector&#39;s latest entered result|Projected from the inspector's latest entered result/);
   const rows = D.arrivalCopyRows(D.arrivalBoard(e, {}), trust);
   const first = rows.find((r) => r[2] === s['810001'].parent.record_id);
-  // 6.84: a done stop keeps its projection beside the entered time.
-  assert.match(first[6], /^\d{1,2}:\d\d [AP]M$/);
+  // Entered at 8:42, after the cleared stop's 8:20: its projection was
+  // worked out without that stop, so none is shown (D-08).
+  assert.deepEqual([first[6], first[11]], ['', 'No projected time: Accela cleared the route order of other stops on this route']);
   assert.deepEqual([...first.slice(8, 11)], ['8:42 AM', 'Approved', 'Footings poured to plan. Rebar spacing checked.']);
   assert.deepEqual([...D.ARRIVAL_COPY_COLUMNS.slice(8)], ['Actual Arrival', 'Status', 'Notes', 'Projection Note']);
   assert.ok(rows.some((r) => /No result entered yet/.test(r[11])));
