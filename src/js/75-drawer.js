@@ -336,7 +336,15 @@ function trapTab(ev, container, selector){
   var nodes = Array.prototype.slice.call(container.querySelectorAll(selector))
     .filter(function(el){ return el.getClientRects().length > 0; });
   if (!nodes.length) { ev.preventDefault(); return; }
-  var index = nodes.indexOf(document.activeElement);
+  var active = document.activeElement, index = nodes.indexOf(active);
+  // The browser also stops on things not in this list: a table too wide for
+  // the window scrolls, and Chrome and Edge let Tab focus it. From there the
+  // next control is the browser's to find; going back to the first one put
+  // the contacts and Create Email out of Tab's reach.
+  if (index < 0 && container.contains(active) && nodes.some(function(el){
+    return !!(active.compareDocumentPosition(el) &
+      (ev.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING));
+  })) return;
   if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
     ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
   }

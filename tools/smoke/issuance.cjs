@@ -1390,6 +1390,94 @@ module.exports = async function (scenario, origin) {
       assert.match(text,/Lee Placeholder/);
       assert.match(text,/Sam Test/);
     });
+    await scenario("certificates: keyboard and screen reader pass on the tab and Full details",async p=>{
+      const fixtureOf=n=>fs.readFileSync(path.join(root,'tests','fixtures',n),'utf8');
+      const answer=(url,body,schema)=>p.route(url,r=>r.fulfill({contentType:'application/xml',
+        headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},body}));
+      await answer('**/db/certificates.xml',fixtureOf('certificates_report.xml'),'3');
+      await answer('**/db/certificate_contacts.xml',fixtureOf('certificate_contacts.xml'),'1');
+      // What a screen reader is given, read from the browser's own
+      // accessibility tree (Chrome and Edge), not from the markup.
+      const cdp=await p.context().newCDPSession(p);
+      const tree=async()=>{
+        const {nodes}=await cdp.send('Accessibility.getFullAXTree');
+        const byId=new Map(nodes.map(n=>[n.nodeId,n]));
+        const role=n=>n.role?n.role.value:'', name=n=>n.name?n.name.value:'';
+        const under=(n,want,out)=>{(n.childIds||[]).forEach(id=>{const c=byId.get(id);if(!c)return;
+          if(want.includes(role(c)))out.push([role(c),name(c)]);under(c,want,out);});return out;};
+        return {names:want=>nodes.filter(n=>role(n)===want).map(name),
+          tables:()=>nodes.filter(n=>role(n)==='table').map(n=>({name:name(n),
+            columns:under(n,['columnheader'],[]).map(x=>x[1]),rows:under(n,['rowheader'],[]).map(x=>x[1])}))};
+      };
+      const at=()=>p.evaluate(()=>{const e=document.activeElement,o=getComputedStyle(e);
+        return {what:e.id||e.className||e.tagName,record:(e.closest('.rec')||{dataset:{}}).dataset.recordId||'',
+          ring:o.outlineStyle!=='none'&&parseFloat(o.outlineWidth)>=2};});
+      await p.setViewportSize({width:1920,height:1080});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=co]').focus();await p.keyboard.press('Space');await count(p,3);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // The cards say their count and name as two words ("1 Waiting").
+      const boxes=(await tree()).names('checkbox');
+      for (const card of ['1 Waiting','1 Ready to issue','1 Clean-up: task open, no COO1 fee'])
+        assert.ok(boxes.includes(card),card+' in '+JSON.stringify(boxes));
+      // The row's controls in reading order, each with a visible focus ring.
+      const id='BLDNCC-2099-00302', row=p.locator('.rec[data-record-id="'+id+'"]');
+      await row.locator('.pid').focus();
+      const stops=[];
+      for (let i=0;i<5;i++) {
+        const s=await at();assert.equal(s.record,id);assert.ok(s.ring,'no focus ring on '+s.what);
+        stops.push(s.what.split(' ')[0]);
+        if (i<4) await p.keyboard.press('Tab');
+      }
+      assert.deepEqual(stops,['pid','pid-copy','addr','cbtn','details-btn']);
+      // Enter opens Full details on its title. Wide or narrow, both tables
+      // have a name, every column heading and a header on every row.
+      const signoff=['Inspection','Record','Record status','Latest result','Inspector'];
+      for (const width of [1920,1000]) {
+        await p.setViewportSize({width,height:900});
+        await row.locator('.details-btn').focus();await p.keyboard.press('Enter');
+        assert.equal((await at()).what,'drawerTitle');
+        const t=await tree();
+        assert.ok(t.names('dialog').includes('Permit '+id));
+        assert.deepEqual(t.tables(),[
+          {name:'Sign-offs for this certificate',columns:signoff,rows:['Building','Electric','Plumbing','HVAC','Fire']},
+          {name:'Other related records, not counted',columns:['Related record','Category','Status'],rows:['EAR-2099-00323']}
+        ],'tables at '+width);
+        await p.keyboard.press('Escape');
+        assert.deepEqual([(await at()).what,(await at()).record],['details-btn',id]);
+      }
+      // A table too wide for the window scrolls, and the browser then stops
+      // Tab on it. Tab must go on to the contacts, not back to Close.
+      await p.addStyleTag({content:'#drawer .rd-table{min-width:2400px}'});
+      await p.keyboard.press('Enter');
+      const walk=async(key,last)=>{const seen=[];
+        for (let i=0;i<20;i++) {await p.keyboard.press(key);const s=await at();
+          assert.ok(s.ring,'no focus ring on '+s.what);seen.push(s.what);if (s.what===last) break;}
+        return seen;};
+      const forward=await walk('Tab','emailsel');
+      // Close, the actions, the wide sign-off table, each contact control,
+      // then Create Email; and the same stops backwards.
+      const order=['drawerClose','pid dr-btn','pid-copy dr-btn','addr dr-btn','rd-wrap'];
+      assert.deepEqual(forward.slice(0,5),order,'Tab: '+forward);
+      assert.equal(await p.locator('#drawer .rd-wrap').first().locator('.cof-signoff').count(),1);
+      assert.ok(forward.includes('cp'),'Tab reaches the contact phone: '+forward);
+      assert.ok(forward.includes('pick'),'Tab reaches the contact email: '+forward);
+      assert.equal(forward[forward.length-1],'emailsel','Tab reaches Create Email: '+forward);
+      await p.keyboard.press('Tab');assert.equal((await at()).what,'drawerClose');
+      await p.keyboard.press('Shift+Tab');assert.equal((await at()).what,'emailsel');
+      const back=await walk('Shift+Tab','drawerClose');
+      assert.deepEqual(['emailsel'].concat(back),forward.slice().reverse(),'Shift+Tab: '+back);
+      // Escape from Create Email returns to the button that opened the window.
+      await walk('Tab','emailsel');await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#drawer').isVisible(),false);
+      assert.deepEqual([(await at()).what,(await at()).record],['details-btn',id]);
+      await p.keyboard.press('Enter');await p.keyboard.press('Tab');
+      assert.equal((await at()).what,'drawerClose');
+      // Enter on Close returns to the button that opened the window.
+      await p.keyboard.press('Enter');
+      assert.equal(await p.locator('#drawer').isVisible(),false);
+      assert.deepEqual([(await at()).what,(await at()).record],['details-btn',id]);
+    });
     // CO2 (7.29): the decision cases (tools/make_co_cases.py) as staff see
     // them. Every listed case's row, card, Copy list line and print view must
     // say what its case expects; a few cases are opened in Full details.

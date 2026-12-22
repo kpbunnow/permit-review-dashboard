@@ -598,6 +598,7 @@
   .card:has(input.f-cat:not(:checked)) .card-l { color:var(--muted); }
   .card:has(input.f-cat:checked) { border-color:var(--accent); background:var(--accent-bg); }
   .card-n { display:inline; font-size:18px; font-weight:700; }
+  .card-gap { font-size:0; }   /* a space for screen readers; no width on screen */
   .card-l { display:inline; font-size:12px; font-weight:600;
     margin-left:6px; color:var(--body); }
 
@@ -1204,6 +1205,9 @@
   .rd-table th, .rd-table td { text-align:left; vertical-align:top; padding:7px 10px; border-bottom:1px solid var(--line); }
   .rd-table thead th { font-size:12px; font-weight:600; color:var(--muted); padding-top:2px; }
   .rd-table tbody th { font-weight:700; color:var(--ink); }
+  /* A related record is its row's header for screen readers; it looks like the
+     other cells. */
+  .cof-other tbody th { font-weight:inherit; color:inherit; }
   .rd-table tr.rd-this > * { background:var(--accent-bg); }
   .rd-table tr.rd-this > th { box-shadow:inset 3px 0 0 var(--accent); }
   /* 7.09: the task the list row shows, when this track has several. */
@@ -1216,6 +1220,9 @@
   .rd-table .rd-age { display:inline; cursor:default; font-weight:600; white-space:normal; background:none; border:0; padding:0; border-radius:0; box-shadow:none; height:auto; min-height:0; }
   @container detail-reviews (max-width:760px) {
     .rd-table thead { display:none; }
+    /* The certificate tables' cells do not name themselves, so their column
+       headings stay for screen readers: out of sight, not removed. */
+    .cof-links thead { display:block; position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
     .rd-table tr { display:block; padding:6px 0; border-bottom:1px solid var(--line); }
     .rd-table th, .rd-table td { display:block; border:0; padding:2px 10px; }
     /* Stacked cells lose their column headings, so each says what it is
