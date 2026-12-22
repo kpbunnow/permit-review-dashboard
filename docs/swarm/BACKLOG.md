@@ -5,17 +5,44 @@ Product status stays in [ROADMAP](../ROADMAP.md). As of December 22, 2026,
 `main` at 7.47 (`77f2e33`).
 
 States: **proposed**, **ready** (may start when a writer slot is free),
-**active** (holds a slot), **verifying**, **decision** (waits for the
-maintainer), **merged**, **dropped**. At most three are active.
+**active** (files are being changed now; holds a slot), **review** (a pull request
+or finished work waits for its reviewer), **verifying** (waits for or is with V),
+**blocked** (waits for the task named), **decision** (waits for the maintainer),
+**merged**, **dropped**. At most three are active; the coordinator's own documents
+do not count, because it writes no product code.
 
 Each record: identifier, owner / reviewer, scope, dependencies, and what counts
 as done. Every candidate also needs a verifier (V) and green required checks on
 the exact head, so that is not repeated below.
 
-## Now
+**Pause (maintainer, December 22, 2026):** "Finish what the agents are working on
+and the pause giving V the chance to keep working and get the proposals merged.
+Wait to build a new version until v is caught up." Open work is finished; nothing
+else starts, and no version number is added, until V has worked through the list
+below.
 
-### TRIAL-18-C · operating rules, prompts and this backlog · active (coordinator)
-- Owner coordinator / reviewer V · `docs/swarm/`, links in `AGENTS.md` and `docs/README.md` · ships nothing
+## Now: the queue for V
+
+Heads are those last reported; V is given the exact one.
+
+| Order | Pull request | State | Head | Ships |
+|---|---|---|---|---|
+| 1 | [#328](https://github.com/kpbunnow/permit-review-dashboard/pull/328) TRIAL-13-S, faster certificate test; reviewer O | verifying | `551727d` | no |
+| 2 | [#326](https://github.com/kpbunnow/permit-review-dashboard/pull/326) TRIAL-20-P, contact cases; reviewed by G | verifying, after main is merged in | `8f623de` | no |
+| 3 | [#319](https://github.com/kpbunnow/permit-review-dashboard/pull/319) TRIAL-18-C, these rules | decision (the rules), then verifying | this branch | no |
+| 4 | TRIAL-22-G and TRIAL-21-S, contact transitions | blocked by #326 | not opened | no |
+| 5 | TRIAL-49-P, former contact | active | not opened | yes |
+| 6 | [#323](https://github.com/kpbunnow/permit-review-dashboard/pull/323) TRIAL-28-G with 47-G, certificate labels; reviewed by P | verifying | `48ad83a` | yes |
+| 7 | [#325](https://github.com/kpbunnow/permit-review-dashboard/pull/325) TRIAL-33-O, Ready To Issue ages; reviewed by L | ready for the D-46 addition | `b688e06` | yes |
+| 8 | [#322](https://github.com/kpbunnow/permit-review-dashboard/pull/322) TRIAL-32-I, wrong projected times; reviewed by P | active (D-38) | `d60464d` | yes |
+| 9 | [#324](https://github.com/kpbunnow/permit-review-dashboard/pull/324) TRIAL-37-L with 48-L, Site Plan flags; reviewed by O | active (D-41 to D-44) | `f194072` | yes |
+| 10 | [#327](https://github.com/kpbunnow/permit-review-dashboard/pull/327) TRIAL-50-G, one Contact panel; reviewer P | review | `bc6397f` | yes |
+
+Test counts and skips are in each pull request. The coordinator adds V's result
+there when it reports.
+
+### TRIAL-18-C · operating rules, prompts and this backlog · decision (the maintainer approves the rules)
+- Owner coordinator / reviewer V · `docs/swarm/`, links in `AGENTS.md`, `docs/README.md` and `docs/ROADMAP.md`; reviewer of `AGENTS.md`: G · ships nothing
 - Done when: merged, every worker reads it from `main`, links and names check
 
 ## Next: contact ownership and email recipients
@@ -26,39 +53,42 @@ stay as they are; an ambiguity goes to the maintainer. **Any recipient from
 another permit blocks every release until fixed.** The coverage register lists
 `issued_contacts` and `certificate_contacts` as not covered; this closes that.
 
-### TRIAL-20-P · expected contacts, written independently · active
+### TRIAL-20-P · expected contacts, written independently · verifying
 - Owner P / reviewer G · [#326](https://github.com/kpbunnow/permit-review-dashboard/pull/326) · tests and fixtures only
 - Depends on: TRIAL-02-P merged (same files)
 - Scope: new contact cases for `59b-issued-contacts.js` and `59j-certificate-contacts.js`; `docs/DECISION_COVERAGE.json`
 - Done when: two permits present in both views, each with its own contacts, plus one shared person in different roles and a duplicate; expected identity, roles and exact To, Cc and Bcc written by hand, not taken from the merge code; every permit compared as a whole, never by count
 
 ### TRIAL-49-P · a former contact stays offered after a refresh · active, first priority
-- Owner P / reviewer G · `59b-issued-contacts.js`, `59j-certificate-contacts.js` · ships, needs approval (D-48) and a version
+- Owner P / reviewer G · `59b-issued-contacts.js`, `59j-certificate-contacts.js` · ships, rule approved (D-48); pictures and version still need approval
 - Depends on: TRIAL-20-P for its case format
 - Done when: changed, replaced, removed, failed and late answers, in both views and both reading orders, give the exact expected panel and To, Cc and Bcc; the cases fail on 7.47; every other DV8 case is unchanged
 
-### TRIAL-21-S · refresh transitions · ready
+### TRIAL-21-S · refresh transitions · blocked by TRIAL-20-P
 - Owner S / reviewer P · tests and tools only
 - Depends on: the case format of TRIAL-20-P
 - Scope: a changed email, a delayed old answer, a failed companion, recovery, removal; each in both arrival orders
 - Done when: no cross-permit data, no late overwrite, no duplicate recipient; the recovered state equals a clean load of the final data. `src/` tests needed for this are written with P's agreement
 
-### TRIAL-22-G · what staff see and what the draft holds · active
+### TRIAL-22-G · what staff see and what the draft holds · blocked by TRIAL-20-P
 - Owner G / reviewer P · browser scenarios
 - Depends on: the case format of TRIAL-20-P
 - Scope: the same transitions in the list, Full details, copied details and the unsent draft, with delivery and clipboard captured
 - Done when: missing or old contacts stay marked as such; the draft's recipients follow the selected permit, including when a dialog is open during a refresh; nothing is sent
 
-### TRIAL-50-G · one Contact panel at a time · active
-- Owner G / reviewer P · ships, needs approval (D-49) and a version
+### TRIAL-50-G · one Contact panel at a time · review
+- Owner G / reviewer P · [#327](https://github.com/kpbunnow/permit-review-dashboard/pull/327) · ships; approved (D-49), a version is still needed
 - Done when: opening a row's panel closes any other, by mouse and keyboard, in both orders; ticks, focus and a refresh under an open panel behave as before
 
-### TRIAL-23-V · swapped recipients · ready
+### TRIAL-23-V · swapped recipients · blocked by the three tasks it depends on
 - Verifier V · disposable checkout only
 - Depends on: TRIAL-20-P, TRIAL-21-S, TRIAL-22-G
 - Done when: recipients swapped on purpose are caught at each stage, the fault is removed, and a clean rerun passes
 
 ## Then
+
+Nothing here starts during the pause. A row with a pull request has its state in
+the queue above; every other row is **proposed**.
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
@@ -71,7 +101,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-34-P | P / S | D-21: a past Scheduled inspection does not keep a failed permit out. `ISSUED_INSPECTIONS_SQL` returns only the earliest pending date, so a later one can be hidden: it must also report the next one from today on. The row says the old one has no result, not "Next scheduled" | TRIAL-20-P | Cases for yesterday, today, tomorrow, no date, and a past one with a later one; the other queues' membership unchanged; source manifest regenerated; screenshots; version; city-PC run of the query |
 | TRIAL-35-O | O / P | D-26 and D-27: in Needs Information the age counts from the newest request. Today `intakeItemFromRow` ignores a newer record status date when the Intake task has a status of its own | TRIAL-33-O | Cases for the record date before, on and after the task date, and either missing; the row says which request it counts from; queue membership unchanged; screenshots; version |
 | TRIAL-36-O | O / P | D-15 and D-16: oldest first in the two queues; filing date and Intake status on the row | TRIAL-33-O | Other views' order unchanged, saved filters and a chosen order kept; Copy list and search agree; screenshots; version |
-| TRIAL-37-L | L / O | D-18 and D-19: two workflow flags, the completion date and the actual status | [#324](https://github.com/kpbunnow/permit-review-dashboard/pull/324), reviewed by O; V, approval and version | R04, E02 and the Traffic example written first; flagged records in the Check LM workflow queue and its count (D-25); D-17 pinned by a case; no new "LM ready"; `STATUS_RULES` unchanged; screenshots; version |
+| TRIAL-37-L | L / O, P | D-18, D-19 and D-41 to D-44: two workflow flags, the completion date and the actual status | [#324](https://github.com/kpbunnow/permit-review-dashboard/pull/324), reviewed by O; V, approval and version | R04, E02 and the Traffic example written first; flagged records in the Check LM workflow queue and its count (D-25); D-17 pinned by a case; no new "LM ready"; `STATUS_RULES` unchanged; screenshots; version |
 | TRIAL-38-S | S / L | D-20: workflow order in `LAND_USE_SQL` | a free writer slot | Case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release |
 | TRIAL-39-P | P / O | D-22: a completed inspection with no date | TRIAL-34-P | Cases for failed, passed, scheduled and dated ones; every other permit's queues unchanged; manual; screenshots; version |
 | TRIAL-42-P | P / S | D-30: no estimated start for a reopened certificate task | TRIAL-20-P | The November example written first; tasks never completed before keep their estimate; how such rows sort and what Copy list shows is stated; screenshots; version; city-PC run if the query changes |
@@ -79,7 +109,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-45-P | P / S, G | D-35 and D-36: contacts not loaded say so; both roles for one person | TRIAL-20-P | Loading, failed, old and truly empty contacts each read correctly in the row panel and Full details; every issued and certificate contact list compared with 7.47: only roles added, no recipient added, lost or moved between To, Cc and Bcc; large list timing unchanged; screenshots; version |
 | TRIAL-40-I | I / P | D-11: the cleared-order line, with Needs attention ticked; designed | TRIAL-32-I | Shown only when an order was cleared, with the right count; screenshots; version |
 | TRIAL-47-G | G / P | V's findings on 7.47: in a small window a screen reader could scroll the title and Close out of sight in certificate Full details, because the hidden captions are positioned against the window (likely `position:relative` on `.rd-wrap`); no test protects the style rules that keep the change invisible | with TRIAL-28-G | The shift reproduced at 1000x900, then gone at V's nine sizes; Building Code and Zoning too; pixels identical at 1920x1080; removing either style rule fails a test; version |
-| TRIAL-48-L | L / O | An active, unfinished LM parent with status Withdrawn is counted in Check LM workflow but not listed (O, reviewing #324; already in 7.47) | TRIAL-37-L; D-44 | The count equals the list in every case, written first; version |
+| TRIAL-52-I | I / P, S | D-39: a cancelled or rescheduled inspection stays on the day's board, says so, and has no projected time. The route query leaves out Rescheduled ones, and cancelled ones with no result and no order, so it must return them. No Access, Not Ready and the like are results, not cancellations | TRIAL-32-I; whether later stops' times skip the visit is asked first | Both boards, counts, Copy list and print; status rule, never the disposition; source contract and manifest; screenshots; version; city-PC run of the query |
 | TRIAL-46-G | G / P | A wide table in a section below the contacts cannot be reached by keyboard to scroll it (P, reviewing #310; by reading only, older than 7.47) | TRIAL-04-G | Reproduced first; then reachable in both Tab directions, with focus still kept in the window; version |
 | TRIAL-44-S | S / G | The comment in `launch_app.py` that any `print()` would crash without a console is inaccurate: `print()` does nothing then, a direct write fails | the next release that changes `launch_app.py` | Comment corrected; no behaviour change |
 | TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | TRIAL-13-S | Each finding reproduced, then caught or stated as a limit |
@@ -95,20 +125,9 @@ another permit blocks every release until fixed.** The coverage register lists
 
 ## Waiting for the maintainer
 
-| ID | From | Question | What staff would notice |
-|---|---|---|---|
-| D-38 | P | A finished stop whose order was cleared and whose time cannot be read is left out of the next stop's time. Show no time with the reason, or keep the time as now? Example: 9:49, where the same stop with its order kept gives 10:22 | A time, or none |
-| D-39 | P | A cancelled inspection with no route order: should it also withhold the route's times (D-08)? Not as built until answered. A city-PC check must show whether Accela clears the order on a cancellation | A time, or none |
-| D-40 | I, P | D-24 when results are entered out of order: count passed stops only after the furthest stop with a readable time, as built? Example: 10:26 as built and today, 11:05 counting every passed stop | The next stop's time |
-| D-41 | L, O | An agency still open in Accela with status Not Required or Withdrawn, and no active LM parent, usually gets no flag, as today. Should it? | A flag, or none |
-| D-42 | L | #324: the date "All agencies complete since" makes a ready row about 100 pixels high instead of 78. On the row, or only in Full details and the hover text? | Row height |
-| D-43 | L | #324: a third flag, "LM agency open, parent finished", used only when the parent's row is present and marked complete. Approve the wording? | The wording |
-| D-44 | L, O | A record whose only LM task is an active, unfinished parent with status Withdrawn is counted in Check LM workflow but not listed (confirmed, already in 7.47). List it, or leave it out of the count? L recommends listing it: the workflow does need a check | The queue or its count |
-| D-45 | O | #325 also removes the Overdue choice while Intake, Needs Information, Left at Intake or No review needed is open: choosing it there opened Ready To Issue, so it was the same choice. Confirm? | The Queue menu |
-| D-46 | O | Issued permits and Certificate of Occupancy still offer Overdue, though nothing there is ever overdue. Hide it there too? | The Queue menu |
-| D-47 | V | Historic: the query names landmark codes L (Landmark) and A (Adjacent to Landmark) and passes any other through, so a code such as "N" shows as a group named "N". What should an unknown code show? A city-PC count of the codes in use would settle it | A tag and a filter choice |
-| D-48 | G | **A former contact can be emailed.** A permit in both Issued permits and Certificate of Occupancy keeps the contacts of both answers, and a normal refresh reads only the open view's. After a contact is changed, replaced or removed in Accela, the old one stays offered until the other view is opened, with no warning (shown on 7.47 with synthetic data; possible since 7.41; the right permit, an out-of-date recipient). Proposed: the most recently, successfully read of the two answers governs a permit. [Pictures](https://github.com/kpbunnow/permit-review-dashboard/tree/5621de65799b3f05fa84a16cdec3b97312b592e5/trial-49); nobody is preselected. Built as TRIAL-49-P | Who a draft can address |
-| D-49 | G | Two rows' Contact panels can be open together, and the lower permit's panel then covers the upper one; a panel does not name its permit, so staff could tick the wrong permit's contact ([picture](https://github.com/kpbunnow/permit-review-dashboard/blob/08841c3114c8a264100e5f8a39239fbfabbf0caf/trial-22/two-contact-panels-overlap.png)). Proposed: opening one closes the other. Built as TRIAL-50-G | The Contact panel |
+Approval of the rules in this pull request, [#319](https://github.com/kpbunnow/permit-review-dashboard/pull/319), and version numbers
+with final pictures for #322 to #325, #327 and TRIAL-49-P, once V has caught up.
+
 
 Answered:
 
@@ -123,7 +142,7 @@ Answered:
 | D-10 | B for now: keep numbering the remaining stops from 1; look again after the city-PC check | December 21, 2026 (Central), in the coordinator session: "Approve all" |
 | D-11 | A: one line with the number of stops whose order was cleared | the same |
 | D-12 | A: a late result with its order cleared stays as it is now | the same |
-| D-14 | A: a resubmitted permit moves to Open Intake, unless information was requested again after the resubmission | the same |
+| D-14 | A: a resubmitted permit moves to Open Intake, unless information was requested again after the resubmission. **Superseded by D-26** | the same |
 | D-15 | A: Open Intake and Needs Information start with the oldest; staff can still change the order | the same |
 | D-16 | A: add the filing date after a resubmission; in Left at Intake show the Intake status in place of the repeated record status; ages and colours unchanged | the same |
 | D-17 | B: an agency marked Not Required or Withdrawn is finished only when Accela marks the task complete, as now | the same |
@@ -134,7 +153,7 @@ Answered:
 | Fixture | `tests/fixtures/arrival/derived_progress.json` alone may be regenerated for TRIAL-32-I with `tools/make_arrival_envelope_fixture.py`, never by hand; the reference vectors and packs stay untouched | the same |
 | D-25 | A: records flagged under D-18 are also listed in the Check LM workflow queue and its count | December 21, 2026 (Central), in the coordinator session: "A" |
 | D-27 | A: a request dated the same day as the resubmission, or a missing date, goes to Open Intake; asked again later, the age counts from the new request | December 21, 2026 (Central), in the coordinator session: "D-27 A, D-28 B, D-29 A, will check Accela for D-26" |
-| D-28 | B: no "In Line For Review" email on these permits while Accela still says Additional Info Required | the same |
+| D-28 | B: no "In Line For Review" email on these permits while Accela still says Additional Info Required. **Superseded by D-26** | the same |
 | D-29 | A: hide the "Overdue" choice in Ready To Issue | the same |
 | D-26 | There is no resubmitted status. The record keeps saying Additional Info Required, and a new date on it means that what was received is not sufficient. So D-14's move to Open Intake and D-28 have nothing to act on; the permit stays in Needs Information and its age counts from the newest request (D-27) | December 21, 2026 (Central), in the coordinator session: "For D26, the record will still say additional info required. Staff will simply update it with the new date, representing that what was received is insufficient." |
 | D-30 | C: a reopened certificate task with no start date shows no estimate and says the start date is not reported | December 21, 2026 (Central), in the coordinator session: "approve C for D-30 and A for D-31" |
@@ -145,6 +164,18 @@ Answered:
 | D-35 | A: when the contacts could not be loaded, say so; "No contact on file" only when there really are none | December 21, 2026 (Central), in the coordinator session: "A for D-35 and D-36" |
 | D-36 | A: one person who is both Contractor and Applicant shows both roles in Issued permits and Certificate of Occupancy | the same |
 | D-37 | A: at Permit Issuance with one review Not Required and the other still open: listed only in the open review's view | December 21, 2026 (Central), in the coordinator session: "A for D-37" |
+| D-38 | A finished stop whose order was cleared and whose time cannot be read: show a time for the next stop? | December 22, 2026 (Central), in the coordinator session: "No time, with the reason" |
+| D-39 | Should a cancelled inspection with no route order also withhold the route's times? | December 22, 2026 (Central), in the coordinator session: "If an inspection is cancelled or rescheduled I want you to show this information but no longer project an arrival time for the day." (TRIAL-52-I) |
+| D-40 | Results entered out of order: count passed stops only after the furthest stop with a readable time? | December 22, 2026 (Central), in the coordinator session: "Yes, as built" |
+| D-41 | Site Plan: flag an agency still open as Not Required or Withdrawn when its LM parent is not active? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-42 | Show "All agencies complete since" on the row? | December 22, 2026 (Central), in the coordinator session: "No, only in Full details and hover text" |
+| D-43 | The wording "LM agency open, parent finished" | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-44 | A record whose only LM task is a withdrawn parent that is still active is counted in Check LM workflow but not listed. List it? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-45 | Remove Overdue from the menu in the other Online Permits queues too? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-46 | Hide Overdue in Issued permits and Certificate of Occupancy? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-47 | Historic: what should an unknown landmark code show? | December 22, 2026 (Central), in the coordinator session: "Keep today's behavior until a city PC count" |
+| D-48 | Use only the contacts from whichever of the two views loaded successfully most recently? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| D-49 | Allow only one open Contact panel at a time? | December 22, 2026 (Central), in the coordinator session: "Yes" |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 
@@ -167,6 +198,7 @@ Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.m
 
 - Site Plan counts (#311): run `python serve_dashboard.py --diagnose --database`. `db_site_plan` and `db_site_plan_live` should be close; the first jumps once.
 - How often Accela clears a stop's route order when a result is entered (D-08, D-10, D-11).
+- Which Historic landmark codes are in use (D-47).
 - The 7.46 certificate checks listed in the [review](../reviews/SWARM_REVIEW_7_46.md).
 
 ## Merged
@@ -199,5 +231,5 @@ pull request's opening to its merge; from round 2, from the ready report.
 | Round | Merged | Escaped defects | Integration conflicts | Flaky tests | Turnaround, median (range) |
 |---|---|---|---|---|---|
 | 1 (baseline) | 7 | 2: #311 changed shipped files under the published number 7.45; the trial check script returned success after failures | 1: #312 with #309, merged cleanly but failed; caught before merging | 2: `test_work_states` under load; a Windows Edge comparison across UTC midnight (fixed in #317) | 10.4 min (7.7 to 12.9) |
-| 2 (so far) | 5 | 1: a former contact stays offered after a refresh (D-48), from 7.41, before the trial | 0 | 0 | |
+| 2 (so far) | 5 | 1: a former contact stays offered after a refresh (D-48), from 7.41, before the trial | 0 | 0 | 6.1 h (2.3 to 10.6), from opening, because the times of the ready reports were not kept; it includes an overnight stop at the usage limit and waits for V |
 | 3 | 0 | | | | |

@@ -45,3 +45,8 @@ and what caught it; what needs a city PC. End with **merge** or **hold**.
 Recommend hold for a failure, a missing piece of evidence, an unexplained skip, a
 stale generated file, or a moved commit. Any contact or email recipient from
 another permit is always a hold.
+
+If an earlier V held this candidate, check each of its findings by name: fixed, or
+disproved by a run you repeated. List every approval the candidate relies on and
+where you traced it: the maintainer's own words on GitHub, or only the
+coordinator's transcription.

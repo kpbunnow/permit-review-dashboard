@@ -8,13 +8,17 @@ The shared rules for every agent of the [swarm](README.md). Read
 
 - **Business rules are the maintainer's**: what counts as ready, waiting or
   overdue, which records a view lists, how records are matched, email wording,
-  templates and recipients policy. Write a proposal and wait. If a case shows a
+  templates and recipients policy. Write a proposal and wait. The coordinator may
+  assign a **prototype** of a proposal, marked so in the backlog, so that the
+  maintainer can see it; it never merges before the decision. If a case shows a
   defect in a rule, stop and report the input, the result and what you expected;
   never record the wrong result as correct.
 - **Anything staff would see differently** needs the maintainer's approval before
   merging: layout, colours, wording, order, a new control. Say so at the top of
   the pull request, with before and after screenshots (synthetic data, 1920x1080
-  at 100% and 125%). Approval reaches you as a quotation from the coordinator.
+  at 100% and 125%). The coordinator
+  tells you the answer; the record of it is the maintainer's own words (see
+  [Approvals](COORDINATOR.md#approvals)).
 - **Never weaken a test to make it pass**: no skipping, loosening, deleting,
   raised limits or retries that hide a failure. Expected results come from the
   documented rule, not from what the code returns.
@@ -37,12 +41,12 @@ the coordinator first.
 | Owner | Files |
 |---|---|
 | P | Every `src/js` file no one else owns; tests, scenarios and case generators of Building Code, Zoning, Sign/Letter, Historic, Issued permits and Certificate of Occupancy |
-| S | Root `*.py`, `tests/*.py`, `tools/` and `docs/`, except what others own here |
+| S | Root `*.py`, `Permit_Dashboard.pyw`, the `.bat` and `.ps1` files, `launcher_settings.ini`, `assets/`, `tests/*.py`, `tools/` and `docs/`, except what others own here |
 | L | `56-land-use.js`; the Site Plan functions of `36-record-facts.js`; `LAND_USE_SQL`, `LAND_USE_LIVE_SQL` and their probes; Site Plan tests, `make_site_plan_cases.py`, `tools/smoke/landuse.cjs`, Site Plan documents and manual chapter |
 | I | `59f-arrivals.js`, `59g-arrival-review.js`, `59h-arrival-controls.js`; `arrival_*.py`; `ROUTE_DAY_SQL`, `INSPECTION_ACTUALS_SQL`; Inspections tests, generators, `tools/smoke/inspections.cjs`, documents and manual chapter |
 | O | `59-issuance.js`, `59e-intake.js`; `ISSUANCE_SQL`, `INTAKE_SQL` and their probes; Online Permits tests, generators, documents and manual chapter |
 | G | `src/styles.css`, `src/template.html`, `70-rendering.js`, `72-contacts.js`, `73-email-model.js`, `75-drawer.js`, `A0-event-wiring.js`, `A1-email-dialog.js`, `B0-theme.js`, `C0-status-overlay.js`; `tools/smoke/screen.cjs`; `tools/manual/` |
-| Coordinator | `docs/swarm/` |
+| Coordinator | `docs/swarm/` (the maintainer approves rule changes) |
 
 ### Shared files
 
