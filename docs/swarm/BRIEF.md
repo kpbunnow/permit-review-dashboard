@@ -48,7 +48,7 @@ can add a reviewer, never replace or remove one.
 | I | `59f-arrivals.js`, `59g-arrival-review.js`, `59h-arrival-controls.js`; `arrival_*.py`; `ROUTE_DAY_SQL`, `INSPECTION_ACTUALS_SQL`; Inspections tests, generators, `tools/smoke/inspections.cjs`, documents and manual chapter |
 | O | `59-issuance.js`, `59e-intake.js`; `ISSUANCE_SQL`, `INTAKE_SQL` and their probes; Online Permits tests, generators, documents and manual chapter |
 | G | `src/styles.css`, `src/template.html`, `70-rendering.js`, `72-contacts.js`, `73-email-model.js`, `75-drawer.js`, `A0-event-wiring.js`, `A1-email-dialog.js`, `B0-theme.js`, `C0-status-overlay.js`; `tools/smoke/screen.cjs`; `tools/manual/` |
-| Coordinator | `docs/swarm/` ; G reviews rule changes, and the maintainer approves them |
+| Coordinator | `docs/swarm/` ; G reviews rule changes, S those to G's own prompt, and the maintainer approves them |
 
 ### Shared files
 
@@ -112,12 +112,11 @@ bash tools/check-dashboard.sh "$SP/checks" issuance
   exception, and the pull request says so.
 - Before opening one, merge current `main` and run the checks on the result,
   unless the coordinator says in the pull request why not. The head that merges
-  always contains current `main`.
+  always contains current `main`. Commit the rebuilt HTML with any `src/` change.
+  If the built HTML conflicts, take either side and rebuild it.
 - After a visible change, check the user manual's text and pictures and say what
   you found. After a change to loading or drawing, say so: the
   [release runs](../PERFORMANCE.md) are then needed.
-  Commit the rebuilt HTML with any `src/` change. If the built HTML conflicts,
-  take either side and rebuild it.
 - Subscribe to it with `subscribe_pr_activity` and fix your own red checks.
 - When it is green, tell the coordinator and push nothing more. Any push after
   verification means verifying again. **Only the coordinator merges.**

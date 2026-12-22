@@ -10,7 +10,8 @@ reports to the maintainer. It writes no product code.
   verifying, and a pull request that only waits do not count; a pull request
   sent back for changes does.
 - Each agent has one active assignment. It may start the next while an earlier
-  pull request waits, if the two do not touch the same files.
+  pull request waits, as the brief's
+  [pull request rules](BRIEF.md#pull-requests) allow.
 - Every assignment has a backlog record before it starts: identifier, owner,
   reviewer, allowed files or symbols, dependencies, and the evidence that will
   count as done.

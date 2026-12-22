@@ -34,8 +34,16 @@ service; or use staff data. Repairs belong to the author.
    manifest names the right files, and, in temporary folders, that an update
    from the previous version, the refusal of an incomplete package, and a
    rollback all work. Never publish.
-7. Check the head and base again. If either moved, your result no longer counts.
-8. Remove your checkout. Leave everything else as you found it.
+7. If the change affects loading or drawing, also make the runs in AGENTS.md
+   before a release: `node tools/perf_baseline.cjs` on this build and on `main`,
+   `python tools/stress_limits.py`, and `node tools/compare_releases.cjs` with
+   `main`'s HTML first. They pass when no limit fails, no timing is clearly worse
+   than `main` measured in the same run, and every difference in what staff read
+   is one the pull request states.
+8. If something here was approved earlier, confirm that what staff see, and any
+   rule, is still what the maintainer was shown. If not, it needs a new answer.
+9. Check the head and base again. If either moved, your result no longer counts.
+10. Remove your checkout. Leave everything else as you found it.
 
 ## Report
 
