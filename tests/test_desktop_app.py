@@ -1071,6 +1071,64 @@ class DeploymentTests(Base):
         self.assertEqual(settings()["update_source"], production)
 
 
+class NoConsoleTests(unittest.TestCase):
+    """pythonw starts the app with no standard streams at all (they are None).
+    launch_app gives them somewhere harmless to write before anything else."""
+
+    # Runs in its own process: the streams are gone BEFORE launch_app is
+    # imported, and the dialog fails, so show_message must fall back to them.
+    # No real dialog can open. os.write reports through the pipe itself.
+    CHILD = """
+import os, sys, traceback
+sys.path.insert(0, sys.argv[1])
+sys.stdout = sys.stderr = None
+try:
+    import launch_app
+    def no_dialog(*_args):
+        raise OSError("no dialog")
+    class Fake: pass
+    Fake.windll = Fake.user32 = Fake
+    Fake.MessageBoxW = no_dialog
+    launch_app.ctypes = Fake
+    sys.platform = "win32"
+    launch_app.show_message("Synthetic message")
+    sys.stdout.write("a stray write\\n")    # print() is silent when stdout is None
+except BaseException:
+    os.write(1, traceback.format_exc().encode())
+    os._exit(1)
+os.write(1, b"fine")
+os._exit(0)
+"""
+
+    def start(self, folder):
+        return subprocess.run([sys.executable, "-B", "-c", self.CHILD, folder], cwd=folder,
+                              capture_output=True, text=True, timeout=60)
+
+    def test_the_app_starts_and_reports_with_no_standard_streams(self):
+        done = self.start(ROOT)
+        self.assertEqual((done.returncode, done.stdout), (0, "fine"))
+
+    def test_without_either_stand_in_stream_it_fails(self):
+        # A copy of the modules that leaves out one stream, then both.
+        loop = 'for _stream in ("stdout", "stderr"):'
+        self.assertEqual(read_file(os.path.join(ROOT, "launch_app.py"), encoding="utf-8").count(loop), 1,
+                         "launch_app.py's stand-in loop reads differently now; update `loop` in this test to match it")
+        for left_out, streams, failed_in in (("stdout", '("stderr",)', "sys.stdout.write"),
+                                             ("stderr", '("stdout",)', "sys.stderr.write"),
+                                             ("both", "()", "sys.stderr.write")):
+            with self.subTest(left_out=left_out), tempfile.TemporaryDirectory() as folder:
+                for name in os.listdir(ROOT):
+                    if name.endswith(".py"):
+                        text = read_file(os.path.join(ROOT, name), encoding="utf-8")
+                        if name == "launch_app.py":
+                            text = text.replace(loop, "for _stream in %s:" % streams)
+                        write_file(os.path.join(folder, name), text, encoding="utf-8")
+                done = self.start(folder)
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertIn("'NoneType' object has no attribute 'write'", done.stdout)
+                self.assertIn(failed_in, done.stdout)
+
+
 @unittest.skipUnless(sys.platform == "win32", "a real .lnk can only be made and read on Windows")
 class WindowsShortcutTests(Base):
 
