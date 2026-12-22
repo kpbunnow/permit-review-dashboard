@@ -90,7 +90,8 @@ function compare(D, got, cases) {
     if (people !== e.contacts) return 'contacts: ' + where + ' has ' + people;
     const staff = D.taskStaff(D.reviewTasks(g.p, 'itk')[0]);
     if (staff !== (e.staff || '')) return 'staff: ' + where + ' names ' + JSON.stringify(staff);
-    if ((g.t.comments || '') !== e.comments) return 'comments: ' + where + ' ' + JSON.stringify(g.t.comments);
+    // A respelled status (variant) is quoted in the comment as it came.
+    if ((g.t.comments || '').toLowerCase() !== e.comments.toLowerCase()) return 'comments: ' + where + ' ' + JSON.stringify(g.t.comments);
   }
   return null;
 }

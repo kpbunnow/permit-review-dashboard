@@ -69,8 +69,9 @@ def compare(cases, rows):
             return "sql-parent: %s names %s" % (where, r["RecordID"])
         needs = (r.get("IntakeStatus") or "").strip().lower() in NEEDS_INFO_TASK or \
             (r.get("RecordStatus") or "").strip().lower() == "additional info required"
-        shown = (r.get("IntakeStatus") or "") or (r.get("RecordStatus") if needs else "")
-        if e["queue"] == "needinfo" and (not needs or shown != e["shown"]):
+        # `task`: the Intake status read, where the row shows the record's
+        # request instead (D-26; the page test checks which it shows).
+        if e["queue"] == "needinfo" and (not needs or (r.get("IntakeStatus") or "") != e.get("task", e["shown"])):
             return "sql-task: %s reads status %r" % (where, r.get("IntakeStatus"))
         if e["queue"] != "needinfo" and needs:
             return "sql-task: %s reads a request for information" % where

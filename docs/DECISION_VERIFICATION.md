@@ -101,7 +101,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 |---|---|---|---|---|---|---|---|
 | Ready To Issue (`issue`), Online Permits | `issuance` (`ISSUANCE_SQL`), one row per active Permit Issuance task; record by RecordID, parent by AccelaID1–3 | Permitting/Building or Zoning, record active, not void, Permit Issuance active and unfinished; BLD records only; never a Building Code or Zoning permit | Ready to issue / Balance due / Needs verification. Blockers: Collect balance, Credit balance, Missing balance, Uninvoiced fee, Missing fee data, Hold or lock, Missing hold data, Open prerequisite, Missing task data, Inconsistent data, Conflicting evidence, Record identity, Refresh required | Live only; a file copy, an old, failed or future read withdraws Ready | `ISSUANCE_SQL` comment in `report_scripts.py`; [Online Permits review](reviews/ONLINE_PERMITS_REVIEW_7_03.md) | `issuance-cases`, `issuance.test.js`, `online-permits-scope`, smoke `issuance` | **DV1 done** |
 | No-review issuance (`noreview`), queue of Ready To Issue | same source | as above, and no Plan/Zoning Review task, or every one Not Required (both kinds kept apart) | as above; no-review never bypasses a blocker | as above | N1 in the roadmap | same | **DV1 done**; SA17 pending |
-| Intake, Needs Information, Left at Intake (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the status date) business days; Left at Intake never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
+| Intake, Needs Information, Left at Intake (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the newest request) business days; Left at Intake never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
 | Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued-cases`, `issued.test.js`, `test_issued_source.py`, smoke `issuance` | **DV3 done** |
 | Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
 | Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `site-plan-cases`, `dashboard.test.js`, smoke `landuse` | **DV4 done** |
@@ -186,7 +186,7 @@ CI job, not by these cases).
 
 ## DV2 · Online intake
 
-**Cases.** 41 hand-written cases in
+**Cases.** 56 hand-written cases in
 [`tools/make_intake_cases.py`](../tools/make_intake_cases.py) on a fixed
 clock, Wednesday 18 March 2099 (a month with no city holiday, so ages are
 counted by hand). They cover:
@@ -197,6 +197,9 @@ counted by hand). They cover:
   one ending today);
 - Needs Information at 6, 7 and 10 business days, Application Incomplete, a
   request made only on the record status, and other spellings;
+- the newest request (7.51, R01–R15): the record's request after, on and before
+  the day of the task's, either or both without a date, a newer status that is
+  not a request, and a date after today;
 - Left at Intake (In Process, Issued, no record status), never flagged;
 - not listed: completed or inactive Intake, ZON and PERTEM records, inactive
   records, other agencies, no Intake task; and listed with no completion flag
@@ -265,8 +268,11 @@ records. The OP1 reconciliation stays with the owner.
    submittal to Intake, aged from that status date, not from filing
    (sequence step 3, "Resubmitted").
 4. A task that says Resubmitted while the record status still says Additional
-   Info Required stays in Needs Information, aged from the task's status date
-   (N09).
+   Info Required stays in Needs Information (N09). Since 7.51 it is aged from
+   the record's request, because Resubmitted is not a request.
+5. The record keeps saying Additional Info Required, and a new date on it means
+   that what was received was not sufficient. The age counts from the newest
+   request, on the task or the record (maintainer, December 21, 2026; D-26).
 
 ## DV3 · Issued permits and inspections
 

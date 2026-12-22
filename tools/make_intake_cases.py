@@ -73,6 +73,8 @@ NUMERIC = {"BALANCE", "SD_STP_NUM", "B1_CONTACT_NBR"}
 COLUMNS = {t: c.split(", ") for t, c in TABLES.items()}
 ONLINE = "Online Submittal"
 INFO = "Add'l Info Req'd"
+RECORD_INFO = "Additional Info Required"
+NO_DATE = "no date"      # a status Accela reports without its date
 # The three Online Permits intake queues (view ids) and the age levels.
 QUEUE_VIEW = {"intake": "intake", "needinfo": "needinfo", "other": "intakeother"}
 
@@ -82,7 +84,9 @@ def connect():
 
 
 def march(day):
-    """A day of March 2099, or a full date as written."""
+    """A day of March 2099, a full date as written, or no date."""
+    if day == NO_DATE:
+        return None
     return day if isinstance(day, str) else "2099-03-%02d" % day
 
 
@@ -92,7 +96,7 @@ class Case(dc.Case):
         super().__init__(COLUMNS, n, cid, title, "%s-2099-%05d" % (prefix, n), "99ITK", agency)
         self.step = 0
         self.add("B1PERMIT", B1_ALT_ID=self.alt, REC_STATUS=rec, B1_FILE_DD=filed_text or march(filed),
-                 B1_APPL_STATUS=status, B1_APPL_STATUS_DATE=status_date or march(filed), B1_PER_GROUP="Permitting",
+                 B1_APPL_STATUS=status, B1_APPL_STATUS_DATE=march(status_date or filed), B1_PER_GROUP="Permitting",
                  B1_PER_TYPE="Building", B1_PER_SUB_TYPE="Residential", B1_PER_CATEGORY="Alteration")
         self.add("BWORKDES", B1_WORK_DESC="Synthetic case " + cid)
 
@@ -122,16 +126,20 @@ class Case(dc.Case):
         self.add("BCHCKBOX", B1_CHECKBOX_DESC="Email", B1_CHECKLIST_COMMENT="lee@example.com", REC_STATUS="A")
         return self
 
-    def expects(self, queue=None, shown="", days=None, level="ok", contacts=0, comments="", staff=""):
+    def expects(self, queue=None, shown="", days=None, level="ok", contacts=0, comments="", staff="",
+                task=None):
         """By hand. queue: intake / needinfo / other (None: not listed).
         shown: the status the row shows. days: business days on the clock.
         level: ok, warn, alert or done (never flagged). staff: the Intake
-        task's assignee as the Staff column names it ("": Not assigned)."""
+        task's assignee as the Staff column names it ("": Not assigned). task:
+        the Intake status, when the row shows the record's request instead."""
         self.expect = {"listed": queue is not None, "queue": queue, "views": [QUEUE_VIEW[queue]] if queue else [],
                        "shown": shown, "days": days, "level": level if queue else None,
                        "contacts": contacts, "comments": comments}
         if staff:
             self.expect["staff"] = staff
+        if task is not None:
+            self.expect["task"] = task
         return self
 
 
@@ -171,7 +179,7 @@ def hand_cases():
         .expects("needinfo", "Application Incomplete", days=1))
     add(Case(24, "N05", "the record status asks for more, the task is blank", status="Additional Info Required",
              filed=2, status_date=march(16)).intake(day=2)
-        .expects("needinfo", "Additional Info Required", days=2, comments=""))
+        .expects("needinfo", "Additional Info Required", days=2, comments="", task=""))
     add(Case(25, "N06", "the task status in other case", filed=2).intake("add'l info req'd", day=17)
         .expects("needinfo", "add'l info req'd", days=1))
     add(Case(26, "N07", "requested 9 business days ago: still warn, the last day before alert", filed=2)
@@ -179,9 +187,43 @@ def hand_cases():
     add(Case(27, "N08", "a request on a record that moved on: waiting on the applicant, not Left at Intake",
              status="In Process", filed=2).intake(INFO, day=17)
         .expects("needinfo", INFO, days=1, comments="Record status In Process"))
+    # D-26: the wait counts from a request, and Resubmitted is not one.
     add(Case(28, "N09", "the record status still asks for more after the task says Resubmitted",
-             status="Additional Info Required", filed=2, status_date=march(10)).intake("Resubmitted", day=17)
-        .expects("needinfo", "Resubmitted", days=1, comments="Record status Additional Info Required"))
+             status=RECORD_INFO, filed=2, status_date=march(10)).intake("Resubmitted", day=17)
+        .expects("needinfo", RECORD_INFO, days=6, comments="Intake status Resubmitted", task="Resubmitted"))
+    # The newest request (D-26, maintainer, December 21, 2026: the record keeps
+    # saying Additional Info Required, and a new date on it means that what was
+    # received was not sufficient). The age counts from the latest dated
+    # request, whichever status it is on; the row shows that status and names
+    # the other. The queue never changes.
+    asked = "Intake status " + INFO
+    still = "Record status " + RECORD_INFO
+
+    def request(n, title, record_date, task_date, *expected, status=RECORD_INFO, task=INFO, filed=2, **more):
+        add(Case(59 + n, "R%02d" % n, title, status=status, filed=filed, status_date=record_date)
+            .intake(task, day=task_date).expects("needinfo", *expected, task=task if task != expected[0] else None, **more))
+
+    request(1, "asked again on the record, after the task's request", 16, 9, RECORD_INFO, 2, comments=asked)
+    request(2, "asked again: an overdue wait starts over", 17, 3, RECORD_INFO, 1, comments=asked)
+    request(3, "the task's request is the newer one", 4, 16, INFO, 2, comments=still)
+    request(4, "both asked on the same day", 9, 9, INFO, 7, "warn", comments=still)
+    request(5, "the same day at different times", "2099-03-09T16:00:00", "2099-03-09T08:00:00", INFO, 7, "warn",
+            comments=still)
+    request(6, "the record's request has no date", NO_DATE, 9, INFO, 7, "warn", comments=still)
+    request(7, "the task's request has no date", 9, NO_DATE, RECORD_INFO, 7, "warn", comments=asked)
+    request(8, "neither request has a date: from filing", NO_DATE, NO_DATE, INFO, 10, "alert", filed=4, comments=still)
+    request(9, "a newer record status that is not a request", 17, 4, INFO, 10, "alert", status="In Process",
+            comments="Record status In Process")
+    request(10, "a newer Online Submittal date is not a request", 17, 9, INFO, 7, "warn", status=ONLINE)
+    request(11, "a newer task status that is not a request, the record's request undated: from filing", NO_DATE, 17,
+            RECORD_INFO, 10, "alert", task="Resubmitted", filed=4, comments="Intake status Resubmitted")
+    request(12, "a task only assigned for review does not restart the wait from filing", 16, 17, RECORD_INFO, 2,
+            task="Assigned for Review", comments="Intake status Assigned for Review")
+    request(13, "asked again after Application Incomplete, 10 business days ago", 4, 2, RECORD_INFO, 10, "alert",
+            task="Application Incomplete", comments="Intake status Application Incomplete")
+    # A date after today is 0 days old, as everywhere (daysBetween).
+    request(14, "the record's request dated after today", 25, 9, RECORD_INFO, 0, comments=asked)
+    request(15, "the task's request dated after today", 9, 25, INFO, 0, comments=still)
     # Left at Intake: the record moved on with Intake still open; never flagged.
     add(Case(30, "O01", "in process with Intake open", status="In Process", filed=2).intake(day=2)
         .expects("other", days=12, level="done", comments="Record status In Process"))

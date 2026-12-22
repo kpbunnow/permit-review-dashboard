@@ -570,8 +570,11 @@ not legal deadlines. Hover over an age for the rule used on that row.
 | Online Needs Information | 7 business days | 10 business days |
 
 Intake uses the filed date until a task status and date are available.
-Needs Information shows when the wait began. If that date is missing,
-the row labels the filed date instead.
+Needs Information counts from the newest request for information, on the
+Intake task or on the record. The row shows the status that made it, and
+Full details names it under **Waiting since**. If you ask again, give the
+status its new date in Accela and the age starts again. If no request has a
+date, the row labels the filed date instead.
 In Online Permits, **At Permit Issuance** and **No review needed** show ages
 without colours. Left at Intake, finished reviews, Site Plan, Issued permits and
 Certificate of Occupancy have no overdue colour rule either. Other review stages use 15/30 business days

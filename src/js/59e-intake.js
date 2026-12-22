@@ -27,7 +27,8 @@
 //     assumed nobody is assigned on Intake). Still a record track (F6):
 //     these are not reviews, and no review queue or My work counts them.
 // Ages are business days, like the review views: from the date filed while
-// nothing has been set, else from the date the status was set.
+// nothing has been set, else from the date the status was set. In Needs
+// Information they count from the newest request (intakeRequest, 7.51).
 
 function parseIntakeXml(text, sourceLabel){
   return parseSourceRows(text, sourceLabel || "The online intake queue", {
@@ -53,20 +54,35 @@ function intakeNeedsInfo(taskStatus, recordStatus){
     intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
 }
 
-// One record's single item on the intake track. The status is the Intake
-// task's; with none set and the record marked Additional Info Required, the
-// record status stands in (dated by the record status date), so the row says
-// why it is in that group and its age counts from when it was set.
+// The newest request for information (7.51; maintainer, December 21, 2026):
+// the record keeps saying Additional Info Required, and staff give it a new
+// date when what was received was not sufficient, so the age starts again
+// there. Before, a status on the Intake task hid that date. A status that is
+// not a request never gives the date. One day, or no date on either: the
+// Intake task's. Returns {status, date, from}, or null when nothing was asked.
+function intakeRequest(taskStatus, taskDate, recordStatus, recordDate){
+  var task = intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ?
+    {status: taskStatus, date: taskDate, from: "Intake status"} : null;
+  var record = intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus) ?
+    {status: recordStatus, date: recordDate, from: "record status"} : null;
+  if (!task || !record) return task || record;
+  return record.date && (!task.date || record.date > task.date) ? record : task;
+}
+
+// One record's single item on the intake track. The status and date are the
+// Intake task's, or those of the newest request for information when there is
+// one, so the row shows the status its age counts from.
 function intakeItemFromRow(row){
   var taskStatus = clean(row.IntakeStatus), recordStatus = clean(row.RecordStatus);
   var balance = issuanceNumber(row.Balance);
-  var byRecord = !taskStatus && intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
+  var taskDate = parseDate(clean(row.IntakeStatusDate)), recordDate = parseDate(clean(row.RecordStatusDate));
+  var request = intakeRequest(taskStatus, taskDate, recordStatus, recordDate);
   var item = {
     id: "itk", key: "itk", task: "Intake", parent: "", label: "Intake",
-    status: byRecord ? recordStatus : taskStatus,
-    date: parseDate(clean(byRecord ? row.RecordStatusDate : row.IntakeStatusDate)),
+    status: request ? request.status : taskStatus, date: request ? request.date : taskDate,
+    taskStatus: taskStatus, taskDate: taskDate, requestFrom: request ? request.from : "",
     filed: parseDate(clean(row.FiledDate)), rawFiled: clean(row.FiledDate),
-    recordStatus: recordStatus, recordStatusDate: parseDate(clean(row.RecordStatusDate)),
+    recordStatus: recordStatus, recordStatusDate: recordDate,
     needsInfo: intakeNeedsInfo(taskStatus, recordStatus),
     type: issuedTypeText(row), balance: balance, intakeComment: clean(row.IntakeComment),
     active: true, activityKnown: true, complete: false, completionKnown: true,
@@ -76,11 +92,13 @@ function intakeItemFromRow(row){
   return item;
 }
 
-// The row's comment: the record status when it is not a fresh online
+// The row's comment: the Intake status when the row shows the record's newer
+// request instead, the record status when it is not a fresh online
 // submittal (an Issued or Withdrawn record still at Intake is the clean-up
 // staff asked to see), a balance, then the Intake task's own comment.
 function intakeItemComments(t){
   var parts = [];
+  if (t.taskStatus && collapse(t.taskStatus) !== collapse(t.status)) parts.push("Intake status " + t.taskStatus);
   if (t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
       collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
   if (t.balance !== null && t.balance > 0) parts.push("Balance due " + issuanceMoney(t.balance));
@@ -228,11 +246,15 @@ function intakeTrendPanel(){ return intakeTrendHtml(readIntakeTrend(), 14); }
 // Full details: what the source reported about the record's intake.
 function intakeDetailHtml(p){
   var t = p.itk_item, none = '<span class="dr-muted">Not reported</span>';
+  // Which request the age counts from, and its date.
+  var waiting = !t.requestFrom ? '' : '<dt>Waiting since</dt><dd>' + (t.date ?
+    esc(fmtDate(t.date)) + ' <span class="dr-muted">from the ' + esc(t.requestFrom) + '</span>' :
+    '<span class="dr-muted">Not reported; the age counts from filing</span>') + '</dd>';
   return '<dl class="dr-kv">' +
-    '<dt>Filed</dt><dd>' + (t.filed ? esc(fmtDate(t.filed)) : none) + '</dd>' +
-    '<dt>Intake status</dt><dd>' + (t.status ? esc(t.status) :
+    '<dt>Filed</dt><dd>' + (t.filed ? esc(fmtDate(t.filed)) : none) + '</dd>' + waiting +
+    '<dt>Intake status</dt><dd>' + (t.taskStatus ? esc(t.taskStatus) :
       '<span class="dr-muted">' + (intakeItemQueue(t) === "intake" ? "None set (new submission)" : "None set") + '</span>') +
-      (t.date ? ' <span class="dr-muted">since ' + esc(fmtDate(t.date)) + '</span>' : '') + '</dd>' +
+      (t.taskDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.taskDate)) + '</span>' : '') + '</dd>' +
     '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) +
       (t.recordStatusDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.recordStatusDate)) + '</span>' : '') + '</dd>' +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
