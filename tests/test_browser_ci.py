@@ -1,5 +1,6 @@
 """CI runs every browser scenario area (6.55): the areas in
-tools/browser_smoke.cjs, the files in tools/smoke/ and the CI groups agree."""
+tools/browser_smoke.cjs, the files in tools/smoke/ and the CI groups agree.
+And CI stops only runs a newer push to the same pull request made obsolete."""
 import os
 import re
 import unittest
