@@ -70,7 +70,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-29-G | G / I | D-04 and D-05: readable times and no leftover header line in Inspections | TRIAL-22-G | Contrast at least 4.5:1 in both themes; screenshots; version |
 | TRIAL-30-G | G / P | D-03: no zero while loading, and one notice | TRIAL-22-G | A slow, a failed and an empty report each read correctly; a true zero still shows 0; screenshots; version |
 | TRIAL-31-G | G / P, I | D-06 and D-07: one empty layout with Reset filters; one Full details button; sentence case | TRIAL-30-G | Every view compared; manual text and pictures updated; screenshots; version |
-| TRIAL-32-I | I / P | D-08 and D-09: no projected time where cleared orders would restart the day, with the reason; a passed stop is not also updated | a free writer slot | D-08 on today's board only until D-23 is answered; D-09 needs D-24. Expected results written first, both defects reproduced then gone, model and its vectors unchanged; screenshots; version |
+| TRIAL-32-I | I / P | D-08 and D-09: no projected time where cleared orders would restart the day, with the reason; a passed stop is not also updated | a free writer slot | D-23: the same rule in Earlier day's results, where a stop with no result stays listed without a time; D-24: the next time counts the passed stops in between. Expected results written first, both defects reproduced then gone, model and its vectors unchanged; screenshots; version |
 | TRIAL-33-O | O / P | D-13: no age colours in Ready To Issue and No-review issuance. The `iss` track declares none, but has no `ageThresholds`, so the review limits apply (`thresholdsFor`, `80-filtering.js`) | a free writer slot | Every group at every age shows its days and no colour; other views' colours unchanged; overdue counts, filters and the manual agree; screenshots; version |
 | TRIAL-34-P | P / S | D-21: a past Scheduled inspection does not keep a failed permit out. `ISSUED_INSPECTIONS_SQL` returns only the earliest pending date, so a later one can be hidden: it must also report the next one from today on. The row says the old one has no result, not "Next scheduled" | TRIAL-20-P | Cases for yesterday, today, tomorrow, no date, and a past one with a later one; the other queues' membership unchanged; source manifest regenerated; screenshots; version; city-PC run of the query |
 | TRIAL-12-S | S / G | CI lint covers every shipped module; the no-console start of the desktop app is tested | TRIAL-11-S | Removing a module or the guard fails a test; nothing else in the workflow changes |
@@ -99,8 +99,6 @@ another permit blocks every release until fixed.** The coverage register lists
 | D-19 | L | Show since when all agencies are complete, and name the status instead of "Check activity for Traffic"? | More on the row |
 | D-20 | L | Make the daily copy sort tasks in workflow order, as the live query does? Needs a city-PC run | The task shown while the live query is down |
 | D-22 | P | A permit whose only completed inspection has no date is in none of the inspection queues. Where should it go? | Which queue |
-| D-23 | I | Earlier day's results: when cleared orders make a projection start the day over, show "No projection" with the reason and leave the stop out of the averages? Example: the same stop is 8 minutes off with its orders kept, 80 with them cleared | Fewer false misses, fewer comparisons |
-| D-24 | I | After D-09 marks a stop as passed, should the next stop's time still count the travel and work of the passed stops in between? Example: 11:01 counting them, 9:10 not counting them, 10:22 today | The next stop's time |
 
 Answered:
 
@@ -110,6 +108,8 @@ Answered:
 | D-02 to D-09 | The coordinator's recommendations, below | December 21, 2026 (Central), in the coordinator session: "Approve D-02 to D-09 as you recommend" |
 | D-13 | When should ages in Ready To Issue turn yellow or red? A: no colours, ages still show, nothing flagged until limits are agreed | December 21, 2026 (Central), in the coordinator session: "D-13 A, D-21 A" |
 | D-21 | Should an old inspection still marked Scheduled keep a failed permit off the follow-up list? A: no; only one scheduled for today or later counts, or one with no date | the same |
+| D-23 | Earlier day's results: show "No projection" with the reason when cleared orders make the time wrong, and leave that stop out of the averages. A: yes | December 21, 2026 (Central), in the coordinator session: "approve A for both D-23 and D-24" |
+| D-24 | When a stop is marked passed, the next stop's time still counts the travel and work of the passed stops in between. A: yes (11:01 in the example) | the same |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 
