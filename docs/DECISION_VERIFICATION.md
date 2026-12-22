@@ -643,10 +643,37 @@ open makes them, and are checked by `tests/test_arrival_days.py` and
   day and the minute a time was shown. A shown time is scored only when it
   was shown before the result.
 
-These cases do not state a stop's number after an earlier stop's order was
-cleared: the documents disagree on it (the 6.85 notes say the other stops
-keep their numbers; `59f-arrivals.js` says they are numbered from 1), so it
-waits for the maintainer.
+- Wednesday 15 April 2099 (`ORD1`): ten routes and the day before, for the
+  decisions below: orders cleared with readable, unreadable and unread
+  results, finished stops whose time cannot be read, and a latest result
+  whose place on the route is unknown.
+
+**Decided by the maintainer (22 December 2026).**
+
+- D-08, D-23: on a route with a cleared order, a time that does not follow an
+  entered result is not shown, on either board, and is not compared. A
+  finished stop keeps its time unless a cleared stop was entered before it, in
+  the same minute at another address, or that day at a time that cannot be
+  used. One minute at one address is one visit when no numbered stop elsewhere
+  comes before the finished one. A stop with no result stays listed.
+- D-09: a finished stop marks the earlier ones without a result as passed,
+  even when its own time cannot be read.
+- D-24: the stops ahead still count the work and travel of the stops in
+  between: the numbered stops after the furthest one whose result has a
+  readable time, whether passed or finished at an unreadable time. When the
+  latest result's own order was cleared, its place on the route is unknown;
+  the same stops are counted.
+- D-10: the stops left on a route count from 1, for now.
+
+- D-38: when a cleared stop's entered time cannot be read, no stop left on that
+  route shows a time, even after another result: nothing says when it was
+  visited. The same stop with its order kept has a place and is counted (D-24).
+- D-40: a stop passed before the furthest readable result is not counted again
+  (10:26 in the case, not 11:05).
+
+**Decided, not built here.** D-39: a cancelled or rescheduled inspection is shown
+without a projected arrival. Until that change, a cancellation removes no other
+stop's time and marks no stop as passed, as in 7.46.
 
 **Result.** Every stage agrees with every case. No product defect was
 found by the 46 parents above; what the repeated-read review found was
@@ -664,8 +691,8 @@ number).
    changed on site.
 2. On an earlier day, resulted stops have lost their order, so comparisons
    cover only the remaining route (as the page says).
-3. Needs attention counts any finished stop, even one with an unreadable
-   time; the server's progress needs a readable time to anchor.
+3. Needs attention and the passed mark (D-09) count any finished stop, even
+   one with an unreadable time; only a readable time anchors.
 4. A result entered on the next day is never that day's anchor.
 
 Not covered: actual accuracy. That needs authorized entered times on city

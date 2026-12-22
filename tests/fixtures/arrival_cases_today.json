@@ -1067,7 +1067,7 @@
     "rank": 1,
     "transit_level": null
    },
-   "progress": "planned",
+   "progress": "passed",
    "reasons": [],
    "result": null,
    "route_order": "1",
@@ -1112,7 +1112,7 @@
     "transition_minutes": 3.0,
     "travel_minutes": 6.449999999999999
    },
-   "progress": "planned",
+   "progress": "passed",
    "reasons": [],
    "result": null,
    "route_order": "2",

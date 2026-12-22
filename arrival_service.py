@@ -367,6 +367,39 @@ def _apply_projection(routes, stops, day, model):
         stop["prediction"] = calc["prediction"]
 
 
+def _usable_minutes(actual_rows, minutes):
+    """{stop key: entered minutes, or None when they cannot be used} from
+    the times _entered already read. As in the earlier-day review, a minute
+    shared with another site can be used."""
+    out = {}
+    for row in actual_rows or []:
+        ident = [_clean(row.get(name)) for name in IDENTITY_COLUMNS]
+        key = "|".join(ident) if all(ident) else None
+        if key is None or key in out:
+            continue
+        got = minutes.get(key)
+        bad = arrival_actuals.time_reason(got, _clean(row.get("ScheduledDate")), _clean(row.get("CompletedDate")))
+        out[key] = None if bad or arrival_actuals.inspection_cancelled(row.get("Status")) else got
+    return out
+
+
+def _drop_restarted(routes, stops, progress, minutes):
+    """D-08 (maintainer, 2026-12-22): no time instead of a wrong one. Accela
+    cleared the order of a stop on the route, so the engine projected the
+    rest as if the day had not started (arrival_review.restarted_stops).
+    A stop that followed a result and lost its time is planned again, and
+    the counts of moved stops say so."""
+    by_id = dict((r["inspector_id"], r) for r in routes)
+    for key in arrival_review.restarted_stops(list(stops.values()), minutes):
+        stop = stops[key]
+        stop["prediction"] = None
+        stop["reasons"].append(arrival_review.ORDERS_CLEARED)
+        if stop["progress"] == "updated":
+            stop["progress"] = "planned"
+            by_id[stop["inspector_id"]]["progress"]["updated"] -= 1
+            progress["updated"] -= 1
+
+
 def _apply_progress(routes, stops, clean, actual_rows, model):
     """arrival_progress.apply, all or nothing: a failure keeps the morning
     projection and says progress is unavailable."""
@@ -419,7 +452,7 @@ def _entered(actual_rows):
 
 
 def build_envelope(date, rows, source, pack_state=None, model=None, calculated_at=None,
-                   actual_rows=None, actuals_failed=False):
+                   actual_rows=None, actuals_failed=False, keep_restarted=False):
     """The derived answer for ``date``.
 
     ``rows``: the raw route-day rows (validated here). ``source``: safe raw
@@ -428,7 +461,10 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
     ``model``: the arrival_engine.Model built from that state's pack (the
     caller caches it by hash). ``actual_rows`` (6.78): the day's completed
     inspections so far (None: not read); ``actuals_failed``: they could not
-    be read. Raises RouteError for an unusable answer."""
+    be read. ``keep_restarted``: keep the times a cleared route order made
+    wrong, for the earlier-day review, which matches results to their stops
+    by them and then drops them itself (arrival_review.compare). Raises
+    RouteError for an unusable answer."""
     clean = check_rows(rows, date)
     # 6.84: what was entered for each finished stop (time, status, note),
     # whether or not times are projected; 6.85: it also orders the stops
@@ -454,6 +490,8 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
             model_block["state"] = "engine_failed"
         if model_block["state"] == "ready" and not actuals_failed and actual_rows is not None:
             progress = _apply_progress(routes, stops, clean, actual_rows, model)
+        if not keep_restarted:
+            _drop_restarted(routes, stops, progress, _usable_minutes(actual_rows, entered_min))
     if calculated_at is None:
         calculated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     # 6.83: the four categories staff sort inspections by (Building,
@@ -798,7 +836,7 @@ class ArrivalRuntime(object):
             if cached is not None and cached[0] == key:
                 return 200, cached[1]
             model, state = self._usable_model(state)
-            env = build_envelope(date, clean, meta, state, model, calculated_at=stamp)
+            env = build_envelope(date, clean, meta, state, model, calculated_at=stamp, keep_restarted=True)
             body = encode(arrival_review.answer(date, env, actual_rows, today, stamp))
             if len(self._reviews) >= 5:
                 self._reviews.clear()
