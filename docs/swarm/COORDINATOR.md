@@ -22,8 +22,9 @@ reports to the maintainer. It writes no product code.
   files, shared symbols, fixtures and browser areas it may change. Two active
   reservations never overlap; overlapping work is done one after the other. The
   reservation ends when the change merges or is dropped.
-- Generated files (the built HTML, case fixtures, manifests) are not reserved.
-  They are rebuilt from source after every integration.
+- The built HTML is not reserved. A generated fixture or manifest is reserved
+  together with its generator. All of them are rebuilt from source after every
+  integration.
 - No live city service, real staff data, email sending, model training or
   activation, publishing or deployment.
 
