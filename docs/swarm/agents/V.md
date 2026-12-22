@@ -33,11 +33,12 @@ and code that will be hard to maintain.
 6. Run what the level asks for, and nothing GitHub already ran on this head, unless
    that evidence is missing, suspect, or does not cover the risk; then say why.
    Judge by exit code, and see that no step selected zero tests.
-7. At level 4, where they apply: a release in temporary folders (the version is new,
-   the right files ship, an update from the previous version works, an incomplete
-   package is refused, a rollback works), and the speed, limit and comparison runs
-   in [AGENTS.md](../../../AGENTS.md). They pass when no limit fails, no timing is
-   clearly worse than `main` in the same run, and every difference in what staff
+7. Whenever a file that ships changes, at any level: a release in temporary folders
+   (the version is new, the right files ship, an update from the previous version
+   works, an incomplete package is refused, a rollback works). When loading or
+   drawing changes: the speed, limit and comparison runs in
+   [AGENTS.md](../../../AGENTS.md). They pass when no limit fails, no timing is clearly
+   worse than `main` in the same run, and every difference in what staff
    read is one the pull request states.
 8. Check that a visible change or a rule change is declared, and is still what the
    maintainer approved. Settle each earlier finding by name.

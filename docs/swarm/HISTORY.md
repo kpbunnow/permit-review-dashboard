@@ -114,6 +114,9 @@ When authors finished was not recorded then.
 | Rules, again | "Do you approve the updated swarm rules in pull request 319, and should later stops' times skip a cancelled stop?" (rules as they stood at `57484bc`) | December 22, 2026 (Central), in the coordinator session: "Approve rules and skip" |
 | D-50 | The same question: later stops' times skip a cancelled stop's travel and work (stops 3 and 4 at 9:39 and 10:18 in the example, not 10:12 and 10:51) | the same |
 | D-51 | The maintainer's own request | December 22, 2026 (Central), in the coordinator session: "Each of the permit or record IDs contains a copy function built into the link. Since the links now work correctly, that copy function has become less desirable and more of a barrier in the usability of the dashboard. Please remove the copy function from each of the record IDs so that no longer exists." (TRIAL-65-G) |
+| D-52 | "Do you allow each agent to push a second branch, named after its lane, in this repository only?" | December 22, 2026, in the coordinator session: "Allow second branches" |
+| 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
+| #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
@@ -129,10 +132,6 @@ What D-02 to D-09 approved, as recommended to the maintainer:
 
 The maintainer was told that each change still comes back with before and after
 screenshots and a version number before it merges.
-| D-52 | "Do you allow each agent to push a second branch, named after its lane, in this repository only?" | December 22, 2026, in the coordinator session: "Allow second branches" |
-| 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
-| #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
-
 Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.md).
 
 ## Merged
@@ -187,4 +186,6 @@ TRIAL-59-P, finished: 15 alternating pairs at 50,000 permits. The slowdown suspe
 spread). One real cost was found: when Issued permits and Certificate of Occupancy share
 permits and nothing changed, returning to a view redraws it once, 1,975 to 4,662 ms and
 743 to 2,547 ms (medians of five). TRIAL-73-P corrects it.
-TRIAL-23-V, the check of 7.48 by V, is part of TRIAL-73-P, which changes the same code.
+The readings owed from 7.48 were finished on December 22, 2026, with no defect found:
+G on `15-review-types.js` (#324, #325) and O on `issuance.cjs` (#323, #326), as each
+reported to the coordinator.

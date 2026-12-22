@@ -16,12 +16,17 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 |---|---|---|---|---|
 | TRIAL-76-C, the [directive](PERFORMANCE_DIRECTIVE.md) in these rules | coordinator / G | 1 | review, then decision | `docs/swarm/`, `AGENTS.md` |
 | TRIAL-73-P, no needless redraw | P / G | 4 | ready, first | `57-reports.js`, `59b-issued-contacts.js`, `59j-certificate-contacts.js`, contact tests, `tools/smoke/issuance.cjs` |
+| TRIAL-23-V, independent check of 7.48 | V | 4 | ready, with TRIAL-73-P | none |
 | TRIAL-75-S, one evidence script | S / G | 2 | ready, second | a new tool and its test, `tools/check-dashboard.sh` |
 
 ### TRIAL-73-P · returning to a view redraws it for nothing
 - Issued permits and Certificate of Occupancy share permits; both answer "unchanged"; 7.48 redraws everything once, 1.8 to 2.6 s at 50,000 permits, and perhaps stops an email being written. Measured by P ([result](HISTORY.md#merged))
 - Rule kept: whenever a shared permit's contacts differ in any way, the page redraws, and an open draft is stopped, not corrected
-- Done when: 15 written cases, each in both directions, count the redraws and compare the exact panel, To, Cc and Bcc; the time is measured again; V also settles TRIAL-23-V, the contact change in `8abfe07` that no V of the swarm has read. Ships, so it needs a version
+- Done when: 15 written cases, each in both directions, count the redraws and compare the exact panel, To, Cc and Bcc; the time is measured again; Ships, so it needs a version
+
+### TRIAL-23-V · independent check of 7.48
+- No V of the swarm has read 7.48 as merged, nor its last commit (`8abfe07`, unchanged answers). Done together with V's check of TRIAL-73-P, which changes the same code
+- Done when: the hold on #319 is cleared or confirmed, and V reports on `main` as merged, with recipients swapped on purpose and caught at each stage. Any recipient from another permit blocks every release
 
 ### TRIAL-75-S · one command for the evidence
 - Replaces reading GitHub by hand and by several agents

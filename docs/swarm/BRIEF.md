@@ -121,8 +121,9 @@ Playwright and Chromium are already installed; do not install them again.
   [release runs](../PERFORMANCE.md) are then needed.
 - Subscribe to it with `subscribe_pr_activity` and fix your own red checks.
 - When you push the final head, write the UTC time as **Finished** in its text, tell
-  the coordinator, and push nothing more unless something is returned to you. V and
-  the reviewers start then. **Only the coordinator merges.**
+  the coordinator, and push nothing more unless something is returned to you. A red
+  check counts as returned: fix it, write a new time, and say so, because V and the
+  reviewers, who started at the first time, then look at what changed. **Only the coordinator merges.**
 - After the merge, restart your branch from `main` under the same name.
 - Screenshots go on your branch's `-shots` twin, which is never merged; link
   them by commit.

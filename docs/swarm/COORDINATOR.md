@@ -43,18 +43,23 @@ candidate gets a fresh V.
 
 GitHub does **not** run the seeded browser replay, the full `city_baseline.py`, the
 check that no case filter is set, or a whitespace check from base to head
-(`git diff --check BASE HEAD`). The author runs the last three once on the final
-head, and the replay at level 4.
+(`git diff --check BASE HEAD`). The author runs the last three on the final head, and
+the replay at level 4, and gives command, seed and exit code in the pull request. V
+runs the replay itself, with another seed.
 
 ## Before a merge
 
-All of these, on the exact head and base about to be merged:
+All of these, on the exact head and base about to be merged. The only exception is a
+result carried over as described under "When a commit moves".
 
-1. **Boundary review.** The reviewer in the brief's tables has read the parts of the
+1. **Boundary review.** The reviewer in the brief's tables has passed the parts of the
    change that cross into its files, and only those.
-2. **V** has passed the change at its level, and every earlier hold is settled.
+2. **V** has passed the change at its level. Every hold and finding, by V or a
+   reviewer, is settled, also one that arrives after V's pass.
 3. **GitHub.** Every check below succeeded on that head, which contains current
    `main`. Failed, missing, cancelled, empty or unexpectedly skipped blocks.
+   The evidence for what GitHub does not run is in the pull request for that head;
+   when it is missing, that blocks too.
 4. **Approval.** Anything staff see, any business rule, and any change to the
    [rules or the checks](README.md) has the maintainer's approval, recorded as
    below. Before and after screenshots: synthetic data, 1920x1080, at 100% and 125%.
@@ -77,7 +82,9 @@ on `main`, and is skipped elsewhere.
 brings `main` into a finished candidate. The old go-ahead then ends: GitHub runs
 again on the new head. V's result carries over only if the pull request's own
 change is unchanged, shown by its patch, and `main` brought nothing that touches the
-same files or behaviour. Otherwise V reads what changed, not everything again.
+same files or behaviour. The coordinator shows both on the pull request, and that the
+approval still covers what staff see. It never carries over at level 4 or for a batch.
+Otherwise V reads what changed, not everything again.
 
 Merge independent work one at a time, squash, naming the verified head so that a
 later push cannot slip in. Coupled pull requests may use the
@@ -99,7 +106,8 @@ An approval covers what the maintainer was shown: the comment names the pull
 request, the head and any pictures. Approving a rule or a proposal ("D-49: yes")
 allows it to be built; the finished change still needs its pictures and version
 approved. If a later push changes what staff see, or a rule, ask again. A merge
-of `main` that changes neither does not need a new answer, and V confirms it.
+of `main` that changes neither does not need a new answer; V confirms it, or the
+coordinator shows it when V's result carries over.
 
 A build that is not an approved release is a candidate and is named by its
 commit. Publishing, installing and city acceptance belong to the maintainer.
