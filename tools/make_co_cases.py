@@ -361,7 +361,7 @@ def hand_cases():
     c.expects("ready", row={"FireTask": "Y", "FireApproved": "Y"})
     c = new("X02", "commercial with Fire pending", "BLDNCC", base=False)
     c.permit().issued().co_task().paid().final("Approved").fire("Pending", "Y", "N").trades()
-    c.expects("waiting", ["Fire Inspection not approved"], row={"FireApproved": "N"})
+    c.expects("waiting", ["Fire Inspection not approved (Pending)"], row={"FireApproved": "N"})
     c = new("X03", "commercial with no Fire task", "BLDNCC", base=False)
     c.permit().issued().co_task().paid().final("Approved").trades()
     c.expects("ready", flags=["No Fire Inspection task"], row={"FireTask": "N"})
@@ -518,7 +518,7 @@ FINALS = {
 }
 FIRES = {
     "approved": (lambda c: c.fire("Approved"), [], []),
-    "pending": (lambda c: c.fire("Pending", "Y", "N"), ["Fire Inspection not approved"], []),
+    "pending": (lambda c: c.fire("Pending", "Y", "N"), ["Fire Inspection not approved (Pending)"], []),
     "none": (lambda c: c, [], ["No Fire Inspection task"]),
     "conflict": (lambda c: c.fire("Approved").fire(None, "Y", "N"), ["Fire Inspection tasks disagree: verify in Accela"], []),
 }

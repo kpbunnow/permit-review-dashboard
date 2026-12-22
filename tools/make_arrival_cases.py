@@ -26,8 +26,13 @@ Writes synthetic fixtures the decision audit reads:
                                                from those XML answers
   tests/fixtures/arrival_cases_review.json     /arrival_review.json for the
                                                previous working day
+  tests/fixtures/arrival_cases_days.json       repeated reads through one day,
+                                               and days beside a weekend clock
+                                               change and a city closure
+                                               (day_reads): what each read must
+                                               show and the server's answers
 
-The clock is fixed: Wednesday 18 March 2099, 10:30 in Madison (15:30 UTC,
+The clock of the main cases is fixed: Wednesday 18 March 2099, 10:30 in Madison (15:30 UTC,
 daylight time). The day before is Tuesday 17 March.
 
 The model is written here by hand, never trained: a street-model pack
@@ -63,6 +68,7 @@ FIX = os.path.join(ROOT, "tests", "fixtures")
 CASES_PATH = os.path.join(FIX, "arrival_cases.json")
 TODAY_PATH = os.path.join(FIX, "arrival_cases_today.json")
 REVIEW_PATH = os.path.join(FIX, "arrival_cases_review.json")
+DAYS_PATH = os.path.join(FIX, "arrival_cases_days.json")
 DAY, PRIOR, NEXT = "2099-03-18", "2099-03-17", "2099-03-19"
 CLOCK = datetime.datetime(2099, 3, 18, 15, 30, tzinfo=datetime.timezone.utc)
 STAMP = "2099-03-18T15:30:00Z"
@@ -435,6 +441,173 @@ DATES = [["2099-03-18T04:59:00Z", "2099-03-17"], ["2099-03-18T05:00:00Z", "2099-
          ["2099-11-02T05:59:00Z", "2099-11-01"], ["2099-11-02T06:00:00Z", "2099-11-02"]]
 
 
+# -- Repeated reads, and days beside a clock change or a closure ---------------
+#
+# Each read is one moment: the rows Accela holds then, today's board and
+# (where given) the earlier-day review the section opens on. Reads of one
+# sequence go through ONE runtime, in order, as a page left open all day
+# makes them. Times use the same hand-written model: 9:00 AM first visit, 30
+# minutes at a site, 6 minutes for one mile and 9 for two (3 a mile and the
+# 3-minute transition).
+
+SPRING_FRI, SPRING_MON = "2099-03-06", "2099-03-09"      # daylight time starts Sunday 8 March
+CLOSED_WED, CLOSED_THU, CLOSED_MON, CLOSED_TUE = "2099-12-23", "2099-12-24", "2099-12-28", "2099-12-29"
+
+
+def spring_cases(read):
+    """Monday 9 March 2099 at 8:00 AM (read 1), 10:30 AM (2) and 1:00 PM (3)."""
+    out = []
+
+    def case(n, cid, title, site, **k):
+        c = Case(n, cid, title, **k).site(site)
+        out.append(c)
+        return c
+
+    def result(clock, order=None):
+        """A saved result: Accela clears the route order unless one is given."""
+        return {"order": order, "status": "Approved", "result": "Approved", "done": SPRING_MON, "clock": clock,
+                "half": "AM"}
+
+    def visit(c, num, who, order, entered=None, status="Scheduled"):
+        given = dict(entered or {"order": order, "status": status})
+        c.visit(num, who, given.pop("order"), day=SPRING_MON, **given)
+
+    # BIZRV: results that clear the order. M1 is entered by read 2; by read
+    # 3 M3 was entered at 9:50 and M2, planned before it, only at 10:40.
+    visit(case(201, "M1", "result by the second read, order cleared", "A"), 3101, "BIZRV", "1",
+          result("9:10") if read > 1 else None)
+    visit(case(202, "M2", "entered after the stop planned behind it", "B"), 3102, "BIZRV", "2",
+          result("10:40") if read > 2 else None)
+    visit(case(203, "M3", "entered before the stop planned ahead of it", "C"), 3103, "BIZRV", "3",
+          result("9:50") if read > 2 else None)
+    visit(case(204, "M4", "still to do at every read", "A"), 3104, "BIZRV", "4")
+    if read > 2:
+        visit(case(205, "M5", "added to the route after the second read", "C"), 3105, "BIZRV", "5")
+    # BIZEV: results that keep their order (a web entry), entered in the
+    # opposite order: V3 at 9:50, then V2 at 10:20. V1 has none.
+    visit(case(211, "V1", "no result, though later stops have one", "A"), 3201, "BIZEV", "1")
+    visit(case(212, "V2", "second stop, entered last", "B"), 3202, "BIZEV", "2",
+          result("10:20", "2") if read > 2 else None)
+    visit(case(213, "V3", "third stop, entered first", "C"), 3203, "BIZEV", "3",
+          result("9:50", "3") if read > 2 else None)
+    visit(case(214, "V4", "follows the latest result, V2's", "A"), 3204, "BIZEV", "4")
+    # BIZTI: the only stop is rescheduled between reads 1 and 2.
+    visit(case(221, "O1", "an inspector's only stop, then rescheduled", "B"), 3301, "BIZTI", "1",
+          status="Scheduled" if read == 1 else "Rescheduled")
+    # BIZOU never has a Building stop: a Zoning result today is no route.
+    if read > 1:
+        visit(case(222, "Z1", "a Zoning result by an inspector with no routed stop", "C", ptype="Zoning"),
+              3302, "BIZOU", None, result("9:30"))
+
+    # Friday 6 March, the last working day in standard time.
+    case(231, "F1", "Friday's first stop, entered 9:10 AM with its order kept", "A") \
+        .visit(3401, "BIZRV", "1", day=SPRING_FRI, status="Approved", result="Approved", done=SPRING_FRI,
+               clock="9:10", half="AM")
+    case(232, "F2", "Friday's second stop, no result", "B").visit(3402, "BIZRV", "2", day=SPRING_FRI)
+    case(233, "F3", "Friday: a Zoning result by an inspector with no routed stop", "C", ptype="Zoning") \
+        .visit(3403, "BIZTI", None, day=SPRING_FRI, status="Approved", result="Approved", done=SPRING_FRI,
+               clock="10:00", half="AM")
+    return out
+
+
+def closure_cases(read):
+    """Offices are closed Thursday 24 and Friday 25 December 2099. Read on
+    that Thursday (1), on Monday 28 (2) and on Tuesday 29 (3)."""
+    late = read > 1                      # Wednesday's last two results, entered on Monday morning
+    out = []
+
+    def case(n, cid, title, site):
+        c = Case(n, cid, title).site(site)
+        out.append(c)
+        return c
+
+    def result(done, clock):
+        return {"status": "Approved", "result": "Approved", "done": done, "clock": clock, "half": "AM"}
+
+    case(301, "H1", "Wednesday's first stop, entered that day with its order kept", "A") \
+        .visit(4101, "BIZRV", "1", day=CLOSED_WED, **result(CLOSED_WED, "9:10"))
+    case(302, "H2", "Wednesday's second stop, entered on Monday with its order kept", "B") \
+        .visit(4102, "BIZRV", "2", day=CLOSED_WED, **(result(CLOSED_MON, "8:15") if late else {}))
+    case(303, "H3", "Wednesday's third stop, entered on Monday, order cleared", "C") \
+        .visit(4103, "BIZRV", None if late else "3", day=CLOSED_WED, **(result(CLOSED_MON, "8:20") if late else {}))
+    case(304, "H4", "Monday's first stop", "A") \
+        .visit(4104, "BIZRV", "1", day=CLOSED_MON, **(result(CLOSED_MON, "9:05") if read > 2 else {}))
+    case(305, "H5", "Monday's second stop", "B").visit(4105, "BIZRV", "2", day=CLOSED_MON)
+    return out
+
+
+def shown(projected=None, progress=None, entered=None, flags=()):
+    """One stop on a read's board. A stop's number is not stated: see
+    docs/DECISION_VERIFICATION.md, DV6 "Repeated reads"."""
+    return {"projected": projected, "progress": progress, "entered": entered, "flags": sorted(flags)}
+
+
+def day_reads():
+    """[{sequence, id, title, at, day, days, cases, routes, stops, attention,
+    review}]: every expectation by hand from the documented rules."""
+    cleared = ("order_cleared",)
+    plan = {"3101": shown("9:00 AM", "planned"), "3102": shown("9:36 AM", "planned"),
+            "3103": shown("10:12 AM", "planned"), "3104": shown("10:51 AM", "planned"),
+            "3201": shown("9:00 AM", "planned"), "3202": shown("9:36 AM", "planned"),
+            "3203": shown("10:12 AM", "planned"), "3204": shown("10:51 AM", "planned"),
+            "3301": shown("9:00 AM", "planned")}
+    # Read 2: 9:10 at A, then M2 9:10 + 30 + 6 = 9:46, M3 10:22, M4 10:22 +
+    # 30 + 9 = 11:01. BIZEV has no result, so nothing of BIZEV's moves, although
+    # 9:00, 9:36 and 10:12 have passed.
+    second = dict(plan, **{"3101": shown(None, None, "9:10 AM", cleared), "3102": shown("9:46 AM", "updated"),
+                           "3103": shown("10:22 AM", "updated"), "3104": shown("11:01 AM", "updated")})
+    del second["3301"]
+    # Read 3: BIZRV's latest result is M2's, 10:40 at B, whatever the planned
+    # order: M4 10:40 + 30 + 6 = 11:16; M5 leaves A at 11:46, inside the
+    # midday slowdown: 6 x 1.15 + 3 = 9.9, 11:55.9. BIZEV's latest is V2's,
+    # 10:20 at B: V4 10:20 + 30 + 6 = 10:56. V1 is passed and keeps 9:00.
+    third = {"3101": shown(None, None, "9:10 AM", cleared), "3102": shown(None, None, "10:40 AM", cleared),
+             "3103": shown(None, None, "9:50 AM", cleared), "3104": shown("11:16 AM", "updated"),
+             "3105": shown("11:56 AM", "updated"), "3201": shown("9:00 AM", "passed"),
+             "3202": shown("9:36 AM", "done", "10:20 AM"), "3203": shown("10:12 AM", "done", "9:50 AM"),
+             "3204": shown("10:56 AM", "updated")}
+    ev = ["3201", "3202", "3203", "3204"]
+    friday = {"date": SPRING_FRI, "rows": {"3401": ["within", 10, None], "3403": ["no_projection", None, None]},
+              "unentered": {"3402": "9:36 AM"}, "inspectors": ["BIZRV", "BIZTI"]}
+    wed = {"date": CLOSED_WED, "rows": {"4101": ["within", 10, None]}, "inspectors": ["BIZRV"]}
+    spring, closed = [SPRING_MON, SPRING_FRI], [CLOSED_THU, CLOSED_WED, CLOSED_MON, CLOSED_TUE]
+    return [
+        {"sequence": "spring", "id": "MON1", "title": "Monday after daylight time starts, 8:00 AM: the morning plan",
+         "at": "2099-03-09T13:00:00Z", "local": "8:00 AM", "day": SPRING_MON, "days": spring, "cases": spring_cases(1),
+         "routes": {"BIZRV": ["3101", "3102", "3103", "3104"], "BIZEV": ev, "BIZTI": ["3301"]},
+         "stops": plan, "attention": {}, "review": friday},
+        {"sequence": "spring", "id": "MON2", "title": "10:30 AM: one result, and an inspector left with no stops",
+         "at": "2099-03-09T15:30:00Z", "local": "10:30 AM", "day": SPRING_MON, "days": spring, "cases": spring_cases(2),
+         "routes": {"BIZRV": ["3101", "3102", "3103", "3104"], "BIZEV": ev},
+         "stops": second, "attention": {}, "review": friday},
+        {"sequence": "spring", "id": "MON3", "title": "1:00 PM: results entered out of order, and a stop added",
+         "at": "2099-03-09T18:00:00Z", "local": "1:00 PM", "day": SPRING_MON, "days": spring, "cases": spring_cases(3),
+         "routes": {"BIZRV": ["3101", "3103", "3102", "3104", "3105"], "BIZEV": ev},
+         "stops": third, "attention": {"3201": ["no_result"]}, "review": friday},
+        {"sequence": "closure", "id": "XMAS1", "title": "Christmas Eve, offices closed: no stops, and Wednesday's results",
+         "at": "2099-12-24T16:00:00Z", "local": "10:00 AM", "day": CLOSED_THU, "days": closed, "cases": closure_cases(1),
+         "routes": {}, "stops": {}, "attention": {},
+         "review": dict(wed, unentered={"4102": "9:36 AM", "4103": "10:12 AM"})},
+        # The two results entered at 8:15 and 8:20 this morning are Wednesday's.
+        # Monday's route is not moved by them: a result entered on a later day
+        # is never an anchor (owner decision 4, still open). On Wednesday H2
+        # stays "No result entered" because the comparison reads only the
+        # results completed on that date (arrival_review.py docstring); H3 lost
+        # its order, so nothing is projected or compared for it.
+        {"sequence": "closure", "id": "XMAS2", "title": "Monday after the closure: Wednesday's late results move nothing",
+         "at": "2099-12-28T16:30:00Z", "local": "10:30 AM", "day": CLOSED_MON, "days": closed, "cases": closure_cases(2),
+         "routes": {"BIZRV": ["4104", "4105"]},
+         "stops": {"4104": shown("9:00 AM", "planned"), "4105": shown("9:36 AM", "planned")}, "attention": {},
+         "review": dict(wed, unentered={"4102": "9:36 AM"})},
+        {"sequence": "closure", "id": "XMAS3", "title": "Tuesday: Monday's results, with Wednesday's marked as another day's",
+         "at": "2099-12-29T16:30:00Z", "local": "10:30 AM", "day": CLOSED_TUE, "days": closed, "cases": closure_cases(3),
+         "routes": {}, "stops": {}, "attention": {},
+         "review": {"date": CLOSED_MON, "inspectors": ["BIZRV"], "unentered": {"4105": "9:36 AM"},
+                    "rows": {"4104": ["within", 5, None], "4102": ["not_usable", None, "date_not_scheduled"],
+                             "4103": ["not_usable", None, "date_not_scheduled"]}}},
+    ]
+
+
 def connect():
     return sql_emulate.connect(TABLES, NUMERIC)
 
@@ -448,13 +621,13 @@ def run(cases, sql, day, seed=0):
         db.close()
 
 
-def answers(cases, seed=0):
-    """{(view, day): the server's XML answer} for both views and both days."""
+def answers(cases, seed=0, days=(DAY, PRIOR)):
+    """{(view, day): the server's XML answer} for both views and these days."""
     comment = "DV6 arrival cases: the answer %s returns for %s (tools/make_arrival_cases.py)."
     out = {}
     for view, sql, name in (("route_day", rs.ROUTE_DAY_SQL, "ROUTE_DAY_SQL"),
                             ("inspection_actuals", rs.INSPECTION_ACTUALS_SQL, "INSPECTION_ACTUALS_SQL")):
-        for day in (DAY, PRIOR):
+        for day in days:
             out[(view, day)] = dc.server_answer(view, run(cases, sql, day, seed), comment % (name, day))
     return out
 
@@ -465,8 +638,11 @@ def answer_path(view, day):
 
 
 class _Cache(object):
+    def __init__(self, at=FETCHED_EPOCH):
+        self.at = at
+
     def fetched_at_for(self, _data):
-        return FETCHED_EPOCH
+        return self.at
 
 
 class _Packs(object):
@@ -492,11 +668,12 @@ def pack_state(pack=None, data=None):
             "category": None}
 
 
-def runtime(xml, clock=CLOCK, state=None):
+def runtime(xml, clock=CLOCK, state=None, fetched=lambda: FETCHED_EPOCH):
     """The server's arrival runtime over these answers: the live route
     source reading the route_day and inspection_actuals views through the
     server's own reader (serve_dashboard._view_rows), answers fixed by
-    (view, day). Returns (runtime, patcher); stop the patcher when done."""
+    (view, day) and read at fetched(). Returns (runtime, patcher); stop the
+    patcher when done."""
     import arrival_service
     import serve_dashboard as sd
     state = state or pack_state()
@@ -505,8 +682,8 @@ def runtime(xml, clock=CLOCK, state=None):
         day = dict(request.values)["date"] if hasattr(request, "values") else request.params["date"]
         if (view, day) not in xml:
             return dc.answer_xml([], sd._SQL_REPORTS[view]["ns"], sd._SQL_REPORTS[view]["tablix"],
-                                 "no rows", name=sd._SQL_REPORTS[view]["name"]).encode("utf-8"), _Cache()
-        return xml[(view, day)].encode("utf-8"), _Cache()
+                                 "no rows", name=sd._SQL_REPORTS[view]["name"]).encode("utf-8"), _Cache(fetched())
+        return xml[(view, day)].encode("utf-8"), _Cache(fetched())
     patcher = mock.patch.object(sd, "fetch_database_view_with_cache", fetch)
     patcher.start()
     source = arrival_service.LiveRouteSource(sd._live_route_rows, sd._live_actual_rows)
@@ -532,6 +709,57 @@ def server_answers(xml):
         patcher.stop()
 
 
+def utc(text):
+    return datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def play(reads, history=None, seed=0):
+    """One sequence's answers through one runtime, in order: [(today's
+    /arrival_predictions.json, the default /arrival_review.json)]. Routes
+    were read a minute before each moment. ``history``: the runtime's
+    SnapshotStore (none by default)."""
+    xml, now, out = {}, {}, []
+    rt, patcher = runtime(xml, fetched=lambda: int(now["at"].timestamp()) - 60)
+    rt._clock = lambda: now["at"]                               # pylint: disable=protected-access
+    rt.history = history
+    try:
+        for read in reads:
+            now["at"] = utc(read["at"])
+            xml.clear()
+            xml.update(answers([c.data() for c in read["cases"]], seed, read["days"]))
+            pair = []
+            for status, body in (rt.predictions(), rt.review()):
+                if status != 200:
+                    raise AssertionError("%s answered %d" % (read["id"], status))
+                pair.append(json.loads(body))
+            pair[0]["calculated_at"] = read["at"]
+            out.append(tuple(pair))
+        return out
+    finally:
+        patcher.stop()
+
+
+def sequences():
+    """{sequence: its reads, in order}."""
+    out = {}
+    for read in day_reads():
+        out.setdefault(read["sequence"], []).append(read)
+    return out
+
+
+def days_text():
+    reads = []
+    for items in sequences().values():
+        for read, (today, review) in zip(items, play(items)):
+            keep = dict((k, v) for k, v in read.items() if k not in ("cases", "days"))
+            keep["records"] = dict((num, c.alt) for c in read["cases"] for num in
+                                   [str(row[COLUMNS["G6ACTION"].index("G6_ACT_NUM")]) for row in c.rows["G6ACTION"]])
+            reads.append(dict(expected=keep, today=today, review=review))
+    return dc.dump("DV6 repeated reads and days beside a clock change or a closure (tools/make_arrival_cases.py). "
+                   "expected: written by hand from the documented rules; today and review: the server's answers. "
+                   "Synthetic values only.", [("reads", reads)])
+
+
 def build():
     cases = [c.data() for c in hand_cases()]
     note = ("DV6 inspection arrival cases (tools/make_arrival_cases.py). Expectations written by hand from the "
@@ -545,7 +773,8 @@ def build():
     files = [(CASES_PATH, dc.dump(note, [("expected", expected), ("cases", cases)]))]
     files += [(answer_path(v, d), text) for (v, d), text in sorted(xml.items())]
     files += [(TODAY_PATH, json.dumps(today, indent=1, sort_keys=True) + "\n"),
-              (REVIEW_PATH, json.dumps(review, indent=1, sort_keys=True) + "\n")]
+              (REVIEW_PATH, json.dumps(review, indent=1, sort_keys=True) + "\n"),
+              (DAYS_PATH, days_text())]
     return files
 
 

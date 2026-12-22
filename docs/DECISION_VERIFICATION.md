@@ -179,7 +179,7 @@ CI job, not by these cases).
 
 ## DV2 · Online intake
 
-**Cases.** 34 hand-written cases in
+**Cases.** 41 hand-written cases in
 [`tools/make_intake_cases.py`](../tools/make_intake_cases.py) on a fixed
 clock, Wednesday 18 March 2099 (a month with no city holiday, so ages are
 counted by hand). They cover:
@@ -195,11 +195,35 @@ counted by hand). They cover:
   records, other agencies, no Intake task; and listed with no completion flag
   or an Intake task named in other case;
 - two open Intake tasks: older request and newer blank, older blank and newer
-  request, and two on one day (the later step).
+  request, and two on one day (the later step); the assignee is the one on the
+  task that is read;
+- queue boundaries: a request on a record that moved on is Needs Information;
+  a task status that is not a request, or a record status that only begins with
+  Online Submittal, does not make a record that moved on a new submission.
 
 There is also one permit's sequence: online submission, a request for
 information, resubmission, then accepted and at Permit Issuance. Each step
 has its intake and issuance answers.
+
+**Holidays.** 21 more cases, each on its own clock, put the warnings across a
+City closure: Thanksgiving week, Christmas to New Year (into the next year),
+MLK Day, Memorial Day, Juneteenth, Labor Day, and 4 July on a Saturday, which
+closes nothing. They check the day before, and the day of, the Intake 3/5 and
+Needs Information 7/10 limits. A test counts plain weekdays separately to
+confirm that every case but the Saturday one spans a closure.
+
+**Refreshes.** Four permits go through five refreshes of one running page. One
+only changes assignee (nobody, Pat Example, Sam Test, nobody), which never
+restarts its age. One moves from Intake to Left at Intake to Needs Information
+and out. One is asked, resubmits, is asked again, then reaches Permit Issuance,
+where it is reassigned. One never changes. Queues, chips, ages, the Staff
+column and **Unassigned only** are checked at each step.
+
+**Exclusions.** `tests/js/online-permits-scope.test.js` offers one permit per
+Online Permits queue with each kind of owner: Building Code, Zoning, both, an
+approved review, and reviews that are both Not Required (which no review view
+lists, so the permit stays). It repeats this across refreshes and offers a sign
+and a Zoning letter to the queues.
 
 **Stages verified.** SQL rows, the Intake task read and its contacts by full
 key, with five shuffled loads (`tests/test_intake_cases.py`).
@@ -233,6 +257,9 @@ records. The OP1 reconciliation stays with the owner.
 3. Any status other than the two request statuses returns an online
    submittal to Intake, aged from that status date, not from filing
    (sequence step 3, "Resubmitted").
+4. A task that says Resubmitted while the record status still says Additional
+   Info Required stays in Needs Information, aged from the task's status date
+   (N09).
 
 ## DV3 · Issued permits and inspections
 
@@ -341,7 +368,7 @@ a suitable pair exists.
 
 ## DV4 · Site Plan Review
 
-**Cases.** 32 hand-written cases and 15 filter checks in
+**Cases.** 49 hand-written cases and 20 filter checks in
 [`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
 same fixed clock (Wednesday 18 March 2099). The window is records opened
 from 18 March 2098, a year back to the day. They cover:
@@ -364,21 +391,46 @@ from 18 March 2098, a year back to the day. They cover:
   tasks, Task type (LM Agency Verification includes its open subtasks), and
   the Ready to advance, One agency remaining and Check LM workflow queues;
 - ages: a task with no status counts from the record's opening, one with a
-  status from its status date.
+  status from its status date;
+- task orders (O01 to O03): subtasks stored and numbered before their parent,
+  tasks stored out of order (the workflow number decides, as a number), and a
+  later task opened while an earlier one is still open;
+- every task finished (E01, E02): not listed; with the LM parent still active
+  and complete, listed with no verdict, because the parent is not unfinished;
+- reopened tasks (R01 to R04; P09 is one reopened in place): the LM parent or
+  a subtask reopened as a second row beside its finished one, one task
+  reopened after every task finished, and a subtask reopened after its parent
+  finished (work, but no verdict);
+- duplicate rows (D01 to D03): a repeated join row counts each task once, a
+  subprocess stored twice under one parent, and two steps with the same name
+  (two tasks);
+- the live query and the daily copy disagreeing (C01 to C05): the last agency
+  finished today, a subtask reopened today, a record closed, opened, or moved
+  to its next tasks today.
 
 **Stages verified.** `tests/test_site_plan_cases.py` runs the registered
 `LAND_USE_LIVE_SQL` and checks, per case, which task rows it returns. Five
 shuffled loads give the same answer; keys are unique; one changed fact (P04's
 parent made inactive, W02's date a day earlier) is reported, then restored.
-`db_site_plan_live` counts what the cases say. The answer, and the refused
+`db_site_plan_live` counts what the cases say, and `db_site_plan` (the daily
+copy) counts the same tasks: equal on the same data, case by case. The answer, and the refused
 P12 answer on its own, pass the server's checks.
+
+`LAND_USE_SQL`, the daily copy read when the live query fails, runs on the
+same cases with its view rows built by the mapping documented above
+`LAND_USE_LIVE_SQL`. Where nothing changed since yesterday it gives the same
+rows and values, except contacts for the record types `PL_LNDUSE` leaves out;
+in C01 to C05 it gives yesterday's. It lists tasks by parent and name, not in
+workflow order. Three cases are left out because nothing documents what the
+views hold there: an inactive record (W12), another agency (W13) and a
+subprocess naming two parents (P11).
 
 On the page (`tests/js/site-plan-cases.test.js`), for six seeds with
 shuffled, repeated and respelled rows (completion flags in other case, the
 parent's name in capitals with a trailing space): membership, the tasks
 shown, the LM verdict (ready, one remaining, in progress, check), done and
 total subtasks, the remaining agency, each task's age, and that no age is
-flagged (Site Plan has no age limits yet). The 15 filter checks run through
+flagged (Site Plan has no age limits yet). The 20 filter checks run through
 `filteredTasks`. The test also covers:
 
 - the LM counts: records, one per verdict, never a check counted as ready;
@@ -386,7 +438,10 @@ flagged (Site Plan has no age limits yet). The 15 filter checks run through
 - a paired swap of P02 and P03;
 - the unnamed subtask refusing the whole answer;
 - a respelled parent name becoming its own Task type choice;
-- refusal of an answer from another report.
+- refusal of an answer from another report;
+- the tasks in the answer's order;
+- the daily copy's answer: its own rows and verdicts, the same task keys as
+  the live answer, and never called current.
 
 In the browser (DV4 in `tools/smoke/landuse.cjs`), on the fixed clock: the
 records listed, the records each of Ready to advance, One agency remaining
@@ -410,7 +465,8 @@ subtask, and Lee, who only finished a task, is not offered.
    to advance when every subtask is complete (P14).
 5. Site Plan has no age limits: ages are shown and never flagged.
 
-Not covered: `LAND_USE_SQL` (the daily copy) and the report server fallback.
+Not covered: what the daily copy's views really hold (their rows here follow the
+documented mapping) and the report server fallback.
 
 ## DV5 · Building Code, Zoning, Sign/Letter and Historic
 
@@ -570,8 +626,32 @@ answers refused, and the earlier day's rows. In the browser (DV6 in
 `tools/smoke/inspections.cjs`) the board, Needs attention and the earlier
 day agree with the cases.
 
+**Repeated reads.** Six more reads (`day_reads` in the same tool, fixture
+`arrival_cases_days.json`) go through one runtime in order, as a page left
+open makes them, and are checked by `tests/test_arrival_days.py` and
+`tests/js/arrival-days.test.js`:
+
+- Monday 9 March 2099, the day after daylight time starts, at 8:00 AM,
+  10:30 AM and 1:00 PM: a first result, an inspector whose only stop is
+  rescheduled (no route), results entered in the opposite order to the plan
+  (order cleared, and order kept), and a stop added after the morning. The
+  earlier day opens on Friday, in standard time.
+- Thursday 24 December 2099 (offices closed, no stops), Monday 28 and
+  Tuesday 29: the earlier day skips the closure and the weekend, and
+  Wednesday's results entered on Monday move nothing on Monday's route and
+  are marked as another day's.
+- Both clock-change weekends minute by minute: the day, its default earlier
+  day and the minute a time was shown. A shown time is scored only when it
+  was shown before the result.
+
+These cases do not state a stop's number after an earlier stop's order was
+cleared: the documents disagree on it (the 6.85 notes say the other stops
+keep their numbers; `59f-arrivals.js` says they are numbered from 1), so it
+waits for the maintainer.
+
 **Result.** Every stage agrees with every case. No product defect was
-found. The emulator learned `DECLARE @d date = ?`, the address apply,
+found by the 46 parents above; what the repeated-read review found was
+reported to the maintainer. The emulator learned `DECLARE @d date = ?`, the address apply,
 `LEN`, `N'...'` and two casts; SQLite keeps no decimal scale (the same
 number).
 
@@ -620,7 +700,8 @@ character fails every phase, so the variation is really read.
 **Targeted replay.** In 7.32 an explicit case selects its checks, including
 the refused Site Plan answer P12. Shared controls, probes and browser
 scenarios can still exercise the whole phase. Replay clears inherited case
-and seed filters, passes the extra seed (0–4294967295) to both SQL and page
+and seed filters, runs whole any extra suite a phase names in `suites` (DV6's
+repeated reads), passes the extra seed (0–4294967295) to both SQL and page
 suites, and requires a pass for each registered browser scenario when
 `--browser` is set.
 

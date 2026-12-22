@@ -11,8 +11,11 @@ answer passes the server's check. The page stages are
 tests/js/site-plan-cases.test.js.
 
 Replay one case: SITE_PLAN_CASE=P04 python -m unittest tests.test_site_plan_cases -v
-Not covered here: LAND_USE_SQL (the daily copy's reporting views) and the
-SSRS report, the fallbacks after the live read; and whether SQL Server
+LAND_USE_SQL (the daily copy, read when the live query fails) runs on the same
+cases as the copy holds them: the same answer where nothing changed since
+yesterday, yesterday's where something did (C01 to C05). Its view rows are
+built by the documented mapping, so this checks the query, not the views.
+Not covered here: the SSRS report, the last fallback; and whether SQL Server
 compiles the query or what Madison's tables hold
 (docs/DECISION_VERIFICATION.md#city-check).
 """
@@ -51,14 +54,20 @@ def label(row):
     return row["Task"]
 
 
-def compare(cases, rows):
-    """The first stage at which the SQL answer differs from a case, or None."""
-    by_key, seen = {}, set()
+def compare(cases, rows, ordered=True):
+    """The first stage at which the SQL answer differs from a case, or None.
+    ordered: check the task order too (the live query's; the copy's differs)."""
+    by_key, seen, repeats = {}, {}, {}
     for r in rows:
         k = (r["RecordId"], r["TID4"], r["TID5"])
         if k in seen:
-            return "sql-key: the row key %r is repeated" % (k,)
-        seen.add(k)
+            # The same task again (D01): only where the case says so, and
+            # with nothing different in it.
+            if seen[k] != r:
+                return "sql-key: the row key %r comes with two contents" % (k,)
+            repeats[key_of(r)] = repeats.get(key_of(r), 0) + 1
+            continue
+        seen[k] = r
         by_key.setdefault(key_of(r), []).append(r)
     known = {tuple(c["key"]) for c in cases}
     for key in by_key:
@@ -71,10 +80,17 @@ def compare(cases, rows):
             return "sql-membership: %s listed=%s, expected %s" % (where, bool(got), e["listed"])
         if any(r["RecordId"] != c["record"] for r in got):
             return "sql-parent: %s has another record's row" % where
+        again = repeats.get(tuple(c["key"]), 0)
+        if again != e.get("repeats", 0):
+            return "sql-key: %s repeats %d rows, expected %d" % (where, again, e.get("repeats", 0))
         labels = sorted(label(r) if r["Task"] else mk.lm_child("") for r in got)
+        if not e["listed"]:
+            continue
         want = sorted(x for x in e["rows"])
         if [x for x in labels if x != mk.lm_child("")] != want:
             return "sql-tasks: %s returns %r" % (where, labels)
+        if ordered and e.get("order") and [label(r) for r in got] != e["order"]:
+            return "sql-order: %s returns %r" % (where, [label(r) for r in got])
     return None
 
 
@@ -126,18 +142,72 @@ class SitePlanSqlStage(unittest.TestCase):
         w02["rows"]["B1PERMIT"][0][mk.COLUMNS["B1PERMIT"].index("B1_FILE_DD")] = "2098-03-17"
         self.assertRegex(compare(cases, mk.answer_rows(cases)), r"^sql-membership: W02 ")
 
+    def test_the_daily_copy_answers_every_case_from_its_own_rows(self):
+        cases = mk.in_copy(self.cases)
+        self.assertEqual({c["id"] for c in self.cases} - {c["id"] for c in cases}, set(mk.NOT_IN_COPY))
+        got = mk.copy_answer_rows(cases)
+        self.assertIsNone(compare(cases, got, ordered=False))
+        # Where nothing changed since yesterday both queries give the same
+        # rows and values, except the contacts of the record types
+        # PL_LNDUSE leaves out (documented above LAND_USE_LIVE_SQL).
+        changed = {c["record"] for c in self.cases if "copy" in c}
+        self.assertEqual(len(changed), 5)
+        contacts = ("RespPartyName", "RespPartyOrg", "RespPartyEmail", "ApplicantName", "ApplicantOrg", "ApplicantEmail")
+
+        def values(rows):
+            return sorted([str(v or "") for k, v in r.items()
+                           if r["RecordId"].startswith("LNDUSE") or k not in contacts] for r in rows)
+        keep = {c["record"] for c in cases} - changed
+        self.assertEqual(values(r for r in got if r["RecordId"] in keep),
+                         values(r for r in self.rows if r["RecordId"] in keep))
+        spr = [r for rows in (self.rows, got) for r in rows if r["RecordId"].startswith("LNDSPR")]
+        self.assertEqual([r["ApplicantName"].strip() for r in spr], ["Pat Example", ""])
+
+    def test_the_daily_copy_orders_tasks_by_name(self):
+        # Documented difference: STEPORDER does not fit an int, so the copy's
+        # tasks come by parent, then name; the live query's in workflow order.
+        o03 = next(c for c in self.cases if c["id"] == "O03")
+        self.assertEqual([label(r) for r in mk.copy_answer_rows([o03])],
+                         ["Final Review", mk.LM, "Planning Review", mk.lm_child("Fire Prevention"),
+                          mk.lm_child("Traffic Engineering")])
+
     def test_the_probe_counts_the_rows(self):
         db = mk.connect()
         self.addCleanup(db.close)
         mk.load(db, self.cases)
+        # Task rows, not answer rows: D01's repeats come from a join the
+        # probe does not make.
         want = sum(len(c["expect"]["rows"]) for c in self.cases) + sum(
             1 for c in self.cases if c["id"] == "P12")              # P12's unnamed subtask is a row too
         self.assertEqual(sql_emulate.count(db, dict(rs.DB_PROBES)["db_site_plan_live"], mk.NOW), want)
+
+    def test_both_probes_count_the_same_tasks_on_the_same_data(self):
+        def live(cases):
+            db = mk.connect()
+            try:
+                mk.load(db, cases)
+                return sql_emulate.count(db, dict(rs.DB_PROBES)["db_site_plan_live"], mk.NOW)
+            finally:
+                db.close()
+        # The live tables and the copy hold the same rows: equal, for all
+        # the cases together and each one alone (so no two errors cancel).
+        same = [c for c in self.cases if c["id"] not in mk.NOT_IN_COPY and "copy" not in c]
+        self.assertGreater(live(same), 60)
+        self.assertEqual(mk.copy_count(same), live(same))
+        for c in same:
+            self.assertEqual(mk.copy_count([c]), live([c]), c["id"])
+        # A day of change: each count follows its own rows. C03 closed (one
+        # task gone live), C04 opened and C05 moved from one task to two.
+        for cid, now, before in (("C03", 0, 1), ("C04", 1, 0), ("C05", 2, 1)):
+            c = next(x for x in self.cases if x["id"] == cid)
+            self.assertEqual((live([c]), mk.copy_count([mk.copy_case(c)])), (now, before), cid)
 
     def test_the_answers_pass_the_servers_check(self):
         with open(mk.ANSWER_PATH, "rb") as fh:
             data = fh.read()
         self.assertEqual(sd._database_answer_problem(data, False, ("Det_RecordId",), "land_use_live"), "")
+        with open(mk.COPY_PATH, "rb") as fh:
+            self.assertEqual(sd._database_answer_problem(fh.read(), False, ("Det_RecordId",), "land_use"), "")
         # The server sends an answer with an unnamed task on; the page is the
         # one that refuses it (tests/js/site-plan-cases.test.js).
         for c in load_doc()["cases"]:
