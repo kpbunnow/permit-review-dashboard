@@ -12,4 +12,6 @@ the [backlog](../BACKLOG.md). Branch: `claude/lane-p`.
 - Record identity, clocks, configuration and the coverage register are shared
   files: keep edits there small and have them reviewed.
 - Prove a new case can fail: break the rule it covers and see it caught.
+- You own the speed of Issued permits. Measure on an idle machine, alternate the
+  versions, and report the spread before you call a difference real.
 - Compare whole records, not counts. Two swapped permits have the right count.
