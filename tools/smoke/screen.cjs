@@ -18,6 +18,41 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.evaluate(()=>document.activeElement.id),'displayBtn');
     });
 
+    await scenario("Full details: Tab passes a reviews table wider than the window in both directions, in Building Code and Historic", async p=>{
+      // The browser stops Tab on a table that scrolls; the next Tab used to
+      // jump back to Close, so the contacts and Create Email were unreachable.
+      await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.setViewportSize({width:1230,height:800});
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.addStyleTag({content:'#drawer .rd-table{min-width:2400px}'});
+      const at=()=>p.evaluate(()=>{const e=document.activeElement;return e.id||e.className||e.tagName;});
+      const walk=async(key,last)=>{const seen=[];
+        for (let i=0;i<30;i++) {await p.keyboard.press(key);seen.push(await at());if (seen[i]===last) break;}
+        return seen;};
+      for (const view of ['plan','hist']) {
+        await p.locator('input[name=rt][value='+view+']').locator('..').click();
+        await p.waitForFunction(v=>document.querySelector('input[name=rt][value='+v+']').checked&&document.querySelector('.rec:not(.hidden) .cbtn'),view);
+        // A permit with a contact, so its panel has controls to reach.
+        const row=p.locator('.rec:not(.hidden)').filter({has:p.locator('.cbtn')}).first();
+        const id=await row.getAttribute('data-record-id');
+        await row.locator('.details-btn').focus();await p.keyboard.press('Enter');
+        assert.equal(await at(),'drawerTitle',view);
+        const contact=await p.evaluate(()=>[...document.querySelectorAll('#drawer .cpanel .cp, #drawer .cpanel .pick')].map(e=>e.className));
+        assert.ok(contact.length,view+': the permit has a contact control');
+        const forward=await walk('Tab','emailsel');
+        assert.ok(forward.includes('rd-wrap'),view+': the wide table is a Tab stop: '+forward);
+        assert.equal(forward[forward.length-1],'emailsel',view+': Tab reaches Create Email: '+forward);
+        for (const c of contact) assert.ok(forward.indexOf(c)>forward.indexOf('rd-wrap'),view+': Tab reaches '+c+': '+forward);
+        await p.keyboard.press('Tab');assert.equal(await at(),'drawerClose',view);
+        await p.keyboard.press('Shift+Tab');assert.equal(await at(),'emailsel',view);
+        const back=await walk('Shift+Tab','drawerClose');
+        assert.deepEqual(['emailsel'].concat(back),forward.slice().reverse(),view+': Shift+Tab: '+back);
+        await walk('Tab','emailsel');await p.keyboard.press('Escape');
+        assert.equal(await p.locator('#drawer').isVisible(),false);
+        assert.deepEqual(await p.evaluate(()=>[document.activeElement.className,document.activeElement.closest('.rec').dataset.recordId]),['details-btn',id],view);
+      }
+    });
+
     await scenario("200 percent equivalent zoom retains work controls, keyboard focus and detail fit",async p=>{
       await p.setViewportSize({width:960,height:480});await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
       await p.locator('#workTabChanges').focus();await p.keyboard.press('ArrowRight');assert.equal(await p.locator('#workTabTeam').getAttribute('aria-selected'),'true');
