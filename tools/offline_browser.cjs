@@ -52,7 +52,7 @@ async function launchOffline(chromium, options){
   browser.refusedHosts = () => proxy.refused.splice(0);
   const close = browser.close.bind(browser);
   browser.close = async (...args) => {
-    await close(...args); await proxy.stop();
+    try { await close(...args); } finally { await proxy.stop(); }
     const left = browser.refusedHosts().filter(host => !isReserved(host) && !isBrowsersOwn(host));
     if (left.length) {
       console.error("REFUSED: a page tried to reach " + Array.from(new Set(left)).join(", ") + ". Tests may only use this computer.");

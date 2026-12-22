@@ -69,3 +69,19 @@ test('only reserved names and the browser makers are not a page reaching out', (
     assert.equal(isReserved(host) || isBrowsersOwn(host), false, host);
   assert.ok(isReserved('accela.example.invalid') && isReserved('audit.test') && isBrowsersOwn('accounts.google.com') && isBrowsersOwn('redirector.gvt1.com'));
 });
+
+test('browser shutdown failure still releases the offline proxy', async () => {
+  let port;
+  const browser = await launchOffline({launch: async opts => {
+    port = Number(opts.args.find(a => a.startsWith('--proxy-server=')).split(':').pop());
+    return {close: async () => { throw new Error('synthetic close failure'); }};
+  }});
+  await assert.rejects(browser.close(), /synthetic close failure/);
+  const probe = net.createServer();
+  try {
+    await new Promise((resolve, reject) => {
+      probe.once('error', reject);
+      probe.listen(port, '127.0.0.1', resolve);
+    });
+  } finally { if (probe.listening) probe.close(); }
+});

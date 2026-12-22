@@ -146,6 +146,14 @@ class NoCityTests(unittest.TestCase):
     def test_local_work_and_the_scripts_own_self_tests_still_run(self):
         self.assertEqual(len(re.findall(r"(?m)^test_\w+ \(__main__\.Allowed.*\.\.\. ok$", self.planted)), 5, self.planted)
 
+    def test_local_hosts_do_not_include_hostnames_that_look_like_missing_values(self):
+        for host in ("none", b"NONE", "127.0.0.1%outside", "[localhost", "localhost]"):
+            self.assertFalse(no_city.local(host), host)
+        for host in (None, "", "localhost", "127.0.0.1", "::1", "[::1]"):
+            self.assertTrue(no_city.local(host), host)
+        self.assertTrue(no_city.outside("https://none/report"))
+        self.assertFalse(no_city.local_database("Server=none"))
+
     def test_an_outside_address_is_seen_among_the_arguments_and_not_in_a_script(self):
         browser = r"C:\Program Files\Edge\msedge.exe"
         for args, refused in (([browser, "https://records.invalid/a?b=1"], True), ([browser, "--app=HTTPS://records.invalid/"], True),

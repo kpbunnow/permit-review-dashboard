@@ -74,11 +74,16 @@ def refuse(kind, what):
 
 
 def local(host):
-    host = str(host if not isinstance(host, bytes) else host.decode("ascii", "replace")).strip("[]").lower()
-    if host in ("", "none", "localhost"):
+    # getaddrinfo accepts None as a missing host. The string "none" is a DNS name.
+    if host is None:
+        return True
+    host = (host.decode("ascii", "replace") if isinstance(host, bytes) else str(host)).lower()
+    if host.startswith("[") and host.endswith("]") and ":" in host:
+        host = host[1:-1]
+    if host in ("", "localhost"):
         return True
     try:
-        return ipaddress.ip_address(host.split("%")[0]).is_loopback or host in ("0.0.0.0", "::")
+        return ipaddress.ip_address(host).is_loopback or host in ("0.0.0.0", "::")
     except ValueError:
         return False
 
