@@ -49,6 +49,10 @@ another permit blocks every release until fixed.** The coverage register lists
 - Scope: the same transitions in the list, Full details, copied details and the unsent draft, with delivery and clipboard captured
 - Done when: missing or old contacts stay marked as such; the draft's recipients follow the selected permit, including when a dialog is open during a refresh; nothing is sent
 
+### TRIAL-50-G · one Contact panel at a time · active
+- Owner G / reviewer P · ships, needs approval (D-49) and a version
+- Done when: opening a row's panel closes any other, by mouse and keyboard, in both orders; ticks, focus and a refresh under an open panel behave as before
+
 ### TRIAL-23-V · swapped recipients · ready
 - Verifier V · disposable checkout only
 - Depends on: TRIAL-20-P, TRIAL-21-S, TRIAL-22-G
@@ -103,7 +107,8 @@ another permit blocks every release until fixed.** The coverage register lists
 | D-45 | O | #325 also removes the Overdue choice while Intake, Needs Information, Left at Intake or No review needed is open: choosing it there opened Ready To Issue, so it was the same choice. Confirm? | The Queue menu |
 | D-46 | O | Issued permits and Certificate of Occupancy still offer Overdue, though nothing there is ever overdue. Hide it there too? | The Queue menu |
 | D-47 | V | Historic: the query names landmark codes L (Landmark) and A (Adjacent to Landmark) and passes any other through, so a code such as "N" shows as a group named "N". What should an unknown code show? A city-PC count of the codes in use would settle it | A tag and a filter choice |
-| D-48 | G | **A former contact can be emailed.** A permit in both Issued permits and Certificate of Occupancy keeps the contacts of both answers, and a normal refresh reads only the open view's. After a contact is changed, replaced or removed in Accela, the old one stays offered until the other view is opened, with no warning (shown on 7.47 with synthetic data; possible since 7.41; the right permit, an out-of-date recipient). Proposed: the most recently, successfully read of the two answers governs a permit. Built as TRIAL-49-P | Who a draft can address |
+| D-48 | G | **A former contact can be emailed.** A permit in both Issued permits and Certificate of Occupancy keeps the contacts of both answers, and a normal refresh reads only the open view's. After a contact is changed, replaced or removed in Accela, the old one stays offered until the other view is opened, with no warning (shown on 7.47 with synthetic data; possible since 7.41; the right permit, an out-of-date recipient). Proposed: the most recently, successfully read of the two answers governs a permit. [Pictures](https://github.com/kpbunnow/permit-review-dashboard/tree/5621de65799b3f05fa84a16cdec3b97312b592e5/trial-49); nobody is preselected. Built as TRIAL-49-P | Who a draft can address |
+| D-49 | G | Two rows' Contact panels can be open together, and the lower permit's panel then covers the upper one; a panel does not name its permit, so staff could tick the wrong permit's contact ([picture](https://github.com/kpbunnow/permit-review-dashboard/blob/08841c3114c8a264100e5f8a39239fbfabbf0caf/trial-22/two-contact-panels-overlap.png)). Proposed: opening one closes the other. Built as TRIAL-50-G | The Contact panel |
 
 Answered:
 
