@@ -714,7 +714,8 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-seven suites contain 628 cases, including 264 certificate cases.
+main case lists of the seven suites hold 655 cases, including 267 certificate
+cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) and the contacts
 companion have no hand-written decision cases (no list or queue decision

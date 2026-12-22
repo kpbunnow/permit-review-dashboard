@@ -644,6 +644,25 @@ def survey_cases():
     c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-11-20", start="2026-11-20T08:00:00")
     c.task("Certificate of Occupancy", "Note", "N", "N", "2026-12-10")
     yield c.expects("ready", row={"CoTaskStatus": "In Review", "CoTaskActive": "Y"})
+    # 7.46: with equal status dates the latest known start decides, then the
+    # higher step; the status and start shown are that task's own.
+    c = base(1030, "R24", "two active certificate tasks, same status date: the later start, with its own status")
+    c.paid().final("Approved").trades()
+    c.task("Certificate of Occupancy", "Pending", "Y", "N", "2026-12-01", start="2026-11-27T09:00:00")
+    c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-12-01", start="2026-11-20T09:00:00", step=9)
+    yield c.expects("ready", row={"CoTaskStatus": "Pending", "CoTaskStart": "2026-11-27T09:00:00"}, days=23,
+                    start_from="track")
+    c = base(1031, "R25", "two active certificate tasks tied without a start: the higher step, 10 over 9 (numbers)")
+    c.paid().final("Approved").trades()
+    c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-12-01", step=9)
+    c.task("Certificate of Occupancy", "Pending", "Y", "N", "2026-12-01", step=10)
+    yield c.expects("ready", row={"CoTaskStatus": "Pending"})
+    c = base(1032, "R26", "two active certificate tasks: the later status date is read, though the other started later")
+    c.paid().final("Approved").trades()
+    c.task("Certificate of Occupancy", "Pending", "Y", "N", "2026-12-03", start="2026-11-20T09:00:00")
+    c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-12-01", start="2026-11-27T09:00:00")
+    yield c.expects("ready", row={"CoTaskStatus": "Pending", "CoTaskStart": "2026-11-20T09:00:00"}, days=30,
+                    start_from="track")
     c = base(1024, "F26", "a payment with no record status counts").co_task().fee(payments=((100, None),))
     c.final("Approved").trades()
     yield c.expects("ready", row={"FeePaid": "Y"})
