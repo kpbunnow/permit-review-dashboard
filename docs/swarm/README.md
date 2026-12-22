@@ -8,6 +8,7 @@ How the coordinated Claude trial works on this repository. It carries out the
 |---|---|
 | [BRIEF](BRIEF.md) | The shared worker brief: rules, ownership, checks, reports. The one canonical copy |
 | [BACKLOG](BACKLOG.md) | The one live task list, the maintainer's open decisions, and the measures |
+| [PERFORMANCE_DIRECTIVE](PERFORMANCE_DIRECTIVE.md) | The maintainer's directive of December 22, 2026: queue limits, exact-candidate verification, faster checks |
 | [COORDINATOR](COORDINATOR.md) | How work is assigned, verified and merged |
 | [agents/](agents/) | One standing prompt for each of [P](agents/P.md), [S](agents/S.md), [L](agents/L.md), [I](agents/I.md), [O](agents/O.md), [G](agents/G.md) and the verifier [V](agents/V.md) |
 
