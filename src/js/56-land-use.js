@@ -339,6 +339,13 @@ function landUseReadiness(p){
     remainingId: one ? unfinished[0].id : "", remaining: one ? unfinished[0].task : ""};
 }
 
+// D-44: Check LM workflow counts records, and one whose open tasks are all
+// marked Withdrawn or Not Required has no task to show. That queue lists it
+// all the same, so its list equals its count (the view's listsWithoutTask).
+function landUseListedWithoutTask(p, preset){
+  return preset === "lmcheck" && !!p.has_lu && landReadinessFor(p).check;
+}
+
 function landUseReadyHtml(p, detail){
   if (!p.has_lu) return "";
   var result = landReadinessFor(p);

@@ -142,11 +142,27 @@ test('DV4: a record with no task to show is listed in Check LM workflow only', (
   const lists = (choice) => CASES.filter(c => c.expect.listed).filter(c => { const g = byRecord(got, c), f = filterOf(D, choice);
     return D.filteredTasks(f, g.p, g.tasks).length > 0 || D.listedWithoutTask(f, g.p, g.tasks); }).map(c => c.id).sort();
   assert.deepEqual(plain(lists({preset: 'lmcheck'})), CASES.filter(c => c.expect.lm === 'check').map(c => c.id).sort());
-  for (const choice of [{}, {preset: 'ready'}, {preset: 'lmone'}, {preset: 'unassigned'}, {preset: 'applicant'}, {preset: 'mine'},
-    {preset: 'lmcheck', revs: ['Sam Test']}, {preset: 'lmcheck', groups: ['Traffic Engineering']}, {preset: 'lmcheck', taskType: 'LM Agency Verification'}])
-    assert.deepEqual(plain(lists(choice)).filter(id => bare.includes(id)), [], JSON.stringify(choice));
-  const card = Object.assign(filterOf(D, {preset: 'lmcheck'}), {cats: ['Needs Review']}), p21 = byRecord(got, CASES.find(c => c.id === 'P21'));
-  assert.equal(D.listedWithoutTask(card, p21.p, p21.tasks), false);
+  // Every other queue leaves both out.
+  for (const preset of ['all', 'ready', 'lmone', 'unassigned', 'applicant', 'mine', 'overdue'])
+    assert.deepEqual(plain(lists({preset})).filter(id => bare.includes(id)), [], preset);
+  // Each filter that asks for a task drops them, whatever it asks for: there
+  // is no task on them to match, not even their own agency's or assignee's.
+  const all = lists({preset: 'lmcheck'}), dropped = (extra, choice) => {
+    const f0 = Object.assign(filterOf(D, Object.assign({preset: 'lmcheck'}, choice)), extra);
+    return bare.filter(id => { const g = byRecord(got, CASES.find(c => c.id === id)); return !D.listedWithoutTask(f0, g.p, g.tasks); }); };
+  assert.equal(all.length, CASES.filter(c => c.expect.lm === 'check').length);
+  assert.deepEqual(dropped({}, {}), []);
+  assert.deepEqual(dropped({}, {revs: ['Sam Test']}), bare, 'staff');
+  assert.deepEqual(dropped({}, {groups: ['Traffic Engineering']}), bare, 'department');
+  assert.deepEqual(dropped({}, {taskType: 'LM Agency Verification'}), bare, 'task type');
+  assert.deepEqual(dropped({cats: ['Needs Review']}, {}), bare, 'card');
+  assert.deepEqual(dropped({needSubs: ['Under Review']}, {}), bare, 'card detail');
+});
+
+test('DV4: only Site Plan lists a record without a task, and the queue says which', () => {
+  const D = domain();
+  assert.deepEqual(plain(D.REVIEW_TYPES.filter(v => v.listsWithoutTask).map(v => v.id)), ['lu']);
+  for (const v of D.REVIEW_TYPES) assert.deepEqual(plain(D.viewDeclarationProblems(v)), [], v.id);
 });
 
 test('DV4: tasks keep the order of the answer, and the verdict does not depend on it', () => {

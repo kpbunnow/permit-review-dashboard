@@ -412,15 +412,14 @@ function filteredTasks(f, permit, allTasks){
   });
 }
 
-// D-44: Check LM workflow counts records, and a record whose open tasks are
-// all marked Withdrawn or Not Required has no task to show. It is listed there
-// all the same, so the list equals the count; a filter that asks for a task
-// (staff, department, task type, card) still needs one. Without a task it is
-// no member of the view (inReviewType), so every other queue leaves it out.
+// A record with no task to show, which the view still lists in this queue
+// (listsWithoutTask, D-44). A filter that asks for a task (staff, department,
+// task type, card) finds none on it, so it drops out then. Without a task it
+// is no member of the view (inReviewType): every other queue, Metrics and the
+// section's counts leave it out.
 function listedWithoutTask(f, permit, allTasks){
-  return !allTasks.length && !!f.view.readyQueue && f.preset === "lmcheck" && trackPresent(permit, f.track) &&
-    !!landReadinessFor(permit).check &&
-    !f.revs.length && !f.taskGroups.length && !f.landTaskType && !f.cats.length && !f.needSubs.length;
+  return !!f.view.listsWithoutTask && !allTasks.length && !f.revs.length && !f.taskGroups.length &&
+    !f.landTaskType && !f.cats.length && !f.needSubs.length && f.view.listsWithoutTask(permit, f.preset);
 }
 
 // Does the record pass the record-level filters (view, search, groups)?

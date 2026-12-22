@@ -657,7 +657,17 @@ module.exports = async function (scenario, origin) {
       const bare=p.locator('.rec[data-record-id="'+doc.cases.find(c=>c.id==='P21').record+'"]');
       assert.equal(await bare.locator('.track:visible').count(),0);
       assert.equal(await bare.locator('.rec-date').innerText(),'03/02/2099');
-      await p.locator('#q').fill('P21');await count(p,1);await p.locator('#q').fill('');
+      // Search reuses the pass's answers and must keep it; Copy list and Metrics agree.
+      const nCheck=listed.filter(c=>c.expect.lm==='check').length;
+      await p.locator('#q').fill('P21');await count(p,1);await p.locator('#q').fill('no such record');await count(p,0);
+      await p.locator('#q').fill('');await count(p,nCheck);
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      const lines=(await p.evaluate(()=>window.__clip)).split(/\r?\n/).filter(l=>/LND[A-Z]+-2099/.test(l));
+      assert.equal(lines.length,nCheck);
+      const p21=lines.find(l=>l.includes(doc.cases.find(c=>c.id==='P21').record)).split('\t');
+      assert.deepEqual(p21.slice(-4),['','','03/02/2099','12'],'no staff or status; opened date and days');
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,nCheck);
       await p.selectOption('#queuePreset','all');await count(p,withTask.length);
       const f01=doc.cases.find(c=>c.id==='F01').record,row=p.locator('.rec[data-record-id="'+f01+'"]');
       const isShown=async()=>(await row.count())===1&&!(await row.evaluate(e=>e.classList.contains('hidden')));
