@@ -356,7 +356,9 @@ function syncFilterControls(f, opts){
   document.querySelector('#queuePreset option[value="ready"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmcheck"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmone"]').hidden = !f.view.readyQueue;
-  document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue;
+  // A queue view's Overdue choice would open its parent view, so the parent decides.
+  document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
+    !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
   document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" : "All permits";
   syncQueueViews(f.rt);
   syncOnlineTools(f);
@@ -692,6 +694,9 @@ function syncQueueViews(rt){
   var child = !!(view.online && view.queueOf);
   queue.querySelector('option[value="online-unassigned"]').hidden = !child;
   queue.querySelector('option[value="unassigned"]').hidden = child;
+  // Typing a letter in the closed list still picks a choice that is only
+  // hidden ("o": Overdue in Ready To Issue, D-29). A disabled one is skipped.
+  queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; });
   if (child && queue.value === "online-unassigned") return;
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";

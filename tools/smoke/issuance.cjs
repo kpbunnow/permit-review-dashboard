@@ -1698,6 +1698,103 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id="'+id+'"]').count(),0);
     });
 
+    // D-13 and D-29: old permits in the two issuance queues show their age
+    // without a colour, and Online Permits never offers the Overdue queue.
+    await scenario("D-13: issuance ages show without colours, Overdue is not offered, and Building Code keeps both",async p=>{
+      const old=dvAnswer.replace(/ StatusDate="[^"]*"/g,' StatusDate="2098-09-22T00:00:00"');
+      const main='<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'+
+        '<Details RECORD_ID="BLDRES-2099-09001" ACTIVE_WORKFLOW="Permit Issuance" Intake_STATUS_DATE="2098-09-01T00:00:00" PlanReview_STATUS="Approved" PlanReview_STATUS_DATE="2098-09-22T00:00:00"/></Details_Collection></Tablix1></Report>';
+      await dvRoute(p,()=>old);
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:main}));
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');
+        localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'issue',preset:'overdue'}));}});
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const overdue=()=>p.locator('#queuePreset option[value="overdue"]').evaluate(o=>o.hidden);
+      const ages=()=>p.locator('.rec:not(.hidden) .age').evaluateAll(a=>a.map(x=>[x.innerText.trim(),x.className.match(/age-(ok|warn|alert|done|nodate)/)[1]]));
+      // The saved Overdue opens as All, with every permit listed.
+      assert.equal(await p.locator('input[name=rt][value=issue]').isChecked(),true);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'all');
+      await count(p,dvIn('issue').length);
+      assert.ok((await ages()).every(([d,s])=>d==='120'&&s==='ok'));
+      assert.equal(await p.locator('.rec.age-warn:not(.hidden), .rec.age-alert:not(.hidden)').count(),0);
+      for(const v of ['intake','needinfo','intakeother','issue','noreview']){
+        await p.locator('#queueChips [data-queue-view="'+v+'"]').click();
+        await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        assert.equal(await overdue(),true,v);
+      }
+      await count(p,dvIn('noreview').length);
+      assert.ok((await ages()).every(([d,s])=>d==='120'&&s==='ok'));
+      // Typing a letter in the closed list never picks a choice that is not shown.
+      const type=async key=>{await p.waitForTimeout(1100);await p.locator('#queuePreset').focus();await p.keyboard.press(key);await p.waitForTimeout(150);
+        return p.locator('#queuePreset').inputValue();};
+      assert.equal(await type('o'),'view:noreview');await count(p,dvIn('noreview').length);
+      await p.locator('#queueChips [data-queue-view="issue"]').click();await count(p,dvIn('issue').length);
+      assert.equal(await type('o'),'all');await count(p,dvIn('issue').length);
+      assert.equal(await type('l'),'view:intakeother');       // Left at Intake, which is shown; not "LM ready to advance"
+      // Building Code: the same date is red, and Overdue finds it. The choice
+      // does not follow into Online Permits, and is kept for the way back.
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,1);
+      assert.equal(await overdue(),false);assert.deepEqual(await ages(),[['120','alert']]);
+      assert.equal(await type('o'),'overdue');await count(p,1);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,dvIn('issue').length);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'all');
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'overdue');
+    });
+
+    // Wider than D-29: a Queue choice that is not shown cannot be picked by
+    // typing its first letter in the closed list, in any view, and every
+    // choice that is shown can be.
+    await scenario("Queue list: hidden choices cannot be typed and shown ones can be chosen, in every view",async p=>{
+      await dvRoute(p,()=>dvAnswer);
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const queue=p.locator('#queuePreset');
+      const open=async rt=>{
+        await p.evaluate(rt=>{const r=document.querySelector('input[name=rt][value="'+rt+'"]');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));},rt);
+        await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      };
+      const choices=()=>queue.locator('option').evaluateAll(o=>o.map(x=>({value:x.value,hidden:x.hidden,disabled:x.disabled})));
+      const type=async key=>{await p.waitForTimeout(1100);await queue.focus();await p.keyboard.press(key);await p.waitForTimeout(150);return queue.inputValue();};
+      const views=await p.locator('input[name=rt]').evaluateAll(r=>r.map(x=>x.value));
+      const shown={};
+      for(const rt of views.concat(views[0])){                       // and back to the first
+        await open(rt);
+        const all=await choices();
+        assert.ok(all.every(c=>c.disabled===c.hidden),rt+' '+JSON.stringify(all.filter(c=>c.disabled!==c.hidden)));
+        shown[rt]=all.filter(c=>!c.hidden).map(c=>c.value);
+      }
+      // By hand: what three views show.
+      assert.deepEqual(shown.plan,['all','mine','unassigned','overdue','applicant']);
+      assert.deepEqual(shown.lu,['all','mine','unassigned','applicant','ready','lmone','lmcheck']);
+      for(const rt of ['issue','issued','co'])assert.deepEqual(shown[rt].filter(v=>!v.startsWith('view:')),['all','mine','unassigned','applicant'],rt);
+      // D-46: nor in the Issued permits queues, where it would open Issued permits.
+      for(const rt of ['needinsp','nextinsp','failinsp','expiring','renewal','expired'])assert.ok(!shown[rt].includes('overdue'),rt);
+      for(const rt of ['plan','zon','sign','hist'])assert.ok(shown[rt].includes('overdue'),rt);
+      for(const rt of ['plan','lu','issue','issued','co'])for(const value of shown[rt]){
+        await open(rt);await queue.selectOption(value);
+        assert.equal(await queue.inputValue(),value,rt+' '+value);
+        await open(rt);await queue.selectOption('all');
+      }
+      // Building Code: L would be "LM ready to advance", N "Needs Information".
+      await open('plan');
+      assert.equal(await type('l'),'all');assert.equal(await type('n'),'all');assert.equal(await type('o'),'overdue');
+      // Site Plan: O is its own choice there, not Overdue; N and I are Online Permits queues.
+      await open('lu');
+      assert.equal(await type('n'),'all');assert.equal(await type('i'),'all');assert.equal(await type('o'),'lmone');
+      for(const rt of ['issued','co']){await open(rt);assert.equal(await type('o'),'all',rt);}
+      // A saved Overdue from before opens each of the two views as All.
+      const answer=(url,file,schema)=>p.route(url,r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},
+        body:fs.readFileSync(path.join(root,'tests','fixtures',file),'utf8')}));
+      await answer('**/db/issued.xml','issued_cases_answer.xml','3');await answer('**/db/certificates.xml','co_cases_answer.xml','3');
+      for(const rt of ['issued','co']){
+        await p.evaluate(rt=>{localStorage.clear();localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt,preset:'overdue'}));},rt);
+        await p.reload();await p.waitForFunction(rt=>!document.getElementById('refreshBtn').disabled&&
+          document.querySelector('input[name=rt][value='+rt+']').checked&&document.querySelector('.rec:not(.hidden)'),rt);
+        assert.equal(await queue.inputValue(),'all',rt);
+      }
+    });
+
     // DV2: the intake decision cases (tools/make_intake_cases.py) in a
     // browser on the cases' fixed clock (18 March 2099): chips, rows, age
     // warnings and daily counts per queue; then one permit from submission

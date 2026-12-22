@@ -119,6 +119,10 @@ var REVIEW_TRACKS = {
          // The workflow status is context in Full details. The row and
          // clipboard always show the decision made by issuanceCategory.
          statusFromSub: ["Balance due", "Needs verification", "Ready to issue"],
+         // D-13 (maintainer, December 21, 2026): ages show, and none is
+         // flagged until limits are agreed. Without this empty list the
+         // review views' limits (CONFIG.AGE_THRESHOLDS) coloured these rows.
+         ageThresholds: [],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
   // permit, issued in the last 1,097 days (6.43; 730 in 6.38, 90 before)
@@ -347,6 +351,9 @@ function intakeCardBlurbs(){
 //              although it has no task to show (Site Plan's Check LM
 //              workflow: landUseListedWithoutTask, D-44). Default: a record
 //              needs a task that passes the filters
+//   hideOverdue  this view and its queues do not offer the Overdue Queue
+//              choice: nothing there is ever overdue (Ready To Issue, D-29;
+//              Issued permits and Certificate of Occupancy, D-46)
 //   recordOpen(p)  false: a listed record is closed and not shown in this
 //              view (Site Plan: landUseRecordOpen); default open
 //   loadOnOpen  the view's report is fetched only while the view is open
@@ -438,7 +445,7 @@ var REVIEW_TYPES = [
   // Intake, Needs Information and At Permit Issuance (this view itself, at
   // Permit Issuance). Never rename the id "issue": saved filters store it.
   onlinePermitView({ id: "issue", label: "Online Permits", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
-    queueSelfLabel: "At Permit Issuance",
+    queueSelfLabel: "At Permit Issuance", hideOverdue: true,
     // 6.45 (staff request): a permit listed under Building Code is worked
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
     // That flag comes from the main report, so its chip waits for it too
@@ -535,7 +542,7 @@ var REVIEW_TYPES = [
   // maintainer 2026-12-09). Never rename the id "issued": saved filters
   // store it.
   { id: "issued", label: "Issued permits", track: "isd", templateScope: "issued", report: "issued", section: "bcr",
-    selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
+    selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true, hideOverdue: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 6.36 (staff request): Full details leads with Inspections beside the
     // contacts, then the issued facts; no Reviews or team block.
@@ -583,7 +590,7 @@ var REVIEW_TYPES = [
   // maintainer 2026-12-19): its own tab for the staff who issue
   // certificates. Never rename the id "co": saved filters store it.
   { id: "co", label: "Certificate of Occupancy", track: "cof", templateScope: "certificates", report: "certificates", section: "bcr",
-    selector: "co", reportSchema: 3, requires: ["hascof"], excludes: [], loadOnOpen: true,
+    selector: "co", reportSchema: 3, requires: ["hascof"], excludes: [], loadOnOpen: true, hideOverdue: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 7.41: staff asked for the age of the certificate task, not the permit.
     dateHeading: "Task active", daysHeading: "Days active",
@@ -633,6 +640,7 @@ var VIEW_FIELDS = {
   detailSkip: ["fields", "array"], metricsExtra: ["fields", "function"],
   groupFilter: ["filters", "boolean"], groupLabel: ["filters", "string"], taskGroup: ["filters", "function"],
   taskTypeFilter: ["filters", "boolean"], taskTypeParents: ["filters", "array"], readyQueue: ["filters", "boolean"], listsWithoutTask: ["filters", "function"],
+  hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
   hideCategories: ["categories", "array"], regroup: ["categories", "function"],

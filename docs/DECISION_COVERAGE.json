@@ -27,6 +27,9 @@
       "title": "Ready to Issue and no-review issuance",
       "area": "issuance",
       "env": "ISSUANCE",
+      "suites": [
+        "tests/js/issuance-ages.test.js"
+      ],
       "views": [
         "issue",
         "noreview"
@@ -45,7 +48,8 @@
           "tests/test_issuance_cases.py::test_the_answer_passes_the_servers_checks"
         ],
         "page": [
-          "tests/js/issuance-cases.test.js::DV1: every case shows its hand-written decision"
+          "tests/js/issuance-cases.test.js::DV1: every case shows its hand-written decision",
+          "tests/js/issuance-ages.test.js::D-13: every group at every age"
         ],
         "counts": [
           "tests/js/issuance-cases.test.js::DV1: view counts equal the hand-written cases"
