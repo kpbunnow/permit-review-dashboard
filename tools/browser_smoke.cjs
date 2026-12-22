@@ -36,6 +36,7 @@ async function main() {
       ...(process.env.SMOKE_CHANNEL ? {channel:process.env.SMOKE_CHANNEL} : {}),
       ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
     if (process.env.SMOKE_CHANNEL) console.log("Browser: " + process.env.SMOKE_CHANNEL + " " + browser.version());
+    let passed = 0;
     async function scenario(name, run) {
       // SMOKE_ONLY=<regex> runs just the matching scenarios while developing;
       // CI and release checks always run them all.
@@ -76,6 +77,7 @@ async function main() {
       try {
         await run(page);
         assert.deepEqual(errors, []);
+        passed++;
         console.log("PASS " + name);
       } finally { await context.close(); }
     }
@@ -83,6 +85,7 @@ async function main() {
     for (const area of (chosen.length ? chosen : AREAS)) {
       await require("./smoke/" + area + ".cjs")(scenario, origin);
     }
+    assert.ok(passed, "No browser scenarios ran. Check SMOKE_ONLY and the selected areas.");
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

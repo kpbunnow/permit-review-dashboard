@@ -86,11 +86,12 @@ class Case(dc.Case):
                  B1_PER_TYPE=ptype)
         self.add("BWORKDES", B1_WORK_DESC="Synthetic case " + cid)
 
-    def task(self, name, status=None, active="N", done="Y", process=1, step=None, date="2099-01-05"):
+    def task(self, name, status=None, active="N", done="Y", process=1, step=None, date="2099-01-05",
+             staff="Pat Example"):
         self.step = step or self.step + 1
         self.add("GPROCESS", RELATION_SEQ_ID=process, SD_STP_NUM=self.step, SD_PRO_DES=name, SD_APP_DES=status,
                  G6_STAT_DD=date, SD_CHK_LV1=active, SD_CHK_LV2=done,
-                 ASGN_FNAME="Pat", ASGN_LNAME="Example", G6_ASGN_DD="2099-01-02",
+                 ASGN_FNAME=staff.split()[0], ASGN_LNAME=staff.split()[1], G6_ASGN_DD="2099-01-02",
                  GA_FNAME="Sam", GA_LNAME="Test", **dict(zip(
                      ("ASGN_AGENCY_CODE", "ASGN_BUREAU_CODE", "ASGN_DIVISION_CODE", "ASGN_SECTION_CODE",
                       "ASGN_GROUP_CODE", "ASGN_OFFICE_CODE"), DEPT[1:7])))

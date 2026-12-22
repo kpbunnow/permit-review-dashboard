@@ -136,7 +136,7 @@ LIVE_PROBES = frozenset((
 
 # What a passing count means, per probe.
 DB_PROBE_COUNTS = {
-    "db_active_workflow": "%d rows", "db_site_plan": "%d active tasks",
+    "db_active_workflow": "%d rows", "db_site_plan": "%d Site Plan tasks",
     "db_historic_live": "%d active review tasks",
     "db_tasks_live": "%d active tasks",
     "db_issuance_live": "%d permits at Permit Issuance",

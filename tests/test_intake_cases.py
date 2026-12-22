@@ -7,7 +7,9 @@ INTAKE_SQL returns for them through tools/sql_emulate.py. This test checks
 who is listed (by full parent key), which open Intake task is read when
 there are two, the status and contacts each row carries, that shuffled
 loads agree, that the four intake probes count the same queues the page
-draws, and that the answer passes the server's checks. The page stages are
+draws, and that the answer passes the server's checks. It also reads the
+holiday cases (each on its own clock) and the four permits of the refresh
+steps, whose queue and assignee change. The page stages are
 tests/js/intake-cases.test.js.
 
 Replay one case: INTAKE_CASE=T02 python -m unittest tests.test_intake_cases -v
@@ -74,6 +76,8 @@ def compare(cases, rows):
         people = sum(1 for k in ("ApplicantName", "ProfName", "AppContactName") if r.get(k))
         if people != e["contacts"]:
             return "sql-contacts: %s has %d contacts" % (where, people)
+        if (r.get("AssignedTo") or "") != e.get("staff", ""):
+            return "sql-staff: %s names %r" % (where, r.get("AssignedTo"))
     return None
 
 
@@ -120,6 +124,10 @@ class IntakeSqlStage(unittest.TestCase):
         i12 = next(c for c in cases if c["id"] == "I12")
         i12["rows"]["B3CONTACT"][0][-1] = mk.TODAY           # ends today: still a contact
         self.assertRegex(compare(cases, mk.answer_rows(cases)), r"^sql-contacts: I12 ")
+        cases = copy.deepcopy(self.cases)
+        i09 = next(c for c in cases if c["id"] == "I09")
+        i09["rows"]["GPROCESS"][-1][mk.COLUMNS["GPROCESS"].index("ASGN_FNAME")] = "Sam"
+        self.assertRegex(compare(cases, mk.answer_rows(cases)), r"^sql-staff: I09 ")
 
     def test_the_intake_probes_count_the_queues(self):
         db = mk.connect()
@@ -146,6 +154,21 @@ class IntakeSqlStage(unittest.TestCase):
             with self.subTest(step=s["id"]):
                 self.assertIsNone(compare([s], mk.answer_rows([s])))
         self.assertEqual(len({tuple(s["key"]) for s in self.doc["sequence"]}), 1, "one parent throughout")
+
+    def test_the_holiday_cases_read_the_same_rows_on_their_own_clock(self):
+        for c in self.doc["holidays"]:
+            with self.subTest(case=c["id"]):
+                self.assertIsNone(compare([c], mk.answer_rows([c], now=c["now"])))
+
+    def test_every_refresh_step(self):
+        parents = {tuple(tuple(c["key"]) for c in s["cases"]) for s in self.doc["refreshes"]}
+        self.assertEqual(len(parents), 1, "the same permits throughout")
+        for s in self.doc["refreshes"]:
+            for seed in [0] + SEEDS:
+                with self.subTest(step=s["id"], seed=seed):
+                    self.assertIsNone(compare(s["cases"], mk.answer_rows(s["cases"], seed)))
+            rows = mk.iss.answer_rows([dict(s["cases"][2], rows=s["issuance_rows"])])
+            self.assertEqual([r["AssignedTo"] for r in rows], [s["issue_staff"]] if s["issue_staff"] else [], s["id"])
 
 
 class CrossApplyTranslation(unittest.TestCase):
