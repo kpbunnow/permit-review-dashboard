@@ -53,11 +53,7 @@ class ArrivalDaysTest(unittest.TestCase):
         for read, (today, review) in zip(self.sequences[name], answers):
             with self.subTest(read=read["id"], title=read["title"]):
                 self.assertEqual(today["source"]["state"], "complete")
-                got = board(today)
-                for num, want in read["stops"].items():
-                    if want["projected"] == mk.UNDECIDED:
-                        got["stops"][num]["projected"] = mk.UNDECIDED
-                self.assertEqual(got, dict((k, read[k]) for k in ("day", "stops", "routes")))
+                self.assertEqual(board(today), dict((k, read[k]) for k in ("day", "stops", "routes")))
                 self.assertEqual(today["counts"]["stops"], len(read["stops"]))
                 self.assertEqual(today["unassigned"], [])
                 self.assertEqual(comparison(review), read["review"])
@@ -105,14 +101,14 @@ class ArrivalDaysTest(unittest.TestCase):
             self.assertIsNone(got, s["key"])
             self.assertEqual(s["reasons"], [] if s["position"] is None else ["orders_cleared"], s["key"])
 
-    def small_route(self, results):
-        """(today's board, the earlier day's comparison) of one route of
-        mk.ORDER_SITES (9:00, 9:36, 10:12, 10:51), inspections 9501 to 9504,
+    def small_route(self, results, sites=mk.ORDER_SITES):
+        """(today's board, the earlier day's comparison) of one route
+        (mk.ORDER_SITES: 9:00, 9:36, 10:12, 10:51), inspections 9501 to 9504,
         as each day's data. results: {stop number: visit options}."""
         out = []
         for day in (mk.ORDER_DAY, mk.ORDER_PRIOR):
             cases = []
-            for n, site in enumerate(mk.ORDER_SITES, start=1):
+            for n, site in enumerate(sites, start=1):
                 given = dict({"order": str(n)}, **results.get(n, {}))
                 if "clock" in given:
                     given = dict({"status": "Approved", "result": "Approved", "done": day, "half": "AM"}, **given)
@@ -140,8 +136,29 @@ class ArrivalDaysTest(unittest.TestCase):
                                           "9504": ["no_projection", None, "orders_cleared"]})
         self.assertEqual(review["unentered"], {"9502": None, "9503": None})
 
+    def test_no_time_follows_a_result_when_another_has_no_place_or_time(self):
+        # D-38: stop 2 is finished, its order cleared and its time unreadable;
+        # stop 3's 10:15 may be before it or after it. The board says no stop
+        # follows a result, and names the latest one.
+        today, _review = self.small_route({2: {"clock": "9:50", "half": None, "order": None}, 3: {"clock": "10:15"}})
+        gone = ("orders_cleared",)
+        self.assertEqual(today, {
+            "9501": mk.shown(None, "passed", reasons=gone), "9502": mk.cleared_at("9:50"),
+            "9503": mk.shown(None, "done", "10:15 AM", reasons=gone), "9504": mk.shown(None, "planned", reasons=gone)})
+        routes = dict((r["inspector_id"], r["progress"]) for r in self.answers["orders"][0][0]["routes"])
+        self.assertEqual((routes["BIO7"]["through"], routes["BIO7"]["updated"]), ("9:10 AM", 0))
+        self.assertEqual((routes["BIO3"]["through"], routes["BIO3"]["updated"]), ("9:50 AM", 2))
+        moved = [s for s in self.answers["orders"][0][0]["stops"] if s["progress"] == "updated"]
+        self.assertEqual(self.answers["orders"][0][0]["progress"]["updated"], len(moved))
+
+    def test_a_stop_passed_before_a_readable_result_is_not_counted_again(self):
+        # D-40: stop 3 was entered at 9:10 and stop 1 at 9:50 (at B); stop 2
+        # has no result. Stop 4 follows 9:50: + 30 + 6, not 11:05 through stop 2.
+        today, _review = self.small_route({1: {"clock": "9:50"}, 3: {"clock": "9:10"}}, sites=("B", "C", "B", "A"))
+        self.assertEqual((today["9502"]["progress"], today["9504"]), ("passed", mk.shown("10:26 AM", "updated")))
+
     def test_a_cancellation_gives_the_7_46_answer(self):
-        # Not decided (D-39): until it is, a cancelled inspection neither
+        # Until D-39 is built, a cancelled inspection neither
         # removes a time as a cleared order (D-08, D-23) nor marks an earlier
         # stop as passed (D-09). These are version 7.46's answers, kept.
         cancelled = {"status": "Insp Cancelled", "result": "Cancelled", "clock": "10:15"}

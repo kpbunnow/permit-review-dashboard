@@ -550,10 +550,6 @@ def closure_cases(read):
 ORDER_DAY, ORDER_PRIOR = "2099-04-15", "2099-04-14"      # a Wednesday and the Tuesday before
 ORDER_SITES = ("A", "B", "C", "A")                      # the day's routes: 9:00, 9:36, 10:12, 10:51
 SAME_SITE = ("A", "A", "C", "A")                        # two permits at the first address: one visit
-# What a stop shows where the maintainer has not decided: never compared.
-# D-38: does the next stop's time count a cleared stop whose entered time
-# cannot be read? The same stop with its order kept is counted (D-24).
-UNDECIDED = "not decided (D-38)"
 # (inspector number, stop number): how its result was saved: (time, AM/PM,
 # order kept). AM/PM left out: a time that cannot be read. Not listed: no
 # result yet, still Scheduled.
@@ -623,13 +619,14 @@ def order_read():
             shown("10:51 AM", "planned")],
         6: [shown(*first), shown("9:36 AM", "passed"), shown("10:12 AM", "done", "10:15 AM"),
             shown("10:54 AM", "updated")],
-        # 7: whether stop 2 is counted after 9:10 is not decided (D-38).
-        7: [cleared_at("9:10 AM"), cleared_at("9:50"), shown(UNDECIDED, "updated"), shown(UNDECIDED, "updated")],
+        # 7 and 9: a finished stop with no place and no readable time could
+        # have come before any stop left, so none of them has a time (D-38).
+        7: [cleared_at("9:10 AM"), cleared_at("9:50"), shown(None, "planned", **gone), shown(None, "planned", **gone)],
         # 8 and 9: stop 1 keeps its 9:00 when the cleared stop was entered
         # after it, and not when that time cannot be read.
         8: [cleared_at("9:50 AM"), shown(*first), shown("10:26 AM", "updated"), shown("11:05 AM", "updated")],
-        9: [cleared_at("9:50"), shown(None, "done", "9:10 AM", **gone), shown(UNDECIDED, "updated"),
-            shown(UNDECIDED, "updated")],
+        9: [cleared_at("9:50"), shown(None, "done", "9:10 AM", **gone), shown(None, "planned", **gone),
+            shown(None, "planned", **gone)],
         # 10: the 9:10 result's place is unknown, so stops 2 and 3 are counted.
         10: [cleared_at("9:10 AM"), shown(None, "passed", **gone), shown(None, "done", "10:15", **gone),
              shown("11:01 AM", "updated")],

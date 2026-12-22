@@ -947,7 +947,7 @@ module.exports = async function (scenario, origin) {
       const text = await when("#arrivalsBoard", id, ".arr-when");
       assert.equal(text.includes("No projected time:" + why), want.reasons.length === 1, id);
       assert.equal(/No result yet/.test(text), want.progress === "passed", id);
-      if (want.projected && !/^not decided/.test(want.projected)) assert.ok(text.startsWith(want.projected), id + " " + text);
+      if (want.projected) assert.ok(text.startsWith(want.projected), id + " " + text);
     }
     assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs attention (6)");
     await p.locator("#arrModeReview").click();

@@ -129,10 +129,12 @@ def restarted_stops(stops, minutes):
     stop with no result that day was entered later. One minute at one address
     is one visit, but only when no numbered stop elsewhere comes before the
     finished one: otherwise its time still left the cleared stop out. Times
-    that follow a result (progress) are not morning times and stay."""
+    that follow a result (progress) are not morning times and stay, unless
+    a cleared stop's time cannot be used: it may have been visited after
+    that result, and nothing says when (D-38, maintainer, 2026-12-22)."""
     cleared = {}                 # inspector -> [(minutes, site)] of that day's cleared stops
     for stop in stops:
-        # D-39 is not decided: a cancelled inspection removes no time.
+        # A cancelled inspection removes no other time (as in 7.46).
         if ("order_cleared" in stop["flags"] and stop["inspector_id"]
                 and not arrival_actuals.inspection_cancelled(stop["status"])):
             entered = cleared.setdefault(stop["inspector_id"], [])
@@ -148,7 +150,9 @@ def restarted_stops(stops, minutes):
     out, starts = set(), _first_visits(stops)
     for stop in stops:
         p, who = stop["prediction"], stop["inspector_id"]
-        if p is None or p.get("basis") == "progress" or who not in first:
+        if p is None or who not in first:
+            continue
+        if p.get("basis") == "progress" and first[who] is not None:
             continue
         at = minutes.get(stop["key"])
         # Entered in the same minute as a cleared stop: nobody knows which

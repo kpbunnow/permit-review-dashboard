@@ -40,8 +40,7 @@ test('each read of a changing day shows the hand-written board', () => {
     keys.forEach((k, i) => {
       const want = e.stops[k], row = rows[i], where = e.id + ' ' + k;
       assert.equal(row[COL['Permit Number']], e.records[k], where);
-      // A time the maintainer has not decided on is not compared (D-38).
-      if (!/^not decided/.test(want.projected || '')) assert.equal(row[COL['Projected Arrival']], want.projected || '', where);
+      assert.equal(row[COL['Projected Arrival']], want.projected || '', where);
       assert.equal(row[COL['Actual Arrival']], want.entered || '', where);
       const note = row[COL['Projection Note']];
       assert.equal(/Projected from the latest entered result/.test(note), want.progress === 'updated', where);

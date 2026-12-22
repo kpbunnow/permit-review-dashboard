@@ -665,15 +665,15 @@ open makes them, and are checked by `tests/test_arrival_days.py` and
   the same stops are counted.
 - D-10: the stops left on a route count from 1, for now.
 
-**Not decided; the cases name them and record no expected time.**
+- D-38: when a cleared stop's entered time cannot be read, no stop left on that
+  route shows a time, even after another result: nothing says when it was
+  visited. The same stop with its order kept has a place and is counted (D-24).
+- D-40: a stop passed before the furthest readable result is not counted again
+  (10:26 in the case, not 11:05).
 
-- D-38: whether the next stop's time should count a cleared stop whose
-  entered time cannot be read. It does not today; the same stop with its order
-  kept is counted.
-- D-39: whether a cancelled inspection with a blank order is a cleared stop.
-  Until then a cancellation removes no time and marks no stop as passed.
-- D-40: whether a stop passed before the furthest readable result should be
-  counted again. It is not today.
+**Decided, not built here.** D-39: a cancelled or rescheduled inspection is shown
+without a projected arrival. Until that change, a cancellation removes no other
+stop's time and marks no stop as passed, as in 7.46.
 
 **Result.** Every stage agrees with every case. No product defect was
 found by the 46 parents above; what the repeated-read review found was

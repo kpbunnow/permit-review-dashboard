@@ -22,13 +22,15 @@ be later (sometimes the next morning). So:
     morning projection and is not projected again. A result whose time
     cannot be read counts here too (D-09, maintainer, 2026-12-22): it
     cannot anchor, but the inspector was there. A cancelled inspection does
-    not count (not decided, D-39);
+    not count (as in 7.46; D-39 is a change of its own);
   * the stops ahead still count the work and travel of the stops in
     between (D-24): those with a stop number after the furthest one whose
     result has a readable time, whether passed or finished at a time that
     cannot be read. The latest result may belong to a stop whose order
     Accela cleared: its place on the route is unknown, and the same stops
-    are counted. A cleared stop has no number, so it never is (D-38);
+    are counted. A cleared stop has no number and never is: when its time
+    cannot be read either, no stop left shows a time (D-38,
+    arrival_review.restarted_stops);
   * only street-model packs (arrival_street_model.Model.predict_route_from)
     can project from an anchor. The lab's reference engine keeps the
     morning projection and the answer says progress is not supported.

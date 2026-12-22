@@ -194,7 +194,8 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   Accela**, with no stop number or projected time. The other stops count from 1.
   On such a route, a time that does not follow an entered result may be wrong, so
   the stop says **No projected time: Accela cleared the route order of other stops
-  on this route** instead.
+  on this route** instead. No stop left on the route has a time when a
+  cleared stop's entered time cannot be read, because nothing says when it was visited.
 - **Earlier day's results** uses the current model and the route order still
   in Accela. It cannot recreate a cleared order or tell you exactly what staff
   saw that morning. A stop whose time a cleared order made wrong says **No

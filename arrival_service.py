@@ -383,13 +383,21 @@ def _usable_minutes(actual_rows, minutes):
     return out
 
 
-def _drop_restarted(stops, minutes):
+def _drop_restarted(routes, stops, progress, minutes):
     """D-08 (maintainer, 2026-12-22): no time instead of a wrong one. Accela
     cleared the order of a stop on the route, so the engine projected the
-    rest as if the day had not started (arrival_review.restarted_stops)."""
+    rest as if the day had not started (arrival_review.restarted_stops).
+    A stop that followed a result and lost its time is planned again, and
+    the counts of moved stops say so."""
+    by_id = dict((r["inspector_id"], r) for r in routes)
     for key in arrival_review.restarted_stops(list(stops.values()), minutes):
-        stops[key]["prediction"] = None
-        stops[key]["reasons"].append(arrival_review.ORDERS_CLEARED)
+        stop = stops[key]
+        stop["prediction"] = None
+        stop["reasons"].append(arrival_review.ORDERS_CLEARED)
+        if stop["progress"] == "updated":
+            stop["progress"] = "planned"
+            by_id[stop["inspector_id"]]["progress"]["updated"] -= 1
+            progress["updated"] -= 1
 
 
 def _apply_progress(routes, stops, clean, actual_rows, model):
@@ -483,7 +491,7 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
         if model_block["state"] == "ready" and not actuals_failed and actual_rows is not None:
             progress = _apply_progress(routes, stops, clean, actual_rows, model)
         if not keep_restarted:
-            _drop_restarted(stops, _usable_minutes(actual_rows, entered_min))
+            _drop_restarted(routes, stops, progress, _usable_minutes(actual_rows, entered_min))
     if calculated_at is None:
         calculated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     # 6.83: the four categories staff sort inspections by (Building,
