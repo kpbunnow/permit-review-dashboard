@@ -686,8 +686,8 @@
   .rec-top.age-warn  { background:var(--row-warn-bg); box-shadow:inset 3px 0 var(--warn-bd); }
   .rec-top.age-alert { background:var(--row-alert-bg); box-shadow:inset 3px 0 var(--alert-bd); }
 
-  /* Permit ID — wrapper with hover menu */
-  .pid-wrap { position:relative; display:inline-block; }
+  /* Permit ID: a link and nothing else (D-51) */
+  .pid-wrap { display:inline-block; }
   .pid {
     font:inherit; font-weight:700; font-size:var(--fs-primary);
     color:var(--accent); background:none; border:none; padding:0;
@@ -705,36 +705,6 @@
     color:var(--accent); cursor:default; text-decoration:none;
   }
   .pid-nolink:hover { color:var(--accent); text-decoration:none; }
-  .pid-menu {
-    position:absolute; top:100%; left:0;
-    z-index:30; min-width:180px; max-width:250px;
-    background:var(--panel); border:1px solid var(--line);
-    border-radius:var(--radius-xs); box-shadow:var(--shadow-lg);
-    padding:4px; padding-top:8px;
-    opacity:0; pointer-events:none;
-    transform:translateY(-4px);
-    transition:opacity .12s, transform .12s;
-  }
-  /* Invisible bridge: a pseudo-element that fills the gap between the
-     anchor text and the dropdown so the cursor stays inside the hover
-     zone while moving down. */
-  .pid-menu::before {
-    content:''; position:absolute;
-    top:-8px; left:0; right:0; height:8px;
-  }
-  .pid-wrap:hover .pid-menu,
-  .pid-wrap:focus-within .pid-menu { opacity:1; pointer-events:auto; transform:translateY(0); }
-  .pid-wrap.menu-dismissed .pid-menu { visibility:hidden; pointer-events:none; }
-  .pid-menu button, .pid-menu a {
-    display:block; width:100%; text-align:left;
-    background:none; border:none; cursor:pointer;
-    padding:6px 10px; font:inherit; font-size:13px;
-    color:var(--body); border-radius:var(--radius-xs);
-    text-decoration:none;
-  }
-  .pid-menu button:hover, .pid-menu a:hover {
-    background:var(--accent-bg); color:var(--accent);
-  }
 
   .addr {
     font:inherit; font-weight:600; font-size:var(--fs-primary);
@@ -1297,7 +1267,7 @@
   }
   @media (pointer:coarse), (max-width:640px) {
     .hdr-btn, .theme-toggle, .density span, .cbtn, .details-btn, .age, .balance,
-    .fchip, .fb-link, .fb-btn, .fb-clear, .src-act, .tmpl-toggle, button.cp, .pid-copy, .dr-btn, .seg-opt span,
+    .fchip, .fb-link, .fb-btn, .fb-clear, .src-act, .tmpl-toggle, button.cp, .dr-btn, .seg-opt span,
     .empty-state button, #supportDetails button, #loadFailure button {
       min-height:36px;
     }
@@ -1839,7 +1809,6 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
      Print open and folded routes as tables with repeatable headers. */
   .arr-group { overflow:visible; box-shadow:none; }
   .arr-group h3, .arr-group-meta { break-after:avoid; }
-  .arr-panel .pid-menu { display:none; }
   .arr-panel .pid { font-size:11px; white-space:nowrap; }
   .arr-stops-wrap, .arr-stops-wrap[hidden] { display:table !important; width:100%; border-collapse:collapse; }
   .arr-stops-head { display:table-header-group; }

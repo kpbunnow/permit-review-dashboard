@@ -1424,12 +1424,12 @@ module.exports = async function (scenario, origin) {
       const id='BLDNCC-2099-00302', row=p.locator('.rec[data-record-id="'+id+'"]');
       await row.locator('.pid').focus();
       const stops=[];
-      for (let i=0;i<5;i++) {
+      for (let i=0;i<4;i++) {
         const s=await at();assert.equal(s.record,id);assert.ok(s.ring,'no focus ring on '+s.what);
         stops.push(s.what.split(' ')[0]);
-        if (i<4) await p.keyboard.press('Tab');
+        if (i<3) await p.keyboard.press('Tab');
       }
-      assert.deepEqual(stops,['pid','pid-copy','addr','cbtn','details-btn']);
+      assert.deepEqual(stops,['pid','addr','cbtn','details-btn']);
       // Enter opens Full details on its title. Wide or narrow, both tables
       // have a name, every column heading and a header on every row.
       const signoff=['Inspection','Record','Record status','Latest result','Inspector'];

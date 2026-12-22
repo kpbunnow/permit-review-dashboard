@@ -154,12 +154,6 @@ SHOTS["filters-open"] = async p => {
   await p.locator('#reviewerList .revpill:not(.hidden)').first().click(); await p.waitForTimeout(500);
   await shot(p, "filters-open", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 420}});
 };
-SHOTS["permit-link-menu"] = async p => {
-  await ready(p);
-  await p.locator(firstRec + " .pid").first().hover(); await p.waitForTimeout(400);
-  const box = await p.locator(firstRec).first().boundingBox();
-  await shot(p, "permit-link-menu", {clip: {x: 0, y: box.y - 10, width: 760, height: box.height + 70}});
-};
 SHOTS["contact-panel"] = async p => {
   await ready(p);
   await p.locator(firstRec + " .cbtn").first().click(); await p.waitForTimeout(300);

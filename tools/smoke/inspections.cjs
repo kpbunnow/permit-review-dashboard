@@ -4,7 +4,7 @@
 // (tests/fixtures/arrival/, built by arrival_service.py itself).
 // Run just these with: node tools/browser_smoke.cjs inspections
 "use strict";
-const {captureMail, assert, fs, path, root, count, openSupport, xml} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, count, openSupport, xml, watchPermitLinks, usePermitLink} = require("./common.cjs");
 
 const DIR = path.join(root, "tests/fixtures/arrival");
 const PROJECTED = JSON.parse(fs.readFileSync(path.join(DIR, "derived_projected.json"), "utf8"));
@@ -646,6 +646,40 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => /handoff accepted/.test(document.getElementById("supportSummary").textContent));
     assert.equal(posts.length, 1);
     assert.equal(posts[0].url, await link.getAttribute("href"));
+  });
+
+  for (const app of [true, false]) await scenario("D-51: in " + (app ? "the desktop window" : "a browser tab") + " a permit number on both Inspections boards only opens Accela and never touches the clipboard", async p => {
+    const opened = await watchPermitLinks(p, app), review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
+    await serveArrivals(p);
+    await p.route("**/arrival_review.json*", r => r.fulfill({contentType: "application/json", body: JSON.stringify(review)}));
+    await p.goto(origin + (app ? "/?window=app" : "/")); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+    const at = () => p.evaluate(() => { const e = document.activeElement; return [(e.closest("[data-stop]") || {dataset: {}}).dataset.stop, e.className.split(" ")[0]]; });
+    for (const board of ["#arrivalsBoard", "#arrReviewBody"]) {
+      if (board === "#arrReviewBody") {
+        await p.locator("#arrModeReview").click();
+        await p.waitForFunction(() => !!document.querySelector("#arrReviewBody a.pid"));
+      }
+      const alone = await p.locator(board + " .pid-wrap").evaluateAll(all => all.map(e => [e.children.length, e.textContent === e.closest("[data-record-id]").dataset.recordId]));
+      assert.ok(alone.length); assert.ok(alone.every(([n, own]) => n === 1 && own), board + " " + JSON.stringify(alone));
+      assert.equal(await p.locator(board + " .pid-copy, " + board + " .pid-menu").count(), 0);
+      await usePermitLink(p, p.locator(board + " a.pid").first(), opened, board);
+    }
+    // Today's board: the next stop after the number is Details, and a refresh
+    // keeps focus on the number.
+    await p.locator("#arrModeToday").click();
+    const link = p.locator("#arrivalsBoard a.pid").first();
+    await link.focus(); const stop = (await at())[0];
+    const read = p.waitForResponse(r => r.url().includes("/arrival_predictions.json"));
+    await p.evaluate(() => { document.querySelector("#arrivalsBoard a.pid").dataset.old = "1"; document.getElementById("arrRefresh").click(); });
+    await read; await p.waitForFunction(() => !document.querySelector("#arrivalsBoard a.pid[data-old]"));
+    assert.deepEqual(await at(), [stop, "pid"]);
+    await p.keyboard.press("Tab");
+    assert.deepEqual(await at(), [stop, "arr-details"]);
+    await p.locator("#arrivalsBoard .arr-details").first().click();
+    await usePermitLink(p, p.locator("#drawer a.pid"), opened, "Inspections Full details");
   });
 
   await scenario("7.36 (IWF-C): the Inspections board keeps its layout under the shorter header", async p => {
