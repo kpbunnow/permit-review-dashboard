@@ -32,6 +32,11 @@ another permit blocks every release until fixed.** The coverage register lists
 - Scope: new contact cases for `59b-issued-contacts.js` and `59j-certificate-contacts.js`; `docs/DECISION_COVERAGE.json`
 - Done when: two permits present in both views, each with its own contacts, plus one shared person in different roles and a duplicate; expected identity, roles and exact To, Cc and Bcc written by hand, not taken from the merge code; every permit compared as a whole, never by count
 
+### TRIAL-49-P · a former contact stays offered after a refresh · active, first priority
+- Owner P / reviewer G · `59b-issued-contacts.js`, `59j-certificate-contacts.js` · ships, needs approval (D-48) and a version
+- Depends on: TRIAL-20-P for its case format
+- Done when: changed, replaced, removed, failed and late answers, in both views and both reading orders, give the exact expected panel and To, Cc and Bcc; the cases fail on 7.47; every other DV8 case is unchanged
+
 ### TRIAL-21-S · refresh transitions · ready
 - Owner S / reviewer P · tests and tools only
 - Depends on: the case format of TRIAL-20-P
@@ -98,7 +103,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | D-45 | O | #325 also removes the Overdue choice while Intake, Needs Information, Left at Intake or No review needed is open: choosing it there opened Ready To Issue, so it was the same choice. Confirm? | The Queue menu |
 | D-46 | O | Issued permits and Certificate of Occupancy still offer Overdue, though nothing there is ever overdue. Hide it there too? | The Queue menu |
 | D-47 | V | Historic: the query names landmark codes L (Landmark) and A (Adjacent to Landmark) and passes any other through, so a code such as "N" shows as a group named "N". What should an unknown code show? A city-PC count of the codes in use would settle it | A tag and a filter choice |
-| D-48 | G | A permit in both Issued permits and Certificate of Occupancy whose address changed: when only one of its two contact reads succeeds, the old and the new address are both offered (found reviewing #326; the right permit, an out-of-date recipient). Being reproduced on screen in TRIAL-22-G; options to follow | Which addresses a draft offers |
+| D-48 | G | **A former contact can be emailed.** A permit in both Issued permits and Certificate of Occupancy keeps the contacts of both answers, and a normal refresh reads only the open view's. After a contact is changed, replaced or removed in Accela, the old one stays offered until the other view is opened, with no warning (shown on 7.47 with synthetic data; possible since 7.41; the right permit, an out-of-date recipient). Proposed: the most recently, successfully read of the two answers governs a permit. Built as TRIAL-49-P | Who a draft can address |
 
 Answered:
 
@@ -188,5 +193,5 @@ pull request's opening to its merge; from round 2, from the ready report.
 | Round | Merged | Escaped defects | Integration conflicts | Flaky tests | Turnaround, median (range) |
 |---|---|---|---|---|---|
 | 1 (baseline) | 7 | 2: #311 changed shipped files under the published number 7.45; the trial check script returned success after failures | 1: #312 with #309, merged cleanly but failed; caught before merging | 2: `test_work_states` under load; a Windows Edge comparison across UTC midnight (fixed in #317) | 10.4 min (7.7 to 12.9) |
-| 2 (so far) | 4 | 0 | 0 | 0 | |
+| 2 (so far) | 4 | 1: a former contact stays offered after a refresh (D-48), from 7.41, before the trial | 0 | 0 | |
 | 3 | 0 | | | | |
