@@ -100,6 +100,10 @@ class ReviewCaseFixtures(unittest.TestCase):
         self.assertEqual(len({tuple(c["key"]) for c in cases}), len(cases))
         views = {v for c in cases for v in c["expect"]["views"]}
         self.assertEqual(views, set(mk.VIEWS))
+        for name in ("lead", "ages", "waits", "groups", "context"):
+            self.assertTrue(any(name in c["expect"] for c in cases), name)
+        colours = {a[1] for c in cases for a in c["expect"].get("ages", {}).values()}
+        self.assertEqual(colours, {"green", "yellow", "red"})
         cats = {c["expect"][t][0] for c in cases for t in ("plan", "zon", "land", "hld") if c["expect"][t]}
         self.assertEqual(cats, {mk.IN_LINE, mk.NEEDS, mk.REVISIONS, mk.DONE, mk.READY, mk.OTHER})
         self.assertGreaterEqual(sum(1 for c in cases if not c["expect"]["views"]), 8)
@@ -154,9 +158,12 @@ class ReviewSqlStage(unittest.TestCase):
         # and Local Historic Review TASK of the agency, whatever its record
         # (inactive, Planning, incomplete) and two on one record, not the
         # records Historic lists. Written by hand: A05, T01, T02 (two), T05,
-        # T07, T08, T09 and T10 (explained difference, DV5).
-        self.assertEqual(sql_emulate.count(db, probes["db_historic_live"], mk.NOW), 9)
-        self.assertEqual(len(historic), 6)
+        # T07, T08, T09 and T10 (explained difference, DV5): 9. Then T11 to
+        # T17 and T19 to T21 (10; T18's are finished or never reached), T22 to
+        # T27 (two each, 12), T28, D01 to D13, T30 and T33: 38 more.
+        self.assertEqual(sql_emulate.count(db, probes["db_historic_live"], mk.NOW), 9 + 38)
+        # Listed: 6 of the first cases, then T13 to T28 (16), D01 to D13, T30, T32, T33.
+        self.assertEqual(len(historic), 6 + 16 + 13 + 3)
 
     def test_the_answers_pass_the_servers_check(self):
         for path, report, key in [(mk.MAIN_PATH, "active_workflow", ("RECORD_ID",)),
