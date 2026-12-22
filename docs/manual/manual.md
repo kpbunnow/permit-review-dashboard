@@ -468,11 +468,31 @@ Site Plan shows age but has no formal deadline or overdue colours.
 
 This alert appears when **LM Agency Verification is active and unfinished**,
 at least one subtask is reported, and **every reported subtask is explicitly
-marked complete**. Approved-looking text alone is not enough.
+marked complete**. Approved-looking text alone is not enough. An agency marked
+Not Required or Withdrawn counts only when Accela marks its task complete.
+
+**Full details** also says **All agencies complete since** and a date: the
+latest status date among the agency subtasks. Pointing at **LM ready** on the
+row shows the same. If one subtask has no date, no date is shown and the
+subtask is named. A later change to a finished subtask in Accela can move the
+date.
 
 The LM count shows how many reported subtasks are complete. Choose
 **Check LM workflow** in Queue to find records with missing or conflicting
 details or inactive, unfinished subtasks. Open **Full details** for the reason.
+The queue also lists records with these flags:
+
+| Flag on the row | What it means |
+|---|---|
+| LM finished, still active | Accela marks LM Agency Verification complete, but it is still an active task. Check whether it needs to be advanced. |
+| LM agency open, parent not active | An agency subtask is open, but LM Agency Verification is not active. It may have been reopened after the parent finished. |
+| LM agency open, parent finished | An agency subtask is open, but LM Agency Verification is already marked complete. |
+
+An agency marked Not Required or Withdrawn that Accela still has open is
+flagged too, and **Full details** gives its status. If every open task on a
+record is marked that way, the record has no task to show: it is listed only in
+**Check LM workflow**, with no staff or status, and its age counts from the day
+the record was opened. A staff, department, task type or card filter hides it.
 
 After Site Plan data loads, a ready count can appear on its section button,
 even when you are in another section. In Site Plan, use **Show ready records**

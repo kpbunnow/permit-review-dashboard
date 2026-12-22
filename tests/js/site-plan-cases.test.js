@@ -80,12 +80,19 @@ function compare(D, got, cases) {
   for (const c of cases || CASES) {
     const e = c.expect, g = byRecord(got, c), where = c.id + ' (' + c.title + ')';
     if (!e.listed) { if (g && g.inView) return 'reader: ' + where + ' is listed but should not be'; continue; }
-    if (!g || !g.inView) return 'reader: ' + where + ' is missing from Site Plan';
+    if (!g || g.inView === !!e.bare) return 'reader: ' + where + (e.bare ? ' has a task to show' : ' is missing from Site Plan');
     const shown = g.tasks.map(t => norm(t.label)).sort();
     if (JSON.stringify(shown) !== JSON.stringify(e.shown.map(norm).sort())) return 'tasks: ' + where + ' shows ' + JSON.stringify(shown);
     if (g.lm !== e.lm) return 'readiness: ' + where + ' is ' + g.lm + ', expected ' + e.lm + ' ' + JSON.stringify(plain(g.ready.problems));
     if (e.lm && (g.ready.total !== e.total || g.ready.completed !== e.completed)) return 'readiness-count: ' + where + ' ' + g.ready.completed + '/' + g.ready.total;
     if ((g.ready.remaining || null) !== e.remaining) return 'remaining: ' + where + ' ' + JSON.stringify(g.ready.remaining);
+    // The words staff read, without the markup: the row's tag, Full details.
+    const words = detail => D.landUseReadyHtml(g.p, detail).replace(/ title="[^"]*"/g, '').replace(/<[^>]*>/g, ' ')
+      .replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+    const tag = words(false), full = words(true);
+    if (e.tag && tag !== e.tag) return 'tag: ' + where + ' reads ' + JSON.stringify(tag);
+    for (const line of e.says || []) if (!full.includes(line)) return 'details: ' + where + ' lacks ' + JSON.stringify(line) + ' in ' + JSON.stringify(full);
+    for (const line of e.never || []) if ((tag + ' ' + full).includes(line)) return 'words: ' + where + ' must not say ' + JSON.stringify(line);
     for (const [label, days] of Object.entries(e.ages)) {
       const t = g.tasks.find(x => norm(x.label) === norm(label));
       if (!t || t.days !== days) return 'age: ' + where + ' ' + label + ' is ' + (t && t.days) + ', expected ' + days;
@@ -124,6 +131,38 @@ test('DV4: task, staff, department and LM queue filters match the same open task
       assert.deepEqual(plain(kept), f.tasks.map(norm).sort(), 'stage filter ' + f.id + ' (' + f.title + '), seed ' + seed);
     }
   }
+});
+
+// D-44, D-41: Check LM workflow lists what it counts. A record it counts that
+// has no task to show is listed only there, and not once a filter asks for a task.
+test('DV4: a record with no task to show is listed in Check LM workflow only', () => {
+  if (ONLY) return;
+  const D = domain(), got = run(D, ANSWER), bare = CASES.filter(c => c.expect.bare).map(c => c.id);
+  assert.deepEqual(bare, ['P21', 'R08']);
+  const lists = (choice) => CASES.filter(c => c.expect.listed).filter(c => { const g = byRecord(got, c), f = filterOf(D, choice);
+    return D.filteredTasks(f, g.p, g.tasks).length > 0 || D.listedWithoutTask(f, g.p, g.tasks); }).map(c => c.id).sort();
+  assert.deepEqual(plain(lists({preset: 'lmcheck'})), CASES.filter(c => c.expect.lm === 'check').map(c => c.id).sort());
+  // Every other queue leaves both out.
+  for (const preset of ['all', 'ready', 'lmone', 'unassigned', 'applicant', 'mine', 'overdue'])
+    assert.deepEqual(plain(lists({preset})).filter(id => bare.includes(id)), [], preset);
+  // Each filter that asks for a task drops them, whatever it asks for: there
+  // is no task on them to match, not even their own agency's or assignee's.
+  const all = lists({preset: 'lmcheck'}), dropped = (extra, choice) => {
+    const f0 = Object.assign(filterOf(D, Object.assign({preset: 'lmcheck'}, choice)), extra);
+    return bare.filter(id => { const g = byRecord(got, CASES.find(c => c.id === id)); return !D.listedWithoutTask(f0, g.p, g.tasks); }); };
+  assert.equal(all.length, CASES.filter(c => c.expect.lm === 'check').length);
+  assert.deepEqual(dropped({}, {}), []);
+  assert.deepEqual(dropped({}, {revs: ['Sam Test']}), bare, 'staff');
+  assert.deepEqual(dropped({}, {groups: ['Traffic Engineering']}), bare, 'department');
+  assert.deepEqual(dropped({}, {taskType: 'LM Agency Verification'}), bare, 'task type');
+  assert.deepEqual(dropped({cats: ['Needs Review']}, {}), bare, 'card');
+  assert.deepEqual(dropped({needSubs: ['Under Review']}, {}), bare, 'card detail');
+});
+
+test('DV4: only Site Plan lists a record without a task, and the queue says which', () => {
+  const D = domain();
+  assert.deepEqual(plain(D.REVIEW_TYPES.filter(v => v.listsWithoutTask).map(v => v.id)), ['lu']);
+  for (const v of D.REVIEW_TYPES) assert.deepEqual(plain(D.viewDeclarationProblems(v)), [], v.id);
 });
 
 test('DV4: tasks keep the order of the answer, and the verdict does not depend on it', () => {
@@ -226,4 +265,20 @@ test('DV4: a foreign or unreadable answer is refused, not read', () => {
   const D = domain();
   assert.throws(() => D.parseLandUseXml(ANSWER.replace(/Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks/g, 'Other').replace(/Name="Land Use Active Workflow Tasks"/, 'Name="Other"')));
   assert.throws(() => D.parseLandUseXml(ANSWER.slice(0, ANSWER.length / 2)));
+});
+
+// D-18, page only: the queries never return a parent that is no longer
+// active, but a loaded report file can. Finished and moved on is no flag;
+// with an agency open again, that row is the proof that the parent finished.
+test('DV4: a loaded file with a finished, inactive LM parent is flagged only when an agency is open', () => {
+  const LM = 'LM Agency Verification', base = {RecordId: 'LNDUSE-2099-00900', RecordOpenDate: '2099-03-02', RecordStatus: 'In Review', DateStatus: '2099-03-16'};
+  const parent = Object.assign({}, base, {Task: LM, IsActive: 'N', IsComplete: 'Y', TaskStatus: 'Approved'});
+  const agency = (active, complete) => Object.assign({}, base, {Task: 'Traffic Engineering', ParentTask: LM, IsActive: active, IsComplete: complete, TaskStatus: 'In Review'});
+  const read = rows => { const D = domain(), permits = new Map(); D.mergeLandUseRows(permits, rows);
+    const p = permits.get(base.RecordId); return {r: D.landUseReadiness(p), html: D.landUseReadyHtml(p, false)}; };
+  const done = read([parent, agency('N', 'Y')]);
+  assert.equal(done.r.flag, ''); assert.equal(done.r.check, false); assert.equal(done.r.ready, false); assert.equal(done.html, '');
+  const open = read([parent, agency('Y', 'N')]);
+  assert.equal(open.r.check, true); assert.equal(open.r.ready, false);
+  assert.match(open.html, />LM agency open, parent finished</);
 });

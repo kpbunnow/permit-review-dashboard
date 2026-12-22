@@ -628,17 +628,47 @@ module.exports = async function (scenario, origin) {
       await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=section][value=lu]').locator('..').click();
-      const cases=doc.cases.filter(c=>!c.expect.refused),listed=cases.filter(c=>c.expect.listed);
-      await count(p,listed.length);
+      const cases=doc.cases.filter(c=>!c.expect.refused),listed=cases.filter(c=>c.expect.listed),withTask=listed.filter(c=>!c.expect.bare);
+      await count(p,withTask.length);
       const shown=async()=>(await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.dataset.recordId))).sort();
-      assert.deepEqual(await shown(),listed.map(c=>c.record).sort());
+      assert.deepEqual(await shown(),withTask.map(c=>c.record).sort());
       for(const [preset,lm] of [['ready','ready'],['lmone','one'],['lmcheck','check']]){
         const want=listed.filter(c=>c.expect.lm===lm).map(c=>c.record).sort();
         await p.selectOption('#queuePreset',preset);await count(p,want.length);
         assert.deepEqual(await shown(),want,'queue '+preset);
+        // D-25: the queue's own count agrees with the records it lists.
+        if(preset==='lmcheck')assert.equal(await p.locator('#queuePreset option[value="lmcheck"]').textContent(),'Check LM workflow ('+want.length+')');
+        for(const c of listed.filter(x=>x.expect.lm===lm&&x.expect.tag)){
+          const tag=p.locator('.rec[data-record-id="'+c.record+'"] .rec-tags');
+          assert.equal((await tag.innerText()).replace(/\s+/g,' ').trim(),c.expect.tag.replace(' in loaded copy',''),c.id);
+        }
       }
       assert.match(await p.locator('#queuePreset option[value="lmone"]').innerText(),new RegExp('\\('+listed.filter(c=>c.expect.lm==='one').length+'\\)$'));
-      await p.selectOption('#queuePreset','all');await count(p,listed.length);
+      // D-42: the date is in Full details, reached with the keyboard, and in the hover text; not on the row.
+      const ready=p.locator('.rec[data-record-id="'+doc.cases.find(c=>c.id==='P01').record+'"]');
+      await p.selectOption('#queuePreset','ready');
+      assert.doesNotMatch(await ready.innerText(),/complete since/);
+      assert.match(await ready.locator('.land-ready-badge').getAttribute('title'),/All agencies complete since 03\/16\/2099\./);
+      await (await openDetails(ready)).focus();await p.keyboard.press('Enter');
+      assert.match(await p.locator('#drawerBody .land-ready-detail').innerText(),/All agencies complete since 03\/16\/2099\./);
+      await p.keyboard.press('Escape');
+      // D-44: the record with no task: its flag, no staff or status, and its age from opening.
+      await p.selectOption('#queuePreset','lmcheck');
+      const bare=p.locator('.rec[data-record-id="'+doc.cases.find(c=>c.id==='P21').record+'"]');
+      assert.equal(await bare.locator('.track:visible').count(),0);
+      assert.equal(await bare.locator('.rec-date').innerText(),'03/02/2099');
+      // Search reuses the pass's answers and must keep it; Copy list and Metrics agree.
+      const nCheck=listed.filter(c=>c.expect.lm==='check').length;
+      await p.locator('#q').fill('P21');await count(p,1);await p.locator('#q').fill('no such record');await count(p,0);
+      await p.locator('#q').fill('');await count(p,nCheck);
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      const lines=(await p.evaluate(()=>window.__clip)).split(/\r?\n/).filter(l=>/LND[A-Z]+-2099/.test(l));
+      assert.equal(lines.length,nCheck);
+      const p21=lines.find(l=>l.includes(doc.cases.find(c=>c.id==='P21').record)).split('\t');
+      assert.deepEqual(p21.slice(-4),['','','03/02/2099','12'],'no staff or status; opened date and days');
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,nCheck);
+      await p.selectOption('#queuePreset','all');await count(p,withTask.length);
       const f01=doc.cases.find(c=>c.id==='F01').record,row=p.locator('.rec[data-record-id="'+f01+'"]');
       const isShown=async()=>(await row.count())===1&&!(await row.evaluate(e=>e.classList.contains('hidden')));
       await openFilters(p);

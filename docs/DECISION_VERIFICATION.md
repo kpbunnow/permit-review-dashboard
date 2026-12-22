@@ -368,7 +368,7 @@ a suitable pair exists.
 
 ## DV4 · Site Plan Review
 
-**Cases.** 49 hand-written cases and 20 filter checks in
+**Cases.** 62 hand-written cases and 24 filter checks in
 [`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
 same fixed clock (Wednesday 18 March 2099). The window is records opened
 from 18 March 2098, a year back to the day. They cover:
@@ -396,11 +396,19 @@ from 18 March 2098, a year back to the day. They cover:
   tasks stored out of order (the workflow number decides, as a number), and a
   later task opened while an earlier one is still open;
 - every task finished (E01, E02): not listed; with the LM parent still active
-  and complete, listed with no verdict, because the parent is not unfinished;
-- reopened tasks (R01 to R04; P09 is one reopened in place): the LM parent or
+  and complete, listed and flagged "LM finished, still active", never ready;
+- reopened tasks (R01 to R10; P09 is one reopened in place): the LM parent or
   a subtask reopened as a second row beside its finished one, one task
-  reopened after every task finished, and a subtask reopened after its parent
-  finished (work, but no verdict);
+  reopened after every task finished, one or two agencies open with no active
+  parent (flagged), an agency open under a parent marked complete (flagged),
+  a finished parent beside its reopened row (no flag), and an open agency
+  marked Not Required or Withdrawn (flagged when no parent is active);
+- an open parent marked Withdrawn as the only task (P21): listed in Check LM
+  workflow only, with no task to show;
+- agencies marked Not Required or Withdrawn (P15 to P18): finished only when
+  Accela marks the task complete, and the reason names the status;
+- the date every agency was complete (P01, P17, P19, C01): the latest agency
+  status date, or no date when one agency has none;
 - duplicate rows (D01 to D03): a repeated join row counts each task once, a
   subprocess stored twice under one parent, and two steps with the same name
   (two tasks);
@@ -430,7 +438,7 @@ shuffled, repeated and respelled rows (completion flags in other case, the
 parent's name in capitals with a trailing space): membership, the tasks
 shown, the LM verdict (ready, one remaining, in progress, check), done and
 total subtasks, the remaining agency, each task's age, and that no age is
-flagged (Site Plan has no age limits yet). The 20 filter checks run through
+flagged (Site Plan has no age limits yet). The 24 filter checks run through
 `filteredTasks`. The test also covers:
 
 - the LM counts: records, one per verdict, never a check counted as ready;
@@ -451,6 +459,17 @@ Engineering lists nothing, Sam with Traffic Engineering lists the Traffic
 subtask, and Lee, who only finished a task, is not offered.
 
 **Result.** Every stage agrees with every case. No product defect was found.
+
+**Decided (December 21, 2026).** An agency marked Not Required or Withdrawn is
+finished only when Accela marks it complete (D-17). A parent that is finished
+but still active, and an agency open without an active parent, are flagged
+(D-18) and listed and counted in Check LM workflow (D-25). A ready record's
+Full details and hover text say "All agencies complete since" with the date
+(D-19), not its row (D-42). An open agency marked Not Required or Withdrawn
+with no active parent is flagged too (D-41). A record that queue counts with no
+task to show is listed there and nowhere else (D-44). The queries leave out a
+parent that is no longer active, so the page says "parent finished" only when
+the parent's row is there and marked complete.
 
 **Owner decisions.**
 
