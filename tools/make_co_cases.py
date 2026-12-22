@@ -147,7 +147,11 @@ class Case:
         """Approved electrical, HVAC and plumbing permits (all but `skip`)."""
         return {t: self.link(t) for t in TRADES if t not in skip}
 
-    def expects(self, group=None, open_=(), flags=(), reason=None, listed=True, row=None):
+    def expects(self, group=None, open_=(), flags=(), reason=None, listed=True, row=None, days=None,
+                start_from=None):
+        """By hand. days: calendar days to the page test's clock (20 December
+        2026) from the task start, or from issue when no start is known;
+        start_from: 'track', 'previous' (the step before) or '' (not known)."""
         self.expect = {"listed": listed}
         if listed:
             self.expect.update(group=group, open=sorted(open_), flags=sorted(flags))
@@ -158,6 +162,10 @@ class Case:
             self.expect["sql_ready"] = group == "ready"
         if row:
             self.expect["row"] = row
+        if days is not None:
+            self.expect["days"] = days
+        if start_from is not None:
+            self.expect["start_from"] = start_from
         return self
 
     def data(self):
@@ -220,7 +228,7 @@ def hand_cases():
     c.expects("ready")
     c = new("R10", "invoiced fee and no certificate task at all: listed", base=False)
     c.permit().issued().paid().final("Approved").trades()
-    c.expects("ready", row={"CoTaskActive": "N"})
+    c.expects("ready", row={"CoTaskActive": "N"}, days=202, start_from="")
     c = new("R11", "issue date missing on the completed issuance task", base=False)
     c.permit().task("Permit Issuance", "Issued", "N", "Y", None).co_task().paid().final("Approved").trades()
     c.expects("waiting", ["Verify the issue date"])
@@ -283,15 +291,18 @@ def hand_cases():
     c = new("S01", "no track start: the start is when the step before finished", base=False)
     c.permit().issued().paid().final("Approved").co_task(start=None).trades()
     c.task("Inspection", "Complete", "N", "Y", "2026-12-14T15:00:00")
-    c.expects("ready", row={"CoTaskStart": "2026-12-14T15:00:00", "CoTaskStartFrom": "P"})
+    c.expects("ready", row={"CoTaskStart": "2026-12-14T15:00:00", "CoTaskStartFrom": "P"}, days=6,
+              start_from="previous")
     c = new("S02", "a task finished after the certificate step never starts it", base=False)
     c.permit().issued().paid().final("Approved").co_task(start=None).trades()
     c.task("Closed", "Closed", "N", "Y", "2026-12-20T15:00:00", step=9)
-    c.expects("ready", row={"CoTaskStart": "2026-06-01T09:00:00", "CoTaskStartFrom": "P"})
+    c.expects("ready", row={"CoTaskStart": "2026-06-01T09:00:00", "CoTaskStartFrom": "P"}, days=202,
+              start_from="previous")
     c = new("S03", "the track start date wins over the step before", base=False)
     c.permit().issued().paid().final("Approved").co_task(start="2026-12-15T08:00:00").trades()
     c.task("Inspection", "Complete", "N", "Y", "2026-12-14T15:00:00")
-    c.expects("ready", row={"CoTaskStart": "2026-12-15T08:00:00", "CoTaskStartFrom": "T"})
+    c.expects("ready", row={"CoTaskStart": "2026-12-15T08:00:00", "CoTaskStartFrom": "T"}, days=5,
+              start_from="track")
     c = new("S04", "Fire Inspection status, date and who signed off", "BLDNCC", base=False)
     c.permit().issued().paid().final("Approved").co_task().trades()
     c.task("Fire Inspection", "Approved", "N", "Y", "2026-11-30T10:00:00", by=("Alex", "Sample"))
@@ -614,9 +625,72 @@ def review_cases():
         yield c.expects("waiting", ["Verify incomplete related records"], ["Some related records could not be read"])
 
 
+def survey_cases():
+    """Rules the first cases left out (the decision coverage survey); their
+    own numbers, so the keys above stay the same."""
+    def base(n, cid, title, prefix="BLDNRC", status="Issued"):
+        return Case(n, cid, title, prefix).permit(status).issued()
+
+    c = base(1021, "R21", "parent record status spelled VOIDED", status="Voided").co_task().paid().final("Approved")
+    c.trades()
+    yield c.expects(listed=False)
+    c = base(1022, "R22", "active certificate task with no completion flag, no fee: clean-up")
+    c.co_task(lv2=None).final("Approved").trades()
+    yield c.expects("cleanup", reason="No COO1 fee", row={"CoTaskActive": "Y", "CoTaskReopened": "N",
+                                                          "CoTaskStart": "2026-11-20T08:00:00"}, days=30,
+                    start_from="track")
+    c = base(1023, "R23", "two open certificate tasks: the active one is shown, not the newer inactive one")
+    c.paid().final("Approved").trades()
+    c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-11-20", start="2026-11-20T08:00:00")
+    c.task("Certificate of Occupancy", "Note", "N", "N", "2026-12-10")
+    yield c.expects("ready", row={"CoTaskStatus": "In Review", "CoTaskActive": "Y"})
+    # 7.46: with equal status dates the latest known start decides, then the
+    # higher step; the status and start shown are that task's own.
+    c = base(1030, "R24", "two active certificate tasks, same status date: the later start, with its own status")
+    c.paid().final("Approved").trades()
+    c.task("Certificate of Occupancy", "Pending", "Y", "N", "2026-12-01", start="2026-11-27T09:00:00")
+    c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-12-01", start="2026-11-20T09:00:00", step=9)
+    yield c.expects("ready", row={"CoTaskStatus": "Pending", "CoTaskStart": "2026-11-27T09:00:00"}, days=23,
+                    start_from="track")
+    c = base(1031, "R25", "two active certificate tasks tied without a start: the higher step, 10 over 9 (numbers)")
+    c.paid().final("Approved").trades()
+    c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-12-01", step=9)
+    c.task("Certificate of Occupancy", "Pending", "Y", "N", "2026-12-01", step=10)
+    yield c.expects("ready", row={"CoTaskStatus": "Pending"})
+    c = base(1032, "R26", "two active certificate tasks: the later status date is read, though the other started later")
+    c.paid().final("Approved").trades()
+    c.task("Certificate of Occupancy", "Pending", "Y", "N", "2026-12-03", start="2026-11-20T09:00:00")
+    c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-12-01", start="2026-11-27T09:00:00")
+    yield c.expects("ready", row={"CoTaskStatus": "Pending", "CoTaskStart": "2026-11-20T09:00:00"}, days=30,
+                    start_from="track")
+    c = base(1024, "F26", "a payment with no record status counts").co_task().fee(payments=((100, None),))
+    c.final("Approved").trades()
+    yield c.expects("ready", row={"FeePaid": "Y"})
+    c = base(1025, "F27", "the only assessed line is inactive").co_task().fee("NEW", rec="I").final("Approved")
+    c.trades()
+    yield c.expects("cleanup", reason="No COO1 fee", row={"FeeState": "NONE"})
+    c = base(1026, "F28", "the only voided line is inactive").co_task().fee("VOIDED", rec="I").final("Approved")
+    c.trades()
+    yield c.expects("cleanup", reason="No COO1 fee", row={"FeeState": "NONE"})
+    c = base(1027, "F29", "invoiced at zero and no certificate task: listed for the fee").fee(amount=0)
+    c.final("Approved").trades()
+    yield c.expects("ready", row={"FeeState": "INVOICED", "FeePaid": "Y", "CoTaskActive": "N"}, days=202,
+                    start_from="")
+    c = base(1028, "X08", "Fire approved twice: the later approval and its inspector are shown", "BLDNCC")
+    c.co_task().paid().final("Approved").trades()
+    c.task("Fire Inspection", "Approved", "N", "Y", "2026-11-05T10:00:00", by=("Sam", "Test"))
+    c.task("Fire Inspection", "Approved", "N", "Y", "2026-11-25T10:00:00", by=("Alex", "Sample"))
+    yield c.expects("ready", row={"FireApproved": "Y", "FireDate": "2026-11-25T10:00:00",
+                                  "FireInspector": "Alex Sample"})
+    c = base(1029, "B13", "a later Final of another agency on the same record ids is not this permit's")
+    c.co_task().paid().final("Approved").trades()
+    c.final("Failed", "2026-12-05T10:00:00", ids=("OTHERTOWN",) + c.ids[1:])
+    yield c.expects("ready", row={"FinalResult": "Approved"})
+
+
 def all_cases():
     hand = hand_cases()
-    return hand + combo_cases(len(hand) + 1) + list(review_cases())
+    return hand + combo_cases(len(hand) + 1) + list(review_cases()) + list(survey_cases())
 
 
 def load(db, cases, seed=0):
