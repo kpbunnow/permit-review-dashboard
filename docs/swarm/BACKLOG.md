@@ -2,7 +2,7 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Product status stays in [ROADMAP](../ROADMAP.md). As of December 22, 2026,
-`main` at 7.46 (`f3f109b`).
+`main` at 7.46 (`f37d6b0`).
 
 States: **proposed**, **ready** (may start when a writer slot is free),
 **active** (holds a slot), **verifying**, **decision** (waits for the
@@ -14,20 +14,14 @@ the exact head, so that is not repeated below.
 
 ## Now
 
-### TRIAL-10-I · the decision replay runs every counted suite · active
-- Owner I / reviewers O, P · [#312](https://github.com/kpbunnow/permit-review-dashboard/pull/312) · ships nothing
-- Scope: `tools/decision_replay.py`, `docs/DECISION_COVERAGE.json`, the day-read cases
-- Depends on: nothing. First in the merge order
-- Done when: DV1 to DV6 and CO2 replay on the combined tree; the extra suites of DV2, DV3 and DV6 run, and a failure in one fails the command
-
-### TRIAL-11-S · tighten the documentation name check · ready, second
+### TRIAL-11-S · tighten the documentation name check · active
 - Owner S / reviewer G · [#315](https://github.com/kpbunnow/permit-review-dashboard/pull/315) · ships nothing
 - Scope: `tests/test_docs_names.py`
-- Depends on: TRIAL-10-I merged
+- Depends on: nothing now; next in the merge order
 - Done when: valid names pass, renamed and missing ones fail with document, line and name, and false matches are shown not to pass; checked against the current documents
 
-### TRIAL-04-G · keyboard and screen reader fixes in Full details · ready, third
-- Owner G / reviewer P · [#310](https://github.com/kpbunnow/permit-review-dashboard/pull/310) · **ships; needs a new version and decision D-01**
+### TRIAL-04-G · keyboard and screen reader fixes in Full details · active, after TRIAL-11-S
+- Owner G / reviewer P · [#310](https://github.com/kpbunnow/permit-review-dashboard/pull/310) · **ships as 7.47**, approved (D-01)
 - Scope: `75-drawer.js` (`trapTab`), `70-rendering.js`, captions in `59i-certificates.js`, `styles.css`, one scenario
 - Depends on: TRIAL-11-S merged; the 7.46 certificate changes of #317 preserved
 - Done when: HTML rebuilt; both Tab directions on the wide sign-off table; contacts, Create Email, Escape and returned focus; the same in a second window; before and after screenshots at 100% and 125%; maintainer approval; new version
@@ -71,7 +65,12 @@ another permit blocks every release until fixed.** The coverage register lists
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-02-P | P / O | Decision coverage survey: 97 more cases for the review views, Issued and Certificate, pushed on `claude/lane-p` (`52df798`, based on 7.45) | TRIAL-10-I | Regenerated on 7.46, every correction of #317 kept, each new case shown to fail when its rule is broken |
+| TRIAL-02-P | P / O | Decision coverage survey: 97 more cases for the review views, Issued and Certificate, pushed on `claude/lane-p` (`52df798`, based on 7.45); **active** | nothing now | Regenerated on 7.46, every correction of #317 kept, each new case shown to fail when its rule is broken |
+| TRIAL-28-G | G / P | D-02: labels on the stacked certificate sign-offs | TRIAL-04-G | Screenshots in a narrow window; identical at 1920x1080, 100% and 125%; version |
+| TRIAL-29-G | G / I | D-04 and D-05: readable times and no leftover header line in Inspections | TRIAL-22-G | Contrast at least 4.5:1 in both themes; screenshots; version |
+| TRIAL-30-G | G / P | D-03: no zero while loading, and one notice | TRIAL-22-G | A slow, a failed and an empty report each read correctly; a true zero still shows 0; screenshots; version |
+| TRIAL-31-G | G / P, I | D-06 and D-07: one empty layout with Reset filters; one Full details button; sentence case | TRIAL-30-G | Every view compared; manual text and pictures updated; screenshots; version |
+| TRIAL-32-I | I / P | D-08 and D-09: no projected time where cleared orders would restart the day, with the reason; a passed stop is not also updated | a free writer slot | Expected results written first, both defects reproduced then gone, model and its vectors unchanged; how Earlier day's results treat such stops is brought to the maintainer; screenshots; version |
 | TRIAL-12-S | S / G | CI lint covers every shipped module; the no-console start of the desktop app is tested | TRIAL-11-S | Removing a module or the guard fails a test; nothing else in the workflow changes |
 | TRIAL-13-S | S / P | Index in the SQLite emulator: the shuffled certificate test takes about a second instead of 47 | TRIAL-12-S | Same rows in the same order for every seed; lost ordering and duplicates still caught |
 | TRIAL-14-S | S / P | Stale case counts; add `HISTORY_TRACKS` and function names to the policies list in ADDING_A_VIEW | TRIAL-02-P | The documentation name check covers the named functions |
@@ -80,20 +79,13 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-17-P | P / O | A Zoning letter in both the task list and the issuance answer would be listed nowhere (`58-tasks.js`) | TRIAL-02-P | Confirmed or refuted with a synthetic case; no rule change |
 | TRIAL-24-P | P / S | A tie between two open certificate tasks: does a case fail when `CO_SQL` loses that `ORDER BY`? | TRIAL-02-P | The fault is caught |
 | TRIAL-25-S | S / G | Make `tools/check-dashboard.sh` faster without losing a failure | TRIAL-13-S | Every injected failure still gives a non-zero exit; same counts; timing tests alone |
+| TRIAL-26-O | O / P | DV1 covers the views the Online Permits scope suite checks, but does not count it: with the Zoning exclusion removed, `--phase DV1` still passes (found reviewing #312) | TRIAL-02-P | The same fault fails the DV1 replay |
+| TRIAL-27-S | S / P | The decision replay hides skips: DV3's one counted test in `test_active_workflow_database.py` runs only on Windows, so elsewhere the stage says ok without running it. Print each stage's skips and reasons, and have the guard test read `perturbations` too (found reviewing #312; V found it too) | TRIAL-14-S | A skipped counted test is named in the output; an uncounted perturbation suite fails the guard |
 
 ## Waiting for the maintainer
 
 | ID | From | Question | What staff would notice |
 |---|---|---|---|
-| D-01 | G | Approve #310 and its version number? | Tab reaches the contacts and Create Email; screen readers read the tables and cards properly |
-| D-02 | G | In a window under about 1,230 px, label the stacked certificate sign-offs ("Inspector: Not reported")? [Before](https://github.com/kpbunnow/permit-review-dashboard/blob/20999493be916beeabfc41dff7c52755b141276c/g1/co-details-half-width-before.png), [after](https://github.com/kpbunnow/permit-review-dashboard/blob/20999493be916beeabfc41dff7c52755b141276c/g1/co-details-half-width-after.png) | Labels |
-| D-03 | G | While a report loads, show "..." instead of "0 Ready to issue", and keep one of the four loading messages. Which one? | No false zero |
-| D-04 | G | Inspections: readable colour for finished stops' projected times (contrast is 2.88 to 4.28; the minimum is 4.5) | Darker text |
-| D-05 | G | Inspections: hide the header line left over from the previous section | One line less |
-| D-06 | G | One layout for "nothing matches", with Reset filters in Inspections too | Consistent empty lists |
-| D-07 | G | One size and wording for the Full details button; sentence case or title case for buttons? | Button size and labels |
-| D-08 | I | After earlier stops lose their route order and no result time can be read, the remaining stops are projected from the start of the day. Show no time instead? | A reason in place of a wrong time |
-| D-09 | I | A stop can be both "updated" and "No result entered" when a later result has an unreadable time. Should that result mark it passed? | One status instead of two |
 | D-10 | I | After a cleared order, keep a stop's original number or count from 1? The documents disagree | Stop numbers |
 | D-11 | I | Say above Needs attention how many stops lost their order, since gaps cannot be seen then? | One line |
 | D-12 | I | Is it enough that a result entered on a later day, with its order cleared, only appears in the cleared count of its scheduled day? | None yet |
@@ -107,6 +99,28 @@ another permit blocks every release until fixed.** The coverage register lists
 | D-20 | L | Make the daily copy sort tasks in workflow order, as the live query does? Needs a city-PC run | The task shown while the live query is down |
 | D-21 | P | Failed Inspection Needs Follow-up: does an old inspection still marked Scheduled in the past keep a permit out? The 6.38 changelog and the manual disagree | Which queue |
 | D-22 | P | A permit whose only completed inspection has no date is in none of the inspection queues. Where should it go? | Which queue |
+
+Answered:
+
+| ID | Question | Answer |
+|---|---|---|
+| D-01 | "Do you approve 310 as version 7.47, provided V finds no visible change and recommends merging?" | December 21, 2026 (Central), in the coordinator session: "version 7.47 is ok" |
+| D-02 to D-09 | The coordinator's recommendations, below | December 21, 2026 (Central), in the coordinator session: "Approve D-02 to D-09 as you recommend" |
+
+What D-02 to D-09 approved, as recommended to the maintainer:
+
+- D-02: label the certificate sign-offs in narrow windows ("Inspector: Not reported").
+- D-03: show "..." instead of "0 Ready to issue" while loading, and keep only the yellow "Incomplete information" notice.
+- D-04: make finished stops' projected times readable in Inspections.
+- D-05: hide the header line left over from another section in Inspections.
+- D-06: one layout for "nothing matches", with a Reset filters button everywhere.
+- D-07: one size and wording for the Full details button, and sentence case for button labels.
+- D-08: show no time instead of a wrong one when earlier stops lose their order.
+- D-09: mark a stop as passed, not also "updated".
+
+The maintainer was told that each change still comes back with before and after
+screenshots and a version number before it merges.
+
 
 Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.md).
 
@@ -126,6 +140,7 @@ Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.m
 | TRIAL-06-I Inspections cases | [#307](https://github.com/kpbunnow/permit-review-dashboard/pull/307) |
 | TRIAL-07-L Site Plan diagnostic counts | [#311](https://github.com/kpbunnow/permit-review-dashboard/pull/311) |
 | TRIAL-08-S documentation corrections | [#313](https://github.com/kpbunnow/permit-review-dashboard/pull/313) |
+| TRIAL-10-I decision replay runs every counted suite; reviewed by O and P, verified by V | [#312](https://github.com/kpbunnow/permit-review-dashboard/pull/312) |
 | TRIAL-09-O reassignment never restarts the age | [#314](https://github.com/kpbunnow/permit-review-dashboard/pull/314) |
 
 Dropped: TRIAL-19-S, a guard in `show_message`. The desktop app already replaces
@@ -141,5 +156,5 @@ pull request's opening to its merge; from round 2, from the ready report.
 | Round | Merged | Escaped defects | Integration conflicts | Flaky tests | Turnaround, median (range) |
 |---|---|---|---|---|---|
 | 1 (baseline) | 7 | 2: #311 changed shipped files under the published number 7.45; the trial check script returned success after failures | 1: #312 with #309, merged cleanly but failed; caught before merging | 2: `test_work_states` under load; a Windows Edge comparison across UTC midnight (fixed in #317) | 10.4 min (7.7 to 12.9) |
-| 2 | 0 | | | | |
+| 2 | 1 | | | | |
 | 3 | 0 | | | | |
