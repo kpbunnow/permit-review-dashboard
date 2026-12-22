@@ -606,6 +606,7 @@
   .card:has(input.f-cat:not(:checked)) .card-l { color:var(--muted); }
   .card:has(input.f-cat:checked) { border-color:var(--accent); background:var(--accent-bg); }
   .card-n { display:inline; font-size:18px; font-weight:700; }
+  .card-gap { font-size:0; }   /* a space for screen readers; no width on screen */
   .card-l { display:inline; font-size:12px; font-weight:600;
     margin-left:6px; color:var(--body); }
 
@@ -1212,6 +1213,9 @@
   .rd-table th, .rd-table td { text-align:left; vertical-align:top; padding:7px 10px; border-bottom:1px solid var(--line); }
   .rd-table thead th { font-size:12px; font-weight:600; color:var(--muted); padding-top:2px; }
   .rd-table tbody th { font-weight:700; color:var(--ink); }
+  /* A related record is its row's header for screen readers; it looks like the
+     other cells. */
+  .cof-other tbody th { font-weight:inherit; color:inherit; }
   .rd-table tr.rd-this > * { background:var(--accent-bg); }
   .rd-table tr.rd-this > th { box-shadow:inset 3px 0 0 var(--accent); }
   /* 7.09: the task the list row shows, when this track has several. */
@@ -1224,6 +1228,9 @@
   .rd-table .rd-age { display:inline; cursor:default; font-weight:600; white-space:normal; background:none; border:0; padding:0; border-radius:0; box-shadow:none; height:auto; min-height:0; }
   @container detail-reviews (max-width:760px) {
     .rd-table thead { display:none; }
+    /* The certificate tables' cells do not name themselves, so their column
+       headings stay for screen readers: out of sight, not removed. */
+    .cof-links thead { display:block; position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
     .rd-table tr { display:block; padding:6px 0; border-bottom:1px solid var(--line); }
     .rd-table th, .rd-table td { display:block; border:0; padding:2px 10px; }
     /* Stacked cells lose their column headings, so each says what it is
@@ -12680,7 +12687,7 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
       esc(status) + (fire.date ? ' <span class="dr-muted">' + esc(fmtDate(fire.date)) + '</span>' : ''),
       fire.taskStatus ? (fire.inspector ? esc(fire.inspector) : muted("Not reported")) : ""));
   }
-  return '<div class="rd-wrap"><table class="rd-table cof-links cof-signoff"><thead><tr><th scope="col">Inspection</th>' +
+  return '<div class="rd-wrap"><table class="rd-table cof-links cof-signoff"><caption class="visually-hidden">Sign-offs for this certificate</caption><thead><tr><th scope="col">Inspection</th>' +
     '<th scope="col">Record</th><th scope="col">Record status</th><th scope="col">Latest result</th>' +
     '<th scope="col">Inspector</th></tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
 }
@@ -12719,9 +12726,10 @@ function certificateDetailHtml(p){
   var others = t.links.filter(function(l){ return !certificateTrade(l.category); });
   if (others.length) {
     html += '<p class="dr-muted">Other related records (not counted):</p><div class="rd-wrap"><table class="rd-table cof-links cof-other">' +
+      '<caption class="visually-hidden">Other related records, not counted</caption>' +
       '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
       others.map(function(l){
-        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><td>' + esc(l.id) + '</td><td>' + esc(l.category || "Other") +
+        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td>' + esc(l.category || "Other") +
           '</td><td>' + esc(l.status || "Not reported") + '</td></tr>';
       }).join("") + '</tbody></table></div>';
   }
@@ -15441,6 +15449,7 @@ function buildSummaryCards(){
         esc((CATEGORY_BLURB[c] || "") + " \u2014 click to filter to this") + '">' +
         '<input type="checkbox" class="f-cat" value="' + esc(c) + '">' +
         '<span class="card-n" data-card-count="' + esc(c) + '">' + (counts[c] || 0) + '</span>' +
+        '<span class="card-gap"> </span>' +   // read as "3 Waiting", not "3Waiting"
         '<span class="card-l" data-cat-label="' + esc(c) + '">' +
           esc(categoryLabel(c, reviewType())) + '</span>' +
       '</label>'
@@ -17128,7 +17137,15 @@ function trapTab(ev, container, selector){
   var nodes = Array.prototype.slice.call(container.querySelectorAll(selector))
     .filter(function(el){ return el.getClientRects().length > 0; });
   if (!nodes.length) { ev.preventDefault(); return; }
-  var index = nodes.indexOf(document.activeElement);
+  var active = document.activeElement, index = nodes.indexOf(active);
+  // The browser also stops on things not in this list: a table too wide for
+  // the window scrolls, and Chrome and Edge let Tab focus it. From there the
+  // next control is the browser's to find; going back to the first one put
+  // the contacts and Create Email out of Tab's reach.
+  if (index < 0 && container.contains(active) && nodes.some(function(el){
+    return !!(active.compareDocumentPosition(el) &
+      (ev.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING));
+  })) return;
   if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
     ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
   }

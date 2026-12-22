@@ -196,6 +196,7 @@ function buildSummaryCards(){
         esc((CATEGORY_BLURB[c] || "") + " \u2014 click to filter to this") + '">' +
         '<input type="checkbox" class="f-cat" value="' + esc(c) + '">' +
         '<span class="card-n" data-card-count="' + esc(c) + '">' + (counts[c] || 0) + '</span>' +
+        '<span class="card-gap"> </span>' +   // read as "3 Waiting", not "3Waiting"
         '<span class="card-l" data-cat-label="' + esc(c) + '">' +
           esc(categoryLabel(c, reviewType())) + '</span>' +
       '</label>'
