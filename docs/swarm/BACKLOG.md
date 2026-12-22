@@ -2,7 +2,7 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Product status stays in [ROADMAP](../ROADMAP.md). As of December 22, 2026,
-`main` at 7.46 (`f37d6b0`).
+`main` at 7.46 (`3dedd7c`).
 
 States: **proposed**, **ready** (may start when a writer slot is free),
 **active** (holds a slot), **verifying**, **decision** (waits for the
@@ -14,16 +14,10 @@ the exact head, so that is not repeated below.
 
 ## Now
 
-### TRIAL-11-S · tighten the documentation name check · active
-- Owner S / reviewer G · [#315](https://github.com/kpbunnow/permit-review-dashboard/pull/315) · ships nothing
-- Scope: `tests/test_docs_names.py`
-- Depends on: nothing now; next in the merge order
-- Done when: valid names pass, renamed and missing ones fail with document, line and name, and false matches are shown not to pass; checked against the current documents
-
-### TRIAL-04-G · keyboard and screen reader fixes in Full details · active, after TRIAL-11-S
+### TRIAL-04-G · keyboard and screen reader fixes in Full details · active, next in the merge order
 - Owner G / reviewer P · [#310](https://github.com/kpbunnow/permit-review-dashboard/pull/310) · **ships as 7.47**, approved (D-01)
 - Scope: `75-drawer.js` (`trapTab`), `70-rendering.js`, captions in `59i-certificates.js`, `styles.css`, one scenario
-- Depends on: TRIAL-11-S merged; the 7.46 certificate changes of #317 preserved
+- Depends on: the 7.46 certificate changes of #317 preserved
 - Done when: HTML rebuilt; both Tab directions on the wide sign-off table; contacts, Create Email, Escape and returned focus; the same in a second window; before and after screenshots at 100% and 125%; maintainer approval; new version
 
 ### TRIAL-18-C · operating rules, prompts and this backlog · active (coordinator)
@@ -81,8 +75,8 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-42-P | P / S | D-30: no estimated start for a reopened certificate task | TRIAL-20-P | The November example written first; tasks never completed before keep their estimate; how such rows sort and what Copy list shows is stated; screenshots; version; city-PC run if the query changes |
 | TRIAL-43-P | P / O | D-32: permits at issuance whose reviews are both Not Required go to the issuance queues (`readyOverride`, `35-review-tasks.js`) | TRIAL-02-P | Cases for both, one and neither review Not Required, with the permit in the main report, the issuance answer, both, and with issuance unavailable: no permit disappears from every view; O corrects the DV2 text and scope test; counts, chips and saved filters agree; screenshots; version |
 | TRIAL-40-I | I / P | D-11: the cleared-order line above Needs attention | TRIAL-32-I | Shown only when an order was cleared, with the right count; screenshots; version |
-| TRIAL-41-S | S / G | Three low findings on the names test (G, #315) | TRIAL-13-S | Each finding reproduced, then caught or stated as a limit |
-| TRIAL-12-S | S / G | CI lint covers every shipped module; the no-console start of the desktop app is tested | TRIAL-11-S | Removing a module or the guard fails a test; nothing else in the workflow changes |
+| TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | TRIAL-13-S | Each finding reproduced, then caught or stated as a limit |
+| TRIAL-12-S | S / G | CI lint covers every shipped module; the no-console start of the desktop app is tested; **active** | nothing now | Removing a module or the guard fails a test; nothing else in the workflow changes |
 | TRIAL-13-S | S / P | Index in the SQLite emulator: the shuffled certificate test takes about a second instead of 47 | TRIAL-12-S | Same rows in the same order for every seed; lost ordering and duplicates still caught |
 | TRIAL-14-S | S / P | Stale case counts; add `HISTORY_TRACKS` and function names to the policies list in ADDING_A_VIEW | TRIAL-02-P | The documentation name check covers the named functions |
 | TRIAL-15-S | S / G | Why single diagnostics tests take 15 to 18 seconds on Windows | none | Cause reported before any change |
@@ -166,6 +160,7 @@ Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.m
 | TRIAL-06-I Inspections cases | [#307](https://github.com/kpbunnow/permit-review-dashboard/pull/307) |
 | TRIAL-07-L Site Plan diagnostic counts | [#311](https://github.com/kpbunnow/permit-review-dashboard/pull/311) |
 | TRIAL-08-S documentation corrections | [#313](https://github.com/kpbunnow/permit-review-dashboard/pull/313) |
+| TRIAL-11-S names in the documents are checked against their definitions; reviewed by G, verified by V | [#315](https://github.com/kpbunnow/permit-review-dashboard/pull/315) |
 | TRIAL-10-I decision replay runs every counted suite; reviewed by O and P, verified by V | [#312](https://github.com/kpbunnow/permit-review-dashboard/pull/312) |
 | TRIAL-09-O reassignment never restarts the age | [#314](https://github.com/kpbunnow/permit-review-dashboard/pull/314) |
 
