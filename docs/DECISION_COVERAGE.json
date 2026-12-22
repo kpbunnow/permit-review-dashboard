@@ -90,6 +90,9 @@
       "title": "Online intake",
       "area": "intake",
       "env": "INTAKE",
+      "suites": [
+        "tests/js/online-permits-scope.test.js"
+      ],
       "views": [
         "intake",
         "needinfo",
@@ -160,6 +163,9 @@
       "title": "Issued permits and inspections",
       "area": "issued",
       "env": "ISSUED",
+      "suites": [
+        "tests/test_active_workflow_database.py"
+      ],
       "views": [
         "issued",
         "needinsp",
@@ -367,6 +373,10 @@
       "title": "Inspections",
       "area": "arrival",
       "env": "ARRIVAL",
+      "suites": [
+        "tests/test_arrival_days.py",
+        "tests/js/arrival-days.test.js"
+      ],
       "views": [
         "insp"
       ],
