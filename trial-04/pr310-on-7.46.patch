@@ -1,0 +1,235 @@
+diff --git a/src/js/59i-certificates.js b/src/js/59i-certificates.js
+index dfffd9c..198963a 100644
+--- a/src/js/59i-certificates.js
++++ b/src/js/59i-certificates.js
+@@ -269,7 +269,7 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
+       esc(status) + (fire.date ? ' <span class="dr-muted">' + esc(fmtDate(fire.date)) + '</span>' : ''),
+       fire.taskStatus ? (fire.inspector ? esc(fire.inspector) : muted("Not reported")) : ""));
+   }
+-  return '<div class="rd-wrap"><table class="rd-table cof-links cof-signoff"><thead><tr><th scope="col">Inspection</th>' +
++  return '<div class="rd-wrap"><table class="rd-table cof-links cof-signoff"><caption class="visually-hidden">Sign-offs for this certificate</caption><thead><tr><th scope="col">Inspection</th>' +
+     '<th scope="col">Record</th><th scope="col">Record status</th><th scope="col">Latest result</th>' +
+     '<th scope="col">Inspector</th></tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
+ }
+@@ -308,9 +308,10 @@ function certificateDetailHtml(p){
+   var others = t.links.filter(function(l){ return !certificateTrade(l.category); });
+   if (others.length) {
+     html += '<p class="dr-muted">Other related records (not counted):</p><div class="rd-wrap"><table class="rd-table cof-links cof-other">' +
++      '<caption class="visually-hidden">Other related records, not counted</caption>' +
+       '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
+       others.map(function(l){
+-        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><td>' + esc(l.id) + '</td><td>' + esc(l.category || "Other") +
++        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td>' + esc(l.category || "Other") +
+           '</td><td>' + esc(l.status || "Not reported") + '</td></tr>';
+       }).join("") + '</tbody></table></div>';
+   }
+diff --git a/src/js/70-rendering.js b/src/js/70-rendering.js
+index c89a9bd..95d0c2e 100644
+--- a/src/js/70-rendering.js
++++ b/src/js/70-rendering.js
+@@ -196,6 +196,7 @@ function buildSummaryCards(){
+         esc((CATEGORY_BLURB[c] || "") + " \u2014 click to filter to this") + '">' +
+         '<input type="checkbox" class="f-cat" value="' + esc(c) + '">' +
+         '<span class="card-n" data-card-count="' + esc(c) + '">' + (counts[c] || 0) + '</span>' +
++        '<span class="card-gap"> </span>' +   // read as "3 Waiting", not "3Waiting"
+         '<span class="card-l" data-cat-label="' + esc(c) + '">' +
+           esc(categoryLabel(c, reviewType())) + '</span>' +
+       '</label>'
+diff --git a/src/js/75-drawer.js b/src/js/75-drawer.js
+index ade16dc..04a4200 100644
+--- a/src/js/75-drawer.js
++++ b/src/js/75-drawer.js
+@@ -336,7 +336,15 @@ function trapTab(ev, container, selector){
+   var nodes = Array.prototype.slice.call(container.querySelectorAll(selector))
+     .filter(function(el){ return el.getClientRects().length > 0; });
+   if (!nodes.length) { ev.preventDefault(); return; }
+-  var index = nodes.indexOf(document.activeElement);
++  var active = document.activeElement, index = nodes.indexOf(active);
++  // The browser also stops on things not in this list: a table too wide for
++  // the window scrolls, and Chrome and Edge let Tab focus it. From there the
++  // next control is the browser's to find; going back to the first one put
++  // the contacts and Create Email out of Tab's reach.
++  if (index < 0 && container.contains(active) && nodes.some(function(el){
++    return !!(active.compareDocumentPosition(el) &
++      (ev.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING));
++  })) return;
+   if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
+     ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
+   }
+diff --git a/src/styles.css b/src/styles.css
+index f205d2d..7ab511b 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -598,6 +598,7 @@
+   .card:has(input.f-cat:not(:checked)) .card-l { color:var(--muted); }
+   .card:has(input.f-cat:checked) { border-color:var(--accent); background:var(--accent-bg); }
+   .card-n { display:inline; font-size:18px; font-weight:700; }
++  .card-gap { font-size:0; }   /* a space for screen readers; no width on screen */
+   .card-l { display:inline; font-size:12px; font-weight:600;
+     margin-left:6px; color:var(--body); }
+ 
+@@ -1204,6 +1205,9 @@
+   .rd-table th, .rd-table td { text-align:left; vertical-align:top; padding:7px 10px; border-bottom:1px solid var(--line); }
+   .rd-table thead th { font-size:12px; font-weight:600; color:var(--muted); padding-top:2px; }
+   .rd-table tbody th { font-weight:700; color:var(--ink); }
++  /* A related record is its row's header for screen readers; it looks like the
++     other cells. */
++  .cof-other tbody th { font-weight:inherit; color:inherit; }
+   .rd-table tr.rd-this > * { background:var(--accent-bg); }
+   .rd-table tr.rd-this > th { box-shadow:inset 3px 0 0 var(--accent); }
+   /* 7.09: the task the list row shows, when this track has several. */
+@@ -1216,6 +1220,9 @@
+   .rd-table .rd-age { display:inline; cursor:default; font-weight:600; white-space:normal; background:none; border:0; padding:0; border-radius:0; box-shadow:none; height:auto; min-height:0; }
+   @container detail-reviews (max-width:760px) {
+     .rd-table thead { display:none; }
++    /* The certificate tables' cells do not name themselves, so their column
++       headings stay for screen readers: out of sight, not removed. */
++    .cof-links thead { display:block; position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+     .rd-table tr { display:block; padding:6px 0; border-bottom:1px solid var(--line); }
+     .rd-table th, .rd-table td { display:block; border:0; padding:2px 10px; }
+     /* Stacked cells lose their column headings, so each says what it is
+diff --git a/tools/smoke/issuance.cjs b/tools/smoke/issuance.cjs
+index 66247d0..e1d0d1a 100644
+--- a/tools/smoke/issuance.cjs
++++ b/tools/smoke/issuance.cjs
+@@ -1390,6 +1390,94 @@ module.exports = async function (scenario, origin) {
+       assert.match(text,/Lee Placeholder/);
+       assert.match(text,/Sam Test/);
+     });
++    await scenario("certificates: keyboard and screen reader pass on the tab and Full details",async p=>{
++      const fixtureOf=n=>fs.readFileSync(path.join(root,'tests','fixtures',n),'utf8');
++      const answer=(url,body,schema)=>p.route(url,r=>r.fulfill({contentType:'application/xml',
++        headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},body}));
++      await answer('**/db/certificates.xml',fixtureOf('certificates_report.xml'),'3');
++      await answer('**/db/certificate_contacts.xml',fixtureOf('certificate_contacts.xml'),'1');
++      // What a screen reader is given, read from the browser's own
++      // accessibility tree (Chrome and Edge), not from the markup.
++      const cdp=await p.context().newCDPSession(p);
++      const tree=async()=>{
++        const {nodes}=await cdp.send('Accessibility.getFullAXTree');
++        const byId=new Map(nodes.map(n=>[n.nodeId,n]));
++        const role=n=>n.role?n.role.value:'', name=n=>n.name?n.name.value:'';
++        const under=(n,want,out)=>{(n.childIds||[]).forEach(id=>{const c=byId.get(id);if(!c)return;
++          if(want.includes(role(c)))out.push([role(c),name(c)]);under(c,want,out);});return out;};
++        return {names:want=>nodes.filter(n=>role(n)===want).map(name),
++          tables:()=>nodes.filter(n=>role(n)==='table').map(n=>({name:name(n),
++            columns:under(n,['columnheader'],[]).map(x=>x[1]),rows:under(n,['rowheader'],[]).map(x=>x[1])}))};
++      };
++      const at=()=>p.evaluate(()=>{const e=document.activeElement,o=getComputedStyle(e);
++        return {what:e.id||e.className||e.tagName,record:(e.closest('.rec')||{dataset:{}}).dataset.recordId||'',
++          ring:o.outlineStyle!=='none'&&parseFloat(o.outlineWidth)>=2};});
++      await p.setViewportSize({width:1920,height:1080});
++      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
++      await p.locator('input[name=rt][value=co]').focus();await p.keyboard.press('Space');await count(p,3);
++      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
++      // The cards say their count and name as two words ("1 Waiting").
++      const boxes=(await tree()).names('checkbox');
++      for (const card of ['1 Waiting','1 Ready to issue','1 Clean-up: task open, no COO1 fee'])
++        assert.ok(boxes.includes(card),card+' in '+JSON.stringify(boxes));
++      // The row's controls in reading order, each with a visible focus ring.
++      const id='BLDNCC-2099-00302', row=p.locator('.rec[data-record-id="'+id+'"]');
++      await row.locator('.pid').focus();
++      const stops=[];
++      for (let i=0;i<5;i++) {
++        const s=await at();assert.equal(s.record,id);assert.ok(s.ring,'no focus ring on '+s.what);
++        stops.push(s.what.split(' ')[0]);
++        if (i<4) await p.keyboard.press('Tab');
++      }
++      assert.deepEqual(stops,['pid','pid-copy','addr','cbtn','details-btn']);
++      // Enter opens Full details on its title. Wide or narrow, both tables
++      // have a name, every column heading and a header on every row.
++      const signoff=['Inspection','Record','Record status','Latest result','Inspector'];
++      for (const width of [1920,1000]) {
++        await p.setViewportSize({width,height:900});
++        await row.locator('.details-btn').focus();await p.keyboard.press('Enter');
++        assert.equal((await at()).what,'drawerTitle');
++        const t=await tree();
++        assert.ok(t.names('dialog').includes('Permit '+id));
++        assert.deepEqual(t.tables(),[
++          {name:'Sign-offs for this certificate',columns:signoff,rows:['Building','Electric','Plumbing','HVAC','Fire']},
++          {name:'Other related records, not counted',columns:['Related record','Category','Status'],rows:['EAR-2099-00323']}
++        ],'tables at '+width);
++        await p.keyboard.press('Escape');
++        assert.deepEqual([(await at()).what,(await at()).record],['details-btn',id]);
++      }
++      // A table too wide for the window scrolls, and the browser then stops
++      // Tab on it. Tab must go on to the contacts, not back to Close.
++      await p.addStyleTag({content:'#drawer .rd-table{min-width:2400px}'});
++      await p.keyboard.press('Enter');
++      const walk=async(key,last)=>{const seen=[];
++        for (let i=0;i<20;i++) {await p.keyboard.press(key);const s=await at();
++          assert.ok(s.ring,'no focus ring on '+s.what);seen.push(s.what);if (s.what===last) break;}
++        return seen;};
++      const forward=await walk('Tab','emailsel');
++      // Close, the actions, the wide sign-off table, each contact control,
++      // then Create Email; and the same stops backwards.
++      const order=['drawerClose','pid dr-btn','pid-copy dr-btn','addr dr-btn','rd-wrap'];
++      assert.deepEqual(forward.slice(0,5),order,'Tab: '+forward);
++      assert.equal(await p.locator('#drawer .rd-wrap').first().locator('.cof-signoff').count(),1);
++      assert.ok(forward.includes('cp'),'Tab reaches the contact phone: '+forward);
++      assert.ok(forward.includes('pick'),'Tab reaches the contact email: '+forward);
++      assert.equal(forward[forward.length-1],'emailsel','Tab reaches Create Email: '+forward);
++      await p.keyboard.press('Tab');assert.equal((await at()).what,'drawerClose');
++      await p.keyboard.press('Shift+Tab');assert.equal((await at()).what,'emailsel');
++      const back=await walk('Shift+Tab','drawerClose');
++      assert.deepEqual(['emailsel'].concat(back),forward.slice().reverse(),'Shift+Tab: '+back);
++      // Escape from Create Email returns to the button that opened the window.
++      await walk('Tab','emailsel');await p.keyboard.press('Escape');
++      assert.equal(await p.locator('#drawer').isVisible(),false);
++      assert.deepEqual([(await at()).what,(await at()).record],['details-btn',id]);
++      await p.keyboard.press('Enter');await p.keyboard.press('Tab');
++      assert.equal((await at()).what,'drawerClose');
++      // Enter on Close returns to the button that opened the window.
++      await p.keyboard.press('Enter');
++      assert.equal(await p.locator('#drawer').isVisible(),false);
++      assert.deepEqual([(await at()).what,(await at()).record],['details-btn',id]);
++    });
+     // CO2 (7.29): the decision cases (tools/make_co_cases.py) as staff see
+     // them. Every listed case's row, card, Copy list line and print view must
+     // say what its case expects; a few cases are opened in Full details.
+diff --git a/tools/smoke/screen.cjs b/tools/smoke/screen.cjs
+index 4b282a1..811be68 100644
+--- a/tools/smoke/screen.cjs
++++ b/tools/smoke/screen.cjs
+@@ -18,6 +18,41 @@ module.exports = async function (scenario, origin) {
+       assert.equal(await p.evaluate(()=>document.activeElement.id),'displayBtn');
+     });
+ 
++    await scenario("Full details: Tab passes a reviews table wider than the window in both directions, in Building Code and Historic", async p=>{
++      // The browser stops Tab on a table that scrolls; the next Tab used to
++      // jump back to Close, so the contacts and Create Email were unreachable.
++      await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
++      await p.setViewportSize({width:1230,height:800});
++      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
++      await p.addStyleTag({content:'#drawer .rd-table{min-width:2400px}'});
++      const at=()=>p.evaluate(()=>{const e=document.activeElement;return e.id||e.className||e.tagName;});
++      const walk=async(key,last)=>{const seen=[];
++        for (let i=0;i<30;i++) {await p.keyboard.press(key);seen.push(await at());if (seen[i]===last) break;}
++        return seen;};
++      for (const view of ['plan','hist']) {
++        await p.locator('input[name=rt][value='+view+']').locator('..').click();
++        await p.waitForFunction(v=>document.querySelector('input[name=rt][value='+v+']').checked&&document.querySelector('.rec:not(.hidden) .cbtn'),view);
++        // A permit with a contact, so its panel has controls to reach.
++        const row=p.locator('.rec:not(.hidden)').filter({has:p.locator('.cbtn')}).first();
++        const id=await row.getAttribute('data-record-id');
++        await row.locator('.details-btn').focus();await p.keyboard.press('Enter');
++        assert.equal(await at(),'drawerTitle',view);
++        const contact=await p.evaluate(()=>[...document.querySelectorAll('#drawer .cpanel .cp, #drawer .cpanel .pick')].map(e=>e.className));
++        assert.ok(contact.length,view+': the permit has a contact control');
++        const forward=await walk('Tab','emailsel');
++        assert.ok(forward.includes('rd-wrap'),view+': the wide table is a Tab stop: '+forward);
++        assert.equal(forward[forward.length-1],'emailsel',view+': Tab reaches Create Email: '+forward);
++        for (const c of contact) assert.ok(forward.indexOf(c)>forward.indexOf('rd-wrap'),view+': Tab reaches '+c+': '+forward);
++        await p.keyboard.press('Tab');assert.equal(await at(),'drawerClose',view);
++        await p.keyboard.press('Shift+Tab');assert.equal(await at(),'emailsel',view);
++        const back=await walk('Shift+Tab','drawerClose');
++        assert.deepEqual(['emailsel'].concat(back),forward.slice().reverse(),view+': Shift+Tab: '+back);
++        await walk('Tab','emailsel');await p.keyboard.press('Escape');
++        assert.equal(await p.locator('#drawer').isVisible(),false);
++        assert.deepEqual(await p.evaluate(()=>[document.activeElement.className,document.activeElement.closest('.rec').dataset.recordId]),['details-btn',id],view);
++      }
++    });
++
+     await scenario("200 percent equivalent zoom retains work controls, keyboard focus and detail fit",async p=>{
+       await p.setViewportSize({width:960,height:480});await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
+       await p.locator('#workTabChanges').focus();await p.keyboard.press('ArrowRight');assert.equal(await p.locator('#workTabTeam').getAttribute('aria-selected'),'true');
