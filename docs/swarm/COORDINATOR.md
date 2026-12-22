@@ -50,7 +50,7 @@ runs the replay itself, with another seed.
 GitHub's JavaScript step also passes when it finds no test at all. So for each final head
 the coordinator compares the numbers of Python tests, skips, JavaScript tests and
 browser scenarios with `main`'s, and records them; fewer tests or more skips needs a
-reason. TRIAL-75-S will do this by script.
+reason. `python tools/evidence.py pr N --head SHA` does this.
 
 ## Before a merge
 
@@ -64,6 +64,7 @@ result carried over as described under "When a commit moves".
    reviewer, is settled, also one that arrives after V's pass.
 3. **GitHub.** Every check below succeeded on that head, which contains current
    `main`. Failed, missing, cancelled, empty or unexpectedly skipped blocks.
+   `tools/evidence.py pr` exits 0 for that head.
    The evidence for what GitHub does not run is in the pull request for that head;
    when it is missing, that blocks too.
 4. **Approval.** Anything staff see, any business rule, and any change to the

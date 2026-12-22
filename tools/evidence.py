@@ -13,7 +13,8 @@
 Exit code 0 means that everything asked for was found and good. Anything
 missing, failed, cancelled, empty, stale, still running, unexpectedly skipped,
 unreadable or not recognised gives 1. A merged pull request is compared with
-the main it was merged into. "Push to green" starts when GitHub created the
+the main it was merged into. A patch that changes a file main has changed since
+counts as another patch, and main itself must be green. "Push to green" starts when GitHub created the
 run, a second or two after the push.
 
 The test numbers come from the job logs. A step skipped inside a green check
@@ -84,7 +85,8 @@ def newest_run(api, sha, event, branch):
             if (r["path"], r["event"], r["head_branch"], r["head_sha"]) == (WORKFLOW, event, branch, sha)]
     if not runs:
         raise Unreadable("no CI run for %s" % sha[:7])
-    run = max(runs, key=lambda r: r["id"])
+    # An older run started again is the latest word on this commit.
+    run = max(runs, key=lambda r: (when(r["run_started_at"]), r["id"]))
     jobs = {}
     # A rerun of failed jobs leaves the others at their earlier attempt.
     for job in ask_all(api, "actions/runs/%d/jobs?filter=all" % run["id"], "jobs"):
@@ -165,6 +167,7 @@ def log_numbers(name, log):
             raise Unreadable("JavaScript numbers do not add up: %s" % js)
         return {"Python tests, " + system: (above_zero(ran, "Python tests"), int(skipped or 0)),
                 "JavaScript tests, " + system: (above_zero(js["tests"], "JavaScript tests"), js_skipped)}
+    engine = "Edge" if name == EDGE else "Chromium"
     areas = [re.fullmatch(r"AREA ([a-z]+) (\d+) passed in \d+ ms", line) for line in lines]
     areas = [(m[1], above_zero(m[2], "browser area " + m[1])) for m in areas if m]
     expected = AREAS if name == EDGE else sorted(name.split()[1:])
@@ -172,33 +175,41 @@ def log_numbers(name, log):
         raise Unreadable("browser areas %s, expected %s" % (sorted(a for a, _ in areas), expected))
     if name == EDGE and not any(line.startswith("Browser: msedge ") for line in lines):
         raise Unreadable("nothing says that Edge ran")
-    return {"Browser scenarios, " + ("Edge" if name == EDGE else "Chromium"): (sum(n for _, n in areas), 0)}
+    return {"Browser scenarios, %s: %s" % (engine, area): (ran, 0) for area, ran in areas}
 
 
 def job_numbers(api, jobs, name):
-    """One check's numbers, or why it has none."""
+    """One check's numbers, or why it has none ("" when it did not pass, which
+    check_problems has said)."""
     try:
         if name not in jobs or result(jobs[name]) != "success":
-            return "has not passed, so it has no numbers"
+            return ""
         return log_numbers(name, api("%s/actions/jobs/%d/logs" % (REPO, jobs[name]["id"])))
     except Unreadable as err:
         return str(err)
 
 
 def test_numbers(api, jobs):
-    """({what: (ran, skipped)}, problems). A sum with a part missing is left out."""
+    """({what: (ran, skipped)}, problems). Chromium with a group missing is left out."""
     names = PYTHON + CHROMIUM + (EDGE,)
     with ThreadPoolExecutor(len(names)) as pool:
         answers = dict(zip(names, pool.map(lambda name: job_numbers(api, jobs, name), names)))
-    problems = ["%s: %s" % (name, found) for name, found in answers.items() if isinstance(found, str)]
+    problems = ["%s: %s" % (name, found) for name, found in answers.items() if found and isinstance(found, str)]
     total = {}
     for name, found in answers.items():
         if isinstance(found, str) or (name in CHROMIUM and any(isinstance(answers[n], str) for n in CHROMIUM)):
             continue
-        for what, (ran, skipped) in found.items():
-            before = total.get(what, (0, 0))
-            total[what] = (before[0] + ran, before[1] + skipped)
+        total.update(found)
     return total, problems
+
+
+def summed(numbers):
+    """The browser areas of one browser together."""
+    out = {}
+    for what, (ran, skipped) in numbers.items():
+        before = out.get(what.split(":")[0], (0, 0))
+        out[what.split(":")[0]] = (before[0] + ran, before[1] + skipped)
+    return out
 
 
 def fewer(numbers, mains):
@@ -221,43 +232,44 @@ def git(*args, root=ROOT):
     return done.stdout
 
 
-def own_patch(run_git, base, head, exact):
-    """The changes from base to head, byte for byte, blanks included.
-    Unless exact, without the file hashes and line numbers, which move when
-    main changes another part of the same file."""
+def own_patch(run_git, base, head):
+    """The changes from base to head, byte for byte, with blanks, line numbers
+    and file hashes: without those, the same line added to another function
+    would look the same (V, #339)."""
     patch = run_git("diff", "--binary", "--full-index", "--no-renames", "--no-ext-diff",
-                    "--no-textconv", "--no-color", base, head).split(b"\n")
-    if not any(patch):
+                    "--no-textconv", "--no-color", base, head)
+    if not patch.strip():
         raise Unreadable("%s changes nothing of its own" % head[:7])
-    if exact:
-        return patch
-    return [b"@@" if line.startswith(b"@@ ") else line for line in patch if not line.startswith(b"index ")]
+    return patch
 
 
 def same_patch(run_git, base, head, verified_base, verified):
     run_git("fetch", "--quiet", "--no-write-fetch-head", "origin", base, head, verified_base, verified)
-    exact = base == verified_base
-    return own_patch(run_git, base, head, exact) == own_patch(run_git, verified_base, verified, exact)
+    return own_patch(run_git, base, head) == own_patch(run_git, verified_base, verified)
 
 
 # ---- The two answers from GitHub ------------------------------------------------
 
 def pull_target(api, number):
     pull = ask(api, "pulls/%d" % number)
-    if pull["merged_at"]:
+    state = "merged" if pull["merged_at"] else "draft" if pull["draft"] else pull["state"]
+    if state == "merged":
         main = ask(api, "commits/" + pull["merge_commit_sha"])["parents"][0]["sha"]
     else:
         main = ask(api, "commits/main")["sha"]
-    return pull["head"]["sha"], pull["head"]["ref"], pull["base"]["ref"], main
+    return pull["head"]["sha"], pull["head"]["ref"], pull["base"]["ref"], main, state
 
 
 def pull_evidence(api, run_git, number, head=None, verified=None, reason=None, say=print):
-    problems = []
-    target = actual, branch, base_name, main = pull_target(api, number)
+    """(problems, what --reason allowed)"""
+    problems, allowed = [], ""
+    target = actual, branch, base_name, main, state = pull_target(api, number)
     sha = actual
     if head and not actual.startswith(head):
         sha = ask(api, "commits/" + head)["sha"]
         problems.append("wrong head: asked for %s, the pull request is at %s" % (sha[:7], actual[:7]))
+    if state not in ("open", "merged"):
+        problems.append("it is a draft" if state == "draft" else "it was closed without being merged")
     if base_name != "main":
         problems.append("its base is %s, not main" % base_name)
     compared = ask(api, "compare/%s...%s?per_page=1" % (main, sha))
@@ -278,16 +290,19 @@ def pull_evidence(api, run_git, number, head=None, verified=None, reason=None, s
     except Unreadable as err:
         problems.append(str(err))
     try:
-        mains, unread = test_numbers(api, newest_run(api, main, "push", "main")[1])
-        problems += ["main: " + what for what in unread]
+        main_run, main_jobs = newest_run(api, main, "push", "main")
+        mains, unread = test_numbers(api, main_jobs)
+        say("  main's own checks: %s" % result(main_run))
+        problems += ["main: " + what for what in check_problems(main_run, main_jobs, on_main=True) + unread]
     except Unreadable as err:
         mains = {}
         problems.append("main: %s" % err)
-    for what in sorted(set(numbers) | set(mains)):
-        say("  %-28s %s, main %s" % (what, count(numbers.get(what)), count(mains.get(what))))
+    shown, mains_shown = summed(numbers), summed(mains)
+    for what in sorted(set(shown) | set(mains_shown)):
+        say("  %-28s %s, main %s" % (what, count(shown.get(what)), count(mains_shown.get(what))))
     lost = fewer(numbers, mains)
     if lost and (reason or "").strip():
-        say("  Allowed, %s: %s" % (reason.strip(), "; ".join(lost)))
+        allowed = "%s: %s" % (reason.strip(), "; ".join(lost))
     else:
         problems += lost
 
@@ -302,7 +317,7 @@ def pull_evidence(api, run_git, number, head=None, verified=None, reason=None, s
         say("  own patch not compared (no --verified)")
     if pull_target(api, number) != target:
         problems.append("the pull request or main moved while this ran; run it again")
-    return problems
+    return problems, allowed
 
 
 def main_evidence(api, say=print):
@@ -312,8 +327,8 @@ def main_evidence(api, say=print):
     for line in check_lines(run, jobs):
         say(line)
     numbers, unread = test_numbers(api, jobs)
-    for what in sorted(numbers):
-        say("  %-28s %s" % (what, count(numbers[what])))
+    for what, pair in sorted(summed(numbers).items()):
+        say("  %-28s %s" % (what, count(pair)))
     return check_problems(run, jobs, on_main=True) + unread
 
 
@@ -486,9 +501,10 @@ def main(argv=None, api=gh, run_git=git, say=print):
     for value in (getattr(args, "head", None), getattr(args, "verified", None)):
         if value is not None and not re.fullmatch(r"[0-9a-f]{7,40}", value):
             parser.error("give a commit as 7 to 40 hexadecimal digits, not %r" % value)
+    allowed = ""
     try:
         if args.mode == "pr":
-            problems = pull_evidence(api, run_git, args.number, args.head, args.verified, args.reason, say)
+            problems, allowed = pull_evidence(api, run_git, args.number, args.head, args.verified, args.reason, say)
         elif args.mode == "main":
             problems = main_evidence(api, say)
         elif args.mode == "local":
@@ -501,7 +517,8 @@ def main(argv=None, api=gh, run_git=git, say=print):
         problems = ["an answer was not recognised: %s %s" % (type(err).__name__, err)]
     for problem in problems:
         say("FAIL %s" % problem)
-    say("FAILED: %d" % len(problems) if problems else "PASSED")
+    say("FAILED: %d" % len(problems) if problems
+        else "PASSED, with fewer tests allowed: " + allowed if allowed else "PASSED")
     return 1 if problems else 0
 
 

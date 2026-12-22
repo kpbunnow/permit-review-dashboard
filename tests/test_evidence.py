@@ -43,6 +43,7 @@ class GitHub:
 
     def __init__(self):
         self.pull = {"head": {"sha": HEAD, "ref": "claude/lane-x"}, "base": {"ref": "main"},
+                     "state": "open", "draft": False,
                      "merged_at": None, "merge_commit_sha": MERGED}
         self.commits = {name: {"sha": sha, "parents": [{"sha": MAIN}]} for name, sha in
                         (("main", MAIN), (HEAD[:7], HEAD), (OLD[:7], OLD), (MERGED, MERGED))}
@@ -54,7 +55,8 @@ class GitHub:
     def add_run(self, number, sha, event, branch):
         self.runs.setdefault(sha, []).append({
             "id": number, "path": ".github/workflows/ci.yml", "event": event, "head_branch": branch, "head_sha": sha,
-            "status": "completed", "conclusion": "success", "created_at": "2099-01-02T03:00:00Z"})
+            "status": "completed", "conclusion": "success", "created_at": "2099-01-02T03:00:00Z",
+            "run_started_at": "2099-01-02T03:00:0%dZ" % number})
         self.jobs[number] = []
         for at, name in enumerate(evidence.CHECKS):
             self.jobs[number].append({
@@ -124,7 +126,7 @@ class PullRequestTests(unittest.TestCase):
             self.assertIn(name, said)
 
     def test_a_merged_one_is_compared_with_the_main_it_was_merged_into(self):
-        self.github.pull["merged_at"] = "2099-01-02T04:00:00Z"
+        self.github.pull.update(merged_at="2099-01-02T04:00:00Z", state="closed")
         self.github.commits["main"] = {"sha": MERGED, "parents": []}
         self.assertEqual(ask(self.github)[0], 0)
 
@@ -193,6 +195,18 @@ class PullRequestTests(unittest.TestCase):
         self.github.jobs[2].insert(0, again)
         self.refused("Edge on Windows: failure")
 
+    def test_an_older_run_started_again_later_is_the_one_that_counts(self):
+        self.github.add_run(3, HEAD, "pull_request", "claude/lane-x")
+        self.github.runs[HEAD][0].update(run_started_at="2099-01-02T05:00:00Z", run_attempt=2)
+        self.github.job(evidence.EDGE)["conclusion"] = "failure"
+        self.refused("Edge on Windows: failure")
+
+    def test_a_draft_or_an_abandoned_pull_request_fails(self):
+        self.github.pull["draft"] = True
+        self.refused("it is a draft")
+        self.github.pull.update(draft=False, state="closed")
+        self.refused("it was closed without being merged")
+
     def test_a_rerun_that_passed_is_read_with_its_own_log(self):
         first = self.github.job(evidence.EDGE)
         self.github.jobs[2].append(dict(first, id=999, run_attempt=2))
@@ -235,9 +249,9 @@ class PullRequestTests(unittest.TestCase):
                  (evidence.PYTHON[1], python_log(todo=1), "JavaScript tests, windows: 1 skipped"),
                  (evidence.EDGE, every.replace("AREA work 1 ", "AREA work 0 "), "work: none ran"),
                  (evidence.EDGE, every.replace("AREA accela 9", "AREA accela 8"),
-                  "Browser scenarios, Edge: 54, main has 55"),
+                  "Browser scenarios, Edge: accela: 8, main has 9"),
                  (evidence.CHROMIUM[2], browser_log(["issuance", "accela"]).replace("AREA accela 9", "AREA accela 8"),
-                  "Browser scenarios, Chromium: 54, main has 55")]
+                  "Browser scenarios, Chromium: accela: 8, main has 9")]
         for name, log, expected in cases:
             with self.subTest(expected):
                 self.github = GitHub()
@@ -247,6 +261,20 @@ class PullRequestTests(unittest.TestCase):
                 code, said = ask(self.github, "pr", "9", "--reason", "two merged into one")
                 self.assertEqual(code, 1 if "none ran" in expected else 0, said)
                 self.assertIn(expected, said)
+                if code == 0:
+                    self.assertRegex(said.splitlines()[-1],
+                                     "^PASSED, with fewer tests allowed: two merged into one: .*" + expected)
+
+    def test_a_loss_in_one_area_is_not_hidden_by_a_gain_in_another(self):
+        for name, log in ((evidence.EDGE, browser_log(SCENARIOS, True)),
+                          (evidence.CHROMIUM[2], browser_log(["issuance", "accela"]))):
+            self.github = GitHub()
+            self.github.set_log(name, log.replace("AREA accela 9", "AREA accela 8")
+                                .replace("AREA issuance 8", "AREA issuance 9"))
+            self.assertRegex(self.refused("accela: 8, main has 9"), "FAILED: 1")
+
+    def test_a_reason_that_was_not_needed_changes_nothing(self):
+        self.assertRegex(ask(self.github, "pr", "9", "--reason", "x")[1], "\nPASSED$")
 
     def test_a_reason_excuses_nothing_else(self):
         self.github.job(evidence.EDGE)["conclusion"] = "failure"
@@ -286,9 +314,18 @@ class PullRequestTests(unittest.TestCase):
                 self.github.set_log(name, log)
                 self.refused(expected)
 
+    def test_main_itself_must_be_green(self):
+        self.github.job(evidence.ZIP, 1)["conclusion"] = "failure"
+        self.github.runs[MAIN][0]["conclusion"] = "failure"
+        self.assertIn("main's own checks: failure", self.refused("main: Build staff zip: failure"))
+        self.github = GitHub()
+        self.github.job(evidence.ZIP, 1).update(status="in_progress", conclusion=None)
+        self.github.runs[MAIN][0].update(status="in_progress", conclusion=None)
+        self.assertIn("main's own checks: running", self.refused("main: Build staff zip: running"))
+
     def test_main_without_numbers_cannot_be_compared(self):
-        self.github.job(evidence.EDGE, 1)["conclusion"] = "failure"
-        self.refused("main: Browser in Edge on Windows: has not passed")
+        self.github.set_log(evidence.EDGE, "", run=1)
+        self.refused("main: Browser in Edge on Windows: browser areas")
         self.github = GitHub()
         self.github.runs[MAIN] = []
         self.refused("main: no CI run for bbbbbbb")
@@ -396,15 +433,32 @@ class PatchTests(unittest.TestCase):
     def same(self, base, head):
         return evidence.same_patch(self.repo, base, head, self.base, self.seen)
 
-    def test_the_patch_survives_main_moving_elsewhere_but_no_change_of_its_own(self):
+    def test_the_patch_survives_main_moving_in_other_files_but_no_change_of_its_own(self):
         self.repo.git("checkout", "-q", "main")
-        main = self.repo.commit(page=b"".join([b"added\n"] + self.lines), other=b"x\n")
+        main = self.repo.commit(other=b"x\n")
         self.assertTrue(self.same(main, self.change(b"new\n", main)))
         for start in (self.base, main):
             for what, args in (("text", (b"newer\n",)), ("blanks", (b"new \n",)), ("line end", (b"new\r\n",)),
                                ("binary", (b"new\n", start, b"\0six"))):
                 with self.subTest(what, start=start):
                     self.assertFalse(self.same(start, self.change(args[0], start, *args[2:])))
+
+    def test_main_moving_in_the_same_file_needs_v_again(self):
+        self.repo.git("checkout", "-q", "main")
+        main = self.repo.commit(page=b"".join([b"added\n"] + self.lines))
+        self.assertFalse(self.same(main, self.change(b"new\n", main)))
+
+    def test_the_same_line_in_another_function_is_another_patch(self):
+        # V's hold on #339: main had moved, in another file only.
+        body = b"    a = 1\n    b = 2\n    c = 3\n    d = 4\n    return a\n\n\n"
+        issue, email = b"def issue():\n", b"def email():\n"
+        start = self.repo.commit(m=issue + body + email + body)
+        changed = body.replace(b"    d", b"    SKIP = 1\n    d")
+        seen = self.repo.commit(m=issue + changed + email + body)
+        self.repo.git("checkout", "-q", "--detach", start)
+        main = self.repo.commit(other=b"main moved\n")
+        head = self.repo.commit(m=issue + body + email + changed)
+        self.assertFalse(evidence.same_patch(self.repo, main, head, start, seen))
 
     def test_the_same_lines_added_in_another_place_are_another_patch(self):
         start = self.repo.commit(page=b"a\nb\nc\nd\n" * 20)
