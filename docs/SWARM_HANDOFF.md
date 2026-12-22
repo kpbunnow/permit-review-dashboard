@@ -2,6 +2,8 @@
 
 [Full 7.46 review](reviews/SWARM_REVIEW_7_46.md) · [Repository instructions](../AGENTS.md) · [Local checks](../tools/check-dashboard.sh) · [Product roadmap](ROADMAP.md)
 
+> **Carried out, and kept as history.** The current rules are in [docs/swarm/](swarm/README.md). The [performance directive](swarm/PERFORMANCE_DIRECTIVE.md) of December 22, 2026 replaces the writer limit and the merge procedure below.
+
 ## Message to the Claude coordinator
 
 > Read AGENTS.md, docs/SWARM_HANDOFF.md and docs/reviews/SWARM_REVIEW_7_46.md on current main. Incorporate the recommendations into your shared brief and backlog. Preserve active work and all maintainer approval rules. Start with the check script and reconcile open PRs. Keep P, S, L, I, O and G, limit simultaneous writers to three, and assign an independent verifier V who did not author the changes. Give me the revised brief, backlog and owners before launching the next round. Prioritize contact and draft recipient accuracy across partial refreshes. Report what passed, what failed, what remains unverified and what requires my decision. Use synthetic data only. Do not deploy, send email, change business rules or activate models.

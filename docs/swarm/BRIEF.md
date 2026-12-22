@@ -35,7 +35,7 @@ The shared rules for every agent of the [swarm](README.md). Read
 
 ## Ownership
 
-Edit only what you own or what your assignment names. For anything else, ask
+Edit only what you own or what your assignment reserves in the backlog. For anything else, ask
 the coordinator first. An assignment may name a file outside your lane, but the
 owner or the reviewer in the tables below must then read that part. The backlog
 can add a reviewer, never replace or remove one.
@@ -118,7 +118,8 @@ bash tools/check-dashboard.sh "$SP/checks" issuance
   you found. After a change to loading or drawing, say so: the
   [release runs](../PERFORMANCE.md) are then needed.
 - Subscribe to it with `subscribe_pr_activity` and fix your own red checks.
-- When it is green, tell the coordinator and push nothing more. Any push after
+- When it is green and reviewed, write the UTC time as **Ready** in its text, tell
+  the coordinator and push nothing more. Any push after
   verification means verifying again. **Only the coordinator merges.**
 - After the merge, restart your branch from `main` under the same name.
 - Screenshots go on your branch's `-shots` twin, which is never merged; link
