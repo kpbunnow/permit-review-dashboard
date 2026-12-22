@@ -46,4 +46,12 @@ NUMERIC = {"GF_FEE", "FEE_ALLOCATION", "BALANCE", "G6_ACT_NUM", "FEEITEM_SEQ_NBR
 
 
 def connect():
-    return sql_emulate.connect(TABLES, NUMERIC)
+    """The tables, empty. Each has an index on its record key, only for speed:
+    the audit's query looks every record up in each table. Rows with one key
+    still come in the order they were inserted, so a shuffled load still shows
+    an ORDER BY the query has lost."""
+    db = sql_emulate.connect(TABLES, NUMERIC)
+    for table in TABLES:
+        key = "B1_MASTER_ID" if table == "XAPP2REF" else "B1_PER_ID"
+        db.execute("CREATE INDEX %s_KEY ON %s (%s1, %s2, %s3)" % (table, table, key, key, key))
+    return db
