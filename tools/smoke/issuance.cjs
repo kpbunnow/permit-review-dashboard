@@ -1743,6 +1743,44 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#queuePreset').inputValue(),'overdue');
     });
 
+    // Wider than D-29: a Queue choice that is not shown cannot be picked by
+    // typing its first letter in the closed list, in any view, and every
+    // choice that is shown can be.
+    await scenario("Queue list: hidden choices cannot be typed and shown ones can be chosen, in every view",async p=>{
+      await dvRoute(p,()=>dvAnswer);
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const queue=p.locator('#queuePreset');
+      const open=async rt=>{
+        await p.evaluate(rt=>{const r=document.querySelector('input[name=rt][value="'+rt+'"]');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));},rt);
+        await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      };
+      const choices=()=>queue.locator('option').evaluateAll(o=>o.map(x=>({value:x.value,hidden:x.hidden,disabled:x.disabled})));
+      const type=async key=>{await p.waitForTimeout(1100);await queue.focus();await p.keyboard.press(key);await p.waitForTimeout(150);return queue.inputValue();};
+      const views=await p.locator('input[name=rt]').evaluateAll(r=>r.map(x=>x.value));
+      const shown={};
+      for(const rt of views.concat(views[0])){                       // and back to the first
+        await open(rt);
+        const all=await choices();
+        assert.ok(all.every(c=>c.disabled===c.hidden),rt+' '+JSON.stringify(all.filter(c=>c.disabled!==c.hidden)));
+        shown[rt]=all.filter(c=>!c.hidden).map(c=>c.value);
+      }
+      // By hand: what three views show.
+      assert.deepEqual(shown.plan,['all','mine','unassigned','overdue','applicant']);
+      assert.deepEqual(shown.lu,['all','mine','unassigned','applicant','ready','lmone','lmcheck']);
+      assert.deepEqual(shown.issue.slice(0,4),['all','mine','unassigned','applicant']);
+      for(const rt of ['plan','lu','issue'])for(const value of shown[rt]){
+        await open(rt);await queue.selectOption(value);
+        assert.equal(await queue.inputValue(),value,rt+' '+value);
+        await open(rt);await queue.selectOption('all');
+      }
+      // Building Code: L would be "LM ready to advance", N "Needs Information".
+      await open('plan');
+      assert.equal(await type('l'),'all');assert.equal(await type('n'),'all');assert.equal(await type('o'),'overdue');
+      // Site Plan: O is its own choice there, not Overdue; N and I are Online Permits queues.
+      await open('lu');
+      assert.equal(await type('n'),'all');assert.equal(await type('i'),'all');assert.equal(await type('o'),'lmone');
+    });
+
     // DV2: the intake decision cases (tools/make_intake_cases.py) in a
     // browser on the cases' fixed clock (18 March 2099): chips, rows, age
     // warnings and daily counts per queue; then one permit from submission
