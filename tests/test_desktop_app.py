@@ -1092,7 +1092,7 @@ try:
     launch_app.ctypes = Fake
     sys.platform = "win32"
     launch_app.show_message("Synthetic message")
-    print("a stray print")
+    sys.stdout.write("a stray write\\n")    # print() is silent when stdout is None
 except BaseException:
     os.write(1, traceback.format_exc().encode())
     os._exit(1)
@@ -1108,19 +1108,25 @@ os._exit(0)
         done = self.start(ROOT)
         self.assertEqual((done.returncode, done.stdout), (0, "fine"))
 
-    def test_without_the_stand_in_streams_it_fails(self):
-        guard = re.compile(r'^for _stream in \("stdout", "stderr"\):\n(?:    .*\n)+', re.M)
-        with tempfile.TemporaryDirectory() as folder:
-            for name in os.listdir(ROOT):
-                if name.endswith(".py"):
-                    text = read_file(os.path.join(ROOT, name), encoding="utf-8")
-                    if name == "launch_app.py":
-                        text, removed = guard.subn("", text)
-                        self.assertEqual(removed, 1)
-                    write_file(os.path.join(folder, name), text, encoding="utf-8")
-            done = self.start(folder)
-        self.assertEqual(done.returncode, 1)
-        self.assertIn("'NoneType' object has no attribute 'write'", done.stdout)
+    def test_without_either_stand_in_stream_it_fails(self):
+        # A copy of the modules that leaves out one stream, then both.
+        loop = 'for _stream in ("stdout", "stderr"):'
+        self.assertEqual(read_file(os.path.join(ROOT, "launch_app.py"), encoding="utf-8").count(loop), 1,
+                         "launch_app.py's stand-in loop reads differently now; update `loop` in this test to match it")
+        for left_out, streams, failed_in in (("stdout", '("stderr",)', "sys.stdout.write"),
+                                             ("stderr", '("stdout",)', "sys.stderr.write"),
+                                             ("both", "()", "sys.stderr.write")):
+            with self.subTest(left_out=left_out), tempfile.TemporaryDirectory() as folder:
+                for name in os.listdir(ROOT):
+                    if name.endswith(".py"):
+                        text = read_file(os.path.join(ROOT, name), encoding="utf-8")
+                        if name == "launch_app.py":
+                            text = text.replace(loop, "for _stream in %s:" % streams)
+                        write_file(os.path.join(folder, name), text, encoding="utf-8")
+                done = self.start(folder)
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertIn("'NoneType' object has no attribute 'write'", done.stdout)
+                self.assertIn(failed_in, done.stdout)
 
 
 @unittest.skipUnless(sys.platform == "win32", "a real .lnk can only be made and read on Windows")

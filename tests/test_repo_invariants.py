@@ -267,10 +267,15 @@ class RuntimeFilesTests(unittest.TestCase):
         modules = {name for name in os.listdir(ROOT) if name.endswith((".py", ".pyw"))}
         self.assertIn("serve_dashboard.py", modules)
         self.assertEqual(modules - released, set(), "add to tools/make_release.py")
+        commands = []
         for where, text in ((".github/workflows/ci.yml", ci), ("AGENTS.md", agents)):
-            lines = re.findall(r"^\s*python -m pyflakes (.+?)(?:\s+#.*)?$", text, re.M)
+            lines = re.findall(r"^[ \t]*(.*python -m pyflakes .+?)(?:\s+#.*)?$", text, re.M)
             self.assertEqual(len(lines), 1, where)
             self.assertEqual(modules - set(lines[0].split()), set(), "add to the pyflakes line in " + where)
+            commands.append(lines[0])
+        # The whole command: no "|| true", and tests and tools stay in it.
+        self.assertEqual(commands[0], commands[1], "the CI lint command and the one in AGENTS.md differ")
+        self.assertEqual(commands[0].split()[:3] + commands[0].split()[-2:], ["python", "-m", "pyflakes", "tests", "tools"])
 
     def test_runtime_files_present(self):
         for name in ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "arrival_calibration.py", "diagnostics.py", "source_fallback.py", "source_registry.py", "email_drafts.py", "project_email_links.py",
