@@ -15,6 +15,7 @@ selector or source of that id will do), the place of a name mentioned in any
 other wording, and whether the sentence around a name is true.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import ast
 import configparser
 import fnmatch

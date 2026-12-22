@@ -3,6 +3,7 @@ contract, the generated source manifest is current, and a new (synthetic,
 test-only) view goes through the real handler without any new branch.
 Nothing reaches a database: subprocess is faked (tests/synthetic_sql_views.py)."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import http.client
 import os
 import re

@@ -8,6 +8,7 @@ Run from the repo root:
     python -m unittest discover -s tests -v
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import http.client
 import os

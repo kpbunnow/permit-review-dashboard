@@ -8,6 +8,7 @@ Each skips itself cleanly when no PowerShell is installed.
 Standard library only.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import shutil

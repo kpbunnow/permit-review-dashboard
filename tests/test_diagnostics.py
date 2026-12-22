@@ -1,5 +1,6 @@
 """Privacy and behavior checks; never contact real SSRS or run PowerShell."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import contextlib
 import http.server
 import io
@@ -18,6 +19,13 @@ import report_scripts
 import serve_dashboard as sd
 
 
+def no_database(stack):
+    """The Site Plan check asks the database first (LAND_USE_SOURCE "auto").
+    Both its queries fail here, so the check reads the faked report."""
+    for name in ("_run_powershell_land_use_live_sql", "_run_powershell_sql"):
+        stack.enter_context(mock.patch.object(sd, name, side_effect=sd.SSRSError(502, "Synthetic: no database")))
+
+
 class DiagnosticTests(unittest.TestCase):
     def windows_checks(self, **overrides):
         stack = contextlib.ExitStack()
@@ -27,6 +35,7 @@ class DiagnosticTests(unittest.TestCase):
         stack.enter_context(mock.patch.object(sd.os.path, "isfile", return_value=True))
         stack.enter_context(mock.patch.object(sd, "_diagnostic_powershell", return_value=True))
         stack.enter_context(mock.patch.object(sd, "_diagnostic_local_probe", return_value=True))
+        no_database(stack)
         # Each report answers with its own root, as the real ones do.
         def fake_fetch(url=None):
             if url == sd.HISTORIC_URL:
@@ -239,6 +248,7 @@ class HistoricDiagnosticTests(unittest.TestCase):
             stack.enter_context(mock.patch.object(sd.os.path, "isfile", return_value=True))
             stack.enter_context(mock.patch.object(sd, "_diagnostic_powershell", return_value=True))
             stack.enter_context(mock.patch.object(sd, "_diagnostic_local_probe", return_value=True))
+            no_database(stack)
             stack.enter_context(mock.patch.object(sd, "_run_powershell_fetch", side_effect=fetch))
             report = sd.collect_diagnostics()
         by_name = {c["check"]: c for c in report["checks"]}
@@ -253,6 +263,11 @@ if __name__ == '__main__':
 
 class LandUseDiagnosticTests(unittest.TestCase):
     """The Land Use report has its own check (5.46)."""
+
+    def setUp(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        no_database(stack)
 
     def test_the_report_is_recognized_under_its_published_names(self):
         for root in (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks"/>',

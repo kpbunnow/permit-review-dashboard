@@ -10,6 +10,7 @@ that reads the shortcut back through the same Windows API.
 Standard library only; no real browser, network share or SSRS is used.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import importlib.util
 import os
 import re

@@ -1,4 +1,5 @@
 """No-Git developer loop: synthetic files and mocked GitHub/SQL only."""
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import hashlib
 import io

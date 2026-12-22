@@ -6,6 +6,7 @@ with no visible sign. These build real folders with tools/publish_release.py
 and check what an administrator is told.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import io
 import os
 import shutil

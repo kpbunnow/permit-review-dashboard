@@ -1,5 +1,6 @@
 """CI runs every browser scenario area (6.55): the areas in
 tools/browser_smoke.cjs, the files in tools/smoke/ and the CI groups agree."""
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import re
 import unittest

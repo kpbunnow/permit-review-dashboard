@@ -4,6 +4,7 @@ the server checks it, to its query's result columns (an attribute the query
 never returns is a fixture that tests nothing real) and to its row key (no
 two rows repeat it). Synthetic files only."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import sys
 import unittest

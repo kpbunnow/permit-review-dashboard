@@ -3,6 +3,7 @@ cancelled inspection work (arrival_actuals), the fixed queries held to it,
 and the day's completed rows processed once per answer, not once per use.
 All synthetic."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import importlib.util
 import os
 import re

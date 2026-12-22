@@ -8,6 +8,7 @@ SQLite, the server's reader, today's answer and the earlier-day review.
 Synthetic data only; no model is trained, published or activated.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import datetime
 import json
 import os

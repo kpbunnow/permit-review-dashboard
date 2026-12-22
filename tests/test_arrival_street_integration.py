@@ -1,6 +1,7 @@
 """Street-first staff predictions, immutable export/activation and rollback.
 Synthetic roads and inspections only; no live city or map service calls.
 """
+import no_city; no_city.on()  # no test may reach a city server
 import copy
 import io
 import json

@@ -5,6 +5,7 @@ without its download and projection) and the maintainer's `streets` and
 `drives` commands. Synthetic maps only: the real map is OpenStreetMap data and
 is never committed."""
 
+import no_city; no_city.on()  # no test may reach a city server
 import datetime
 import io
 import json

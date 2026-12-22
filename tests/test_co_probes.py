@@ -8,6 +8,7 @@ maintainer gave and that the probes count what their wording says. It does
 NOT prove that Madison's Accela stores related records in XAPP2REF or
 payments in X4PAYMENT_FEEITEM: that is what the city-PC run is for.
 """
+import no_city; no_city.on()  # no test may reach a city server
 import re
 import sqlite3
 import unittest

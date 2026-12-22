@@ -1,6 +1,7 @@
 """6.57: Report a problem. The server says where the draft goes
 (/support.json) and runs the --diagnose connection checks on request
 (/diagnostics.json); the address comes from launcher_settings.ini."""
+import no_city; no_city.on()  # no test may reach a city server
 import http.client
 import json
 import os

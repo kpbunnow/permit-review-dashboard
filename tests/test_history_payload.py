@@ -1,4 +1,5 @@
 """Synthetic history budgets; never connects to SQL, SSRS or Accela."""
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import os
 import subprocess

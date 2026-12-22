@@ -6,6 +6,7 @@ a broken answer leads to, and that the next request recovers. No server, no
 PowerShell. The server's own tests (test_land_use_database.py and others)
 still drive the same rule through serve_dashboard.
 """
+import no_city; no_city.on()  # no test may reach a city server
 import os
 import sys
 import unittest

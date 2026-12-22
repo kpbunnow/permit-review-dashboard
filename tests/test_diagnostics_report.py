@@ -4,6 +4,7 @@ What the --diagnose report says, built against a stand-in server whose
 probes answer whatever each test needs: no PowerShell, no port, no report
 server. tests/test_diagnostics.py still drives the real server's report.
 """
+import no_city; no_city.on()  # no test may reach a city server
 import json
 import os
 import sys

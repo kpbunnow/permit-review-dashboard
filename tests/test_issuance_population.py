@@ -4,6 +4,7 @@ Only CROSS APPLY (a correlated scalar CASE) is substituted with a CTE. These
 tests prove predicate semantics and queue/probe parity, not SQL Server access,
 T-SQL execution plans or real staff business-rule acceptance.
 """
+import no_city; no_city.on()  # no test may reach a city server
 import sqlite3
 import unittest
 

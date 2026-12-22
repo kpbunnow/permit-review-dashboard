@@ -1,4 +1,5 @@
 """Verified Q1–Q6 boundary regressions. Synthetic executors only."""
+import no_city; no_city.on()  # no test may reach a city server
 import base64
 import concurrent.futures
 import json

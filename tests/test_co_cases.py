@@ -17,6 +17,7 @@ case and the seed. CO_CASE_SEED=<n> adds one more seed.
 It does NOT prove SQL Server compiles or plans the query, or what Madison's
 tables hold: that is the city-PC run.
 """
+import no_city; no_city.on()  # no test may reach a city server
 import json
 import os
 import random
