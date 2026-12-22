@@ -157,7 +157,9 @@ landuse, accela); name areas to run just those, for example
 `node tools/browser_smoke.cjs historic landuse`. On Linux with a preinstalled Chromium,
 set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable path. Tests serve
 the committed HTML on an ephemeral loopback port and intercept every report
-request with synthetic data; they never call SSRS or city applications.
+request with synthetic data; they never call SSRS or city applications. Every tool
+starts its browser through `tools/offline_browser.cjs`, which refuses every address
+but this computer; a scenario that asks for another one fails and names it.
 
 ## Dependency maintenance and security
 

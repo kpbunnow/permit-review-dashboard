@@ -14,9 +14,30 @@ const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
 const { chromium } = require("playwright");
+const {launchOffline, isBrowsersOwn} = require("./offline_browser.cjs");
 const {assert, root, version, xml, tasksXml} = require("./smoke/common.cjs");
 // Every area, in the order they run. A new area file must be listed here.
 const AREAS = ["sources", "filters", "screen", "work", "issuance", "foundation", "historic", "landuse", "accela", "inspections"];
+
+// Before any scenario: with no Playwright route in the way, a real middle-click
+// and Ctrl+click on an outside link must be refused and noticed, and this
+// computer must still answer. If not, nothing runs.
+async function checkNothingGetsOut(browser, origin) {
+  const context = await browser.newContext(), page = await context.newPage(), host = "accela.example.invalid";
+  assert.equal((await page.goto(origin + "/version")).status(), 200);
+  await page.setContent('<a href="https://accela.example.invalid/record" target="_blank" rel="noopener">BLDNRC-2099-00001</a>');
+  for (const how of [{button: "middle"}, {modifiers: ["Control"]}]) {
+    browser.refusedHosts();
+    await page.locator("a").click(how);
+    let seen = [];
+    for (let i = 0; i < 250 && !seen.includes(host); i++) {
+      await new Promise(resolve => setTimeout(resolve, 20)); seen = seen.concat(browser.refusedHosts());
+    }
+    assert.ok(seen.includes(host), "The browser is not cut off from the network (" + JSON.stringify(how) + ")");
+  }
+  await context.close();
+  browser.refusedHosts();
+}
 
 async function main() {
   const chosen = process.argv.slice(2);
@@ -32,22 +53,25 @@ async function main() {
   try {
     // SMOKE_CHANNEL=msedge (6.57) runs the scenarios in the installed
     // Microsoft Edge, the browser staff see the dashboard in on Windows.
-    browser = await chromium.launch({headless: true,
-      ...(process.env.SMOKE_CHANNEL ? {channel:process.env.SMOKE_CHANNEL} : {}),
-      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
+    browser = await launchOffline(chromium, process.env.SMOKE_CHANNEL ? {channel:process.env.SMOKE_CHANNEL} : {});
     if (process.env.SMOKE_CHANNEL) console.log("Browser: " + process.env.SMOKE_CHANNEL + " " + browser.version());
+    await checkNothingGetsOut(browser, origin);
     let passed = 0;
     async function scenario(name, run) {
       // SMOKE_ONLY=<regex> runs just the matching scenarios while developing;
       // CI and release checks always run them all.
       if (process.env.SMOKE_ONLY && !new RegExp(process.env.SMOKE_ONLY, "i").test(name)) return;
       const context = await browser.newContext();
-      // A link-handler regression must never send a native popup to city
-      // Accela. Specific synthetic routes can fulfill fake external pages;
-      // every other off-loopback network request is refused before I/O.
+      // A link-handler regression must never reach city Accela. Specific
+      // synthetic routes can fulfill fake external pages; any other request
+      // off this computer is refused and fails the scenario: here, or for what
+      // the browser does before a route sees it, by launchOffline's proxy.
+      const outside = [], faked = new Set();
+      context.on('requestfinished',r=>faked.add(new URL(r.url()).hostname));   // only a route can have answered it
       await context.route('**/*',r=>{
         const host=new URL(r.request().url()).hostname;
-        return ['127.0.0.1','localhost','[::1]'].includes(host) ? r.continue() : r.abort('blockedbyclient');
+        if (['127.0.0.1','localhost','[::1]'].includes(host)) return r.continue();
+        outside.push(host); return r.abort('blockedbyclient');
       });
       const page = await context.newPage();
       const errors = [];
@@ -77,9 +101,17 @@ async function main() {
       try {
         await run(page);
         assert.deepEqual(errors, []);
-        passed++;
-        console.log("PASS " + name);
-      } finally { await context.close(); }
+      } finally {
+        // A tab the browser has just opened may not have asked for its page yet.
+        await page.evaluate(() => 1).catch(() => {});       // a tab opened by the last step is known after this
+        if (context.pages().length > 1) await new Promise(resolve => setTimeout(resolve, 200));
+        await context.close();
+        outside.push(...browser.refusedHosts().filter(host => !faked.has(host) && !isBrowsersOwn(host)));
+        if (outside.length) console.error("REFUSED in \"" + name + "\": " + Array.from(new Set(outside)).join(", "));
+      }
+      assert.deepEqual(outside, [], '"' + name + '" tried to reach an outside address');
+      passed++;
+      console.log("PASS " + name);
     }
 
     for (const area of (chosen.length ? chosen : AREAS)) {

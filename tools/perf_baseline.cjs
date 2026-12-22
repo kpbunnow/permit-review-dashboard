@@ -530,12 +530,13 @@ function benchmarkVersion(env){
 async function main(){
   // Loaded here so the generators can be tested without a browser.
   const {chromium} = require('playwright');
+  const {launchOffline} = require('./offline_browser.cjs');
   const runs = +(process.env.BASELINE_RUNS || 5);
   const known = ['main', 'issued', 'siteplan', 'combined', 'certificates', 'certificates20k'];
   const picked = process.argv.slice(2).length ? process.argv.slice(2) : known;
   for (const w of picked) if (!known.includes(w)) throw Error('Unknown workload ' + w);
   const htmlFile = process.env.BASELINE_HTML || path.join(root, 'Permit_Review_Dashboard.html');
-  const browser = await chromium.launch({headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
+  const browser = await launchOffline(chromium);
   _browserPid = browserPid();
   const version = benchmarkVersion(process.env);
   const machine = {cpus: os.cpus().length, model: (os.cpus()[0] || {}).model, memoryGb: Math.round(os.totalmem() / 1e9),
