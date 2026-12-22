@@ -101,6 +101,21 @@ def entered_minutes(every, reasons):
     return out
 
 
+def _first_visits(stops):
+    """{inspector: (site, last stop number)}: the stops at one address that
+    a route's numbered stops start with."""
+    out, ended = {}, set()
+    for stop in sorted((s for s in stops if s["position"]), key=lambda s: s["position"]):
+        who, site = stop["inspector_id"], arrival_engine.address_key(stop["address"] or "")
+        if who in ended:
+            continue
+        if site and out.get(who, (site,))[0] == site:
+            out[who] = (site, stop["position"])
+        else:
+            ended.add(who)
+    return out
+
+
 def restarted_stops(stops, minutes):
     """The keys of the stops whose morning projection is wrong because
     Accela cleared the order of another stop on their inspector's route.
@@ -111,8 +126,10 @@ def restarted_stops(stops, minutes):
     result has no usable morning time on such a route. A finished one keeps
     its time unless a cleared stop was entered before it, in the same minute
     at another address, or that day at a time that cannot be used; a cleared
-    stop with no result that day was entered later. Times that follow a
-    result (progress) are not morning times and stay."""
+    stop with no result that day was entered later. One minute at one address
+    is one visit, but only when no numbered stop elsewhere comes before the
+    finished one: otherwise its time still left the cleared stop out. Times
+    that follow a result (progress) are not morning times and stay."""
     cleared = {}                 # inspector -> [(minutes, site)] of that day's cleared stops
     for stop in stops:
         # D-39 is not decided: a cancelled inspection removes no time.
@@ -128,16 +145,16 @@ def restarted_stops(stops, minutes):
         first[who] = None if None in times else min(times, default=math.inf)
         for m, site in entered:
             ties.setdefault((who, m), set()).add(site)
-    out = set()
+    out, starts = set(), _first_visits(stops)
     for stop in stops:
         p, who = stop["prediction"], stop["inspector_id"]
         if p is None or p.get("basis") == "progress" or who not in first:
             continue
         at = minutes.get(stop["key"])
-        site = arrival_engine.address_key(stop["address"] or "")
-        # Entered in the same minute: one visit at one address, otherwise
-        # nobody knows which came first.
-        tied = ties.get((who, at), set()) - ({site} if site else set())
+        # Entered in the same minute as a cleared stop: nobody knows which
+        # came first, unless both are the visit the route starts with.
+        site, last = starts.get(who, ("", 0))
+        tied = ties.get((who, at), set()) - ({site} if stop["position"] and stop["position"] <= last else set())
         if at is None or first[who] is None or first[who] < at or tied:
             out.add(stop["key"])
     return out

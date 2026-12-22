@@ -636,7 +636,8 @@ open makes them, and are checked by `tests/test_arrival_days.py` and
   entered result is not shown, on either board, and is not compared. A
   finished stop keeps its time unless a cleared stop was entered before it, in
   the same minute at another address, or that day at a time that cannot be
-  used. A stop with no result stays listed.
+  used. One minute at one address is one visit when no numbered stop elsewhere
+  comes before the finished one. A stop with no result stays listed.
 - D-09: a finished stop marks the earlier ones without a result as passed,
   even when its own time cannot be read.
 - D-24: the stops ahead still count the work and travel of the stops in

@@ -387,7 +387,7 @@ def _drop_restarted(stops, minutes):
     """D-08 (maintainer, 2026-12-22): no time instead of a wrong one. Accela
     cleared the order of a stop on the route, so the engine projected the
     rest as if the day had not started (arrival_review.restarted_stops)."""
-    for key in arrival_review.restarted_stops(stops.values(), minutes):
+    for key in arrival_review.restarted_stops(list(stops.values()), minutes):
         stops[key]["prediction"] = None
         stops[key]["reasons"].append(arrival_review.ORDERS_CLEARED)
 
