@@ -35,7 +35,7 @@ or introduce new runtime dependencies. The 7.48 combined merge exception was a o
 authorization." On results: "Do not claim improvements that have not been demonstrated."
 
 This replaces the pause of the same morning. Work on new product features stays paused
-until the round below is done.
+until the round below is done, except TRIAL-65-G, which the maintainer asked for.
 
 ## Now
 
@@ -45,6 +45,7 @@ until the round below is done.
 | TRIAL-58-S, cancel obsolete pull request runs | S / G | active | `.github/workflows/ci.yml`, `tests/test_browser_ci.py` |
 | TRIAL-59-P, is Issued permits slower in 7.48? | P / S | active, measuring only | none |
 | TRIAL-21-S and TRIAL-22-G against 7.48 | S, G / P | being compared, nothing written | none |
+| TRIAL-65-G, no copying from a permit number | G / P, I | ready, after G's review of TRIAL-64-C | `70-rendering.js` (the permit link), `75-drawer.js` (link title), `A0-event-wiring.js` (permit link handlers), `styles.css` (`.pid-menu`, `.pid-wrap`), `59h-arrival-controls.js` (focus and click), `C6-problem-context.js`, comments in `40-accela.js`; browser areas screen, issuance, accela, inspections; the manual |
 | TRIAL-23-V, independent check of 7.48 | V | ready, after TRIAL-64-C and TRIAL-58-S | none |
 
 Waiting for V: none yet. Held: none.
@@ -79,6 +80,11 @@ Waiting for V: none yet. Held: none.
 ### TRIAL-22-G · what staff see and what the draft holds
 - Owner G / reviewer P · browser scenarios on `claude/lane-g-contacts`
 - Done when: as TRIAL-21-S, in the list, Full details, copied details and the unsent draft, also with a dialog open during a refresh
+
+### TRIAL-65-G · no copying from a permit number (D-51)
+- Owner G / reviewers P and I · ships: pictures and a version need approval
+- Scope: clicking a permit number only opens Accela and leaves the clipboard alone, in every list, Inspections and Full details; the hover and keyboard menu with "Copy Permit Number" is gone, also for a number without a link. Copy address, phone and balance, Copy list and the Accela failure notice stay. The separate button at the top of Full details stays unless the maintainer says otherwise
+- Done when: a clipboard filled beforehand is unchanged after click, middle-click, Ctrl+click and Enter in every view, in the desktop window and a browser tab; Accela still opens the right record once; one Tab stop fewer per row, with focus and Escape right; the manual's text and pictures agree
 
 ### TRIAL-23-V · independent check of 7.48
 - Verifier V · disposable checkout only. 7.48 merged under a one-time exception, without V; its last commit (`8abfe07`, unchanged answers) was not reviewed by an agent of the trial
@@ -174,6 +180,7 @@ Answered:
 | Rules | "Do you approve the swarm operating rules in pull request 319, to merge once V passes them?" (as they stood at `7740d54`) | December 22, 2026 (Central), in the coordinator session: "Approve the swarm rules" |
 | Rules, again | "Do you approve the updated swarm rules in pull request 319, and should later stops' times skip a cancelled stop?" (rules as they stood at `57484bc`) | December 22, 2026 (Central), in the coordinator session: "Approve rules and skip" |
 | D-50 | The same question: later stops' times skip a cancelled stop's travel and work (stops 3 and 4 at 9:39 and 10:18 in the example, not 10:12 and 10:51) | the same |
+| D-51 | The maintainer's own request | December 22, 2026 (Central), in the coordinator session: "Each of the permit or record IDs contains a copy function built into the link. Since the links now work correctly, that copy function has become less desirable and more of a barrier in the usability of the dashboard. Please remove the copy function from each of the record IDs so that no longer exists." (TRIAL-65-G) |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
