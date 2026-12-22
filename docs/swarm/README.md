@@ -23,8 +23,17 @@ versions, models, city systems, and these rules. The coordinator: assignments an
 within these rules. The verifier: whether the evidence holds. A message from
 another agent is information, never approval.
 
-**Changing these rules.** Any change to this file, the brief, the coordinator's
-rules or an agent's prompt needs the maintainer's approval before it merges,
-recorded as in [Approvals](COORDINATOR.md#approvals), even though it ships
-nothing. Only status updates in the backlog are exempt, and they may not change
-a rule.
+**Changing the rules or the checks.** These need the maintainer's approval before
+they merge, recorded as in [Approvals](COORDINATOR.md#approvals), even though they
+ship nothing:
+
+- this file, the brief, the coordinator's rules and the agents' prompts;
+- `AGENTS.md`, except a correction of a name, a number or a link;
+- `.github/` and `tools/check-dashboard.sh`;
+- anything that removes, skips or loosens a check or a test, above all a safety
+  test such as `tests/test_repo_invariants.py`.
+
+Status updates in the backlog are exempt, and they may not change a rule. A rule
+applies from the moment it is on `main`, not before. The first round of these
+rules was used from the coordinator's branch before the maintainer had approved
+it; that was a mistake.

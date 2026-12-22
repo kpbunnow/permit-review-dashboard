@@ -21,8 +21,9 @@ reports to the maintainer. It writes no product code.
 
 All of these, on the exact head and base about to be merged:
 
-1. **Independent review.** The reviewer named in the backlog has read any change
-   that crosses an ownership boundary or touches a shared file.
+1. **Independent review.** The reviewer in the brief's tables has read any change
+   that crosses an ownership boundary or touches a shared file, and so has any
+   reviewer the backlog adds.
 2. **Verification.** A fresh [V](agents/V.md), who wrote none of it, combined the
    head with current `main` in a disposable checkout, ran the full checks and
    the decision replay, and recommends merging.
@@ -30,7 +31,7 @@ All of these, on the exact head and base about to be merged:
    current `main`. If either moved, refresh and repeat. Two green pull requests
    can still break each other: 312 and 309 did, without a merge conflict.
 4. **Approval.** Anything staff see, any business rule, and any change to the
-   swarm's rules has the maintainer's approval, recorded as below. Before and
+   [rules or the checks](README.md) has the maintainer's approval, recorded as below. Before and
    after screenshots: synthetic data, 1920x1080, at 100% and 125%.
 5. **Version.** If any file that ships changes (the lists in
    `tools/make_release.py`, and everything under `docs/manual/`, which is built
@@ -38,6 +39,10 @@ All of these, on the exact head and base about to be merged:
    used, with its changelog entry. The coordinator proposes the number and the
    text; the maintainer approves them. Never reuse a published number for
    different files. Changes that ship nothing need no version.
+6. **Manual and speed.** After a visible change the author has checked the
+   manual. After a change to loading or drawing, V has made the performance
+   baseline, limit and release comparison runs in [AGENTS.md](../../AGENTS.md)
+   before the version is proposed as a release.
 
 Merge one at a time, squash, naming the verified head so that a later push
 cannot slip in. Never merge on the strength of a filtered, partial or
@@ -61,6 +66,12 @@ approves the pull request personally, that is the stronger record. V reports
 every approval it could trace only to a transcription. No answer is never
 approval, and neither is an answer to a different question.
 
+An approval covers what the maintainer was shown: the comment names the pull
+request, the head and any pictures. Approving a rule or a proposal ("D-49: yes")
+allows it to be built; the finished change still needs its pictures and version
+approved. If a later push changes what staff see, or a rule, ask again. A merge
+of `main` that changes neither does not need a new answer, and V confirms it.
+
 A build that is not an approved release is a candidate and is named by its
 commit. Publishing, installing and city acceptance belong to the maintainer.
 
@@ -69,8 +80,8 @@ commit. Publishing, installing and city acceptance belong to the maintainer.
 - V is a new agent with an empty context for each candidate, started from its
   committed prompt with the exact head and base. Never reuse an author.
 - V's result, with the commits, counts, skips and every finding, goes on the pull
-  request. A hold stands until each finding behind it is fixed, or disproved by a
-  run whose command and result are recorded. The next V receives the earlier hold
+  request. A hold stands until the next V finds each finding behind it fixed, or
+  disproved by a run it repeated itself; nobody else can clear one. The next V receives the earlier hold
   and its findings. Asking a new V is never a way around one.
 - Pass findings to the author unchanged. If an author disputes one, settle it by
   running the case, not by discussion. A dispute about the coordinator's own pull

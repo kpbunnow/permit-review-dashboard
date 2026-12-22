@@ -27,7 +27,7 @@ Heads are those last reported; V is given the exact one.
 
 | Order | Pull request | State | Head | Ships |
 |---|---|---|---|---|
-| 1 | [#328](https://github.com/kpbunnow/permit-review-dashboard/pull/328) TRIAL-13-S, faster certificate test; reviewer O | verifying | `551727d` | no |
+| 1 | [#328](https://github.com/kpbunnow/permit-review-dashboard/pull/328) TRIAL-13-S, faster certificate test; reviewed by O | verifying | `551727d` | no |
 | 2 | [#326](https://github.com/kpbunnow/permit-review-dashboard/pull/326) TRIAL-20-P, contact cases; reviewed by G | verifying, after main is merged in | `8f623de` | no |
 | 3 | [#319](https://github.com/kpbunnow/permit-review-dashboard/pull/319) TRIAL-18-C, these rules | decision (the rules), then verifying | this branch | no |
 | 4 | TRIAL-22-G and TRIAL-21-S, contact transitions | blocked by #326 | not opened | no |
@@ -41,8 +41,8 @@ Heads are those last reported; V is given the exact one.
 Test counts and skips are in each pull request. The coordinator adds V's result
 there when it reports.
 
-### TRIAL-18-C · operating rules, prompts and this backlog · decision (the maintainer approves the rules)
-- Owner coordinator / reviewer V · `docs/swarm/`, links in `AGENTS.md`, `docs/README.md` and `docs/ROADMAP.md`; reviewer of `AGENTS.md`: G · ships nothing
+### TRIAL-18-C · operating rules, prompts and this backlog · decision (the maintainer approves the changes made after G's review)
+- Owner coordinator / reviewer V · `docs/swarm/`, links in `AGENTS.md`, `docs/README.md` and `docs/ROADMAP.md`; reviewed by G, who held it for eleven points · ships nothing
 - Done when: merged, every worker reads it from `main`, links and names check
 
 ## Next: contact ownership and email recipients
@@ -110,6 +110,7 @@ the queue above; every other row is **proposed**.
 | TRIAL-40-I | I / P | D-11: the cleared-order line, with Needs attention ticked; designed | TRIAL-32-I | Shown only when an order was cleared, with the right count; screenshots; version |
 | TRIAL-47-G | G / P | V's findings on 7.47: in a small window a screen reader could scroll the title and Close out of sight in certificate Full details, because the hidden captions are positioned against the window (likely `position:relative` on `.rd-wrap`); no test protects the style rules that keep the change invisible | with TRIAL-28-G | The shift reproduced at 1000x900, then gone at V's nine sizes; Building Code and Zoning too; pixels identical at 1920x1080; removing either style rule fails a test; version |
 | TRIAL-52-I | I / P, S | D-39: a cancelled or rescheduled inspection stays on the day's board, says so, and has no projected time. The route query leaves out Rescheduled ones, and cancelled ones with no result and no order, so it must return them. No Access, Not Ready and the like are results, not cancellations | TRIAL-32-I; whether later stops' times skip the visit is asked first | Both boards, counts, Copy list and print; status rule, never the disposition; source contract and manifest; screenshots; version; city-PC run of the query |
+| TRIAL-53-P | P / O | Certificate cases that nothing covers (O, reviewing #328): a later Final with the lower number, for the permit and for a linked trade permit, which decides Ready to issue; Fire by date and its tie-breaks; the latest, not the earliest, Permit Issuance; the task's status-text tie-break. Tests only | the pause ends | Each fault put into the query on purpose fails a case |
 | TRIAL-46-G | G / P | A wide table in a section below the contacts cannot be reached by keyboard to scroll it (P, reviewing #310; by reading only, older than 7.47) | TRIAL-04-G | Reproduced first; then reachable in both Tab directions, with focus still kept in the window; version |
 | TRIAL-44-S | S / G | The comment in `launch_app.py` that any `print()` would crash without a console is inaccurate: `print()` does nothing then, a direct write fails | the next release that changes `launch_app.py` | Comment corrected; no behaviour change |
 | TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | TRIAL-13-S | Each finding reproduced, then caught or stated as a limit |
@@ -176,6 +177,7 @@ Answered:
 | D-47 | Historic: what should an unknown landmark code show? | December 22, 2026 (Central), in the coordinator session: "Keep today's behavior until a city PC count" |
 | D-48 | Use only the contacts from whichever of the two views loaded successfully most recently? | December 22, 2026 (Central), in the coordinator session: "Yes" |
 | D-49 | Allow only one open Contact panel at a time? | December 22, 2026 (Central), in the coordinator session: "Yes" |
+| Rules | "Do you approve the swarm operating rules in pull request 319, to merge once V passes them?" (as they stood at `7740d54`) | December 22, 2026 (Central), in the coordinator session: "Approve the swarm rules" |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 

@@ -36,7 +36,9 @@ The shared rules for every agent of the [swarm](README.md). Read
 ## Ownership
 
 Edit only what you own or what your assignment names. For anything else, ask
-the coordinator first.
+the coordinator first. An assignment may name a file outside your lane, but the
+owner or the reviewer in the tables below must then read that part. The backlog
+can add a reviewer, never replace or remove one.
 
 | Owner | Files |
 |---|---|
@@ -46,7 +48,7 @@ the coordinator first.
 | I | `59f-arrivals.js`, `59g-arrival-review.js`, `59h-arrival-controls.js`; `arrival_*.py`; `ROUTE_DAY_SQL`, `INSPECTION_ACTUALS_SQL`; Inspections tests, generators, `tools/smoke/inspections.cjs`, documents and manual chapter |
 | O | `59-issuance.js`, `59e-intake.js`; `ISSUANCE_SQL`, `INTAKE_SQL` and their probes; Online Permits tests, generators, documents and manual chapter |
 | G | `src/styles.css`, `src/template.html`, `70-rendering.js`, `72-contacts.js`, `73-email-model.js`, `75-drawer.js`, `A0-event-wiring.js`, `A1-email-dialog.js`, `B0-theme.js`, `C0-status-overlay.js`; `tools/smoke/screen.cjs`; `tools/manual/` |
-| Coordinator | `docs/swarm/` (the maintainer approves rule changes) |
+| Coordinator | `docs/swarm/` ; G reviews rule changes, and the maintainer approves them |
 
 ### Shared files
 
@@ -59,7 +61,7 @@ A change here needs the reviewer's reading before verification, whoever makes it
 | Record identity and matching: `32-records.js`, `50-xml-ingest.js` | P | O |
 | Clocks and record facts: `20-helpers.js`, `36-record-facts.js` | P | L |
 | Configuration: `10-config.js`, `15-review-types.js` | P | G |
-| Contacts and email: `59b-issued-contacts.js`, `59j-certificate-contacts.js` (P), `72-contacts.js`, `73-email-model.js`, `A1-email-dialog.js` (G), `email_drafts.py` (S) | as shown | P for G and S; G for P |
+| Contacts and email: `59b-issued-contacts.js`, `59j-certificate-contacts.js` (P), `addContact` in `30-permit-model.js` (P), `72-contacts.js`, `73-email-model.js`, `A1-email-dialog.js`, and `selectedRecipients`, `planEmail` and `openMailDraft` in `A0-event-wiring.js` (G), `email_drafts.py` (S) | as shown | P for G and S; G for P |
 | Email wording: `12-email-wording.js`, `project_email_links.py` | maintainer | not applicable |
 | Browser test runner: `tools/browser_smoke.cjs`, `tools/smoke/common.cjs` | G | S |
 | `tools/smoke/issuance.cjs` (P: Issued and Certificate; O: Online Permits) | P | O |
@@ -102,9 +104,18 @@ bash tools/check-dashboard.sh "$SP/checks" issuance
 
 ## Pull requests
 
-- Work on your lane's branch, one small change per pull request, one open at a
-  time, following `.github/pull_request_template.md`. Do not open drafts.
-- Before opening one, merge current `main` and run the checks on the result.
+- One small change per pull request, following
+  `.github/pull_request_template.md`, on your lane's branch or a second branch
+  named after it. Do not open drafts. A second may be open while an earlier one
+  waits, if they do not change the same source or test files. The built HTML does
+  not count: it is rebuilt when either merges. The coordinator may allow an
+  exception, and the pull request says so.
+- Before opening one, merge current `main` and run the checks on the result,
+  unless the coordinator says in the pull request why not. The head that merges
+  always contains current `main`.
+- After a visible change, check the user manual's text and pictures and say what
+  you found. After a change to loading or drawing, say so: the
+  [release runs](../PERFORMANCE.md) are then needed.
   Commit the rebuilt HTML with any `src/` change. If the built HTML conflicts,
   take either side and rebuild it.
 - Subscribe to it with `subscribe_pr_activity` and fix your own red checks.

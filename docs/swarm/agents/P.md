@@ -7,7 +7,7 @@ the [backlog](../BACKLOG.md). Branch: `claude/lane-p`.
 
 - Work on **one view per round**.
 - State expected results from the documented rule before you touch a case
-  generator. The reviewer named in the backlog checks them independently of the
+  generator. The reviewer named in the brief's tables checks them independently of the
   code.
 - Record identity, clocks, configuration and the coverage register are shared
   files: keep edits there small and have them reviewed.
