@@ -2,7 +2,7 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Product status stays in [ROADMAP](../ROADMAP.md). As of December 22, 2026,
-`main` at 7.47 (`dc9f0c0`).
+`main` at 7.47 (`e8c1ac3`).
 
 States: **proposed**, **ready** (may start when a writer slot is free),
 **active** (holds a slot), **verifying**, **decision** (waits for the
@@ -26,7 +26,7 @@ stay as they are; an ambiguity goes to the maintainer. **Any recipient from
 another permit blocks every release until fixed.** The coverage register lists
 `issued_contacts` and `certificate_contacts` as not covered; this closes that.
 
-### TRIAL-20-P · expected contacts, written independently · ready
+### TRIAL-20-P · expected contacts, written independently · active
 - Owner P / reviewer G · tests and fixtures only
 - Depends on: TRIAL-02-P merged (same files)
 - Scope: new contact cases for `59b-issued-contacts.js` and `59j-certificate-contacts.js`; `docs/DECISION_COVERAGE.json`
@@ -53,7 +53,6 @@ another permit blocks every release until fixed.** The coverage register lists
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-02-P | P / O | Decision coverage survey: 97 more cases for the review views, Issued and Certificate, pushed on `claude/lane-p` (`52df798`, based on 7.45); **active**, [#320](https://github.com/kpbunnow/permit-review-dashboard/pull/320), includes TRIAL-24-P | nothing now | Regenerated on 7.46, every correction of #317 kept, each new case shown to fail when its rule is broken |
 | TRIAL-28-G | G / P | D-02: labels on the stacked certificate sign-offs, together with TRIAL-47-G; [#323](https://github.com/kpbunnow/permit-review-dashboard/pull/323), reviewed by P | V, approval and version | Screenshots in a narrow window; identical at 1920x1080, 100% and 125%; version |
 | TRIAL-29-G | G / I | D-04 and D-05: readable times and no leftover header line in Inspections | TRIAL-22-G | Contrast at least 4.5:1 in both themes; screenshots; version |
 | TRIAL-30-G | G / P | D-03: no zero while loading, and one notice | TRIAL-22-G | A slow, a failed and an empty report each read correctly; a true zero still shows 0; screenshots; version |
@@ -81,7 +80,6 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-15-S | S / G | Why single diagnostics tests take 15 to 18 seconds on Windows | none | Cause reported before any change |
 | TRIAL-16-G | G / P | Do the queue buttons also run number and name together for screen readers? | TRIAL-04-G | Shown in the accessibility tree; fixed if so; ships, so needs a version |
 | TRIAL-17-P | P / O | A Zoning letter in both the task list and the issuance answer would be listed nowhere (`58-tasks.js`) | TRIAL-02-P | Confirmed or refuted with a synthetic case; no rule change |
-| TRIAL-24-P | P / S | A tie between two open certificate tasks: does a case fail when `CO_SQL` loses that `ORDER BY`? | TRIAL-02-P | The fault is caught |
 | TRIAL-25-S | S / G | Make `tools/check-dashboard.sh` faster without losing a failure | TRIAL-13-S | Every injected failure still gives a non-zero exit; same counts; timing tests alone |
 | TRIAL-26-O | O / P | DV1 covers the views the Online Permits scope suite checks, but does not count it: with the Zoning exclusion removed, `--phase DV1` still passes (found reviewing #312) | TRIAL-02-P | The same fault fails the DV1 replay |
 | TRIAL-27-S | S / P | The decision replay hides skips: DV3's one counted test in `test_active_workflow_database.py` runs only on Windows, so elsewhere the stage says ok without running it. Print each stage's skips and reasons, and have the guard test read `perturbations` too (found reviewing #312; V found it too) | TRIAL-14-S | A skipped counted test is named in the output; an uncounted perturbation suite fails the guard |
@@ -170,6 +168,7 @@ Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.m
 | TRIAL-06-I Inspections cases | [#307](https://github.com/kpbunnow/permit-review-dashboard/pull/307) |
 | TRIAL-07-L Site Plan diagnostic counts | [#311](https://github.com/kpbunnow/permit-review-dashboard/pull/311) |
 | TRIAL-08-S documentation corrections | [#313](https://github.com/kpbunnow/permit-review-dashboard/pull/313) |
+| TRIAL-02-P and TRIAL-24-P, 99 hand-worked cases for the review views, Issued permits and certificates; reviewed by O. V first held it: case D13 recorded an undecided outcome (now D-47) | [#320](https://github.com/kpbunnow/permit-review-dashboard/pull/320) |
 | TRIAL-04-G version 7.47, keyboard and screen reader fixes in Full details; reviewed by P, verified by V | [#310](https://github.com/kpbunnow/permit-review-dashboard/pull/310) |
 | TRIAL-11-S names in the documents are checked against their definitions; reviewed by G, verified by V | [#315](https://github.com/kpbunnow/permit-review-dashboard/pull/315) |
 | TRIAL-10-I decision replay runs every counted suite; reviewed by O and P, verified by V | [#312](https://github.com/kpbunnow/permit-review-dashboard/pull/312) |
@@ -188,5 +187,5 @@ pull request's opening to its merge; from round 2, from the ready report.
 | Round | Merged | Escaped defects | Integration conflicts | Flaky tests | Turnaround, median (range) |
 |---|---|---|---|---|---|
 | 1 (baseline) | 7 | 2: #311 changed shipped files under the published number 7.45; the trial check script returned success after failures | 1: #312 with #309, merged cleanly but failed; caught before merging | 2: `test_work_states` under load; a Windows Edge comparison across UTC midnight (fixed in #317) | 10.4 min (7.7 to 12.9) |
-| 2 (so far) | 3 | 0 | 0 | 0 | |
+| 2 (so far) | 4 | 0 | 0 | 0 | |
 | 3 | 0 | | | | |
