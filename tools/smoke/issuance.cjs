@@ -1767,8 +1767,11 @@ module.exports = async function (scenario, origin) {
       // By hand: what three views show.
       assert.deepEqual(shown.plan,['all','mine','unassigned','overdue','applicant']);
       assert.deepEqual(shown.lu,['all','mine','unassigned','applicant','ready','lmone','lmcheck']);
-      assert.deepEqual(shown.issue.slice(0,4),['all','mine','unassigned','applicant']);
-      for(const rt of ['plan','lu','issue'])for(const value of shown[rt]){
+      for(const rt of ['issue','issued','co'])assert.deepEqual(shown[rt].filter(v=>!v.startsWith('view:')),['all','mine','unassigned','applicant'],rt);
+      // D-46: nor in the Issued permits queues, where it would open Issued permits.
+      for(const rt of ['needinsp','nextinsp','failinsp','expiring','renewal','expired'])assert.ok(!shown[rt].includes('overdue'),rt);
+      for(const rt of ['plan','zon','sign','hist'])assert.ok(shown[rt].includes('overdue'),rt);
+      for(const rt of ['plan','lu','issue','issued','co'])for(const value of shown[rt]){
         await open(rt);await queue.selectOption(value);
         assert.equal(await queue.inputValue(),value,rt+' '+value);
         await open(rt);await queue.selectOption('all');
@@ -1779,6 +1782,17 @@ module.exports = async function (scenario, origin) {
       // Site Plan: O is its own choice there, not Overdue; N and I are Online Permits queues.
       await open('lu');
       assert.equal(await type('n'),'all');assert.equal(await type('i'),'all');assert.equal(await type('o'),'lmone');
+      for(const rt of ['issued','co']){await open(rt);assert.equal(await type('o'),'all',rt);}
+      // A saved Overdue from before opens each of the two views as All.
+      const answer=(url,file,schema)=>p.route(url,r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},
+        body:fs.readFileSync(path.join(root,'tests','fixtures',file),'utf8')}));
+      await answer('**/db/issued.xml','issued_cases_answer.xml','3');await answer('**/db/certificates.xml','co_cases_answer.xml','3');
+      for(const rt of ['issued','co']){
+        await p.evaluate(rt=>{localStorage.clear();localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt,preset:'overdue'}));},rt);
+        await p.reload();await p.waitForFunction(rt=>!document.getElementById('refreshBtn').disabled&&
+          document.querySelector('input[name=rt][value='+rt+']').checked&&document.querySelector('.rec:not(.hidden)'),rt);
+        assert.equal(await queue.inputValue(),'all',rt);
+      }
     });
 
     // DV2: the intake decision cases (tools/make_intake_cases.py) in a

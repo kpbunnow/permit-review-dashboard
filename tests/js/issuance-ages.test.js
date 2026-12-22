@@ -78,5 +78,23 @@ test('D-29: a saved Overdue opens Ready To Issue as All and keeps the other choi
   assert.equal(saved.preset, 'all');
   assert.deepEqual([Array.from(saved.revs), Array.from(saved.cats)], [['Pat Example'], ['Needs Review']]);
   for (const preset of ['mine', 'unassigned', 'applicant']) assert.equal(D.normalizeSavedFilters({rt: 'issue', preset}).preset, preset);
+  // D-46 (December 22, 2026): the same in Issued permits and Certificate of Occupancy.
+  for (const rt of ['issued', 'co']) {
+    assert.equal(D.normalizeSavedFilters({rt, preset: 'overdue'}).preset, 'all', rt);
+    for (const preset of ['mine', 'unassigned', 'applicant']) assert.equal(D.normalizeSavedFilters({rt, preset}).preset, preset, rt);
+  }
   for (const rt of ['plan', 'zon', 'sign', 'hist']) assert.equal(D.normalizeSavedFilters({rt, preset: 'overdue'}).preset, 'overdue', rt);
+});
+
+test('D-46: a view that hides Overdue has nothing that could be overdue, whatever its stage or age', () => {
+  const D = domain(), hiding = D.REVIEW_TYPES.filter(v => v.hideOverdue);
+  assert.deepEqual(Array.from(hiding, v => v.id), ['issue', 'issued', 'co']);
+  const stages = ['In Line For Initial Review', 'Needs Review', 'Revisions Needed', 'Approved \u2013 Awaiting Other Review',
+    'Permit Ready To Issue', 'Other Status', ''];
+  for (const v of hiding) for (const cat of stages) for (const sub of ['', 'Left at Intake', 'Ready to issue', 'Under Review'])
+    for (const days of [null, 0, 1, 1097, 9999]) {
+      const task = {track: v.track, cat, sub, days}, where = [v.id, cat, sub, days].join(' / ');
+      assert.ok(['green', 'unknown'].includes(D.taskColour(task)), where);
+      assert.equal(D.taskMatchesQueue(task, 'overdue', ''), false, where);
+    }
 });

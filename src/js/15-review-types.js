@@ -348,7 +348,8 @@ function intakeCardBlurbs(){
 //   taskTypeParents parent type names that also match explicitly linked subtasks
 //   readyQueue  offers the "LM ready to advance" Queue choice (Site Plan)
 //   hideOverdue  this view and its queues do not offer the Overdue Queue
-//              choice (Ready To Issue: nothing there is ever overdue, D-29)
+//              choice: nothing there is ever overdue (Ready To Issue, D-29;
+//              Issued permits and Certificate of Occupancy, D-46)
 //   recordOpen(p)  false: a listed record is closed and not shown in this
 //              view (Site Plan: landUseRecordOpen); default open
 //   loadOnOpen  the view's report is fetched only while the view is open
@@ -537,7 +538,7 @@ var REVIEW_TYPES = [
   // maintainer 2026-12-09). Never rename the id "issued": saved filters
   // store it.
   { id: "issued", label: "Issued permits", track: "isd", templateScope: "issued", report: "issued", section: "bcr",
-    selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
+    selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true, hideOverdue: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 6.36 (staff request): Full details leads with Inspections beside the
     // contacts, then the issued facts; no Reviews or team block.
@@ -585,7 +586,7 @@ var REVIEW_TYPES = [
   // maintainer 2026-12-19): its own tab for the staff who issue
   // certificates. Never rename the id "co": saved filters store it.
   { id: "co", label: "Certificate of Occupancy", track: "cof", templateScope: "certificates", report: "certificates", section: "bcr",
-    selector: "co", reportSchema: 3, requires: ["hascof"], excludes: [], loadOnOpen: true,
+    selector: "co", reportSchema: 3, requires: ["hascof"], excludes: [], loadOnOpen: true, hideOverdue: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 7.41: staff asked for the age of the certificate task, not the permit.
     dateHeading: "Task active", daysHeading: "Days active",

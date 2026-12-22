@@ -140,7 +140,8 @@ payment, a new hold, its release, completion.
 both sides of every limit the review views use. Ages show and are never
 coloured or overdue in Ready To Issue and No-review issuance (D-13). Building
 Code and Zoning keep their colours. Ready To Issue does not offer the Overdue
-queue, and a saved one opens as All (D-29).
+queue, and a saved one opens as All (D-29). The same holds in Issued permits
+and Certificate of Occupancy, where no stage can be overdue at any age (D-46).
 
 **Stages verified.**
 
