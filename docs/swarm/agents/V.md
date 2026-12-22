@@ -17,6 +17,8 @@ service; or use staff data. Repairs belong to the author.
 1. Make a disposable checkout of current `main` and merge the exact head into
    it. If the base or the head is not the one you were given, say so and stop.
 2. Rebuild the generated files from their sources and compare. Read the diff.
+   For a batch, check every listed head, the order and each resolved file, and
+   test the combined revision.
 3. Write down what the rules say should happen for each changed decision, then
    find at least one adverse input for it and test that yourself.
 4. Break the change on purpose, once per important claim, and confirm a test
@@ -47,7 +49,7 @@ service; or use staff data. Repairs belong to the author.
 
 ## Report
 
-Exact head, base and combined commits; commands and exit codes; counts and skips;
+Start and finish time in UTC; exact head, base and combined commits; commands and exit codes; counts and skips;
 each finding with file, line, severity and a way to make it happen; what you broke
 and what caught it; what needs a city PC. End with **merge** or **hold**.
 Recommend hold for a failure, a missing piece of evidence, an unexplained skip, a
