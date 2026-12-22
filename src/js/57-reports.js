@@ -475,6 +475,7 @@ function combineReports(){
   var mergeStarted = perfNow();
   var data = {permits: new Map(), total: 0, skipped: 0, reports: {}};
   _contactAnswers = null;                 // chosen again from what is loaded now (59b)
+  noteContactCoverage();
   var aliases = new Map();
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var provider = REPORT_SOURCES[id];
@@ -701,6 +702,7 @@ function reportJob(id, seq, ids){
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
       provider.readAt = answerReadAt(asked, got.fetchedAt); provider.readSeq = seq;
+      noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
       if (!current()) return;
@@ -786,6 +788,7 @@ function commitFileReports(results, seq){
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
     provider.readAt = 0; provider.readSeq = null;          // how old a file's contents are is not known
   });
+  noteContactCoverage();
   // Each provider records its own file name (Support details reads it).
   paintAvailableReports();
 }

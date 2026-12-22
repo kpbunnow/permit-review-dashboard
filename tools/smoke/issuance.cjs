@@ -1877,7 +1877,16 @@ module.exports = async function (scenario, origin) {
         await p.route('**/db/'+name+'.xml',r=>{asked.push(name);return now[name]?
           r.fulfill({contentType:'application/xml',headers:live(schema),body:now[name]}):r.fulfill({status:502,contentType:'text/plain',body:'not read in this step'});});
       const ready=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      const open=async view=>{await p.locator('input[name=rt][value='+view+']').locator('..').click();await ready();await count(p,2);};
+      // Both of a view's answers are in and drawn: its badges say loading or
+      // refreshing until then, however slow the computer is.
+      const reads={issued:['issued','issued_contacts'],co:['certificates','certificate_contacts']};
+      const drawn=async(view,act)=>{
+        const got=reads[view].map(n=>p.waitForResponse('**/db/'+n+'.xml'));
+        await act();await Promise.all(got);await ready();
+        await p.waitForFunction(ids=>ids.every(id=>['loading','refreshing'].indexOf(document.querySelector('#reportBadges [data-report='+id+']').dataset.state)<0),
+          view==='co'?['certificates','certificateContacts']:['issued','issuedContacts']);
+      };
+      const open=async view=>{await drawn(view,()=>p.locator('input[name=rt][value='+view+']').locator('..').click());await count(p,2);};
       const row=p.locator('.rec[data-record-id="'+k20+'"]');
       // Who Full details lists, and whom the email editor would write to with
       // every address ticked.
@@ -1894,23 +1903,24 @@ module.exports = async function (scenario, origin) {
         await p.keyboard.press('Escape');
         return [names,people];
       };
-      const refresh=async(step,read)=>{now=steps[step];asked.length=0;await p.clock.setFixedTime(new Date(clock+=60000));
-        await p.locator('#refreshBtn').click();await ready();await p.waitForTimeout(250);
-        assert.deepEqual(asked.filter(n=>n!=='issued_inspections').sort(),read.slice().sort(),step);};
+      const refresh=async(step,view)=>{now=steps[step];asked.length=0;await p.clock.setFixedTime(new Date(clock+=60000));
+        await drawn(view,()=>p.locator('#refreshBtn').click());
+        assert.deepEqual(asked.slice().sort(),reads[view].slice().sort(),step);};
       let clock=new Date(2099,2,18,9,0,0).getTime();
       await p.clock.setFixedTime(new Date(clock));
       await p.goto(origin);await ready();
       await open('co');await open('issued');
       assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['pat.k20@example.com']]);
-      await refresh('issued-refresh-changed/1',['issued','issued_contacts']);
+      await refresh('issued-refresh-changed/1','issued');
       assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['newpat.k20@example.com']]);
-      await refresh('issued-refresh-removed/1',['issued','issued_contacts']);
+      await refresh('issued-refresh-removed/1','issued');
       assert.deepEqual(await offered(),[[],[]]);
       assert.equal(await row.locator('.cbtn').count(),0);
       // The other view, whose sources reload when it opens, and its Refresh.
-      now=steps['issued-refresh-removed/2'];await p.clock.setFixedTime(new Date(clock+=60000));await open('co');
+      now=steps['issued-refresh-removed/2'];await p.clock.setFixedTime(new Date(clock+=60000));
+      await open('co');
       assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['returned.k20@example.com']]);
-      await refresh('co-refresh-removed/1',['certificates','certificate_contacts']);
+      await refresh('co-refresh-removed/1','co');
       assert.deepEqual(await offered(),[[],[]]);
     });
 };

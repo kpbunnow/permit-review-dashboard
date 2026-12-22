@@ -384,6 +384,14 @@ def step_plan():
             {"title": "only Certificate of Occupancy lists K20", "cases": [pat(20, lists=("co",)), pat(21)]},
             {"title": "Issued permits lists it too, but its contacts cannot be read", "cases": [pat(20), pat(21)], "only": issued,
              "failed": ["issued_contacts"]}]},
+        # The same with no permit in both views before (G's review): what an
+        # answer covers is noted when it is read, not when a permit first
+        # turns up in both.
+        {"id": "first-permit-in-both-views", "steps": [
+            {"title": "K20 is only in Certificate of Occupancy, K22 only in Issued permits",
+             "cases": [pat(20, lists=("co",)), pat(22, lists=("issued",))]},
+            {"title": "Issued permits lists K20 too, but its contacts cannot be read",
+             "cases": [pat(20), pat(22, lists=("issued",))], "only": issued, "failed": ["issued_contacts"]}]},
         {"id": "server-hands-back-an-older-read", "steps": [
             {"title": "both views were opened", "cases": [pat(20), pat(21)]},
             {"title": "K20's address changes; Refresh in Issued permits", "cases": [pat(20, "newpat"), pat(21)], "only": issued,

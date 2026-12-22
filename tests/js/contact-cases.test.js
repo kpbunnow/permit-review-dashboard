@@ -224,6 +224,47 @@ test('DV8: contacts from any other report stay, whichever contact answer is newe
   Object.assign(D.REPORT_SOURCES.main, own);
 });
 
+// The page's own loader: each answer is held until the test lets it go.
+function loader() {
+  const held = {}, clock = {now: TODAY.getTime()};
+  class Clock extends Date { constructor(...a) { super(...(a.length ? a : [clock.now])); } static now() { return clock.now; } }
+  const D = load({Date: Clock, AbortController,
+    fetch: url => new Promise(done => { held[url] = text => done({ok: true, status: 200, text: async () => text, headers: {get: () => null}}); })},
+    'paintAvailableReports = function(){}; scheduleReportPaint = function(){}; reviewType = function(){ return "plan"; }; _fileSeq = 1;');
+  D.STATE.today = new Date(TODAY);
+  const url = name => D.REPORT_SOURCES[SOURCES[name]].url;
+  return {D, clock, ask: (seq, names) => D.loadReports(seq, names.map(n => SOURCES[n])),
+    answer: async (name, text) => { held[url(name)](text); for (let i = 0; i < 20; i++) await null; },
+    k20: () => section(D.combineReports().permits.get(K20).contacts).map(c => c[2])};
+}
+const BOTH = ['issued', 'issued_contacts', 'certificates', 'certificate_contacts'];
+async function openBoth(page, answers) {
+  page.ask(1, BOTH);
+  for (const name of BOTH) await page.answer(name, answers[name]);
+}
+
+test('DV8: an answer asked for before a Refresh and arriving after it does not win', async () => {
+  const page = loader(), before = ANSWERS['issued-refresh-changed/0'], after = ANSWERS['issued-refresh-changed/1'];
+  await openBoth(page, before);
+  page.clock.now += 60000; page.ask(2, ['certificates', 'certificate_contacts']);
+  page.clock.now += 1000; page.ask(3, ['issued', 'issued_contacts']);
+  page.clock.now += 1000;
+  for (const name of ['issued', 'issued_contacts']) await page.answer(name, after[name]);
+  assert.deepEqual(page.k20(), ['newpat.k20@example.com']);
+  page.clock.now += 60000;
+  for (const name of ['certificates', 'certificate_contacts']) await page.answer(name, before[name]);
+  assert.deepEqual(page.k20(), ['newpat.k20@example.com']);
+});
+
+test('DV8: a downloaded file of old contacts, loaded after both views, does not win', async () => {
+  const page = loader(), D = page.D, now = ANSWERS['changed-address/1'], old = ANSWERS['changed-address/0'];
+  await openBoth(page, now);
+  page.clock.now += 60000;
+  D.commitFileReports([{report: 'issuedContacts', snapshot: D.parseIssuedContactsXml(old.issued_contacts), filename: 'old.xml'}], 1);
+  assert.equal(D.REPORT_SOURCES.issuedContacts.source, 'file');
+  assert.deepEqual(page.k20(), ['newpat.k20@example.com']);
+});
+
 test('DV8: an answer is as new as when it was asked for, or as an earlier read the server handed back', () => {
   const D = domain(), asked = Date.UTC(2099, 2, 18, 15, 0, 0, 400), at = ms => new Date(asked + ms);
   assert.equal(D.answerReadAt(asked, at(60000)), asked);            // finished a minute later
