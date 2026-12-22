@@ -412,3 +412,7 @@ not add `if (rt === ...)` branches elsewhere.
 
 See `docs/ROADMAP.md` (what is planned and why) and `docs/BACKLOG.md`
 (older items and decisions).
+
+For the coordinated Claude trial, see the [swarm handoff](docs/SWARM_HANDOFF.md)
+and [7.46 review](docs/reviews/SWARM_REVIEW_7_46.md). The handoff includes a
+local check script, independent review steps and the proposed next assignment.
