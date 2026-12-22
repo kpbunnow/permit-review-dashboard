@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.47
+
+Nothing changes on screen. For staff who use the keyboard or a screen reader:
+
+- **Full details**: Tab and Shift+Tab now pass a table that is wider than the window and reach the contacts and **Create Email**. Before, Tab jumped back to Close.
+- **Certificate of Occupancy**, Full details: screen readers now read a name for each table, the column headings in a narrow window too, and the related record as the heading of its row.
+- The status cards above the list are read as "1 Waiting" instead of "1Waiting", in every view.
+- Maintainers: `trapTab` in `75-drawer.js` leaves Tab to the browser when focus is on something it does not list. Two browser scenarios walk Full details in both directions, in Certificate of Occupancy and in Building Code and Historic; both fail on 7.46.
+
 ## 7.46
 
 - **Certificate of Occupancy** requires a confirmed active task before suggesting clean-up. Conflicting Fire evidence stays in Waiting. Staff can see the reported Fire status and can distinguish an unreadable list of links from a missing trade.

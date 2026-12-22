@@ -80,7 +80,7 @@ function review(D, p, which) {
   const t = D.reviewTasks(p, track).find(x => x.id === id);
   if (!t) return null;
   const asg = D.taskAssignment(p, id, prefix);
-  return {cat: [t.cat, t.sub], rev: [asg.name, D.assignmentLabel(asg)], others: asg.others.map(o => o.name).sort()};
+  return {cat: [t.cat, t.sub], age: [t.days, D.taskColour(t)], rev: [asg.name, D.assignmentLabel(asg)], others: asg.others.map(o => o.name).sort()};
 }
 
 function compare(D, got, cases) {
@@ -98,7 +98,22 @@ function compare(D, got, cases) {
       if (JSON.stringify(g.cat) !== JSON.stringify(want)) return 'category: ' + where + ' ' + which + ' is ' + JSON.stringify(g.cat);
       const rev = e[which + '_rev'];
       if (rev && JSON.stringify(g.rev) !== JSON.stringify(rev)) return 'assignment: ' + where + ' ' + which + ' is ' + JSON.stringify(g.rev);
+      if (e.ages && e.ages[which] && JSON.stringify(g.age) !== JSON.stringify(e.ages[which])) return 'age: ' + where + ' ' + which + ' is ' + JSON.stringify(g.age);
       if (which === 'plan' && JSON.stringify(g.others) !== JSON.stringify(e.others)) return 'assignment-others: ' + where + ' ' + JSON.stringify(g.others);
+    }
+    for (const track of Object.keys(e.waits || {})) {
+      const got = p ? D.blockingReviews(p, track) : null;
+      if (JSON.stringify(got) !== JSON.stringify(e.waits[track])) return 'waits: ' + where + ' ' + track + ' waits on ' + JSON.stringify(got);
+    }
+    if (e.lead) {
+      const lead = D.primaryReviewTask(D.reviewTasks(p, 'hist'), 'hist'), only = e[e.lead];
+      if (D.histPrimary(p) !== e.lead || !lead || lead.id !== e.lead) return 'lead: ' + where + ' reads ' + D.histPrimary(p) + ' and ' + (lead && lead.id);
+      if (JSON.stringify(Array.from(D.histTrack(p), v => v || '')) !== JSON.stringify(only)) return 'lead-category: ' + where + ' is ' + JSON.stringify(D.histTrack(p));
+    }
+    if (e.groups && JSON.stringify(D.histGroupsFor(p)) !== JSON.stringify(e.groups)) return 'groups: ' + where + ' is in ' + JSON.stringify(D.histGroupsFor(p));
+    if (e.context) {
+      const kept = (p.hist_context || []).map(x => [x.label, x.status]);
+      if (JSON.stringify(kept) !== JSON.stringify(e.context)) return 'context: ' + where + ' keeps ' + JSON.stringify(kept);
     }
   }
   return null;
@@ -167,10 +182,87 @@ test('DV5: the live list alone never adds a permit other than a Zoning Letter, a
   got.permits.forEach((p, rid) => (p.wf_tasks || []).forEach(t => assert.ok(TASKS.includes('RecordID="' + rid + '" ProcessId="' + t.id.split('/')[0] + '"'), rid)));
 });
 
+// The row's clock: business days, and what they are counted from. Each by hand:
+// from intake until someone acts, then from the review's status date; a
+// Zoning Letter (no intake is reported) from its earliest task date; Historic
+// from the review that decides the row.
+const CLOCKS = [['G01', 'plan', 4, 'Since status 03/12/2099'], ['G01', 'zon', 5, 'Since status 03/11/2099'],
+  ['G14', 'plan', 10, 'Since intake 03/04/2099'], ['G15', 'plan', 9, 'Since intake 03/05/2099'],
+  ['Z04', 'sign', 3, 'Since status 03/13/2099'], ['Z05', 'sign', 10, 'Since earliest task date 03/04/2099'],
+  ['Z06', 'sign', 5, 'Since earliest task date 03/11/2099'], ['T19', 'hist', 15, 'Since intake 02/25/2099'],
+  ['T22', 'hist', 4, 'Since status 03/12/2099'], ['T23', 'hist', 4, 'Since status 03/12/2099'],
+  ['T25', 'hist', 12, 'Since intake 03/02/2099'], ['T28', 'hist', 9, 'Since intake 03/05/2099']];
+test('DV5: each row is aged from the date its rule names', () => {
+  const D = domain(), got = run(D, ...answers(0));
+  for (const [id, view, days, label] of CLOCKS.filter(x => !ONLY || x[0] === ONLY)) {
+    const clock = D.recordClock(got.permits.get(DOC.cases.find(c => c.id === id).record), view);
+    assert.deepEqual([clock.days, clock.label], [days, label], 'stage clock: ' + id + ' in ' + view);
+  }
+});
+
+// The Queue choices, by hand: [case, review, choice, person, matches].
+const QUEUES = [['A01', 'plan', 'mine', 'Sam Test', true], ['A01', 'plan', 'mine', 'Pat Example', false],
+  ['A13', 'plan', 'mine', 'Sam Test', false],           // approved: finished, nobody's work
+  ['S04', 'plan', 'mine', 'Pat Example', false],        // with the applicant
+  ['A03', 'plan', 'unassigned', '', true], ['A01', 'plan', 'unassigned', '', false],
+  ['A12', 'plan', 'unassigned', '', false], ['T19', 'hld', 'unassigned', '', true],
+  ['S04', 'plan', 'applicant', '', true], ['S03', 'plan', 'applicant', '', false], ['S08', 'plan', 'applicant', '', false],
+  ['G02', 'plan', 'overdue', '', false], ['G02', 'zon', 'overdue', '', true], ['G06', 'plan', 'overdue', '', true],
+  ['G08', 'zon', 'overdue', '', true], ['G13', 'plan', 'overdue', '', false]];
+test('DV5: the Queue choices match exactly the hand-written reviews', () => {
+  const D = domain(), got = run(D, ...answers(0));
+  for (const [id, which, choice, person, want] of QUEUES.filter(x => !ONLY || x[0] === ONLY)) {
+    const [track, task] = TRACKS[which], p = got.permits.get(DOC.cases.find(c => c.id === id).record);
+    const t = D.reviewTasks(p, track).find(x => x.id === task);
+    assert.equal(D.taskMatchesQueue(t, choice, person), want, 'stage queue: ' + id + ' ' + which + ' ' + choice + ' ' + person);
+  }
+});
+
+// The name in the Staff column, by hand: the assignee; with nobody assigned,
+// the last person who acted; nobody on a review that has not started.
+const STAFF = [['A01', 'plan', 'Sam Test'], ['A03', 'plan', 'Pat Example'], ['A12', 'plan', 'Pat Example'],
+  ['A13', 'plan', 'Sam Test'], ['S01', 'plan', ''], ['T19', 'hld', ''], ['T33', 'hld', 'Sam Test']];
+test('DV5: the Staff column names the hand-written person', () => {
+  const D = domain(), got = run(D, ...answers(0));
+  for (const [id, which, name] of STAFF.filter(x => !ONLY || x[0] === ONLY)) {
+    const [track, task] = TRACKS[which], p = got.permits.get(DOC.cases.find(c => c.id === id).record);
+    assert.equal(D.taskStaff(D.reviewTasks(p, track).find(x => x.id === task)), name, 'stage staff: ' + id + ' ' + which);
+  }
+});
+
+// The report server's Historic layout (the fallback) has no workflow flags:
+// a review is shown when it has data; with none, one block says not started
+// (55-historic.js, histTasksFromData). [open tasks, Landmark cells, Local
+// Historic cells, the reviews shown], by hand.
+const POSITIONAL = [
+  ['Landmark Review', {}, {}, ['land']],
+  ['Landmark Review, Local Historic Review', {}, {}, ['hld']],
+  ['Local Historic Review', {}, {}, ['hld']],
+  ['Permit Issuance', {}, {}, ['hld']],
+  ['Landmark Review, Local Historic Review', {cell11: 'Alex Sample'}, {}, ['land']],
+  ['Landmark Review, Local Historic Review', {}, {cell17: 'Plans requested.'}, ['hld']],
+  ['Landmark Review', {}, {cell16: 'Revision Received'}, ['hld']],
+  ['Local Historic Review', {cell12: 'Revision Received'}, {}, ['land']],
+  ['Landmark Review, Local Historic Review', {cell13: 'Note.'}, {cell15: 'Alex Sample'}, ['land', 'hld']]];
+test('DV5: the report server layout shows a review by its data, and one not-started block when there is none', () => {
+  if (ONLY) return;
+  const D = domain(), permits = new Map();
+  D.mergeHistoricRows(permits, POSITIONAL.map(([tasks, land, hld], i) => Object.assign({cell0: 'BLDNRC-2099-0900' + i,
+    cell9: tasks, cell10: '2099-03-02T00:00:00'}, land, hld)));
+  POSITIONAL.forEach(([tasks, land, hld, shown], i) => {
+    const p = permits.get('BLDNRC-2099-0900' + i), where = 'row ' + i + ' (' + tasks + ')';
+    assert.deepEqual(Array.from(D.reviewTasks(p, 'hist'), t => t.id), shown, where);
+    assert.equal(D.permitInReviewType(p, 'hist', [p], TODAY), true, where);
+  });
+});
+
 test('DV5: foreign or malformed answers are refused, not read', () => {
   const D = domain();
   assert.throws(() => D.parseTasksXml(HISTORIC));
   assert.throws(() => D.parseHistoricXml(TASKS));
   assert.throws(() => D.parseTasksXml(TASKS.replace(/ Task="[^"]*"/, '')), /no RecordID or Task/);
   assert.throws(() => D.parseReportXml(TASKS));
+  // A Historic status column that holds dates or amounts is another layout.
+  assert.throws(() => D.parseHistoricXml(HISTORIC.replace(/HistoricStatus="[^"]+"/g, 'HistoricStatus="2099-03-02"')), /does not hold statuses/);
+  assert.throws(() => D.parseHistoricXml(HISTORIC.replace(/HistoricStatus="[^"]+"/g, 'HistoricStatus="1,250.00"')), /does not hold statuses/);
 });

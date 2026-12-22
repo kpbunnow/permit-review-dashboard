@@ -189,8 +189,8 @@ class IssuedSqlStage(unittest.TestCase):
                          sum(c["expect"]["done"] for c in listed), "probe db_inspections_live")
         self.assertEqual(sql_emulate.count(db, probes["db_issued_assigned"], mk.NOW),
                          sum(1 for c in listed if c["expect"]["staff"]), "probe db_issued_assigned")
-        # Named: a staff record matches the id (L18, L20), not L19's unknown id.
-        self.assertEqual(sql_emulate.count(db, probes["db_issued_assigned_named"], mk.NOW), 2,
+        # Named: a staff record matches the id (L18, L20, L23), not L19's.
+        self.assertEqual(sql_emulate.count(db, probes["db_issued_assigned_named"], mk.NOW), 3,
                          "probe db_issued_assigned_named")
 
 
