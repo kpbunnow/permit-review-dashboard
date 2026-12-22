@@ -11,6 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
 const {chromium} = require("playwright");
+const {launchOffline} = require("../offline_browser.cjs");
 const D = require("./manual_data.cjs");
 
 const root = path.join(__dirname, "..", "..");
@@ -307,7 +308,7 @@ async function main_() {
   });
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const origin = "http://127.0.0.1:" + server.address().port;
-  const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH});
+  const browser = await launchOffline(chromium);
   try {
     for (const name of Object.keys(SHOTS)) {
       if (only.length && !only.some(o => name.indexOf(o) >= 0)) continue;

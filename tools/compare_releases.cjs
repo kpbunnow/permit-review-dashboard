@@ -200,7 +200,8 @@ async function main(){
   const [oldFile, newFile, outFile] = process.argv.slice(2);
   if (!oldFile || !newFile) throw Error('Usage: node tools/compare_releases.cjs OLD.html NEW.html [OUT.json]');
   const {chromium} = require('playwright');
-  const browser = await chromium.launch({headless: true});
+  const {launchOffline} = require('./offline_browser.cjs');
+  const browser = await launchOffline(chromium);
   // The source button is re-enabled before the batched render runs.
   // Observe the actual queue in the two local test copies only.
   function instrument(file){
