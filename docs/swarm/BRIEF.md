@@ -58,7 +58,7 @@ can add a reviewer, never replace or remove one.
 
 ### Shared files
 
-A change here needs the reviewer's reading before verification, whoever makes it.
+A change here needs the reviewer's pass before merging, whoever makes it.
 
 | File | Owner | Reviewer |
 |---|---|---|

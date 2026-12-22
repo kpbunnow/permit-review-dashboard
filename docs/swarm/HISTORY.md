@@ -132,6 +132,7 @@ What D-02 to D-09 approved, as recommended to the maintainer:
 
 The maintainer was told that each change still comes back with before and after
 screenshots and a version number before it merges.
+
 Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.md).
 
 ## Merged

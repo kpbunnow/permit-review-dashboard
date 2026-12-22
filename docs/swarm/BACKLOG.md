@@ -22,7 +22,7 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 ### TRIAL-73-P · returning to a view redraws it for nothing
 - Issued permits and Certificate of Occupancy share permits; both answer "unchanged"; 7.48 redraws everything once, 1.8 to 2.6 s at 50,000 permits, and perhaps stops an email being written. Measured by P ([result](HISTORY.md#merged))
 - Rule kept: whenever a shared permit's contacts differ in any way, the page redraws, and an open draft is stopped, not corrected
-- Done when: 15 written cases, each in both directions, count the redraws and compare the exact panel, To, Cc and Bcc; the time is measured again; Ships, so it needs a version
+- Done when: 15 written cases, each in both directions, count the redraws and compare the exact panel, To, Cc and Bcc; the time is measured again. Ships, so it needs a version
 
 ### TRIAL-23-V · independent check of 7.48
 - No V of the swarm has read 7.48 as merged, nor its last commit (`8abfe07`, unchanged answers). Done together with V's check of TRIAL-73-P, which changes the same code

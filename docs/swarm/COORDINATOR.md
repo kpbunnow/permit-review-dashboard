@@ -47,13 +47,19 @@ check that no case filter is set, or a whitespace check from base to head
 the replay at level 4, and gives command, seed and exit code in the pull request. V
 runs the replay itself, with another seed.
 
+GitHub's JavaScript step also passes when it finds no test at all. So for each final head
+the coordinator compares the numbers of Python tests, skips, JavaScript tests and
+browser scenarios with `main`'s, and records them; fewer tests or more skips needs a
+reason. TRIAL-75-S will do this by script.
+
 ## Before a merge
 
 All of these, on the exact head and base about to be merged. The only exception is a
 result carried over as described under "When a commit moves".
 
-1. **Boundary review.** The reviewer in the brief's tables has passed the parts of the
-   change that cross into its files, and only those.
+1. **Boundary review.** The named reviewer has passed every part of the change that
+   touches a [shared file](BRIEF.md) or another lane's files, and so has any reviewer
+   the backlog adds. They read those parts, not the rest.
 2. **V** has passed the change at its level. Every hold and finding, by V or a
    reviewer, is settled, also one that arrives after V's pass.
 3. **GitHub.** Every check below succeeded on that head, which contains current
@@ -167,6 +173,7 @@ One short record per pull request, times in UTC:
 ```text
 Level / author / reviewers / head / base
 Finished (final head pushed) / last named check green / reruns
+Tests: Python, skips, JavaScript, browser; the same for main
 V: start, finish, result; tokens
 Full suites run outside GitHub, by whom and why
 Approval: link      Merged:
