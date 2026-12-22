@@ -27,7 +27,7 @@ another permit blocks every release until fixed.** The coverage register lists
 `issued_contacts` and `certificate_contacts` as not covered; this closes that.
 
 ### TRIAL-20-P · expected contacts, written independently · active
-- Owner P / reviewer G · tests and fixtures only
+- Owner P / reviewer G · [#326](https://github.com/kpbunnow/permit-review-dashboard/pull/326) · tests and fixtures only
 - Depends on: TRIAL-02-P merged (same files)
 - Scope: new contact cases for `59b-issued-contacts.js` and `59j-certificate-contacts.js`; `docs/DECISION_COVERAGE.json`
 - Done when: two permits present in both views, each with its own contacts, plus one shared person in different roles and a duplicate; expected identity, roles and exact To, Cc and Bcc written by hand, not taken from the merge code; every permit compared as a whole, never by count
@@ -38,7 +38,7 @@ another permit blocks every release until fixed.** The coverage register lists
 - Scope: a changed email, a delayed old answer, a failed companion, recovery, removal; each in both arrival orders
 - Done when: no cross-permit data, no late overwrite, no duplicate recipient; the recovered state equals a clean load of the final data. `src/` tests needed for this are written with P's agreement
 
-### TRIAL-22-G · what staff see and what the draft holds · ready
+### TRIAL-22-G · what staff see and what the draft holds · active
 - Owner G / reviewer P · browser scenarios
 - Depends on: the case format of TRIAL-20-P
 - Scope: the same transitions in the list, Full details, copied details and the unsent draft, with delivery and clipboard captured
@@ -98,6 +98,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | D-45 | O | #325 also removes the Overdue choice while Intake, Needs Information, Left at Intake or No review needed is open: choosing it there opened Ready To Issue, so it was the same choice. Confirm? | The Queue menu |
 | D-46 | O | Issued permits and Certificate of Occupancy still offer Overdue, though nothing there is ever overdue. Hide it there too? | The Queue menu |
 | D-47 | V | Historic: the query names landmark codes L (Landmark) and A (Adjacent to Landmark) and passes any other through, so a code such as "N" shows as a group named "N". What should an unknown code show? A city-PC count of the codes in use would settle it | A tag and a filter choice |
+| D-48 | G | A permit in both Issued permits and Certificate of Occupancy whose address changed: when only one of its two contact reads succeeds, the old and the new address are both offered (found reviewing #326; the right permit, an out-of-date recipient). Being reproduced on screen in TRIAL-22-G; options to follow | Which addresses a draft offers |
 
 Answered:
 
