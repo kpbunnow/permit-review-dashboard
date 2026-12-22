@@ -225,16 +225,18 @@ def hand_cases():
     request(14, "the record's request dated after today", 25, 9, RECORD_INFO, 0, comments=asked)
     request(15, "the task's request dated after today", 9, 25, INFO, 0, comments=still)
     # Left at Intake: the record moved on with Intake still open; never flagged.
+    # The status shown is already the record's, so the line under the row
+    # gives the Intake status, when there is one (D-16).
     add(Case(30, "O01", "in process with Intake open", status="In Process", filed=2).intake(day=2)
-        .expects("other", days=12, level="done", comments="Record status In Process"))
+        .expects("other", days=12, level="done"))
     add(Case(31, "O02", "issued with Intake open", status="Issued", filed=2).intake(day=2)
-        .expects("other", days=12, level="done", comments="Record status Issued"))
+        .expects("other", days=12, level="done"))
     add(Case(32, "O03", "no record status", status=None, filed=2).intake(day=2).expects("other", days=12, level="done"))
     add(Case(33, "O04", "moved on with a task status that is not a request", status="In Process", filed=2)
         .intake("Resubmitted", day=4).expects("other", "Resubmitted", days=10, level="done",
-                                              comments="Record status In Process"))
+                                              comments="Intake status Resubmitted"))
     add(Case(34, "O05", "a record status that only begins with Online Submittal", status="Online Submittal Hold", filed=2)
-        .intake(day=2).expects("other", days=12, level="done", comments="Record status Online Submittal Hold"))
+        .intake(day=2).expects("other", days=12, level="done"))
     # Not listed.
     add(Case(40, "X01", "Intake completed").intake("Package Submitted", active="N", done="Y").expects())
     add(Case(41, "X02", "Intake not active").intake(active="N", done="N").expects())
@@ -274,8 +276,7 @@ def holiday_cases():
 
     def add(cid, title, start, now, days, level, plain, status=None, queue="intake", record=ONLINE):
         x = Case(100 + len(c), cid, title, status=record, filed=start).intake(status, day=start)
-        x.expects(queue, status or "", days, level,
-                  comments="" if record == ONLINE else "Record status " + record)
+        x.expects(queue, status or "", days, level)
         d = x.data()
         d["now"], d["plain"] = now + " 09:00:00", plain
         d["answer"] = answer_xml(answer_rows([d], now=d["now"]))
@@ -323,7 +324,7 @@ def refreshes():
         queue, shown, days, level = expect or (None, "", None, "ok")
         moved = record.get("status")
         return x.expects(queue, shown, days, level, staff=task.get("staff") or "",
-                         comments="Record status " + moved if moved else "").data()
+                         comments="Record status " + moved if moved and queue == "needinfo" else "").data()
 
     def at(title, a, b, c, issue_staff=None, given=None):
         """a: A's assignee, given it on day `given`. b, c: (intake task, expected, record fields)."""

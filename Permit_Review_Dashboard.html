@@ -10177,14 +10177,14 @@ function intakeItemFromRow(row){
   return item;
 }
 
-// The row's comment: the Intake status when the row shows the record's newer
-// request instead, the record status when it is not a fresh online
-// submittal (an Issued or Withdrawn record still at Intake is the clean-up
-// staff asked to see), a balance, then the Intake task's own comment.
+// The row's comment: whichever of the two statuses the row does not already
+// show, a balance, then the Intake task's own comment. Left at Intake shows
+// the record status (taskStatusText), so its comment gives the Intake status;
+// it used to repeat the record status (maintainer, December 21, 2026).
 function intakeItemComments(t){
-  var parts = [];
-  if (t.taskStatus && collapse(t.taskStatus) !== collapse(t.status)) parts.push("Intake status " + t.taskStatus);
-  if (t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
+  var parts = [], left = intakeItemQueue(t) === "other";
+  if (t.taskStatus && (left || collapse(t.taskStatus) !== collapse(t.status))) parts.push("Intake status " + t.taskStatus);
+  if (!left && t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
       collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
   if (t.balance !== null && t.balance > 0) parts.push("Balance due " + issuanceMoney(t.balance));
   if (t.intakeComment) parts.push(t.intakeComment);

@@ -108,7 +108,8 @@ test('rows say the record status when it is not Online Submittal, the balance an
   assert.equal(t('BLDRES-2099-00201').status, '');
   assert.equal(D.taskStatusText('itk', '', ''), 'New submission');
   assert.equal(t('BLDRES-2099-00202').comments, 'Record status Pending Payment; Balance due $125.50; Need site plan');
-  assert.equal(t('BLDRES-2099-00204').comments, 'Record status Withdrawn');
+  // Left at Intake: the row's status is the record's, so the comment never repeats it (D-16).
+  assert.equal(t('BLDRES-2099-00204').comments, '');
   // Additional information from the record status shows that status (not repeated in the comment).
   assert.equal(t('BLDCOM-2099-00203').status, 'Additional Info Required');
   assert.equal(t('BLDCOM-2099-00203').comments, '');
@@ -337,4 +338,20 @@ test('7.51: Full details of a record nobody asked about has no Waiting since, an
   const html = D.intakeDetailHtml(permits.get('BLDCOM-2099-00203'));   // Intake blank, the record asks
   assert.match(html, /Waiting since<\/dt><dd>11\/30\/2026 <span class="dr-muted">from the record status/);
   assert.match(html, /Intake status<\/dt><dd><span class="dr-muted">None set</);
+});
+
+test('D-16: Left at Intake gives the Intake status under the row, once each, and both are found by a search', () => {
+  const D = domain();
+  const [p, blank] = shown(D, [asked(1, 'Assigned for Review', '2026-12-04', 'Issued', '2026-12-08'), asked(2, '', '', 'Issued', '2026-12-08')]);
+  const t = task(D, p);
+  assert.equal(D.intakeQueue(p), 'other');
+  assert.equal(D.taskStatusText('itk', t.status, t.sub, t.recordStatus), 'Issued');
+  assert.equal(t.comments, 'Intake status Assigned for Review');
+  assert.equal(task(D, blank).comments, '');
+  const blob = D.buildSearchBlob(p, [], []).toLowerCase();
+  assert.ok(blob.includes('issued') && blob.includes('intake status assigned for review'));
+  assert.equal(D.listCopyRow(rowOf(p), 'intakeother')[4], 'Issued \u2014 Intake still open');
+  // Ages and colours are unchanged: never flagged.
+  assert.equal(D.taskColour(t), 'green');
+  assert.equal(D.taskColour(task(D, blank)), 'green');
 });
