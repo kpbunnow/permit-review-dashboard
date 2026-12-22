@@ -331,7 +331,11 @@
         ],
         "page": [
           "tests/js/review-cases.test.js::DV5: every case is in its hand-written views",
-          "tests/js/review-cases.test.js::DV5: the live list alone never adds a permit"
+          "tests/js/review-cases.test.js::DV5: the live list alone never adds a permit",
+          "tests/js/review-cases.test.js::DV5: each row is aged from the date its rule names",
+          "tests/js/review-cases.test.js::DV5: the Queue choices match exactly",
+          "tests/js/review-cases.test.js::DV5: the Staff column names",
+          "tests/js/review-cases.test.js::DV5: the report server layout shows a review by its data"
         ],
         "counts": [
           "tests/js/review-cases.test.js::DV5: workload counts records and tasks apart"
@@ -473,7 +477,8 @@
           "tests/test_co_cases.py::test_the_answer_passes_the_servers_checks"
         ],
         "page": [
-          "tests/js/co-cases.test.js::CO2: every case lands in its hand-written group"
+          "tests/js/co-cases.test.js::CO2: every case lands in its hand-written group",
+          "tests/js/co-cases.test.js::CO2: a copy that is not current"
         ],
         "counts": [
           "tests/js/co-cases.test.js::CO2: the cases cover every group"
