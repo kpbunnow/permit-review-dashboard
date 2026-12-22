@@ -1725,11 +1725,18 @@ module.exports = async function (scenario, origin) {
       }
       await count(p,dvIn('noreview').length);
       assert.ok((await ages()).every(([d,s])=>d==='120'&&s==='ok'));
+      // Typing a letter in the closed list never picks a choice that is not shown.
+      const type=async key=>{await p.waitForTimeout(1100);await p.locator('#queuePreset').focus();await p.keyboard.press(key);await p.waitForTimeout(150);
+        return p.locator('#queuePreset').inputValue();};
+      assert.equal(await type('o'),'view:noreview');await count(p,dvIn('noreview').length);
+      await p.locator('#queueChips [data-queue-view="issue"]').click();await count(p,dvIn('issue').length);
+      assert.equal(await type('o'),'all');await count(p,dvIn('issue').length);
+      assert.equal(await type('l'),'view:intakeother');       // Left at Intake, which is shown; not "LM ready to advance"
       // Building Code: the same date is red, and Overdue finds it. The choice
       // does not follow into Online Permits, and is kept for the way back.
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,1);
       assert.equal(await overdue(),false);assert.deepEqual(await ages(),[['120','alert']]);
-      await p.selectOption('#queuePreset','overdue');await count(p,1);
+      assert.equal(await type('o'),'overdue');await count(p,1);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,dvIn('issue').length);
       assert.equal(await p.locator('#queuePreset').inputValue(),'all');
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,1);

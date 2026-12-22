@@ -682,6 +682,9 @@ function syncQueueViews(rt){
   var child = !!(view.online && view.queueOf);
   queue.querySelector('option[value="online-unassigned"]').hidden = !child;
   queue.querySelector('option[value="unassigned"]').hidden = child;
+  // Typing a letter in the closed list still picks a choice that is only
+  // hidden ("o": Overdue in Ready To Issue, D-29). A disabled one is skipped.
+  queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; });
   if (child && queue.value === "online-unassigned") return;
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";
