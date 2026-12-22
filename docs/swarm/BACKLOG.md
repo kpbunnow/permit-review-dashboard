@@ -94,7 +94,9 @@ another permit blocks every release until fixed.** The coverage register lists
 
 ## Waiting for the maintainer
 
-Nothing is waiting.
+| ID | From | Question | What staff would notice |
+|---|---|---|---|
+| D-32 | O | A permit at Permit Issuance whose Plan Review and Zoning Review are both Not Required: list it in No review needed (and Ready To Issue), as the manual says, or in Building Code and Zoning, as the page does when the main report also has it? `readyOverride`, `35-review-tasks.js` | Which view lists it |
 
 Answered:
 
