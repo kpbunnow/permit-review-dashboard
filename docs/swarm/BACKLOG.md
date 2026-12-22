@@ -73,7 +73,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-32-I | I / P | D-08 and D-09: no projected time where cleared orders would restart the day, with the reason; a passed stop is not also updated | a free writer slot | D-23: the same rule in Earlier day's results, where a stop with no result stays listed without a time; D-24: the next time counts the passed stops in between. Expected results written first, both defects reproduced then gone, model and its vectors unchanged; screenshots; version |
 | TRIAL-33-O | O / P | D-13: no age colours in Ready To Issue and No-review issuance. The `iss` track declares none, but has no `ageThresholds`, so the review limits apply (`thresholdsFor`, `80-filtering.js`) | a free writer slot | Every group at every age shows its days and no colour; other views' colours unchanged; overdue counts, filters and the manual agree; screenshots; version |
 | TRIAL-34-P | P / S | D-21: a past Scheduled inspection does not keep a failed permit out. `ISSUED_INSPECTIONS_SQL` returns only the earliest pending date, so a later one can be hidden: it must also report the next one from today on. The row says the old one has no result, not "Next scheduled" | TRIAL-20-P | Cases for yesterday, today, tomorrow, no date, and a past one with a later one; the other queues' membership unchanged; source manifest regenerated; screenshots; version; city-PC run of the query |
-| TRIAL-35-O | O / P | D-14: resubmitted permits move to Open Intake | TRIAL-33-O, D-26, D-27 | Cases for a request before, on and after the resubmission date, and missing dates; each permit in one queue; chips, daily counts and `--diagnose` agree; manual; screenshots; version |
+| TRIAL-35-O | O / P | D-14: resubmitted permits move to Open Intake | TRIAL-33-O, D-26 | Cases for a request before, on and after the resubmission date, and missing dates; each permit in one queue; chips, daily counts and `--diagnose` agree; manual; screenshots; version |
 | TRIAL-36-O | O / P | D-15 and D-16: oldest first in the two queues; filing date and Intake status on the row | TRIAL-35-O | Other views' order unchanged, saved filters and a chosen order kept; Copy list and search agree; screenshots; version |
 | TRIAL-37-L | L / S | D-18 and D-19: two workflow flags, the completion date and the actual status | a free writer slot | R04, E02 and the Traffic example written first; flagged records in the Check LM workflow queue and its count (D-25); D-17 pinned by a case; no new "LM ready"; `STATUS_RULES` unchanged; screenshots; version |
 | TRIAL-38-S | S / L | D-20: workflow order in `LAND_USE_SQL` | a free writer slot | Case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release |
@@ -95,10 +95,7 @@ another permit blocks every release until fixed.** The coverage register lists
 
 | ID | From | Question | What staff would notice |
 |---|---|---|---|
-| D-26 | O | Which exact Intake task status or statuses mean the applicant resubmitted? "Resubmitted" is synthetic wording; blocks TRIAL-35-O | Whether D-14 works at all |
-| D-27 | O | For D-14: a request dated the same day as the resubmission, or a missing date, goes to Open Intake; a permit asked again counts its age from the new request | Queue and age |
-| D-28 | O | Offer the "In Line For Review" email on a resubmitted permit while Accela still says Additional Info Required? | One email choice |
-| D-29 | O | Hide the "Overdue" choice in Ready To Issue, always empty after D-13? | One fewer choice |
+| D-26 | O | Which exact Intake task status or statuses mean the applicant resubmitted? "Resubmitted" is synthetic wording; blocks TRIAL-35-O. The maintainer is checking Accela | Whether D-14 works at all |
 
 Answered:
 
@@ -123,6 +120,9 @@ Answered:
 | D-22 | A: a permit whose only completed inspection has no date is listed with "Date not reported": in Failed Inspection Needs Follow-up if it failed with nothing scheduled, otherwise in Needs Next Inspection | the same |
 | Fixture | `tests/fixtures/arrival/derived_progress.json` alone may be regenerated for TRIAL-32-I with `tools/make_arrival_envelope_fixture.py`, never by hand; the reference vectors and packs stay untouched | the same |
 | D-25 | A: records flagged under D-18 are also listed in the Check LM workflow queue and its count | December 21, 2026 (Central), in the coordinator session: "A" |
+| D-27 | A: a request dated the same day as the resubmission, or a missing date, goes to Open Intake; asked again later, the age counts from the new request | December 21, 2026 (Central), in the coordinator session: "D-27 A, D-28 B, D-29 A, will check Accela for D-26" |
+| D-28 | B: no "In Line For Review" email on these permits while Accela still says Additional Info Required | the same |
+| D-29 | A: hide the "Overdue" choice in Ready To Issue | the same |
 
 What D-02 to D-09 approved, as recommended to the maintainer:
 
