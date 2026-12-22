@@ -8,8 +8,8 @@ States: **proposed**, **ready** (may start when a writer slot is free),
 **active** (files are being changed now; holds a slot), **review** (a pull request
 or finished work waits for its reviewer), **verifying** (waits for or is with V),
 **blocked** (waits for the task named), **decision** (waits for the maintainer),
-**merged**, **dropped**. At most two are active, and none starts while two candidates
-wait for V ([limits](COORDINATOR.md#standing-limits)); the coordinator's own documents
+**merged**, **dropped**. **measuring** changes no files. How many may be
+active is in the [limits](COORDINATOR.md#standing-limits); the coordinator's own documents
 do not hold a writer slot, because it writes no product code.
 
 Each record: identifier, owner / reviewer, scope, dependencies, and what counts
@@ -41,29 +41,38 @@ until the round below is done, except TRIAL-65-G, which the maintainer asked for
 
 | Task | Owner / reviewer | State | Reservation |
 |---|---|---|---|
-| TRIAL-64-C, the directive in these rules, and this backlog | coordinator / G | review | `docs/swarm/` |
-| TRIAL-58-S, cancel obsolete pull request runs | S / G | active | `.github/workflows/ci.yml`, `tests/test_browser_ci.py` |
-| TRIAL-59-P, is Issued permits slower in 7.48? | P / S | active, measuring only | none |
+| TRIAL-64-C, the directive in these rules, and this backlog | coordinator / G | review; S reads the handoff note and G's prompt | `docs/swarm/`, `docs/SWARM_HANDOFF.md` |
+| TRIAL-58-S, cancel obsolete pull request runs | S / G | review, [#332](https://github.com/kpbunnow/permit-review-dashboard/pull/332) | `.github/workflows/ci.yml`, `tests/test_browser_ci.py` |
+| TRIAL-59-P, is Issued permits slower in 7.48? | P / S | measuring | none |
 | TRIAL-21-S and TRIAL-22-G against 7.48 | S, G / P | being compared, nothing written | none |
-| TRIAL-65-G, no copying from a permit number | G / P, I | ready, after G's review of TRIAL-64-C | `70-rendering.js` (the permit link), `75-drawer.js` (link title), `A0-event-wiring.js` (permit link handlers), `styles.css` (`.pid-menu`, `.pid-wrap`), `59h-arrival-controls.js` (focus and click), `C6-problem-context.js`, comments in `40-accela.js`; browser areas screen, issuance, accela, inspections; the manual |
+| TRIAL-65-G, no copying from a permit number | G / P, I | active | `70-rendering.js` (the permit link), `75-drawer.js` (link title), `A0-event-wiring.js` (permit link handlers), `styles.css` (`.pid-menu`, `.pid-wrap`), `59h-arrival-controls.js` (focus and click), `C6-problem-context.js`, comments in `40-accela.js`; browser areas screen, issuance, accela, inspections; `golden_render.json`; the manual and `tools/manual/` |
 | TRIAL-23-V, independent check of 7.48 | V | ready, after TRIAL-64-C and TRIAL-58-S | none |
 
-Waiting for V: none yet. Held: none.
+Waiting for V: none yet.
+
+**Held and never cleared:** V held #319 at `83129d4` for damaged backlog rows. They
+were repaired in `85383cf`, but the V for that head stopped at the usage limit, and
+#319 then merged with 7.48. TRIAL-23-V settles it.
+
+**Readings owed from 7.48**, asked for before the merge and not recorded as done: G on
+`15-review-types.js` (#324, #325); S on the coverage register (#322, #325, #326); O on
+`issuance.cjs` (#323, #326).
 
 ### TRIAL-58-S · cancel obsolete runs (directive 4.1)
 - Done when: of two quick pushes to one pull request only the older run stops; another pull request's run and `main` runs finish; run links recorded
 
 ### TRIAL-60-S · where Windows and Edge spend their time (directive 4.2)
 - Owner S / reviewer G · after TRIAL-58-S · `ci.yml`, the slow Python tests it finds; includes TRIAL-56-S and TRIAL-15-S
-- Done when: ten profiled runs with queue time, per-test and per-area times; cold PowerShell start measured apart from the script; no limit raised
+- Done when: ten profiled runs with queue time, per-test and per-area times; cold PowerShell start measured apart from the script; for TRIAL-56-S and TRIAL-15-S the cause is reported before any change; no limit raised
 
 ### TRIAL-61-S · two Edge groups and two Windows test groups (directive 4.3)
 - Owner S / reviewer G · after TRIAL-60-S, and only if it shows spare capacity · `ci.yml`, `tools/browser_smoke.cjs`, `tests/test_browser_ci.py`
 - Done when: every test and area runs exactly once, and an omission, a duplicate, an empty group or a failed child fails the job; job names unchanged; reverted if it is flaky or raises queue time
+- Each of TRIAL-58-S, 60-S and 61-S is judged on ten comparable pull requests before and ten after: median and 95th percentile from finished to last required green, retries, coverage, billed minutes, and ready-to-merge time apart. Until then it is pending
 
 ### TRIAL-62-S · the gate itself (directive 4.4)
-- Owner S / reviewer G · any time, no repository change
-- Done when: it is shown what GitHub enforces on `main` today, and the settings that would close the gap are written down for the maintainer, who alone changes them
+- Owner S / reviewer G · after TRIAL-61-S is decided; the reading of today's settings may come earlier
+- Done when: it is shown what GitHub enforces on `main` today, a disposable branch shows whether a failed and a cancelled check block merging, and the settings that would close the gap are written down for the maintainer, who alone changes them
 
 ### TRIAL-63-S · check this backlog automatically (directive 2)
 - Owner S / reviewer G · after TRIAL-58-S · a new Python test
@@ -88,7 +97,7 @@ Waiting for V: none yet. Held: none.
 
 ### TRIAL-23-V · independent check of 7.48
 - Verifier V · disposable checkout only. 7.48 merged under a one-time exception, without V; its last commit (`8abfe07`, unchanged answers) was not reviewed by an agent of the trial
-- Done when: V reports on `main` as merged, with recipients swapped on purpose and caught at each stage. Any recipient from another permit blocks every release
+- Done when: the hold on #319 is cleared or confirmed, and V reports on `main` as merged, with recipients swapped on purpose and caught at each stage. Any recipient from another permit blocks every release
 
 ## Then
 

@@ -5,7 +5,7 @@ The maintainer's directive, copied word for word from the description of
 into effect on December 22, 2026 ([record](BACKLOG.md#the-maintainers-instruction)).
 The [brief](BRIEF.md), the [coordinator's rules](COORDINATOR.md) and the agents'
 prompts carry it out. Where one of them seems to say otherwise, this page governs
-until the difference is settled; [AGENTS.md](../../AGENTS.md) governs above both.
+until the difference is settled, and where an existing rule is stricter, the stricter one applies; [AGENTS.md](../../AGENTS.md) governs above both.
 Its text changes only with the maintainer's approval.
 
 **The coordinator must implement this directive for the next swarm round.** It supersedes the recommendations in the 7.48 performance review. Keep the six specialist roles and independent V. Reduce the time from a finished change to a verified merge without reducing coverage or staff safety.

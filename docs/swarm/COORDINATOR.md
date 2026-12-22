@@ -8,8 +8,8 @@ reports to the maintainer. It writes no product code.
 - **Two** agents write code at once. A third may start only when its files are
   disjoint from both others' and no candidate waits for V.
 - **When two candidates wait for V, no new writing starts.** Blockers, fixes and
-  verification come first until fewer than two wait. A candidate waits from its
-  ready time until V reports; a held one counts again when it is ready again.
+  verification come first until fewer than two wait. A candidate counts from its
+  ready time until V recommends merging it or it is withdrawn, so a held one still counts.
 - A writer is an agent now changing files for an assignment, **active** in the
   backlog. Investigating, reviewing,
   verifying, and a pull request that only waits do not count; a pull request
@@ -99,8 +99,8 @@ that each alone would not show what will merge. Everything under
    version with its changelog entry.
 2. **Verify the combined revision**, not its parts: the boundary reviews, a fresh
    V, the full local checks, adverse cases, the decision replay and every named
-   GitHub check. If contacts are involved, check replacement, removal and
-   unchanged answers in both directions. Pictures, speed runs, package checks and
+   GitHub check. Check contact replacement, removal and unchanged
+   answers in both directions. Pictures, speed runs, package checks and
    workstation checks stay required where they apply.
 3. **Recheck** every head and `main` immediately before merging. If any moved,
    rebuild and verify again. If the batch fails, split it where the dependencies
@@ -119,18 +119,21 @@ The coordinator keeps this in each pull request's description or in one comment,
 in UTC, and copies the medians to the backlog:
 
 ```text
-Ready (all named checks green, reviews done):
+Finished (final head pushed):
+Checks green on that head / reviews done:
+Ready for V (both of these):
 V: start / finish / result, one line per attempt
 Head / base / reviewers and their results
 Counts: Python (skips and why), JavaScript, browser scenarios
 Approvals: link
-Last required check green on the accepted head / reruns:
+Accepted head: finished / last required check green / reruns:
 Merged:
 ```
 
-Report the four delays apart: **queue** (ready until V starts), **execution**
-(checks running), **V** (start to result) and **decision** (waiting for the
-maintainer). A speedup is reported as shown only with its sample size, median and
+Report the four delays apart: **queue** (ready for V until V starts), **execution**
+(finished until the last required check is green), **V** (start to result) and **decision** (waiting for the
+maintainer). The directive's 25% target
+is measured on execution, for the head that was accepted. A speedup is reported as shown only with its sample size, median and
 95th percentile; until ten comparable pull requests exist on each side it is
 **pending**. An unsafe change is reverted.
 

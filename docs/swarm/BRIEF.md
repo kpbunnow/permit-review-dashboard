@@ -108,8 +108,8 @@ bash tools/check-dashboard.sh "$SP/checks" issuance
   `.github/pull_request_template.md`, on your lane's branch or a second branch
   named after it. Do not open drafts. A second may be open while an earlier one
   waits, if they do not change the same source or test files. The built HTML does
-  not count: it is rebuilt when either merges. The coordinator may allow an
-  exception, and the pull request says so.
+  not count: it is rebuilt when either merges. The only
+  exception is an approved [batch](COORDINATOR.md#coupled-pull-requests).
 - Before opening one, merge current `main` and run the checks on the result,
   unless the coordinator says in the pull request why not. The head that merges
   always contains current `main`. Commit the rebuilt HTML with any `src/` change.
@@ -118,7 +118,8 @@ bash tools/check-dashboard.sh "$SP/checks" issuance
   you found. After a change to loading or drawing, say so: the
   [release runs](../PERFORMANCE.md) are then needed.
 - Subscribe to it with `subscribe_pr_activity` and fix your own red checks.
-- When it is green and reviewed, write the UTC time as **Ready** in its text, tell
+- When you push what you believe is the final head, write the UTC time as
+  **Finished** in its text. When it is green and reviewed, write **Ready for V**, tell
   the coordinator and push nothing more. Any push after
   verification means verifying again. **Only the coordinator merges.**
 - After the merge, restart your branch from `main` under the same name.
