@@ -46,6 +46,7 @@ until the round below is done, except TRIAL-65-G, which the maintainer asked for
 | TRIAL-59-P, is Issued permits slower in 7.48? | P / S | measuring | none |
 | TRIAL-22-G against 7.48 | G / P | being compared, after TRIAL-65-G | none |
 | TRIAL-66-P, an old failure after a newer success | P / S | proposed, after TRIAL-59-P | `tests/js/contact-cases.test.js` |
+| TRIAL-67-P, the coverage register after 7.48 | P / S | proposed, first of P's writing | `docs/DECISION_COVERAGE.json`, `docs/DECISION_VERIFICATION.md` |
 | TRIAL-65-G, no copying from a permit number | G / P, I | active | `70-rendering.js` (the permit link), `75-drawer.js` (link title), `A0-event-wiring.js` (permit link handlers), `styles.css` (`.pid-menu`, `.pid-wrap`), `59h-arrival-controls.js` (focus and click), `C6-problem-context.js`, comments in `40-accela.js`; browser areas screen, issuance, accela, inspections; `golden_render.json`; the manual and `tools/manual/` |
 | TRIAL-23-V, independent check of 7.48 | V | ready, after TRIAL-64-C and TRIAL-58-S | none |
 
@@ -60,7 +61,7 @@ were repaired in `85383cf`, but the V for that head stopped at the usage limit, 
 `issuance.cjs` (#323, #326).
 
 ### TRIAL-58-S · cancel obsolete runs (directive 4.1)
-- Done when: of two quick pushes to one pull request only the older run stops; another pull request's run and `main` runs finish; run links recorded
+- Done when: of two quick pushes to one pull request only the older run stops; another pull request's run finishes; run links recorded. After the merge the coordinator watches two `main` runs finish, then closes it
 
 ### TRIAL-60-S · where Windows and Edge spend their time (directive 4.2)
 - Owner S / reviewer G · after TRIAL-58-S · `ci.yml`, the slow Python tests it finds; includes TRIAL-56-S and TRIAL-15-S
@@ -86,6 +87,10 @@ were repaired in `85383cf`, but the V for that head stopped at the usage limit, 
 ### TRIAL-66-P · an old failure must not spoil a newer answer
 - Owner P / reviewer S · tests only · the one case TRIAL-21-S had and the 7.48 tests lack; the page behaves correctly today
 - Done when: a failure of an earlier request that arrives after a newer success leaves the new data current, and removing that guard fails the test
+
+### TRIAL-67-P · the coverage register after 7.48
+- Owner P / reviewer S · found by S reading `main`; documents only
+- Done when: the replay with `--browser` runs the scenario "DV8: after a refresh in either view", which proves D-48 on screen and today runs only in CI; the text says 687 cases, not 674, and seven reads, not six (DV6); DV8's "Not covered" names only the late failure (TRIAL-66-P)
 
 ### TRIAL-22-G · what staff see and what the draft holds
 - Owner G / reviewer P · browser scenarios on `claude/lane-g-contacts`
@@ -132,7 +137,7 @@ Every row is **proposed**. None starts before the round above is done.
 | TRIAL-51-S | S / G | V's gaps on #321: the no-console test does not run `Permit_Dashboard.pyw`, whose code comes before the guard; the CI lint step could be switched off without a test failing | none | A write added before `import launch_app` fails a test; so does `continue-on-error` or `if: false` on the lint step |
 | TRIAL-25-S | S / G | Make `tools/check-dashboard.sh` faster without losing a failure | none | Every injected failure still gives a non-zero exit; same counts; timing tests alone |
 | TRIAL-26-O | O / P | DV1 covers the views the Online Permits scope suite checks, but does not count it: with the Zoning exclusion removed, `--phase DV1` still passes (found reviewing #312) | none | The same fault fails the DV1 replay |
-| TRIAL-27-S | S / P | The decision replay hides skips: DV3's one counted test in `test_active_workflow_database.py` runs only on Windows, so elsewhere the stage says ok without running it. Print each stage's skips and reasons, and have the guard test read `perturbations` too (found reviewing #312; V found it too) | TRIAL-14-S | A skipped counted test is named in the output; an uncounted perturbation suite fails the guard |
+| TRIAL-27-S | S / P | The decision replay hides skips: DV3's one counted test in `test_active_workflow_database.py` runs only on Windows, so elsewhere the stage says ok without running it. Print each stage's skips and reasons, and have the guard test read `perturbations` too (found reviewing #312; V found it too) | TRIAL-14-S | A skipped counted test is named in the output; an uncounted perturbation suite fails the guard. A browser scenario the register names, but the replay would never run, also fails |
 
 ## Waiting for the maintainer
 

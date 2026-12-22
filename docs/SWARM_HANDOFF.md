@@ -2,7 +2,7 @@
 
 [Full 7.46 review](reviews/SWARM_REVIEW_7_46.md) · [Repository instructions](../AGENTS.md) · [Local checks](../tools/check-dashboard.sh) · [Product roadmap](ROADMAP.md)
 
-> **Carried out, and kept as history.** The current rules are in [docs/swarm/](swarm/README.md). The [performance directive](swarm/PERFORMANCE_DIRECTIVE.md) of December 22, 2026 replaces the writer limit and the merge procedure below.
+> **Carried out, and kept as history.** The current rules are in [docs/swarm/](swarm/README.md). The [performance directive](swarm/PERFORMANCE_DIRECTIVE.md) of December 22, 2026 replaces the writer limit below and adds a procedure for coupled pull requests.
 
 ## Message to the Claude coordinator
 
