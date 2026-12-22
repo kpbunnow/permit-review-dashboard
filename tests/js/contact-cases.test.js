@@ -50,11 +50,13 @@ function shuffled(text, seed) {
   return lines.map(l => l.startsWith('<Details ') ? rows.shift() : l).join('\n');
 }
 // One load or refresh. A failed read keeps the source's last good answer.
-// asked: when the answers were asked for (a step's own, D-48).
-function refresh(D, answers, seed, asked = 0, load = asked) {
+// asked: when the answers were asked for; how: a step's kept and file (D-48).
+const minute = n => TODAY.getTime() + n * 60000;
+function refresh(D, answers, seed, asked = 0, load = asked, how = {}) {
+  const kept = how.kept === undefined || how.kept === null ? null : new Date(minute(how.kept));
   Object.entries(SOURCES).forEach(([name, id], i) => {
     if (answers[name] === null) return;
-    Object.assign(D.REPORT_SOURCES[id], {readAt: TODAY.getTime() + asked * 60000, readSeq: load + 1,
+    Object.assign(D.REPORT_SOURCES[id], {readAt: how.file ? 0 : D.answerReadAt(minute(asked), kept), readSeq: how.file ? null : load + 1,
       snapshot: D.REPORT_SOURCES[id].parse(shuffled(answers[name], seed && seed + i), 'test')});
   });
   const data = D.combineReports();
@@ -158,7 +160,7 @@ test('DV8: after each refresh every permit shows its hand-written contacts, and 
     const D = domain();
     plan.steps.forEach((s, i) => {
       const where = plan.id + ' step ' + i + ' (' + s.title + ')';
-      const data = refresh(D, ANSWERS[plan.id + '/' + i], 0, s.asked, i);
+      const data = refresh(D, ANSWERS[plan.id + '/' + i], 0, s.asked, i, s);
       assert.deepEqual(Array.from(data.permits.keys()).sort(), Object.keys(s.expect).sort(), where);
       for (const [record, e] of Object.entries(s.expect)) {
         const p = data.permits.get(record), id = 'K' + record.slice(-2);
@@ -192,6 +194,19 @@ test('DV8: contacts that arrive before their own list speak for that list once i
   // ...then the list of the same load.
   data = refresh(D, Object.assign({}, NONE, {issued: after.issued}), 0, 1);
   assert.deepEqual(section(data.permits.get(K20).contacts), []);
+});
+
+test('DV8: two answers read at the same moment give one fixed result, whichever arrives first', () => {
+  const older = ANSWERS['issued-refresh-changed/0'], newer = ANSWERS['issued-refresh-changed/1'];
+  const all = ANSWERS['issued-refresh-changed/0'];
+  for (const first of ['issued_contacts', 'certificate_contacts']) {
+    const D = domain(), second = first === 'issued_contacts' ? 'certificate_contacts' : 'issued_contacts';
+    const say = {issued_contacts: newer.issued_contacts, certificate_contacts: older.certificate_contacts};
+    refresh(D, Object.assign({}, all, {issued_contacts: null, certificate_contacts: null}), 0, 0);
+    refresh(D, Object.assign({}, NONE, {[first]: say[first]}), 0, 0);
+    const data = refresh(D, Object.assign({}, NONE, {[second]: say[second]}), 0, 0);
+    assert.deepEqual(section(data.permits.get(K20).contacts).map(c => c[2]), ['newpat.k20@example.com'], first + ' first');
+  }
 });
 
 test('DV8: contacts from any other report stay, whichever contact answer is newer', () => {

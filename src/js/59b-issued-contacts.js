@@ -67,13 +67,14 @@ function addRecordContactRow(p, row, phone, email, digits){
   useRecordContactLabels(p);
 }
 
-// D-48: a permit in both Issued permits and Certificate of
+// D-48 (maintainer, 2026-12-22): a permit in both Issued permits and Certificate of
 // Occupancy takes these contacts from ONE answer, the newest that covers it.
 // A Refresh reads only the open view's contacts, and both merges only add, so
 // before this a person replaced or removed in Accela was still offered, and
 // could be emailed, from the other view's older answer.
-//   newest   when it was read (answerReadAt), then the later load; a failed
-//            read changes neither the answer nor its time.
+//   newest   when it was read (answerReadAt), then the later load, then the
+//            Issued permits one; a failed read changes neither the answer
+//            nor its time.
 //   covers   it has a contact row for the permit, or the permit is on the
 //            view's own list from the same load. A list that did not arrive
 //            with it counts as it stood then. So an answer with no row says

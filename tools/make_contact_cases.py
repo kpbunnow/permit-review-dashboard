@@ -298,7 +298,9 @@ def step_plan():
     succeeded. late: this step's contact answers arrive again AFTER the next
     step's, and must change nothing (the page's loader decides that; TRIAL-21).
     only: the sources this step reads (default all): a Refresh reads the open
-    view's two. asked: when they were asked for, if not in step order. expect:
+    view's two. asked: when they were asked for, if not in step order. kept:
+    when the server read them, if it hands back an earlier read. file: they
+    are downloaded files, of unknown age. expect:
     {case number: expect} where the page may not show the cases' own state.
     """
     def pat(n, person="pat", role="Applicant", lists=("issued", "co")):
@@ -382,6 +384,24 @@ def step_plan():
             {"title": "only Certificate of Occupancy lists K20", "cases": [pat(20, lists=("co",)), pat(21)]},
             {"title": "Issued permits lists it too, but its contacts cannot be read", "cases": [pat(20), pat(21)], "only": issued,
              "failed": ["issued_contacts"]}]},
+        {"id": "server-hands-back-an-older-read", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "K20's address changes; Refresh in Issued permits", "cases": [pat(20, "newpat"), pat(21)], "only": issued,
+             "asked": 2},
+            {"title": "asked for later, but read by the server before that change", "cases": [pat(20), pat(21)], "only": co,
+             "asked": 3, "kept": 1, "expect": {20: pat(20, "newpat")}}]},
+        {"id": "downloaded-file", "steps": [
+            {"title": "both views were opened", "cases": [pat(20, "newpat"), pat(21)]},
+            {"title": "an older downloaded file of the certificate contacts", "cases": [pat(20), pat(21)],
+             "only": ["certificate_contacts"], "file": True, "expect": {20: pat(20, "newpat")}}]},
+        # The rule's limit, accepted with it: the old Issued list still shows
+        # K20, and nobody can tell "left the list" from "contact removed".
+        {"id": "leaves-a-list-that-cannot-be-read", "steps": [
+            {"title": "both views were opened", "cases": [pat(20), pat(21)]},
+            {"title": "K20 leaves Issued permits; the contacts are read, the list is not: no contact until the next good read",
+             "cases": [pat(20, lists=("co",)), pat(21)], "only": issued, "failed": ["issued"], "expect": {20: nobody(20)}},
+            {"title": "the list is read again: the certificate contacts stand", "cases": [pat(20, lists=("co",)), pat(21)],
+             "only": issued}]},
     ]
 
 
@@ -408,7 +428,7 @@ def steps():
                                                 for name, text in got.items()}
             shown_as = {c.alt: c.expect for c in s.get("expect", {}).values()}
             out.append({"title": s["title"], "failed": failed, "late": bool(s.get("late")), "read": only,
-                        "asked": s.get("asked", i),
+                        "asked": s.get("asked", i), "kept": s.get("kept"), "file": bool(s.get("file")),
                         "expect": {c["record"]: s.get("state") or shown_as.get(c["record"], c["expect"]) for c in cases}})
         plans.append({"id": plan["id"], "steps": out})
     return plans, texts
