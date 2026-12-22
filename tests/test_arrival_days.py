@@ -35,10 +35,14 @@ def board(today):
             "routes": dict((r["inspector_id"], [ids[k] for k in r["stops"]]) for r in today["routes"])}
 
 
+# A stop listed without a time says why; a cleared order (D-23) reads as None.
+OFF = {"cancelled": "cancelled", "rescheduled": "rescheduled"}
+
+
 def comparison(review):
     return {"date": review["date"], "inspectors": [i["inspector_id"] for i in review["inspectors"]],
             "rows": dict((r["inspection_id"], [r["result"], r["diff"], r["reason"]]) for r in review["rows"]),
-            "unentered": dict((u["inspection_id"], (u["projected"] or {}).get("projected")) for u in review["unentered"])}
+            "unentered": dict((u["inspection_id"], (u["projected"] or {}).get("projected") or OFF.get(u.get("reason"))) for u in review["unentered"])}
 
 
 class ArrivalDaysTest(unittest.TestCase):
@@ -55,7 +59,7 @@ class ArrivalDaysTest(unittest.TestCase):
                 self.assertEqual(today["source"]["state"], "complete")
                 self.assertEqual(board(today), dict((k, read[k]) for k in ("day", "stops", "routes")))
                 self.assertEqual(today["counts"]["stops"], len(read["stops"]))
-                self.assertEqual(today["unassigned"], [])
+                self.assertEqual([k.rsplit("|", 1)[1] for k in today["unassigned"]], read.get("unassigned", []))
                 self.assertEqual(comparison(review), read["review"])
 
     def test_each_read_of_a_changing_day_matches_by_hand(self):
@@ -173,6 +177,22 @@ class ArrivalDaysTest(unittest.TestCase):
         self.assertEqual(review["rows"], {"9501": ["within", 10, None], "9503": ["not_usable", None, "cancelled"]})
         self.assertEqual(review["unentered"], {"9502": "9:36 AM", "9504": "10:12 AM"})
 
+    def test_called_off_inspections_match_by_hand(self):
+        self.check("off", self.answers["off"])
+
+    def test_a_called_off_inspection_never_carries_a_time(self):
+        today, review = self.answers["off"][0]
+        off = [s for s in today["stops"] if {"cancelled", "rescheduled"} & set(s["flags"])]
+        self.assertEqual(len(off), 9)
+        self.assertTrue(all(s["prediction"] is None and s["progress"] is None for s in off))
+        numbered = dict((s["inspection_id"], s["position"]) for s in off if s["position"])
+        self.assertEqual(numbered, {"61012": 2, "61073": 3, "61083": 3}, "only a cancelled stop with its order kept")
+        rows = dict((r["inspection_id"], r) for r in review["rows"])
+        self.assertTrue(all(rows[k]["projected"] is None for k in ("62042", "62072", "62073")))
+        self.assertFalse(rows["62069"]["type_changed"])
+        completed = dict((r["inspector_id"], r["progress"] and r["progress"]["completed"]) for r in today["routes"])
+        self.assertEqual((completed["BIF7"], completed["BIF6"]), (1, 2), "a cancellation is not an entered result")
+
     def test_shuffled_loads_give_the_same_reads(self):
         extra = os.environ.get("ARRIVAL_CASE_SEED")
         for name, reads in self.sequences.items():
@@ -194,10 +214,12 @@ class ArrivalDaysTest(unittest.TestCase):
     def test_an_inspector_with_no_stops_has_no_route(self):
         first, second = self.answers["spring"][0][0], self.answers["spring"][1][0]
         self.assertIn("BIZTI", [r["inspector_id"] for r in first["routes"]])
-        # Rescheduled away (BIZTI), or only ever a Zoning result (BIZOU).
-        for who in ("BIZTI", "BIZOU"):
-            self.assertNotIn(who, [r["inspector_id"] for r in second["routes"]])
-            self.assertNotIn(who, [s["inspector_id"] for s in second["stops"]])
+        # Only ever a Zoning result (BIZOU). BIZTI's only stop, rescheduled,
+        # stays listed without a time (D-39).
+        self.assertNotIn("BIZOU", [r["inspector_id"] for r in second["routes"]])
+        self.assertNotIn("BIZOU", [s["inspector_id"] for s in second["stops"]])
+        only = [s for s in second["stops"] if s["inspector_id"] == "BIZTI"]
+        self.assertEqual([(s["flags"], s["position"], s["prediction"]) for s in only], [(["rescheduled"], None, None)])
         # An inspector whose only result had no routed stop still has a
         # line in that day's comparison.
         friday = self.answers["spring"][0][1]
