@@ -518,6 +518,9 @@
       "title": "Contacts of Issued permits and Certificate of Occupancy",
       "area": "contact",
       "env": "CONTACT",
+      "suites": [
+        "tests/js/contact-returns.test.js"
+      ],
       "views": [],
       "sources": [
         "issued_contacts",
@@ -535,10 +538,14 @@
         ],
         "page": [
           "tests/js/contact-cases.test.js::DV8: every permit shows exactly its hand-written contacts",
-          "tests/js/contact-cases.test.js::DV8: the plain mail link holds exactly the addresses chosen"
+          "tests/js/contact-cases.test.js::DV8: the plain mail link holds exactly the addresses chosen",
+          "tests/js/contact-returns.test.js::DV8: returning to a view draws the page again only when a shared contact differs"
         ],
         "browser": [
-          "tools/smoke/issuance.cjs::DV8: each Issued permit's contact panel and email"
+          "tools/smoke/issuance.cjs::DV8: each Issued permit's contact panel and email",
+          "tools/smoke/issuance.cjs::DV8: after a refresh in either view",
+          "tools/smoke/issuance.cjs::DV8: returning to ",
+          "tools/smoke/issuance.cjs::DV8: an email being written"
         ]
       },
       "perturbations": {
@@ -562,6 +569,9 @@
         "sequence": [
           "tests/js/contact-cases.test.js::DV8: after each refresh every permit",
           "tests/js/contact-cases.test.js::DV8: contacts that arrive before their own list",
+          "tests/js/contact-returns.test.js::DV8: the reports of a view may arrive one at a time",
+          "tests/js/contact-returns.test.js::DV8: over many permits and any sequence of reads",
+          "tests/js/contact-returns.test.js::DV8: an earlier request that fails after a later one succeeded",
           "tools/smoke/issuance.cjs::DV8: after a refresh in either view"
         ]
       }

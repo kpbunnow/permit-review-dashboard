@@ -7,8 +7,8 @@
 // source in REPORT_SOURCES order). Each permit's whole contact panel must be
 // what was written by hand: names, roles, phones and addresses, in order,
 // and nobody else's. Rows are shuffled per seed. "steps" are refreshes of
-// one page. Whether a late reply reaches the merge is the loader's work and
-// is not checked here (TRIAL-21); neither is the open dialog (TRIAL-22).
+// one page. Late replies, unchanged answers and when the page is drawn again are
+// in contact-returns.test.js; the open dialog is in tools/smoke/issuance.cjs.
 // Replay: CONTACT_CASE=K04 CONTACT_CASE_SEED=7 node --test tests/js/contact-cases.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');

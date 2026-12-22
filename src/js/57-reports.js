@@ -550,12 +550,18 @@ function paintAvailableReports(){
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
     // Both views can confirm their own unchanged bodies (HTTP 204) yet
     // disagree on recipients. Repaint if the winning order or coverage
-    // changed, while retaining the fast path for identical decisions.
+    // changed anyone shown (7.50: not when both name the same people, which
+    // drew 50,000 permits again for nothing).
     if (!changed && _paintedContacts && _paintedContacts.length > 1) {
       var answers = contactAnswers();
-      changed = _paintedContacts.some(function(old, i){
+      if (_paintedContacts.some(function(old, i){
         return !answers[i] || old.id !== answers[i].id || old.listed !== answers[i].listed;
-      });
+      })) {
+        changed = sharedContactsDiffer(_lastGoodData.permits, _paintedContacts, answers);
+        // What is drawn is now also what these answers say, so the next
+        // answer is compared with them.
+        if (!changed) _paintedContacts = answers;
+      }
     }
     if (changed || !_lastGoodData) {
       presentLoadedData(data || combineReports());
