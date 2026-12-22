@@ -201,6 +201,27 @@ class PullRequestTests(unittest.TestCase):
         self.github.job(evidence.EDGE)["conclusion"] = "failure"
         self.refused("Edge on Windows: failure")
 
+    def test_a_failure_that_a_rerun_replaced_is_named(self):
+        # A pass, but one to record as flaky: another run on this head...
+        self.assertNotIn("also on this head", ask(self.github)[1])
+        self.github.add_run(3, HEAD, "pull_request", "claude/lane-x")
+        self.github.runs[HEAD][1]["conclusion"] = "failure"
+        self.github.job(evidence.EDGE, 3)["conclusion"] = "failure"
+        self.github.runs[HEAD][0]["run_started_at"] = "2099-01-02T05:00:00Z"
+        code, said = ask(self.github)
+        self.assertEqual(code, 0, said)
+        self.assertIn("also on this head: run 3: failure", said)
+        self.assertIn("also on this head: run 3, Browser in Edge on Windows, attempt 1: failure", said)
+        # ...or an earlier attempt of the same run, on main too.
+        for mode, run in ((["pr", "9"], 2), (["main"], 1)):
+            self.github = GitHub()
+            job = self.github.job(evidence.EDGE, run)
+            self.github.jobs[run].append(dict(job, run_attempt=2))
+            job["conclusion"] = "failure"
+            code, said = ask(self.github, *mode)
+            self.assertEqual(code, 0, said)
+            self.assertIn("also on this head: run %d, Browser in Edge on Windows, attempt 1: failure" % run, said)
+
     def test_a_draft_or_an_abandoned_pull_request_fails(self):
         self.github.pull["draft"] = True
         self.refused("it is a draft")

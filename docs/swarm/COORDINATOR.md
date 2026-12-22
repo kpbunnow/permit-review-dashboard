@@ -64,7 +64,10 @@ result carried over as described under "When a commit moves".
    reviewer, is settled, also one that arrives after V's pass.
 3. **GitHub.** Every check below succeeded on that head, which contains current
    `main`. Failed, missing, cancelled, empty or unexpectedly skipped blocks.
-   `tools/evidence.py pr` exits 0 for that head.
+   `tools/evidence.py pr` exits 0 for that head. It cannot when the change repairs a
+   red `main`, or adds or renames a check or browser area. Then every check on the
+   head itself still succeeds, the coordinator compares the numbers by hand, and the
+   maintainer approves the listed FAIL lines, each of which must come only from that.
    The evidence for what GitHub does not run is in the pull request for that head;
    when it is missing, that blocks too.
 4. **Approval.** Anything staff see, any business rule, and any change to the

@@ -97,7 +97,19 @@ def newest_run(api, sha, event, branch):
             raise Unreadable("two checks are named %s" % job["name"])
         if not other or other["run_attempt"] < job["run_attempt"]:
             jobs[job["name"]] = job
-    return run, jobs
+    return run, jobs, replaced(api, runs, run, jobs)
+
+
+def replaced(api, runs, run, jobs):
+    """Failures on this commit that a later run or attempt replaced. They do
+    not count, but must be recorded as flaky."""
+    out = ["run %d: %s" % (r["id"], result(r)) for r in runs if r is not run and result(r) != "success"]
+    counted = {(job["id"], job["run_attempt"]) for job in jobs.values()}
+    for r in runs:
+        out += ["run %d, %s, attempt %d: %s" % (r["id"], job["name"], job["run_attempt"], result(job))
+                for job in ask_all(api, "actions/runs/%d/jobs?filter=all" % r["id"], "jobs")
+                if (job["id"], job["run_attempt"]) not in counted and result(job) not in ("success", "skipped")]
+    return out
 
 
 def result(thing):
@@ -124,7 +136,7 @@ def took(start, end):
     return "%dm%02ds" % divmod(seconds, 60)
 
 
-def check_lines(run, jobs):
+def check_lines(run, jobs, others):
     for name in sorted(jobs, key=lambda n: CHECKS.index(n) if n in CHECKS else len(CHECKS)):
         job = jobs[name]
         ran = job["status"] == "completed" and job["conclusion"] != "skipped"
@@ -135,6 +147,8 @@ def check_lines(run, jobs):
         end = max(ends, key=when)
         yield "  push to green %s (%s to %s UTC)" % (
             took(run["created_at"], end), run["created_at"][11:19], end[11:19])
+    for other in others:
+        yield "  also on this head: %s" % other
 
 
 # ---- Test numbers, from the job logs ----------------------------------------
@@ -281,16 +295,16 @@ def pull_evidence(api, run_git, number, head=None, verified=None, reason=None, s
 
     numbers = {}
     try:
-        run, jobs = newest_run(api, sha, "pull_request", branch)
+        run, jobs, others = newest_run(api, sha, "pull_request", branch)
         problems += check_problems(run, jobs, on_main=False)
-        for line in check_lines(run, jobs):
+        for line in check_lines(run, jobs, others):
             say(line)
         numbers, unread = test_numbers(api, jobs)
         problems += unread
     except Unreadable as err:
         problems.append(str(err))
     try:
-        main_run, main_jobs = newest_run(api, main, "push", "main")
+        main_run, main_jobs, _ = newest_run(api, main, "push", "main")
         mains, unread = test_numbers(api, main_jobs)
         say("  main's own checks: %s" % result(main_run))
         problems += ["main: " + what for what in check_problems(main_run, main_jobs, on_main=True) + unread]
@@ -323,8 +337,8 @@ def pull_evidence(api, run_git, number, head=None, verified=None, reason=None, s
 def main_evidence(api, say=print):
     sha = ask(api, "commits/main")["sha"]
     say("main %s" % sha)
-    run, jobs = newest_run(api, sha, "push", "main")
-    for line in check_lines(run, jobs):
+    run, jobs, others = newest_run(api, sha, "push", "main")
+    for line in check_lines(run, jobs, others):
         say(line)
     numbers, unread = test_numbers(api, jobs)
     for what, pair in sorted(summed(numbers).items()):
