@@ -1015,6 +1015,8 @@ module.exports = async function (scenario, origin) {
       // K20's address is new, so nobody has chosen it; K21's choice stays.
       assert.equal(await boxes[K20].locator('.pick').isChecked(),false);
       assert.equal(await boxes[K21].locator('.pick').isChecked(),true);
+      // Ticks in K20's closed panel are never part of K21's draft.
+      await boxes[K20].locator('.pick').check();
       await page.row(K20).locator('.cbtn').click();await page.panel(K21);
       await ctDraft(p,boxes[K21],K21,steps[1].expect[K21],'K21 after the refresh');
       const saved=p.waitForEvent('download');await p.locator('#emOpen').click();await saved;
