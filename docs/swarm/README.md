@@ -32,7 +32,7 @@ ship nothing:
 - this file, the directive, the brief, the coordinator's rules and the agents' prompts;
 - `AGENTS.md`, except a correction of a name, a link, or an out-of-date count or
   version reference; never a limit or a rule;
-- `.github/` and `tools/check-dashboard.sh`;
+- `.github/`, `tools/check-dashboard.sh` and `tools/evidence.py`;
 - anything that removes, skips or loosens a check or a test, above all a safety
   test such as `tests/test_repo_invariants.py`.
 
