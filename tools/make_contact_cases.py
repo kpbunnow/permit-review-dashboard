@@ -139,10 +139,13 @@ class Case(dc.Case):
                 self.add("BCHCKBOX", REC_STATUS=rec, B1_CHECKBOX_DESC=label, B1_CHECKLIST_COMMENT=value)
         return self
 
-    def expects(self, contacts=(), application=(), draft=None):
-        """draft: {address: 'to' | 'cc' | 'bcc' | 'skip'} for every usable
+    def expects(self, contacts=(), application=(), draft=None, any_order=False):
+        """any_order: the query's ORDER BY leaves these contacts tied, so
+        either may come first. draft: {address: 'to' | 'cc' | 'bcc' | 'skip'} for every usable
         address of the panel, in panel order; default all 'to'."""
         self.expect = {"lists": self.lists, "contacts": list(contacts), "application": list(application)}
+        if any_order:
+            self.expect["any_order"] = True
         out = {"as": draft or {}, "to": [], "cc": [], "bcc": []}
         for address, how in out["as"].items():
             if how != "skip":
@@ -200,7 +203,7 @@ def hand_cases():
     k.contact("Owner", "Pat", "Example", None, k.number(), k.mail("office"))
     k.expects([shown("Pat Example", ["Applicant"], k.phone(), k.mail("pat")),
                shown("Pat Example", ["Owner"], k.phone(), k.mail("office"))],
-              draft={k.mail("pat"): "to", k.mail("office"): "cc"})
+              draft={k.mail("pat"): "to", k.mail("office"): "cc"}, any_order=True)
     k = new(9, "two addresses in one field: two recipients", lists=("issued",), prefix="BLDRES")
     k.contact("Applicant", "Pat", "Example", None, k.number(), k.mail("pat") + "; " + k.mail("office"))
     k.expects([shown("Pat Example", ["Applicant"], k.phone(), k.mail("pat") + "; " + k.mail("office"))],
@@ -210,7 +213,7 @@ def hand_cases():
     k.contact("Owner", "Sam", "Test", None, k.number(1), k.mail("sam") + "?bcc=" + k.mail("other"))
     k.expects([shown("Example Builders", ["Contractor"], k.phone(), "k10.example.com"),
                shown("Sam Test", ["Owner"], k.phone(1), k.mail("sam") + "?bcc=" + k.mail("other"))])
-    k = new(11, "a contact that ended yesterday is not listed; one ending today is", lists=("issued",), prefix="BLDRES")
+    k = new(11, "a contact that ended yesterday is not listed; one ending today is")
     k.contact("Owner", "Sam", "Test", None, k.number(), k.mail("sam"), ends="2099-03-17")
     k.contact("Applicant", "Pat", "Example", None, k.number(1), k.mail("pat"), ends="2099-03-18")
     k.expects([shown("Pat Example", ["Applicant"], k.phone(1), k.mail("pat"))], draft={k.mail("pat"): "to"})
@@ -242,7 +245,10 @@ def hand_cases():
     k.contact("Owner", "Sam", "Test", None, k.number(), k.mail("sam")).expects()
     k = new(18, "another agency's record with K01's ids: its contacts are not K01's", lists=(), agency="OTHERTOWN")
     k.ids = ("OTHERTOWN",) + c[0].ids[1:]
-    k.contact("Owner", "Wrong", "Match", None, k.number(), k.mail("wrong")).expects()
+    # One in each contact table, so every join must match the agency too.
+    k.contact("Owner", "Wrong", "Match", None, k.number(), k.mail("wrong"))
+    k.pro("Contractor", "Wrong", "Match", None, k.number(1), k.mail("wrongpro"), primary="Y")
+    k.application("Wrong Match", k.number(2), k.mail("wrongapp")).expects()
     # 6.51: the same address and phone is one person; the fuller name is kept.
     k = new(19, "one person, with the business name on one entry only: one entry under the fuller name")
     k.pro("Contractor", "Pat", "Example", None, k.number(), k.mail("pat"), primary="Y")

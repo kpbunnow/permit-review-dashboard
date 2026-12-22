@@ -747,9 +747,10 @@ and the same for shuffled loads; the server's checks; the recipients of the
 message `email_drafts.py` writes; the page's readers and combine for six
 seeds; and in the browser the open panel and the addresses Create Email
 offers. Two permits that exchange one contact are reported although every
-count is unchanged.
+count is unchanged, in either view's answer alone.
 
-**Not covered.** A late reply and the open panel or dialog during a refresh
+**Not covered.** The To, Cc and Bcc lists taken from the page (TRIAL-22; here
+the page is checked for the addresses it offers). A late reply and the open panel or dialog during a refresh
 (the fixture marks the step whose answers arrive late, for TRIAL-21 and
 TRIAL-22), Outlook, and Madison's real contact tables.
 
