@@ -53,6 +53,24 @@ module.exports = async function (scenario, origin) {
       }
     });
 
+    await scenario("Full details: hidden text in the reviews table never scrolls the title and Close away, in Building Code and Historic", async p=>{
+      await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.setViewportSize({width:960,height:540});
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      for (const view of ['plan','hist']) {
+        await p.locator('input[name=rt][value='+view+']').locator('..').click();
+        await p.waitForFunction(v=>document.querySelector('input[name=rt][value='+v+']').checked&&document.querySelector('.rec:not(.hidden) .cbtn'),view);
+        await p.locator('.rec:not(.hidden)').filter({has:p.locator('.cbtn')}).first().locator('.details-btn').click();
+        const r=await p.evaluate(()=>{const d=document.getElementById('drawer'),b=document.getElementById('drawerBody'),out=[];
+          b.querySelectorAll('*').forEach(e=>{e.scrollIntoView({block:'start'});
+            if (d.scrollTop||d.scrollLeft) out.push(e.tagName+'.'+e.className+' '+d.scrollTop);d.scrollTop=d.scrollLeft=0;});
+          return {out,hidden:b.querySelectorAll('.rd-wrap .visually-hidden').length,scrolls:b.scrollHeight>b.clientHeight};});
+        assert.ok(r.hidden&&r.scrolls,view+': hidden text in a window that scrolls');
+        assert.deepEqual(r.out,[],view+': the window itself scrolled');
+        await p.keyboard.press('Escape');
+      }
+    });
+
     await scenario("200 percent equivalent zoom retains work controls, keyboard focus and detail fit",async p=>{
       await p.setViewportSize({width:960,height:480});await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
       await p.locator('#workTabChanges').focus();await p.keyboard.press('ArrowRight');assert.equal(await p.locator('#workTabTeam').getAttribute('aria-selected'),'true');

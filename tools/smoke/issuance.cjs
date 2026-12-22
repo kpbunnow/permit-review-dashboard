@@ -1478,6 +1478,49 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#drawer').isVisible(),false);
       assert.deepEqual([(await at()).what,(await at()).record],['details-btn',id]);
     });
+    await scenario("certificates: a narrow window labels each stacked sign-off, hidden text never moves the title away, and 7.47 stays invisible",async p=>{
+      const fixtureOf=n=>fs.readFileSync(path.join(root,'tests','fixtures',n),'utf8');
+      await p.route('**/db/certificates.xml',r=>r.fulfill({contentType:'application/xml',
+        headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:fixtureOf('certificates_report.xml')}));
+      await p.setViewportSize({width:1920,height:1080});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,3);
+      // The space that makes a screen reader say "1 Waiting" has no width.
+      const gaps=await p.evaluate(()=>[...document.querySelectorAll('.card')].filter(c=>c.getClientRects().length)
+        .map(c=>c.querySelector('.card-gap').getBoundingClientRect().width));
+      assert.ok(gaps.length>=3);assert.deepEqual(gaps.filter(w=>w!==0),[],'card gaps: '+gaps);
+      await (await openDetails(p.locator('.rec[data-record-id="BLDNCC-2099-00302"]'))).click();
+      // A related record is a row header that looks like the other cells.
+      const look=await p.evaluate(()=>['tbody th','tbody td'].map(s=>{const c=getComputedStyle(document.querySelector('.cof-other '+s));
+        return [c.fontWeight,c.color,c.fontSize,c.fontStyle];}));
+      assert.deepEqual(look[0],look[1]);
+      // What each cell shows on screen: its label, when it has one, and text.
+      const shown=s=>p.evaluate(s=>[...document.querySelectorAll(s+' tbody tr')].map(r=>[...r.children].map(c=>{
+        const m=/^"(.*?)"/.exec(getComputedStyle(c,'::before').content);return (m?m[1]:'')+c.textContent;})),s);
+      const wide=await shown('.cof-signoff');
+      assert.deepEqual(wide[0],['Building','BLDNCC-2099-00302','Issued','Not Approved 03/02/2099','Not reported']);
+      await p.setViewportSize({width:1000,height:900});
+      const narrow=await shown('.cof-signoff');
+      assert.deepEqual(narrow[0],['Building','Record: BLDNCC-2099-00302','Record status: Issued',
+        'Latest result: Not Approved 03/02/2099','Inspector: Not reported']);
+      assert.deepEqual(narrow[2],['Plumbing','Record: No plumbing permit linked','','','']);   // no label without a value
+      assert.deepEqual(await shown('.cof-other'),[['EAR-2099-00323','Category: Early Start','Status: Closed']]);
+      // On screen only: a screen reader already hears the column heading.
+      const cdp=await p.context().newCDPSession(p);
+      const cells=(await cdp.send('Accessibility.getFullAXTree')).nodes.filter(n=>n.role&&/^(cell|gridcell)$/.test(n.role.value)).map(n=>n.name.value.trim());
+      assert.ok(cells.includes('Issued'),'cells: '+cells);
+      assert.deepEqual(cells.filter(c=>/^(Record|Record status|Latest result|Inspector|Category|Status):/.test(c)),[]);
+      // A screen reader brings what it reads into view, hidden captions and
+      // headings too: only the part below the title may scroll.
+      for (const [width,height] of [[1920,1080],[1000,900],[1920,500],[1280,600],[960,540],[760,900],[390,900]]) {
+        await p.setViewportSize({width,height});
+        const moved=await p.evaluate(()=>{const d=document.getElementById('drawer'),out=[];
+          document.querySelectorAll('#drawerBody *').forEach(e=>{e.scrollIntoView({block:'start'});
+            if (d.scrollTop||d.scrollLeft) out.push(e.tagName+' '+d.scrollTop);d.scrollTop=d.scrollLeft=0;});
+          return out;});
+        assert.deepEqual(moved,[],'the window itself scrolled at '+width+'x'+height);
+      }
+    });
     // CO2 (7.29): the decision cases (tools/make_co_cases.py) as staff see
     // them. Every listed case's row, card, Copy list line and print view must
     // say what its case expects; a few cases are opened in Full details.
