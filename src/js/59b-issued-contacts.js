@@ -114,6 +114,7 @@ function answerNumbers(rows){
 // time even while no permit is in both views yet: the list of a later load
 // may name a permit the answer never knew.
 function noteContactCoverage(){
+  _contactAnswers = null;
   CONTACT_ANSWERS.forEach(function(a){
     if (REPORT_SOURCES[a.id].snapshot) contactAnswerList(REPORT_SOURCES[a.id], REPORT_SOURCES[a.list]);
   });

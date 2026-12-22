@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.48
+
+- Issued Permits and Certificate of Occupancy now use the most recent contact answer for a shared permit, including removals. A refresh can change the email recipient even when each source confirms its own saved copy. Only one Contact panel stays open.
+- Certificate details keep their labels on narrow screens. Site Plan flags and Ready To Issue ages and Overdue filters now follow the rules for their own views.
+- Inspection Arrivals corrects projected times. Treat arrival windows as estimates.
+
 ## 7.47
 
 Nothing changes on screen. For staff who use the keyboard or a screen reader:

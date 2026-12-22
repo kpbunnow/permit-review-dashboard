@@ -501,6 +501,7 @@ function combineReports(){
 }
 
 var _paintedSnapshots = null;
+var _paintedContacts = null;
 function updateReportMetadata(){
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var previous = _lastGoodData.reports[id] || {}, meta = reportMeta(REPORT_SOURCES[id]);
@@ -547,9 +548,19 @@ function paintAvailableReports(){
   }
   if (have) {
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
+    // Both views can confirm their own unchanged bodies (HTTP 204) yet
+    // disagree on recipients. Repaint if the winning order or coverage
+    // changed, while retaining the fast path for identical decisions.
+    if (!changed && _paintedContacts && _paintedContacts.length > 1) {
+      var answers = contactAnswers();
+      changed = _paintedContacts.some(function(old, i){
+        return !answers[i] || old.id !== answers[i].id || old.listed !== answers[i].listed;
+      });
+    }
     if (changed || !_lastGoodData) {
       presentLoadedData(data || combineReports());
       _paintedSnapshots = {};
+      _paintedContacts = _contactAnswers;  // only populated for overlapping permits
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
     } else {
       updateReportMetadata();

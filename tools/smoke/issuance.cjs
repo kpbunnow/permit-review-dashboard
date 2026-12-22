@@ -2009,12 +2009,13 @@ module.exports = async function (scenario, origin) {
     // D-48: a Refresh reads only the open view's contacts.
     await scenario("DV8: after a refresh in either view, a replaced or removed contact is no longer shown or offered to Create Email",async p=>{
       const steps=JSON.parse(isFix('contact_answers.json')),k20='BLDNRC-2099-00020',asked=[];
-      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s});
+      let confirm=false;
+      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s,'X-Dashboard-Snapshot':'e'.repeat(64)});
       let now=steps['issued-refresh-changed/0'];
       // An answer a step does not read is never served by it: the page would
       // have to ask for it.
       for(const [name,schema] of [['issued','3'],['issued_contacts','1'],['certificates','3'],['certificate_contacts','1']])
-        await p.route('**/db/'+name+'.xml',r=>{asked.push(name);return now[name]?
+        await p.route('**/db/'+name+'.xml',r=>{asked.push(name);if(confirm)return r.fulfill({status:204,headers:live(schema)});return now[name]?
           r.fulfill({contentType:'application/xml',headers:live(schema),body:now[name]}):r.fulfill({status:502,contentType:'text/plain',body:'not read in this step'});});
       const ready=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       // Both of a view's answers are in and drawn: its badges say loading or
@@ -2053,6 +2054,16 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['pat.k20@example.com']]);
       await refresh('issued-refresh-changed/1','issued');
       assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['newpat.k20@example.com']]);
+      // Each response matches its own stored copy, but the two views disagree.
+      confirm=true;
+      await p.clock.setFixedTime(new Date(clock+=60000));
+      await open('co');
+      assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['pat.k20@example.com']]);
+      await p.clock.setFixedTime(new Date(clock+=60000));
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await ready();
+      await refresh('issued-refresh-changed/1','issued');
+      assert.deepEqual(await offered(),[['Pat Example (Applicant)'],['newpat.k20@example.com']]);
+      confirm=false;
       await refresh('issued-refresh-removed/1','issued');
       assert.deepEqual(await offered(),[[],[]]);
       assert.equal(await row.locator('.cbtn').count(),0);
