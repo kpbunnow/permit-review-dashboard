@@ -128,11 +128,15 @@ class ContactSqlStage(unittest.TestCase):
             self.assertIsNone(compare(self.cases, mk._run(self.all, seed)), "seed %d" % seed)
 
     def test_a_contact_moved_to_another_permit_is_reported(self):
-        # K01 and K02 exchange one owner: every count stays the same.
+        # K01 and K02 exchange one owner: every count stays the same. Then in
+        # one view's answer only.
         cases = copy.deepcopy(self.all)
         a, b = cases[0]["rows"]["B3CONTACT"][0], cases[1]["rows"]["B3CONTACT"][0]
         a[4:], b[4:] = b[4:], a[4:]
-        self.assertRegex(compare(self.all, mk._run(cases)), r"^sql-issued_contacts: K01 ")
+        right, wrong = mk._run(self.all), mk._run(cases)
+        self.assertIsNone(compare(self.all, right))
+        for source in SOURCES:
+            self.assertRegex(compare(self.all, dict(right, **{source: wrong[source]})), "^sql-%s: K01 " % source)
 
     def test_the_answers_pass_the_servers_checks(self):
         got = mk.answers(self.all)

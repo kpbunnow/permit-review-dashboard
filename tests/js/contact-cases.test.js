@@ -82,7 +82,9 @@ function problem(D, p, id, e) {
   const lists = [p.has_isd && 'issued', p.has_cof && 'co'].filter(Boolean);
   if (JSON.stringify(lists) !== JSON.stringify(e.lists)) return 'lists: ' + id + ' ' + lists;
   for (const [name, bucket] of [['contacts', p.contacts], ['application', p.designers]]) {
-    if (JSON.stringify(section(bucket).map((row, i) => settled(row, e[name][i]))) !== JSON.stringify(wanted(e[name]))) return name + ': ' + id + ' ' + JSON.stringify(section(bucket));
+    // any_order: the query's ORDER BY leaves these entries tied.
+    const order = list => e.any_order ? list.slice().sort() : list;
+    if (JSON.stringify(order(section(bucket).map((row, i) => settled(row, e[name][i])))) !== JSON.stringify(order(wanted(e[name])))) return name + ': ' + id + ' ' + JSON.stringify(section(bucket));
   }
   const usable = addresses(D, p);
   if (JSON.stringify(usable.slice().sort()) !== JSON.stringify(Object.keys(e.draft.as).sort())) return 'recipients: ' + id + ' ' + JSON.stringify(usable);
@@ -134,11 +136,15 @@ test('DV8: the plain mail link holds exactly the addresses chosen, percent-encod
 
 test('DV8: two permits that exchange a contact are both reported, though every count is unchanged', () => {
   if (ONLY) return;
-  const D = domain(), swap = text => text.replace(/sam\.k0[12]@/g, m => m === 'sam.k01@' ? 'sam.k02@' : 'sam.k01@');
-  const data = refresh(D, Object.assign({}, ANSWERS.cases, {issued_contacts: swap(ANSWERS.cases.issued_contacts),
-    certificate_contacts: swap(ANSWERS.cases.certificate_contacts)}), 0);
-  for (const id of ['K01', 'K02']) assert.match(compare(D, data.permits, DOC.cases.filter(c => c.id === id)), new RegExp('^contacts: ' + id));
-  assert.equal(compare(D, data.permits, DOC.cases.filter(c => !['K01', 'K02'].includes(c.id))), null);
+  const swap = text => text.replace(/sam\.k0[12]@/g, m => m === 'sam.k01@' ? 'sam.k02@' : 'sam.k01@');
+  // In one view's answer only, then the other's, then both.
+  for (const swapped of [['issued_contacts'], ['certificate_contacts'], ['issued_contacts', 'certificate_contacts']]) {
+    const D = domain(), answers = Object.assign({}, ANSWERS.cases);
+    swapped.forEach(name => { answers[name] = swap(answers[name]); });
+    const data = refresh(D, answers, 0);
+    for (const id of ['K01', 'K02']) assert.match(compare(D, data.permits, DOC.cases.filter(c => c.id === id)), new RegExp('^contacts: ' + id), swapped + '');
+    assert.equal(compare(D, data.permits, DOC.cases.filter(c => !['K01', 'K02'].includes(c.id))), null, swapped + '');
+  }
 });
 
 test('DV8: after each refresh every permit shows its hand-written contacts, and the end equals a clean load', () => {
