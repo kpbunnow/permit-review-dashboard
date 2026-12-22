@@ -153,8 +153,12 @@ NODE_PATH=tools/browser/node_modules node tools/browser_smoke.cjs
 On PowerShell set `$env:NODE_PATH = "$PWD/tools/browser/node_modules"` before
 running `node tools/browser_smoke.cjs`. The scenarios are grouped by area in
 `tools/smoke/` (sources, filters, screen, work, issuance, foundation, historic,
-landuse, accela); name areas to run just those, for example
-`node tools/browser_smoke.cjs historic landuse`. On Linux with a preinstalled Chromium,
+landuse, accela, inspections); name areas to run just those, for example
+`node tools/browser_smoke.cjs historic landuse`. For the full two-process run used by the Windows Edge job, use
+`node tools/browser_smoke.cjs --parallel` with no area or scenario filters. Each
+process uses its own offline browser and loopback ports. The job requires a
+positive scenario count for every area exactly once. The serial command remains
+the default locally. On Linux with a preinstalled Chromium,
 set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable path. Tests serve
 the committed HTML on an ephemeral loopback port and intercept every report
 request with synthetic data; they never call SSRS or city applications. Every tool

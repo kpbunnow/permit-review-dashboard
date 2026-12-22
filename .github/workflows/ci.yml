@@ -47,7 +47,7 @@ jobs:
         run: python tools/build_dashboard.py --check
 
       - name: Python tests
-        run: python -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -v --durations 25
 
       # Timing only (6.56): PowerShell start-up and the row writer's compile
       # cost, from the SQL self-test. Never contacts a database.
@@ -86,8 +86,8 @@ jobs:
         # (tests/test_browser_ci.py checks). The history audits run once.
         include:
           - areas: issuance accela
-            audits: true
           - areas: screen work
+            audits: true
           - areas: landuse historic inspections
           - areas: foundation sources filters
     steps:
@@ -106,8 +106,9 @@ jobs:
           python-version: "3.14"
           check-latest: true
       - name: Install integrity-locked browser tooling
-        run: npm ci --prefix tools/browser --ignore-scripts
+        run: npm ci --prefix tools/browser --ignore-scripts --no-audit
       - name: Audit locked browser dependencies
+        if: matrix.audits
         run: npm audit --prefix tools/browser --audit-level=low
       - run: tools/browser/node_modules/.bin/playwright install --with-deps chromium
       - name: Synthetic report browser scenarios
@@ -147,9 +148,9 @@ jobs:
           python-version: "3.14"
           check-latest: true
       - name: Install integrity-locked browser tooling
-        run: npm ci --prefix tools/browser --ignore-scripts
+        run: npm ci --prefix tools/browser --ignore-scripts --no-audit
       - name: Browser scenarios in Edge
-        run: node tools/browser_smoke.cjs
+        run: node tools/browser_smoke.cjs --parallel
         env:
           NODE_PATH: tools/browser/node_modules
           SMOKE_CHANNEL: msedge

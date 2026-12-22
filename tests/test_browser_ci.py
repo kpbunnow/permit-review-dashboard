@@ -44,7 +44,18 @@ class BrowserAreaTests(unittest.TestCase):
         job = ci[ci.index("  browser-edge:"):ci.index("  browser-all:")]
         self.assertIn("runs-on: windows-latest", job)
         self.assertIn("SMOKE_CHANNEL: msedge", job)
-        self.assertIn("run: node tools/browser_smoke.cjs\n", job)    # no areas named: all of them
+        self.assertIn("run: node tools/browser_smoke.cjs --parallel\n", job)
+        self.assertNotIn("SMOKE_ONLY", job)
+
+    def test_audits_run_once_with_the_short_browser_group(self):
+        ci = _read(".github", "workflows", "ci.yml")
+        job = ci[ci.index("  browser:"):ci.index("  browser-edge:")]
+        self.assertEqual(job.count("audits: true"), 1)
+        self.assertIn("- areas: screen work\n            audits: true", job)
+        for command in ("npm audit --prefix tools/browser --audit-level=low",
+                        "node tools/history_payload_audit.cjs", "python tools/history_payload_audit.py",
+                        "node --expose-gc tools/history_stream_audit.cjs"):
+            self.assertIn("if: matrix.audits\n        run: " + command, job)
 
     def test_staff_artifact_waits_for_windows_edge_and_the_browser_aggregate(self):
         ci = _read(".github", "workflows", "ci.yml")
