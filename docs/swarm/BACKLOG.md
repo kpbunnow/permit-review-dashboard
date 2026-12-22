@@ -2,7 +2,7 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Product status stays in [ROADMAP](../ROADMAP.md). As of December 22, 2026,
-`main` at 7.46 (`3dedd7c`).
+`main` at 7.47 (`dc9f0c0`).
 
 States: **proposed**, **ready** (may start when a writer slot is free),
 **active** (holds a slot), **verifying**, **decision** (waits for the
@@ -13,12 +13,6 @@ as done. Every candidate also needs a verifier (V) and green required checks on
 the exact head, so that is not repeated below.
 
 ## Now
-
-### TRIAL-04-G · keyboard and screen reader fixes in Full details · active, next in the merge order
-- Owner G / reviewer P · [#310](https://github.com/kpbunnow/permit-review-dashboard/pull/310) · **ships as 7.47**, approved (D-01)
-- Scope: `75-drawer.js` (`trapTab`), `70-rendering.js`, captions in `59i-certificates.js`, `styles.css`, one scenario
-- Depends on: the 7.46 certificate changes of #317 preserved
-- Done when: HTML rebuilt; both Tab directions on the wide sign-off table; contacts, Create Email, Escape and returned focus; the same in a second window; before and after screenshots at 100% and 125%; maintainer approval; new version
 
 ### TRIAL-18-C · operating rules, prompts and this backlog · active (coordinator)
 - Owner coordinator / reviewer V · `docs/swarm/`, links in `AGENTS.md` and `docs/README.md` · ships nothing
@@ -46,7 +40,7 @@ another permit blocks every release until fixed.** The coverage register lists
 
 ### TRIAL-22-G · what staff see and what the draft holds · ready
 - Owner G / reviewer P · browser scenarios
-- Depends on: TRIAL-04-G merged; the case format of TRIAL-20-P
+- Depends on: the case format of TRIAL-20-P
 - Scope: the same transitions in the list, Full details, copied details and the unsent draft, with delivery and clipboard captured
 - Done when: missing or old contacts stay marked as such; the draft's recipients follow the selected permit, including when a dialog is open during a refresh; nothing is sent
 
@@ -60,7 +54,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
 | TRIAL-02-P | P / O | Decision coverage survey: 97 more cases for the review views, Issued and Certificate, pushed on `claude/lane-p` (`52df798`, based on 7.45); **active**, [#320](https://github.com/kpbunnow/permit-review-dashboard/pull/320), includes TRIAL-24-P | nothing now | Regenerated on 7.46, every correction of #317 kept, each new case shown to fail when its rule is broken |
-| TRIAL-28-G | G / P | D-02: labels on the stacked certificate sign-offs | TRIAL-04-G | Screenshots in a narrow window; identical at 1920x1080, 100% and 125%; version |
+| TRIAL-28-G | G / P | D-02: labels on the stacked certificate sign-offs, together with TRIAL-47-G; **active** | nothing now | Screenshots in a narrow window; identical at 1920x1080, 100% and 125%; version |
 | TRIAL-29-G | G / I | D-04 and D-05: readable times and no leftover header line in Inspections | TRIAL-22-G | Contrast at least 4.5:1 in both themes; screenshots; version |
 | TRIAL-30-G | G / P | D-03: no zero while loading, and one notice | TRIAL-22-G | A slow, a failed and an empty report each read correctly; a true zero still shows 0; screenshots; version |
 | TRIAL-31-G | G / P, I | D-06 and D-07: one empty layout with Reset filters; one Full details button; sentence case | TRIAL-30-G | Every view compared; manual text and pictures updated; screenshots; version |
@@ -76,6 +70,7 @@ another permit blocks every release until fixed.** The coverage register lists
 | TRIAL-43-P | P / O, G | D-32, D-33, D-34 and D-37: permits at issuance whose every review is Not Required go to the issuance queues; one Not Required beside one approved or open, only that other review's view (`readyOverride`, `35-review-tasks.js`) | TRIAL-02-P | Cases for both, one and neither review Not Required, with the permit in the main report, the issuance answer, both, and with issuance unavailable: no permit disappears from every view; O corrects the DV2 text and scope test; counts, chips and saved filters agree; screenshots; version |
 | TRIAL-45-P | P / S, G | D-35 and D-36: contacts not loaded say so; both roles for one person | TRIAL-20-P | Loading, failed, old and truly empty contacts each read correctly in the row panel and Full details; every issued and certificate contact list compared with 7.47: only roles added, no recipient added, lost or moved between To, Cc and Bcc; large list timing unchanged; screenshots; version |
 | TRIAL-40-I | I / P | D-11: the cleared-order line, with Needs attention ticked; designed | TRIAL-32-I | Shown only when an order was cleared, with the right count; screenshots; version |
+| TRIAL-47-G | G / P | V's findings on 7.47: in a small window a screen reader could scroll the title and Close out of sight in certificate Full details, because the hidden captions are positioned against the window (likely `position:relative` on `.rd-wrap`); no test protects the style rules that keep the change invisible | with TRIAL-28-G | The shift reproduced at 1000x900, then gone at V's nine sizes; Building Code and Zoning too; pixels identical at 1920x1080; removing either style rule fails a test; version |
 | TRIAL-46-G | G / P | A wide table in a section below the contacts cannot be reached by keyboard to scroll it (P, reviewing #310; by reading only, older than 7.47) | TRIAL-04-G | Reproduced first; then reachable in both Tab directions, with focus still kept in the window; version |
 | TRIAL-44-S | S / G | The comment in `launch_app.py` that any `print()` would crash without a console is inaccurate: `print()` does nothing then, a direct write fails | the next release that changes `launch_app.py` | Comment corrected; no behaviour change |
 | TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | TRIAL-13-S | Each finding reproduced, then caught or stated as a limit |
@@ -167,6 +162,7 @@ Older owner decisions stay in [DECISION_VERIFICATION](../DECISION_VERIFICATION.m
 | TRIAL-06-I Inspections cases | [#307](https://github.com/kpbunnow/permit-review-dashboard/pull/307) |
 | TRIAL-07-L Site Plan diagnostic counts | [#311](https://github.com/kpbunnow/permit-review-dashboard/pull/311) |
 | TRIAL-08-S documentation corrections | [#313](https://github.com/kpbunnow/permit-review-dashboard/pull/313) |
+| TRIAL-04-G version 7.47, keyboard and screen reader fixes in Full details; reviewed by P, verified by V | [#310](https://github.com/kpbunnow/permit-review-dashboard/pull/310) |
 | TRIAL-11-S names in the documents are checked against their definitions; reviewed by G, verified by V | [#315](https://github.com/kpbunnow/permit-review-dashboard/pull/315) |
 | TRIAL-10-I decision replay runs every counted suite; reviewed by O and P, verified by V | [#312](https://github.com/kpbunnow/permit-review-dashboard/pull/312) |
 | TRIAL-09-O reassignment never restarts the age | [#314](https://github.com/kpbunnow/permit-review-dashboard/pull/314) |
@@ -184,5 +180,5 @@ pull request's opening to its merge; from round 2, from the ready report.
 | Round | Merged | Escaped defects | Integration conflicts | Flaky tests | Turnaround, median (range) |
 |---|---|---|---|---|---|
 | 1 (baseline) | 7 | 2: #311 changed shipped files under the published number 7.45; the trial check script returned success after failures | 1: #312 with #309, merged cleanly but failed; caught before merging | 2: `test_work_states` under load; a Windows Edge comparison across UTC midnight (fixed in #317) | 10.4 min (7.7 to 12.9) |
-| 2 | 1 | | | | |
+| 2 (so far) | 3 | 0 | 0 | 0 | |
 | 3 | 0 | | | | |
