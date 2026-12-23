@@ -160,6 +160,14 @@ When authors finished was not recorded then.
 | D-57 | The Copy list failure V reported | the same: "Fix the Copy list problem before the combined version" |
 | D-58 | "May I merge the combined version as 7.50 overnight, once V and every GitHub check pass?" Its scope is copied to the 7.50 pull request | the same: "Yes, merge 7.50 overnight once everything passes" |
 | D-59 | The maintainer's own instruction for the night of December 22, 2026 | the same: "As you progress through the night you I want you to follow your own recommendations for any questions, merge changes as approved and build a new deploy version when meaningful progress is completed". Decided by the coordinator under it: the look of #343; "Still loading" and "Could not copy" (#344); "–" for a number that could not be loaded (#347); the messages about contacts that were not loaded (#348); the version number 7.51; that a person who may have been removed stays offered with "cannot be confirmed", and the low finding of TRIAL-85-P (#349) |
+| D-60 | At Permit Issuance, one review Not Required and the other Withdrawn or Closed: the issuance queues, once the issuance answer agrees; until then as before | December 23, 2026 (Central), in the coordinator session: "Approve all" |
+| D-61 | One Not Required, the other with a status the dashboard does not know: only the other review's view | the same |
+| D-62 | The main report says both Not Required, the issuance answer reports a review that is not: stays in both views | the same |
+| D-63 | No review started in the main report, and the issuance answer says none is needed: the issuance queues; until then as before | the same |
+| D-64 | A sign whose Zoning Review is Not Required stays in Sign/Letter | the same |
+| D-65 | BLDCRZ or BLDRRZ with Zoning Not Required and Building Code open or approved stays in Zoning | the same |
+| D-66 | The wording for a past inspection still marked Scheduled, as listed in #356 | the same |
+| D-67 | A permit whose only scheduled inspections are past counts under "Nothing scheduled"; which permits a list shows does not change | the same |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -230,6 +238,7 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-84-P a timing test that failed without a fault (with 7.51) | [#350](https://github.com/kpbunnow/permit-review-dashboard/pull/350) |
 | TRIAL-87-S the speed test's self-check independent of the compiler; approved by the maintainer with `main` red ("Yes approved") | [#351](https://github.com/kpbunnow/permit-review-dashboard/pull/351) |
 | A wholly skipped suite cannot be excused; the real backlog checked in GitHub (Codex); "Also merge 352" | [#352](https://github.com/kpbunnow/permit-review-dashboard/pull/352) |
+| Three swarm rules: evidence before "ready", a table of event orders, combined reviews counted once; approved by the maintainer | [#354](https://github.com/kpbunnow/permit-review-dashboard/pull/354) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is
