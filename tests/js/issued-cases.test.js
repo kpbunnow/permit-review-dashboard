@@ -32,7 +32,7 @@ const QUEUES = ['needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expi
 const CARD = {
   needinsp: {none: 'Not scheduled', scheduled: 'Inspection scheduled'},
   nextinsp: {completed: 'Nothing scheduled', scheduled: 'Next inspection scheduled'},
-  failinsp: {recent: 'Failed 31\u201390 days ago', long: 'Failed over 90 days ago'},
+  failinsp: {recent: 'Failed 31\u201390 days ago', long: 'Failed over 90 days ago', undated: 'Failed, date not reported'},
   expiring: {none: 'Never inspected', completed: 'Inspected, nothing scheduled', scheduled: 'Inspection scheduled'}
 };
 CARD.renewal = CARD.expired = CARD.expiring;
@@ -114,7 +114,7 @@ function lineOf(D, p, now) {
 function expectedComments(e) {
   const parts = e.balance ? ['Balance due ' + e.balance] : [];
   if (!e.done) parts.push('No completed inspections');
-  else if (e.last) parts.push('Last inspection ' + dayText(e.last[3]) + ' (' + e.last[2] + ', ' + e.last[1] + ')');
+  else if (e.last) parts.push('Last inspection ' + (dayText(e.last[3]) || 'date not reported') + ' (' + e.last[2] + ', ' + e.last[1] + ')');
   // TRIAL-34-P: where a case gives the row's words, the comment says the same.
   if (e.pending) parts.push(e.says ? e.says.split(' \u00b7 ').join('; ').replace('Scheduled, no date reported', 'Inspection scheduled') :
     e.next ? 'Next scheduled ' + dayText(e.next) : 'Inspection scheduled');
@@ -144,6 +144,14 @@ function compare(D, got, cases) {
     const last = e.last ? [String(e.last[0]), e.last[1], dayText(e.last[3])] : ['', '', ''];
     if (JSON.stringify([i.lastId, i.lastType, D.fmtDate(i.lastDate)]) !== JSON.stringify(last)) {
       return 'latest: ' + where + ' ' + JSON.stringify([i.lastId, i.lastType, D.fmtDate(i.lastDate)]);
+    }
+    // D-22: no date is invented, nor a count of days from one.
+    if (e.last && !e.last[3]) {
+      const html = D.issuedRowLineHtml(g.p, g.t, got.now), text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+      if (!text.toLowerCase().includes((e.last[2] + ' ' + e.last[1] + ' Date not reported').toLowerCase())) return 'undated-row: ' + where + ' ' + text;
+      const why = (/data-why="nextinsp">([^<]*)</.exec(html) || [])[1] || '';
+      if (why !== (e.views.includes('nextinsp') ? 'Last inspection date not reported' : '')) return 'undated-reason: ' + where + ' ' + why;
+      if (/Last completed|days? ago|today/.test(text)) return 'undated-days: ' + where + ' ' + text;
     }
     if (e.age && g.age !== AGE_CARD[e.age]) return 'age-card: ' + where + ' is ' + JSON.stringify(g.age);
     for (const q of Object.keys(g.cards)) {
