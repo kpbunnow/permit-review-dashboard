@@ -16,6 +16,7 @@ In preparation: not released to staff yet, and more changes are added under this
 - **Sign/Letter:** a Zoning letter with an open Zoning Review is listed also when it has an open Permit Issuance task. It could be missing from every view.
 - **Site Plan Review:** when the dashboard has to use the daily copy, each record lists its tasks in workflow order, so it shows the same task and age as live data. Before, they came in order of name.
 - **Email templates.** The filed date field now gives only a filing date. When no report gives one, it asks for it, instead of using another date of the permit.
+- **Inspection arrivals.** Needs attention now counts completed stops that lost their route position. Earlier stops still waiting for results may be missing from the list.
 
 ## 7.53
 

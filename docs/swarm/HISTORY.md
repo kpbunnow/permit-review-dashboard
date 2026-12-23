@@ -268,6 +268,7 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-94-S (SL1) the worksheet for approvals at a Site Plan location; the answers are the maintainer's | [#372](https://github.com/kpbunnow/permit-review-dashboard/pull/372) |
 | TRIAL-38-S the workflow order in the copy's query (7.54) | [#373](https://github.com/kpbunnow/permit-review-dashboard/pull/373) |
 | TRIAL-92-O (QC1) every query field traced to the screen, and the {filed} email field (7.54) | [#374](https://github.com/kpbunnow/permit-review-dashboard/pull/374) |
+| TRIAL-40-I Cleared route positions in Needs attention (7.54) | [#375](https://github.com/kpbunnow/permit-review-dashboard/pull/375) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is

@@ -2,8 +2,8 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026, `main` at 7.53
-(`32b17c3`).
+status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026, `main` at 7.54
+(`50cb090`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -18,7 +18,7 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
 | TRIAL-91-G (FD1), Full details with one reading order | G / P, O, L | 4 | active | `75-drawer.js`, the detail sections, styles |
-| TRIAL-98-C, the third batch of 7.54 (#369 to #374, then TRIAL-91-G) | coordinator / one reviewer each | 4 | review | what those change |
+| TRIAL-98-C, the third batch of 7.54 (#369 to #375) | coordinator / one reviewer each | 4 | review | what those change |
 
 ### TRIAL-91-G
 
@@ -71,7 +71,6 @@ Finished with #371 and #374.
 |---|---|---|---|---|
 | TRIAL-81-O | O / P | Rows of the same age can swap places after a refresh or a change of view (V, #342; older than 7.50) | none | A stated tie-break, the same after every redraw; the maintainer sees the rule first |
 | TRIAL-80-P | P / G | A review view does not wait for a Refresh's one redraw (`57-reports.js`): with Issued permits' contacts slow, Refresh in Building Code draws the list twice and hides "Refreshing" early. No wrong data (G, #345) | none | One redraw in that sequence; the contact cases of #345 unchanged; ships, so needs a version |
-| TRIAL-40-I | I / P | D-11: the cleared-order line, with Needs attention ticked; designed | none | Shown only when an order was cleared, with the right count; screenshots; version |
 
 ### P2, verification and reliability
 

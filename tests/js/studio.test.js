@@ -71,6 +71,8 @@ test("The filed date of an email is a filing date or the placeholder, never the 
   for(const scope of ["intake","request","other"]){
     assert.equal(say({itk_item:{filed:filed}},scope),"01/05/2099",scope);
     assert.equal(say({itk_item:{filed:null},iss_filed:null},scope),none,scope+": not reported");
+    assert.equal(say({itk_item:{filed:null},iss_filed:filed},scope),none,scope+": keep the intake source");
+    assert.equal(say({itk_item:{filed:filed},identity_conflicts:[{}]},scope),none,scope+": conflicting records");
   }
 });
 
