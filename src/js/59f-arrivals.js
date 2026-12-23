@@ -443,14 +443,21 @@ function arrivalAttentionText(reasons){
 }
 
 // What Needs attention could not check, each said on its own line (pure):
-// result gaps when results were not read, old route data, routes missing
-// information and missing projections (which this list never uses).
+// result gaps when results were not read, finished stops that lost their place
+// (D-11, maintainer, 2026-12-21), old route data, routes missing information
+// and missing projections (which this list never uses).
 function arrivalAttentionLines(info, trust){
   var lines = [];
   if (info.results === "unavailable") {
     lines.push("Today's entered results could not be read, so stops still waiting for a result cannot be checked: only unassigned inspections are listed. Refresh inspections to try again.");
   } else if (info.results !== "read") {
     lines.push("Today's entered results are not read here, so stops still waiting for a result cannot be checked: only unassigned inspections are listed.");
+  }
+  // Without its place, a finished stop cannot show that an earlier one still
+  // waits for its result. With no results read, the line above says more.
+  if (info.cleared && info.results === "read") {
+    lines.push("Accela cleared the route order of " + arrivalCount(info.cleared, "finished stop") +
+      ". An earlier stop still waiting for a result may be missing from this list.");
   }
   if (trust.stale) lines.push("Route data is old: refresh inspections before acting on this list.");
   if (info.incomplete) {
@@ -529,6 +536,7 @@ function arrivalBoard(env, opts){
   var info = null;
   if (attention) {
     info = {total: Object.keys(attention).length, results: env.results,
+      cleared: env.stops.filter(function(s){ return s.inspector_id && s.flags.indexOf("order_cleared") >= 0; }).length,
       incomplete: env.routes.filter(function(r){ return r.state === "incomplete"; }).length,
       unprojected: env.model.state === "ready" ? groups.filter(function(g){ return g.state === "not_projected" && !g.allOff; }).length
         : env.routes.length};
