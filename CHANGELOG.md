@@ -7,6 +7,8 @@ In preparation: not released to staff yet, and more changes are added under this
 - **Site Plan Review says what is still open.** A record in Check LM workflow whose open task is marked Withdrawn, Not Required or Closed said "No open review tasks". Full details and the age's hover text now name each such task and its status. Ages, totals and lists are unchanged.
 - **An inspection with no date no longer hides a permit.** When none of a permit's completed inspections has a date in Accela, it is now listed in Failed Inspection Needs Follow-up if the last one failed and nothing is scheduled, otherwise in Needs Next Inspection. The row says "date not reported", and no days are counted from it.
 - **Certificate of Occupancy: no false age for a reopened task.** When a certificate task was completed before and Accela gives no start date for the new run, the list shows no date and no days and says "Task start date not reported". Before, it counted from the step before the first run. Which permits are listed, and which are ready, does not change.
+- **Contacts.** When a person may have been removed in Accela and the dashboard cannot tell, every view that lists the person now says "Contacts cannot be confirmed".
+- **Online Permits.** For a permit at issuance that the active workflow report does not list, Contact shows the applicant and the primary professional. Once Issued permits or Certificate of Occupancy has read newer contacts, those are shown instead. The age no longer changes when the Intake queue loads.
 
 ## 7.53
 
