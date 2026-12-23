@@ -219,7 +219,8 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin); await count(p, 4);
       await (await openDetails(p.locator('.rec:not(.hidden)').first())).click();
       const btn = p.locator('#drawer button.addr');
-      await btn.click(); assert.equal(await btn.textContent(), 'Copied!');
+      // Said once the clipboard has answered, no longer in the click itself (TRIAL-78-O).
+      await btn.click(); await p.waitForFunction(() => document.querySelector('#drawer button.addr').textContent === 'Copied!', null, {timeout: 3000});
       await p.waitForFunction(() => document.querySelector('#drawer button.addr').textContent === 'Copy address', null, {timeout: 3000});
     });
 

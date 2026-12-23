@@ -133,22 +133,10 @@ function openAccelaWindow(url){
   try { w.focus(); } catch (e) {}
 }
 
-function syncCopy(text){
-  // Try modern clipboard API first; fall back to legacy execCommand.
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text).catch(function(){
-      legacyCopy(text);
-    });
-    return true;
-  }
-  return legacyCopy(text);
-}
-// Copy, and say whether it worked: done(true|false). syncCopy above answers
-// "true" as soon as the modern clipboard API accepts the request, before it
-// has actually written anything. That is fine for a "Copied!" flash, but not
-// for a message the user is about to paste into an email to an applicant:
+// Copy, and say whether it worked: done(true|false), only once the clipboard
+// has really taken the text or every way failed. Never say "Copied" sooner:
 // a write that failed after the fact would paste whatever was on the
-// clipboard before.
+// clipboard before, into an email to an applicant for instance.
 function copyText(text, done){
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(text).then(
@@ -211,9 +199,39 @@ function rehighlightSearch(){
   if (term) applyHighlight(term);
 }
 
-function flashCopied(btn, originalHTML){
-  flashLabel(btn, "Copied!", 800, {cls: "copied", after: rehighlightSearch,
-    restore: originalHTML !== undefined ? originalHTML : btn.innerHTML});
+// Free pixels between a row's balance and the date beside it; no limit for
+// any other button.
+function roomBeforeDate(btn){
+  var date = btn.classList.contains("balance") && btn.closest(".rec").querySelector(".rec-date");
+  if (!date) return Infinity;
+  var a = btn.getBoundingClientRect(), b = date.getBoundingClientRect();
+  // On a narrow window the date is on another line.
+  return b.width && b.left >= a.right && b.top < a.bottom && b.bottom > a.top ? Math.max(0, b.left - a.right - 6) : Infinity;
+}
+
+// A copy button's click: copy `text`, then show `said` on the button, or
+// "Could not copy" when every way failed (the clicks used to say "Copied!"
+// whatever happened). opts as in flashLabel; its look is for a success only.
+function copyFromButton(btn, text, said, ms, opts){
+  copyText(text, function(ok){
+    btn.style.margin = "";               // an earlier failure may still be showing
+    if (ok) { flashLabel(btn, said, ms, opts); return; }
+    // Or any earlier message: measure the button with its own label.
+    if (btn._flashTimer) btn.innerHTML = btn._flashRestore;
+    if (opts.cls) btn.classList.remove(opts.cls);
+    if (opts.color) btn.style.color = "";
+    // The margins make up the change in width, so nothing beside or below
+    // the button moves (a balance would drop to a second line). It grows
+    // into the free space on its right, and past that to its left: over the
+    // end of the status, never over the date, whose rest reads as another.
+    var width = btn.offsetWidth, room = roomBeforeDate(btn);
+    flashLabel(btn, "Could not copy", 4000, {restore: opts.restore, after: function(){
+      btn.style.margin = "";
+      if (opts.after) opts.after();
+    }});
+    var more = btn.offsetWidth - width, left = Math.max(0, more - room);
+    btn.style.margin = "0 " + (left - more) + "px 0 " + -left + "px";
+  });
 }
 
 // Clicks on a permit's controls, in a list row or in the detail drawer
@@ -260,8 +278,7 @@ function openPermitLink(link, ev){
 function copyPermitNumber(btn, ev){
   ev.preventDefault();
   var rec = btn.closest("[data-record-id]");
-  syncCopy(rec.getAttribute("data-record-id") || "");
-  flashLabel(btn, "Copied!", 800, {color: "var(--success)"});
+  copyFromButton(btn, rec.getAttribute("data-record-id") || "", "Copied!", 800, {color: "var(--success)"});
 }
 
 // A click on a permit number outside the main list's own handler (the
@@ -281,16 +298,16 @@ function permitLinkAuxClick(ev){
 // Address / Balance click-to-copy.
 function copyButtonValue(btn){
   // Read the value from the attribute, not from the button's text:
-  // flashCopied swaps that text to "Copied!" for 800ms, so a quick
+  // copyFromButton swaps that text to "Copied!" for 800ms, so a quick
   // second click used to put the acknowledgement on the clipboard.
   var value = btn.getAttribute("data-copy");
   if (value === null) value = btn.textContent;
   if (!value) return;
-  syncCopy(value);
   // Restore plain text, not the old innerHTML (it may hold stale search
   // <mark>s). A button whose label is not the value itself - the drawer's
   // "Copy address" - names its label in data-label.
-  flashCopied(btn, esc(btn.getAttribute("data-label") || value));
+  copyFromButton(btn, value, "Copied!", 800, {cls: "copied", after: rehighlightSearch,
+    restore: esc(btn.getAttribute("data-label") || value)});
 }
 
 // Age chip: toggles the sort direction.
@@ -312,8 +329,7 @@ function setAgeSort(direction){
 function copyPhone(btn){
   var dial = btn.getAttribute("data-dial") || "";
   if (!dial) return;
-  syncCopy(dial);
-  flashLabel(btn, "Copied " + dial, 1200, {cls: "copied", after: rehighlightSearch});
+  copyFromButton(btn, dial, "Copied " + dial, 1200, {cls: "copied", after: rehighlightSearch});
 }
 
 // Closes every row's Contact panel except `keep`; what was ticked in it stays.

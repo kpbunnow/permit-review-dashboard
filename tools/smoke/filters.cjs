@@ -433,6 +433,82 @@ module.exports = async function (scenario, origin) {
       assert.equal(await boxes(),before,'no text box is left behind');
     });
 
+    // TRIAL-78-O: these buttons said "Copied!" without waiting for the
+    // answer. Every one, with only the browser's clipboard refused (the older
+    // copy command works) and with that refused too. The buttons with a
+    // message elsewhere (Copy list, Report a problem, email) are above.
+    await scenario("a refused clipboard: each copy button says Copied only when it was, else Could not copy without moving its neighbours", async p=>{
+      await p.addInitScript(()=>{
+        window.__clip='earlier text';window.__fail=false;
+        const no=()=>Promise.reject(new DOMException('refused','NotAllowedError'));
+        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:no,writeText:no}});
+        document.addEventListener('copy',e=>{const t=e.target;
+          if(t.tagName==='TEXTAREA'&&t.selectionEnd>t.selectionStart)window.__clip=t.value.slice(t.selectionStart,t.selectionEnd);},true);
+        const real=document.execCommand;
+        document.execCommand=function(){return window.__fail?false:real.apply(document,arguments);};
+      });
+      await p.route('**/open-accela',r=>r.abort('failed'));
+      await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));   // gives a permit its Accela link
+      await p.setViewportSize({width:1920,height:1080});
+      await p.goto(origin+'/?window=app');await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const reset=fail=>p.evaluate(f=>{window.__clip='earlier text';window.__fail=f;},fail);
+      const clip=()=>p.evaluate(()=>window.__clip);
+      // Where everything beside the button is, to the pixel.
+      const around=btn=>btn.evaluate(b=>Array.from((b.closest('#drawer')||b.closest('.rec')).querySelectorAll('*'))
+        .filter(e=>e!==b&&!b.contains(e)&&!e.contains(b)&&e.offsetParent&&!e.closest('mark')).map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top)].join();}).join(' '));
+      // Until the button says it could not copy (or stops saying it), or time is up.
+      const becomes=(btn,failed,ms)=>btn.evaluate((b,[f,m])=>new Promise(r=>{const end=Date.now()+m,
+        t=setInterval(()=>{if((b.textContent==='Could not copy')===f||Date.now()>end){clearInterval(t);r();}},20);}),[failed,ms]);
+      const check=async(name,btn,want,said)=>{
+        await btn.evaluate(b=>{b.style.transition='none';});
+        const label=(await btn.textContent()).toUpperCase(),before=await around(btn);
+        await reset(false);await btn.click();
+        await p.waitForFunction(()=>window.__clip!=='earlier text');
+        assert.equal(await btn.textContent(),said,name);assert.equal(await clip(),want,name);
+        // At once again, now with every way refused: the success look goes too.
+        await reset(true);await btn.click();
+        await becomes(btn,true,700);assert.equal(await btn.textContent(),'Could not copy',name);
+        assert.equal(await clip(),'earlier text',name);
+        assert.equal(await btn.evaluate(b=>b.classList.contains('copied')||b.style.color!==''),false,name+' does not look like a success');
+        assert.equal(await around(btn),before,name+' moves nothing beside it');
+        assert.equal(await btn.evaluate(b=>{const row=b.closest('.rec'),d=row&&row.querySelector('.rec-date'),r=b.getBoundingClientRect(),q=d&&d.getBoundingClientRect();
+          return b.scrollWidth>b.clientWidth+1||!!(q&&q.width&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top);}),false,name+' is whole and leaves the date readable');
+        return async()=>{await becomes(btn,false,6000);
+          assert.equal((await btn.textContent()).toUpperCase(),label,name+' has its label back');
+          assert.equal(await btn.evaluate(b=>b.style.margin),'',name);};
+      };
+      const rec=p.locator('.rec[data-record-id="TEST-2026-0001"]'),done=[];
+      const addr=rec.locator('.addr'),bal=rec.locator('.balance:visible');
+      done.push(await check('address',addr,await addr.getAttribute('data-copy'),'Copied!'));
+      done.push(await check('balance',bal,await bal.getAttribute('data-copy'),'Copied!'));
+      await rec.locator('.cbtn').click();
+      const phone=rec.locator('button.cp').first(),dial=await phone.getAttribute('data-dial');
+      done.push(await check('phone',phone,dial,'Copied '+dial));
+      for(const back of done.splice(0))await back();
+      await p.keyboard.press('Escape');
+      await rec.locator('.details-btn').click();
+      const d=p.locator('#drawer'),da=d.locator('button.addr'),dp=d.locator('button.cp').first();
+      done.push(await check('Copy Permit Number',d.locator('.pid-copy'),'TEST-2026-0001','Copied!'));
+      done.push(await check('Copy address',da,await da.getAttribute('data-copy'),'Copied!'));
+      done.push(await check('phone in Full details',dp,await dp.getAttribute('data-dial'),'Copied '+await dp.getAttribute('data-dial')));
+      for(const back of done.splice(0))await back();
+      await p.locator('#drawerClose').click();
+      // The two buttons that answer in a line of their own.
+      const link=p.locator('.rec[data-record-id="TEST-2026-0002"] a.pid'),href=await link.getAttribute('href');
+      const line=(sel,re)=>p.waitForFunction(([s,r])=>new RegExp(r).test(document.querySelector(s).textContent),[sel,re.source]);
+      await link.click();await p.locator('#accelaNotice').waitFor();
+      await reset(false);await p.locator('#accelaCopyLink').click();await line('#accelaNoticeText',/^Record link copied/);
+      assert.equal(await clip(),href);
+      await reset(true);await p.locator('#accelaCopyLink').click();await line('#accelaNoticeText',/could not be copied/);
+      await p.locator('#accelaDismiss').click();
+      await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=all]').click();
+      const sum=p.locator('#workCenter [data-work-act=copy-summary]').first();
+      await reset(false);await sum.click();await line('#workMessage',/summary copied/);
+      assert.match(await clip(),/^Record: /);
+      await reset(true);await sum.click();await line('#workMessage',/^Copy failed/);
+      assert.equal(await clip(),'earlier text');
+    });
+
     // TRIAL-78-O: Copy list clicked before the queue's rows arrive said
     // "Nothing to copy", which reads as an empty queue.
     await scenario("Copy list says Still loading until the view's own list arrives, and Nothing to copy only for an empty, failed or filtered one", async p=>{
