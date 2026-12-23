@@ -3,7 +3,7 @@
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
 status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026, `main` at 7.53
-(`7397dfc`).
+(`32b17c3`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -13,13 +13,12 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 ## Now
 
 One package for staff before Monday, December 28 (D-72). Until then finished items go to
-`main` one by one. Staff do not get 7.53: a replaced applicant can still be offered (D-71).
+`main` one by one. Staff do not get 7.53 (V: hold; repairs in #362).
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
 | TRIAL-85-P, the same remark on a removed person in every view, with the repair of 7.53 (D-71) | P / G | 4 | active, `claude/lane-p-5` | the contact files and `57-reports.js` |
 | TRIAL-55-L, a record whose only open task is set aside | S / G | 4 | active, `claude/lane-s-4` | `75-drawer.js`, `36-record-facts.js`, `56-land-use.js`, `landuse.cjs` |
-| TRIAL-97-V, one independent review of #358 (7.53), merged by the maintainer | V / P, S | 4 | measuring | none |
 
 ### TRIAL-85-P
 
@@ -88,7 +87,7 @@ the groups from the top, and within one the first that nothing blocks.
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-92-O (QC1) | O / S, P | Checks that catch a date or a contact lost between the SQL answer and the screen, found by staff in 7.52 and corrected in 7.53 | TRIAL-97-V | As QC1 in the review: each projection dropped, contacts swapped, or a due date used as a start fails the right test |
+| TRIAL-92-O (QC1) | O / S, P | Checks that catch a date or a contact lost between the SQL answer and the screen, found by staff in 7.52 and corrected in 7.53 | TRIAL-85-P | As QC1 in the review: each projection dropped, contacts swapped, or a due date used as a start fails the right test |
 | TRIAL-81-O | O / P | Rows of the same age can swap places after a refresh or a change of view (V, #342; older than 7.50) | none | A stated tie-break, the same after every redraw; the maintainer sees the rule first |
 | TRIAL-80-P | P / G | A review view does not wait for a Refresh's one redraw (`57-reports.js`): with Issued permits' contacts slow, Refresh in Building Code draws the list twice and hides "Refreshing" early. No wrong data (G, #345) | none | One redraw in that sequence; the contact cases of #345 unchanged; ships, so needs a version |
 | TRIAL-40-I | I / P | D-11: the cleared-order line, with Needs attention ticked; designed | none | Shown only when an order was cleared, with the right count; screenshots; version |
