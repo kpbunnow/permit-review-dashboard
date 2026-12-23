@@ -243,7 +243,8 @@ function onlineReplacedNow(){
 // TRIAL-100: an applicant issuance read after the contacts shown for these
 // permits, and that they do not have (`wanted`: number -> [permit, row]). The
 // applicant may have been replaced, so the older contacts are in doubt
-// (contactState). The same person has the same address or the same name.
+// (contactState). The same person has the same address or the same name, or is
+// shown as one entry with them (samePerson: an applicant with only a telephone).
 function markUnmatchedApplicants(wanted){
   if (!wanted.size) return;
   function name(business, person){ return [clean(business), clean(person)].join("|").toLowerCase(); }
@@ -252,8 +253,9 @@ function markUnmatchedApplicants(wanted){
     (REPORT_SOURCES[a.id].snapshot || []).forEach(function(row){
       var key = recordNumberKey(row.RecordID), mine = wanted.get(key);
       if (!mine || !mine[0][a.flag] || !contactAnswerUsed(mine[0], a.id)) return;
-      var is = mine[1], mail = clean(is.ApplicantEmail).toLowerCase(), who = name(is.ApplicantBusiness, is.ApplicantName);
-      found.set(key, !!found.get(key) || (!!mail && clean(row.Email).toLowerCase() === mail) || (who !== "|" && name(row.Business, row.Name) === who));
+      var is = mine[1], mail = clean(is.ApplicantEmail).toLowerCase(), who = name(is.ApplicantBusiness, is.ApplicantName), entry = onlineApplicantEntry(is);
+      found.set(key, !!found.get(key) || (!!mail && clean(row.Email).toLowerCase() === mail) || (who !== "|" && name(row.Business, row.Name) === who) ||
+        (row.Kind !== "application" && samePerson([issuedContactName(row), clean(row.Phone), clean(row.Email)], entry, phoneDigits(entry[1]))));
     });
     found.forEach(function(same, key){ if (!same) wanted.get(key)[0].iss_unmatched = true; });
   });
