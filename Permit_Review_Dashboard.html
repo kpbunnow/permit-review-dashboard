@@ -6708,15 +6708,16 @@ var XML_SCAN_DECL = /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.[0-9]
 var XML_SCAN_BAD_CHAR = /[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]/u;
 var XML_SCAN_REF = /&(?:(amp|lt|gt|quot|apos)|#([0-9]+)|#x([0-9a-fA-F]+));|&/g;
 var XML_SCAN_NAMED = {amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'"};
-function scanSourceRows(text, namespace){
+// fieldName: optional, the row's name for a <Details> attribute.
+function scanSourceRows(text, namespace, fieldName){
   if (XML_SCAN_BAD_CHAR.test(text)) return null;
   var pos = 0, decl = XML_SCAN_DECL.exec(text);
   if (decl) pos = decl[0].length;
   _scanValues = new Map();
-  try { return scanRows(text, pos, namespace, [], []); }
+  try { return scanRows(text, pos, namespace, [], [], fieldName); }
   finally { _scanValues = null; }
 }
-function scanRows(text, pos, namespace, stack, rows){
+function scanRows(text, pos, namespace, stack, rows, fieldName){
   var root = null, closed = false, m;
   XML_SCAN_TAG.lastIndex = pos;
   while (pos < text.length) {
@@ -6738,7 +6739,7 @@ function scanRows(text, pos, namespace, stack, rows){
       continue;
     }
     if (m[2] === "parsererror") return null;  // readXmlDocument checks this marker
-    var attrs = scanAttributes(m[3]);
+    var attrs = scanAttributes(m[3], root && m[2] === "Details" ? fieldName : null);
     if (!attrs) return null;
     if (!root) {
       if (m[2] !== "Report" || attrs.xmlns !== namespace) return null;
@@ -6767,12 +6768,12 @@ function scanShared(text){
   return kept;
 }
 // One tag's attributes in document order, or null to use DOMParser.
-function scanAttributes(text){
+function scanAttributes(text, fieldName){
   var row = {}, a;
   if (!text) return row;
   XML_SCAN_ATTR.lastIndex = 0;
   while ((a = XML_SCAN_ATTR.exec(text))) {
-    var name = a[1], value = a[2] !== undefined ? a[2] : a[3];
+    var name = fieldName ? fieldName(a[1]) : a[1], value = a[2] !== undefined ? a[2] : a[3];
     // A plain object's __proto__ setter would hide a repeated attribute.
     if (name === "__proto__" || Object.prototype.hasOwnProperty.call(row, name)) return null;
     // XML 1.0 2.11 and 3.3.3: a literal CRLF, CR, LF or tab in a value is
@@ -7377,7 +7378,24 @@ function parseLandUseXml(text, sourceLabel){
 }
 
 var LAND_USE_ID_RE = /^[A-Za-z]+-\d{2,4}-\d+$/;
-function parseLandUseXmlContent(text, where){
+// The report's columns are named after its textboxes; rows use the field.
+var _luFieldNames = Object.create(null);
+function luFieldName(name){ return _luFieldNames[name] || (_luFieldNames[name] = name.replace(/^Det_/, "")); }
+// TRIAL-93-L: DOMParser and copying its attributes were half of the time to
+// open Site Plan Review (2,000 records, 25,000 subtasks; docs/PERFORMANCE.md).
+// The plain answer the server writes, read by the shared scanner; null for
+// anything else (two columns with one field name included), which
+// readLandUseDocument then reads or refuses exactly as before.
+function scanLandUseRows(text, where){
+  text = checkedReportText(text, where);
+  for (var i = 0, found = null; i < CONFIG.LAND_USE.NAMESPACES.length && !found; i++) {
+    found = scanSourceRows(text, CONFIG.LAND_USE.NAMESPACES[i], luFieldName);
+  }
+  if (!found) return null;
+  found.rows.via = found.via;
+  return found.rows;
+}
+function readLandUseDocument(text, where){
   var doc = readXmlDocument(text, where);
   var root = doc.documentElement;
   if (!landUseRootMatches(root)) {
@@ -7405,6 +7423,10 @@ function parseLandUseXmlContent(text, where){
   // Which source answered (serve_dashboard.py, LAND_USE_SOURCE: on "auto"
   // the live query, then the daily copy, then the report): the badge says so.
   rows.via = root.getAttribute("DashboardSource") || "";
+  return rows;
+}
+function parseLandUseXmlContent(text, where){
+  var rows = scanLandUseRows(text, where) || readLandUseDocument(text, where);
   if (rows.length) {
     var missing = ["RecordId", "Task"].filter(function(col){
       return !rows.some(function(r){ return Object.prototype.hasOwnProperty.call(r, col); });
@@ -14389,7 +14411,10 @@ function calculateWorkTasks(p){
     // anyone holds: its items are always "open", so counting them made every
     // issued permit waiting work on Team workload (6.64).
     if (REVIEW_TRACKS[track].kind === "record") return;
-    tasksFor(p, track).forEach(function(t){
+    var tasks = tasksFor(p, track);
+    if (!tasks.length) return;
+    var source = (REVIEW_TYPES.filter(function(v){ return v.track === track; })[0] || {}).report || "main";
+    tasks.forEach(function(t){
       out.push(
         Object.assign({}, t, {
           // Ownership is the CURRENT assignee only (roadmap A3). A last actor
@@ -14400,12 +14425,7 @@ function calculateWorkTasks(p){
           record: p.record_id,
           key: JSON.stringify([p.record_id, track, t.key || t.id]),
           legacyKey: t.legacyKey ? JSON.stringify([p.record_id, track, t.legacyKey]) : "",
-          source:
-            (
-              REVIEW_TYPES.filter(function(v){
-                return v.track === track;
-              })[0] || {}
-            ).report || "main"
+          source: source
         })
       );
     });
@@ -14644,7 +14664,7 @@ function workObservedTask(p, t){
 // last snapshot of that same report. Files, failures and partial loads are
 // skipped so a missing report can never read as completed work.
 function observeWork(){
-  var changed = false;
+  var changed = false, work = null;
   Object.keys(REPORT_SOURCES).forEach(function(source){
     var meta = STATE.reports[source];
     if (!meta || !meta.ok || meta.loading || meta.stale || meta.source !== "server" || !meta.at) return;
@@ -14654,13 +14674,26 @@ function observeWork(){
     // dates of the tasks both share.
     var samePerson = !previous || staffName(previous.person) === WORK.person;
     var items = Object.create(null), legacy = Object.create(null), elsewhere = Object.create(null);
-    STATE.permits.forEach(function(p){
-      var tasks = workTasks(p), observed = tasks.filter(function(t){ return workObservedTask(p, t); });
+    // What every source's pass reads of a record, worked out once: only a
+    // record with a task or on the watch list can add anything below.
+    // (TRIAL-93-L: 50,000 Issued permits were walked again for each source.)
+    if (!work) {
+      work = [];
+      // No name chosen and nothing remembered: no task is anyone's to follow
+      // and there is no earlier list to compare with.
+      var needed = !!WORK.person || Object.keys(WORK.sources).some(function(id){ return Object.keys((WORK.sources[id] || {}).items || {}).length > 0; });
+      if (needed) STATE.permits.forEach(function(p){
+        var tasks = workTasks(p), watched = !!WORK.person && !!(WORK.personal[workPersonalKey(p.record_id)] || {}).watch;
+        if (tasks.length || watched) work.push({p: p, tasks: tasks, watched: watched,
+          observed: tasks.filter(function(t){ return workObservedTask(p, t); })});
+      });
+    }
+    work.forEach(function(w){
+      var p = w.p, tasks = w.tasks, observed = w.observed;
       tasks.forEach(function(t){
         if (t.source === source && observed.indexOf(t) < 0) elsewhere[t.key] = workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported");
       });
-      var watched = !!WORK.person && !!(WORK.personal[workPersonalKey(p.record_id)] || {}).watch;
-      if (!observed.length && !watched) return;
+      if (!observed.length && !w.watched) return;
       observed.filter(function(t){ return t.source === source; }).forEach(function(t){
         if (t.legacyKey) legacy[t.key] = t.legacyKey;
         var fields = {status: source, assigned: t.assignment === "known" && !(REVIEW_TRACKS[t.track] || {}).taskList ? "tasks" : source, flags: source};

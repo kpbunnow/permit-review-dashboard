@@ -259,6 +259,7 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-39-P an inspection with no date (7.54) | [#365](https://github.com/kpbunnow/permit-review-dashboard/pull/365) |
 | TRIAL-42-P a reopened certificate task without a start date (7.54) | [#366](https://github.com/kpbunnow/permit-review-dashboard/pull/366) |
 | TRIAL-85-P the same contacts remark in every view, and the repairs of 7.53 (7.54) | [#362](https://github.com/kpbunnow/permit-review-dashboard/pull/362) |
+| TRIAL-93-L the cause of the slow Site Plan Review, and a faster one (7.54): 5.1 to 3.6 s on synthetic data | [measures](../PERFORMANCE.md) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is

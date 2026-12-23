@@ -17,15 +17,15 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-85-P, the same remark on a removed person in every view, with the repair of 7.53 (D-71) | P / G | 4 | active, `claude/lane-p-5` | the contact files and `57-reports.js` |
+| TRIAL-100-P, contacts remark in the Create Email window; D-71 for Intake | P / G | 4 | active, `claude/lane-p-6` | the contact files, `A1-email-dialog.js` |
 | TRIAL-98-C, the second batch of 7.54 (#362, #365, #366, #367 and TRIAL-93-L) | coordinator / one reviewer each | 4 | review | what those change |
 
-### TRIAL-85-P
+### TRIAL-100-P
 
-After a first opening whose list failed and was retried alone, a person removed in Accela carries "cannot be confirmed" in that view, but not in the other view or in Building Code, until a full refresh (V, 7.51).
+The Create Email window gives no sign that a contact cannot be confirmed; a newer issuance applicant whom the older contacts lack gets no remark; an older Intake answer still adds its applicant beside newer contacts (P, #362).
 
 - No task dependencies.
-- Done when the same remark stands wherever the person is offered, no remark is added where the contacts are current, and no recipient of another permit appears in any event order; version.
+- Done when the window shows the same words as Full details, the draft never contains them, and Intake's people are decided after all merges, which also closes the last gap of D-75's safeguard (Intake beside Certificate of Occupancy); version.
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
@@ -68,7 +68,6 @@ the groups from the top, and within one the first that nothing blocks.
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-93-L (SL0) | L / P | Profile Site Plan Review with 2,000 records and 25,000 subtasks (4.3 s alone, 8.2 s combined, measured by the maintainer on #358) | none | A measured cause and at least 20% less median time with nothing else changed, or the measurements and a stop; measured again after TRIAL-95-L |
 | TRIAL-38-S | S / L | D-20: workflow order in `LAND_USE_SQL` | a free writer slot | Case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release |
 | TRIAL-94-S (SL1) | S / L, P | Sources for a Building Code approval at a Site Plan location. First a schema and decision worksheet; no SQL until the fields are confirmed on a city PC | none | As SL1 in the review; the maintainer confirms fields, permit types and timing |
 | TRIAL-95-L (SL2) | L / S, O | Location matching tested without showing staff anything | TRIAL-94-S | As SL2 in the review: no false high-confidence match; staff judge at least 30 pairs |

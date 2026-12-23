@@ -122,3 +122,31 @@ test('Database XML with trailing whitespace is scanned in linear time', () => {
     assert.equal(D.scanSourceRows(xml, 'Synthetic').rows.length, 0);
   }, 4000);
 });
+
+// TRIAL-93-L: Site Plan's answer (ten tasks a record) read and merged, then
+// change tracking over every record for four sources.
+function sitePlanXml(n) {
+  let rows = '';
+  for (let i = 0; i < n; i++) {
+    rows += '<Details Det_RecordId="LNDUSE-2099-' + String(Math.floor(i / 10)).padStart(6, '0') + '" Det_Task="Example Agency ' + i % 10 +
+      '" Det_ParentTask="LM Agency Verification" Det_TaskStatus="In Review" Det_IsActive="Y" Det_IsComplete="N" Det_AssignedTo="Test Reviewer ' + i % 7 +
+      '" Det_DateStatus="2026-11-0' + (1 + i % 9) + 'T00:00:00" Det_ApplicantName="Pat Example" Det_ApplicantEmail="pat@example.com" />';
+  }
+  return '<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks"><TaskTablix><Details_Collection>' + rows + '</Details_Collection></TaskTablix></Report>';
+}
+test('Site Plan reading, merging and change tracking grow linearly', () => {
+  const D = load();
+  D.STATE.today = NOW;
+  D.WORK.person = 'Test Reviewer 3';
+  const at = new Date(Date.now() - 60000), meta = {ok: true, source: 'server', at, schema: 1};
+  assertLinear('Site Plan', sitePlanXml, xml => {
+    const permits = new Map(), rows = D.scanLandUseRows(xml, 'Synthetic');
+    assert.ok(rows, 'read by the scanner');
+    D.mergeLandUseRows(permits, rows);
+    D.STATE.permits = Array.from(permits.values());
+    D.STATE.reports = {main: meta, historic: meta, tasks: meta, landuse: meta};
+    D.WORK.sources = Object.create(null);
+    D.observeWork();
+    assert.ok(Object.keys(D.WORK.sources.landuse.items).length > 0);
+  }, 1500);
+});
