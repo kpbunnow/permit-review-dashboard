@@ -547,9 +547,10 @@ module.exports = async function (scenario, origin) {
       release();await ready();
       // Failed, then really empty (also while the empty one is refreshed).
       answer='';gate=Promise.resolve();await open();
-      await p.waitForFunction(()=>/could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
+      await p.waitForFunction(()=>/Online intake could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
       await press('Nothing to copy');
-      answer=none;await open();await ready();
+      answer=none;await open();
+      await p.waitForFunction(()=>!/until the Online intake/.test(document.getElementById('emptyStateText').textContent));await ready();
       await press('Nothing to copy');
       gate=hold();await p.locator('#refreshBtn').click();
       await press('Nothing to copy');
