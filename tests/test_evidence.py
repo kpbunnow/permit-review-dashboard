@@ -305,6 +305,15 @@ class PullRequestTests(unittest.TestCase):
         self.github.set_log(evidence.PYTHON[0], python_log(tests=101, skipped=0))
         self.assertEqual(ask(self.github)[0], 0)
 
+    def test_skip_reason_cannot_excuse_a_suite_that_executed_nothing(self):
+        for log, expected in ((python_log(skipped=100), "Python tests: none executed"),
+                              (python_log(skipped=101), "Python tests: none executed"),
+                              (python_log(js_skipped=50), "JavaScript tests: none executed"),
+                              (python_log(js_skipped=42, todo=8), "JavaScript tests: none executed")):
+            with self.subTest(log=log):
+                self.github.set_log(evidence.PYTHON[1], log)
+                self.refused(expected, "pr", "9", "--reason", "synthetic skip change")
+
     def test_empty_or_unknown_logs_fail(self):
         name, good = evidence.PYTHON[1], python_log()
         cases = [("", "Python tests: found 0 times"), (python_log(tests=0), "Python tests: none ran"),
