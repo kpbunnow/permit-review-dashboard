@@ -1729,7 +1729,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await dvPill(p,id).innerText(),'Ready to issue');await ready(1);
       // A failed refresh keeps the row and withdraws Ready until a current read.
       step=-1;await dvRefresh(p);
-      assert.equal(await dvPill(p,id).innerText(),'Needs verification');await ready(0);
+      assert.equal(await dvPill(p,id).innerText(),'Needs verification');assert.equal(await p.locator('[data-card-count="Permit Ready To Issue"]').textContent(),'–');
       assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/Refresh/);
       step=2;await dvRefresh(p);
       assert.equal(await dvPill(p,id).innerText(),'Needs verification');

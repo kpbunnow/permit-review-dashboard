@@ -1033,18 +1033,20 @@ function viewSourceNotice(view, meta, reports){
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
 }
 // TRIAL-30 (D-03): a zero is shown only when it is known. While a report that
-// decides a number has no copy here yet, a zero reads "\u2026" (still coming) or
-// "\u2013" (it failed or was not loaded); any other number, and every number of
-// an earlier copy kept on screen during a refresh, stays as it is.
+// decides a number cannot vouch for it, a zero reads "\u2026" (an answer is
+// coming) or "\u2013" (none is); any other number stays as it is.
+// The one test of whether a report can vouch for a zero, for every number on
+// the page: it has a copy, its latest read did not fail, and it left no permit
+// without a summary (that permit might belong in the count). A refresh over
+// such a copy, an old copy and a downloaded file still can. "" when it can.
+function sourceWait(meta){
+  if (meta && meta.at && meta.ok && !meta.missingPermits) return "";
+  return !meta || meta.loading ? "loading" : "missing";
+}
 // "loading", "missing" or "" for a set of reports.
 function reportsWait(ids, reports){
-  var out = "";
-  ids.forEach(function(id){
-    var meta = (reports || {})[id];
-    if (meta && meta.at) return;
-    out = !meta || meta.loading || out === "loading" ? "loading" : "missing";
-  });
-  return out;
+  var waits = ids.map(function(id){ return sourceWait((reports || {})[id]); });
+  return waits.indexOf("loading") >= 0 ? "loading" : waits.indexOf("missing") >= 0 ? "missing" : "";
 }
 // The reports that decide which rows a view lists: its own, the one its count
 // needs and, for Sign/Letter, the task list that adds letters. Never one that

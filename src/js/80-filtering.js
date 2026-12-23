@@ -562,10 +562,11 @@ function emptyStateText(f, inType){
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
   if (!viewReport || !viewReport.at) return "This view has no permits until the " +
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
-  // Its own report is here, but not another that decides its rows (the
-  // inspection summary of an Issued permits queue, Sign/Letter's task list).
-  var missing = inType ? null : viewListSources(f.rt).filter(function(id){ return !((STATE.reports || {})[id] || {}).at; })[0];
-  if (missing) return "The " + REPORT_SOURCES[missing].label + " report is missing, so this list is not complete. See the notice above.";
+  // Its own report has a copy here, but one that decides its rows cannot vouch
+  // for an empty list (sourceWait): the inspection summary of an Issued
+  // permits queue, Sign/Letter's task list, or a refresh that failed.
+  var missing = inType !== 0 ? null : viewListSources(f.rt).filter(function(id){ return sourceWait((STATE.reports || {})[id]); })[0];
+  if (missing) return "The " + REPORT_SOURCES[missing].label + " report is missing, incomplete or out of date, so permits may be missing here. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
@@ -744,8 +745,7 @@ function syncQueueChips(rt){
   var reports = STATE.reports || {};
   var key = [rt, STATE.permits && STATE.permits.length, STATE.today && STATE.today.getTime()].concat(
     Object.keys(reports).map(function(k){
-      var r = reports[k] || {}, short = !r.ok || !!r.missingPermits;
-      return k + ":" + (r.at || "") + ":" + !!r.ok + (short && r.loading ? ":loading" : "");
+      return k + ":" + ((reports[k] || {}).at || "") + ":" + sourceWait(reports[k]);
     })).join("|");
   // 6.46: on the parent view (queueCards) the queues ARE its status cards:
   // drawn like them, in their place; its own cards are all hidden then
@@ -792,9 +792,8 @@ function syncQueueChips(rt){
 // Issue also reads "main").
 function queueChipCount(k, parent, reports){
   var isSelf = k.id === parent;
-  var short = queueCountSources(k).filter(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; });
-  if (short.length || onlineUnavailable(k))
-    return countText(0, short.some(function(id){ return !reports[id] || reports[id].loading; }) ? "loading" : "missing");
+  var wait = viewWait(k.id, reports);   // the same test as the list's own numbers
+  if (wait) return countText(0, wait);
   if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
   var list = selection ? Array.from(selection) : selectRecords(k.selector, STATE.permits || [], STATE.today);

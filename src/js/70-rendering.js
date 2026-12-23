@@ -156,7 +156,7 @@ function updateLoadedMeta(rt){
   // TRIAL-30: a total of 0 is said only when its reports have arrived.
   var wait = n ? "" : recordView ? viewWait(rt, STATE.reports) : sectionWait(section, STATE.reports);
   // On its first load the yellow flag says that the report is coming.
-  if (view.loadedText && viewWait(rt, STATE.reports) === "loading") loaded = "";
+  if (view.loadedText && freshnessState((STATE.reports || {})[view.report || "main"], new Date()) === "loading") loaded = "";
   var parts = [esc(loaded), countHtml(n, wait) + " " +
     esc(n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")), esc(moduleNote || "")];
   var html = parts.filter(Boolean).join(" \u00b7 ");

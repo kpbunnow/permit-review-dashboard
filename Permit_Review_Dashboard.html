@@ -8757,18 +8757,20 @@ function viewSourceNotice(view, meta, reports){
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
 }
 // TRIAL-30 (D-03): a zero is shown only when it is known. While a report that
-// decides a number has no copy here yet, a zero reads "\u2026" (still coming) or
-// "\u2013" (it failed or was not loaded); any other number, and every number of
-// an earlier copy kept on screen during a refresh, stays as it is.
+// decides a number cannot vouch for it, a zero reads "\u2026" (an answer is
+// coming) or "\u2013" (none is); any other number stays as it is.
+// The one test of whether a report can vouch for a zero, for every number on
+// the page: it has a copy, its latest read did not fail, and it left no permit
+// without a summary (that permit might belong in the count). A refresh over
+// such a copy, an old copy and a downloaded file still can. "" when it can.
+function sourceWait(meta){
+  if (meta && meta.at && meta.ok && !meta.missingPermits) return "";
+  return !meta || meta.loading ? "loading" : "missing";
+}
 // "loading", "missing" or "" for a set of reports.
 function reportsWait(ids, reports){
-  var out = "";
-  ids.forEach(function(id){
-    var meta = (reports || {})[id];
-    if (meta && meta.at) return;
-    out = !meta || meta.loading || out === "loading" ? "loading" : "missing";
-  });
-  return out;
+  var waits = ids.map(function(id){ return sourceWait((reports || {})[id]); });
+  return waits.indexOf("loading") >= 0 ? "loading" : waits.indexOf("missing") >= 0 ? "missing" : "";
 }
 // The reports that decide which rows a view lists: its own, the one its count
 // needs and, for Sign/Letter, the task list that adds letters. Never one that
@@ -15736,7 +15738,7 @@ function updateLoadedMeta(rt){
   // TRIAL-30: a total of 0 is said only when its reports have arrived.
   var wait = n ? "" : recordView ? viewWait(rt, STATE.reports) : sectionWait(section, STATE.reports);
   // On its first load the yellow flag says that the report is coming.
-  if (view.loadedText && viewWait(rt, STATE.reports) === "loading") loaded = "";
+  if (view.loadedText && freshnessState((STATE.reports || {})[view.report || "main"], new Date()) === "loading") loaded = "";
   var parts = [esc(loaded), countHtml(n, wait) + " " +
     esc(n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")), esc(moduleNote || "")];
   var html = parts.filter(Boolean).join(" \u00b7 ");
@@ -18076,10 +18078,11 @@ function emptyStateText(f, inType){
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
   if (!viewReport || !viewReport.at) return "This view has no permits until the " +
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
-  // Its own report is here, but not another that decides its rows (the
-  // inspection summary of an Issued permits queue, Sign/Letter's task list).
-  var missing = inType ? null : viewListSources(f.rt).filter(function(id){ return !((STATE.reports || {})[id] || {}).at; })[0];
-  if (missing) return "The " + REPORT_SOURCES[missing].label + " report is missing, so this list is not complete. See the notice above.";
+  // Its own report has a copy here, but one that decides its rows cannot vouch
+  // for an empty list (sourceWait): the inspection summary of an Issued
+  // permits queue, Sign/Letter's task list, or a refresh that failed.
+  var missing = inType !== 0 ? null : viewListSources(f.rt).filter(function(id){ return sourceWait((STATE.reports || {})[id]); })[0];
+  if (missing) return "The " + REPORT_SOURCES[missing].label + " report is missing, incomplete or out of date, so permits may be missing here. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
@@ -18258,8 +18261,7 @@ function syncQueueChips(rt){
   var reports = STATE.reports || {};
   var key = [rt, STATE.permits && STATE.permits.length, STATE.today && STATE.today.getTime()].concat(
     Object.keys(reports).map(function(k){
-      var r = reports[k] || {}, short = !r.ok || !!r.missingPermits;
-      return k + ":" + (r.at || "") + ":" + !!r.ok + (short && r.loading ? ":loading" : "");
+      return k + ":" + ((reports[k] || {}).at || "") + ":" + sourceWait(reports[k]);
     })).join("|");
   // 6.46: on the parent view (queueCards) the queues ARE its status cards:
   // drawn like them, in their place; its own cards are all hidden then
@@ -18306,9 +18308,8 @@ function syncQueueChips(rt){
 // Issue also reads "main").
 function queueChipCount(k, parent, reports){
   var isSelf = k.id === parent;
-  var short = queueCountSources(k).filter(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; });
-  if (short.length || onlineUnavailable(k))
-    return countText(0, short.some(function(id){ return !reports[id] || reports[id].loading; }) ? "loading" : "missing");
+  var wait = viewWait(k.id, reports);   // the same test as the list's own numbers
+  if (wait) return countText(0, wait);
   if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
   var list = selection ? Array.from(selection) : selectRecords(k.selector, STATE.permits || [], STATE.today);

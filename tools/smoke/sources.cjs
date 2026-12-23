@@ -544,8 +544,76 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(() => document.querySelector('.src-badge[data-report=historic]').getAttribute('data-state') === 'refreshing');
       assert.deepEqual(await numbers(), before, 'the kept list keeps its numbers');
       status = 503; release(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
-      assert.deepEqual(await numbers(), before, 'and after a failed refresh');
+      // After a failed refresh the kept list and its numbers stay; a zero of that copy is no longer vouched for.
+      const zeros = before.filter(t => /^0\s/.test(t)).length, after = await numbers();
+      assert.ok(zeros > 0);
+      assert.deepEqual(after, before.map(t => t.replace(/^0(?=\s)/, '\u2013')));
+      await count(p, 7);
       assert.ok(await needs().count());
+    });
+
+    // Review of TRIAL-30: the chip said "\u2013" while the count line beside it said
+    // "0 of 0", because each had its own idea of a report that can be counted.
+    await scenario("TRIAL-30: every place that shows a count agrees about a zero in every state of its report", async p => {
+      const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+      const db = (name, rows) => ({contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': name === 'DashboardIssuedPermits' ? '3' : '1'},
+        body: '<Report xmlns="' + name + '" Name="' + name + '" DashboardSource="database"><Details_Collection>' + rows + '</Details_Collection></Report>'});
+      const permit = '<Details RecordID="ISD-2099-0701" IssuedDate="' + daysAgo(120) + '" RecordGroup="Permitting" RecordType="Building" Status="Issued" />';
+      // Inspected yesterday with another one booked: in none of the six queues.
+      const done = '<Details RecordID="ISD-2099-0701" InspectionsDone="1" InspectionsPending="1" NextInspectionDate="' + daysAgo(-3) + '" LastInspectionDate="' + daysAgo(1) + '" LastInspectionType="Example Framing" LastInspectionResult="Approved" />';
+      let gate = Promise.resolve(), release = () => {}, answer = 'complete';
+      const hold = () => { gate = new Promise(r => { release = r; }); };
+      await p.route('**/db/issued.xml', r => r.fulfill(db('DashboardIssuedPermits', permit)));
+      await p.route('**/db/issued_contacts.xml', r => r.fulfill(db('DashboardIssuedContacts', '')));
+      await p.route('**/db/issued_inspections.xml', async r => { await gate;
+        await r.fulfill(answer === 'failed' ? {status: 503, body: 'synthetic outage'} : db('DashboardIssuedInspections', answer === 'complete' ? done : '')); });
+      await p.route('**/landuse.xml', async r => { await gate;
+        await r.fulfill(answer === 'failed' ? {status: 503, body: 'synthetic outage'} : {contentType: 'application/xml', body: landUseXml.replace(/<Details\b[^>]*\/>/g, '')}); });
+      const idle = () => p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      // Every place that shows a count of the open view, as the sign it shows.
+      const signs = () => p.evaluate(() => {
+        const shown = e => e.getClientRects().length > 0, first = t => t.trim().charAt(0), out = {};
+        const queue = document.getElementById('queuePreset').value.slice(5);
+        const own = document.querySelector('#queueChips [data-queue-view="' + queue + '"] .subchip-n');
+        if (own) out.chip = first(own.textContent);
+        const count = document.getElementById('countbar').textContent;
+        out.count = count === 'Count not available' ? '\u2013' : first(count);
+        out.cards = [...new Set([...document.querySelectorAll('#cardsArea .card-n')].filter(shown).map(e => first(e.textContent)))].join('');
+        out.metrics = [...new Set([...document.querySelectorAll('#metricsPanel .m-n')].map(e => first(e.textContent)))].join('') ||
+          (/Nothing matches/.test(document.getElementById('metricsPanel').textContent) ? '0' : '?');
+        out.header = first((/([0-9\u2026\u2013])[^\u00b7]*(permits|records)$/.exec(document.getElementById('genTimeMeta').textContent) || ['', '?'])[1]);
+        if (document.querySelector('input[name=section]:checked').value === 'lu')
+          out.options = [...new Set([...document.querySelectorAll('#queuePreset option[value=lmcheck], #queuePreset option[value=lmone]')].map(e => /\((.)\)/.exec(e.textContent)[1]))].join('');
+        return out;
+      });
+      const agree = async (what, sign) => { const seen = await signs();
+        assert.ok(Object.keys(seen).length >= 5, JSON.stringify(seen));
+        for (const [place, s] of Object.entries(seen)) assert.equal(s, sign, what + ', ' + place + ': ' + JSON.stringify(seen)); };
+      const refresh = async (next, during, end) => {
+        answer = next; hold(); await p.locator('#refreshBtn').click();
+        await p.waitForFunction(() => /Refreshing/.test(document.getElementById('loadNotice').textContent) || document.getElementById('refreshBtn').disabled);
+        await agree('refreshing towards ' + next, during);
+        release(); await idle(); await agree(next, end);
+      };
+      for (const view of ['needinsp', 'lu']) {
+        answer = 'complete'; hold(); await p.goto(origin); await count(p, 4);
+        if (view === 'lu') await p.locator('input[name=section][value=lu]').locator('..').click();
+        else { await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 1); await p.locator('#queuePreset').selectOption('view:' + view); }
+        await p.locator('#metricsBtn').click();
+        await agree(view + ' first load', '\u2026');
+        release(); await p.waitForFunction(() => /^0 of 0 /.test(document.getElementById('countbar').textContent)); await idle();
+        await agree(view + ' complete', '0');
+        await refresh('complete', '0', '0');
+        await refresh('failed', '0', '\u2013');
+        await refresh('complete', '\u2026', '0');
+        if (view === 'needinsp') {
+          // The reviewer's case: one permit has no summary, so it might belong here.
+          await refresh('incomplete', '0', '\u2013');
+          assert.match(await p.locator('#viewIncomplete').innerText(), /no summary for 1 issued permit/);
+          assert.match(await p.locator('#emptyStateText').innerText(), /Issued permit inspections report is missing, incomplete or out of date/);
+          await refresh('complete', '\u2026', '0');
+        }
+      }
     });
 
     await scenario("7.11: a refresh with one changed source matches a fresh load of the same data in every view, Copy list and print", async p => {

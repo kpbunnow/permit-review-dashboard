@@ -120,9 +120,26 @@ test('a number waits for the reports that decide the rows, never for contacts', 
   // One failed, one still coming: more may arrive, whichever is named first.
   assert.equal(D.viewWait('sign', {main: FAILED, tasks: COMING}), 'loading');
   assert.equal(D.viewWait('sign', {main: COMING, tasks: FAILED}), 'loading');
-  // An earlier copy counts: during a refresh, after a failed one, and when old.
-  for (const kept of [{loading: true}, {ok: false, stale: true, message: 'HTTP 503'}, {at: new Date(NOW.getTime() - 9 * 3600000)}])
-    assert.equal(D.viewWait('plan', {main: good(kept)}), '');
+});
+
+// The one rule, stated per state; every number must follow it.
+const STATES = [
+  ['complete', good(), ''], ['refreshing', good({loading: true}), ''],
+  ['old', good({at: new Date(NOW.getTime() - 9 * 3600000)}), ''], ['a file', good({source: 'file'}), ''],
+  ['coming', COMING, 'loading'], ['failed', FAILED, 'missing'],
+  ['summaries missing', good({missingPermits: 1}), 'missing'], ['summaries missing, refreshing', good({missingPermits: 1, loading: true}), 'loading'],
+  ['refresh failed', good({ok: false, stale: true, message: 'HTTP 503'}), 'missing'],
+  ['refresh failed, trying again', good({ok: false, stale: true, loading: true}), 'loading']];
+test('a queue chip and the numbers of its own list agree about a zero in every state of a report', () => {
+  const kept = D.STATE.permits;
+  D.STATE.permits = [];
+  try {
+    for (const [name, meta, want] of STATES) for (const which of ['issued', 'issuedInspections']) {
+      const reports = Object.assign({issued: good(), issuedInspections: good()}, {[which]: meta});
+      assert.equal(D.viewWait('needinsp', reports), want, name + ' ' + which);
+      assert.equal(D.queueChipCount(D.reviewTypeDef('needinsp'), 'issued', reports), D.countText(0, want), name + ' ' + which);
+    }
+  } finally { D.STATE.permits = kept; }
 });
 
 test('only a zero is replaced, and it is heard as well as seen', () => {
@@ -178,9 +195,9 @@ test('an empty queue whose second report is missing says which one, unless the f
   const kept = D.STATE.reports, f = {rt: 'needinsp', view: D.reviewTypeDef('needinsp'), preset: 'all', revs: [], taskGroups: []};
   D.STATE.reports = {issued: good(), issuedInspections: FAILED};
   try {
-    assert.match(D.emptyStateText(f, 0), /^The Issued permit inspections report is missing, so this list is not complete/);
-    assert.doesNotMatch(D.emptyStateText(f, 4), /report is missing/);
+    assert.match(D.emptyStateText(f, 0), /^The Issued permit inspections report is missing, incomplete or out of date, so permits may be missing here/);
+    assert.doesNotMatch(D.emptyStateText(f, 4), /report is missing, incomplete/);
     D.STATE.reports = {issued: good(), issuedInspections: good()};
-    assert.doesNotMatch(D.emptyStateText(f, 0), /report is missing/);
+    assert.doesNotMatch(D.emptyStateText(f, 0), /report is missing, incomplete/);
   } finally { D.STATE.reports = kept; }
 });
