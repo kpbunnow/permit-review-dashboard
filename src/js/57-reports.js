@@ -704,7 +704,8 @@ function answerReadAt(started, fetchedAt, tookMs){
 // One report's fetch for load `seq` (`ids`: the reports of the same load,
 // for holding the paint until the last answers). Shares a fetch already in
 // flight for the same load; a newer load or a file makes its answer stale.
-function reportJob(id, seq, ids){
+// asked: when these reports were asked for, one time for all of them.
+function reportJob(id, seq, ids, asked){
   var provider = REPORT_SOURCES[id];
   if (provider.inFlight && provider.inFlightSeq === seq && provider.loading) return provider.inFlight;
   var token = {}; provider.fetchToken = token;
@@ -728,7 +729,7 @@ function reportJob(id, seq, ids){
       provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
-      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq; provider.askedAt = started;
+      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq; provider.askedAt = asked;
       noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
@@ -791,7 +792,7 @@ function loadReports(seq, only){
     }
   });
   if (_lastGoodData) updateReportMetadata();
-  var jobs = ids.map(function(id){ return reportJob(id, seq, ids); });
+  var asked = perfNow(), jobs = ids.map(function(id){ return reportJob(id, seq, ids, asked); });
   syncSourceRefresh();
   if (Object.keys(plan.errors).length) {
     // Normal error UI remains scoped to its report, including an empty root.

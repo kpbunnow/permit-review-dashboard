@@ -68,27 +68,45 @@ function addRecordContactRow(p, row, phone, email, digits){
 }
 
 // D-36 (maintainer, 2026-12-21): one person who is both Contractor and
-// Applicant shows both roles. `first` is the row that person was added from,
-// `row` the same person (recordContactKey) under another type. Only the
-// roles of the entry already there change: no entry, phone or address is
-// added. The application contact has no role (its heading is one), so it
-// neither gives nor takes any.
-function addContactRole(p, first, row, digits, email){
-  var type = clean(row.ContactType), kept = clean(first.ContactType), mail = email.toLowerCase();
-  if (!type || type.toLowerCase() === kept.toLowerCase() || row.Kind === "application" || first.Kind === "application") return;
-  var name = issuedContactName(first), base = contactNameParts(name).base.toLowerCase();
-  // The entry addContact filed that person under.
-  var entry = Object.values(p.contacts).filter(function(c){
-    return phoneDigits(c[1]) === digits && (c[2] || "").toLowerCase() === mail &&
-      (!!mail || contactNameParts(c[0]).base.toLowerCase() === base || c[0].indexOf(name + ", ") === 0);
-  })[0];
-  if (!entry) return;
-  // With neither business nor name the entry is named by its role alone.
-  var unnamed = !!kept && name === kept && (entry[0] === name || entry[0].indexOf(name + ", ") === 0);
-  var parts = contactNameParts(entry[0]), types = unnamed ? entry[0].split(", ") : parts.types;
-  if (types.some(function(t){ return t.toLowerCase() === type.toLowerCase(); })) return;
-  types = types.concat([type]).join(", ");
-  entry[0] = unnamed || !parts.base ? types : parts.base + " (" + types + ")";
+// Applicant shows both roles. `again` holds, for each repeated row of a person
+// (recordContactKey), the permit, the row that person was added from and
+// the repeated one. Run once every entry is filed, so nothing but the roles of
+// an entry already there can change: no entry, name, phone or address. The
+// application contact has no role (its heading is one), so it neither gives
+// nor takes any.
+function addContactRoles(again){
+  again.forEach(function(x){
+    var p = x[0], first = x[1], type = clean(x[2].ContactType), kept = clean(first.ContactType);
+    if (!type || type.toLowerCase() === kept.toLowerCase() || x[2].Kind === "application" || first.Kind === "application") return;
+    var digits = phoneDigits(fmtPhone(clean(first.Phone))), mail = clean(first.Email).toLowerCase();
+    var name = issuedContactName(first), base = contactNameParts(name).base.toLowerCase();
+    // With neither business nor name the entry is named by its role alone.
+    var unnamed = !!kept && name === kept;
+    function byRole(c){ return unnamed && (c[0] === name || c[0].indexOf(name + ", ") === 0); }
+    // The entry addContact filed that person under.
+    var entry = Object.values(p.contacts).filter(function(c){
+      return phoneDigits(c[1]) === digits && (c[2] || "").toLowerCase() === mail &&
+        (!!mail || c[0] === name || byRole(c) || contactNameParts(c[0]).base.toLowerCase() === base);
+    })[0];
+    if (!entry) return;
+    // A name may itself end in brackets, and a type may hold some.
+    var open = !kept && entry[0] === name ? -1 : lastBracket(entry[0]);
+    var types = byRole(entry) ? entry[0].split(", ") : open < 0 ? [] : entry[0].slice(open + 1, -1).split(", ");
+    if (types.some(function(t){ return t.toLowerCase() === type.toLowerCase(); })) return;
+    var shown = byRole(entry) ? "" : open < 0 ? entry[0] : entry[0].slice(0, open).trim();
+    types = types.concat([type]).join(", ");
+    entry[0] = shown ? shown + " (" + types + ")" : types;
+  });
+}
+// Where the last "(...)" of a name begins, or -1 when it does not end in one.
+function lastBracket(name){
+  if (name.slice(-1) !== ")") return -1;
+  for (var i = name.length - 1, depth = 0; i >= 0; i--) {
+    var c = name.charAt(i);
+    if (c === ")") depth++;
+    else if (c === "(" && !--depth) return i;
+  }
+  return -1;
 }
 
 // The entries an earlier source filed belong to its own copy, which the next
@@ -196,9 +214,9 @@ function noteDrawnContacts(){
 }
 // Whether the list on screen was asked for with this answer or later, so a
 // permit on both was on the list that answer speaks for. One load asks for both
-// at once. Not known for a downloaded file: then as noted with the answer.
+// at one time. Not known for a downloaded file: then as noted with the answer.
 function listReadWith(source, list){
-  return source.askedAt && list.askedAt ? source.askedAt - list.askedAt < 1000 : source.covers.settled;
+  return source.askedAt && list.askedAt ? list.askedAt >= source.askedAt : source.covers.settled;
 }
 function contactState(p, now){
   var own = CONTACT_ANSWERS.filter(function(a){ return p[a.flag]; });
@@ -221,8 +239,9 @@ function contactState(p, now){
       return !!found;
     });
   if (found && found.sure) {
-    // A refresh that is running does not make the copy on screen less good.
-    var state = freshnessState(Object.assign(reportMeta(source(found.of)), {loading: false}), now);
+    // A refresh that is running does not make the copy on screen less good, and
+    // one that failed does not make a downloaded file a copy of its load time.
+    var state = source(found.of).source === "file" ? "file" : freshnessState(Object.assign(reportMeta(source(found.of)), {loading: false}), now);
     return {state: ["stale", "old", "file"].indexOf(state) >= 0 ? state : "current", at: source(found.of).at};
   }
   var asked = found ? [found.of] : own, list = found && REPORT_SOURCES[found.of.list];
@@ -307,7 +326,7 @@ function sharedContactsDiffer(permits, drawn, now){
 // professionals and record contacts to p.contacts, the application contact
 // to p.designers. The same person reported twice (as a professional and as a
 // record contact, say) is shown once, in the first kind's place, with every
-// role (addContactRole).
+// role (addContactRoles).
 //
 // IPERF (7.33): every paint builds the permits again from every source, so
 // a Refresh of only the inspection summaries merged all 150,000 contact rows
@@ -340,7 +359,7 @@ function contactRowsInOrder(rows){
   return out;
 }
 function mergeIssuedContactRows(permits, rows){
-  var skipped = rows.kindSkipped || 0, seen = Object.create(null);
+  var skipped = rows.kindSkipped || 0, seen = Object.create(null), again = [];
   var last = _issuedContactMerge && _issuedContactMerge.rows === rows ? _issuedContactMerge : null;
   var ordered = contactRowsInOrder(rows);
   // made: rid -> the permit whose lists started empty (its finished lists
@@ -369,10 +388,11 @@ function mergeIssuedContactRows(permits, rows){
     }
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var key = recordContactKey(p.record_id, row, digits, email);
-    if (seen[key]) { addContactRole(p, seen[key], row, digits, email); return; }
+    if (seen[key]) { again.push([p, seen[key], row]); return; }
     seen[key] = row;
     addRecordContactRow(p, row, phone, email, digits);
   });
+  addContactRoles(again);
   made.forEach(function(p, rid){ made.set(rid, {contacts: p.contacts, designers: p.designers}); });
   _issuedContactMerge = {rows: rows, made: made};
   return { rows: rows.length, skipped: skipped };
