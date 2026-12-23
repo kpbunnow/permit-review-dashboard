@@ -331,8 +331,9 @@ has one. Days in the Online Permits queues are business days.
 In **At Permit Issuance** and **No review needed**, the date above the age
 shows which clock is running. If there is no usable status date, the count
 starts at Intake, then falls back to **Filed**. **No date** means none was
-available. This is not a deadline. **Contact** can include the applicant and
-the primary licensed professional, even when Accela lists no regular contacts.
+available. This is not a deadline. For a permit that the active workflow report
+does not list, **Contact** can include the applicant and the primary licensed
+professional.
 
 In **At Permit Issuance**, select a card to narrow the list.
 
@@ -737,11 +738,17 @@ list. A missing summary does not mean a permit has had zero inspections.
 Select **Contact (n)** on a row to see the reported contacts. Check Accela
 if you need a contact not shown here.
 
+A permit at issuance can show its applicant and primary professional (see
+[Online Permits](#online-permits)). Once **Issued permits** or **Certificate of
+Occupancy** has read newer contacts for the permit, those are shown instead, in
+every view.
+
 In **Issued permits** and **Certificate of Occupancy**, one person with several
 roles is listed once, with every role. When the contacts of a permit are not
 known, its button says **Contact** without a number. The panel and Full details
 then say why: the contacts are still loading, could not be loaded or refreshed,
-or cannot be confirmed. They also say what to do: select **Refresh data**, or
+or cannot be confirmed. A person listed under *cannot be confirmed* may have been
+removed in Accela: check before writing to them. They also say what to do: select **Refresh data**, or
 open the view that reads these contacts and refresh there. *No contact on
 file* means that nobody was on file when the contacts and the list were last read.
 The two reads can be a few minutes apart. A permit that joined or

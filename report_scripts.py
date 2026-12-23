@@ -727,7 +727,8 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
 
 # Intake and issuance can each be the only report carrying the permit.
 # Choose the same active applicant and primary professional without
-# multiplying the fee or task rows.
+# multiplying the fee or task rows. The columns after the first in each ORDER BY
+# only settle a tie, so every read names the same person.
 ONLINE_CONTACTS_SQL = r"""OUTER APPLY (   -- the record Applicant, active and not ended
     SELECT TOP 1
            NULLIF(LTRIM(RTRIM(ISNULL(C.B1_FNAME,'') + ' ' + ISNULL(C.B1_LNAME,''))),'') AS Name,
@@ -739,7 +740,7 @@ ONLINE_CONTACTS_SQL = r"""OUTER APPLY (   -- the record Applicant, active and no
       AND C.B1_PER_ID2 = A.B1_PER_ID2 AND C.B1_PER_ID3 = A.B1_PER_ID3
       AND C.REC_STATUS = 'A' AND C.B1_CONTACT_TYPE = 'Applicant'
       AND (C.B1_END_DATE IS NULL OR C.B1_END_DATE >= CAST(GETDATE() AS date))
-    ORDER BY C.B1_CONTACT_NBR
+    ORDER BY C.B1_CONTACT_NBR, C.B1_LNAME, C.B1_FNAME, C.B1_BUSINESS_NAME, C.B1_EMAIL, C.B1_PHONE1
 ) AS ap
 OUTER APPLY (   -- the licensed professional, primary first
     SELECT TOP 1
@@ -752,7 +753,8 @@ OUTER APPLY (   -- the licensed professional, primary first
     WHERE L.SERV_PROV_CODE = A.SERV_PROV_CODE AND L.B1_PER_ID1 = A.B1_PER_ID1
       AND L.B1_PER_ID2 = A.B1_PER_ID2 AND L.B1_PER_ID3 = A.B1_PER_ID3
       AND ISNULL(L.REC_STATUS,'A') = 'A'
-    ORDER BY CASE WHEN COALESCE(NULLIF(L.B1_PRINT_FLAG,''),'N') = 'Y' THEN 0 ELSE 1 END, L.B1_BUS_NAME
+    ORDER BY CASE WHEN COALESCE(NULLIF(L.B1_PRINT_FLAG,''),'N') = 'Y' THEN 0 ELSE 1 END, L.B1_BUS_NAME,
+             L.B1_CAE_LNAME, L.B1_CAE_FNAME, L.B1_LICENSE_TYPE, L.B1_EMAIL, L.B1_PHONE1
 ) AS pr"""
 
 
@@ -2127,6 +2129,18 @@ DB_PROBES = (
      "AND F.GF_ITEM_STATUS_FLAG = 'NEW' AND EXISTS (SELECT 1 " + ISSUANCE_CANDIDATE_FROM_SQL +
      " AND A.SERV_PROV_CODE = F.SERV_PROV_CODE AND A.B1_PER_ID1 = F.B1_PER_ID1 "
      "AND A.B1_PER_ID2 = F.B1_PER_ID2 AND A.B1_PER_ID3 = F.B1_PER_ID3)")),
+    # 7.53: ISSUANCE_SQL also reads the applicant, the professional and the
+    # Intake history. An account refused one of these tables would lose the whole
+    # queue, so this one count reads all three.
+    ("db_issuance_people",
+     remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
+     "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +
+     " AND (" + " OR ".join(
+         "EXISTS (SELECT 1 FROM dbo.%s AS x WHERE x.SERV_PROV_CODE = A.SERV_PROV_CODE AND x.B1_PER_ID1 = A.B1_PER_ID1 "
+         "AND x.B1_PER_ID2 = A.B1_PER_ID2 AND x.B1_PER_ID3 = A.B1_PER_ID3 AND %s)" % (table, rule) for table, rule in (
+             ("B3CONTACT", "x.REC_STATUS = 'A' AND x.B1_CONTACT_TYPE = 'Applicant'"),
+             ("B3CONTRA", "ISNULL(x.REC_STATUS,'A') = 'A'"),
+             ("GPROCESS_HISTORY", "x.REC_STATUS = 'A' AND x.SD_PRO_DES = 'Intake'"))) + ")) AS permits")),
     # 6.14: the tasks LAND_USE_LIVE_SQL lists, live; db_site_plan counts the
     # same tasks in the daily copy, so the difference is a day of change.
     ("db_site_plan_live",

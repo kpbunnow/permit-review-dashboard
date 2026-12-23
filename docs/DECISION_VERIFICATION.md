@@ -148,7 +148,7 @@ and Certificate of Occupancy, where no stage can be overdue at any age (D-46).
 | Stage | Check | Where |
 |---|---|---|
 | SQL | Rows per case (exact multiplicity), parent, no-review basis, open-task names; five shuffled loads | `tests/test_issuance_cases.py` |
-| Probes | `db_issuance_live` and `db_issuance_no_review` count the same parent keys; `db_issuance_fees_new` the same fee lines | same |
+| Probes | `db_issuance_live` and `db_issuance_no_review` count the same parent keys; `db_issuance_fees_new` the same fee lines; `db_issuance_people` reads the contact, professional and Intake history tables the query needs | same |
 | Server | The answer passes the server's answer checks for the `issuance` view | same |
 | Reader and merge | Every row read; repeated rows and respelled flags (`y`, `n `, `PERMITTING `, ` permit issuance`) give the same permits; a malformed answer is refused whole | `tests/js/issuance-cases.test.js` |
 | Decision | Decision, blockers in order, next action, no-review basis; one permit per record | same |
@@ -952,6 +952,32 @@ a view's list, that list cannot be read and its contacts can, the permit shows
 no contact until the next good read, and says that its contacts cannot be
 confirmed (D-35).
 
+**The people of Permit Issuance (D-71, maintainer, 23 December 2026).** The issuance answer names a
+permit's applicant and primary professional (7.53). They are offered only for a permit the active
+workflow report does not list (D-74): one it lists has that report's own people, also from a copy kept after a
+failed refresh. Reports that disagree on the record's Accela key offer nobody from issuance or Online intake, and use
+none of issuance's dates. All of this is decided once every report is merged, so it does not depend on which came first.
+For the others the same rule holds: once a contacts answer read after the issuance answer covers the permit, issuance adds nobody, also when that answer names
+nobody. Only an answer whose view lists the permit now counts, and not one read before the permit joined that list and only
+handed out again. The people of the active
+workflow report, Historic, Site Plan and intake are not touched. Read in this order, K has:
+
+| Issuance, with Kay | Issued or Certificate contacts | Offered |
+|---|---|---|
+| read | not read, late or failed | Kay, and what is missing is said |
+| read | then read, with Sam (either order of list and contacts) | Sam |
+| read | then read, with nobody | nobody: No contact on file |
+| read | then read, their list failed | Kay, until the list names the permit; then Sam |
+| fails, or is late | already read, newer | Sam |
+| read again, newer | kept, with Sam | Sam and Kay (a limit: issuance names only two people, so its silence about Sam proves nothing) |
+| "unchanged", so newer or older again | "unchanged" | as above, and drawn again only if somebody differs |
+| Two permits exchange their people | read after it | each permit the newer people only |
+
+No report writes into the active workflow report's own contacts: every redraw starts from copies.
+The issuance clock without a status date starts at the active workflow report's Intake date, else at
+the issuance answer's own, else at the filing date, said as Filed; the Intake answer, whose
+queues count from filing, no longer changes it (`tests/js/issuance.test.js`).
+
 **What a panel says (D-35, D-36, maintainer, 21 December 2026).** "No contact on
 file" only when the newest answer that covers the permit has nobody for it and
 the view's list was read with that answer or later. Contacts that are slow are
@@ -962,7 +988,9 @@ open view's own contacts could not be read after the answer shown for a permit o
 lists, the panel says that they could not be refreshed, whoever is shown. When they were read
 after that answer and do not cover the permit, the person of the older answer stays, because
 the permit may just have joined, and the panel says that the contacts cannot be confirmed: the
-person may also have been removed in Accela. A permit that left a list, whose contacts were read while
+person may also have been removed in Accela. Every view that offers the person says so
+(TRIAL-85), also beside a contact of its own, unless the contacts shown are the open view's
+own and could not be refreshed: then it says that. A permit that left a list, whose contacts were read while
 it was off, and that returned to it can say "No contact on file" until the next full read. Otherwise the row keeps a **Contact** button without a number, and its
 panel and Full details say that contacts are still loading, could not be loaded,
 are not loaded yet (the list gained the permit after they were read), cannot be
@@ -973,6 +1001,20 @@ permit, the age of this copy is not mentioned. One person in
 several roles is one entry with every role; the application contact gives none.
 Each step's `says` is written by hand, and the random sequences check the words
 for every permit against the rule written again in the test.
+
+**Orders of a removed person (TRIAL-85).** Kay is on file in one view's older answer; the
+other view, just opened, reads that Kay is gone. Both directions; every view is asked.
+
+| What arrives | Offered | Every view says | Never |
+|---|---|---|---|
+| The list and its contacts, in either order | nobody | No contact on file | Kay |
+| The contacts; the list fails | Kay (the permit is on the older view's list only) | nothing | |
+| Then the list, retried alone | Kay | cannot be confirmed | Kay without a remark in any view |
+| Then the contacts again: running, failed | Kay | still loading; could not be refreshed | |
+| Then the contacts again, read | nobody | No contact on file | Kay |
+| Or a full Refresh in either view | what that read says | nothing, or No contact on file | |
+| Or a Refresh of the older view that fails | Kay | there: could not be refreshed; elsewhere: cannot be confirmed | |
+| Two permits exchange their people | each the newest answer's | nothing | a person of the other permit's older answer |
 
 **Stages verified.** The contact rows of each permit in both answers, whole,
 and the same for shuffled loads; the server's checks; the recipients of the
