@@ -72,7 +72,7 @@ function refresh(D, answers, seed, asked = 0, load = asked, how = {}) {
 const section = bucket => Object.values(bucket).map(c => [c[0], c[1] || '', c[2] || '']);
 // What a panel without a contact says (D-35), by the state the cases name.
 const SAYS = {none: /^No contact on file$/, failed: /^Contacts could not be loaded\. Refresh data to try again\.$/,
-  stale: /^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\.$/,
+  stale: /^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\. Refresh data to try again\.$/,
   unsure: /^The (Issued permits|Certificate of Occupancy) list could not be refreshed\. Contacts cannot be confirmed\. Refresh data to try again\.$/};
 const wanted = list => list.map(s => [s.roles && s.roles.length ? s.name + ' (' + s.roles.join(', ') + ')' : s.name, s.phone, s.email]);
 const addresses = (D, p) => Array.from(new Set([].concat(...Object.values(p.contacts).concat(Object.values(p.designers))
@@ -321,6 +321,8 @@ test('D-36: one person shows every role once, and nothing else about the entry c
       [['Pat Example (Owner, Applicant, Tenant)', seen, mail]]],
     ['no address', [pro('Contractor', '', 'Pat Example', phone, ''), rec('Applicant', '', 'PAT EXAMPLE', phone, '')], [['Pat Example (Contractor, Applicant)', seen, '']]],
     ['no name at all', [pro('Contractor', '', '', phone, mail), rec('Applicant', '', '', phone, mail), rec('Owner', '', '', phone, mail)], [['Contractor, Applicant, Owner', seen, mail]]],
+    ['no name and no role at first', [rec('', '', '', phone, ''), rec('Contractor', '', '', phone, ''), rec('Applicant', '', '', phone, ''), rec('contractor', '', '', phone, '')], [['Contractor, Applicant', seen, '']]],
+    ['no role at first, a name', [rec('', '', 'Pat Example', phone, ''), rec('Contractor', '', 'Pat Example', phone, ''), rec('Applicant', '', 'Pat Example', phone, '')], [['Pat Example (Contractor, Applicant)', seen, '']]],
     ['roles alone first, then the same address with a name', [rec('Owner', '', '', phone, mail), rec('Contractor', '', '', phone, mail), rec('Owner', '', 'Pat Example', phone, mail)],
       [['Pat Example (Owner, Contractor)', seen, mail]]],
     ['the first row has no role', [rec('', 'Example (Madison)', '', phone, mail), rec('Applicant', 'Example (Madison)', '', phone, mail)], [['Example (Madison) (Applicant)', seen, mail]]],
@@ -415,7 +417,9 @@ test('D-35: in every view the advice works there, and an old copy is no remark b
           'Contacts were last loaded 7 hours ago. ' + (here ? 'Refresh data to check again.' : open + 'to check again.'), id + ' both ' + both);
       });
       S[contacts].error = new Error('not read');
-      each(own, label, list, contacts, (p, id, here) => assert.match(D.contactNote(p, now), both && !here ? /^$/ : /^Contacts could not be refreshed; the copy shown is from /, id));
+      each(own, label, list, contacts, (p, id, here, open) => { const said = D.contactNote(p, now), end = here ? 'Refresh data to try again.' : open + 'to try again.';
+        if (both && !here) assert.equal(said, '', id);
+        else assert.ok(/^Contacts could not be refreshed; the copy shown is from \d+:\d\d [AP]M\. /.test(said) && said.endsWith('M. ' + end), id + ' ' + said); });
       // The copy has nobody for the permit: it never claims the contact another report gave.
       reset();
       refresh(D, Object.assign({}, NONE, {[list]: listText, [name]: ANSWERS['issued-refresh-removed/1'][name] || ANSWERS['co-refresh-removed/1'][name]}), 0);

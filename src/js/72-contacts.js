@@ -39,15 +39,12 @@ function syncContactNote(panel, p){
 // A read of the contacts or of their list can start, fail or be confirmed
 // without a redraw (updateReportMetadata). Then the rows already drawn and an
 // open Full details say what is true now; rows drawn later ask by
-// themselves. Runs with every status update, so it first looks whether
-// anything changed. While a Refresh holds its one redraw nothing is touched:
-// the copy on screen still answers.
+// themselves. Runs with every status update, also while a Refresh holds its
+// one redraw, so that a row and Full details never say different things. It
+// first looks whether anything changed.
 var _contactNotesFor = null;
 function syncContactNotes(){
   var now = new Date();
-  if (_holdPaintSeq && Object.keys(REPORT_SOURCES).some(function(id){
-    var s = REPORT_SOURCES[id]; return s.loading && s.fetchSeq === _holdPaintSeq;
-  })) return;
   // The advice depends on what Refresh data reads in the open view.
   var facts = [STATE.byId, sourcesNeeded().join()];
   CONTACT_ANSWERS.forEach(function(a){

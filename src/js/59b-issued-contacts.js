@@ -75,27 +75,29 @@ function addRecordContactRow(p, row, phone, email, digits){
 // application contact has no role (its heading is one), so it neither gives
 // nor takes any.
 function addContactRoles(again){
+  var filed = new Map();         // that row -> its entry, and whether that is named by roles alone
   again.forEach(function(x){
     var p = x[0], first = x[1], type = clean(x[2].ContactType), kept = clean(first.ContactType);
     if (!type || type.toLowerCase() === kept.toLowerCase() || x[2].Kind === "application" || first.Kind === "application") return;
-    var digits = x[3], mail = clean(first.Email).toLowerCase();
-    var name = issuedContactName(first), base = contactNameParts(name).base.toLowerCase();
-    // With neither business nor name the entry is named by its role alone.
-    var unnamed = !!kept && name === kept;
-    function byRole(c){ return unnamed && (c[0] === name || c[0].indexOf(name + ", ") === 0); }
-    // The entry addContact filed that person under.
-    var entry = Object.values(p.contacts).filter(function(c){
-      return (c[2] || "").toLowerCase() === mail && phoneDigits(c[1]) === digits &&
-        (!!mail || c[0] === name || byRole(c) || contactNameParts(c[0]).base.toLowerCase() === base);
-    })[0];
-    if (!entry) return;
+    var name = issuedContactName(first), mine = filed.get(first);
+    if (!mine) {
+      var digits = x[3], mail = clean(first.Email).toLowerCase(), base = contactNameParts(name).base.toLowerCase();
+      // The entry addContact filed that person under.
+      var entry = Object.values(p.contacts).filter(function(c){
+        return (c[2] || "").toLowerCase() === mail && phoneDigits(c[1]) === digits &&
+          (!!mail || c[0] === name || contactNameParts(c[0]).base.toLowerCase() === base);
+      })[0];
+      if (!entry) return;
+      filed.set(first, mine = {entry: entry, bare: entry[0] === name && !clean(first.Business) && !clean(first.Name)});
+    }
+    var text = mine.entry[0];
     // A name may itself end in brackets, and a type may hold some.
-    var open = !kept && entry[0] === name ? -1 : lastBracket(entry[0]);
-    var types = byRole(entry) ? entry[0].split(", ") : open < 0 ? [] : entry[0].slice(open + 1, -1).split(", ");
+    var open = !kept && text === name ? -1 : lastBracket(text);
+    var types = mine.bare ? (text ? text.split(", ") : []) : open < 0 ? [] : text.slice(open + 1, -1).split(", ");
     if (types.some(function(t){ return t.toLowerCase() === type.toLowerCase(); })) return;
-    var shown = byRole(entry) ? "" : open < 0 ? entry[0] : entry[0].slice(0, open).trim();
+    var shown = mine.bare ? "" : open < 0 ? text : text.slice(0, open).trim();
     types = types.concat([type]).join(", ");
-    entry[0] = shown ? shown + " (" + types + ")" : types;
+    mine.entry[0] = shown ? shown + " (" + types + ")" : types;
   });
 }
 // Where the last "(...)" of a name begins, or -1 when it does not end in one.
@@ -252,18 +254,30 @@ function contactState(p, now){
       else if (listed) found = {of: a, sure: false};
       return !!found;
     });
+  // A permit on both lists shows the other view's people when the open view's
+  // own contacts could not be read after them (D-48). The read that failed is
+  // the one staff just asked for, so it is said (V's finding on #348).
+  var missed = found && own.filter(function(a){
+    return a !== found.of && !!source(a).error && !(source(found.of).askedAt >= source(a).failedAt);
+  });
+  if (missed && missed.length) {
+    var read = sourcesNeeded();
+    missed = missed.filter(function(a){ return read.indexOf(a.id) >= 0; });
+  }
+  missed = !!missed && missed.length > 0;
   if (found && found.sure) {
     // A refresh that is running does not make the copy on screen less good, and
     // one that failed does not make a downloaded file a copy of its load time.
-    var state = source(found.of).source === "file" ? "file" : freshnessState(Object.assign(reportMeta(source(found.of)), {loading: false}), now);
-    return {state: ["stale", "old", "file"].indexOf(state) >= 0 ? state : "current", at: source(found.of).at, of: [found.of]};
+    var state = source(found.of).source === "file" ? "file" : missed ? "stale" : freshnessState(Object.assign(reportMeta(source(found.of)), {loading: false}), now);
+    return {state: ["stale", "old", "file"].indexOf(state) >= 0 ? state : "current", at: source(found.of).at, from: found.of, of: own};
   }
   var asked = found ? [found.of] : own, list = found && REPORT_SOURCES[found.of.list];
   if (asked.some(function(a){ return source(a).loading; }) || (list && list.loading)) return {state: "loading"};
+  if (missed) return {state: "failed", of: own};
   var errors = asked.map(function(a){ return source(a).error; }).filter(function(e){ return !!e; });
   if (errors.length) return {state: errors.every(function(e){ return e.unsupported; }) ? "unsupported" : "failed",
-    of: asked.filter(function(a){ return !!source(a).error; })};
-  return found ? {state: "unsure", list: list.label, error: !!list.error, of: asked} : {state: "idle", of: asked};
+    of: own};
+  return found ? {state: "unsure", list: list.label, error: !!list.error, of: own} : {state: "idle", of: own};
 }
 function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.designers).length; }
 
@@ -280,7 +294,8 @@ var CONTACT_STATE_TEXT = {
   },
   stale: function(s, x){
     var time = freshTime(s.at, x.now);
-    return x.who + " could not be refreshed" + (x.shown ? "; the copy shown is from " + time + "." : ". The copy from " + time + x.none);
+    return x.who + " could not be refreshed" + (x.shown ? "; the copy shown is from " + time + ". " : ". The copy from " + time + x.none + " ") +
+      contactAdvice(s, "to try again");
   },
   old: function(s, x){
     return x.who + " were last loaded " + freshAgo(s.at, x.now) + (x.shown ? ". " : ", with" + x.none.slice(4) + " ") + contactAdvice(s, "to check again");
@@ -291,7 +306,8 @@ var CONTACT_STATE_TEXT = {
 };
 // What to do about it, true where it is read: Refresh data reads these
 // contacts only while a view of their own list is open (sourcesNeeded), so in
-// any other view it would change nothing, and the sentence names that view.
+// any other view it would change nothing, and the sentence names that view. For
+// a permit on both lists either one will do: the newest answer is shown.
 function contactAdvice(s, purpose){
   var read = sourcesNeeded(), of = s.of || [];
   if (!of.length || of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "Refresh data " + purpose + ".";
@@ -304,10 +320,13 @@ function contactNote(p, now){
   if (!text) return some ? "" : "No contact on file";
   // shown: people of this answer are among those on the page.
   var copied = some && ["stale", "old", "file"].indexOf(s.state) >= 0;
-  var shown = copied && answerNumbers(REPORT_SOURCES[s.of[0].id].snapshot).has(recordNumberKey(p.record_id));
+  var shown = copied && answerNumbers(REPORT_SOURCES[s.from.id].snapshot).has(recordNumberKey(p.record_id));
   // In a view that does not read these contacts and has its own for the permit,
   // the age of this copy is no remark about what staff came to see.
-  if (copied && (!shown || _otherContacts.has(p)) && sourcesNeeded().indexOf(s.of[0].id) < 0) return "";
+  if (copied && (!shown || _otherContacts.has(p))) {
+    var read = sourcesNeeded();
+    if (!s.of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "";
+  }
   return text(s, {who: some && !shown ? "Other contacts" : "Contacts", shown: shown, now: now,
     none: some ? " has no other contact for this permit." : " has no contact for this permit."});
 }

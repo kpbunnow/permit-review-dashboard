@@ -828,7 +828,9 @@ confirmed (D-35).
 file" only when the newest answer that covers the permit has nobody for it and
 the view's list was read with that answer or later. Contacts that are slow are
 asked for once more in the same load, so there the list may be older by at most
-one read. Otherwise the row keeps a **Contact** button without a number, and its
+one read (200 seconds): a permit that left the list in that time can still say it. When the
+open view's own contacts could not be read after the answer shown for a permit on both
+lists, the panel says that they could not be refreshed, whoever is shown. Otherwise the row keeps a **Contact** button without a number, and its
 panel and Full details say that contacts are still loading, could not be loaded,
 are not loaded yet (the list gained the permit after they were read), cannot be
 confirmed, or come from an earlier copy or a downloaded file. Refresh data reads

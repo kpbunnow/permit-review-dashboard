@@ -2315,6 +2315,7 @@ module.exports = async function (scenario, origin) {
         assert.equal(await s.redraws(),drawn,'a failure draws nothing again');
         assert.equal(await s.row(CR.K).locator('.cbtn').getAttribute('aria-expanded'),'true','the open panel stays');
         assert.equal(await s.row(CR.K).locator('.cpanel .contact.muted').innerText(),'Contacts could not be loaded. Refresh data to try again.','the open panel');
+        await panel(CR.K,false);
         for(const id of [CR.K,CR.M]){await says(id,'Contacts could not be loaded. Refresh data to try again.','failed');await nobody(id,'failed');}
         s.failing=[];await s.read(way.A,{[A.list]:'same',[A.contacts]:'same'});
         assert.equal((await label(CR.K)).trim(),'Contact (1) \u25be');
@@ -2324,10 +2325,10 @@ module.exports = async function (scenario, origin) {
         // The next read of the contacts fails; the copy on screen is old.
         assert.equal(await s.read(way.A,{[A.list]:'same',[A.contacts]:'fail'}),0,'a failed refresh draws nothing again');
         const words=await p.evaluate(id=>document.querySelector('.rec[data-record-id="'+id+'"] .cpanel .contact.muted').textContent,CR.K);
-        assert.match(words,/^Contacts could not be refreshed; the copy shown is from .*\d:\d\d [AP]M\.$/);
+        assert.match(words,/^Contacts could not be refreshed; the copy shown is from .*\d:\d\d [AP]M\. Refresh data to try again\.$/);
         assert.equal(await s.row(CR.K).locator('.cpanel .pick').isChecked(),true,'what is ticked stays');
-        const time=words.match(/from (.*)\.$/)[1];
-        await says(CR.K,words,'old');await says(CR.M,'Contacts could not be refreshed. The copy from '+time+' has no contact for this permit.','old');
+        const time=words.match(/from (.*M)\. /)[1];
+        await says(CR.K,words,'old');await says(CR.M,'Contacts could not be refreshed. The copy from '+time+' has no contact for this permit. Refresh data to try again.','old');
         // The contacts are read, their list is not. (The certificate view is
         // drawn once for its own reason.)
         await s.read(way.A,{[A.list]:'fail',[A.contacts]:'same'});
@@ -2340,6 +2341,51 @@ module.exports = async function (scenario, origin) {
         await says(G,'Contacts could not be loaded. Refresh data to try again.','gained');await nobody(G,'gained');
         await s.read(way.A,{[A.list]:'same',[A.contacts]:CR.contactsXml(A.contacts,{[CR.K]:[both,CR.PAT],[G]:[CR.SAM]})});
         await says(G,'','gained, read');await showsExactly(p,s,CR.people([['Contractor, Applicant'].concat(both.slice(1))],[]),'at the end');
+      });
+    // While somebody reads: Full details and an open panel take the new words in
+    // place, and during a held Refresh the row and Full details agree.
+    for(const way of CR.DIRECTIONS)
+      await scenario("D-35: open details, an open panel and a held Refresh in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" keep up with the contacts",async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],none='No contact on file';
+        const hold=name=>{let go;s.hold={name,until:new Promise(done=>{go=done;})};return ()=>{s.hold=null;go();};};
+        const drawer=()=>p.locator('#drawerBody .cpanel .contact.muted').innerText();
+        const row=()=>s.row(CR.M).locator('.cpanel .contact.muted').innerText();
+        const paint=()=>p.evaluate(()=>new Promise(done=>setTimeout(()=>requestAnimationFrame(()=>done()),150)));
+        const badge=(id,state)=>p.waitForFunction(([id,state])=>document.querySelector('#reportBadges [data-report='+id+']').dataset.state===state,[id,state]);
+        for(const v of [A,B]){s.bodies[v.list]=CR.listXml(v.list,v===A?[CR.K,CR.M]:[CR.K]);s.bodies[v.contacts]=CR.contactsXml(v.contacts,CR.people([CR.PAT],[]));}
+        // Full details is open when the first read fails.
+        let go=hold(A.contacts);
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;
+        await s.row(CR.M).locator('.details-btn').click();
+        assert.equal(await drawer(),'Contacts are still loading.');
+        s.failing=[A.contacts];let drawn=await s.redraws();go();await badge(A.ids[1],'unavailable');await paint();
+        assert.equal(await drawer(),'Contacts could not be loaded. Refresh data to try again.');
+        assert.equal(await s.redraws(),drawn,'without a redraw');
+        await p.keyboard.press('Escape');
+        s.failing=[];await s.read(way.A,{[A.list]:'same',[A.contacts]:'same'});
+        assert.equal(await s.row(CR.M).locator('.cbtn').count(),0);
+        // Back in this view, its contacts are confirmed before its list: the panel
+        // opened meanwhile stays when there turns out to be nobody.
+        await s.tick();await s.show(way.B);await s.tick();await s.refresh();
+        await s.tick();go=hold(A.list);
+        const got=p.waitForResponse('**/db/'+A.contacts+'.xml');
+        await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;await got;
+        await s.row(CR.M).locator('.cbtn').click();
+        assert.equal(await row(),'Contacts are still loading.');
+        drawn=await s.redraws();go();await s.idle(way.A);
+        assert.equal(await s.redraws(),drawn);
+        assert.equal(await s.row(CR.M).locator('.cbtn').getAttribute('aria-expanded'),'true','the open panel stays');
+        assert.equal(await row(),none);
+        // A Refresh that holds its redraw for the list, its contacts not read.
+        await s.tick();go=hold(A.list);s.failing=[A.contacts];s.asked=[];
+        const failed=p.waitForResponse('**/db/'+A.contacts+'.xml');
+        await p.locator('#refreshBtn').click();await failed;await paint();
+        assert.equal(await s.row(CR.M).locator('.cbtn').count(),1,'held: the row has its button');
+        await s.row(CR.M).locator('.details-btn').click();const said=await drawer();await p.keyboard.press('Escape');
+        assert.match(said,/^Contacts could not be refreshed\. The copy from .* has no contact for this permit\. Refresh data to try again\.$/);
+        await s.row(CR.M).locator('.cbtn').click();assert.equal(await row(),said,'held: the same words');
+        go();await s.idle(way.A);
       });
     // The review's finding on #348: a permit Building Code lists too. Refresh data
     // there never reads these contacts, so the words name the view that does.

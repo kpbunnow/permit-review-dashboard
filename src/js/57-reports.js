@@ -734,7 +734,7 @@ function reportJob(id, seq, ids, asked){
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
       if (!current()) return;
-      err.report = id; provider.error = err;
+      err.report = id; provider.error = err; provider.failedAt = asked;
       // 6.94: the problem report's trail says which report failed, and how.
       noteProblemAction(provider.label + " could not be loaded (" + problemErrorCode(err) + ")");
     })
