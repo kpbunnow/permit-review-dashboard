@@ -122,7 +122,7 @@ function adoptTaskRow(p, row){
     clean(row.Comments), clean(row.StatusDate));
   [clean(row.AssignedDate), clean(row.StatusDate)].forEach(function(raw){
     var d = parseDate(raw);
-    if (d && (!p.intake_date || d < p.intake_date)) { p.intake_raw = raw; p.intake_date = d; }
+    if (d && (!p.intake_date || d < p.intake_date)) { p.intake_raw = raw; p.intake_date = d; p.intake_from = "tasks"; }
   });
 }
 

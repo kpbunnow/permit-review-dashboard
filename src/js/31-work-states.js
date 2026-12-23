@@ -30,6 +30,14 @@ function taskCompleted(t){
   return !!t && t.completionKnown === true && t.complete === true;
 }
 
+// Reported as finished: the only work that may be folded away as completed.
+// A source with completion flags decides by them alone, and a blank one is
+// unknown, never finished. The review reports have no flag; there `byStatus`
+// (is the review's own status a finished one?) is what they say.
+function taskFinished(t, byStatus){
+  return !!t && (t.completionKnown === undefined ? byStatus === true : taskCompleted(t));
+}
+
 // Active: the source says the task is active (whatever its completion).
 function taskActive(t){
   return !!t && t.active === true;

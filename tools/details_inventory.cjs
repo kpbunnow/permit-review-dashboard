@@ -10,9 +10,18 @@
 // gone, or that slipped from sight into a fold, fails. When a layout change is
 // meant, run with DETAILS_INVENTORY=write and review the file's difference as
 // carefully as the code: a line that disappears is a fact staff lose.
+//
+// tests/fixtures/details_before.json is what each of these windows said before
+// it was rearranged (7.53, commit 86efa4a). Every fact in it is still said, or
+// said in other words by a rule of tools/details_compare.cjs. Written once from
+// that version's page; for a new case, from it again:
+//   git show 86efa4a:Permit_Review_Dashboard.html > OLD.html
+//   DETAILS_BEFORE=OLD.html SMOKE_ONLY="details inventory: nothing" node tools/browser_smoke.cjs screen
 "use strict";
+const {readDetails, compareDetails} = require("./details_compare.cjs");
 const {assert, fs, path, root, historicXml} = require("./smoke/common.cjs");
 const FILE = path.join(root, "tests/fixtures/details_inventory.json");
+const BEFORE = path.join(root, "tests/fixtures/details_before.json");
 const NOW = new Date("2026-12-10T15:20:00Z");
 const day=n=>{const d=new Date(NOW);d.setUTCDate(d.getUTCDate()-n);return d.toISOString().slice(0,10)+"T09:00:00";};
 const attr=o=>Object.entries(o).filter(([,v])=>v!==undefined&&v!==null).map(([k,v])=>k+'="'+String(v).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")+'"').join(" ");
@@ -42,7 +51,7 @@ const land=[lu("LM Agency Verification",{Det_RowSource:"Other Active Task",Det_P
  lu("City Engineering Review",{Det_AssignedTo:"Alex Sample",Det_AssignedDept:"Engineering",Det_TaskStatus:"Revision Received",Det_DateStatus:day(3),Det_Comments:"Revised storm water plan received."}),
  lu("Parks Review",{Det_AssignedTo:"Robin Park",Det_AssignedDept:"Parks",Det_TaskStatus:"Approved",Det_IsActive:"N",Det_IsComplete:"Y",Det_DateStatus:day(12),Det_Comments:"Street tree plan approved."}),
  lu("Zoning Review",{Det_AssignedTo:"Sam Test",Det_AssignedDept:"Zoning",Det_TaskStatus:"Approved",Det_IsActive:"N",Det_IsComplete:"Y",Det_DateStatus:day(9)})];
-const landXml='<Report DashboardSource="database" Name="Land Use Active Workflow Tasks" xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks"><TaskTablix><Details_Collection>'+land.map(r=>"<Details "+attr(r)+" />").join("")+'</Details_Collection></TaskTablix></Report>';
+const landXml=()=>'<Report DashboardSource="database" Name="Land Use Active Workflow Tasks" xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks"><TaskTablix><Details_Collection>'+land.concat(land24).map(r=>"<Details "+attr(r)+" />").join("")+'</Details_Collection></TaskTablix></Report>';
 const issued=[{RecordID:"BLD-2099-00004",IssuedDate:day(60),Status:"Inspections",StatusDate:day(57),RecordGroup:"Permitting",RecordType:"Building",RecordSubType:"Residential",RecordCategory:"Addition",Address:"400 SAMPLE AVE",Description:"Garage addition with room above",Balance:"0.00",AccelaID1:"99EXA",AccelaID2:"00000",AccelaID3:"00004"}];
 const issInsp=[{RecordID:"BLD-2099-00004",InspectionsDone:3,InspectionsPending:1,NextInspectionDate:day(-4),LastInspectionDate:day(6),LastInspectionType:"Rough Electrical",LastInspectionResult:"Failed"}];
 const insp=[["3",6,"Rough Electrical","Pat Example","Failed","Box fill at the garage panel. Secure cable within 12 inches of each box."],["2",20,"Framing","Sam Test","Approved","Hangers corrected on site."],["1",45,"Footing","Sam Test","Approved",""]].map(x=>({RecordID:"BLD-2099-00004",InspectionId:x[0],InspectionDate:day(x[1]),InspectionType:x[2],Inspector:x[3],Result:x[4],ResultType:x[4]==="Failed"?"DENIED":x[4],ResultComment:x[5]}));
@@ -64,6 +73,37 @@ issCon.push(con("BLD-2099-00011",1,"contact","Applicant","Dana Example",null,"60
 const newerApplicant=Object.assign({},issuance[0],{RecordID:"BLD-2099-00011",Address:"1100 SAMPLE AVE",AccelaID3:"00011",ApplicantName:"Morgan Sample",ApplicantPhone:"6085550112",ApplicantEmail:"morgan@example.com"});
 const certCon=[con("BLDNCC-2099-00005",1,"professional","Contractor","Pat Example","Example Builders LLC","6085550107","pat@example.com"),con("BLDNCC-2099-00005",3,"contact","Owner","Alex Sample",null,"6085550108",null),con("BLDNCC-2099-00005",4,"application","Application contact","Lee Placeholder",null,null,"lee@example.com")];
 
+// ---- Records whose facts come from more than one source --------------------
+const mainRow=(n,o)=>Object.assign({RECORD_ID:"BLD-2099-000"+n,ADDR_LINE:n+"00 MIXED ST",DESCRIPTION:"Synthetic "+n,Intake_STATUS_DATE:day(38),BALANCE_DUE:"0.00",ACTIVE_WORKFLOW:"Plan Review",
+  PlanReview_STATUS:"Approved",PlanReview_ACTION_BY_NAME_FML:"Pat Example",PlanReview_STATUS_DATE:day(20),T_ID1:"99EXA",T_ID2:"00000",T_ID3:"000"+n},o);
+const issRow=(n,o)=>Object.assign({},issuance[0],{RecordID:"BLD-2099-000"+n,Address:n+"00 MIXED ST",AccelaID3:"000"+n,Balance:"0.00"},o);
+const issuedRow=(n,o)=>{issInsp.push({RecordID:"BLD-2099-000"+n,InspectionsDone:0,InspectionsPending:0,InspectionsUndated:0});
+  return Object.assign({},issued[0],{RecordID:"BLD-2099-000"+n,Address:n+"00 MIXED ST",Description:"Synthetic "+n,AccelaID3:"000"+n},o);};
+// Approved, with Permit Issuance ready and open in Accela.
+main.push(mainRow(20,{ACTIVE_WORKFLOW:"Permit Issuance"})); issuance.push(issRow(20));
+// Issued, and Permit Issuance is still open with a balance, a fee and holds.
+issued.push(issuedRow(21,{Balance:"40.00"})); issuance.push(issRow(21,{Balance:"40.00",FeeNew:1,Holds:2}));
+// Two reports, two balances; its review is not finished.
+main.push(mainRow(22,{PlanReview_STATUS:"Revision Received",BALANCE_DUE:"250.00"})); issued.push(issuedRow(22));
+// A certificate whose permit still has Permit Issuance open.
+cert.push(Object.assign({},cert[1],{RecordID:"BLDNCC-2099-00023",Address:"2300 MIXED ST",Description:"Synthetic 23",AccelaID3:"00023"}));
+issuance.push(issRow(23,{RecordID:"BLDNCC-2099-00023",AccelaID1:"99XX1",Holds:1}));
+// Site Plan does not report whether Fire Review is complete.
+const lu24=(task,o)=>lu(task,Object.assign({Det_RecordId:"LNDSPR-2099-00024",Det_TID3:"00024",Det_SiteAddress:"2400 MIXED AVE, MADISON, WI 53703",Det_AssignedTo:"Sam Test",Det_AssignedDept:"Fire"},o));
+const land24=[lu24("LM Agency Verification",{Det_RowSource:"Other Active Task",Det_ParentTask:""}),
+ lu24("Fire Review",{Det_TaskStatus:"Additional Info Required",Det_IsComplete:"",Det_Comments:"Show the hydrant."}),
+ lu24("Parks Review",{Det_TaskStatus:"Approved",Det_IsActive:"N",Det_IsComplete:"Y"})];
+// Permit Issuance with no workflow status, and only a filing date.
+issuance.push(issRow(25,{Status:"",IntakeDate:null,FiledDate:day(30)}));
+// Two sources name two Accela records; the review is open twice.
+main.push(mainRow(26,{PlanReview_STATUS:"Assigned for Review"})); issuance.push(issRow(26,{AccelaID1:"98BAD"}));
+tasks.push(task("BLD-2099-00026",1,"Plan Review","Pat Example"),task("BLD-2099-00026",2,"Plan Review","Lee Placeholder",{AssignedDate:day(18)}));
+// Approved, but its task is still open in Accela.
+main.push(mainRow(27,{ZoningReview_STATUS:"Assigned for Review",ZoningReview_ACTION_BY_NAME_FML:"Sam Test",ZoningReview_STATUS_DATE:day(6)}));
+tasks.push(task("BLD-2099-00027",1,"Plan Review","Pat Example"));
+// The active workflow report's date is not the one Online intake has.
+main.push(mainRow(28,{RECORD_ID:"BLDCOM-2099-00203",PlanReview_STATUS:null,PlanReview_ACTION_BY_NAME_FML:null,PlanReview_STATUS_DATE:null,ACTIVE_WORKFLOW:null,T_ID3:null,T_ID1:null,T_ID2:null}));
+
 const CASES = [
   // name, record, section, view
   ["two reviews and a balance", "BLD-2099-00001", "bcr", "plan"],
@@ -79,7 +119,17 @@ const CASES = [
   ["intake waiting for information", "BLDRES-2099-00202", "bcr", "needinfo"],
   ["certificate reopened, no start date", "BLDNCC-2099-00010", "bcr", "co"],
   ["inspections without a date", "BLD-2099-00009", "bcr", "issued"],
-  ["contacts that cannot be confirmed", "BLD-2099-00011", "bcr", "issued"]
+  ["contacts that cannot be confirmed", "BLD-2099-00011", "bcr", "issued"],
+  ["approved, Permit Issuance ready and open", "BLD-2099-00020", "bcr", "plan"],
+  ["issued, Permit Issuance still open", "BLD-2099-00021", "bcr", "issued"],
+  ["issued, two balances", "BLD-2099-00022", "bcr", "issued"],
+  ["issued, from Building Code", "BLD-2099-00022", "bcr", "plan"],
+  ["certificate, Permit Issuance still open", "BLDNCC-2099-00023", "bcr", "co"],
+  ["Site Plan, completion not reported", "LNDSPR-2099-00024", "lu", "lu"],
+  ["Permit Issuance without a status, filed", "BLD-2099-00025", "bcr", "issue"],
+  ["two Accela records, open twice", "BLD-2099-00026", "bcr", "plan"],
+  ["approved, task still open", "BLD-2099-00027", "bcr", "zon"],
+  ["two filing dates", "BLDCOM-2099-00203", "bcr", "needinfo"]
 ];
 
 // ---- What the open window says, place by place (runs in the page) ----------
@@ -149,15 +199,16 @@ async function start(p, origin, opt) {
   await answer("**/ssrs.xml", '<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow" DashboardSource="database"><Tablix1><Details_Collection>' +
     main.map(r => "<Details " + attr(r) + " />").join("") + "</Details_Collection></Tablix1></Report>");
   await answer("**/historic.xml", historicXml);
-  await answer("**/landuse.xml", landXml);
+  await answer("**/landuse.xml", landXml());
   await answer("**/db/tasks.xml", wrap("DashboardWorkflowTasks", tasks), 2);
   await answer("**/db/issuance.xml", wrap("DashboardPermitIssuance", issuance), 3);
   await answer("**/db/issued.xml", wrap("DashboardIssuedPermits", issued), 3);
   await answer("**/db/issued_inspections.xml", wrap("DashboardIssuedInspections", issInsp), 1);
   await answer("**/db/issued_contacts.xml", wrap("DashboardIssuedContacts", issCon), 1);
-  await answer("**/db/inspections.xml?*", wrap("DashboardInspections", insp, ' DashboardScope="record=BLD-2099-00004" DashboardSchema="1"'), 1);
-  await answer("**/db/inspections.xml?*00009*", wrap("DashboardInspections", inspUndated, ' DashboardScope="record=BLD-2099-00009" DashboardSchema="1"'), 1);
-  await answer("**/db/inspections.xml?*00011*", wrap("DashboardInspections", [], ' DashboardScope="record=BLD-2099-00011" DashboardSchema="1"'), 1);
+  // Each permit's own inspections, under its own scope.
+  await p.route("**/db/inspections.xml?*", r => { const id = new URL(r.request().url()).searchParams.get("record");
+    return r.fulfill({contentType: "application/xml", headers: {"X-Dashboard-Freshness": "live", "X-Dashboard-Schema": "1"},
+      body: wrap("DashboardInspections", insp.concat(inspUndated).filter(x => x.RecordID === id), ' DashboardScope="record=' + id + '" DashboardSchema="1"')}); });
   await answer("**/db/certificates.xml", wrap("DashboardCertificates", cert), 3);
   await answer("**/db/certificate_contacts.xml", wrap("DashboardCertificateContacts", certCon), 1);
   await answer("**/db/intake.xml", fs.readFileSync(path.join(root, "tests/fixtures/intake_report.xml"), "utf8"), 1);
@@ -179,6 +230,18 @@ async function open(p, [, id, section, view]) {
   // does not wait for that: it stays reached once the page has been idle.)
   await p.waitForFunction(() => !document.querySelector("#drawerBody .scoped-loading") && !/loading|Refreshing/i.test(document.getElementById("drawerBody").textContent));
 }
+async function openCase(p, c) {
+  await open(p, c);
+  if (c[0] === "contacts that cannot be confirmed") {
+    // Issuance is read again, after the contacts, in the view that reads it alone.
+    await p.keyboard.press("Escape");
+    await p.route("**/db/issuance.xml", r => r.fulfill({contentType: "application/xml", body: wrap("DashboardPermitIssuance", issuance.concat(newerApplicant)),
+      headers: {"X-Dashboard-Freshness": "live", "X-Dashboard-Schema": "3"}}));
+    await p.locator("input[name=rt][value=issue]").locator("..").click(); await idle(p);
+    await p.clock.runFor(1000); await refresh(p);
+    await open(p, c);
+  }
+}
 const caseNamed = name => CASES.find(c => c[0] === name);
 const refresh = async p => { await p.evaluate(() => document.getElementById("refreshBtn").click()); await p.waitForTimeout(50); await idle(p); };
 
@@ -187,16 +250,7 @@ module.exports = async function (scenario, origin) {
     const wanted = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, "utf8")) : {}, found = {}, problems = [];
     await start(p, origin);
     for (const c of CASES) {
-      await open(p, c);
-      if (c[0] === "contacts that cannot be confirmed") {
-        // Issuance is read again, after the contacts, in the view that reads it alone.
-        await p.keyboard.press("Escape");
-        await p.route("**/db/issuance.xml", r => r.fulfill({contentType: "application/xml", body: wrap("DashboardPermitIssuance", issuance.concat(newerApplicant)),
-          headers: {"X-Dashboard-Freshness": "live", "X-Dashboard-Schema": "3"}}));
-        await p.locator("input[name=rt][value=issue]").locator("..").click(); await idle(p);
-        await p.clock.runFor(1000); await refresh(p);
-        await open(p, c);
-      }
+      await openCase(p, c);
       const now = found[c[0]] = await p.evaluate(readWindow);
       if (c[0] === "contacts that cannot be confirmed") {
         // Create Email says the same, above the recipients.
@@ -252,6 +306,39 @@ module.exports = async function (scenario, origin) {
         assert.deepEqual(fit, {wide: 0, out: [], unreadable: 0}, c[0] + " at " + width);
       }
     }
+  });
+
+  await scenario("details inventory: nothing the window said before it was rearranged is lost, and a missing fact is noticed", async p => {
+    const old = process.env.DETAILS_BEFORE;
+    if (old) await p.route(origin + "/", r => r.fulfill({contentType: "text/html", body: fs.readFileSync(old, "utf8")}));
+    const before = old ? {} : JSON.parse(fs.readFileSync(BEFORE, "utf8")), problems = [];
+    const read = () => p.evaluate("(" + readDetails + ")(document.getElementById('drawer'))");
+    await start(p, origin);
+    for (const c of CASES) {
+      await openCase(p, c);
+      const now = await read();
+      if (old) { before[c[0]] = now; continue; }
+      compareDetails(before[c[0]], now).filter(x => x.kind === "lost").forEach(x => problems.push(c[0] + " / " + x.what + ": " + x.was));
+    }
+    if (old) { fs.writeFileSync(BEFORE, JSON.stringify(before, null, 1) + "\n"); return; }
+    assert.deepEqual(problems, []);
+    assert.deepEqual(Object.keys(before), CASES.map(c => c[0]));
+    // Each fault below was once in the window and passed every check.
+    const fault = async (name, change, what) => {
+      await openCase(p, caseNamed(name));
+      await p.evaluate(change);
+      const missed = compareDetails(before[name], await read()).filter(x => x.kind === "lost").map(x => x.what + ": " + x.was).join("\n");
+      assert.match(missed, what, name);
+    };
+    await fault("two Accela records, open twice", () => document.querySelector("#drawer .dr-warnings p").remove(), /Record identity: Sources disagree/);
+    await fault("two Accela records, open twice", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /^Also active/.test(e.textContent)).forEach(e => e.remove()), /Also active: Lee Placeholder|Also active: Pat Example/);
+    await fault("Permit Issuance without a status, filed", () => { const d = document.querySelector("#drawer .dd-cell:last-child .rd-sub"); d.textContent = d.textContent.replace("the date it was filed", "intake"); }, /^Filed: 11\/10\/2026$/m);
+    await fault("Permit Issuance without a status, filed", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /^Status date/.test(e.textContent)).forEach(e => e.remove()), /Status date/);
+    await fault("issued, Permit Issuance still open", () => document.querySelector("#drawer .dr-open").remove(), /Permit Issuance: At Permit Issuance/);
+    await fault("issued, two balances", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /\$250/.test(e.textContent)).forEach(e => e.remove()), /Balance due: \$250/);
+    for (const [name, row] of [["approved, Permit Issuance ready and open", "iss"], ["Site Plan, completion not reported", "lu"]])
+      await fault(name, new Function("const tr = document.querySelector('#drawer .dr-reviews tr[data-track=" + row + "]'), f = document.createElement('details');" +
+        "f.className = 'dr-fold'; f.dataset.fold = 'done'; f.append(tr.closest('.dr-reviews')); document.querySelector('#drawer .dr-below').append(f);"), /open task folded away/);
   });
 
   await scenario("details inventory: at 200% zoom the head takes a fifth of the window at most, and the number and Close stay in sight", async p => {

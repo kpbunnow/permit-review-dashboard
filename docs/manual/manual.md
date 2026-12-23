@@ -819,19 +819,22 @@ Select **Full details** on a row. The window can include:
 - A first line that says where the record stands: its status and any balance,
   who it is assigned to, and its age with the date it counts from. It also says
   the **Next step** when one is known, or **Waiting on** when the applicant or
-  another review has to act first. Read “last action by” labels as reported
-  history. Site Plan shows **Agencies remaining** here, an issued permit its
+  another review has to act first. When two reports give different balances, or
+  different filing dates, both are shown with the name of the report. Read “last
+  action by” labels as reported history. Site Plan shows **Agencies remaining** here, an issued permit its
   latest and next inspection, and a certificate what to **Check by hand**.
 - The **Latest comment**, then **Other open work**: each other open review with
   status, assigned person, department, date, age and comment. Site Plan lists
-  the remaining agencies first.
+  the remaining agencies first. A task whose completion is not reported stays
+  here and says so. An issued permit, certificate or intake that still has
+  Permit Issuance open says it under **Open work: Permit Issuance**.
 - **Contacts and email**, as in the [contact panel](#the-contact-panel-and-email-templates).
   A yellow note above it means some of the data is old or did not load.
 - Completed **Inspections** for an issued permit. Check result, date, type,
   inspector and comments. Some detail data loads when you open it.
-- Lines you can open with a click or **Enter**: **Completed reviews**, the
-  facts of an issued permit or certificate, and **Workflow values from
-  Accela** (each task's own status, and whether Accela has it as active and
+- Lines you can open with a click or **Enter**: **Completed reviews** (only
+  reviews reported as finished), the facts of an issued permit or certificate,
+  and **Workflow values from Accela** (each task's own status, and whether Accela has it as active and
   complete). They stay open when the data refreshes.
 - **Today's inspections**, when the Inspections section is available: every
   inspection on today's routes for this permit, with inspector, stop, type,

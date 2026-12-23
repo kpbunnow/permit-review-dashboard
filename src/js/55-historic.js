@@ -51,10 +51,10 @@ function mergeHistoricRow(p, row){
 
   if (!p.intake_raw) {
     var raw = cellVal(row, C.INTAKE_DATE);
-    if (raw) { p.intake_raw = raw; p.intake_date = parseDate(raw); }
+    if (raw) { p.intake_raw = raw; p.intake_date = parseDate(raw); p.intake_from = "historic"; }
   }
   var bal = cellVal(row, C.BALANCE);
-  if (bal && !p.balance_due) p.balance_due = bal;
+  if (bal && !p.balance_due) { p.balance_due = bal; p.balance_from = "historic"; }
 
   takeFirst(p, "hist_district", histDistrictName(cellVal(row, C.DISTRICT)));
   takeFirst(p, "hist_designation", cellVal(row, C.DESIGNATION));
