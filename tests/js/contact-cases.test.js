@@ -360,6 +360,33 @@ test('D-36: a role added to a contact another report also has goes when Accela c
   }
 });
 
+// 7.53 lets Permit Issuance name people too; intake and Historic always did.
+test('No report writes into the active workflow report\'s own contacts: what it added goes with it', () => {
+  const PAT = {name: 'Pat Example', phone: '608-555-0160', mail: 'pat.k20@example.com'};
+  const online = (ns, tag, more) => (type, who) => '<Report xmlns="' + ns + '" Name="' + ns + '"><' + tag + '><Details_Collection><Details RecordID="' + K20 +
+    '" RecordGroup="Permitting" RecordType="Building" ' + more + ' ProfType="' + type + '" ProfName="' + who.name + '" ProfPhone="' + who.phone + '" ProfEmail="' + who.mail + '" /></Details_Collection></' + tag + '></Report>';
+  const kinds = {issuance: online('DashboardPermitIssuance', 'Issuance', 'Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2"'),
+    intake: online('DashboardOnlineIntake', 'Intake', 'FiledDate="2099-03-16T00:00:00" RecordStatus="Online Submittal"')};
+  for (const [id, body] of Object.entries(kinds)) {
+    const D = domain(), main = D.makePermit(K20);
+    D.addContact(main.contacts, PAT.name, '(608) 555-0160', PAT.mail);
+    D.REPORT_SOURCES.main.snapshot = {permits: new Map([[K20, main]]), total: 1, skipped: 0};
+    const names = (type, who) => { D.REPORT_SOURCES[id].snapshot = D.REPORT_SOURCES[id].parse(body(type, who), 'test'); return section(D.combineReports().permits.get(K20).contacts).map(x => x[0]); };
+    // Issuance adds nobody to a permit the active workflow report lists (D-74).
+    const role = r => id === 'issuance' ? ['Pat Example'] : ['Pat Example (' + r + ')'], sam = {name: 'Sam Test', phone: '608-555-0162', mail: 'sam.k20@example.com'};
+    assert.deepEqual(names('Owner', PAT), role('Owner'), id);
+    assert.deepEqual(names('Contractor', PAT), role('Contractor'), id + ': the earlier role is gone');
+    assert.deepEqual(names('Contractor', sam), id === 'issuance' ? ['Pat Example'] : ['Pat Example', 'Sam Test (Contractor)'], id + ': another person');
+    assert.deepEqual(section(main.contacts).map(x => x[0]), ['Pat Example'], id + ': the report\'s own copy');
+    // V's finding on #358: a fuller name on one phone and address takes the
+    // report's place (6.51), and gives it back when it goes.
+    main.contacts = {}; D.addContact(main.contacts, 'Acme', '(608) 555-0160', PAT.mail);
+    const bob = {name: 'Bob Example Builder', phone: PAT.phone, mail: PAT.mail};
+    assert.deepEqual(names('Contractor', bob), id === 'issuance' ? ['Acme'] : ['Bob Example Builder (Contractor)'], id);
+    assert.equal(names('Contractor', sam)[0], 'Acme', id + ': Bob is gone, Acme is not');
+  }
+});
+
 test('D-35: a permit another report also lists says that other contacts are missing, and one on neither list is as before', () => {
   const D = domain('issued'), main = D.makePermit(K20), now = new Date(minute(5));
   D.addContact(main.contacts, 'Lee Placeholder', '(608) 555-0199', 'lee.k20@example.com');

@@ -108,6 +108,9 @@ NAMES = {"BIZPA": ("Pat", "Example"), "BIZTI": ("Pat", "Example"), "BIZSL": ("Sa
 NAMES.update(("BIO%d" % n, ("Pat", "Example %s" % word)) for n, word in enumerate(
     ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
      "Eleven", "Twelve"), start=1))
+# And of the called-off day (off_cases).
+NAMES.update(("BIF%d" % n, ("Sam", "Test %s" % word)) for n, word in enumerate(
+    ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"), start=1))
 LONG_NOTE = ("Synthetic result note. " * 15).strip()           # 344 characters: the query keeps 297 and "..."
 
 
@@ -347,9 +350,13 @@ def hand_cases():
     case(73, "D1", "scheduled 11:59 PM: still today").site("A").visit(7301, "BIZEV", "1", time="23:59:00") \
         .expects(7301, **stop("BIZEV", 1, "9:00 AM", None, "planned", address=ADDRESS["A"]))
 
-    # -- Not on today's routes.
+    # -- Rescheduled away: shown last on its inspector's list, without a
+    # number or a time (D-39).
     case(81, "X1", "rescheduled (status in capitals)").site("A") \
-        .visit(8101, "BIZPA", "7", status="RESCHEDULED").expects(8101, **ABSENT)
+        .visit(8101, "BIZPA", "7", status="RESCHEDULED") \
+        .expects(8101, **stop("BIZPA", flags=["rescheduled"], address=ADDRESS["A"]))
+
+    # -- Not on today's routes.
     case(82, "X2", "scheduled with no route order (spaces only)").site("A") \
         .visit(8201, "BIZPA", "  ").expects(8201, **ABSENT)
     case(83, "X3", "inspection row inactive").site("A").visit(8301, "BIZPA", "8", rec="I").expects(8301, **ABSENT)
@@ -408,8 +415,8 @@ def hand_cases():
 def route_expectations():
     """Each route on today's board, in display order of its stops."""
     return {
-        "BIZPA": {"name": "Pat Example", "state": "projected", "flags": [], "permits": 6,
-                  "stops": ["1105", "1101", "1103", "1102", "1104", "1106"],
+        "BIZPA": {"name": "Pat Example", "state": "projected", "flags": [], "permits": 7,
+                  "stops": ["1105", "1101", "1103", "1102", "1104", "1106", "8101"],
                   "progress": {"through": "9:20 AM", "completed": 1, "updated": 4}},
         "BIZSL": {"name": "Sam Test", "state": "projected", "flags": [], "permits": 3,
                   "stops": ["2101", "2102", "2103"], "progress": None},
@@ -432,7 +439,7 @@ def route_expectations():
 
 
 # Counts staff see: inspections (stops) and permits (parents) apart.
-TODAY_COUNTS = {"stops": 31, "routes": 9, "unassigned": 1, "permits": 31, "projected_routes": 6,
+TODAY_COUNTS = {"stops": 32, "routes": 9, "unassigned": 1, "permits": 32, "projected_routes": 6,
                 "incomplete_routes": 2, "not_projected_routes": 1, "projected_stops": 21}
 PROGRESS = {"state": "applied", "results": 3, "updated": 6}
 # Yesterday's review: R1 is compared; R2, R4 and R6's new inspection have no
@@ -662,6 +669,122 @@ def order_read():
             "attention": dict((n, ["no_result"]) for n in ("51022", "51042", "51051", "51052", "51062", "51102"))}
 
 
+OFF_DAY, OFF_PRIOR = "2099-05-13", "2099-05-12"         # a Wednesday and the Tuesday before
+CANCELLED = {"status": "Cancelled"}                    # Accela: no result type (docs/PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md)
+RESCHEDULED = {"status": "Rescheduled"}
+
+
+def _saved(clock, status="Approved", result="APPROVED", half="AM", **more):
+    """A result entered on the visit's own day (off_cases fills in done)."""
+    return dict({"status": status, "result": result, "clock": clock, "half": half, "done": True}, **more)
+
+
+# {inspector number: {stop number: visit options}} on ORDER_SITES (9:00, 9:36,
+# 10:12, 10:51). order None: blank. A stop not listed is Scheduled.
+OFF_STOPS = {
+    1: {2: CANCELLED},
+    2: {2: dict(CANCELLED, status="CANCELLED", order=None)},
+    3: {2: RESCHEDULED},
+    4: {2: dict(RESCHEDULED, status="RESCHEDULED", order=None)},
+    5: {1: _saved("9:10"), 2: _saved("9:50", "No Access", "DENIED", order=None)},
+    6: {1: _saved("9:10"), 2: _saved("9:50", "Failed", "DENIED")},
+    7: {1: _saved("9:10"), 3: _saved("10:15", "Cancelled", None)},
+    8: {3: _saved("10:15", "Cancelled", None)},
+}
+OFF_PRIOR_STOPS = {
+    1: {1: _saved("9:00"), 2: CANCELLED, 3: _saved("10:20")},
+    2: {1: _saved("9:00"), 2: dict(CANCELLED, order=None)},
+    3: {2: RESCHEDULED},
+    4: {1: _saved("9:00"), 2: _saved("9:50", "Cancelled", None)},
+    5: {2: _saved("9:50", "No Access", "DENIED")},
+    6: {2: CANCELLED},
+    7: {2: _saved("2:15", "Cancelled", None), 3: _saved("10:20", "Cancelled", None, half=None)},
+}
+
+
+def off_cases():
+    """Cancelled and rescheduled inspections (D-39). Inspection 61nns is stop
+    s of inspector BIFn on the day, 62nns on the day before."""
+    out = []
+    for base, day, stops in ((6100, OFF_DAY, OFF_STOPS), (6200, OFF_PRIOR, OFF_PRIOR_STOPS)):
+        for who, given in stops.items():
+            for n, site in enumerate(ORDER_SITES, start=1):
+                num = (base + who) * 10 + n
+                options = dict({"order": str(n)}, **given.get(n, {}))
+                if options.get("done"):
+                    options["done"] = day
+                c = Case(num, "F%d" % num, "BIF%d stop %d" % (who, n)).site(site)
+                c.visit(num, "BIF%d" % who, options.pop("order"), day=day, **options)
+                if (day, who, n) == (OFF_PRIOR, 6, 2):
+                    # The same permit's Final, entered that day with no order
+                    # or scheduled day: a type changed on site.
+                    c.visit(62069, "BIF6", None, typ="Final", day=None, status="Approved", result="APPROVED", done=day,
+                            clock="9:50", half="AM")
+                out.append(c)
+    out.append(Case(61091, "F61091", "an inspector whose only inspection is cancelled").site("A")
+               .visit(61091, "BIF9", None, day=OFF_DAY, **CANCELLED))
+    out.append(Case(61101, "F61101", "cancelled, no inspector").site("B").visit(61101, None, None, day=OFF_DAY, **CANCELLED))
+    out.append(Case(61102, "F61102", "rescheduled, no inspector").site("C")
+               .visit(61102, None, "4", day=OFF_DAY, **RESCHEDULED))
+    return out
+
+
+def off_read():
+    """The called-off day's one read. D-39 (maintainer, 2026-12-22): "If an
+    inspection is cancelled or rescheduled I want you to show this
+    information but no longer project an arrival time for the day." """
+    cancelled, rescheduled = shown(flags=("cancelled",)), shown(flags=("rescheduled",))
+    plan = [shown("9:00 AM", "planned"), shown("9:36 AM", "planned"), shown("10:12 AM", "planned"),
+            shown("10:51 AM", "planned")]
+    # Without stop 2: 9:00 at A + 30 + 9 = 9:39 at C, + 39 = 10:18.
+    without = [plan[0], shown("9:39 AM", "planned"), shown("10:18 AM", "planned")]
+    first = shown("9:00 AM", "done", "9:10 AM")
+    follow = [shown("10:26 AM", "updated"), shown("11:05 AM", "updated")]     # 9:50 at B + 36, + 39
+    dated = shown(None, None, "10:15 AM", ("cancelled",))
+    want = {
+        # A cancelled stop with its order keeps its number. The later stops'
+        # times skip its travel and work (D-50, maintainer).
+        1: ((1, 2, 3, 4), [without[0], cancelled] + without[1:]),
+        # No order, or rescheduled: last, without a number, and not counted.
+        2: ((1, 3, 4, 2), without + [cancelled]),
+        3: ((1, 3, 4, 2), without + [rescheduled]),
+        4: ((1, 3, 4, 2), without + [rescheduled]),
+        # The inspector was there: No Access and Failed are results.
+        5: ((2, 1, 3, 4), [cleared_at("9:50 AM"), first] + follow),
+        6: ((1, 2, 3, 4), [first, shown("9:36 AM", "done", "9:50 AM")] + follow),
+        # A cancellation Accela dated: no result, and nothing follows it.
+        7: ((1, 2, 3, 4), [first, shown("9:46 AM", "updated"), dated, shown("10:22 AM", "updated")]),
+        # Without stop 3: stop 4 is 9:36 at B + 30 + 6.
+        8: ((1, 2, 3, 4), [plan[0], plan[1], dated, shown("10:12 AM", "planned")]),
+        9: ((1,), [cancelled]),
+    }
+    routes, stops = {}, {}
+    for who, (order, items) in want.items():
+        nums = [str((6100 + who) * 10 + n) for n in order]
+        routes["BIF%d" % who] = nums
+        stops.update(zip(nums, items))
+    stops["61101"] = shown(flags=("cancelled",), reasons=("unassigned",))
+    stops["61102"] = shown(flags=("rescheduled",), reasons=("unassigned",))
+    off = ["not_usable", None, "cancelled"]
+    review = {"date": OFF_PRIOR, "inspectors": ["BIF%d" % n for n in range(1, 8)],
+              # 62013: 10:20 against 9:39, not the 10:12 through the cancelled stop.
+              "rows": {"62011": ["within", 0, None], "62013": ["outside", 41, None], "62021": ["within", 0, None],
+                       "62041": ["within", 0, None], "62042": off, "62052": ["within", 14, None],
+                       # Not compared with the cancelled stop's time.
+                       "62069": ["no_projection", None, None], "62072": off, "62073": off},
+              # 62074 is at stop 1's address, with only cancelled stops between:
+              # one visit, 9:00.
+              "unentered": {"62012": "cancelled", "62014": "10:18 AM", "62022": "cancelled", "62023": "9:39 AM",
+                            "62024": "10:18 AM", "62031": "9:00 AM", "62032": "rescheduled", "62033": "9:39 AM",
+                            "62034": "10:18 AM", "62043": "9:39 AM", "62044": "10:18 AM", "62051": "9:00 AM",
+                            "62053": "10:12 AM", "62054": "10:51 AM", "62061": "9:00 AM", "62062": "cancelled",
+                            "62063": "9:39 AM", "62064": "10:18 AM", "62071": "9:00 AM", "62074": "9:00 AM"}}
+    return {"sequence": "off", "id": "OFF1", "title": "Cancelled and rescheduled inspections, shown without a time",
+            "at": "2099-05-13T18:00:00Z", "local": "1:00 PM", "day": OFF_DAY, "days": [OFF_DAY, OFF_PRIOR],
+            "cases": off_cases(), "routes": routes, "stops": stops, "review": review, "unassigned": ["61101", "61102"],
+            "attention": {}}
+
+
 def cleared_at(entered):
     return shown(None, None, entered, ("order_cleared",))
 
@@ -687,7 +810,7 @@ def day_reads():
     # 9:00, 9:36 and 10:12 have passed.
     second = dict(plan, **{"3101": shown(None, None, "9:10 AM", cleared), "3102": shown("9:46 AM", "updated"),
                            "3103": shown("10:22 AM", "updated"), "3104": shown("11:01 AM", "updated")})
-    del second["3301"]
+    second["3301"] = shown(flags=("rescheduled",))       # shown, without a time (D-39)
     # Read 3: BIZRV's latest result is M2's, 10:40 at B, whatever the planned
     # order: M4 10:40 + 30 + 6 = 11:16; M5 leaves A at 11:46, inside the
     # midday slowdown: 6 x 1.15 + 3 = 9.9, 11:55.9. BIZEV's latest is V2's,
@@ -696,7 +819,7 @@ def day_reads():
              "3103": shown(None, None, "9:50 AM", cleared), "3104": shown("11:16 AM", "updated"),
              "3105": shown("11:56 AM", "updated"), "3201": shown("9:00 AM", "passed"),
              "3202": shown("9:36 AM", "done", "10:20 AM"), "3203": shown("10:12 AM", "done", "9:50 AM"),
-             "3204": shown("10:56 AM", "updated")}
+             "3204": shown("10:56 AM", "updated"), "3301": second["3301"]}
     ev = ["3201", "3202", "3203", "3204"]
     friday = {"date": SPRING_FRI, "rows": {"3401": ["within", 10, None], "3403": ["no_projection", None, None]},
               "unentered": {"3402": "9:36 AM"}, "inspectors": ["BIZRV", "BIZTI"]}
@@ -707,13 +830,13 @@ def day_reads():
          "at": "2099-03-09T13:00:00Z", "local": "8:00 AM", "day": SPRING_MON, "days": spring, "cases": spring_cases(1),
          "routes": {"BIZRV": ["3101", "3102", "3103", "3104"], "BIZEV": ev, "BIZTI": ["3301"]},
          "stops": plan, "attention": {}, "review": friday},
-        {"sequence": "spring", "id": "MON2", "title": "10:30 AM: one result, and an inspector left with no stops",
+        {"sequence": "spring", "id": "MON2", "title": "10:30 AM: one result, and an inspector's only stop rescheduled",
          "at": "2099-03-09T15:30:00Z", "local": "10:30 AM", "day": SPRING_MON, "days": spring, "cases": spring_cases(2),
-         "routes": {"BIZRV": ["3101", "3102", "3103", "3104"], "BIZEV": ev},
+         "routes": {"BIZRV": ["3101", "3102", "3103", "3104"], "BIZEV": ev, "BIZTI": ["3301"]},
          "stops": second, "attention": {}, "review": friday},
         {"sequence": "spring", "id": "MON3", "title": "1:00 PM: results entered out of order, and a stop added",
          "at": "2099-03-09T18:00:00Z", "local": "1:00 PM", "day": SPRING_MON, "days": spring, "cases": spring_cases(3),
-         "routes": {"BIZRV": ["3101", "3103", "3102", "3104", "3105"], "BIZEV": ev},
+         "routes": {"BIZRV": ["3101", "3103", "3102", "3104", "3105"], "BIZEV": ev, "BIZTI": ["3301"]},
          "stops": third, "attention": {"3201": ["no_result"]}, "review": friday},
         {"sequence": "closure", "id": "XMAS1", "title": "Christmas Eve, offices closed: no stops, and Wednesday's results",
          "at": "2099-12-24T16:00:00Z", "local": "10:00 AM", "day": CLOSED_THU, "days": closed, "cases": closure_cases(1),
@@ -737,6 +860,7 @@ def day_reads():
                     "rows": {"4104": ["within", 5, None], "4102": ["not_usable", None, "date_not_scheduled"],
                              "4103": ["not_usable", None, "date_not_scheduled"]}}},
         order_read(),
+        off_read(),
     ]
 
 

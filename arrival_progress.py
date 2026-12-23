@@ -21,8 +21,11 @@ be later (sometimes the next morning). So:
     has one is "passed": probably done and not yet entered. It keeps its
     morning projection and is not projected again. A result whose time
     cannot be read counts here too (D-09, maintainer, 2026-12-22): it
-    cannot anchor, but the inspector was there. A cancelled inspection does
-    not count (as in 7.46; D-39 is a change of its own);
+    cannot anchor, but the inspector was there;
+  * a cancelled or rescheduled inspection (arrival_actuals.stop_called_off) is not
+    part of any of this (D-39, D-50, maintainer, 2026-12-22): it is no
+    entered result, marks no stop as passed, and the stops after it count
+    neither its work nor the travel to it;
   * the stops ahead still count the work and travel of the stops in
     between (D-24): those with a stop number after the furthest one whose
     result has a readable time, whether passed or finished at a time that
@@ -57,10 +60,6 @@ def finished(stop):
     return bool(stop.get("actual") or stop.get("entered") or stop.get("result"))
 
 
-def _cancelled(stop):
-    return arrival_actuals.inspection_cancelled((stop.get("entered") or {}).get("status") or stop.get("status"))
-
-
 def results_today(actual_rows):
     """({route stop key: recorded minutes}, {inspector: [visit, ...]}) from
     today's completed rows, using the trainer's checks (unreadable times,
@@ -89,7 +88,7 @@ def apply(routes, stops, rows_by_key, actual_rows, model):
             "minutes": minutes, "time": arrival_engine.format_minutes(minutes)}
     for route in routes:
         route["progress"] = None
-        members = [stops[k] for k in route["stops"]]
+        members = [s for s in (stops[k] for k in route["stops"]) if not arrival_actuals.stop_called_off(s)]
         for stop in members:
             if stop["prediction"] is not None:
                 stop["progress"] = "done" if finished(stop) else "planned"
@@ -97,7 +96,7 @@ def apply(routes, stops, rows_by_key, actual_rows, model):
         seen = visits.get(route["inspector_id"]) or []
         if route["state"] != "projected":
             continue
-        visited = [s for s in done if s["position"] and (s["actual"] or not _cancelled(s))]
+        visited = [s for s in done if s["position"]]
         through = max([s["position"] for s in visited] or [0])
         timed = max([s["position"] for s in done if s["actual"] and s["position"]] or [0])
         ahead = [s for s in members if not finished(s) and s["position"] and s["position"] > through]

@@ -875,3 +875,40 @@ The opt-in **All views** panel costs nothing while its box is off: `renderSearch
 | A word every record has ("2025", 50,020 records) | 452 ms | 623 ms | about 170 ms |
 
 The added time is working out each matching record's views (about 30 membership tests per record). Records the words exclude are skipped by the search text first. Only 100 are listed, but all are counted, so the total is honest. Staff narrow a broad search by adding words.
+
+## Opening Site Plan Review (TRIAL-93-L)
+
+Two causes were found with the browser's CPU profile:
+
+- **Reading the answer.** `DOMParser` and copying its attributes took about half of the time to open Site Plan Review alone. The shared scanner (`scanSourceRows`, 7.33) now reads the plain answer the server writes. `DOMParser` still reads everything else, with every check as before.
+- **Change tracking.** `observeWork` walked every loaded permit once for each report. It now walks them once for all reports, and not at all while no name is chosen in My work and nothing is remembered.
+
+**How it was run:** 2,000 records with 25,000 subtasks; "combined" adds 2,000 active permits and 50,000 Issued permits, opened first. Old and new builds alternated, each run in a fresh browser, timed from the click on Site Plan Review until the list was drawn.
+
+| Workload (runs of each build) | Before, median (slowest), ms | After, median (slowest), ms | Median change |
+|---|---:|---:|---:|
+| Alone, no name chosen (7) | 1,994 (2,303) | 1,274 (1,482) | −36% |
+| Alone, a name chosen (7) | 2,032 (2,271) | 1,437 (1,617) | −29% |
+| Combined, no name chosen (8) | 5,124 (6,819) | 3,597 (3,998) | −30% |
+| Combined, a name chosen (8) | 5,810 (6,212) | 4,596 (4,873) | −21% |
+
+Where the time went, combined with no name chosen (medians, ms):
+
+| Step | Before | After |
+|---|---:|---:|
+| Waiting for the answer | 257 | 236 |
+| Reading the answer | 1,068 | 319 |
+| Merging all reports | 997 | 1,007 |
+| Rows | 313 | 294 |
+| Filter and sort | 361 | 340 |
+
+The scanner alone gave −18% combined, under the 20% target; the two changes together pass it.
+
+**Limits:**
+
+- Synthetic data on one 4-core Linux machine in headless Chromium, while other programs ran. It was not measured on a city PC, in Edge or with a real answer.
+- The combined workload is shorter than the `combined` one of `tools/perf_baseline.cjs`, which also searches and refreshes first, so the times are not comparable with the tables above.
+- A report fetched from the report server or loaded from a file can hold a prefixed attribute. `DOMParser` then reads it, so it opens no faster.
+- Drawing and the merge of unrelated Issued permits were left as they are.
+
+**Same results:** every run of both builds gave the same counts, order, readiness, view membership, records, tasks and row HTML. The tests are `tests/js/land-use-scan.test.js`, `tests/js/observe-work.test.js` and the TRIAL-93-L scenario in `tools/smoke/landuse.cjs`.

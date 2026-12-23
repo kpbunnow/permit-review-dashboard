@@ -62,6 +62,23 @@ class InspectionStates(unittest.TestCase):
             self.assertEqual(actuals.inspection_resulted(status, kind), resulted, (status, kind))
             self.assertEqual(actuals.inspection_cancelled(status), cancelled, status)
 
+    def test_called_off_is_read_from_the_status_only(self):
+        # D-39. No Access and Not Ready are results, whatever disposition
+        # Accela files them under.
+        for status, want in (("Cancelled", "cancelled"), ("Insp Cancelled", "cancelled"), (" CANCELLED ", "cancelled"),
+                             ("Rescheduled", "rescheduled"), ("RESCHEDULED ", "rescheduled"), ("No Access", ""),
+                             ("Not Ready", ""), ("Failed", ""), ("Scheduled", ""), ("", ""), (None, "")):
+            self.assertEqual(actuals.inspection_called_off(status), want, status)
+            self.assertEqual(svc.called_off({"Status": status}), (want, status if want else None), status)
+        # The route and the entered results are two reads: either is enough.
+        self.assertEqual(svc.called_off({"Status": "Scheduled"}, {"status": "Cancelled"}), ("cancelled", "Cancelled"))
+        self.assertEqual(svc.called_off({"Status": "Rescheduled"}, {"status": "Approved"}), ("rescheduled", "Rescheduled"))
+        self.assertEqual(svc.called_off({"Status": "Approved"}, {"status": "Approved"}), ("", None))
+        # The route query lists both, and asks for no disposition.
+        sql = flat(rs.ROUTE_DAY_SQL)
+        self.assertIn("OR B.G6_STATUS LIKE '%%Cancel%%' OR B.G6_STATUS = '%s')" % actuals.INSPECTION_RESCHEDULED, sql)
+        self.assertNotIn("DISPOSITION", sql.upper())
+
     def test_completed_and_outstanding_never_overlap(self):
         for status in ("Scheduled", "Rescheduled", "Approved", "", None, "Cancelled"):
             for kind in ("", "APPROVED", "DENIED", None):

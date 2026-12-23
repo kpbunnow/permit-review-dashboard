@@ -76,7 +76,7 @@ function compare(D, got) {
       return 'comments: ' + where + ' ' + g.t.comments;
     if (e.days !== undefined) {
       const task = D.reviewTasks(g.p, 'cof')[0];
-      if (task.days !== e.days || D.taskColour(task) !== 'green') return 'days: ' + where + ' ' + task.days + ' ' + D.taskColour(task);
+      if (task.days !== (e.days === 'none' ? null : e.days) || D.taskColour(task) !== (e.days === 'none' ? 'unknown' : 'green')) return 'days: ' + where + ' ' + task.days + ' ' + D.taskColour(task);
     }
     if (e.start_from !== undefined && g.t.coTask.startFrom !== e.start_from) return 'start-from: ' + where + ' ' + g.t.coTask.startFrom;
   }
@@ -152,4 +152,35 @@ test('CO2: a link entered twice is one related record', () => {
   const one = 'BLDNRE-2099-0000101~New Electrical~Issued~Approved~2026-10-10';
   assert.equal(D.parseCertificateLinks(one + '|' + one).links.length, 1);
   assert.equal(D.parseCertificateLinks(one + '|' + one.replace('Approved', 'Failed')).links.length, 2);
+});
+
+test('D-30: a task completed before with no start date shows no date and no days, and says why', () => {
+  if (ONLY) return;
+  const D = domain(), got = run(D, ANSWER), of = id => got.get(keyOf(CASES.find(c => c.id === id).key.slice(1)));
+  const since = g => /<dt>Task active since<\/dt><dd>(.*?)<\/dd>/.exec(D.certificateDetailHtml(g.p))[1].replace(/<[^>]*>/g, '');
+  const SAYS = 'Not reported; the task was completed before, so no days are counted';
+  const listed = CASES.filter(c => c.expect.listed), none = listed.filter(c => {
+    const t = of(c.id).t; return !t.coTask.start && ['Y', 'U'].includes((c.expect.row || {}).CoTaskReopened); });
+  assert.ok(none.length > 6, String(none.length));
+  for (const c of none.concat([CASES.find(x => x.id === 'N05')])) {
+    const g = of(c.id), clock = D.recordClock(g.p, 'co');
+    assert.equal(g.t.date, null, c.id);
+    assert.deepEqual([clock.days, clock.date], [null, ''], c.id);
+    assert.equal(since(g), SAYS, c.id);
+    assert.match(g.t.comments, /^Task start date not reported(; |$)/, c.id);
+    // What stays visible of the row's comment, long or short.
+    const shown = D.trackCommentsHtml(g.t.comments).replace(/<span class="trk-c-more">.*$/, '');
+    assert.match(shown, /">Task start date not reported/, c.id);
+    // An intake date from another report is never borrowed.
+    g.p.intake_date = new Date(2026, 0, 5);
+    assert.equal(D.reviewTasks(g.p, 'cof')[0].days, null, c.id);
+  }
+  // Three trades with no Final: over 160 characters, so it is folded.
+  assert.ok(of('N06').t.comments.length > 160);
+  assert.match(D.trackCommentsHtml(of('N06').t.comments), /^<details class="task-comments"><summary><span class="trk-c-short">Task start date not reported; Electric /);
+  for (const c of listed.filter(c => !none.includes(c) && c.id !== 'N05')) assert.doesNotMatch(of(c.id).t.comments, /start date/, c.id);
+  assert.match(since(of('N03')), /^11\/02\/2026 \(estimated from the latest completed earlier workflow step\)$/);
+  assert.equal(since(of('N04')), '12/14/2026');
+  // Never completed and with no earlier step known: from issue, as before.
+  assert.equal(since(of('F29')), 'Not reported; days are counted from issue');
 });

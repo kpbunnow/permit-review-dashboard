@@ -123,11 +123,14 @@ function intakeContactName(business, name, type){
   return type ? (text ? text + " (" + type + ")" : type) : text;
 }
 
+function onlineApplicantNamed(row){ return !!(clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail)); }
+function onlineProfessionalNamed(row){ return !!(clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail)); }
+function onlineRowNamesSomebody(row){ return onlineApplicantNamed(row) || onlineProfessionalNamed(row); }
 function addOnlineContacts(p, row){
   var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
-  if (clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail))
+  if (onlineApplicantNamed(row))
     addContact(p.contacts, ap, fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail));
-  if (clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail))
+  if (onlineProfessionalNamed(row))
     addContact(p.contacts, intakeContactName(row.ProfBusiness, row.ProfName, row.ProfType), fmtPhone(clean(row.ProfPhone)), clean(row.ProfEmail));
 }
 
@@ -149,6 +152,8 @@ function intakeItemQueue(t){
 function mergeIntakeRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
+    // Another record's row under the same printed number: none of its people.
+    if (identityConflict(p)) return;
     addOnlineContacts(p, row);
     if (clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail))
       addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));

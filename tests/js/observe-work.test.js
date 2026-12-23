@@ -1,0 +1,127 @@
+"use strict";
+// TRIAL-93-L: observeWork reads each record once for all sources, and not at
+// all while no name is chosen and nothing is remembered. What it remembers and
+// reports must stay what these hand-written cases say.
+const test = require('node:test'), assert = require('node:assert/strict'), {load} = require('./harness');
+const BASE = Date.now() - 60 * 60000;
+const key = (record, task) => JSON.stringify([record, task || 'plan', task || 'plan']);
+
+// A Building Code permit whose Plan Review is assigned to `who`.
+function permit(D, id, who, status) {
+  const p = D.makePermit(id); p.has_plan = true; p.plan_status = status || 'Assigned for Review';
+  assign(D, p, who); return p;
+}
+function assign(D, p, who) {
+  p.wf_tasks = [D.workflowTaskFromRow({RecordID: p.record_id, ProcessId: '1', StepId: '1', Task: 'Plan Review', Active: 'Y', Complete: 'N', AssignedTo: who})];
+}
+function sitePlan(D, id, who) {
+  const permits = new Map();
+  D.mergeLandUseRows(permits, [{RecordId: id, Task: 'Planning', TID4: '1', TID5: '1', IsActive: 'Y', IsComplete: 'N', TaskStatus: 'In Review', AssignedTo: who}]);
+  return permits.get(id);
+}
+// One refresh, `minute` minutes in, with the named sources answered.
+function refresh(D, minute, ids) {
+  const at = new Date(BASE + minute * 60000); D.STATE.reports = {};
+  ids.forEach(id => { D.STATE.reports[id] = {ok: true, source: 'server', at, schema: id === 'tasks' ? 2 : 1}; });
+  D.observeWork();
+}
+const BOTH = ['main', 'tasks'], ALL = ['main', 'tasks', 'landuse'];
+const kept = (D, source) => Object.values(D.WORK.sources[source].items).map(i => i.record).sort();
+const texts = D => Array.from(D.WORK.events, e => e.record + ': ' + e.text);
+// Counts walks of the record list.
+function countWalks(D, list) {
+  const seen = {n: 0}; const each = list.forEach;
+  Object.defineProperty(list, 'forEach', {value: function (fn) { seen.n++; return each.call(this, fn); }});
+  D.STATE.permits = list; return seen;
+}
+
+test('a chosen name keeps that person\'s tasks only, each under its own source', () => {
+  const D = load(); D.WORK.person = 'Alex';
+  D.STATE.permits = [permit(D, 'TEST-A', 'Alex'), permit(D, 'TEST-B', 'Sam'), sitePlan(D, 'LNDUSE-2099-1', 'Alex'), sitePlan(D, 'LNDUSE-2099-2', 'Sam')];
+  refresh(D, 0, ALL);
+  assert.deepEqual(kept(D, 'main'), ['TEST-A']);
+  assert.deepEqual(kept(D, 'landuse'), ['LNDUSE-2099-1']);
+  assert.deepEqual(texts(D), []);
+});
+
+test('several sources in one refresh each report their own changes', () => {
+  const D = load(); D.WORK.person = 'Alex';
+  const a = permit(D, 'TEST-A', 'Alex'); D.STATE.permits = [a, sitePlan(D, 'LNDUSE-2099-1', 'Alex')];
+  refresh(D, 0, ALL);
+  assign(D, a, 'Sam'); D.STATE.permits = [a, sitePlan(D, 'LNDUSE-2099-1', 'Pat')];
+  refresh(D, 1, ALL);
+  const got = texts(D).sort();
+  assert.equal(got.length, 2, got.join(' | '));
+  assert.match(got[0], /^LNDUSE-2099-1: No longer yours: Planning — Pat; In Review$/);
+  assert.match(got[1], /^TEST-A: No longer yours: .* — Sam; /);
+});
+
+test('each refresh reads the records again', () => {
+  const D = load(); D.WORK.person = 'Alex'; D.STATE.permits = [permit(D, 'TEST-A', 'Alex')];
+  refresh(D, 0, BOTH);
+  D.STATE.permits = [permit(D, 'TEST-A', 'Alex'), permit(D, 'TEST-B', 'Alex')];
+  refresh(D, 1, BOTH);
+  assert.deepEqual(kept(D, 'main'), ['TEST-A', 'TEST-B']);
+  assert.equal(texts(D).length, 1); assert.match(texts(D)[0], /^TEST-B: Newly reported: /);
+});
+
+test('a refresh walks the records once however many sources it has, and not at all with nothing to follow', () => {
+  const D = load(), list = [permit(D, 'TEST-A', 'Alex'), sitePlan(D, 'LNDUSE-2099-1', 'Alex')], walks = countWalks(D, list);
+  refresh(D, 0, ALL);
+  assert.equal(walks.n, 0, 'no name, nothing remembered');
+  assert.deepEqual([kept(D, 'main'), kept(D, 'landuse')], [[], []]);
+  // The watch list's index adds a walk of its own, whatever the sources.
+  D.WORK.person = 'Alex'; refresh(D, 1, ['main']); const one = walks.n;
+  walks.n = 0; refresh(D, 2, ALL);
+  assert.ok(one > 0 && walks.n <= one, 'one source: ' + one + ' walks, three: ' + walks.n);
+});
+
+test('a name chosen after loading starts a quiet baseline, and the next refresh reports changes', () => {
+  const D = load(), a = permit(D, 'TEST-A', 'Alex'); D.STATE.permits = [a];
+  refresh(D, 0, BOTH);
+  D.WORK.person = 'Alex'; D.observeWork();             // the name choice, on the same answers
+  assert.deepEqual(kept(D, 'main'), ['TEST-A']); assert.deepEqual(texts(D), []);
+  a.plan_status = 'Additional Info Required'; refresh(D, 1, BOTH);
+  assert.equal(texts(D).length, 1); assert.match(texts(D)[0], /^TEST-A: Reported change: /);
+});
+
+// Before 6.29 the whole team's tasks were remembered, under no name.
+function teamBaseline(D, contract) {
+  D.WORK.sources.main = {at: new Date(BASE - 60000).toISOString(), person: '', items: {[key('TEST-A')]: {record: 'TEST-A', label: 'Building', summary: 'Alex', signature: 'old', first: '2026-11-01T00:00:00Z'}}};
+  if (contract) D.WORK.sources.main.contract = D.workObservationContract('main', {schema: 1});
+}
+test('an old team baseline with no name chosen still says who holds the task now', () => {
+  const D = load(); teamBaseline(D, true); D.STATE.permits = [permit(D, 'TEST-A', 'Sam')];
+  refresh(D, 0, BOTH);
+  assert.equal(texts(D).length, 1); assert.match(texts(D)[0], /^TEST-A: No longer yours: Building — Sam; /);
+});
+test('an old team baseline becomes a chosen person\'s without alerts and keeps first seen', () => {
+  const D = load(); teamBaseline(D, true); D.WORK.person = 'Sam'; D.STATE.permits = [permit(D, 'TEST-A', 'Sam')];
+  refresh(D, 0, BOTH);
+  assert.deepEqual(texts(D), []);
+  assert.equal(D.WORK.sources.main.items[key('TEST-A')].first, '2026-11-01T00:00:00Z');
+});
+test('the first refresh after an upgrade is a baseline without alerts, with or without a name', () => {
+  for (const person of ['', 'Alex']) {
+    const D = load(); teamBaseline(D, false); D.WORK.sources.main.person = person; D.WORK.person = person;
+    D.STATE.permits = [permit(D, 'TEST-A', 'Alex')];
+    refresh(D, 0, BOTH);
+    assert.deepEqual(texts(D), [], person || 'no name');
+    assert.match(D.WORK.observationNotice, /Observation format updated/);
+    assert.deepEqual(kept(D, 'main'), person ? ['TEST-A'] : []);
+    if (person) assert.equal(D.WORK.sources.main.items[key('TEST-A')].first, '2026-11-01T00:00:00Z');
+  }
+});
+
+test('a watched record\'s handoff is followed though nobody chosen holds its task; an unwatched one is not', () => {
+  const D = load(), permits = new Map(); D.WORK.person = 'Alex';
+  D.mergeIssuanceRows(permits, ['TEST-W', 'TEST-U'].map(RecordID => ({RecordID, ProcessId: '1', StepId: '2', Task: 'Permit Issuance', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0'})));
+  D.STATE.permits = Array.from(permits.values());
+  D.WORK.personal['TEST-W'] = {watch: true, doing: false, followup: '', note: ''};
+  D.WORK.personal['TEST-U'] = {watch: false, doing: false, followup: '', note: ''};
+  const at = new Date(); D.STATE.reports = {issuance: {ok: true, source: 'server', freshness: 'live', at}};
+  D.observeWork();
+  assert.deepEqual(Object.keys(D.WORK.sources.issuance.items), [JSON.stringify(['TEST-W', 'handoff', 'Permit issuance'])]);
+  D.WORK.person = ''; D.WORK.sources = Object.create(null); D.observeWork();
+  assert.deepEqual(kept(D, 'issuance'), [], 'watching needs a name');
+});
