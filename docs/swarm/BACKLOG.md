@@ -12,9 +12,12 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 ## Now
 
+One package for staff before Monday, December 28 (D-72). Until then finished items go to
+`main` one by one. Staff do not get 7.53: a replaced applicant can still be offered (D-71).
+
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-85-P, the same remark on a removed person in every view | P / G | 4 | active, `claude/lane-p-5` | the contact files and `57-reports.js` |
+| TRIAL-85-P, the same remark on a removed person in every view, with the repair of 7.53 (D-71) | P / G | 4 | active, `claude/lane-p-5` | the contact files and `57-reports.js` |
 | TRIAL-55-L, a record whose only open task is set aside | S / G | 4 | active, `claude/lane-s-4` | `75-drawer.js`, `36-record-facts.js`, `56-land-use.js`, `landuse.cjs` |
 | TRIAL-97-V, one independent review of #358 (7.53), merged by the maintainer | V / P, S | 4 | measuring | none |
 
