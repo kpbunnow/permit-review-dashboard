@@ -13380,7 +13380,9 @@ function certificateDataCurrent(reports, now){
 function setCertificateVerdict(item, current, conflict){
   item.verdict = certificateVerdict(item, current, conflict);
   item.status = certificateStatusText(item.verdict);
-  item.comments = certificateItemComments(item.verdict);
+  item.comments = [certificateItemComments(item.verdict),
+    // D-30: the row has no date and no days, so it says why.
+    item.coTask.completedBefore && !item.coTask.start ? "Task start date not reported" : ""].filter(Boolean).join("; ");
   return item;
 }
 
