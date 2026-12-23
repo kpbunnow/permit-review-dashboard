@@ -424,8 +424,13 @@ test("details window: every open review with its stage and owner; text escaped; 
   assert.match(ident, /class="dr-desc">Deck &amp; stairs/);
   assert.doesNotMatch(ident + html, /<b>Fake/);
   assert.doesNotMatch(html, /With the City/);                 // removed at staff request (5.47)
-  // Only whom the review waits on is said, in its own words (FD1).
+  // Only the applicant or another review is waited on, never the City (FD1):
+  // then the first line has no such item, and nothing empty in its place.
   assert.match(html, /<dt>Waiting on<\/dt><dd><strong>The applicant<\/strong>/);
+  const ours = D.drawerHtml(p, "plan");
+  assert.match(ours, /class="dr-decision is-short"/);
+  assert.equal((ours.match(/<dt>[^<]*<\/dt>/g) || []).slice(0, 3).join(""), "<dt>Building Code Review</dt><dt>Assigned to</dt><dt>Age</dt>");
+  assert.doesNotMatch(ours, /Waiting on|Next step|The City/);
   // The selected view's review comes first.
   assert.ok(html.indexOf("Zoning Review") < html.indexOf("Building Code Review"), "zoning first");
   assert.doesNotMatch(html, /Clock|Counts from/);           // the Clock line was removed at staff request

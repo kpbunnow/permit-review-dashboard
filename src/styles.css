@@ -1135,9 +1135,11 @@
     border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
   .drawer-close:hover { border-color:var(--accent); }
   .drawer-body { flex:1 1 auto; overflow:auto; padding:0 18px 20px; font-size:var(--fs-row); }
-  /* Where the record stands (FD1): the same four answers in the same places. */
+  /* Where the record stands (FD1): the same answers in the same places. */
   .dr-decision { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1.9fr) minmax(0,1.3fr) minmax(0,1.2fr); gap:10px 28px;
     margin:0; padding:12px 0 14px; border-bottom:1px solid var(--line); }
+  /* Fewer answers share the line, at any width. */
+  .dr-decision.is-short { grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); }
   .dd-cell { min-width:0; overflow-wrap:anywhere; }
   .dd-cell dt { font-size:12px; font-weight:600; color:var(--muted); margin-bottom:3px; }
   .dd-cell dd { margin:0; color:var(--body); }

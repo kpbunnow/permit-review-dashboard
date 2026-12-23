@@ -815,8 +815,9 @@ Select **Full details** on a row. The window can include:
 - **Open in Accela**, **Copy Permit Number** and **Copy address**, beside the
   permit number.
 - A first line that says where the record stands: its status and any balance,
-  the **Next step** or whom it is **Waiting on**, who it is assigned to, and its
-  age with the date it counts from. Read “last action by” labels as reported
+  who it is assigned to, and its age with the date it counts from. It also says
+  the **Next step** when one is known, or **Waiting on** when the applicant or
+  another review has to act first. Read “last action by” labels as reported
   history. Site Plan shows **Agencies remaining** here, an issued permit its
   latest and next inspection, and a certificate what to **Check by hand**.
 - The **Latest comment**, then **Other open work**: each other open review with

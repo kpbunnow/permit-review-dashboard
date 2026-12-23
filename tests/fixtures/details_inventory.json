@@ -46,7 +46,6 @@
   ],
   "first line": [
    "Building Code Review: Revision Received Balance due $250",
-   "Waiting on: The City",
    "Assigned to: Pat Example since 11/25/2026 Last action by Alex Sample Example Section",
    "Age: Overdue · 10 business days Counted from the review's status date, 11/24/2026"
   ],
@@ -99,7 +98,7 @@
   ],
   "side": [
    "Contacts and email",
-   "Applicant and professional",
+   "Contractor",
    "Sample Construction",
    "(608) 555-0102",
    "info@example.com",
@@ -679,7 +678,6 @@
   ],
   "first line": [
    "Local Historic Review: Application In Line",
-   "Waiting on: The City",
    "Assigned to: Not reported",
    "Age: Overdue · 198 business days Counted from intake, 03/02/2026 (no review action recorded yet)"
   ],
@@ -826,6 +824,210 @@
   "hover, side": [
    "Click to copy 96085550102 for dialing",
    "Wording not approved yet"
+  ]
+ },
+ "certificate reopened, no start date": {
+  "head": [
+   "{Permit}",
+   "BLDNCC-2099-00010",
+   "1000 SAMPLE AVE",
+   "Clinic",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Sign-offs",
+   "{Sign-offs for this certificate}",
+   "Listed from issue until the Certificate of Occupancy task is completed (trial). Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
+   "Inspection: Building | Record: BLDNCC-2099-00010 | Record status: Issued | Latest result: Not Approved 12/01/2026 | Inspector: Sam Test",
+   "Inspection: Electric | Record: ELE-2099-00711 | Record status: Issued | Latest result: Approved 11/20/2026 | Inspector: Pat Example",
+   "Inspection: Plumbing | Record: No plumbing permit linked | Record status: (blank) | Latest result: (blank) | Inspector: (blank)",
+   "Inspection: HVAC | Record: No HVAC permit linked | Record status: (blank) | Latest result: (blank) | Inspector: (blank)",
+   "Inspection: Fire | Record: Workflow task | Record status: (blank) | Latest result: No Fire Inspection task | Inspector: (blank)"
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Certificate facts",
+   "(6)",
+   "Issued, Task active since, Record status, Type, COO1 fee, Certificate task"
+  ],
+  "first line": [
+   "Certificate of Occupancy: Waiting: 1 open",
+   "Still open (1): Building: latest Final Not Approved",
+   "Check by hand (4): Certificate task was reopened No Fire Inspection task No HVAC permit linked No plumbing permit linked",
+   "Age: No start date Task start date not reported"
+  ],
+  "fold certificate-facts": [
+   "Issued: 02/13/2026",
+   "Task active since: Not reported; the task was completed before, so no days are counted",
+   "Record status: Issued",
+   "Type: Building / New Construction / Commercial",
+   "COO1 fee: Invoiced, paid",
+   "Certificate task: Active, reopened after completion Pending"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 1000 SAMPLE AVE Copy address",
+   "button Close permit details",
+   "button Email templates ▾",
+   "radio certificates_blank",
+   "button Create Email",
+   "opens Certificate facts (6)Issued, Task active since, Record status, Type, COO1 fee, Certificate task"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No time limit is set for Certificate of Occupancy tasks yet, so this age is never flagged."
+  ]
+ },
+ "inspections without a date": {
+  "head": [
+   "{Permit}",
+   "BLD-2099-00009",
+   "900 SAMPLE AVE",
+   "Porch",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Inspections",
+   "All 1 row for this permit. Fetched 12/10/2026 (time) · live data.",
+   "Date: — | Inspection: Framing | Inspector: Sam Test | Result: Failed | Result comment: Ledger bolts missing."
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Issued permit facts",
+   "Issue date, status, type, balance, inspection summary"
+  ],
+  "fold issued": [
+   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued: 10/11/2026",
+   "Current status: Inspections since 10/14/2026",
+   "Type: Building / Residential / Addition",
+   "Balance: $0.00",
+   "Latest inspection: Failed Framing Date not reported",
+   "Next: Scheduled, no date reported · Scheduled 12/05/2026, no result (2 still marked Scheduled)",
+   "Completed: 1",
+   "Inspection summary: Updated (time) · live data · database"
+  ],
+  "first line": [
+   "Issued permit: Inspections",
+   "Latest inspection: Failed Framing Date not reported · 1 completed",
+   "Next inspection: Scheduled, no date reported · Scheduled 12/05/2026, no result 2 still marked Scheduled",
+   "Age: 60 days Counted from the issue date, 10/11/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00009&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 900 SAMPLE AVE Copy address",
+   "button Close permit details",
+   "button Email templates ▾",
+   "radio issued_blank",
+   "button Create Email",
+   "opens Issued permit facts Issue date, status, type, balance, inspection summary"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No time limit is set for Issued permits tasks yet, so this age is never flagged."
+  ]
+ },
+ "contacts that cannot be confirmed": {
+  "head": [
+   "{Permit}",
+   "BLD-2099-00011",
+   "1100 SAMPLE AVE",
+   "Fence",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Inspections",
+   "No completed inspections reported for this permit.",
+   "All 0 rows for this permit. Fetched 12/10/2026 (time) · live data."
+  ],
+  "side": [
+   "Contacts and email",
+   "Contacts cannot be confirmed. Refresh data to try again.",
+   "Professionals and contacts",
+   "Dana Example (Applicant)",
+   "(608) 555-0111",
+   "dana@example.com",
+   "Morgan Sample (Applicant)",
+   "(608) 555-0112",
+   "morgan@example.com",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Issued permit facts",
+   "Issue date, status, type, balance, inspection summary"
+  ],
+  "fold issued": [
+   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued: 10/11/2026",
+   "Current status: Inspections since 10/14/2026",
+   "Type: Building / Residential / Addition",
+   "Balance: $0.00",
+   "Latest inspection: No completed inspections",
+   "Next: Nothing scheduled",
+   "Completed: 0",
+   "Inspection summary: Updated (time) · live data · database"
+  ],
+  "first line": [
+   "Issued permit: Inspections",
+   "Latest inspection: No completed inspections",
+   "Next inspection: Nothing scheduled",
+   "Age: 60 days Counted from the issue date, 10/11/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00011&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 1100 SAMPLE AVE Copy address",
+   "button Close permit details",
+   "button 96085550111 (608) 555-0111",
+   "checkbox dana@example.com",
+   "link mailto:dana@example.com dana@example.com",
+   "button 96085550112 (608) 555-0112",
+   "checkbox morgan@example.com",
+   "link mailto:morgan@example.com morgan@example.com",
+   "button Email templates ▾",
+   "radio issued_blank",
+   "button Create Email",
+   "opens Issued permit facts Issue date, status, type, balance, inspection summary"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No time limit is set for Issued permits tasks yet, so this age is never flagged."
+  ],
+  "hover, side": [
+   "Click to copy 96085550111 for dialing",
+   "Click to copy 96085550112 for dialing"
+  ],
+  "create email": [
+   "Contacts cannot be confirmed. Refresh data to try again.",
+   "dana@example.com"
   ]
  }
 }

@@ -198,14 +198,15 @@ function certificateDataCurrent(reports, now){
   return !!(meta && meta.freshness === "live" && meta.at <= now && sourceCoverage("certificates", meta, now, reports).current);
 }
 
+// D-30: such a permit has no date and no days, so its row and the first line
+// of Full details say why.
+function certificateStartNote(item){ return item.coTask.completedBefore && !item.coTask.start ? "Task start date not reported" : ""; }
 // Re-evaluate after merging all sources and whenever the retained copy changes age or health.
 function setCertificateVerdict(item, current, conflict){
   item.verdict = certificateVerdict(item, current, conflict);
   item.status = certificateStatusText(item.verdict);
-  // D-30: the row has no date and no days, so it says why; first, because a
-  // long comment is folded after its start (trackCommentsHtml).
-  item.comments = [item.coTask.completedBefore && !item.coTask.start ? "Task start date not reported" : "",
-    certificateItemComments(item.verdict)].filter(Boolean).join("; ");
+  // First, because a long comment is folded after its start (trackCommentsHtml).
+  item.comments = [certificateStartNote(item), certificateItemComments(item.verdict)].filter(Boolean).join("; ");
   return item;
 }
 

@@ -50,6 +50,18 @@ const con=(id,n,k,t,name,bus,ph,em)=>({RecordID:id,Kind:k,ContactType:t,Name:nam
 const issCon=[con("BLD-2099-00004",1,"professional","Contractor","Pat Example","Example Builders LLC","6085550104","pat@example.com"),con("BLD-2099-00004",2,"professional","Electrician","Kim Sample","Sample Electric","6085550105","kim@example.com"),con("BLD-2099-00004",3,"contact","Owner","Robin Sample",null,"6085550106",null)];
 const cert=[{RecordID:"BLDNCC-2099-00005",IssuedDate:day(300),Status:"Issued",RecordType:"Building",RecordSubType:"New Construction",RecordCategory:"Commercial",Address:"500 SAMPLE AVE",Description:"Office building, shell and core",AccelaID1:"99XX1",AccelaID2:"00000",AccelaID3:"00005",FeeState:"INVOICED",FeePaid:"Y",CoTaskStatus:"Pending",CoTaskActive:"Y",CoTaskReopened:"N",FireTask:"Y",FireApproved:"N",FireStatus:"Pending",FireDate:day(11),FireInspector:"Lee Placeholder",CoTaskStart:day(14),CoTaskStartFrom:"P",FinalResult:"Not Approved",FinalDate:day(9),FinalInspector:"Sam Test",Links:"ELE-2099-00511~New Electrical~Issued~Approved~"+day(20).slice(0,10)+"~Pat Example|HVA-2099-00512~New HVAC~Withdrawn~~|EAR-2099-00513~Early Start~Closed~~"},
  {RecordID:"BLDNCC-2099-00007",IssuedDate:day(300),Status:"Issued",RecordType:"Building",RecordSubType:"New Construction",RecordCategory:"Commercial",Address:"700 SAMPLE AVE",Description:"Warehouse",AccelaID1:"99XX1",AccelaID2:"00000",AccelaID3:"00007",FeeState:"INVOICED",FeePaid:"Y",CoTaskStatus:"Pending",CoTaskActive:"Y",CoTaskReopened:"N",FireTask:"N",FireApproved:"N",CoTaskStart:day(14),CoTaskStartFrom:"T",FinalResult:"Approved",FinalDate:day(9),FinalInspector:"Sam Test",Links:"ELE-2099-00711~New Electrical~Issued~Approved~"+day(20).slice(0,10)+"~Pat Example"}];
+// Completed before and open again: only an estimate of its start, which is not used (D-30).
+cert.push(Object.assign({},cert[1],{RecordID:"BLDNCC-2099-00010",Address:"1000 SAMPLE AVE",Description:"Clinic",AccelaID3:"00010",CoTaskReopened:"Y",CoTaskStartFrom:"P",FinalResult:"Not Approved"}));
+// Inspections without a date: the failed one, and one of the two still scheduled.
+issued.push(Object.assign({},issued[0],{RecordID:"BLD-2099-00009",Address:"900 SAMPLE AVE",Description:"Porch",AccelaID3:"00009"}));
+issInsp.push({RecordID:"BLD-2099-00009",InspectionsDone:1,InspectionsPending:2,InspectionsUndated:1,NextInspectionDate:day(5),LastInspectionType:"Framing",LastInspectionResult:"Failed"});
+const inspUndated=[{RecordID:"BLD-2099-00009",InspectionId:"9",InspectionType:"Framing",Inspector:"Sam Test",Result:"Failed",ResultType:"DENIED",ResultComment:"Ledger bolts missing."}];
+// Issued with Dana on file; a newer issuance answer names another applicant,
+// so the contacts are in doubt (TRIAL-100).
+issued.push(Object.assign({},issued[0],{RecordID:"BLD-2099-00011",Address:"1100 SAMPLE AVE",Description:"Fence",AccelaID3:"00011"}));
+issInsp.push({RecordID:"BLD-2099-00011",InspectionsDone:0,InspectionsPending:0,InspectionsUndated:0});
+issCon.push(con("BLD-2099-00011",1,"contact","Applicant","Dana Example",null,"6085550111","dana@example.com"));
+const newerApplicant=Object.assign({},issuance[0],{RecordID:"BLD-2099-00011",Address:"1100 SAMPLE AVE",AccelaID3:"00011",ApplicantName:"Morgan Sample",ApplicantPhone:"6085550112",ApplicantEmail:"morgan@example.com"});
 const certCon=[con("BLDNCC-2099-00005",1,"professional","Contractor","Pat Example","Example Builders LLC","6085550107","pat@example.com"),con("BLDNCC-2099-00005",3,"contact","Owner","Alex Sample",null,"6085550108",null),con("BLDNCC-2099-00005",4,"application","Application contact","Lee Placeholder",null,null,"lee@example.com")];
 
 const CASES = [
@@ -64,7 +76,10 @@ const CASES = [
   ["review done, permit at issuance", "BLD-2099-00008", "bcr", "plan"],
   ["one Historic review", "BLDRPR-2026-90001", "bcr", "hist"],
   ["two Historic reviews", "BLDRPR-2026-90008", "bcr", "hist"],
-  ["intake waiting for information", "BLDRES-2099-00202", "bcr", "needinfo"]
+  ["intake waiting for information", "BLDRES-2099-00202", "bcr", "needinfo"],
+  ["certificate reopened, no start date", "BLDNCC-2099-00010", "bcr", "co"],
+  ["inspections without a date", "BLD-2099-00009", "bcr", "issued"],
+  ["contacts that cannot be confirmed", "BLD-2099-00011", "bcr", "issued"]
 ];
 
 // ---- What the open window says, place by place (runs in the page) ----------
@@ -140,7 +155,9 @@ async function start(p, origin, opt) {
   await answer("**/db/issued.xml", wrap("DashboardIssuedPermits", issued), 3);
   await answer("**/db/issued_inspections.xml", wrap("DashboardIssuedInspections", issInsp), 1);
   await answer("**/db/issued_contacts.xml", wrap("DashboardIssuedContacts", issCon), 1);
-  await answer("**/db/inspections.xml*", wrap("DashboardInspections", insp, ' DashboardScope="record=BLD-2099-00004" DashboardSchema="1"'), 1);
+  await answer("**/db/inspections.xml?*", wrap("DashboardInspections", insp, ' DashboardScope="record=BLD-2099-00004" DashboardSchema="1"'), 1);
+  await answer("**/db/inspections.xml?*00009*", wrap("DashboardInspections", inspUndated, ' DashboardScope="record=BLD-2099-00009" DashboardSchema="1"'), 1);
+  await answer("**/db/inspections.xml?*00011*", wrap("DashboardInspections", [], ' DashboardScope="record=BLD-2099-00011" DashboardSchema="1"'), 1);
   await answer("**/db/certificates.xml", wrap("DashboardCertificates", cert), 3);
   await answer("**/db/certificate_contacts.xml", wrap("DashboardCertificateContacts", certCon), 1);
   await answer("**/db/intake.xml", fs.readFileSync(path.join(root, "tests/fixtures/intake_report.xml"), "utf8"), 1);
@@ -170,7 +187,22 @@ module.exports = async function (scenario, origin) {
     await start(p, origin);
     for (const c of CASES) {
       await open(p, c);
+      if (c[0] === "contacts that cannot be confirmed") {
+        // Issuance is read again, after the contacts, in the view that reads it alone.
+        await p.keyboard.press("Escape");
+        await p.route("**/db/issuance.xml", r => r.fulfill({contentType: "application/xml", body: wrap("DashboardPermitIssuance", issuance.concat(newerApplicant)),
+          headers: {"X-Dashboard-Freshness": "live", "X-Dashboard-Schema": "3"}}));
+        await p.locator("input[name=rt][value=issue]").locator("..").click(); await idle(p);
+        await p.clock.runFor(1000); await refresh(p);
+        await open(p, c);
+      }
       const now = found[c[0]] = await p.evaluate(readWindow);
+      if (c[0] === "contacts that cannot be confirmed") {
+        // Create Email says the same, above the recipients.
+        await p.locator("#drawerBody .pick").first().check(); await p.locator("#drawerBody .emailsel").click();
+        now["create email"] = await p.locator("#emContacts:not([hidden]),#emPeople label > span").allInnerTexts();
+        await p.locator("#emCancel").click();
+      }
       lost(wanted[c[0]] || {"nothing written down": [c[0]]}, now).forEach(x => problems.push(c[0] + " / " + x));
       const ids = await p.evaluate(() => [...document.querySelectorAll("#drawer [id]")].map(e => e.id));
       assert.equal(new Set(ids).size, ids.length, "ids in the window are unique");
@@ -180,7 +212,20 @@ module.exports = async function (scenario, origin) {
     assert.deepEqual(Object.keys(wanted), CASES.map(c => c[0]));
     // The comparison itself notices each kind of loss.
     await open(p, CASES[0]);
-    for (const [sel, place] of [[".pick", "controls"], [".dr-comment", "work"], [".dd-cell:nth-child(4)", "first line"], [".dr-work tbody tr", "work"], ["#drawerActions a", "controls"]]) {
+    // The City's own work waits on nobody else: no such item (staff, 5.47),
+    // and the other three share the line without a gap, at any width.
+    for (const width of [1536, 960, 768, 390]) {
+      await p.setViewportSize({width, height: 864});
+      const line = await p.locator("#drawer .dr-decision").evaluate(e => ({names: [...e.querySelectorAll("dt")].map(x => x.textContent),
+        first: e.getBoundingClientRect(), cells: [...e.children].map(x => x.getBoundingClientRect().toJSON())}));
+      assert.deepEqual(line.names, ["Building Code Review", "Assigned to", "Age"]);
+      if (width > 400) {
+        assert.equal(new Set(line.cells.map(c => c.top)).size, 1, "one line at " + width);
+        line.cells.forEach((c, i) => assert.ok(Math.abs((i < 2 ? line.cells[i + 1].left - 28 : line.first.right) - c.right) < 2, "a gap at " + width + ": " + JSON.stringify(line)));
+      }
+    }
+    await p.setViewportSize({width: 1536, height: 864});
+    for (const [sel, place] of [[".pick", "controls"], [".dr-comment", "work"], [".dd-cell:nth-child(3)", "first line"], [".dr-work tbody tr", "work"], ["#drawerActions a", "controls"]]) {
       const gone = await p.evaluate(sel => { const e = document.querySelector("#drawer " + sel), at = document.createComment(""); e.replaceWith(at); window.__back = () => at.replaceWith(e); }, sel);
       const missed = lost(wanted[CASES[0][0]], await p.evaluate(readWindow));
       assert.ok(missed.some(x => x.startsWith(place)), sel + " removed unnoticed");

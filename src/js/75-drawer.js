@@ -267,8 +267,8 @@ function decisionStatusHtml(p, t, several){
 }
 
 // {label, html}: the next step in the words the page already uses and what holds
-// it up; where the rules decide none, whom the review is waiting on.
-var DRAWER_WAITING = { ours: "The City", applicant: "The applicant", pickup: "The applicant" };
+// it up; else the applicant or the other review this one waits on; else null.
+var DRAWER_WAITING = { applicant: "The applicant", pickup: "The applicant" };
 function decisionNext(p, t){
   var verdict = issuanceVerdict(p), label = "Next step", next, more = "";
   if (t.track === "iss") {
@@ -284,12 +284,12 @@ function decisionNext(p, t){
     if (iss) next = onlineAction(iss); else { next = verdict.text; verdict = null; }
   } else {
     var owner = stageOwner(t.cat, t.sub, t.track), wait = owner === "done" ? blockingReviews(p, t.track) : [];
-    label = "Waiting on";
     next = DRAWER_WAITING[owner] || (wait.length ? "Other review" : "");
     more = drawerSub(wait.join("; "));
+    // The City's own work is not said to wait on the City (staff, 5.47).
+    if (next) label = "Waiting on"; else if (!verdict) return null;
   }
-  return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '<span class="kv-none">Not reported</span>') + more +
-    (verdict ? drawerSub(verdict.text) : '') + (WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '')};
+  return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '') + more + (verdict ? drawerSub(verdict.text) : '')};
 }
 
 // The direct reviews under LM Agency Verification that Accela still has open.
@@ -314,7 +314,8 @@ function drawerClock(p, view, t){
   return recordClock(p, !t || view.track === t.track ? view.id : (REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0] || view).id);
 }
 
-// "Where it stands": four answers in the same four places for every record.
+// "Where it stands": the same answers in the same places for every
+// record; one that has nothing to say is left out.
 function drawerDecisionHtml(p, view, t, tasks, lead){
   var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null;
   function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
@@ -336,24 +337,26 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     cell("Next inspection", insp.next);
   } else {
     var lm = landUseReadyHtml(p, true), left = landRemaining(tasks), ready = p.has_lu ? landReadinessFor(p) : null;
-    var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t);
+    var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t), said = cells.length;
+    // My work's sentence: under the next step, or beside the person without one.
+    var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
     // has no LM review, its own task's.
-    if (lm && (!t || t.track === "lu"))
-      cell("Next step", lm + (WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : ''), "dd-next");
-    else if (lm) cell("Next step", lm + (next.label === "Next step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>'), "dd-next");
-    else if (t) cell(next.label, next.html, "dd-next");
-    else cell("Next step", issuance ? esc(issuance.text) : '<span class="dr-muted">No open review tasks</span>', "dd-next");
+    if (lm && (!t || t.track === "lu")) cell("Next step", lm + mine, "dd-next");
+    else if (lm) cell("Next step", lm + (!next ? '' : next.label === "Next step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
+    else if (next) cell(next.label, next.html + mine, "dd-next");
+    else if (issuance) cell("Next step", esc(issuance.text), "dd-next");
+    if (cells.length > said) mine = '';
     if (left.length && t && t.track === "lu") {
       // Their names stand in the table right below.
       cell("Agencies remaining", '<strong>' + left.length + ' of ' + ready.total + '</strong>' +
-        (lead ? drawerSub(left.map(function(x){ return x.taskType || x.label; }).join(", ")) : ''));
-    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept));
+        (lead ? drawerSub(left.map(function(x){ return x.taskType || x.label; }).join(", ")) : '') + mine);
+    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
   }
   var clock = drawerClock(p, view, t), th = thresholdsFor(clock.cat, clock.sub, t ? t.track : view.track), u = ageUrgency(clock.days, th);
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(thresholdText(th)) + '">' + esc(u.text) + '</strong>' +
-    (clock.days === null ? '' : drawerSub("Counted from " + drawerClockBasis(p, t, clock))));
-  return '<dl class="dr-decision" aria-label="Where this record stands"' + (t ? ' data-track="' + esc(t.track) + '" data-task-id="' + esc(t.id) + '"' : '') + '>' + cells.join("") + '</dl>';
+    (clock.days === null ? drawerSub(v ? certificateStartNote(p.cof_item) : "") : drawerSub("Counted from " + drawerClockBasis(p, t, clock))));
+  return '<dl class="dr-decision' + (cells.length < 4 ? ' is-short' : '') + '" aria-label="Where this record stands"' + (t ? ' data-track="' + esc(t.track) + '" data-task-id="' + esc(t.id) + '"' : '') + '>' + cells.join("") + '</dl>';
 }
 
 // The record's few plain facts, on one quiet line. What the first line already

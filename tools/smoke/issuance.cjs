@@ -1667,6 +1667,8 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(await tail(),undated);
       await p.locator('.rec:not(.hidden) .age').first().click();assert.deepEqual(await tail(),undated,'oldest first');
       await (await openDetails(nrow)).click();
+      assert.match(await p.locator('#drawerBody .dr-decision').innerText(),/Task start date not reported/);
+      await p.locator('#drFold-certificate-facts').click();
       assert.match(await p.locator('#drawerBody').innerText(),/Task active since\s+Not reported; the task was completed before, so no days are counted/);
       await p.keyboard.press('Escape');
       // Print keeps every row and its status.
