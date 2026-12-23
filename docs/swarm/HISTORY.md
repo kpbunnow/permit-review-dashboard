@@ -253,6 +253,8 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-34-P a past Scheduled inspection (7.52) | [#356](https://github.com/kpbunnow/permit-review-dashboard/pull/356) |
 | TRIAL-90-C, the combined version 7.52 | [#357](https://github.com/kpbunnow/permit-review-dashboard/pull/357) |
 | TRIAL-97-V, the independent review of 7.53 | [#358](https://github.com/kpbunnow/permit-review-dashboard/pull/358) |
+| TRIAL-55-L Site Plan records whose open tasks are set aside (7.54) | [#361](https://github.com/kpbunnow/permit-review-dashboard/pull/361) |
+| TRIAL-27-S the replay says what it skipped | [#363](https://github.com/kpbunnow/permit-review-dashboard/pull/363) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is

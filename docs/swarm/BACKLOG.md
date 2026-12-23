@@ -18,7 +18,8 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
 | TRIAL-85-P, the same remark on a removed person in every view, with the repair of 7.53 (D-71) | P / G | 4 | active, `claude/lane-p-5` | the contact files and `57-reports.js` |
-| TRIAL-55-L, a record whose only open task is set aside | S / G | 4 | active, `claude/lane-s-4` | `75-drawer.js`, `36-record-facts.js`, `56-land-use.js`, `landuse.cjs` |
+| TRIAL-98-C, the first batch of 7.54 (#361, #363) | coordinator / P, G, L | 4 | review | what those two change |
+| TRIAL-39-P, a completed inspection with no date | S / P, O | 4 | active, `claude/lane-s-6` | `59a-issued.js`, `59d-issued-inspections.js`, `ISSUED_INSPECTIONS_SQL` |
 
 ### TRIAL-85-P
 
@@ -27,12 +28,12 @@ After a first opening whose list failed and was retried alone, a person removed 
 - No task dependencies.
 - Done when the same remark stands wherever the person is offered, no remark is added where the contacts are current, and no recipient of another permit appears in any event order; version.
 
-### TRIAL-55-L
+### TRIAL-39-P
 
-D-68. Only for a record listed without a task to show. Under Reviews: "No review in progress. <task> is still open in Accela, marked <status>." The age's hover text: "(the open task is marked <status>)", the days unchanged. The totals stay.
+D-22. A permit whose only completed inspection has no date is listed with "Date not reported": in Failed Inspection Needs Follow-up if it failed with nothing scheduled, otherwise in Needs Next Inspection.
 
 - No task dependencies.
-- Done when both sentences name the record's real task and status, every other record reads as before, and the wording for several open tasks is proposed to the maintainer; screenshots; version.
+- Done when there are cases for failed, passed, scheduled and dated ones, every other permit's queues are unchanged, and no date or count of days is invented; manual; screenshots; version.
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
@@ -47,8 +48,7 @@ the groups from the top, and within one the first that nothing blocks.
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-27-S | S / P | The decision replay hides skips: DV3's one counted test in `test_active_workflow_database.py` runs only on Windows, so elsewhere the stage says ok without running it. Print each stage's skips and reasons, and have the guard test read `perturbations` too (found reviewing #312; V found it too) | TRIAL-14-S | A skipped counted test is named in the output; an uncounted perturbation suite fails the guard. A browser scenario the register names, but the replay would never run, also fails |
-| TRIAL-26-O | O / P | DV1 covers the views the Online Permits scope suite checks, but does not count it: with the Zoning exclusion removed, `--phase DV1` still passes (found reviewing #312) | none | The same fault fails the DV1 replay |
+| TRIAL-26-O | O / P | DV1 covers the views the Online Permits scope suite checks, but does not count it: with the Zoning exclusion removed, `--phase DV1` still passes (found reviewing #312). Also: a JavaScript suite with no tests reads "ok (0 of the 0)", and a prefix that covers two tests hides the loss of one (#363) | none | The same fault fails the DV1 replay |
 | TRIAL-68-O | O / P | Some browser scenarios wait for Refresh after opening a view, which that never disables: the first DV8 contact scenario, D-13, DV2 and "Queue list" | none | They wait for the answers themselves; the first DV8 scenario also answers the inspection summary |
 | TRIAL-74-G | G / P | Each DV8 contact case shown on screen in Certificate of Occupancy; three faults are caught only in the data today | none | Fails with addresses swapped in that view |
 
@@ -57,7 +57,6 @@ the groups from the top, and within one the first that nothing blocks.
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
 | TRIAL-52-I (cases on `claude/lane-i-cancelled`) | I / P, S | D-39: a cancelled or rescheduled inspection stays on the day's board, says so, and has no projected time. The route query leaves out Rescheduled ones, and cancelled ones with no result and no order, so it must return them. No Access, Not Ready and the like are results, not cancellations | D-50 answered: skip | Both boards, counts, Copy list and print; status rule, never the disposition; source contract and manifest; screenshots; version; city-PC run of the query |
-| TRIAL-39-P | P / O | D-22: a completed inspection with no date | none | Cases for failed, passed, scheduled and dated ones; every other permit's queues unchanged; manual; screenshots; version |
 | TRIAL-53-P | P / O | Certificate cases that nothing covers (O, reviewing #328): a later Final with the lower number, for the permit and for a linked trade permit, which decides Ready to issue; Fire by date and its tie-breaks; the latest, not the earliest, Permit Issuance; the task's status-text tie-break. Tests only | none | Each fault put into the query on purpose fails a case |
 | TRIAL-42-P | P / S | D-30: no estimated start for a reopened certificate task | none | The November example written first; tasks never completed before keep their estimate; how such rows sort and what Copy list shows is stated; screenshots; version; city-PC run if the query changes |
 | TRIAL-17-P | P / O | A Zoning letter in both the task list and the issuance answer would be listed nowhere (`58-tasks.js`) | none | Confirmed or refuted with a synthetic case; no rule change |
