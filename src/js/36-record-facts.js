@@ -166,6 +166,7 @@ function clockFrom(p, facts, trk, start, line){
     return { days: days, date: stxt, label: "Since status " + stxt, cat: cat, sub: sub,
              from: "the review's status date, " + stxt };
   }
+  if (trk === "iss" && issuanceUsesFiled(p)) start = "filed";
   if (p.from_task_list) {
     return { days: startDays, date: startTxt, label: "Since earliest task date " + startTxt, cat: cat, sub: sub,
              from: "the earliest assignment or status date, " + startTxt };

@@ -956,7 +956,7 @@ function updateHeaderDates(rt, rows){
     var shownDate = /\d/.test(clock.date) ? clock.date : "";
     dateSpan.textContent = shownDate;
     if (online) {
-      var basis = clock.label.indexOf("Since status") === 0
+      var basis = clock.label.indexOf("Since filed") === 0 ? "Filed" : clock.label.indexOf("Since status") === 0
         ? (view.statusDateLabel || "Status date")
         : (view.startLabel ? view.startLabel.charAt(0).toUpperCase() + view.startLabel.slice(1) : "Intake");
       dateSpan.setAttribute("data-basis", shownDate ? basis : "No date");

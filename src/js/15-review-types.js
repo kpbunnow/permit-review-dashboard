@@ -116,6 +116,7 @@ var REVIEW_TRACKS = {
   // tasks. No time limits have been agreed, so ages are never flagged.
   iss: { name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
+         startDate: issuanceStart,
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
          // The workflow status is context in Full details. The row and

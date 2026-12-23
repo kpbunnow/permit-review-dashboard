@@ -328,6 +328,12 @@ statuses, select **Filters** → **Record status**. A missing status appears
 as **Status unknown**. The line under a record gives its Intake status, if it
 has one. Days in the Online Permits queues are business days.
 
+In **At Permit Issuance** and **No review needed**, the date above the age
+shows which clock is running. If there is no usable status date, the count
+starts at Intake, then falls back to **Filed**. **No date** means none was
+available. This is not a deadline. **Contact** can include the applicant and
+the primary licensed professional, even when Accela lists no regular contacts.
+
 In **At Permit Issuance**, select a card to narrow the list.
 
 | Card | Meaning |
