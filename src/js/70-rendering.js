@@ -444,8 +444,7 @@ function renderRecordList(rt){
   var onlyTrack = _rowFamily === "review" ? null : trackFor(rt);
   var permits = permitsForFamily(_rowFamily);
   list.classList.toggle("large-report", permits.length >= CONFIG.WORK.LARGE_REPORT);
-  // The family's permit order: the sort's tie-break (sortByAge), so a list
-  // built afresh and one whose rows were kept sort the same way.
+  // Each record's place in the family (parked rows are found by it).
   _rowOrder = new Map();
   permits.forEach(function(p, i){ _rowOrder.set(p.record_id, i); });
   // Parked rows (syncParkedRows): only a long placeholder list.
@@ -490,8 +489,8 @@ function renderRecordList(rt){
 // WeakMap, never the HTML itself (that would hold tens of megabytes; a
 // string fingerprint held 3.5 MB for 50,000 rows). A changed placeholder
 // replaces its row in place; a new record's row is added and a gone record's
-// removed. The sort then orders every row by age and, on a tie, by the
-// family's permit order (_rowOrder), so the order is what a fresh list gives.
+// removed. The sort then orders every row by age and, on a tie, by its
+// date and record number (sortByAge), so the order is what a fresh list gives.
 var _shellPrints = new WeakMap(), _shellKey = null, _rowOrder = new Map();
 function shellPrint(html){
   var a = 0x811c9dc5 ^ html.length, b = 0x01000193 ^ Math.imul(html.length, 0x9e3779b1);

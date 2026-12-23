@@ -183,6 +183,19 @@ function rowAge(id){
   return days === undefined ? null : days;
 }
 
+// TRIAL-81: rows of the same age keep one stated order in every redraw and
+// view, whatever order the reports named them in: the older date first (several
+// dates share an age: a weekend, a holiday), then the record number. It is the
+// same whichever way the ages run. No date comes last. The list (so Copy list
+// too) and My work both use it. a, b: {date: as shown, "MM/DD/YYYY", id}.
+function compareSameAge(a, b){
+  var x = dateOrder(a.date), y = dateOrder(b.date);
+  return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+function dateOrder(shown){
+  return shown ? shown.slice(6) + shown.slice(0, 2) + shown.slice(3, 5) : "~";
+}
+
 // Site Plan LM readiness for this snapshot: the value renderAll calculated,
 // or a fresh calculation for a permit object outside it. The list badge,
 // the LM queues, Full details, My work and the data checks all read this.

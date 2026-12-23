@@ -27,6 +27,12 @@ function taskTypeMatches(view, task, selected){
 function taskAge(status, date, intake){
   return daysBetween(countFromIntake(status) || !date ? intake : date, STATE.today);
 }
+// The date reviewTasks counted a task's age from.
+function taskAgeDate(p, t){
+  var def = REVIEW_TRACKS[t.track] || {};
+  if (t.date && (def.calendarAge || !countFromIntake(t.status))) return t.date;
+  return def.startDate ? t.startDate : p.intake_date;
+}
 
 function reviewTasks(p, track){
   var def = REVIEW_TRACKS[track] || {};

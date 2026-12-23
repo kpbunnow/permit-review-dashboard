@@ -1088,18 +1088,22 @@ function sortByAge(){
   // as not sorted.
   var rt = reviewType(), sortGroup = reviewTypeDef(rt).sortGroup, direction = ageDirection(rt);
   // Each row's sort values, read once by record identity, never off the row.
-  // A tie keeps the family's permit order (_rowOrder, renderRecordList),
-  // which is also the order a freshly built list starts in.
-  var items = before.map(function(r, i){
-    var id = r.getAttribute("data-record-id"), ord = _rowOrder.get(id);
-    return { r: r, i: ord === undefined ? before.length + i : ord, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
+  // The date is read only for a tie (compareSameAge, 36-record-facts.js).
+  var items = before.map(function(r){
+    var id = r.getAttribute("data-record-id");
+    return { r: r, id: id, date: null, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
+  function tie(a, b){
+    if (a.date === null) a.date = rowClock(a.r, rt).date;
+    if (b.date === null) b.date = rowClock(b.r, rt).date;
+    return a.group.localeCompare(b.group) || compareSameAge(a, b);
+  }
   items.sort(function(a, b){
     var nx = a.days, ny = b.days;
-    if (nx === null && ny === null) return a.group.localeCompare(b.group) || a.i - b.i;
+    if (nx === null && ny === null) return tie(a, b);
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * direction || a.group.localeCompare(b.group) || a.i - b.i;
+    return (nx - ny) * direction || tie(a, b);
   });
   var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,

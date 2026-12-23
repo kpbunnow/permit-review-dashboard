@@ -215,3 +215,38 @@ test("Online applications: filed date until Intake has a status date; Needs Info
   assert.equal(a.date, d.fmtDate(filed));
   assert.equal(b.date, d.fmtDate(asked));
 });
+
+// TRIAL-81: same age, then the older date, then the record number.
+test('records of one age keep one order, whatever order they arrive in', () => {
+  const D = load();
+  const want = [{date: '12/31/2025', id: 'BLD-9'}, {date: '03/06/2026', id: 'BLD-2'}, {date: '03/07/2026', id: 'BLD-1'},
+    {date: '03/07/2026', id: 'BLDNRC-1'}, {date: '03/08/2026', id: 'BLD-0'}, {date: '', id: 'BLD-3'}, {date: '', id: 'BLD-4'}];
+  for (let turn = 0; turn < want.length; turn++) {
+    const mixed = want.slice(turn).concat(want.slice(0, turn)).reverse();
+    assert.deepEqual(mixed.sort(D.compareSameAge).map(x => x.id), want.map(x => x.id));
+  }
+});
+
+test('My work orders records of one age as the list does', () => {
+  const D = load();
+  D.STATE.today = new Date(2026, 2, 16);
+  D.STATE.byId = new Map();
+  // Friday to Sunday share one age in business days; dates by the review's status.
+  const group = (id, status, intake) => {
+    const p = Object.assign(D.makePermit(id), {has_plan: true, plan_status: 'Additional Info Required', plan_status_date: status,
+      plan_reviewer: 'Pat Example', intake_date: intake});
+    const tasks = D.reviewTasks(p, 'plan');
+    return {p, tasks, owned: tasks, personal: {}};
+  };
+  const day = n => new Date(2026, 2, n), old = new Date(2026, 1, 2);
+  const groups = [group('BLD-4', day(8), old), group('BLD-3', day(7), old), group('BLD-2', day(7), old), group('BLD-5', day(6), old),
+    group('BLD-1', new Date(2026, 1, 25), old), group('BLD-6', day(12), old)];
+  const ages = Object.fromEntries(groups.map(g => [g.p.record_id, g.owned[0].days]));
+  assert.equal(new Set(['BLD-2', 'BLD-3', 'BLD-4'].map(id => ages[id])).size, 1, JSON.stringify(ages));
+  assert.ok(ages['BLD-1'] > ages['BLD-2'] && ages['BLD-2'] > ages['BLD-6'], JSON.stringify(ages));
+  const order = list => D.workQueueMatches(list, '').map(g => g.p.record_id);
+  const want = order(groups);
+  assert.deepEqual(want.filter(id => ['BLD-2', 'BLD-3', 'BLD-4'].includes(id)), ['BLD-2', 'BLD-3', 'BLD-4']);
+  assert.deepEqual(want.map(id => ages[id]), Object.values(ages).sort((a, b) => b - a));
+  assert.deepEqual(order(groups.slice().reverse()), want);
+});

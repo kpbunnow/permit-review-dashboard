@@ -5839,6 +5839,12 @@ function taskTypeMatches(view, task, selected){
 function taskAge(status, date, intake){
   return daysBetween(countFromIntake(status) || !date ? intake : date, STATE.today);
 }
+// The date reviewTasks counted a task's age from.
+function taskAgeDate(p, t){
+  var def = REVIEW_TRACKS[t.track] || {};
+  if (t.date && (def.calendarAge || !countFromIntake(t.status))) return t.date;
+  return def.startDate ? t.startDate : p.intake_date;
+}
 
 function reviewTasks(p, track){
   var def = REVIEW_TRACKS[track] || {};
@@ -6366,6 +6372,19 @@ function clockFrom(p, facts, trk, start, line){
 function rowAge(id){
   var days = STATE.rowAges ? STATE.rowAges.get(id) : undefined;
   return days === undefined ? null : days;
+}
+
+// TRIAL-81: rows of the same age keep one stated order in every redraw and
+// view, whatever order the reports named them in: the older date first (several
+// dates share an age: a weekend, a holiday), then the record number. It is the
+// same whichever way the ages run. No date comes last. The list (so Copy list
+// too) and My work both use it. a, b: {date: as shown, "MM/DD/YYYY", id}.
+function compareSameAge(a, b){
+  var x = dateOrder(a.date), y = dateOrder(b.date);
+  return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+function dateOrder(shown){
+  return shown ? shown.slice(6) + shown.slice(0, 2) + shown.slice(3, 5) : "~";
 }
 
 // Site Plan LM readiness for this snapshot: the value renderAll calculated,
@@ -16029,7 +16048,8 @@ function renderWorkHeader(groups){
 
 // Records in the selected queue (or workload drill-down) that match the
 // panel's search, most pressing first: earliest personal follow-up, then the
-// worst age colour of the person's own tasks, then the oldest, then number.
+// worst age colour of the person's own tasks, then the oldest; records of the
+// same age as in the list (compareSameAge): the older date, then the number.
 function workQueueMatches(groups, search){
   var matches = groups.filter(function(g){
     var inQueue = WORK.drill
@@ -16056,15 +16076,21 @@ function workQueueMatches(groups, search){
       }, 0),
       age: g.owned.reduce(function(n, t){
         return Math.max(n, t.days || 0);
-      }, 0)
+      }, 0),
+      id: g.p.record_id
     });
+    // The oldest date among the tasks of that age, as shown.
+    var tie = keys.get(g);
+    tie.date = g.owned.filter(function(t){ return (t.days || 0) === tie.age; })
+      .map(function(t){ return fmtDate(taskAgeDate(g.p, t)); })
+      .sort(function(x, y){ return compareSameAge({date: x, id: ""}, {date: y, id: ""}); })[0] || "";
   });
   return matches.sort(function(a, b){
     var follow = (a.personal.followup || "9999").localeCompare(b.personal.followup || "9999");
     if (follow) return follow;
     var ka = keys.get(a),
       kb = keys.get(b);
-    return kb.rank - ka.rank || kb.age - ka.age || a.p.record_id.localeCompare(b.p.record_id);
+    return kb.rank - ka.rank || kb.age - ka.age || compareSameAge(ka, kb);
   });
 }
 
@@ -16787,8 +16813,7 @@ function renderRecordList(rt){
   var onlyTrack = _rowFamily === "review" ? null : trackFor(rt);
   var permits = permitsForFamily(_rowFamily);
   list.classList.toggle("large-report", permits.length >= CONFIG.WORK.LARGE_REPORT);
-  // The family's permit order: the sort's tie-break (sortByAge), so a list
-  // built afresh and one whose rows were kept sort the same way.
+  // Each record's place in the family (parked rows are found by it).
   _rowOrder = new Map();
   permits.forEach(function(p, i){ _rowOrder.set(p.record_id, i); });
   // Parked rows (syncParkedRows): only a long placeholder list.
@@ -16833,8 +16858,8 @@ function renderRecordList(rt){
 // WeakMap, never the HTML itself (that would hold tens of megabytes; a
 // string fingerprint held 3.5 MB for 50,000 rows). A changed placeholder
 // replaces its row in place; a new record's row is added and a gone record's
-// removed. The sort then orders every row by age and, on a tie, by the
-// family's permit order (_rowOrder), so the order is what a fresh list gives.
+// removed. The sort then orders every row by age and, on a tie, by its
+// date and record number (sortByAge), so the order is what a fresh list gives.
 var _shellPrints = new WeakMap(), _shellKey = null, _rowOrder = new Map();
 function shellPrint(html){
   var a = 0x811c9dc5 ^ html.length, b = 0x01000193 ^ Math.imul(html.length, 0x9e3779b1);
@@ -19432,18 +19457,22 @@ function sortByAge(){
   // as not sorted.
   var rt = reviewType(), sortGroup = reviewTypeDef(rt).sortGroup, direction = ageDirection(rt);
   // Each row's sort values, read once by record identity, never off the row.
-  // A tie keeps the family's permit order (_rowOrder, renderRecordList),
-  // which is also the order a freshly built list starts in.
-  var items = before.map(function(r, i){
-    var id = r.getAttribute("data-record-id"), ord = _rowOrder.get(id);
-    return { r: r, i: ord === undefined ? before.length + i : ord, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
+  // The date is read only for a tie (compareSameAge, 36-record-facts.js).
+  var items = before.map(function(r){
+    var id = r.getAttribute("data-record-id");
+    return { r: r, id: id, date: null, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
+  function tie(a, b){
+    if (a.date === null) a.date = rowClock(a.r, rt).date;
+    if (b.date === null) b.date = rowClock(b.r, rt).date;
+    return a.group.localeCompare(b.group) || compareSameAge(a, b);
+  }
   items.sort(function(a, b){
     var nx = a.days, ny = b.days;
-    if (nx === null && ny === null) return a.group.localeCompare(b.group) || a.i - b.i;
+    if (nx === null && ny === null) return tie(a, b);
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * direction || a.group.localeCompare(b.group) || a.i - b.i;
+    return (nx - ny) * direction || tie(a, b);
   });
   var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,
