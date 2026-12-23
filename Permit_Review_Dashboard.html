@@ -1731,8 +1731,6 @@
   .arr-stops { display: block; }
   .arr-stop, .arr-stops-head { grid-template-columns: 150px 200px 160px 80px 220px 80px 110px minmax(140px, 1fr); column-gap: 14px; }
 }
-/* A finished stop: its projection is dimmed; what was entered is not. */
-.arr-done .arr-when { opacity: .6; }
 .arr-note { font-size: 12.5px; color: var(--body); white-space: pre-line; overflow-wrap: anywhere; }
 .arr-status-set { color: var(--ink); font-weight: 600; }
 .arr-when { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
@@ -1741,6 +1739,10 @@
 .arr-window { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .arr-low { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-none { color: var(--warn-ink); font-size: 12px; }
+/* A finished stop: its projection is quieter than what was entered, in
+   regular type and the muted colour. Never by opacity (D-04: at 60% the times
+   fell to 2.9:1 on white; the browser scenario keeps every text at 4.5:1). */
+.arr-done .arr-time, .arr-done .arr-none { color: var(--muted); font-weight: 400; }
 .arr-addr { color: var(--ink); }
 .arr-type { color: var(--body); }
 .arr-status { color: var(--muted); font-size: 12.5px; }
@@ -1832,16 +1834,17 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
   .arr-acc-wrap { overflow:visible; }
   .arr-group .arr-acc-wrap[hidden] { display:block !important; }
   .arr-acc th[scope=row], .arr-rv-t { white-space:normal; }
-  .arr-done .arr-when { opacity:1; }
 }
 /* The Inspections section's panel (6.66): a "routes" layout section shows
-   only this panel; every other section shows everything but it. */
+   only this panel; every other section shows everything but it. The header's
+   "Loaded ... permits" line is about the permit reports (D-05); this board
+   has its own freshness line. */
 .arr-panel { margin: 0 0 18px; }
 html:not([data-layout="routes"]) .arr-panel { display: none; }
 html[data-layout="routes"] .filterbar, html[data-layout="routes"] .status-strip,
 html[data-layout="routes"] .list-wrap, html[data-layout="routes"] #metricsPanel,
 html[data-layout="routes"] #emptyState, html[data-layout="routes"] #workCenter,
-html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #searchAll, html[data-layout="routes"] #metricsBtn,
+html[data-layout="routes"] #genTimeMeta, html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #searchAll, html[data-layout="routes"] #metricsBtn,
 html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCenterBtn { display: none !important; }
 /* 6.83: the Inspections choices sit in a white band across the window, as
    Building Code Review's filter bar does (same controls: .seg, .fb-field,
@@ -12548,7 +12551,7 @@ function arrivalsFocusKey(board){
   if (!el || !board.contains(el)) return null;
   var group = el.closest("[data-group]"), stop = el.closest("[data-stop]");
   if (el.classList.contains("arr-toggle") && group) return {group: group.getAttribute("data-group"), sel: ".arr-toggle"};
-  if (stop) return {stop: stop.getAttribute("data-stop"), sel: ".pid"};
+  if (stop) return {stop: stop.getAttribute("data-stop"), sel: el.classList.contains("arr-details") ? ".arr-details" : ".pid"};
   return null;
 }
 
