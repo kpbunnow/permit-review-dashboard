@@ -657,6 +657,14 @@ module.exports = async function (scenario, origin) {
       const bare=p.locator('.rec[data-record-id="'+doc.cases.find(c=>c.id==='P21').record+'"]');
       assert.equal(await bare.locator('.track:visible').count(),0);
       assert.equal(await bare.locator('.rec-date').innerText(),'03/02/2099');
+      // D-68: its age and Full details name the open task and its status.
+      for(const c of listed.filter(x=>x.expect.none)){
+        const rec=p.locator('.rec[data-record-id="'+c.record+'"]');
+        assert.ok((await rec.locator('.age').getAttribute('title')).includes('('+c.expect.none[1]+')'),c.id);
+        await (await openDetails(rec)).click();
+        assert.ok((await p.locator('#drawerBody').innerText()).includes(c.expect.none[0]),c.id);
+        await p.keyboard.press('Escape');
+      }
       // Search reuses the pass's answers and must keep it; Copy list and Metrics agree.
       const nCheck=listed.filter(c=>c.expect.lm==='check').length;
       await p.locator('#q').fill('P21');await count(p,1);await p.locator('#q').fill('no such record');await count(p,0);

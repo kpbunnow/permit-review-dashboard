@@ -8,10 +8,15 @@ checked against the register by tests/js/decision-coverage.test.js.
 """
 
 import no_city; no_city.on()  # no test may reach a city server
+import copy
 import io
+import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 from contextlib import redirect_stdout
@@ -21,6 +26,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import decision_replay as dr  # noqa: E402
+import evidence  # noqa: E402
 import serve_dashboard as sd  # noqa: E402
 
 REG = dr.load_register()
@@ -110,6 +116,25 @@ class CoverageRegister(unittest.TestCase):
             self.assertTrue(REG["recovery"].get(kind), kind)
 
 
+def stage_run(cmd, skip=(), drop=(), only_skips=False):
+    """What a stage that runs `cmd` answers: every test the register counts in
+    that file, some of them skipped or left out. For subprocess.run."""
+    file = os.path.basename(cmd[-1])
+    titles = sorted({ref.split("::", 1)[1] for p in REG["phases"] for ref in dr.references(p)
+                     if os.path.basename(ref.split("::")[0]) == file} - set(drop))
+    skipped = [t for t in titles if only_skips or t in skip]
+    ran = [t for t in titles if t not in skipped]
+    if cmd[0] == "node" and cmd[1] == "--test":
+        rows = ["ok 1 - %s and more" % t.replace("#", "\\#") for t in ran]
+        rows += ["ok 2 - %s and more # SKIP planted" % t.replace("#", "\\#") for t in skipped]
+        return mock.Mock(returncode=0, stdout="\n".join(rows), stderr="")
+    report = {"ran": ["m.C." + t for t in ran], "skipped": [["m.C." + t, "planted"] for t in skipped]}
+    return mock.Mock(returncode=0, stdout="noise\n%s%s\n" % (dr.REPORT, json.dumps(report)), stderr="")
+
+
+WINDOWS_ONLY = "test_inspection_writers_keep_fractions_with_the_same_whole_second_format"
+
+
 class Replay(unittest.TestCase):
     def run_main(self, *argv):
         out = io.StringIO()
@@ -134,24 +159,29 @@ class Replay(unittest.TestCase):
         titles = dr.scenario_titles(phase)
         self.assertGreater(len(titles), 1)
         lines = ["PASS " + t + " and further details" for t in titles]
-        with mock.patch.object(dr.subprocess, "run") as run:
-            run.return_value = mock.Mock(returncode=0, stdout=lines[0] + "\nPASS DV10: unrelated", stderr="")
+        browser = mock.Mock(returncode=0, stdout=lines[0] + "\nPASS DV10: unrelated", stderr="")
+
+        def run(cmd, **_kw):
+            return browser if "tools/browser_smoke.cjs" in cmd else stage_run(cmd)
+        with mock.patch.object(dr.subprocess, "run", side_effect=run):
             rc, text = self.run_main("--phase", "DV1", "--browser")
             self.assertEqual(rc, 1)
             self.assertIn(titles[1], text)
             self.assertIn("First failing stage: browser", text)
-            run.return_value.stdout = "\n".join(lines)
+            browser.stdout = "\n".join(lines)
             self.assertEqual(self.run_main("--phase", "DV1", "--browser")[0], 0)
 
     def test_external_case_filters_cannot_silently_narrow_a_replay(self):
         with mock.patch.dict(os.environ, {"SITE_PLAN_CASE": "OLD", "SITE_PLAN_CASE_SEED": "42"}), \
-                mock.patch.object(dr.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
-            self.run_main("--phase", "DV4")
+                mock.patch.object(dr.subprocess, "run", side_effect=lambda cmd, **_kw: stage_run(cmd)) as run:
+            self.assertEqual(self.run_main("--phase", "DV4")[0], 0)
+            self.assertEqual(run.call_count, 3)
             for call in run.call_args_list:
                 self.assertNotIn("SITE_PLAN_CASE", call.kwargs["env"])
                 self.assertNotIn("SITE_PLAN_CASE_SEED", call.kwargs["env"])
             run.reset_mock()
-            self.run_main("--phase", "DV4", "--case", "P12", "--seed", "8")
+            self.assertEqual(self.run_main("--phase", "DV4", "--case", "P12", "--seed", "8")[0], 0)
+            self.assertEqual(run.call_count, 3)
             for call in run.call_args_list[1:]:
                 self.assertEqual(call.kwargs["env"]["SITE_PLAN_CASE"], "P12")
                 self.assertEqual(call.kwargs["env"]["SITE_PLAN_CASE_SEED"], "8")
@@ -165,18 +195,120 @@ class Replay(unittest.TestCase):
     def test_a_replay_runs_every_suite_its_stages_count(self):
         # A suite the register counts but the replay skips would let a broken
         # expectation replay as ok (the browser stage runs with --browser).
-        skipped = []
-        for p in REG["phases"]:
-            run = " ".join(" ".join(cmd) for _stage, cmd, _env in dr.steps(p))
-            for stage, refs in p["stages"].items():
-                for rel in sorted({ref.split("::")[0] for ref in refs}):
-                    if stage != "browser" and os.path.basename(rel) not in run:
-                        skipped.append("%s %s: %s" % (p["id"], stage, rel))
-        self.assertEqual(skipped, [])
+        # Perturbations count too, browser scenarios among them (DV8 named one
+        # that was never run).
+        self.assertEqual([(p["id"], dr.unreplayed(p)) for p in REG["phases"] if dr.unreplayed(p)], [])
+        dv8 = dr.choose(REG, "DV8")[0]
+        self.assertTrue([r for r in dv8["perturbations"]["sequence"] if r.startswith("tools/smoke/")])
+        self.assertRegex("DV8: contacts that arrive after a Refresh in the other view and more", dr.smoke_pattern(dv8))
+
+    def test_a_suite_only_the_perturbations_name_fails_the_guard(self):
+        planted = copy.deepcopy(dr.choose(REG, "DV1")[0])
+        ref = "tests/js/contact-returns.test.js::planted"
+        planted["perturbations"]["swap"] = planted["perturbations"].get("swap", []) + [ref]
+        self.assertEqual(dr.unreplayed(planted), [ref])
+        planted["suites"].append("tests/js/contact-returns.test.js")
+        self.assertEqual(dr.unreplayed(planted), [])
+
+    def replay(self, phase, platform="linux", **planted):
+        """One phase; planted: for stage_run, only for the file named `file`."""
+        file = planted.pop("file", None)
+
+        def run(cmd, **_kw):
+            return stage_run(cmd, **(planted if file in (None, os.path.basename(cmd[-1])) else {}))
+        judge = dr.judge
+        with mock.patch.object(dr.subprocess, "run", side_effect=run), \
+                mock.patch.object(dr, "judge", side_effect=lambda *a: judge(*a, platform=platform)):
+            return self.run_main("--phase", phase)
+
+    def test_a_skipped_counted_test_fails_and_is_named(self):
+        for file, title in (("test_issued_cases.py", "test_every_case_matches_by_full_key"),
+                            ("issued-cases.test.js", "DV3: every case shows its hand-written views")):
+            rc, text = self.replay("DV3", file=file, skip=[title])
+            self.assertEqual(rc, 1, file)
+            self.assertIn("counted, but skipped: " + title, text)
+            self.assertRegex(text, r"skipped: .*%s.*: planted" % re.escape(title))
+            self.assertIn("First failing stage", text)
+
+    def test_a_missing_counted_test_fails_and_is_named(self):
+        for file, title in (("test_issued_cases.py", "test_the_issued_probes_count_the_list"),
+                            ("issued-cases.test.js", "DV3: swapping the same-day results")):
+            rc, text = self.replay("DV3", file=file, drop=[title])
+            self.assertEqual(rc, 1, file)
+            self.assertIn("counted, but not reported by the stage: " + title, text)
+
+    def test_a_stage_with_only_skips_is_not_ok(self):
+        rc, text = self.replay("DV3", file="test_issued_cases.py", only_skips=True)
+        self.assertEqual(rc, 1)
+        self.assertRegex(text, r"DV3 sql, probe and server \.\.\. NOT RUN \(0 of the \d+ tests it counts ran\): FAILED")
+        self.assertNotRegex(text, r"server \.\.\. ok")
+
+    def test_a_stage_that_does_not_say_what_ran_is_not_ok(self):
+        with mock.patch.object(dr.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="", stderr="")):
+            rc, text = self.run_main("--phase", "DV3")
+        self.assertEqual(rc, 1)
+        self.assertIn("the stage does not say which tests ran", text)
+
+    def test_the_windows_test_reads_as_not_run_elsewhere_and_must_run_there(self):
+        planted = {"file": "test_active_workflow_database.py", "skip": [WINDOWS_ONLY]}
+        rc, text = self.replay("DV3", **dict(planted))
+        self.assertEqual(rc, 0, text)
+        self.assertIn("test_active_workflow_database.py ... NOT RUN (0 of the 1 tests it counts ran)", text)
+        self.assertIn("expected not to run on linux", text)
+        self.assertIn("GitHub's check \"Python 3.14 on windows-latest\"", text)
+        self.assertEqual(text.splitlines()[-1], "NOT RUN on this system: DV3 test_active_workflow_database.py")
+        rc, text = self.replay("DV3", platform="win32", **dict(planted))
+        self.assertEqual(rc, 1, "on Windows itself the skip is a failure")
+        rc, text = self.replay("DV3", platform="win32")
+        self.assertEqual((rc, "NOT RUN" in text), (0, False))
+        # Left out altogether is never expected, on any system.
+        self.assertEqual(self.replay("DV3", file=planted["file"], drop=[WINDOWS_ONLY])[0], 1)
+
+    def test_each_test_for_one_system_is_counted_and_a_named_check_runs_it(self):
+        counted = {ref for p in REG["phases"] for ref in dr.references(p)}
+        for ref, only in REG["runs_only_on"].items():
+            rel, name = ref.split("::")
+            self.assertIn(ref, counted)
+            self.assertIn(only["check"], evidence.CHECKS)
+            self.assertTrue(only["why"])
+            self.assertEqual(only["system"], "win32")
+            before = _read(rel).split("def %s(" % name)[0]
+            self.assertRegex(before[before.rindex("\nclass ") - 300:], r'skipUnless\(sys\.platform == "win32"')
+
+    def test_the_real_runners_say_what_ran(self):
+        # Planted suites through the real unittest and node runners.
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("tools", "tests"):
+                os.mkdir(os.path.join(d, name))
+            shutil.copy(os.path.join(ROOT, "tools", "decision_replay.py"), os.path.join(d, "tools"))
+            with open(os.path.join(d, "tests", "test_planted.py"), "w", encoding="utf-8") as fh:
+                fh.write("import unittest\n\n\nclass A(unittest.TestCase):\n    def test_ran(self):\n        print('... ok')\n\n"
+                         "    @unittest.skip('no reason today')\n    def test_skipped(self):\n        pass\n\n"
+                         "    def test_parts(self):\n        for n in range(2):\n            with self.subTest(n=n):\n"
+                         "                if n:\n                    self.skipTest('one part')\n\n\n"
+                         "class B(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls):\n"
+                         "        raise unittest.SkipTest('whole class')\n\n    def test_never(self):\n        pass\n")
+            js = os.path.join(d, "planted.test.js")
+            with open(js, "w", encoding="utf-8") as fh:
+                fh.write("const test = require('node:test');\ntest('ran # 1', () => {});\n"
+                         "test('skipped one', {skip: 'no reason today'}, () => {});\ntest('todo one', {todo: true}, () => {});\n")
+            env = {k: v for k, v in os.environ.items() if k != "NODE_TEST_CONTEXT"}
+
+            def run(cmd):
+                done = subprocess.run(dr.reporting(cmd), cwd=d, env=env, capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual(done.returncode, 0, done.stderr)
+                return dr.what_ran(cmd, done.stdout)
+            ran, skips = run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_planted.py"])
+            self.assertEqual(ran, {"test_planted.A.test_ran", "test_planted.A.test_parts"})
+            self.assertEqual(sorted(reason for _name, reason in skips), ["no reason today", "one part", "whole class"])
+            self.assertIn(["test_planted.A.test_skipped", "no reason today"], skips)
+            ran, skips = run(["node", "--test", js])
+            self.assertEqual(ran, {"ran # 1"})
+            self.assertEqual(skips, [["skipped one", "no reason today"], ["todo one", "todo"]])
 
     def test_an_extra_suite_that_fails_fails_the_replay(self):
         def run(cmd, **_kw):
-            return mock.Mock(returncode=int("test_arrival_days.py" in cmd), stdout="", stderr="")
+            return mock.Mock(returncode=1, stdout="", stderr="") if "test_arrival_days.py" in cmd else stage_run(cmd)
         with mock.patch.object(dr.subprocess, "run", side_effect=run):
             rc, text = self.run_main("--phase", "DV6", "--case", "P4", "--seed", "7")
         self.assertEqual(rc, 1)
@@ -190,7 +322,6 @@ class Replay(unittest.TestCase):
                 self.run_main("--dry-run", *argv)
 
     def test_the_summary_lists_every_phase_and_writes_the_ci_page(self):
-        import tempfile
         with tempfile.TemporaryDirectory() as d:
             target = os.path.join(d, "summary.md")
             old = os.environ.get("GITHUB_STEP_SUMMARY")

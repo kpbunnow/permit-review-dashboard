@@ -395,6 +395,11 @@ def local_evidence(base="origin/main", seed=None, root=ROOT, environ=os.environ,
         if done.returncode:
             say(done.stdout.decode("utf-8", "replace")[-3000:])
             problems.append("%s: exit %d" % (shown, done.returncode))
+        else:
+            # A replay that passes can still name stages this system cannot run.
+            for line in done.stdout.decode("utf-8", "replace").splitlines():
+                if line.startswith("NOT RUN"):
+                    say("    " + line)
     faults = backlog_problems(root)
     say("  backlog: %s" % ("%d faults" % len(faults) if faults else "sound"))
     if git("rev-parse", "HEAD", root=root).decode().strip() != head:
