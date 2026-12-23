@@ -79,6 +79,51 @@ function reviewTasks(p, track){
   return out;
 }
 
+// Where one review of a permit at Permit Issuance stands, for deciding which
+// views list the permit: "absent" (no such review), "not required", "not
+// started" (no status), "open" (any other status, recognized or not: D-61),
+// "approved", or "" for a review that decides nothing: Withdrawn, Closed, or
+// one no view lists (Building Code on BLDCRZ and BLDRRZ: D-65).
+// An open task on the live list is newer than the report, so its review is
+// open even where the report says Not Required.
+function reviewStanding(p, track){
+  var spec = REVIEW_TRACKS[track].tasks[0], unlisted = track === "plan" && suppressesPlanTrack(p.record_id);
+  if (!p[spec.present]) return "absent";
+  var status = p[spec.prefix + "_status"], none = collapse(status) === "not required", blank = !clean(status);
+  if ((none || blank) && liveTasksFor(p, spec.id).some(function(t){ return collapse(t.status) !== "not required"; }))
+    return unlisted ? "" : "open";
+  if (none) return "not required";
+  if (blank) return unlisted ? "absent" : "not started";
+  var cat = taskCategory(status, track)[0];
+  return unlisted || cat === null ? "" : cat === CAT_REV_DONE ? "approved" : "open";
+}
+
+// Is this review left out of its view at Permit Issuance? (Maintainer,
+// December 21 and 23, 2026; docs/DECISION_VERIFICATION.md has every case.)
+//   D-32, D-33, D-63: every review the permit has is Not Required, or it has
+//     none. It is worked in the Online Permits queues, so its review views let
+//     it go, but only while those queues do list it (onlineListsNoReview):
+//     never listed nowhere. That answer has read every task, so a review with
+//     no status is then one the permit does not have.
+//   D-34, D-37, D-61: this one is Not Required and the other is approved or
+//     open: only the other's view lists the permit.
+// Only the lists change. The task stays, so Full details, search and the
+// permit's facts read as before.
+function reviewSetAside(p, track){
+  var def = REVIEW_TRACKS[track] || {};
+  if (!p.ready || !def.readyOverride) return false;
+  // Most reviews have a status that keeps their view; ask no more of them.
+  var own = collapse(p[def.tasks[0].prefix + "_status"]);
+  if (own && own !== "not required") return false;
+  var mine = reviewStanding(p, track);
+  if (mine !== "not required" && mine !== "not started") return false;
+  var others = def.others.map(function(other){ return reviewStanding(p, other); });
+  if (onlineListsNoReview(p) && others.every(function(s){
+    return s === "absent" || s === "not required" || s === "not started";
+  })) return true;
+  return mine === "not required" && others.some(function(s){ return s === "approved" || s === "open" || s === "not started"; });
+}
+
 // A view's own grouping of its track's tasks (REVIEW_TYPES `regroup`, 6.43):
 // the Issued permits queues file the same task under cards that suit the
 // queue (where its inspections stand) instead of the track's age cards. The
@@ -178,7 +223,7 @@ function permitMembershipRow(p, records, now){
     if (name === "data-sign") return isSignPermit(p.record_id) ? "1" : "0";
     if (name === "data-record-id") return p.record_id;
     var match = name.match(/^data-has(.+)$/);
-    return match && tasksFor(p, match[1]).length ? "1" : "0";
+    return match && tasksFor(p, match[1]).length && !reviewSetAside(p, match[1]) ? "1" : "0";
   }};
 }
 function permitInReviewType(p, rt, records, now){

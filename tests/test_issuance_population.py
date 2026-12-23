@@ -63,10 +63,12 @@ class IssuancePopulationTests(unittest.TestCase):
 
     def test_blank_unknown_required_and_previously_reviewed_are_not_no_review(self):
         for key, statuses in [('blank', ('',)), ('null', (None,)), ('required', ('Not Required', 'Assigned for Review')),
-                              ('reviewed', ('Approved',)), ('mixed', ('Not Required', 'Approved'))]:
+                              ('reviewed', ('Approved',)), ('mixed', ('Not Required', 'Approved')),
+                              # D-60: never "no review needed", so the page has no rule for it.
+                              ('withdrawn', ('Not Required', 'Withdrawn')), ('closed', ('Closed', 'Not Required'))]:
             self.add(key, statuses)
         self.add('ordinary-building', ('Approved',), kind='Building')
-        self.assertEqual(dict(self.queue()), {key:None for key in ['blank','null','required','reviewed','mixed','ordinary-building']})
+        self.assertEqual(dict(self.queue()), {key:None for key in ['blank','null','required','reviewed','mixed','withdrawn','closed','ordinary-building']})
 
     def test_active_issuance_permit_group_and_void_rules_still_apply(self):
         self.add('ok')

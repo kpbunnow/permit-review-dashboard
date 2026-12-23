@@ -232,8 +232,62 @@ column and **Unassigned only** are checked at each step.
 **Exclusions.** `tests/js/online-permits-scope.test.js` offers one permit per
 Online Permits queue with each kind of owner: Building Code, Zoning, both, an
 approved review, and reviews that are both Not Required (which no review view
-lists, so the permit stays). It repeats this across refreshes and offers a sign
+lists, so the permit stays; at Permit Issuance, see the next table). It repeats this across refreshes and offers a sign
 and a Zoning letter to the queues.
+
+**Not Required reviews at Permit Issuance.** The maintainer chose the views
+(December 21, 2026: D-32, D-33, D-34 and D-37 in the
+[history](swarm/HISTORY.md); December 23, 2026: D-60 to D-65). A permit is never
+left without a view, so three rows depend on whether the queues can list it.
+
+| Reviews in the main report, permit at Permit Issuance | Queues can list it | Queues cannot |
+|---|---|---|
+| Both Not Required (D-32) | At Permit Issuance, No review needed | Building Code, Zoning |
+| Only one review, Not Required (D-33) | At Permit Issuance, No review needed | that review's view; when the other is blank, not absent, the blank one's view (see below) |
+| One Not Required, the other approved (D-34) | the approved review's view | the same |
+| One Not Required, the other open or not started (D-37) | the open review's view | the same |
+| One Not Required, the other with a status the dashboard does not know (D-61) | the other review's view | the same |
+| No review started, and the issuance answer says there is none (D-63) | At Permit Issuance, No review needed | the views of its reviews |
+| One Not Required, the other Withdrawn or Closed (D-60) | Building Code, Zoning: see below | the same |
+| Both Not Required, but the issuance answer reports a review that is not (D-62) | Building Code, Zoning | the same |
+| A sign whose Zoning Review is Not Required (D-64) | Sign/Letter | the same |
+| BLDCRZ or BLDRRZ, Zoning Not Required, Building Code open or approved (D-65) | Zoning | the same |
+| Any other | the views of its reviews, as before | the same |
+| Only in the issuance answer | At Permit Issuance, and No review needed when it says so, as before | nowhere to list it: the queue says why |
+
+The queues can list a BLD permit that an issuance answer lists as needing no
+review, whether that answer is current, being refreshed, old, or kept after a
+failed refresh (it then says Needs verification). They cannot while issuance
+loads for the first time, has failed with no copy, or does not list the permit,
+or while the main report is old or failed (**Queue unverified**). The report
+server writes the same blank for a review not started and one the permit does
+not have. The issuance answer, which reads every task, tells them apart;
+without it, a blank is a review not started (D-37), so a permit with Zoning Not
+Required and Building Code blank is in Building Code only. An open task on the
+live list always counts as an open review, even where the main report still
+says Not Required.
+
+| Order of events, both reviews Not Required | Staff see | Never |
+|---|---|---|
+| Main arrives, issuance late | Building Code and Zoning, then the queues | both at once |
+| Issuance arrives, main late | the queue is unverified, then the permit in it | a review view after the queues list it |
+| Issuance fails, retry works | Building Code and Zoning, then the queues | nowhere |
+| Issuance refresh fails | still in the queues, Needs verification | Ready to issue |
+| Main refresh fails | the queue is unverified; Building Code and Zoning until main is back | nowhere |
+| Issued, main not caught up | Building Code and Zoning until main drops it | the queues |
+| A review is required again | that review's view | the queues |
+| A review is required again but not started, while the issuance refresh fails and Assignments is unavailable (a limit) | the queues, Needs verification, until any of them answers | Ready to issue |
+
+The last row is a known limit: the kept issuance copy still says that no review
+is needed. Trusting the blank status instead would move permits out of the
+queues at every failed refresh.
+
+D-60 sends a permit with a Withdrawn or Closed review to the queues once the
+issuance answer agrees that no review is needed. It never does: `ISSUANCE_SQL`
+says so only for no Plan or Zoning Review task, or every one Not Required
+(`tests/test_issuance_population.py`). So the page has no rule for it and the
+permit stays; moving it needs a change to that query.
+`tests/js/online-permits-scope.test.js` holds every row (TRIAL-43).
 
 **Stages verified.** SQL rows, the Intake task read and its contacts by full
 key, with five shuffled loads (`tests/test_intake_cases.py`).
