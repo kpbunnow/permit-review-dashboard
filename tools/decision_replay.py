@@ -15,6 +15,14 @@ register docs/DECISION_COVERAGE.json and runs, for each phase, in order:
 It stops at the first stage that fails and prints the phase, the stage, the
 case and seed it was given, and the command that replays it.
 
+Exit code 0 is not enough for "ok": each stage says which tests ran, and
+every skip is printed with its reason. A test the register counts (a
+reference under the phase's stages or perturbations) that is skipped or not
+reported fails the replay. The one exception is a test the register lists
+under "runs_only_on" for another system: its stage then says NOT RUN when
+nothing it counts ran, the last lines repeat it, and the exit code stays 0,
+because a named GitHub check runs it.
+
   python tools/decision_replay.py                       every phase
   python tools/decision_replay.py --phase DV3           one phase
   python tools/decision_replay.py --view needinsp       the phase covering a view
@@ -33,9 +41,11 @@ import os
 import re
 import subprocess
 import sys
+import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REGISTER = os.path.join(ROOT, "docs", "DECISION_COVERAGE.json")
+REPORT = "REPLAY-REPORT "
 
 
 def load_register(path=REGISTER):
@@ -54,10 +64,20 @@ def files_of(phase):
     }
 
 
+def references(phase):
+    """Every test the phase counts, once: its stages and its perturbations."""
+    return list(dict.fromkeys(ref for group in ("stages", "perturbations")
+                              for refs in phase[group].values() for ref in refs))
+
+
+def browser_references(phase):
+    return [ref for ref in references(phase) if ref.startswith("tools/smoke/")]
+
+
 def smoke_areas(phase):
     """The browser area files that hold this phase's scenarios."""
     out = []
-    for ref in phase["stages"].get("browser", []):
+    for ref in browser_references(phase):
         area = os.path.basename(ref.split("::")[0]).rsplit(".", 1)[0]
         if area not in out:
             out.append(area)
@@ -66,7 +86,7 @@ def smoke_areas(phase):
 
 def scenario_titles(phase):
     """The register gives the distinctive start of each scenario title."""
-    return [ref.split("::", 1)[1] for ref in phase["stages"]["browser"]]
+    return [ref.split("::", 1)[1] for ref in browser_references(phase)]
 
 
 def smoke_pattern(phase):
@@ -133,6 +153,116 @@ def steps(phase, case=None, seed=None, browser=False, python=None):
     return out
 
 
+def unreplayed(phase):
+    """The tests the phase counts that none of its steps runs."""
+    run = {arg.replace("\\", "/").split("/")[-1] for _stage, cmd, _env in steps(phase) for arg in cmd}
+    titles = scenario_titles(phase)
+    return [ref for ref in references(phase) if not (
+        ref.split("::", 1)[1] in titles if ref.startswith("tools/smoke/")
+        else os.path.basename(ref.split("::")[0]) in run)]
+
+
+# ---- What a stage really ran -------------------------------------------------
+
+class _Report(unittest.TextTestResult):
+    """Which tests ran and which were skipped, by id."""
+
+    def __init__(self, *args, **kw):
+        super().__init__(*args, **kw)
+        self.ran, self.skips = set(), []
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+        self.ran.add(test.id())
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        self.ran.add(test.id())
+
+    def addSkip(self, test, reason):
+        super().addSkip(test, reason)
+        self.skips.append([getattr(test, "test_case", test).id(), reason])
+
+
+def run_python_tests(pattern):
+    """python -m unittest discover -s tests -p <pattern>, and one line that
+    says what ran (its text output does not say it reliably)."""
+    sys.path[0] = ROOT
+    suite = unittest.defaultTestLoader.discover(os.path.join(ROOT, "tests"), pattern)
+    result = unittest.TextTestRunner(resultclass=_Report).run(suite)
+    sys.stdout.write("\n%s%s\n" % (REPORT, json.dumps({"ran": sorted(result.ran), "skipped": result.skips})))
+    return 0 if result.wasSuccessful() else 1
+
+
+def reporting(cmd):
+    """The command that runs a stage so that it also says what ran."""
+    if cmd[1:3] == ["-m", "unittest"]:
+        return [cmd[0], "tools/decision_replay.py", "--python-tests", cmd[-1]]
+    if cmd[:2] == ["node", "--test"]:
+        return ["node", "--test", "--test-reporter=tap"] + cmd[2:]
+    return cmd
+
+
+TAP = re.compile(r"\s*(?:not )?ok \d+ - (.*?)(?: # (SKIP|TODO)\b ?(.*))?$")
+
+
+def what_ran(cmd, output):
+    """({test name}, [[test name, reason]]) of a test stage, or None when the
+    output does not say. A node test marked TODO can fail unnoticed, so it
+    counts as skipped."""
+    if cmd[0] == "node":
+        ran, skips = set(), []
+        for m in filter(None, map(TAP.match, output.splitlines())):
+            name = re.sub(r"\\([\\#])", r"\1", m.group(1))
+            if m.group(2):
+                skips.append([name, m.group(3) or m.group(2).lower()])
+            else:
+                ran.add(name)
+        return (ran, skips) if ran or skips else None
+    lines = [line for line in output.splitlines() if line.startswith(REPORT)]
+    if not lines:
+        return None
+    report = json.loads(lines[-1][len(REPORT):])
+    return set(report["ran"]), report["skipped"]
+
+
+def judge(phase, cmd, output, runs_only_on, platform=sys.platform):
+    """(word, lines, failed) for a test stage that exited 0."""
+    found = what_ran(cmd, output)
+    if found is None:
+        return "NOT RUN", ["the stage does not say which tests ran"], True
+    ran, skips = found
+    skipped = {name for name, _reason in skips}
+    python = cmd[0] != "node"
+    file = os.path.basename(cmd[-1])
+    counted = [ref for ref in references(phase) if os.path.basename(ref.split("::")[0]) == file]
+    lines = ["skipped: %s: %s" % (name, reason) for name, reason in skips]
+    done, failed = 0, False
+    for ref in counted:
+        title = ref.split("::", 1)[1]
+
+        def named(names):
+            return [n for n in names if (n.split(".")[-1] == title if python else n.startswith(title))]
+        if named(skipped):
+            only = runs_only_on.get(ref)
+            if only and only["system"] != platform:
+                lines.append("counted, and expected not to run on %s: %s. It runs on %s, in GitHub's check \"%s\"."
+                             % (platform, title, only["system"], only["check"]))
+            else:
+                failed = True
+                lines.append("counted, but skipped: %s" % title)
+        elif named(ran):
+            done += 1
+        else:
+            failed = True
+            lines.append("counted, but not reported by the stage: %s" % title)
+    nothing = not (ran - skipped) or (counted and not done)
+    if nothing and not counted:
+        failed = True
+    count = "%d of the %d tests it counts ran" % (done, len(counted))
+    return "%s (%s)" % ("NOT RUN" if nothing else "ok", count), lines, failed
+
+
 def command_text(argv, env):
     """The shell command a person types to replay one stage."""
     shown = ["python" if a == sys.executable else a for a in argv]
@@ -173,7 +303,10 @@ def main(argv=None):
     ap.add_argument("--browser", action="store_true", help="also run the browser scenarios")
     ap.add_argument("--summary", action="store_true", help="print the coverage summary only")
     ap.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
+    ap.add_argument("--python-tests", metavar="PATTERN", help=argparse.SUPPRESS)   # one stage, from reporting()
     args = ap.parse_args(argv)
+    if args.python_tests:
+        return run_python_tests(args.python_tests)
     register = load_register()
     if args.summary:
         text = summary(register)
@@ -191,6 +324,9 @@ def main(argv=None):
     if args.case and args.case not in case_ids(phases[0]):
         # A filter that matches nothing would pass without checking anything.
         raise SystemExit("%s has no case %s" % (phases[0]["id"], args.case))
+    not_run = []
+    if args.case and not args.dry_run:
+        sys.stdout.write("One case: tests about the whole set return at once and still count as run.\n")
     for phase in phases:
         for stage, cmd, env in steps(phase, args.case, args.seed, args.browser):
             shown = command_text(cmd, env)
@@ -204,18 +340,29 @@ def main(argv=None):
             for suffix in ("_CASE", "_CASE_SEED"):
                 full_env.pop(phase["env"] + suffix, None)
             full_env.update(env)
-            done = subprocess.run(cmd, cwd=ROOT, env=full_env, capture_output=True, text=True,
+            done = subprocess.run(reporting(cmd), cwd=ROOT, env=full_env, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace")
             missing = missing_scenarios(phase, done.stdout) if stage == "browser" else []
-            if done.returncode or missing:
+            word, lines, unproven = "ok", [], False
+            if not done.returncode and reporting(cmd) != cmd:
+                word, lines, unproven = judge(phase, cmd, done.stdout, register.get("runs_only_on", {}))
+            detail = "".join("    %s\n" % line for line in lines)
+            if done.returncode or missing or unproven:
                 if missing:
                     sys.stdout.write("Missing browser passes: %s\n" % ", ".join(missing))
-                sys.stdout.write("FAILED\n\n%s%s\n" % (done.stdout[-4000:], done.stderr[-4000:]))
+                if unproven:
+                    sys.stdout.write("%s: FAILED\n%s\n" % (word, detail))
+                else:
+                    sys.stdout.write("FAILED\n\n%s%s\n" % (done.stdout[-4000:], done.stderr[-4000:]))
                 sys.stdout.write("First failing stage: %s, phase %s (%s), case %s, seed %s\nReplay: %s\n"
                                  % (stage, phase["id"], phase["title"], args.case or "all",
                                     "fixed" if args.seed is None else args.seed, shown))
                 return 1
-            sys.stdout.write("ok\n")
+            sys.stdout.write("%s\n%s" % (word, detail))
+            if word.startswith("NOT RUN"):
+                not_run.append("%s %s" % (phase["id"], stage))
+    for name in not_run:
+        sys.stdout.write("NOT RUN on this system: %s\n" % name)
     return 0
 
 

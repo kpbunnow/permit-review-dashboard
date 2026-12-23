@@ -21,6 +21,13 @@
     "changed_fact",
     "sequence"
   ],
+  "runs_only_on": {
+    "tests/test_active_workflow_database.py::test_inspection_writers_keep_fractions_with_the_same_whole_second_format": {
+      "system": "win32",
+      "check": "Python 3.14 on windows-latest",
+      "why": "runs the real Windows PowerShell writers"
+    }
+  },
   "phases": [
     {
       "id": "DV1",
