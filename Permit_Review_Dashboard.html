@@ -6339,8 +6339,9 @@ function clockFrom(p, facts, trk, start, line){
     return { days: startDays, date: startTxt, label: "Since earliest task date " + startTxt, cat: cat, sub: sub,
              from: "the earliest assignment or status date, " + startTxt };
   }
+  var none = trk === "lu" && !line ? landUseNoTaskWords(p) : null;   // D-68
   return { days: startDays, date: startTxt, label: "Since " + start + " " + startTxt, cat: cat, sub: sub,
-           from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + startTxt + " (no review action recorded yet)" };
+           from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + startTxt + " (" + (none ? none.clock : "no review action recorded yet") + ")" };
 }
 
 // The age a row sorts on, by record identity (updateHeaderDates fills
@@ -7629,6 +7630,29 @@ function landUseReadiness(p){
 // all the same, so its list equals its count (the view's listsWithoutTask).
 function landUseListedWithoutTask(p, preset){
   return preset === "lmcheck" && !!p.has_lu && landReadinessFor(p).check;
+}
+
+// D-68 (the maintainer, December 23, 2026): what such a record says of the
+// tasks Accela still has open on it, or null for any other record. Every open
+// one must be marked with a status that sets it aside (Withdrawn, Not Required
+// or Closed), and no unfinished task may lack a flag: what is not known is not
+// summed up. `note` is Full details' sentence under Reviews, `clock` the age's
+// hover text. Plain text.
+function landUseNoTaskWords(p){
+  if (!landUseListedWithoutTask(p, "lmcheck") || tasksFor(p, "lu").length) return null;
+  var left = (p.lu_tasks || []).filter(function(t){ return !taskCompleted(t); });
+  if (left.some(function(t){ return !t.activityKnown || !t.completionKnown; })) return null;
+  var open = left.filter(taskOutstanding), one = open.length === 1, statuses = [];
+  if (!open.length || !open.every(function(t){ return STATUS_INACTIVE[collapse(t.status)]; })) return null;
+  open.forEach(function(t){
+    if (!statuses.some(function(s){ return collapse(s) === collapse(t.status); })) statuses.push(clean(t.status));
+  });
+  return {
+    note: "No review in progress. " + (one ? open[0].task + " is still open in Accela, marked " + statuses[0] :
+      "Still open in Accela: " + open.map(function(t){ return t.task + " (" + clean(t.status) + ")"; }).join(", ")) + ".",
+    clock: "the open " + (one ? "task is" : "tasks are") + " marked " +
+      (statuses.length < 2 ? statuses[0] : statuses.slice(0, -1).join(", ") + " or " + statuses[statuses.length - 1])
+  };
 }
 
 function landUseReadyHtml(p, detail){
@@ -17710,13 +17734,14 @@ function reviewsTableHtml(p, rt){
       '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
+  var none = rows ? null : landUseNoTaskWords(p);   // D-68
   return rows
     // This view's row is highlighted (rd-this); the words that said so
     // were removed in 6.21 (staff request) and remain for screen readers.
     ? '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
       '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
       '<th scope="col">Age</th><th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    : '<p class="rd-note">No open review tasks.</p>';
+    : '<p class="rd-note">' + esc(none ? none.note : "No open review tasks.") + '</p>';
 }
 
 // Who the stage is waiting on. "With the City" is left out: it is the normal

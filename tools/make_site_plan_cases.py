@@ -155,7 +155,7 @@ class Case(dc.Case):
         return self.task(name, active, done, status, proc, who, day, order)
 
     def expects(self, rows=(), shown=None, lm=None, total=0, completed=0, remaining=None, ages=None, refused=False,
-                order=None, repeats=0, tag=None, says=None, never=(), bare=False):
+                order=None, repeats=0, tag=None, says=None, never=(), bare=False, none=None):
         """By hand. rows: the task labels the query returns (empty: not
         listed). shown: the tasks the record shows (default: every row).
         lm: the LM Agency Verification verdict (ready, one, check, progress,
@@ -168,12 +168,15 @@ class Case(dc.Case):
         which the page reads as one task. tag: the words the row's LM tag
         shows; says: sentences Full details shows; never: words neither may
         show. bare: the record has no task to show, so it is listed in Check
-        LM workflow only (D-44)."""
+        LM workflow only (D-44). none: [what Full details says under Reviews,
+        what the age's hover text says in brackets] for such a record (D-68)."""
         rows = list(rows)
         self.expect = {"listed": bool(rows), "rows": sorted(rows),
                        "shown": sorted(rows if shown is None else shown), "lm": lm, "total": total,
                        "completed": completed, "remaining": remaining, "ages": ages or {}, "refused": refused,
                        "order": order, "repeats": repeats, "tag": tag, "says": says or [], "never": list(never), "bare": bare}
+        if none:
+            self.expect["none"] = none
         return self
 
     def yesterday(self, before=None):
@@ -293,7 +296,44 @@ def hand_cases():
         .lm(status="Withdrawn")
         .expects([LM], shown=[], lm="check", bare=True, tag="Check LM workflow",
                  says=['LM Agency Verification is still open with status "Withdrawn".', "No subtasks reported."],
-                 never=["flags are missing", "LM ready"]))
+                 never=["flags are missing", "LM ready"],
+                 none=["No review in progress. LM Agency Verification is still open in Accela, marked Withdrawn.",
+                       "the open task is marked Withdrawn"]))
+    # D-68: what those records say in place of "no open tasks". Several
+    # tasks are always listed each with its own status, and Closed reads like
+    # Withdrawn and Not Required (both decided on #361). A flag Accela does not
+    # give proves nothing, so the general words stay.
+    add(Case(96, "P22", "an open parent and its open agency, both marked Withdrawn")
+        .lm(status="Withdrawn").sub(te, active="Y", done="N", status="Withdrawn")
+        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM workflow",
+                 none=["No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), "
+                       "Traffic Engineering (Withdrawn).", "the open tasks are marked Withdrawn"]))
+    add(Case(97, "P23", "an open parent marked Withdrawn, its open agencies Not Required and Withdrawn")
+        .lm(status="Withdrawn").sub(te, active="Y", done="N", status="Not Required")
+        .sub(fp, active="Y", done="N", status="Withdrawn")
+        .expects([LM, lm_child(te), lm_child(fp)], shown=[], lm="check", total=2, completed=0, bare=True,
+                 tag="Check LM workflow",
+                 none=["No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), "
+                       "Traffic Engineering (Not Required), Fire Prevention (Withdrawn).",
+                       "the open tasks are marked Withdrawn or Not Required"]))
+    add(Case(98, "P24", "an open parent marked Closed: the same sentences")
+        .lm(status="Closed")
+        .expects([LM], shown=[], lm="check", bare=True, tag="Check LM workflow",
+                 none=["No review in progress. LM Agency Verification is still open in Accela, marked Closed.",
+                       "the open task is marked Closed"]))
+    general = ["No open review tasks.", "no review action recorded yet"]
+    add(Case(43, "P25", "an open parent marked Withdrawn beside a Closed task with no completion flag")
+        .lm(status="Withdrawn").task("Planning Review", active="Y", done=None, status="Closed")
+        .expects([LM, "Planning Review"], shown=[], lm="check", bare=True, tag="Check LM workflow", none=general))
+    add(Case(45, "P26", "an open parent marked Withdrawn, its Withdrawn agency with no activity flag")
+        .lm(status="Withdrawn").sub(te, active=None, done="N", status="Withdrawn")
+        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM workflow",
+                 none=general))
+    add(Case(46, "P27", "two open tasks marked Withdrawn, one in capitals: one status in the hover text")
+        .lm(status="Withdrawn").sub(te, active="Y", done="N", status="WITHDRAWN")
+        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM workflow",
+                 none=["No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), "
+                       "Traffic Engineering (WITHDRAWN).", "the open tasks are marked Withdrawn"]))
 
     # --- Unusual task orders. The verdict reads flags and parents, never the
     # order; the list is in workflow order (SD_PRO_ORD, a number).
@@ -371,7 +411,9 @@ def hand_cases():
         .expects([lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True,
                  tag="LM agency open, parent not active",
                  says=["Traffic Engineering (Traffic Engineering), assigned to Sam Test, is open, but LM Agency "
-                       "Verification is not an active task.", 'Traffic Engineering is still open with status "Not Required".']))
+                       "Verification is not an active task.", 'Traffic Engineering is still open with status "Not Required".'],
+                 none=["No review in progress. Traffic Engineering is still open in Accela, marked Not Required.",
+                       "the open task is marked Not Required"]))
     add(Case(79, "R09", "an open agency marked Withdrawn beside another task: flagged, the other task shown")
         .task(PR).lm(active="N", done="Y", status="Approved").sub(te, active="Y", done="N", status="Withdrawn")
         .expects([PR, lm_child(te)], shown=[PR], lm="check", total=1, completed=0,
