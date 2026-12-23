@@ -173,9 +173,11 @@ function drawerHtml(p, rt){
   var groups = histGroupsFor(p);
   var balance = formatBalance(p.balance_due);
   var start = p.from_task_list ? "earliest task date" : (view.startLabel || "intake");
+  var startDate = view.track === "iss" ? issuanceStart(p) : p.intake_date;
+  if (view.track === "iss" && issuanceUsesFiled(p)) start = "filed";
   var issuance = issuanceVerdict(p);
   var facts = [
-    [start.charAt(0).toUpperCase() + start.slice(1), p.intake_date ? fmtDate(p.intake_date) : (p.intake_raw || "")],
+    [start.charAt(0).toUpperCase() + start.slice(1), startDate ? fmtDate(startDate) : (p.intake_raw || "")],
     ['Record type', p.lu_type || ""],
     ['Record status', p.lu_record_status || ""],
     ['Balance due', balance || ""],

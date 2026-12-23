@@ -48,9 +48,15 @@ import sql_emulate  # noqa: E402
 CASES_PATH = os.path.join(ROOT, "tests", "fixtures", "issuance_cases.json")
 ANSWER_PATH = os.path.join(ROOT, "tests", "fixtures", "issuance_cases_answer.xml")
 AGENCY = dc.AGENCY
+NOW = "2099-03-18 09:00:00"
 KEY = dc.KEY
 TABLES = {
-    "B1PERMIT": KEY + ", B1_ALT_ID, REC_STATUS, B1_APPL_STATUS, B1_PER_GROUP, B1_PER_TYPE",
+    "B1PERMIT": KEY + ", B1_ALT_ID, REC_STATUS, B1_APPL_STATUS, B1_PER_GROUP, B1_PER_TYPE, B1_FILE_DD",
+    "GPROCESS_HISTORY": KEY + ", SD_PRO_DES, SD_APP_DD, REC_STATUS",
+    "B3CONTACT": KEY + ", B1_CONTACT_NBR, B1_CONTACT_TYPE, B1_FNAME, B1_LNAME, B1_BUSINESS_NAME, B1_PHONE1, "
+                 "B1_EMAIL, REC_STATUS, B1_END_DATE",
+    "B3CONTRA": KEY + ", B1_LICENSE_TYPE, B1_CAE_FNAME, B1_CAE_LNAME, B1_BUS_NAME, B1_PHONE1, B1_EMAIL, "
+                "REC_STATUS, B1_PRINT_FLAG",
     "GPROCESS": KEY + ", RELATION_SEQ_ID, SD_STP_NUM, SD_PRO_DES, SD_APP_DES, G6_STAT_DD, SD_CHK_LV1, SD_CHK_LV2, "
                 "ASGN_FNAME, ASGN_MNAME, ASGN_LNAME, G6_ASGN_DD, GA_FNAME, GA_MNAME, GA_LNAME, "
                 "ASGN_AGENCY_CODE, ASGN_BUREAU_CODE, ASGN_DIVISION_CODE, ASGN_SECTION_CODE, ASGN_GROUP_CODE, "
@@ -306,7 +312,7 @@ def answer_rows(cases, seed=0):
     db = connect()
     try:
         load(db, cases, seed)
-        return sql_emulate.rows(db, rs.ISSUANCE_SQL)
+        return sql_emulate.rows(db, rs.ISSUANCE_SQL, NOW)
     finally:
         db.close()
 

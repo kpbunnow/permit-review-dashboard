@@ -92,7 +92,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.52"
+VERSION = "7.53"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -714,7 +714,7 @@ DATABASE_VIEWS = {
               "required": ("RecordID", "ProcessId", "StepId", "Task"),
               "grain": "one row per active workflow task",
               "scope": "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required"},
-    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 3,
+    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 4,
                  "role": "records", "load": "with section", "probe": "db_issuance_live",
                  "acceptance": "SA09 issuance (accepted); no-review population SA17 (trial)",
                  "required": ("RecordID", "Task", "RecordGroup", "RecordType", "Active", "Complete"),
