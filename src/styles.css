@@ -1931,6 +1931,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 #emailDialog #emOpen { background:var(--accent); color:var(--on-accent); border-color:transparent; font-weight:600; }
 #emailDialog #emOpen:hover { background:var(--accent-h); }
 #emailDialog .em-alert { color:var(--warn-ink); background:var(--warn-bg); padding:6px 9px; border-radius:6px; }
+#emailDialog #emContacts:empty { padding:0; }
 @media(max-width:760px),(max-height:520px) {
   #emailDialog[open] { display:block; overflow:auto; }
   .em-edit,.em-top,.em-foot { padding:12px 14px; }

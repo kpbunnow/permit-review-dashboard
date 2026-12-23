@@ -10,12 +10,13 @@ function em(id){ return document.getElementById("em" + id); }
 // The remark Full details makes about this permit's contacts (contactNote),
 // above the recipients; empty when there is none. Kept in step while the window
 // is open (syncContactNotes). It is only shown: the message is written from the
-// fields, and nobody is removed or excluded because of it.
+// fields, and nobody is removed or excluded because of it. The box is never
+// hidden and is filled only once the window is open: a screen reader announces
+// a change in a status box that is already there.
 function syncEmailContactNote(){
   var p = _emailDraft && STATE.byId && STATE.byId.get(_emailDraft.permit.record_id);
   var text = p ? contactNote(p, new Date()) : "", box = em("Contacts");
   if (box.textContent !== text) box.textContent = text;
-  box.hidden = !text;
 }
 
 function sendSelectedEmails(btn){
@@ -46,10 +47,10 @@ function sendSelectedEmails(btn){
   method.options[1].disabled = window.location.protocol === "file:";
   method.options[2].textContent = CONFIG.EMAIL_MODE === "owa" ? "Outlook web · plain text (To only)" : "Mail app · plain text (To only)";
   method.value = inAppWindow() ? "open" : method.options[1].disabled ? "plain" : "download";
-  syncEmailContactNote();
   if (chosen.usesInspectionNotes) loadEmailInspection(_emailDraft);
   paintEmail();
   document.getElementById("emailDialog").showModal();
+  syncEmailContactNote();
   document.querySelector("#emailDialog .em-edit").scrollTop = 0;
 }
 
@@ -191,7 +192,7 @@ function wireEmail(){
     _emailDraft = null;
     em("People").replaceChildren();
     ["Subject", "Body", "Signature"].forEach(function(k){ em(k).value = ""; });
-    em("Inspection").hidden = em("UseNotes").hidden = em("Contacts").hidden = true;
+    em("Inspection").hidden = em("UseNotes").hidden = true;
     ["Context", "Contacts", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
     em("Cancel").textContent = "Cancel";
   });

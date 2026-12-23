@@ -180,12 +180,8 @@ function addContact(bucket, name, phone, email, digits){
   if (bucket[key]) return;
   var keys = Object.keys(bucket);
   if (!keys.length) { bucket[key] = [name, phone, email]; return; }
-  var mine = contactNameParts(name), mail = (email || "").toLowerCase();
-  var same = keys.filter(function(k){
-    var c = bucket[k];
-    if (phoneDigits(c[1]) !== digits || (c[2] || "").toLowerCase() !== mail) return false;
-    return mail ? true : (!!mine.base && contactNameParts(c[0]).base.toLowerCase() === mine.base.toLowerCase());
-  })[0];
+  var mine = contactNameParts(name);
+  var same = keys.filter(function(k){ return samePerson(bucket[k], [name, phone, email], digits); })[0];
   if (!same) { bucket[key] = [name, phone, email]; return; }
   var have = contactNameParts(bucket[same][0]);
   var base = mine.base.length > have.base.length ? mine.base : have.base;
@@ -194,6 +190,15 @@ function addContact(bucket, name, phone, email, digits){
     if (!types.some(function(x){ return x.toLowerCase() === t.toLowerCase(); })) types.push(t);
   });
   bucket[same][0] = types.length ? (base ? base + " (" + types.join(", ") + ")" : types.join(", ")) : base;
+}
+
+// Are these two entries ([name, phone, email]) one person? One telephone and
+// one address; without an address, also one name. digits: b's telephone.
+function samePerson(a, b, digits){
+  var mail = (b[2] || "").toLowerCase();
+  if (phoneDigits(a[1]) !== digits || (a[2] || "").toLowerCase() !== mail) return false;
+  var name = mail ? "" : contactNameParts(b[0]).base.toLowerCase();
+  return !!mail || (!!name && contactNameParts(a[0]).base.toLowerCase() === name);
 }
 
 // "NAME (Type)" -> { base: "NAME", types: ["Type"] }; "NAME (A, B)" gives
