@@ -15,7 +15,7 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
 | 7.51, the combined version of #347 and #348 | coordinator / P, G, S, L, I | 4 | review | everything those two change |
-| TRIAL-84-P, a timing test that failed once on Windows without a fault (`performance.test.js`, "the check itself catches"): it times a loop before Node has compiled it | P / S | 2 | active, `claude/lane-p-4` | `tests/js/performance.test.js` |
+| TRIAL-84-P, a timing test that failed once on Windows without a fault (`performance.test.js`, "the check itself catches"): it times a loop before Node has compiled it | P / S | 2 | review, with 7.51 (#350) | `tests/js/performance.test.js` |
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it

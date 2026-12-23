@@ -688,12 +688,15 @@ a slow report has taken. Numbers on the page tell you whether to trust a zero:
 | **0** | The report has loaded and there are none. |
 
 During a refresh, the earlier list and its numbers stay until the new data
-arrives. If the refresh fails, the earlier list stays, and so does every number
-above zero. A zero becomes **–**, because something may have come in since. A
-queue button always shows the same number as its list. A missing summary does
-not mean a permit has had zero inspections.
+arrives. If the refresh fails, the earlier list usually stays with its numbers.
+A zero becomes **–**, because something may have come in since. Two safeguards
+go further. A permit no longer counts as ready to issue: it says **Needs
+verification**, and **Permit Ready To Issue** shows **–**. If **Active
+workflow** fails, the Online Permits queues say **Queue unverified** and list
+nothing until it loads. A queue button always shows the same number as its
+list. A missing summary does not mean a permit has had zero inspections.
 
-![A refresh that failed](images/refresh-failed.png "The refresh failed: the earlier list and its numbers stay, and a zero shows – instead.")
+![A refresh that failed](images/refresh-failed.png "The refresh failed: here the earlier list and its numbers stay, and a zero shows – instead.")
 
 ## The contact panel and email templates
 
