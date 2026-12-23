@@ -253,11 +253,12 @@ Building Code.
 
 At Permit Issuance, a review marked Not Required does not list a permit here:
 
-- **Every review is Not Required:** look in Online Permits, under
+- **Every review is Not Required, or the permit has none:** look in Online Permits, under
   **At Permit Issuance** and **No review needed**. If the issuance data has not
   loaded, or that tab says **Queue unverified**, the permit stays in Building
   Code or Zoning until it can be listed there.
-- **One review is Not Required:** look in the other review's view.
+- **One review is Not Required:** look in the other review's view. If the other
+  is Withdrawn or Closed, the permit is in both.
 
 See [Missing permits](#a-permit-i-expected-is-missing).
 
@@ -1074,7 +1075,7 @@ Check the view, queue, selected cards, filters and search. Use
 Site Plan covers one year by opening date in the database; Issued permits has a 1,097-day window;
 Historic leaves out finished-only work. Online Permits leaves out permits
 worked from Building Code, Zoning and Sign/Letter. A permit at issuance whose
-reviews are all Not Required is in Online Permits. Search is not a search of all Accela records.
+reviews are all Not Required, or that has none, is in Online Permits. Search is not a search of all Accela records.
 
 ### Accela opens blank or shows the wrong record.
 

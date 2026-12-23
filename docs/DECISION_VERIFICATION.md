@@ -237,8 +237,8 @@ and a Zoning letter to the queues.
 
 **Not Required reviews at Permit Issuance.** The maintainer chose the views
 (December 21, 2026: D-32, D-33, D-34 and D-37 in the
-[history](swarm/HISTORY.md)). A permit is never left without a view, so the
-first two rows depend on whether the queues can list it.
+[history](swarm/HISTORY.md); December 23, 2026: D-60 to D-65). A permit is never
+left without a view, so three rows depend on whether the queues can list it.
 
 | Reviews in the main report, permit at Permit Issuance | Queues can list it | Queues cannot |
 |---|---|---|
@@ -246,7 +246,13 @@ first two rows depend on whether the queues can list it.
 | Only one review, Not Required (D-33) | At Permit Issuance, No review needed | that review's view; when the other is blank, not absent, the blank one's view (see below) |
 | One Not Required, the other approved (D-34) | the approved review's view | the same |
 | One Not Required, the other open or not started (D-37) | the open review's view | the same |
-| Neither Not Required | the views of its reviews, as before | the same |
+| One Not Required, the other with a status the dashboard does not know (D-61) | the other review's view | the same |
+| No review started, and the issuance answer says there is none (D-63) | At Permit Issuance, No review needed | the views of its reviews |
+| One Not Required, the other Withdrawn or Closed (D-60) | Building Code, Zoning: see below | the same |
+| Both Not Required, but the issuance answer reports a review that is not (D-62) | Building Code, Zoning | the same |
+| A sign whose Zoning Review is Not Required (D-64) | Sign/Letter | the same |
+| BLDCRZ or BLDRRZ, Zoning Not Required, Building Code open or approved (D-65) | Zoning | the same |
+| Any other | the views of its reviews, as before | the same |
 | Only in the issuance answer | At Permit Issuance, and No review needed when it says so, as before | nowhere to list it: the queue says why |
 
 The queues can list a BLD permit that an issuance answer lists as needing no
@@ -276,9 +282,11 @@ The last row is a known limit: the kept issuance copy still says that no review
 is needed. Trusting the blank status instead would move permits out of the
 queues at every failed refresh.
 
-Not decided, so as before: the other review Withdrawn, Closed or not
-recognized; an issuance answer that disagrees with two Not Required reviews;
-two reviews not started where the issuance answer reports none; and signs.
+D-60 sends a permit with a Withdrawn or Closed review to the queues once the
+issuance answer agrees that no review is needed. It never does: `ISSUANCE_SQL`
+says so only for no Plan or Zoning Review task, or every one Not Required
+(`tests/test_issuance_population.py`). So the page has no rule for it and the
+permit stays; moving it needs a change to that query.
 `tests/js/online-permits-scope.test.js` holds every row (TRIAL-43).
 
 **Stages verified.** SQL rows, the Intake task read and its contacts by full

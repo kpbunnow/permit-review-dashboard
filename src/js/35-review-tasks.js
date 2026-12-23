@@ -81,41 +81,44 @@ function reviewTasks(p, track){
 
 // Where one review of a permit at Permit Issuance stands, for deciding which
 // views list the permit: "absent" (no such review), "not required", "not
-// started" (no status), "open" (in review or with the applicant), "approved",
-// or "" for what no rule covers (Withdrawn, Closed, a status not recognized).
+// started" (no status), "open" (any other status, recognized or not: D-61),
+// "approved", or "" for a review that decides nothing: Withdrawn, Closed, or
+// one no view lists (Building Code on BLDCRZ and BLDRRZ: D-65).
 // An open task on the live list is newer than the report, so its review is
 // open even where the report says Not Required.
 function reviewStanding(p, track){
-  var spec = REVIEW_TRACKS[track].tasks[0];
-  if (!p[spec.present] || (track === "plan" && suppressesPlanTrack(p.record_id))) return "absent";
-  var status = p[spec.prefix + "_status"], cat = taskCategory(status, track)[0];
-  var none = collapse(status) === "not required";
-  if ((none || !clean(status)) && liveTasksFor(p, spec.id).some(function(t){ return collapse(t.status) !== "not required"; }))
-    return "open";
+  var spec = REVIEW_TRACKS[track].tasks[0], unlisted = track === "plan" && suppressesPlanTrack(p.record_id);
+  if (!p[spec.present]) return "absent";
+  var status = p[spec.prefix + "_status"], none = collapse(status) === "not required", blank = !clean(status);
+  if ((none || blank) && liveTasksFor(p, spec.id).some(function(t){ return collapse(t.status) !== "not required"; }))
+    return unlisted ? "" : "open";
   if (none) return "not required";
-  if (!clean(status)) return "not started";
-  return cat === CAT_REV_DONE ? "approved" : cat === CAT_NEEDS_REV || cat === CAT_ON_APPL ? "open" : "";
+  if (blank) return unlisted ? "absent" : "not started";
+  var cat = taskCategory(status, track)[0];
+  return unlisted || cat === null ? "" : cat === CAT_REV_DONE ? "approved" : "open";
 }
 
 // Is this review left out of its view at Permit Issuance? (Maintainer,
-// December 21, 2026; docs/DECISION_VERIFICATION.md has every case.)
-//   D-32, D-33: every review the permit has is Not Required. It is worked in
-//     the Online Permits queues, so its review views let it go, but only while
-//     those queues do list it (onlineListsNoReview): never listed nowhere. A
-//     review with no status counts as one the permit does not have, because
-//     that answer has read every task.
-//   D-34, D-37: this one is Not Required and the other is approved or open:
-//     only the other's view lists the permit.
+// December 21 and 23, 2026; docs/DECISION_VERIFICATION.md has every case.)
+//   D-32, D-33, D-63: every review the permit has is Not Required, or it has
+//     none. It is worked in the Online Permits queues, so its review views let
+//     it go, but only while those queues do list it (onlineListsNoReview):
+//     never listed nowhere. That answer has read every task, so a review with
+//     no status is then one the permit does not have.
+//   D-34, D-37, D-61: this one is Not Required and the other is approved or
+//     open: only the other's view lists the permit.
 // Only the lists change. The task stays, so Full details, search and the
 // permit's facts read as before.
 function reviewSetAside(p, track){
   var def = REVIEW_TRACKS[track] || {};
   if (!p.ready || !def.readyOverride) return false;
+  // Most reviews have a status that keeps their view; ask no more of them.
+  var own = collapse(p[def.tasks[0].prefix + "_status"]);
+  if (own && own !== "not required") return false;
   var mine = reviewStanding(p, track);
   if (mine !== "not required" && mine !== "not started") return false;
   var others = def.others.map(function(other){ return reviewStanding(p, other); });
-  var all = others.concat(mine);
-  if (all.indexOf("not required") >= 0 && onlineListsNoReview(p) && all.every(function(s){
+  if (onlineListsNoReview(p) && others.every(function(s){
     return s === "absent" || s === "not required" || s === "not started";
   })) return true;
   return mine === "not required" && others.some(function(s){ return s === "approved" || s === "open" || s === "not started"; });
