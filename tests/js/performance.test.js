@@ -96,9 +96,11 @@ test('issued summary, its inspection companion and the six queues grow linearly'
 test('the check itself catches work that grows with the square of the rows', () => {
   // Every row searched for in all the rows, by the engine's own indexOf. A loop
   // written here ran at the speed of whichever compiled form Node had chosen:
-  // the two sizes measured 10 to 13 times apart instead of 16, and once under 8
+  // the two sizes measured about 11 times apart instead of 16, and once under 8
   // on Windows (December 23, 2026), which failed this test without a fault.
-  // indexOf is compiled before Node starts: at least 15 times apart.
+  // indexOf is compiled before Node starts: 12 to 60 times apart in 200 runs.
+  // That is far above the limit, so the limit itself is held here.
+  assert.ok(LIMIT <= 8, 'the limit must stay at half of what quadratic work measures');
   const quadratic = rows => { let n = 0; for (const a of rows) n += rows.indexOf(a + '!'); return n; };
   const build = n => Array.from({length: n}, (_, i) => 'row ' + i);
   assert.throws(() => assertLinear('quadratic', build, quadratic, 800), /800 rows took/);
