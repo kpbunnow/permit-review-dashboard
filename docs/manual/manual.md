@@ -730,7 +730,8 @@ In **Issued permits** and **Certificate of Occupancy**, one person with several
 roles is listed once, with every role. When the contacts of a permit are not
 known, its button says **Contact** without a number. The panel and Full details
 then say why: the contacts are still loading, could not be loaded or refreshed,
-or cannot be confirmed. They also say what to do: select **Refresh data**, or
+or cannot be confirmed. A person listed under *cannot be confirmed* may have been
+removed in Accela: check before writing to them. They also say what to do: select **Refresh data**, or
 open the view that reads these contacts and refresh there. *No contact on
 file* means that nobody was on file when the contacts and the list were last read.
 The two reads can be a few minutes apart. A permit that joined or

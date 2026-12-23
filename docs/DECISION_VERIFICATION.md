@@ -940,7 +940,9 @@ open view's own contacts could not be read after the answer shown for a permit o
 lists, the panel says that they could not be refreshed, whoever is shown. When they were read
 after that answer and do not cover the permit, the person of the older answer stays, because
 the permit may just have joined, and the panel says that the contacts cannot be confirmed: the
-person may also have been removed in Accela. A permit that left a list, whose contacts were read while
+person may also have been removed in Accela. Every view that offers the person says so
+(TRIAL-85), also beside a contact of its own, unless the contacts shown are the open view's
+own and could not be refreshed: then it says that. A permit that left a list, whose contacts were read while
 it was off, and that returned to it can say "No contact on file" until the next full read. Otherwise the row keeps a **Contact** button without a number, and its
 panel and Full details say that contacts are still loading, could not be loaded,
 are not loaded yet (the list gained the permit after they were read), cannot be
@@ -951,6 +953,20 @@ permit, the age of this copy is not mentioned. One person in
 several roles is one entry with every role; the application contact gives none.
 Each step's `says` is written by hand, and the random sequences check the words
 for every permit against the rule written again in the test.
+
+**Orders of a removed person (TRIAL-85).** Kay is on file in one view's older answer; the
+other view, just opened, reads that Kay is gone. Both directions; every view is asked.
+
+| What arrives | Offered | Every view says | Never |
+|---|---|---|---|
+| The list and its contacts, in either order | nobody | No contact on file | Kay |
+| The contacts; the list fails | Kay (the permit is on the older view's list only) | nothing | |
+| Then the list, retried alone | Kay | cannot be confirmed | Kay without a remark in any view |
+| Then the contacts again: running, failed | Kay | still loading; could not be refreshed | |
+| Then the contacts again, read | nobody | No contact on file | Kay |
+| Or a full Refresh in either view | what that read says | nothing, or No contact on file | |
+| Or a Refresh of the older view that fails | Kay | there: could not be refreshed; elsewhere: cannot be confirmed | |
+| Two permits exchange their people | each the newest answer's | nothing | a person of the other permit's older answer |
 
 **Stages verified.** The contact rows of each permit in both answers, whole,
 and the same for shuffled loads; the server's checks; the recipients of the

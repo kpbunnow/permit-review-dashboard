@@ -469,8 +469,15 @@ test('D-35, D-48: a person only the older answer of the other view names stays a
     const drawn = p.D.STATE.redraws; await again(A.list, bodyOf(A.list, PLAIN_LIST));
     assert.equal(p.D.STATE.redraws - drawn, 1, where + ' redraws');
     assert.deepEqual([people2(p, R.K), state()], [kept, [remark, true]], where);
-    // The other view reads other contacts, and nothing of its own is missing.
-    if (later === 60000) { p.D.STATE.view = way.B; assert.deepEqual([people2(p, R.K), state()], [kept, [nobody ? 'No contact on file' : '', !nobody]], where + ', in ' + way.B); p.D.STATE.view = way.A; }
+    // Kay is offered in every view, so every view says it (TRIAL-85). Where
+    // nobody is offered, the other view's own answer has nobody, as it says.
+    for (const view of [way.B, 'plan']) {
+      p.D.STATE.view = view;
+      const words = !nobody ? remark.replace('Refresh data', view === 'plan' ? 'Open Issued permits and refresh data there' : 'Refresh data')
+        : later === 60000 ? 'No contact on file' : null;
+      if (words) assert.deepEqual([people2(p, R.K), state()], [kept, [words, !nobody]], where + ', in ' + view);
+    }
+    p.D.STATE.view = way.A;
     // This view's contacts are read again: running, failed, tried again.
     await p.wait(30000); await again(A.contacts);
     assert.deepEqual([people2(p, R.K), state()], [kept, ['Contacts are still loading.', true]], where + ', running');
@@ -480,6 +487,109 @@ test('D-35, D-48: a person only the older answer of the other view names stays a
     // A complete read covers the permit: Kay is gone, and nothing is left to say.
     await p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone)); await p.wait(300);
     assert.deepEqual([people2(p, R.K), state()], [[], ['No contact on file', false]], where + ', covered');
+  }
+});
+
+// TRIAL-85: every order in which that person can come to be offered or go, by
+// hand. Kay (K) and Max (M) are on both lists; this view reads that Kay is gone.
+// After each event: who K and M are offered, and what is said of K in this view
+// (A), the other one (B) and Building Code. M is never in doubt, and nobody is
+// ever offered for another permit.
+test('TRIAL-85: in any order of late, failed and retried reads, every view that offers the person says the same', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], NONE = 'No contact on file';
+  const UNSURE_ = 'Contacts cannot be confirmed. Refresh data to try again.', LOADING = 'Contacts are still loading.';
+  const inPlan = words => words.replace('Refresh data', 'Open Issued permits and refresh data there');
+  for (const way of R.DIRECTIONS) {
+    const A = R.VIEWS[way.A], B = R.VIEWS[way.B], gone = R.people([], [R.MAX]), had = R.people([KAY], [R.MAX]);
+    const start = async () => { const p = desk(); p.D.STATE.view = way.B; await p.refresh(); await answerView(p, way.B, had); await p.wait(60000); return p; };
+    const again = async (p, name, body) => { p.D.STATE.again(NAMES[name]); await settle(); if (body) { await p.answer(p.asked(name), body); await p.wait(300); } };
+    const at = (p, where, kay, a, b = a, plan = inPlan(a)) => {
+      const view = p.D.STATE.view, now = new Date(p.clock.now), records = p.D.STATE.painted.permits;
+      assert.deepEqual([people2(p, R.K), people2(p, R.M)], [kay ? lines([KAY]) : [], lines([R.MAX])], way.A + ', ' + where + ': people');
+      for (const [name, words] of [[way.A, a], [way.B, b], ['plan', plan]]) {
+        p.D.STATE.view = name;
+        if (words !== null) assert.equal(p.D.contactNote(records.get(R.K), now), words, way.A + ', ' + where + ', in ' + name);
+        // words null: that view's own read failed, which is said of M too.
+        if (words !== null) assert.equal(p.D.contactNote(records.get(R.M), now), '', way.A + ', ' + where + ', M in ' + name);
+      }
+      p.D.STATE.view = view;
+    };
+    // Ordinary use: the list and its contacts together, in either order.
+    for (const order of [[A.list, A.contacts], [A.contacts, A.list]]) {
+      const p = await start(); at(p, 'only the other view read', true, '');
+      await p.open(way.A); for (const n of order) { await p.answer(p.asked(n), /contacts/.test(n) ? bodyOf(n, gone) : bodyOf(n, PLAIN_LIST)); await p.wait(300); }
+      at(p, 'read together, ' + order[0] + ' first', false, NONE);
+    }
+    for (const order of ['list', 'contacts']) {
+      const p = await start(), events = {list: () => p.answer(p.asked(A.list), 'fail'), contacts: () => p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone))};
+      await p.open(way.A);
+      await events[order](); await p.wait(300); at(p, order + ' answers first', true, '');   // K is on the other list alone
+      await events[order === 'list' ? 'contacts' : 'list'](); await p.wait(300); at(p, 'the list failed', true, '');
+      await p.wait(60000); await again(p, A.list, bodyOf(A.list, PLAIN_LIST));
+      at(p, 'the list retried alone', true, UNSURE_);
+      // The page says it as soon as the reports say it, not only when drawn again.
+      await p.wait(6 * 3600000); { const later = p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)); assert.equal(later, UNSURE_, way.A + ', hours later'); }
+      p.D.STATE.view = way.B; assert.equal(p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)), UNSURE_, way.B + ', hours later'); p.D.STATE.view = way.A;
+      // The contacts alone again: running, then with that list.
+      await again(p, A.contacts); { const r = p.D.STATE.painted.permits.get(R.K); for (const v of [way.A, way.B]) { p.D.STATE.view = v; assert.equal(p.D.contactNote(r, new Date(p.clock.now)), LOADING, way.A + ' running, in ' + v); } p.D.STATE.view = way.A; }
+      await p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone)); await p.wait(300);
+      assert.deepEqual([people2(p, R.K), people2(p, R.M)], [[], lines([R.MAX])], way.A + ': covered');
+    }
+    const gap = async () => { const p = await start(); await p.open(way.A); await p.answer(p.asked(A.list), 'fail'); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone));
+      await p.wait(60000); await again(p, A.list, bodyOf(A.list, PLAIN_LIST)); await p.wait(30000); return p; };
+    { // A full Refresh here, and one in the other view, each settle it.
+      const p = await gap(); await p.refresh(); await answerView(p, way.A, gone); at(p, 'a full Refresh here', false, NONE);
+      const q = await gap(); await q.open(way.B); await q.refresh(); await answerView(q, way.B, gone); at(q, 'a full Refresh in the other view', false, NONE);
+      const r = await gap(); await r.open(way.B); await r.refresh(); await answerView(r, way.B, had); at(r, 'the other view still has Kay', true, '');
+    }
+    { // The other view's own Refresh fails: its own trouble is said there.
+      const p = await gap(); await p.open(way.B); await p.refresh(); await answerView(p, way.B, 'fail');
+      assert.match(p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)), /^Contacts could not be refreshed; the copy shown is from .+ Refresh data to try again\.$/, way.B);
+      at(p, 'the other view kept its copy', true, UNSURE_, null);
+      await p.wait(30000); await p.refresh(); await answerView(p, way.B, gone); at(p, 'and then read', false, NONE);
+    }
+    { // This view's retry fails after the other view kept Kay.
+      const p = await gap(); await again(p, A.contacts, 'fail');
+      for (const v of [way.A, way.B, 'plan']) { p.D.STATE.view = v; assert.match(p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)), /^Contacts could not be refreshed; the copy shown is from /, way.A + ' retry failed, in ' + v); }
+    }
+    { // Two permits swap their people while this view's list cannot be read:
+      // each keeps its own (D-48) until a read covers it, and never both.
+      const p = await start(); await p.open(way.A); await p.answer(p.asked(A.list), 'fail');
+      await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([R.MAX], [KAY]))); await p.wait(300);
+      await p.wait(60000); await again(p, A.list, bodyOf(A.list, PLAIN_LIST));
+      assert.deepEqual([people2(p, R.K), people2(p, R.M)], [lines([R.MAX]), lines([KAY])], way.A + ': swapped');
+      for (const v of [way.A, way.B, 'plan']) { p.D.STATE.view = v; for (const id of [R.K, R.M]) assert.equal(p.D.contactNote(p.D.STATE.painted.permits.get(id), new Date(p.clock.now)), '', way.A + ' swap in ' + v); }
+    }
+  }
+});
+
+// The same person beside a contact of the permit's own (Online Permits and Building
+// Code show it): there an old copy is no remark (D-35), but a person who may
+// have been removed is one.
+test('TRIAL-85: the person is in doubt also where the permit has a contact of another report', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], open = 'Open Issued permits and refresh data there to try again.';
+  const issuance = '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection><Details RecordID="' + R.K + '" RecordGroup="Permitting" ' +
+    'RecordType="Building" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2" ApplicantName="Sam Test" ApplicantPhone="608-555-0162" ' +
+    'ApplicantEmail="sam.k20@example.com" /></Details_Collection></Issuance></Report>';
+  for (const way of R.DIRECTIONS) {
+    const p = desk(), A = R.VIEWS[way.A], again = async (name, body) => { p.D.STATE.again(NAMES[name]); await settle(); await p.answer(p.asked(name), body); await p.wait(300); };
+    const said = () => [way.A, way.B, 'plan', 'issue'].map(v => { p.D.STATE.view = v; const text = p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)); p.D.STATE.view = way.A; return text; });
+    p.D.STATE.view = way.B; await p.refresh();
+    p.D.REPORT_SOURCES.issuance.snapshot = p.D.parseIssuanceXml(issuance);
+    await answerView(p, way.B, R.people([KAY], [R.MAX]));
+    const both = lines([R.SAM, KAY]);
+    assert.deepEqual([people2(p, R.K), said()], [both, ['', '', '', '']], way.A + ' at the start');
+    await p.wait(60000); await p.open(way.A);
+    await p.answer(p.asked(A.list), 'fail'); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([], [R.MAX]))); await p.wait(60000);
+    await again(A.list, bodyOf(A.list, PLAIN_LIST));
+    const here = 'Contacts cannot be confirmed. Refresh data to try again.', there = 'Contacts cannot be confirmed. ' + open;
+    assert.deepEqual([people2(p, R.K), said()], [both, [here, here, there, there]], way.A + ', the list retried alone');
+    await p.wait(30000); await again(A.contacts, 'fail');
+    assert.ok(said().every(text => /^Contacts could not be refreshed; /.test(text)), way.A + ', its contacts failed: ' + said().join(' | '));
+    await p.wait(30000); p.D.STATE.again(NAMES[A.contacts]); await settle();
+    assert.deepEqual(said(), Array(4).fill('Contacts are still loading.'), way.A + ', tried again');
+    await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([], [R.MAX]))); await p.wait(300);
+    assert.deepEqual([people2(p, R.K), said()], [lines([R.SAM]), ['', '', '', '']], way.A + ', covered: only its own contact is left');
   }
 });
 
@@ -536,6 +646,11 @@ function ruleOfD48(oneRead) {
       const running = names => names.some(n => asks[n]), broken = names => names.some(n => failed[n]);
       if (v) {
         const a = answers[v], somebody = (a.rows[id] || []).length > 0;
+        // A person whom a newer answer of the other view does not know is in
+        // doubt in every view (TRIAL-85): each says what that other view says,
+        // unless the answer shown is the open view's own and failed since.
+        const newer = on.find(x => x !== v && answers[x] && (answers[x].started - a.started || answers[x].load - a.load) > 0);
+        if (somebody && newer && !(open === v && failed[contacts[v]])) open = newer;
         const missed = open !== v && on.includes(open) && failed[contacts[open]] && !(a.at >= failedAt[contacts[open]]);
         const here = on.length > 1 && on.includes(open) && open !== v, who = missed || (here && failed[contacts[v]] && failed[contacts[open]]) ? open : v;
         // Handed out again, a read still knows only the permits of its time.

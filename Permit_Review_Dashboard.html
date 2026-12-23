@@ -10235,8 +10235,8 @@ function contactAnswerUsed(p, id){
 //   unsure     the answer has nobody for p, and p's list was last read
 //              before it (it failed, or only the contacts were refreshed):
 //              p may have left that list, not lost its contact (#329). Also
-//              a person of the other view's older answer, when the open view's
-//              newer one does not cover p
+//              a person of one view's older answer, when the other view's
+//              newer one does not cover p, in every view
 // Until this, all of these read "No contact on file", or nothing at all on
 // the row, which staff take to mean the same.
 var _drawnContacts = null;                 // the answers the records on screen were built from
@@ -10286,10 +10286,18 @@ function contactState(p, now){
   //   gap     it was read after that answer and does not cover p: p joined the
   //           list since, or its contact was removed. The page cannot tell which,
   //           so the person stays and is never shown as if current (V, 7.51).
-  var here = [], missed = [], gap = [];
+  // That person is in doubt wherever they are offered, so every view says what
+  // the view that found the gap says (TRIAL-85), except one whose own contacts
+  // are the ones shown and failed: it says that. With nobody to offer, the
+  // other views speak of their own answer.
+  var here = [], missed = [], gap = [], doubt = [];
   if (own.length > 1) {
     var read = sourcesNeeded();
-    here = own.filter(function(a){ return read.indexOf(a.id) >= 0; });
+    if (found && answerNumbers(source(found.of).snapshot).has(key)) doubt = own.filter(function(a){
+      return a !== found.of && source(a).snapshot && newerContactAnswer(source(a), source(found.of)) < 0;
+    });
+    var ownTrouble = found && read.indexOf(found.of.id) >= 0 && source(found.of).error;
+    here = own.filter(function(a){ return read.indexOf(a.id) >= 0 || (doubt.indexOf(a) >= 0 && !ownTrouble); });
   }
   if (found) here.forEach(function(a){
     if (a === found.of) return;
@@ -10311,18 +10319,19 @@ function contactState(p, now){
   // When the shown answer's source fails too, or none covers p, the open view's own trouble comes first.
   var asked = missed.length ? missed : failing.length && (!found || source(found.of).error) ? failing : found ? [found.of] : own;
   var wrong = problem(asked.map(source));
+  function say(state, more){ return Object.assign({state: state, from: kept, of: own, doubt: doubt.length > 0}, more); }
   if (found && found.sure) {
     // A refresh over a good copy does not make the copy on screen less good, and
     // one that failed does not make a downloaded file a copy of its load time.
     var state = wrong === "unsupported" || wrong === "loading" ? wrong : source(shown).source === "file" ? "file" : wrong ? "stale" :
       freshnessState(Object.assign(reportMeta(source(shown)), {loading: false}), now);
-    return {state: CONTACT_STATE_TEXT[state] ? state : "current", at: source(shown).at, from: shown, of: own};
+    return say(CONTACT_STATE_TEXT[state] ? state : "current", {at: source(shown).at, from: shown});
   }
   var list = found && REPORT_SOURCES[found.of.list], unread = list ? problem([list]) : "";
   if ((found ? asked.concat([found.of]) : own).map(source).some(function(x){ return x.loading && !(x.error && x.error.unsupported); }) ||
-      (list && list.loading && unread !== "unsupported")) return {state: "loading", from: kept, of: own};
-  if (wrong) return {state: wrong, from: kept, of: own};
-  return found ? {state: "unsure", list: list.label, error: unread, from: kept, of: own} : {state: "idle", of: own};
+      (list && list.loading && unread !== "unsupported")) return say("loading");
+  if (wrong) return say(wrong);
+  return found ? say("unsure", {list: list.label, error: unread}) : say("idle");
 }
 function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.designers).length; }
 
@@ -10372,8 +10381,9 @@ function contactNote(p, now){
   var copied = some && !!s.from;
   var shown = copied && answerNumbers(REPORT_SOURCES[s.from.id].snapshot).has(recordNumberKey(p.record_id));
   // In a view that does not read these contacts and has its own for the permit,
-  // the age of this copy is no remark about what staff came to see.
-  if (copied && (!shown || _otherContacts.has(p))) {
+  // the age of this copy is no remark about what staff came to see. A person
+  // who may have been removed is (doubt).
+  if (copied && !s.doubt && (!shown || _otherContacts.has(p))) {
     var read = sourcesNeeded();
     if (!s.of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "";
   }

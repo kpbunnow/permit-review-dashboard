@@ -2524,7 +2524,7 @@ module.exports = async function (scenario, origin) {
           await s.row(G).locator('.details-btn').click();
           const drawer=await p.locator('#drawerBody .cpanel').evaluate(el=>({say:[...el.querySelectorAll('.contact.muted')].map(e=>e.textContent),mails:[...el.querySelectorAll('.pick')].map(e=>e.dataset.email)}));
           await p.keyboard.press('Escape');
-          assert.deepEqual(drawer,other?{say:view===way.A?['Contacts cannot be confirmed. Refresh data to try again.']:[],mails:[CR.SAM[3]]}:{say:['Contacts are not loaded yet. Refresh data to load them.'],mails:[]},view+' Full details');
+          assert.deepEqual(drawer,other?{say:['Contacts cannot be confirmed. Refresh data to try again.'],mails:[CR.SAM[3]]}:{say:['Contacts are not loaded yet. Refresh data to load them.'],mails:[]},view+' Full details');
           await s.row(G).locator('.cbtn').click();
           assert.deepEqual(await s.row(G).locator('.cpanel .contact.muted').allInnerTexts(),drawer.say,view+' row');
           if(other){await s.dialog(G);assert.deepEqual((await s.write()).sent,[mailTo([CR.SAM])],view+' To, Cc and Bcc');}
@@ -2554,6 +2554,11 @@ module.exports = async function (scenario, origin) {
           assert.deepEqual(await s.row(CR.K).locator('.cpanel').evaluate(read),{say,mails},where+' row');await s.row(CR.K).locator('.cbtn').click();
         };
         await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'after the Retry');
+        // TRIAL-85: the view that read Kay says it too, before it has read anything again.
+        s.hold={name:B.contacts,until:new Promise(()=>{})};
+        await p.locator('input[name=rt][value='+way.B+']').locator('..').click();s.view=way.B;await s.row(CR.K).locator('.details-btn').waitFor();
+        await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'in the other view');
+        s.hold=null;await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;await s.row(CR.K).locator('.details-btn').waitFor();
         await s.tick();await s.refresh();
         await seen(['No contact on file'],[],'after a full read');
       });
