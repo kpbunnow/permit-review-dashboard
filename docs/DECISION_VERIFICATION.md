@@ -921,6 +921,10 @@ decision cases (no list or queue decision reads it), the SSRS reports themselves
 Madison's tables, actual arrival accuracy, and My work & team (acceptance
 deferred).
 
+A reference is the start of a test's name and stands for one test. The few
+that stand for more say how many under `stands_for`, so the loss of one of them
+fails the replay. A JavaScript file without a test fails too.
+
 ## DV8 · Contacts of Issued permits and Certificate of Occupancy
 
 **Cases.** 20 hand-written permits in
@@ -1036,8 +1040,9 @@ other view, just opened, reads that Kay is gone. Both directions; every view is 
 **Stages verified.** The contact rows of each permit in both answers, whole,
 and the same for shuffled loads; the server's checks; the recipients of the
 message `email_drafts.py` writes; the page's readers and combine for six
-seeds; and in the browser the open panel and the addresses Create Email
-offers. Two permits that exchange one contact are reported although every
+seeds; and in the browser, in each view from its own answers, the open panel
+and the addresses Create Email offers (every case in Certificate of Occupancy);
+two addresses exchanged in that view's answer are named on screen. Two permits that exchange one contact are reported although every
 count is unchanged, in either view's answer alone.
 
 **Returning to a view (TRIAL-73).** Both answers can say "unchanged" while the

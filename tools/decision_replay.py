@@ -18,7 +18,9 @@ case and seed it was given, and the command that replays it.
 Exit code 0 is not enough for "ok": each stage says which tests ran, and
 every skip is printed with its reason. A test the register counts (a
 reference under the phase's stages or perturbations) that is skipped or not
-reported fails the replay. The one exception is a test the register lists
+reported fails the replay. A reference is the start of a test's name and
+stands for one test; the few that stand for more say how many under
+"stands_for", so the loss of one of them fails too. The one exception is a test the register lists
 under "runs_only_on" for another system: its stage then says NOT RUN when
 nothing it counts ran, the last lines repeat it, and the exit code stays 0,
 because a named GitHub check runs it.
@@ -93,9 +95,26 @@ def smoke_pattern(phase):
     return "^(%s)" % "|".join(re.escape(t).replace(r"\ ", " ") for t in scenario_titles(phase))
 
 
-def missing_scenarios(phase, output):
-    passed = [line[5:] for line in output.splitlines() if line.startswith("PASS ")]
-    return [t for t in scenario_titles(phase) if not any(title.startswith(t) for title in passed)]
+def missing_scenarios(phase, output, stands_for=None):
+    """The scenario references that did not pass as often as they stand for."""
+    passed = {line[5:] for line in output.splitlines() if line.startswith("PASS ")}
+    out = []
+    for ref in browser_references(phase):
+        title = ref.split("::", 1)[1]
+        problem = miscounted(ref, sum(1 for t in passed if t.startswith(title)), stands_for)
+        if problem:
+            out.append(title + problem)
+    return out
+
+
+def miscounted(ref, found, stands_for=None):
+    """"" when `found` tests answer the reference, else what is wrong."""
+    want = (stands_for or {}).get(ref, 1)
+    if found == want:
+        return ""
+    if found < want:
+        return " (%d of %d)" % (found, want)
+    return " (%d tests; the register counts %d: make the reference longer, or say so under stands_for)" % (found, want)
 
 
 def case_ids(phase):
@@ -208,12 +227,15 @@ TAP = re.compile(r"\s*(?:not )?ok \d+ - (.*?)(?: # (SKIP|TODO)\b ?(.*))?$")
 
 def what_ran(cmd, output):
     """({test name}, [[test name, reason]]) of a test stage, or None when the
-    output does not say. A node test marked TODO can fail unnoticed, so it
-    counts as skipped."""
+    output does not say, or no test ran. A node test marked TODO can fail
+    unnoticed, so it counts as skipped. For a file without a test, node reports
+    the file itself as one: that is no test."""
     if cmd[0] == "node":
         ran, skips = set(), []
         for m in filter(None, map(TAP.match, output.splitlines())):
             name = re.sub(r"\\([\\#])", r"\1", m.group(1))
+            if name.replace("\\", "/").split("/")[-1] == os.path.basename(cmd[-1]):
+                continue
             if m.group(2):
                 skips.append([name, m.group(3) or m.group(2).lower()])
             else:
@@ -226,11 +248,11 @@ def what_ran(cmd, output):
     return set(report["ran"]), report["skipped"]
 
 
-def judge(phase, cmd, output, runs_only_on, platform=sys.platform):
+def judge(phase, cmd, output, runs_only_on, stands_for=None, platform=sys.platform):
     """(word, lines, failed) for a test stage that exited 0."""
     found = what_ran(cmd, output)
     if found is None:
-        return "NOT RUN", ["the stage does not say which tests ran"], True
+        return "NOT RUN", ["the stage does not say which tests ran, or it has none"], True
     ran, skips = found
     skipped = {name for name, _reason in skips}
     python = cmd[0] != "node"
@@ -251,11 +273,12 @@ def judge(phase, cmd, output, runs_only_on, platform=sys.platform):
             else:
                 failed = True
                 lines.append("counted, but skipped: %s" % title)
-        elif named(ran):
+        elif not miscounted(ref, len(named(ran)), stands_for):
             done += 1
         else:
             failed = True
-            lines.append("counted, but not reported by the stage: %s" % title)
+            lines.append("counted, but not reported by the stage: %s%s"
+                         % (title, miscounted(ref, len(named(ran)), stands_for)))
     nothing = not (ran - skipped) or (counted and not done)
     if nothing and not counted:
         failed = True
@@ -342,10 +365,11 @@ def main(argv=None):
             full_env.update(env)
             done = subprocess.run(reporting(cmd), cwd=ROOT, env=full_env, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace")
-            missing = missing_scenarios(phase, done.stdout) if stage == "browser" else []
+            missing = missing_scenarios(phase, done.stdout, register.get("stands_for")) if stage == "browser" else []
             word, lines, unproven = "ok", [], False
             if not done.returncode and reporting(cmd) != cmd:
-                word, lines, unproven = judge(phase, cmd, done.stdout, register.get("runs_only_on", {}))
+                word, lines, unproven = judge(phase, cmd, done.stdout, register.get("runs_only_on", {}),
+                                               register.get("stands_for"))
             detail = "".join("    %s\n" % line for line in lines)
             if done.returncode or missing or unproven:
                 if missing:

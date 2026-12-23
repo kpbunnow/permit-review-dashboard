@@ -122,6 +122,8 @@ def stage_run(cmd, skip=(), drop=(), only_skips=False):
     file = os.path.basename(cmd[-1])
     titles = sorted({ref.split("::", 1)[1] for p in REG["phases"] for ref in dr.references(p)
                      if os.path.basename(ref.split("::")[0]) == file} - set(drop))
+    more = {ref.split("::", 1)[1]: n for ref, n in REG["stands_for"].items() if ref.split("::")[0].endswith(file)}
+    titles = [t if n == 0 else "%s %d" % (t, n) for t in titles for n in range(more.get(t, 1))]
     skipped = [t for t in titles if only_skips or t in skip]
     ran = [t for t in titles if t not in skipped]
     if cmd[0] == "node" and cmd[1] == "--test":
@@ -237,6 +239,45 @@ class Replay(unittest.TestCase):
             self.assertEqual(rc, 1, file)
             self.assertIn("counted, but not reported by the stage: " + title, text)
 
+    def test_a_reference_that_stands_for_two_tests_does_not_hide_the_loss_of_one(self):
+        ref = "tests/js/contact-returns.test.js::DV8: an earlier request that "
+        self.assertEqual(REG["stands_for"][ref], 2)
+        self.assertEqual(self.replay("DV8")[0], 0)
+        dv8, title = dr.choose(REG, "DV8")[0], ref.split("::", 1)[1]
+        cmd = ["node", "--test", "tests/js/contact-returns.test.js"]
+        full = stage_run(cmd).stdout.splitlines()
+        self.assertEqual(sum(title in line for line in full), 2)
+        for lost in (0, 1):
+            kept = [line for line in full if title not in line] + [[line for line in full if title in line][1 - lost]]
+            _word, lines, failed = dr.judge(dv8, cmd, "\n".join(kept), {}, REG["stands_for"])
+            self.assertTrue(failed)
+            self.assertIn("counted, but not reported by the stage: %s (1 of 2)" % title, lines)
+        # A test added under the same start is counted too, or says so.
+        _word, lines, failed = dr.judge(dv8, cmd, "\n".join(full + ["ok 9 - %sis new" % title]), {}, REG["stands_for"])
+        self.assertTrue(failed)
+        self.assertIn("(3 tests; the register counts 2", "".join(lines))
+        # Browser scenarios the same way.
+        passed = ["PASS " + t for t in dr.scenario_titles(dv8)]
+        self.assertEqual(dr.missing_scenarios(dv8, "\n".join(passed), REG["stands_for"]), ["DV8: returning to  (1 of 2)"])
+        passed.append("PASS DV8: returning to the other view")
+        self.assertEqual(dr.missing_scenarios(dv8, "\n".join(passed), REG["stands_for"]), [])
+
+    def test_only_a_counted_reference_stands_for_more_than_one_test(self):
+        counted = {ref for p in REG["phases"] for ref in dr.references(p)}
+        for ref, n in REG["stands_for"].items():
+            self.assertIn(ref, counted)
+            self.assertGreater(n, 1, ref)
+
+    def test_the_online_permits_scope_is_replayed_with_both_of_its_phases(self):
+        # Ready To Issue and No review needed (DV1) leave out what Zoning lists.
+        suite = "tests/js/online-permits-scope.test.js"
+        for phase in ("DV1", "DV2"):
+            p = dr.choose(REG, phase)[0]
+            self.assertIn(suite, p["suites"])
+            self.assertTrue([r for r in dr.references(p) if r.startswith(suite)])
+        zoning = suite + "::Zoning and Sign/Letter permits stay out; Historic permits qualify"
+        self.assertIn(zoning, dr.references(dr.choose(REG, "DV1")[0]))
+
     def test_a_stage_with_only_skips_is_not_ok(self):
         rc, text = self.replay("DV3", file="test_issued_cases.py", only_skips=True)
         self.assertEqual(rc, 1)
@@ -305,6 +346,15 @@ class Replay(unittest.TestCase):
             ran, skips = run(["node", "--test", js])
             self.assertEqual(ran, {"ran # 1"})
             self.assertEqual(skips, [["skipped one", "no reason today"], ["todo one", "todo"]])
+            # A file without a test: node reports the file as one that passed.
+            empty = os.path.join(d, "empty.test.js")
+            with open(empty, "w", encoding="utf-8") as fh:
+                fh.write("'use strict';\n")
+            cmd = ["node", "--test", empty]
+            self.assertIsNone(run(cmd))
+            planted = {"stages": {}, "perturbations": {}}
+            word, _lines, failed = dr.judge(planted, cmd, "ok 1 - %s\n" % empty.replace("\\", "\\\\"), {})
+            self.assertEqual((word, failed), ("NOT RUN", True))
 
     def test_an_extra_suite_that_fails_fails_the_replay(self):
         def run(cmd, **_kw):

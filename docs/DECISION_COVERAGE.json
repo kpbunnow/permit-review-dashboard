@@ -28,6 +28,10 @@
       "why": "runs the real Windows PowerShell writers"
     }
   },
+  "stands_for": {
+    "tests/js/contact-returns.test.js::DV8: an earlier request that ": 2,
+    "tools/smoke/issuance.cjs::DV8: returning to ": 2
+  },
   "phases": [
     {
       "id": "DV1",
@@ -35,7 +39,8 @@
       "area": "issuance",
       "env": "ISSUANCE",
       "suites": [
-        "tests/js/issuance-ages.test.js"
+        "tests/js/issuance-ages.test.js",
+        "tests/js/online-permits-scope.test.js"
       ],
       "views": [
         "issue",
@@ -56,7 +61,12 @@
         ],
         "page": [
           "tests/js/issuance-cases.test.js::DV1: every case shows its hand-written decision",
-          "tests/js/issuance-ages.test.js::D-13: every group at every age"
+          "tests/js/issuance-ages.test.js::D-13: every group at every age",
+          "tests/js/online-permits-scope.test.js::every Online Permits queue lists BLD permits only",
+          "tests/js/online-permits-scope.test.js::a permit the Building Code view lists never appears in Online Permits",
+          "tests/js/online-permits-scope.test.js::Zoning and Sign/Letter permits stay out; Historic permits qualify",
+          "tests/js/online-permits-scope.test.js::each queue leaves out a permit exactly while",
+          "tests/js/online-permits-scope.test.js::TRIAL-43: at Permit Issuance, each Not Required case"
         ],
         "counts": [
           "tests/js/issuance-cases.test.js::DV1: view counts equal the hand-written cases"
@@ -275,7 +285,9 @@
         "page": [
           "tests/js/site-plan-cases.test.js::DV4: every case shows its hand-written tasks",
           "tests/js/site-plan-cases.test.js::DV4: task, staff, department and LM queue filters",
-          "tests/js/site-plan-cases.test.js::DV4: the daily copy shows yesterday"
+          "tests/js/site-plan-cases.test.js::DV4: the daily copy shows yesterday",
+          "tests/js/site-plan-cases.test.js::D-68: a record with no task to show",
+          "tests/js/site-plan-cases.test.js::D-68: the sentence is escaped"
         ],
         "counts": [
           "tests/js/site-plan-cases.test.js::DV4: the LM counts are records"
@@ -551,6 +563,7 @@
         ],
         "browser": [
           "tools/smoke/issuance.cjs::DV8: each Issued permit's contact panel and email",
+          "tools/smoke/issuance.cjs::DV8: each Certificate of Occupancy permit's contact panel and email",
           "tools/smoke/issuance.cjs::DV8: after a refresh in either view",
           "tools/smoke/issuance.cjs::DV8: returning to ",
           "tools/smoke/issuance.cjs::DV8: an email being written"
