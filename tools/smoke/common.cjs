@@ -142,4 +142,21 @@ async function usePermitLink(p, link, opened, where){
   assert.equal(p.context().pages().length, 1, where + ": no real tab opened");
 }
 
-module.exports = {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText};
+// Every report of `ids` has answered and is drawn, however slow the answer:
+// its (hidden) badge says loading or refreshing until then, and idle while
+// nobody has asked for it. Opening a view asks for its reports without ever
+// disabling Refresh, so waiting for that button proves nothing there.
+async function settled(p, ids){
+  await p.waitForFunction(ids => ids.every(id => {
+    const badge = document.querySelector('#reportBadges [data-report="' + id + '"]');
+    return !!badge && !["idle", "loading", "refreshing"].includes(badge.dataset.state);
+  }), ids);
+}
+const VIEW_REPORTS = {
+  plan: ["main", "tasks"], zon: ["main", "tasks"], sign: ["main", "tasks"], hist: ["historic"], lu: ["landuse"],
+  issue: ["main", "issuance", "intake"], issued: ["issued", "issuedContacts", "issuedInspections"],
+  co: ["certificates", "certificateContacts"]};
+for (const queue of ["noreview", "intake", "needinfo", "intakeother"]) VIEW_REPORTS[queue] = VIEW_REPORTS.issue;
+for (const queue of ["needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired"]) VIEW_REPORTS[queue] = VIEW_REPORTS.issued;
+
+module.exports = {settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText};

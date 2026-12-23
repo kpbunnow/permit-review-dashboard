@@ -1,7 +1,7 @@
 // Browser scenarios: Issuance, No-review issuance, Issued permits and Online Permits (intake).
 // Run just these with: node tools/browser_smoke.cjs issuance
 "use strict";
-const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("Issuance: ready only on full evidence, reasons on every other row", async p=>{
@@ -1816,7 +1816,7 @@ module.exports = async function (scenario, origin) {
       await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
       await p.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');
         localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'issue',preset:'overdue'}));}});
-      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.goto(origin);await settled(p,VIEW_REPORTS.issue);
       const overdue=()=>p.locator('#queuePreset option[value="overdue"]').evaluate(o=>o.hidden);
       const ages=()=>p.locator('.rec:not(.hidden) .age').evaluateAll(a=>a.map(x=>[x.innerText.trim(),x.className.match(/age-(ok|warn|alert|done|nodate)/)[1]]));
       // The saved Overdue opens as All, with every permit listed.
@@ -1827,7 +1827,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec.age-warn:not(.hidden), .rec.age-alert:not(.hidden)').count(),0);
       for(const v of ['intake','needinfo','intakeother','issue','noreview']){
         await p.locator('#queueChips [data-queue-view="'+v+'"]').click();
-        await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await settled(p,VIEW_REPORTS[v]);
         assert.equal(await overdue(),true,v);
       }
       await count(p,dvIn('noreview').length);
@@ -1859,7 +1859,7 @@ module.exports = async function (scenario, origin) {
       const queue=p.locator('#queuePreset');
       const open=async rt=>{
         await p.evaluate(rt=>{const r=document.querySelector('input[name=rt][value="'+rt+'"]');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));},rt);
-        await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await settled(p,VIEW_REPORTS[rt]);
       };
       const choices=()=>queue.locator('option').evaluateAll(o=>o.map(x=>({value:x.value,hidden:x.hidden,disabled:x.disabled})));
       const type=async key=>{await p.waitForTimeout(1100);await queue.focus();await p.keyboard.press(key);await p.waitForTimeout(150);return queue.inputValue();};
@@ -1898,6 +1898,7 @@ module.exports = async function (scenario, origin) {
         await p.evaluate(rt=>{localStorage.clear();localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt,preset:'overdue'}));},rt);
         await p.reload();await p.waitForFunction(rt=>!document.getElementById('refreshBtn').disabled&&
           document.querySelector('input[name=rt][value='+rt+']').checked&&document.querySelector('.rec:not(.hidden)'),rt);
+        await settled(p,VIEW_REPORTS[rt]);
         assert.equal(await queue.inputValue(),'all',rt);
       }
     });
@@ -1917,7 +1918,7 @@ module.exports = async function (scenario, origin) {
       await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
-      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await settled(p,VIEW_REPORTS.issue);
     };
     const itChip=(p,id)=>p.locator('#queueChips [data-queue-view="'+id+'"]');
 
@@ -2001,7 +2002,7 @@ module.exports = async function (scenario, origin) {
         const out=[];
         for(const v of ['intake','needinfo','intakeother','issue']){
           await itChip(p,v).click();
-          await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+          await settled(p,VIEW_REPORTS[v]);
           if(await p.locator('.rec[data-record-id="'+id+'"]:not(.hidden)').count())out.push(v);
         }
         return out.join('+')||'none';
@@ -2143,37 +2144,65 @@ module.exports = async function (scenario, origin) {
     });
 
     // DV8: the contact cases (tools/make_contact_cases.py) in a browser on
-    // the cases' fixed clock: the open panel names exactly the permit's own
-    // people, and Create Email offers exactly its own usable addresses.
-    await scenario("DV8: each Issued permit's contact panel and email offer exactly its own hand-written people",async p=>{
-      const cDoc=JSON.parse(isFix('contact_cases.json')),cAns=JSON.parse(isFix('contact_answers.json')).cases;
-      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s});
-      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:live('3'),body:cAns.issued}));
-      await p.route('**/db/issued_contacts.xml',r=>r.fulfill({contentType:'application/xml',headers:live('1'),body:cAns.issued_contacts}));
-      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
-      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await p.locator('input[name=rt][value=issued]').locator('..').click();
-      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      const listed=cDoc.cases.filter(c=>c.expect.lists.includes('issued'));
-      await count(p,listed.length);
-      for(const c of listed.filter(x=>['K01','K02','K03','K04','K05','K09','K10','K13'].includes(x.id))){
+    // the cases' fixed clock, in each view that lists them and from that view's
+    // own answers alone: the open panel names exactly the permit's own people,
+    // and Create Email offers exactly its own usable addresses.
+    const cView={issued:{list:'issued',contacts:'issued_contacts',cases:['K01','K02','K03','K04','K05','K09','K10','K13']},
+      co:{list:'certificates',contacts:'certificate_contacts'}};       // every case
+    // What the screen says otherwise than the case, as "K01 people: ..." lines.
+    const contactProblems=async(p,cases)=>{
+      const out=[],same=(id,what,got,want)=>{if(JSON.stringify(got)!==JSON.stringify(want))out.push(id+' '+what+': '+JSON.stringify(got)+', not '+JSON.stringify(want));};
+      for(const c of cases){
         const rec=p.locator('.rec[data-record-id="'+c.record+'"]'),want=c.expect.contacts.concat(c.expect.application);
-        if(!want.length){assert.equal(await rec.locator('.cbtn').count(),0,c.id);continue;}
-        await rec.locator('.cbtn').click();
-        assert.deepEqual(await rec.locator('.cpanel .cn').allInnerTexts(),
-          want.map(s=>s.roles.length?s.name+' ('+s.roles.join(', ')+')':s.name),c.id+' people');
-        assert.deepEqual(await rec.locator('.cpanel .pick').evaluateAll(els=>els.map(e=>e.dataset.email)),want.map(s=>s.email).filter(Boolean),c.id+' addresses');
-        const usable=Object.keys(c.expect.draft.as);
-        if(usable.length){
-          for(const box of await rec.locator('.cpanel .pick').all())await box.check();
+        const button=rec.locator('.cbtn');
+        if(!want.length||!await button.count()){same(c.id,'has contacts',await button.count()>0,want.length>0);continue;}
+        await button.click();
+        same(c.id,'people',await rec.locator('.cpanel .cn').allInnerTexts(),want.map(s=>s.roles.length?s.name+' ('+s.roles.join(', ')+')':s.name));
+        same(c.id,'addresses',await rec.locator('.cpanel .pick').evaluateAll(els=>els.map(e=>e.dataset.email)),want.map(s=>s.email).filter(Boolean));
+        const panel=(await rec.locator('.cpanel').innerText()).replace(/\D/g,'');
+        same(c.id,'phones',want.map(s=>s.phone).filter(n=>n&&!panel.includes(n.replace(/\D/g,''))),[]);
+        const boxes=await rec.locator('.cpanel .pick').all();
+        if(boxes.length&&await rec.locator('.emailsel').count()){
+          for(const box of boxes)await box.check();
           await rec.locator('.emailsel').click();
-          assert.deepEqual((await p.locator('#emPeople label > span').allInnerTexts()).sort(),usable.slice().sort(),c.id+' recipients');
-          await p.keyboard.press('Escape');
-          await p.locator('#emailDialog').waitFor({state:'hidden'});
-        }
-        await rec.locator('.cbtn').click();
+          const editor=p.locator('#emailDialog');
+          if(await editor.isVisible()){
+            same(c.id,'recipients',(await p.locator('#emPeople label > span').allInnerTexts()).sort(),Object.keys(c.expect.draft.as).sort());
+            await p.keyboard.press('Escape');await editor.waitFor({state:'hidden'});
+          }else same(c.id,'recipients',[],Object.keys(c.expect.draft.as));
+        }else same(c.id,'recipients',[],Object.keys(c.expect.draft.as));
+        await button.click();
       }
-    });
+      return out;
+    };
+    const contactScreens=view=>async p=>{
+      const cDoc=JSON.parse(isFix('contact_cases.json')),cAns=JSON.parse(isFix('contact_answers.json')).cases,own=cView[view];
+      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s});
+      const listed=cDoc.cases.filter(c=>c.expect.lists.includes(view)),shown=listed.filter(c=>!own.cases||own.cases.includes(c.id));
+      let contacts=cAns[own.contacts];
+      await p.route('**/db/'+own.list+'.xml',r=>r.fulfill({contentType:'application/xml',headers:live('3'),body:cAns[own.list]}));
+      await p.route('**/db/'+own.contacts+'.xml',r=>r.fulfill({contentType:'application/xml',headers:live('1'),body:contacts}));
+      if(view==='issued')await p.route('**/db/issued_inspections.xml',r=>r.fulfill({contentType:'application/xml',headers:live('1'),
+        body:'<Report xmlns="DashboardIssuedInspections" Name="DashboardIssuedInspections" DashboardSource="database"><Inspections><Details_Collection>'+
+          listed.map(c=>'<Details RecordID="'+c.record+'" InspectionsDone="0" InspectionsPending="0" InspectionsUndated="0"/>').join('')+'</Details_Collection></Inspections></Report>'}));
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      const open=async()=>{
+        await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await p.locator('input[name=rt][value='+view+']').locator('..').click();
+        await settled(p,VIEW_REPORTS[view]);await count(p,listed.length);
+      };
+      await open();
+      assert.deepEqual(await contactProblems(p,shown),[]);
+      // Two permits that exchange one address, in this view's answer alone, are
+      // both named by these same checks, and nobody else is.
+      contacts=contacts.replace(/sam\.k0[12]@/g,m=>m==='sam.k01@'?'sam.k02@':'sam.k01@');
+      await open();
+      const wrong=await contactProblems(p,shown);
+      for(const id of ['K01','K02'])for(const what of ['addresses','recipients'])assert.ok(wrong.some(x=>x.startsWith(id+' '+what)),id+' '+what+' '+wrong);
+      assert.deepEqual(wrong.filter(x=>!/^K0[12] (addresses|recipients)/.test(x)),[]);
+    };
+    await scenario("DV8: each Issued permit's contact panel and email offer exactly its own hand-written people",contactScreens('issued'));
+    await scenario("DV8: each Certificate of Occupancy permit's contact panel and email offer exactly its own hand-written people",contactScreens('co'));
     // D-48: a Refresh reads only the open view's contacts.
     await scenario("DV8: after a refresh in either view, a replaced or removed contact is no longer shown or offered to Create Email",async p=>{
       const steps=JSON.parse(isFix('contact_answers.json')),k20='BLDNRC-2099-00020',asked=[];
