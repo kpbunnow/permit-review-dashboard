@@ -15,12 +15,11 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
 | TRIAL-43-P, Not Required reviews and the issuance queues | P / O, G | 4 | ready, next; waits for the maintainer: weekly usage limit near | `35-review-tasks.js`, `59-issuance.js`, `15-review-types.js` (issuance), DV2, `issuance.cjs` (DV2) |
-| TRIAL-87-S, the speed test's self-check failed again on Windows after TRIAL-84-P | coordinator / S | 2 | review | `tests/js/performance.test.js` |
 | TRIAL-34-P, a past Scheduled inspection beside a later one | S / P | 4 | ready, next; waits for the maintainer: weekly usage limit near | `ISSUED_INSPECTIONS_SQL`, `59a`, `59d`, SOURCE_MANIFEST, inspection tests |
 
 ### TRIAL-34-P
 
-D-21. A past Scheduled inspection must not hide a failed permit. Keep the earliest pending date in `ISSUED_INSPECTIONS_SQL` and also return the next scheduled date from today forward. Label a past date without a result clearly.
+D-21. A past Scheduled inspection must not hide a failed permit. Keep the earliest pending date in `ISSUED_INSPECTIONS_SQL` and also return the next scheduled date from today forward. The row says that the past one has no result, not "Next scheduled".
 
 - No task dependencies.
 - Verify yesterday, today, tomorrow, missing dates and a past date alongside a future date. Preserve other queues. Regenerate the source manifest, capture screenshots, version the change and verify the query on a city PC.
