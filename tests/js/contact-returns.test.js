@@ -768,7 +768,7 @@ async function randomDesk(seed, events, said = {}, more = []) {
     assert.ok(drawn === whole(D.combineReports()), 'not the newest answers; ' + where());
     for (const id of IDS) {
       const applicant = rule.applicant(id), others = rule.shows(id);
-      const all = [rule.of('main', id), rule.of('intake', id), others, applicant].filter(Boolean);
+      const all = [rule.of('main', id), others, rule.of('intake', id), applicant].filter(Boolean);
       assert.deepEqual(people2(p, id), all.length ? lines([].concat(...all)) : null, id + '; ' + where());
     }
     for (const n of p.own) if (probe.reports[SOURCE[n]].loading) assert.ok(D.REPORT_SOURCES[SOURCE[n]].loading, n + ' badge; ' + where());
@@ -923,6 +923,13 @@ test('TRIAL-100: once newer contacts cover a permit, an older Intake answer adds
   const ING = ['Applicant', 'Ingrid Example', '608-555-0166', 'ingrid.k20@example.com'];
   const intake = who => intakeXml(who).replace('ApplicantEmail="ingrid.k20@example.com"', '$& AppContactName="Lee Placeholder" AppContactEmail="lee.k20@example.com"');
   const LEE = ['Lee Placeholder', '', 'lee.k20@example.com'];
+  for (const view of ['issued', 'co']) { // One person in two roles: intake's role goes with its answer.
+    const V = R.VIEWS[view], p = desk(['intake']), names = () => people2(p, R.K).map(c => c[0]);
+    p.D.STATE.view = view; await p.refresh(); await answerView(p, view, R.people([['Owner'].concat(ING.slice(1))], [R.MAX])); await p.wait(60000);
+    await p.open('intake'); await p.answer(p.asked('intake'), intakeXml({[R.K]: [ING]})); await p.wait(300); assert.deepEqual(names(), ['Ingrid Example (Owner, Applicant)'], view);
+    await p.wait(60000); p.D.STATE.again('intake'); await settle(); await p.answer(p.asked('intake'), intakeXml({[R.K]: [R.SAM]})); await p.wait(300);
+    assert.deepEqual(names(), ['Ingrid Example (Owner)', 'Sam Test (Applicant)'], view + ', another applicant');
+  }
   { // The application contact alone is somebody too.
     const p = desk(['intake']), only = intake({[R.K]: [ING]}).replace(/ Applicant\w+="[^"]*"/g, ''); p.D.STATE.view = 'intake'; await p.refresh(); await p.answer(p.asked('intake'), only); await p.wait(60000);
     assert.deepEqual(people2(p, R.K), [LEE]); await p.open('issued'); await answerView(p, 'issued', R.people([R.SAM], [])); assert.deepEqual(people2(p, R.K), lines([R.SAM]));

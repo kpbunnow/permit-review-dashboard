@@ -160,9 +160,7 @@ function finishIssuance(){
     p.iss_filed = parseDate(row.FiledDate);
     if (p.sources && p.sources.main) return;
     if (onlineRowNamesSomebody(row) && !onlineContactsReplaced("issuance", row.RecordID)) {
-      // The merges keep these lists for the next redraw (59b): never add to theirs.
-      p.contacts = Object.assign({}, p.contacts); p.designers = Object.assign({}, p.designers);
-      ownContactEntries(p);
+      ownContactLists(p);
       addOnlineContacts(p, row);
       if (onlineApplicantNamed(row) && (p.has_isd || p.has_cof)) applicants.set(recordNumberKey(p.record_id), [p, row]);
       if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
