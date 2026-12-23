@@ -56,8 +56,7 @@ def expected(e):
     for section, application in (("contacts", False), ("application", True)):
         for s in e[section]:
             # names: how each role's own row writes the person (default the entry's name).
-            roles = s["reported"] if s["roles"] is None else s["roles"] or [""]
-            for i, role in enumerate(roles):
+            for i, role in enumerate(s["roles"] or [""]):
                 out.add((application, s["names"][i] if "names" in s else s["name"], role, re.sub(r"\D", "", s["phone"]), s["email"].lower()))
     return out
 

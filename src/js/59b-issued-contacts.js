@@ -67,6 +67,39 @@ function addRecordContactRow(p, row, phone, email, digits){
   useRecordContactLabels(p);
 }
 
+// D-36 (maintainer, 2026-12-21): one person who is both Contractor and
+// Applicant shows both roles. `first` is the row that person was added from,
+// `row` the same person (recordContactKey) under another type. Only the
+// roles of the entry already there change: no entry, phone or address is
+// added. The application contact has no role (its heading is one), so it
+// neither gives nor takes any.
+function addContactRole(p, first, row, digits, email){
+  var type = clean(row.ContactType), kept = clean(first.ContactType), mail = email.toLowerCase();
+  if (!type || type.toLowerCase() === kept.toLowerCase() || row.Kind === "application" || first.Kind === "application") return;
+  var name = issuedContactName(first), base = contactNameParts(name).base.toLowerCase();
+  // The entry addContact filed that person under.
+  var entry = Object.values(p.contacts).filter(function(c){
+    return phoneDigits(c[1]) === digits && (c[2] || "").toLowerCase() === mail &&
+      (!!mail || contactNameParts(c[0]).base.toLowerCase() === base || c[0].indexOf(name + ", ") === 0);
+  })[0];
+  if (!entry) return;
+  // With neither business nor name the entry is named by its role alone.
+  var unnamed = !!kept && name === kept && (entry[0] === name || entry[0].indexOf(name + ", ") === 0);
+  var parts = contactNameParts(entry[0]), types = unnamed ? entry[0].split(", ") : parts.types;
+  if (types.some(function(t){ return t.toLowerCase() === type.toLowerCase(); })) return;
+  types = types.concat([type]).join(", ");
+  entry[0] = unnamed || !parts.base ? types : parts.base + " (" + types + ")";
+}
+
+// The entries an earlier source filed belong to its own copy, which the next
+// redraw reads again: a role added to one of them would stay after Accela
+// changed it. So a permit gets its own entries before any is added to.
+function ownContactEntries(p){
+  [p.contacts, p.designers].forEach(function(bucket){
+    Object.keys(bucket).forEach(function(k){ bucket[k] = bucket[k].slice(); });
+  });
+}
+
 // D-48 (maintainer, 2026-12-22): a permit in both Issued permits and Certificate of
 // Occupancy takes these contacts from ONE answer, the newest that covers it.
 // A Refresh reads only the open view's contacts, and both merges only add, so
@@ -128,9 +161,10 @@ function contactAnswers(){
     if (!source.snapshot) return null;
     return {id: a.id, flag: a.flag, readAt: source.readAt || 0, readSeq: source.readSeq || 0,
       has: answerNumbers(source.snapshot), listed: answerNumbers(contactAnswerList(source, REPORT_SOURCES[a.list]))};
-  }).filter(function(a){ return !!a; }).sort(function(a, b){ return b.readAt - a.readAt || b.readSeq - a.readSeq; });
+  }).filter(function(a){ return !!a; }).sort(newerContactAnswer);
   return _contactAnswers;
 }
+function newerContactAnswer(a, b){ return (b.readAt || 0) - (a.readAt || 0) || (b.readSeq || 0) - (a.readSeq || 0); }
 // The newest of these answers that covers the permit with this number, if any.
 function newestCovering(answers, key){
   for (var i = 0; i < answers.length; i++) if (answers[i].has.has(key) || answers[i].listed.has(key)) return answers[i];
@@ -141,6 +175,97 @@ function contactAnswerUsed(p, id){
   if (!p.has_isd || !p.has_cof) return true;
   var newest = newestCovering(contactAnswers(), recordNumberKey(p.record_id));
   return !newest || newest.id === id;
+}
+
+// D-35 (maintainer, 2026-12-21): "No contact on file" only when there really
+// is none. What the page can say about permit p's contacts, from the answer
+// shown for it (the newest that covers it, D-48):
+//   null       p is on neither list: this says nothing about it
+//   current    the answer and its list were read together, and are recent
+//   stale, old, file   the same, from an earlier copy or a downloaded file
+//   loading, failed, unsupported, idle   no answer read so far covers p
+//   unsure     the answer has nobody for p, and p's list was last read
+//              before it (it failed, or only the contacts were refreshed):
+//              p may have left that list, not lost its contact (#329)
+// Until this, all of these read "No contact on file", or nothing at all on
+// the row, which staff take to mean the same.
+var _drawnContacts = null;                 // the answers the records on screen were built from
+function noteDrawnContacts(){
+  _drawnContacts = {};
+  CONTACT_ANSWERS.forEach(function(a){ _drawnContacts[a.id] = REPORT_SOURCES[a.id].snapshot; });
+}
+// Whether the list on screen was asked for with this answer or later, so a
+// permit on both was on the list that answer speaks for. One load asks for both
+// at once. Not known for a downloaded file: then as noted with the answer.
+function listReadWith(source, list){
+  return source.askedAt && list.askedAt ? source.askedAt - list.askedAt < 1000 : source.covers.settled;
+}
+function contactState(p, now){
+  var own = CONTACT_ANSWERS.filter(function(a){ return p[a.flag]; });
+  if (!own.length) return null;
+  function source(a){ return REPORT_SOURCES[a.id]; }
+  // An answer that arrived and waits for the redraw: with a copy on screen
+  // that copy still answers, as during any refresh.
+  var waiting = _drawnContacts && own.filter(function(a){ return source(a).snapshot !== _drawnContacts[a.id]; });
+  if (waiting && waiting.length)
+    return {state: waiting.some(function(a){ return !_drawnContacts[a.id]; }) || !contactCount(p) ? "loading" : "current"};
+  var key = recordNumberKey(p.record_id), found = null;
+  own.filter(function(a){ return !!source(a).snapshot; })
+    .sort(function(a, b){ return newerContactAnswer(source(a), source(b)); })
+    .some(function(a){
+      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list), together = listReadWith(source(a), list);
+      // p is on the list as it is now; the numbers are read only for an earlier one.
+      var listed = rows === list.snapshot || answerNumbers(rows).has(key);
+      if (!(listed && together) && answerNumbers(source(a).snapshot).has(key)) listed = together = true;
+      if (listed) found = {of: a, sure: together};
+      return !!found;
+    });
+  if (found && found.sure) {
+    // A refresh that is running does not make the copy on screen less good.
+    var state = freshnessState(Object.assign(reportMeta(source(found.of)), {loading: false}), now);
+    return {state: ["stale", "old", "file"].indexOf(state) >= 0 ? state : "current", at: source(found.of).at};
+  }
+  var asked = found ? [found.of] : own, list = found && REPORT_SOURCES[found.of.list];
+  if (asked.some(function(a){ return source(a).loading; }) || (list && list.loading)) return {state: "loading"};
+  var errors = asked.map(function(a){ return source(a).error; }).filter(function(e){ return !!e; });
+  if (errors.length) return {state: errors.every(function(e){ return e.unsupported; }) ? "unsupported" : "failed"};
+  return found ? {state: "unsure", list: list.label, error: !!list.error} : {state: "idle"};
+}
+function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.designers).length; }
+
+// The sentence for that state, in the Contact panel and Full details. Text
+// only (callers escape it); "" when the contacts need no remark. With some
+// contacts from another report on the permit it speaks of the others.
+var CONTACT_STATE_TEXT = {
+  loading: function(s, who){ return who + " are still loading."; },
+  failed: function(s, who){ return who + " could not be loaded. Refresh data to try again."; },
+  unsupported: function(s, who){ return who + " cannot be read by this version of the dashboard. Close and reopen the dashboard or ask for an update."; },
+  idle: function(s, who){ return who + " are not loaded yet. Refresh data to load them."; },
+  unsure: function(s, who){
+    return (s.error ? "The " + s.list + " list could not be refreshed. " : "") + who + " cannot be confirmed. Refresh data to try again.";
+  },
+  stale: function(s, who, some, now){
+    var time = freshTime(s.at, now);
+    return "Contacts could not be refreshed" + (some ? "; the copy shown is from " + time + "." : ". The copy from " + time + " has no contact for this permit.");
+  },
+  old: function(s, who, some, now){
+    return "Contacts were last loaded " + freshAgo(s.at, now) + (some ? "." : ", with no contact for this permit.") + " Refresh data to check again.";
+  },
+  file: function(s, who, some){
+    return (some ? "Contacts are from a downloaded file." : "The downloaded file has no contact for this permit.") +
+      " A downloaded copy does not say when the report was run.";
+  }
+};
+function contactNote(p, now){
+  var s = contactState(p, now), some = contactCount(p) > 0, text = s && CONTACT_STATE_TEXT[s.state];
+  return text ? text(s, some ? "Other contacts" : "Contacts", some, now) : some ? "" : "No contact on file";
+}
+// Whether the page can say that p has no contact, so its row needs no
+// Contact button (6.21).
+function noContactOnFile(p, now){
+  if (contactCount(p)) return false;
+  var s = contactState(p, now);
+  return !s || s.state === "current";
 }
 
 // Whether anyone shown on a permit of both lists would differ if the
@@ -181,7 +306,8 @@ function sharedContactsDiffer(permits, drawn, now){
 // Adds the rows to the permits the issued source listed (has_isd): licensed
 // professionals and record contacts to p.contacts, the application contact
 // to p.designers. The same person reported twice (as a professional and as a
-// record contact, say) is shown once, the first kind winning.
+// record contact, say) is shown once, in the first kind's place, with every
+// role (addContactRole).
 //
 // IPERF (7.33): every paint builds the permits again from every source, so
 // a Refresh of only the inspection summaries merged all 150,000 contact rows
@@ -227,7 +353,7 @@ function mergeIssuedContactRows(permits, rows){
     var p = permits.get(rid);
     if (!p || !p.has_isd || reused[rid] || !contactAnswerUsed(p, "issuedContacts")) return;
     if (!other[rid] && !made.has(rid)) {
-      if (!bucketEmpty(p.contacts) || !bucketEmpty(p.designers)) other[rid] = true;
+      if (!bucketEmpty(p.contacts) || !bucketEmpty(p.designers)) { other[rid] = true; ownContactEntries(p); }
       else {
         var kept = last && last.made.get(rid);
         if (kept) {
@@ -243,8 +369,8 @@ function mergeIssuedContactRows(permits, rows){
     }
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var key = recordContactKey(p.record_id, row, digits, email);
-    if (seen[key]) return;
-    seen[key] = true;
+    if (seen[key]) { addContactRole(p, seen[key], row, digits, email); return; }
+    seen[key] = row;
     addRecordContactRow(p, row, phone, email, digits);
   });
   made.forEach(function(p, rid){ made.set(rid, {contacts: p.contacts, designers: p.designers}); });

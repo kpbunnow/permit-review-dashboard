@@ -6,24 +6,78 @@
 // ============================================================================
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
-  var contactCount = contacts.length + designers.length;
+  var count = contacts.length + designers.length;
   // No button when there is nobody to contact (6.21, staff request); the
-  // empty cell keeps the row's columns lined up.
-  if (!contactCount) return '<div class="cbubble cbubble-none" aria-hidden="true"></div>';
+  // empty cell keeps the row's columns lined up. When that is not known, the
+  // button stays, without a number, and its panel says why (D-35).
+  if (!count && noContactOnFile(p, new Date())) return '<div class="cbubble cbubble-none" aria-hidden="true"></div>';
   var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
       '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
-        'Contact (' + contactCount + ') ▾' +
+        'Contact ' + (count ? '(' + count + ') ' : '') + '▾' +
       '</button>' +
       '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
       '</div>' +
     '</div>';
 }
 
+// What the page says about the contacts themselves (contactNote, D-35), first
+// in the panel; "" when they need no remark.
+function contactNoteHtml(p){
+  var text = contactNote(p, new Date());
+  return text ? '<div class="contact muted">' + esc(text) + '</div>' : "";
+}
+// Puts the current words into a panel already built. Nothing else in it
+// changes: what is ticked, the template and the focus stay.
+function syncContactNote(panel, p){
+  var old = panel.querySelector(".contact.muted"), html = contactNoteHtml(p);
+  if (old && old.outerHTML === html) return;
+  if (old) old.remove();
+  if (html) panel.insertAdjacentHTML("afterbegin", html);
+}
+
+// A read of the contacts or of their list can start, fail or be confirmed
+// without a redraw (updateReportMetadata). Then the rows already drawn and an
+// open Full details say what is true now; rows drawn later ask by
+// themselves. Runs with every status update, so it first looks whether
+// anything changed. While a Refresh holds its one redraw nothing is touched:
+// the copy on screen still answers.
+var _contactNotesFor = null;
+function syncContactNotes(){
+  var now = new Date();
+  if (_holdPaintSeq && Object.keys(REPORT_SOURCES).some(function(id){
+    var s = REPORT_SOURCES[id]; return s.loading && s.fetchSeq === _holdPaintSeq;
+  })) return;
+  var facts = [STATE.byId];
+  CONTACT_ANSWERS.forEach(function(a){
+    [a.id, a.list].forEach(function(id){
+      var s = REPORT_SOURCES[id];
+      facts.push(s.snapshot, s.loading, s.error, s.at, s.askedAt, freshnessState(reportMeta(s), now));
+    });
+  });
+  if (_contactNotesFor && facts.every(function(f, i){ return f === _contactNotesFor[i]; })) return;
+  _contactNotesFor = facts;
+  if (!STATE.byId) return;
+  listRows().forEach(function(row){
+    if (!row.firstElementChild) return;              // not drawn yet
+    var p = STATE.byId.get(row.getAttribute("data-record-id"));
+    if (!p || !CONTACT_ANSWERS.some(function(a){ return p[a.flag]; })) return;
+    var bubble = row.querySelector(".cbubble"), panel = bubble && bubble.querySelector(".cpanel");
+    if (!bubble) return;
+    if (panel && panel.getAttribute("data-hydrated") === "1") syncContactNote(panel, p);
+    if (contactCount(p) || noContactOnFile(p, now) === !panel) return;
+    // Never from under somebody reading or using it.
+    if (panel && (!panel.classList.contains("hidden") || bubble.contains(document.activeElement))) return;
+    bubble.outerHTML = renderContactBubble(p, [], []);
+  });
+  var drawn = drawerIsOpen() && drawerRecord(_drawer.id), side = drawn && document.querySelector("#drawerBody .cpanel");
+  if (side) syncContactNote(side, drawn);
+}
+
 function hydrateContactPanel(panel){
-  if (panel.getAttribute("data-hydrated") === "1") return;
   var p = STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
   if (!p) return;
+  if (panel.getAttribute("data-hydrated") === "1") { syncContactNote(panel, p); return; }
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
     '<button class="emailsel" type="button">Create Email</button>';
   panel.setAttribute("data-hydrated", "1");
@@ -34,7 +88,7 @@ function hydrateContactPanel(panel){
 // nameSuffix keeps the drawer's template radios (75-drawer.js) a separate
 // group from the same permit's row panel.
 function renderContactPanel(p, contacts, designers, nameSuffix){
-  var bits = [];
+  var bits = [contactNoteHtml(p)];
   // Building permits carry a contractor and a designer; a land use record
   // its applicant and responsible party (p.contact_labels).
   var labels = p.contact_labels || { contacts: "Contractor", designers: "Designer" };
@@ -46,7 +100,6 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
     bits.push('<div class="csection">' + esc(labels.designers) + '</div>');
     for (var j = 0; j < designers.length; j++) bits.push(renderOneContact(designers[j]));
   }
-  if (!bits.length) bits.push('<div class="contact muted">No contact on file</div>');
 
   // Email template selector
   bits.push(

@@ -56,8 +56,9 @@ const minute = n => TODAY.getTime() + n * 60000;
 function refresh(D, answers, seed, asked = 0, load = asked, how = {}) {
   const kept = how.kept === undefined || how.kept === null ? null : minute(how.kept);
   Object.entries(SOURCES).forEach(([name, id], i) => {
+    if ((how.failed || []).includes(name)) D.REPORT_SOURCES[id].error = new Error('not read');
     if (answers[name] === null) return;
-    Object.assign(D.REPORT_SOURCES[id], {readAt: how.file ? 0 : D.answerReadAt(kept || minute(asked), null, null), readSeq: how.file ? null : load + 1,
+    Object.assign(D.REPORT_SOURCES[id], {error: null, at: new Date(minute(load)), readAt: how.file ? 0 : D.answerReadAt(kept || minute(asked), null, null), readSeq: how.file ? null : load + 1,
       snapshot: D.REPORT_SOURCES[id].parse(shuffled(answers[name], seed && seed + i), 'test')});
   });
   const data = D.combineReports();
@@ -68,13 +69,10 @@ function refresh(D, answers, seed, asked = 0, load = asked, how = {}) {
 
 // Every entry of a panel section as the panel shows it, in order.
 const section = bucket => Object.values(bucket).map(c => [c[0], c[1] || '', c[2] || '']);
-// A person reported in several roles (roles null): the entry names at least
-// one of them and nothing else; which ones is an open question.
-const settled = (row, s) => {
-  if (!s || s.roles) return row;
-  const m = row[0].match(/^(.*) \(([^()]*)\)$/);
-  return m && m[1] === s.name && m[2].split(', ').every(x => s.reported.includes(x)) ? [s.name].concat(row.slice(1)) : row;
-};
+// What a panel without a contact says (D-35), by the state the cases name.
+const SAYS = {none: /^No contact on file$/, failed: /^Contacts could not be loaded\. Refresh data to try again\.$/,
+  stale: /^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\.$/,
+  unsure: /^The (Issued permits|Certificate of Occupancy) list could not be refreshed\. Contacts cannot be confirmed\. Refresh data to try again\.$/};
 const wanted = list => list.map(s => [s.roles && s.roles.length ? s.name + ' (' + s.roles.join(', ') + ')' : s.name, s.phone, s.email]);
 const addresses = (D, p) => Array.from(new Set([].concat(...Object.values(p.contacts).concat(Object.values(p.designers))
   .map(c => Array.from(D.splitEmails(c[2]))))));
@@ -89,7 +87,7 @@ function problem(D, p, id, e) {
   for (const [name, bucket] of [['contacts', p.contacts], ['application', p.designers]]) {
     // any_order: the query's ORDER BY leaves these entries tied.
     const order = list => e.any_order ? list.slice().sort() : list;
-    if (JSON.stringify(order(section(bucket).map((row, i) => settled(row, e[name][i])))) !== JSON.stringify(order(wanted(e[name])))) return name + ': ' + id + ' ' + JSON.stringify(section(bucket));
+    if (JSON.stringify(order(section(bucket))) !== JSON.stringify(order(wanted(e[name])))) return name + ': ' + id + ' ' + JSON.stringify(section(bucket));
   }
   const usable = addresses(D, p);
   if (JSON.stringify(usable.slice().sort()) !== JSON.stringify(Object.keys(e.draft.as).sort())) return 'recipients: ' + id + ' ' + JSON.stringify(usable);
@@ -164,7 +162,14 @@ test('DV8: after each refresh every permit shows its hand-written contacts, and 
       const data = refresh(D, ANSWERS[plan.id + '/' + i], 0, s.asked, i, s);
       assert.deepEqual(Array.from(data.permits.keys()).sort(), Object.keys(s.expect).sort(), where);
       for (const [record, e] of Object.entries(s.expect)) {
-        const p = data.permits.get(record), id = 'K' + record.slice(-2);
+        const p = data.permits.get(record), id = 'K' + record.slice(-2), says = s.says[record];
+        assert.equal(!says, !!Object.keys(p.contacts).length, where + ' ' + id);
+        if (says) {
+          const now = new Date(minute(i + 1)), panel = D.renderContactPanel(p, [], []);
+          assert.match(D.contactNote(p, now), SAYS[says], where + ' ' + id);
+          assert.equal(/No contact on file/.test(panel), says === 'none', where + ' ' + id + ' panel');
+          assert.equal(/class="cbtn"/.test(D.renderOneRecord(p)), says !== 'none', where + ' ' + id + ' row');
+        }
         if (e !== 'unknown') { assert.equal(problem(D, p, id, e), null, where); continue; }
         // Never read: no contact may be claimed, and the source is not current.
         assert.deepEqual([section(p.contacts), section(p.designers)], [[], []], where);

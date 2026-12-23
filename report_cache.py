@@ -13,8 +13,9 @@ from source_requests import SSRSError
 
 log = logging.getLogger("permit_dashboard")
 
-# Turns time.monotonic() into a time of day that never steps back when the
-# computer's clock is set: what two reads' starts are compared by.
+# Turns time.monotonic() into a time of day that, within one server run, never
+# steps back when the computer's clock is set: what two reads' starts are
+# compared by. A new run takes the clock as it is then.
 _CLOCK_OFFSET = time.time() - time.monotonic()
 
 

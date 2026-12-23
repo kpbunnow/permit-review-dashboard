@@ -126,13 +126,13 @@ test('6.33: issued permits get their professionals and contacts, once each, with
   assert.equal(data.permits.has('ZZZ-2099-00999'), false);                       // never adds a permit
   assert.equal(data.total, 4);                                                    // contact rows are not list rows
   const p = data.permits.get('BLD-2099-00101');
-  // The same person as professional and applicant is shown once (the professional).
+  // The same person as professional and applicant is shown once, with both roles (D-36).
   assert.deepEqual(Object.values(p.contacts).map(c => c[0]),
-    ['Example Builders LLC · Pat Example (Contractor)', 'Robin Sample (Owner)']);
+    ['Example Builders LLC · Pat Example (Contractor, Applicant)', 'Robin Sample (Owner)']);
   assert.deepEqual(Object.values(p.designers).map(c => [c[0], c[2]]), [['Lee Placeholder', 'lee@example.com']]);
   assert.equal(p.contact_labels.contacts, 'Professionals and contacts');
   const panel = D.renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers));
-  assert.match(panel, /Professionals and contacts[\s\S]*Example Builders LLC · Pat Example \(Contractor\)[\s\S]*Application contact[\s\S]*Lee Placeholder/);
+  assert.match(panel, /Professionals and contacts[\s\S]*Example Builders LLC · Pat Example \(Contractor, Applicant\)[\s\S]*Application contact[\s\S]*Lee Placeholder/);
   assert.match(D.renderOneRecord(p, 'issued'), /Contact \(3\)/);
   const q = data.permits.get('BLD-2099-00102');
   assert.deepEqual(Object.values(q.contacts).map(c => c[0]), ['Sample Electric (Electrician)']);

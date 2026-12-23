@@ -814,7 +814,7 @@ it while its contacts cannot be read (also as the first permit in both).
 from the newest answer that covers it. Newest is when its read started: not when
 it ended or arrived, and not when it was asked for, because the server hands a
 copy up to 20 seconds old, or a read already running, to a later request. The
-server says it on a clock that does not step back (`X-Dashboard-Read-Started`).
+server says it on a clock that does not step back within one server run (`X-Dashboard-Read-Started`).
 A downloaded file, or an answer whose read time is not known, is never newer
 than a server answer. An answer covers a permit if it has a
 row for it, or if the permit is on that view's list of the same load; a list

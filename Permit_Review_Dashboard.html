@@ -8194,6 +8194,7 @@ function combineReports(){
   var data = {permits: new Map(), total: 0, skipped: 0, reports: {}};
   _contactAnswers = null;                 // chosen again from what is loaded now (59b)
   noteContactCoverage();
+  noteDrawnContacts();
   var aliases = new Map();
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var provider = REPORT_SOURCES[id];
@@ -8409,7 +8410,7 @@ function scheduleReportPaint(seq, group){
 // later one. Not when it was asked for: the server hands a copy it read up to
 // 20 seconds before, or a read already running, to a later request, and until
 // TRIAL-77 a former address could win that way. The server says it, on a clock
-// that never steps back. An older server says only when a read ended, in whole
+// that never steps back within one server run. An older server says only when a read ended, in whole
 // seconds, and how long it took: that gives the start or a little before. With
 // neither, the answer is never the newer one, like a downloaded file.
 function answerReadAt(started, fetchedAt, tookMs){
@@ -8444,7 +8445,7 @@ function reportJob(id, seq, ids){
       provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
-      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq;
+      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq; provider.askedAt = started;
       noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
@@ -8529,7 +8530,7 @@ function commitFileReports(results, seq){
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.confirmed = false; provider.snapshotToken = ""; delete PERF.sources[result.report];
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
-    provider.readAt = 0; provider.readSeq = null;          // how old a file's contents are is not known
+    provider.readAt = 0; provider.readSeq = provider.askedAt = null;          // how old a file's contents are is not known
   });
   noteContactCoverage();
   // Each provider records its own file name (Support details reads it).
@@ -8828,6 +8829,7 @@ function sourceIsQuiet(f, meta){
 
 function renderReportStatus(viewReport){
   syncSourceRefresh();
+  syncContactNotes();
   if (reviewTypeDef(reviewType()).loadedText) updateLoadedMeta(reviewType());
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
@@ -9833,6 +9835,39 @@ function addRecordContactRow(p, row, phone, email, digits){
   useRecordContactLabels(p);
 }
 
+// D-36 (maintainer, 2026-12-21): one person who is both Contractor and
+// Applicant shows both roles. `first` is the row that person was added from,
+// `row` the same person (recordContactKey) under another type. Only the
+// roles of the entry already there change: no entry, phone or address is
+// added. The application contact has no role (its heading is one), so it
+// neither gives nor takes any.
+function addContactRole(p, first, row, digits, email){
+  var type = clean(row.ContactType), kept = clean(first.ContactType), mail = email.toLowerCase();
+  if (!type || type.toLowerCase() === kept.toLowerCase() || row.Kind === "application" || first.Kind === "application") return;
+  var name = issuedContactName(first), base = contactNameParts(name).base.toLowerCase();
+  // The entry addContact filed that person under.
+  var entry = Object.values(p.contacts).filter(function(c){
+    return phoneDigits(c[1]) === digits && (c[2] || "").toLowerCase() === mail &&
+      (!!mail || contactNameParts(c[0]).base.toLowerCase() === base || c[0].indexOf(name + ", ") === 0);
+  })[0];
+  if (!entry) return;
+  // With neither business nor name the entry is named by its role alone.
+  var unnamed = !!kept && name === kept && (entry[0] === name || entry[0].indexOf(name + ", ") === 0);
+  var parts = contactNameParts(entry[0]), types = unnamed ? entry[0].split(", ") : parts.types;
+  if (types.some(function(t){ return t.toLowerCase() === type.toLowerCase(); })) return;
+  types = types.concat([type]).join(", ");
+  entry[0] = unnamed || !parts.base ? types : parts.base + " (" + types + ")";
+}
+
+// The entries an earlier source filed belong to its own copy, which the next
+// redraw reads again: a role added to one of them would stay after Accela
+// changed it. So a permit gets its own entries before any is added to.
+function ownContactEntries(p){
+  [p.contacts, p.designers].forEach(function(bucket){
+    Object.keys(bucket).forEach(function(k){ bucket[k] = bucket[k].slice(); });
+  });
+}
+
 // D-48 (maintainer, 2026-12-22): a permit in both Issued permits and Certificate of
 // Occupancy takes these contacts from ONE answer, the newest that covers it.
 // A Refresh reads only the open view's contacts, and both merges only add, so
@@ -9894,9 +9929,10 @@ function contactAnswers(){
     if (!source.snapshot) return null;
     return {id: a.id, flag: a.flag, readAt: source.readAt || 0, readSeq: source.readSeq || 0,
       has: answerNumbers(source.snapshot), listed: answerNumbers(contactAnswerList(source, REPORT_SOURCES[a.list]))};
-  }).filter(function(a){ return !!a; }).sort(function(a, b){ return b.readAt - a.readAt || b.readSeq - a.readSeq; });
+  }).filter(function(a){ return !!a; }).sort(newerContactAnswer);
   return _contactAnswers;
 }
+function newerContactAnswer(a, b){ return (b.readAt || 0) - (a.readAt || 0) || (b.readSeq || 0) - (a.readSeq || 0); }
 // The newest of these answers that covers the permit with this number, if any.
 function newestCovering(answers, key){
   for (var i = 0; i < answers.length; i++) if (answers[i].has.has(key) || answers[i].listed.has(key)) return answers[i];
@@ -9907,6 +9943,97 @@ function contactAnswerUsed(p, id){
   if (!p.has_isd || !p.has_cof) return true;
   var newest = newestCovering(contactAnswers(), recordNumberKey(p.record_id));
   return !newest || newest.id === id;
+}
+
+// D-35 (maintainer, 2026-12-21): "No contact on file" only when there really
+// is none. What the page can say about permit p's contacts, from the answer
+// shown for it (the newest that covers it, D-48):
+//   null       p is on neither list: this says nothing about it
+//   current    the answer and its list were read together, and are recent
+//   stale, old, file   the same, from an earlier copy or a downloaded file
+//   loading, failed, unsupported, idle   no answer read so far covers p
+//   unsure     the answer has nobody for p, and p's list was last read
+//              before it (it failed, or only the contacts were refreshed):
+//              p may have left that list, not lost its contact (#329)
+// Until this, all of these read "No contact on file", or nothing at all on
+// the row, which staff take to mean the same.
+var _drawnContacts = null;                 // the answers the records on screen were built from
+function noteDrawnContacts(){
+  _drawnContacts = {};
+  CONTACT_ANSWERS.forEach(function(a){ _drawnContacts[a.id] = REPORT_SOURCES[a.id].snapshot; });
+}
+// Whether the list on screen was asked for with this answer or later, so a
+// permit on both was on the list that answer speaks for. One load asks for both
+// at once. Not known for a downloaded file: then as noted with the answer.
+function listReadWith(source, list){
+  return source.askedAt && list.askedAt ? source.askedAt - list.askedAt < 1000 : source.covers.settled;
+}
+function contactState(p, now){
+  var own = CONTACT_ANSWERS.filter(function(a){ return p[a.flag]; });
+  if (!own.length) return null;
+  function source(a){ return REPORT_SOURCES[a.id]; }
+  // An answer that arrived and waits for the redraw: with a copy on screen
+  // that copy still answers, as during any refresh.
+  var waiting = _drawnContacts && own.filter(function(a){ return source(a).snapshot !== _drawnContacts[a.id]; });
+  if (waiting && waiting.length)
+    return {state: waiting.some(function(a){ return !_drawnContacts[a.id]; }) || !contactCount(p) ? "loading" : "current"};
+  var key = recordNumberKey(p.record_id), found = null;
+  own.filter(function(a){ return !!source(a).snapshot; })
+    .sort(function(a, b){ return newerContactAnswer(source(a), source(b)); })
+    .some(function(a){
+      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list), together = listReadWith(source(a), list);
+      // p is on the list as it is now; the numbers are read only for an earlier one.
+      var listed = rows === list.snapshot || answerNumbers(rows).has(key);
+      if (!(listed && together) && answerNumbers(source(a).snapshot).has(key)) listed = together = true;
+      if (listed) found = {of: a, sure: together};
+      return !!found;
+    });
+  if (found && found.sure) {
+    // A refresh that is running does not make the copy on screen less good.
+    var state = freshnessState(Object.assign(reportMeta(source(found.of)), {loading: false}), now);
+    return {state: ["stale", "old", "file"].indexOf(state) >= 0 ? state : "current", at: source(found.of).at};
+  }
+  var asked = found ? [found.of] : own, list = found && REPORT_SOURCES[found.of.list];
+  if (asked.some(function(a){ return source(a).loading; }) || (list && list.loading)) return {state: "loading"};
+  var errors = asked.map(function(a){ return source(a).error; }).filter(function(e){ return !!e; });
+  if (errors.length) return {state: errors.every(function(e){ return e.unsupported; }) ? "unsupported" : "failed"};
+  return found ? {state: "unsure", list: list.label, error: !!list.error} : {state: "idle"};
+}
+function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.designers).length; }
+
+// The sentence for that state, in the Contact panel and Full details. Text
+// only (callers escape it); "" when the contacts need no remark. With some
+// contacts from another report on the permit it speaks of the others.
+var CONTACT_STATE_TEXT = {
+  loading: function(s, who){ return who + " are still loading."; },
+  failed: function(s, who){ return who + " could not be loaded. Refresh data to try again."; },
+  unsupported: function(s, who){ return who + " cannot be read by this version of the dashboard. Close and reopen the dashboard or ask for an update."; },
+  idle: function(s, who){ return who + " are not loaded yet. Refresh data to load them."; },
+  unsure: function(s, who){
+    return (s.error ? "The " + s.list + " list could not be refreshed. " : "") + who + " cannot be confirmed. Refresh data to try again.";
+  },
+  stale: function(s, who, some, now){
+    var time = freshTime(s.at, now);
+    return "Contacts could not be refreshed" + (some ? "; the copy shown is from " + time + "." : ". The copy from " + time + " has no contact for this permit.");
+  },
+  old: function(s, who, some, now){
+    return "Contacts were last loaded " + freshAgo(s.at, now) + (some ? "." : ", with no contact for this permit.") + " Refresh data to check again.";
+  },
+  file: function(s, who, some){
+    return (some ? "Contacts are from a downloaded file." : "The downloaded file has no contact for this permit.") +
+      " A downloaded copy does not say when the report was run.";
+  }
+};
+function contactNote(p, now){
+  var s = contactState(p, now), some = contactCount(p) > 0, text = s && CONTACT_STATE_TEXT[s.state];
+  return text ? text(s, some ? "Other contacts" : "Contacts", some, now) : some ? "" : "No contact on file";
+}
+// Whether the page can say that p has no contact, so its row needs no
+// Contact button (6.21).
+function noContactOnFile(p, now){
+  if (contactCount(p)) return false;
+  var s = contactState(p, now);
+  return !s || s.state === "current";
 }
 
 // Whether anyone shown on a permit of both lists would differ if the
@@ -9947,7 +10074,8 @@ function sharedContactsDiffer(permits, drawn, now){
 // Adds the rows to the permits the issued source listed (has_isd): licensed
 // professionals and record contacts to p.contacts, the application contact
 // to p.designers. The same person reported twice (as a professional and as a
-// record contact, say) is shown once, the first kind winning.
+// record contact, say) is shown once, in the first kind's place, with every
+// role (addContactRole).
 //
 // IPERF (7.33): every paint builds the permits again from every source, so
 // a Refresh of only the inspection summaries merged all 150,000 contact rows
@@ -9993,7 +10121,7 @@ function mergeIssuedContactRows(permits, rows){
     var p = permits.get(rid);
     if (!p || !p.has_isd || reused[rid] || !contactAnswerUsed(p, "issuedContacts")) return;
     if (!other[rid] && !made.has(rid)) {
-      if (!bucketEmpty(p.contacts) || !bucketEmpty(p.designers)) other[rid] = true;
+      if (!bucketEmpty(p.contacts) || !bucketEmpty(p.designers)) { other[rid] = true; ownContactEntries(p); }
       else {
         var kept = last && last.made.get(rid);
         if (kept) {
@@ -10009,8 +10137,8 @@ function mergeIssuedContactRows(permits, rows){
     }
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var key = recordContactKey(p.record_id, row, digits, email);
-    if (seen[key]) return;
-    seen[key] = true;
+    if (seen[key]) { addContactRole(p, seen[key], row, digits, email); return; }
+    seen[key] = row;
     addRecordContactRow(p, row, phone, email, digits);
   });
   made.forEach(function(p, rid){ made.set(rid, {contacts: p.contacts, designers: p.designers}); });
@@ -10172,7 +10300,7 @@ function mergeIssuedInspectionRows(permits, rows){
 //     these are not reviews, and no review queue or My work counts them.
 // Ages are business days, like the review views: from the date filed while
 // nothing has been set, else from the date the status was set. In Needs
-// Information they count from the newest request (intakeRequest, 7.51).
+// Information they count from the newest request (intakeRequest, 7.50).
 
 function parseIntakeXml(text, sourceLabel){
   return parseSourceRows(text, sourceLabel || "The online intake queue", {
@@ -10198,7 +10326,7 @@ function intakeNeedsInfo(taskStatus, recordStatus){
     intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
 }
 
-// The newest request for information (7.51; maintainer, December 21, 2026):
+// The newest request for information (7.50; maintainer, December 21, 2026):
 // the record keeps saying Additional Info Required, and staff give it a new
 // date when what was received was not sufficient, so the age starts again
 // there. Before, a status on the Intake task hid that date. A status that is
@@ -13004,14 +13132,15 @@ function parseCertificateContactsXml(text, sourceLabel){
 }
 function certificateContactsRootMatches(root){ return reportRootMatches(root, CONFIG.CO.CONTACTS_NAMESPACE); }
 function mergeCertificateContactRows(permits, rows){
-  var skipped = rows.kindSkipped || 0, seen = Object.create(null);
+  var skipped = rows.kindSkipped || 0, seen = Object.create(null), own = Object.create(null);
   contactRowsInOrder(rows).forEach(function(row){
     var rid = clean(row.RecordID), p = rid ? permits.get(rid) : null;
     if (!p || !p.has_cof || !contactAnswerUsed(p, "certificateContacts")) return;
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var key = recordContactKey(rid, row, digits, email);
-    if (seen[key]) return;
-    seen[key] = true;
+    if (seen[key]) { addContactRole(p, seen[key], row, digits, email); return; }
+    seen[key] = row;
+    if (!own[rid]) { own[rid] = true; ownContactEntries(p); }
     addRecordContactRow(p, row, phone, email, digits);
   });
   return { rows: rows.length, skipped: skipped };
@@ -16693,24 +16822,78 @@ function updateSaveFiltersBtn(){
 // ============================================================================
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
-  var contactCount = contacts.length + designers.length;
+  var count = contacts.length + designers.length;
   // No button when there is nobody to contact (6.21, staff request); the
-  // empty cell keeps the row's columns lined up.
-  if (!contactCount) return '<div class="cbubble cbubble-none" aria-hidden="true"></div>';
+  // empty cell keeps the row's columns lined up. When that is not known, the
+  // button stays, without a number, and its panel says why (D-35).
+  if (!count && noContactOnFile(p, new Date())) return '<div class="cbubble cbubble-none" aria-hidden="true"></div>';
   var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
       '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
-        'Contact (' + contactCount + ') ▾' +
+        'Contact ' + (count ? '(' + count + ') ' : '') + '▾' +
       '</button>' +
       '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
       '</div>' +
     '</div>';
 }
 
+// What the page says about the contacts themselves (contactNote, D-35), first
+// in the panel; "" when they need no remark.
+function contactNoteHtml(p){
+  var text = contactNote(p, new Date());
+  return text ? '<div class="contact muted">' + esc(text) + '</div>' : "";
+}
+// Puts the current words into a panel already built. Nothing else in it
+// changes: what is ticked, the template and the focus stay.
+function syncContactNote(panel, p){
+  var old = panel.querySelector(".contact.muted"), html = contactNoteHtml(p);
+  if (old && old.outerHTML === html) return;
+  if (old) old.remove();
+  if (html) panel.insertAdjacentHTML("afterbegin", html);
+}
+
+// A read of the contacts or of their list can start, fail or be confirmed
+// without a redraw (updateReportMetadata). Then the rows already drawn and an
+// open Full details say what is true now; rows drawn later ask by
+// themselves. Runs with every status update, so it first looks whether
+// anything changed. While a Refresh holds its one redraw nothing is touched:
+// the copy on screen still answers.
+var _contactNotesFor = null;
+function syncContactNotes(){
+  var now = new Date();
+  if (_holdPaintSeq && Object.keys(REPORT_SOURCES).some(function(id){
+    var s = REPORT_SOURCES[id]; return s.loading && s.fetchSeq === _holdPaintSeq;
+  })) return;
+  var facts = [STATE.byId];
+  CONTACT_ANSWERS.forEach(function(a){
+    [a.id, a.list].forEach(function(id){
+      var s = REPORT_SOURCES[id];
+      facts.push(s.snapshot, s.loading, s.error, s.at, s.askedAt, freshnessState(reportMeta(s), now));
+    });
+  });
+  if (_contactNotesFor && facts.every(function(f, i){ return f === _contactNotesFor[i]; })) return;
+  _contactNotesFor = facts;
+  if (!STATE.byId) return;
+  listRows().forEach(function(row){
+    if (!row.firstElementChild) return;              // not drawn yet
+    var p = STATE.byId.get(row.getAttribute("data-record-id"));
+    if (!p || !CONTACT_ANSWERS.some(function(a){ return p[a.flag]; })) return;
+    var bubble = row.querySelector(".cbubble"), panel = bubble && bubble.querySelector(".cpanel");
+    if (!bubble) return;
+    if (panel && panel.getAttribute("data-hydrated") === "1") syncContactNote(panel, p);
+    if (contactCount(p) || noContactOnFile(p, now) === !panel) return;
+    // Never from under somebody reading or using it.
+    if (panel && (!panel.classList.contains("hidden") || bubble.contains(document.activeElement))) return;
+    bubble.outerHTML = renderContactBubble(p, [], []);
+  });
+  var drawn = drawerIsOpen() && drawerRecord(_drawer.id), side = drawn && document.querySelector("#drawerBody .cpanel");
+  if (side) syncContactNote(side, drawn);
+}
+
 function hydrateContactPanel(panel){
-  if (panel.getAttribute("data-hydrated") === "1") return;
   var p = STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
   if (!p) return;
+  if (panel.getAttribute("data-hydrated") === "1") { syncContactNote(panel, p); return; }
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
     '<button class="emailsel" type="button">Create Email</button>';
   panel.setAttribute("data-hydrated", "1");
@@ -16721,7 +16904,7 @@ function hydrateContactPanel(panel){
 // nameSuffix keeps the drawer's template radios (75-drawer.js) a separate
 // group from the same permit's row panel.
 function renderContactPanel(p, contacts, designers, nameSuffix){
-  var bits = [];
+  var bits = [contactNoteHtml(p)];
   // Building permits carry a contractor and a designer; a land use record
   // its applicant and responsible party (p.contact_labels).
   var labels = p.contact_labels || { contacts: "Contractor", designers: "Designer" };
@@ -16733,7 +16916,6 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
     bits.push('<div class="csection">' + esc(labels.designers) + '</div>');
     for (var j = 0; j < designers.length; j++) bits.push(renderOneContact(designers[j]));
   }
-  if (!bits.length) bits.push('<div class="contact muted">No contact on file</div>');
 
   // Email template selector
   bits.push(
