@@ -117,7 +117,10 @@ test('a number waits for the reports that decide the rows, never for contacts', 
   assert.equal(D.viewWait('issued', {issued: good(), issuedContacts: COMING, issuedInspections: COMING}), '');
   assert.equal(D.viewWait('needinsp', {issued: good(), issuedInspections: COMING}), 'loading');
   assert.equal(D.viewWait('needinsp', {issued: good(), issuedInspections: FAILED}), 'missing');
-  // One failed, one still coming: more may arrive, whichever is named first.
+  // A queue needs both its reports: once one failed, nothing can be listed.
+  assert.equal(D.viewWait('needinsp', {issued: FAILED, issuedInspections: COMING}), 'missing');
+  assert.equal(D.viewWait('needinsp', {issued: COMING, issuedInspections: FAILED}), 'missing');
+  // Assignments adds letters of its own, so either report can still bring some.
   assert.equal(D.viewWait('sign', {main: FAILED, tasks: COMING}), 'loading');
   assert.equal(D.viewWait('sign', {main: COMING, tasks: FAILED}), 'loading');
 });
@@ -170,6 +173,21 @@ test('a queue chip waits, says when its report failed, and counts again', () => 
     assert.equal(chip({issued: good(), issuedInspections: good({ok: false, stale: true, loading: true})}), '\u2026');
     assert.equal(chip({issued: good(), issuedInspections: good({loading: true})}), '0');
   } finally { D.STATE.permits = kept; }
+});
+
+test('two reports in every pairing of states, for every view that reads two', () => {
+  const two = D.REVIEW_TYPES.map((v) => v.id).filter((id) => D.viewListSources(id).length > 1);
+  assert.deepEqual(Array.from(two).sort(), ['failinsp', 'intake', 'intakeother', 'issue', 'needinfo', 'needinsp', 'nextinsp', 'noreview', 'sign']);
+  for (const view of two) for (const [a, first, one] of STATES) for (const [b, second, other] of STATES) {
+    const [x, y] = D.viewListSources(view), reports = {[x]: first, [y]: second};
+    // Sign/Letter: either can bring records. The rest need both.
+    const order = view === 'sign' ? ['loading', 'missing'] : ['missing', 'loading'];
+    const want = order.find((w) => w === one || w === other) || '';
+    assert.equal(D.viewWait(view, reports), want, view + ': ' + a + ' + ' + b);
+    // "appear here when they arrive" is promised only when it is so.
+    const own = D.viewCompleteness(view, reports, NOW).find((e) => e.id === x);
+    assert.equal(!!(own && own.note), a === 'coming' && want === 'loading', view + ' note: ' + a + ' + ' + b);
+  }
 });
 
 test('Metrics says no zero and no "nothing matches" before its report is here', () => {

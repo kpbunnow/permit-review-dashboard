@@ -775,8 +775,14 @@ function syncQueueChips(rt){
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
       '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
   }
+  // Counting again must not drop the keyboard focus of the chip in use.
+  var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-queue-view") : "";
   box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">' + (self ? "Show" : "Queues") + '</span>') + main.map(chip).join("") +
     (more.length ? '<span class="queue-chips-l queue-chips-more">More</span>' + more.map(chip).join("") : "");
+  if (focused) {
+    var again = box.querySelector('[data-queue-view="' + cssEscape(focused) + '"]');
+    if (again) again.focus({preventScroll: true});
+  }
   box.onclick = function(ev){
     var btn = ev.target.closest ? ev.target.closest("[data-queue-view]") : null;
     if (!btn) return;
@@ -786,19 +792,18 @@ function syncQueueChips(rt){
   };
 }
 
-// The number on one queue chip, "\u2026" while a report it needs is still
-// coming, or "\u2013" when that report failed or lacks summaries. Each queue
-// needs its own report and any additional source it reads (6.55: Ready To
-// Issue also reads "main").
+// The number on one queue chip: always what its own list says when opened, so
+// the number of the copy shown, and for a zero nobody can vouch for "\u2026" or
+// "\u2013" (viewWait). Each queue needs its own report and any additional
+// source it reads (6.55: Ready To Issue also reads "main").
 function queueChipCount(k, parent, reports){
   var isSelf = k.id === parent;
-  var wait = viewWait(k.id, reports);   // the same test as the list's own numbers
-  if (wait) return countText(0, wait);
-  if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
+  var wait = viewWait(k.id, reports);
+  if (isSelf) return countText((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length, wait);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
   var list = selection ? Array.from(selection) : selectRecords(k.selector, STATE.permits || [], STATE.today);
   // 6.95: the queue's own requires/excludes/recordPrefixes, as its list.
-  return String(list.filter(function(p){ return reviewTypeFlagsMatch(permitMembershipRow(p), k); }).length);
+  return countText(list.filter(function(p){ return reviewTypeFlagsMatch(permitMembershipRow(p), k); }).length, wait);
 }
 
 // The Queue choice: a queue view opens that view; any other choice made

@@ -684,11 +684,16 @@ a slow report has taken. Numbers on the page tell you whether to trust a zero:
 | Shown | Meaning |
 |---|---|
 | **…** | The report is still loading. The number appears when it arrives. |
-| **–** or *Count not available* | The report failed, its last refresh failed, or it is not complete enough to count. Select **Refresh data**. |
+| **–** or *Count not available* | There may be some, but the page cannot tell: the report failed, its last refresh failed, or part of it is missing. Select **Refresh data**. |
 | **0** | The report has loaded and there are none. |
 
 During a refresh, the earlier list and its numbers stay until the new data
-arrives. A missing summary does not mean a permit has had zero inspections.
+arrives. If the refresh fails, the earlier list stays, and so does every number
+above zero. A zero becomes **–**, because something may have come in since. A
+queue button always shows the same number as its list. A missing summary does
+not mean a permit has had zero inspections.
+
+![A refresh that failed](images/refresh-failed.png "The refresh failed: the earlier list and its numbers stay, and a zero shows – instead.")
 
 ## The contact panel and email templates
 

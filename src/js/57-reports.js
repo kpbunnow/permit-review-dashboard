@@ -1043,10 +1043,12 @@ function sourceWait(meta){
   if (meta && meta.at && meta.ok && !meta.missingPermits) return "";
   return !meta || meta.loading ? "loading" : "missing";
 }
-// "loading", "missing" or "" for a set of reports.
-function reportsWait(ids, reports){
+// "loading", "missing" or "" for a set of reports. Where each adds records of
+// its own, one still coming can bring some, so "loading" wins. Where every one
+// is needed (`all`), nothing can be listed once one failed, whatever is coming.
+function reportsWait(ids, reports, all){
   var waits = ids.map(function(id){ return sourceWait((reports || {})[id]); });
-  return waits.indexOf("loading") >= 0 ? "loading" : waits.indexOf("missing") >= 0 ? "missing" : "";
+  return (all ? ["missing", "loading"] : ["loading", "missing"]).filter(function(w){ return waits.indexOf(w) >= 0; })[0] || "";
 }
 // The reports that decide which rows a view lists: its own, the one its count
 // needs and, for Sign/Letter, the task list that adds letters. Never one that
@@ -1056,7 +1058,12 @@ function viewListSources(rt){
   return queueCountSources(def).concat(def.letterSource || []);
 }
 function viewWait(rt, reports){
-  return reportsWait(viewListSources(rt), reports) || (onlineUnavailable(reviewTypeDef(rt)) ? "missing" : "");
+  var def = reviewTypeDef(rt), wait = reportsWait(queueCountSources(def), reports, true);
+  if (def.letterSource && wait !== "loading") {
+    var letters = sourceWait((reports || {})[def.letterSource]);
+    wait = letters === "loading" ? letters : wait || letters;
+  }
+  return wait || (onlineUnavailable(def) ? "missing" : "");
 }
 var COUNT_WAIT = {loading: {text: "\u2026", say: "loading"}, missing: {text: "\u2013", say: "not available"}};
 function countText(n, wait){ return n || !wait ? String(n || 0) : COUNT_WAIT[wait].text; }
@@ -1122,8 +1129,9 @@ function viewCompleteness(rt, reports, now){
     var label = (REPORT_SOURCES[id] || {}).label || id, usedBy = (REPORT_SOURCES[id] || {}).usedBy;
     var text = INCOMPLETE_TEXT[state](meta || {}, now);
     // While a report loads this flag is the only notice (TRIAL-30), so it also
-    // says what the banner above the list said until then.
-    var note = state !== "loading" ? "" : id === own ? "The " + (def.noun || "permits") + " appear here when they arrive."
+    // says what the banner above the list said until then: not while an
+    // earlier copy is shown, nor when another report it needs has failed.
+    var note = state !== "loading" ? "" : id === own ? (meta && meta.at) || viewWait(rt, reports) !== "loading" ? "" : "The " + (def.noun || "permits") + " appear here when they arrive."
       : id === def.letterSource ? "Zoning letters may be missing." : "";
     out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});

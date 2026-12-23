@@ -8767,10 +8767,12 @@ function sourceWait(meta){
   if (meta && meta.at && meta.ok && !meta.missingPermits) return "";
   return !meta || meta.loading ? "loading" : "missing";
 }
-// "loading", "missing" or "" for a set of reports.
-function reportsWait(ids, reports){
+// "loading", "missing" or "" for a set of reports. Where each adds records of
+// its own, one still coming can bring some, so "loading" wins. Where every one
+// is needed (`all`), nothing can be listed once one failed, whatever is coming.
+function reportsWait(ids, reports, all){
   var waits = ids.map(function(id){ return sourceWait((reports || {})[id]); });
-  return waits.indexOf("loading") >= 0 ? "loading" : waits.indexOf("missing") >= 0 ? "missing" : "";
+  return (all ? ["missing", "loading"] : ["loading", "missing"]).filter(function(w){ return waits.indexOf(w) >= 0; })[0] || "";
 }
 // The reports that decide which rows a view lists: its own, the one its count
 // needs and, for Sign/Letter, the task list that adds letters. Never one that
@@ -8780,7 +8782,12 @@ function viewListSources(rt){
   return queueCountSources(def).concat(def.letterSource || []);
 }
 function viewWait(rt, reports){
-  return reportsWait(viewListSources(rt), reports) || (onlineUnavailable(reviewTypeDef(rt)) ? "missing" : "");
+  var def = reviewTypeDef(rt), wait = reportsWait(queueCountSources(def), reports, true);
+  if (def.letterSource && wait !== "loading") {
+    var letters = sourceWait((reports || {})[def.letterSource]);
+    wait = letters === "loading" ? letters : wait || letters;
+  }
+  return wait || (onlineUnavailable(def) ? "missing" : "");
 }
 var COUNT_WAIT = {loading: {text: "\u2026", say: "loading"}, missing: {text: "\u2013", say: "not available"}};
 function countText(n, wait){ return n || !wait ? String(n || 0) : COUNT_WAIT[wait].text; }
@@ -8846,8 +8853,9 @@ function viewCompleteness(rt, reports, now){
     var label = (REPORT_SOURCES[id] || {}).label || id, usedBy = (REPORT_SOURCES[id] || {}).usedBy;
     var text = INCOMPLETE_TEXT[state](meta || {}, now);
     // While a report loads this flag is the only notice (TRIAL-30), so it also
-    // says what the banner above the list said until then.
-    var note = state !== "loading" ? "" : id === own ? "The " + (def.noun || "permits") + " appear here when they arrive."
+    // says what the banner above the list said until then: not while an
+    // earlier copy is shown, nor when another report it needs has failed.
+    var note = state !== "loading" ? "" : id === own ? (meta && meta.at) || viewWait(rt, reports) !== "loading" ? "" : "The " + (def.noun || "permits") + " appear here when they arrive."
       : id === def.letterSource ? "Zoning letters may be missing." : "";
     out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
@@ -18291,8 +18299,14 @@ function syncQueueChips(rt){
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
       '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
   }
+  // Counting again must not drop the keyboard focus of the chip in use.
+  var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-queue-view") : "";
   box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">' + (self ? "Show" : "Queues") + '</span>') + main.map(chip).join("") +
     (more.length ? '<span class="queue-chips-l queue-chips-more">More</span>' + more.map(chip).join("") : "");
+  if (focused) {
+    var again = box.querySelector('[data-queue-view="' + cssEscape(focused) + '"]');
+    if (again) again.focus({preventScroll: true});
+  }
   box.onclick = function(ev){
     var btn = ev.target.closest ? ev.target.closest("[data-queue-view]") : null;
     if (!btn) return;
@@ -18302,19 +18316,18 @@ function syncQueueChips(rt){
   };
 }
 
-// The number on one queue chip, "\u2026" while a report it needs is still
-// coming, or "\u2013" when that report failed or lacks summaries. Each queue
-// needs its own report and any additional source it reads (6.55: Ready To
-// Issue also reads "main").
+// The number on one queue chip: always what its own list says when opened, so
+// the number of the copy shown, and for a zero nobody can vouch for "\u2026" or
+// "\u2013" (viewWait). Each queue needs its own report and any additional
+// source it reads (6.55: Ready To Issue also reads "main").
 function queueChipCount(k, parent, reports){
   var isSelf = k.id === parent;
-  var wait = viewWait(k.id, reports);   // the same test as the list's own numbers
-  if (wait) return countText(0, wait);
-  if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
+  var wait = viewWait(k.id, reports);
+  if (isSelf) return countText((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length, wait);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
   var list = selection ? Array.from(selection) : selectRecords(k.selector, STATE.permits || [], STATE.today);
   // 6.95: the queue's own requires/excludes/recordPrefixes, as its list.
-  return String(list.filter(function(p){ return reviewTypeFlagsMatch(permitMembershipRow(p), k); }).length);
+  return countText(list.filter(function(p){ return reviewTypeFlagsMatch(permitMembershipRow(p), k); }).length, wait);
 }
 
 // The Queue choice: a queue view opens that view; any other choice made
@@ -21974,6 +21987,15 @@ function problemSelectionLines(s, includeNames){
   return lines;
 }
 
+// The count line in words: the report keeps plain characters only, so a number
+// that is not known (countbarHtml) is said, "not known (loading) of 3 permits shown".
+function problemCountText(bar){
+  var seen = bar.cloneNode(true);
+  seen.querySelectorAll(".visually-hidden").forEach(function(e){ e.remove(); });
+  var text = seen.textContent, say = countSay(text.charAt(0));
+  return say ? "not known (" + say + ")" + ((/ of .*/.exec(text) || [""])[0]) : text;
+}
+
 function problemSelections(){
   var s = {};
   var section = sectionDef(_layoutSection || sectionOf(reviewType()));
@@ -21995,7 +22017,7 @@ function problemSelections(){
     s.cats = f.cats; s.needSubs = f.needSubs; s.revs = f.revs; s.groups = f.groups; s.taskType = f.landTaskType;
     s.preset = document.getElementById("queuePreset").value; s.myReviewer = f.myReviewer;
     var bar = document.getElementById("countbar");
-    s.count = bar ? bar.textContent : "";
+    s.count = bar ? problemCountText(bar) : "";
     s.capped = listRows().filter(function(r){ return r.classList.contains("rec-capped") && !r.classList.contains("hidden"); }).length;
   }
   var drawer = document.getElementById("drawer");

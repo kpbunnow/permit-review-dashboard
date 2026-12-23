@@ -191,6 +191,14 @@ SHOTS["still-loading"] = async p => {
   await view(p, "hist"); await p.waitForTimeout(400);
   await shot(p, "still-loading", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 210}});
 };
+// A refresh that failed over an earlier list: its numbers stay, its zeros do not.
+SHOTS["refresh-failed"] = async p => {
+  await ready(p); await view(p, "zon");
+  await p.route("**/ssrs.xml", r => r.fulfill({status: 503, contentType: "text/plain", body: "not available"}));
+  await p.locator("#refreshBtn").click();
+  await p.waitForFunction(() => /could not be refreshed/.test(document.getElementById("sourceBanner").textContent)); await ready(p);
+  await shot(p, "refresh-failed", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 420}});
+};
 SHOTS["view-online-permits"] = async p => {
   await ready(p); await view(p, "issue"); await p.waitForTimeout(800);
   await shot(p, "view-online-permits", {clip: {x: 0, y: 0, width: 1440, height: 700}});
