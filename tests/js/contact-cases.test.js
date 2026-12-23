@@ -51,13 +51,13 @@ function shuffled(text, seed) {
   return lines.map(l => l.startsWith('<Details ') ? rows.shift() : l).join('\n');
 }
 // One load or refresh. A failed read keeps the source's last good answer.
-// asked: when the answers were asked for; how: a step's kept and file (D-48).
+// asked: when the answers were asked for and their reads started; how: a step's kept and file (D-48).
 const minute = n => TODAY.getTime() + n * 60000;
 function refresh(D, answers, seed, asked = 0, load = asked, how = {}) {
-  const kept = how.kept === undefined || how.kept === null ? null : new Date(minute(how.kept));
+  const kept = how.kept === undefined || how.kept === null ? null : minute(how.kept);
   Object.entries(SOURCES).forEach(([name, id], i) => {
     if (answers[name] === null) return;
-    Object.assign(D.REPORT_SOURCES[id], {readAt: how.file ? 0 : D.answerReadAt(minute(asked), kept), readSeq: how.file ? null : load + 1,
+    Object.assign(D.REPORT_SOURCES[id], {readAt: how.file ? 0 : D.answerReadAt(kept || minute(asked), null, null), readSeq: how.file ? null : load + 1,
       snapshot: D.REPORT_SOURCES[id].parse(shuffled(answers[name], seed && seed + i), 'test')});
   });
   const data = D.combineReports();
@@ -230,7 +230,8 @@ function loader() {
   const held = {}, clock = {now: TODAY.getTime()};
   class Clock extends Date { constructor(...a) { super(...(a.length ? a : [clock.now])); } static now() { return clock.now; } }
   const D = load({Date: Clock, AbortController,
-    fetch: url => new Promise(done => { held[url] = text => done({ok: true, status: 200, text: async () => text, headers: {get: () => null}}); })},
+    fetch: (url, _, started = String(clock.now)) => new Promise(done => { held[url] = text => done({ok: true, status: 200, text: async () => text,
+      headers: {get: h => h === 'X-Dashboard-Read-Started' ? started : null}}); })},
     'paintAvailableReports = function(){}; scheduleReportPaint = function(){}; reviewType = function(){ return "plan"; }; _fileSeq = 1;');
   D.STATE.today = new Date(TODAY);
   const url = name => D.REPORT_SOURCES[SOURCES[name]].url;
@@ -286,12 +287,13 @@ test('DV8: a downloaded file of old contacts, loaded after both views, does not 
   assert.deepEqual(page.k20(), ['newpat.k20@example.com']);
 });
 
-test('DV8: an answer is as new as when it was asked for, or as an earlier read the server handed back', () => {
-  const D = domain(), asked = Date.UTC(2099, 2, 18, 15, 0, 0, 400), at = ms => new Date(asked + ms);
-  assert.equal(D.answerReadAt(asked, at(60000)), asked);            // finished a minute later
-  assert.equal(D.answerReadAt(asked, at(-400)), asked);             // the server's whole seconds
-  assert.equal(D.answerReadAt(asked, at(-300000)), asked - 300000); // a kept copy
-  assert.equal(D.answerReadAt(asked, null), asked);
+test('DV8: an answer is as new as the start of its read, and never newer when that is not known', () => {
+  const D = domain(), started = Date.UTC(2099, 2, 18, 15, 0, 0, 400), ended = new Date(started + 7600);
+  assert.equal(D.answerReadAt(started, ended, 7600), started);
+  // An older server: the end in whole seconds, and how long it took.
+  assert.equal(D.answerReadAt(null, new Date(Math.floor((started + 7700) / 1000) * 1000), 7700), started - 100);
+  assert.equal(D.answerReadAt(null, ended, null), 0);
+  assert.equal(D.answerReadAt(null, null, null), 0);
 });
 
 test('DV8: an answer of another source is refused', () => {

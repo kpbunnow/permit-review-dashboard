@@ -13,6 +13,10 @@ from source_requests import SSRSError
 
 log = logging.getLogger("permit_dashboard")
 
+# Turns time.monotonic() into a time of day that never steps back when the
+# computer's clock is set: what two reads' starts are compared by.
+_CLOCK_OFFSET = time.time() - time.monotonic()
+
 
 class ReportCache:
     """Caches the SSRS bytes for a few seconds and collapses concurrent fetches.
@@ -41,6 +45,7 @@ class ReportCache:
         self._error_ts = 0.0
         self._fetched_at = None     # wall-clock time (time.time()) of _data
         self._fetch_ms = None       # how long that fetch took (roadmap D2)
+        self._read_started_at = None    # when that fetch began (_CLOCK_OFFSET)
 
     def fetched_at_for(self, data):
         """When `data` was fetched (time.time()), if it is this cache's copy."""
@@ -52,6 +57,13 @@ class ReportCache:
         PowerShell and serialization together), if it is this cache's copy."""
         with self._lock:
             return self._fetch_ms if data is self._data else None
+
+    def read_started_at_for(self, data):
+        """When fetching `data` began, if it is this cache's copy. A caller
+        that is handed the copy later, or that joined the fetch while it ran,
+        gets the same time: the data is no newer for them (TRIAL-77)."""
+        with self._lock:
+            return self._read_started_at if data is self._data else None
 
     def _check_cached(self):
         """Return (data, True) if fresh, raise a fresh error, or return None."""
@@ -111,6 +123,7 @@ class ReportCache:
                 self._ts = time.monotonic()
                 self._fetched_at = time.time()
                 self._fetch_ms = int((time.monotonic() - started) * 1000)
+                self._read_started_at = _CLOCK_OFFSET + started
                 self._error = None
             log.info("Fetched %d bytes in %d ms", len(data or b""), self._fetch_ms)
             return data, False                  # freshly fetched from SSRS

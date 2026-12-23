@@ -2010,7 +2010,8 @@ module.exports = async function (scenario, origin) {
     await scenario("DV8: after a refresh in either view, a replaced or removed contact is no longer shown or offered to Create Email",async p=>{
       const steps=JSON.parse(isFix('contact_answers.json')),k20='BLDNRC-2099-00020',asked=[];
       let confirm=false;
-      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s,'X-Dashboard-Snapshot':'e'.repeat(64)});
+      let clock=new Date(2099,2,18,9,0,0).getTime();
+      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s,'X-Dashboard-Snapshot':'e'.repeat(64),'X-Dashboard-Read-Started':String(clock)});
       let now=steps['issued-refresh-changed/0'];
       // An answer a step does not read is never served by it: the page would
       // have to ask for it.
@@ -2047,7 +2048,6 @@ module.exports = async function (scenario, origin) {
       const refresh=async(step,view)=>{now=steps[step];asked.length=0;await p.clock.setFixedTime(new Date(clock+=60000));
         await drawn(view,()=>p.locator('#refreshBtn').click());
         assert.deepEqual(asked.slice().sort(),reads[view].slice().sort(),step);};
-      let clock=new Date(2099,2,18,9,0,0).getTime();
       await p.clock.setFixedTime(new Date(clock));
       await p.goto(origin);await ready();
       await open('co');await open('issued');
@@ -2077,21 +2077,31 @@ module.exports = async function (scenario, origin) {
     // TRIAL-73: both views' contacts answer "unchanged" on returning to one.
     // The cases are tests/fixtures/contact_returns.cjs, in both directions.
     // A page that counts its full redraws, and a server that says "unchanged"
-    // (204) when the copy the page names is the one it would send.
+    // (204) when the copy the page names is the one it would send. Like the real
+    // one it hands a copy out again for 20 seconds, lets a request join a read
+    // that is running, and says when the read of each answer started.
     const CR=require('../../tests/fixtures/contact_returns.cjs');
     const returning=async p=>{
       const page=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8'),at='function renderAll(data){';
       assert.equal(page.split(at).length,2);
       await p.route(u=>u.pathname==='/',r=>r.fulfill({contentType:'text/html',body:page.replace(at,at+'window.__redraws=(window.__redraws||0)+1;')}));
-      const s={bodies:{},failing:[],asked:[],sent:[],hold:null,clock:new Date(2099,2,18,9,0,0).getTime(),view:null};
+      const s={bodies:{},failing:[],asked:[],sent:[],hold:null,reads:{},clock:new Date(2099,2,18,9,0,0).getTime(),view:null};
       const schema={issued:'3',issued_contacts:'1',certificates:'3',certificate_contacts:'1'};
       const serve=(url,name,body,v)=>p.route(url,async r=>{
         if(schema[name])s.asked.push(name);
-        if(s.hold&&s.hold.name===name)await s.hold.until;
-        const text=body();
-        if(text===undefined||s.failing.includes(name))return r.fulfill({status:502,contentType:'text/plain',body:'not read'});
+        const mine=s.reads[name]=s.reads[name]||{};
+        let read=mine.copy&&s.clock-mine.copy.done<20000?mine.copy:mine.run;
+        if(!read){
+          read=mine.run={started:s.clock};
+          read.ends=(async()=>{if(s.hold&&s.hold.name===name)await s.hold.until;
+            read.text=s.failing.includes(name)?undefined:body();read.done=s.clock;mine.run=null;if(read.text!==undefined)mine.copy=read;})();
+        }
+        await read.ends;
+        const text=read.text;
+        if(text===undefined)return r.fulfill({status:502,contentType:'text/plain',body:'not read'});
         const token=require('node:crypto').createHash('sha256').update(text).digest('hex');
-        const headers={'X-Dashboard-Freshness':'live','X-Dashboard-Snapshot':token,...(v?{'X-Dashboard-Schema':v}:{})};
+        const headers={'X-Dashboard-Freshness':'live','X-Dashboard-Snapshot':token,'X-Dashboard-Read-Started':String(read.started),
+          'X-Dashboard-Fetched-At':new Date(read.done).toISOString().replace(/\.\d+/,''),'X-Dashboard-Fetch-Ms':String(read.done-read.started),...(v?{'X-Dashboard-Schema':v}:{})};
         return r.request().headers()['x-dashboard-snapshot']===token?r.fulfill({status:204,headers}):r.fulfill({contentType:'application/xml',headers,body:text});
       });
       await p.route('**/*.xml*',r=>r.fulfill({status:404,contentType:'text/plain',body:'not available'}));
@@ -2125,6 +2135,7 @@ module.exports = async function (scenario, origin) {
       // Opens the page, then A, then B, and refreshes B: B's answer is newest,
       // and A reads its reports again when it is next opened.
       s.start=async(c,way)=>{
+        s.reads={};
         Object.assign(s.bodies,CR.openAnswers(way.A,c.A),CR.openAnswers(way.B,c.B));
         await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);
         await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -2262,6 +2273,36 @@ module.exports = async function (scenario, origin) {
         assert.equal(await badge(),'current',where+': the badge ends');
         assert.deepEqual(s.asked,now===many?[A.list]:[A.list,A.contacts],where+': reads');
         assert.equal(await s.redraws()-before,now===many?0:1,where+': redraws');
+      }
+    });
+    // V's sequence: both permits are on both lists. A's slow contacts were read
+    // before the address changed, B's Refresh after it. Handed out again, that
+    // copy is no newer.
+    await scenario("DV8: a copy of contacts read before a Refresh in the other view, handed out again, never brings back the former address",async p=>{
+      const s=await returning(p),now=CR.people([CR.PAT_MOVED],[CR.MAX]);
+      for(const way of CR.DIRECTIONS){
+        const A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],where='back to '+way.A;
+        await s.start({A:CR.view([CR.PAT],[CR.MAX]),B:CR.view([CR.PAT],[CR.MAX])},way);
+        let go;s.hold={name:A.contacts,until:new Promise(done=>{go=done;})};
+        const openA=async()=>{const list=p.waitForResponse('**/db/'+A.list+'.xml');
+          await p.locator('input[name=rt][value='+way.A+']').locator('..').click();await list;s.view=way.A;
+          await p.waitForFunction(id=>['loading','refreshing'].indexOf(document.querySelector('#reportBadges [data-report='+id+']').dataset.state)<0,A.ids[0]);};
+        await s.tick();await openA();
+        await s.show(way.B);await s.tick();
+        s.bodies[B.contacts]=CR.contactsXml(B.contacts,now);await s.refresh();
+        await showsExactly(p,s,now,where+', refreshed');
+        await s.tick();await openA();
+        await showsExactly(p,s,now,where+', before');
+        // The late answer is another one than the page has, so it is drawn.
+        s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([CR.PAT],[CR.SAM]));
+        s.asked=[];const late=p.waitForResponse('**/db/'+A.contacts+'.xml');s.hold=null;go();await late;
+        // As above, a badge that never ends must not hide who is shown.
+        await p.waitForFunction(id=>document.querySelector('#reportBadges [data-report='+id+']').dataset.state!=='refreshing',A.ids[1],{timeout:10000}).catch(()=>{});
+        await p.evaluate(()=>new Promise(done=>setTimeout(done,300)));     // and the second read it asks for
+        await showsExactly(p,s,now,where+', the late answer');
+        await s.show(way.B);await s.show(way.A);
+        assert.ok(s.asked.includes(A.contacts),where+': asked for again');
+        await showsExactly(p,s,now,where+', opened again within 20 seconds');
       }
     });
 };
