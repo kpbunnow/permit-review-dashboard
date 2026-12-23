@@ -43,9 +43,11 @@ candidate gets a fresh V.
 
 GitHub does **not** run the seeded browser replay, the full `city_baseline.py`, the
 check that no case filter is set, or a whitespace check from base to head
-(`git diff --check BASE HEAD`). The author runs the last three on the final head, and
-the replay at level 4, and gives command, seed and exit code in the pull request. V
-runs the replay itself, with another seed.
+(`git diff --check BASE HEAD`). `python tools/evidence.py local` runs the last three,
+and with `--seed N` the replay too, needed at level 4. The author, or for a combined
+version its integration owner, runs it on the final head before calling it ready, and
+puts one line in the pull request: base, head, command, seed, exit code. V runs
+the replay itself, with another seed.
 
 GitHub's JavaScript step also passes when it finds no test at all. So for each final head
 the coordinator compares the numbers of Python tests, skips, JavaScript tests and
@@ -195,6 +197,9 @@ For each ten merged pull requests report:
   and test and scenario counts, which may not fall;
 - **times**: V, GitHub (finished to last green), and waiting, apart, with median and
   95th percentile.
+
+When comparing ten similar pull requests, count the V and reviews of a combined
+version once, not once for each part.
 
 A gain is **pending** until ten comparable pull requests exist on each side. Tokens
 are never saved by leaving out a required check. The numbers are kept in
