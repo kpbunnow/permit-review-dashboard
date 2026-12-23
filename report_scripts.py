@@ -1141,7 +1141,11 @@ ISSUED_CONTACTS_SQL = record_contacts_sql(ISSUED_CANDIDATE_FROM_SQL)
 #   InspectionsDone     completed inspections, as Full details lists them
 #                       (a result recorded, not Rescheduled; INSPECTIONS_SQL)
 #   InspectionsPending  inspections still Scheduled with no result
-#   NextInspectionDate  the earliest scheduled date among those
+#   InspectionsUndated  how many of those have no date (TRIAL-34-P)
+#   NextInspectionDate  the earliest scheduled date among those, past or not
+#   UpcomingInspectionDate  the earliest from today (this server's) on
+#   LatestScheduledDate     the last one; with InspectionsUndated it says
+#                       whether any is still to come on any later day
 #   LastInspection*     the latest completed one: date, type and result, in
 #                       the order Full details lists them (newest first)
 # 6.38 read these with two lookups per permit inside ISSUED_SQL, and the

@@ -129,7 +129,9 @@ function issuedSchedule(insp, now){
     if (due(insp.upcomingDate)) out.date = insp.upcomingDate;
     else if (due(insp.latestDate)) {
       out.date = insp.latestDate;
-      out.exact = insp.pending - insp.undated === 2;   // the past one and this one
+      // Known when every dated one is among the dates reported.
+      var dates = new Set([insp.firstDate, insp.upcomingDate, insp.latestDate].filter(Boolean).map(Number));
+      out.exact = insp.pending - insp.undated === dates.size;
     }
   }
   out.booked = !!out.date || insp.undated > 0;

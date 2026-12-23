@@ -350,7 +350,10 @@ on a city PC, never UTC), like every other queue. The query's "from today on"
 date (the database server's date) is only a candidate: the last scheduled date
 and the count without a date do not depend on any clock. So an answer kept past
 midnight still gives the right queue. When the "from today on" date has passed
-and several dates may remain, the row says "Next scheduled by" the last one.
+and a date the answer does not give may come first, the row says "Next scheduled
+by" the last one. One limit: if the computer's date is behind the database
+server's, "Next scheduled" can skip an appointment between the two dates. Who is
+in the queue is still right.
 
 | Event | What staff see | Never |
 |---|---|---|

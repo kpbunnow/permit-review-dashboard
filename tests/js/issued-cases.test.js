@@ -300,6 +300,9 @@ const shown = (D, got, id) => {
   return Object.assign({listed: g.views.includes('failinsp')}, lineOf(D, g.p, got.now));
 };
 
+const fourDates = SUMMARY.split('\n').map(l => l.includes('"' + caseOf('SG1').record + '"') ?
+  l.replace('InspectionsPending="3"', 'InspectionsPending="4"') : l).join('\n');
+
 test('TRIAL-34-P: an answer kept past midnight is read with the page\'s date, never the answer\'s', () => {
   if (ONLY) return;
   // The same answer, made on March 18, on later days.
@@ -314,12 +317,15 @@ test('TRIAL-34-P: an answer kept past midnight is read with the page\'s date, ne
     ['SI1', 30, false, 'Scheduled, no date reported \u00b7 Scheduled 03/02/2099, no result', ''],
     ['SF1', 25, false, 'Next scheduled 03/25/2099 \u00b7 Scheduled 03/02/2099, no result', ''],
     ['SF1', 26, true, 'Scheduled 03/02/2099, no result', 'Failed 48 days ago \u00b7 ' + NONE],
-    // March 20 has passed and the 27th is the last one: another may come first.
-    ['SG1', 21, false, 'Next scheduled by 03/27/2099 \u00b7 Scheduled 03/02/2099, no result', ''],
+    // March 20 has passed; the 27th is the only one left, so it is the next.
+    ['SG1', 21, false, 'Next scheduled 03/27/2099 \u00b7 Scheduled 03/02/2099, no result', ''],
     ['SG1', 28, true, 'Scheduled 03/02/2099, no result', 'Failed 50 days ago \u00b7 ' + NONE]]) {
     const today = new Date(2099, 2, day, 0, 5), D = domain(today), got = run(D, LIST, SUMMARY, today);
     assert.deepEqual(shown(D, got, id), {listed, next, why}, id + ' on March ' + day);
   }
+  // A fourth date, between the 20th and the 27th, is not in the answer.
+  const today = new Date(2099, 2, 21, 0, 5), D = domain(today);
+  assert.equal(shown(D, run(D, LIST, fourDates, today), 'SG1').next, 'Next scheduled by 03/27/2099 \u00b7 Scheduled 03/02/2099, no result');
 });
 
 test('TRIAL-34-P: the day changes under an open page: same permits, new date', () => {
@@ -391,8 +397,11 @@ test('TRIAL-34-P: the comment and the email\'s next inspection follow the day, a
   const next = new Date(2099, 2, 21);
   for (const id of ['SB1', 'SG1']) D.issuedItemForDay(t(id).isd_item, next);
   assert.deepEqual(read('SB1'), ['Scheduled 03/18/2099, no result', '[ENTER NEXT INSPECTION DATE]']);
-  // Which one is next is not known here, so an email never names a guess.
-  assert.equal(read('SG1')[1], '[ENTER NEXT INSPECTION DATE]');
+  assert.equal(read('SG1')[1], '03/27/2099');
+  // With a fourth date the next is not known: an email never names a guess.
+  const four = run(D, LIST, fourDates).out.get(caseOf('SG1').key.join('/')).p;
+  D.issuedItemForDay(four.isd_item, next);
+  assert.equal(D.emailFields(four, 'issued').nextInspection, '[ENTER NEXT INSPECTION DATE]');
   // The same day again: nothing is worked out.
   t('SB1').isd_item.comments = 'kept';
   D.issuedItemForDay(t('SB1').isd_item, next);
