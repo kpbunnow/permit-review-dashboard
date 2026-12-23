@@ -72,6 +72,35 @@ def concurrency(ci):
     return dict(line.strip().split(": ", 1) for line in block.group(1).splitlines()) if block else {}
 
 
+def lint_step(ci):
+    """The lines of the lint step, or None when it is not one plain step that
+    fails its job: a condition, a shell of its own or continue-on-error."""
+    steps = [s for s in re.split(r"(?m)^(?=      - )", ci) if s.startswith("      - name: Lint (pyflakes)\n")]
+    if len(steps) != 1 or "continue-on-error" in ci:
+        return None
+    lines = [line for line in steps[0].splitlines() if line.strip() and not line.strip().startswith("#")]
+    keys = [line.strip().split(":")[0] for line in lines[1:] if re.match(r"        \S", line)]
+    return [line.strip() for line in lines[2:]] if keys == ["run"] and lines[1] == "        run: |" else None
+
+
+class LintStepTests(unittest.TestCase):
+    """TRIAL-51: the lint step runs, and a fault it finds fails the job."""
+
+    def test_the_lint_step_runs_and_can_fail(self):
+        install, lint = lint_step(_read(".github", "workflows", "ci.yml"))
+        self.assertTrue(install.startswith("python -m pip install --require-hashes "))
+        self.assertRegex(lint, r"^python -m pyflakes [\w. ]+ tests tools$", "nothing after it that could hide its result")
+
+    def test_a_step_that_is_switched_off_is_seen(self):
+        ci = _read(".github", "workflows", "ci.yml")
+        name = "      - name: Lint (pyflakes)\n"
+        self.assertEqual(ci.count(name), 1)
+        for change in ("        if: false\n", "        continue-on-error: true\n", "        shell: bash {0}\n"):
+            self.assertIsNone(lint_step(ci.replace(name, name + change)), change)
+        self.assertIsNone(lint_step(ci.replace("    steps:\n", "    continue-on-error: true\n    steps:\n", 1)))
+        self.assertIsNone(lint_step(ci.replace(name, "")))
+
+
 class ObsoleteRunTests(unittest.TestCase):
     """A new push to a pull request stops that pull request's older run. No
     other run is ever stopped: a push to main has a group of its own."""
