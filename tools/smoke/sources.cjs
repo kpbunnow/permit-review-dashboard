@@ -429,6 +429,125 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#statusOverlay').isVisible(),false);
     });
 
+    // TRIAL-30 (D-03): "0 Ready to issue" while the report was still coming read
+    // as no work, and up to five notices said that it was loading.
+    await scenario("TRIAL-30: slow, failed and empty reports in every view: no zero until it is known, one notice while loading, a true zero stays 0", async p => {
+      const none = name => '<Report xmlns="'+name+'" Name="'+name+'" DashboardSource="database"><Details_Collection></Details_Collection></Report>';
+      const empty = {'/ssrs.xml': xml.replace(/<Details\b[^>]*\/>/g, ''), '/historic.xml': historicXml.replace(/<Details\b[^>]*\/>/g, ''),
+        '/landuse.xml': landUseXml.replace(/<Details\b[^>]*\/>/g, ''), '/db/tasks.xml': none('DashboardWorkflowTasks'), '/db/issuance.xml': none('DashboardPermitIssuance'),
+        '/db/issued.xml': none('DashboardIssuedPermits'), '/db/issued_contacts.xml': none('DashboardIssuedContacts'), '/db/issued_inspections.xml': none('DashboardIssuedInspections'),
+        '/db/intake.xml': none('DashboardOnlineIntake'), '/db/certificates.xml': none('DashboardCertificates'), '/db/certificate_contacts.xml': none('DashboardCertificateContacts')};
+      // Every answer waits, except the one that lets the page open.
+      let opener = '', held = [], outcome = '';
+      const send = (r, url) => outcome === 'failed' ? r.fulfill({status: 503, body: 'synthetic outage'}) :
+        r.fulfill({contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': {'/db/issuance.xml': '3', '/db/issued.xml': '3', '/db/certificates.xml': '3'}[url] || '1'}, body: url === opener && url === '/ssrs.xml' ? xml : url === opener ? historicXml : empty[url]});
+      await p.route(u => u.pathname in empty, r => {
+        const url = new URL(r.request().url()).pathname;
+        if (url === opener) { const was = outcome; outcome = ''; const sent = send(r, url); outcome = was; return sent; }
+        if (outcome) return send(r, url);
+        held.push(() => send(r, url));
+      });
+      const settle = async how => { outcome = how; held.splice(0).forEach(f => f());
+        await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled && !document.querySelector('.src-badge[data-state=loading]')); };
+      const read = () => p.evaluate(() => {
+        const shown = e => e.getClientRects().length > 0, text = e => e.textContent.replace(/\s+/g, ' ').trim();
+        const numbers = [...document.querySelectorAll('#cardsArea .card-n, #subChips .subchip-n, #queueChips .card-n, #queueChips .subchip-n')].filter(shown)
+          .map(e => [text(e), e.getAttribute('aria-label')]);
+        const out = {numbers, metrics: [...document.querySelectorAll('#metricsPanel .m-n')].map(text), count: text(document.getElementById('countbar')),
+          header: text(document.getElementById('genTimeMeta')), notices: []};
+        for (const id of ['viewIncomplete', 'sourceBanner', 'emptyState', 'reportBadges']) if (shown(document.getElementById(id)) &&
+          (id !== 'reportBadges' || [...document.querySelectorAll('#reportBadges .src-badge')].some(shown))) out.notices.push(id);
+        out.yellow = text(document.getElementById('viewIncompleteText')); out.others = text(document.getElementById('sourceProgress'));
+        return out;
+      });
+      const views = [['plan', 'Active workflow'], ['zon', 'Active workflow'], ['sign', 'Active workflow'], ['hist', 'Historic'], ['issue', 'Issuance'], ['noreview', 'Issuance'],
+        ['intake', 'Online intake'], ['needinfo', 'Online intake'], ['intakeother', 'Online intake'], ['issued', 'Issued permits'], ['needinsp', 'Issued permits'],
+        ['nextinsp', 'Issued permits'], ['failinsp', 'Issued permits'], ['expiring', 'Issued permits'], ['renewal', 'Issued permits'], ['expired', 'Issued permits'],
+        ['co', 'Certificate of Occupancy'], ['lu', 'Site Plan']];
+      assert.deepEqual((await (await p.goto(origin), p.locator('input[name=rt]').evaluateAll(els => els.map(e => e.value)))).sort(), views.map(v => v[0]).sort(), 'every view');
+      const parents = {noreview: 'issue', intake: 'issue', needinfo: 'issue', intakeother: 'issue', needinsp: 'issued', nextinsp: 'issued', failinsp: 'issued', expiring: 'issued', renewal: 'issued', expired: 'issued'};
+      for (const how of ['failed', 'empty']) for (const [view, label] of views) {
+        held = []; outcome = ''; opener = ['plan', 'zon', 'sign'].includes(view) ? '/historic.xml' : '/ssrs.xml';
+        await p.goto(origin); await p.waitForFunction(() => document.getElementById('statusOverlay').classList.contains('hidden'));
+        if (view === 'lu') await p.locator('input[name=section][value=lu]').locator('..').click();
+        else await p.locator('input[name=rt][value=' + (parents[view] || view) + ']').locator('..').click();
+        if (parents[view]) await p.locator('#queuePreset').selectOption('view:' + view);
+        await p.locator('#metricsBtn').click();
+        // Slow: nothing says 0, everything not known is "\u2026" (heard as "loading"), and one notice names the report.
+        const slow = await read(), at = view + ' slow ' + JSON.stringify(slow);
+        assert.ok(slow.numbers.length + slow.metrics.length > 1, at);
+        assert.ok(slow.numbers.every(n => n[0] === '\u2026' && n[1] === 'loading'), at);
+        assert.ok(slow.metrics.every(n => n === '\u2026loading'), at);
+        assert.match(slow.count, /^\u2026 (permits|records) shownCount loading$/, at);
+        assert.doesNotMatch(slow.header, /\b0 (permit|record)/, at);
+        assert.deepEqual(slow.notices, ['viewIncomplete'], at);
+        assert.match(slow.yellow, new RegExp('Incomplete information: .*' + label + ' is still loading.*(permits|records) appear here when they arrive\\.'), at);
+        assert.equal(slow.others.includes(label), false, at);
+        if (view === 'sign') assert.match(slow.yellow, /Assignments is still loading.*Zoning letters may be missing\./);
+        if (view === 'lu') assert.deepEqual(await p.locator('#queuePreset option[value=lmcheck], #queuePreset option[value=lmone]').evaluateAll(els => els.map(e => [e.textContent, e.getAttribute('aria-label')])),
+          [['One agency remaining (\u2026)', 'One agency remaining, count loading'], ['Check LM workflow (\u2026)', 'Check LM workflow, count loading']]);
+        await settle(how);
+        const end = await read(), was = view + ' ' + how + ' ' + JSON.stringify(end);
+        const want = how === 'failed' ? ['\u2013', 'not available'] : ['0', null];
+        assert.ok(end.numbers.length && end.numbers.every(n => n[0] === want[0] && n[1] === want[1]), was);
+        assert.doesNotMatch(JSON.stringify(end), /\u2026/, was);
+        if (how === 'failed') {
+          assert.equal(end.count, 'Count not available', was);
+          assert.ok(end.metrics.length && end.metrics.every(n => n === '\u2013not available'), was);
+          assert.ok(end.notices.includes('sourceBanner') && end.notices.includes('emptyState'), was);
+          assert.match(end.yellow, new RegExp(label + ' could not be loaded'), was);
+          assert.doesNotMatch(end.yellow, /still loading|appear here/, was);
+        } else {
+          assert.match(end.count, /^0 of 0 (permits|records) shown$/, was);
+          assert.ok(end.metrics.every(n => n === '0'), was);
+          assert.ok(end.notices.includes('emptyState') && !end.notices.includes('viewIncomplete') && !end.notices.includes('sourceBanner'), was);
+        }
+      }
+    });
+
+    await scenario("TRIAL-30: a refresh keeps the earlier numbers; the seconds are shown but not announced; assistive technology hears loading and not available", async p => {
+      let gate = Promise.resolve(), release = () => {}, status = 200;
+      const hold = () => { gate = new Promise(r => { release = r; }); };
+      await p.route('**/historic.xml', async r => { await gate; await r.fulfill(status === 200 ? {contentType: 'application/xml', body: historicXml} : {status, body: 'synthetic outage'}); });
+      hold(); await p.goto(origin); await count(p, 4);
+      const needs = () => p.getByRole('checkbox', {name: /Needs Review$/});
+      // A view that does not read the slow report: its numbers stand, and one line names it.
+      assert.match(await p.locator('#sourceProgress').innerText(), /^Still loading Historic/);
+      assert.equal(await p.locator('#viewIncomplete').isVisible(), false);
+      assert.match(await p.locator('#countbar').innerText(), /^4 of 4 permits shown$/);
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      assert.equal(await p.getByRole('checkbox', {name: 'loading Needs Review', exact: true}).count(), 1, await p.locator('#cardsArea').ariaSnapshot());
+      assert.match(await p.locator('#countbar').ariaSnapshot(), /Count loading/);
+      const said = await p.locator('#viewIncompleteText').innerText();
+      await p.evaluate(() => { window.__said = 0; new MutationObserver(() => { window.__said++; }).observe(document.getElementById('viewIncompleteText'), {childList: true, characterData: true, subtree: true}); });
+      await p.waitForFunction(() => /^Waiting \d+ s$/.test(document.getElementById('viewIncompleteTime').textContent));
+      const first = await p.locator('#viewIncompleteTime').textContent();
+      await p.waitForFunction(t => document.getElementById('viewIncompleteTime').textContent !== t, first);
+      assert.equal(await p.evaluate(() => window.__said), 0, 'the seconds are not announced');
+      assert.equal(await p.locator('#viewIncompleteText').innerText(), said);
+      assert.equal(await p.locator('#viewIncompleteTime').evaluate(e => !!e.closest('[aria-live], [role=status]')), false);
+      status = 503; release();
+      await p.waitForFunction(() => document.getElementById('countbar').textContent === 'Count not available');
+      assert.equal(await p.getByRole('checkbox', {name: 'not available Needs Review', exact: true}).count(), 1);
+      assert.equal(await p.locator('#viewIncompleteTime').textContent(), '');
+      // Retry from the banner: loading again, then the list, with its numbers and no label left behind.
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      status = 200; hold(); await p.locator('#sourceBanner [data-act=retry]').click();
+      await p.waitForFunction(() => /^\u2026/.test(document.getElementById('countbar').textContent));
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
+      release(); await count(p, 7); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#cardsArea [aria-label]').count(), 0);
+      const numbers = () => p.evaluate(() => [document.getElementById('countbar').textContent, document.getElementById('genTimeMeta').textContent,
+        ...[...document.querySelectorAll('#cardsArea .card')].map(e => e.innerText)]);
+      const before = await numbers(); assert.equal(before[0], '7 of 7 permits shown');
+      hold(); await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => document.querySelector('.src-badge[data-report=historic]').getAttribute('data-state') === 'refreshing');
+      assert.deepEqual(await numbers(), before, 'the kept list keeps its numbers');
+      status = 503; release(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.deepEqual(await numbers(), before, 'and after a failed refresh');
+      assert.ok(await needs().count());
+    });
+
     await scenario("7.11: a refresh with one changed source matches a fresh load of the same data in every view, Copy list and print", async p => {
       // Each load samples today. Keep the comparison on one day even if a
       // runner crosses midnight while waiting for the Copy buttons to reset.
@@ -452,7 +571,7 @@ module.exports = async function (scenario, origin) {
         // Historic and Site Plan load when first opened; the Refresh button
         // may still be enabled before that load starts, so wait for rows.
         if (rt === 'hist' || section === 'lu')
-          await p.waitForFunction(() => !/^0 of 0 /.test(document.getElementById('countbar').innerText));
+          await p.waitForFunction(() => !/^(0 of 0|\u2026) /.test(document.getElementById('countbar').innerText));
         await idle();
       };
       const snapshot = async () => {

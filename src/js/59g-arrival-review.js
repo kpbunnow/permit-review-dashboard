@@ -583,7 +583,7 @@ function renderArrivalReview(){
 
 function arrivalReviewCopy(btn){
   var rows = arrivalReviewCopyRows(ARV.review, arrivalReviewOpts());
-  if (!rows.length) { flashLabel(btn, "Nothing to copy", 4000); return; }
+  if (!rows.length) { flashLabel(btn, ARV.loading && !ARV.review ? "Still loading" : "Nothing to copy", 4000); return; }
   copyTable(listCopyTable(rows, ARRIVAL_REVIEW_COPY_COLUMNS), function(ok){
     flashLabel(btn, ok ? "Copied " + arrivalCount(rows.length, "inspection") : "Could not copy", 4000);
   });

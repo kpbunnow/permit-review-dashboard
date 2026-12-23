@@ -422,10 +422,15 @@ function landUseRemainingText(p, result){
 // also makes readiness discoverable while staff are in Building Code Review.
 function renderLandUseAdvanceAlert(){
   var counts = landReadyCounts(STATE.landReadiness), ready = counts.ready, checks = counts.check;
-  var checkOption = document.querySelector('#queuePreset option[value="lmcheck"]');
-  if (checkOption) checkOption.textContent = "Check LM workflow (" + checks + ")";
-  var oneOption = document.querySelector('#queuePreset option[value="lmone"]');
-  if (oneOption) oneOption.textContent = "One agency remaining (" + counts.one + ")";
+  // TRIAL-30: a 0 is said only once the report is here (countText).
+  var wait = reportsWait(["landuse"], STATE.reports);
+  [["lmcheck", "Check LM workflow", checks], ["lmone", "One agency remaining", counts.one]].forEach(function(q){
+    var option = document.querySelector('#queuePreset option[value="' + q[0] + '"]');
+    if (!option) return;
+    var text = countText(q[2], wait), say = countSay(text);
+    option.textContent = q[1] + " (" + text + ")";
+    if (say) option.setAttribute("aria-label", q[1] + ", count " + say); else option.removeAttribute("aria-label");
+  });
   var meta = (STATE.reports || {}).landuse;
   var current = landSourceCurrent(meta, new Date());
   document.body.classList.toggle("land-live", current);

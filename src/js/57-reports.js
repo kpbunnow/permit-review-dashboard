@@ -1032,6 +1032,47 @@ function viewSourceNotice(view, meta, reports){
   return "This older or unversioned copy cannot confirm full coverage for " + view.label +
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
 }
+// TRIAL-30 (D-03): a zero is shown only when it is known. While a report that
+// decides a number has no copy here yet, a zero reads "\u2026" (still coming) or
+// "\u2013" (it failed or was not loaded); any other number, and every number of
+// an earlier copy kept on screen during a refresh, stays as it is.
+// "loading", "missing" or "" for a set of reports.
+function reportsWait(ids, reports){
+  var out = "";
+  ids.forEach(function(id){
+    var meta = (reports || {})[id];
+    if (meta && meta.at) return;
+    out = !meta || meta.loading || out === "loading" ? "loading" : "missing";
+  });
+  return out;
+}
+// The reports that decide which rows a view lists: its own, the one its count
+// needs and, for Sign/Letter, the task list that adds letters. Never one that
+// only adds details, such as contacts.
+function viewListSources(rt){
+  var def = reviewTypeDef(rt);
+  return queueCountSources(def).concat(def.letterSource || []);
+}
+function viewWait(rt, reports){
+  return reportsWait(viewListSources(rt), reports) || (onlineUnavailable(reviewTypeDef(rt)) ? "missing" : "");
+}
+var COUNT_WAIT = {loading: {text: "\u2026", say: "loading"}, missing: {text: "\u2013", say: "not available"}};
+function countText(n, wait){ return n || !wait ? String(n || 0) : COUNT_WAIT[wait].text; }
+// What a screen reader hears for a number that is not known: an attribute for
+// a number inside a button or label, or a hidden word in running text.
+function countSay(text){
+  return text === COUNT_WAIT.loading.text ? COUNT_WAIT.loading.say : text === COUNT_WAIT.missing.text ? COUNT_WAIT.missing.say : "";
+}
+function countHtml(n, wait){
+  var text = countText(n, wait), say = countSay(text);
+  return say ? '<span aria-hidden="true">' + text + '</span><span class="visually-hidden">' + say + '</span>' : text;
+}
+function setCount(el, n, wait){
+  var text = countText(n, wait), say = countSay(text);
+  el.textContent = text;
+  if (say) el.setAttribute("aria-label", say); else el.removeAttribute("aria-label");
+}
+
 // 6.92 (staff request): one clear flag when the open view may be missing
 // information. A view reads its own report, the companions that report
 // brings (6.33: the issued permits' contacts and inspection summary), the
@@ -1053,7 +1094,7 @@ function viewSourceIds(rt){
 
 var INCOMPLETE_TEXT = {
   "loading": function(){ return "is still loading"; },
-  "not requested": function(){ return "is still loading"; },
+  "not requested": function(){ return "is not loaded"; },
   "unavailable": function(){ return "could not be loaded"; },
   "stale": function(m, now){ return "could not be refreshed; the copy shown is from " + freshTime(m.at, now); },
   "old": function(m, now){ return "was last loaded " + freshAgo(m.at, now); },
@@ -1078,7 +1119,11 @@ function viewCompleteness(rt, reports, now){
     if (!INCOMPLETE_TEXT[state]) return;
     var label = (REPORT_SOURCES[id] || {}).label || id, usedBy = (REPORT_SOURCES[id] || {}).usedBy;
     var text = INCOMPLETE_TEXT[state](meta || {}, now);
-    out.push({id: id, label: label, state: state, text: text,
+    // While a report loads this flag is the only notice (TRIAL-30), so it also
+    // says what the banner above the list said until then.
+    var note = state !== "loading" ? "" : id === own ? "The " + (def.noun || "permits") + " appear here when they arrive."
+      : id === def.letterSource ? "Zoning letters may be missing." : "";
+    out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
   });
   var schema = viewSourceNotice(def.letterSource ? Object.assign({}, def, {letterSource: null}) : def, reports[own], reports);
@@ -1093,25 +1138,31 @@ function renderViewIncomplete(reports, now){
   var el = document.getElementById("viewIncomplete");
   if (!el) return;
   var list = viewCompleteness(reviewType(), reports, now);
-  var text = list.length ? list.map(function(x){ return x.label + " " + x.text; }).join("; ") : "";
+  var text = list.length ? [list.map(function(x){ return x.label + " " + x.text; }).join("; ") + "."]
+    .concat(list.map(function(x){ return x.note; }).filter(Boolean)).join(" ") : "";
   if (el.getAttribute("data-text") === text) return;
   el.setAttribute("data-text", text);
   el.classList.toggle("hidden", !list.length);
   el.title = list.map(function(x){ return x.detail; }).join(" ");
-  el.innerHTML = list.length ? '<span class="vi-ic" aria-hidden="true">\u26A0</span><strong>Incomplete information:</strong> ' + esc(text) + "." : "";
+  // Only the words are announced; the seconds beside them (syncSourceRefresh)
+  // change too often to be read aloud each time.
+  document.getElementById("viewIncompleteText").innerHTML = list.length ?
+    '<span class="vi-ic" aria-hidden="true">\u26A0</span><strong>Incomplete information:</strong> ' + esc(text) : "";
 }
 
 // A source that needs no attention: not asked for yet, or current (or being
 // refreshed) and read live. Old, downloaded, failed, unavailable or loading
 // sources, and any answer not read live (the copy or report fallback), show.
 function sourceIsQuiet(f, meta){
-  if (f.state === "idle") return true;
+  // A report on its first load is named by the yellow flag or, when this view
+  // does not read it, by the "Still loading" line (syncSourceRefresh).
+  if (f.state === "idle" || f.state === "loading") return true;
   return (f.state === "current" || f.state === "refreshing") && !f.error && !!meta && meta.freshness === "live";
 }
 
 function renderReportStatus(viewReport){
   syncSourceRefresh();
-  if (reviewTypeDef(reviewType()).loadedText) updateLoadedMeta(reviewType());
+  updateLoadedMeta(reviewType());
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
@@ -1161,8 +1212,12 @@ function renderReportStatus(viewReport){
 
   renderViewIncomplete(reports, now);
   var id = viewReport || "main";
-  var f = reportFreshness(id, reports[id], now);
-  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id], reports);
+  var f = reportFreshness(id, reports[id], now), view = reviewTypeDef(reviewType());
+  // TRIAL-30: nothing to do about a report on its first load, so the yellow
+  // flag says it alone. The banner is for what staff can act on.
+  if (f.state === "loading") f = Object.assign({}, f, {banner: ""});
+  var notice = view.letterSource && freshnessState(reports[view.letterSource], now) === "loading" ? "" :
+    viewSourceNotice(view, reports[id], reports);
   if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
     '<span class="src-msg">' + esc(f.banner) + '</span>' +

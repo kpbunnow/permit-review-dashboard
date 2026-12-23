@@ -109,7 +109,7 @@ function permitInSection(p, section){
 }
 
 // "Loaded <time> CT · N permits": N counts the section on screen.
-var _loadedMetaRecords = null, _loadedMetaDay = null, _loadedMetaCounts = {};
+var _loadedMetaRecords = null, _loadedMetaDay = null, _loadedMetaCounts = {}, _loadedMetaHtml = null;
 function refreshLoadedTime(data){
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
   var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
@@ -124,6 +124,15 @@ function reportLoadedText(loadedAt){
     timeZone: "America/Chicago"
   });
   return "Loaded " + genTime + " CT";
+}
+
+// The section's total counts the records of its views that load with it.
+function sectionWait(section, reports){
+  var ids = [];
+  viewsInSection(section).forEach(function(t){
+    if (!t.loadOnOpen && (REVIEW_TRACKS[t.track] || {}).kind !== "record") ids = ids.concat(viewListSources(t.id));
+  });
+  return reportsWait(ids, reports);
 }
 
 function updateLoadedMeta(rt){
@@ -144,8 +153,14 @@ function updateLoadedMeta(rt){
   var loaded = STATE.loadedText;
   // A view whose report says more about itself (Site Plan: its scope).
   if (view.loadedText) loaded = view.loadedText((STATE.reports || {})[view.report || "main"]);
-  metaEl.textContent = loaded + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
-    (moduleNote ? " \u00b7 " + moduleNote : "");
+  // TRIAL-30: a total of 0 is said only when its reports have arrived.
+  var wait = n ? "" : recordView ? viewWait(rt, STATE.reports) : sectionWait(section, STATE.reports);
+  // On its first load the yellow flag says that the report is coming.
+  if (view.loadedText && viewWait(rt, STATE.reports) === "loading") loaded = "";
+  var parts = [esc(loaded), countHtml(n, wait) + " " +
+    esc(n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")), esc(moduleNote || "")];
+  var html = parts.filter(Boolean).join(" \u00b7 ");
+  if (html !== _loadedMetaHtml) { metaEl.innerHTML = html; _loadedMetaHtml = html; }
 }
 
 // What a category should be CALLED for the review type currently selected.

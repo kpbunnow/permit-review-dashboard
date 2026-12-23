@@ -103,3 +103,84 @@ test('saved Inspections choices are read as untrusted input', () => {
   assert.equal(p.choices.hideDone, false);
   assert.equal(D.normalizeArrivalPrefs({open: 'true'}).open, false);
 });
+
+// TRIAL-30 (D-03): the expected results are written from the rule: a zero is
+// said only when every report that decides it has a copy here.
+const NONE = {ok: false, requested: true};
+const COMING = Object.assign({loading: true}, NONE), FAILED = Object.assign({message: 'HTTP 503'}, NONE);
+
+test('a number waits for the reports that decide the rows, never for contacts', () => {
+  assert.deepEqual(Array.from(D.viewListSources('plan')), ['main']);
+  assert.deepEqual(Array.from(D.viewListSources('sign')), ['main', 'tasks']);
+  assert.deepEqual(Array.from(D.viewListSources('needinsp')), ['issued', 'issuedInspections']);
+  assert.deepEqual(Array.from(D.viewListSources('issued')), ['issued']);
+  assert.equal(D.viewWait('issued', {issued: good(), issuedContacts: COMING, issuedInspections: COMING}), '');
+  assert.equal(D.viewWait('needinsp', {issued: good(), issuedInspections: COMING}), 'loading');
+  assert.equal(D.viewWait('needinsp', {issued: good(), issuedInspections: FAILED}), 'missing');
+  // One failed, one still coming: more may arrive, whichever is named first.
+  assert.equal(D.viewWait('sign', {main: FAILED, tasks: COMING}), 'loading');
+  assert.equal(D.viewWait('sign', {main: COMING, tasks: FAILED}), 'loading');
+  // An earlier copy counts: during a refresh, after a failed one, and when old.
+  for (const kept of [{loading: true}, {ok: false, stale: true, message: 'HTTP 503'}, {at: new Date(NOW.getTime() - 9 * 3600000)}])
+    assert.equal(D.viewWait('plan', {main: good(kept)}), '');
+});
+
+test('only a zero is replaced, and it is heard as well as seen', () => {
+  assert.equal(D.countText(0, ''), '0');
+  assert.equal(D.countText(undefined, ''), '0');
+  assert.equal(D.countText(0, 'loading'), '\u2026');
+  assert.equal(D.countText(0, 'missing'), '\u2013');
+  assert.equal(D.countText(3, 'loading'), '3');
+  assert.equal(D.countHtml(3, 'missing'), '3');
+  assert.match(D.countHtml(0, 'loading'), /aria-hidden="true">\u2026<.*visually-hidden">loading</);
+  assert.match(D.countHtml(0, 'missing'), /aria-hidden="true">\u2013<.*visually-hidden">not available</);
+  assert.equal(D.countbarHtml(0, 0, 'permits', ''), '0 of 0 permits shown');
+  assert.equal(D.countbarHtml(0, 3, 'permits', ''), '0 of 3 permits shown');
+  assert.equal(D.countbarHtml(3, 3, 'permits', 'loading'), '3 of 3 permits shown');
+  assert.match(D.countbarHtml(0, 3, 'permits', 'loading'), /\u2026.* of 3 permits shown$/);
+  assert.match(D.countbarHtml(0, 0, 'records', 'loading'), /\u2026 records shown.*Count loading/);
+  assert.equal(D.countbarHtml(0, 0, 'permits', 'missing'), 'Count not available');
+});
+
+test('a queue chip waits, says when its report failed, and counts again', () => {
+  const kept = D.STATE.permits, chip = (reports) => D.queueChipCount(D.reviewTypeDef('needinsp'), 'issued', reports);
+  D.STATE.permits = [];
+  try {
+    assert.equal(chip({issued: good(), issuedInspections: COMING}), '\u2026');
+    assert.equal(chip({issued: good(), issuedInspections: FAILED}), '\u2013');
+    assert.equal(chip({issued: good(), issuedInspections: good({missingPermits: 1})}), '\u2013');
+    assert.equal(chip({issued: good(), issuedInspections: good({ok: false, stale: true})}), '\u2013');
+    assert.equal(chip({issued: good(), issuedInspections: good({ok: false, stale: true, loading: true})}), '\u2026');
+    assert.equal(chip({issued: good(), issuedInspections: good({loading: true})}), '0');
+  } finally { D.STATE.permits = kept; }
+});
+
+test('Metrics says no zero and no "nothing matches" before its report is here', () => {
+  const none = {total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0, unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {}, categories: {}};
+  const html = (wait) => D.metricsHtml(Object.assign({wait: wait}, none), 'plan');
+  assert.match(html(''), /Nothing matches the current review type/);
+  for (const wait of ['loading', 'missing']) {
+    assert.doesNotMatch(html(wait), /Nothing matches|>0</);
+    assert.match(html(wait), wait === 'loading' ? /\u2026/ : /\u2013/);
+  }
+});
+
+test('the yellow flag keeps what the banner said while a report loads, and drops it once it failed', () => {
+  const loading = D.viewCompleteness('sign', {main: COMING, tasks: COMING}, NOW);
+  assert.deepEqual(Array.from(loading, (x) => x.note), ['The permits appear here when they arrive.', 'Zoning letters may be missing.']);
+  const failed = D.viewCompleteness('sign', {main: FAILED, tasks: FAILED}, NOW);
+  assert.deepEqual(Array.from(failed, (x) => x.note), ['', '']);
+  // Never asked for (a page opened from a file): not "still loading" for ever.
+  assert.equal(D.viewCompleteness('plan', {main: {ok: false, requested: false}}, NOW)[0].text, 'is not loaded');
+});
+
+test('an empty queue whose second report is missing says which one, unless the filters emptied it', () => {
+  const kept = D.STATE.reports, f = {rt: 'needinsp', view: D.reviewTypeDef('needinsp'), preset: 'all', revs: [], taskGroups: []};
+  D.STATE.reports = {issued: good(), issuedInspections: FAILED};
+  try {
+    assert.match(D.emptyStateText(f, 0), /^The Issued permit inspections report is missing, so this list is not complete/);
+    assert.doesNotMatch(D.emptyStateText(f, 4), /report is missing/);
+    D.STATE.reports = {issued: good(), issuedInspections: good()};
+    assert.doesNotMatch(D.emptyStateText(f, 0), /report is missing/);
+  } finally { D.STATE.reports = kept; }
+});

@@ -153,23 +153,36 @@ function applyFilters(opts){
   if (!reused) result = filterRecords(f);
   var blocked = onlineUnavailable(f.view);
   document.getElementById("copyListBtn").disabled = blocked;
-  document.getElementById("countbar").textContent = blocked ? "Queue unverified" :
-    result.shown + " of " + result.inType + " " + (f.view.noun || "permits") + " shown";
-  renderEmptyState(f, result.shown);
+  // "" once every report that decides these numbers has arrived (viewWait).
+  var wait = viewWait(f.rt, STATE.reports);
+  if (blocked && wait !== "loading") document.getElementById("countbar").textContent = "Queue unverified";
+  else document.getElementById("countbar").innerHTML = countbarHtml(result.shown, result.inType, f.view.noun || "permits", wait);
+  renderEmptyState(f, result.shown, result.inType, wait);
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
   if (_appliedView !== f.rt)
     _rowLimit = opts && typeof opts.restoreLimit === "number" ? opts.restoreLimit : CONFIG.LIST_PAGE_ROWS || 0;
   if (!reused) capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
-  recountCards(result.chipCounts);
+  recountCards(result.chipCounts, wait);
   syncQueueChips(f.rt);
   if (blocked) document.getElementById("cardsArea").classList.add("hidden");
   // The Needs Review sub-statuses are review stages; a record view has none.
-  updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
+  updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats, wait);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
+  // A report that failed changes no row, so nothing else redraws Metrics.
+  else if (_metricsWait !== wait) renderMetrics(f.track);
   if (!reused) applyHighlight(f.term, true);
   rememberFilterResult(f, result);
   renderSearchAll(f.term);             // the opt-in All views panel (82-search-all.js); nothing while off
+}
+
+// The count above the list, which is announced when it changes: "3 of 18
+// permits shown", or what is known of it until its reports arrive. Pure.
+function countbarHtml(shown, inType, noun, wait){
+  if (!wait || shown) return shown + " of " + inType + " " + esc(noun) + " shown";
+  if (inType) return countHtml(shown, wait) + " of " + inType + " " + esc(noun) + " shown";
+  return wait === "missing" ? "Count not available" :
+    '<span aria-hidden="true">' + countText(0, wait) + " " + esc(noun) + ' shown</span><span class="visually-hidden">Count loading</span>';
 }
 
 // IPERF (7.33): a source starting or finishing during a held Refresh changes
@@ -540,14 +553,19 @@ function countChips(tasks, out){
   });
 }
 
-// Why nothing is shown, most specific reason first.
-function emptyStateText(f){
+// Why nothing is shown, most specific reason first. `inType` is how many
+// records the view holds before the filters.
+function emptyStateText(f, inType){
   if (onlineUnavailable(f.view)) return "Online Permits needs current Active workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active workflow to verify this queue.";
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
   if (!viewReport || !viewReport.at) return "This view has no permits until the " +
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
+  // Its own report is here, but not another that decides its rows (the
+  // inspection summary of an Issued permits queue, Sign/Letter's task list).
+  var missing = inType ? null : viewListSources(f.rt).filter(function(id){ return !((STATE.reports || {})[id] || {}).at; })[0];
+  if (missing) return "The " + REPORT_SOURCES[missing].label + " report is missing, so this list is not complete. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
@@ -557,15 +575,16 @@ function emptyStateText(f){
   return "No " + (f.view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
 }
 
-function renderEmptyState(f, shown){
+function renderEmptyState(f, shown, inType, wait){
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
   var blocked = onlineUnavailable(f.view);
   var retry = document.getElementById("onlineRetry");
   retry.classList.toggle("hidden", !blocked || location.protocol === "file:");
   retry.disabled = !!(STATE.reports.main && STATE.reports.main.loading);
-  var reportMissing = blocked || !viewReport || !viewReport.at;
-  document.getElementById("emptyState").classList.toggle("hidden", shown !== 0);
-  document.getElementById("emptyStateText").textContent = emptyStateText(f);
+  var reportMissing = blocked || !viewReport || !viewReport.at || (!!wait && !inType);
+  // Still coming: the yellow flag says so, and an empty list has no reason yet.
+  document.getElementById("emptyState").classList.toggle("hidden", shown !== 0 || (wait === "loading" && !inType));
+  document.getElementById("emptyStateText").textContent = emptyStateText(f, inType);
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
 }
 
@@ -707,8 +726,9 @@ function syncQueueViews(rt){
 // many loaded permits it holds; a click opens that queue, and clicking the
 // open one returns to the parent view. The counts ignore list filters, like
 // the Metrics tiles. A queue that reads a companion source (`countsNeed`)
-// shows "\u2026" until that source has loaded, never a misleading 0. Counted
-// again only when the view, the day or a source's load time changes.
+// shows "\u2026" until that source has loaded, never a misleading 0, and
+// "\u2013" when it failed. Counted again only when the view, the day or a
+// source's load time changes.
 var _queueChipsKey = null, _queueChipsPermits = null;
 function syncQueueChips(rt){
   var box = document.getElementById("queueChips");
@@ -723,7 +743,10 @@ function syncQueueChips(rt){
   }
   var reports = STATE.reports || {};
   var key = [rt, STATE.permits && STATE.permits.length, STATE.today && STATE.today.getTime()].concat(
-    Object.keys(reports).map(function(k){ return k + ":" + (reports[k] && reports[k].at ? reports[k].at : "") + ":" + !!(reports[k] && reports[k].ok); })).join("|");
+    Object.keys(reports).map(function(k){
+      var r = reports[k] || {}, short = !r.ok || !!r.missingPermits;
+      return k + ":" + (r.at || "") + ":" + !!r.ok + (short && r.loading ? ":loading" : "");
+    })).join("|");
   // 6.46: on the parent view (queueCards) the queues ARE its status cards:
   // drawn like them, in their place; its own cards are all hidden then
   // (bar a non-empty "Other", a data error worth seeing).
@@ -750,7 +773,7 @@ function syncQueueChips(rt){
     var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
     return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
-      '<span class="' + numCls + '">' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
+      '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
   }
   box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">' + (self ? "Show" : "Queues") + '</span>') + main.map(chip).join("") +
     (more.length ? '<span class="queue-chips-l queue-chips-more">More</span>' + more.map(chip).join("") : "");
@@ -763,14 +786,15 @@ function syncQueueChips(rt){
   };
 }
 
-// The number on one queue chip, or "\u2026" while a report it needs has not
-// arrived or lacks summaries. Each queue needs its own report and any
-// additional source it reads (6.55: Ready To Issue also reads "main").
+// The number on one queue chip, "\u2026" while a report it needs is still
+// coming, or "\u2013" when that report failed or lacks summaries. Each queue
+// needs its own report and any additional source it reads (6.55: Ready To
+// Issue also reads "main").
 function queueChipCount(k, parent, reports){
-  if (onlineUnavailable(k)) return "\u2026";
   var isSelf = k.id === parent;
-  var needIds = queueCountSources(k);
-  if (needIds.some(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; })) return "\u2026";
+  var short = queueCountSources(k).filter(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; });
+  if (short.length || onlineUnavailable(k))
+    return countText(0, short.some(function(id){ return !reports[id] || reports[id].loading; }) ? "loading" : "missing");
   if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
   var list = selection ? Array.from(selection) : selectRecords(k.selector, STATE.permits || [], STATE.today);
@@ -1093,7 +1117,7 @@ function sortByAge(){
 // The sub-chips are only meaningful while Needs Review is selected. When it
 // isn't, they're hidden AND cleared - leaving a stale selection behind would
 // silently narrow the view the next time Needs Review was switched on.
-function updateSubChips(subCounts, cats){
+function updateSubChips(subCounts, cats, wait){
   var box = document.getElementById("subChips");
   if (!box) return;
   var show = cats.indexOf(CAT_NEEDS_REV) >= 0;
@@ -1103,14 +1127,14 @@ function updateSubChips(subCounts, cats){
     return;
   }
   barAll("[data-subchip-count]").forEach(function(el){
-    el.textContent = (subCounts[el.getAttribute("data-subchip-count")] || 0);
+    setCount(el, subCounts[el.getAttribute("data-subchip-count")], wait);
   });
 }
 
-function recountCards(counts){
+function recountCards(counts, wait){
   barAll("[data-card-count]").forEach(function(el){
     var cat = el.getAttribute("data-card-count");
-    el.textContent = (counts[cat] || 0);
+    setCount(el, counts[cat], wait);
     // An empty "Other" card is not shown (unless it is a chosen filter).
     if (cat === CAT_OTHER) {
       var card = el.closest(".card"), box = card && card.querySelector("input");
