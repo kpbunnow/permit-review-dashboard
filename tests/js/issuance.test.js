@@ -326,21 +326,27 @@ const permitOf = (D, id) => D.combineReports().permits.get(id);
 const KEY = n => ({AccelaID1: '99PER', AccelaID2: '00000', AccelaID3: n});
 const ID = 'BLDRES-2099-00901';
 
-test('7.53: reports that disagree on the record offer nobody from issuance, whichever is known first', () => {
+test('7.53: reports that disagree on the record offer nobody from issuance or intake, whichever is known first', () => {
   const bob = {RecordID: ID, ApplicantName: 'Bob Example', ApplicantEmail: 'bob@example.com', IntakeDate: '2026-12-04', FiledDate: '2026-10-01', ...KEY('00001')};
   const zed = {RecordID: ID, FiledDate: '2026-11-01T00:00:00', ApplicantName: 'Zed Example', ApplicantEmail: 'zed@example.com'};
-  for (const [later, row, shown] of [['intake', zed, ['zed@example.com']], ['issued', {RecordID: ID}, []]]) {
+  for (const [later, row, shown] of [['intake', zed, ['zed@example.com']], ['issued', {RecordID: ID}, []]]) {     // shown: with one key
     const D = domain();
     add(D, 'issuance', bob);
     assert.deepEqual(people(permitOf(D, ID)), ['bob@example.com'], 'issuance alone');
     add(D, later, {...row, ...KEY('00999')});
     const p = permitOf(D, ID);
-    assert.deepEqual(people(p), shown, later);
+    assert.deepEqual(people(p), [], later);
     assert.equal(D.issuanceStart(p), null, later + ': nor its dates');
     // The same record: both reports speak of it.
     add(D, later, {...row, ...KEY('00001')});
     assert.deepEqual(people(permitOf(D, ID)), ['bob@example.com'].concat(shown).sort(), later + ', one key');
   }
+  // The active workflow report keeps its own people beside an Intake row of another record.
+  const D = domain();
+  add(D, 'main', {RECORD_ID: ID, T_ID1: '99PER', T_ID2: '00000', T_ID3: '00001', PlanReview_STATUS: 'Approved', Prof_Business_Name: 'Acme Example', Prof_Email: 'acme@example.com'});
+  add(D, 'intake', {...zed, AppContactName: 'Lee Placeholder', AppContactEmail: 'lee@example.com', ...KEY('00999')});
+  assert.deepEqual(people(permitOf(D, ID)), ['acme@example.com']);
+  add(D, 'intake', {...zed, ...KEY('00001')}); assert.deepEqual(people(permitOf(D, ID)), ['acme@example.com', 'zed@example.com']);
 });
 
 test('7.53: each permit gets its own row\'s people, dates and headings from issuance', () => {
@@ -354,7 +360,8 @@ test('7.53: each permit gets its own row\'s people, dates and headings from issu
     const p = permits.get(id), day = 1 + i % 28;
     assert.deepEqual(people(p), [has(i, 0) && 'app' + i + '@example.com', has(i, 1) && 'pro' + i + '@example.com'].filter(Boolean), id);
     assert.deepEqual([D.issuanceStart(p).getMonth(), D.issuanceStart(p).getDate(), D.issuanceUsesFiled(p)], has(i, 2) ? [10, day, false] : [9, day, true], id);
-    assert.equal(p.contact_labels, D.CONFIG.INTAKE.LABELS, id);
+    // The heading speaks of its people, so it comes with them (findings on #362).
+    assert.equal(p.contact_labels, has(i, 0) || has(i, 1) ? D.CONFIG.INTAKE.LABELS : undefined, id);
   });
 });
 

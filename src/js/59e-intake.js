@@ -152,6 +152,8 @@ function intakeItemQueue(t){
 function mergeIntakeRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
+    // Another record's row under the same printed number: none of its people.
+    if (identityConflict(p)) return;
     addOnlineContacts(p, row);
     if (clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail))
       addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));

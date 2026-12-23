@@ -163,8 +163,11 @@ function finishIssuance(){
       p.contacts = Object.assign({}, p.contacts); p.designers = Object.assign({}, p.designers);
       ownContactEntries(p);
       addOnlineContacts(p, row);
+      if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
     }
-    if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
+    // People of its Issued or Certificate list, alone or beside these, stand
+    // under that list's heading.
+    if ((p.has_isd || p.has_cof) && !p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
   });
   _issuanceRows = null;
 }

@@ -933,10 +933,11 @@ confirmed (D-35).
 **The people of Permit Issuance (D-71, maintainer, 23 December 2026).** The issuance answer names a
 permit's applicant and primary professional (7.53). They are offered only for a permit the active
 workflow report does not list (D-74): one it lists has that report's own people, also from a copy kept after a
-failed refresh. Reports that disagree on the record's Accela key offer nobody from issuance, and use
-none of its dates. All of this is decided once every report is merged, so it does not depend on which came first.
+failed refresh. Reports that disagree on the record's Accela key offer nobody from issuance or Online intake, and use
+none of issuance's dates. All of this is decided once every report is merged, so it does not depend on which came first.
 For the others the same rule holds: once a contacts answer read after the issuance answer covers the permit, issuance adds nobody, also when that answer names
-nobody. Only an answer whose view lists the permit now counts. The people of the active
+nobody. Only an answer whose view lists the permit now counts, and not one read before the permit joined that list and only
+handed out again. The people of the active
 workflow report, Historic, Site Plan and intake are not touched. Read in this order, K has:
 
 | Issuance, with Kay | Issued or Certificate contacts | Offered |
