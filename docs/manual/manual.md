@@ -163,7 +163,9 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   an estimate, not a missed visit. Above the list, the board says what it could
   not check. If today's entered results could not be read, it lists unassigned
   inspections only and says so; an empty list then does not mean nothing needs
-  attention. It also says when the route data is old, when a route is missing
+  attention. When Accela cleared the route order of finished stops, one line says
+  how many: without their place on the route, an earlier stop still waiting for a
+  result may be missing from this list. It also says when the route data is old, when a route is missing
   information and when routes have no projected times. **Copy list** and
   **Print** include the reason for each stop.
 - **Save my choices** remembers the inspectors, category, status, sort and

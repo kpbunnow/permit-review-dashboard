@@ -197,6 +197,34 @@ test('a cancelled or rescheduled stop says so where its time would be, everywher
   assert.equal(old.showTimes, false);
 });
 
+test('Needs attention says how many finished stops lost their route order, and only then (D-11)', () => {
+  const LINE = /Accela cleared the route order of (\d+ finished stops?)\. An earlier stop still waiting for a result may be missing from this list\./;
+  const said = (env, trust, opts) => {
+    const html = D.arrivalBoardHtml(D.arrivalBoard(env, opts), trust, {});
+    assert.ok((html.match(/Accela cleared the route order of \d/g) || []).length <= 1, 'one line');
+    return (LINE.exec(html) || [])[1] || '';
+  };
+  // By hand, from the days' cases (order_cases, day_reads, off_cases).
+  const want = {MON1: '', MON2: '1 finished stop', MON3: '3 finished stops', XMAS1: '', XMAS2: '', XMAS3: '',
+    ORD1: '12 finished stops', OFF1: '1 finished stop'};
+  assert.deepEqual(Object.keys(want).sort(), Object.keys(READS).sort());
+  for (const [id, n] of Object.entries(want)) {
+    const {env, trust} = view(READS[id]);
+    assert.equal(said(env, trust, {attention: true}), n, id);
+    assert.equal(said(env, trust, {}), '', id + ' without Needs attention');
+    // The whole day, whatever else is chosen, as the other lines.
+    assert.equal(said(env, trust, {attention: true, inspectors: ['BIO1'], hideDone: true}), n, id + ' filtered');
+  }
+  // Results not read: that line says that no stop could be checked at all.
+  for (const state of ['unavailable', 'not_read']) {
+    const answer = copy(READS.ORD1.today);
+    answer.entered_results = {state};
+    const env = D.parseArrivalEnvelope(answer, READS.ORD1.expected.day).env, {trust} = view(READS.ORD1);
+    assert.equal(said(env, trust, {attention: true}), '', state);
+    assert.match(D.arrivalBoardHtml(D.arrivalBoard(env, {attention: true}), trust, {}), /only unassigned inspections are listed/);
+  }
+});
+
 test('a cancelled or rescheduled stop is not completed work and needs no attention', () => {
   const {env} = view(READS.OFF1);
   assert.deepEqual(copy(D.arrivalAttention(env)), {});
