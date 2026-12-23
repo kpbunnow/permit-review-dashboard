@@ -355,6 +355,18 @@ test('D-35: contacts read before a permit joined its list, or read again without
     assert.deepEqual([say(R.K), say(R.M)], ['', none], way.A + ': the copy on screen still answers');
     await p.answer(p.asked(A.contacts), bodyOf(A.contacts, people)); await p.wait(300);
     assert.deepEqual([say(R.K), say(R.M)], ['', 'Contacts cannot be confirmed. Refresh data to try again.'], way.A + ', contacts alone');
+    // A Refresh whose contacts are in, while the list is still awaited: M has
+    // somebody now, not drawn yet.
+    await p.wait(60000); await p.refresh();
+    await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([R.PAT], [R.MAX])));
+    assert.deepEqual([say(R.K), say(R.M)], ['', 'Contacts are still loading.'], way.A + ', not drawn yet');
+    await p.answer(p.asked(A.list), bodyOf(A.list, [R.K, R.M, G])); await p.wait(300);
+    assert.deepEqual([say(R.K), say(R.M), say(G)], ['', '', none], way.A + ', drawn');
+    // The list alone again, which fails, then at once the contacts alone.
+    await p.wait(30000); p.D.STATE.again(NAMES[A.list]); await settle(); await p.answer(p.asked(A.list), 'fail'); await p.wait(300);
+    assert.equal(say(G), none, way.A + ': the contacts were read with the list on screen');
+    p.D.STATE.again(NAMES[A.contacts]); await settle(); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, people)); await p.wait(300);
+    assert.equal(say(G), 'The ' + (way.A === 'co' ? 'Certificate of Occupancy' : 'Issued permits') + ' list could not be refreshed. Contacts cannot be confirmed. Refresh data to try again.', way.A);
   }
 });
 

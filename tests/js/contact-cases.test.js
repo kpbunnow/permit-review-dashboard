@@ -327,6 +327,12 @@ test('D-36: one person shows every role once, and nothing else about the entry c
       [['Pat Example (Contractor (GC), Applicant, Owner)', seen, mail]]],
     ['two people keep their own roles', [pro('Contractor', '', 'Pat Example', phone, mail), pro('Architect', '', 'Sam Test', '608-555-0162', 'sam.k20@example.com'), rec('Applicant', '', 'Sam Test', '608-555-0162', 'sam.k20@example.com')],
       [['Pat Example (Contractor)', seen, mail], ['Sam Test (Architect, Applicant)', '(608) 555-0162', 'sam.k20@example.com']]],
+    ['same phone, two addresses: the role goes to its own', [rec('Applicant', '', 'Pat Example', phone, mail), rec('Owner', '', 'Pat Example', phone, 'office.k20@example.com'), rec('Tenant', '', 'Pat Example', phone, 'office.k20@example.com')],
+      [['Pat Example (Applicant)', seen, mail], ['Pat Example (Owner, Tenant)', seen, 'office.k20@example.com']]],
+    ['same address, two phones: the role goes to its own', [rec('Applicant', '', 'Pat Example', phone, mail), rec('Owner', '', 'Pat Example', '608-555-0161', mail), rec('Tenant', '', 'Pat Example', '608-555-0161', mail)],
+      [['Pat Example (Applicant)', seen, mail], ['Pat Example (Owner, Tenant)', '(608) 555-0161', mail]]],
+    ['same phone, no address, two names: the role goes to its own', [rec('Applicant', '', 'Pat Example', phone, ''), rec('Owner', '', 'Sam Test', phone, ''), rec('Tenant', '', 'Sam Test', phone, '')],
+      [['Pat Example (Applicant)', seen, ''], ['Sam Test (Owner, Tenant)', seen, '']]],
     ['the application contact gives no role and stays one entry', [pro('Contractor', '', 'Pat Example', phone, mail), app('Applicant', '', 'Pat Example', phone, mail)], [['Pat Example (Contractor)', seen, mail]], []]
   ]) for (const [flag, merge] of [['has_isd', 'mergeIssuedContactRows'], ['has_cof', 'mergeCertificateContactRows']]) {
     const D = domain(), p = D.makePermit(K20);
