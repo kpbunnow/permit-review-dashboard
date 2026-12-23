@@ -276,10 +276,10 @@ says Not Required.
 | Main refresh fails | the queue is unverified; Building Code and Zoning until main is back | nowhere |
 | Issued, main not caught up | Building Code and Zoning until main drops it | the queues |
 | A review is required again | that review's view | the queues |
-| A review is required again but not started, while the issuance refresh fails and Assignments is unavailable (a limit) | the queues, Needs verification, until any of them answers | Ready to issue |
+| A review is required again but not started; the issuance copy was read before that and Assignments is unavailable (a limit) | the queues until any of them answers: Needs verification if the issuance refresh failed, otherwise as that copy says, which can be Ready to issue | nowhere |
 
-The last row is a known limit: the kept issuance copy still says that no review
-is needed. Trusting the blank status instead would move permits out of the
+The last row is a known limit: the issuance copy, by minutes the older one, still
+says that no review is needed. Trusting the blank status instead would move permits out of the
 queues at every failed refresh.
 
 D-60 sends a permit with a Withdrawn or Closed review to the queues once the

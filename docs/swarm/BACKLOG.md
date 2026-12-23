@@ -14,7 +14,7 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| 7.52, the combined version of #355 and #356 | coordinator / P, O, G | 4 | review | everything those two change |
+| TRIAL-43-P and TRIAL-34-P, together as 7.52 (#355, #356) | coordinator / P, O, G | 4 | review | everything those two change |
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
