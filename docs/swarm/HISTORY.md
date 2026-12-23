@@ -79,6 +79,7 @@ For each of the seven that is 10.9 million read again; the workers' figure befor
 | #349 at `eb5ef94` | 23 min | 209,226 | pass; one low finding accepted (TRIAL-85-P); merged as `0067ba1` |
 | #355 at `809d8c7` | 29 min | 232,450 | pass; one low finding stated as a limit |
 | #357 at `c609147` | 27 min | 277,285 | pass; two low, on wording |
+| #358 (7.53) at `0ed9daf`, after its merge | 13 min | 245,791 | hold; one medium-high and three medium, to repair in #362 |
 
 GitHub on #346: 5 min 14 s from push to green.
 
@@ -175,6 +176,8 @@ When authors finished was not recorded then.
 | D-70 | Merge #357 | the same: "merge version 7.52" |
 | D-71 | Contacts: once a newer contacts answer covers a permit, an older issuance answer adds nobody (#358, 7.53). A newer issuance answer does not remove people the contacts name | the same: "follow the rule you approved on December 22, that the newest contact list wins, and apply it to the issuance data too" |
 | D-72 | Finished items are merged into `main` one by one, once reviewed, verified and, where staff would see a difference or a rule changes, approved; one package for staff later | the same: "dont worry about a new deploy version until you have made substantial progress" and "you can merge items into the main branch as they are approved and continue to build on that, an new deploy package can be completed later" |
+| D-73 | Visible changes and changed rules may be merged without asking; anything to redo is settled afterwards | the same: "i authorize you to merge visible changes or changed rules, work has been good and i am not needed.  if something needs to be redone after the fact we can address it at that time." |
+| D-74 | The swarm decides and merges; only a staff release is asked. V still passes every program change and writes none of them | the same: "great, i authorize V full autonomous control to continue with the program developments and improvements.  Focus on program improvements, engineering improvements, and user experience improvement.  The only thing i need to authorize is a new staff release version compiling past improvements." |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -249,6 +252,9 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-43-P Not Required reviews at issuance (7.52) | [#355](https://github.com/kpbunnow/permit-review-dashboard/pull/355) |
 | TRIAL-34-P a past Scheduled inspection (7.52) | [#356](https://github.com/kpbunnow/permit-review-dashboard/pull/356) |
 | TRIAL-90-C, the combined version 7.52 | [#357](https://github.com/kpbunnow/permit-review-dashboard/pull/357) |
+| TRIAL-97-V, the independent review of 7.53 | [#358](https://github.com/kpbunnow/permit-review-dashboard/pull/358) |
+| TRIAL-55-L Site Plan records whose open tasks are set aside (7.54) | [#361](https://github.com/kpbunnow/permit-review-dashboard/pull/361) |
+| TRIAL-27-S the replay says what it skipped | [#363](https://github.com/kpbunnow/permit-review-dashboard/pull/363) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is
@@ -283,3 +289,14 @@ first repair, V found that a copy kept by the server was dated by the request, n
 its read, which could bring that address back; the second repair corrects both. It found no
 recipient of another permit. The hold on #319 no longer stands.
 TRIAL-54-P, the manual's sentence on the estimated task start, was corrected in 7.50.
+
+## Decided by the coordinator, for the maintainer to look over
+
+Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the next staff release.
+
+| Decided | Where |
+|---|---|
+| The update is labelled 7.54 | #361 |
+| Several open Site Plan tasks read "No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), Traffic Engineering (Not Required)."; one marked Closed gets the same words | #361 |
+| Contacts from the issuance answer only for a permit the Active workflow report does not list; Building Code and Zoning rows as in 7.52 | #362 |
+| The issuance query stays one query; `--diagnose` reads its contact and history tables too | #362 |

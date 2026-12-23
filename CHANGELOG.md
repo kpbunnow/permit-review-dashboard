@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.54
+
+In preparation: not released to staff yet, and more changes are added under this number.
+
+- **Site Plan Review says what is still open.** A record in Check LM workflow whose open task is marked Withdrawn, Not Required or Closed said "No open review tasks". Full details and the age's hover text now name each such task and its status. Ages, totals and lists are unchanged.
+
 ## 7.53
 
 - **Online Permits** now reads the applicant, primary licensed professional, latest Intake date and filing date at Permit Issuance. When there is no usable status or Intake date, the age starts at filing and says Filed. This does not change readiness or create a deadline.

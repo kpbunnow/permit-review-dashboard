@@ -346,6 +346,29 @@ function landUseListedWithoutTask(p, preset){
   return preset === "lmcheck" && !!p.has_lu && landReadinessFor(p).check;
 }
 
+// D-68 (the maintainer, December 23, 2026): what such a record says of the
+// tasks Accela still has open on it, or null for any other record. Every open
+// one must be marked with a status that sets it aside (Withdrawn, Not Required
+// or Closed), and no unfinished task may lack a flag: what is not known is not
+// summed up. `note` is Full details' sentence under Reviews, `clock` the age's
+// hover text. Plain text.
+function landUseNoTaskWords(p){
+  if (!landUseListedWithoutTask(p, "lmcheck") || tasksFor(p, "lu").length) return null;
+  var left = (p.lu_tasks || []).filter(function(t){ return !taskCompleted(t); });
+  if (left.some(function(t){ return !t.activityKnown || !t.completionKnown; })) return null;
+  var open = left.filter(taskOutstanding), one = open.length === 1, statuses = [];
+  if (!open.length || !open.every(function(t){ return STATUS_INACTIVE[collapse(t.status)]; })) return null;
+  open.forEach(function(t){
+    if (!statuses.some(function(s){ return collapse(s) === collapse(t.status); })) statuses.push(clean(t.status));
+  });
+  return {
+    note: "No review in progress. " + (one ? open[0].task + " is still open in Accela, marked " + statuses[0] :
+      "Still open in Accela: " + open.map(function(t){ return t.task + " (" + clean(t.status) + ")"; }).join(", ")) + ".",
+    clock: "the open " + (one ? "task is" : "tasks are") + " marked " +
+      (statuses.length < 2 ? statuses[0] : statuses.slice(0, -1).join(", ") + " or " + statuses[statuses.length - 1])
+  };
+}
+
 function landUseReadyHtml(p, detail){
   if (!p.has_lu) return "";
   var result = landReadinessFor(p);

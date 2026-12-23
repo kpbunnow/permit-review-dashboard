@@ -103,13 +103,14 @@ function reviewsTableHtml(p, rt){
       '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
+  var none = rows ? null : landUseNoTaskWords(p);   // D-68
   return rows
     // This view's row is highlighted (rd-this); the words that said so
     // were removed in 6.21 (staff request) and remain for screen readers.
     ? '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
       '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
       '<th scope="col">Age</th><th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    : '<p class="rd-note">No open review tasks.</p>';
+    : '<p class="rd-note">' + esc(none ? none.note : "No open review tasks.") + '</p>';
 }
 
 // Who the stage is waiting on. "With the City" is left out: it is the normal
