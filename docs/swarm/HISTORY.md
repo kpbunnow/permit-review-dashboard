@@ -208,6 +208,8 @@ reported to the coordinator.
 
 TRIAL-23-V, the independent check of 7.48, was finished with #341 on December 23, 2026.
 V found one defect, on `main` since 7.07: a contact answer that arrived late was kept
-but not shown, so a permit's own former address could be used (TRIAL-77-P). It found no
+but not shown, so a permit's own former address could be used (TRIAL-77-P). Checking the
+first repair, V found that a copy kept by the server was dated by the request, not by
+its read, which could bring that address back; the second repair corrects both. It found no
 recipient of another permit. The hold on #319 no longer stands.
 TRIAL-54-P, the manual's sentence on the estimated task start, was corrected in 7.50.
