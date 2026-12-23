@@ -8080,6 +8080,8 @@ function mergeMainSnapshot(permits, snapshot){
       sources: {}, provenance: provenance, identity_evidence: copyEvidence(p.identity_evidence ||
         (IDENTITY_FIELDS.some(function(f){ return !!p[f]; }) ? [{source: "main", parts: IDENTITY_FIELDS.map(function(f){ return p[f] || ""; })}] : [])),
       identity_conflicts: copyEvidence(p.identity_conflicts || [])}));
+    // Every later report may add a role or a fuller name to one of these.
+    ownContactEntries(permits.get(id));
   });
   return {rows: snapshot.total, skipped: snapshot.skipped};
 }

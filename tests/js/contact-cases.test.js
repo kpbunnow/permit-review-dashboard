@@ -360,6 +360,25 @@ test('D-36: a role added to a contact another report also has goes when Accela c
   }
 });
 
+// 7.53 lets Permit Issuance name people too; intake and Historic always did.
+test('No report writes into the active workflow report\'s own contacts: what it added goes with it', () => {
+  const PAT = {name: 'Pat Example', phone: '608-555-0160', mail: 'pat.k20@example.com'};
+  const online = (ns, tag, more) => (type, who) => '<Report xmlns="' + ns + '" Name="' + ns + '"><' + tag + '><Details_Collection><Details RecordID="' + K20 +
+    '" RecordGroup="Permitting" RecordType="Building" ' + more + ' ProfType="' + type + '" ProfName="' + who.name + '" ProfPhone="' + who.phone + '" ProfEmail="' + who.mail + '" /></Details_Collection></' + tag + '></Report>';
+  const kinds = {issuance: online('DashboardPermitIssuance', 'Issuance', 'Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2"'),
+    intake: online('DashboardOnlineIntake', 'Intake', 'FiledDate="2099-03-16T00:00:00" RecordStatus="Online Submittal"')};
+  for (const [id, body] of Object.entries(kinds)) {
+    const D = domain(), main = D.makePermit(K20);
+    D.addContact(main.contacts, PAT.name, '(608) 555-0160', PAT.mail);
+    D.REPORT_SOURCES.main.snapshot = {permits: new Map([[K20, main]]), total: 1, skipped: 0};
+    const names = (type, who) => { D.REPORT_SOURCES[id].snapshot = D.REPORT_SOURCES[id].parse(body(type, who), 'test'); return section(D.combineReports().permits.get(K20).contacts).map(x => x[0]); };
+    assert.deepEqual(names('Owner', PAT), ['Pat Example (Owner)'], id);
+    assert.deepEqual(names('Contractor', PAT), ['Pat Example (Contractor)'], id + ': the earlier role is gone');
+    assert.deepEqual(names('Contractor', {name: 'Sam Test', phone: '608-555-0162', mail: 'sam.k20@example.com'}), ['Pat Example', 'Sam Test (Contractor)'], id + ': another person');
+    assert.deepEqual(section(main.contacts).map(x => x[0]), ['Pat Example'], id + ': the report\'s own copy');
+  }
+});
+
 test('D-35: a permit another report also lists says that other contacts are missing, and one on neither list is as before', () => {
   const D = domain('issued'), main = D.makePermit(K20), now = new Date(minute(5));
   D.addContact(main.contacts, 'Lee Placeholder', '(608) 555-0199', 'lee.k20@example.com');
