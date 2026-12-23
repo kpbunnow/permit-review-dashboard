@@ -478,6 +478,27 @@ test('D-35: a retry or a newer format in the open view is said for a permit the 
   for (const loading of [true, false]) { S.loading = loading; assert.match(say(), /^Contacts cannot be read by this version .* ask for an update\.$/); }
 });
 
+test('D-35: with trouble in both views, the open view\'s own is said, and never advice that cannot help', () => {
+  const plain = () => new Error('not read'), newer = () => Object.assign(new Error('newer format'), {unsupported: true});
+  const cannot = 'Contacts cannot be read by this version of the dashboard. Close and reopen the dashboard or ask for an update.';
+  for (const [view, mine, other, elsewhere] of [['issued', 'issuedContacts', 'certificateContacts', 'Certificate of Occupancy'], ['co', 'certificateContacts', 'issuedContacts', 'Issued permits']])
+    for (const copy of [false, true]) {
+      const D = domain(view), S = D.REPORT_SOURCES, from = ANSWERS['issued-refresh-changed/0'];
+      refresh(D, copy ? from : Object.assign({}, from, {issued_contacts: null, certificate_contacts: null}), 0);
+      const say = (d = D) => d.contactNote(d.combineReports().permits.get(K20), new Date(minute(2))), where = view + ', copy ' + copy;
+      S[mine].error = newer(); S[other].error = plain();
+      assert.equal(say(), cannot, where + ', newer format here');
+      S[mine].error = plain(); S[mine].loading = true;
+      assert.equal(say(), 'Contacts are still loading.', where + ', tried again here');
+      // In Building Code the advice names the view where a refresh can help.
+      S[mine].loading = false; S[mine].error = newer();
+      const B = domain('plan');
+      refresh(B, Object.assign({}, from, {issued_contacts: null, certificate_contacts: null}), 0);
+      B.REPORT_SOURCES[mine].error = newer(); B.REPORT_SOURCES[other].error = plain();
+      assert.equal(say(B), 'Contacts could not be loaded. Open ' + elsewhere + ' and refresh data there to try again.', where + ', Building Code');
+    }
+});
+
 test('D-35: contacts loaded long ago say when, with and without a contact', () => {
   const D = domain('issued');
   refresh(D, ANSWERS['issued-refresh-removed/1'], 0);

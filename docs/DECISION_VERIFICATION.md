@@ -833,7 +833,11 @@ asked for once more in the same load, so there the list may be older by at most
 one read (200 seconds): a permit that left the list in that time can still say it, and so can one that joined it
 while a read of the contacts ran that a later request shared, or up to 20 seconds after it. When the
 open view's own contacts could not be read after the answer shown for a permit on both
-lists, the panel says that they could not be refreshed, whoever is shown. Otherwise the row keeps a **Contact** button without a number, and its
+lists, the panel says that they could not be refreshed, whoever is shown. When they were read
+after that answer and do not cover the permit, the person of the older answer stays, because
+the permit may just have joined, and the panel says that the contacts cannot be confirmed: the
+person may also have been removed in Accela. A permit that left a list, whose contacts were read while
+it was off, and that returned to it can say "No contact on file" until the next full read. Otherwise the row keeps a **Contact** button without a number, and its
 panel and Full details say that contacts are still loading, could not be loaded,
 are not loaded yet (the list gained the permit after they were read), cannot be
 confirmed, or come from an earlier copy or a downloaded file. Refresh data reads

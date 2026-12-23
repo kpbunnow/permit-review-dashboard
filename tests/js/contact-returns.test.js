@@ -422,7 +422,7 @@ test('D-35, D-48: a permit that joined with the list\'s own Retry is not loaded 
       assert.equal(p.D.STATE.redraws - before, 1, where + ' redraws');
       assert.deepEqual([say(p, R.K), say(p, R.M)], ['', none], where + ': the others are known');
       assert.deepEqual(people2(p, N), other ? lines([R.SAM]) : [], where + ': people');
-      assert.equal(say(p, N), other ? '' : unread, where);
+      assert.equal(say(p, N), other ? 'Contacts cannot be confirmed. Refresh data to try again.' : unread, where);
       assert.equal(p.D.noContactOnFile(p.D.STATE.painted.permits.get(N), new Date(p.clock.now)), false, where + ': the row keeps its button');
       // The contacts' own Retry, or a Refresh, then reads them with that list.
       await p.wait(30000);
@@ -449,6 +449,37 @@ test('D-35, D-48: a permit that joined with the list\'s own Retry is not loaded 
     await retry(q, A.list, bodyOf(A.list, joined));
     await q.answer(q.asked(A.contacts), bodyOf(A.contacts, people)); await q.wait(300);
     assert.deepEqual([say(q, R.M), people2(q, N)], [none, lines([R.SAM])], way.A + ', the contacts answer last');
+  }
+});
+
+// V's finding on 7.51 at efd78e1, by hand. The other view read Kay for K; then Kay
+// is removed in Accela. This view's list fails, its contacts have nobody for K,
+// and the list's own Retry follows. Or K joined this list only then: the page
+// sees the same, so Kay stays (D-48) and the page says that it cannot tell.
+test('D-35, D-48: a person only the older answer of the other view names stays and is never shown as current', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], remark = 'Contacts cannot be confirmed. Refresh data to try again.';
+  for (const way of R.DIRECTIONS) for (const nobody of [false, true]) for (const later of [60000, 5 * 3600000]) {
+    const p = desk(), A = R.VIEWS[way.A], where = way.A + (nobody ? ', nobody' : ', Kay') + ', ' + later / 60000 + ' min', gone = R.people([], [R.MAX]);
+    const state = () => { const r = p.D.STATE.painted.permits.get(R.K), now = new Date(p.clock.now); return [p.D.contactNote(r, now), !!people2(p, R.K).length || !p.D.noContactOnFile(r, now)]; };
+    const again = async (name, body) => { p.D.STATE.again(NAMES[name]); await settle(); if (body) { await p.answer(p.asked(name), body); await p.wait(300); } };
+    const kept = nobody ? [] : lines([KAY]);
+    p.D.STATE.view = way.B; await p.refresh(); await answerView(p, way.B, R.people(nobody ? [] : [KAY], [R.MAX]));
+    await p.wait(60000); await p.open(way.A);
+    await p.answer(p.asked(A.list), 'fail'); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone)); await p.wait(later);
+    const drawn = p.D.STATE.redraws; await again(A.list, bodyOf(A.list, PLAIN_LIST));
+    assert.equal(p.D.STATE.redraws - drawn, 1, where + ' redraws');
+    assert.deepEqual([people2(p, R.K), state()], [kept, [remark, true]], where);
+    // The other view reads other contacts, and nothing of its own is missing.
+    if (later === 60000) { p.D.STATE.view = way.B; assert.deepEqual([people2(p, R.K), state()], [kept, [nobody ? 'No contact on file' : '', !nobody]], where + ', in ' + way.B); p.D.STATE.view = way.A; }
+    // This view's contacts are read again: running, failed, tried again.
+    await p.wait(30000); await again(A.contacts);
+    assert.deepEqual([people2(p, R.K), state()], [kept, ['Contacts are still loading.', true]], where + ', running');
+    await p.answer(p.asked(A.contacts), 'fail'); await p.wait(300);
+    assert.equal(people2(p, R.K).length, kept.length); assert.match(state()[0], /^Contacts could not be refreshed[.;]/, where + ', failed');
+    await p.wait(30000); await again(A.contacts); assert.equal(state()[0], 'Contacts are still loading.', where + ', tried again');
+    // A complete read covers the permit: Kay is gone, and nothing is left to say.
+    await p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone)); await p.wait(300);
+    assert.deepEqual([people2(p, R.K), state()], [[], ['No contact on file', false]], where + ', covered');
   }
 });
 
@@ -506,22 +537,29 @@ function ruleOfD48(oneRead) {
       if (v) {
         const a = answers[v], somebody = (a.rows[id] || []).length > 0;
         const missed = open !== v && on.includes(open) && failed[contacts[open]] && !(a.at >= failedAt[contacts[open]]);
+        const here = on.length > 1 && on.includes(open) && open !== v, who = missed || (here && failed[contacts[v]] && failed[contacts[open]]) ? open : v;
         // Handed out again, a read still knows only the permits of its time.
         if (!somebody && a.knew && !a.knew.includes(id)) return running(on.map(x => contacts[x])) ? 'loading' : broken(on.map(x => contacts[x])) ? 'failed' : 'idle';
+        // The open view read its own contacts after this answer, and they do not
+        // cover the permit: joined since, or removed. Nobody can tell.
+        const o = answers[open];
+        if (here && !missed && o && (o.started - a.started || o.load - a.load) > 0)
+          return running([contacts[open], list[open]]) ? 'loading' : failed[contacts[open]] ? 'failed' : 'unsure';
         if (somebody || (a.at && lists[v].at ? lists[v].at >= a.at || (lists[v].load === a.load && !failed[list[v]] && a.at - lists[v].at <= oneRead[v]) : !a.at && !lists[v].at))
           // A failed read that is tried again is loading, like the note above the list.
-          return missed ? (running([contacts[open]]) ? 'loading' : a.at ? 'stale' : 'file') : failed[contacts[v]] && running([contacts[v]]) ? 'loading' : !a.at ? 'file' : failed[contacts[v]] ? 'stale' : somebody ? 'fine' : 'none';
-        return running([contacts[v], list[v]].concat(missed ? [contacts[open]] : [])) ? 'loading' : missed || failed[contacts[v]] ? 'failed' : 'unsure';
+          return missed ? (running([contacts[open]]) ? 'loading' : a.at ? 'stale' : 'file') : failed[contacts[who]] && running([contacts[who]]) ? 'loading' : !a.at ? 'file' : failed[contacts[v]] ? 'stale' : somebody ? 'fine' : 'none';
+        return running([contacts[v], list[v]].concat(contacts[who])) ? 'loading' : missed || failed[contacts[v]] ? 'failed' : 'unsure';
       }
       const own = on.map(x => contacts[x]);
       return running(own) ? 'loading' : broken(own) ? 'failed' : 'idle';
     }};
 }
 // The words of each state, first for a permit without a contact, then with one.
+const UNSURE = /^(The (Issued permits|Certificate of Occupancy) list could not be refreshed\. )?Contacts cannot be confirmed\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/;
 const WORDS = {none: [/^No contact on file$/], fine: [null, /^$/],
-  loading: [/^Contacts are still loading\.$/, /^Contacts are still loading\.$/], failed: [/^Contacts could not be loaded\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
+  loading: [/^Contacts are still loading\.$/, /^Contacts are still loading\.$/], failed: [/^Contacts could not be loaded\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/, /^Contacts could not be refreshed\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
   idle: [/^Contacts are not loaded yet\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to load them\.$/],
-  unsure: [/^(The (Issued permits|Certificate of Occupancy) list could not be refreshed\. )?Contacts cannot be confirmed\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
+  unsure: [UNSURE, UNSURE],
   stale: [/^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/, /^Contacts could not be refreshed; the copy shown is from .+M\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
   file: [/^The downloaded file has no contact for this permit\. /, /^Contacts are from a downloaded file\. /]};
 // The advice must work in the open view (D-35): Refresh data there reads only

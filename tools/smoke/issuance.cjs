@@ -2414,12 +2414,38 @@ module.exports = async function (scenario, origin) {
           await s.row(G).locator('.details-btn').click();
           const drawer=await p.locator('#drawerBody .cpanel').evaluate(el=>({say:[...el.querySelectorAll('.contact.muted')].map(e=>e.textContent),mails:[...el.querySelectorAll('.pick')].map(e=>e.dataset.email)}));
           await p.keyboard.press('Escape');
-          assert.deepEqual(drawer,other?{say:[],mails:[CR.SAM[3]]}:{say:['Contacts are not loaded yet. Refresh data to load them.'],mails:[]},view+' Full details');
+          assert.deepEqual(drawer,other?{say:view===way.A?['Contacts cannot be confirmed. Refresh data to try again.']:[],mails:[CR.SAM[3]]}:{say:['Contacts are not loaded yet. Refresh data to load them.'],mails:[]},view+' Full details');
           await s.row(G).locator('.cbtn').click();
           assert.deepEqual(await s.row(G).locator('.cpanel .contact.muted').allInnerTexts(),drawer.say,view+' row');
           if(other){await s.dialog(G);assert.deepEqual((await s.write()).sent,[mailTo([CR.SAM])],view+' To, Cc and Bcc');}
           if(await s.row(G).locator('.cbtn').getAttribute('aria-expanded')==='true')await s.row(G).locator('.cbtn').click();
         }
+      });
+    // V's finding on 7.51 at efd78e1: the person the other view read was removed in
+    // Accela, or the permit only now joined this list. The page cannot tell.
+    for(const way of CR.DIRECTIONS)
+      await scenario("D-35: a person only the other view's older contacts name is never shown as current in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits"),async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'];
+        s.bodies[B.list]=CR.listXml(B.list,[CR.K,CR.M]);s.bodies[B.contacts]=CR.contactsXml(B.contacts,CR.people([KAY],[CR.MAX]));
+        s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([],[CR.MAX]));
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await s.show(way.B);await s.tick();
+        s.failing=[A.list];await s.show(way.A);s.failing=[];await s.tick();
+        const before=await s.redraws();
+        await p.locator('#sourceRefresh > summary').click();
+        await p.locator('#sourceChoices button[data-source='+A.ids[0]+']').click();await s.row(CR.K).waitFor();await s.idle(way.A);
+        assert.equal(await s.redraws()-before,1,'redraws');
+        const seen=async(say,mails,where)=>{
+          await s.row(CR.K).locator('.details-btn').click();
+          const read=el=>({say:[...el.querySelectorAll('.contact.muted')].map(e=>e.textContent),mails:[...el.querySelectorAll('.pick')].map(e=>e.dataset.email)});
+          assert.deepEqual(await p.locator('#drawerBody .cpanel').evaluate(read),{say,mails},where+' Full details');await p.keyboard.press('Escape');
+          if(!mails.length){assert.equal(await s.row(CR.K).locator('.cbtn').count(),0,where+' row');return;}
+          await s.row(CR.K).locator('.cbtn').click();
+          assert.deepEqual(await s.row(CR.K).locator('.cpanel').evaluate(read),{say,mails},where+' row');await s.row(CR.K).locator('.cbtn').click();
+        };
+        await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'after the Retry');
+        await s.tick();await s.refresh();
+        await seen(['No contact on file'],[],'after a full read');
       });
     // The review's finding on #348: a permit Building Code lists too. Refresh data
     // there never reads these contacts, so the words name the view that does.

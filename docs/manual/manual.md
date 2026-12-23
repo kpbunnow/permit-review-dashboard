@@ -570,7 +570,7 @@ not legal deadlines. Hover over an age for the rule used on that row.
 | In Line For Initial Review | 15 business days | 30 business days |
 | Needs Review | 5 business days | 10 business days |
 | Revisions Needed | 30 business days | 45 business days |
-| Permit Ready To Issue | 60 business days | 120 business days |
+| At Permit Issuance (not in Online Permits) | 60 business days | 120 business days |
 | Online Intake | 3 business days | 5 business days |
 | Online Needs Information | 7 business days | 10 business days |
 
@@ -691,7 +691,7 @@ During a refresh, the earlier list and its numbers stay until the new data
 arrives. If the refresh fails, the earlier list usually stays with its numbers.
 A zero becomes **–**, because something may have come in since. Two safeguards
 go further. A permit no longer counts as ready to issue: it says **Needs
-verification**, and **Permit Ready To Issue** shows **–**. If **Active
+verification**, and the **Ready to issue** card shows **–**. If **Active
 workflow** fails, the Online Permits queues say **Queue unverified** and list
 nothing until it loads. A queue button always shows the same number as its
 list. A missing summary does not mean a permit has had zero inspections.

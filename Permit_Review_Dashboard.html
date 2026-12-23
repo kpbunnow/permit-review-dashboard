@@ -10079,7 +10079,9 @@ function contactAnswerUsed(p, id){
 //   loading, failed, unsupported, idle   no answer read so far knows p
 //   unsure     the answer has nobody for p, and p's list was last read
 //              before it (it failed, or only the contacts were refreshed):
-//              p may have left that list, not lost its contact (#329)
+//              p may have left that list, not lost its contact (#329). Also
+//              a person of the other view's older answer, when the open view's
+//              newer one does not cover p
 // Until this, all of these read "No contact on file", or nothing at all on
 // the row, which staff take to mean the same.
 var _drawnContacts = null;                 // the answers the records on screen were built from
@@ -10122,16 +10124,23 @@ function contactState(p, now){
       else if (listed) found = {of: a, sure: false};
       return !!found;
     });
-  // A permit on both lists shows the other view's people when the open view's
-  // own contacts could not be read after them (D-48). The read that failed is
-  // the one staff just asked for, so it is said (V's finding on #348).
-  var missed = found && own.filter(function(a){
-    return a !== found.of && !!source(a).error && !(source(found.of).askedAt >= source(a).failedAt);
-  });
-  if (missed && missed.length) {
+  // A permit on both lists shows the other view's people (D-48) when the open
+  // view's own contacts do not speak for it. The read staff just asked for is
+  // the one spoken of, in the views that read it:
+  //   missed  it could not be read after the answer shown (V, #348)
+  //   gap     it was read after that answer and does not cover p: p joined the
+  //           list since, or its contact was removed. The page cannot tell which,
+  //           so the person stays and is never shown as if current (V, 7.51).
+  var here = [], missed = [], gap = [];
+  if (own.length > 1) {
     var read = sourcesNeeded();
-    missed = missed.filter(function(a){ return read.indexOf(a.id) >= 0; });
+    here = own.filter(function(a){ return read.indexOf(a.id) >= 0; });
   }
+  if (found) here.forEach(function(a){
+    if (a === found.of) return;
+    if (source(a).error && !(source(found.of).askedAt >= source(a).failedAt)) missed.push(a);
+    else if (source(a).snapshot && newerContactAnswer(source(a), source(found.of)) < 0) gap.push(a);
+  });
   // What the last read came to, by the same rule as the note above the list
   // (coverageOwnState): a newer format stays unreadable however often it is
   // asked for, and while a failed read is tried again it is loading.
@@ -10141,20 +10150,24 @@ function contactState(p, now){
     if (all.some(function(x){ return x.loading && !x.error.unsupported; })) return "loading";
     return all.length ? "failed" : "";
   }
-  var asked = missed && missed.length ? missed : found ? [found.of] : own;
+  var failing = here.filter(function(a){ return !!source(a).error; }), shown = found && found.of;
+  var kept = !missed.length && gap.length ? shown : null;       // the older answer whose people stay
+  if (kept) found = {of: gap[0], sure: false};
+  // When the shown answer's source fails too, or none covers p, the open view's own trouble comes first.
+  var asked = missed.length ? missed : failing.length && (!found || source(found.of).error) ? failing : found ? [found.of] : own;
   var wrong = problem(asked.map(source));
   if (found && found.sure) {
     // A refresh over a good copy does not make the copy on screen less good, and
     // one that failed does not make a downloaded file a copy of its load time.
-    var state = wrong === "unsupported" || wrong === "loading" ? wrong : source(found.of).source === "file" ? "file" : wrong ? "stale" :
-      freshnessState(Object.assign(reportMeta(source(found.of)), {loading: false}), now);
-    return {state: CONTACT_STATE_TEXT[state] ? state : "current", at: source(found.of).at, from: found.of, of: own};
+    var state = wrong === "unsupported" || wrong === "loading" ? wrong : source(shown).source === "file" ? "file" : wrong ? "stale" :
+      freshnessState(Object.assign(reportMeta(source(shown)), {loading: false}), now);
+    return {state: CONTACT_STATE_TEXT[state] ? state : "current", at: source(shown).at, from: shown, of: own};
   }
   var list = found && REPORT_SOURCES[found.of.list], unread = list ? problem([list]) : "";
-  if (asked.concat(found ? [found.of] : []).map(source).some(function(x){ return x.loading && !(x.error && x.error.unsupported); }) ||
-      (list && list.loading && unread !== "unsupported")) return {state: "loading"};
-  if (wrong) return {state: wrong, of: own};
-  return found ? {state: "unsure", list: list.label, error: unread, of: own} : {state: "idle", of: own};
+  if ((found ? asked.concat([found.of]) : own).map(source).some(function(x){ return x.loading && !(x.error && x.error.unsupported); }) ||
+      (list && list.loading && unread !== "unsupported")) return {state: "loading", from: kept, of: own};
+  if (wrong) return {state: wrong, from: kept, of: own};
+  return found ? {state: "unsure", list: list.label, error: unread, from: kept, of: own} : {state: "idle", of: own};
 }
 function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.designers).length; }
 
@@ -10164,7 +10177,7 @@ function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.
 var UNREADABLE = " cannot be read by this version of the dashboard. ", UPDATE_ADVICE = "Close and reopen the dashboard or ask for an update.";
 var CONTACT_STATE_TEXT = {
   loading: function(s, x){ return x.who + " are still loading."; },
-  failed: function(s, x){ return x.who + " could not be loaded. " + contactAdvice(s, "to try again"); },
+  failed: function(s, x){ return x.who + (x.shown ? " could not be refreshed. " : " could not be loaded. ") + contactAdvice(s, "to try again"); },
   unsupported: function(s, x){ return x.who + UNREADABLE + UPDATE_ADVICE; },
   idle: function(s, x){ return x.who + " are not loaded yet. " + contactAdvice(s, "to load them"); },
   unsure: function(s, x){
@@ -10191,7 +10204,9 @@ var CONTACT_STATE_TEXT = {
 function contactAdvice(s, purpose){
   var read = sourcesNeeded(), of = s.of || [];
   if (!of.length || of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "Refresh data " + purpose + ".";
-  return "Open " + REPORT_SOURCES[of[0].list].label + " and refresh data there " + purpose + ".";
+  // Not the view whose contacts are in a newer format: refreshing cannot help there.
+  var use = of.filter(function(a){ var e = REPORT_SOURCES[a.id].error; return !(e && e.unsupported); })[0] || of[0];
+  return "Open " + REPORT_SOURCES[use.list].label + " and refresh data there " + purpose + ".";
 }
 // The permits another report gave a contact too (noted by the merges).
 var _otherContacts = new WeakSet();
