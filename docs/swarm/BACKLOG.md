@@ -2,8 +2,8 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026, `main` at 7.50
-(`32c26d6`).
+status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026, `main` at 7.51
+(`0067ba1`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -14,8 +14,9 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| 7.51, the combined version of #347 and #348 | coordinator / P, G, S, L, I | 4 | review | everything those two change |
-| TRIAL-84-P, a timing test that failed once on Windows without a fault (`performance.test.js`, "the check itself catches"): it times a loop before Node has compiled it | P / S | 2 | review, with 7.51 (#350) | `tests/js/performance.test.js` |
+| TRIAL-43-P, Not Required reviews and the issuance queues | P / O, G | 4 | ready, next; waits for the maintainer: weekly usage limit near | `35-review-tasks.js`, `59-issuance.js`, `15-review-types.js` (issuance), DV2, `issuance.cjs` (DV2) |
+| TRIAL-87-S, the speed test's self-check failed again on Windows after TRIAL-84-P | coordinator / S | 2 | review | `tests/js/performance.test.js` |
+| TRIAL-34-P, a past Scheduled inspection beside a later one | S / P | 4 | ready, next; waits for the maintainer: weekly usage limit near | `ISSUED_INSPECTIONS_SQL`, `59a`, `59d`, SOURCE_MANIFEST, inspection tests |
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
@@ -36,6 +37,9 @@ Every row is **proposed**. The coordinator takes the most valuable one next, not
 | TRIAL-52-I (cases on `claude/lane-i-cancelled`) | I / P, S | D-39: a cancelled or rescheduled inspection stays on the day's board, says so, and has no projected time. The route query leaves out Rescheduled ones, and cancelled ones with no result and no order, so it must return them. No Access, Not Ready and the like are results, not cancellations | D-50 answered: skip | Both boards, counts, Copy list and print; status rule, never the disposition; source contract and manifest; screenshots; version; city-PC run of the query |
 | TRIAL-53-P | P / O | Certificate cases that nothing covers (O, reviewing #328): a later Final with the lower number, for the permit and for a linked trade permit, which decides Ready to issue; Fire by date and its tie-breaks; the latest, not the earliest, Permit Issuance; the task's status-text tie-break. Tests only | none | Each fault put into the query on purpose fails a case |
 | TRIAL-55-L | L / G | On the two kinds of record with no task to show (O, reviewing #324): the age's hover text says no action was recorded, though the task has a status; Full details says both "still open" and "No open review tasks"; the total is 49 in Check LM workflow and 47 under All. Asked with the version of #324 | the maintainer's answer | Wording approved; screenshots; version |
+| TRIAL-85-P | P / G | After a first opening whose list failed and was retried alone, a person removed in Accela carries "cannot be confirmed" in that view, but not in the other view or in Building Code, until a full refresh (V, 7.51; 7.50 offered nobody there) | none | The same remark wherever the person is offered; no remark in ordinary use; people unchanged; version |
+| TRIAL-86-G | G / P | An age's hover text says "Permit Ready To Issue"; the card is "At Permit Issuance" (`80-filtering.js`) (P, 7.51) | with other work in that file | Hover text and card agree; version |
+| TRIAL-88-S | S / P | Quadratic work planted in the main report failed the growth check in only 4 of 8 runs (V, 7.51): real paths have too much linear work beside it at the sizes tested | none | The same fault fails every one of 20 runs, quiet and busy; no false failure in 20; total time of the tests about the same |
 | TRIAL-46-G | G / P | A wide table in a section below the contacts cannot be reached by keyboard to scroll it (P, reviewing #310; by reading only, older than 7.47) | none | Reproduced first; then reachable in both Tab directions, with focus still kept in the window; version |
 | TRIAL-44-S | S / G | The comment in `launch_app.py` that any `print()` would crash without a console is inaccurate: `print()` does nothing then, a direct write fails | the next release that changes `launch_app.py` | Comment corrected; no behaviour change |
 | TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | none | Each finding reproduced, then caught or stated as a limit |
@@ -58,7 +62,7 @@ Every row is **proposed**. The coordinator takes the most valuable one next, not
 
 ## Waiting for the maintainer
 
-- **City acceptance of 7.48, 7.49 and 7.50** and their installation: the maintainer's, not inferred from any check here.
+- **City acceptance of 7.48 to 7.51** and their installation: the maintainer's, not inferred from any check here.
 - **GitHub does not protect `main`.** Nothing there stops a merge with failing checks (TRIAL-62-S).
 - **Look at what was decided for you on the night of December 22** (D-59): the Inspections pictures in #343; "Still loading" and "Could not copy" in #344; "–" for a number that could not be loaded, also for a zero after a failed refresh (#347); the messages about contacts that were not loaded (#348).
 - The wording in TRIAL-55-L, when that work starts.
