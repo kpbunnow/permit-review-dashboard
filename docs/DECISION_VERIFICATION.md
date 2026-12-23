@@ -555,8 +555,8 @@ P12 answer on its own, pass the server's checks.
 same cases with its view rows built by the mapping documented above
 `LAND_USE_LIVE_SQL`. Where nothing changed since yesterday it gives the same
 rows and values, except contacts for the record types `PL_LNDUSE` leaves out;
-in C01 to C05 it gives yesterday's. It lists tasks by parent and name, not in
-workflow order. Three cases are left out because nothing documents what the
+in C01 to C05 it gives yesterday's. It lists tasks in workflow order, as the live
+query does (D-20), so a record shows the same task and age from either. Three cases are left out because nothing documents what the
 views hold there: an inactive record (W12), another agency (W13) and a
 subprocess naming two parents (P11).
 

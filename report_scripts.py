@@ -179,7 +179,7 @@ OUTER APPLY (
     ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG, ''), 'N') DESC,
              y.B1_ADDRESS_NBR
 ) AS ad
-""" + LAND_USE_WHERE_SQL + r"""ORDER BY wf.RECORD_ID, TRY_CAST(wf.STEPORDER AS int), wf.[PARENT_TASK#], wf.TASK;
+""" + LAND_USE_WHERE_SQL + r"""ORDER BY wf.RECORD_ID, TRY_CAST(wf.STEPORDER AS bigint), wf.[PARENT_TASK#], wf.TASK;
 """
 
 
@@ -199,12 +199,13 @@ OUTER APPLY (
 #   record type                B1PERMIT.B1_APP_TYPE_ALIAS (the display name)
 #   applicant / resp. party    B3CONTACT by B1_CONTACT_TYPE ''Applicant'' /
 #                              ''Responsible Party'' (none had two)
-# Two deliberate differences from LAND_USE_SQL, both to be seen in acceptance:
+# Differences from LAND_USE_SQL, to be seen in acceptance:
 #   - Contacts come for every Site Plan record. PL_LNDUSE covers only some
 #     record types, so the daily-copy query showed no contact for the others.
-#   - Tasks are sorted in workflow order (GPROCESS.SD_PRO_ORD). The view's
-#     STEPORDER is that number as 15 digits, which TRY_CAST(... AS int) in
-#     LAND_USE_SQL turns into NULL, so tasks there came out by name.
+#   - Until 7.54 tasks here were in workflow order (GPROCESS.SD_PRO_ORD) and
+#     in LAND_USE_SQL by name: the view's STEPORDER is that number as 15
+#     digits, which TRY_CAST(... AS int) turned into NULL. Both are in
+#     workflow order now (D-20; AS bigint).
 # Same aliases as LAND_USE_SQL, so the page reads both alike. Read-only; no
 # temporary tables. Written as the text SQL Server runs; remote_batch generates the quoting (6.28).
 LAND_USE_LIVE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A

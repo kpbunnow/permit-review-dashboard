@@ -223,12 +223,15 @@ test('DV4: the daily copy shows yesterday where the live answer has changed, und
     const D = domain(), problem = compare(D, run(D, variant(seed, true, COPY)), cases);
     assert.equal(problem, null, 'copy stage ' + problem + ', seed ' + seed);
   }
-  const live = run(domain(), ANSWER), copy = run(domain(), COPY);
+  const livePage = domain(), copyPage = domain(), live = run(livePage, ANSWER), copy = run(copyPage, COPY);
   let same = 0;
   for (const c of CASES) {
     const a = byRecord(live, c), b = byRecord(copy, c);
     if (!a || !b || c.copy) continue;
-    assert.deepEqual(plain(a.tasks.map(t => t.key)).sort(), plain(b.tasks.map(t => t.key)).sort(), c.id);
+    // D-20: in the same order, so the same task is shown with the same age.
+    assert.deepEqual(plain(b.tasks.map(t => t.key)), plain(a.tasks.map(t => t.key)), c.id);
+    const shown = (D, g) => { const t = D.defaultTask(g.p, 'lu'), k = D.recordClock(g.p, 'lu'); return [t && t.key, k.days, k.date, k.label]; };
+    assert.deepEqual(plain(shown(copyPage, b)), plain(shown(livePage, a)), c.id + ' shown task and age');
     same++;
   }
   if (!ONLY) assert.ok(same > 25, 'records compared: ' + same);
