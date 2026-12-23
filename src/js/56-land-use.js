@@ -347,22 +347,25 @@ function landUseListedWithoutTask(p, preset){
 }
 
 // D-68 (the maintainer, December 23, 2026): what such a record says of the
-// tasks Accela still has open on it, or null for any other record. Only when
-// every one is marked Withdrawn or Not Required. `note` is Full details'
-// sentence under Reviews, `clock` the age's hover text. Plain text.
+// tasks Accela still has open on it, or null for any other record. Every open
+// one must be marked with a status that sets it aside (Withdrawn, Not Required
+// or Closed), and no unfinished task may lack a flag: what is not known is not
+// summed up. `note` is Full details' sentence under Reviews, `clock` the age's
+// hover text. Plain text.
 function landUseNoTaskWords(p){
   if (!landUseListedWithoutTask(p, "lmcheck") || tasksFor(p, "lu").length) return null;
-  var open = (p.lu_tasks || []).filter(taskOutstanding);
-  if (!open.length || !open.every(function(t){ return /^(not required|withdrawn)$/.test(collapse(t.status)); })) return null;
-  var and = function(list, word){
-    return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " " + word + " " + list[list.length - 1];
-  };
-  var statuses = Array.from(new Set(open.map(function(t){ return clean(t.status); }))), one = open.length === 1;
+  var left = (p.lu_tasks || []).filter(function(t){ return !taskCompleted(t); });
+  if (left.some(function(t){ return !t.activityKnown || !t.completionKnown; })) return null;
+  var open = left.filter(taskOutstanding), one = open.length === 1, statuses = [];
+  if (!open.length || !open.every(function(t){ return STATUS_INACTIVE[collapse(t.status)]; })) return null;
+  open.forEach(function(t){
+    if (!statuses.some(function(s){ return collapse(s) === collapse(t.status); })) statuses.push(clean(t.status));
+  });
   return {
-    note: "No review in progress. " + and(open.map(function(t){
-      return t.task + (statuses.length > 1 ? " (" + clean(t.status) + ")" : "");
-    }), "and") + (one ? " is" : " are") + " still open in Accela" + (statuses.length > 1 ? "" : ", marked " + statuses[0]) + ".",
-    clock: "the open " + (one ? "task is" : "tasks are") + " marked " + and(statuses, "or")
+    note: "No review in progress. " + (one ? open[0].task + " is still open in Accela, marked " + statuses[0] :
+      "Still open in Accela: " + open.map(function(t){ return t.task + " (" + clean(t.status) + ")"; }).join(", ")) + ".",
+    clock: "the open " + (one ? "task is" : "tasks are") + " marked " +
+      (statuses.length < 2 ? statuses[0] : statuses.slice(0, -1).join(", ") + " or " + statuses[statuses.length - 1])
   };
 }
 

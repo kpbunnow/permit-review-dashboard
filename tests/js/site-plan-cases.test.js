@@ -138,7 +138,7 @@ test('DV4: task, staff, department and LM queue filters match the same open task
 test('DV4: a record with no task to show is listed in Check LM workflow only', () => {
   if (ONLY) return;
   const D = domain(), got = run(D, ANSWER), bare = CASES.filter(c => c.expect.bare).map(c => c.id);
-  assert.deepEqual(bare, ['P21', 'P22', 'P23', 'P24', 'R08']);
+  assert.deepEqual(bare, ['P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'R08']);
   const lists = (choice) => CASES.filter(c => c.expect.listed).filter(c => { const g = byRecord(got, c), f = filterOf(D, choice);
     return D.filteredTasks(f, g.p, g.tasks).length > 0 || D.listedWithoutTask(f, g.p, g.tasks); }).map(c => c.id).sort();
   assert.deepEqual(plain(lists({preset: 'lmcheck'})), CASES.filter(c => c.expect.lm === 'check').map(c => c.id).sort());
@@ -175,13 +175,27 @@ test('D-68: a record with no task to show names the open task and its status; ev
   assert.equal(CASES.filter(c => c.expect.none).length, CASES.filter(c => c.expect.bare).length);
 });
 
-test('D-68: a status is escaped, and a closed or unknown record claims nothing', () => {
+test('D-68: the sentence is escaped, and a finished task, a closed record or an unknown flag claims nothing', () => {
   if (ONLY) return;
   const D = domain(), g = byRecord(run(D, ANSWER), CASES.find(c => c.id === 'P21')), t = g.p.lu_tasks[0];
-  t.task = 'LM <b>Agency</b>';
-  assert.doesNotMatch(D.reviewsTableHtml(g.p, 'lu'), /<b>/);
-  t.task = 'LM Agency Verification'; t.activityKnown = false; t.active = false;
-  assert.match(D.reviewsTableHtml(g.p, 'lu'), /No open review tasks\./);
+  const agency = byRecord(run(D, ANSWER), CASES.find(c => c.id === 'R08')).p;
+  agency.lu_tasks.find(x => x.task === 'Traffic Engineering').task = 'Traffic <b>1</b>';
+  assert.match(D.reviewsTableHtml(agency, 'lu'), /No review in progress\. Traffic &lt;b&gt;1&lt;\/b&gt; is still open in Accela, marked Not Required\./);
+  // A finished task has a row of its own, so the record has a task to show.
+  const both = byRecord(run(D, ANSWER), CASES.find(c => c.id === 'P22')).p, done = both.lu_tasks.find(x => x.task === 'Traffic Engineering');
+  done.active = false; done.complete = true;
+  assert.equal(D.landUseNoTaskWords(both), null);
+  assert.match(D.reviewsTableHtml(both, 'lu'), /<table[\s\S]*Traffic Engineering/);
+  const general = change => { const kept = Object.assign({}, t), status = g.p.lu_record_status; change();
+    assert.match(D.reviewsTableHtml(g.p, 'lu'), /No open review tasks\./); assert.equal(D.landUseNoTaskWords(g.p), null);
+    Object.assign(t, kept); g.p.lu_record_status = status; };
+  general(() => { t.activityKnown = false; t.active = false; });
+  general(() => { t.completionKnown = false; });
+  general(() => { g.p.lu_record_status = 'Closed'; });
+  assert.ok(D.landUseNoTaskWords(g.p), 'restored');
+  t.active = false; t.complete = true;   // everything finished
+  assert.equal(D.landUseNoTaskWords(g.p), null);
+  assert.doesNotMatch(D.reviewsTableHtml(g.p, 'lu'), /No review in progress/);
 });
 
 test('DV4: only Site Plan lists a record without a task, and the queue says which', () => {

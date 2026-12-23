@@ -299,26 +299,41 @@ def hand_cases():
                  never=["flags are missing", "LM ready"],
                  none=["No review in progress. LM Agency Verification is still open in Accela, marked Withdrawn.",
                        "the open task is marked Withdrawn"]))
-    # D-68: what those records say in place of "no open tasks". The words for
-    # several open tasks are a proposal, not yet approved. Closed is not one of
-    # the two statuses decided, so its words stay.
+    # D-68: what those records say in place of "no open tasks". Several
+    # tasks are always listed each with its own status, and Closed reads like
+    # Withdrawn and Not Required (both decided on #361). A flag Accela does not
+    # give proves nothing, so the general words stay.
     add(Case(96, "P22", "an open parent and its open agency, both marked Withdrawn")
         .lm(status="Withdrawn").sub(te, active="Y", done="N", status="Withdrawn")
         .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM workflow",
-                 none=["No review in progress. LM Agency Verification and Traffic Engineering are still open in "
-                       "Accela, marked Withdrawn.", "the open tasks are marked Withdrawn"]))
+                 none=["No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), "
+                       "Traffic Engineering (Withdrawn).", "the open tasks are marked Withdrawn"]))
     add(Case(97, "P23", "an open parent marked Withdrawn, its open agencies Not Required and Withdrawn")
         .lm(status="Withdrawn").sub(te, active="Y", done="N", status="Not Required")
         .sub(fp, active="Y", done="N", status="Withdrawn")
         .expects([LM, lm_child(te), lm_child(fp)], shown=[], lm="check", total=2, completed=0, bare=True,
                  tag="Check LM workflow",
-                 none=["No review in progress. LM Agency Verification (Withdrawn), Traffic Engineering (Not Required) "
-                       "and Fire Prevention (Withdrawn) are still open in Accela.",
+                 none=["No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), "
+                       "Traffic Engineering (Not Required), Fire Prevention (Withdrawn).",
                        "the open tasks are marked Withdrawn or Not Required"]))
-    add(Case(98, "P24", "an open parent marked Closed: listed the same way, with the words it had")
+    add(Case(98, "P24", "an open parent marked Closed: the same sentences")
         .lm(status="Closed")
         .expects([LM], shown=[], lm="check", bare=True, tag="Check LM workflow",
-                 none=["No open review tasks.", "no review action recorded yet"]))
+                 none=["No review in progress. LM Agency Verification is still open in Accela, marked Closed.",
+                       "the open task is marked Closed"]))
+    general = ["No open review tasks.", "no review action recorded yet"]
+    add(Case(43, "P25", "an open parent marked Withdrawn beside a Closed task with no completion flag")
+        .lm(status="Withdrawn").task("Planning Review", active="Y", done=None, status="Closed")
+        .expects([LM, "Planning Review"], shown=[], lm="check", bare=True, tag="Check LM workflow", none=general))
+    add(Case(45, "P26", "an open parent marked Withdrawn, its Withdrawn agency with no activity flag")
+        .lm(status="Withdrawn").sub(te, active=None, done="N", status="Withdrawn")
+        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM workflow",
+                 none=general))
+    add(Case(46, "P27", "two open tasks marked Withdrawn, one in capitals: one status in the hover text")
+        .lm(status="Withdrawn").sub(te, active="Y", done="N", status="WITHDRAWN")
+        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM workflow",
+                 none=["No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), "
+                       "Traffic Engineering (WITHDRAWN).", "the open tasks are marked Withdrawn"]))
 
     # --- Unusual task orders. The verdict reads flags and parents, never the
     # order; the list is in workflow order (SD_PRO_ORD, a number).
