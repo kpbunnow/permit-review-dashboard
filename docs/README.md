@@ -29,6 +29,7 @@ each release changed is in the [changelog](../CHANGELOG.md).
 
 - [RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md) and [ACCEPTANCE_RECORD_TEMPLATE](ACCEPTANCE_RECORD_TEMPLATE.md): what staff accepted, and how to record it
 - [STAFF_ACCEPTANCE_V5_75](STAFF_ACCEPTANCE_V5_75.md) and [STAFF_PILOT](STAFF_PILOT.md): staff test scripts
+- [SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE](SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md): worksheet for finding a Building Code approval at a Site Plan location; no query yet
 - [SQL_INTAKE_S1_ISSUED_SUMMARY](SQL_INTAKE_S1_ISSUED_SUMMARY.md) and [PLAN_ISSUED_CONTACTS_AND_INSPECTIONS](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md): the issued-permit source and its decisions
 - [BACKLOG](BACKLOG.md): older items and decisions
 - [reviews/](reviews/): dated code reviews and acceptance records (historical evidence; newest first by name)

@@ -1,0 +1,172 @@
+# SQL intake: Building Code approval at a Site Plan location (SL1)
+
+Worksheet, December 23, 2026. **No query is written yet, on purpose**: the
+location fields and the rules below come first. It follows the
+[intake template](SQL_SOURCE_INTAKE_TEMPLATE.md) and the
+[SL1 proposal](reviews/SWARM_PRIORITIES_2026-12-23.md#sl1--verify-approval-and-location-sources).
+SL2 (matching, shown to nobody) and SL3 (the filter staff see) wait for it.
+
+- **Known** means a query that already ships reads it this way. It does not mean
+  that it was checked for this use.
+- **Unknown** stays unknown until somebody confirms it on a city PC.
+- Every example is synthetic. Real addresses, parcels and record numbers stay out
+  of this document.
+
+## The staff question
+
+"I am working on this Site Plan record. Has a building plan already been
+approved at the same place?"
+
+The answer is a hint to look, not a clearance. It never changes a record, its
+tasks or the LM readiness.
+
+**What already exists cannot answer it:**
+
+| Source today | Why it is not enough |
+|---|---|
+| Building Code list | A permit can leave it after its approval |
+| Review history in Metrics | Holds review tasks with a status in the last 180 days, and at most 40,000 of them |
+| Issued permits | An issued permit does not prove which review approved it, or in which round. The list also ends after three years or when the permit closes |
+| Site Plan query | Returns one display address, and no parcel |
+
+## Decisions for the maintainer
+
+Each has a recommendation. **A** is what I would build.
+
+| # | Question | Example | Options |
+|---|---|---|---|
+| 1 | Which permits count as building plans? | A new house, a deck, a sign and an electrical permit at the same address | **A:** only record types that you list by name, starting with new buildings and additions. B: every Building record that has a Building Code review |
+| 2 | How old may the approval be? | Site Plan filed on March 10; one building plan approved on April 2, another two years earlier | **A:** approved on or after the Site Plan filing date counts; earlier ones are shown separately, as older. B: only on or after. C: any date |
+| 3 | Does "Approved with Conditions" count as approved? | The review ends with that status | **A:** yes, and it says so. B: no. Today the Building Code list shows that status on the Other card, while Metrics counts it as an approval |
+| 4 | The permit was approved, then issued or closed. Does it still count? | Approved in April, issued in May, closed in June | **A:** yes, by its approval, with its current status beside it. B: only permits not yet closed |
+| 5 | The review was approved and later reopened | Approved on April 2; revisions received on April 20 | **A:** no approval until it is approved again. B: approved, marked as reopened |
+| 6 | What if a permit's Building Code review is Not Required? | Only Zoning reviewed it | **A:** never counts (the proposal says the same) |
+
+Not a question: void, withdrawn and expired permits never count, nor does a
+zoning approval on its own.
+
+## Fields: what is known and what is missing
+
+### Site Plan record and building permit (the two sides)
+
+| Fact | Where | State |
+|---|---|---|
+| Full key of each record: agency and three ID parts | `B1PERMIT`: `SERV_PROV_CODE`, `B1_PER_ID1`, `B1_PER_ID2`, `B1_PER_ID3` | Known; every live query joins by it |
+| Which Site Plan records | `LNDUSE`, `LNDMAP`, `LNDMAC`, `LNDSPR`, opened in the last year, not Closed | Known; `LAND_USE_LIVE_SQL`. SL1 keeps this scope |
+| Site Plan filing date | `B1PERMIT.B1_FILE_DD` | Known as "record opened". **Unknown:** is it the filing date that staff mean in decision 2? |
+| Building permit type | `B1PERMIT.B1_PER_GROUP`, `B1_PER_TYPE`, `B1_PER_SUB_TYPE`, `B1_PER_CATEGORY`, and the number's prefix | Known as columns. **Unknown:** which values are building plans (decision 1) |
+| Permit status now | `B1PERMIT.B1_APPL_STATUS`; inactive records have `REC_STATUS` other than `A` | Known. **Unknown:** the full list of ended statuses. The queries know Void, Voided, Withdrawn, Expired and Closed |
+
+### Approval
+
+| Fact | Where | State |
+|---|---|---|
+| Current state of the Building Code review | `GPROCESS`, task `Plan Review`: status `SD_APP_DES`, active `SD_CHK_LV1`, complete `SD_CHK_LV2`, status date `G6_STAT_DD` | Known |
+| Earlier rounds | `GPROCESS_HISTORY`: status `SD_APP_DES`, date `SD_APP_DD` | Known. **Unknown:** does every completed approval leave a row there, also years ago? |
+| One review or several on a permit | Process and step: `RELATION_SEQ_ID`, `SD_STP_NUM` | Known that several can exist. **Unknown:** what a second Plan Review task means at Madison: a new round, or another part of the building |
+| Completed means approved | A complete task whose status is Approved | **Unknown:** can a task be complete and still say Approved after a later round began on another task? |
+
+### Location
+
+| Fact | Where | State |
+|---|---|---|
+| A record's site addresses | `B3ADDRES`, `REC_STATUS = 'A'`; primary flag `B1_PRIMARY_ADDR_FLG`; row number `B1_ADDRESS_NBR` | Known. A record can have several; today's queries show one |
+| Parts of an address | number, fraction, direction, street, suffix, suffix direction, unit type, unit, city, state, ZIP (`B1_HSE_NBR_START`, `B1_HSE_FRAC_NBR_START`, `B1_STR_DIR`, `B1_STR_NAME`, `B1_STR_SUFFIX`, `B1_STR_SUFFIX_DIR`, `B1_UNIT_TYPE`, `B1_UNIT_START`, `B1_SITUS_CITY`, `B1_SITUS_STATE`, `B1_SITUS_ZIP`) | Known as columns. **Unknown:** how often each is filled, and whether a range has an end number |
+| The city's own address number | `B3ADDRES.L1_ADDRESS_NBR` | Known as a join: the Historic query uses it. **Unknown:** how often it is filled on Site Plan records and on building permits |
+| Parcel of an address | `XPARADDR`: `L1_ADDRESS_NBR` to `L1_PARCEL_NBR`, `SOURCE_SEQ_NBR = 155`, `REC_STATUS = 'A'` | Known that the Historic query joins it, for districts. **Unknown:** is this the parcel staff rely on, can an address have several, and what do 155 and the other sources mean? |
+| Parcel entered on the record itself | A table is expected; its name is not known here | **Unknown.** The search below looks for it |
+| Parcel number format | | **Unknown:** length, leading zeroes, dashes, one form everywhere |
+| Split, merged or retired parcels | | **Unknown:** does the old number stay on old permits? |
+
+Never used as a location: an owner's or a professional's mailing address. No
+contact field is needed at all.
+
+## What to run on a city PC
+
+Metadata only: table and column names, types and keys. These read no permit
+rows. Run them in the developer kit's folder
+([SQL development loop](SQL_DEVELOPMENT_LOOP.md)); none has been run for this
+worksheet.
+
+```powershell
+python tools/sql_discovery.py search PARCEL --live --linked
+python tools/sql_discovery.py search XPAR --live --linked
+python tools/sql_discovery.py columns dbo XPARADDR --live --linked
+python tools/sql_discovery.py keys dbo XPARADDR --live --linked
+python tools/sql_discovery.py columns dbo B3ADDRES --live --linked
+python tools/sql_discovery.py keys dbo B3ADDRES --live --linked
+python tools/sql_discovery.py columns dbo GPROCESS_HISTORY --live --linked
+```
+
+Then `columns` and `keys` for each table that the first search finds and that
+looks like the parcel of a record. A table that is not listed can also mean that
+the account may not see it.
+
+## What to look up in Accela by hand
+
+Ten minutes with five Site Plan records that you know. Write down only yes, no
+or a count, never the address:
+
+| Question | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Does the record show a parcel? How many? | | | | | |
+| How many addresses does it have? | | | | | |
+| Is a building permit for the same project known? | | | | | |
+| Do both show the same parcel, written the same way? | | | | | |
+| Do both show the same address, unit included? | | | | | |
+| Was the building plan approved before or after the Site Plan filing? | | | | | |
+
+Useful picks: one building on several parcels, several buildings on one parcel, a
+building with units, a corner lot with two addresses, and a permit that has
+already been issued.
+
+## Planned source (only after the answers)
+
+- **Its own fixed, read-only query**, loaded with Site Plan Review only, one
+  request for all listed records and never one per row.
+- **Start from the Site Plan locations**, then look for permits there. Never
+  read every approval in the city first.
+- **One row per pair** of Site Plan record and building permit, both with their
+  full key. Columns: permit number, the evidence (same parcel, same address),
+  approval status and date, permit status, and the address parts needed to
+  compare. No contacts.
+- **Every active address and parcel** of both sides, not only the primary one.
+- **An empty answer** means "no approved building plan found at the listed
+  places", and only when the read is complete and the record has a usable
+  location. A failed, old or cut-off read says that it cannot tell.
+- Limits, time and cache come from measured counts, not from a guess.
+
+**Counts to ask for once the fields are confirmed** (not written yet): Site Plan
+records with a parcel, with an address, with neither; pairs by parcel only, by
+address only, by both; the largest number of permits at one location; approvals
+with no history row; time and size of the answer.
+
+## Cases the tests will need
+
+Written by hand before the query, all synthetic: the same parcel and address; the
+same parcel with another unit; one address on two parcels; two buildings on one
+parcel; the same address in another year; "100 E Example St" beside "100 W
+Example St"; a fraction in the number; a leading zero in the parcel; a missing
+parcel on one side; approved, reopened and approved again; approved with
+conditions; Not Required; void after approval; two permits with one public number;
+rows in another order; and a read that is cut off or fails.
+
+## What can go wrong
+
+- **A false match is worse than a missed one.** Staff could take an approval for
+  another project as their own. So parcel alone, or address alone, will be "possible,
+  verify" in SL2.
+- **A parcel is not a project.** A campus or a shopping center has many permits on
+  one parcel.
+- **"None found" is easily read as "none exists".** The words must name what was
+  searched and when.
+
+## Status
+
+| Step | State |
+|---|---|
+| Worksheet | This document |
+| Fields confirmed on a city PC | **Open** |
+| Decisions 1 to 6 | **Open** |
+| Hand lookup of five records | **Open** |
+| Query, contract, cases, probe | Not started; waits for the three rows above |
