@@ -154,7 +154,7 @@ function issuedInspectionText(insp, now){
   if (!insp || !insp.known) return "";
   var parts = [];
   if (!insp.done) parts.push("No completed inspections");
-  else if (insp.lastDate) parts.push("Last inspection " + fmtDate(insp.lastDate) +
+  else if (insp.lastDate || insp.lastResult) parts.push("Last inspection " + (insp.lastDate ? fmtDate(insp.lastDate) : "date not reported") +
     (insp.lastResult ? " (" + insp.lastResult + (insp.lastType ? ", " + insp.lastType : "") + ")" : ""));
   return parts.concat(issuedScheduleParts(issuedSchedule(insp, now)).map(function(text){
     return text === "Scheduled, no date reported" ? "Inspection scheduled" : text;
@@ -187,21 +187,25 @@ function issuedNeedsInspection(p, now){
 
 // Needs Next Inspection: the latest completed inspection is more than 45
 // days old. A permit with one already scheduled is still listed (the staff
-// definition); its row says when.
+// definition); its row says when. One whose completed inspections have no
+// date is listed here, whatever its age, unless the failed queue lists it
+// (D-22, the maintainer, December 21, 2026): it was in neither before.
 function issuedNeedsNextInspection(p, now){
   var t = issuedQueueItem(p);
-  return !!t && t.insp.known && t.insp.done > 0 && !!t.insp.lastDate &&
-    calendarDaysBetween(t.insp.lastDate, now) > CONFIG.ISSUED.QUEUES.NEXT_INSPECTION_AFTER_DAYS;
+  if (!t || !t.insp.known || !t.insp.done) return false;
+  if (!t.insp.lastDate) return !issuedFailedNeedsFollowUp(p, now);
+  return calendarDaysBetween(t.insp.lastDate, now) > CONFIG.ISSUED.QUEUES.NEXT_INSPECTION_AFTER_DAYS;
 }
 
 // Failed Inspection Needs Follow-up: the last inspection failed, it was
 // completed more than 30 days ago, and none is still to come. An old
 // inspection still marked Scheduled does not count (issuedSchedule, D-21).
+// A failure with no date is listed too (D-22): when it failed is not known.
 function issuedFailedNeedsFollowUp(p, now){
   var t = issuedQueueItem(p), q = CONFIG.ISSUED.QUEUES;
-  return !!t && t.insp.known && t.insp.done > 0 && !!t.insp.lastDate && !issuedSchedule(t.insp, now).booked &&
+  return !!t && t.insp.known && t.insp.done > 0 && !issuedSchedule(t.insp, now).booked &&
     collapse(t.insp.lastResult) === collapse(q.FAILED_RESULT) &&
-    calendarDaysBetween(t.insp.lastDate, now) > q.FAILED_FOLLOW_UP_AFTER_DAYS;
+    (!t.insp.lastDate || calendarDaysBetween(t.insp.lastDate, now) > q.FAILED_FOLLOW_UP_AFTER_DAYS);
 }
 
 // About To Expire: issued between 21 and 24 months ago (both ends included).
@@ -232,6 +236,7 @@ function issuedInspectionCategory(t, p, now){
   }
   return [ISSUED_INSPECTION_CARDS[state], null];
 }
+// A failure with no date has its own card there, the last one (D-22).
 function issuedFailedCategory(t, p, now){
   var item = issuedQueueItem(p), insp = item && item.insp;
   if (!insp || !insp.known || !insp.lastDate) return [CAT_OTHER, null];
@@ -312,12 +317,16 @@ function issuedReasonNeedsInspection(p, now){
 }
 function issuedReasonNextInspection(p, now){
   var t = issuedQueueItem(p), f = issuedInspectionFacts(t, now);
-  return f.last ? "Last completed " + issuedAgo(f.last.days) : "";
+  if (!f.last) return "";
+  return f.last.date ? "Last completed " + issuedAgo(f.last.days) : "Last inspection date not reported";
 }
 function issuedReasonFailed(p, now){
   var t = issuedQueueItem(p), f = issuedInspectionFacts(t, now);
-  return f.last ? "Failed " + issuedAgo(f.last.days) + " \u00b7 " + (!f.next ? "No inspection scheduled since" :
-    f.next.unsure ? "Check Accela for a later inspection" : "No upcoming inspection") : "";
+  if (!f.last) return "";
+  // With no date, "since" would claim an order that is not known.
+  return "Failed" + (f.last.date ? " " + issuedAgo(f.last.days) : ", date not reported") + " \u00b7 " +
+    (!f.next ? (f.last.date ? "No inspection scheduled since" : "Nothing scheduled") :
+    f.next.unsure ? "Check Accela for a later inspection" : "No upcoming inspection");
 }
 function issuedReasonAge(p, now){
   var t = issuedQueueItem(p);

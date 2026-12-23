@@ -291,7 +291,9 @@ function issuedFailedCards(){
   var c = {};
   c[CAT_NEEDS_REV] = ["Failed 31\u201390 days ago", "The failed inspection was 31 to 90 days ago."];
   c[CAT_ON_APPL] = ["Failed over 90 days ago", "The failed inspection was more than 90 days ago."];
-  c[CAT_OTHER] = ["Inspections not loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
+  // Shown only while something is in it. Before the summary arrives this
+  // queue lists nothing, so it needs no "Inspections not loaded" (D-22).
+  c[CAT_OTHER] = ["Failed, date not reported", "The failed inspection has no date in Accela."];
   return c;
 }
 
@@ -571,11 +573,11 @@ var REVIEW_TYPES = [
     issuedInspectionCategory, issuedInspectionCards("Not scheduled", "", "Inspection scheduled"), true,
     issuedNeedsInspection, issuedReasonNeedsInspection),
   issuedQueueView("nextinsp", "Needs Next Inspection",
-    "The last completed inspection was more than 45 days ago.",
+    "The last completed inspection was more than 45 days ago, or its date is not reported.",
     issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true,
     issuedNeedsNextInspection, issuedReasonNextInspection),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
-    "The last inspection failed more than 30 days ago and no inspection is scheduled for today or later.",
+    "The last inspection failed more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later.",
     issuedFailedCategory, issuedFailedCards(), true,
     issuedFailedNeedsFollowUp, issuedReasonFailed),
   issuedQueueView("expiring", "About To Expire",

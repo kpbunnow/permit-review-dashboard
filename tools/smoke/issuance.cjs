@@ -2142,6 +2142,35 @@ module.exports = async function (scenario, origin) {
       assert.equal(await rec('SB1').isVisible(),true);
     });
 
+    await scenario("D-22: an inspection with no date is listed, says so, and shows no count of days from it",async p=>{
+      await isRoute(p,[]);await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const rec=n=>p.locator('.rec[data-record-id="'+isDoc.cases.find(c=>c.id===n).record+'"]');
+      const undated=isDoc.cases.filter(c=>c.expect.failed==='undated').length;
+      const card=p.locator('#cardsArea .card[data-cat="Other"]');
+      await p.locator('#queueChips [data-queue-view="failinsp"]').click();
+      // While a source is still loading, a card shows … in place of its number.
+      await p.waitForFunction(n=>document.querySelector('#cardsArea [data-card-count="Other"]').textContent===String(n),undated);
+      assert.match(await card.innerText(),new RegExp('^'+undated+'\\s+Failed, date not reported'));
+      assert.match(await rec('U1').innerText(),/Failed, date not reported \u00b7 Nothing scheduled[\s\S]*Failed\s+Framing Date not reported/);
+      await card.click();await count(p,undated);
+      // Date, days and Copy list are the issue date's, as on every row here.
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      const u1=isDoc.cases.find(c=>c.id==='U1').record,line=(await p.evaluate(()=>window.__clip)).split(/\r?\n/).find(l=>l.includes(u1)).split('\t');
+      assert.deepEqual(line.slice(-2),['08/30/2098','200']);
+      await p.locator('#q').fill('date not reported');await count(p,undated);await p.locator('#q').fill('');
+      await (await openDetails(rec('U1'))).click();
+      assert.match((await p.locator('#drawerBody').innerText()).replace(/\s+/g,' '),/Latest inspection Failed Framing Date not reported Next Nothing scheduled/);
+      await p.locator('#drawerClose').click();
+      await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
+      assert.match(await rec('U5').innerText(),/Last inspection date not reported/);
+      assert.equal(await rec('U1').isVisible(),false);
+      assert.equal(await card.isVisible(),false,'an empty card is not shown');
+    });
+
     // DV8: the contact cases (tools/make_contact_cases.py) in a browser on
     // the cases' fixed clock: the open panel names exactly the permit's own
     // people, and Create Email offers exactly its own usable addresses.

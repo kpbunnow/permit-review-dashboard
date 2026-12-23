@@ -334,7 +334,7 @@ records. The OP1 reconciliation stays with the owner.
 
 ## DV3 · Issued permits and inspections
 
-**Cases.** 129 hand-written cases in
+**Cases.** 142 hand-written cases in
 [`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
 fixed clock (Wednesday 18 March 2099). The queues count calendar days and
 months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
@@ -375,6 +375,7 @@ months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
   inspection after a failure, a failure exactly 90 days ago, a scheduled
   inspection with no date, and permits in a month queue and an inspection
   queue at once;
+- 13 cases of a completed inspection with no date (D-22, U1 to U13);
 - the 39 schedule cases (TRIAL-34-P) in the table below, and 12 for the cards of
   the three month queues.
 
@@ -478,7 +479,12 @@ a suitable pair exists.
    inspection number wins (Q18–Q20). SQL, the summary and Full details
    agree.
 2. A result recorded with no Inspection Date is completed and counted, and
-   listed last (H02).
+   listed last (H02). When no completed inspection has a date, the one with the
+   highest number is the latest, and the permit is listed with "Date not
+   reported" (D-22): in Failed Inspection Needs Follow-up when it failed and
+   nothing is scheduled (for today or later, or with no date: D-21), otherwise
+   in Needs Next Inspection, never in both. A dated result still decides when
+   there is one (U13).
 3. Failed means the result text Failed (any case). Other denials, such as
    Not Ready or No Access, do not put a permit in Failed Inspection Needs
    Follow-up (Q17).
