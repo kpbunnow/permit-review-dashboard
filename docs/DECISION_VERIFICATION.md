@@ -871,6 +871,18 @@ repeated reads), passes the extra seed (0–4294967295) to both SQL and page
 suites, and requires a pass for each registered browser scenario when
 `--browser` is set.
 
+**What really ran.** Each test stage prints how many of the tests it counts
+ran, and every skip with its reason. A counted test (named under the phase's
+stages or perturbations) that is skipped or not reported fails the replay, and
+so does a stage that does not say what ran. One counted test runs only on
+Windows: `test_inspection_writers_keep_fractions_with_the_same_whole_second_format`
+(DV3) uses the real PowerShell writers. The register lists it under
+`runs_only_on`. On Linux or macOS its stage reads **NOT RUN**, the last lines
+repeat that, and the exit code stays 0; `tools/evidence.py local` shows the line
+too. GitHub's "Python 3.14 on windows-latest" runs it with every pull request.
+On Windows a skip of it fails the replay. With `--case`, tests about the whole
+set return at once and still count as run; the replay says so.
+
 **CI.** The suites run in the existing unit and browser jobs. The Ubuntu
 job adds the summary by phase, view and stage to its summary page
 (`python tools/decision_replay.py --summary`). Wall-clock timings stay
