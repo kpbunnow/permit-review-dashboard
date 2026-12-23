@@ -186,3 +186,280 @@ test('signs and Zoning letters stay in Sign/Letter, never in an Online Permits q
   assert.equal(shown('sign'), [sign, letter].sort().join());
   assert.deepEqual(Object.keys(HOME).map(shown), [id(1), '', '', id(4), id(4)]);
 });
+
+// ---------------------------------------------------------------------------
+// TRIAL-43-P: permits at Permit Issuance with a review marked Not Required.
+// Expected views are written by hand from the maintainer's answers (HISTORY):
+//   D-32 both Not Required: No review needed and At Permit Issuance, not in
+//        Building Code or Zoning; D-33 only one review, Not Required: the same;
+//   D-34 one Not Required, the other approved: the approved review's view only;
+//   D-37 one Not Required, the other open: the open review's view only;
+//   D-60 to D-65 (December 23, 2026): named at their cases below;
+// and from the condition that no permit disappears from every view: until the
+// issuance queues can list a D-32 or D-33 permit it stays where it was.
+// ---------------------------------------------------------------------------
+const NR = 'Not Required', QUEUES = 'issue noreview';
+// [name, Plan Review, Zoning Review (undefined: no such task; '': not started),
+//  the issuance answer's no-review basis, views while the queues list it,
+//  views while they cannot]
+const AT_ISSUANCE = [
+  ['D-32 both Not Required', NR, NR, 'not_required', QUEUES, 'plan zon'],
+  ['D-32 both, in other case and spacing', ' not  required', 'NOT REQUIRED ', 'not_required', QUEUES, 'plan zon'],
+  ['D-33 only Building Code', NR, undefined, 'not_required', QUEUES, 'plan'],
+  ['D-33 only Zoning', undefined, NR, 'not_required', QUEUES, 'zon'],
+  // The report server writes NULL for a review a permit does not have, as for
+  // one not started. The issuance answer, which reads every task, tells them apart.
+  ['D-33 only Zoning, from the report server', 'NULL', NR, 'not_required', QUEUES, 'plan'],
+  ['D-34 Building Code approved', 'Approved', NR, '', 'plan', 'plan'],
+  ['D-34 Zoning approved', NR, 'Approved', '', 'zon', 'zon'],
+  ['D-37 Building Code assigned', 'Assigned for Review', NR, '', 'plan', 'plan'],
+  ['D-37 Zoning assigned', NR, 'Assigned for Review', '', 'zon', 'zon'],
+  ['D-37 Zoning waits on the applicant', NR, 'Additional Info Required', '', 'zon', 'zon'],
+  ['D-37 Building Code revision received', 'Revision Received', NR, '', 'plan', 'plan'],
+  ['D-37 Zoning not started', NR, '', '', 'zon', 'zon'],
+  // Neither Not Required: as before.
+  ['both approved', 'Approved', 'Approved', '', 'plan zon', 'plan zon'],
+  ['one approved, one open', 'Approved', 'Assigned for Review', '', 'plan zon', 'plan zon'],
+  ['only Building Code, approved', 'Approved', undefined, '', 'plan', 'plan'],
+  ['only Zoning, open', undefined, 'Assigned for Review', '', 'zon', 'zon'],
+  // D-60: Withdrawn or Closed goes to the queues only once the issuance answer
+  // says no review is needed. ISSUANCE_SQL says that only for no review tasks
+  // or all Not Required (tests/test_issuance_population.py), so it stays.
+  ['D-60 Not Required and Withdrawn', NR, 'Withdrawn', '', 'plan zon', 'plan zon'],
+  ['D-60 Closed and Not Required', 'Closed', NR, '', 'plan zon', 'plan zon'],
+  ['D-61 Zoning has a status not recognized', NR, 'On Hold', '', 'zon', 'zon'],
+  ['D-61 Building Code has a status not recognized', 'In Review', NR, '', 'plan', 'plan'],
+  ['D-62 both Not Required, but the issuance answer reports a review', NR, NR, '', 'plan zon', 'plan zon'],
+  ['D-63 neither review started, none exists', '', '', 'no_tasks', QUEUES, 'plan zon'],
+  ['D-63 the same from the report server', 'NULL', 'NULL', 'no_tasks', QUEUES, 'plan zon'],
+  ['D-63 one review not started, none exists', undefined, '', 'no_tasks', QUEUES, 'zon'],
+  ['neither review started, and both exist', '', '', '', 'plan zon', 'plan zon'],
+];
+function atIssuance(id, plan, zon, more) {
+  const row = Object.assign({RECORD_ID: id, Intake_STATUS_DATE: '2099-03-16T00:00:00', ACTIVE_WORKFLOW: 'Permit Issuance'}, more || {});
+  if (plan !== undefined) row.PlanReview_STATUS = plan;
+  if (zon !== undefined) row.ZoningReview_STATUS = zon;
+  return attrs(row);
+}
+const issuanceOf = (id, basis, more) => attrs(Object.assign({RecordID: id, RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N',
+  Task: 'Permit Issuance', ProcessId: '1', StepId: '2', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0'},
+  basis ? {NoReview: 'Y', NoReviewReason: basis} : {}, more || {}));
+const LIVE = (over) => Object.assign({ok: true, loading: false, requested: true, at: new Date(), source: 'server', freshness: 'live'}, over || {});
+const OLD = new Date(Date.now() - 48 * 3600 * 1000);
+const NOT_LISTED = 'not listed';
+// Every state the issuance answer (and the main report) can be in. queues:
+// whether the Online Permits queues can list the permit then.
+const STATES = [
+  ['the issuance answer lists it', {}, true],
+  ['the issuance answer is being refreshed', {issuance: LIVE({loading: true})}, true],
+  ['the issuance refresh failed, its copy kept', {issuance: LIVE({ok: false, stale: true, message: 'Synthetic outage'})}, true],
+  ['the issuance copy is old', {issuance: LIVE({at: OLD})}, true],
+  ['issuance is loading for the first time', {issuance: {ok: false, loading: true, requested: true, at: null}, rows: null}, false],
+  ['issuance failed and has no copy', {issuance: {ok: false, loading: false, requested: true, at: null, message: 'Synthetic outage'}, rows: null}, false],
+  ['issuance was not requested', {issuance: {ok: false, loading: false, requested: false, at: null}, rows: null}, false],
+  ['a current issuance answer does not list it', {rows: NOT_LISTED}, false],
+  ['the main report is old: the queues are unverified', {main: LIVE({at: OLD})}, false],
+  ['the main refresh failed: the queues are unverified', {main: LIVE({ok: false, stale: true, message: 'Synthetic outage'})}, false],
+];
+// The page after these reports, through the real readers and the merge.
+function issuancePage(mainRows, issuanceRows, reports, tasks) {
+  const D = domain();
+  const show = (main, issuance, metas, list) => {
+    D.REPORT_SOURCES.main.snapshot = main === null ? null : D.parseReportXml(REPORT('Permit_Active_Workflow', 'Tablix1', main));
+    D.REPORT_SOURCES.issuance.snapshot = issuance === null ? null : D.parseIssuanceXml(REPORT('DashboardPermitIssuance', 'Issuance', issuance));
+    D.REPORT_SOURCES.tasks.snapshot = list ? D.parseTasksXml(REPORT('DashboardWorkflowTasks', 'Tasks', list)) : null;
+    D.STATE.reports = Object.assign({main: LIVE(), issuance: LIVE()}, metas || {});
+    D.STATE.onlineBlocked = D.onlineScopeBlocked(D.STATE.reports, new Date());
+    D.STATE.permits = Array.from(D.combineReports().permits.values());
+  };
+  show(mainRows, issuanceRows, reports, tasks);
+  const viewsOf = id => {
+    const p = D.STATE.permits.find(x => x.record_id === id);
+    return p ? D.REVIEW_TYPES.map(v => v.id).filter(v => D.permitInReviewType(p, v)).sort().join(' ') : '';
+  };
+  return {D, show, viewsOf, permit: id => D.STATE.permits.find(x => x.record_id === id)};
+}
+const sorted = views => views.split(' ').sort().join(' ');
+
+test('TRIAL-43: at Permit Issuance, each Not Required case is in the views the maintainer chose, whatever the issuance answer is doing', () => {
+  const ids = AT_ISSUANCE.map((c, i) => 'BLDRES-2099-' + String(8100 + i).padStart(5, '0'));
+  const main = AT_ISSUANCE.map((c, i) => atIssuance(ids[i], c[1], c[2]));
+  for (const [state, how, listed] of STATES) {
+    const rows = how.rows === null ? null : how.rows === NOT_LISTED ? [] : AT_ISSUANCE.map((c, i) => issuanceOf(ids[i], c[3]));
+    const {D, viewsOf, permit} = issuancePage(main, rows, how);
+    AT_ISSUANCE.forEach((c, i) => {
+      const where = c[0] + ' while ' + state;
+      assert.equal(viewsOf(ids[i]), sorted(listed ? c[4] : c[5]), where);
+      // The row's own attributes (what the list, cards and search filter on) agree.
+      const html = D.renderRecordPlaceholder(permit(ids[i]));
+      for (const track of ['plan', 'zon'])
+        assert.equal(html.includes('data-has' + track + '="1"'), viewsOf(ids[i]).split(' ').includes(track), track + ' row: ' + where);
+    });
+    // Chips count what the lists show.
+    for (const q of ['issue', 'noreview']) {
+      const n = AT_ISSUANCE.filter(c => (listed ? c[4] : c[5]).split(' ').includes(q)).length;
+      if (n) assert.equal(D.queueChipCount(D.reviewTypeDef(q), 'issue', D.STATE.reports), String(n), q + ' chip while ' + state);
+    }
+  }
+});
+
+test('TRIAL-43: a permit only the issuance answer lists, and one the main report does not yet show at issuance, stay in the queues', () => {
+  const {viewsOf} = issuancePage([atIssuance('BLDRES-2099-08202', NR, NR, {ACTIVE_WORKFLOW: 'Plan Review'}),
+    atIssuance('BLDRES-2099-08203', '', NR, {ACTIVE_WORKFLOW: 'Plan Review'})],
+    ['BLDRES-2099-08201', 'BLDRES-2099-08202', 'BLDRES-2099-08203'].map(id => issuanceOf(id, 'not_required')));
+  assert.equal(viewsOf('BLDRES-2099-08201'), QUEUES);
+  assert.equal(viewsOf('BLDRES-2099-08202'), QUEUES);
+  assert.equal(viewsOf('BLDRES-2099-08203'), 'plan');   // in line for review, not at issuance: as before
+});
+
+test('TRIAL-43: D-64 a sign stays in Sign/Letter, D-65 a BLDCRZ or BLDRRZ permit stays in Zoning', () => {
+  // [record, Plan Review, Zoning Review, no-review basis, views in every order]
+  const cases = [
+    ['ZONSGN-2099-08301', undefined, NR, 'not_required', 'sign'],
+    ['ZONSGN-2099-08302', '', '', 'no_tasks', 'sign'],
+    // Building Code never lists these, so its review cannot take the permit.
+    ...['BLDCRZ', 'BLDRRZ'].flatMap((pre, k) => ['Assigned for Review', 'Approved', 'On Hold', ''].map((status, n) =>
+      [pre + '-2099-0831' + (4 * k + n), status, NR, '', 'zon'])),
+    // The main report is behind an answer that says none is needed.
+    ['BLDCRZ-2099-08321', 'Approved', NR, 'not_required', 'zon'],
+    ['BLDRRZ-2099-08322', 'Assigned for Review', NR, 'not_required', 'zon']];
+  const main = cases.map(c => atIssuance(c[0], c[1], c[2])), iss = cases.map(c => issuanceOf(c[0], c[3]));
+  const page = issuancePage([], []);
+  for (const [state, how] of STATES) {
+    page.show(main, how.rows === null ? null : how.rows === NOT_LISTED ? [] : iss, how);
+    cases.forEach(c => assert.equal(page.viewsOf(c[0]), c[4], c.join() + ' while ' + state));
+  }
+  // D-33 still holds for one with only a Zoning Review.
+  page.show([atIssuance('BLDCRZ-2099-08303', undefined, NR)], [issuanceOf('BLDCRZ-2099-08303', 'not_required')]);
+  assert.equal(page.viewsOf('BLDCRZ-2099-08303'), QUEUES);
+  // One open on the live list, which Building Code would not show, does not empty Zoning.
+  for (const basis of ['', 'not_required']) {
+    page.show([atIssuance('BLDCRZ-2099-08303', NR, NR)], [issuanceOf('BLDCRZ-2099-08303', basis)], {},
+      [attrs({RecordID: 'BLDCRZ-2099-08303', ProcessId: '1', StepId: '1', Task: 'Plan Review', Status: 'In Review', Active: 'Y', Complete: 'N'})]);
+    assert.equal(page.viewsOf('BLDCRZ-2099-08303'), 'zon');
+  }
+  // A Zoning task open on the live list outranks D-33.
+  page.show([atIssuance('BLDCRZ-2099-08303', undefined, NR)], [issuanceOf('BLDCRZ-2099-08303', 'not_required')], {},
+    [attrs({RecordID: 'BLDCRZ-2099-08303', ProcessId: '1', StepId: '1', Task: 'Zoning Review', Status: 'In Review', Active: 'Y', Complete: 'N'})]);
+  assert.equal(page.viewsOf('BLDCRZ-2099-08303'), 'zon');
+});
+
+test('TRIAL-43: D-60 to D-63 in both report orders, with a failed and an old issuance answer: never in no view', () => {
+  const failed = {ok: false, loading: false, requested: true, at: null, message: 'Synthetic outage'}, loading = {ok: false, loading: true, requested: true, at: null};
+  const kept = LIVE({ok: false, stale: true, message: 'Synthetic outage'}), old = LIVE({at: OLD}), id = 'BLDRES-2099-08650';
+  // [case, Plan Review, Zoning Review, basis, views while issuance is missing, views once it lists the permit]
+  for (const [name, plan, zon, basis, without, listed] of [
+    ['D-60', NR, 'Withdrawn', '', 'plan zon', 'plan zon'], ['D-61', NR, 'On Hold', '', 'zon', 'zon'],
+    ['D-62', NR, NR, '', 'plan zon', 'plan zon'], ['D-63', '', '', 'no_tasks', 'plan zon', QUEUES]]) {
+    const main = [atIssuance(id, plan, zon)], iss = [issuanceOf(id, basis)], page = issuancePage([], []);
+    const step = (what, m, i, metas, views, tasks) => { page.show(m, i, metas, tasks); assert.equal(page.viewsOf(id), sorted(views), name + ': ' + what); };
+    step('main first', main, null, {issuance: loading}, without);
+    step('then issuance', main, iss, {}, listed);
+    step('issuance first: only the main report can vouch for the queues', null, iss, {main: loading}, '');
+    step('then main', main, iss, {}, listed);
+    step('issuance failed', main, null, {issuance: failed}, without);
+    step('its refresh failed', main, iss, {issuance: kept}, listed);
+    step('its copy is old', main, iss, {issuance: old}, listed);
+    step('the main refresh failed', main, iss, {main: kept}, without);
+    step('issued, main behind', main, [], {}, without);
+  }
+  // A live open task outranks D-63.
+  const page = issuancePage([atIssuance(id, '', '')], [issuanceOf(id, 'no_tasks')], {},
+    [attrs({RecordID: id, ProcessId: '1', StepId: '1', Task: 'Plan Review', Active: 'Y', Complete: 'N'})]);
+  assert.equal(page.viewsOf(id), 'plan zon');
+});
+
+test('TRIAL-43: a review the live task list still has open is never taken as Not Required or absent', () => {
+  const task = (id, name, status) => attrs({RecordID: id, ProcessId: '1', StepId: '1', Task: name, Status: status, Active: 'Y', Complete: 'N',
+    StatusDate: '2099-03-16T00:00:00'});
+  const [a, b, c, d, e, f] = [1, 2, 3, 4, 5, 6].map(n => 'BLDRES-2099-0840' + n);
+  const main = [atIssuance(a, 'Approved', NR), atIssuance(b, '', NR)].concat([c, d, e, f].map(id => atIssuance(id, NR, NR)));
+  const live = [task(a, 'Zoning Review', 'In Review'), task(b, 'Plan Review', ''), task(c, 'Zoning Review', 'In Review'),
+    task(d, 'Plan Review', 'Assigned for Review'), task(e, 'Plan Review', 'In Review'),
+    task(e, 'Zoning Review', 'In Review').replace('StepId="1"', 'StepId="2"'), task(f, 'Zoning Review', NR)];
+  // The main report is older than a reopened review, whatever the issuance answer says.
+  for (const basis of ['not_required', '']) {
+    const page = issuancePage(main, [a, b, c, d, e, f].map(id => issuanceOf(id, id === a ? '' : basis)), {}, live);
+    assert.equal(page.viewsOf(a), 'plan zon', 'approved, and reopened');
+    assert.equal(page.viewsOf(b), 'plan', 'D-37: not started is open');
+    assert.equal(page.viewsOf(c), 'zon', 'D-37: Zoning is open');
+    assert.equal(page.viewsOf(d), 'plan', 'D-37: Building Code is open');
+    assert.equal(page.viewsOf(e), 'plan zon', 'both are open');
+    assert.equal(page.viewsOf(f), basis ? QUEUES : 'plan zon', 'an open task that says Not Required is no open review');
+    // The open task leaves the live list again: back to D-32.
+    page.show(main, [a, b, c, d, e, f].map(id => issuanceOf(id, id === a ? '' : 'not_required')), {}, null);
+    for (const id of [c, d, e, f]) assert.equal(page.viewsOf(id), QUEUES, 'the live task has gone');
+    assert.equal(page.viewsOf(a), 'plan');
+  }
+});
+
+test('TRIAL-43: Ready To Issue keeps every safety check on a permit that moves there', () => {
+  const blocked = [['Balance', '25', 'Balance due'], ['Holds', '1', 'Needs verification'], ['FeeNew', '1', 'Needs verification'],
+    ['OtherOpenCount', '1', 'Needs verification'], ['Balance', '', 'Needs verification'], ['Balance', '0', 'Ready to issue']];
+  const ids = blocked.map((x, i) => 'BLDRES-2099-0850' + i);
+  const main = ids.map(id => atIssuance(id, NR, NR));
+  const rows = ids.map((id, i) => issuanceOf(id, 'not_required', {[blocked[i][0]]: blocked[i][1]}));
+  let page = issuancePage(main, rows);
+  ids.forEach((id, i) => {
+    assert.equal(page.viewsOf(id), QUEUES);
+    assert.equal(page.D.reviewTasks(page.permit(id), 'iss')[0].sub, blocked[i][2], blocked[i].join());
+  });
+  // An answer that is not current never says ready, though the permit stays listed.
+  page = issuancePage(main, rows, {issuance: LIVE({ok: false, stale: true, message: 'Synthetic outage'})});
+  ids.forEach(id => {
+    assert.equal(page.viewsOf(id), QUEUES);
+    assert.equal(page.D.reviewTasks(page.permit(id), 'iss')[0].sub, 'Needs verification');
+  });
+});
+
+// The limit the coordinator accepted (V's finding): a kept issuance copy still
+// says no review is needed after a newer main report shows one not started.
+// Trusting the blank then would move permits at every failed refresh.
+test('TRIAL-43: a review reopened as not started stays in the queues, never ready, until issuance refreshes', () => {
+  const id = 'BLDRES-2099-08602', iss = [issuanceOf(id, 'not_required')], blank = [atIssuance(id, '', NR)];
+  const kept = {issuance: LIVE({ok: false, stale: true, message: 'Synthetic outage'})};
+  const page = issuancePage([atIssuance(id, NR, NR)], iss);
+  assert.equal(page.viewsOf(id), QUEUES);
+  page.show(blank, iss, kept, null);                        // Assignments unavailable too
+  assert.equal(page.viewsOf(id), QUEUES);
+  assert.equal(page.D.reviewTasks(page.permit(id), 'iss')[0].sub, 'Needs verification');
+  page.show(blank, iss, kept, [attrs({RecordID: id, ProcessId: '1', StepId: '1', Task: 'Plan Review', Active: 'Y', Complete: 'N'})]);
+  assert.equal(page.viewsOf(id), 'plan');                   // the live task list knows
+  page.show(blank, [issuanceOf(id, '', {OtherOpenCount: '1'})], {}, null);
+  assert.equal(page.viewsOf(id), 'plan');                   // so does a current issuance answer
+});
+
+// Event orders: after each event, where the D-32 permit is. It is never in a
+// review view and a queue at once, and in none only while the main report has
+// not arrived (the queues then say they are unverified).
+test('TRIAL-43: whichever report is late, fails or comes back, the permit has one home', () => {
+  const id = 'BLDRES-2099-08601', main = [atIssuance(id, NR, NR)], iss = [issuanceOf(id, 'not_required')];
+  const loading = {ok: false, loading: true, requested: true, at: null}, failed = {ok: false, loading: false, requested: true, at: null, message: 'Synthetic outage'};
+  const kept = LIVE({ok: false, stale: true, message: 'Synthetic outage'}), HOMES = 'plan zon';
+  const orders = {
+    'issuance is late': [[main, null, {issuance: loading}, HOMES], [main, iss, {}, QUEUES]],
+    'main is late': [[null, iss, {main: loading}, ''], [main, iss, {}, QUEUES]],
+    'issuance fails, then a retry works': [[main, null, {issuance: failed}, HOMES], [main, null, {issuance: loading}, HOMES], [main, iss, {}, QUEUES]],
+    'main fails, then a retry works': [[null, iss, {main: failed}, ''], [main, iss, {}, QUEUES]],
+    'an issuance refresh fails': [[main, iss, {}, QUEUES], [main, iss, {issuance: LIVE({loading: true})}, QUEUES], [main, iss, {issuance: kept}, QUEUES], [main, iss, {}, QUEUES]],
+    'a main refresh fails': [[main, iss, {}, QUEUES], [main, iss, {main: LIVE({loading: true})}, QUEUES], [main, iss, {main: kept}, HOMES], [main, iss, {}, QUEUES]],
+    'it is issued before the main report shows it': [[main, iss, {}, QUEUES], [main, [], {}, HOMES], [[], [], {}, '']],
+    'a review becomes required again': [[main, iss, {}, QUEUES], [[atIssuance(id, 'Assigned for Review', NR)], [issuanceOf(id, '', {OtherOpenCount: '1'})], {}, 'plan'],
+      [[atIssuance(id, 'Approved', NR)], [issuanceOf(id, '')], {}, 'plan'], [main, iss, {}, QUEUES]],
+  };
+  for (const [name, steps] of Object.entries(orders)) {
+    const page = issuancePage([], []);
+    steps.forEach(([m, i, metas, views], n) => {
+      page.show(m, i, metas);
+      assert.equal(page.viewsOf(id), sorted(views), name + ', step ' + (n + 1));
+    });
+  }
+});
+
+test('TRIAL-43: only the view changes: the reviews, Full details and search text of the permit stay', () => {
+  const id = 'BLDRES-2099-08701', other = 'BLDRES-2099-08702';
+  const {D, permit} = issuancePage([atIssuance(id, NR, NR), atIssuance(other, 'Approved', NR)], [issuanceOf(id, 'not_required'), issuanceOf(other, '')]);
+  for (const x of [id, other]) assert.deepEqual(['plan', 'zon'].map(t => D.reviewTasks(permit(x), t).length), [1, 1]);
+  assert.match(D.drawerHtml(permit(other), 'plan'), /Zoning Review[\s\S]*Not Required/);
+  assert.match(D.drawerHtml(permit(id), 'noreview'), /every Plan Review and Zoning Review task on this permit is Not Required/);
+});

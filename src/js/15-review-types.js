@@ -68,7 +68,9 @@
 //   suppress(p)  true: the record has no task on this track at all (plan on
 //              a zoning-type permit; lu on a closed record).
 //   readyOverride  a permit verified ready to issue shows Ready on this track
-//              whatever its review status (Building Code and Zoning).
+//              whatever its review status (Building Code and Zoning), unless
+//              the review is Not Required and the permit is listed elsewhere
+//              (reviewSetAside, 35-review-tasks.js).
 //   rowValues(f, a)  a fixed-field track's row filter and age values; a
 //              task-list track's come from its primary task (trackRowValues).
 //   reviewersAttr / tasksAttr  the row attributes that list every task's
@@ -278,8 +280,8 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, re
 // `booked` name the three; a queue that cannot hold one passes "".
 function issuedInspectionCards(none, since, booked){
   var c = {};
-  if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled."];
-  if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled since."];
+  if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled for today or later."];
+  if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled for today or later."];
   if (booked) c[CAT_REV_DONE] = [booked, "An inspection is scheduled. The row says when."];
   c[CAT_OTHER] = ["Inspections not loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
   return c;
@@ -572,7 +574,7 @@ var REVIEW_TYPES = [
     issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true,
     issuedNeedsNextInspection, issuedReasonNextInspection),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
-    "The last inspection failed more than 30 days ago and nothing has been scheduled since.",
+    "The last inspection failed more than 30 days ago and no inspection is scheduled for today or later.",
     issuedFailedCategory, issuedFailedCards(), true,
     issuedFailedNeedsFollowUp, issuedReasonFailed),
   issuedQueueView("expiring", "About To Expire",
@@ -805,11 +807,11 @@ function reviewTypeFlagsMatch(r, def){
   for (var j = 0; j < def.excludes.length; j++) {
     if (flag(def.excludes[j])) return false;
   }
-  if (def.recordPrefixes) {
-    var id = clean(r.getAttribute("data-record-id")).toUpperCase();
-    if (!def.recordPrefixes.some(function(x){ return id.indexOf(x) === 0; })) return false;
-  }
-  return true;
+  return !def.recordPrefixes || recordHasPrefix(r.getAttribute("data-record-id"), def.recordPrefixes);
+}
+function recordHasPrefix(rid, prefixes){
+  var id = clean(rid).toUpperCase();
+  return prefixes.some(function(x){ return id.indexOf(x) === 0; });
 }
 
 // The Review Type buttons and the section switch, built from REVIEW_TYPES and

@@ -232,8 +232,62 @@ column and **Unassigned only** are checked at each step.
 **Exclusions.** `tests/js/online-permits-scope.test.js` offers one permit per
 Online Permits queue with each kind of owner: Building Code, Zoning, both, an
 approved review, and reviews that are both Not Required (which no review view
-lists, so the permit stays). It repeats this across refreshes and offers a sign
+lists, so the permit stays; at Permit Issuance, see the next table). It repeats this across refreshes and offers a sign
 and a Zoning letter to the queues.
+
+**Not Required reviews at Permit Issuance.** The maintainer chose the views
+(December 21, 2026: D-32, D-33, D-34 and D-37 in the
+[history](swarm/HISTORY.md); December 23, 2026: D-60 to D-65). A permit is never
+left without a view, so three rows depend on whether the queues can list it.
+
+| Reviews in the main report, permit at Permit Issuance | Queues can list it | Queues cannot |
+|---|---|---|
+| Both Not Required (D-32) | At Permit Issuance, No review needed | Building Code, Zoning |
+| Only one review, Not Required (D-33) | At Permit Issuance, No review needed | that review's view; when the other is blank, not absent, the blank one's view (see below) |
+| One Not Required, the other approved (D-34) | the approved review's view | the same |
+| One Not Required, the other open or not started (D-37) | the open review's view | the same |
+| One Not Required, the other with a status the dashboard does not know (D-61) | the other review's view | the same |
+| No review started, and the issuance answer says there is none (D-63) | At Permit Issuance, No review needed | the views of its reviews |
+| One Not Required, the other Withdrawn or Closed (D-60) | Building Code, Zoning: see below | the same |
+| Both Not Required, but the issuance answer reports a review that is not (D-62) | Building Code, Zoning | the same |
+| A sign whose Zoning Review is Not Required (D-64) | Sign/Letter | the same |
+| BLDCRZ or BLDRRZ, Zoning Not Required, Building Code open or approved (D-65) | Zoning | the same |
+| Any other | the views of its reviews, as before | the same |
+| Only in the issuance answer | At Permit Issuance, and No review needed when it says so, as before | nowhere to list it: the queue says why |
+
+The queues can list a BLD permit that an issuance answer lists as needing no
+review, whether that answer is current, being refreshed, old, or kept after a
+failed refresh (it then says Needs verification). They cannot while issuance
+loads for the first time, has failed with no copy, or does not list the permit,
+or while the main report is old or failed (**Queue unverified**). The report
+server writes the same blank for a review not started and one the permit does
+not have. The issuance answer, which reads every task, tells them apart;
+without it, a blank is a review not started (D-37), so a permit with Zoning Not
+Required and Building Code blank is in Building Code only. An open task on the
+live list always counts as an open review, even where the main report still
+says Not Required.
+
+| Order of events, both reviews Not Required | Staff see | Never |
+|---|---|---|
+| Main arrives, issuance late | Building Code and Zoning, then the queues | both at once |
+| Issuance arrives, main late | the queue is unverified, then the permit in it | a review view after the queues list it |
+| Issuance fails, retry works | Building Code and Zoning, then the queues | nowhere |
+| Issuance refresh fails | still in the queues, Needs verification | Ready to issue |
+| Main refresh fails | the queue is unverified; Building Code and Zoning until main is back | nowhere |
+| Issued, main not caught up | Building Code and Zoning until main drops it | the queues |
+| A review is required again | that review's view | the queues |
+| A review is required again but not started; the issuance copy was read before that and Assignments is unavailable (a limit) | the queues until any of them answers: Needs verification if the issuance refresh failed, otherwise as that copy says, which can be Ready to issue | nowhere |
+
+The last row is a known limit: the issuance copy, by minutes the older one, still
+says that no review is needed. Trusting the blank status instead would move permits out of the
+queues at every failed refresh.
+
+D-60 sends a permit with a Withdrawn or Closed review to the queues once the
+issuance answer agrees that no review is needed. It never does: `ISSUANCE_SQL`
+says so only for no Plan or Zoning Review task, or every one Not Required
+(`tests/test_issuance_population.py`). So the page has no rule for it and the
+permit stays; moving it needs a change to that query.
+`tests/js/online-permits-scope.test.js` holds every row (TRIAL-43).
 
 **Stages verified.** SQL rows, the Intake task read and its contacts by full
 key, with five shuffled loads (`tests/test_intake_cases.py`).
@@ -280,7 +334,7 @@ records. The OP1 reconciliation stays with the owner.
 
 ## DV3 · Issued permits and inspections
 
-**Cases.** 78 hand-written cases in
+**Cases.** 129 hand-written cases in
 [`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
 fixed clock (Wednesday 18 March 2099). The queues count calendar days and
 months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
@@ -320,7 +374,57 @@ months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
   and 366 days, a balance due, credit or missing balance, a cancelled
   inspection after a failure, a failure exactly 90 days ago, a scheduled
   inspection with no date, and permits in a month queue and an inspection
-  queue at once.
+  queue at once;
+- the 39 schedule cases (TRIAL-34-P) in the table below, and 12 for the cards of
+  the three month queues.
+
+**An old inspection still marked Scheduled (D-21).** Only one scheduled for
+today or later, or one with no date, keeps a failed permit out of Failed
+Inspection Needs Follow-up. Today is March 18, 2099. Each schedule is a case
+after a failed (40 days ago), a passed (60 days ago) and no inspection. The
+passed ones are always in Needs Next Inspection and the others always in Needs
+Inspection: those rules do not read the schedule.
+
+| Case | Marked Scheduled | Failed one listed | The row says |
+|---|---|---|---|
+| SA | yesterday | yes | Scheduled 03/17/2099, no result |
+| SB, SC | today, also at an hour already past | no | Next scheduled 03/18/2099 |
+| SD | tomorrow | no | Next scheduled 03/19/2099 |
+| SE | no date | no | Scheduled, no date reported |
+| SF | March 2 and 25 | no | Next scheduled 03/25/2099 · Scheduled 03/02/2099, no result |
+| SG | March 2, 20 and 27 | no | Next scheduled 03/20/2099 · Scheduled 03/02/2099, no result |
+| SH | yesterday and today | no | Next scheduled 03/18/2099 · Scheduled 03/17/2099, no result |
+| SI | March 2 and one with no date | no | Scheduled, no date reported · Scheduled 03/02/2099, no result |
+| SJ | March 2, 10 and 17 | yes | Scheduled 03/02/2099, no result |
+| SK | none; three cancelled | yes | Nothing scheduled |
+| SL | March 2; March 25 cancelled | yes | Scheduled 03/02/2099, no result |
+| SM | March 25; March 2 cancelled | no | Next scheduled 03/25/2099 |
+
+*The cards (D-67).* In the other queues the same answer decides the card. When
+everything marked Scheduled is past, the permit counts under "Nothing scheduled"
+(Needs Next Inspection), "Not scheduled" (Needs Inspection), or "Inspected,
+nothing scheduled" and "Never inspected" (the month queues). Which permits a
+queue lists does not change. When an older server's answer names only the past
+one of several ("Others not reported"), the permit stays on the scheduled card:
+Accela marks several as Scheduled, and "nothing scheduled" is not known.
+
+*Whose today.* The page decides with its own date, the computer's (US Central
+on a city PC, never UTC), like every other queue. The query's "from today on"
+date (the database server's date) is only a candidate: the last scheduled date
+and the count without a date do not depend on any clock. So an answer kept past
+midnight still gives the right queue. When the "from today on" date has passed
+and a date the answer does not give may come first, the row says "Next scheduled
+by" the last one. One limit: if the computer's date is behind the database
+server's, "Next scheduled" can skip an appointment between the two dates. Who is
+in the queue is still right.
+
+| Event | What staff see | Never |
+|---|---|---|
+| The list came, the summary not yet, or it failed | Not in the queue; "Inspections not reported" and the notice above the list | "Nothing scheduled", "no result" |
+| The summary came late, or after midnight | The queue and words of the page's own day | A past date called next |
+| A refresh failed and the old summary stays | The same, with the summary's age | The old day's answer |
+| A retry brings a new appointment | The permit leaves the queue; its date is named | |
+| An older server's answer (no count without a date), several scheduled, the earliest past | Listed: "Others not reported", "Check Accela for a later inspection" | A permit hidden without a word |
 
 **Stages verified.** `tests/test_issued_cases.py` runs the registered
 `ISSUED_SQL`, `ISSUED_INSPECTIONS_SQL` and `INSPECTIONS_SQL` (one permit,

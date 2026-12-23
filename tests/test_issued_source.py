@@ -295,7 +295,8 @@ class IssuedInspectionSummaryTests(unittest.TestCase):
     is its own companion query (ISSUED_INSPECTIONS_SQL), one pass over the
     inspection table, so the issued list never waits for it."""
 
-    COLUMNS = ("InspectionsDone", "InspectionsPending", "NextInspectionDate",
+    COLUMNS = ("InspectionsDone", "InspectionsPending", "InspectionsUndated", "NextInspectionDate",
+               "UpcomingInspectionDate", "LatestScheduledDate",
                "LastInspectionDate", "LastInspectionType", "LastInspectionResult", "LastInspectionId")
 
     def text(self):

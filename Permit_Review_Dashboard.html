@@ -3316,7 +3316,9 @@ var EMAIL_WORDING = {
 //   suppress(p)  true: the record has no task on this track at all (plan on
 //              a zoning-type permit; lu on a closed record).
 //   readyOverride  a permit verified ready to issue shows Ready on this track
-//              whatever its review status (Building Code and Zoning).
+//              whatever its review status (Building Code and Zoning), unless
+//              the review is Not Required and the permit is listed elsewhere
+//              (reviewSetAside, 35-review-tasks.js).
 //   rowValues(f, a)  a fixed-field track's row filter and age values; a
 //              task-list track's come from its primary task (trackRowValues).
 //   reviewersAttr / tasksAttr  the row attributes that list every task's
@@ -3526,8 +3528,8 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, re
 // `booked` name the three; a queue that cannot hold one passes "".
 function issuedInspectionCards(none, since, booked){
   var c = {};
-  if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled."];
-  if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled since."];
+  if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled for today or later."];
+  if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled for today or later."];
   if (booked) c[CAT_REV_DONE] = [booked, "An inspection is scheduled. The row says when."];
   c[CAT_OTHER] = ["Inspections not loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
   return c;
@@ -3820,7 +3822,7 @@ var REVIEW_TYPES = [
     issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true,
     issuedNeedsNextInspection, issuedReasonNextInspection),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
-    "The last inspection failed more than 30 days ago and nothing has been scheduled since.",
+    "The last inspection failed more than 30 days ago and no inspection is scheduled for today or later.",
     issuedFailedCategory, issuedFailedCards(), true,
     issuedFailedNeedsFollowUp, issuedReasonFailed),
   issuedQueueView("expiring", "About To Expire",
@@ -4053,11 +4055,11 @@ function reviewTypeFlagsMatch(r, def){
   for (var j = 0; j < def.excludes.length; j++) {
     if (flag(def.excludes[j])) return false;
   }
-  if (def.recordPrefixes) {
-    var id = clean(r.getAttribute("data-record-id")).toUpperCase();
-    if (!def.recordPrefixes.some(function(x){ return id.indexOf(x) === 0; })) return false;
-  }
-  return true;
+  return !def.recordPrefixes || recordHasPrefix(r.getAttribute("data-record-id"), def.recordPrefixes);
+}
+function recordHasPrefix(rid, prefixes){
+  var id = clean(rid).toUpperCase();
+  return prefixes.some(function(x){ return id.indexOf(x) === 0; });
 }
 
 // The Review Type buttons and the section switch, built from REVIEW_TYPES and
@@ -4917,8 +4919,9 @@ function inspectionOutcome(resultType){
 
 // Where a permit's inspections stand, from its summary (59a-issued.js
 // issuedInspectionSummary): "unknown" until the summary reports the permit,
-// then "scheduled" (one is outstanding), "completed" (some done, none
-// scheduled) or "none".
+// then "scheduled" (one is still marked Scheduled, past or not), "completed"
+// (some done, none marked) or "none". Whether one is still to come on a day is
+// issuedSchedule's (59a-issued.js).
 function inspectionSummaryState(insp){
   if (!insp || !insp.known) return "unknown";
   if (insp.pending) return "scheduled";
@@ -5870,6 +5873,51 @@ function reviewTasks(p, track){
   return out;
 }
 
+// Where one review of a permit at Permit Issuance stands, for deciding which
+// views list the permit: "absent" (no such review), "not required", "not
+// started" (no status), "open" (any other status, recognized or not: D-61),
+// "approved", or "" for a review that decides nothing: Withdrawn, Closed, or
+// one no view lists (Building Code on BLDCRZ and BLDRRZ: D-65).
+// An open task on the live list is newer than the report, so its review is
+// open even where the report says Not Required.
+function reviewStanding(p, track){
+  var spec = REVIEW_TRACKS[track].tasks[0], unlisted = track === "plan" && suppressesPlanTrack(p.record_id);
+  if (!p[spec.present]) return "absent";
+  var status = p[spec.prefix + "_status"], none = collapse(status) === "not required", blank = !clean(status);
+  if ((none || blank) && liveTasksFor(p, spec.id).some(function(t){ return collapse(t.status) !== "not required"; }))
+    return unlisted ? "" : "open";
+  if (none) return "not required";
+  if (blank) return unlisted ? "absent" : "not started";
+  var cat = taskCategory(status, track)[0];
+  return unlisted || cat === null ? "" : cat === CAT_REV_DONE ? "approved" : "open";
+}
+
+// Is this review left out of its view at Permit Issuance? (Maintainer,
+// December 21 and 23, 2026; docs/DECISION_VERIFICATION.md has every case.)
+//   D-32, D-33, D-63: every review the permit has is Not Required, or it has
+//     none. It is worked in the Online Permits queues, so its review views let
+//     it go, but only while those queues do list it (onlineListsNoReview):
+//     never listed nowhere. That answer has read every task, so a review with
+//     no status is then one the permit does not have.
+//   D-34, D-37, D-61: this one is Not Required and the other is approved or
+//     open: only the other's view lists the permit.
+// Only the lists change. The task stays, so Full details, search and the
+// permit's facts read as before.
+function reviewSetAside(p, track){
+  var def = REVIEW_TRACKS[track] || {};
+  if (!p.ready || !def.readyOverride) return false;
+  // Most reviews have a status that keeps their view; ask no more of them.
+  var own = collapse(p[def.tasks[0].prefix + "_status"]);
+  if (own && own !== "not required") return false;
+  var mine = reviewStanding(p, track);
+  if (mine !== "not required" && mine !== "not started") return false;
+  var others = def.others.map(function(other){ return reviewStanding(p, other); });
+  if (onlineListsNoReview(p) && others.every(function(s){
+    return s === "absent" || s === "not required" || s === "not started";
+  })) return true;
+  return mine === "not required" && others.some(function(s){ return s === "approved" || s === "open" || s === "not started"; });
+}
+
 // A view's own grouping of its track's tasks (REVIEW_TYPES `regroup`, 6.43):
 // the Issued permits queues file the same task under cards that suit the
 // queue (where its inspections stand) instead of the track's age cards. The
@@ -5969,7 +6017,7 @@ function permitMembershipRow(p, records, now){
     if (name === "data-sign") return isSignPermit(p.record_id) ? "1" : "0";
     if (name === "data-record-id") return p.record_id;
     var match = name.match(/^data-has(.+)$/);
-    return match && tasksFor(p, match[1]).length ? "1" : "0";
+    return match && tasksFor(p, match[1]).length && !reviewSetAside(p, match[1]) ? "1" : "0";
   }};
 }
 function permitInReviewType(p, rt, records, now){
@@ -7868,7 +7916,7 @@ var REPORT_SOURCES = {
     records: false, companionOf: "issued", usedBy: "the Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-up, About To Expire, Need Renewal Or Final Inspection and Expired Close Permit queues",
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits", complete: true,
-      schema: 1, nullable: ["NextInspectionDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult", "LastInspectionId"],
+      schema: 1, nullable: ["InspectionsUndated", "NextInspectionDate", "UpcomingInspectionDate", "LatestScheduledDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult", "LastInspectionId"],
       depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
@@ -9380,6 +9428,16 @@ function mergeIssuanceRows(permits, rows){
   return { rows: rows.length, skipped: skipped };
 }
 
+// Do the Online Permits queues list this permit under No review needed now?
+// Its review views let it go only then (reviewSetAside, 35-review-tasks.js).
+// An issuance copy that is old or could not be refreshed still lists it, as
+// "Needs verification"; with no copy, or while the main report cannot vouch
+// for the queues (onlineUnavailable), it stays in its review views.
+function onlineListsNoReview(p){
+  return !STATE.onlineBlocked && !!(p.has_iss && p.iss_no_review && p.iss_tasks && p.iss_tasks.length) &&
+    recordHasPrefix(p.record_id, CONFIG.ONLINE_PERMIT_PREFIXES);
+}
+
 // Out-of-date or downloaded evidence never supports an unconditional claim.
 // Roadmap R1 (5.79): the evidence must be all of: loaded from the server
 // (not a file), its last refresh succeeded, younger than the age limit
@@ -9555,13 +9613,25 @@ function issuedItemFromRow(row){
     // A balance left on an issued permit is worth seeing on the card.
     balanceNote: balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : ""
   };
-  item.comments = issuedItemComments(item);
+  item.comments = issuedItemComments(item, STATE.today);
   return item;
 }
 
 // The row's comment: the balance, then where its inspections stand (6.38).
-function issuedItemComments(t){
-  return [t.balanceNote, issuedInspectionText(t.insp)].filter(Boolean).join("; ");
+function issuedItemComments(t, now){
+  return [t.balanceNote, issuedInspectionText(t.insp, now)].filter(Boolean).join("; ");
+}
+
+// What an item keeps that depends on the day (TRIAL-34-P): its comment, and
+// the next inspection an email may name (never a past or a guessed one).
+// renderAll asks on every draw; it is worked out again only for another day.
+function issuedItemForDay(item, now){
+  var day = dayStart(now).getTime();
+  if (item.insp.day === day) return;
+  var s = issuedSchedule(item.insp, now);
+  item.insp.day = day;
+  item.insp.nextDate = s.exact ? s.date : null;
+  item.comments = issuedItemComments(item, now);
 }
 
 // The inspection summary of each permit (6.38; since 6.39 its own source,
@@ -9572,11 +9642,19 @@ function issuedItemComments(t){
 function issuedInspectionSummary(row){
   var count = function(v){ v = clean(v); return /^\d+$/.test(v) ? Number(v) : null; };
   var done = count(row.InspectionsDone), pending = count(row.InspectionsPending);
+  var date = function(v){ return parseDate(clean(v)); };
   return {
     known: done !== null,
     done: done === null ? 0 : done,
     pending: pending === null ? 0 : pending,
-    nextDate: parseDate(clean(row.NextInspectionDate)),
+    // Dates of the inspections still marked Scheduled: the earliest, the
+    // next from the database's today on, and the last; undated counts those
+    // without one (null: an older server, which sends only the earliest).
+    firstDate: date(row.NextInspectionDate),
+    upcomingDate: date(row.UpcomingInspectionDate),
+    latestDate: date(row.LatestScheduledDate),
+    undated: count(row.InspectionsUndated),
+    nextDate: null,   // for a day: issuedItemForDay
     lastId: clean(row.LastInspectionId),
     lastDate: parseDate(clean(row.LastInspectionDate)),
     lastType: clean(row.LastInspectionType),
@@ -9584,14 +9662,58 @@ function issuedInspectionSummary(row){
   };
 }
 
-function issuedInspectionText(insp){
+// Which inspection marked Scheduled is still to come on `now` (D-21, the
+// maintainer, December 21, 2026): one for that day or later, or one with no
+// date. A past one has no result and does not count. `now` is the page's own
+// day, the computer's date (US Central on a city PC), as every queue counts; an
+// answer can be older than that, so its "from today on" date is only a
+// candidate, and its last date decides whether anything is left. Pure.
+//   booked: one counts    date: the next, null if none or only undated ones
+//   exact:  false when `date` is only the last one, so another may come first
+//   past:   the earliest one that has passed without a result, or null
+//   unsure: an older server named only that past one, and there are others
+function issuedSchedule(insp, now){
+  var out = {booked: false, date: null, exact: true, past: null, unsure: false};
+  if (!insp || !insp.known || !insp.pending) return out;
+  if (!insp.firstDate) { out.booked = true; return out; }
+  var today = dayStart(now).getTime();
+  var due = function(d){ return !!d && dayStart(d).getTime() >= today; };
+  if (due(insp.firstDate)) out.date = insp.firstDate;
+  else {
+    out.past = insp.firstDate;
+    if (due(insp.upcomingDate)) out.date = insp.upcomingDate;
+    else if (due(insp.latestDate)) {
+      out.date = insp.latestDate;
+      // Known when every dated one is among the dates reported.
+      var dates = new Set([insp.firstDate, insp.upcomingDate, insp.latestDate].filter(Boolean).map(Number));
+      out.exact = insp.pending - insp.undated === dates.size;
+    }
+  }
+  out.booked = !!out.date || insp.undated > 0;
+  out.unsure = !out.booked && insp.undated === null && insp.pending > 1;
+  return out;
+}
+
+// The scheduled inspections in words, one part each: the next, then a past
+// one that has no result.
+function issuedScheduleParts(s){
+  var parts = [];
+  if (s.date) parts.push("Next scheduled " + (s.exact ? "" : "by ") + fmtDate(s.date));
+  else if (s.booked) parts.push("Scheduled, no date reported");
+  if (s.past) parts.push("Scheduled " + fmtDate(s.past) + ", no result");
+  if (s.unsure) parts.push("Others not reported");
+  return parts;
+}
+
+function issuedInspectionText(insp, now){
   if (!insp || !insp.known) return "";
   var parts = [];
   if (!insp.done) parts.push("No completed inspections");
   else if (insp.lastDate) parts.push("Last inspection " + fmtDate(insp.lastDate) +
     (insp.lastResult ? " (" + insp.lastResult + (insp.lastType ? ", " + insp.lastType : "") + ")" : ""));
-  if (insp.pending) parts.push(insp.nextDate ? "Next scheduled " + fmtDate(insp.nextDate) : "Inspection scheduled");
-  return parts.join("; ");
+  return parts.concat(issuedScheduleParts(issuedSchedule(insp, now)).map(function(text){
+    return text === "Scheduled, no date reported" ? "Inspection scheduled" : text;
+  })).join("; ");
 }
 
 // --- The Issued permits queues (6.38, staff definitions) --------------------
@@ -9628,11 +9750,11 @@ function issuedNeedsNextInspection(p, now){
 }
 
 // Failed Inspection Needs Follow-up: the last inspection failed, it was
-// completed more than 30 days ago, and nothing is scheduled since (a newer
-// scheduled inspection would be the last one, and it has not failed).
+// completed more than 30 days ago, and none is still to come. An old
+// inspection still marked Scheduled does not count (issuedSchedule, D-21).
 function issuedFailedNeedsFollowUp(p, now){
   var t = issuedQueueItem(p), q = CONFIG.ISSUED.QUEUES;
-  return !!t && t.insp.known && t.insp.done > 0 && !t.insp.pending && !!t.insp.lastDate &&
+  return !!t && t.insp.known && t.insp.done > 0 && !!t.insp.lastDate && !issuedSchedule(t.insp, now).booked &&
     collapse(t.insp.lastResult) === collapse(q.FAILED_RESULT) &&
     calendarDaysBetween(t.insp.lastDate, now) > q.FAILED_FOLLOW_UP_AFTER_DAYS;
 }
@@ -9649,12 +9771,21 @@ function issuedAboutToExpire(p, now){
 // The queues' own cards (6.43, staff request: status cards like the review
 // views'). Every queue but Failed Inspection Needs Follow-up groups by where
 // the permit's inspections stand; that one by how long ago it failed (all of
-// its permits have nothing scheduled). Before the inspection summary arrives
-// every permit is "Inspections not loaded", never guessed.
+// its permits have nothing to come). Before the inspection summary arrives
+// every permit is "Inspections not loaded", never guessed. A permit whose only
+// inspections marked Scheduled are past counts as one with nothing scheduled
+// (D-67, the maintainer, December 23, 2026), by the follow-up queue's own
+// answer (issuedSchedule). When an older server does not say whether another
+// is still to come, it stays on the scheduled card: Accela marks several as
+// Scheduled, and "nothing scheduled" would claim what is not known.
 var ISSUED_INSPECTION_CARDS = {unknown: CAT_OTHER, scheduled: CAT_REV_DONE, completed: CAT_ON_APPL, none: CAT_NEEDS_REV};
-function issuedInspectionCategory(t, p){
-  var item = issuedQueueItem(p);
-  return [ISSUED_INSPECTION_CARDS[inspectionSummaryState(item && item.insp)], null];
+function issuedInspectionCategory(t, p, now){
+  var item = issuedQueueItem(p), insp = item && item.insp, state = inspectionSummaryState(insp);
+  if (state === "scheduled") {
+    var s = issuedSchedule(insp, now);
+    if (!s.booked && !s.unsure) state = insp.done ? "completed" : "none";
+  }
+  return [ISSUED_INSPECTION_CARDS[state], null];
 }
 function issuedFailedCategory(t, p, now){
   var item = issuedQueueItem(p), insp = item && item.insp;
@@ -9685,8 +9816,8 @@ function issuedResultOutcome(text){
 // The presentation model of a permit's inspections on `now`. Pure.
 //   state: inspectionSummaryState ("unknown", "none", "completed", "scheduled")
 //   last:  the latest completed inspection, or null (none completed, or unknown)
-//   next:  {date, count} when one is scheduled (date null if none reported),
-//          null when none is (only meaningful once known)
+//   next:  when any is marked Scheduled, issuedSchedule's answer and their
+//          count; null when none is (only meaningful once known)
 function issuedInspectionFacts(item, now){
   var insp = item && item.insp, state = inspectionSummaryState(insp);
   var out = {state: state, known: state !== "unknown", done: 0, last: null, next: null};
@@ -9694,7 +9825,7 @@ function issuedInspectionFacts(item, now){
   out.done = insp.done;
   if (insp.done) out.last = {result: insp.lastResult, outcome: issuedResultOutcome(insp.lastResult), type: insp.lastType,
     date: insp.lastDate, days: insp.lastDate ? calendarDaysBetween(insp.lastDate, now) : null};
-  if (insp.pending) out.next = {date: insp.nextDate, count: insp.pending};
+  if (insp.pending) out.next = Object.assign(issuedSchedule(insp, now), {count: insp.pending});
   return out;
 }
 
@@ -9712,11 +9843,11 @@ function issuedMonthsAgo(from, now){
   return issuedMonthsBefore(b, m).getTime() < a.getTime() ? m - 1 : m;
 }
 
-// What is scheduled next, in words, or "" while the summary is unknown.
+// What is scheduled, in words, or "" while the summary is unknown.
 function issuedNextText(f){
   if (!f.known) return "";
   if (!f.next) return "Nothing scheduled";
-  return f.next.date ? "Next scheduled " + fmtDate(f.next.date) : "Scheduled, no date reported";
+  return issuedScheduleParts(f.next).join(" \u00b7 ");
 }
 
 // The latest inspection, in words: "Failed · Rough Electrical · 11/10/2026".
@@ -9740,7 +9871,8 @@ function issuedReasonNextInspection(p, now){
 }
 function issuedReasonFailed(p, now){
   var t = issuedQueueItem(p), f = issuedInspectionFacts(t, now);
-  return f.last ? "Failed " + issuedAgo(f.last.days) + " \u00b7 No inspection scheduled since" : "";
+  return f.last ? "Failed " + issuedAgo(f.last.days) + " \u00b7 " + (!f.next ? "No inspection scheduled since" :
+    f.next.unsure ? "Check Accela for a later inspection" : "No upcoming inspection") : "";
 }
 function issuedReasonAge(p, now){
   var t = issuedQueueItem(p);
@@ -9767,7 +9899,10 @@ function issuedRowLineHtml(p, item, now){
     if (last) parts.push('<span class="isd-last"><span class="isd-k">Last inspection</span> ' + issuedResultPill(last) +
       (last.type ? ' <span class="isd-type">' + esc(last.type) + '</span>' : '') + ' <span class="isd-date">' + esc(last.date) + '</span></span>');
     else parts.push('<span class="isd-last isd-none">No completed inspections</span>');
-    parts.push('<span class="isd-next' + (f.next ? ' is-booked' : '') + '">' + esc(issuedNextText(f)) + '</span>');
+    // Only one still to come stands out; a past one without a result does not.
+    (f.next ? issuedScheduleParts(f.next) : [issuedNextText(f)]).forEach(function(text, i){
+      parts.push('<span class="isd-next' + (!i && f.next && f.next.booked ? ' is-booked' : '') + '">' + esc(text) + '</span>');
+    });
   }
   if (item.balanceNote) parts.push('<span class="isd-bal">' + esc(item.balanceNote) + '</span>');
   return '<div class="isd-line">' + why + '<span class="isd-facts">' + parts.join('<span class="isd-sep" aria-hidden="true"> \u00b7 </span>') + '</span></div>';
@@ -9839,7 +9974,7 @@ function issuedDetailInspectionsHtml(t, now){
   var last = issuedLastParts(f);
   return '<dt>Latest inspection</dt><dd>' + (last ? issuedResultPill(last) + (last.type ? " " + esc(last.type) : "") + " " +
       esc(last.date) + (f.last.days !== null ? " " + muted("(" + issuedAgo(f.last.days) + ")") : "") : muted("No completed inspections")) + '</dd>' +
-    '<dt>Next</dt><dd>' + esc(issuedNextText(f)) + (f.next && f.next.count > 1 ? " " + muted("(" + f.next.count + " scheduled)") : "") + '</dd>' +
+    '<dt>Next</dt><dd>' + esc(issuedNextText(f)) + (f.next && f.next.count > 1 ? " " + muted("(" + f.next.count + (f.next.past ? " still marked Scheduled)" : " scheduled)")) : "") + '</dd>' +
     '<dt>Completed</dt><dd>' + esc(String(f.done)) + '</dd>' +
     '<dt>Inspection summary</dt><dd>' + muted(reportFreshness("issuedInspections", rep, new Date()).short) + '</dd>';
 }
@@ -10422,7 +10557,8 @@ function inspectionsHtml(p, view){
 // serve_dashboard.DATABASE_VIEWS "issued_inspections"
 // (report_scripts.ISSUED_INSPECTIONS_SQL): one row per permit the
 // issued-permit summary lists, with its completed and scheduled inspection
-// counts, the next scheduled date and the latest completed inspection. The
+// counts, its scheduled dates (the earliest, the next from today on, the last,
+// and how many have none) and the latest completed inspection. The
 // 6.38 queues (Needs Inspection, Needs Next Inspection, Failed Inspection
 // Needs Follow-up, About To Expire) select by it, and every Issued permits
 // queue shows it (REPORT_SOURCES.issuedInspections usedBy). 6.38 read it inside the issued
@@ -10439,7 +10575,10 @@ function parseIssuedInspectionsXml(text, sourceLabel){
       var key = recordNumberKey(row.RecordID);
       if (seen.has(key)) return "a permit has more than one inspection summary.";
       seen.add(key);
-      return !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ?
+      // An older server does not send InspectionsUndated (issuedSchedule).
+      var undated = clean(row.InspectionsUndated);
+      return !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ||
+        (undated && !/^\d+$/.test(undated)) ?
         "a row has invalid inspection counts." : "";
     }
   });
@@ -10458,7 +10597,7 @@ function mergeIssuedInspectionRows(permits, rows){
     var p = rid && permits.has(rid) ? permits.get(rid) : null;
     if (!p || !p.has_isd || !p.isd_item) { skipped++; return; }
     p.isd_item.insp = issuedInspectionSummary(row);
-    p.isd_item.comments = issuedItemComments(p.isd_item);
+    issuedItemForDay(p.isd_item, STATE.today);
   });
   // The two snapshots may differ even when their row counts agree.
   var result = {rows: rows.length, skipped: skipped}, missing = 0;
@@ -15893,6 +16032,7 @@ function renderAll(data){
   forgetViewTasks();                // the last view's task copies belong to the old snapshot
   STATE.permits.forEach(function(p){
     if (p.cof_item) setCertificateVerdict(p.cof_item, STATE.certificateCurrent, identityConflict(p));
+    if (p.isd_item) issuedItemForDay(p.isd_item, STATE.today);   // a page kept open past midnight
     var tracks = {};
     Object.keys(REVIEW_TRACKS).forEach(function(track){ tracks[track] = reviewTasks(p, track); });
     STATE.tasks.set(p.record_id, tracks);
@@ -16430,10 +16570,11 @@ function recordFilterState(p){
 
   // Whether each track is active enough to show and to be filtered on.
   // A ready permit counts as having an active track even when the underlying
-  // review status is "Not Required". Plan track also honours prefix
+  // review status is "Not Required", except where another view lists the
+  // permit (reviewSetAside, D-32 to D-37). Plan track also honours prefix
   // suppression (ZON / BLDCRZ / BLDRRZ never have a Building Code review).
-  var hasPlanActive = p.has_plan && (planActive || p.ready) && !suppressesPlanTrack(p.record_id);
-  var hasZonActive  = p.has_zon  && (zonActive  || p.ready);
+  var hasPlanActive = p.has_plan && (planActive || p.ready) && !suppressesPlanTrack(p.record_id) && !reviewSetAside(p, "plan");
+  var hasZonActive  = p.has_zon  && (zonActive  || p.ready) && !reviewSetAside(p, "zon");
   // The Historic task is independent of "Permit Issuance": it is active
   // exactly when its own status says so.
   var hasHistActive = p.has_hist && histCat !== null;
@@ -16441,8 +16582,8 @@ function recordFilterState(p){
   var hasHldActive  = p.has_hld  && hldTrack(p)[0]  !== null;
 
   // Data-attribute values for filtering.
-  // For a ready ("Permit Issuance") permit, the track's underlying status is
-  // usually "Not Required" (inactive), but the permit must still appear under
+  // For a ready ("Permit Issuance") permit, the track's underlying status can
+  // be "Not Required" (inactive), but the permit must still appear under
   // its review type filtered as "Permit Ready To Issue". So whenever the track
   // is active, its filter category is CAT_READY - we must NOT leave it empty,
   // or the record would be filtered out of every category view.

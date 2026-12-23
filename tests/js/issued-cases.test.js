@@ -101,14 +101,23 @@ function run(D, listText, summaryText, today) {
     const age = own.categoryNames[D.viewTasks(own, p, D.tasksFor(p, 'isd'))[0].cat];
     out.set(k, {p, t, views: member, cards, age, state: D.inspectionSummaryState(t.insp)});
   }
-  return {out, permits, merged, companion};
+  return {out, permits, merged, companion, now};
+}
+// What a row says is scheduled, and its reason in Failed Inspection Needs Follow-up.
+function lineOf(D, p, now) {
+  const html = D.issuedRowLineHtml(p, p.isd_item, now);
+  const text = re => { const m = re.exec(html); return m ? m[1].replace(/<[^>]*>/g, '') : ''; };
+  const next = Array.from(html.matchAll(/<span class="isd-next[^"]*">([^<]*)<\/span>/g), m => m[1]).join(' \u00b7 ');
+  return {next, why: text(/data-why="failinsp">([^<]*)</)};
 }
 
 function expectedComments(e) {
   const parts = e.balance ? ['Balance due ' + e.balance] : [];
   if (!e.done) parts.push('No completed inspections');
   else if (e.last) parts.push('Last inspection ' + dayText(e.last[3]) + ' (' + e.last[2] + ', ' + e.last[1] + ')');
-  if (e.pending) parts.push(e.next ? 'Next scheduled ' + dayText(e.next) : 'Inspection scheduled');
+  // TRIAL-34-P: where a case gives the row's words, the comment says the same.
+  if (e.pending) parts.push(e.says ? e.says.split(' \u00b7 ').join('; ').replace('Scheduled, no date reported', 'Inspection scheduled') :
+    e.next ? 'Next scheduled ' + dayText(e.next) : 'Inspection scheduled');
   return parts.join('; ');
 }
 
@@ -123,16 +132,22 @@ function compare(D, got, cases) {
     if (JSON.stringify(g.views) !== JSON.stringify(e.views.slice().sort())) return 'views: ' + where + ' ' + JSON.stringify(g.views);
     if (g.state !== e.state) return 'inspection-state: ' + where + ' is ' + g.state + ', expected ' + e.state;
     const i = g.t.insp;
-    if (i.done !== e.done || i.pending !== e.pending || D.fmtDate(i.nextDate) !== dayText(e.next)) {
+    // nextDate is the next one from today on (the email field); the earliest
+    // can be past (TRIAL-34-P).
+    if (i.done !== e.done || i.pending !== e.pending || D.fmtDate(i.nextDate) !== dayText(e.upcoming)) {
       return 'summary: ' + where + ' ' + JSON.stringify([i.done, i.pending, D.fmtDate(i.nextDate)]);
     }
+    const line = lineOf(D, g.p, got.now), says = e.says || (!e.pending ? 'Nothing scheduled' :
+      e.next ? 'Next scheduled ' + dayText(e.next) : 'Scheduled, no date reported');
+    if (line.next !== says) return 'row-words: ' + where + ' ' + JSON.stringify(line.next) + ', expected ' + JSON.stringify(says);
+    if (!!line.why !== e.views.includes('failinsp') || (e.why && line.why !== e.why)) return 'row-reason: ' + where + ' ' + JSON.stringify(line.why);
     const last = e.last ? [String(e.last[0]), e.last[1], dayText(e.last[3])] : ['', '', ''];
     if (JSON.stringify([i.lastId, i.lastType, D.fmtDate(i.lastDate)]) !== JSON.stringify(last)) {
       return 'latest: ' + where + ' ' + JSON.stringify([i.lastId, i.lastType, D.fmtDate(i.lastDate)]);
     }
     if (e.age && g.age !== AGE_CARD[e.age]) return 'age-card: ' + where + ' is ' + JSON.stringify(g.age);
     for (const q of Object.keys(g.cards)) {
-      const want = CARD[q][q === 'failinsp' ? e.failed : e.state];
+      const want = CARD[q][q === 'failinsp' ? e.failed : e.card || e.state];
       if (g.cards[q] !== want) return 'card: ' + where + ' in ' + q + ' is ' + JSON.stringify(g.cards[q]) + ', expected ' + JSON.stringify(want);
     }
     if (g.t.comments.toLowerCase() !== expectedComments(e).toLowerCase()) return 'comments: ' + where + ' ' + JSON.stringify(g.t.comments);
@@ -274,4 +289,140 @@ test('DV3: an exact timestamp tie uses the full inspection number', () => {
   const ids = ['9007199254740992', '9007199254740993'];
   const rows = ids.map(InspectionId => ({RecordID: p.record_id, InspectionId, InspectionDate: '2099-01-01T09:00:00'}));
   assert.deepEqual(plain(D.inspectionRows(p, rows).map(r => r.InspectionId)), ids.reverse());
+});
+
+// --- TRIAL-34-P (D-21): only an inspection scheduled for today or later, or
+// one with no date, keeps a failed permit off the follow-up list. The page
+// decides with its own date. Each expectation by hand from that rule.
+const caseOf = id => DOC.cases.find(c => c.id === id);
+const shown = (D, got, id) => {
+  const g = got.out.get(caseOf(id).key.join('/'));
+  return Object.assign({listed: g.views.includes('failinsp')}, lineOf(D, g.p, got.now));
+};
+
+const fourDates = SUMMARY.split('\n').map(l => l.includes('"' + caseOf('SG1').record + '"') ?
+  l.replace('InspectionsPending="3"', 'InspectionsPending="4"') : l).join('\n');
+
+test('TRIAL-34-P: an answer kept past midnight is read with the page\'s date, never the answer\'s', () => {
+  if (ONLY) return;
+  // The same answer, made on March 18, on later days.
+  const NONE = 'No upcoming inspection';
+  for (const [id, day, listed, next, why] of [
+    ['SB1', 18, false, 'Next scheduled 03/18/2099', ''],
+    ['SB1', 19, true, 'Scheduled 03/18/2099, no result', 'Failed 41 days ago \u00b7 ' + NONE],
+    ['SC1', 19, true, 'Scheduled 03/18/2099, no result', 'Failed 41 days ago \u00b7 ' + NONE],
+    ['SD1', 19, false, 'Next scheduled 03/19/2099', ''],
+    ['SD1', 20, true, 'Scheduled 03/19/2099, no result', 'Failed 42 days ago \u00b7 ' + NONE],
+    ['SE1', 30, false, 'Scheduled, no date reported', ''],
+    ['SI1', 30, false, 'Scheduled, no date reported \u00b7 Scheduled 03/02/2099, no result', ''],
+    ['SF1', 25, false, 'Next scheduled 03/25/2099 \u00b7 Scheduled 03/02/2099, no result', ''],
+    ['SF1', 26, true, 'Scheduled 03/02/2099, no result', 'Failed 48 days ago \u00b7 ' + NONE],
+    // March 20 has passed; the 27th is the only one left, so it is the next.
+    ['SG1', 21, false, 'Next scheduled 03/27/2099 \u00b7 Scheduled 03/02/2099, no result', ''],
+    ['SG1', 28, true, 'Scheduled 03/02/2099, no result', 'Failed 50 days ago \u00b7 ' + NONE]]) {
+    const today = new Date(2099, 2, day, 0, 5), D = domain(today), got = run(D, LIST, SUMMARY, today);
+    assert.deepEqual(shown(D, got, id), {listed, next, why}, id + ' on March ' + day);
+  }
+  // A fourth date, between the 20th and the 27th, is not in the answer.
+  const today = new Date(2099, 2, 21, 0, 5), D = domain(today);
+  assert.equal(shown(D, run(D, LIST, fourDates, today), 'SG1').next, 'Next scheduled by 03/27/2099 \u00b7 Scheduled 03/02/2099, no result');
+});
+
+test('TRIAL-34-P: the day changes under an open page: same permits, new date', () => {
+  if (ONLY) return;
+  const D = domain(), got = run(D, LIST, SUMMARY), p = got.out.get(caseOf('SB1').key.join('/')).p;
+  const at = d => [D.selectRecords('failinsp', [p], d).length, lineOf(D, p, d).next];
+  assert.deepEqual(at(new Date(2099, 2, 18, 23, 59, 59)), [0, 'Next scheduled 03/18/2099']);
+  assert.deepEqual(at(new Date(2099, 2, 19, 0, 0, 0)), [1, 'Scheduled 03/18/2099, no result']);
+});
+
+// What an older server sent: no InspectionsUndated and neither new date.
+const older = text => text.replace(/ (?:InspectionsUndated|UpcomingInspectionDate|LatestScheduledDate)="[^"]*"/g, '');
+test('TRIAL-34-P: an answer from an older server is read, and what it cannot say is said', () => {
+  if (ONLY) return;
+  const D = domain(), text = older(SUMMARY), got = run(D, LIST, text);
+  assert.notEqual(text, SUMMARY, 'the new columns are in the answer');
+  const check = 'Failed 40 days ago \u00b7 Check Accela for a later inspection';
+  for (const [id, listed, next, why] of [
+    ['SA1', true, 'Scheduled 03/17/2099, no result', 'Failed 40 days ago \u00b7 No upcoming inspection'],   // the only one
+    ['SB1', false, 'Next scheduled 03/18/2099', ''], ['SD1', false, 'Next scheduled 03/19/2099', ''],
+    ['SE1', false, 'Scheduled, no date reported', ''], ['SK1', true, 'Nothing scheduled', 'Failed 40 days ago \u00b7 No inspection scheduled since'],
+    // Two or more, the earliest past: the others may be past, later or
+    // undated. Listed, so no permit is hidden without a word.
+    ['SF1', true, 'Scheduled 03/02/2099, no result \u00b7 Others not reported', check],
+    ['SI1', true, 'Scheduled 03/02/2099, no result \u00b7 Others not reported', check],
+    ['SJ1', true, 'Scheduled 03/02/2099, no result \u00b7 Others not reported', check]]) {
+    assert.deepEqual(shown(D, got, id), {listed, next, why}, id);
+  }
+  // Every permit is still there, and the other queues hold the same ones.
+  const fresh = run(domain(), LIST, SUMMARY), others = v => v.filter(q => q !== 'failinsp');
+  assert.equal(got.out.size, fresh.out.size);
+  for (const [k, g] of fresh.out) assert.deepEqual(plain(others(got.out.get(k).views)), plain(others(g.views)), k);
+  assert.throws(() => D.parseIssuedInspectionsXml(SUMMARY.replace(/InspectionsUndated="1"/, 'InspectionsUndated="one"')), /invalid inspection counts/);
+});
+
+test('TRIAL-34-P: a late, failed, old or retried summary: what staff see at each step', () => {
+  if (ONLY) return;
+  // The page rebuilds its permits from the copies it holds (combineReports),
+  // so a failed refresh reads the earlier summary again.
+  const D = domain(), day = n => new Date(2099, 2, n, 0, 5);
+  const without = SUMMARY.split('\n').filter(l => !l.includes('"' + caseOf('SB1').record + '"')).join('\n');
+  const later = SUMMARY.split('\n').map(l => l.includes('"' + caseOf('SB1').record + '"') ?
+    l.replace(/InspectionsPending="1"/, 'InspectionsPending="2"').replace(/(UpcomingInspectionDate|LatestScheduledDate)="[^"]*"/g, '$1="2099-03-24"') : l).join('\n');
+  const steps = [
+    // event, the summary the page holds, its date, listed, the words
+    ['the list came first', null, 18, false, ''],
+    ['the summary came late', SUMMARY, 18, false, 'Next scheduled 03/18/2099'],
+    ['it came after midnight', SUMMARY, 19, true, 'Scheduled 03/18/2099, no result'],
+    ['a refresh failed: the old one stays', SUMMARY, 20, true, 'Scheduled 03/18/2099, no result'],
+    ['a retry brought a new appointment', later, 20, false, 'Next scheduled 03/24/2099 \u00b7 Scheduled 03/18/2099, no result'],
+    ['an answer without the permit', without, 20, false, '']];
+  for (const [event, summary, n, listed, next] of steps) {
+    D.STATE.today = day(n);
+    const got = run(D, LIST, summary, day(n)), g = got.out.get(caseOf('SB1').key.join('/')), html = D.issuedRowLineHtml(g.p, g.t, day(n));
+    assert.deepEqual([shown(D, got, 'SB1').listed, shown(D, got, 'SB1').next], [listed, next], event);
+    if (!next) { assert.match(html, /Inspections not reported/, event); assert.doesNotMatch(html, /Nothing scheduled|no result|Next scheduled/, event); }
+    // Never: a past date called next.
+    const said = /Next scheduled (?:by )?(\d\d)\/(\d\d)\/(\d{4})/.exec(html);
+    if (said) assert.ok(new Date(+said[3], said[1] - 1, +said[2]) >= D.dayStart(day(n)), event);
+  }
+});
+
+test('TRIAL-34-P: the comment and the email\'s next inspection follow the day, and are worked out once a day', () => {
+  if (ONLY) return;
+  const D = domain(), got = run(D, LIST, SUMMARY), t = id => got.out.get(caseOf(id).key.join('/')).p;
+  const read = id => { const p = t(id); return [p.isd_item.comments.split('; ').pop(), D.emailFields(p, 'issued').nextInspection]; };
+  assert.deepEqual(read('SB1'), ['Next scheduled 03/18/2099', '03/18/2099']);
+  assert.deepEqual(read('SA1'), ['Scheduled 03/17/2099, no result', '[ENTER NEXT INSPECTION DATE]']);
+  const next = new Date(2099, 2, 21);
+  for (const id of ['SB1', 'SG1']) D.issuedItemForDay(t(id).isd_item, next);
+  assert.deepEqual(read('SB1'), ['Scheduled 03/18/2099, no result', '[ENTER NEXT INSPECTION DATE]']);
+  assert.equal(read('SG1')[1], '03/27/2099');
+  // With a fourth date the next is not known: an email never names a guess.
+  const four = run(D, LIST, fourDates).out.get(caseOf('SG1').key.join('/')).p;
+  D.issuedItemForDay(four.isd_item, next);
+  assert.equal(D.emailFields(four, 'issued').nextInspection, '[ENTER NEXT INSPECTION DATE]');
+  // The same day again: nothing is worked out.
+  t('SB1').isd_item.comments = 'kept';
+  D.issuedItemForDay(t('SB1').isd_item, next);
+  assert.equal(t('SB1').isd_item.comments, 'kept');
+});
+
+test('D-67: a past inspection counts under nothing scheduled, by the page\'s date, and an unknown one never does', () => {
+  if (ONLY) return;
+  const card = (got, id, q) => got.out.get(caseOf(id).key.join('/')).cards[q];
+  const NEXT = 'Next inspection scheduled', NONE = 'Nothing scheduled';
+  // The answer of March 18 on later days: today still counts, yesterday not.
+  for (const [day, sb2, sc2, sd2, se2, sf2] of [[18, NEXT, NEXT, NEXT, NEXT, NEXT], [19, NONE, NONE, NEXT, NEXT, NEXT],
+    [20, NONE, NONE, NONE, NEXT, NEXT], [26, NONE, NONE, NONE, NEXT, NONE]]) {
+    const today = new Date(2099, 2, day, 0, 5), got = run(domain(today), LIST, SUMMARY, today);
+    assert.deepEqual(['SB2', 'SC2', 'SD2', 'SE2', 'SF2'].map(id => card(got, id, 'nextinsp')), [sb2, sc2, sd2, se2, sf2], 'March ' + day);
+  }
+  // An older server: one past inspection is known; of several, the others
+  // are not, so nothing is claimed and the card stays the scheduled one.
+  const got = run(domain(), LIST, older(SUMMARY));
+  assert.deepEqual([card(got, 'SA2', 'nextinsp'), card(got, 'SA3', 'needinsp'), card(got, 'C1', 'expiring'), card(got, 'C3', 'expiring')],
+    [NONE, 'Not scheduled', 'Inspected, nothing scheduled', 'Never inspected']);
+  assert.deepEqual([card(got, 'SF2', 'nextinsp'), card(got, 'SJ2', 'nextinsp'), card(got, 'SJ3', 'needinsp')],
+    [NEXT, NEXT, 'Inspection scheduled']);
 });

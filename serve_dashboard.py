@@ -92,7 +92,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.51"
+VERSION = "7.52"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -744,7 +744,8 @@ DATABASE_VIEWS = {
                            "role": "enrichment", "load": "on demand", "probe": "db_issued_inspections_live",
                            "acceptance": "none yet (6.39 trial: queue spot-check against Accela pending)",
                            "required": ("RecordID", "InspectionsDone", "InspectionsPending"),
-                           "columns": ("NextInspectionDate", "LastInspectionDate", "LastInspectionType",
+                           "columns": ("InspectionsUndated", "NextInspectionDate", "UpcomingInspectionDate",
+                                       "LatestScheduledDate", "LastInspectionDate", "LastInspectionType",
                                        "LastInspectionResult", "LastInspectionId"),
                            "grain": "one row per issued permit",
                            "scope": "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits",

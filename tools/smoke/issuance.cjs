@@ -1021,6 +1021,60 @@ module.exports = async function (scenario, origin) {
       assert.equal(seen[seen.length-1],'1');
     });
 
+    await scenario("TRIAL-43: at Permit Issuance, Not Required reviews move a permit between views; lists, chips, cards, Metrics, search and saved filters agree", async p=>{
+      const N=n=>'BLDRES-2099-0880'+n, NR='Not Required';
+      const main=(id,plan,zon)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Routing St" DESCRIPTION="Routing" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance"'+
+        (plan===null?'':' PlanReview_STATUS="'+plan+'"')+(zon===null?'':' ZoningReview_STATUS="'+zon+'"')+' />';
+      // 1 both Not Required, 2 only Zoning, 3 Building Code approved, 4 Zoning open, 5 both approved.
+      const mains=[main(N(1),NR,NR),main(N(2),null,NR),main(N(3),'Approved',NR),main(N(4),NR,'Assigned for Review'),main(N(5),'Approved','Approved')].join('');
+      const row=(id,none)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance"'+(none?' NoReview="Y" NoReviewReason="not_required"':'')+' Address="9 ROUTING ST" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" />';
+      let mode='late',mainFails=false,release;const gate=new Promise(r=>{release=r;});
+      const bare=xml.replace(/<Details [^>]*\/>/g,'');
+      await p.route('**/ssrs.xml',r=>mainFails?r.fulfill({status:503,body:'Synthetic outage'}):r.fulfill({contentType:'application/xml',body:bare.replace('</Details_Collection>',mains+'</Details_Collection>')}));
+      await p.route('**/db/issuance.xml',async r=>{
+        if (mode==='late') await gate;
+        if (mode==='fail') return r.fulfill({status:503,body:'Synthetic outage'});
+        return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},
+          body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+[1,2,3,4,5].map(n=>row(N(n),n<3)).join('')+'</Details_Collection></Issuance></Report>'});});
+      const shown=async()=>(await p.locator('.rec[data-record-id^="BLDRES-2099-088"]:not(.hidden)').evaluateAll(a=>a.map(x=>+x.getAttribute('data-record-id').slice(-1)))).sort().join('');
+      const open=async v=>{await p.locator('input[name=rt][value='+v+']').locator('..').click();await p.waitForFunction(x=>document.querySelector('input[name=rt][value='+x+']').checked,v);};
+      const lists=async(plan,zon,issue)=>{
+        await open('plan');assert.equal(await shown(),plan,'Building Code');
+        assert.equal(await p.locator('.card[data-cat="Permit Ready To Issue"] .card-n').innerText(),String(plan.length),'card');
+        await p.locator('#metricsBtn').click();
+        assert.match(await p.locator('#metricsPanel').innerText(),new RegExp('^'+plan.length+'\\nReady to issue','m'));await p.locator('#metricsBtn').click();
+        await open('zon');assert.equal(await shown(),zon,'Zoning');
+        await open('issue');assert.equal(await shown(),issue,'At Permit Issuance');};
+      await p.goto(origin);
+      await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id^="BLDRES-2099-088"]').length===5);
+      await lists('135','1245','');                       // issuance is late: nothing has gone
+      release();mode='ok';
+      await p.waitForFunction(()=>/^2\s*At Permit Issuance/.test((document.querySelector('#queueChips [data-queue-view=issue]')||{}).innerText||''));
+      assert.equal(await shown(),'12');
+      await lists('35','45','12');
+      await p.locator('#queueChips [data-queue-view=noreview]').click();
+      assert.equal(await shown(),'12');
+      assert.match(await p.locator('#queueChips [data-queue-view=noreview]').innerText(),/^2\s/);
+      assert.match(await p.locator('.rec[data-record-id="'+N(1)+'"]').innerText(),/Ready to issue/);
+      // Search all views names the queues, not the review views.
+      await p.locator('#q').fill(N(1));await p.locator('#qAll').check();await p.locator('#searchAll .sa-summary').waitFor();
+      assert.deepEqual((await p.locator('#searchAll .sa-open').evaluateAll(a=>a.map(x=>x.getAttribute('data-view')))).sort(),['issue','noreview']);
+      await p.locator('#qAll').uncheck();await p.locator('#q').fill('');
+      const refresh=async()=>{await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);};
+      mode='fail';await open('issue');await refresh();    // the kept copy: still listed, never ready
+      await p.waitForFunction(id=>/Needs verification/.test(document.querySelector('.rec[data-record-id="'+id+'"]').innerText),N(1));
+      await lists('35','45','12');
+      mode='ok';mainFails=true;await refresh();           // the queues are unverified: back in the review views
+      await lists('135','1245','');
+      mainFails=false;await refresh();
+      await lists('35','45','12');
+      // A saved Building Code filter opens on the same list as the view.
+      await p.evaluate(()=>localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'plan',cats:['Permit Ready To Issue']})));
+      await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id^="BLDRES-2099-088"]:not(.hidden)').length===2);
+      assert.equal(await shown(),'35');
+    });
+
     await scenario("6.45: reviewer names and status cards follow the view; Ready To Issue leaves out Building Code and Zoning permits", async p=>{
       const main=(id, review)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" '+review+' />';
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',
@@ -2030,6 +2084,55 @@ module.exports = async function (scenario, origin) {
         for(const [id,note] of Object.entries(current.expect.comments))assert.match(await sec.locator('tr[data-inspection="'+id+'"]').innerText(),new RegExp(note.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),'comment #'+id);
         await p.locator('#drawerClose').click();
       }
+    });
+
+    await scenario("TRIAL-34-P: past midnight a failed permit whose inspection was today joins the follow-up list; an open draft is not rewritten",async p=>{
+      const id=n=>isDoc.cases.find(c=>c.id===n).record;await isRoute(p,[]);
+      await p.route('**/db/issued_contacts.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},
+        body:'<Report xmlns="DashboardIssuedContacts" Name="DashboardIssuedContacts" DashboardSource="database"><Contacts><Details_Collection>'+
+          '<Details RecordID="'+id('SB2')+'" Kind="professional" SortOrder="1" ContactType="Contractor" Name="Pat Example" Email="pat@example.com"/></Details_Collection></Contacts></Report>'}));
+      await p.clock.install({time:new Date(2099,2,18,23,50,0)});
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const want=isDoc.cases.filter(c=>c.expect.views.includes('failinsp')).length;
+      const rec=n=>p.locator('.rec[data-record-id="'+id(n)+'"]');
+      await p.locator('#queueChips [data-queue-view="failinsp"]').click();await count(p,want);
+      assert.equal(await rec('SB1').isVisible(),false);
+      assert.match(await rec('SA1').innerText(),/Failed 40 days ago \u00b7 No upcoming inspection/);
+      assert.match(await rec('SA1').innerText(),/Scheduled 03\/17\/2099, no result/);
+      await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
+      assert.match(await rec('SF2').innerText(),/Next scheduled 03\/25\/2099\s+\u00b7\s+Scheduled 03\/02\/2099, no result/);
+      // D-67: the cards read the same answer. By hand, "Nothing scheduled"
+      // gains SB2, SC2 and SH2 after midnight (their last one was today), and
+      // Q07, whose approval is then 46 days old and joins the queue.
+      const none=p.locator('#cardsArea .card[data-cat="Revisions Needed"]');
+      const idle=isDoc.cases.filter(c=>c.expect.views.includes('nextinsp')&&(c.expect.card||c.expect.state)==='completed').length;
+      assert.match(await none.innerText(),new RegExp('^'+idle+'\\s+Nothing scheduled'));
+      // A draft written before midnight.
+      await rec('SB2').locator('.cbtn').click();await rec('SB2').locator('.cpanel .pick').first().check();await rec('SB2').locator('.emailsel').click();
+      await p.locator('#emailDialog[open]').waitFor();
+      await p.locator('#emBody').fill('Synthetic draft: inspection on 03/18/2099.');
+      const draft=()=>p.evaluate(()=>[document.getElementById('emSubject').value,document.getElementById('emBody').value]);
+      const before=await draft();
+      await p.clock.fastForward('00:15:00');
+      await p.waitForFunction(rid=>/Scheduled 03\/18\/2099, no result/.test(document.querySelector('.rec[data-record-id="'+rid+'"]').textContent),id('SB2'));
+      assert.deepEqual(await draft(),before);assert.equal(await p.locator('#emailDialog[open]').count(),1);
+      await p.locator('#emCancel').click();
+      assert.match(await none.innerText(),new RegExp('^'+(idle+4)+'\\s+Nothing scheduled'));
+      await none.click();await count(p,idle+4);
+      assert.equal(await rec('SB2').isVisible(),true);assert.equal(await rec('SD2').isVisible(),false);
+      await none.click();
+      await p.locator('#metricsBtn').click();
+      assert.match(await p.locator('#metricsPanel').innerText(),new RegExp('Nothing scheduled\\s+'+(idle+4)+'\\b|\\b'+(idle+4)+'\\s+Nothing scheduled'));
+      await p.locator('#metricsBtn').click();
+      await p.locator('#queueChips [data-queue-view="failinsp"]').click();
+      await rec('SB1').waitFor();
+      assert.match(await rec('SB1').innerText(),/Failed 41 days ago \u00b7 No upcoming inspection/);
+      assert.equal(await rec('SD1').isVisible(),false);   // scheduled for the new today
+      // Search reads the new day's words too.
+      await p.locator('#q').fill('03/18/2099 result');await rec('SA1').waitFor({state:'hidden'});
+      assert.equal(await rec('SB1').isVisible(),true);
     });
 
     // DV8: the contact cases (tools/make_contact_cases.py) in a browser on

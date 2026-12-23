@@ -118,7 +118,8 @@
         "page": [
           "tests/js/intake-cases.test.js::DV2: every case shows its hand-written queue",
           "tests/js/intake-cases.test.js::DV2: the age warnings skip City holidays",
-          "tests/js/online-permits-scope.test.js::each queue leaves out a permit exactly while"
+          "tests/js/online-permits-scope.test.js::each queue leaves out a permit exactly while",
+          "tests/js/online-permits-scope.test.js::TRIAL-43: at Permit Issuance, each Not Required case"
         ],
         "counts": [
           "tests/js/intake-cases.test.js::DV2: the daily counts are the queues",

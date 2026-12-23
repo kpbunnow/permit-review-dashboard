@@ -249,7 +249,18 @@ Received** (revisions back and waiting). Select one to see only those permits.
 
 Permits worked from Building Code's **At Permit Issuance** card are left out of
 Online Permits' **At Permit Issuance** queue. If you cannot find one there, check
-Building Code. See [Missing permits](#a-permit-i-expected-is-missing).
+Building Code.
+
+At Permit Issuance, a review marked Not Required does not list a permit here:
+
+- **Every review is Not Required, or the permit has none:** look in Online Permits, under
+  **At Permit Issuance** and **No review needed**. If the issuance data has not
+  loaded, or that tab says **Queue unverified**, the permit stays in Building
+  Code or Zoning until it can be listed there.
+- **One review is Not Required:** look in the other review's view. If the other
+  is Withdrawn or Closed, the permit is in both.
+
+See [Missing permits](#a-permit-i-expected-is-missing).
 
 ### Sign/Letter
 
@@ -348,7 +359,7 @@ queue rule.
 |---|---|
 | Needs Inspection | Issued more than 90 calendar days ago with no completed inspection. |
 | Needs Next Inspection | The last completed inspection was more than 45 calendar days ago. It stays listed even if a new inspection is scheduled; check the row. |
-| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, with no inspection pending. |
+| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
 | About To Expire | Issued 21 through 24 months ago. |
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
 | Expired Close Permit | Issued more than 28 and up to 36 months ago. |
@@ -359,7 +370,11 @@ The columns read **Issued** (the issue date) and **Days since issue**, which
 counts calendar days, not business days.
 
 Under each permit, one line shows the latest inspection result in words, with
-its type and date, then the next scheduled inspection. A failed result is
+its type and date, then the next scheduled inspection. *Scheduled 03/02/2026,
+no result* means that the day has passed and Accela still shows the inspection
+as Scheduled, without a result. Such a permit counts on the card for nothing
+scheduled, unless another inspection is scheduled for today or later or has no
+date. A failed result is
 amber; the green style is used only for a passed result. The status pill
 **Inspections** is a workflow stage, not a result, so it has no colour. When
 the inspection summary has not loaded or does not list the permit, the line
@@ -1063,7 +1078,8 @@ Check the view, queue, selected cards, filters and search. Use
 [Reset](#reset) to clear them. Then check source warnings and coverage:
 Site Plan covers one year by opening date in the database; Issued permits has a 1,097-day window;
 Historic leaves out finished-only work. Online Permits leaves out permits
-worked from Building Code, Zoning and Sign/Letter. Search is not a search of all Accela records.
+worked from Building Code, Zoning and Sign/Letter. A permit at issuance whose
+reviews are all Not Required, or that has none, is in Online Permits. Search is not a search of all Accela records.
 
 ### Accela opens blank or shows the wrong record.
 

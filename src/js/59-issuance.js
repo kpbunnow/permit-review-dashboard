@@ -129,6 +129,16 @@ function mergeIssuanceRows(permits, rows){
   return { rows: rows.length, skipped: skipped };
 }
 
+// Do the Online Permits queues list this permit under No review needed now?
+// Its review views let it go only then (reviewSetAside, 35-review-tasks.js).
+// An issuance copy that is old or could not be refreshed still lists it, as
+// "Needs verification"; with no copy, or while the main report cannot vouch
+// for the queues (onlineUnavailable), it stays in its review views.
+function onlineListsNoReview(p){
+  return !STATE.onlineBlocked && !!(p.has_iss && p.iss_no_review && p.iss_tasks && p.iss_tasks.length) &&
+    recordHasPrefix(p.record_id, CONFIG.ONLINE_PERMIT_PREFIXES);
+}
+
 // Out-of-date or downloaded evidence never supports an unconditional claim.
 // Roadmap R1 (5.79): the evidence must be all of: loaded from the server
 // (not a file), its last refresh succeeded, younger than the age limit
