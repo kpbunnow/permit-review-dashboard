@@ -74,6 +74,8 @@ For each of the seven that is 10.9 million read again; the workers' figure befor
 | #346, 7.50 | 46 min | 261,524 | passed; cleared the hold on #345 |
 | #347 | 10 min | 261,443 | **held**: a count that could not arrive, and a hidden button |
 | #348 | 27 min | 245,087 | **held**: "No contact on file" could still be untrue; recipients right |
+| #349 (7.51) at `c3af3fe` | 43 min | 283,022 | **held**; cleared #347 and #348, found a list asked for later counted as the contacts' own |
+| #349 at `efd78e1` | about 63 min | 321,220 | cleared that; **decision**: a removed person offered without a remark |
 
 GitHub on #346: 5 min 14 s from push to green.
 
