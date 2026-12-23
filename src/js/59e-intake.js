@@ -28,7 +28,7 @@
 //     these are not reviews, and no review queue or My work counts them.
 // Ages are business days, like the review views: from the date filed while
 // nothing has been set, else from the date the status was set. In Needs
-// Information they count from the newest request (intakeRequest, 7.51).
+// Information they count from the newest request (intakeRequest, 7.50).
 
 function parseIntakeXml(text, sourceLabel){
   return parseSourceRows(text, sourceLabel || "The online intake queue", {
@@ -54,7 +54,7 @@ function intakeNeedsInfo(taskStatus, recordStatus){
     intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
 }
 
-// The newest request for information (7.51; maintainer, December 21, 2026):
+// The newest request for information (7.50; maintainer, December 21, 2026):
 // the record keeps saying Additional Info Required, and staff give it a new
 // date when what was received was not sufficient, so the age starts again
 // there. Before, a status on the Intake task hid that date. A status that is

@@ -304,6 +304,7 @@
   .copy-list { font-size:13px; white-space:nowrap; }
   .view-incomplete { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
   .view-incomplete .vi-ic { margin-right:4px; }
+  .vi-time { font-variant-numeric:tabular-nums; }
   .data-warn { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
   #supportDetails .health { margin:8px 0; }
   /* Data-quality notes: one summary line; the full notes open beneath it. */
@@ -2192,7 +2193,8 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
     <p id="dataWarn" class="data-warn hidden" role="status"></p>
     <!-- 6.92 (staff request): says when the open view may be missing
          information, and which source (renderViewIncomplete). -->
-    <p id="viewIncomplete" class="view-incomplete hidden" role="status" aria-live="polite"></p>
+    <p id="viewIncomplete" class="view-incomplete hidden"><span id="viewIncompleteText" role="status" aria-live="polite"></span>
+      <span id="viewIncompleteTime" class="vi-time"></span></p>
     <div class="searchrow">
       <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
       <!-- 6.58: every matching permit as a table for Excel or an email
@@ -7655,10 +7657,15 @@ function landUseRemainingText(p, result){
 // also makes readiness discoverable while staff are in Building Code Review.
 function renderLandUseAdvanceAlert(){
   var counts = landReadyCounts(STATE.landReadiness), ready = counts.ready, checks = counts.check;
-  var checkOption = document.querySelector('#queuePreset option[value="lmcheck"]');
-  if (checkOption) checkOption.textContent = "Check LM workflow (" + checks + ")";
-  var oneOption = document.querySelector('#queuePreset option[value="lmone"]');
-  if (oneOption) oneOption.textContent = "One agency remaining (" + counts.one + ")";
+  // TRIAL-30: a 0 is said only once the report is here (countText).
+  var wait = reportsWait(["landuse"], STATE.reports);
+  [["lmcheck", "Check LM workflow", checks], ["lmone", "One agency remaining", counts.one]].forEach(function(q){
+    var option = document.querySelector('#queuePreset option[value="' + q[0] + '"]');
+    if (!option) return;
+    var text = countText(q[2], wait), say = countSay(text);
+    option.textContent = q[1] + " (" + text + ")";
+    if (say) option.setAttribute("aria-label", q[1] + ", count " + say); else option.removeAttribute("aria-label");
+  });
   var meta = (STATE.reports || {}).landuse;
   var current = landSourceCurrent(meta, new Date());
   document.body.classList.toggle("land-live", current);
@@ -8194,6 +8201,7 @@ function combineReports(){
   var data = {permits: new Map(), total: 0, skipped: 0, reports: {}};
   _contactAnswers = null;                 // chosen again from what is loaded now (59b)
   noteContactCoverage();
+  noteDrawnContacts();
   var aliases = new Map();
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var provider = REPORT_SOURCES[id];
@@ -8409,7 +8417,7 @@ function scheduleReportPaint(seq, group){
 // later one. Not when it was asked for: the server hands a copy it read up to
 // 20 seconds before, or a read already running, to a later request, and until
 // TRIAL-77 a former address could win that way. The server says it, on a clock
-// that never steps back. An older server says only when a read ended, in whole
+// that never steps back within one server run. An older server says only when a read ended, in whole
 // seconds, and how long it took: that gives the start or a little before. With
 // neither, the answer is never the newer one, like a downloaded file.
 function answerReadAt(started, fetchedAt, tookMs){
@@ -8420,7 +8428,8 @@ function answerReadAt(started, fetchedAt, tookMs){
 // One report's fetch for load `seq` (`ids`: the reports of the same load,
 // for holding the paint until the last answers). Shares a fetch already in
 // flight for the same load; a newer load or a file makes its answer stale.
-function reportJob(id, seq, ids){
+// asked: when these reports were asked for, one time for all of them.
+function reportJob(id, seq, ids, asked){
   var provider = REPORT_SOURCES[id];
   if (provider.inFlight && provider.inFlightSeq === seq && provider.loading) return provider.inFlight;
   var token = {}; provider.fetchToken = token;
@@ -8428,6 +8437,8 @@ function reportJob(id, seq, ids){
   var got = null, started = perfNow(), parsing = 0;
   provider.inFlightSeq = seq;
   provider.started = started;
+  // The list a companion speaks for if its own load's does not arrive (59b).
+  if (provider.companionOf) provider.askedList = REPORT_SOURCES[provider.companionOf].snapshot;
   var pending = fetchReportText(provider).then(function(answer){
       if (!current()) return null;
       got = answer; parsing = perfNow();
@@ -8444,12 +8455,12 @@ function reportJob(id, seq, ids){
       provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
-      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq;
+      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq; provider.askedAt = asked;
       noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
       if (!current()) return;
-      err.report = id; provider.error = err;
+      err.report = id; provider.error = err; provider.failedAt = asked;
       // 6.94: the problem report's trail says which report failed, and how.
       noteProblemAction(provider.label + " could not be loaded (" + problemErrorCode(err) + ")");
     })
@@ -8507,7 +8518,7 @@ function loadReports(seq, only){
     }
   });
   if (_lastGoodData) updateReportMetadata();
-  var jobs = ids.map(function(id){ return reportJob(id, seq, ids); });
+  var asked = perfNow(), jobs = ids.map(function(id){ return reportJob(id, seq, ids, asked); });
   syncSourceRefresh();
   if (Object.keys(plan.errors).length) {
     // Normal error UI remains scoped to its report, including an empty root.
@@ -8529,7 +8540,7 @@ function commitFileReports(results, seq){
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.confirmed = false; provider.snapshotToken = ""; delete PERF.sources[result.report];
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
-    provider.readAt = 0; provider.readSeq = null;          // how old a file's contents are is not known
+    provider.readAt = 0; provider.readSeq = provider.askedAt = null;          // how old a file's contents are is not known
   });
   noteContactCoverage();
   // Each provider records its own file name (Support details reads it).
@@ -8749,6 +8760,56 @@ function viewSourceNotice(view, meta, reports){
   return "This older or unversioned copy cannot confirm full coverage for " + view.label +
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
 }
+// TRIAL-30 (D-03): a zero is shown only when it is known. While a report that
+// decides a number cannot vouch for it, a zero reads "\u2026" (an answer is
+// coming) or "\u2013" (none is); any other number stays as it is.
+// The one test of whether a report can vouch for a zero, for every number on
+// the page: it has a copy, its latest read did not fail, and it left no permit
+// without a summary (that permit might belong in the count). A refresh over
+// such a copy, an old copy and a downloaded file still can. "" when it can.
+function sourceWait(meta){
+  if (meta && meta.at && meta.ok && !meta.missingPermits) return "";
+  return !meta || meta.loading ? "loading" : "missing";
+}
+// "loading", "missing" or "" for a set of reports. Where each adds records of
+// its own, one still coming can bring some, so "loading" wins. Where every one
+// is needed (`all`), nothing can be listed once one failed, whatever is coming.
+function reportsWait(ids, reports, all){
+  var waits = ids.map(function(id){ return sourceWait((reports || {})[id]); });
+  return (all ? ["missing", "loading"] : ["loading", "missing"]).filter(function(w){ return waits.indexOf(w) >= 0; })[0] || "";
+}
+// The reports that decide which rows a view lists: its own, the one its count
+// needs and, for Sign/Letter, the task list that adds letters. Never one that
+// only adds details, such as contacts.
+function viewListSources(rt){
+  var def = reviewTypeDef(rt);
+  return queueCountSources(def).concat(def.letterSource || []);
+}
+function viewWait(rt, reports){
+  var def = reviewTypeDef(rt), wait = reportsWait(queueCountSources(def), reports, true);
+  if (def.letterSource && wait !== "loading") {
+    var letters = sourceWait((reports || {})[def.letterSource]);
+    wait = letters === "loading" ? letters : wait || letters;
+  }
+  return wait || (onlineUnavailable(def) ? "missing" : "");
+}
+var COUNT_WAIT = {loading: {text: "\u2026", say: "loading"}, missing: {text: "\u2013", say: "not available"}};
+function countText(n, wait){ return n || !wait ? String(n || 0) : COUNT_WAIT[wait].text; }
+// What a screen reader hears for a number that is not known: an attribute for
+// a number inside a button or label, or a hidden word in running text.
+function countSay(text){
+  return text === COUNT_WAIT.loading.text ? COUNT_WAIT.loading.say : text === COUNT_WAIT.missing.text ? COUNT_WAIT.missing.say : "";
+}
+function countHtml(n, wait){
+  var text = countText(n, wait), say = countSay(text);
+  return say ? '<span aria-hidden="true">' + text + '</span><span class="visually-hidden">' + say + '</span>' : text;
+}
+function setCount(el, n, wait){
+  var text = countText(n, wait), say = countSay(text);
+  el.textContent = text;
+  if (say) el.setAttribute("aria-label", say); else el.removeAttribute("aria-label");
+}
+
 // 6.92 (staff request): one clear flag when the open view may be missing
 // information. A view reads its own report, the companions that report
 // brings (6.33: the issued permits' contacts and inspection summary), the
@@ -8770,7 +8831,7 @@ function viewSourceIds(rt){
 
 var INCOMPLETE_TEXT = {
   "loading": function(){ return "is still loading"; },
-  "not requested": function(){ return "is still loading"; },
+  "not requested": function(){ return "is not loaded"; },
   "unavailable": function(){ return "could not be loaded"; },
   "stale": function(m, now){ return "could not be refreshed; the copy shown is from " + freshTime(m.at, now); },
   "old": function(m, now){ return "was last loaded " + freshAgo(m.at, now); },
@@ -8795,7 +8856,12 @@ function viewCompleteness(rt, reports, now){
     if (!INCOMPLETE_TEXT[state]) return;
     var label = (REPORT_SOURCES[id] || {}).label || id, usedBy = (REPORT_SOURCES[id] || {}).usedBy;
     var text = INCOMPLETE_TEXT[state](meta || {}, now);
-    out.push({id: id, label: label, state: state, text: text,
+    // While a report loads this flag is the only notice (TRIAL-30), so it also
+    // says what the banner above the list said until then: not while an
+    // earlier copy is shown, nor when another report it needs has failed.
+    var note = state !== "loading" ? "" : id === own ? (meta && meta.at) || viewWait(rt, reports) !== "loading" ? "" : "The " + (def.noun || "permits") + " appear here when they arrive."
+      : id === def.letterSource ? "Zoning letters may be missing." : "";
+    out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
   });
   var schema = viewSourceNotice(def.letterSource ? Object.assign({}, def, {letterSource: null}) : def, reports[own], reports);
@@ -8810,25 +8876,32 @@ function renderViewIncomplete(reports, now){
   var el = document.getElementById("viewIncomplete");
   if (!el) return;
   var list = viewCompleteness(reviewType(), reports, now);
-  var text = list.length ? list.map(function(x){ return x.label + " " + x.text; }).join("; ") : "";
+  var text = list.length ? [list.map(function(x){ return x.label + " " + x.text; }).join("; ") + "."]
+    .concat(list.map(function(x){ return x.note; }).filter(Boolean)).join(" ") : "";
   if (el.getAttribute("data-text") === text) return;
   el.setAttribute("data-text", text);
   el.classList.toggle("hidden", !list.length);
   el.title = list.map(function(x){ return x.detail; }).join(" ");
-  el.innerHTML = list.length ? '<span class="vi-ic" aria-hidden="true">\u26A0</span><strong>Incomplete information:</strong> ' + esc(text) + "." : "";
+  // Only the words are announced; the seconds beside them (syncSourceRefresh)
+  // change too often to be read aloud each time.
+  document.getElementById("viewIncompleteText").innerHTML = list.length ?
+    '<span class="vi-ic" aria-hidden="true">\u26A0</span><strong>Incomplete information:</strong> ' + esc(text) : "";
 }
 
 // A source that needs no attention: not asked for yet, or current (or being
 // refreshed) and read live. Old, downloaded, failed, unavailable or loading
 // sources, and any answer not read live (the copy or report fallback), show.
 function sourceIsQuiet(f, meta){
-  if (f.state === "idle") return true;
+  // A report on its first load is named by the yellow flag or, when this view
+  // does not read it, by the "Still loading" line (syncSourceRefresh).
+  if (f.state === "idle" || f.state === "loading") return true;
   return (f.state === "current" || f.state === "refreshing") && !f.error && !!meta && meta.freshness === "live";
 }
 
 function renderReportStatus(viewReport){
   syncSourceRefresh();
-  if (reviewTypeDef(reviewType()).loadedText) updateLoadedMeta(reviewType());
+  updateLoadedMeta(reviewType());
+  syncContactNotes();
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
@@ -8878,8 +8951,12 @@ function renderReportStatus(viewReport){
 
   renderViewIncomplete(reports, now);
   var id = viewReport || "main";
-  var f = reportFreshness(id, reports[id], now);
-  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id], reports);
+  var f = reportFreshness(id, reports[id], now), view = reviewTypeDef(reviewType());
+  // TRIAL-30: nothing to do about a report on its first load, so the yellow
+  // flag says it alone. The banner is for what staff can act on.
+  if (f.state === "loading") f = Object.assign({}, f, {banner: ""});
+  var notice = view.letterSource && freshnessState(reports[view.letterSource], now) === "loading" ? "" :
+    viewSourceNotice(view, reports[id], reports);
   if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
     '<span class="src-msg">' + esc(f.banner) + '</span>' +
@@ -8910,21 +8987,38 @@ function sourceProgress(ids, now){
   }).filter(Boolean).join(", ");
 }
 
+// Is this report on its first load, with no copy to show yet?
+function sourceFirstLoad(id){ var p = REPORT_SOURCES[id]; return !!p.loading && !p.at; }
+// The seconds beside the yellow flag, for the reports it names (a name each
+// when it names more than one).
+function incompleteWait(named, now){
+  var slow = sourceProgress(named, now);
+  return !slow ? "" : named.length > 1 ? "Waiting: " + slow : "Waiting" + slow.slice(slow.lastIndexOf(" (")).replace(/[()]/g, "");
+}
+
 function syncSourceRefresh(){
   if (typeof document === "undefined" || !document.getElementById) return;
   var box = document.getElementById("sourceRefresh");
   if (!box) return;
   var ids = Object.keys(REPORT_SOURCES), now = perfNow();
+  var section = reportsInSection(sectionOf(reviewType()));
+  // Said once each: a report the open view reads by the yellow flag, any other
+  // on its first load here at once, and a refresh here when it is slow.
+  var named = viewSourceIds(reviewType()).filter(sourceFirstLoad);
+  var others = ids.filter(function(id){ return named.indexOf(id) < 0; }).map(function(id){
+    return sourceProgress([id], now) || (sourceFirstLoad(id) && section.indexOf(id) >= 0 ? REPORT_SOURCES[id].label : "");
+  }).filter(Boolean).join(", ");
   var slow = sourceProgress(ids, now);
-  var text = slow ? "Still loading " + slow : "";
-  ["sourceProgress", "startProgress"].forEach(function(id){
+  var texts = {startProgress: slow && "Still loading " + slow, sourceProgress: others && "Still loading " + others,
+    viewIncompleteTime: incompleteWait(named, now)};
+  Object.keys(texts).forEach(function(id){
     var el = document.getElementById(id);
-    if (el.textContent !== text) el.textContent = text;
+    if (el.textContent !== texts[id]) el.textContent = texts[id];
   });
   clearTimeout(_sourceTimer);
   if (ids.some(function(id){ return REPORT_SOURCES[id].loading; }))
     _sourceTimer = setTimeout(syncSourceRefresh, 1000);
-  var shown = reportsInSection(sectionOf(reviewType())).filter(function(id){ return REPORT_SOURCES[id].requested; });
+  var shown = section.filter(function(id){ return REPORT_SOURCES[id].requested; });
   box.classList.toggle("hidden", !shown.length || location.protocol === "file:");
   var choices = document.getElementById("sourceChoices"), key = shown.join("|");
   if (choices.getAttribute("data-sources") !== key) {
@@ -9833,6 +9927,59 @@ function addRecordContactRow(p, row, phone, email, digits){
   useRecordContactLabels(p);
 }
 
+// D-36 (maintainer, 2026-12-21): one person who is both Contractor and
+// Applicant shows both roles. `again` holds, for each repeated row of a person
+// (recordContactKey), the permit, the row that person was added from, the
+// repeated one and the phone digits. Run once every entry is filed, so nothing but the roles of
+// an entry already there can change: no entry, name, phone or address. The
+// application contact has no role (its heading is one), so it neither gives
+// nor takes any.
+function addContactRoles(again){
+  var filed = new Map();         // that row -> its entry, and whether that is named by roles alone
+  again.forEach(function(x){
+    var p = x[0], first = x[1], type = clean(x[2].ContactType), kept = clean(first.ContactType);
+    if (!type || type.toLowerCase() === kept.toLowerCase() || x[2].Kind === "application" || first.Kind === "application") return;
+    var name = issuedContactName(first), mine = filed.get(first);
+    if (!mine) {
+      var digits = x[3], mail = clean(first.Email).toLowerCase(), base = contactNameParts(name).base.toLowerCase();
+      // The entry addContact filed that person under.
+      var entry = Object.values(p.contacts).filter(function(c){
+        return (c[2] || "").toLowerCase() === mail && phoneDigits(c[1]) === digits &&
+          (!!mail || c[0] === name || contactNameParts(c[0]).base.toLowerCase() === base);
+      })[0];
+      if (!entry) return;
+      filed.set(first, mine = {entry: entry, bare: entry[0] === name && !clean(first.Business) && !clean(first.Name)});
+    }
+    var text = mine.entry[0];
+    // A name may itself end in brackets, and a type may hold some.
+    var open = !kept && text === name ? -1 : lastBracket(text);
+    var types = mine.bare ? (text ? text.split(", ") : []) : open < 0 ? [] : text.slice(open + 1, -1).split(", ");
+    if (types.some(function(t){ return t.toLowerCase() === type.toLowerCase(); })) return;
+    var shown = mine.bare ? "" : open < 0 ? text : text.slice(0, open).trim();
+    types = types.concat([type]).join(", ");
+    mine.entry[0] = shown ? shown + " (" + types + ")" : types;
+  });
+}
+// Where the last "(...)" of a name begins, or -1 when it does not end in one.
+function lastBracket(name){
+  if (name.slice(-1) !== ")") return -1;
+  for (var i = name.length - 1, depth = 0; i >= 0; i--) {
+    var c = name.charAt(i);
+    if (c === ")") depth++;
+    else if (c === "(" && !--depth) return i;
+  }
+  return -1;
+}
+
+// The entries an earlier source filed belong to its own copy, which the next
+// redraw reads again: a role added to one of them would stay after Accela
+// changed it. So a permit gets its own entries before any is added to.
+function ownContactEntries(p){
+  [p.contacts, p.designers].forEach(function(bucket){
+    Object.keys(bucket).forEach(function(k){ bucket[k] = bucket[k].slice(); _otherContacts.add(p); });
+  });
+}
+
 // D-48 (maintainer, 2026-12-22): a permit in both Issued permits and Certificate of
 // Occupancy takes these contacts from ONE answer, the newest that covers it.
 // A Refresh reads only the open view's contacts, and both merges only add, so
@@ -9857,11 +10004,23 @@ var _contactAnswers = null;
 // The list rows an answer speaks for, remembered with the answer.
 function contactAnswerList(source, list){
   var mine = source.covers;
-  if (!mine || mine.answer !== source.snapshot || mine.readAt !== source.readAt || mine.readSeq !== source.readSeq)
-    mine = source.covers = {answer: source.snapshot, readAt: source.readAt, readSeq: source.readSeq, rows: list.snapshot, settled: false};
-  // Its own load's list may arrive after it; a list of a later load may not
+  // The list of the answer's own load: not one asked for after it. The load
+  // number alone does not tell, because the list's own Retry keeps it: a permit
+  // that joined the list since would read "No contact on file", or lose the
+  // people the other view has for it (V, 7.51).
+  function own(askedAt){ return !!list.snapshot && list.readSeq === source.readSeq && !(list.askedAt > askedAt); }
+  if (!mine || mine.answer !== source.snapshot || mine.readAt !== source.readAt || mine.readSeq !== source.readSeq) {
+    // before: the list this very read was first loaded with, when the server
+    // hands the same read out again for a later load (contactState).
+    var before = mine && source.readAt && mine.answer === source.snapshot && mine.readAt === source.readAt ? mine.before || mine.rows : null;
+    // Without its own list, the one on hand when it was asked for (askedList).
+    var together = own(source.askedAt), then = source.askedAt ? source.askedList : list.snapshot;
+    mine = source.covers = {answer: source.snapshot, readAt: source.readAt, readSeq: source.readSeq, askedAt: source.askedAt,
+      rows: together || then === undefined ? list.snapshot : then, settled: together, before: before};
+  }
+  // Its own load's list may arrive after it; a list asked for later may not
   // change what this answer knew.
-  if (!mine.settled && list.snapshot && list.readSeq === source.readSeq) { mine.rows = list.snapshot; mine.settled = true; }
+  if (!mine.settled && own(mine.askedAt)) { mine.rows = list.snapshot; mine.settled = true; }
   return mine.rows;
 }
 // The record numbers in an answer, once per answer (150,000 contact rows).
@@ -9894,9 +10053,10 @@ function contactAnswers(){
     if (!source.snapshot) return null;
     return {id: a.id, flag: a.flag, readAt: source.readAt || 0, readSeq: source.readSeq || 0,
       has: answerNumbers(source.snapshot), listed: answerNumbers(contactAnswerList(source, REPORT_SOURCES[a.list]))};
-  }).filter(function(a){ return !!a; }).sort(function(a, b){ return b.readAt - a.readAt || b.readSeq - a.readSeq; });
+  }).filter(function(a){ return !!a; }).sort(newerContactAnswer);
   return _contactAnswers;
 }
+function newerContactAnswer(a, b){ return (b.readAt || 0) - (a.readAt || 0) || (b.readSeq || 0) - (a.readSeq || 0); }
 // The newest of these answers that covers the permit with this number, if any.
 function newestCovering(answers, key){
   for (var i = 0; i < answers.length; i++) if (answers[i].has.has(key) || answers[i].listed.has(key)) return answers[i];
@@ -9907,6 +10067,170 @@ function contactAnswerUsed(p, id){
   if (!p.has_isd || !p.has_cof) return true;
   var newest = newestCovering(contactAnswers(), recordNumberKey(p.record_id));
   return !newest || newest.id === id;
+}
+
+// D-35 (maintainer, 2026-12-21): "No contact on file" only when there really
+// is none. What the page can say about permit p's contacts, from the answer
+// shown for it (the newest that covers it, D-48):
+//   null       p is on neither list: this says nothing about it
+//   current    the answer and its list were read together, and are recent
+//   stale, old, file   the same, from an earlier copy or a downloaded file
+//   (loading and unsupported can also speak of the read after such a copy)
+//   loading, failed, unsupported, idle   no answer read so far knows p
+//   unsure     the answer has nobody for p, and p's list was last read
+//              before it (it failed, or only the contacts were refreshed):
+//              p may have left that list, not lost its contact (#329). Also
+//              a person of the other view's older answer, when the open view's
+//              newer one does not cover p
+// Until this, all of these read "No contact on file", or nothing at all on
+// the row, which staff take to mean the same.
+var _drawnContacts = null;                 // the answers the records on screen were built from
+function noteDrawnContacts(){
+  _drawnContacts = {};
+  CONTACT_ANSWERS.forEach(function(a){ _drawnContacts[a.id] = REPORT_SOURCES[a.id].snapshot; });
+}
+// Whether the list on screen was read with this answer or later, so a permit on
+// both was on the list that answer speaks for. One load asks for both at one
+// time; but contacts that were slow are asked for once more when they are
+// drawn (reloadOnOpen), so within a load the list may be older by one read.
+// Refreshing the contacts alone after that, or beside a list that failed,
+// proves nothing. Not known for a downloaded file: then as noted with the answer.
+function listReadWith(source, list){
+  if (!source.askedAt || !list.askedAt) return source.covers.settled;
+  return list.askedAt >= source.askedAt || (source.readSeq === list.readSeq && !list.error &&
+    source.askedAt - list.askedAt <= source.timeoutMs);
+}
+function contactState(p, now){
+  var own = CONTACT_ANSWERS.filter(function(a){ return p[a.flag]; });
+  if (!own.length) return null;
+  function source(a){ return REPORT_SOURCES[a.id]; }
+  // An answer that arrived and waits for the redraw: with a copy on screen
+  // that copy still answers, as during any refresh.
+  var waiting = _drawnContacts && own.filter(function(a){ return source(a).snapshot !== _drawnContacts[a.id]; });
+  if (waiting && waiting.length)
+    return {state: waiting.some(function(a){ return !_drawnContacts[a.id]; }) || !contactCount(p) ? "loading" : "current"};
+  var key = recordNumberKey(p.record_id), found = null;
+  own.filter(function(a){ return !!source(a).snapshot; })
+    .sort(function(a, b){ return newerContactAnswer(source(a), source(b)); })
+    .some(function(a){
+      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list), before = source(a).covers.before;
+      // p is on the list as it is now; the numbers are read only for an earlier one.
+      var listed = rows === list.snapshot || answerNumbers(rows).has(key);
+      // Read before the list gained p, and only handed out again since.
+      var older = listed && !!before && !answerNumbers(before).has(key);
+      var together = listed && !older && listReadWith(source(a), list);
+      if (together || answerNumbers(source(a).snapshot).has(key)) found = {of: a, sure: true};
+      else if (older) return true;              // it cannot say that p has nobody
+      else if (listed) found = {of: a, sure: false};
+      return !!found;
+    });
+  // A permit on both lists shows the other view's people (D-48) when the open
+  // view's own contacts do not speak for it. The read staff just asked for is
+  // the one spoken of, in the views that read it:
+  //   missed  it could not be read after the answer shown (V, #348)
+  //   gap     it was read after that answer and does not cover p: p joined the
+  //           list since, or its contact was removed. The page cannot tell which,
+  //           so the person stays and is never shown as if current (V, 7.51).
+  var here = [], missed = [], gap = [];
+  if (own.length > 1) {
+    var read = sourcesNeeded();
+    here = own.filter(function(a){ return read.indexOf(a.id) >= 0; });
+  }
+  if (found) here.forEach(function(a){
+    if (a === found.of) return;
+    if (source(a).error && !(source(found.of).askedAt >= source(a).failedAt)) missed.push(a);
+    else if (source(a).snapshot && newerContactAnswer(source(a), source(found.of)) < 0) gap.push(a);
+  });
+  // What the last read came to, by the same rule as the note above the list
+  // (coverageOwnState): a newer format stays unreadable however often it is
+  // asked for, and while a failed read is tried again it is loading.
+  function problem(sources){
+    var all = sources.filter(function(x){ return !!x.error; });
+    if (all.length && all.every(function(x){ return x.error.unsupported; })) return "unsupported";
+    if (all.some(function(x){ return x.loading && !x.error.unsupported; })) return "loading";
+    return all.length ? "failed" : "";
+  }
+  var failing = here.filter(function(a){ return !!source(a).error; }), shown = found && found.of;
+  var kept = !missed.length && gap.length ? shown : null;       // the older answer whose people stay
+  if (kept) found = {of: gap[0], sure: false};
+  // When the shown answer's source fails too, or none covers p, the open view's own trouble comes first.
+  var asked = missed.length ? missed : failing.length && (!found || source(found.of).error) ? failing : found ? [found.of] : own;
+  var wrong = problem(asked.map(source));
+  if (found && found.sure) {
+    // A refresh over a good copy does not make the copy on screen less good, and
+    // one that failed does not make a downloaded file a copy of its load time.
+    var state = wrong === "unsupported" || wrong === "loading" ? wrong : source(shown).source === "file" ? "file" : wrong ? "stale" :
+      freshnessState(Object.assign(reportMeta(source(shown)), {loading: false}), now);
+    return {state: CONTACT_STATE_TEXT[state] ? state : "current", at: source(shown).at, from: shown, of: own};
+  }
+  var list = found && REPORT_SOURCES[found.of.list], unread = list ? problem([list]) : "";
+  if ((found ? asked.concat([found.of]) : own).map(source).some(function(x){ return x.loading && !(x.error && x.error.unsupported); }) ||
+      (list && list.loading && unread !== "unsupported")) return {state: "loading", from: kept, of: own};
+  if (wrong) return {state: wrong, from: kept, of: own};
+  return found ? {state: "unsure", list: list.label, error: unread, from: kept, of: own} : {state: "idle", of: own};
+}
+function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.designers).length; }
+
+// The sentence for that state, in the Contact panel and Full details. Text
+// only (callers escape it); "" when the contacts need no remark. With some
+// contacts from another report on the permit it speaks of the others.
+var UNREADABLE = " cannot be read by this version of the dashboard. ", UPDATE_ADVICE = "Close and reopen the dashboard or ask for an update.";
+var CONTACT_STATE_TEXT = {
+  loading: function(s, x){ return x.who + " are still loading."; },
+  failed: function(s, x){ return x.who + (x.shown ? " could not be refreshed. " : " could not be loaded. ") + contactAdvice(s, "to try again"); },
+  unsupported: function(s, x){ return x.who + UNREADABLE + UPDATE_ADVICE; },
+  idle: function(s, x){ return x.who + " are not loaded yet. " + contactAdvice(s, "to load them"); },
+  unsure: function(s, x){
+    var newer = s.error === "unsupported";
+    return (s.error ? "The " + s.list + " list" + (newer ? UNREADABLE : " could not be refreshed. ") : "") + x.who + " cannot be confirmed. " +
+      (newer ? UPDATE_ADVICE : contactAdvice(s, "to try again"));
+  },
+  stale: function(s, x){
+    var time = freshTime(s.at, x.now);
+    return x.who + " could not be refreshed" + (x.shown ? "; the copy shown is from " + time + ". " : ". The copy from " + time + x.none + " ") +
+      contactAdvice(s, "to try again");
+  },
+  old: function(s, x){
+    return x.who + " were last loaded " + freshAgo(s.at, x.now) + (x.shown ? ". " : ", with" + x.none.slice(4) + " ") + contactAdvice(s, "to check again");
+  },
+  file: function(s, x){
+    return (x.shown ? "Contacts are from a downloaded file." : "The downloaded file" + x.none) + " A downloaded copy does not say when the report was run.";
+  }
+};
+// What to do about it, true where it is read: Refresh data reads these
+// contacts only while a view of their own list is open (sourcesNeeded), so in
+// any other view it would change nothing, and the sentence names that view. For
+// a permit on both lists either one will do: the newest answer is shown.
+function contactAdvice(s, purpose){
+  var read = sourcesNeeded(), of = s.of || [];
+  if (!of.length || of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "Refresh data " + purpose + ".";
+  // Not the view whose contacts are in a newer format: refreshing cannot help there.
+  var use = of.filter(function(a){ var e = REPORT_SOURCES[a.id].error; return !(e && e.unsupported); })[0] || of[0];
+  return "Open " + REPORT_SOURCES[use.list].label + " and refresh data there " + purpose + ".";
+}
+// The permits another report gave a contact too (noted by the merges).
+var _otherContacts = new WeakSet();
+function contactNote(p, now){
+  var s = contactState(p, now), some = contactCount(p) > 0, text = s && CONTACT_STATE_TEXT[s.state];
+  if (!text) return some ? "" : "No contact on file";
+  // shown: people of this answer are among those on the page.
+  var copied = some && !!s.from;
+  var shown = copied && answerNumbers(REPORT_SOURCES[s.from.id].snapshot).has(recordNumberKey(p.record_id));
+  // In a view that does not read these contacts and has its own for the permit,
+  // the age of this copy is no remark about what staff came to see.
+  if (copied && (!shown || _otherContacts.has(p))) {
+    var read = sourcesNeeded();
+    if (!s.of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "";
+  }
+  return text(s, {who: some && !shown ? "Other contacts" : "Contacts", shown: shown, now: now,
+    none: some ? " has no other contact for this permit." : " has no contact for this permit."});
+}
+// Whether the page can say that p has no contact, so its row needs no
+// Contact button (6.21).
+function noContactOnFile(p, now){
+  if (contactCount(p)) return false;
+  var s = contactState(p, now);
+  return !s || s.state === "current";
 }
 
 // Whether anyone shown on a permit of both lists would differ if the
@@ -9947,7 +10271,8 @@ function sharedContactsDiffer(permits, drawn, now){
 // Adds the rows to the permits the issued source listed (has_isd): licensed
 // professionals and record contacts to p.contacts, the application contact
 // to p.designers. The same person reported twice (as a professional and as a
-// record contact, say) is shown once, the first kind winning.
+// record contact, say) is shown once, in the first kind's place, with every
+// role (addContactRoles).
 //
 // IPERF (7.33): every paint builds the permits again from every source, so
 // a Refresh of only the inspection summaries merged all 150,000 contact rows
@@ -9980,7 +10305,7 @@ function contactRowsInOrder(rows){
   return out;
 }
 function mergeIssuedContactRows(permits, rows){
-  var skipped = rows.kindSkipped || 0, seen = Object.create(null);
+  var skipped = rows.kindSkipped || 0, seen = Object.create(null), again = [];
   var last = _issuedContactMerge && _issuedContactMerge.rows === rows ? _issuedContactMerge : null;
   var ordered = contactRowsInOrder(rows);
   // made: rid -> the permit whose lists started empty (its finished lists
@@ -9993,7 +10318,7 @@ function mergeIssuedContactRows(permits, rows){
     var p = permits.get(rid);
     if (!p || !p.has_isd || reused[rid] || !contactAnswerUsed(p, "issuedContacts")) return;
     if (!other[rid] && !made.has(rid)) {
-      if (!bucketEmpty(p.contacts) || !bucketEmpty(p.designers)) other[rid] = true;
+      if (!bucketEmpty(p.contacts) || !bucketEmpty(p.designers)) { other[rid] = true; ownContactEntries(p); }
       else {
         var kept = last && last.made.get(rid);
         if (kept) {
@@ -10009,10 +10334,11 @@ function mergeIssuedContactRows(permits, rows){
     }
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var key = recordContactKey(p.record_id, row, digits, email);
-    if (seen[key]) return;
-    seen[key] = true;
+    if (seen[key]) { again.push([p, seen[key], row, digits]); return; }
+    seen[key] = row;
     addRecordContactRow(p, row, phone, email, digits);
   });
+  addContactRoles(again);
   made.forEach(function(p, rid){ made.set(rid, {contacts: p.contacts, designers: p.designers}); });
   _issuedContactMerge = {rows: rows, made: made};
   return { rows: rows.length, skipped: skipped };
@@ -10172,7 +10498,7 @@ function mergeIssuedInspectionRows(permits, rows){
 //     these are not reviews, and no review queue or My work counts them.
 // Ages are business days, like the review views: from the date filed while
 // nothing has been set, else from the date the status was set. In Needs
-// Information they count from the newest request (intakeRequest, 7.51).
+// Information they count from the newest request (intakeRequest, 7.50).
 
 function parseIntakeXml(text, sourceLabel){
   return parseSourceRows(text, sourceLabel || "The online intake queue", {
@@ -10198,7 +10524,7 @@ function intakeNeedsInfo(taskStatus, recordStatus){
     intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
 }
 
-// The newest request for information (7.51; maintainer, December 21, 2026):
+// The newest request for information (7.50; maintainer, December 21, 2026):
 // the record keeps saying Additional Info Required, and staff give it a new
 // date when what was received was not sufficient, so the age starts again
 // there. Before, a status on the Intake task hid that date. A status that is
@@ -11835,7 +12161,7 @@ function renderArrivalReview(){
 
 function arrivalReviewCopy(btn){
   var rows = arrivalReviewCopyRows(ARV.review, arrivalReviewOpts());
-  if (!rows.length) { flashLabel(btn, "Nothing to copy", 4000); return; }
+  if (!rows.length) { flashLabel(btn, ARV.loading && !ARV.review ? "Still loading" : "Nothing to copy", 4000); return; }
   copyTable(listCopyTable(rows, ARRIVAL_REVIEW_COPY_COLUMNS), function(ok){
     flashLabel(btn, ok ? "Copied " + arrivalCount(rows.length, "inspection") : "Could not copy", 4000);
   });
@@ -12585,7 +12911,8 @@ function arrivalsAnnounce(){
 function arrivalsCopy(btn){
   var env = ARR.env, today = chicagoDateIso();
   function say(text){ flashLabel(btn, text, 4000); }
-  if (!env || env.failed || env.date !== today) { say("Nothing to copy"); return; }
+  // No board yet: say so while it is being read, as the permit lists do.
+  if (!env || env.failed || env.date !== today) { say(ARR.loading ? "Still loading" : "Nothing to copy"); return; }
   var trust = arrivalTrust(env, Date.now(), today);
   var rows = arrivalCopyRows(arrivalBoard(env, readArrivalControls()), trust);
   if (!rows.length) { say("Nothing to copy"); return; }
@@ -13004,16 +13331,18 @@ function parseCertificateContactsXml(text, sourceLabel){
 }
 function certificateContactsRootMatches(root){ return reportRootMatches(root, CONFIG.CO.CONTACTS_NAMESPACE); }
 function mergeCertificateContactRows(permits, rows){
-  var skipped = rows.kindSkipped || 0, seen = Object.create(null);
+  var skipped = rows.kindSkipped || 0, seen = Object.create(null), own = Object.create(null), again = [];
   contactRowsInOrder(rows).forEach(function(row){
     var rid = clean(row.RecordID), p = rid ? permits.get(rid) : null;
     if (!p || !p.has_cof || !contactAnswerUsed(p, "certificateContacts")) return;
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var key = recordContactKey(rid, row, digits, email);
-    if (seen[key]) return;
-    seen[key] = true;
+    if (seen[key]) { again.push([p, seen[key], row, digits]); return; }
+    seen[key] = row;
+    if (!own[rid]) { own[rid] = true; ownContactEntries(p); }
     addRecordContactRow(p, row, phone, email, digits);
   });
+  addContactRoles(again);
   return { rows: rows.length, skipped: skipped };
 }
 // ============================================================================
@@ -15609,7 +15938,7 @@ function permitInSection(p, section){
 }
 
 // "Loaded <time> CT · N permits": N counts the section on screen.
-var _loadedMetaRecords = null, _loadedMetaDay = null, _loadedMetaCounts = {};
+var _loadedMetaRecords = null, _loadedMetaDay = null, _loadedMetaCounts = {}, _loadedMetaHtml = null;
 function refreshLoadedTime(data){
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
   var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
@@ -15624,6 +15953,15 @@ function reportLoadedText(loadedAt){
     timeZone: "America/Chicago"
   });
   return "Loaded " + genTime + " CT";
+}
+
+// The section's total counts the records of its views that load with it.
+function sectionWait(section, reports){
+  var ids = [];
+  viewsInSection(section).forEach(function(t){
+    if (!t.loadOnOpen && (REVIEW_TRACKS[t.track] || {}).kind !== "record") ids = ids.concat(viewListSources(t.id));
+  });
+  return reportsWait(ids, reports);
 }
 
 function updateLoadedMeta(rt){
@@ -15644,8 +15982,14 @@ function updateLoadedMeta(rt){
   var loaded = STATE.loadedText;
   // A view whose report says more about itself (Site Plan: its scope).
   if (view.loadedText) loaded = view.loadedText((STATE.reports || {})[view.report || "main"]);
-  metaEl.textContent = loaded + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
-    (moduleNote ? " \u00b7 " + moduleNote : "");
+  // TRIAL-30: a total of 0 is said only when its reports have arrived.
+  var wait = n ? "" : recordView ? viewWait(rt, STATE.reports) : sectionWait(section, STATE.reports);
+  // On its first load the yellow flag says that the report is coming.
+  if (view.loadedText && freshnessState((STATE.reports || {})[view.report || "main"], new Date()) === "loading") loaded = "";
+  var parts = [esc(loaded), countHtml(n, wait) + " " +
+    esc(n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")), esc(moduleNote || "")];
+  var html = parts.filter(Boolean).join(" \u00b7 ");
+  if (html !== _loadedMetaHtml) { metaEl.innerHTML = html; _loadedMetaHtml = html; }
 }
 
 // What a category should be CALLED for the review type currently selected.
@@ -16693,24 +17037,76 @@ function updateSaveFiltersBtn(){
 // ============================================================================
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
-  var contactCount = contacts.length + designers.length;
+  var count = contacts.length + designers.length;
   // No button when there is nobody to contact (6.21, staff request); the
-  // empty cell keeps the row's columns lined up.
-  if (!contactCount) return '<div class="cbubble cbubble-none" aria-hidden="true"></div>';
+  // empty cell keeps the row's columns lined up. When that is not known, the
+  // button stays, without a number, and its panel says why (D-35).
+  if (!count && noContactOnFile(p, new Date())) return '<div class="cbubble cbubble-none" aria-hidden="true"></div>';
   var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
       '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
-        'Contact (' + contactCount + ') ▾' +
+        'Contact ' + (count ? '(' + count + ') ' : '') + '▾' +
       '</button>' +
       '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
       '</div>' +
     '</div>';
 }
 
+// What the page says about the contacts themselves (contactNote, D-35), first
+// in the panel; "" when they need no remark.
+function contactNoteHtml(p){
+  var text = contactNote(p, new Date());
+  return text ? '<div class="contact muted">' + esc(text) + '</div>' : "";
+}
+// Puts the current words into a panel already built. Nothing else in it
+// changes: what is ticked, the template and the focus stay.
+function syncContactNote(panel, p){
+  var old = panel.querySelector(".contact.muted"), html = contactNoteHtml(p);
+  if (old && old.outerHTML === html) return;
+  if (old) old.remove();
+  if (html) panel.insertAdjacentHTML("afterbegin", html);
+}
+
+// A read of the contacts or of their list can start, fail or be confirmed
+// without a redraw (updateReportMetadata). Then the rows already drawn and an
+// open Full details say what is true now; rows drawn later ask by
+// themselves. Runs with every status update, also while a Refresh holds its
+// one redraw, so that a row and Full details never say different things. It
+// first looks whether anything changed.
+var _contactNotesFor = null;
+function syncContactNotes(){
+  var now = new Date();
+  // The advice depends on what Refresh data reads in the open view.
+  var facts = [STATE.byId, sourcesNeeded().join()];
+  CONTACT_ANSWERS.forEach(function(a){
+    [a.id, a.list].forEach(function(id){
+      var s = REPORT_SOURCES[id];
+      facts.push(s.snapshot, s.loading, s.error, s.at, s.askedAt, freshnessState(reportMeta(s), now));
+    });
+  });
+  if (_contactNotesFor && facts.every(function(f, i){ return f === _contactNotesFor[i]; })) return;
+  _contactNotesFor = facts;
+  if (!STATE.byId) return;
+  listRows().forEach(function(row){
+    if (!row.firstElementChild) return;              // not drawn yet
+    var p = STATE.byId.get(row.getAttribute("data-record-id"));
+    if (!p || !CONTACT_ANSWERS.some(function(a){ return p[a.flag]; })) return;
+    var bubble = row.querySelector(".cbubble"), panel = bubble && bubble.querySelector(".cpanel");
+    if (!bubble) return;
+    if (panel && panel.getAttribute("data-hydrated") === "1") syncContactNote(panel, p);
+    if (contactCount(p) || noContactOnFile(p, now) === !panel) return;
+    // Never from under somebody reading or using it.
+    if (panel && (!panel.classList.contains("hidden") || bubble.contains(document.activeElement))) return;
+    bubble.outerHTML = renderContactBubble(p, [], []);
+  });
+  var drawn = drawerIsOpen() && drawerRecord(_drawer.id), side = drawn && document.querySelector("#drawerBody .cpanel");
+  if (side) syncContactNote(side, drawn);
+}
+
 function hydrateContactPanel(panel){
-  if (panel.getAttribute("data-hydrated") === "1") return;
   var p = STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
   if (!p) return;
+  if (panel.getAttribute("data-hydrated") === "1") { syncContactNote(panel, p); return; }
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
     '<button class="emailsel" type="button">Create Email</button>';
   panel.setAttribute("data-hydrated", "1");
@@ -16721,7 +17117,7 @@ function hydrateContactPanel(panel){
 // nameSuffix keeps the drawer's template radios (75-drawer.js) a separate
 // group from the same permit's row panel.
 function renderContactPanel(p, contacts, designers, nameSuffix){
-  var bits = [];
+  var bits = [contactNoteHtml(p)];
   // Building permits carry a contractor and a designer; a land use record
   // its applicant and responsible party (p.contact_labels).
   var labels = p.contact_labels || { contacts: "Contractor", designers: "Designer" };
@@ -16733,7 +17129,6 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
     bits.push('<div class="csection">' + esc(labels.designers) + '</div>');
     for (var j = 0; j < designers.length; j++) bits.push(renderOneContact(designers[j]));
   }
-  if (!bits.length) bits.push('<div class="contact muted">No contact on file</div>');
 
   // Email template selector
   bits.push(
@@ -17572,23 +17967,36 @@ function applyFilters(opts){
   if (!reused) result = filterRecords(f);
   var blocked = onlineUnavailable(f.view);
   document.getElementById("copyListBtn").disabled = blocked;
-  document.getElementById("countbar").textContent = blocked ? "Queue unverified" :
-    result.shown + " of " + result.inType + " " + (f.view.noun || "permits") + " shown";
-  renderEmptyState(f, result.shown);
+  // "" once every report that decides these numbers has arrived (viewWait).
+  var wait = viewWait(f.rt, STATE.reports);
+  if (blocked && wait !== "loading") document.getElementById("countbar").textContent = "Queue unverified";
+  else document.getElementById("countbar").innerHTML = countbarHtml(result.shown, result.inType, f.view.noun || "permits", wait);
+  renderEmptyState(f, result.shown, result.inType, wait);
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
   if (_appliedView !== f.rt)
     _rowLimit = opts && typeof opts.restoreLimit === "number" ? opts.restoreLimit : CONFIG.LIST_PAGE_ROWS || 0;
   if (!reused) capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
-  recountCards(result.chipCounts);
+  recountCards(result.chipCounts, wait);
   syncQueueChips(f.rt);
   if (blocked) document.getElementById("cardsArea").classList.add("hidden");
   // The Needs Review sub-statuses are review stages; a record view has none.
-  updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
+  updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats, wait);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
+  // A report that failed changes no row, so nothing else redraws Metrics.
+  else if (_metricsWait !== wait) renderMetrics(f.track);
   if (!reused) applyHighlight(f.term, true);
   rememberFilterResult(f, result);
   renderSearchAll(f.term);             // the opt-in All views panel (82-search-all.js); nothing while off
+}
+
+// The count above the list, which is announced when it changes: "3 of 18
+// permits shown", or what is known of it until its reports arrive. Pure.
+function countbarHtml(shown, inType, noun, wait){
+  if (!wait || shown) return shown + " of " + inType + " " + esc(noun) + " shown";
+  if (inType) return countHtml(shown, wait) + " of " + inType + " " + esc(noun) + " shown";
+  return wait === "missing" ? "Count not available" :
+    '<span aria-hidden="true">' + countText(0, wait) + " " + esc(noun) + ' shown</span><span class="visually-hidden">Count loading</span>';
 }
 
 // IPERF (7.33): a source starting or finishing during a held Refresh changes
@@ -17959,14 +18367,20 @@ function countChips(tasks, out){
   });
 }
 
-// Why nothing is shown, most specific reason first.
-function emptyStateText(f){
+// Why nothing is shown, most specific reason first. `inType` is how many
+// records the view holds before the filters.
+function emptyStateText(f, inType){
   if (onlineUnavailable(f.view)) return "Online Permits needs current Active workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active workflow to verify this queue.";
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
   if (!viewReport || !viewReport.at) return "This view has no permits until the " +
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
+  // Its own report has a copy here, but one that decides its rows cannot vouch
+  // for an empty list (sourceWait): the inspection summary of an Issued
+  // permits queue, Sign/Letter's task list, or a refresh that failed.
+  var missing = inType !== 0 ? null : viewListSources(f.rt).filter(function(id){ return sourceWait((STATE.reports || {})[id]); })[0];
+  if (missing) return "The " + REPORT_SOURCES[missing].label + " report is missing, incomplete or out of date, so permits may be missing here. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
@@ -17976,15 +18390,16 @@ function emptyStateText(f){
   return "No " + (f.view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
 }
 
-function renderEmptyState(f, shown){
+function renderEmptyState(f, shown, inType, wait){
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
   var blocked = onlineUnavailable(f.view);
   var retry = document.getElementById("onlineRetry");
   retry.classList.toggle("hidden", !blocked || location.protocol === "file:");
   retry.disabled = !!(STATE.reports.main && STATE.reports.main.loading);
-  var reportMissing = blocked || !viewReport || !viewReport.at;
-  document.getElementById("emptyState").classList.toggle("hidden", shown !== 0);
-  document.getElementById("emptyStateText").textContent = emptyStateText(f);
+  var reportMissing = blocked || !viewReport || !viewReport.at || (!!wait && !inType);
+  // Still coming: the yellow flag says so, and an empty list has no reason yet.
+  document.getElementById("emptyState").classList.toggle("hidden", shown !== 0 || (wait === "loading" && !inType));
+  document.getElementById("emptyStateText").textContent = emptyStateText(f, inType);
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
 }
 
@@ -18126,8 +18541,9 @@ function syncQueueViews(rt){
 // many loaded permits it holds; a click opens that queue, and clicking the
 // open one returns to the parent view. The counts ignore list filters, like
 // the Metrics tiles. A queue that reads a companion source (`countsNeed`)
-// shows "\u2026" until that source has loaded, never a misleading 0. Counted
-// again only when the view, the day or a source's load time changes.
+// shows "\u2026" until that source has loaded, never a misleading 0, and
+// "\u2013" when it failed. Counted again only when the view, the day or a
+// source's load time changes.
 var _queueChipsKey = null, _queueChipsPermits = null;
 function syncQueueChips(rt){
   var box = document.getElementById("queueChips");
@@ -18142,7 +18558,9 @@ function syncQueueChips(rt){
   }
   var reports = STATE.reports || {};
   var key = [rt, STATE.permits && STATE.permits.length, STATE.today && STATE.today.getTime()].concat(
-    Object.keys(reports).map(function(k){ return k + ":" + (reports[k] && reports[k].at ? reports[k].at : "") + ":" + !!(reports[k] && reports[k].ok); })).join("|");
+    Object.keys(reports).map(function(k){
+      return k + ":" + ((reports[k] || {}).at || "") + ":" + sourceWait(reports[k]);
+    })).join("|");
   // 6.46: on the parent view (queueCards) the queues ARE its status cards:
   // drawn like them, in their place; its own cards are all hidden then
   // (bar a non-empty "Other", a data error worth seeing).
@@ -18169,10 +18587,16 @@ function syncQueueChips(rt){
     var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
     return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
-      '<span class="' + numCls + '">' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
+      '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
   }
+  // Counting again must not drop the keyboard focus of the chip in use.
+  var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-queue-view") : "";
   box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">' + (self ? "Show" : "Queues") + '</span>') + main.map(chip).join("") +
     (more.length ? '<span class="queue-chips-l queue-chips-more">More</span>' + more.map(chip).join("") : "");
+  if (focused) {
+    var again = box.querySelector('[data-queue-view="' + cssEscape(focused) + '"]');
+    if (again) again.focus({preventScroll: true});
+  }
   box.onclick = function(ev){
     var btn = ev.target.closest ? ev.target.closest("[data-queue-view]") : null;
     if (!btn) return;
@@ -18182,19 +18606,18 @@ function syncQueueChips(rt){
   };
 }
 
-// The number on one queue chip, or "\u2026" while a report it needs has not
-// arrived or lacks summaries. Each queue needs its own report and any
-// additional source it reads (6.55: Ready To Issue also reads "main").
+// The number on one queue chip: always what its own list says when opened, so
+// the number of the copy shown, and for a zero nobody can vouch for "\u2026" or
+// "\u2013" (viewWait). Each queue needs its own report and any additional
+// source it reads (6.55: Ready To Issue also reads "main").
 function queueChipCount(k, parent, reports){
-  if (onlineUnavailable(k)) return "\u2026";
   var isSelf = k.id === parent;
-  var needIds = queueCountSources(k);
-  if (needIds.some(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; })) return "\u2026";
-  if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
+  var wait = viewWait(k.id, reports);
+  if (isSelf) return countText((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length, wait);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
   var list = selection ? Array.from(selection) : selectRecords(k.selector, STATE.permits || [], STATE.today);
   // 6.95: the queue's own requires/excludes/recordPrefixes, as its list.
-  return String(list.filter(function(p){ return reviewTypeFlagsMatch(permitMembershipRow(p), k); }).length);
+  return countText(list.filter(function(p){ return reviewTypeFlagsMatch(permitMembershipRow(p), k); }).length, wait);
 }
 
 // The Queue choice: a queue view opens that view; any other choice made
@@ -18512,7 +18935,7 @@ function sortByAge(){
 // The sub-chips are only meaningful while Needs Review is selected. When it
 // isn't, they're hidden AND cleared - leaving a stale selection behind would
 // silently narrow the view the next time Needs Review was switched on.
-function updateSubChips(subCounts, cats){
+function updateSubChips(subCounts, cats, wait){
   var box = document.getElementById("subChips");
   if (!box) return;
   var show = cats.indexOf(CAT_NEEDS_REV) >= 0;
@@ -18522,14 +18945,14 @@ function updateSubChips(subCounts, cats){
     return;
   }
   barAll("[data-subchip-count]").forEach(function(el){
-    el.textContent = (subCounts[el.getAttribute("data-subchip-count")] || 0);
+    setCount(el, subCounts[el.getAttribute("data-subchip-count")], wait);
   });
 }
 
-function recountCards(counts){
+function recountCards(counts, wait){
   barAll("[data-card-count]").forEach(function(el){
     var cat = el.getAttribute("data-card-count");
-    el.textContent = (counts[cat] || 0);
+    setCount(el, counts[cat], wait);
     // An empty "Other" card is not shown (unless it is a chosen filter).
     if (cat === CAT_OTHER) {
       var card = el.closest(".card"), box = card && card.querySelector("input");
@@ -18603,8 +19026,8 @@ function listCopyRow(r, rt){
 // empty, failed or filtered to nothing is not loading, nor is one being
 // refreshed.
 function listStillLoading(rt){
-  var def = reviewTypeDef(rt), reports = STATE.reports || {};
-  return queueCountSources(def).concat(def.letterSource || []).some(function(id){
+  var reports = STATE.reports || {};
+  return viewListSources(rt).some(function(id){
     var meta = reports[id];
     return !!meta && !!meta.loading && !meta.at;
   }) && !listRows().some(function(r){ return inReviewType(r, rt); });
@@ -18872,7 +19295,7 @@ var UNASSIGNED_KEY = "";
 var UNASSIGNED_LABEL = "Unassigned / not reported";
 
 function collectMetrics(activeTrack){
-  var m = { total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
+  var m = { wait: viewWait(reviewType(), STATE.reports), total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
     unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {}, categories: {} };
   var rt = reviewType();
   STATE.permits.forEach(function(p){
@@ -18917,10 +19340,10 @@ function collectMetrics(activeTrack){
 // reads nothing from the page, so it can be tested on its own.
 function recordMetricsHtml(m, view){
   var names = view.categoryNames || {}, cats = Object.keys(names);
-  return '<p class="m-defs">' + m.total + ' loaded ' + esc(view.noun || "records") +
-    '. Each record appears once. These counts cover the loaded view and ignore list filters.</p>' +
+  return '<p class="m-defs">' + (m.total || !m.wait ? m.total + ' loaded ' + esc(view.noun || "records") + '. ' : '') +
+    'Each record appears once. These counts cover the loaded view and ignore list filters.</p>' +
     '<div class="m-tiles">' + cats.map(function(cat){
-      return '<div class="m-tile"><span class="m-n">' + (m.categories[cat] || 0) + '</span>' +
+      return '<div class="m-tile"><span class="m-n">' + countHtml(m.categories[cat], m.wait) + '</span>' +
         '<span class="m-l">' + esc(names[cat]) + '</span></div>';
     }).join("") + '</div>';
 }
@@ -18931,6 +19354,7 @@ function metricsHtml(m, activeTrack){
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
   var pickup = (REVIEW_TRACKS[activeTrack] || {}).pickup !== false;
   var doneLabel = trackName + " review done";
+  if (!m.total && m.wait) return metricsTilesHtml(m, doneLabel, pickup);
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
       'type, so there is nothing to measure.</p>';
@@ -18943,19 +19367,19 @@ function metricsTilesHtml(m, doneLabel, pickup){
   var bits = [];
   // --- Where the work sits -------------------------------------------
   bits.push('<div class="m-tiles">' +
-    '<div class="m-tile m-ours"><span class="m-n">' + m.ours + '</span>' +
+    '<div class="m-tile m-ours"><span class="m-n">' + countHtml(m.ours, m.wait) + '</span>' +
       '<span class="m-l">needs review</span></div>' +
     (m.unassigned
       ? '<div class="m-tile m-unassigned"><span class="m-n">' + m.unassigned + '</span>' +
         '<span class="m-l">unassigned</span></div>' : '') +
-    '<div class="m-tile m-alert"><span class="m-n">' + m.oursRed + '</span>' +
+    '<div class="m-tile m-alert"><span class="m-n">' + countHtml(m.oursRed, m.wait) + '</span>' +
       '<span class="m-l">overdue</span></div>' +
-    '<div class="m-tile m-muted"><span class="m-n">' + m.applicant + '</span>' +
+    '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.applicant, m.wait) + '</span>' +
       '<span class="m-l">revisions needed</span></div>' +
     (m.done
       ? '<div class="m-tile m-done"><span class="m-n">' + m.done + '</span>' +
         '<span class="m-l">' + esc(doneLabel) + '</span></div>' : '') +
-    (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + m.pickup + '</span>' +
+    (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.pickup, m.wait) + '</span>' +
       '<span class="m-l">ready to issue</span></div>' : '') +
   '</div>');
   return bits.join("");
@@ -18986,7 +19410,7 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
       // underneath the table. A zero has nothing to show, so it stays
       // plain text rather than an unresponsive button.
       var cell = function(n, bucket, extraCls){
-        if (!n) return '<td class="m-num m-zero">0</td>';
+        if (!n) return '<td class="m-num m-zero">' + countHtml(0, m.wait) + '</td>';
         return '<td class="m-num' + (extraCls || '') + '">' +
           '<button type="button" class="m-drill" data-rev="' + esc(name) +
           '" data-bucket="' + bucket + '">' + n + '</button></td>';
@@ -19028,9 +19452,11 @@ function metricsBlockersHtml(m, activeTrack, trackName){
   return bits.join("");
 }
 
+var _metricsWait = "";   // what the drawn numbers were still waiting for (viewWait)
 function renderMetrics(activeTrack){
   var panel = document.getElementById("metricsPanel");
   if (!panel || panel.classList.contains("hidden")) return;
+  _metricsWait = viewWait(reviewType(), STATE.reports);
 
   if ((REVIEW_TRACKS[activeTrack] || {}).kind === "record") {
     var extra = reviewTypeDef(reviewType()).metricsExtra;
@@ -21851,6 +22277,15 @@ function problemSelectionLines(s, includeNames){
   return lines;
 }
 
+// The count line in words: the report keeps plain characters only, so a number
+// that is not known (countbarHtml) is said, "not known (loading) of 3 permits shown".
+function problemCountText(bar){
+  var seen = bar.cloneNode(true);
+  seen.querySelectorAll(".visually-hidden").forEach(function(e){ e.remove(); });
+  var text = seen.textContent, say = countSay(text.charAt(0));
+  return say ? "not known (" + say + ")" + ((/ of .*/.exec(text) || [""])[0]) : text;
+}
+
 function problemSelections(){
   var s = {};
   var section = sectionDef(_layoutSection || sectionOf(reviewType()));
@@ -21872,7 +22307,7 @@ function problemSelections(){
     s.cats = f.cats; s.needSubs = f.needSubs; s.revs = f.revs; s.groups = f.groups; s.taskType = f.landTaskType;
     s.preset = document.getElementById("queuePreset").value; s.myReviewer = f.myReviewer;
     var bar = document.getElementById("countbar");
-    s.count = bar ? bar.textContent : "";
+    s.count = bar ? problemCountText(bar) : "";
     s.capped = listRows().filter(function(r){ return r.classList.contains("rec-capped") && !r.classList.contains("hidden"); }).length;
   }
   var drawer = document.getElementById("drawer");

@@ -477,6 +477,7 @@ function combineReports(){
   var data = {permits: new Map(), total: 0, skipped: 0, reports: {}};
   _contactAnswers = null;                 // chosen again from what is loaded now (59b)
   noteContactCoverage();
+  noteDrawnContacts();
   var aliases = new Map();
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var provider = REPORT_SOURCES[id];
@@ -692,7 +693,7 @@ function scheduleReportPaint(seq, group){
 // later one. Not when it was asked for: the server hands a copy it read up to
 // 20 seconds before, or a read already running, to a later request, and until
 // TRIAL-77 a former address could win that way. The server says it, on a clock
-// that never steps back. An older server says only when a read ended, in whole
+// that never steps back within one server run. An older server says only when a read ended, in whole
 // seconds, and how long it took: that gives the start or a little before. With
 // neither, the answer is never the newer one, like a downloaded file.
 function answerReadAt(started, fetchedAt, tookMs){
@@ -703,7 +704,8 @@ function answerReadAt(started, fetchedAt, tookMs){
 // One report's fetch for load `seq` (`ids`: the reports of the same load,
 // for holding the paint until the last answers). Shares a fetch already in
 // flight for the same load; a newer load or a file makes its answer stale.
-function reportJob(id, seq, ids){
+// asked: when these reports were asked for, one time for all of them.
+function reportJob(id, seq, ids, asked){
   var provider = REPORT_SOURCES[id];
   if (provider.inFlight && provider.inFlightSeq === seq && provider.loading) return provider.inFlight;
   var token = {}; provider.fetchToken = token;
@@ -711,6 +713,8 @@ function reportJob(id, seq, ids){
   var got = null, started = perfNow(), parsing = 0;
   provider.inFlightSeq = seq;
   provider.started = started;
+  // The list a companion speaks for if its own load's does not arrive (59b).
+  if (provider.companionOf) provider.askedList = REPORT_SOURCES[provider.companionOf].snapshot;
   var pending = fetchReportText(provider).then(function(answer){
       if (!current()) return null;
       got = answer; parsing = perfNow();
@@ -727,12 +731,12 @@ function reportJob(id, seq, ids){
       provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
-      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq;
+      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq; provider.askedAt = asked;
       noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
       if (!current()) return;
-      err.report = id; provider.error = err;
+      err.report = id; provider.error = err; provider.failedAt = asked;
       // 6.94: the problem report's trail says which report failed, and how.
       noteProblemAction(provider.label + " could not be loaded (" + problemErrorCode(err) + ")");
     })
@@ -790,7 +794,7 @@ function loadReports(seq, only){
     }
   });
   if (_lastGoodData) updateReportMetadata();
-  var jobs = ids.map(function(id){ return reportJob(id, seq, ids); });
+  var asked = perfNow(), jobs = ids.map(function(id){ return reportJob(id, seq, ids, asked); });
   syncSourceRefresh();
   if (Object.keys(plan.errors).length) {
     // Normal error UI remains scoped to its report, including an empty root.
@@ -812,7 +816,7 @@ function commitFileReports(results, seq){
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.confirmed = false; provider.snapshotToken = ""; delete PERF.sources[result.report];
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
-    provider.readAt = 0; provider.readSeq = null;          // how old a file's contents are is not known
+    provider.readAt = 0; provider.readSeq = provider.askedAt = null;          // how old a file's contents are is not known
   });
   noteContactCoverage();
   // Each provider records its own file name (Support details reads it).
@@ -1032,6 +1036,56 @@ function viewSourceNotice(view, meta, reports){
   return "This older or unversioned copy cannot confirm full coverage for " + view.label +
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
 }
+// TRIAL-30 (D-03): a zero is shown only when it is known. While a report that
+// decides a number cannot vouch for it, a zero reads "\u2026" (an answer is
+// coming) or "\u2013" (none is); any other number stays as it is.
+// The one test of whether a report can vouch for a zero, for every number on
+// the page: it has a copy, its latest read did not fail, and it left no permit
+// without a summary (that permit might belong in the count). A refresh over
+// such a copy, an old copy and a downloaded file still can. "" when it can.
+function sourceWait(meta){
+  if (meta && meta.at && meta.ok && !meta.missingPermits) return "";
+  return !meta || meta.loading ? "loading" : "missing";
+}
+// "loading", "missing" or "" for a set of reports. Where each adds records of
+// its own, one still coming can bring some, so "loading" wins. Where every one
+// is needed (`all`), nothing can be listed once one failed, whatever is coming.
+function reportsWait(ids, reports, all){
+  var waits = ids.map(function(id){ return sourceWait((reports || {})[id]); });
+  return (all ? ["missing", "loading"] : ["loading", "missing"]).filter(function(w){ return waits.indexOf(w) >= 0; })[0] || "";
+}
+// The reports that decide which rows a view lists: its own, the one its count
+// needs and, for Sign/Letter, the task list that adds letters. Never one that
+// only adds details, such as contacts.
+function viewListSources(rt){
+  var def = reviewTypeDef(rt);
+  return queueCountSources(def).concat(def.letterSource || []);
+}
+function viewWait(rt, reports){
+  var def = reviewTypeDef(rt), wait = reportsWait(queueCountSources(def), reports, true);
+  if (def.letterSource && wait !== "loading") {
+    var letters = sourceWait((reports || {})[def.letterSource]);
+    wait = letters === "loading" ? letters : wait || letters;
+  }
+  return wait || (onlineUnavailable(def) ? "missing" : "");
+}
+var COUNT_WAIT = {loading: {text: "\u2026", say: "loading"}, missing: {text: "\u2013", say: "not available"}};
+function countText(n, wait){ return n || !wait ? String(n || 0) : COUNT_WAIT[wait].text; }
+// What a screen reader hears for a number that is not known: an attribute for
+// a number inside a button or label, or a hidden word in running text.
+function countSay(text){
+  return text === COUNT_WAIT.loading.text ? COUNT_WAIT.loading.say : text === COUNT_WAIT.missing.text ? COUNT_WAIT.missing.say : "";
+}
+function countHtml(n, wait){
+  var text = countText(n, wait), say = countSay(text);
+  return say ? '<span aria-hidden="true">' + text + '</span><span class="visually-hidden">' + say + '</span>' : text;
+}
+function setCount(el, n, wait){
+  var text = countText(n, wait), say = countSay(text);
+  el.textContent = text;
+  if (say) el.setAttribute("aria-label", say); else el.removeAttribute("aria-label");
+}
+
 // 6.92 (staff request): one clear flag when the open view may be missing
 // information. A view reads its own report, the companions that report
 // brings (6.33: the issued permits' contacts and inspection summary), the
@@ -1053,7 +1107,7 @@ function viewSourceIds(rt){
 
 var INCOMPLETE_TEXT = {
   "loading": function(){ return "is still loading"; },
-  "not requested": function(){ return "is still loading"; },
+  "not requested": function(){ return "is not loaded"; },
   "unavailable": function(){ return "could not be loaded"; },
   "stale": function(m, now){ return "could not be refreshed; the copy shown is from " + freshTime(m.at, now); },
   "old": function(m, now){ return "was last loaded " + freshAgo(m.at, now); },
@@ -1078,7 +1132,12 @@ function viewCompleteness(rt, reports, now){
     if (!INCOMPLETE_TEXT[state]) return;
     var label = (REPORT_SOURCES[id] || {}).label || id, usedBy = (REPORT_SOURCES[id] || {}).usedBy;
     var text = INCOMPLETE_TEXT[state](meta || {}, now);
-    out.push({id: id, label: label, state: state, text: text,
+    // While a report loads this flag is the only notice (TRIAL-30), so it also
+    // says what the banner above the list said until then: not while an
+    // earlier copy is shown, nor when another report it needs has failed.
+    var note = state !== "loading" ? "" : id === own ? (meta && meta.at) || viewWait(rt, reports) !== "loading" ? "" : "The " + (def.noun || "permits") + " appear here when they arrive."
+      : id === def.letterSource ? "Zoning letters may be missing." : "";
+    out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
   });
   var schema = viewSourceNotice(def.letterSource ? Object.assign({}, def, {letterSource: null}) : def, reports[own], reports);
@@ -1093,25 +1152,32 @@ function renderViewIncomplete(reports, now){
   var el = document.getElementById("viewIncomplete");
   if (!el) return;
   var list = viewCompleteness(reviewType(), reports, now);
-  var text = list.length ? list.map(function(x){ return x.label + " " + x.text; }).join("; ") : "";
+  var text = list.length ? [list.map(function(x){ return x.label + " " + x.text; }).join("; ") + "."]
+    .concat(list.map(function(x){ return x.note; }).filter(Boolean)).join(" ") : "";
   if (el.getAttribute("data-text") === text) return;
   el.setAttribute("data-text", text);
   el.classList.toggle("hidden", !list.length);
   el.title = list.map(function(x){ return x.detail; }).join(" ");
-  el.innerHTML = list.length ? '<span class="vi-ic" aria-hidden="true">\u26A0</span><strong>Incomplete information:</strong> ' + esc(text) + "." : "";
+  // Only the words are announced; the seconds beside them (syncSourceRefresh)
+  // change too often to be read aloud each time.
+  document.getElementById("viewIncompleteText").innerHTML = list.length ?
+    '<span class="vi-ic" aria-hidden="true">\u26A0</span><strong>Incomplete information:</strong> ' + esc(text) : "";
 }
 
 // A source that needs no attention: not asked for yet, or current (or being
 // refreshed) and read live. Old, downloaded, failed, unavailable or loading
 // sources, and any answer not read live (the copy or report fallback), show.
 function sourceIsQuiet(f, meta){
-  if (f.state === "idle") return true;
+  // A report on its first load is named by the yellow flag or, when this view
+  // does not read it, by the "Still loading" line (syncSourceRefresh).
+  if (f.state === "idle" || f.state === "loading") return true;
   return (f.state === "current" || f.state === "refreshing") && !f.error && !!meta && meta.freshness === "live";
 }
 
 function renderReportStatus(viewReport){
   syncSourceRefresh();
-  if (reviewTypeDef(reviewType()).loadedText) updateLoadedMeta(reviewType());
+  updateLoadedMeta(reviewType());
+  syncContactNotes();
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
@@ -1161,8 +1227,12 @@ function renderReportStatus(viewReport){
 
   renderViewIncomplete(reports, now);
   var id = viewReport || "main";
-  var f = reportFreshness(id, reports[id], now);
-  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id], reports);
+  var f = reportFreshness(id, reports[id], now), view = reviewTypeDef(reviewType());
+  // TRIAL-30: nothing to do about a report on its first load, so the yellow
+  // flag says it alone. The banner is for what staff can act on.
+  if (f.state === "loading") f = Object.assign({}, f, {banner: ""});
+  var notice = view.letterSource && freshnessState(reports[view.letterSource], now) === "loading" ? "" :
+    viewSourceNotice(view, reports[id], reports);
   if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
     '<span class="src-msg">' + esc(f.banner) + '</span>' +

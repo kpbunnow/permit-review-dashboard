@@ -710,7 +710,8 @@ function arrivalsAnnounce(){
 function arrivalsCopy(btn){
   var env = ARR.env, today = chicagoDateIso();
   function say(text){ flashLabel(btn, text, 4000); }
-  if (!env || env.failed || env.date !== today) { say("Nothing to copy"); return; }
+  // No board yet: say so while it is being read, as the permit lists do.
+  if (!env || env.failed || env.date !== today) { say(ARR.loading ? "Still loading" : "Nothing to copy"); return; }
   var trust = arrivalTrust(env, Date.now(), today);
   var rows = arrivalCopyRows(arrivalBoard(env, readArrivalControls()), trust);
   if (!rows.length) { say("Nothing to copy"); return; }

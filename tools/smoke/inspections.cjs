@@ -1130,6 +1130,48 @@ module.exports = async function (scenario, origin) {
     await check("#arrReviewBody", ["2:15 AM", "Within", "Same minute as another site"]);
   });
 
+  // TRIAL-79: as in the permit lists (7.50), an unread board is not an empty one.
+  await scenario("Copy list in Inspections says Still loading until the board or the earlier day has been read, then Nothing to copy only for an empty or failed one", async p => {
+    let stage = "base", gate, release;
+    const hold = () => { gate = new Promise(r => { release = r; }); };
+    hold();
+    await serveArrivals(p, {change: env => { if (stage === "empty") clearDay(env); }});
+    await p.route("**/arrival_predictions.json*", async r => { await gate; return stage === "failed" ? r.fulfill({status: 503, body: "synthetic outage"}) : r.fallback(); });
+    await p.route("**/arrival_review.json*", async r => { await gate; return stage === "failed" ? r.fulfill({status: 503, body: "synthetic outage"}) :
+      r.fulfill({json: JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"))}); });
+    await p.addInitScript(() => { window.__clip = []; Object.defineProperty(navigator, "clipboard", {configurable: true, value: {
+      write: async items => { window.__clip.push(await (await items[0].getType("text/plain")).text()); }}}); });
+    // Blanked first, so the last message (held for 4 s) is never read as the new one.
+    const press = async (id, want) => {
+      await p.locator(id).evaluate(b => { b.firstChild.data = "?"; }); await p.locator(id).click();
+      await p.waitForFunction(id => document.querySelector(id).textContent !== "?", id);
+      assert.match(await p.locator(id).textContent(), want);
+    };
+    const refreshed = () => p.waitForFunction(() => !document.getElementById("arrRefresh").disabled && !/Reading today/.test(document.getElementById("arrivalsBoard").textContent));
+    await p.goto(origin); await count(p, 4);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await press("#arrCopy", /^Still loading$/);
+    assert.equal(await p.evaluate(() => window.__clip.length), 0);
+    release(); await stops(p).first().waitFor();
+    await press("#arrCopy", /^Copied \d+ inspections$/);
+    // A refresh over a board on screen copies that board.
+    hold(); await p.locator("#arrRefresh").click();
+    await press("#arrCopy", /^Copied \d+ inspections$/);
+    stage = "empty"; release(); await p.waitForFunction(() => /No inspections are on today/.test(document.getElementById("arrivalsBoard").textContent));
+    await press("#arrCopy", /^Nothing to copy$/);
+    // The earlier day has its own list and button.
+    hold(); stage = "base"; await p.locator("#arrModeReview").click();
+    const review = await p.evaluate(() => [...document.querySelectorAll("#arrivalsPanel button")].find(b => /review.*copy|copy.*review/i.test(b.id)).id);
+    await press("#" + review, /^Still loading$/);
+    release(); await p.waitForFunction(() => /\d/.test(document.getElementById("arrReviewBody").textContent) && !/Reading that day/.test(document.getElementById("arrReviewBody").textContent));
+    await press("#" + review, /^Copied \d+ inspections$/);
+    // Failed with no board at all: not still loading for ever.
+    stage = "failed"; await p.goto(origin); await count(p, 4);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => /could not be read/.test(document.getElementById("arrivalsBoard").textContent)); await refreshed();
+    await press("#arrCopy", /^Nothing to copy$/);
+  });
+
   // D-05: "Loaded ... 5 permits" describes the permit reports, not the routes.
   await scenario("D-05: the header's permit load line is hidden in Inspections, also after switching and refreshing, and shown in the other sections", async p => {
     await serveArrivals(p);

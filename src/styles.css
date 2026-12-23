@@ -296,6 +296,7 @@
   .copy-list { font-size:13px; white-space:nowrap; }
   .view-incomplete { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
   .view-incomplete .vi-ic { margin-right:4px; }
+  .vi-time { font-variant-numeric:tabular-nums; }
   .data-warn { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
   #supportDetails .health { margin:8px 0; }
   /* Data-quality notes: one summary line; the full notes open beneath it. */

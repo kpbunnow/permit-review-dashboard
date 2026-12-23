@@ -560,14 +560,17 @@ test("Issuance shows the eligibility decision; other tracks keep the reported st
   assert.equal(D.taskStatusText("zon", "Approved", "Balance due"), "Approved");
 });
 
-test("6.21: a source chip is quiet only when current (or refreshing) and read live", () => {
+// TRIAL-30: a first load is quiet too; the yellow flag or the "Still loading"
+// line names it, so the chip would only repeat them.
+test("6.21: a source chip is quiet only when current (or refreshing) and read live, or on its first load", () => {
   const f = state => ({ state: state, error: state === "stale" || state === "unavailable" });
   assert.equal(D.sourceIsQuiet(f("current"), { freshness: "live" }), true);
   assert.equal(D.sourceIsQuiet(f("refreshing"), { freshness: "live" }), true);
   assert.equal(D.sourceIsQuiet(f("idle"), null), true);
   assert.equal(D.sourceIsQuiet(f("current"), { freshness: "unknown" }), false);   // copy or report fallback
   assert.equal(D.sourceIsQuiet(f("current"), { freshness: "" }), false);
-  ["old", "file", "stale", "unavailable", "loading"].forEach(s => assert.equal(D.sourceIsQuiet(f(s), { freshness: "live" }), false, s));
+  assert.equal(D.sourceIsQuiet(f("loading"), null), true);
+  ["old", "file", "stale", "unavailable"].forEach(s => assert.equal(D.sourceIsQuiet(f(s), { freshness: "live" }), false, s));
 });
 
 test("6.52: the search matches every word typed, in any order", () => {

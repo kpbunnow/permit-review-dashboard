@@ -179,6 +179,15 @@ function problemSelectionLines(s, includeNames){
   return lines;
 }
 
+// The count line in words: the report keeps plain characters only, so a number
+// that is not known (countbarHtml) is said, "not known (loading) of 3 permits shown".
+function problemCountText(bar){
+  var seen = bar.cloneNode(true);
+  seen.querySelectorAll(".visually-hidden").forEach(function(e){ e.remove(); });
+  var text = seen.textContent, say = countSay(text.charAt(0));
+  return say ? "not known (" + say + ")" + ((/ of .*/.exec(text) || [""])[0]) : text;
+}
+
 function problemSelections(){
   var s = {};
   var section = sectionDef(_layoutSection || sectionOf(reviewType()));
@@ -200,7 +209,7 @@ function problemSelections(){
     s.cats = f.cats; s.needSubs = f.needSubs; s.revs = f.revs; s.groups = f.groups; s.taskType = f.landTaskType;
     s.preset = document.getElementById("queuePreset").value; s.myReviewer = f.myReviewer;
     var bar = document.getElementById("countbar");
-    s.count = bar ? bar.textContent : "";
+    s.count = bar ? problemCountText(bar) : "";
     s.capped = listRows().filter(function(r){ return r.classList.contains("rec-capped") && !r.classList.contains("hidden"); }).length;
   }
   var drawer = document.getElementById("drawer");

@@ -225,7 +225,8 @@
     <p id="dataWarn" class="data-warn hidden" role="status"></p>
     <!-- 6.92 (staff request): says when the open view may be missing
          information, and which source (renderViewIncomplete). -->
-    <p id="viewIncomplete" class="view-incomplete hidden" role="status" aria-live="polite"></p>
+    <p id="viewIncomplete" class="view-incomplete hidden"><span id="viewIncompleteText" role="status" aria-live="polite"></span>
+      <span id="viewIncompleteTime" class="vi-time"></span></p>
     <div class="searchrow">
       <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
       <!-- 6.58: every matching permit as a table for Excel or an email

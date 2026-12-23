@@ -570,7 +570,7 @@ not legal deadlines. Hover over an age for the rule used on that row.
 | In Line For Initial Review | 15 business days | 30 business days |
 | Needs Review | 5 business days | 10 business days |
 | Revisions Needed | 30 business days | 45 business days |
-| Permit Ready To Issue | 60 business days | 120 business days |
+| At Permit Issuance (not in Online Permits) | 60 business days | 120 business days |
 | Online Intake | 3 business days | 5 business days |
 | Online Needs Information | 7 business days | 10 business days |
 
@@ -675,16 +675,45 @@ is used for. For example, in Issued permits: *Issued permit inspections could
 not be loaded*. The view tab is marked too. The list you see is then missing
 something: select **Refresh data**, and check Accela before relying on a
 count. If inspection summaries are missing, the note tells you how many.
-A queue that needs those results shows **…** until it has a full count.
-A missing summary does not mean a permit has had zero inspections.
+
+![A view still loading](images/still-loading.png "The Historic report is still loading, so its numbers show … and the yellow note says why.")
+
+While a report is loading, this note is the only notice, and it shows how long
+a slow report has taken. Numbers on the page tell you whether to trust a zero:
+
+| Shown | Meaning |
+|---|---|
+| **…** | The report is still loading. The number appears when it arrives. |
+| **–** or *Count not available* | There may be some, but the page cannot tell: the report failed, its last refresh failed, or part of it is missing. Select **Refresh data**. |
+| **0** | The report has loaded and there are none. |
+
+During a refresh, the earlier list and its numbers stay until the new data
+arrives. If the refresh fails, the earlier list usually stays with its numbers.
+A zero becomes **–**, because something may have come in since. Two safeguards
+go further. A permit no longer counts as ready to issue: it says **Needs
+verification**, and the **Ready to issue** card shows **–**. If **Active
+workflow** fails, the Online Permits queues say **Queue unverified** and list
+nothing until it loads. A queue button always shows the same number as its
+list. A missing summary does not mean a permit has had zero inspections.
+
+![A refresh that failed](images/refresh-failed.png "The refresh failed: here the earlier list and its numbers stay, and a zero shows – instead.")
 
 ## The contact panel and email templates
 
 ![The contact panel](images/contact-panel.png "Choose recipients and a template in the contact panel.")
 
-Select **Contact (n)** on a row to see the reported contacts. Missing contacts
-may mean the source has not loaded or has no contact to report. Check Accela
+Select **Contact (n)** on a row to see the reported contacts. Check Accela
 if you need a contact not shown here.
+
+In **Issued permits** and **Certificate of Occupancy**, one person with several
+roles is listed once, with every role. When the contacts of a permit are not
+known, its button says **Contact** without a number. The panel and Full details
+then say why: the contacts are still loading, could not be loaded or refreshed,
+or cannot be confirmed. They also say what to do: select **Refresh data**, or
+open the view that reads these contacts and refresh there. *No contact on
+file* means that nobody was on file when the contacts and the list were last read.
+The two reads can be a few minutes apart. A permit that joined or
+left the list in between can still show it.
 
 ### Sending an email from a template
 
@@ -909,7 +938,7 @@ data when the request succeeds.
 
 | Message | Meaning and next step |
 |---|---|
-| Loading / Refreshing | Wait for the request to finish. Avoid repeated clicks. |
+| Loading / Refreshing | Wait for the request to finish. Avoid repeated clicks. Numbers not known yet show **…**. |
 | Unavailable | No usable data from that source. Check the network/VPN, then retry. |
 | Refresh failed | The latest refresh failed, so you see the earlier copy. Retry and confirm urgent work in Accela. |
 | Not refreshed recently | The data loaded more than 4 hours ago (for example, the window stayed open overnight). Select **Refresh data**. |
@@ -918,8 +947,8 @@ data when the request succeeds.
 
 Source notices may be hidden when all needed data loaded normally.
 Hover over a badge or open [Support details](#support-details) for load times.
-One failed source does not stop all other views. A zero count while a needed
-source is missing is not proof of no work.
+One failed source does not stop all other views. A number that needs a missing
+source shows **–** instead of zero. That is not proof of no work.
 
 ## When the dashboard cannot load
 
