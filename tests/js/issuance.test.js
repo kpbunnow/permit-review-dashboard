@@ -304,3 +304,91 @@ test('issuance alone carries a professional without an applicant, never across c
   D.mergeIssuanceRows(permits,[row,{...row,AccelaID3:'00002'}]);
   assert.equal(Object.keys(permits.get(row.RecordID).contacts).length,0);
 });
+
+// V's findings on #358 (7.53), each by hand, through the page's own readers and
+// combineReports. `add` puts one report's rows in; reports merge in one fixed
+// order, so "arrives later" is a second combine with that report added.
+const REPORTS = {
+  main: ['Permit_Active_Workflow', 'Tablix1'], issuance: ['DashboardPermitIssuance', 'Issuance'], intake: ['DashboardOnlineIntake', 'Intake'],
+  issued: ['DashboardIssuedPermits', 'Issued']};
+const BASE = {issuance: {RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N', Task: 'Permit Issuance', ProcessId: '1', StepId: '2',
+    Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0'},
+  intake: {RecordGroup: 'Permitting', RecordType: 'Building', RecordStatus: 'In Process'}, main: {ACTIVE_WORKFLOW: 'Permit Issuance'},
+  issued: {RecordGroup: 'Permitting', RecordType: 'Building', Status: 'Issued', IssuedDate: '2026-12-01T00:00:00', Balance: '0'}};
+const rowText = o => '<Details ' + Object.entries(o).filter(e => e[1] !== undefined).map(([k, v]) => k + '="' + v + '"').join(' ') + ' />';
+function add(D, id, ...rows) {
+  const [ns, tag] = REPORTS[id], source = D.REPORT_SOURCES[id];
+  source.snapshot = source.parse('<Report xmlns="' + ns + '" Name="' + ns + '" DashboardSource="database"><' + tag + '><Details_Collection>' +
+    rows.map(r => rowText({...BASE[id], ...r})).join('') + '</Details_Collection></' + tag + '></Report>', 'test');
+}
+const people = p => Object.values(p.contacts).concat(Object.values(p.designers)).map(c => c[2]).sort();
+const permitOf = (D, id) => D.combineReports().permits.get(id);
+const KEY = n => ({AccelaID1: '99PER', AccelaID2: '00000', AccelaID3: n});
+const ID = 'BLDRES-2099-00901';
+
+test('7.53: reports that disagree on the record offer nobody from issuance or intake, whichever is known first', () => {
+  const bob = {RecordID: ID, ApplicantName: 'Bob Example', ApplicantEmail: 'bob@example.com', IntakeDate: '2026-12-04', FiledDate: '2026-10-01', ...KEY('00001')};
+  const zed = {RecordID: ID, FiledDate: '2026-11-01T00:00:00', ApplicantName: 'Zed Example', ApplicantEmail: 'zed@example.com'};
+  for (const [later, row, shown] of [['intake', zed, ['zed@example.com']], ['issued', {RecordID: ID}, []]]) {     // shown: with one key
+    const D = domain();
+    add(D, 'issuance', bob);
+    assert.deepEqual(people(permitOf(D, ID)), ['bob@example.com'], 'issuance alone');
+    add(D, later, {...row, ...KEY('00999')});
+    const p = permitOf(D, ID);
+    assert.deepEqual(people(p), [], later);
+    assert.equal(D.issuanceStart(p), null, later + ': nor its dates');
+    // The same record: both reports speak of it.
+    add(D, later, {...row, ...KEY('00001')});
+    assert.deepEqual(people(permitOf(D, ID)), ['bob@example.com'].concat(shown).sort(), later + ', one key');
+  }
+  // The active workflow report keeps its own people beside an Intake row of another record.
+  const D = domain();
+  add(D, 'main', {RECORD_ID: ID, T_ID1: '99PER', T_ID2: '00000', T_ID3: '00001', PlanReview_STATUS: 'Approved', Prof_Business_Name: 'Acme Example', Prof_Email: 'acme@example.com'});
+  add(D, 'intake', {...zed, AppContactName: 'Lee Placeholder', AppContactEmail: 'lee@example.com', ...KEY('00999')});
+  assert.deepEqual(people(permitOf(D, ID)), ['acme@example.com']);
+  add(D, 'intake', {...zed, ...KEY('00001')}); assert.deepEqual(people(permitOf(D, ID)), ['acme@example.com', 'zed@example.com']);
+});
+
+test('7.53: each permit gets its own row\'s people, dates and headings from issuance', () => {
+  const D = domain(), ids = Array.from({length: 40}, (_, i) => 'BLDRES-2099-0' + (2000 + i));
+  const has = (i, n) => (i >> n) % 2 === 0;               // every mix of applicant and professional
+  add(D, 'issuance', ...ids.map((id, i) => ({RecordID: id, FiledDate: '2026-10-' + String(1 + i % 28).padStart(2, '0'), IntakeDate: has(i, 2) ? '2026-11-' + String(1 + i % 28).padStart(2, '0') : undefined,
+    ApplicantName: has(i, 0) ? 'Pat Example' : undefined, ApplicantEmail: has(i, 0) ? 'app' + i + '@example.com' : undefined,
+    ProfType: has(i, 1) ? 'Electrical' : undefined, ProfBusiness: has(i, 1) ? 'Example Co' : undefined, ProfEmail: has(i, 1) ? 'pro' + i + '@example.com' : undefined})));
+  const permits = D.combineReports().permits;
+  ids.forEach((id, i) => {
+    const p = permits.get(id), day = 1 + i % 28;
+    assert.deepEqual(people(p), [has(i, 0) && 'app' + i + '@example.com', has(i, 1) && 'pro' + i + '@example.com'].filter(Boolean), id);
+    assert.deepEqual([D.issuanceStart(p).getMonth(), D.issuanceStart(p).getDate(), D.issuanceUsesFiled(p)], has(i, 2) ? [10, day, false] : [9, day, true], id);
+    // The heading speaks of its people, so it comes with them (findings on #362).
+    assert.equal(p.contact_labels, has(i, 0) || has(i, 1) ? D.CONFIG.INTAKE.LABELS : undefined, id);
+  });
+});
+
+test('7.53: the issuance clock is the report\'s Intake date, else issuance\'s, else Filed, whatever is loaded', () => {
+  const clock = p => { const c = D.recordClock(p, 'issue'); return c.label.trim(); }, D = domain();
+  const iss = {RecordID: ID, IntakeDate: '2026-12-04', FiledDate: '2026-10-01'}, intake = {RecordID: ID, FiledDate: '2026-10-01T00:00:00'};
+  add(D, 'issuance', iss); const alone = clock(permitOf(D, ID)); assert.match(alone, /^Since intake .*12\/0?4\/2026/);
+  add(D, 'intake', intake); assert.equal(clock(permitOf(D, ID)), alone, 'the Intake answer arrives');
+  assert.equal(D.recordClock(permitOf(D, ID), 'intakeother').label.includes('10/'), true, 'the Intake queues keep their own clock');
+  add(D, 'issuance', {...iss, IntakeDate: undefined}); assert.match(clock(permitOf(D, ID)), /^Since filed .*10\/0?1\/2026/);
+  add(D, 'main', {RECORD_ID: ID, PlanReview_STATUS: 'Approved', Intake_STATUS_DATE: '2026-11-20T00:00:00'});
+  add(D, 'issuance', iss); assert.match(clock(permitOf(D, ID)), /^Since intake .*11\/20\/2026/, 'the active workflow report\'s own date first');
+  add(D, 'issuance', {...iss, IntakeDate: undefined}); assert.match(clock(permitOf(D, ID)), /^Since intake .*11\/20\/2026/, 'and never called Filed');
+});
+
+// D-74: issuance names people for the permits the active workflow report does
+// not list, which is what 7.53 added them for.
+test('D-74: a permit the active workflow report lists has only that report\'s people, late, kept or empty', () => {
+  const kay = {RecordID: ID, ApplicantName: 'Kay Example', ApplicantEmail: 'kay@example.com'};
+  const main = more => ({RECORD_ID: ID, PlanReview_STATUS: 'Approved', ...more}), D = domain();
+  add(D, 'issuance', kay); assert.deepEqual(people(permitOf(D, ID)), ['kay@example.com'], 'main is late, or failed with no copy');
+  add(D, 'main', main({Prof_Business_Name: 'Acme Example', Prof_Email: 'acme@example.com'}));
+  assert.deepEqual(people(permitOf(D, ID)), ['acme@example.com'], 'main arrives');
+  Object.assign(D.REPORT_SOURCES.main, {error: new Error('Synthetic outage')});
+  assert.deepEqual(people(permitOf(D, ID)), ['acme@example.com'], 'main fails and keeps its copy');
+  add(D, 'main', main()); const p = permitOf(D, ID);
+  assert.deepEqual(people(p), [], 'main names nobody'); assert.equal(p.contact_labels, undefined);
+  add(D, 'main', {RECORD_ID: 'BLDRES-2099-00902', PlanReview_STATUS: 'Approved'});
+  assert.deepEqual(people(permitOf(D, ID)), ['kay@example.com'], 'main no longer lists it');
+});

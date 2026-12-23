@@ -2319,7 +2319,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
         <div id="arrReviewControls" class="arr-controls" role="group" aria-label="Earlier day display" hidden>
           <label class="fb-field">Day <input id="arrReviewDate" type="date"></label>
           <label class="fb-field">Inspector <select id="arrReviewInspector"><option value="">All inspectors</option></select></label>
-          <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every inspection</option><option value="outside">Outside the window</option><option value="flag">More than 45 min outside</option><option value="no_projection">Entered, not compared</option><option value="unentered">Projected, no result</option></select></label>
+          <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every inspection</option><option value="outside">Outside the window</option><option value="flag">More than 45 min outside</option><option value="no_projection">Entered, not compared</option><option value="unentered">Projected, no result</option><option value="called_off">Cancelled or rescheduled</option></select></label>
           <button id="arrReviewRefresh" class="fb-btn" type="button">Read again</button>
         </div>
         <!-- 6.83 (maintainer): one search for both views, like the permit
@@ -3494,6 +3494,7 @@ var REVIEW_TRACKS = {
            return o;
          })(),
          calendarAge: true,
+         startDate: function(){ return null; },   // never another report's intake date (D-30)
          ageThresholds: [],
          ageDefault: { warn: null, alert: null } }
 };
@@ -4836,7 +4837,7 @@ function mergeRow(p, row){
     var raw = cellVal(row, "Intake_STATUS_DATE");
     if (raw) {
       p.intake_raw = raw;
-      p.intake_date = parseDate(raw);
+      p.intake_date = p.main_intake = parseDate(raw);
     }
   }
 
@@ -4977,10 +4978,18 @@ function inspectionSummaryState(insp){
   return insp.done ? "completed" : "none";
 }
 
+// "cancelled", "rescheduled" or "" for a route stop: the server's flag, by its
+// Accela status (D-39; arrival_actuals.inspection_called_off).
+function arrivalStopCalledOff(stop){
+  return stop.flags.indexOf("cancelled") >= 0 ? "cancelled" : stop.flags.indexOf("rescheduled") >= 0 ? "rescheduled" : "";
+}
+
 // A route stop is finished once a result time is known or was entered (or,
-// when CONFIG says so, once Accela reports a result).
+// when CONFIG says so, once Accela reports a result). A cancelled or
+// rescheduled one is never finished, even with a time entered for it.
 function arrivalStopDone(stop){
-  return !!(stop.actual || stop.entered || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
+  return !arrivalStopCalledOff(stop) &&
+    !!(stop.actual || stop.entered || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
 }
 // ============================================================================
 // RECORDS, SUBJECTS AND EVIDENCE (foundation F1, F2, F4, F5, F6)
@@ -6774,15 +6783,16 @@ var XML_SCAN_DECL = /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.[0-9]
 var XML_SCAN_BAD_CHAR = /[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]/u;
 var XML_SCAN_REF = /&(?:(amp|lt|gt|quot|apos)|#([0-9]+)|#x([0-9a-fA-F]+));|&/g;
 var XML_SCAN_NAMED = {amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'"};
-function scanSourceRows(text, namespace){
+// fieldName: optional, the row's name for a <Details> attribute.
+function scanSourceRows(text, namespace, fieldName){
   if (XML_SCAN_BAD_CHAR.test(text)) return null;
   var pos = 0, decl = XML_SCAN_DECL.exec(text);
   if (decl) pos = decl[0].length;
   _scanValues = new Map();
-  try { return scanRows(text, pos, namespace, [], []); }
+  try { return scanRows(text, pos, namespace, [], [], fieldName); }
   finally { _scanValues = null; }
 }
-function scanRows(text, pos, namespace, stack, rows){
+function scanRows(text, pos, namespace, stack, rows, fieldName){
   var root = null, closed = false, m;
   XML_SCAN_TAG.lastIndex = pos;
   while (pos < text.length) {
@@ -6804,7 +6814,7 @@ function scanRows(text, pos, namespace, stack, rows){
       continue;
     }
     if (m[2] === "parsererror") return null;  // readXmlDocument checks this marker
-    var attrs = scanAttributes(m[3]);
+    var attrs = scanAttributes(m[3], root && m[2] === "Details" ? fieldName : null);
     if (!attrs) return null;
     if (!root) {
       if (m[2] !== "Report" || attrs.xmlns !== namespace) return null;
@@ -6833,12 +6843,12 @@ function scanShared(text){
   return kept;
 }
 // One tag's attributes in document order, or null to use DOMParser.
-function scanAttributes(text){
+function scanAttributes(text, fieldName){
   var row = {}, a;
   if (!text) return row;
   XML_SCAN_ATTR.lastIndex = 0;
   while ((a = XML_SCAN_ATTR.exec(text))) {
-    var name = a[1], value = a[2] !== undefined ? a[2] : a[3];
+    var name = fieldName ? fieldName(a[1]) : a[1], value = a[2] !== undefined ? a[2] : a[3];
     // A plain object's __proto__ setter would hide a repeated attribute.
     if (name === "__proto__" || Object.prototype.hasOwnProperty.call(row, name)) return null;
     // XML 1.0 2.11 and 3.3.3: a literal CRLF, CR, LF or tab in a value is
@@ -7443,7 +7453,24 @@ function parseLandUseXml(text, sourceLabel){
 }
 
 var LAND_USE_ID_RE = /^[A-Za-z]+-\d{2,4}-\d+$/;
-function parseLandUseXmlContent(text, where){
+// The report's columns are named after its textboxes; rows use the field.
+var _luFieldNames = Object.create(null);
+function luFieldName(name){ return _luFieldNames[name] || (_luFieldNames[name] = name.replace(/^Det_/, "")); }
+// TRIAL-93-L: DOMParser and copying its attributes were half of the time to
+// open Site Plan Review (2,000 records, 25,000 subtasks; docs/PERFORMANCE.md).
+// The plain answer the server writes, read by the shared scanner; null for
+// anything else (two columns with one field name included), which
+// readLandUseDocument then reads or refuses exactly as before.
+function scanLandUseRows(text, where){
+  text = checkedReportText(text, where);
+  for (var i = 0, found = null; i < CONFIG.LAND_USE.NAMESPACES.length && !found; i++) {
+    found = scanSourceRows(text, CONFIG.LAND_USE.NAMESPACES[i], luFieldName);
+  }
+  if (!found) return null;
+  found.rows.via = found.via;
+  return found.rows;
+}
+function readLandUseDocument(text, where){
   var doc = readXmlDocument(text, where);
   var root = doc.documentElement;
   if (!landUseRootMatches(root)) {
@@ -7471,6 +7498,10 @@ function parseLandUseXmlContent(text, where){
   // Which source answered (serve_dashboard.py, LAND_USE_SOURCE: on "auto"
   // the live query, then the daily copy, then the report): the badge says so.
   rows.via = root.getAttribute("DashboardSource") || "";
+  return rows;
+}
+function parseLandUseXmlContent(text, where){
+  var rows = scanLandUseRows(text, where) || readLandUseDocument(text, where);
   if (rows.length) {
     var missing = ["RecordId", "Task"].filter(function(col){
       return !rows.some(function(r){ return Object.prototype.hasOwnProperty.call(r, col); });
@@ -8173,6 +8204,8 @@ function mergeMainSnapshot(permits, snapshot){
       sources: {}, provenance: provenance, identity_evidence: copyEvidence(p.identity_evidence ||
         (IDENTITY_FIELDS.some(function(f){ return !!p[f]; }) ? [{source: "main", parts: IDENTITY_FIELDS.map(function(f){ return p[f] || ""; })}] : [])),
       identity_conflicts: copyEvidence(p.identity_conflicts || [])}));
+    // Every later report may add a role or a fuller name to one of these.
+    ownContactEntries(permits.get(id));
   });
   return {rows: snapshot.total, skipped: snapshot.skipped};
 }
@@ -8365,6 +8398,7 @@ function combineReports(){
       if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
     }
   });
+  finishIssuance();
   PERF.mergeMs = perfNow() - mergeStarted;
   data.historic = data.reports.historic;
   return data;
@@ -8372,6 +8406,7 @@ function combineReports(){
 
 var _paintedSnapshots = null;
 var _paintedContacts = null;
+var _paintedIssuanceReplaced = "";
 function updateReportMetadata(){
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var previous = _lastGoodData.reports[id] || {}, meta = reportMeta(REPORT_SOURCES[id]);
@@ -8433,10 +8468,17 @@ function paintAvailableReports(){
         if (!changed) _paintedContacts = answers;
       }
     }
+    // D-71: the same for issuance's people, whose turn an "unchanged" can end or bring back.
+    if (!changed && _lastGoodData && issuanceReplacedNow() !== _paintedIssuanceReplaced) {
+      data = combineReports();
+      changed = issuancePeopleDiffer(_paintedIssuanceReplaced, issuanceReplacedNow(), _lastGoodData.permits, data.permits);
+      if (!changed) { _paintedIssuanceReplaced = issuanceReplacedNow(); data = null; }
+    }
     if (changed || !_lastGoodData) {
       presentLoadedData(data || combineReports());
       _paintedSnapshots = {};
       _paintedContacts = _contactAnswers;  // only populated for overlapping permits
+      _paintedIssuanceReplaced = issuanceReplacedNow();
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
     } else {
       updateReportMetadata();
@@ -9470,12 +9512,16 @@ function issuanceReasons(e){
   return out;
 }
 
+// The issuance clock's start: the active workflow report's Intake date, else
+// the issuance answer's own, else the filing date, shown as Filed. Never
+// p.intake_date, which another report can fill with a date of its own (Online
+// intake: the filing date), so the age changed when that report arrived.
 function issuanceStart(p){
-  return p.intake_date || p.iss_intake || p.iss_filed || null;
+  return p.main_intake || p.iss_intake || p.iss_filed || null;
 }
 
 function issuanceUsesFiled(p){
-  return !p.intake_date && !p.iss_intake && !!p.iss_filed;
+  return !p.main_intake && !p.iss_intake && !!p.iss_filed;
 }
 
 function issuanceTaskFromRow(row){
@@ -9530,16 +9576,38 @@ function mergeIssuanceRows(permits, rows){
     if (p.iss_tasks.some(function(x){ return x.id === t.id; })) return;
     p.iss_tasks.push(t);
   });
-  // Wait for all steps to agree on the parent before adding personal data.
-  // Keep the fallback clock local to issuance so other views keep their own dates.
-  seen.forEach(function(row, p){
+  _issuanceRows = seen;
+  if (!_mergingSource) finishIssuance();     // merged alone: no other report follows
+  return { rows: rows.length, skipped: skipped };
+}
+
+// What issuance alone knows of a permit: its dates, and the applicant and the
+// primary professional (7.53). Decided once every report is merged
+// (combineReports), so it never depends on which one came first:
+//   - reports that disagree on the record's Accela key: nothing of this row,
+//     which may be another record's;
+//   - people only for a permit the active workflow report does not list, which
+//     has them itself, and not once newer contacts of its Issued permits or
+//     Certificate of Occupancy list cover it (D-71).
+var _issuanceRows = null;                    // permit -> its first row, of the merge now running
+function finishIssuance(){
+  (_issuanceRows || new Map()).forEach(function(row, p){
     if (identityConflict(p)) return;
     p.iss_intake = parseDate(row.IntakeDate);
     p.iss_filed = parseDate(row.FiledDate);
-    addOnlineContacts(p, row);
-    if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
+    if (p.sources && p.sources.main) return;
+    if (onlineRowNamesSomebody(row) && !issuanceContactsReplaced(row.RecordID)) {
+      // The merges keep these lists for the next redraw (59b): never add to theirs.
+      p.contacts = Object.assign({}, p.contacts); p.designers = Object.assign({}, p.designers);
+      ownContactEntries(p);
+      addOnlineContacts(p, row);
+      if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
+    }
+    // People of its Issued or Certificate list, alone or beside these, stand
+    // under that list's heading.
+    if ((p.has_isd || p.has_cof) && !p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
   });
-  return { rows: rows.length, skipped: skipped };
+  _issuanceRows = null;
 }
 
 // Do the Online Permits queues list this permit under No review needed now?
@@ -10249,7 +10317,8 @@ function lastBracket(name){
 
 // The entries an earlier source filed belong to its own copy, which the next
 // redraw reads again: a role added to one of them would stay after Accela
-// changed it. So a permit gets its own entries before any is added to.
+// changed it. So a permit gets its own entries before any is added to:
+// each redraw's copy of the active workflow report does too (mergeMainSnapshot).
 function ownContactEntries(p){
   [p.contacts, p.designers].forEach(function(bucket){
     Object.keys(bucket).forEach(function(k){ bucket[k] = bucket[k].slice(); _otherContacts.add(p); });
@@ -10320,6 +10389,12 @@ function noteContactCoverage(){
     if (REPORT_SOURCES[a.id].snapshot) contactAnswerList(REPORT_SOURCES[a.id], REPORT_SOURCES[a.list]);
   });
 }
+// Was this answer first read before its list gained the permit, and only handed
+// out again since? Then it cannot say that the permit has nobody.
+function readBeforeJoining(source, key){
+  var before = source.covers && source.covers.before;
+  return !!before && !answerNumbers(before).has(key);
+}
 // The loaded contact answers, newest first. has: the permits with a row in
 // it; listed: the permits it speaks for.
 function contactAnswers(){
@@ -10345,6 +10420,40 @@ function contactAnswerUsed(p, id){
   return !newest || newest.id === id;
 }
 
+// D-71 (maintainer, 2026-12-23): the same rule for the applicant and the
+// professional Permit Issuance names (7.53). Once a contacts answer read after
+// the issuance answer covers the permit, issuance adds nobody, also when that
+// answer names nobody. Only an answer whose view lists the permit now can speak
+// for it: no other is shown. Contacts read before issuance are not touched.
+function issuanceContactsReplaced(rid){
+  var key = recordNumberKey(rid), issuance = REPORT_SOURCES.issuance;
+  var on = CONTACT_ANSWERS.filter(function(a){ return answerNumbers(REPORT_SOURCES[a.list].snapshot).has(key); });
+  if (!on.length) return false;
+  var newest = newestCovering(contactAnswers().filter(function(x){
+    return on.some(function(a){ return a.id === x.id; }) && (x.has.has(key) || !readBeforeJoining(REPORT_SOURCES[x.id], key));
+  }), key);
+  return !!newest && newerContactAnswer(newest, issuance) < 0;
+}
+// The permits whose people issuance names and that are left out, as one text.
+// It can change though no answer does: "unchanged" makes the older one newest.
+function issuanceReplacedNow(){
+  return (REPORT_SOURCES.issuance.snapshot || []).filter(function(row){
+    return onlineRowNamesSomebody(row) && issuanceContactsReplaced(row.RecordID);
+  }).map(function(row){ return recordNumberKey(row.RecordID); }).sort().join("\n");
+}
+// Would a drawing now offer other people for one of the permits in which these
+// two texts differ? Asked of a whole new merge, so "no" is exact.
+function issuancePeopleDiffer(was, is, drawn, next){
+  function set(text){ return new Set(text ? text.split("\n") : []); }
+  var a = set(was), b = set(is), moved = new Set();
+  a.forEach(function(k){ if (!b.has(k)) moved.add(k); });
+  b.forEach(function(k){ if (!a.has(k)) moved.add(k); });
+  function people(p){ return p ? JSON.stringify([Object.values(p.contacts), Object.values(p.designers)]) : ""; }
+  var differ = false;
+  next.forEach(function(p, id){ if (!differ && moved.has(recordNumberKey(id))) differ = people(p) !== people(drawn.get(id)); });
+  return differ;
+}
+
 // D-35 (maintainer, 2026-12-21): "No contact on file" only when there really
 // is none. What the page can say about permit p's contacts, from the answer
 // shown for it (the newest that covers it, D-48):
@@ -10356,14 +10465,28 @@ function contactAnswerUsed(p, id){
 //   unsure     the answer has nobody for p, and p's list was last read
 //              before it (it failed, or only the contacts were refreshed):
 //              p may have left that list, not lost its contact (#329). Also
-//              a person of the other view's older answer, when the open view's
-//              newer one does not cover p
+//              a person of one view's older answer, when the other view's
+//              newer one does not cover p, in every view
 // Until this, all of these read "No contact on file", or nothing at all on
 // the row, which staff take to mean the same.
 var _drawnContacts = null;                 // the answers the records on screen were built from
 function noteDrawnContacts(){
   _drawnContacts = {};
-  CONTACT_ANSWERS.forEach(function(a){ _drawnContacts[a.id] = REPORT_SOURCES[a.id].snapshot; });
+  CONTACT_ANSWERS.forEach(function(a){
+    var source = REPORT_SOURCES[a.id];
+    _drawnContacts[a.id] = source.snapshot;
+    _drawnContacts[a.id + " read"] = source.snapshot && {of: a, readAt: source.readAt, readSeq: source.readSeq,
+      rows: source.snapshot, list: contactAnswerList(source, REPORT_SOURCES[a.list])};
+  });
+}
+// Is a person on screen in doubt by the answers the screen was drawn from (doubt,
+// contactState): named by one, while a newer one did not cover the permit?
+// Returns the answer that names them.
+function drawnInDoubt(p, key){
+  var read = CONTACT_ANSWERS.map(function(a){ return _drawnContacts[a.id + " read"]; })
+    .filter(function(x){ return x && p[x.of.flag]; }).sort(newerContactAnswer);
+  function covers(x){ return answerNumbers(x.rows).has(key) || answerNumbers(x.list).has(key); }
+  return read.length > 1 && !covers(read[0]) && answerNumbers(read[1].rows).has(key) ? read[1].of : null;
 }
 // Whether the list on screen was read with this answer or later, so a permit on
 // both was on the list that answer speaks for. One load asks for both at one
@@ -10383,17 +10506,19 @@ function contactState(p, now){
   // An answer that arrived and waits for the redraw: with a copy on screen
   // that copy still answers, as during any refresh.
   var waiting = _drawnContacts && own.filter(function(a){ return source(a).snapshot !== _drawnContacts[a.id]; });
+  // Not a person who was in doubt there: the read that settles it is not drawn yet.
+  var doubted = waiting && waiting.length && drawnInDoubt(p, recordNumberKey(p.record_id));
+  if (doubted) return {state: "loading", from: doubted, of: own, doubt: true};
   if (waiting && waiting.length)
     return {state: waiting.some(function(a){ return !_drawnContacts[a.id]; }) || !contactCount(p) ? "loading" : "current"};
   var key = recordNumberKey(p.record_id), found = null;
   own.filter(function(a){ return !!source(a).snapshot; })
     .sort(function(a, b){ return newerContactAnswer(source(a), source(b)); })
     .some(function(a){
-      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list), before = source(a).covers.before;
+      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list);
       // p is on the list as it is now; the numbers are read only for an earlier one.
       var listed = rows === list.snapshot || answerNumbers(rows).has(key);
-      // Read before the list gained p, and only handed out again since.
-      var older = listed && !!before && !answerNumbers(before).has(key);
+      var older = listed && readBeforeJoining(source(a), key);
       var together = listed && !older && listReadWith(source(a), list);
       if (together || answerNumbers(source(a).snapshot).has(key)) found = {of: a, sure: true};
       else if (older) return true;              // it cannot say that p has nobody
@@ -10407,10 +10532,18 @@ function contactState(p, now){
   //   gap     it was read after that answer and does not cover p: p joined the
   //           list since, or its contact was removed. The page cannot tell which,
   //           so the person stays and is never shown as if current (V, 7.51).
-  var here = [], missed = [], gap = [];
+  // That person is in doubt wherever they are offered, so every view says what
+  // the view that found the gap says (TRIAL-85), except one whose own contacts
+  // are the ones shown and failed: it says that. With nobody to offer, the
+  // other views speak of their own answer.
+  var here = [], missed = [], gap = [], doubt = [];
   if (own.length > 1) {
     var read = sourcesNeeded();
-    here = own.filter(function(a){ return read.indexOf(a.id) >= 0; });
+    if (found && answerNumbers(source(found.of).snapshot).has(key)) doubt = own.filter(function(a){
+      return a !== found.of && source(a).snapshot && newerContactAnswer(source(a), source(found.of)) < 0;
+    });
+    var ownTrouble = found && read.indexOf(found.of.id) >= 0 && source(found.of).error;
+    here = own.filter(function(a){ return read.indexOf(a.id) >= 0 || (doubt.indexOf(a) >= 0 && !ownTrouble); });
   }
   if (found) here.forEach(function(a){
     if (a === found.of) return;
@@ -10432,18 +10565,19 @@ function contactState(p, now){
   // When the shown answer's source fails too, or none covers p, the open view's own trouble comes first.
   var asked = missed.length ? missed : failing.length && (!found || source(found.of).error) ? failing : found ? [found.of] : own;
   var wrong = problem(asked.map(source));
+  function say(state, more){ return Object.assign({state: state, from: kept, of: own, doubt: doubt.length > 0}, more); }
   if (found && found.sure) {
     // A refresh over a good copy does not make the copy on screen less good, and
     // one that failed does not make a downloaded file a copy of its load time.
     var state = wrong === "unsupported" || wrong === "loading" ? wrong : source(shown).source === "file" ? "file" : wrong ? "stale" :
       freshnessState(Object.assign(reportMeta(source(shown)), {loading: false}), now);
-    return {state: CONTACT_STATE_TEXT[state] ? state : "current", at: source(shown).at, from: shown, of: own};
+    return say(CONTACT_STATE_TEXT[state] ? state : "current", {at: source(shown).at, from: shown});
   }
   var list = found && REPORT_SOURCES[found.of.list], unread = list ? problem([list]) : "";
   if ((found ? asked.concat([found.of]) : own).map(source).some(function(x){ return x.loading && !(x.error && x.error.unsupported); }) ||
-      (list && list.loading && unread !== "unsupported")) return {state: "loading", from: kept, of: own};
-  if (wrong) return {state: wrong, from: kept, of: own};
-  return found ? {state: "unsure", list: list.label, error: unread, from: kept, of: own} : {state: "idle", of: own};
+      (list && list.loading && unread !== "unsupported")) return say("loading");
+  if (wrong) return say(wrong);
+  return found ? say("unsure", {list: list.label, error: unread}) : say("idle");
 }
 function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.designers).length; }
 
@@ -10493,8 +10627,9 @@ function contactNote(p, now){
   var copied = some && !!s.from;
   var shown = copied && answerNumbers(REPORT_SOURCES[s.from.id].snapshot).has(recordNumberKey(p.record_id));
   // In a view that does not read these contacts and has its own for the permit,
-  // the age of this copy is no remark about what staff came to see.
-  if (copied && (!shown || _otherContacts.has(p))) {
+  // the age of this copy is no remark about what staff came to see. A person
+  // who may have been removed is (doubt).
+  if (copied && !s.doubt && (!shown || _otherContacts.has(p))) {
     var read = sourcesNeeded();
     if (!s.of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "";
   }
@@ -10873,11 +11008,14 @@ function intakeContactName(business, name, type){
   return type ? (text ? text + " (" + type + ")" : type) : text;
 }
 
+function onlineApplicantNamed(row){ return !!(clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail)); }
+function onlineProfessionalNamed(row){ return !!(clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail)); }
+function onlineRowNamesSomebody(row){ return onlineApplicantNamed(row) || onlineProfessionalNamed(row); }
 function addOnlineContacts(p, row){
   var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
-  if (clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail))
+  if (onlineApplicantNamed(row))
     addContact(p.contacts, ap, fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail));
-  if (clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail))
+  if (onlineProfessionalNamed(row))
     addContact(p.contacts, intakeContactName(row.ProfBusiness, row.ProfName, row.ProfType), fmtPhone(clean(row.ProfPhone)), clean(row.ProfEmail));
 }
 
@@ -10899,6 +11037,8 @@ function intakeItemQueue(t){
 function mergeIntakeRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
+    // Another record's row under the same printed number: none of its people.
+    if (identityConflict(p)) return;
     addOnlineContacts(p, row);
     if (clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail))
       addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));
@@ -11169,6 +11309,7 @@ function arrivalStopProblem(s){
   if (s.progress !== undefined && s.progress !== null && ARRIVAL_STOP_PROGRESS.indexOf(s.progress) < 0) {
     return "a stop's progress is unknown";
   }
+  if (arrivalStopCalledOff(s) && (p || s.progress)) return "a cancelled or rescheduled stop has a time";
   if ((s.progress === "updated") !== !!(p && p.basis === "progress")) return "a stop's progress and its time disagree";
   return "";
 }
@@ -11244,7 +11385,9 @@ function parseArrivalEnvelope(obj, date){
     inspectors[route.inspector_id] = true;
     // 6.85: resulted stops whose route order Accela cleared come first,
     // with no position and no time; the planned stops follow, numbered 1..n.
-    var cleared = 0;
+    // A cancelled stop may keep its number; the cancelled and rescheduled
+    // ones without a number come last (D-39).
+    var cleared = 0, last = 0;
     for (var s = 0; s < route.stops.length; s++) {
       if (!place(route.stops[s])) return no("a route names an unknown or repeated stop");
       var member = byKey[route.stops[s]];
@@ -11254,8 +11397,10 @@ function parseArrivalEnvelope(obj, date){
         }
         cleared++;
       }
+      if (member.position === null && arrivalStopCalledOff(member)) last++;
       if (member.inspector_id !== route.inspector_id ||
-          (s >= cleared && member.position !== s + 1 - cleared)) {
+          (s >= cleared && member.position !== (last ? null : s + 1 - cleared)) ||
+          (last && !arrivalStopCalledOff(member))) {
         return no("a stop belongs to another inspector or route position");
       }
       if (byKey[route.stops[s]].prediction && route.state !== "projected") return no("a route without times has a time");
@@ -11416,6 +11561,8 @@ function arrivalPermitCount(stops){
 //     look like a clean board. A stop whose route order another stop shares
 //     (duplicate_order) has no known place, so it neither makes nor gets
 //     this claim; a stop whose order Accela cleared has no position.
+// A cancelled or rescheduled inspection waits for nobody and no result, and
+// its place on the route says nothing about earlier stops: never listed here.
 // Keyed by stop key, so a stop is listed once whatever else is true of it.
 // ---------------------------------------------------------------------------
 var ARRIVAL_ATTENTION_TEXT = {
@@ -11428,7 +11575,7 @@ function arrivalAttention(env){
   var out = Object.create(null);
   if (!env || env.failed) return out;
   env.unassigned.forEach(function(key){
-    if (!arrivalStopDone(env.byKey[key])) out[key] = ["unassigned"];
+    if (!arrivalStopDone(env.byKey[key]) && !arrivalStopCalledOff(env.byKey[key])) out[key] = ["unassigned"];
   });
   if (env.results !== "read") return out;
   env.routes.forEach(function(route){
@@ -11445,7 +11592,7 @@ function arrivalAttention(env){
     members.forEach(function(s){ if (arrivalStopDone(s)) through = Math.max(through, order(s)); });
     members.forEach(function(s){
       var n = order(s);
-      if (n && n < through && !arrivalStopDone(s) && !out[s.key]) out[s.key] = ["no_result"];
+      if (n && n < through && !arrivalStopDone(s) && !arrivalStopCalledOff(s) && !out[s.key]) out[s.key] = ["no_result"];
     });
   });
   return out;
@@ -11522,10 +11669,10 @@ function arrivalBoard(env, opts){
     return {id: route.inspector_id, label: route.inspector_name || route.inspector_id,
       nameMissing: !route.inspector_name, state: route.state, flags: route.flags, progress: route.progress || null,
       unknownInspector: !!route.unknown_inspector, category: route.home_category || arrivalGroupCategory(all),
-      total: all.length, done: all.filter(arrivalStopDone).length, permits: arrivalPermitCount(all),
+      total: all.length, off: arrivalCalledOffText(all), done: all.filter(arrivalStopDone).length, permits: arrivalPermitCount(all),
       first: timed.length ? timed[0].prediction.projected : null,
       last: timed.length ? timed[timed.length - 1].prediction.projected : null,
-      stops: visible};
+      stops: visible, allOff: all.every(arrivalStopCalledOff)};
   });
   function rank(g){
     var i = C.GROUP_ORDER.indexOf(g.category);
@@ -11535,7 +11682,7 @@ function arrivalBoard(env, opts){
     return rank(a) - rank(b) || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
   var unassignedAll = env.unassigned.map(function(key){ return env.byKey[key]; });
-  var unassigned = {id: "", label: "Unassigned", state: "unassigned", flags: [], total: unassignedAll.length,
+  var unassigned = {id: "", label: "Unassigned", state: "unassigned", flags: [], total: unassignedAll.length, off: arrivalCalledOffText(unassignedAll),
     done: unassignedAll.filter(arrivalStopDone).length, stops: sortStops(unassignedAll.filter(shown))};
   var shownCount = unassigned.stops.length;
   groups.forEach(function(g){ shownCount += g.stops.length; });
@@ -11543,13 +11690,23 @@ function arrivalBoard(env, opts){
   if (attention) {
     info = {total: Object.keys(attention).length, results: env.results,
       incomplete: env.routes.filter(function(r){ return r.state === "incomplete"; }).length,
-      unprojected: env.model.state === "ready" ? env.routes.filter(function(r){ return r.state === "not_projected"; }).length
+      unprojected: env.model.state === "ready" ? groups.filter(function(g){ return g.state === "not_projected" && !g.allOff; }).length
         : env.routes.length};
   }
   return {groups: groups.filter(function(g){ return g.stops.length || !hasDisplayFilter(opts); }),
     unassigned: unassigned, attention: attention, attentionInfo: info,
-    counts: {inspections: env.stops.length, shown: shownCount, inspectors: env.routes.length,
+    counts: {inspections: env.stops.length, off: arrivalCalledOffText(env.stops), shown: shownCount, inspectors: env.routes.length,
       permits: arrivalPermitCount(env.stops), unassigned: unassignedAll.length}};
+}
+
+// " · 1 cancelled, 2 rescheduled" for a counts line, "" when there are none:
+// they are on the board and in its totals. Pure.
+function arrivalCalledOffText(stops){
+  var parts = ["cancelled", "rescheduled"].map(function(kind){
+    var n = stops.filter(function(s){ return arrivalStopCalledOff(s) === kind; }).length;
+    return n ? n + " " + kind : "";
+  }).filter(Boolean);
+  return parts.length ? " · " + parts.join(", ") : "";
 }
 
 function hasDisplayFilter(opts){
@@ -11648,7 +11805,7 @@ function arrivalDetailsHtml(look, trust){
       var s = row.stop, p = trust.showTimes && !arrivalStopDone(s) ? s.prediction : null;
       var place = s.position ? String(s.position) : s.flags.indexOf("order_cleared") >= 0 ? "Order cleared" : "";
       return '<tr data-stop="' + esc(s.key) + '"><td>' + esc(row.inspector || "Unassigned") + '</td><td>' + esc(place) + '</td>' +
-        '<td>' + esc(s.inspection_type || "Type not given") + '</td><td>' + esc(p ? p.projected + " (" + p.earliest + "–" + p.latest + ")" : "") + '</td>' +
+        '<td>' + esc(s.inspection_type || "Type not given") + '</td><td>' + esc(p ? p.projected + " (" + p.earliest + "–" + p.latest + ")" : ARRIVAL_CALLED_OFF_TEXT[arrivalStopCalledOff(s)] || "") + '</td>' +
         '<td>' + esc(arrivalStopStatus(s)) + '</td>' +
         '<td><button type="button" class="dr-btn arr-goto" data-arr-goto="' + esc(s.key) + '">Show on Today\'s routes</button></td></tr>';
     }).join("") + '</tbody></table>');
@@ -11659,10 +11816,19 @@ function arrivalDetailsHtml(look, trust){
 // next stop not yet done, in route order; never present a finished stop
 // as a coming arrival. Returns null when the permit has none today.
 // 7.23 (INSP2): matched by the parent key, never by the permit number.
+// D-39: a cancelled or rescheduled inspection is not coming, so it is neither
+// next nor counted; a permit with no other today says that instead.
 function arrivalBadge(env, parentKey, trust){
   if (!env || env.failed || !parentKey) return null;
   var mine = arrivalParentStops(env, parentKey).map(function(row){ return row.stop; });
   if (!mine.length) return null;
+  var off = arrivalStopCalledOff(mine[0]), all = mine;
+  mine = mine.filter(function(s){ return !arrivalStopCalledOff(s); });
+  if (!mine.length) {
+    var both = all.some(function(s){ return arrivalStopCalledOff(s) !== off; });
+    return {text: "Today's inspection" + (all.length > 1 ? "s " : " ") + (both ? "cancelled or rescheduled" : off) +
+      (all.length > 1 ? " (" + all.length + ")" : ""), stop: all[0].key, timed: false};
+  }
   var pending = mine.filter(function(s){ return !arrivalStopDone(s); });
   pending.sort(function(a, b){ return (a.position || 1e9) - (b.position || 1e9); });
   var more = mine.length > 1 ? " (" + mine.length + " today)" : "";
@@ -11693,8 +11859,14 @@ var ARRIVAL_CLEARED_TEXT = "Resulted; route order cleared in Accela";
 var ARRIVAL_CLEARED_TITLE = "Accela cleared this inspection's route order when its result was saved, " +
   "so it has no place on the planned route and no projected time";
 
-// The stop's status (6.84): the entered result's, else the route's.
+// D-39 (maintainer): a cancelled or rescheduled inspection stays on the day's
+// board, says so where its projected arrival would be, and has no time.
+var ARRIVAL_CALLED_OFF_TEXT = {cancelled: "Cancelled", rescheduled: "Rescheduled"};
+
+// The stop's status (6.84): the entered result's, else the route's. A
+// cancelled or rescheduled one shows Accela's status, never its result type.
 function arrivalStopStatus(stop){
+  if (arrivalStopCalledOff(stop)) return stop.status || "";
   return (stop.entered && stop.entered.status) || stop.result || stop.status || "";
 }
 
@@ -11708,6 +11880,7 @@ function arrivalCopyRows(board, trust){
       var p = trust.showTimes ? s.prediction : null;
       var notes = board.attention && board.attention[s.key] ? ["Needs attention: " + arrivalAttentionText(board.attention[s.key])] : [];
       if (s.reasons.length) notes.push(arrivalReasonText(s));
+      if (arrivalStopCalledOff(s)) notes.push(ARRIVAL_CALLED_OFF_TEXT[arrivalStopCalledOff(s)] + ": no projected time");
       if (s.actual || s.entered) { /* the entered time has its own column */ }
       else if (s.progress === "passed") notes.push("No result entered yet");
       else if (p && p.basis === "progress") notes.push("Projected from the latest entered result");
@@ -11733,7 +11906,7 @@ function arrivalReasonText(stop){
 }
 
 function arrivalStopHtml(stop, trust, attention){
-  var p = stop.prediction, when, e = stop.entered || null;
+  var p = stop.prediction, when, e = stop.entered || null, off = arrivalStopCalledOff(stop);
   // 6.84 (maintainer): the projected time stays beside the entered one, so
   // a finished stop can be compared with its projection at a glance.
   if (p && trust.showTimes) {
@@ -11741,6 +11914,8 @@ function arrivalStopHtml(stop, trust, attention){
       '>' + esc(p.projected) + '</span>' +
       '<span class="arr-window">' + esc(p.earliest) + "–" + esc(p.latest) + '</span>' +
       (p.low_confidence ? '<span class="arr-low" title="Few comparable past routes: a wider, less certain window">Low confidence</span>' : "");
+  } else if (off) {
+    when = '<span class="arr-none">' + esc(ARRIVAL_CALLED_OFF_TEXT[off]) + '</span>';
   } else if (stop.flags.indexOf("order_cleared") >= 0) {
     when = '<span class="arr-none arr-cleared" title="' + esc(ARRIVAL_CLEARED_TITLE) + '">' + esc(ARRIVAL_CLEARED_TEXT) + '</span>';
   } else {
@@ -11817,7 +11992,7 @@ function arrivalBoardHtml(board, trust, collapsed){
     return out.join("");
   }
   out.push('<p class="arr-counts">' + esc(board.counts.shown + " of " + arrivalCount(board.counts.inspections, "inspection") + " · " +
-    arrivalCount(board.counts.inspectors, "inspector") + " · " + arrivalCount(board.counts.permits, "permit")) + '</p>');
+    arrivalCount(board.counts.inspectors, "inspector") + " · " + arrivalCount(board.counts.permits, "permit") + board.counts.off) + '</p>');
   var info = board.attentionInfo;
   if (info) {
     out.push('<div class="arr-attn-notes"><p><strong>' + esc(arrivalCount(info.total, "inspection") +
@@ -11828,7 +12003,7 @@ function arrivalBoardHtml(board, trust, collapsed){
     var key = arrivalGroupKey(g), folded = arrivalFolded(collapsed, key), listId = "arr-stops-" + (groupIndex++);
     var times = g.first && trust.showTimes ? " · " + g.first + "–" + g.last : "";
     var state = g.state === "incomplete" ? " · No projected times: a stop is missing information"
-      : g.state === "not_projected" && trust.showTimes ? " · Not projected" : "";
+      : g.state === "not_projected" && trust.showTimes && !g.allOff ? " · Not projected" : "";
     if (g.progress && trust.showTimes) {
       state += " · " + arrivalCount(g.progress.completed, "result") + " entered; " +
         (g.progress.updated ? "later stops follow the one entered at " + g.progress.through : "latest entered at " + g.progress.through);
@@ -11836,7 +12011,7 @@ function arrivalBoardHtml(board, trust, collapsed){
     out.push(arrivalGroupStart(key, "arr-" + g.state + (folded ? " arr-folded" : ""), g.stops) +
       arrivalToggleHtml(heading, listId, folded) +
       '<p class="arr-group-meta">' + esc(g.stops.length + " of " + arrivalCount(g.total, "stop") +
-        (g.permits !== undefined ? " · " + arrivalCount(g.permits, "permit") : "") + times + state +
+        (g.permits !== undefined ? " · " + arrivalCount(g.permits, "permit") : "") + g.off + times + state +
         (g.flags.indexOf("duplicate_orders") >= 0 ? " · Two stops at different addresses share an order number" : "") +
         (g.unknownInspector && g.state === "projected" ? " · Not in the model's inspector list: less reliable" : "")) + '</p>' +
       '<div class="arr-stops-wrap" id="' + listId + '"' + (folded ? " hidden" : "") + '>' + ARRIVAL_STOPS_HEAD +
@@ -11873,7 +12048,8 @@ function arrivalBoardHtml(board, trust, collapsed){
 // strictly and lays it out in the board's own style: summary tiles (three
 // of them filters), one row per inspector with a total for everyone, then
 // each inspector's inspections (6.82: compared or not, by name), the entered
-// results with no inspector, and the projected stops with no result.
+// results with no inspector, the projected stops with no result, and the
+// cancelled and rescheduled inspections (D-39), which have no projection.
 //
 // The entered time is when the result was entered in Accela, which can be
 // after the arrival; the page says so. Never call a difference "late" for
@@ -11885,12 +12061,16 @@ var ARRIVAL_REVIEW_REASON_TEXT = {
   am_pm: "Entered time looks like an AM/PM slip",
   date_not_scheduled: "Entered on a different day than scheduled",
   cancelled: "Cancelled",
+  rescheduled: "Rescheduled",
   same_time_apart: "Same minute as an inspection at another site"
 };
 // D-23: Accela cleared the route order of stops entered before this one (or
 // of any, for a stop with no result), so its calculated time was wrong.
 var ARRIVAL_REVIEW_CLEARED = "orders_cleared";
 var ARRIVAL_REVIEW_CLEARED_TEXT = "Accela cleared the route order of other stops on this route";
+// D-39: a cancelled or rescheduled inspection has no projected time; its
+// reason says which.
+function arrivalReviewCalledOff(row){ return row.reason === "cancelled" || row.reason === "rescheduled"; }
 // 6.82: the four inspection categories the comparison is shown in
 // (arrival_review.category_group folds Accela's spellings into these).
 var ARRIVAL_REVIEW_CATEGORIES = ARRIVAL_CATEGORIES;
@@ -11970,6 +12150,7 @@ function parseArrivalReview(obj, expectedDate){
         !(r.actual === null || (r.actual && arrivalMinutes(r.actual.minutes) && ARRIVAL_TIME_RE.test(r.actual.time || ""))) ||
         !(r.reason === null || typeof r.reason === "string") ||
         (r.reason === ARRIVAL_REVIEW_CLEARED && (r.result !== "no_projection" || r.projected)) ||
+        (arrivalReviewCalledOff(r) && r.result !== "not_usable") ||
         !arrivalText(r.projected_type === undefined ? null : r.projected_type) ||
         !arrivalText(r.result_type === undefined ? null : r.result_type)) {
       return no("a result row is malformed");
@@ -11986,9 +12167,16 @@ function parseArrivalReview(obj, expectedDate){
   for (var u = 0; u < obj.unentered.length; u++) {
     // A stop with no time says why (D-23); any other must have one.
     if (!arrivalReviewStopOk(obj.unentered[u]) || !place(obj.unentered[u]) ||
-        !obj.unentered[u].projected !== (obj.unentered[u].reason === ARRIVAL_REVIEW_CLEARED) ||
+        !obj.unentered[u].projected !== (obj.unentered[u].reason === ARRIVAL_REVIEW_CLEARED) || arrivalReviewCalledOff(obj.unentered[u]) ||
         model.state !== "ready") return no("a projected stop is malformed");
   }
+  // D-39: with or without a model, and never in the summary. Sent only on a
+  // day that has some.
+  var calledOff = obj.called_off === undefined ? [] : obj.called_off;
+  if (!Array.isArray(calledOff) || calledOff.length > CONFIG.ARRIVALS.MAX_STOPS || !calledOff.every(function(c){
+    if (!arrivalReviewStopOk(c) || keys[c.key] || c.projected || !c.inspector_id || !arrivalReviewCalledOff(c)) return false;
+    return keys[c.key] = true;
+  })) return no("a cancelled or rescheduled inspection is malformed");
   var counts = ["completed", "matched", "within", "outside", "flagged", "no_projection", "not_usable", "unentered"];
   if (!counts.every(function(f){ return arrivalReviewCount(obj.summary[f]); })) return no("the summary is malformed");
   function consistent(summary, rows, unentered){
@@ -12017,7 +12205,7 @@ function parseArrivalReview(obj, expectedDate){
       Object.keys(owners).some(function(who){ return !inspectors[who]; })) return no("an inspector summary is missing");
   return {ok: true, review: {date: obj.date, failed: false, state: obj.state, model: model,
     calculated_at: obj.calculated_at, source: obj.source || {}, flagMinutes: obj.flag_minutes || 45,
-    rows: obj.rows, unentered: obj.unentered, summary: obj.summary, inspectors: obj.inspectors}};
+    rows: obj.rows, unentered: obj.unentered, calledOff: calledOff, summary: obj.summary, inspectors: obj.inspectors}};
 }
 
 // Entered times that look like an AM/PM slip (arrival_actuals: before
@@ -12040,9 +12228,23 @@ function arrivalShare(v){ return arrivalReviewNumber(v) ? Math.round(v * 100) + 
 // only when no name came with the day's routes).
 function arrivalReviewWho(id, name){ return name || id || ""; }
 
-// Inspector ids in the order of their names. Pure.
-function arrivalReviewByName(review){
-  return review.inspectors.slice().sort(function(a, b){
+// The inspectors with a line in the summary, and those the day knows only from
+// a cancelled or rescheduled inspection. Pure.
+function arrivalReviewPeople(review){
+  var known = Object.create(null), out = review.inspectors.slice();
+  out.forEach(function(ins){ known[ins.inspector_id] = true; });
+  (review.calledOff || []).forEach(function(c){
+    if (known[c.inspector_id]) return;
+    known[c.inspector_id] = true;
+    out.push({inspector_id: c.inspector_id, inspector_name: c.inspector_name});
+  });
+  return out;
+}
+
+// Inspectors (`list`: every one of the day's when left out) in the order of
+// their names. Pure.
+function arrivalReviewByName(review, list){
+  return (list || arrivalReviewPeople(review)).slice().sort(function(a, b){
     var x = arrivalReviewWho(a.inspector_id, a.inspector_name).toUpperCase();
     var y = arrivalReviewWho(b.inspector_id, b.inspector_name).toUpperCase();
     return x < y ? -1 : x > y ? 1 : a.inspector_id < b.inspector_id ? -1 : 1;
@@ -12060,23 +12262,25 @@ function arrivalReviewShown(row, opts, names){
   if (opts.show === "outside") return row.result === "outside";
   if (opts.show === "flag") return !!row.flag;
   if (opts.show === "no_projection") return row.result === "no_projection" || row.result === "not_usable" || !row.result;
-  if (opts.show === "unentered") return false;
+  if (opts.show === "unentered" || opts.show === "called_off") return false;
   return true;
 }
 
-// The projected stops with no result that `opts` keeps. Pure.
-function arrivalReviewUnenteredShown(review, opts){
+// The projected stops with no result that `opts` keeps; or (`which`
+// "called_off") the cancelled and rescheduled inspections. Pure.
+function arrivalReviewUnenteredShown(review, opts, which){
   opts = opts || {};
-  if (opts.show && opts.show !== "unentered") return [];
+  which = which || "unentered";
+  if (opts.show && opts.show !== which) return [];
   var names = arrivalReviewNames(review);
-  return review.unentered.filter(function(u){
+  return (which === "called_off" ? review.calledOff || [] : review.unentered).filter(function(u){
     return (!opts.inspector || u.inspector_id === opts.inspector) && arrivalReviewSearched(u, opts, names);
   });
 }
 
 function arrivalReviewNames(review){
   var names = Object.create(null);
-  review.inspectors.forEach(function(ins){ names[ins.inspector_id] = ins.inspector_name; });
+  arrivalReviewPeople(review).forEach(function(ins){ names[ins.inspector_id] = ins.inspector_name; });
   return names;
 }
 
@@ -12107,8 +12311,10 @@ function arrivalReviewWindowHtml(row, flagMinutes){
   return '<span class="arr-none">' + esc(arrivalReviewNoProjection(row)) + '</span>';
 }
 
-// "No projection", with the reason when a cleared route order removed it.
+// "No projection", with the reason when a cleared route order removed it;
+// a cancelled or rescheduled inspection says only that.
 function arrivalReviewNoProjection(row){
+  if (arrivalReviewCalledOff(row)) return ARRIVAL_REVIEW_REASON_TEXT[row.reason];
   return "No projection" + (row.reason === ARRIVAL_REVIEW_CLEARED ? ": " + ARRIVAL_REVIEW_CLEARED_TEXT : "");
 }
 
@@ -12163,14 +12369,15 @@ function arrivalReviewHead(withInspector){
 }
 var ARRIVAL_REVIEW_HEAD = arrivalReviewHead(false);
 
-// The three tiles that are also filters: each sets the Show choice (and a
+// The tiles that are also filters: each sets the Show choice (and a
 // second press clears it).
-var ARRIVAL_REVIEW_TILE_FILTERS = ["flag", "no_projection", "unentered"];
+var ARRIVAL_REVIEW_TILE_FILTERS = ["flag", "no_projection", "unentered", "called_off"];
 
 // The whole view's HTML (pure). `opts`: {inspector, show}.
-// The day's figures as tiles; the last four filter the list (`show` is the
+// The day's figures as tiles (the one for cancelled and rescheduled
+// inspections only on a day that has some); the last ones filter the list (`show` is the
 // one pressed). Pure.
-function arrivalReviewTilesHtml(s, flagMinutes, show){
+function arrivalReviewTilesHtml(s, flagMinutes, show, calledOff){
   function tile(n, label, cls, filter){
     var inner = '<span class="m-n">' + esc(String(n)) + '</span><span class="m-l">' + esc(label) + '</span>';
     if (!filter) return '<div class="m-tile' + (cls ? " " + cls : "") + '">' + inner + '</div>';
@@ -12186,7 +12393,8 @@ function arrivalReviewTilesHtml(s, flagMinutes, show){
     tile(s.mean_abs === null || s.mean_abs === undefined ? "–" : Math.round(s.mean_abs) + " min", "average miss", "m-muted") +
     tile(s.flagged, "more than " + flagMinutes + " min outside", s.flagged ? "m-alert" : "m-muted", "flag") +
     tile(s.no_projection + s.not_usable, "entered, not compared", "m-muted", "no_projection") +
-    tile(s.unentered, "projected, no result", "m-muted", "unentered") + '</div>';
+    tile(s.unentered, "projected, no result", "m-muted", "unentered") +
+    (calledOff ? tile(calledOff, "cancelled or rescheduled", "m-muted", "called_off") : "") + '</div>';
 }
 
 // One row per inspector and the day's total. Pure.
@@ -12206,11 +12414,12 @@ function arrivalReviewSummaryHtml(byName, total, flagMinutes){
     '</tr></tfoot></table></div>';
 }
 
-// A projected stop with no entered result. 6.83 (maintainer): a stop no
+// A projected stop with no entered result, or a cancelled or rescheduled one
+// (`calledOff`: in their own list, where none stands out). 6.83 (maintainer): a stop no
 // longer Scheduled with no result (cancelled, rescheduled, ...) stands out.
 // Pure.
-function arrivalReviewUnenteredRowHtml(u, names){
-  var unsched = String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
+function arrivalReviewUnenteredRowHtml(u, names, calledOff){
+  var unsched = !calledOff && String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
   return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
     (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
     '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
@@ -12239,8 +12448,8 @@ function arrivalReviewHtml(review, opts){
       esc(arrivalCount(review.source.order_cleared, "inspection")) +
       '. These stops have no projected time. Comparisons cover only the remaining route.</p></div>');
   }
-  out.push(arrivalReviewTilesHtml(s, review.flagMinutes, opts.show));
-  var byName = arrivalReviewByName(review);
+  out.push(arrivalReviewTilesHtml(s, review.flagMinutes, opts.show, review.calledOff.length));
+  var byName = arrivalReviewByName(review, review.inspectors);
   var names = arrivalReviewNames(review);
   if (byName.length) out.push(arrivalReviewSummaryHtml(byName, s, review.flagMinutes));
   var mine = Object.create(null), nobody = [], ampm = [];
@@ -12289,23 +12498,29 @@ function arrivalReviewHtml(review, opts){
   }
   // Projected stops with no result have no time to compare: their own list,
   // shown with every inspection or alone.
-  var unentered = arrivalReviewUnenteredShown(review, opts);
-  if (unentered.length) {
-    var uhead = start("unentered", "arr-unassigned", unentered, "Projected, no result entered");
-    out.push(uhead.html +
-      '<p class="arr-group-meta">' + esc(arrivalCount(unentered.length, "stop") + " on the route sheet" +
-      (unentered.every(function(u){ return u.projected; }) ? " with a projected time and" : " with") + " no entered result that day") + '</p>' +
-      wrap(uhead) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
+  function missing(key, heading, meta, list, calledOff){
+    var head = start(key, "arr-unassigned", list, heading);
+    out.push(head.html + '<p class="arr-group-meta">' + esc(meta) + '</p>' +
+      wrap(head) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
         "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
       '</tr></thead><tbody>' +
-      unentered.map(function(u){ return arrivalReviewUnenteredRowHtml(u, names); }).join("") +
+      list.map(function(u){ return arrivalReviewUnenteredRowHtml(u, names, calledOff); }).join("") +
       '</tbody></table></div></section>');
   }
-  if (!review.rows.length && !review.unentered.length) {
+  var unentered = arrivalReviewUnenteredShown(review, opts);
+  if (unentered.length) {
+    missing("unentered", "Projected, no result entered", arrivalCount(unentered.length, "stop") + " on the route sheet" +
+      (unentered.every(function(u){ return u.projected; }) ? " with a projected time and" : " with") + " no entered result that day", unentered);
+  }
+  var off = arrivalReviewUnenteredShown(review, opts, "called_off");
+  if (off.length) {
+    missing("called_off", "Cancelled or rescheduled", arrivalCount(off.length, "inspection") + " that day, not projected or compared", off, true);
+  }
+  if (!review.rows.length && !review.unentered.length && !review.calledOff.length) {
     var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "
       : "No routed or completed inspections were found for ";
     out.push('<p class="arr-empty">' + empty + esc(review.date) + '.</p>');
-  } else if (!groups && !nobody.length && !ampm.length && !unentered.length) {
+  } else if (!groups && !nobody.length && !ampm.length && !unentered.length && !off.length) {
     out.push('<p class="arr-empty">No inspection matches these choices.</p>');
   }
   out.push('</div>');
@@ -12317,7 +12532,7 @@ function arrivalReviewHtml(review, opts){
 function arrivalReviewInNameOrder(review, list){
   var rank = Object.create(null);
   arrivalReviewByName(review).forEach(function(ins, i){ rank[ins.inspector_id] = i; });
-  function place(r){ return r.inspector_id && rank[r.inspector_id] !== undefined ? rank[r.inspector_id] : review.inspectors.length; }
+  function place(r){ return r.inspector_id && rank[r.inspector_id] !== undefined ? rank[r.inspector_id] : 1e9; }
   return list.map(function(r, i){ return {r: r, i: i}; }).sort(function(a, b){
     return place(a.r) - place(b.r) || a.i - b.i;
   }).map(function(x){ return x.r; });
@@ -12325,7 +12540,8 @@ function arrivalReviewInNameOrder(review, list){
 
 // The shown inspections as Copy list rows, in the page's order: the AM/PM
 // group (6.89), then by inspector name, then the inspections with no
-// inspector, then the projected stops with no result when they are shown.
+// inspector, then the projected stops with no result and the cancelled and
+// rescheduled inspections when they are shown.
 // Pure.
 function arrivalReviewCopyRows(review, opts){
   if (!review || review.failed) return [];
@@ -12347,6 +12563,9 @@ function arrivalReviewCopyRows(review, opts){
     return [arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]), u.parent.record_id, u.address || "",
       u.inspection_type || "", u.category].concat(times(u.projected), ["", "", u.status || "",
       "No result entered" + (u.projected ? "" : "; " + arrivalReviewNoProjection(u)), ""]);
+  })).concat(inOrder(arrivalReviewUnenteredShown(review, opts, "called_off")).map(function(c){
+    return [arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]), c.parent.record_id, c.address || "",
+      c.inspection_type || "", c.category].concat(times(null), ["", "", c.status || "", arrivalReviewNoProjection(c), ""]);
   }));
 }
 
@@ -13299,7 +13518,9 @@ function arrivalsWire(){
 //     years ago, to clean up by hand).
 // Ages are calendar days since the certificate task became active (7.41,
 // CoTaskStart). An earlier step can supply an estimated start. With neither
-// date available the clock uses issue and Full details says so.
+// date available the clock uses issue and Full details says so. A task that
+// was completed before has no estimate and no days when its start is not
+// reported (D-30): the earlier step belongs to its first run.
 // Contacts come beside the list (certificate_contacts, 7.41), from the same
 // query body as the Issued permits contacts.
 
@@ -13434,7 +13655,10 @@ function certificateItemFromRow(row){
   var issued = parseDate(raw);
   var feeState = clean(row.FeeState).toUpperCase();
   var reopened = clean(row.CoTaskReopened), taskActive = clean(row.CoTaskActive) === "Y";
-  var start = taskActive ? parseDate(clean(row.CoTaskStart)) : null;
+  // Y and U both mean that a completed certificate task is on the permit. One
+  // completed and reopened on the same row reads N; the answer cannot tell.
+  var before = reopened === "Y" || reopened === "U", previous = clean(row.CoTaskStartFrom) === "P";
+  var start = taskActive && !(before && previous) ? parseDate(clean(row.CoTaskStart)) : null;
   var fire = clean(row.FireTask), approved = clean(row.FireApproved);
   // Older answers can omit the display status. When supplied, it must
   // agree with the task and approval flags before staff can rely on them.
@@ -13442,13 +13666,13 @@ function certificateItemFromRow(row){
   var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === (approved === "Y"));
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate of Occupancy",
-    date: start || issued, rawDate: start ? clean(row.CoTaskStart) : raw, issued: issued,
+    date: start || (before ? null : issued), rawDate: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
     recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
     coTask: {status: clean(row.CoTaskStatus), active: taskActive, start: start,
       // 7.43: T = Accela's track start, P = when the step before finished.
-      startFrom: start ? (clean(row.CoTaskStartFrom) === "P" ? "previous" : "track") : "",
+      startFrom: start ? (previous ? "previous" : "track") : "", completedBefore: before,
       reopened: reopened === "Y" && taskActive,
       uncertain: reopened === "Y" ? !taskActive : !!reopened && reopened !== "N"},
     fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
@@ -13471,7 +13695,10 @@ function certificateDataCurrent(reports, now){
 function setCertificateVerdict(item, current, conflict){
   item.verdict = certificateVerdict(item, current, conflict);
   item.status = certificateStatusText(item.verdict);
-  item.comments = certificateItemComments(item.verdict);
+  // D-30: the row has no date and no days, so it says why; first, because a
+  // long comment is folded after its start (trackCommentsHtml).
+  item.comments = [item.coTask.completedBefore && !item.coTask.start ? "Task start date not reported" : "",
+    certificateItemComments(item.verdict)].filter(Boolean).join("; ");
   return item;
 }
 
@@ -13556,7 +13783,8 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
 function certificateFacts(p){
   var t = p.cof_item, none = '<span class="dr-muted">Not reported</span>';
   var fee = {INVOICED: "Invoiced", NEW: "Assessed, not invoiced", OTHER: "Voided or credited", NONE: "None"}[t.fee.state];
-  var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; days are counted from issue</span>' :
+  var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; ' + (t.coTask.completedBefore ?
+      'the task was completed before, so no days are counted' : 'days are counted from issue') + '</span>' :
     esc(fmtDate(t.coTask.start)) + (t.coTask.startFrom === "previous" ?
       ' <span class="dr-muted">(estimated from the latest completed earlier workflow step)</span>' : '');
   return [
@@ -14379,7 +14607,10 @@ function calculateWorkTasks(p){
     // anyone holds: its items are always "open", so counting them made every
     // issued permit waiting work on Team workload (6.64).
     if (REVIEW_TRACKS[track].kind === "record") return;
-    tasksFor(p, track).forEach(function(t){
+    var tasks = tasksFor(p, track);
+    if (!tasks.length) return;
+    var source = (REVIEW_TYPES.filter(function(v){ return v.track === track; })[0] || {}).report || "main";
+    tasks.forEach(function(t){
       out.push(
         Object.assign({}, t, {
           // Ownership is the CURRENT assignee only (roadmap A3). A last actor
@@ -14390,12 +14621,7 @@ function calculateWorkTasks(p){
           record: p.record_id,
           key: JSON.stringify([p.record_id, track, t.key || t.id]),
           legacyKey: t.legacyKey ? JSON.stringify([p.record_id, track, t.legacyKey]) : "",
-          source:
-            (
-              REVIEW_TYPES.filter(function(v){
-                return v.track === track;
-              })[0] || {}
-            ).report || "main"
+          source: source
         })
       );
     });
@@ -14634,7 +14860,7 @@ function workObservedTask(p, t){
 // last snapshot of that same report. Files, failures and partial loads are
 // skipped so a missing report can never read as completed work.
 function observeWork(){
-  var changed = false;
+  var changed = false, work = null;
   Object.keys(REPORT_SOURCES).forEach(function(source){
     var meta = STATE.reports[source];
     if (!meta || !meta.ok || meta.loading || meta.stale || meta.source !== "server" || !meta.at) return;
@@ -14644,13 +14870,26 @@ function observeWork(){
     // dates of the tasks both share.
     var samePerson = !previous || staffName(previous.person) === WORK.person;
     var items = Object.create(null), legacy = Object.create(null), elsewhere = Object.create(null);
-    STATE.permits.forEach(function(p){
-      var tasks = workTasks(p), observed = tasks.filter(function(t){ return workObservedTask(p, t); });
+    // What every source's pass reads of a record, worked out once: only a
+    // record with a task or on the watch list can add anything below.
+    // (TRIAL-93-L: 50,000 Issued permits were walked again for each source.)
+    if (!work) {
+      work = [];
+      // No name chosen and nothing remembered: no task is anyone's to follow
+      // and there is no earlier list to compare with.
+      var needed = !!WORK.person || Object.keys(WORK.sources).some(function(id){ return Object.keys((WORK.sources[id] || {}).items || {}).length > 0; });
+      if (needed) STATE.permits.forEach(function(p){
+        var tasks = workTasks(p), watched = !!WORK.person && !!(WORK.personal[workPersonalKey(p.record_id)] || {}).watch;
+        if (tasks.length || watched) work.push({p: p, tasks: tasks, watched: watched,
+          observed: tasks.filter(function(t){ return workObservedTask(p, t); })});
+      });
+    }
+    work.forEach(function(w){
+      var p = w.p, tasks = w.tasks, observed = w.observed;
       tasks.forEach(function(t){
         if (t.source === source && observed.indexOf(t) < 0) elsewhere[t.key] = workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported");
       });
-      var watched = !!WORK.person && !!(WORK.personal[workPersonalKey(p.record_id)] || {}).watch;
-      if (!observed.length && !watched) return;
+      if (!observed.length && !w.watched) return;
       observed.filter(function(t){ return t.source === source; }).forEach(function(t){
         if (t.legacyKey) legacy[t.key] = t.legacyKey;
         var fields = {status: source, assigned: t.assignment === "known" && !(REVIEW_TRACKS[t.track] || {}).taskList ? "tasks" : source, flags: source};

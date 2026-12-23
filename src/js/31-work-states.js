@@ -70,8 +70,16 @@ function inspectionSummaryState(insp){
   return insp.done ? "completed" : "none";
 }
 
+// "cancelled", "rescheduled" or "" for a route stop: the server's flag, by its
+// Accela status (D-39; arrival_actuals.inspection_called_off).
+function arrivalStopCalledOff(stop){
+  return stop.flags.indexOf("cancelled") >= 0 ? "cancelled" : stop.flags.indexOf("rescheduled") >= 0 ? "rescheduled" : "";
+}
+
 // A route stop is finished once a result time is known or was entered (or,
-// when CONFIG says so, once Accela reports a result).
+// when CONFIG says so, once Accela reports a result). A cancelled or
+// rescheduled one is never finished, even with a time entered for it.
 function arrivalStopDone(stop){
-  return !!(stop.actual || stop.entered || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
+  return !arrivalStopCalledOff(stop) &&
+    !!(stop.actual || stop.entered || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
 }

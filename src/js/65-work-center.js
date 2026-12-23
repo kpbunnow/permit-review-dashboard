@@ -214,7 +214,10 @@ function calculateWorkTasks(p){
     // anyone holds: its items are always "open", so counting them made every
     // issued permit waiting work on Team workload (6.64).
     if (REVIEW_TRACKS[track].kind === "record") return;
-    tasksFor(p, track).forEach(function(t){
+    var tasks = tasksFor(p, track);
+    if (!tasks.length) return;
+    var source = (REVIEW_TYPES.filter(function(v){ return v.track === track; })[0] || {}).report || "main";
+    tasks.forEach(function(t){
       out.push(
         Object.assign({}, t, {
           // Ownership is the CURRENT assignee only (roadmap A3). A last actor
@@ -225,12 +228,7 @@ function calculateWorkTasks(p){
           record: p.record_id,
           key: JSON.stringify([p.record_id, track, t.key || t.id]),
           legacyKey: t.legacyKey ? JSON.stringify([p.record_id, track, t.legacyKey]) : "",
-          source:
-            (
-              REVIEW_TYPES.filter(function(v){
-                return v.track === track;
-              })[0] || {}
-            ).report || "main"
+          source: source
         })
       );
     });
@@ -469,7 +467,7 @@ function workObservedTask(p, t){
 // last snapshot of that same report. Files, failures and partial loads are
 // skipped so a missing report can never read as completed work.
 function observeWork(){
-  var changed = false;
+  var changed = false, work = null;
   Object.keys(REPORT_SOURCES).forEach(function(source){
     var meta = STATE.reports[source];
     if (!meta || !meta.ok || meta.loading || meta.stale || meta.source !== "server" || !meta.at) return;
@@ -479,13 +477,26 @@ function observeWork(){
     // dates of the tasks both share.
     var samePerson = !previous || staffName(previous.person) === WORK.person;
     var items = Object.create(null), legacy = Object.create(null), elsewhere = Object.create(null);
-    STATE.permits.forEach(function(p){
-      var tasks = workTasks(p), observed = tasks.filter(function(t){ return workObservedTask(p, t); });
+    // What every source's pass reads of a record, worked out once: only a
+    // record with a task or on the watch list can add anything below.
+    // (TRIAL-93-L: 50,000 Issued permits were walked again for each source.)
+    if (!work) {
+      work = [];
+      // No name chosen and nothing remembered: no task is anyone's to follow
+      // and there is no earlier list to compare with.
+      var needed = !!WORK.person || Object.keys(WORK.sources).some(function(id){ return Object.keys((WORK.sources[id] || {}).items || {}).length > 0; });
+      if (needed) STATE.permits.forEach(function(p){
+        var tasks = workTasks(p), watched = !!WORK.person && !!(WORK.personal[workPersonalKey(p.record_id)] || {}).watch;
+        if (tasks.length || watched) work.push({p: p, tasks: tasks, watched: watched,
+          observed: tasks.filter(function(t){ return workObservedTask(p, t); })});
+      });
+    }
+    work.forEach(function(w){
+      var p = w.p, tasks = w.tasks, observed = w.observed;
       tasks.forEach(function(t){
         if (t.source === source && observed.indexOf(t) < 0) elsewhere[t.key] = workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported");
       });
-      var watched = !!WORK.person && !!(WORK.personal[workPersonalKey(p.record_id)] || {}).watch;
-      if (!observed.length && !watched) return;
+      if (!observed.length && !w.watched) return;
       observed.filter(function(t){ return t.source === source; }).forEach(function(t){
         if (t.legacyKey) legacy[t.key] = t.legacyKey;
         var fields = {status: source, assigned: t.assignment === "known" && !(REVIEW_TRACKS[t.track] || {}).taskList ? "tasks" : source, flags: source};

@@ -78,6 +78,23 @@ def inspection_cancelled(status):
     return "CANCEL" in _clean(status).upper()
 
 
+def inspection_called_off(status):
+    """"cancelled", "rescheduled" or "" (D-39, maintainer, 2026-12-22): such an
+    inspection stays on its day's board and has no projected time. By the
+    status only, never the result type or a disposition: Accela files No
+    Access, Not Ready and Failed under a disposition "Insp Cancelled",
+    and those are results."""
+    if inspection_cancelled(status):
+        return "cancelled"
+    return "rescheduled" if _clean(status).upper() == INSPECTION_RESCHEDULED.upper() else ""
+
+
+def stop_called_off(stop):
+    """A route stop's own flag (arrival_service.route_board): "cancelled",
+    "rescheduled" or ""."""
+    return next((name for name in ("cancelled", "rescheduled") if name in stop["flags"]), "")
+
+
 # What a recorded time may look like: the clock ("10:35", "1035") and AM/PM
 # as Accela keeps them (G6_COMPL_T2 and G6_COMPL_T1). The report used T1
 # alone when T2 was blank, so T1 may hold the whole time.

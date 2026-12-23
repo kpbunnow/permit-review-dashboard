@@ -25,7 +25,9 @@
 //     years ago, to clean up by hand).
 // Ages are calendar days since the certificate task became active (7.41,
 // CoTaskStart). An earlier step can supply an estimated start. With neither
-// date available the clock uses issue and Full details says so.
+// date available the clock uses issue and Full details says so. A task that
+// was completed before has no estimate and no days when its start is not
+// reported (D-30): the earlier step belongs to its first run.
 // Contacts come beside the list (certificate_contacts, 7.41), from the same
 // query body as the Issued permits contacts.
 
@@ -160,7 +162,10 @@ function certificateItemFromRow(row){
   var issued = parseDate(raw);
   var feeState = clean(row.FeeState).toUpperCase();
   var reopened = clean(row.CoTaskReopened), taskActive = clean(row.CoTaskActive) === "Y";
-  var start = taskActive ? parseDate(clean(row.CoTaskStart)) : null;
+  // Y and U both mean that a completed certificate task is on the permit. One
+  // completed and reopened on the same row reads N; the answer cannot tell.
+  var before = reopened === "Y" || reopened === "U", previous = clean(row.CoTaskStartFrom) === "P";
+  var start = taskActive && !(before && previous) ? parseDate(clean(row.CoTaskStart)) : null;
   var fire = clean(row.FireTask), approved = clean(row.FireApproved);
   // Older answers can omit the display status. When supplied, it must
   // agree with the task and approval flags before staff can rely on them.
@@ -168,13 +173,13 @@ function certificateItemFromRow(row){
   var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === (approved === "Y"));
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate of Occupancy",
-    date: start || issued, rawDate: start ? clean(row.CoTaskStart) : raw, issued: issued,
+    date: start || (before ? null : issued), rawDate: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
     recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
     coTask: {status: clean(row.CoTaskStatus), active: taskActive, start: start,
       // 7.43: T = Accela's track start, P = when the step before finished.
-      startFrom: start ? (clean(row.CoTaskStartFrom) === "P" ? "previous" : "track") : "",
+      startFrom: start ? (previous ? "previous" : "track") : "", completedBefore: before,
       reopened: reopened === "Y" && taskActive,
       uncertain: reopened === "Y" ? !taskActive : !!reopened && reopened !== "N"},
     fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
@@ -197,7 +202,10 @@ function certificateDataCurrent(reports, now){
 function setCertificateVerdict(item, current, conflict){
   item.verdict = certificateVerdict(item, current, conflict);
   item.status = certificateStatusText(item.verdict);
-  item.comments = certificateItemComments(item.verdict);
+  // D-30: the row has no date and no days, so it says why; first, because a
+  // long comment is folded after its start (trackCommentsHtml).
+  item.comments = [item.coTask.completedBefore && !item.coTask.start ? "Task start date not reported" : "",
+    certificateItemComments(item.verdict)].filter(Boolean).join("; ");
   return item;
 }
 
@@ -282,7 +290,8 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
 function certificateFacts(p){
   var t = p.cof_item, none = '<span class="dr-muted">Not reported</span>';
   var fee = {INVOICED: "Invoiced", NEW: "Assessed, not invoiced", OTHER: "Voided or credited", NONE: "None"}[t.fee.state];
-  var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; days are counted from issue</span>' :
+  var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; ' + (t.coTask.completedBefore ?
+      'the task was completed before, so no days are counted' : 'days are counted from issue') + '</span>' :
     esc(fmtDate(t.coTask.start)) + (t.coTask.startFrom === "previous" ?
       ' <span class="dr-muted">(estimated from the latest completed earlier workflow step)</span>' : '');
   return [

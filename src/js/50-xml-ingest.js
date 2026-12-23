@@ -109,15 +109,16 @@ var XML_SCAN_DECL = /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.[0-9]
 var XML_SCAN_BAD_CHAR = /[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]/u;
 var XML_SCAN_REF = /&(?:(amp|lt|gt|quot|apos)|#([0-9]+)|#x([0-9a-fA-F]+));|&/g;
 var XML_SCAN_NAMED = {amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'"};
-function scanSourceRows(text, namespace){
+// fieldName: optional, the row's name for a <Details> attribute.
+function scanSourceRows(text, namespace, fieldName){
   if (XML_SCAN_BAD_CHAR.test(text)) return null;
   var pos = 0, decl = XML_SCAN_DECL.exec(text);
   if (decl) pos = decl[0].length;
   _scanValues = new Map();
-  try { return scanRows(text, pos, namespace, [], []); }
+  try { return scanRows(text, pos, namespace, [], [], fieldName); }
   finally { _scanValues = null; }
 }
-function scanRows(text, pos, namespace, stack, rows){
+function scanRows(text, pos, namespace, stack, rows, fieldName){
   var root = null, closed = false, m;
   XML_SCAN_TAG.lastIndex = pos;
   while (pos < text.length) {
@@ -139,7 +140,7 @@ function scanRows(text, pos, namespace, stack, rows){
       continue;
     }
     if (m[2] === "parsererror") return null;  // readXmlDocument checks this marker
-    var attrs = scanAttributes(m[3]);
+    var attrs = scanAttributes(m[3], root && m[2] === "Details" ? fieldName : null);
     if (!attrs) return null;
     if (!root) {
       if (m[2] !== "Report" || attrs.xmlns !== namespace) return null;
@@ -168,12 +169,12 @@ function scanShared(text){
   return kept;
 }
 // One tag's attributes in document order, or null to use DOMParser.
-function scanAttributes(text){
+function scanAttributes(text, fieldName){
   var row = {}, a;
   if (!text) return row;
   XML_SCAN_ATTR.lastIndex = 0;
   while ((a = XML_SCAN_ATTR.exec(text))) {
-    var name = a[1], value = a[2] !== undefined ? a[2] : a[3];
+    var name = fieldName ? fieldName(a[1]) : a[1], value = a[2] !== undefined ? a[2] : a[3];
     // A plain object's __proto__ setter would hide a repeated attribute.
     if (name === "__proto__" || Object.prototype.hasOwnProperty.call(row, name)) return null;
     // XML 1.0 2.11 and 3.3.3: a literal CRLF, CR, LF or tab in a value is

@@ -149,6 +149,7 @@ function arrivalStopProblem(s){
   if (s.progress !== undefined && s.progress !== null && ARRIVAL_STOP_PROGRESS.indexOf(s.progress) < 0) {
     return "a stop's progress is unknown";
   }
+  if (arrivalStopCalledOff(s) && (p || s.progress)) return "a cancelled or rescheduled stop has a time";
   if ((s.progress === "updated") !== !!(p && p.basis === "progress")) return "a stop's progress and its time disagree";
   return "";
 }
@@ -224,7 +225,9 @@ function parseArrivalEnvelope(obj, date){
     inspectors[route.inspector_id] = true;
     // 6.85: resulted stops whose route order Accela cleared come first,
     // with no position and no time; the planned stops follow, numbered 1..n.
-    var cleared = 0;
+    // A cancelled stop may keep its number; the cancelled and rescheduled
+    // ones without a number come last (D-39).
+    var cleared = 0, last = 0;
     for (var s = 0; s < route.stops.length; s++) {
       if (!place(route.stops[s])) return no("a route names an unknown or repeated stop");
       var member = byKey[route.stops[s]];
@@ -234,8 +237,10 @@ function parseArrivalEnvelope(obj, date){
         }
         cleared++;
       }
+      if (member.position === null && arrivalStopCalledOff(member)) last++;
       if (member.inspector_id !== route.inspector_id ||
-          (s >= cleared && member.position !== s + 1 - cleared)) {
+          (s >= cleared && member.position !== (last ? null : s + 1 - cleared)) ||
+          (last && !arrivalStopCalledOff(member))) {
         return no("a stop belongs to another inspector or route position");
       }
       if (byKey[route.stops[s]].prediction && route.state !== "projected") return no("a route without times has a time");
@@ -396,6 +401,8 @@ function arrivalPermitCount(stops){
 //     look like a clean board. A stop whose route order another stop shares
 //     (duplicate_order) has no known place, so it neither makes nor gets
 //     this claim; a stop whose order Accela cleared has no position.
+// A cancelled or rescheduled inspection waits for nobody and no result, and
+// its place on the route says nothing about earlier stops: never listed here.
 // Keyed by stop key, so a stop is listed once whatever else is true of it.
 // ---------------------------------------------------------------------------
 var ARRIVAL_ATTENTION_TEXT = {
@@ -408,7 +415,7 @@ function arrivalAttention(env){
   var out = Object.create(null);
   if (!env || env.failed) return out;
   env.unassigned.forEach(function(key){
-    if (!arrivalStopDone(env.byKey[key])) out[key] = ["unassigned"];
+    if (!arrivalStopDone(env.byKey[key]) && !arrivalStopCalledOff(env.byKey[key])) out[key] = ["unassigned"];
   });
   if (env.results !== "read") return out;
   env.routes.forEach(function(route){
@@ -425,7 +432,7 @@ function arrivalAttention(env){
     members.forEach(function(s){ if (arrivalStopDone(s)) through = Math.max(through, order(s)); });
     members.forEach(function(s){
       var n = order(s);
-      if (n && n < through && !arrivalStopDone(s) && !out[s.key]) out[s.key] = ["no_result"];
+      if (n && n < through && !arrivalStopDone(s) && !arrivalStopCalledOff(s) && !out[s.key]) out[s.key] = ["no_result"];
     });
   });
   return out;
@@ -502,10 +509,10 @@ function arrivalBoard(env, opts){
     return {id: route.inspector_id, label: route.inspector_name || route.inspector_id,
       nameMissing: !route.inspector_name, state: route.state, flags: route.flags, progress: route.progress || null,
       unknownInspector: !!route.unknown_inspector, category: route.home_category || arrivalGroupCategory(all),
-      total: all.length, done: all.filter(arrivalStopDone).length, permits: arrivalPermitCount(all),
+      total: all.length, off: arrivalCalledOffText(all), done: all.filter(arrivalStopDone).length, permits: arrivalPermitCount(all),
       first: timed.length ? timed[0].prediction.projected : null,
       last: timed.length ? timed[timed.length - 1].prediction.projected : null,
-      stops: visible};
+      stops: visible, allOff: all.every(arrivalStopCalledOff)};
   });
   function rank(g){
     var i = C.GROUP_ORDER.indexOf(g.category);
@@ -515,7 +522,7 @@ function arrivalBoard(env, opts){
     return rank(a) - rank(b) || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
   var unassignedAll = env.unassigned.map(function(key){ return env.byKey[key]; });
-  var unassigned = {id: "", label: "Unassigned", state: "unassigned", flags: [], total: unassignedAll.length,
+  var unassigned = {id: "", label: "Unassigned", state: "unassigned", flags: [], total: unassignedAll.length, off: arrivalCalledOffText(unassignedAll),
     done: unassignedAll.filter(arrivalStopDone).length, stops: sortStops(unassignedAll.filter(shown))};
   var shownCount = unassigned.stops.length;
   groups.forEach(function(g){ shownCount += g.stops.length; });
@@ -523,13 +530,23 @@ function arrivalBoard(env, opts){
   if (attention) {
     info = {total: Object.keys(attention).length, results: env.results,
       incomplete: env.routes.filter(function(r){ return r.state === "incomplete"; }).length,
-      unprojected: env.model.state === "ready" ? env.routes.filter(function(r){ return r.state === "not_projected"; }).length
+      unprojected: env.model.state === "ready" ? groups.filter(function(g){ return g.state === "not_projected" && !g.allOff; }).length
         : env.routes.length};
   }
   return {groups: groups.filter(function(g){ return g.stops.length || !hasDisplayFilter(opts); }),
     unassigned: unassigned, attention: attention, attentionInfo: info,
-    counts: {inspections: env.stops.length, shown: shownCount, inspectors: env.routes.length,
+    counts: {inspections: env.stops.length, off: arrivalCalledOffText(env.stops), shown: shownCount, inspectors: env.routes.length,
       permits: arrivalPermitCount(env.stops), unassigned: unassignedAll.length}};
+}
+
+// " · 1 cancelled, 2 rescheduled" for a counts line, "" when there are none:
+// they are on the board and in its totals. Pure.
+function arrivalCalledOffText(stops){
+  var parts = ["cancelled", "rescheduled"].map(function(kind){
+    var n = stops.filter(function(s){ return arrivalStopCalledOff(s) === kind; }).length;
+    return n ? n + " " + kind : "";
+  }).filter(Boolean);
+  return parts.length ? " · " + parts.join(", ") : "";
 }
 
 function hasDisplayFilter(opts){
@@ -628,7 +645,7 @@ function arrivalDetailsHtml(look, trust){
       var s = row.stop, p = trust.showTimes && !arrivalStopDone(s) ? s.prediction : null;
       var place = s.position ? String(s.position) : s.flags.indexOf("order_cleared") >= 0 ? "Order cleared" : "";
       return '<tr data-stop="' + esc(s.key) + '"><td>' + esc(row.inspector || "Unassigned") + '</td><td>' + esc(place) + '</td>' +
-        '<td>' + esc(s.inspection_type || "Type not given") + '</td><td>' + esc(p ? p.projected + " (" + p.earliest + "–" + p.latest + ")" : "") + '</td>' +
+        '<td>' + esc(s.inspection_type || "Type not given") + '</td><td>' + esc(p ? p.projected + " (" + p.earliest + "–" + p.latest + ")" : ARRIVAL_CALLED_OFF_TEXT[arrivalStopCalledOff(s)] || "") + '</td>' +
         '<td>' + esc(arrivalStopStatus(s)) + '</td>' +
         '<td><button type="button" class="dr-btn arr-goto" data-arr-goto="' + esc(s.key) + '">Show on Today\'s routes</button></td></tr>';
     }).join("") + '</tbody></table>');
@@ -639,10 +656,19 @@ function arrivalDetailsHtml(look, trust){
 // next stop not yet done, in route order; never present a finished stop
 // as a coming arrival. Returns null when the permit has none today.
 // 7.23 (INSP2): matched by the parent key, never by the permit number.
+// D-39: a cancelled or rescheduled inspection is not coming, so it is neither
+// next nor counted; a permit with no other today says that instead.
 function arrivalBadge(env, parentKey, trust){
   if (!env || env.failed || !parentKey) return null;
   var mine = arrivalParentStops(env, parentKey).map(function(row){ return row.stop; });
   if (!mine.length) return null;
+  var off = arrivalStopCalledOff(mine[0]), all = mine;
+  mine = mine.filter(function(s){ return !arrivalStopCalledOff(s); });
+  if (!mine.length) {
+    var both = all.some(function(s){ return arrivalStopCalledOff(s) !== off; });
+    return {text: "Today's inspection" + (all.length > 1 ? "s " : " ") + (both ? "cancelled or rescheduled" : off) +
+      (all.length > 1 ? " (" + all.length + ")" : ""), stop: all[0].key, timed: false};
+  }
   var pending = mine.filter(function(s){ return !arrivalStopDone(s); });
   pending.sort(function(a, b){ return (a.position || 1e9) - (b.position || 1e9); });
   var more = mine.length > 1 ? " (" + mine.length + " today)" : "";
@@ -673,8 +699,14 @@ var ARRIVAL_CLEARED_TEXT = "Resulted; route order cleared in Accela";
 var ARRIVAL_CLEARED_TITLE = "Accela cleared this inspection's route order when its result was saved, " +
   "so it has no place on the planned route and no projected time";
 
-// The stop's status (6.84): the entered result's, else the route's.
+// D-39 (maintainer): a cancelled or rescheduled inspection stays on the day's
+// board, says so where its projected arrival would be, and has no time.
+var ARRIVAL_CALLED_OFF_TEXT = {cancelled: "Cancelled", rescheduled: "Rescheduled"};
+
+// The stop's status (6.84): the entered result's, else the route's. A
+// cancelled or rescheduled one shows Accela's status, never its result type.
 function arrivalStopStatus(stop){
+  if (arrivalStopCalledOff(stop)) return stop.status || "";
   return (stop.entered && stop.entered.status) || stop.result || stop.status || "";
 }
 
@@ -688,6 +720,7 @@ function arrivalCopyRows(board, trust){
       var p = trust.showTimes ? s.prediction : null;
       var notes = board.attention && board.attention[s.key] ? ["Needs attention: " + arrivalAttentionText(board.attention[s.key])] : [];
       if (s.reasons.length) notes.push(arrivalReasonText(s));
+      if (arrivalStopCalledOff(s)) notes.push(ARRIVAL_CALLED_OFF_TEXT[arrivalStopCalledOff(s)] + ": no projected time");
       if (s.actual || s.entered) { /* the entered time has its own column */ }
       else if (s.progress === "passed") notes.push("No result entered yet");
       else if (p && p.basis === "progress") notes.push("Projected from the latest entered result");
@@ -713,7 +746,7 @@ function arrivalReasonText(stop){
 }
 
 function arrivalStopHtml(stop, trust, attention){
-  var p = stop.prediction, when, e = stop.entered || null;
+  var p = stop.prediction, when, e = stop.entered || null, off = arrivalStopCalledOff(stop);
   // 6.84 (maintainer): the projected time stays beside the entered one, so
   // a finished stop can be compared with its projection at a glance.
   if (p && trust.showTimes) {
@@ -721,6 +754,8 @@ function arrivalStopHtml(stop, trust, attention){
       '>' + esc(p.projected) + '</span>' +
       '<span class="arr-window">' + esc(p.earliest) + "–" + esc(p.latest) + '</span>' +
       (p.low_confidence ? '<span class="arr-low" title="Few comparable past routes: a wider, less certain window">Low confidence</span>' : "");
+  } else if (off) {
+    when = '<span class="arr-none">' + esc(ARRIVAL_CALLED_OFF_TEXT[off]) + '</span>';
   } else if (stop.flags.indexOf("order_cleared") >= 0) {
     when = '<span class="arr-none arr-cleared" title="' + esc(ARRIVAL_CLEARED_TITLE) + '">' + esc(ARRIVAL_CLEARED_TEXT) + '</span>';
   } else {
@@ -797,7 +832,7 @@ function arrivalBoardHtml(board, trust, collapsed){
     return out.join("");
   }
   out.push('<p class="arr-counts">' + esc(board.counts.shown + " of " + arrivalCount(board.counts.inspections, "inspection") + " · " +
-    arrivalCount(board.counts.inspectors, "inspector") + " · " + arrivalCount(board.counts.permits, "permit")) + '</p>');
+    arrivalCount(board.counts.inspectors, "inspector") + " · " + arrivalCount(board.counts.permits, "permit") + board.counts.off) + '</p>');
   var info = board.attentionInfo;
   if (info) {
     out.push('<div class="arr-attn-notes"><p><strong>' + esc(arrivalCount(info.total, "inspection") +
@@ -808,7 +843,7 @@ function arrivalBoardHtml(board, trust, collapsed){
     var key = arrivalGroupKey(g), folded = arrivalFolded(collapsed, key), listId = "arr-stops-" + (groupIndex++);
     var times = g.first && trust.showTimes ? " · " + g.first + "–" + g.last : "";
     var state = g.state === "incomplete" ? " · No projected times: a stop is missing information"
-      : g.state === "not_projected" && trust.showTimes ? " · Not projected" : "";
+      : g.state === "not_projected" && trust.showTimes && !g.allOff ? " · Not projected" : "";
     if (g.progress && trust.showTimes) {
       state += " · " + arrivalCount(g.progress.completed, "result") + " entered; " +
         (g.progress.updated ? "later stops follow the one entered at " + g.progress.through : "latest entered at " + g.progress.through);
@@ -816,7 +851,7 @@ function arrivalBoardHtml(board, trust, collapsed){
     out.push(arrivalGroupStart(key, "arr-" + g.state + (folded ? " arr-folded" : ""), g.stops) +
       arrivalToggleHtml(heading, listId, folded) +
       '<p class="arr-group-meta">' + esc(g.stops.length + " of " + arrivalCount(g.total, "stop") +
-        (g.permits !== undefined ? " · " + arrivalCount(g.permits, "permit") : "") + times + state +
+        (g.permits !== undefined ? " · " + arrivalCount(g.permits, "permit") : "") + g.off + times + state +
         (g.flags.indexOf("duplicate_orders") >= 0 ? " · Two stops at different addresses share an order number" : "") +
         (g.unknownInspector && g.state === "projected" ? " · Not in the model's inspector list: less reliable" : "")) + '</p>' +
       '<div class="arr-stops-wrap" id="' + listId + '"' + (folded ? " hidden" : "") + '>' + ARRIVAL_STOPS_HEAD +

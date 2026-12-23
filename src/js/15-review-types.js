@@ -200,6 +200,7 @@ var REVIEW_TRACKS = {
            return o;
          })(),
          calendarAge: true,
+         startDate: function(){ return null; },   // never another report's intake date (D-30)
          ageThresholds: [],
          ageDefault: { warn: null, alert: null } }
 };
