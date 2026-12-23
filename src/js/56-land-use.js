@@ -346,6 +346,26 @@ function landUseListedWithoutTask(p, preset){
   return preset === "lmcheck" && !!p.has_lu && landReadinessFor(p).check;
 }
 
+// D-68 (the maintainer, December 23, 2026): what such a record says of the
+// tasks Accela still has open on it, or null for any other record. Only when
+// every one is marked Withdrawn or Not Required. `note` is Full details'
+// sentence under Reviews, `clock` the age's hover text. Plain text.
+function landUseNoTaskWords(p){
+  if (!landUseListedWithoutTask(p, "lmcheck") || tasksFor(p, "lu").length) return null;
+  var open = (p.lu_tasks || []).filter(taskOutstanding);
+  if (!open.length || !open.every(function(t){ return /^(not required|withdrawn)$/.test(collapse(t.status)); })) return null;
+  var and = function(list, word){
+    return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " " + word + " " + list[list.length - 1];
+  };
+  var statuses = Array.from(new Set(open.map(function(t){ return clean(t.status); }))), one = open.length === 1;
+  return {
+    note: "No review in progress. " + and(open.map(function(t){
+      return t.task + (statuses.length > 1 ? " (" + clean(t.status) + ")" : "");
+    }), "and") + (one ? " is" : " are") + " still open in Accela" + (statuses.length > 1 ? "" : ", marked " + statuses[0]) + ".",
+    clock: "the open " + (one ? "task is" : "tasks are") + " marked " + and(statuses, "or")
+  };
+}
+
 function landUseReadyHtml(p, detail){
   if (!p.has_lu) return "";
   var result = landReadinessFor(p);

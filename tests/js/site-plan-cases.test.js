@@ -138,7 +138,7 @@ test('DV4: task, staff, department and LM queue filters match the same open task
 test('DV4: a record with no task to show is listed in Check LM workflow only', () => {
   if (ONLY) return;
   const D = domain(), got = run(D, ANSWER), bare = CASES.filter(c => c.expect.bare).map(c => c.id);
-  assert.deepEqual(bare, ['P21', 'R08']);
+  assert.deepEqual(bare, ['P21', 'P22', 'P23', 'P24', 'R08']);
   const lists = (choice) => CASES.filter(c => c.expect.listed).filter(c => { const g = byRecord(got, c), f = filterOf(D, choice);
     return D.filteredTasks(f, g.p, g.tasks).length > 0 || D.listedWithoutTask(f, g.p, g.tasks); }).map(c => c.id).sort();
   assert.deepEqual(plain(lists({preset: 'lmcheck'})), CASES.filter(c => c.expect.lm === 'check').map(c => c.id).sort());
@@ -157,6 +157,31 @@ test('DV4: a record with no task to show is listed in Check LM workflow only', (
   assert.deepEqual(dropped({}, {taskType: 'LM Agency Verification'}), bare, 'task type');
   assert.deepEqual(dropped({cats: ['Needs Review']}, {}), bare, 'card');
   assert.deepEqual(dropped({needSubs: ['Under Review']}, {}), bare, 'card detail');
+});
+
+test('D-68: a record with no task to show names the open task and its status; every other record keeps its words', () => {
+  if (ONLY) return;
+  const D = domain(), got = run(D, ANSWER);
+  for (const c of CASES.filter(c => c.expect.listed)) {
+    const g = byRecord(got, c), html = D.reviewsTableHtml(g.p, 'lu'), clock = D.recordClock(g.p, 'lu');
+    if (!c.expect.none) {
+      assert.doesNotMatch(html + clock.from, /No review in progress|No open review tasks|open tasks? (is|are) marked/, c.id);
+      continue;
+    }
+    assert.equal(html.replace(/<[^>]*>/g, ''), c.expect.none[0], c.id);
+    // Days and date are the opening's, as before.
+    assert.deepEqual([clock.from, clock.days, clock.date], ['the date it was opened, 03/02/2099 (' + c.expect.none[1] + ')', 12, '03/02/2099'], c.id);
+  }
+  assert.equal(CASES.filter(c => c.expect.none).length, CASES.filter(c => c.expect.bare).length);
+});
+
+test('D-68: a status is escaped, and a closed or unknown record claims nothing', () => {
+  if (ONLY) return;
+  const D = domain(), g = byRecord(run(D, ANSWER), CASES.find(c => c.id === 'P21')), t = g.p.lu_tasks[0];
+  t.task = 'LM <b>Agency</b>';
+  assert.doesNotMatch(D.reviewsTableHtml(g.p, 'lu'), /<b>/);
+  t.task = 'LM Agency Verification'; t.activityKnown = false; t.active = false;
+  assert.match(D.reviewsTableHtml(g.p, 'lu'), /No open review tasks\./);
 });
 
 test('DV4: only Site Plan lists a record without a task, and the queue says which', () => {

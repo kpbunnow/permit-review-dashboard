@@ -489,7 +489,7 @@ a suitable pair exists.
 
 ## DV4 · Site Plan Review
 
-**Cases.** 62 hand-written cases and 24 filter checks in
+**Cases.** 65 hand-written cases and 24 filter checks in
 [`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
 same fixed clock (Wednesday 18 March 2099). The window is records opened
 from 18 March 2098, a year back to the day. They cover:
@@ -588,7 +588,10 @@ but still active, and an agency open without an active parent, are flagged
 Full details and hover text say "All agencies complete since" with the date
 (D-19), not its row (D-42). An open agency marked Not Required or Withdrawn
 with no active parent is flagged too (D-41). A record that queue counts with no
-task to show is listed there and nowhere else (D-44). The queries leave out a
+task to show is listed there and nowhere else (D-44). When its open tasks are
+all marked Withdrawn or Not Required, Full details and the age's hover text name
+them and their status (D-68; `landUseNoTaskWords`, P21 to P23 and R08); one
+marked Closed keeps the general words (P24). The queries leave out a
 parent that is no longer active, so the page says "parent finished" only when
 the parent's row is there and marked complete.
 

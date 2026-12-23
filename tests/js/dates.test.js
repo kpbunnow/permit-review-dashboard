@@ -199,6 +199,10 @@ test('issuance-only clock uses status, latest intake, then filed, never the due 
       const clock = d.recordClock(p, view);
       assert.equal(clock.days, age);
       assert.equal(clock.label.startsWith(label), true, clock.label);
+      // The hover text and Full details' start date, as in 7.53.
+      const from = {'Since status': "the review's status date, 12/07/2026", 'Since filed': 'the date it was filed, 12/03/2026 (no review action recorded yet)',
+        'Since intake': 'intake, ' + (age === null ? '' : '12/04/2026') + ' (no review action recorded yet)'}[label];
+      assert.equal(clock.from, from);
     }
   }
 });
