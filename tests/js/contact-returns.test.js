@@ -907,6 +907,12 @@ test('TRIAL-100: an applicant only the newer issuance answer names is offered be
       ['the same name, another address', [['Owner', 'Kay Example', '608-555-0199', 'kay.home@example.com']]], ['nobody', []]];
     for (const [what, contacts] of same) assert.deepEqual(says(await setUp(R.people(contacts, [R.MAX]), {[R.K]: [KAY], [R.M]: []})), NOTHING, view + ': ' + what);
     assert.deepEqual(says(await setUp(R.people([R.SAM], [R.MAX]), {[R.K]: [], [R.M]: []})), NOTHING, view + ': issuance names nobody');
+    // An applicant with only a telephone: one entry with the same telephone, no doubt; another telephone, or a named person at it, is somebody else.
+    const PHONE = ['Applicant', '', '608-555-0165', ''];
+    for (const [contacts, shown, note] of [[[R.SAM, PHONE], 2, ''], [[['Applicant', '', '608-555-0166', '']], 2, here], [[['Applicant', 'Lee Placeholder', '608-555-0165', '']], 2, here]]) {
+      const o = await setUp(R.people(contacts, [R.MAX]), {[R.K]: [PHONE], [R.M]: [R.MAX]});
+      assert.deepEqual([people2(o, R.K).length, says(o)[0]], [shown, note], view + ': only a telephone, beside ' + JSON.stringify(contacts));
+    }
     { // On both lists, only the answer shown counts: the other view's older one still names Sam.
       const o = view === 'issued' ? 'co' : 'issued', b = desk(['issuance']); b.D.STATE.view = o; await b.refresh(); await answerView(b, o, R.people([R.SAM], [R.MAX]));
       await b.wait(60000); await b.open(view); await answerView(b, view, R.people([KAY], [R.MAX]));

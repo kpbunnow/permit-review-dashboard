@@ -127,10 +127,13 @@ function onlineApplicantNamed(row){ return !!(clean(row.ApplicantName) || clean(
 function onlineProfessionalNamed(row){ return !!(clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail)); }
 function onlineAppContactNamed(row){ return !!(clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail)); }
 function onlineRowNamesSomebody(row){ return onlineApplicantNamed(row) || onlineProfessionalNamed(row) || onlineAppContactNamed(row); }
+// The applicant as a contact entry: name, phone, email.
+function onlineApplicantEntry(row){
+  return [intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant"), fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail)];
+}
 function addOnlineContacts(p, row){
-  var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
-  if (onlineApplicantNamed(row))
-    addContact(p.contacts, ap, fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail));
+  var ap = onlineApplicantEntry(row);
+  if (onlineApplicantNamed(row)) addContact(p.contacts, ap[0], ap[1], ap[2]);
   if (onlineProfessionalNamed(row))
     addContact(p.contacts, intakeContactName(row.ProfBusiness, row.ProfName, row.ProfType), fmtPhone(clean(row.ProfPhone)), clean(row.ProfEmail));
 }

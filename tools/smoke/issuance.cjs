@@ -2575,13 +2575,18 @@ module.exports = async function (scenario, origin) {
         await s.show(way.B);await s.tick();s.failing=[A.list];await s.show(way.A);s.failing=[];await s.tick();
         await p.locator('#sourceRefresh > summary').click();
         await p.locator('#sourceChoices button[data-source='+A.ids[0]+']').click();await s.row(CR.K).waitFor();await s.idle(way.A);
-        const said=()=>p.locator('#emContacts').evaluate(e=>e.hidden?null:e.textContent);
+        // The status box is there before it speaks: on the page from the start,
+        // and still empty when the window opens.
+        await p.evaluate(()=>{const d=document.getElementById('emailDialog'),show=d.showModal;window.__opened=[];
+          d.showModal=function(){window.__opened.push(document.getElementById('emContacts').textContent);return show.call(d);};});
+        const said=()=>p.locator('#emContacts').evaluate(e=>{if(getComputedStyle(e).display==='none'||e.hidden)throw new Error('the status box is hidden');return e.textContent||null;});
         const people=()=>p.locator('#emPeople label').evaluateAll(a=>a.map(l=>l.querySelector('span').textContent+' '+l.querySelector('select').value));
         // Current contacts: nothing is said.
         await s.dialog(CR.M);assert.equal(await said(),null,'M is current');await p.locator('#emCancel').click();
         await s.row(CR.K).locator('.details-btn').click();const details=await p.locator('#drawerBody .contact.muted').innerText();await p.keyboard.press('Escape');
         await s.dialog(CR.K);
         assert.deepEqual([await said(),details,await people()],[unsure,unsure,[KAY[3]+' to']]);
+        assert.deepEqual(await p.evaluate(()=>window.__opened),['',''],'filled after the window opened');
         const box=await p.locator('#emContacts').boundingBox(),first=await p.locator('#emPeople').boundingBox();assert.ok(box.y+box.height<=first.y+1,'above the recipients');
         await noSidewaysScroll(p);
         assert.deepEqual((await s.write()).sent,[mailTo([KAY])]);
@@ -2597,7 +2602,7 @@ module.exports = async function (scenario, origin) {
         assert.deepEqual([await people(),await p.locator('#emBody').inputValue()],[[KAY[3]+' to'],'My own words.'],'nothing is taken away');
         const last=await s.write();assert.deepEqual(last.sent,[]);assert.match(last.said,/This record changed/);
         // Closed, it keeps nothing.
-        await p.waitForFunction(()=>document.getElementById('emContacts').hidden&&!document.getElementById('emContacts').textContent&&!document.getElementById('emPeople').children.length);
+        await p.waitForFunction(()=>!document.getElementById('emContacts').textContent&&!document.getElementById('emPeople').children.length);
       });
     // D-71: Permit Issuance was read while Kay was the applicant; the permit was
     // then issued with Sam on file. Kay is offered and written to nowhere.
