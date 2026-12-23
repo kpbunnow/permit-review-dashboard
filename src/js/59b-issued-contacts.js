@@ -216,34 +216,56 @@ function contactAnswerUsed(p, id){
   return !newest || newest.id === id;
 }
 
-// D-71 (maintainer, 2026-12-23): the same rule for the applicant and the
-// professional Permit Issuance names (7.53). Once a contacts answer read after
-// the issuance answer covers the permit, issuance adds nobody, also when that
-// answer names nobody. Only an answer whose view lists the permit now can speak
-// for it: no other is shown. Contacts read before issuance are not touched.
-function issuanceContactsReplaced(rid){
-  var key = recordNumberKey(rid), issuance = REPORT_SOURCES.issuance;
+// D-71 (maintainer, 2026-12-23): the same rule for the people Permit Issuance
+// (7.53) and Online intake (TRIAL-100) name. Once a contacts answer read after
+// theirs covers the permit, they add nobody, also when that answer names
+// nobody. Only an answer whose view lists the permit now can speak for it: no
+// other is shown. Contacts read before them are not touched.
+var ONLINE_PEOPLE = ["issuance", "intake"];
+function onlineContactsReplaced(id, rid){
+  var key = recordNumberKey(rid);
   var on = CONTACT_ANSWERS.filter(function(a){ return answerNumbers(REPORT_SOURCES[a.list].snapshot).has(key); });
   if (!on.length) return false;
   var newest = newestCovering(contactAnswers().filter(function(x){
     return on.some(function(a){ return a.id === x.id; }) && (x.has.has(key) || !readBeforeJoining(REPORT_SOURCES[x.id], key));
   }), key);
-  return !!newest && newerContactAnswer(newest, issuance) < 0;
+  return !!newest && newerContactAnswer(newest, REPORT_SOURCES[id]) < 0;
 }
-// The permits whose people issuance names and that are left out, as one text.
+// The permits whose people one of them names and that are left out, as one text.
 // It can change though no answer does: "unchanged" makes the older one newest.
-function issuanceReplacedNow(){
-  return (REPORT_SOURCES.issuance.snapshot || []).filter(function(row){
-    return onlineRowNamesSomebody(row) && issuanceContactsReplaced(row.RecordID);
-  }).map(function(row){ return recordNumberKey(row.RecordID); }).sort().join("\n");
+function onlineReplacedNow(){
+  return ONLINE_PEOPLE.map(function(id){
+    return (REPORT_SOURCES[id].snapshot || []).filter(function(row){
+      return onlineRowNamesSomebody(row) && onlineContactsReplaced(id, row.RecordID);
+    }).map(function(row){ return id + "\t" + recordNumberKey(row.RecordID); }).sort().join("\n");
+  }).filter(function(text){ return !!text; }).join("\n");
+}
+// TRIAL-100: an applicant issuance read after the contacts shown for these
+// permits, and that they do not have (`wanted`: number -> [permit, row]). The
+// applicant may have been replaced, so the older contacts are in doubt
+// (contactState). The same person has the same address or the same name.
+function markUnmatchedApplicants(wanted){
+  if (!wanted.size) return;
+  function name(business, person){ return [clean(business), clean(person)].join("|").toLowerCase(); }
+  CONTACT_ANSWERS.forEach(function(a){
+    var found = new Map();                    // number -> whether one of its rows is that person
+    (REPORT_SOURCES[a.id].snapshot || []).forEach(function(row){
+      var key = recordNumberKey(row.RecordID), mine = wanted.get(key);
+      if (!mine || !mine[0][a.flag] || !contactAnswerUsed(mine[0], a.id)) return;
+      var is = mine[1], mail = clean(is.ApplicantEmail).toLowerCase(), who = name(is.ApplicantBusiness, is.ApplicantName);
+      found.set(key, !!found.get(key) || (!!mail && clean(row.Email).toLowerCase() === mail) || (who !== "|" && name(row.Business, row.Name) === who));
+    });
+    found.forEach(function(same, key){ if (!same) wanted.get(key)[0].iss_unmatched = true; });
+  });
 }
 // Would a drawing now offer other people for one of the permits in which these
 // two texts differ? Asked of a whole new merge, so "no" is exact.
-function issuancePeopleDiffer(was, is, drawn, next){
+function onlinePeopleDiffer(was, is, drawn, next){
   function set(text){ return new Set(text ? text.split("\n") : []); }
+  function number(k){ return k.slice(k.indexOf("\t") + 1); }
   var a = set(was), b = set(is), moved = new Set();
-  a.forEach(function(k){ if (!b.has(k)) moved.add(k); });
-  b.forEach(function(k){ if (!a.has(k)) moved.add(k); });
+  a.forEach(function(k){ if (!b.has(k)) moved.add(number(k)); });
+  b.forEach(function(k){ if (!a.has(k)) moved.add(number(k)); });
   function people(p){ return p ? JSON.stringify([Object.values(p.contacts), Object.values(p.designers)]) : ""; }
   var differ = false;
   next.forEach(function(p, id){ if (!differ && moved.has(recordNumberKey(id))) differ = people(p) !== people(drawn.get(id)); });
@@ -262,7 +284,8 @@ function issuancePeopleDiffer(was, is, drawn, next){
 //              before it (it failed, or only the contacts were refreshed):
 //              p may have left that list, not lost its contact (#329). Also
 //              a person of one view's older answer, when the other view's
-//              newer one does not cover p, in every view
+//              newer one does not cover p, in every view. And contacts older
+//              than an issuance answer whose applicant they lack
 // Until this, all of these read "No contact on file", or nothing at all on
 // the row, which staff take to mean the same.
 var _drawnContacts = null;                 // the answers the records on screen were built from
@@ -282,6 +305,8 @@ function drawnInDoubt(p, key){
   var read = CONTACT_ANSWERS.map(function(a){ return _drawnContacts[a.id + " read"]; })
     .filter(function(x){ return x && p[x.of.flag]; }).sort(newerContactAnswer);
   function covers(x){ return answerNumbers(x.rows).has(key) || answerNumbers(x.list).has(key); }
+  // An applicant only a newer issuance answer names (TRIAL-100) is in doubt beside any of them.
+  if (p.iss_unmatched) return (read.filter(function(x){ return answerNumbers(x.rows).has(key); })[0] || {}).of || null;
   return read.length > 1 && !covers(read[0]) && answerNumbers(read[1].rows).has(key) ? read[1].of : null;
 }
 // Whether the list on screen was read with this answer or later, so a permit on
@@ -361,12 +386,12 @@ function contactState(p, now){
   // When the shown answer's source fails too, or none covers p, the open view's own trouble comes first.
   var asked = missed.length ? missed : failing.length && (!found || source(found.of).error) ? failing : found ? [found.of] : own;
   var wrong = problem(asked.map(source));
-  function say(state, more){ return Object.assign({state: state, from: kept, of: own, doubt: doubt.length > 0}, more); }
+  function say(state, more){ return Object.assign({state: state, from: kept, of: own, doubt: doubt.length > 0 || !!p.iss_unmatched}, more); }
   if (found && found.sure) {
     // A refresh over a good copy does not make the copy on screen less good, and
     // one that failed does not make a downloaded file a copy of its load time.
     var state = wrong === "unsupported" || wrong === "loading" ? wrong : source(shown).source === "file" ? "file" : wrong ? "stale" :
-      freshnessState(Object.assign(reportMeta(source(shown)), {loading: false}), now);
+      p.iss_unmatched ? "unsure" : freshnessState(Object.assign(reportMeta(source(shown)), {loading: false}), now);
     return say(CONTACT_STATE_TEXT[state] ? state : "current", {at: source(shown).at, from: shown});
   }
   var list = found && REPORT_SOURCES[found.of.list], unread = list ? problem([list]) : "";

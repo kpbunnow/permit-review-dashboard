@@ -125,7 +125,8 @@ function intakeContactName(business, name, type){
 
 function onlineApplicantNamed(row){ return !!(clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail)); }
 function onlineProfessionalNamed(row){ return !!(clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail)); }
-function onlineRowNamesSomebody(row){ return onlineApplicantNamed(row) || onlineProfessionalNamed(row); }
+function onlineAppContactNamed(row){ return !!(clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail)); }
+function onlineRowNamesSomebody(row){ return onlineApplicantNamed(row) || onlineProfessionalNamed(row) || onlineAppContactNamed(row); }
 function addOnlineContacts(p, row){
   var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
   if (onlineApplicantNamed(row))
@@ -146,21 +147,40 @@ function intakeItemQueue(t){
 }
 
 // Adds the records to the record map. One row per record (the source's key);
-// a repeated row keeps the first. Contacts arrive on the row: the Applicant
-// and the primary professional under the first heading, the application
-// contact fields under the second.
+// a repeated row keeps the first.
+var _intakeRows = null;                      // permit -> its row, of the merge now running
 function mergeIntakeRows(permits, rows){
-  return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
+  var named = _intakeRows = new Map();
+  var result = mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
-    // Another record's row under the same printed number: none of its people.
-    if (identityConflict(p)) return;
-    addOnlineContacts(p, row);
-    if (clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail))
-      addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));
+    if (onlineRowNamesSomebody(row)) named.set(p, row);
     // Headings for a record only this queue lists; one a review view also
     // lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu && !p.has_isd) p.contact_labels = CONFIG.INTAKE.LABELS;
   });
+  if (!_mergingSource) finishIntake();       // merged alone: no other report follows
+  return result;
+}
+
+// Contacts arrive on the row: the Applicant and the primary professional under
+// the first heading, the application contact fields under the second. Added
+// once every report is merged, as issuance's (finishIssuance): not when the
+// reports disagree on the record, whichever says so, and not once newer
+// contacts of its Issued or Certificate list cover it (D-71, TRIAL-100).
+function finishIntake(){
+  (_intakeRows || new Map()).forEach(function(row, p){
+    if (identityConflict(p) || onlineContactsReplaced("intake", row.RecordID)) return;
+    ownContactLists(p);
+    addOnlineContacts(p, row);
+    if (onlineAppContactNamed(row))
+      addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));
+  });
+  _intakeRows = null;
+}
+// The contact merges keep a permit's lists for the next redraw (59b): never add to theirs.
+function ownContactLists(p){
+  p.contacts = Object.assign({}, p.contacts); p.designers = Object.assign({}, p.designers);
+  ownContactEntries(p);
 }
 
 // ---- The queues' daily counts (6.53) -------------------------------------

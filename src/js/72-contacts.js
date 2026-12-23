@@ -70,6 +70,7 @@ function syncContactNotes(){
   });
   var drawn = drawerIsOpen() && drawerRecord(_drawer.id), side = drawn && document.querySelector("#drawerBody .cpanel");
   if (side) syncContactNote(side, drawn);
+  syncEmailContactNote();
 }
 
 function hydrateContactPanel(panel){

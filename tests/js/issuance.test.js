@@ -310,10 +310,13 @@ test('issuance alone carries a professional without an applicant, never across c
 // order, so "arrives later" is a second combine with that report added.
 const REPORTS = {
   main: ['Permit_Active_Workflow', 'Tablix1'], issuance: ['DashboardPermitIssuance', 'Issuance'], intake: ['DashboardOnlineIntake', 'Intake'],
-  issued: ['DashboardIssuedPermits', 'Issued']};
+  issued: ['DashboardIssuedPermits', 'Issued'], certificates: ['DashboardCertificates', 'Certificates'], certificateContacts: ['DashboardCertificateContacts', 'Contacts']};
 const BASE = {issuance: {RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N', Task: 'Permit Issuance', ProcessId: '1', StepId: '2',
     Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0'},
   intake: {RecordGroup: 'Permitting', RecordType: 'Building', RecordStatus: 'In Process'}, main: {ACTIVE_WORKFLOW: 'Permit Issuance'},
+  certificateContacts: {Kind: 'contact', ContactType: 'Applicant', SortOrder: '3'},
+  certificates: {RecordType: 'Building', RecordSubType: 'New Construction', RecordCategory: 'Construction', Status: 'Issued', IssuedDate: '2026-12-01T00:00:00',
+    FeeState: 'NONE', FeePaid: 'N', CoTaskStatus: '', CoTaskActive: 'Y', CoTaskReopened: 'N', FireTask: 'N', FireApproved: 'N'},
   issued: {RecordGroup: 'Permitting', RecordType: 'Building', Status: 'Issued', IssuedDate: '2026-12-01T00:00:00', Balance: '0'}};
 const rowText = o => '<Details ' + Object.entries(o).filter(e => e[1] !== undefined).map(([k, v]) => k + '="' + v + '"').join(' ') + ' />';
 function add(D, id, ...rows) {
@@ -347,6 +350,10 @@ test('7.53: reports that disagree on the record offer nobody from issuance or in
   add(D, 'intake', {...zed, AppContactName: 'Lee Placeholder', AppContactEmail: 'lee@example.com', ...KEY('00999')});
   assert.deepEqual(people(permitOf(D, ID)), ['acme@example.com']);
   add(D, 'intake', {...zed, ...KEY('00001')}); assert.deepEqual(people(permitOf(D, ID)), ['acme@example.com', 'zed@example.com']);
+  // Certificate of Occupancy merges after Intake: the conflict is known only then.
+  const C = domain(), CO = 'BLDNRC-2099-00901'; add(C, 'intake', {...zed, RecordID: CO, ...KEY('00001')}); assert.deepEqual(people(permitOf(C, CO)), ['zed@example.com']);
+  add(C, 'certificates', {RecordID: CO, ...KEY('00999')}); add(C, 'certificateContacts', {RecordID: CO, Name: 'Sam Test', Email: 'sam@example.com'});
+  assert.deepEqual(people(permitOf(C, CO)), ['sam@example.com'], 'Intake and a Certificate of another record');
 });
 
 test('7.53: each permit gets its own row\'s people, dates and headings from issuance', () => {
