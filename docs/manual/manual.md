@@ -292,7 +292,7 @@ Choose a queue below the tabs. Use **Unassigned only** to find work without
 a staff name or **Filters** → **Staff** to see one person's work. Use **Sort
 by age** for oldest or newest first. **Intake** and **Needs Information**
 start with the oldest; the other queues start with the newest. An order you
-choose stays in every view until you select **Reset** or reopen the dashboard.
+choose stays in every view until you reopen the dashboard.
 **Next action** suggests what to check.
 Look above each date to see when the count starts.
 
@@ -655,7 +655,7 @@ the current filters and search without leaving the view.
 ### Reset
 
 **Reset** sits beside **Filters**, at the end of the search box. It clears
-list filters, cards, search, **All views** and the age order you chose, then returns to the first view
+list filters, cards, search and **All views**, then returns to the first view
 of your **current section**. In Building Code Review it returns to Building
 Code. In Site Plan it stays in Site Plan. Saved filters are not erased.
 See [Saved filters](#save-my-filters) to remove a saved starting view.

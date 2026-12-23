@@ -293,7 +293,7 @@ function toggleAgeSort(btn, ev){
   ev.preventDefault();
   setAgeSort(-ageDirection(reviewType()));
 }
-// direction: 1 newest first, -1 oldest first, 0 the view's own order again.
+// direction: 1 newest first, -1 oldest first; it holds in every view.
 function setAgeSort(direction){
   STATE.ageDir = direction;
   document.getElementById("onlineOrder").value = String(ageDirection(reviewType()));

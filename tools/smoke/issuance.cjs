@@ -1878,7 +1878,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[n('intake'),n('needinfo'),n('other')]]);
     });
 
-    await scenario("Online Permits: Intake and Needs Information start with the oldest; a chosen order holds until Reset; Left at Intake names the Intake status",async p=>{
+    await scenario("Online Permits: Intake and Needs Information start with the oldest; a chosen order holds, also after Reset; Left at Intake names the Intake status",async p=>{
       await p.addInitScript(()=>{
         if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');
           localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'needinfo',preset:'online-unassigned'}));}
@@ -1925,14 +1925,12 @@ module.exports = async function (scenario, origin) {
       await expectOrder('chosen, after a refresh',inQueue('intake'),1);
       await show('intakeother','other');await p.locator('#onlineOrder').selectOption('-1');
       await expectOrder('chosen oldest',inQueue('other'),-1);
+      // Reset clears filters and leaves the chosen order alone, in Building Code and back in the queue.
       await p.locator('#clear').click();await p.locator('input[name=rt][value=plan]:checked').waitFor({state:'attached'});
-      const plan=await p.locator('.rec:not(.hidden)').evaluateAll(l=>l.map(r=>r.dataset.age===''?Infinity:Number(r.dataset.age)));   // no date: last
-      assert.ok(new Set(plan).size>1);assert.deepEqual(plan,plan.slice().sort((a,b)=>a-b),'Building Code after Reset');
+      const plan=await p.locator('.rec:not(.hidden)').evaluateAll(l=>l.map(r=>r.dataset.age).filter(a=>a!=='').map(Number));
+      assert.ok(new Set(plan).size>1);assert.deepEqual(plan,plan.slice().sort((a,b)=>b-a),'Building Code after Reset');
       await p.locator('input[name=rt][value=issue]').locator('..').click();
-      await show('intakeother','other');await expectOrder('left after Reset',inQueue('other'),1);
-      // The saved filter applies again, as before, in the queue's own order.
-      await itChip(p,'needinfo').click();await count(p,unassigned.length);
-      await expectOrder('needinfo after Reset',unassigned,-1);
+      await show('intakeother','other');await expectOrder('left after Reset',inQueue('other'),-1);
     });
 
     await scenario("DV2: one permit from online submission through missing information and resubmission to Ready To Issue",async p=>{

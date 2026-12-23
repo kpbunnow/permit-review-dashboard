@@ -364,6 +364,4 @@ test('D-15: only Intake and Needs Information start with the oldest, and an orde
   assert.deepEqual(oldest(), []);
   D.STATE.ageDir = -1;
   assert.deepEqual(oldest(), ids);
-  D.STATE.ageDir = 0;                 // Reset
-  assert.deepEqual(oldest(), ['intake', 'needinfo']);
 });
