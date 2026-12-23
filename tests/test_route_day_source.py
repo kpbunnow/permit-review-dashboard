@@ -73,8 +73,9 @@ class QueryTests(unittest.TestCase):
         self.assertNotIn("V_RECORD", SQL)
         self.assertNotIn("BACTIVITY_COMMENT", SQL)
         self.assertIn("A.REC_STATUS = 'A' AND B.REC_STATUS = 'A' AND A.B1_PER_TYPE = 'Building' "
-                      "AND B.G6_STATUS <> 'Rescheduled' AND (NULLIF(LTRIM(RTRIM(B.G6_REC_TYP)),'') IS NOT NULL "
-                      "OR (B.G6_STATUS <> 'Scheduled' AND ISNULL(B.INSP_RESULT_TYPE,'') <> ''))", SQL)
+                      "AND B.G6_STATUS IS NOT NULL AND (NULLIF(LTRIM(RTRIM(B.G6_REC_TYP)),'') IS NOT NULL "
+                      "OR (B.G6_STATUS <> 'Scheduled' AND ISNULL(B.INSP_RESULT_TYPE,'') <> '') "
+                      "OR B.G6_STATUS LIKE '%Cancel%' OR B.G6_STATUS = 'Rescheduled')", SQL)
         self.assertIn("NULLIF(LTRIM(RTRIM(B.G6_REC_TYP)),'') AS RouteOrder", SQL)
         self.assertIn("CONVERT(varchar(10), B.G6_ACT_DD, 23) AS ScheduledDate", SQL)
         # As the view gave it: no result type while the status is Scheduled.
@@ -223,7 +224,8 @@ class LiveReadTests(unittest.TestCase):
         self.rows = [stop(1, order="10"), stop(2, order="20", X="", Y="")]
         with mock.patch.object(sd.subprocess, "run", self.run_sql):
             rows, _ = sd._live_route_rows(DAY)
-        engine = arrival_service._engine_rows(arrival_service.check_rows(rows, DAY))
+        checked = arrival_service.check_rows(rows, DAY)
+        engine = arrival_service._engine_rows(checked, arrival_service.route_board(checked)[1])
         self.assertEqual([(r["x"], r["y"]) for r in engine], [("810500.00", "480000.00"), (None, None)])
         sd._scoped_caches.drop_view("route_day")
         env = self.predictions()

@@ -748,7 +748,8 @@ coordinates. Each case puts rows in the tables `ROUTE_DAY_SQL` and
   morning (progress anchors on the latest kept visit), a result entered
   the next day, a resulted stop with an unreadable time, and a stop with no
   inspector;
-- exclusions: cancelled, other day, other agency, inactive, Planning and
+- a rescheduled inspection, last on its list without a time (D-39);
+- exclusions: other day, other agency, inactive, Planning and
   void records, and non-Building types;
 - the earlier day: matched within and outside the window, cleared orders,
   unentered stops, and one address used by two different parents.
@@ -775,14 +776,14 @@ answers refused, and the earlier day's rows. In the browser (DV6 in
 `tools/smoke/inspections.cjs`) the board, Needs attention and the earlier
 day agree with the cases.
 
-**Repeated reads.** Seven more reads (`day_reads` in the same tool, fixture
+**Repeated reads.** Eight more reads (`day_reads` in the same tool, fixture
 `arrival_cases_days.json`) go through one runtime in order, as a page left
 open makes them, and are checked by `tests/test_arrival_days.py` and
 `tests/js/arrival-days.test.js`:
 
 - Monday 9 March 2099, the day after daylight time starts, at 8:00 AM,
   10:30 AM and 1:00 PM: a first result, an inspector whose only stop is
-  rescheduled (no route), results entered in the opposite order to the plan
+  rescheduled (still listed, without a time), results entered in the opposite order to the plan
   (order cleared, and order kept), and a stop added after the morning. The
   earlier day opens on Friday, in standard time.
 - Thursday 24 December 2099 (offices closed, no stops), Monday 28 and
@@ -797,6 +798,10 @@ open makes them, and are checked by `tests/test_arrival_days.py` and
   decisions below: orders cleared with readable, unreadable and unread
   results, finished stops whose time cannot be read, and a latest result
   whose place on the route is unknown.
+- Wednesday 13 May 2099 (`OFF1`): nine routes, two unassigned inspections and
+  the day before, for D-39 and D-50: cancelled and rescheduled stops with and
+  without a route order, with an entered time or none, alone on a route, and beside
+  No Access and Failed, which are results.
 
 **Decided by the maintainer (22 December 2026).**
 
@@ -821,9 +826,15 @@ open makes them, and are checked by `tests/test_arrival_days.py` and
 - D-40: a stop passed before the furthest readable result is not counted again
   (10:26 in the case, not 11:05).
 
-**Decided, not built here.** D-39: a cancelled or rescheduled inspection is shown
-without a projected arrival. Until that change, a cancellation removes no other
-stop's time and marks no stop as passed, as in 7.46.
+- D-39: a cancelled or rescheduled inspection, by its status only, stays on the
+  day's board, says so and has no projected arrival. A cancelled one with its
+  order keeps its number; the others come last without one. It is no
+  entered result: it marks no stop as passed, removes no other time, is
+  never compared on the earlier day (listed under Cancelled or rescheduled,
+  never as projected), and is never scored or trained on. The route and the
+  entered results are two reads; either one saying so is enough.
+- D-50: the stops after it skip its work and the travel to it (9:39 and 10:18
+  in the case, not 10:12 and 10:51). The engine is not given the stop.
 
 **Result.** Every stage agrees with every case. No product defect was
 found by the 46 parents above; what the repeated-read review found was
