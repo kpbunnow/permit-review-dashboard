@@ -811,9 +811,12 @@ file, a permit that leaves the refreshed list, and one that joins
 it while its contacts cannot be read (also as the first permit in both).
 
 **One answer per permit (D-48, maintainer, 22 December 2026).** A permit in both views takes these contacts
-from the newest answer that covers it. Newest is when the answer was asked for,
-or the server's own read time when it hands back an earlier read; a downloaded
-file is never newer than a server answer. An answer covers a permit if it has a
+from the newest answer that covers it. Newest is when its read started: not when
+it ended or arrived, and not when it was asked for, because the server hands a
+copy up to 20 seconds old, or a read already running, to a later request. The
+server says it on a clock that does not step back (`X-Dashboard-Read-Started`).
+A downloaded file, or an answer whose read time is not known, is never newer
+than a server answer. An answer covers a permit if it has a
 row for it, or if the permit is on that view's list of the same load; a list
 that did not arrive counts as it stood then. So a permit covered without a row
 has no contact. A failed read changes nothing. Its limit: when a permit has left
@@ -846,7 +849,8 @@ report of the other view can then still answer for the load before it, and is th
 newest copy of that report. It is drawn at once, or with the Refresh's one
 redraw if that is still running; before, a permit's former address could stay on
 screen and be written to. The page's own Refresh, view switch and file load run through random
-sequences, and after each the page must equal D-48, written again in the test.
+sequences, against a server that keeps copies, joins requests and remembers
+errors as the real one does, also while the computer's clock is set back, and after each the page must equal D-48, written again in the test.
 
 **Not covered.** Outlook, and Madison's real contact tables.
 

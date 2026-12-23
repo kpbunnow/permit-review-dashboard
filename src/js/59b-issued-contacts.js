@@ -72,7 +72,7 @@ function addRecordContactRow(p, row, phone, email, digits){
 // A Refresh reads only the open view's contacts, and both merges only add, so
 // before this a person replaced or removed in Accela was still offered, and
 // could be emailed, from the other view's older answer.
-//   newest   when it was read (answerReadAt), then the later load, then the
+//   newest   when its read started (answerReadAt), then the later load, then the
 //            Issued permits one; a failed read changes neither the answer
 //            nor its time.
 //   covers   it has a contact row for the permit, or the permit is on the

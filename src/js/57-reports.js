@@ -433,6 +433,7 @@ function fetchReportTextOnce(provider){
       return {text: text, token: token, unchanged: unchanged, bytes: body.bytes, fetchedAt: at && !isNaN(at.getTime()) ? at : null,
               freshness: response.headers.get("X-Dashboard-Freshness") || "",
               serverMs: isNaN(serverMs) ? null : serverMs,
+              readStarted: parseInt(response.headers.get("X-Dashboard-Read-Started") || "", 10) || null,
               schema: isNaN(schema) ? null : schema,
               sourceAsOf: asOf && !isNaN(asOf.getTime()) ? asOf : null};
     }); }).catch(function(err){
@@ -686,13 +687,17 @@ function scheduleReportPaint(seq, group){
   return pending;
 }
 
-// When an answer's data was read, for telling which of two answers is newer:
-// when it was asked for (one asked for earlier can finish later), or the
-// server's own read time when it handed back an earlier read. That time is in
-// whole seconds.
-function answerReadAt(asked, fetchedAt){
-  var at = fetchedAt ? fetchedAt.getTime() : NaN;
-  return at < asked - 1000 ? at : asked;
+// When the read of an answer's data STARTED, for telling which of two answers
+// is newer (D-48). Not when it ended or arrived: a slow read can end after a
+// later one. Not when it was asked for: the server hands a copy it read up to
+// 20 seconds before, or a read already running, to a later request, and until
+// TRIAL-77 a former address could win that way. The server says it, on a clock
+// that never steps back. An older server says only when a read ended, in whole
+// seconds, and how long it took: that gives the start or a little before. With
+// neither, the answer is never the newer one, like a downloaded file.
+function answerReadAt(started, fetchedAt, tookMs){
+  if (started) return started;
+  return fetchedAt && tookMs !== null ? fetchedAt.getTime() - tookMs : 0;
 }
 
 // One report's fetch for load `seq` (`ids`: the reports of the same load,
@@ -706,7 +711,6 @@ function reportJob(id, seq, ids){
   var got = null, started = perfNow(), parsing = 0;
   provider.inFlightSeq = seq;
   provider.started = started;
-  var asked = Date.now();
   var pending = fetchReportText(provider).then(function(answer){
       if (!current()) return null;
       got = answer; parsing = perfNow();
@@ -723,7 +727,7 @@ function reportJob(id, seq, ids){
       provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
-      provider.readAt = answerReadAt(asked, got.fetchedAt); provider.readSeq = seq;
+      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq;
       noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){

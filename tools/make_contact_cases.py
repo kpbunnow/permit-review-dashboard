@@ -299,8 +299,8 @@ def step_plan():
     step's, and must change nothing (tests/js/contact-cases.test.js, with the
     page's loader).
     only: the sources this step reads (default all): a Refresh reads the open
-    view's two. asked: when they were asked for, if not in step order. kept:
-    when the server read them, if it hands back an earlier read. file: they
+    view's two. asked: when their read started, if not in step order. kept:
+    when it started, if the server hands back an earlier read. file: they
     are downloaded files, of unknown age. expect:
     {case number: expect} where the page may not show the cases' own state.
     """

@@ -10,6 +10,7 @@ import re
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -203,6 +204,63 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(headers["X-Dashboard-Schema"], str(sd.DATABASE_VIEWS["tasks"]["schema"]))
         self.assertRegex(headers["X-Dashboard-Fetched-At"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual(self._req("/db/tasks.xml", "HEAD")[0], 200)
+
+    def test_an_answer_says_when_its_read_started_however_it_is_handed_out(self):
+        """TRIAL-77: contacts read before a Refresh in the other view can end
+        after it, be joined by a later request, or be handed out again from the
+        cache. Each time they are dated by the start of their read, also when
+        the computer's clock is set back; the fetch time staff see is its end."""
+        begun, go, order = threading.Event(), threading.Event(), []
+        wall = {"back": 0.0}
+        real = time.time
+
+        def run(report, **_kw):
+            order.append(report)
+            if report == "issued_contacts":
+                begun.set()
+                self.assertTrue(go.wait(10))
+            return ROWS
+
+        caches = {v: sd._SSRSCache(20, 5, 10, func=lambda v=v: sd._fetch_database_view(v))
+                  for v in ("issued_contacts", "certificate_contacts")}
+        got = {}
+
+        def ask(key):
+            got[key] = self._req("/db/issued_contacts.xml")
+
+        with mock.patch.dict(sd._database_view_caches, caches), \
+             mock.patch.object(sd, "_run_sql_report", side_effect=run), \
+             mock.patch.object(sd, "_database_answer_problem", return_value=None), \
+             mock.patch.object(sd.report_cache.time, "time", side_effect=lambda: real() - wall["back"]):
+            slow = threading.Thread(target=ask, args=("slow",))
+            slow.start()
+            self.assertTrue(begun.wait(10))
+            time.sleep(0.02)
+            wall["back"] = 3600.0
+            _, other, _ = self._req("/db/certificate_contacts.xml")
+            joined = threading.Thread(target=ask, args=("joined",))
+            joined.start()
+            time.sleep(1.1)                       # so its end is a later whole second
+            go.set()
+            slow.join(10)
+            joined.join(10)
+            ask("again")
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+            self.addCleanup(conn.close)
+            conn.request("GET", "/db/issued_contacts.xml", headers={"X-Dashboard-Snapshot": "new"})
+            resp = conn.getresponse()
+            resp.read()
+            conn.request("GET", "/db/issued_contacts.xml",
+                         headers={"X-Dashboard-Snapshot": resp.getheader("X-Dashboard-Snapshot")})
+            unchanged = conn.getresponse()
+            unchanged.read()
+        self.assertEqual(order, ["issued_contacts", "certificate_contacts"])      # two reads in all
+        self.assertEqual(unchanged.status, 204)
+        name = "X-Dashboard-Read-Started"
+        started = {got[k][1][name] for k in ("slow", "joined", "again")} | {unchanged.getheader(name)}
+        self.assertEqual(len(started), 1, started)
+        self.assertLess(int(started.pop()), int(other[name]))
+        self.assertGreater(got["slow"][1]["X-Dashboard-Fetched-At"], other["X-Dashboard-Fetched-At"])
 
     def test_only_registered_views_exist(self):
         with mock.patch.object(sd, "_run_sql_report") as run:
