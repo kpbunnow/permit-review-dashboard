@@ -133,6 +133,8 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 ## Next actions
 
+See the [proposed swarm priorities after 7.52](reviews/SWARM_PRIORITIES_2026-12-23.md) for the Online Permits retest, remaining trial order, Full details, missing-data checks and Site Plan location evidence. Keep the coordinator's pause and all approval gates.
+
 **Before wider rollout** use the [updated pilot checklist](DEPLOYMENT_CHECKS_2026-12-14.md), pin the application/model, keep rollback ready and record the second-account, Q-7, live-progress and comparison results. Failed or unavailable cases remain Fail/Blocked. Keep existing defaults; use explicit per-computer switches if a pilot feature needs to be held. Freeze new features during this check. Automated evidence does not promote S1/I1/N1/OP1 or IA acceptance.
 
 **Certificate trial, decision checks and performance**
