@@ -183,7 +183,7 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   You can still see results when projections are off. If results fail to load,
   select **Refresh inspections** and check Accela before relying on the list.
 - A result marks the stop complete: its projected time changes from bold to
-  regular type, beside the entered time. A reliable result time also updates
+  regular type, beside any entered time. A reliable result time also updates
   estimates for later stops. A
   stop before it with no result of its own says **No result yet**: probably
   done, not entered. Results are often entered late, so check freshness and
@@ -428,8 +428,8 @@ permits, such as an Early Start permit, are listed below the table under
 became active, and **Task active** is that date. When Accela does not record
 that date, the dashboard uses the date the workflow step before the
 certificate task was completed (Accela makes the task active then), and Full
-details adds "when the workflow step before it finished" beside **Task
-active since**. Only when neither is known do both use the issue date, and
+details adds "estimated from the latest completed earlier workflow step"
+beside **Task active since**. Only when neither is known do both use the issue date, and
 Full details says so.
 
 Full details also shows the permit's contacts (licensed professionals,

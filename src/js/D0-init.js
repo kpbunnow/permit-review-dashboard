@@ -438,8 +438,9 @@ function wireFileLoading(){
 // Load (or reload) permit data.
 //
 // Every server load takes a number from _loadSeq, stamped on each report it
-// fetches (provider.fetchSeq); only the newest number may store a report,
-// render, show an error or clear the busy state. Hand-loaded files take a
+// fetches (provider.fetchSeq); only the newest number may store that report,
+// show an error or clear the busy state. A stored answer is always drawn, also
+// one that an earlier load asked for (scheduleReportPaint, 57-reports.js). Hand-loaded files take a
 // number from _fileSeq instead. Together that covers the races:
 //   * Duplicate work - a second Refresh click while a fetch is running is
 //     ignored rather than launching another PowerShell fetch upstream.

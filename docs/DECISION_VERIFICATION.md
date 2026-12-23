@@ -270,8 +270,10 @@ records. The OP1 reconciliation stays with the owner.
 4. A status on the Intake task that is not a request does not move the age
    while the record status still says Additional Info Required (N09). The
    maintainer, December 22, 2026: "Intake should not say resubmitted so don't
-   worry about that.  Just additional information". Other task statuses, such
-   as Assigned for Review (R12), to be confirmed by the maintainer.
+   worry about that.  Just additional information". The same holds for
+   every other task status, such as Assigned for Review (R12): asked whether only
+   an Additional Info request sets the age, the maintainer answered "Yes for the
+   age question" (December 22, 2026; D-55).
 5. The record keeps saying Additional Info Required, and a new date on it means
    that what was received was not sufficient. The age counts from the newest
    request, on the task or the record (maintainer, December 21, 2026; D-26).
