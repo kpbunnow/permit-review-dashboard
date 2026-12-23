@@ -142,8 +142,13 @@ var _contactAnswers = null;
 // The list rows an answer speaks for, remembered with the answer.
 function contactAnswerList(source, list){
   var mine = source.covers;
-  if (!mine || mine.answer !== source.snapshot || mine.readAt !== source.readAt || mine.readSeq !== source.readSeq)
-    mine = source.covers = {answer: source.snapshot, readAt: source.readAt, readSeq: source.readSeq, rows: list.snapshot, settled: false};
+  if (!mine || mine.answer !== source.snapshot || mine.readAt !== source.readAt || mine.readSeq !== source.readSeq) {
+    // before: the list this very read was first loaded with, when the server
+    // hands the same read out again for a later load (contactState).
+    var before = mine && source.readAt && mine.answer === source.snapshot && mine.readAt === source.readAt ?
+      mine.before || (mine.settled ? mine.rows : null) : null;
+    mine = source.covers = {answer: source.snapshot, readAt: source.readAt, readSeq: source.readSeq, rows: list.snapshot, settled: false, before: before};
+  }
   // Its own load's list may arrive after it; a list of a later load may not
   // change what this answer knew.
   if (!mine.settled && list.snapshot && list.readSeq === source.readSeq) { mine.rows = list.snapshot; mine.settled = true; }
@@ -201,7 +206,7 @@ function contactAnswerUsed(p, id){
 //   null       p is on neither list: this says nothing about it
 //   current    the answer and its list were read together, and are recent
 //   stale, old, file   the same, from an earlier copy or a downloaded file
-//   loading, failed, unsupported, idle   no answer read so far covers p
+//   loading, failed, unsupported, idle   no answer read so far knows p
 //   unsure     the answer has nobody for p, and p's list was last read
 //              before it (it failed, or only the contacts were refreshed):
 //              p may have left that list, not lost its contact (#329)
@@ -212,11 +217,16 @@ function noteDrawnContacts(){
   _drawnContacts = {};
   CONTACT_ANSWERS.forEach(function(a){ _drawnContacts[a.id] = REPORT_SOURCES[a.id].snapshot; });
 }
-// Whether the list on screen was asked for with this answer or later, so a
-// permit on both was on the list that answer speaks for. One load asks for both
-// at one time. Not known for a downloaded file: then as noted with the answer.
+// Whether the list on screen was read with this answer or later, so a permit on
+// both was on the list that answer speaks for. One load asks for both at one
+// time; but contacts that were slow are asked for once more when they are
+// drawn (reloadOnOpen), so within a load the list may be older by one read.
+// Refreshing the contacts alone after that, or beside a list that failed,
+// proves nothing. Not known for a downloaded file: then as noted with the answer.
 function listReadWith(source, list){
-  return source.askedAt && list.askedAt ? list.askedAt >= source.askedAt : source.covers.settled;
+  if (!source.askedAt || !list.askedAt) return source.covers.settled;
+  return list.askedAt >= source.askedAt || (source.readSeq === list.readSeq && !list.error &&
+    source.askedAt - list.askedAt <= source.timeoutMs);
 }
 function contactState(p, now){
   var own = CONTACT_ANSWERS.filter(function(a){ return p[a.flag]; });
@@ -231,11 +241,15 @@ function contactState(p, now){
   own.filter(function(a){ return !!source(a).snapshot; })
     .sort(function(a, b){ return newerContactAnswer(source(a), source(b)); })
     .some(function(a){
-      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list), together = listReadWith(source(a), list);
+      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list), before = source(a).covers.before;
       // p is on the list as it is now; the numbers are read only for an earlier one.
       var listed = rows === list.snapshot || answerNumbers(rows).has(key);
-      if (!(listed && together) && answerNumbers(source(a).snapshot).has(key)) listed = together = true;
-      if (listed) found = {of: a, sure: together};
+      // Read before the list gained p, and only handed out again since.
+      var older = listed && !!before && !answerNumbers(before).has(key);
+      var together = listed && !older && listReadWith(source(a), list);
+      if (together || answerNumbers(source(a).snapshot).has(key)) found = {of: a, sure: true};
+      else if (older) return true;              // it cannot say that p has nobody
+      else if (listed) found = {of: a, sure: false};
       return !!found;
     });
   if (found && found.sure) {
