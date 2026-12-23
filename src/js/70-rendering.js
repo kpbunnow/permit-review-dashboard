@@ -601,10 +601,11 @@ function recordFilterState(p){
 
   // Whether each track is active enough to show and to be filtered on.
   // A ready permit counts as having an active track even when the underlying
-  // review status is "Not Required". Plan track also honours prefix
+  // review status is "Not Required", except where another view lists the
+  // permit (reviewSetAside, D-32 to D-37). Plan track also honours prefix
   // suppression (ZON / BLDCRZ / BLDRRZ never have a Building Code review).
-  var hasPlanActive = p.has_plan && (planActive || p.ready) && !suppressesPlanTrack(p.record_id);
-  var hasZonActive  = p.has_zon  && (zonActive  || p.ready);
+  var hasPlanActive = p.has_plan && (planActive || p.ready) && !suppressesPlanTrack(p.record_id) && !reviewSetAside(p, "plan");
+  var hasZonActive  = p.has_zon  && (zonActive  || p.ready) && !reviewSetAside(p, "zon");
   // The Historic task is independent of "Permit Issuance": it is active
   // exactly when its own status says so.
   var hasHistActive = p.has_hist && histCat !== null;
@@ -612,8 +613,8 @@ function recordFilterState(p){
   var hasHldActive  = p.has_hld  && hldTrack(p)[0]  !== null;
 
   // Data-attribute values for filtering.
-  // For a ready ("Permit Issuance") permit, the track's underlying status is
-  // usually "Not Required" (inactive), but the permit must still appear under
+  // For a ready ("Permit Issuance") permit, the track's underlying status can
+  // be "Not Required" (inactive), but the permit must still appear under
   // its review type filtered as "Permit Ready To Issue". So whenever the track
   // is active, its filter category is CAT_READY - we must NOT leave it empty,
   // or the record would be filtered out of every category view.

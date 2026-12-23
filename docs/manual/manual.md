@@ -249,7 +249,17 @@ Received** (revisions back and waiting). Select one to see only those permits.
 
 Permits worked from Building Code's **At Permit Issuance** card are left out of
 Online Permits' **At Permit Issuance** queue. If you cannot find one there, check
-Building Code. See [Missing permits](#a-permit-i-expected-is-missing).
+Building Code.
+
+At Permit Issuance, a review marked Not Required does not list a permit here:
+
+- **Every review is Not Required:** look in Online Permits, under
+  **At Permit Issuance** and **No review needed**. If the issuance data has not
+  loaded, or that tab says **Queue unverified**, the permit stays in Building
+  Code or Zoning until it can be listed there.
+- **One review is Not Required:** look in the other review's view.
+
+See [Missing permits](#a-permit-i-expected-is-missing).
 
 ### Sign/Letter
 
@@ -1063,7 +1073,8 @@ Check the view, queue, selected cards, filters and search. Use
 [Reset](#reset) to clear them. Then check source warnings and coverage:
 Site Plan covers one year by opening date in the database; Issued permits has a 1,097-day window;
 Historic leaves out finished-only work. Online Permits leaves out permits
-worked from Building Code, Zoning and Sign/Letter. Search is not a search of all Accela records.
+worked from Building Code, Zoning and Sign/Letter. A permit at issuance whose
+reviews are all Not Required is in Online Permits. Search is not a search of all Accela records.
 
 ### Accela opens blank or shows the wrong record.
 

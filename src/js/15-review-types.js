@@ -68,7 +68,9 @@
 //   suppress(p)  true: the record has no task on this track at all (plan on
 //              a zoning-type permit; lu on a closed record).
 //   readyOverride  a permit verified ready to issue shows Ready on this track
-//              whatever its review status (Building Code and Zoning).
+//              whatever its review status (Building Code and Zoning), unless
+//              the review is Not Required and the permit is listed elsewhere
+//              (reviewSetAside, 35-review-tasks.js).
 //   rowValues(f, a)  a fixed-field track's row filter and age values; a
 //              task-list track's come from its primary task (trackRowValues).
 //   reviewersAttr / tasksAttr  the row attributes that list every task's
@@ -805,11 +807,11 @@ function reviewTypeFlagsMatch(r, def){
   for (var j = 0; j < def.excludes.length; j++) {
     if (flag(def.excludes[j])) return false;
   }
-  if (def.recordPrefixes) {
-    var id = clean(r.getAttribute("data-record-id")).toUpperCase();
-    if (!def.recordPrefixes.some(function(x){ return id.indexOf(x) === 0; })) return false;
-  }
-  return true;
+  return !def.recordPrefixes || recordHasPrefix(r.getAttribute("data-record-id"), def.recordPrefixes);
+}
+function recordHasPrefix(rid, prefixes){
+  var id = clean(rid).toUpperCase();
+  return prefixes.some(function(x){ return id.indexOf(x) === 0; });
 }
 
 // The Review Type buttons and the section switch, built from REVIEW_TYPES and

@@ -232,8 +232,47 @@ column and **Unassigned only** are checked at each step.
 **Exclusions.** `tests/js/online-permits-scope.test.js` offers one permit per
 Online Permits queue with each kind of owner: Building Code, Zoning, both, an
 approved review, and reviews that are both Not Required (which no review view
-lists, so the permit stays). It repeats this across refreshes and offers a sign
+lists, so the permit stays; at Permit Issuance, see the next table). It repeats this across refreshes and offers a sign
 and a Zoning letter to the queues.
+
+**Not Required reviews at Permit Issuance.** The maintainer chose the views
+(December 21, 2026: D-32, D-33, D-34 and D-37 in the
+[history](swarm/HISTORY.md)). A permit is never left without a view, so the
+first two rows depend on whether the queues can list it.
+
+| Reviews in the main report, permit at Permit Issuance | Queues can list it | Queues cannot |
+|---|---|---|
+| Both Not Required (D-32) | At Permit Issuance, No review needed | Building Code, Zoning |
+| Only one review, Not Required (D-33) | At Permit Issuance, No review needed | that review's view |
+| One Not Required, the other approved (D-34) | the approved review's view | the same |
+| One Not Required, the other open or not started (D-37) | the open review's view | the same |
+| Neither Not Required | the views of its reviews, as before | the same |
+| Only in the issuance answer | At Permit Issuance, and No review needed when it says so, as before | nowhere to list it: the queue says why |
+
+The queues can list a BLD permit that an issuance answer lists as needing no
+review, whether that answer is current, being refreshed, old, or kept after a
+failed refresh (it then says Needs verification). They cannot while issuance
+loads for the first time, has failed with no copy, or does not list the permit,
+or while the main report is old or failed (**Queue unverified**). The report
+server writes the same blank for a review not started and one the permit does
+not have. The issuance answer, which reads every task, tells them apart;
+without it, a blank is a review not started. An open task on the live list
+always counts as an open review.
+
+| Order of events, both reviews Not Required | Staff see | Never |
+|---|---|---|
+| Main arrives, issuance late | Building Code and Zoning, then the queues | both at once |
+| Issuance arrives, main late | the queue is unverified, then the permit in it | a review view after the queues list it |
+| Issuance fails, retry works | Building Code and Zoning, then the queues | nowhere |
+| Issuance refresh fails | still in the queues, Needs verification | Ready to issue |
+| Main refresh fails | the queue is unverified; Building Code and Zoning until main is back | nowhere |
+| Issued, main not caught up | Building Code and Zoning until main drops it | the queues |
+| A review is required again | that review's view | the queues |
+
+Not decided, so as before: the other review Withdrawn, Closed or not
+recognized; an issuance answer that disagrees with two Not Required reviews;
+two reviews not started where the issuance answer reports none; and signs.
+`tests/js/online-permits-scope.test.js` holds every row (TRIAL-43).
 
 **Stages verified.** SQL rows, the Intake task read and its contacts by full
 key, with five shuffled loads (`tests/test_intake_cases.py`).
