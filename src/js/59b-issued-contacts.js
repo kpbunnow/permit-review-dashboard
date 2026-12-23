@@ -208,6 +208,7 @@ function contactAnswerUsed(p, id){
 //   null       p is on neither list: this says nothing about it
 //   current    the answer and its list were read together, and are recent
 //   stale, old, file   the same, from an earlier copy or a downloaded file
+//   (loading and unsupported can also speak of the read after such a copy)
 //   loading, failed, unsupported, idle   no answer read so far knows p
 //   unsure     the answer has nobody for p, and p's list was last read
 //              before it (it failed, or only the contacts were refreshed):
@@ -264,33 +265,45 @@ function contactState(p, now){
     var read = sourcesNeeded();
     missed = missed.filter(function(a){ return read.indexOf(a.id) >= 0; });
   }
-  missed = !!missed && missed.length > 0;
-  if (found && found.sure) {
-    // A refresh that is running does not make the copy on screen less good, and
-    // one that failed does not make a downloaded file a copy of its load time.
-    var state = source(found.of).source === "file" ? "file" : missed ? "stale" : freshnessState(Object.assign(reportMeta(source(found.of)), {loading: false}), now);
-    return {state: ["stale", "old", "file"].indexOf(state) >= 0 ? state : "current", at: source(found.of).at, from: found.of, of: own};
+  // What the last read came to, by the same rule as the note above the list
+  // (coverageOwnState): a newer format stays unreadable however often it is
+  // asked for, and while a failed read is tried again it is loading.
+  function problem(sources){
+    var all = sources.filter(function(x){ return !!x.error; });
+    if (all.length && all.every(function(x){ return x.error.unsupported; })) return "unsupported";
+    if (all.some(function(x){ return x.loading && !x.error.unsupported; })) return "loading";
+    return all.length ? "failed" : "";
   }
-  var asked = found ? [found.of] : own, list = found && REPORT_SOURCES[found.of.list];
-  if (asked.some(function(a){ return source(a).loading; }) || (list && list.loading)) return {state: "loading"};
-  if (missed) return {state: "failed", of: own};
-  var errors = asked.map(function(a){ return source(a).error; }).filter(function(e){ return !!e; });
-  if (errors.length) return {state: errors.every(function(e){ return e.unsupported; }) ? "unsupported" : "failed",
-    of: own};
-  return found ? {state: "unsure", list: list.label, error: !!list.error, of: own} : {state: "idle", of: own};
+  var asked = missed && missed.length ? missed : found ? [found.of] : own;
+  var wrong = problem(asked.map(source));
+  if (found && found.sure) {
+    // A refresh over a good copy does not make the copy on screen less good, and
+    // one that failed does not make a downloaded file a copy of its load time.
+    var state = wrong === "unsupported" || wrong === "loading" ? wrong : source(found.of).source === "file" ? "file" : wrong ? "stale" :
+      freshnessState(Object.assign(reportMeta(source(found.of)), {loading: false}), now);
+    return {state: CONTACT_STATE_TEXT[state] ? state : "current", at: source(found.of).at, from: found.of, of: own};
+  }
+  var list = found && REPORT_SOURCES[found.of.list], unread = list ? problem([list]) : "";
+  if (asked.concat(found ? [found.of] : []).map(source).some(function(x){ return x.loading && !(x.error && x.error.unsupported); }) ||
+      (list && list.loading && unread !== "unsupported")) return {state: "loading"};
+  if (wrong) return {state: wrong, of: own};
+  return found ? {state: "unsure", list: list.label, error: unread, of: own} : {state: "idle", of: own};
 }
 function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.designers).length; }
 
 // The sentence for that state, in the Contact panel and Full details. Text
 // only (callers escape it); "" when the contacts need no remark. With some
 // contacts from another report on the permit it speaks of the others.
+var UNREADABLE = " cannot be read by this version of the dashboard. ", UPDATE_ADVICE = "Close and reopen the dashboard or ask for an update.";
 var CONTACT_STATE_TEXT = {
   loading: function(s, x){ return x.who + " are still loading."; },
   failed: function(s, x){ return x.who + " could not be loaded. " + contactAdvice(s, "to try again"); },
-  unsupported: function(s, x){ return x.who + " cannot be read by this version of the dashboard. Close and reopen the dashboard or ask for an update."; },
+  unsupported: function(s, x){ return x.who + UNREADABLE + UPDATE_ADVICE; },
   idle: function(s, x){ return x.who + " are not loaded yet. " + contactAdvice(s, "to load them"); },
   unsure: function(s, x){
-    return (s.error ? "The " + s.list + " list could not be refreshed. " : "") + x.who + " cannot be confirmed. " + contactAdvice(s, "to try again");
+    var newer = s.error === "unsupported";
+    return (s.error ? "The " + s.list + " list" + (newer ? UNREADABLE : " could not be refreshed. ") : "") + x.who + " cannot be confirmed. " +
+      (newer ? UPDATE_ADVICE : contactAdvice(s, "to try again"));
   },
   stale: function(s, x){
     var time = freshTime(s.at, x.now);
@@ -319,7 +332,7 @@ function contactNote(p, now){
   var s = contactState(p, now), some = contactCount(p) > 0, text = s && CONTACT_STATE_TEXT[s.state];
   if (!text) return some ? "" : "No contact on file";
   // shown: people of this answer are among those on the page.
-  var copied = some && ["stale", "old", "file"].indexOf(s.state) >= 0;
+  var copied = some && !!s.from;
   var shown = copied && answerNumbers(REPORT_SOURCES[s.from.id].snapshot).has(recordNumberKey(p.record_id));
   // In a view that does not read these contacts and has its own for the permit,
   // the age of this copy is no remark about what staff came to see.

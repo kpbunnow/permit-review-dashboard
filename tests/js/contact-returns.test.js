@@ -452,8 +452,9 @@ function ruleOfD48(oneRead) {
         // Handed out again, a read still knows only the permits of its time.
         if (!somebody && a.knew && !a.knew.includes(id)) return running(on.map(x => contacts[x])) ? 'loading' : broken(on.map(x => contacts[x])) ? 'failed' : 'idle';
         if (somebody || (a.at && lists[v].at ? lists[v].at >= a.at || (lists[v].load === a.load && !failed[list[v]] && a.at - lists[v].at <= oneRead[v]) : !a.at && !lists[v].at))
-          return !a.at ? 'file' : missed || failed[contacts[v]] ? 'stale' : somebody ? 'fine' : 'none';
-        return running([contacts[v], list[v]]) ? 'loading' : missed || failed[contacts[v]] ? 'failed' : 'unsure';
+          // A failed read that is tried again is loading, like the note above the list.
+          return missed ? (running([contacts[open]]) ? 'loading' : a.at ? 'stale' : 'file') : failed[contacts[v]] && running([contacts[v]]) ? 'loading' : !a.at ? 'file' : failed[contacts[v]] ? 'stale' : somebody ? 'fine' : 'none';
+        return running([contacts[v], list[v]].concat(missed ? [contacts[open]] : [])) ? 'loading' : missed || failed[contacts[v]] ? 'failed' : 'unsure';
       }
       const own = on.map(x => contacts[x]);
       return running(own) ? 'loading' : broken(own) ? 'failed' : 'idle';
@@ -461,7 +462,7 @@ function ruleOfD48(oneRead) {
 }
 // The words of each state, first for a permit without a contact, then with one.
 const WORDS = {none: [/^No contact on file$/], fine: [null, /^$/],
-  loading: [/^Contacts are still loading\.$/], failed: [/^Contacts could not be loaded\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
+  loading: [/^Contacts are still loading\.$/, /^Contacts are still loading\.$/], failed: [/^Contacts could not be loaded\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
   idle: [/^Contacts are not loaded yet\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to load them\.$/],
   unsure: [/^(The (Issued permits|Certificate of Occupancy) list could not be refreshed\. )?Contacts cannot be confirmed\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
   stale: [/^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/, /^Contacts could not be refreshed; the copy shown is from .+M\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
