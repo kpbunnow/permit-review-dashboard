@@ -171,8 +171,9 @@ function clockFrom(p, facts, trk, start, line){
     return { days: startDays, date: startTxt, label: "Since earliest task date " + startTxt, cat: cat, sub: sub,
              from: "the earliest assignment or status date, " + startTxt };
   }
+  var none = trk === "lu" && !line ? landUseNoTaskWords(p) : null;   // D-68
   return { days: startDays, date: startTxt, label: "Since " + start + " " + startTxt, cat: cat, sub: sub,
-           from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + startTxt + " (no review action recorded yet)" };
+           from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + startTxt + " (" + (none ? none.clock : "no review action recorded yet") + ")" };
 }
 
 // The age a row sorts on, by record identity (updateHeaderDates fills
