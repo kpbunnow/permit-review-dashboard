@@ -733,9 +733,76 @@ def reopened_cases():
     yield c.expects("waiting", missing, flags=flag, row=dict(before, CoTaskReopened="Y"), days="none", start_from="")
 
 
+def order_cases():
+    """Which row the query reads when a permit has several (TRIAL-53). The
+    reviews of the page trust these orders; each case has the other row look
+    right to a query that picks by anything else."""
+    def base(n, cid, title, prefix="BLDNRC", final="Approved"):
+        c = Case(n, cid, title, prefix).permit().issued().paid()
+        return c.final(final) if final else c
+
+    def trade(n, cid, title, *finals):
+        c = base(n, cid, title).co_task()
+        number = c.link("electrical", finals=())
+        for status, day, num in finals:
+            c.final(status, day, num=num, ids=(AGENCY, "99CHD", "00000", "%05d01" % n))
+        c.trades(skip=("electrical",))
+        return c, number
+    old, new = "2026-10-10T10:00:00", "2026-11-10T10:00:00"
+    # Inspections are numbered when they are requested, not when they are done.
+    c = base(1047, "W01", "the later Final has the lower number: the permit", final=None).co_task()
+    c.final("Approved", old, num=900).final("Failed", new, num=800).trades()
+    yield c.expects("waiting", ["Building: latest Final Failed"], row={"FinalResult": "Failed", "FinalDate": new})
+    c = base(1048, "W02", "the later Final has the lower number and is approved: the permit", final=None).co_task()
+    c.final("Failed", old, num=900).final("Approved", new, num=800).trades()
+    yield c.expects("ready", row={"FinalResult": "Approved", "FinalDate": new})
+    c, e = trade(1049, "W03", "the later Final has the lower number: a trade permit", ("Approved", old, 900), ("Failed", new, 800))
+    yield c.expects("waiting", ["Electric %s: latest Final Failed" % e])
+    c, e = trade(1050, "W04", "the later Final has the lower number and is approved: a trade permit",
+                 ("Failed", old, 900), ("Approved", new, 800))
+    yield c.expects("ready")
+    # On one date the higher number is the later request.
+    c = base(1051, "W05", "two Finals on one date: the higher number, the permit", final=None).co_task()
+    c.final("Failed", new, num=900).final("Approved", new, num=800).trades()
+    yield c.expects("waiting", ["Building: latest Final Failed"], row={"FinalResult": "Failed"})
+    c, e = trade(1052, "W06", "two Finals on one date: the higher number, a trade permit", ("Failed", new, 900), ("Approved", new, 800))
+    yield c.expects("waiting", ["Electric %s: latest Final Failed" % e])
+
+    # Fire: the latest status date; on one date a not approved task first, then
+    # by status, last name and first name.
+    def fire(n, cid, title, *tasks):
+        c = base(n, cid, title, "BLDNCC").co_task()
+        for status, day, by in tasks:
+            c.task("Fire Inspection", status, "N", "Y", day, by=by)
+        c.trades()
+        return c
+    disagree = ["Fire Inspection tasks disagree: verify in Accela"]
+    pat, sam = ("Pat", "Example"), ("Sam", "Test")
+    c = fire(1053, "W07", "Fire approved after a correction", ("Correction Notice", old, pat), ("Approved", new, sam))
+    yield c.expects("waiting", disagree, row={"FireStatus": "Approved", "FireDate": new, "FireInspector": "Sam Test"})
+    c = fire(1054, "W08", "Fire approved and not approved on one date", ("Approved", new, pat), ("Correction Notice", new, sam))
+    yield c.expects("waiting", disagree, row={"FireStatus": "Correction Notice", "FireInspector": "Sam Test"})
+    c = fire(1055, "W09", "two Fire tasks not approved on one date: by status", ("Pending", new, pat), ("Correction Notice", new, sam))
+    yield c.expects("waiting", ["Fire Inspection not approved (Correction Notice)"],
+                    row={"FireStatus": "Correction Notice", "FireInspector": "Sam Test"})
+    c = fire(1056, "W10", "two Fire tasks alike: by last name", ("Approved", new, ("Ann", "Test")), ("Approved", new, ("Sam", "Example")))
+    yield c.expects("ready", row={"FireStatus": "Approved", "FireInspector": "Sam Example"})
+    c = fire(1057, "W11", "two Fire tasks alike with one last name: by first name", ("Approved", new, sam), ("Approved", new, ("Ann", "Test")))
+    yield c.expects("ready", row={"FireStatus": "Approved", "FireInspector": "Ann Test"})
+
+    c = Case(1058, "W12", "issued twice: the later date").permit().issued(new).issued(old).paid().final("Approved").co_task()
+    c.trades()
+    yield c.expects("ready", row={"IssuedDate": new})
+    # The same status date, start date and step.
+    c = base(1059, "W13", "two active certificate tasks alike: by status text").co_task("Pending").co_task("Assigned")
+    c.trades()
+    yield c.expects("ready", row={"CoTaskStatus": "Assigned"})
+
+
 def all_cases():
     hand = hand_cases()
-    return hand + combo_cases(len(hand) + 1) + list(review_cases()) + list(survey_cases()) + list(reopened_cases())
+    return hand + combo_cases(len(hand) + 1) + list(review_cases()) + list(survey_cases()) + list(reopened_cases()) + \
+        list(order_cases())
 
 
 def load(db, cases, seed=0):

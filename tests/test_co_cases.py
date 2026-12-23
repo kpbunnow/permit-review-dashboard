@@ -99,6 +99,69 @@ class COCaseSqlStage(unittest.TestCase):
                 for column, value in want.items():
                     self.assertEqual(got.get(column), value, "stage sql-row: %s %s" % (c["id"], column))
 
+    def test_each_order_in_the_query_is_needed_by_a_case(self):
+        # Each fault, put into the query on purpose, must break exactly these
+        # W cases (make_co_cases.order_cases).
+        cases = [c for c in self.cases if c["id"].startswith("W")]
+        db = co_sqlite.connect()
+        self.addCleanup(db.close)
+        mk.load(db, cases)
+
+        def links_final(row):
+            return [x.split("~")[3] for x in row["Links"].split("|") if "NRE-" in x.split("~")[0]]
+
+        def broken(sql):
+            rows = {key_of(r): r for r in co_sqlite.rows(db, sql)}
+            out = set()
+            for c in cases:
+                got = rows[tuple(c["key"])]
+                if any(got.get(k) != v for k, v in (c["expect"].get("row") or {}).items()):
+                    out.add(c["id"])
+                electric = [x for x in c["expect"]["open"] if x.startswith("Electric")]
+                if links_final(got) != (["Failed"] if electric else ["Approved"]):
+                    out.add(c["id"])
+            return out
+        self.assertEqual(broken(rs.CO_SQL), set())
+        by_date, by_number = "I.G6_COMPL_DD DESC", "I.G6_ACT_NUM DESC"
+        fire = "CASE WHEN G.SD_APP_DES = ''Approved'' THEN 1 ELSE 0 END"
+        for name, end, old, new, want in (
+                ("permit Final by number", ") AS fn", by_date + ", ", "", {"W01", "W02"}),
+                ("permit Final, earliest", ") AS fn", by_date, "I.G6_COMPL_DD", {"W01", "W02"}),
+                ("permit Final, lower number", ") AS fn", by_number, "I.G6_ACT_NUM", {"W05"}),
+                ("trade Final by number", ") AS cf", by_date + ", ", "", {"W03", "W04"}),
+                ("trade Final, earliest", ") AS cf", by_date, "I.G6_COMPL_DD", {"W03", "W04"}),
+                ("trade Final, lower number", ") AS cf", by_number, "I.G6_ACT_NUM", {"W06"}),
+                ("Fire, earliest", ") AS fi", "G.G6_STAT_DD DESC", "G.G6_STAT_DD", {"W07"}),
+                ("Fire, not approved before the date", ") AS fi", "G.G6_STAT_DD DESC, " + fire, fire + ", G.G6_STAT_DD DESC", {"W07"}),
+                ("Fire, approved first", ") AS fi", "THEN 1 ELSE 0", "THEN 0 ELSE 1", {"W08"}),
+                ("Fire, status backwards", ") AS fi", "G.SD_APP_DES, G.GA_LNAME", "G.SD_APP_DES DESC, G.GA_LNAME", {"W09"}),
+                ("Fire, no status", ") AS fi", "G.SD_APP_DES, G.GA_LNAME", "G.GA_LNAME", {"W09"}),
+                ("Fire, no last name", ") AS fi", "G.GA_LNAME, ", "", {"W10"}),
+                ("Fire, first name backwards", ") AS fi", "G.GA_FNAME", "G.GA_FNAME DESC", {"W11"}),
+                ("certificate task, status backwards", ") AS ct", "G.SD_STP_NUM DESC, G.SD_APP_DES", "G.SD_STP_NUM DESC, G.SD_APP_DES DESC", {"W13"})):
+            with self.subTest(fault=name):
+                stop = rs.CO_SQL.index(end)
+                start = rs.CO_SQL.rindex("ORDER BY", 0, stop)
+                order = rs.CO_SQL[start:stop]
+                self.assertIn(old, order)
+                self.assertEqual(broken(rs.CO_SQL[:start] + order.replace(old, new) + rs.CO_SQL[stop:]), want)
+        self.assertEqual(rs.CO_SQL.count("MAX(G.G6_STAT_DD) AS IssuedDate"), 1)
+        self.assertEqual(broken(rs.CO_SQL.replace("MAX(G.G6_STAT_DD) AS IssuedDate", "MIN(G.G6_STAT_DD) AS IssuedDate")), {"W12"})
+
+    def test_the_readiness_probe_needs_the_same_order_of_finals(self):
+        probe = dict(rs.DB_PROBES)["db_co_ready"]
+        cases = [c for c in self.cases if c["id"] in ("W01", "W02", "W03", "W04", "W05", "W06")]
+        ids = {tuple(c["key"]): c["id"] for c in cases}
+        db = co_sqlite.connect()
+        self.addCleanup(db.close)
+        mk.load(db, cases)
+
+        def ready(sql):
+            return {ids[k] for k in co_sqlite.members(db, sql)}
+        self.assertEqual(ready(probe), {"W02", "W04"})
+        self.assertEqual(ready(probe.replace("I.G6_COMPL_DD DESC, ", "")), {"W01", "W03"})
+        self.assertEqual(ready(probe.replace("I.G6_ACT_NUM DESC", "I.G6_ACT_NUM")), {"W02", "W04", "W05", "W06"})
+
     def test_shuffled_and_repeated_rows_give_the_same_answer(self):
         base = [dedupe_links(r) for r in self.rows]
         for seed in SEEDS:
