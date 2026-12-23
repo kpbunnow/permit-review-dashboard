@@ -103,6 +103,24 @@ class IssuanceCaseFixtures(unittest.TestCase):
 
 
 class IssuanceSqlStage(unittest.TestCase):
+    def test_a_tie_between_two_people_names_the_same_one_in_every_load(self):
+        x = mk.Case(94, "tie", "two applicants and two professionals, equal but for name and address").issuance().detail()
+        for who in ("Zoe", "Amy", "Max"):
+            x.add("B3CONTACT", B1_CONTACT_NBR=1, B1_CONTACT_TYPE="Applicant", REC_STATUS="A", B1_LNAME="Example",
+                  B1_FNAME=who, B1_EMAIL=who.lower() + "@example.com")
+            x.add("B3CONTRA", B1_BUS_NAME="Example Co", B1_PRINT_FLAG="Y", REC_STATUS="A", B1_CAE_LNAME="Example",
+                  B1_CAE_FNAME=who, B1_EMAIL="pro." + who.lower() + "@example.com")
+        for seed in range(12):
+            row, = mk.answer_rows([x.data()], seed)
+            self.assertEqual((row["ApplicantEmail"], row["ProfEmail"]), ("amy@example.com", "pro.amy@example.com"), seed)
+
+    def test_the_people_probe_reads_every_table_the_queue_reads_for_them(self):
+        probe = dict(rs.DB_PROBES)["db_issuance_people"]
+        for table in ("B3CONTACT", "B3CONTRA", "GPROCESS_HISTORY"):
+            self.assertIn("dbo.%s AS " % table, rs.ISSUANCE_SQL)
+            self.assertIn("dbo.%s AS " % table, probe)
+        self.assertIn(rs.ISSUANCE_CANDIDATE_FROM_SQL.replace("'", "''"), probe)
+
     def test_issuance_only_contact_and_clock_are_scoped_to_the_full_key(self):
         x = mk.Case(92, "age", "no status date").issuance(date=None).detail(balance=25)
         x.rows["B1PERMIT"][0][-1] = "2099-01-01"
