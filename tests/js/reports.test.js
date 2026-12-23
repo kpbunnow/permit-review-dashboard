@@ -9,10 +9,19 @@ test('near-simultaneous source completions share a bounded paint and await it',a
  assert.equal(D.STATE.testPaints,0);timers.shift().fn();await Promise.all([a,b]);assert.equal(D.STATE.testPaints,1);
  const c=D.scheduleReportPaint(7);assert.notEqual(c,a);timers.shift().fn();await c;assert.equal(D.STATE.testPaints,2);
 });
-test('a superseded paint is skipped and a current paint failure reaches the loader',async()=>{
- const timers=[];const D=load({setTimeout:fn=>{timers.push(fn);return 1;}},'_loadSeq=8; paintAvailableReports=function(){throw new Error("Synthetic render failure");};');
+test('an earlier load leaves the paint to a Refresh that holds it, and a current paint failure reaches the loader',async()=>{
+ const timers=[];const D=load({setTimeout:fn=>{timers.push(fn);return 1;}},'_loadSeq=8; _holdPaintSeq=8; paintAvailableReports=function(){throw new Error("Synthetic render failure");};');
  const stale=D.scheduleReportPaint(7);timers.shift()();await stale;
  const current=D.scheduleReportPaint(8);const refused=assert.rejects(current,/Synthetic render failure/);timers.shift()();await refused;
+});
+// TRIAL-77: its answer is stored, so once nothing holds the paint it is shown.
+test('an earlier load draws its own late answer when no Refresh holds the paint',async()=>{
+ const timers=[];const D=load({setTimeout:fn=>{timers.push(fn);return 1;}},'_loadSeq=8; STATE.paints=0; paintAvailableReports=function(){STATE.paints++;};');
+ const late=D.scheduleReportPaint(7);timers.shift()();await late;assert.equal(D.STATE.paints,1);
+ // Its other report is arriving too: one paint for both.
+ const p=D.REPORT_SOURCES.issuedContacts;p.fetchSeq=7;p.loading=true;p.fetchToken=p.readingToken={};
+ const both=D.scheduleReportPaint(7,['issued','issuedContacts']);timers.shift()();assert.equal(D.STATE.paints,1);
+ p.loading=false;timers.shift()();await both;assert.equal(D.STATE.paints,2);
 });
 test('combining sources never mutates the retained main snapshot',()=>{
  const D=load();D.REPORT_SOURCES.main.snapshot=D.parseReportXml(main);

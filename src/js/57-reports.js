@@ -550,12 +550,18 @@ function paintAvailableReports(){
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
     // Both views can confirm their own unchanged bodies (HTTP 204) yet
     // disagree on recipients. Repaint if the winning order or coverage
-    // changed, while retaining the fast path for identical decisions.
+    // changed anyone shown (not when both name the same people, which
+    // drew 50,000 permits again for nothing).
     if (!changed && _paintedContacts && _paintedContacts.length > 1) {
       var answers = contactAnswers();
-      changed = _paintedContacts.some(function(old, i){
+      if (_paintedContacts.some(function(old, i){
         return !answers[i] || old.id !== answers[i].id || old.listed !== answers[i].listed;
-      });
+      })) {
+        changed = sharedContactsDiffer(_lastGoodData.permits, _paintedContacts, answers);
+        // What is drawn is now also what these answers say, so the next
+        // answer is compared with them.
+        if (!changed) _paintedContacts = answers;
+      }
     }
     if (changed || !_lastGoodData) {
       presentLoadedData(data || combineReports());
@@ -647,7 +653,12 @@ function loadMoreReports(ids){
 
 // Near-simultaneous answers share one render. Rebuilding the entire joined
 // model once per answer was especially costly for issued contacts/summary.
-// Each batch has its original load sequence: a newer Refresh/file load wins.
+// Each batch keeps the number of its load. A report that a later Refresh did
+// not ask for again (one only loadOnOpen views read) can still answer for the
+// earlier load. It is stored then, being the newest copy of that report, so it
+// is drawn too: until TRIAL-77 it was not, and a permit's former address
+// stayed on screen and in Create Email. Only while that Refresh holds its one
+// redraw (loadData) is nothing drawn here: that redraw shows it.
 var _reportPaintBatches = new Map();
 function scheduleReportPaint(seq, group){
   if (_reportPaintBatches.has(seq)) return _reportPaintBatches.get(seq);
@@ -657,7 +668,7 @@ function scheduleReportPaint(seq, group){
       // Large lists can still be transferring when the first body parses.
       // Yield a few short turns for siblings in that case only. Never hold
       // the list for a companion still waiting on SQL or a stuck transfer.
-      if (seq === _loadSeq && group && turns > 0 && group.some(function(id){
+      if (group && turns > 0 && group.some(function(id){
         var p = REPORT_SOURCES[id];
         return p.loading && p.fetchSeq === seq && p.fetchToken && p.fetchToken === p.readingToken;
       })) {
@@ -666,7 +677,7 @@ function scheduleReportPaint(seq, group){
         return;
       }
       _reportPaintBatches.delete(seq);
-      try { if (seq === _loadSeq) paintAvailableReports(); resolve(); }
+      try { if (!_holdPaintSeq || _holdPaintSeq === seq) paintAvailableReports(); resolve(); }
       catch (err) { reject(err); }
     }
     setTimeout(paint, CONFIG.SOURCE_PAINT_BATCH_MS);

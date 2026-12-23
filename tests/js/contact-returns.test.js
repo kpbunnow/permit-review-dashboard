@@ -1,0 +1,369 @@
+"use strict";
+// Returning to a view (TRIAL-73, DV8). Issued permits and Certificate of
+// Occupancy share permits, and the newest contact answer that covers a permit
+// is shown (D-48). When both say "unchanged", the newest can still be the
+// other one: the whole page is drawn again only if somebody it shows would
+// differ. The hand-written cases are in tests/fixtures/contact_returns.cjs;
+// the page's own loader reads them here and every redraw is counted.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const {load} = require('./harness');
+const R = require('../fixtures/contact_returns.cjs');
+
+const TODAY = new Date(2099, 2, 18, 9, 0, 0);
+const NAMES = {issued: 'issued', issued_contacts: 'issuedContacts', certificates: 'certificates', certificate_contacts: 'certificateContacts'};
+const settle = async () => { for (let i = 0; i < 60; i++) await null; };
+
+// The real loader and the real decision to draw; only the drawing is counted
+// instead of done. Each request is held until the test answers it.
+function page() {
+  const clock = {now: TODAY.getTime()}, held = {}, bodies = {}, timers = [];
+  class Clock extends Date { constructor(...a) { super(...(a.length ? a : [clock.now])); } static now() { return clock.now; } }
+  const D = load({Date: Clock, AbortController, setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {},
+    fetch: url => new Promise(done => { (held[url] = held[url] || []).push(done); })},
+    'STATE.redraws = 0; STATE.painted = null; STATE.nextLoad = function(){ return ++_loadSeq; };' +
+    'presentLoadedData = function(data){ STATE.redraws++; STATE.painted = data; _lastGoodData = data; };' +
+    'updateReportMetadata = refreshLoadedTime = finishSuccessfulLoad = showStatusError = syncSourceRefresh = noteProblemAction = function(){};' +
+    'readSavedFilters = function(){ return null; }; reviewType = function(){ return "issued"; };');
+  D.STATE.today = new Date(TODAY);
+  const url = name => D.REPORT_SOURCES[NAMES[name]].url;
+  const reply = (name, what) => {
+    if (what === 'fail') return {ok: false, status: 502, text: async () => 'not read', headers: {get: () => null}};
+    if (what !== 'same') bodies[name] = what;
+    const token = crypto.createHash('sha256').update(bodies[name]).digest('hex');
+    return {ok: true, status: what === 'same' ? 204 : 200, text: async () => what === 'same' ? '' : what,
+      headers: {get: h => h === 'X-Dashboard-Snapshot' ? token : null}};
+  };
+  // Timers of the page (the short wait that joins near-simultaneous answers).
+  const draw = async () => { for (let i = 0; i < 4 && timers.length; i++) { timers.splice(0).forEach(fn => fn()); await settle(); } };
+  const self = {D, clock, draw,
+    ask: names => { D.loadReports(D.STATE.nextLoad(), names.map(n => NAMES[n])).catch(() => {}); },
+    answer: async (name, what, nth = 0) => { held[url(name)].splice(nth, 1)[0](reply(name, what)); await settle(); },
+    // One view's reports are read; returns how often the page was drawn.
+    read: async (answers, apart) => {
+      const before = D.STATE.redraws, names = Object.keys(answers);
+      clock.now += 60000;
+      self.ask(names);
+      for (const name of apart === 'contacts first' ? names.slice().reverse() : names) {
+        await self.answer(name, answers[name]);
+        if (apart) await draw();
+      }
+      await draw();
+      return D.STATE.redraws - before;
+    }};
+  return self;
+}
+const section = bucket => Object.values(bucket).map(c => [c[0], c[1] || '', c[2] || '']);
+const shown = (p, id) => { const r = p.D.STATE.painted.permits.get(id); return section(r.contacts).concat(section(r.designers)); };
+const lines = list => list.map(c => R.line(...c));
+// Every permit whole, as drawn and as a drawing from the newest answers would
+// be: a skipped redraw may leave no difference anywhere.
+const whole = data => JSON.stringify(Array.from(data.permits.entries()));
+async function opened(c, way) {
+  const p = page();
+  await p.read(R.openAnswers(way.A, c.A));
+  await p.read(R.openAnswers(way.B, c.B));
+  return p;
+}
+function check(p, want, where) {
+  for (const id of [R.K, R.M]) {
+    assert.deepEqual(shown(p, id), lines(want[id]), where + ' ' + id);
+  }
+  assert.equal(whole(p.D.STATE.painted), whole(p.D.combineReports()), where + ': whole records');
+}
+
+test('DV8: returning to a view draws the page again only when a shared contact differs', async () => {
+  const wrong = [];
+  for (const c of R.CASES) for (const way of R.DIRECTIONS) {
+    const p = await opened(c, way), name = 'case ' + c.id + ' (' + c.title + '), back to ' + way.A;
+    check(p, R.start(c), name + ' at the start');
+    for (const [i, s] of c.steps.entries()) {
+      const drawn = await p.read(R.stepAnswers(way[s.read], s));
+      if (drawn !== s.redraws) wrong.push(name + ' step ' + (i + 1) + ': drawn ' + drawn + ', expected ' + s.redraws);
+      check(p, s.shows, name + ' step ' + (i + 1));
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('DV8: the reports of a view may arrive one at a time, in either order', async () => {
+  for (const c of R.CASES) for (const way of R.DIRECTIONS) for (const apart of ['list first', 'contacts first']) {
+    const p = await opened(c, way);
+    for (const [i, s] of c.steps.entries()) {
+      const drawn = await p.read(R.stepAnswers(way[s.read], s), apart), where = c.id + ' ' + way.A + ' ' + apart + ' step ' + (i + 1);
+      if (!s.redraws) assert.equal(drawn, 0, where);
+      check(p, s.shows, where);
+    }
+  }
+});
+
+// Many permits and any sequence of reads: what is drawn always equals a
+// drawing from the newest answers, every record whole, and the page is never
+// drawn again without a changed answer or a changed record.
+test('DV8: over many permits and any sequence of reads, a redraw is skipped only when every record is the same', async () => {
+  let seed = 73;
+  const random = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+  const COUNT = 600, ids = Array.from({length: COUNT}, (_, i) => 'BLDNRC-2099-' + String(10000 + i));
+  const person = (id, v) => { const mark = id.slice(-5);
+    return [['Applicant', 'Owner'][v % 2], 'Pat Example ' + (v >> 1) % 2, '608-555-01' + String(v % 4).padStart(2, '0'), 'pat' + (v >> 2) % 2 + '.' + mark + '@example.com',
+      {kind: ['contact', 'professional', 'application'][v % 3], sort: 1 + v % 3}]; };
+  const base = {}; ids.forEach((id, i) => { base[id] = Array.from({length: i % 4}, (_, n) => person(id, i + n)); });
+  const vary = (from, share) => { const out = {}; ids.forEach(id => { out[id] = share && !random(share) ? Array.from({length: random(4)}, () => person(id, random(24))) : from[id]; }); return out; };
+  const lists = {issued: ids.filter((_, i) => i % 7), co: ids.filter((_, i) => i % 5)};
+  let kept = 0, needed = 0;
+  // How many permits' people differ between the two views: none, a few, many.
+  for (const share of [0, COUNT / 2, 10]) {
+    const p = page();
+    await p.read(R.openAnswers('issued', {lists: lists.issued, contacts: base}));
+    await p.read(R.openAnswers('co', {lists: lists.co, contacts: vary(base, share)}));
+    for (let i = 0; i < 12; i++) {
+      const before = whole(p.D.STATE.painted), from = p.D.REPORT_SOURCES, had = Object.values(NAMES).map(n => from[n].snapshot);
+      const what = () => random(5) ? 'same' : 'fail';
+      const drawn = await p.read(R.stepAnswers(['issued', 'co'][random(2)], {list: what(), contacts: random(6) ? what() : vary(base, share)}));
+      const now = whole(p.D.STATE.painted), changed = Object.values(NAMES).some((n, k) => from[n].snapshot !== had[k]);
+      assert.ok(now === whole(p.D.combineReports()), 'share ' + share + ' read ' + i + ': the page equals the newest answers');
+      assert.equal(drawn, changed || now !== before ? 1 : 0, 'share ' + share + ' read ' + i);
+      if (!changed) { if (drawn) needed++; else kept++; }
+    }
+  }
+  assert.ok(kept > 5 && needed > 2, 'both outcomes were met: ' + kept + ', ' + needed);
+});
+
+// TRIAL-66: an earlier request that ends late, failed or answered, must not
+// touch what a later one for the same reports brought.
+for (const [end, late] of [['fails', 'fail'], ['answers', {list: [R.K], contacts: R.people([R.SAM], [])}]])
+test('DV8: an earlier request that ' + end + ' after a later one succeeded leaves the new data current', async () => {
+  for (const way of R.DIRECTIONS) {
+    const p = await opened(R.CASES[0], way), names = Object.values(R.VIEWS[way.B]).slice(0, 2);
+    p.clock.now += 60000; p.ask(names);
+    p.clock.now += 1000; p.ask(names);
+    const fresh = R.stepAnswers(way.B, {list: 'same', contacts: R.people([R.PAT_MOVED], [R.MAX])});
+    for (const name of names) await p.answer(name, fresh[name], 1);      // the later request
+    await p.draw();
+    const facts = () => JSON.stringify(names.map(n => { const s = p.D.REPORT_SOURCES[NAMES[n]];
+      return [s.error, s.loading, s.readAt, s.readSeq, s.snapshot]; })), before = facts(), redraws = p.D.STATE.redraws;
+    assert.ok(names.every(n => !p.D.REPORT_SOURCES[NAMES[n]].error && !p.D.REPORT_SOURCES[NAMES[n]].loading));
+    const old = late === 'fail' ? {} : R.stepAnswers(way.B, late);
+    for (const name of names) await p.answer(name, old[name] || 'fail');  // the earlier one
+    await p.draw();
+    assert.equal(facts(), before, way.B);
+    assert.equal(p.D.STATE.redraws, redraws, way.B);
+    check(p, R.people([R.PAT_MOVED], [R.MAX]), way.B);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// TRIAL-77: an answer that arrives after a later Refresh, which did not ask
+// for that report again. It is the newest copy of the report, so the page must
+// show it. Here the page's own Refresh (loadData), view switch (ensureSources)
+// and downloaded file run, on a clock the test moves; every report but the
+// four of these views is unavailable.
+function desk() {
+  const clock = {now: TODAY.getTime()}, held = [], timers = [];
+  const own = Object.keys(NAMES), snapshots = {}; let D, last = 0;
+  class Clock extends Date { constructor(...a) { super(...(a.length ? a : [clock.now])); } static now() { return clock.now; } }
+  const answerOf = (status, text, token) => ({ok: status === 200 || status === 204, status, text: async () => text,
+    headers: {get: h => h === 'X-Dashboard-Snapshot' ? token || null : null}});
+  D = load({Date: Clock, AbortController, console: Object.assign({}, console, {error() {}}),
+    document: {readyState: 'loading', addEventListener() {}, querySelector: () => null, querySelectorAll: () => [],
+      getElementById: () => ({textContent: '', classList: {add() {}}})},
+    setTimeout: (fn, ms) => { timers.push({fn, at: clock.now + (ms || 0), id: ++last}); return last; },
+    clearTimeout: id => { const i = timers.findIndex(t => t.id === id); if (i >= 0) timers.splice(i, 1); },
+    fetch: (url, options) => {
+      const name = own.find(n => D.REPORT_SOURCES[NAMES[n]].url === url);
+      if (!name) return Promise.resolve(answerOf(502, 'not read'));
+      return new Promise(done => held.push({name, asked: clock.now, load: D.STATE.probe().load, had: options.headers['X-Dashboard-Snapshot'], done}));
+    }},
+    'STATE.redraws = 0; STATE.painted = null; STATE.view = "issued";' +
+    'STATE.probe = function(){ return {load: _loadSeq, holding: !!_holdPaintSeq, busy: _loadInFlight, reports: (_lastGoodData || {}).reports}; };' +
+    'STATE.refresh = loadData; STATE.open = function(view){ STATE.view = view; ensureSources(); };' +
+    // What handleFiles does once the file is read; with no list loaded it says so.
+    'STATE.file = function(result){ try { commitFileReports([result], ++_fileSeq); } catch (err) { return; } _refreshRun++; _holdPaintSeq = 0; _loadInFlight = false; };' +
+    // A drawing asks for what the open view still needs (applyViewChange).
+    'presentLoadedData = function(data){ STATE.redraws++; STATE.painted = data; if (STATE.drawn) STATE.drawn(data); ensureSources(); _lastGoodData = data; };' +
+    'refreshLoadedTime = finishSuccessfulLoad = showStatusError = showStatusLoading = syncSourceRefresh = setRefreshBusy = noteProblemAction = ' +
+    'updateDataHealth = apply = updateSupportSummary = function(){}; rerenderIfEvidenceChanged = function(){ return false; };' +
+    'readSavedFilters = function(){ return null; }; reviewType = function(){ return STATE.view; };');
+  D.STATE.today = new Date(TODAY);
+  const self = {D, clock, held, own,
+    // Moves the clock, running what falls due, in order.
+    wait: async ms => {
+      const until = clock.now + ms;
+      await settle();
+      for (;;) {
+        const next = timers.filter(t => t.at <= until).sort((a, b) => a.at - b.at || a.id - b.id)[0];
+        if (!next) break;
+        timers.splice(timers.indexOf(next), 1); clock.now = Math.max(clock.now, next.at); next.fn(); await settle();
+      }
+      clock.now = until;
+    },
+    // Answers one request: "fail", or a body ("unchanged" when the page
+    // named that very copy, as the server does).
+    answer: async (request, body) => {
+      held.splice(held.indexOf(request), 1);
+      const token = crypto.createHash('sha256').update(body).digest('hex');
+      if (body !== 'fail') snapshots[token] = body;
+      request.done(body === 'fail' ? answerOf(502, 'not read') : request.had === token ? answerOf(204, '', token) : answerOf(200, body, token));
+      await settle();
+    },
+    had: request => snapshots[request.had],
+    asked: (name, nth = 0) => held.filter(r => r.name === name)[nth],
+    refresh: async () => { D.STATE.refresh(); await settle(); },
+    open: async view => { D.STATE.open(view); await settle(); }};
+  return self;
+}
+const people2 = (p, id) => { const r = p.D.STATE.painted.permits.get(id); return r ? section(r.contacts).concat(section(r.designers)) : null; };
+const PLAIN_LIST = [R.K, R.M];
+const bodyOf = (name, what) => /contacts/.test(name) ? R.contactsXml(name, what) : R.listXml(name, what);
+async function answerView(p, view, contacts, lists = PLAIN_LIST) {
+  const v = R.VIEWS[view];
+  await p.answer(p.asked(v.list), bodyOf(v.list, lists));
+  await p.answer(p.asked(v.contacts), contacts === 'fail' ? 'fail' : bodyOf(v.contacts, contacts));
+  await p.wait(300);
+}
+// Both views loaded, a Refresh in B, A opened while its contacts are slow, B
+// opened and refreshed, then A again: A's contacts are still the ones asked
+// for before that Refresh.
+async function lateContacts(way, held) {
+  const p = desk(), A = R.VIEWS[way.A], B = R.VIEWS[way.B];
+  const old = R.people([R.PAT], [R.MAX]), other = R.people([], [R.MAX]);
+  // K is on A's list only, so A's answer is the one shown for it.
+  p.D.STATE.view = way.A; await p.refresh(); await answerView(p, way.A, old);
+  await p.open(way.B); await answerView(p, way.B, other, [R.M]);
+  await p.wait(60000); await p.refresh(); await answerView(p, way.B, other, [R.M]);
+  await p.wait(60000); await p.open(way.A);
+  await p.answer(p.asked(A.list), bodyOf(A.list, PLAIN_LIST)); await p.wait(300);
+  await p.wait(60000); await p.open(way.B); await p.refresh();
+  assert.equal(p.held.length, 3, 'the slow contacts and the two reports of the Refresh');
+  if (held) return p;
+  await answerView(p, way.B, other, [R.M]);
+  await p.open(way.A);
+  await p.answer(p.asked(A.list), bodyOf(A.list, PLAIN_LIST)); await p.wait(300);
+  assert.deepEqual(p.held.map(r => r.name), [A.contacts]);
+  assert.deepEqual(people2(p, R.K), lines([R.PAT]));
+  return p;
+}
+const badge = (p, way) => p.D.freshnessState(p.D.STATE.probe().reports[NAMES[R.VIEWS[way.A].contacts]], new Date(p.clock.now));
+
+test('TRIAL-77: contacts that answer after a later Refresh in the other view are drawn, once, and their badge ends', async () => {
+  for (const way of R.DIRECTIONS) {
+    const A = R.VIEWS[way.A], moved = R.people([R.PAT_MOVED], [R.MAX]), same = R.people([R.PAT], [R.MAX]);
+    for (const [what, body, redraws, shows, state] of [['another address', bodyOf(A.contacts, moved), 1, [R.PAT_MOVED], 'current'],
+      ['nobody', bodyOf(A.contacts, R.people([], [R.MAX])), 1, [], 'current'],
+      ['unchanged', bodyOf(A.contacts, same), 0, [R.PAT], 'current'], ['a failure', 'fail', 0, [R.PAT], 'stale']]) {
+      const p = await lateContacts(way), before = p.D.STATE.redraws, where = way.A + ', ' + what;
+      assert.equal(badge(p, way), 'refreshing', where);
+      await p.answer(p.held[0], body); await p.wait(300);
+      // Asked for before the Refresh, they are read once more when drawn.
+      assert.deepEqual(p.held.map(r => [r.name, r.load]), redraws ? [[A.contacts, 3]] : [], where + ' reads');
+      if (redraws) { await p.answer(p.held[0], body); await p.wait(300); }
+      assert.deepEqual(people2(p, R.K), lines(shows), where);
+      assert.equal(p.D.STATE.redraws - before, redraws, where + ' redraws');
+      assert.equal(badge(p, way), state, where + ' badge');
+      assert.equal(whole(p.D.STATE.painted), whole(p.D.combineReports()), where + ': whole records');
+    }
+  }
+});
+
+test('TRIAL-77: contacts that answer while a later Refresh is running wait for its one redraw', async () => {
+  for (const way of R.DIRECTIONS) {
+    const A = R.VIEWS[way.A], p = await lateContacts(way, true), before = p.D.STATE.redraws;
+    await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([R.PAT_MOVED], [R.MAX]))); await p.wait(300);
+    assert.equal(p.D.STATE.redraws, before, 'held');
+    await answerView(p, way.B, R.people([], [R.MAX]), [R.M]);
+    assert.equal(p.D.STATE.redraws - before, 1);
+    assert.deepEqual(people2(p, R.K), lines([R.PAT_MOVED]));
+    assert.equal(badge(p, way), 'current');
+  }
+});
+
+// Random work at a desk against D-48 written again from its text, with sets
+// and none of the page's functions: who each permit must show.
+function ruleOfD48() {
+  const lists = {}, answers = {}, latest = {};
+  const VIEW = {issued: 'issued', issued_contacts: 'issued', certificates: 'co', certificate_contacts: 'co'};
+  return {
+    ask: r => { latest[r.name] = r; },
+    // A server answer, or a file's (request null: its age is not known, and
+    // no request still running for that report counts any more).
+    got: (name, value, r) => {
+      if (r && latest[name] !== r) return;
+      if (!r) latest[name] = null;
+      const v = VIEW[name], asked = r ? r.asked : 0, load = r ? r.load : 0;
+      if (/contacts/.test(name)) answers[v] = {rows: value, asked, load, list: lists[v] ? lists[v].ids : [], mine: !!(r && lists[v] && lists[v].load === load)};
+      else {
+        lists[v] = {ids: value, load};
+        const a = answers[v];
+        if (a && r && a.load === load && !a.mine) { a.list = value; a.mine = true; }
+      }
+    },
+    shows: id => {
+      const on = ['issued', 'co'].filter(v => lists[v] && lists[v].ids.includes(id));
+      if (!on.length) return null;
+      const have = on.filter(v => answers[v]).map(v => [v, answers[v]]);
+      if (on.length < 2) return have.length ? have[0][1].rows[id] || [] : [];
+      const newest = ['issued', 'co'].filter(v => answers[v]).map(v => answers[v])
+        .filter(a => (a.rows[id] || []).length || a.list.includes(id))
+        .sort((a, b) => b.asked - a.asked || b.load - a.load)[0];
+      return newest ? newest.rows[id] || [] : [];
+    }};
+}
+const IDS = [R.K, R.M, 'BLDNRC-2099-00022', 'BLDNRC-2099-00023'];
+async function randomDesk(seed, events) {
+  let state = seed + 1;
+  const random = n => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return (state >>> 8) % n; };
+  const p = desk(), rule = ruleOfD48(), known = new Set(), values = new Map(), log = [], met = {late: 0, held: 0};
+  const people = id => Array.from({length: random(3)}, (_, i) => ['Applicant', 'Pat Example ' + i, '608-555-01' + id.slice(-2), 'v' + random(3) + '.' + i + '.k' + id.slice(-2) + '@example.com']);
+  const make = name => { const value = /contacts/.test(name) ? Object.fromEntries(IDS.filter(() => random(4)).map(id => [id, people(id)]))
+      : IDS.filter(() => random(4)); const body = bodyOf(name, value); values.set(body, value); return body; };
+  const where = () => 'seed ' + seed + ': ' + log.join(' | ');
+  const noteAsked = () => p.held.forEach(r => { if (!known.has(r)) { known.add(r); rule.ask(r); } });
+  const answer = async r => {
+    const had = p.had(r), body = !random(6) ? 'fail' : had && random(2) ? had : make(r.name), now = p.D.STATE.probe();
+    if (r.load < now.load) met[now.holding ? 'held' : 'late']++;
+    log.push(r.name + ' of load ' + r.load + (body === 'fail' ? ' fails' : body === had ? ' unchanged' : ' new'));
+    if (body !== 'fail') rule.got(r.name, values.get(body), r);
+    await p.answer(r, body);
+  };
+  // Every redraw has a reason: a changed answer, or a record that differs.
+  let drawn = '', from = [], needless = 0;
+  p.D.STATE.drawn = data => {
+    const now = whole(data), holds = p.own.map(n => p.D.REPORT_SOURCES[NAMES[n]].snapshot);
+    if (now === drawn && holds.every((s, i) => s === from[i])) needless++;
+    drawn = now; from = holds;
+  };
+  const check = () => {
+    const D = p.D, probe = D.STATE.probe();
+    assert.equal(needless, 0, 'a needless redraw; ' + where());
+    // Nothing may be waiting to be drawn, except by a Refresh's one redraw.
+    if (probe.holding || !drawn) return;
+    assert.ok(drawn === whole(D.combineReports()), 'not the newest answers; ' + where());
+    for (const id of IDS) assert.deepEqual(people2(p, id), rule.shows(id) && lines(rule.shows(id)), id + '; ' + where());
+    for (const n of p.own) if (probe.reports[NAMES[n]].loading) assert.ok(D.REPORT_SOURCES[NAMES[n]].loading, n + ' badge; ' + where());
+  };
+  await p.refresh();
+  for (let i = 0; i < events; i++) {
+    noteAsked();                                    // also what a drawing asked for
+    const what = random(12);
+    if (what < 6 && p.held.length) await answer(p.held[random(p.held.length)]);
+    else if (what < 9) { const view = ['issued', 'co', 'co', 'issued', 'plan'][random(5)]; log.push('open ' + view); await p.open(view); }
+    else if (what < 11) { log.push('Refresh' + (p.D.STATE.probe().busy ? ' (busy)' : '')); await p.refresh(); }
+    else if (!random(4)) {
+      const name = ['issued_contacts', 'certificate_contacts'][random(2)], body = make(name), id = NAMES[name];
+      log.push('file ' + name); rule.got(name, values.get(body), null);
+      p.D.STATE.file({report: id, snapshot: p.D.REPORT_SOURCES[id].parse(body, 'file'), filename: 'file.xml'});
+    } else { log.push('20 s'); await p.wait(20000); }
+    // Sometimes the next thing happens before the page has drawn.
+    if (random(4)) { await p.wait(300); check(); } else if (random(2)) await p.wait(random(45));
+  }
+  while (p.held.length) { noteAsked(); await answer(p.held[random(p.held.length)]); await p.wait(300); check(); }
+  await p.wait(30000); check();
+  assert.ok(!p.D.STATE.probe().holding, 'a Refresh ends; ' + where());
+  return met;
+}
+test('TRIAL-77: after any sequence of views, Refreshes, late answers and files the page shows the newest answers (D-48)', async () => {
+  const met = {late: 0, held: 0}, runs = Number(process.env.CONTACT_RUNS || 100), first = Number(process.env.CONTACT_CASE_SEED || 0) * 100000;
+  for (let i = 0; i < runs; i++) { const m = await randomDesk(first + i, 40); met.late += m.late; met.held += m.held; }
+  assert.ok(met.late > runs / 5 && met.held > runs / 5, 'late answers were met: ' + JSON.stringify(met));
+});

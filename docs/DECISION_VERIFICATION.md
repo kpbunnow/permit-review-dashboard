@@ -659,7 +659,7 @@ answers refused, and the earlier day's rows. In the browser (DV6 in
 `tools/smoke/inspections.cjs`) the board, Needs attention and the earlier
 day agree with the cases.
 
-**Repeated reads.** Six more reads (`day_reads` in the same tool, fixture
+**Repeated reads.** Seven more reads (`day_reads` in the same tool, fixture
 `arrival_cases_days.json`) go through one runtime in order, as a page left
 open makes them, and are checked by `tests/test_arrival_days.py` and
 `tests/js/arrival-days.test.js`:
@@ -774,7 +774,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 674 cases, including 267 certificate
+main case lists of the eight suites hold 687 cases, including 267 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written
@@ -826,10 +826,27 @@ seeds; and in the browser the open panel and the addresses Create Email
 offers. Two permits that exchange one contact are reported although every
 count is unchanged, in either view's answer alone.
 
-**Not covered.** The To, Cc and Bcc lists taken from the page (TRIAL-22; here
-the page is checked for the addresses it offers). A late reply and the open panel or dialog during a refresh
-(the fixture marks the step whose answers arrive late, for TRIAL-21 and
-TRIAL-22), Outlook, and Madison's real contact tables.
+**Returning to a view (TRIAL-73).** Both answers can say "unchanged" while the
+newest becomes the other one. The page is then drawn again only if somebody
+shown on a permit of both views would differ: a person, role, name, phone,
+address or their order. The cases in
+[`contact_returns.cjs`](../tests/fixtures/contact_returns.cjs) run in both
+directions, with each step's redraws and people written by hand.
+`tests/js/contact-returns.test.js` counts redraws in the page's own loader and
+compares every record, whole, with a drawing from the newest answers, also for
+600 permits and random sequences of reads. The browser compares the panel and
+the exact To, Cc and Bcc of the message. An email being written meanwhile is
+sent if nobody changed and stopped if somebody did. An earlier request that fails
+or answers after a later one for the same reports changes nothing (TRIAL-66).
+
+**A late answer (TRIAL-77).** A Refresh reads only the open view's reports. A
+report of the other view can then still answer for the load before it, and is the
+newest copy of that report. It is drawn at once, or with the Refresh's one
+redraw if that is still running; before, a permit's former address could stay on
+screen and be written to. The page's own Refresh, view switch and file load run through random
+sequences, and after each the page must equal D-48, written again in the test.
+
+**Not covered.** Outlook, and Madison's real contact tables.
 
 **Decided by the maintainer (22 December 2026); the change comes later.**
 

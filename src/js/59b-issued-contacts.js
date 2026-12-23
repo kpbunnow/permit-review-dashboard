@@ -131,12 +131,51 @@ function contactAnswers(){
   }).filter(function(a){ return !!a; }).sort(function(a, b){ return b.readAt - a.readAt || b.readSeq - a.readSeq; });
   return _contactAnswers;
 }
+// The newest of these answers that covers the permit with this number, if any.
+function newestCovering(answers, key){
+  for (var i = 0; i < answers.length; i++) if (answers[i].has.has(key) || answers[i].listed.has(key)) return answers[i];
+  return null;
+}
 // Whether this answer's rows are the ones to show for permit p.
 function contactAnswerUsed(p, id){
   if (!p.has_isd || !p.has_cof) return true;
-  var key = recordNumberKey(p.record_id);
-  var newest = contactAnswers().filter(function(a){ return a.has.has(key) || a.listed.has(key); })[0];
+  var newest = newestCovering(contactAnswers(), recordNumberKey(p.record_id));
   return !newest || newest.id === id;
+}
+
+// Whether anyone shown on a permit of both lists would differ if the
+// page, drawn with the answers `drawn`, were drawn with `now`. Asked only when
+// neither answer's rows changed: "unchanged" from the server says that a view
+// still holds its own copy, not that the two copies agree. Every value a
+// contact is built from is compared, in the order the merges file them, so
+// "no" means the merges would build the same contacts. A difference that would
+// not be seen (a space, say) counts as one: then the page is drawn again.
+var CONTACT_FIELDS = ["Kind", "ContactType", "Business", "Name", "Phone", "Email"];
+function sharedContactsDiffer(permits, drawn, now){
+  var moved = new Map(), rows = Object.create(null);         // number -> the two answers' ids
+  permits.forEach(function(p){
+    if (!p.has_isd || !p.has_cof) return;
+    var key = recordNumberKey(p.record_id), was = newestCovering(drawn, key), is = newestCovering(now, key);
+    was = was ? was.id : ""; is = is ? is.id : "";
+    if (was !== is) moved.set(key, [was, is]);
+  });
+  if (!moved.size) return false;
+  CONTACT_ANSWERS.forEach(function(a){
+    var mine = rows[a.id] = new Map(), last = null, key = "", list;
+    contactRowsInOrder(REPORT_SOURCES[a.id].snapshot || []).forEach(function(row){
+      if (row.RecordID !== last) key = recordNumberKey(last = row.RecordID);
+      if (!moved.has(key)) return;
+      if ((list = mine.get(key))) list.push(row);
+      else mine.set(key, [row]);
+    });
+  });
+  function of(id, key){ return (id && rows[id].get(key)) || []; }
+  return Array.from(moved).some(function(m){
+    var was = of(m[1][0], m[0]), is = of(m[1][1], m[0]);
+    return was.length !== is.length || was.some(function(row, i){
+      return CONTACT_FIELDS.some(function(f){ return (row[f] || "") !== (is[i][f] || ""); });
+    });
+  });
 }
 
 // Adds the rows to the permits the issued source listed (has_isd): licensed
