@@ -436,6 +436,48 @@ test('D-35: in every view the advice works there, and an old copy is no remark b
   }
 });
 
+// The review of 7.51: the panel and the note above the list follow one rule.
+test('D-35: after a failed read, a retry or a newer format, the panel says what the note above the list says', () => {
+  const plain = new Error('not read'), newer = Object.assign(new Error('newer format'), {unsupported: true});
+  const says = {loading: 'are still loading.', failed: 'could not be loaded. Refresh data to try again.', stale: 'could not be refreshed',
+    unsupported: 'cannot be read by this version of the dashboard. Close and reopen the dashboard or ask for an update.'};
+  // Written by hand: copy, last read, running -> what both say.
+  const rows = [[false, null, true, 'loading'], [false, plain, false, 'failed'], [false, plain, true, 'loading'], [false, newer, false, 'unsupported'], [false, newer, true, 'unsupported'],
+    [true, null, false, ''], [true, null, true, ''], [true, plain, false, 'stale'], [true, plain, true, 'loading'], [true, newer, false, 'unsupported'], [true, newer, true, 'unsupported']];
+  const note = {loading: 'is still loading', failed: 'could not be loaded', stale: 'could not be refreshed', unsupported: 'cannot be read by this version of the dashboard'};
+  for (const [view, id, list] of [['issued', 'issuedContacts', 'issued'], ['co', 'certificateContacts', 'certificates']]) for (const [copy, error, loading, want] of rows) for (const person of [true, false]) {
+    const D = domain(view), from = ANSWERS[person ? 'issued-refresh-changed/0' : 'issued-refresh-removed/1'], name = view === 'issued' ? 'issued_contacts' : 'certificate_contacts';
+    const body = from[name] || ANSWERS['co-refresh-removed/1'][name], where = [view, copy ? 'copy' : 'no copy', error && error.message, loading ? 'running' : '', person ? 'somebody' : 'nobody'].join(', ');
+    const data = refresh(D, Object.assign({}, NONE, {[list]: ANSWERS['issued-refresh-changed/0'][list], [name]: copy ? body : null}), 0);
+    Object.assign(D.REPORT_SOURCES[id], {error, loading, requested: true});
+    const now = new Date(minute(2)), p = data.permits.get(K20), said = D.contactNote(p, now), some = section(p.contacts).length;
+    const meta = Object.fromEntries(Object.keys(D.REPORT_SOURCES).map(x => [x, D.reportMeta(D.REPORT_SOURCES[x])]));
+    const above = D.viewCompleteness(view, meta, now).filter(x => x.id === id).map(x => x.text)[0] || '';
+    assert.equal(some, copy && person ? 1 : 0, where + ': the people known stay');
+    assert.ok(want ? said.startsWith('Contacts ' + says[want]) : said === (some ? '' : 'No contact on file'), where + ': ' + said);
+    assert.ok(want ? above.startsWith(note[want]) : above === '', where + ', above: ' + above);
+  }
+  // The list in a newer format: refreshing cannot help either.
+  const D = domain('issued'), nobody = ANSWERS['issued-refresh-removed/1'];
+  refresh(D, ANSWERS['issued-refresh-removed/0'], 0);
+  const data = refresh(D, Object.assign({}, NONE, {issued_contacts: nobody.issued_contacts}), 0, 1);
+  D.REPORT_SOURCES.issued.error = newer;
+  for (const loading of [false, true]) { D.REPORT_SOURCES.issued.loading = loading;
+    assert.equal(D.contactNote(data.permits.get(K20), new Date(minute(2))), 'The Issued permits list cannot be read by this version of the dashboard. Contacts cannot be confirmed. Close and reopen the dashboard or ask for an update.'); }
+});
+
+test('D-35: a retry or a newer format in the open view is said for a permit the other view answers for', () => {
+  const D = domain('co');
+  refresh(D, ANSWERS['issued-refresh-changed/0'], 0);
+  const data = refresh(D, Object.assign({}, NONE, {issued: ANSWERS['issued-refresh-removed/1'].issued, issued_contacts: ANSWERS['issued-refresh-removed/1'].issued_contacts}), 0, 1);
+  const p = data.permits.get(K20), S = D.REPORT_SOURCES.certificateContacts, say = () => D.contactNote(p, new Date(minute(3)));
+  S.error = new Error('not read'); S.failedAt = 9;
+  assert.match(say(), /^Contacts could not be refreshed\. The copy from /);
+  S.loading = true; assert.equal(say(), 'Contacts are still loading.');
+  S.error.unsupported = true;
+  for (const loading of [true, false]) { S.loading = loading; assert.match(say(), /^Contacts cannot be read by this version .* ask for an update\.$/); }
+});
+
 test('D-35: contacts loaded long ago say when, with and without a contact', () => {
   const D = domain('issued');
   refresh(D, ANSWERS['issued-refresh-removed/1'], 0);

@@ -712,8 +712,8 @@ then say why: the contacts are still loading, could not be loaded or refreshed,
 or cannot be confirmed. They also say what to do: select **Refresh data**, or
 open the view that reads these contacts and refresh there. *No contact on
 file* means that nobody was on file when the contacts and the list were last read.
-The two reads can be a few minutes apart. A permit that left the list in
-between can still show it.
+The two reads can be a few minutes apart. A permit that joined or
+left the list in between can still show it.
 
 ### Sending an email from a template
 

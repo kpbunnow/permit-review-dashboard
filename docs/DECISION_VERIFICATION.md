@@ -818,7 +818,9 @@ server says it on a clock that does not step back within one server run (`X-Dash
 A downloaded file, or an answer whose read time is not known, is never newer
 than a server answer. An answer covers a permit if it has a
 row for it, or if the permit is on that view's list of the same load; a list
-that did not arrive counts as it stood then. So a permit covered without a row
+that did not arrive counts as it stood then: when the contacts were asked for. A list asked for after
+them, by its own Retry or a later load, is not theirs, although a Retry keeps the load's
+number. So a permit covered without a row
 has no contact. A failed read changes nothing. Its limit: when a permit has left
 a view's list, that list cannot be read and its contacts can, the permit shows
 no contact until the next good read, and says that its contacts cannot be
@@ -828,7 +830,8 @@ confirmed (D-35).
 file" only when the newest answer that covers the permit has nobody for it and
 the view's list was read with that answer or later. Contacts that are slow are
 asked for once more in the same load, so there the list may be older by at most
-one read (200 seconds): a permit that left the list in that time can still say it. When the
+one read (200 seconds): a permit that left the list in that time can still say it, and so can one that joined it
+while a read of the contacts ran that a later request shared, or up to 20 seconds after it. When the
 open view's own contacts could not be read after the answer shown for a permit on both
 lists, the panel says that they could not be refreshed, whoever is shown. Otherwise the row keeps a **Contact** button without a number, and its
 panel and Full details say that contacts are still loading, could not be loaded,
