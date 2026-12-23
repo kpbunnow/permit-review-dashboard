@@ -14,6 +14,8 @@ In preparation: not released to staff yet, and more changes are added under this
 - **Create Email** now shows, above the recipients, the same note about the contacts as Full details: for example that they cannot be confirmed, or are still loading. The note is not part of the message.
 - **Contacts.** When Permit Issuance names a newer applicant than the contacts on file, both are listed and the page says that the contacts cannot be confirmed. Newer contacts of Issued permits or Certificate of Occupancy now also replace the people of an older Intake answer.
 - **Sign/Letter:** a Zoning letter with an open Zoning Review is listed also when it has an open Permit Issuance task. It could be missing from every view.
+- **Site Plan Review:** when the dashboard has to use the daily copy, each record lists its tasks in workflow order, so it shows the same task and age as live data. Before, they came in order of name.
+- **Email templates.** The filed date field now gives only a filing date. When no report gives one, it asks for it, instead of using another date of the permit.
 
 ## 7.53
 

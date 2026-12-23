@@ -17,24 +17,8 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-92-O (QC1), checks from the SQL answer to the screen | P / S, O | 4 | active, `claude/lane-p-7` | tests; the email date fields |
-| TRIAL-38-S, workflow order in `LAND_USE_SQL` (D-20) | S / L | 4 | active, `claude/lane-s-12` | `LAND_USE_SQL` |
 | TRIAL-91-G (FD1), Full details with one reading order | G / P, O, L | 4 | active | `75-drawer.js`, the detail sections, styles |
-| TRIAL-98-C, the third batch of 7.54 (#369 to #372, then TRIAL-91-G) | coordinator / one reviewer each | 4 | review | what those change |
-
-### TRIAL-92-O
-
-QC1 in the [priorities](../reviews/SWARM_PRIORITIES_2026-12-23.md): checks that catch a date or a contact lost between the SQL answer and the screen, found by staff in 7.52.
-
-- No task dependencies.
-- Done when each projection dropped, contacts swapped, or a due date used as a start fails the right test. It also repairs {filed}, which gave a Zoning letter's earliest task date.
-
-### TRIAL-38-S
-
-D-20: the copy of the Land Use report's query returns the workflow order too.
-
-- No task dependencies.
-- Done when case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release.
+| TRIAL-98-C, the third batch of 7.54 (#369 to #374, then TRIAL-91-G) | coordinator / one reviewer each | 4 | review | what those change |
 
 ### TRIAL-91-G
 
@@ -54,7 +38,7 @@ the groups from the top, and within one the first that nothing blocks.
 
 ### P0, evidence
 
-Finished with #371; TRIAL-92-O is under Now.
+Finished with #371 and #374.
 
 ### P0, field decisions
 
@@ -115,6 +99,7 @@ Finished with #371; TRIAL-92-O is under Now.
 
 ## City PC checks
 
+- 7.54: `python tools/sql_dev.py compare-site-plan --live --against copy` on 7.52 and on 7.54 (#373). Any new difference blocks the release; no difference does not prove the repair, because 6.18 showed none either.
 - Site Plan location alerts: six decisions, seven metadata commands and five records to look up, in the [worksheet](../SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md) (#372). Not needed for 7.54.
 - 7.54: the day's route query live (command in #367): how many rows cancelled and rescheduled inspections add, and whether a cancelled one keeps its scheduled date. Before staff get the version.
 - 7.54: three counts for SSMS, counts only: inspections without a date (#365, two counts) and certificate tasks reopened in place (#366).

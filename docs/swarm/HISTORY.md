@@ -266,6 +266,8 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-53-P certificate cases that nothing covered | [#369](https://github.com/kpbunnow/permit-review-dashboard/pull/369) |
 | TRIAL-26-O, TRIAL-68-O and TRIAL-74-G evidence that could pass without its test | [#371](https://github.com/kpbunnow/permit-review-dashboard/pull/371) |
 | TRIAL-94-S (SL1) the worksheet for approvals at a Site Plan location; the answers are the maintainer's | [#372](https://github.com/kpbunnow/permit-review-dashboard/pull/372) |
+| TRIAL-38-S the workflow order in the copy's query (7.54) | [#373](https://github.com/kpbunnow/permit-review-dashboard/pull/373) |
+| TRIAL-92-O (QC1) every query field traced to the screen, and the {filed} email field (7.54) | [#374](https://github.com/kpbunnow/permit-review-dashboard/pull/374) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is
@@ -317,3 +319,4 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 | A cancelled or rescheduled inspection reads "Cancelled" or "Rescheduled" in place of its time; in Earlier day's results these have their own group, and "Projected, no result" stays | #367 |
 | The Create Email window will show "Contacts cannot be confirmed" as Full details does; a newer applicant whom the older contacts lack brings the same remark; D-71 also holds for Intake | #370 |
 | A Zoning letter that also has an open Permit Issuance task is listed in Sign/Letter while its Zoning Review is open; with the review finished it is in no view, as before | #369 |
+| {filed} in an email template gives a filing date or asks for one; in Building Code and Historic it used the Intake status date | #374 |
