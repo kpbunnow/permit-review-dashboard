@@ -8898,12 +8898,8 @@ function sourceIsQuiet(f, meta){
 
 function renderReportStatus(viewReport){
   syncSourceRefresh();
-<<<<<<< HEAD
   updateLoadedMeta(reviewType());
-=======
   syncContactNotes();
-  if (reviewTypeDef(reviewType()).loadedText) updateLoadedMeta(reviewType());
->>>>>>> origin/claude/lane-p-3
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
