@@ -15,7 +15,7 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
 | TRIAL-43-P, Not Required reviews and the issuance queues | P / O, G | 4 | active, `claude/lane-p-5` | `35-review-tasks.js`, `59-issuance.js`, `15-review-types.js` (issuance), DV2, `issuance.cjs` (DV2) |
-| TRIAL-34-P, a past Scheduled inspection beside a later one | S / P | 4 | active, `claude/lane-s-4` | `ISSUED_INSPECTIONS_SQL`, `59a`, `59d`, SOURCE_MANIFEST, inspection tests |
+| TRIAL-34-P, a past Scheduled inspection beside a later one | S / P | 4 | active, `claude/lane-s-4` | `ISSUED_INSPECTIONS_SQL`, `59a`, `59d`, SOURCE_MANIFEST, inspection tests; S also edits those two `src/` files for this task, P reviews them |
 
 ### TRIAL-34-P
 

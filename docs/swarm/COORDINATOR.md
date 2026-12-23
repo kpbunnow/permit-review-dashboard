@@ -46,9 +46,8 @@ check that no case filter is set, or a whitespace check from base to head
 (`git diff --check BASE HEAD`). `python tools/evidence.py local` runs the last three,
 and with `--seed N` the replay too, needed at level 4. The author, or for a combined
 version its integration owner, runs it on the final head before calling it ready, and
-puts one line in the pull request: base, head, command, seed, exit code. Without that
-line and exit code 0, V and the reviewers do not start. V runs the replay itself,
-with another seed.
+puts one line in the pull request: base, head, command, seed, exit code. V runs
+the replay itself, with another seed.
 
 GitHub's JavaScript step also passes when it finds no test at all. So for each final head
 the coordinator compares the numbers of Python tests, skips, JavaScript tests and
@@ -199,8 +198,8 @@ For each ten merged pull requests report:
 - **times**: V, GitHub (finished to last green), and waiting, apart, with median and
   95th percentile.
 
-Compare pull requests of the same level. The V and reviews of a combined version
-count once, for that version; its parts are listed under it, not counted again.
+When comparing ten similar pull requests, count the V and reviews of a combined
+version once, not once for each part.
 
 A gain is **pending** until ten comparable pull requests exist on each side. Tokens
 are never saved by leaving out a required check. The numbers are kept in

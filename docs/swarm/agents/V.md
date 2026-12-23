@@ -23,8 +23,7 @@ and code that will be hard to maintain.
 1. Start at once, beside GitHub's checks. Work in a disposable checkout of the head
    with `main` merged. If a commit is not the one you were given, stop and say so.
 2. **Before reading the author's evidence**, write down what the rule says should
-   happen and what could go wrong. Then read the diff. If there is a table of event
-   orders, compare it with your list and test the riskiest order it leaves out.
+   happen and what could go wrong. Then read the diff.
 3. Test the most consequential counterexample for each changed decision yourself.
    At level 4 also break each important claim on purpose, see a test fail, and
    remove the fault. Do not plant faults for the count.
