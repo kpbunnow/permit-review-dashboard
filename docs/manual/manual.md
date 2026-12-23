@@ -682,9 +682,15 @@ A missing summary does not mean a permit has had zero inspections.
 
 ![The contact panel](images/contact-panel.png "Choose recipients and a template in the contact panel.")
 
-Select **Contact (n)** on a row to see the reported contacts. Missing contacts
-may mean the source has not loaded or has no contact to report. Check Accela
+Select **Contact (n)** on a row to see the reported contacts. Check Accela
 if you need a contact not shown here.
+
+In **Issued permits** and **Certificate of Occupancy**, one person with several
+roles is listed once, with every role. When the contacts of a permit are not
+known, its button says **Contact** without a number. The panel and Full details
+then say why: the contacts are still loading, could not be loaded or refreshed,
+or cannot be confirmed. Select **Refresh data** to try again. *No contact on
+file* means that there really is none.
 
 ### Sending an email from a template
 

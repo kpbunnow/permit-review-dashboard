@@ -821,8 +821,20 @@ row for it, or if the permit is on that view's list of the same load; a list
 that did not arrive counts as it stood then. So a permit covered without a row
 has no contact. A failed read changes nothing. Its limit: when a permit has left
 a view's list, that list cannot be read and its contacts can, the permit shows
-no contact until the next good read.
-What the page says then is part of D-35.
+no contact until the next good read, and says that its contacts cannot be
+confirmed (D-35).
+
+**What a panel says (D-35, D-36, maintainer, 21 December 2026).** "No contact on
+file" only when the newest answer that covers the permit has nobody for it and
+the view's list was read with that answer or later. Contacts that are slow are
+asked for once more in the same load, so there the list may be older by at most
+one read. Otherwise the row keeps a **Contact** button without a number, and its
+panel and Full details say that contacts are still loading, could not be loaded,
+are not loaded yet (the list gained the permit after they were read), cannot be
+confirmed, or come from an earlier copy or a downloaded file. One person in
+several roles is one entry with every role; the application contact gives none.
+Each step's `says` is written by hand, and the random sequences check the words
+for every permit against the rule written again in the test.
 
 **Stages verified.** The contact rows of each permit in both answers, whole,
 and the same for shuffled loads; the server's checks; the recipients of the
@@ -853,14 +865,6 @@ sequences, against a server that keeps copies, joins requests and remembers
 errors as the real one does, also while the computer's clock is set back, and after each the page must equal D-48, written again in the test.
 
 **Not covered.** Outlook, and Madison's real contact tables.
-
-**Decided by the maintainer (22 December 2026); the change comes later.**
-
-1. One person in two roles shows both (D-36). Today these two views name only
-   the first, so the cases accept either until that change.
-2. When a contacts read has failed, say so; "No contact on file" is only for a
-   permit that has none (D-35). Today a failed read also says "No contact on
-   file". No case states what the panel says then.
 
 ## City check
 

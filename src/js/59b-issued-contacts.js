@@ -69,8 +69,8 @@ function addRecordContactRow(p, row, phone, email, digits){
 
 // D-36 (maintainer, 2026-12-21): one person who is both Contractor and
 // Applicant shows both roles. `again` holds, for each repeated row of a person
-// (recordContactKey), the permit, the row that person was added from and
-// the repeated one. Run once every entry is filed, so nothing but the roles of
+// (recordContactKey), the permit, the row that person was added from, the
+// repeated one and the phone digits. Run once every entry is filed, so nothing but the roles of
 // an entry already there can change: no entry, name, phone or address. The
 // application contact has no role (its heading is one), so it neither gives
 // nor takes any.
@@ -78,14 +78,14 @@ function addContactRoles(again){
   again.forEach(function(x){
     var p = x[0], first = x[1], type = clean(x[2].ContactType), kept = clean(first.ContactType);
     if (!type || type.toLowerCase() === kept.toLowerCase() || x[2].Kind === "application" || first.Kind === "application") return;
-    var digits = phoneDigits(fmtPhone(clean(first.Phone))), mail = clean(first.Email).toLowerCase();
+    var digits = x[3], mail = clean(first.Email).toLowerCase();
     var name = issuedContactName(first), base = contactNameParts(name).base.toLowerCase();
     // With neither business nor name the entry is named by its role alone.
     var unnamed = !!kept && name === kept;
     function byRole(c){ return unnamed && (c[0] === name || c[0].indexOf(name + ", ") === 0); }
     // The entry addContact filed that person under.
     var entry = Object.values(p.contacts).filter(function(c){
-      return phoneDigits(c[1]) === digits && (c[2] || "").toLowerCase() === mail &&
+      return (c[2] || "").toLowerCase() === mail && phoneDigits(c[1]) === digits &&
         (!!mail || c[0] === name || byRole(c) || contactNameParts(c[0]).base.toLowerCase() === base);
     })[0];
     if (!entry) return;
@@ -402,7 +402,7 @@ function mergeIssuedContactRows(permits, rows){
     }
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var key = recordContactKey(p.record_id, row, digits, email);
-    if (seen[key]) { again.push([p, seen[key], row]); return; }
+    if (seen[key]) { again.push([p, seen[key], row, digits]); return; }
     seen[key] = row;
     addRecordContactRow(p, row, phone, email, digits);
   });

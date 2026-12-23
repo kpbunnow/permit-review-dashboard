@@ -17,7 +17,7 @@ function mergeCertificateContactRows(permits, rows){
     if (!p || !p.has_cof || !contactAnswerUsed(p, "certificateContacts")) return;
     var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email), digits = phoneDigits(phone);
     var key = recordContactKey(rid, row, digits, email);
-    if (seen[key]) { again.push([p, seen[key], row]); return; }
+    if (seen[key]) { again.push([p, seen[key], row, digits]); return; }
     seen[key] = row;
     if (!own[rid]) { own[rid] = true; ownContactEntries(p); }
     addRecordContactRow(p, row, phone, email, digits);
