@@ -14,9 +14,16 @@ const {load} = require('./harness');
 const LIMIT = 8;      // 4x the rows may take at most 8x the time (quadratic: ~16x)
 const NOW = new Date(2026, 11, 9, 15, 0);
 
-function bestOf(fn, repeat) {
+// The fastest of at least three runs and MEASURE_MS of running. Node compiles a
+// busy loop beside it while it runs, up to 30 times slower until then. Three
+// short runs could all end before that on a loaded computer: then the small
+// size looked slow, the ratio small, and quadratic work passed (Windows,
+// December 23, 2026). Long runs are measured as before.
+const MEASURE_MS = 400;
+function bestOf(fn) {
   let best = Infinity;
-  for (let i = 0; i < (repeat || 3); i++) {
+  const begun = process.hrtime.bigint(), due = () => Number(process.hrtime.bigint() - begun) / 1e6 < MEASURE_MS;
+  for (let i = 0; i < 3 || due(); i++) {
     const started = process.hrtime.bigint();
     fn();
     best = Math.min(best, Number(process.hrtime.bigint() - started) / 1e6);
@@ -27,7 +34,8 @@ function bestOf(fn, repeat) {
 function assertLinear(name, build, run, small) {
   const a = build(small), b = build(small * 4);
   run(a);                                   // warm the code paths
-  const ta = bestOf(() => run(a)), tb = bestOf(() => run(b));
+  // The large size first: the code is compiled by the time the small one is timed.
+  const tb = bestOf(() => run(b)), ta = bestOf(() => run(a));
   assert.ok(tb / Math.max(ta, 0.01) < LIMIT,
     name + ': ' + small + ' rows took ' + ta.toFixed(1) + ' ms, ' + small * 4 + ' rows ' + tb.toFixed(1) + ' ms');
 }
