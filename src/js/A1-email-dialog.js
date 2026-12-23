@@ -7,6 +7,17 @@ var EMAIL_SIGNATURE_KEY = "permit-dash-email-signature";
 
 function em(id){ return document.getElementById("em" + id); }
 
+// The remark Full details makes about this permit's contacts (contactNote),
+// above the recipients; empty when there is none. Kept in step while the window
+// is open (syncContactNotes). It is only shown: the message is written from the
+// fields, and nobody is removed or excluded because of it.
+function syncEmailContactNote(){
+  var p = _emailDraft && STATE.byId && STATE.byId.get(_emailDraft.permit.record_id);
+  var text = p ? contactNote(p, new Date()) : "", box = em("Contacts");
+  if (box.textContent !== text) box.textContent = text;
+  box.hidden = !text;
+}
+
 function sendSelectedEmails(btn){
   var box = btn.closest(".cpanel"), rt = reviewType();
   var p = STATE.byId.get(btn.closest("[data-record-id]").getAttribute("data-record-id"));
@@ -35,6 +46,7 @@ function sendSelectedEmails(btn){
   method.options[1].disabled = window.location.protocol === "file:";
   method.options[2].textContent = CONFIG.EMAIL_MODE === "owa" ? "Outlook web · plain text (To only)" : "Mail app · plain text (To only)";
   method.value = inAppWindow() ? "open" : method.options[1].disabled ? "plain" : "download";
+  syncEmailContactNote();
   if (chosen.usesInspectionNotes) loadEmailInspection(_emailDraft);
   paintEmail();
   document.getElementById("emailDialog").showModal();
@@ -179,8 +191,8 @@ function wireEmail(){
     _emailDraft = null;
     em("People").replaceChildren();
     ["Subject", "Body", "Signature"].forEach(function(k){ em(k).value = ""; });
-    em("Inspection").hidden = em("UseNotes").hidden = true;
-    ["Context", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
+    em("Inspection").hidden = em("UseNotes").hidden = em("Contacts").hidden = true;
+    ["Context", "Contacts", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
     em("Cancel").textContent = "Cancel";
   });
   em("Cancel").onclick = em("Close").onclick = function(){ dialog.close(); };

@@ -153,19 +153,22 @@ function mergeIssuanceRows(permits, rows){
 //     Certificate of Occupancy list cover it (D-71).
 var _issuanceRows = null;                    // permit -> its first row, of the merge now running
 function finishIssuance(){
+  var applicants = new Map();
   (_issuanceRows || new Map()).forEach(function(row, p){
     if (identityConflict(p)) return;
     p.iss_intake = parseDate(row.IntakeDate);
     p.iss_filed = parseDate(row.FiledDate);
     if (p.sources && p.sources.main) return;
-    if (onlineRowNamesSomebody(row) && !issuanceContactsReplaced(row.RecordID)) {
+    if (onlineRowNamesSomebody(row) && !onlineContactsReplaced("issuance", row.RecordID)) {
       // The merges keep these lists for the next redraw (59b): never add to theirs.
       p.contacts = Object.assign({}, p.contacts); p.designers = Object.assign({}, p.designers);
       ownContactEntries(p);
       addOnlineContacts(p, row);
+      if (onlineApplicantNamed(row) && (p.has_isd || p.has_cof)) applicants.set(recordNumberKey(p.record_id), [p, row]);
     }
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
   });
+  markUnmatchedApplicants(applicants);
   _issuanceRows = null;
 }
 

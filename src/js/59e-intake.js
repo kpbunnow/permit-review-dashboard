@@ -125,7 +125,8 @@ function intakeContactName(business, name, type){
 
 function onlineApplicantNamed(row){ return !!(clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail)); }
 function onlineProfessionalNamed(row){ return !!(clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail)); }
-function onlineRowNamesSomebody(row){ return onlineApplicantNamed(row) || onlineProfessionalNamed(row); }
+function onlineAppContactNamed(row){ return !!(clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail)); }
+function onlineRowNamesSomebody(row){ return onlineApplicantNamed(row) || onlineProfessionalNamed(row) || onlineAppContactNamed(row); }
 function addOnlineContacts(p, row){
   var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
   if (onlineApplicantNamed(row))
@@ -152,9 +153,12 @@ function intakeItemQueue(t){
 function mergeIntakeRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
-    addOnlineContacts(p, row);
-    if (clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail))
-      addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));
+    // Not once newer contacts of its Issued or Certificate list cover it (D-71, TRIAL-100).
+    if (onlineRowNamesSomebody(row) && !onlineContactsReplaced("intake", row.RecordID)) {
+      addOnlineContacts(p, row);
+      if (onlineAppContactNamed(row))
+        addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));
+    }
     // Headings for a record only this queue lists; one a review view also
     // lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu && !p.has_isd) p.contact_labels = CONFIG.INTAKE.LABELS;

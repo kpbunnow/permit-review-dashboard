@@ -930,14 +930,15 @@ a view's list, that list cannot be read and its contacts can, the permit shows
 no contact until the next good read, and says that its contacts cannot be
 confirmed (D-35).
 
-**The people of Permit Issuance (D-71, maintainer, 23 December 2026).** The issuance answer names a
+**The people of Permit Issuance and Online intake (D-71, maintainer, 23 December 2026; TRIAL-100).** The issuance answer names a
 permit's applicant and primary professional (7.53). They are offered only for a permit the active
 workflow report does not list (D-74): one it lists has that report's own people, also from a copy kept after a
 failed refresh. Reports that disagree on the record's Accela key offer nobody from issuance, and use
 none of its dates. All of this is decided once every report is merged, so it does not depend on which came first.
 For the others the same rule holds: once a contacts answer read after the issuance answer covers the permit, issuance adds nobody, also when that answer names
 nobody. Only an answer whose view lists the permit now counts. The people of the active
-workflow report, Historic, Site Plan and intake are not touched. Read in this order, K has:
+workflow report, Historic and Site Plan are not touched. Online intake follows the same rule with its applicant,
+professional and application contact, also for a permit the active workflow report lists. Read in this order, K has:
 
 | Issuance, with Kay | Issued or Certificate contacts | Offered |
 |---|---|---|
@@ -946,9 +947,14 @@ workflow report, Historic, Site Plan and intake are not touched. Read in this or
 | read | then read, with nobody | nobody: No contact on file |
 | read | then read, their list failed | Kay, until the list names the permit; then Sam |
 | fails, or is late | already read, newer | Sam |
-| read again, newer | kept, with Sam | Sam and Kay (a limit: issuance names only two people, so its silence about Sam proves nothing) |
+| read again, newer | kept, with Sam | Sam and Kay; every view says "Contacts cannot be confirmed" (issuance names only two people, so its silence about Sam proves nothing) |
+| read again, newer | kept, and they name Kay too, by address or by name, or name nobody | Kay once; nothing is said |
 | "unchanged", so newer or older again | "unchanged" | as above, and drawn again only if somebody differs |
 | Two permits exchange their people | read after it | each permit the newer people only |
+
+**Create Email (TRIAL-100)** says above the recipients what Full details says of the contacts, and follows a refresh while
+it is open. The message never contains it, and no recipient is removed or excluded because of it. A
+person who has left the contacts meanwhile stays listed in the window, and the draft is stopped, as before, because the record changed.
 
 No report writes into the active workflow report's own contacts: every redraw starts from copies.
 The issuance clock without a status date starts at the active workflow report's Intake date, else at

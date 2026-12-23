@@ -2355,7 +2355,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   <div class="em-top"><div><h2 id="emailTitle">Create email</h2><div id="emContext"></div></div>
     <button type="button" id="emClose" aria-label="Close email editor">✕</button></div>
   <div class="em-edit">
-      <fieldset><legend>Recipients</legend><div id="emPeople"></div>
+      <fieldset><legend>Recipients</legend><div id="emContacts" class="em-alert" role="status" hidden></div><div id="emPeople"></div>
         <div id="emPrivacy" class="em-alert" hidden>People in To and Cc can see each other’s addresses. Use Bcc for privacy.</div>
       </fieldset>
       <label for="emSubject">Subject</label><input id="emSubject" autocomplete="off">
@@ -8282,7 +8282,7 @@ function combineReports(){
 
 var _paintedSnapshots = null;
 var _paintedContacts = null;
-var _paintedIssuanceReplaced = "";
+var _paintedOnlineReplaced = "";
 function updateReportMetadata(){
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var previous = _lastGoodData.reports[id] || {}, meta = reportMeta(REPORT_SOURCES[id]);
@@ -8344,17 +8344,17 @@ function paintAvailableReports(){
         if (!changed) _paintedContacts = answers;
       }
     }
-    // D-71: the same for issuance's people, whose turn an "unchanged" can end or bring back.
-    if (!changed && _lastGoodData && issuanceReplacedNow() !== _paintedIssuanceReplaced) {
+    // D-71: the same for the people of issuance and intake, whose turn an "unchanged" can end or bring back.
+    if (!changed && _lastGoodData && onlineReplacedNow() !== _paintedOnlineReplaced) {
       data = combineReports();
-      changed = issuancePeopleDiffer(_paintedIssuanceReplaced, issuanceReplacedNow(), _lastGoodData.permits, data.permits);
-      if (!changed) { _paintedIssuanceReplaced = issuanceReplacedNow(); data = null; }
+      changed = onlinePeopleDiffer(_paintedOnlineReplaced, onlineReplacedNow(), _lastGoodData.permits, data.permits);
+      if (!changed) { _paintedOnlineReplaced = onlineReplacedNow(); data = null; }
     }
     if (changed || !_lastGoodData) {
       presentLoadedData(data || combineReports());
       _paintedSnapshots = {};
       _paintedContacts = _contactAnswers;  // only populated for overlapping permits
-      _paintedIssuanceReplaced = issuanceReplacedNow();
+      _paintedOnlineReplaced = onlineReplacedNow();
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
     } else {
       updateReportMetadata();
@@ -9466,19 +9466,22 @@ function mergeIssuanceRows(permits, rows){
 //     Certificate of Occupancy list cover it (D-71).
 var _issuanceRows = null;                    // permit -> its first row, of the merge now running
 function finishIssuance(){
+  var applicants = new Map();
   (_issuanceRows || new Map()).forEach(function(row, p){
     if (identityConflict(p)) return;
     p.iss_intake = parseDate(row.IntakeDate);
     p.iss_filed = parseDate(row.FiledDate);
     if (p.sources && p.sources.main) return;
-    if (onlineRowNamesSomebody(row) && !issuanceContactsReplaced(row.RecordID)) {
+    if (onlineRowNamesSomebody(row) && !onlineContactsReplaced("issuance", row.RecordID)) {
       // The merges keep these lists for the next redraw (59b): never add to theirs.
       p.contacts = Object.assign({}, p.contacts); p.designers = Object.assign({}, p.designers);
       ownContactEntries(p);
       addOnlineContacts(p, row);
+      if (onlineApplicantNamed(row) && (p.has_isd || p.has_cof)) applicants.set(recordNumberKey(p.record_id), [p, row]);
     }
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
   });
+  markUnmatchedApplicants(applicants);
   _issuanceRows = null;
 }
 
@@ -10259,32 +10262,54 @@ function contactAnswerUsed(p, id){
   return !newest || newest.id === id;
 }
 
-// D-71 (maintainer, 2026-12-23): the same rule for the applicant and the
-// professional Permit Issuance names (7.53). Once a contacts answer read after
-// the issuance answer covers the permit, issuance adds nobody, also when that
-// answer names nobody. Only an answer whose view lists the permit now can speak
-// for it: no other is shown. Contacts read before issuance are not touched.
-function issuanceContactsReplaced(rid){
-  var key = recordNumberKey(rid), issuance = REPORT_SOURCES.issuance;
+// D-71 (maintainer, 2026-12-23): the same rule for the people Permit Issuance
+// (7.53) and Online intake (TRIAL-100) name. Once a contacts answer read after
+// theirs covers the permit, they add nobody, also when that answer names
+// nobody. Only an answer whose view lists the permit now can speak for it: no
+// other is shown. Contacts read before them are not touched.
+var ONLINE_PEOPLE = ["issuance", "intake"];
+function onlineContactsReplaced(id, rid){
+  var key = recordNumberKey(rid);
   var on = CONTACT_ANSWERS.filter(function(a){ return answerNumbers(REPORT_SOURCES[a.list].snapshot).has(key); });
   if (!on.length) return false;
   var newest = newestCovering(contactAnswers().filter(function(x){ return on.some(function(a){ return a.id === x.id; }); }), key);
-  return !!newest && newerContactAnswer(newest, issuance) < 0;
+  return !!newest && newerContactAnswer(newest, REPORT_SOURCES[id]) < 0;
 }
-// The permits whose people issuance names and that are left out, as one text.
+// The permits whose people one of them names and that are left out, as one text.
 // It can change though no answer does: "unchanged" makes the older one newest.
-function issuanceReplacedNow(){
-  return (REPORT_SOURCES.issuance.snapshot || []).filter(function(row){
-    return onlineRowNamesSomebody(row) && issuanceContactsReplaced(row.RecordID);
-  }).map(function(row){ return recordNumberKey(row.RecordID); }).sort().join("\n");
+function onlineReplacedNow(){
+  return ONLINE_PEOPLE.map(function(id){
+    return (REPORT_SOURCES[id].snapshot || []).filter(function(row){
+      return onlineRowNamesSomebody(row) && onlineContactsReplaced(id, row.RecordID);
+    }).map(function(row){ return id + "\t" + recordNumberKey(row.RecordID); }).sort().join("\n");
+  }).filter(function(text){ return !!text; }).join("\n");
+}
+// TRIAL-100: an applicant issuance read after the contacts shown for these
+// permits, and that they do not have (`wanted`: number -> [permit, row]). The
+// applicant may have been replaced, so the older contacts are in doubt
+// (contactState). The same person has the same address or the same name.
+function markUnmatchedApplicants(wanted){
+  if (!wanted.size) return;
+  function name(business, person){ return [clean(business), clean(person)].join("|").toLowerCase(); }
+  CONTACT_ANSWERS.forEach(function(a){
+    var found = new Map();                    // number -> whether one of its rows is that person
+    (REPORT_SOURCES[a.id].snapshot || []).forEach(function(row){
+      var key = recordNumberKey(row.RecordID), mine = wanted.get(key);
+      if (!mine || !mine[0][a.flag] || !contactAnswerUsed(mine[0], a.id)) return;
+      var is = mine[1], mail = clean(is.ApplicantEmail).toLowerCase(), who = name(is.ApplicantBusiness, is.ApplicantName);
+      found.set(key, !!found.get(key) || (!!mail && clean(row.Email).toLowerCase() === mail) || (who !== "|" && name(row.Business, row.Name) === who));
+    });
+    found.forEach(function(same, key){ if (!same) wanted.get(key)[0].iss_unmatched = true; });
+  });
 }
 // Would a drawing now offer other people for one of the permits in which these
 // two texts differ? Asked of a whole new merge, so "no" is exact.
-function issuancePeopleDiffer(was, is, drawn, next){
+function onlinePeopleDiffer(was, is, drawn, next){
   function set(text){ return new Set(text ? text.split("\n") : []); }
+  function number(k){ return k.slice(k.indexOf("\t") + 1); }
   var a = set(was), b = set(is), moved = new Set();
-  a.forEach(function(k){ if (!b.has(k)) moved.add(k); });
-  b.forEach(function(k){ if (!a.has(k)) moved.add(k); });
+  a.forEach(function(k){ if (!b.has(k)) moved.add(number(k)); });
+  b.forEach(function(k){ if (!a.has(k)) moved.add(number(k)); });
   function people(p){ return p ? JSON.stringify([Object.values(p.contacts), Object.values(p.designers)]) : ""; }
   var differ = false;
   next.forEach(function(p, id){ if (!differ && moved.has(recordNumberKey(id))) differ = people(p) !== people(drawn.get(id)); });
@@ -10303,7 +10328,8 @@ function issuancePeopleDiffer(was, is, drawn, next){
 //              before it (it failed, or only the contacts were refreshed):
 //              p may have left that list, not lost its contact (#329). Also
 //              a person of one view's older answer, when the other view's
-//              newer one does not cover p, in every view
+//              newer one does not cover p, in every view. And contacts older
+//              than an issuance answer whose applicant they lack
 // Until this, all of these read "No contact on file", or nothing at all on
 // the row, which staff take to mean the same.
 var _drawnContacts = null;                 // the answers the records on screen were built from
@@ -10386,12 +10412,12 @@ function contactState(p, now){
   // When the shown answer's source fails too, or none covers p, the open view's own trouble comes first.
   var asked = missed.length ? missed : failing.length && (!found || source(found.of).error) ? failing : found ? [found.of] : own;
   var wrong = problem(asked.map(source));
-  function say(state, more){ return Object.assign({state: state, from: kept, of: own, doubt: doubt.length > 0}, more); }
+  function say(state, more){ return Object.assign({state: state, from: kept, of: own, doubt: doubt.length > 0 || !!p.iss_unmatched}, more); }
   if (found && found.sure) {
     // A refresh over a good copy does not make the copy on screen less good, and
     // one that failed does not make a downloaded file a copy of its load time.
     var state = wrong === "unsupported" || wrong === "loading" ? wrong : source(shown).source === "file" ? "file" : wrong ? "stale" :
-      freshnessState(Object.assign(reportMeta(source(shown)), {loading: false}), now);
+      p.iss_unmatched ? "unsure" : freshnessState(Object.assign(reportMeta(source(shown)), {loading: false}), now);
     return say(CONTACT_STATE_TEXT[state] ? state : "current", {at: source(shown).at, from: shown});
   }
   var list = found && REPORT_SOURCES[found.of.list], unread = list ? problem([list]) : "";
@@ -10831,7 +10857,8 @@ function intakeContactName(business, name, type){
 
 function onlineApplicantNamed(row){ return !!(clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail)); }
 function onlineProfessionalNamed(row){ return !!(clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail)); }
-function onlineRowNamesSomebody(row){ return onlineApplicantNamed(row) || onlineProfessionalNamed(row); }
+function onlineAppContactNamed(row){ return !!(clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail)); }
+function onlineRowNamesSomebody(row){ return onlineApplicantNamed(row) || onlineProfessionalNamed(row) || onlineAppContactNamed(row); }
 function addOnlineContacts(p, row){
   var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
   if (onlineApplicantNamed(row))
@@ -10858,9 +10885,12 @@ function intakeItemQueue(t){
 function mergeIntakeRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
-    addOnlineContacts(p, row);
-    if (clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail))
-      addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));
+    // Not once newer contacts of its Issued or Certificate list cover it (D-71, TRIAL-100).
+    if (onlineRowNamesSomebody(row) && !onlineContactsReplaced("intake", row.RecordID)) {
+      addOnlineContacts(p, row);
+      if (onlineAppContactNamed(row))
+        addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));
+    }
     // Headings for a record only this queue lists; one a review view also
     // lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu && !p.has_isd) p.contact_labels = CONFIG.INTAKE.LABELS;
@@ -17346,6 +17376,7 @@ function syncContactNotes(){
   });
   var drawn = drawerIsOpen() && drawerRecord(_drawer.id), side = drawn && document.querySelector("#drawerBody .cpanel");
   if (side) syncContactNote(side, drawn);
+  syncEmailContactNote();
 }
 
 function hydrateContactPanel(panel){
@@ -21332,6 +21363,17 @@ var EMAIL_SIGNATURE_KEY = "permit-dash-email-signature";
 
 function em(id){ return document.getElementById("em" + id); }
 
+// The remark Full details makes about this permit's contacts (contactNote),
+// above the recipients; empty when there is none. Kept in step while the window
+// is open (syncContactNotes). It is only shown: the message is written from the
+// fields, and nobody is removed or excluded because of it.
+function syncEmailContactNote(){
+  var p = _emailDraft && STATE.byId && STATE.byId.get(_emailDraft.permit.record_id);
+  var text = p ? contactNote(p, new Date()) : "", box = em("Contacts");
+  if (box.textContent !== text) box.textContent = text;
+  box.hidden = !text;
+}
+
 function sendSelectedEmails(btn){
   var box = btn.closest(".cpanel"), rt = reviewType();
   var p = STATE.byId.get(btn.closest("[data-record-id]").getAttribute("data-record-id"));
@@ -21360,6 +21402,7 @@ function sendSelectedEmails(btn){
   method.options[1].disabled = window.location.protocol === "file:";
   method.options[2].textContent = CONFIG.EMAIL_MODE === "owa" ? "Outlook web · plain text (To only)" : "Mail app · plain text (To only)";
   method.value = inAppWindow() ? "open" : method.options[1].disabled ? "plain" : "download";
+  syncEmailContactNote();
   if (chosen.usesInspectionNotes) loadEmailInspection(_emailDraft);
   paintEmail();
   document.getElementById("emailDialog").showModal();
@@ -21504,8 +21547,8 @@ function wireEmail(){
     _emailDraft = null;
     em("People").replaceChildren();
     ["Subject", "Body", "Signature"].forEach(function(k){ em(k).value = ""; });
-    em("Inspection").hidden = em("UseNotes").hidden = true;
-    ["Context", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
+    em("Inspection").hidden = em("UseNotes").hidden = em("Contacts").hidden = true;
+    ["Context", "Contacts", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
     em("Cancel").textContent = "Cancel";
   });
   em("Cancel").onclick = em("Close").onclick = function(){ dialog.close(); };
