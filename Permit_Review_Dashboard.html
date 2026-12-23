@@ -6339,8 +6339,9 @@ function clockFrom(p, facts, trk, start, line){
     return { days: startDays, date: startTxt, label: "Since earliest task date " + startTxt, cat: cat, sub: sub,
              from: "the earliest assignment or status date, " + startTxt };
   }
+  var none = trk === "lu" && !line ? landUseNoTaskWords(p) : null;   // D-68
   return { days: startDays, date: startTxt, label: "Since " + start + " " + startTxt, cat: cat, sub: sub,
-           from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + startTxt + " (no review action recorded yet)" };
+           from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + startTxt + " (" + (none ? none.clock : "no review action recorded yet") + ")" };
 }
 
 // The age a row sorts on, by record identity (updateHeaderDates fills
@@ -7629,6 +7630,29 @@ function landUseReadiness(p){
 // all the same, so its list equals its count (the view's listsWithoutTask).
 function landUseListedWithoutTask(p, preset){
   return preset === "lmcheck" && !!p.has_lu && landReadinessFor(p).check;
+}
+
+// D-68 (the maintainer, December 23, 2026): what such a record says of the
+// tasks Accela still has open on it, or null for any other record. Every open
+// one must be marked with a status that sets it aside (Withdrawn, Not Required
+// or Closed), and no unfinished task may lack a flag: what is not known is not
+// summed up. `note` is Full details' sentence under Reviews, `clock` the age's
+// hover text. Plain text.
+function landUseNoTaskWords(p){
+  if (!landUseListedWithoutTask(p, "lmcheck") || tasksFor(p, "lu").length) return null;
+  var left = (p.lu_tasks || []).filter(function(t){ return !taskCompleted(t); });
+  if (left.some(function(t){ return !t.activityKnown || !t.completionKnown; })) return null;
+  var open = left.filter(taskOutstanding), one = open.length === 1, statuses = [];
+  if (!open.length || !open.every(function(t){ return STATUS_INACTIVE[collapse(t.status)]; })) return null;
+  open.forEach(function(t){
+    if (!statuses.some(function(s){ return collapse(s) === collapse(t.status); })) statuses.push(clean(t.status));
+  });
+  return {
+    note: "No review in progress. " + (one ? open[0].task + " is still open in Accela, marked " + statuses[0] :
+      "Still open in Accela: " + open.map(function(t){ return t.task + " (" + clean(t.status) + ")"; }).join(", ")) + ".",
+    clock: "the open " + (one ? "task is" : "tasks are") + " marked " +
+      (statuses.length < 2 ? statuses[0] : statuses.slice(0, -1).join(", ") + " or " + statuses[statuses.length - 1])
+  };
 }
 
 function landUseReadyHtml(p, detail){
@@ -9478,8 +9502,11 @@ function finishIssuance(){
       ownContactEntries(p);
       addOnlineContacts(p, row);
       if (onlineApplicantNamed(row) && (p.has_isd || p.has_cof)) applicants.set(recordNumberKey(p.record_id), [p, row]);
+      if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
     }
-    if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
+    // People of its Issued or Certificate list, alone or beside these, stand
+    // under that list's heading.
+    if ((p.has_isd || p.has_cof) && !p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
   });
   markUnmatchedApplicants(applicants);
   _issuanceRows = null;
@@ -10237,6 +10264,12 @@ function noteContactCoverage(){
     if (REPORT_SOURCES[a.id].snapshot) contactAnswerList(REPORT_SOURCES[a.id], REPORT_SOURCES[a.list]);
   });
 }
+// Was this answer first read before its list gained the permit, and only handed
+// out again since? Then it cannot say that the permit has nobody.
+function readBeforeJoining(source, key){
+  var before = source.covers && source.covers.before;
+  return !!before && !answerNumbers(before).has(key);
+}
 // The loaded contact answers, newest first. has: the permits with a row in
 // it; listed: the permits it speaks for.
 function contactAnswers(){
@@ -10272,7 +10305,9 @@ function onlineContactsReplaced(id, rid){
   var key = recordNumberKey(rid);
   var on = CONTACT_ANSWERS.filter(function(a){ return answerNumbers(REPORT_SOURCES[a.list].snapshot).has(key); });
   if (!on.length) return false;
-  var newest = newestCovering(contactAnswers().filter(function(x){ return on.some(function(a){ return a.id === x.id; }); }), key);
+  var newest = newestCovering(contactAnswers().filter(function(x){
+    return on.some(function(a){ return a.id === x.id; }) && (x.has.has(key) || !readBeforeJoining(REPORT_SOURCES[x.id], key));
+  }), key);
   return !!newest && newerContactAnswer(newest, REPORT_SOURCES[id]) < 0;
 }
 // The permits whose people one of them names and that are left out, as one text.
@@ -10335,7 +10370,23 @@ function onlinePeopleDiffer(was, is, drawn, next){
 var _drawnContacts = null;                 // the answers the records on screen were built from
 function noteDrawnContacts(){
   _drawnContacts = {};
-  CONTACT_ANSWERS.forEach(function(a){ _drawnContacts[a.id] = REPORT_SOURCES[a.id].snapshot; });
+  CONTACT_ANSWERS.forEach(function(a){
+    var source = REPORT_SOURCES[a.id];
+    _drawnContacts[a.id] = source.snapshot;
+    _drawnContacts[a.id + " read"] = source.snapshot && {of: a, readAt: source.readAt, readSeq: source.readSeq,
+      rows: source.snapshot, list: contactAnswerList(source, REPORT_SOURCES[a.list])};
+  });
+}
+// Is a person on screen in doubt by the answers the screen was drawn from (doubt,
+// contactState): named by one, while a newer one did not cover the permit?
+// Returns the answer that names them.
+function drawnInDoubt(p, key){
+  var read = CONTACT_ANSWERS.map(function(a){ return _drawnContacts[a.id + " read"]; })
+    .filter(function(x){ return x && p[x.of.flag]; }).sort(newerContactAnswer);
+  function covers(x){ return answerNumbers(x.rows).has(key) || answerNumbers(x.list).has(key); }
+  // An applicant only a newer issuance answer names (TRIAL-100) is in doubt beside any of them.
+  if (p.iss_unmatched) return (read.filter(function(x){ return answerNumbers(x.rows).has(key); })[0] || {}).of || null;
+  return read.length > 1 && !covers(read[0]) && answerNumbers(read[1].rows).has(key) ? read[1].of : null;
 }
 // Whether the list on screen was read with this answer or later, so a permit on
 // both was on the list that answer speaks for. One load asks for both at one
@@ -10355,17 +10406,19 @@ function contactState(p, now){
   // An answer that arrived and waits for the redraw: with a copy on screen
   // that copy still answers, as during any refresh.
   var waiting = _drawnContacts && own.filter(function(a){ return source(a).snapshot !== _drawnContacts[a.id]; });
+  // Not a person who was in doubt there: the read that settles it is not drawn yet.
+  var doubted = waiting && waiting.length && drawnInDoubt(p, recordNumberKey(p.record_id));
+  if (doubted) return {state: "loading", from: doubted, of: own, doubt: true};
   if (waiting && waiting.length)
     return {state: waiting.some(function(a){ return !_drawnContacts[a.id]; }) || !contactCount(p) ? "loading" : "current"};
   var key = recordNumberKey(p.record_id), found = null;
   own.filter(function(a){ return !!source(a).snapshot; })
     .sort(function(a, b){ return newerContactAnswer(source(a), source(b)); })
     .some(function(a){
-      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list), before = source(a).covers.before;
+      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list);
       // p is on the list as it is now; the numbers are read only for an earlier one.
       var listed = rows === list.snapshot || answerNumbers(rows).has(key);
-      // Read before the list gained p, and only handed out again since.
-      var older = listed && !!before && !answerNumbers(before).has(key);
+      var older = listed && readBeforeJoining(source(a), key);
       var together = listed && !older && listReadWith(source(a), list);
       if (together || answerNumbers(source(a).snapshot).has(key)) found = {of: a, sure: true};
       else if (older) return true;              // it cannot say that p has nobody
@@ -10885,6 +10938,8 @@ function intakeItemQueue(t){
 function mergeIntakeRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
+    // Another record's row under the same printed number: none of its people.
+    if (identityConflict(p)) return;
     // Not once newer contacts of its Issued or Certificate list cover it (D-71, TRIAL-100).
     if (onlineRowNamesSomebody(row) && !onlineContactsReplaced("intake", row.RecordID)) {
       addOnlineContacts(p, row);
@@ -17821,13 +17876,14 @@ function reviewsTableHtml(p, rt){
       '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
+  var none = rows ? null : landUseNoTaskWords(p);   // D-68
   return rows
     // This view's row is highlighted (rd-this); the words that said so
     // were removed in 6.21 (staff request) and remain for screen readers.
     ? '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
       '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
       '<th scope="col">Age</th><th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    : '<p class="rd-note">No open review tasks.</p>';
+    : '<p class="rd-note">' + esc(none ? none.note : "No open review tasks.") + '</p>';
 }
 
 // Who the stage is waiting on. "With the City" is left out: it is the normal

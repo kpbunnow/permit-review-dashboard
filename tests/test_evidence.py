@@ -545,6 +545,16 @@ class LocalTests(unittest.TestCase):
         self.exits["tools/decision_replay.py"] = 1
         self.assertRegex(" ".join(self.local(seed=7)), "--seed 7 --browser: exit 1")
 
+    def test_a_passing_replay_still_names_what_did_not_run(self):
+        said = []
+
+        def run(command, **options):
+            if command[0] == "git":
+                return subprocess.run(command, **options)
+            return subprocess.CompletedProcess(command, 0, b"DV3 x ... NOT RUN (0 of 1)\nNOT RUN on this system: DV3 x\n")
+        self.assertEqual(evidence.local_evidence(self.base, 7, self.repo.root, {}, run, said.append), [])
+        self.assertIn("    NOT RUN on this system: DV3 x", said)
+
     def test_each_failure_is_reported(self):
         self.exits["tools/city_baseline.py"] = 3
         self.assertRegex(" ".join(self.local()), "city_baseline.py: exit 3")

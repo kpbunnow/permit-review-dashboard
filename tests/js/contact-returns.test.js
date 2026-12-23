@@ -614,7 +614,8 @@ function ruleOfD48(oneRead) {
   const plain = {}, read = {};
   // A contacts answer read after `mine` that covers the permit (on its view's list).
   const newer = (id, mine) => ['issued', 'co'].filter(v => lists[v] && lists[v].ids.includes(id) && answers[v]).map(v => answers[v])
-    .filter(a => (a.rows[id] || []).length || (a.list || []).includes(id)).some(a => (a.started - mine.started || a.load - mine.load) > 0);
+    .filter(a => (a.rows[id] || []).length || ((a.list || []).includes(id) && !(a.knew && !a.knew.includes(id))))   // handed out again, it knows only the permits of its time
+    .some(a => (a.started - mine.started || a.load - mine.load) > 0);
   const lists = {}, answers = {}, latest = {}, asks = {}, failed = {}, failedAt = {};
   const VIEW = {issued: 'issued', issued_contacts: 'issued', certificates: 'co', certificate_contacts: 'co', issuance: 'issuance', main: 'main', intake: 'intake'};
   return {
@@ -896,6 +897,10 @@ test('TRIAL-100: an applicant only the newer issuance answer names is offered be
     await p.wait(30000); await again(); assert.equal(says(p)[0], 'Contacts are still loading.', view + ', running');
     await p.answer(p.asked(V.contacts), bodyOf(V.contacts, R.people([KAY], [R.MAX]))); await p.wait(300);
     assert.deepEqual([people2(p, R.K), says(p)], [lines([KAY]), NOTHING], view + ', read again');
+    // A refresh that has brought only the contacts: Sam and Kay are still on screen.
+    const w = await setUp(R.people([R.SAM], [R.MAX]), {[R.K]: [KAY], [R.M]: [R.MAX]}); await w.wait(60000); await w.refresh();
+    await w.answer(w.asked(V.contacts), bodyOf(V.contacts, R.people([KAY], [R.MAX]))); await w.wait(300);
+    assert.deepEqual([people2(w, R.K), says(w)[0], says(w, R.M)[0]], [lines([R.SAM, KAY]), 'Contacts are still loading.', ''], view + ', the list is slow');
     // Nothing is in doubt when the older contacts have that person, by address or
     // by name, or name nobody, or when issuance names no applicant.
     const same = [['the same person', [KAY]], ['that person and others', [R.SAM, KAY, R.LEE]], ['another role and phone', [['Owner', 'K. Example', '608-555-0199', 'KAY.k20@example.com']]],
@@ -936,5 +941,51 @@ test('TRIAL-100: once newer contacts cover a permit, an older Intake answer adds
     await p.wait(60000); p.D.STATE.again('intake'); await settle(); const drawn = p.D.STATE.redraws; await got('intake', body);
     assert.deepEqual(people2(p, R.K).map(c => c[2]).sort(), old.concat(lines(now)).map(c => c[2]).sort(), where + ', intake is newer'); assert.equal(p.D.STATE.redraws - drawn, 1, where);
     await p.wait(60000); p.D.STATE.again('intake'); await settle(); await got('intake', 'fail'); assert.equal(people2(p, R.K).length, old.length + now.length, where + ', a failed read changes nothing');
+  }
+});
+
+// Findings on #362, by hand.
+test('TRIAL-85: while a refresh has brought only the contacts, the person in doubt is not shown as current', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], gone = R.people([], [R.MAX]), LOADING = 'Contacts are still loading.';
+  for (const way of R.DIRECTIONS) {
+    const p = desk(), A = R.VIEWS[way.A], says = id => [way.A, way.B].map(v => { p.D.STATE.view = v; const text = p.D.contactNote(p.D.STATE.painted.permits.get(id), new Date(p.clock.now)); p.D.STATE.view = way.A; return text; });
+    p.D.STATE.view = way.B; await p.refresh(); await answerView(p, way.B, R.people([KAY], [R.MAX])); await p.wait(60000); await p.open(way.A);
+    await p.answer(p.asked(A.list), 'fail'); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone)); await p.wait(60000);
+    p.D.STATE.again(NAMES[A.list]); await settle(); await p.answer(p.asked(A.list), bodyOf(A.list, PLAIN_LIST)); await p.wait(60000);
+    await p.refresh(); assert.deepEqual([says(R.K), says(R.M)], [[LOADING, LOADING], ['', '']], way.A + ', running');
+    await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([], [R.MAX, R.LEE]))); await p.wait(300);      // its list is slow
+    assert.deepEqual(people2(p, R.K), lines([KAY]), way.A + ': still offered');
+    assert.deepEqual([says(R.K), says(R.M)], [[LOADING, LOADING], ['', '']], way.A + ', the contacts are in, the list is not');
+    await p.answer(p.asked(A.list), bodyOf(A.list, PLAIN_LIST)); await p.wait(300);
+    assert.deepEqual([people2(p, R.K), says(R.K)[0]], [[], 'No contact on file'], way.A + ', drawn');
+  }
+});
+
+test('D-71: contacts read before the permit joined their list, and handed out again, replace nobody', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'];
+  // named: they had Sam for the permit all along, so they do speak for it.
+  for (const view of ['issued', 'co']) for (const named of [[], [R.SAM]]) {
+    const V = R.VIEWS[view], p = desk(['issuance']), say = () => p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now));
+    p.D.STATE.view = 'issue'; await p.refresh(); await p.answer(p.asked('issuance'), issuanceXml({[R.K]: [KAY]})); await p.wait(60000);
+    await p.open(view); await answerView(p, view, R.people(named, [R.MAX]), [R.M]);
+    // Ten seconds later K is on the list; the server hands the same contacts out again.
+    await p.wait(10000); await p.refresh(); await p.answer(p.asked('issuance'), 'fail');
+    const list = p.asked(V.list); list.read = {name: V.list, started: p.clock.now}; await p.answer(list, bodyOf(V.list, PLAIN_LIST));
+    assert.ok(p.asked(V.contacts).read.done, 'handed out again'); await p.answer(p.asked(V.contacts)); await p.wait(300);
+    assert.deepEqual([people2(p, R.K), say()], named.length ? [lines(named), ''] : [lines([KAY]), 'Other contacts are not loaded yet. Refresh data to load them.'], view);
+    // Read anew, they know K, and that nobody is on file.
+    await p.wait(60000); await p.refresh(); await p.answer(p.asked('issuance'), 'fail'); await answerView(p, view, R.people([], [R.MAX]));
+    assert.deepEqual([people2(p, R.K), say()], [[], 'No contact on file'], view + ', read anew');
+  }
+});
+
+test('D-71: newer contacts stand under their own heading, not under issuance\'s', async () => {
+  const OWNER = ['Owner'].concat(R.SAM.slice(1));
+  for (const view of ['issued', 'co']) {
+    const p = desk(['issuance']), labels = () => p.D.STATE.painted.permits.get(R.K).contact_labels;
+    p.D.STATE.view = 'issue'; await p.refresh(); await p.answer(p.asked('issuance'), issuanceXml({[R.K]: [R.PAT]})); await p.wait(60000);
+    assert.equal(labels(), p.D.CONFIG.INTAKE.LABELS);
+    await p.open(view); await answerView(p, view, R.people([OWNER], []));
+    assert.deepEqual(people2(p, R.K), lines([OWNER])); assert.equal(labels(), p.D.CONFIG.ISSUED.CONTACTS.LABELS, view);
   }
 });

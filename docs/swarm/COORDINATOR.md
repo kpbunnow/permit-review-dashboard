@@ -114,6 +114,12 @@ approves the pull request personally, that is the stronger record. V reports
 every approval it could trace only to a transcription. No answer is never
 approval, and neither is an answer to a different question.
 
+**Standing authorization, December 23, 2026 (D-73, D-74), until the maintainer
+ends it:** visible changes, changed rules and merges need no question, and the
+coordinator lists each such decision in [HISTORY](HISTORY.md). A staff release is
+still asked. City systems, installing, email, model activation and repository
+settings stay outside it.
+
 An approval covers what the maintainer was shown: the comment names the pull
 request, the head and any pictures. Approving a rule or a proposal ("D-49: yes")
 allows it to be built; the finished change still needs its pictures and version

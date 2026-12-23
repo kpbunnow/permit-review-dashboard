@@ -153,6 +153,8 @@ function intakeItemQueue(t){
 function mergeIntakeRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
+    // Another record's row under the same printed number: none of its people.
+    if (identityConflict(p)) return;
     // Not once newer contacts of its Issued or Certificate list cover it (D-71, TRIAL-100).
     if (onlineRowNamesSomebody(row) && !onlineContactsReplaced("intake", row.RecordID)) {
       addOnlineContacts(p, row);

@@ -489,7 +489,7 @@ a suitable pair exists.
 
 ## DV4 · Site Plan Review
 
-**Cases.** 62 hand-written cases and 24 filter checks in
+**Cases.** 68 hand-written cases and 24 filter checks in
 [`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
 same fixed clock (Wednesday 18 March 2099). The window is records opened
 from 18 March 2098, a year back to the day. They cover:
@@ -588,7 +588,11 @@ but still active, and an agency open without an active parent, are flagged
 Full details and hover text say "All agencies complete since" with the date
 (D-19), not its row (D-42). An open agency marked Not Required or Withdrawn
 with no active parent is flagged too (D-41). A record that queue counts with no
-task to show is listed there and nowhere else (D-44). The queries leave out a
+task to show is listed there and nowhere else (D-44). When its open tasks are
+all marked Withdrawn, Not Required or Closed, Full details and the age's hover
+text name them and their status (D-68; `landUseNoTaskWords`, P21 to P24, P27 and
+R08). When an unfinished task lacks a flag, the general words stay (P25, P26).
+The queries leave out a
 parent that is no longer active, so the page says "parent finished" only when
 the parent's row is there and marked complete.
 
@@ -871,6 +875,18 @@ repeated reads), passes the extra seed (0–4294967295) to both SQL and page
 suites, and requires a pass for each registered browser scenario when
 `--browser` is set.
 
+**What really ran.** Each test stage prints how many of the tests it counts
+ran, and every skip with its reason. A counted test (named under the phase's
+stages or perturbations) that is skipped or not reported fails the replay, and
+so does a stage that does not say what ran. One counted test runs only on
+Windows: `test_inspection_writers_keep_fractions_with_the_same_whole_second_format`
+(DV3) uses the real PowerShell writers. The register lists it under
+`runs_only_on`. On Linux or macOS its stage reads **NOT RUN**, the last lines
+repeat that, and the exit code stays 0; `tools/evidence.py local` shows the line
+too. GitHub's "Python 3.14 on windows-latest" runs it with every pull request.
+On Windows a skip of it fails the replay. With `--case`, tests about the whole
+set return at once and still count as run; the replay says so.
+
 **CI.** The suites run in the existing unit and browser jobs. The Ubuntu
 job adds the summary by phase, view and stage to its summary page
 (`python tools/decision_replay.py --summary`). Wall-clock timings stay
@@ -933,10 +949,11 @@ confirmed (D-35).
 **The people of Permit Issuance and Online intake (D-71, maintainer, 23 December 2026; TRIAL-100).** The issuance answer names a
 permit's applicant and primary professional (7.53). They are offered only for a permit the active
 workflow report does not list (D-74): one it lists has that report's own people, also from a copy kept after a
-failed refresh. Reports that disagree on the record's Accela key offer nobody from issuance, and use
-none of its dates. All of this is decided once every report is merged, so it does not depend on which came first.
+failed refresh. Reports that disagree on the record's Accela key offer nobody from issuance or Online intake, and use
+none of issuance's dates. All of this is decided once every report is merged, so it does not depend on which came first.
 For the others the same rule holds: once a contacts answer read after the issuance answer covers the permit, issuance adds nobody, also when that answer names
-nobody. Only an answer whose view lists the permit now counts. The people of the active
+nobody. Only an answer whose view lists the permit now counts, and not one read before the permit joined that list and only
+handed out again. The people of the active
 workflow report, Historic and Site Plan are not touched. Online intake follows the same rule with its applicant,
 professional and application contact, also for a permit the active workflow report lists. Read in this order, K has:
 
