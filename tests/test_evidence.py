@@ -221,6 +221,16 @@ class PullRequestTests(unittest.TestCase):
             code, said = ask(self.github, *mode)
             self.assertEqual(code, 0, said)
             self.assertIn("also on this head: run %d, Browser in Edge on Windows, attempt 1: failure" % run, said)
+        # Beside a pull request, main's own replaced failures are named as main's.
+        self.github = GitHub()
+        self.assertNotIn("also on main", ask(self.github)[1])
+        job = self.github.job(evidence.EDGE, 1)
+        self.github.jobs[1].append(dict(job, run_attempt=2))
+        job["conclusion"] = "failure"
+        code, said = ask(self.github)
+        self.assertEqual(code, 0, said)
+        self.assertIn("also on main: run 1, Browser in Edge on Windows, attempt 1: failure", said)
+        self.assertNotIn("also on this head", said)
 
     def test_a_draft_or_an_abandoned_pull_request_fails(self):
         self.github.pull["draft"] = True
