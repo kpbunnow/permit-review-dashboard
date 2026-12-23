@@ -320,13 +320,25 @@ test('TRIAL-43: a permit the queues never list stays in its review view', () => 
 test('TRIAL-43: a review the live task list still has open is never taken as Not Required or absent', () => {
   const task = (id, name, status) => attrs({RecordID: id, ProcessId: '1', StepId: '1', Task: name, Status: status, Active: 'Y', Complete: 'N',
     StatusDate: '2099-03-16T00:00:00'});
-  const a = 'BLDRES-2099-08401', b = 'BLDRES-2099-08402', c = 'BLDRES-2099-08403';
-  const {viewsOf} = issuancePage([atIssuance(a, 'Approved', NR), atIssuance(b, '', NR), atIssuance(c, NR, NR)],
-    [issuanceOf(a, ''), issuanceOf(b, 'not_required'), issuanceOf(c, 'not_required')], {},
-    [task(a, 'Zoning Review', 'In Review'), task(b, 'Plan Review', ''), task(c, 'Zoning Review', 'In Review')]);
-  assert.equal(viewsOf(a), 'plan zon');   // the main report is older than the reopened review
-  assert.equal(viewsOf(b), 'plan');       // D-37: not started is open
-  assert.equal(viewsOf(c), 'plan zon');
+  const [a, b, c, d, e, f] = [1, 2, 3, 4, 5, 6].map(n => 'BLDRES-2099-0840' + n);
+  const main = [atIssuance(a, 'Approved', NR), atIssuance(b, '', NR)].concat([c, d, e, f].map(id => atIssuance(id, NR, NR)));
+  const live = [task(a, 'Zoning Review', 'In Review'), task(b, 'Plan Review', ''), task(c, 'Zoning Review', 'In Review'),
+    task(d, 'Plan Review', 'Assigned for Review'), task(e, 'Plan Review', 'In Review'),
+    task(e, 'Zoning Review', 'In Review').replace('StepId="1"', 'StepId="2"'), task(f, 'Zoning Review', NR)];
+  // The main report is older than a reopened review, whatever the issuance answer says.
+  for (const basis of ['not_required', '']) {
+    const page = issuancePage(main, [a, b, c, d, e, f].map(id => issuanceOf(id, id === a ? '' : basis)), {}, live);
+    assert.equal(page.viewsOf(a), 'plan zon', 'approved, and reopened');
+    assert.equal(page.viewsOf(b), 'plan', 'D-37: not started is open');
+    assert.equal(page.viewsOf(c), 'zon', 'D-37: Zoning is open');
+    assert.equal(page.viewsOf(d), 'plan', 'D-37: Building Code is open');
+    assert.equal(page.viewsOf(e), 'plan zon', 'both are open');
+    assert.equal(page.viewsOf(f), basis ? QUEUES : 'plan zon', 'an open task that says Not Required is no open review');
+    // The open task leaves the live list again: back to D-32.
+    page.show(main, [a, b, c, d, e, f].map(id => issuanceOf(id, id === a ? '' : 'not_required')), {}, null);
+    for (const id of [c, d, e, f]) assert.equal(page.viewsOf(id), QUEUES, 'the live task has gone');
+    assert.equal(page.viewsOf(a), 'plan');
+  }
 });
 
 test('TRIAL-43: Ready To Issue keeps every safety check on a permit that moves there', () => {
@@ -346,6 +358,23 @@ test('TRIAL-43: Ready To Issue keeps every safety check on a permit that moves t
     assert.equal(page.viewsOf(id), QUEUES);
     assert.equal(page.D.reviewTasks(page.permit(id), 'iss')[0].sub, 'Needs verification');
   });
+});
+
+// The limit the coordinator accepted (V's finding): a kept issuance copy still
+// says no review is needed after a newer main report shows one not started.
+// Trusting the blank then would move permits at every failed refresh.
+test('TRIAL-43: a review reopened as not started stays in the queues, never ready, until issuance refreshes', () => {
+  const id = 'BLDRES-2099-08602', iss = [issuanceOf(id, 'not_required')], blank = [atIssuance(id, '', NR)];
+  const kept = {issuance: LIVE({ok: false, stale: true, message: 'Synthetic outage'})};
+  const page = issuancePage([atIssuance(id, NR, NR)], iss);
+  assert.equal(page.viewsOf(id), QUEUES);
+  page.show(blank, iss, kept, null);                        // Assignments unavailable too
+  assert.equal(page.viewsOf(id), QUEUES);
+  assert.equal(page.D.reviewTasks(page.permit(id), 'iss')[0].sub, 'Needs verification');
+  page.show(blank, iss, kept, [attrs({RecordID: id, ProcessId: '1', StepId: '1', Task: 'Plan Review', Active: 'Y', Complete: 'N'})]);
+  assert.equal(page.viewsOf(id), 'plan');                   // the live task list knows
+  page.show(blank, [issuanceOf(id, '', {OtherOpenCount: '1'})], {}, null);
+  assert.equal(page.viewsOf(id), 'plan');                   // so does a current issuance answer
 });
 
 // Event orders: after each event, where the D-32 permit is. It is never in a

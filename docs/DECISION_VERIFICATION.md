@@ -243,7 +243,7 @@ first two rows depend on whether the queues can list it.
 | Reviews in the main report, permit at Permit Issuance | Queues can list it | Queues cannot |
 |---|---|---|
 | Both Not Required (D-32) | At Permit Issuance, No review needed | Building Code, Zoning |
-| Only one review, Not Required (D-33) | At Permit Issuance, No review needed | that review's view |
+| Only one review, Not Required (D-33) | At Permit Issuance, No review needed | that review's view; when the other is blank, not absent, the blank one's view (see below) |
 | One Not Required, the other approved (D-34) | the approved review's view | the same |
 | One Not Required, the other open or not started (D-37) | the open review's view | the same |
 | Neither Not Required | the views of its reviews, as before | the same |
@@ -256,8 +256,10 @@ loads for the first time, has failed with no copy, or does not list the permit,
 or while the main report is old or failed (**Queue unverified**). The report
 server writes the same blank for a review not started and one the permit does
 not have. The issuance answer, which reads every task, tells them apart;
-without it, a blank is a review not started. An open task on the live list
-always counts as an open review.
+without it, a blank is a review not started (D-37), so a permit with Zoning Not
+Required and Building Code blank is in Building Code only. An open task on the
+live list always counts as an open review, even where the main report still
+says Not Required.
 
 | Order of events, both reviews Not Required | Staff see | Never |
 |---|---|---|
@@ -268,6 +270,11 @@ always counts as an open review.
 | Main refresh fails | the queue is unverified; Building Code and Zoning until main is back | nowhere |
 | Issued, main not caught up | Building Code and Zoning until main drops it | the queues |
 | A review is required again | that review's view | the queues |
+| A review is required again but not started, while the issuance refresh fails and Assignments is unavailable (a limit) | the queues, Needs verification, until any of them answers | Ready to issue |
+
+The last row is a known limit: the kept issuance copy still says that no review
+is needed. Trusting the blank status instead would move permits out of the
+queues at every failed refresh.
 
 Not decided, so as before: the other review Withdrawn, Closed or not
 recognized; an issuance answer that disagrees with two Not Required reviews;

@@ -83,14 +83,15 @@ function reviewTasks(p, track){
 // views list the permit: "absent" (no such review), "not required", "not
 // started" (no status), "open" (in review or with the applicant), "approved",
 // or "" for what no rule covers (Withdrawn, Closed, a status not recognized).
-// An open task on the live list is newer than the report's Not Required.
+// An open task on the live list is newer than the report, so its review is
+// open even where the report says Not Required.
 function reviewStanding(p, track){
   var spec = REVIEW_TRACKS[track].tasks[0];
   if (!p[spec.present] || (track === "plan" && suppressesPlanTrack(p.record_id))) return "absent";
   var status = p[spec.prefix + "_status"], cat = taskCategory(status, track)[0];
   var none = collapse(status) === "not required";
   if ((none || !clean(status)) && liveTasksFor(p, spec.id).some(function(t){ return collapse(t.status) !== "not required"; }))
-    return none ? "" : "open";
+    return "open";
   if (none) return "not required";
   if (!clean(status)) return "not started";
   return cat === CAT_REV_DONE ? "approved" : cat === CAT_NEEDS_REV || cat === CAT_ON_APPL ? "open" : "";
