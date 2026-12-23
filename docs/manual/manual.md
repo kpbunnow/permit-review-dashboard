@@ -771,7 +771,9 @@ left the list in between can still show it.
 
 1. In **Contact** or **Full details**, check the addresses you need.
 2. Open **Email templates ▾** and choose a message. Select **Create Email**.
-3. Check each address. Choose **To**, **Cc**, **Bcc** or **Exclude**. People in
+3. Read any note above the recipients: it says when the contacts are old or
+   cannot be confirmed. It is not part of the message.
+   Check each address. Choose **To**, **Cc**, **Bcc** or **Exclude**. People in
    To and Cc can see each other's addresses.
 4. Edit the subject and text. Fill in missing fields such as **[ADDRESS]**.
    Use **Insert link** to add a public link. Leave its code on a line by

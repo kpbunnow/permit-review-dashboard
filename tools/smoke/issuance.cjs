@@ -2608,6 +2608,47 @@ module.exports = async function (scenario, origin) {
         await s.tick();await s.refresh();
         await seen(['No contact on file'],[],'after a full read');
       });
+    // TRIAL-100: the Create Email window says of the contacts what Full details
+    // says, also while a refresh runs under it. The message never carries it, and
+    // it changes no recipient.
+    for(const way of CR.DIRECTIONS)
+      await scenario("TRIAL-100: Create Email in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" says when the contacts cannot be confirmed, follows a refresh, and writes the same message",async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'],unsure='Contacts cannot be confirmed. Refresh data to try again.';
+        s.bodies[B.list]=CR.listXml(B.list,[CR.K,CR.M]);s.bodies[B.contacts]=CR.contactsXml(B.contacts,CR.people([KAY],[CR.MAX]));
+        s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([],[CR.MAX]));
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await s.show(way.B);await s.tick();s.failing=[A.list];await s.show(way.A);s.failing=[];await s.tick();
+        await p.locator('#sourceRefresh > summary').click();
+        await p.locator('#sourceChoices button[data-source='+A.ids[0]+']').click();await s.row(CR.K).waitFor();await s.idle(way.A);
+        // The status box is there before it speaks: on the page from the start,
+        // and still empty when the window opens.
+        await p.evaluate(()=>{const d=document.getElementById('emailDialog'),show=d.showModal;window.__opened=[];
+          d.showModal=function(){window.__opened.push(document.getElementById('emContacts').textContent);return show.call(d);};});
+        const said=()=>p.locator('#emContacts').evaluate(e=>{if(getComputedStyle(e).display==='none'||e.hidden)throw new Error('the status box is hidden');return e.textContent||null;});
+        const people=()=>p.locator('#emPeople label').evaluateAll(a=>a.map(l=>l.querySelector('span').textContent+' '+l.querySelector('select').value));
+        // Current contacts: nothing is said.
+        await s.dialog(CR.M);assert.equal(await said(),null,'M is current');await p.locator('#emCancel').click();
+        await s.row(CR.K).locator('.details-btn').click();const details=await p.locator('#drawerBody .contact.muted').innerText();await p.keyboard.press('Escape');
+        await s.dialog(CR.K);
+        assert.deepEqual([await said(),details,await people()],[unsure,unsure,[KAY[3]+' to']]);
+        assert.deepEqual(await p.evaluate(()=>window.__opened),['',''],'filled after the window opened');
+        const box=await p.locator('#emContacts').boundingBox(),first=await p.locator('#emPeople').boundingBox();assert.ok(box.y+box.height<=first.y+1,'above the recipients');
+        await noSidewaysScroll(p);
+        assert.deepEqual((await s.write()).sent,[mailTo([KAY])]);
+        assert.doesNotMatch(JSON.stringify(s.sent),/confirmed|Refresh data/,'never in the message');
+        // Open again, and the contacts are read under it.
+        await s.dialog(CR.K);await p.locator('#emBody').fill('My own words.');
+        let release;s.hold={name:A.contacts,until:new Promise(r=>{release=r;})};await s.tick();
+        await p.evaluate(()=>document.getElementById('refreshBtn').click());
+        await p.waitForFunction(()=>document.getElementById('emContacts').textContent==='Contacts are still loading.');
+        assert.deepEqual(await people(),[KAY[3]+' to']);
+        s.hold=null;release();
+        await p.waitForFunction(()=>document.getElementById('emContacts').textContent==='No contact on file');
+        assert.deepEqual([await people(),await p.locator('#emBody').inputValue()],[[KAY[3]+' to'],'My own words.'],'nothing is taken away');
+        const last=await s.write();assert.deepEqual(last.sent,[]);assert.match(last.said,/This record changed/);
+        // Closed, it keeps nothing.
+        await p.waitForFunction(()=>!document.getElementById('emContacts').textContent&&!document.getElementById('emPeople').children.length);
+      });
     // D-71: Permit Issuance was read while Kay was the applicant; the permit was
     // then issued with Sam on file. Kay is offered and written to nowhere.
     for(const way of CR.DIRECTIONS)
