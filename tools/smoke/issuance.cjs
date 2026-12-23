@@ -2048,7 +2048,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await rec('SA1').innerText(),/Failed 40 days ago \u00b7 No upcoming inspection/);
       assert.match(await rec('SA1').innerText(),/Scheduled 03\/17\/2099, no result/);
       await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
-      assert.match(await rec('SF2').innerText(),/Next scheduled 03\/25\/2099 \u00b7 Scheduled 03\/02\/2099, no result/);
+      assert.match(await rec('SF2').innerText(),/Next scheduled 03\/25\/2099\s+\u00b7\s+Scheduled 03\/02\/2099, no result/);
       // A draft written before midnight.
       await rec('SB2').locator('.cbtn').click();await rec('SB2').locator('.cpanel .pick').first().check();await rec('SB2').locator('.emailsel').click();
       await p.locator('#emailDialog[open]').waitFor();
