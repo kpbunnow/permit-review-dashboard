@@ -2151,6 +2151,8 @@ module.exports = async function (scenario, origin) {
       const undated=isDoc.cases.filter(c=>c.expect.failed==='undated').length;
       const card=p.locator('#cardsArea .card[data-cat="Other"]');
       await p.locator('#queueChips [data-queue-view="failinsp"]').click();
+      // While a source is still loading, a card shows … in place of its number.
+      await p.waitForFunction(n=>document.querySelector('#cardsArea [data-card-count="Other"]').textContent===String(n),undated);
       assert.match(await card.innerText(),new RegExp('^'+undated+'\\s+Failed, date not reported'));
       assert.match(await rec('U1').innerText(),/Failed, date not reported \u00b7 Nothing scheduled[\s\S]*Failed\s+Framing Date not reported/);
       await card.click();await count(p,undated);
