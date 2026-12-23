@@ -500,6 +500,7 @@ function combineReports(){
       if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
     }
   });
+  finishIssuance();
   PERF.mergeMs = perfNow() - mergeStarted;
   data.historic = data.reports.historic;
   return data;

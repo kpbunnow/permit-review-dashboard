@@ -223,7 +223,7 @@ function mergeRow(p, row){
     var raw = cellVal(row, "Intake_STATUS_DATE");
     if (raw) {
       p.intake_raw = raw;
-      p.intake_date = parseDate(raw);
+      p.intake_date = p.main_intake = parseDate(raw);
     }
   }
 

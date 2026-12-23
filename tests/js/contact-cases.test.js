@@ -372,10 +372,18 @@ test('No report writes into the active workflow report\'s own contacts: what it 
     D.addContact(main.contacts, PAT.name, '(608) 555-0160', PAT.mail);
     D.REPORT_SOURCES.main.snapshot = {permits: new Map([[K20, main]]), total: 1, skipped: 0};
     const names = (type, who) => { D.REPORT_SOURCES[id].snapshot = D.REPORT_SOURCES[id].parse(body(type, who), 'test'); return section(D.combineReports().permits.get(K20).contacts).map(x => x[0]); };
-    assert.deepEqual(names('Owner', PAT), ['Pat Example (Owner)'], id);
-    assert.deepEqual(names('Contractor', PAT), ['Pat Example (Contractor)'], id + ': the earlier role is gone');
-    assert.deepEqual(names('Contractor', {name: 'Sam Test', phone: '608-555-0162', mail: 'sam.k20@example.com'}), ['Pat Example', 'Sam Test (Contractor)'], id + ': another person');
+    // Issuance adds nobody to a permit the active workflow report lists (D-74).
+    const role = r => id === 'issuance' ? ['Pat Example'] : ['Pat Example (' + r + ')'], sam = {name: 'Sam Test', phone: '608-555-0162', mail: 'sam.k20@example.com'};
+    assert.deepEqual(names('Owner', PAT), role('Owner'), id);
+    assert.deepEqual(names('Contractor', PAT), role('Contractor'), id + ': the earlier role is gone');
+    assert.deepEqual(names('Contractor', sam), id === 'issuance' ? ['Pat Example'] : ['Pat Example', 'Sam Test (Contractor)'], id + ': another person');
     assert.deepEqual(section(main.contacts).map(x => x[0]), ['Pat Example'], id + ': the report\'s own copy');
+    // V's finding on #358: a fuller name on one phone and address takes the
+    // report's place (6.51), and gives it back when it goes.
+    main.contacts = {}; D.addContact(main.contacts, 'Acme', '(608) 555-0160', PAT.mail);
+    const bob = {name: 'Bob Example Builder', phone: PAT.phone, mail: PAT.mail};
+    assert.deepEqual(names('Contractor', bob), id === 'issuance' ? ['Acme'] : ['Bob Example Builder (Contractor)'], id);
+    assert.equal(names('Contractor', sam)[0], 'Acme', id + ': Bob is gone, Acme is not');
   }
 });
 

@@ -591,7 +591,7 @@ test('TRIAL-85: the person is in doubt also where the permit has a contact of an
     // Read after every contacts answer here, so its people stay (D-71).
     Object.assign(p.D.REPORT_SOURCES.issuance, {snapshot: p.D.parseIssuanceXml(issuance), readAt: p.clock.now + 9 * 3600000});
     await answerView(p, way.B, R.people([KAY], [R.MAX]));
-    const both = lines([R.SAM, KAY]);
+    const both = lines([KAY, R.SAM]);
     assert.deepEqual([people2(p, R.K), said()], [both, ['', '', '', '']], way.A + ' at the start');
     await p.wait(60000); await p.open(way.A);
     await p.answer(p.asked(A.list), 'fail'); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([], [R.MAX]))); await p.wait(60000);
@@ -654,6 +654,7 @@ function ruleOfD48(oneRead) {
     // read after it covers the permit (on the list of that answer's view).
     applicant: id => {
       if (!issuance || !issuance.rows[id]) return null;
+      if (plain.main && plain.main[id]) return [];             // the active workflow report lists it (D-74)
       const known = ['issued', 'co'].filter(v => lists[v] && lists[v].ids.includes(id) && answers[v]).map(v => answers[v])
         .filter(a => (a.rows[id] || []).length || (a.list || []).includes(id));
       return known.some(a => (a.started - issuance.started || a.load - issuance.load) > 0) ? [] : issuance.rows[id];
@@ -763,7 +764,7 @@ async function randomDesk(seed, events, said = {}, more = []) {
     assert.ok(drawn === whole(D.combineReports()), 'not the newest answers; ' + where());
     for (const id of IDS) {
       const applicant = rule.applicant(id), others = rule.shows(id);
-      const all = [rule.of('main', id), applicant, rule.of('intake', id), others].filter(Boolean);
+      const all = [rule.of('main', id), rule.of('intake', id), others, applicant].filter(Boolean);
       assert.deepEqual(people2(p, id), all.length ? lines([].concat(...all)) : null, id + '; ' + where());
     }
     for (const n of p.own) if (probe.reports[SOURCE[n]].loading) assert.ok(D.REPORT_SOURCES[SOURCE[n]].loading, n + ' badge; ' + where());
@@ -820,8 +821,8 @@ test('D-71: once newer contacts cover a permit, an older issuance answer adds no
       await first(order[1], bodyOf(order[1], order[1] === V.list ? PLAIN_LIST : now)); at(p, sam, m, where + ', both');
       assert.equal(say(p), sam.length ? '' : NONE, where);
       // A failed issuance read changes nothing; a good one is newest again.
-      await refreshIssuance('fail'); at(p, sam, m, where + ', issuance failed');
-      await refreshIssuance(issuanceXml(start)); at(p, [KAY].concat(sam), [R.MAX], where + ', issuance read again');
+      await refreshIssuance('fail'); at(p, sam, m, where + ', issuance failed'); assert.equal(say(p), sam.length ? '' : NONE, where + ', issuance failed');
+      await refreshIssuance(issuanceXml(start)); at(p, sam.concat([KAY]), [R.MAX], where + ', issuance read again');
       // Both reports say "unchanged": who is newest still changes, and is drawn.
       const drawn = p.D.STATE.redraws; await p.wait(60000); p.D.STATE.again(NAMES[V.contacts]); await settle(); await first(V.contacts, bodyOf(V.contacts, now));
       at(p, sam, m, where + ', the contacts read again, unchanged'); assert.equal(p.D.STATE.redraws - drawn, 1, where + ': drawn once');
@@ -832,7 +833,7 @@ test('D-71: once newer contacts cover a permit, an older issuance answer adds no
       // Read before issuance and kept: they are the older answer, whatever fails later.
       await p.wait(60000); await p.refresh(); await first('issuance', issuanceXml(start)); await first(V.contacts, bodyOf(V.contacts, R.people([R.SAM], []))); await first(V.list, bodyOf(V.list, PLAIN_LIST));
       await refreshIssuance(issuanceXml(start)); await p.wait(60000); p.D.STATE.again(NAMES[V.contacts]); await settle(); await first(V.contacts, 'fail');
-      at(p, [KAY, R.SAM], [R.MAX], 'older contacts kept');
+      at(p, [R.SAM, KAY], [R.MAX], 'older contacts kept');
     }
     { // The list fails, then its own Retry: the contacts name K, so they cover it; not M.
       const p = await begin(); await first(V.contacts, bodyOf(V.contacts, R.people([R.SAM], []))); await first(V.list, 'fail'); at(p, [KAY], [R.MAX], 'on no list yet');
@@ -842,6 +843,14 @@ test('D-71: once newer contacts cover a permit, an older issuance answer adds no
     { // Two permits exchange their people after issuance was read.
       const p = await begin(); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, bodyOf(V.contacts, R.people([R.MAX], [KAY])));
       at(p, [R.MAX], [KAY], 'exchanged');
+    }
+    { // The same person in both, in two roles: issuance's goes with it, and is
+      // never written into what the contacts' merge keeps for the next redraw.
+      const p = await begin(), OWNER = ['Owner'].concat(KAY.slice(1)); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, bodyOf(V.contacts, R.people([OWNER], [R.MAX])));
+      const roles = () => people2(p, R.K).map(c => c[0]);
+      assert.deepEqual(roles(), ['Kay Example (Owner)'], view);
+      await refreshIssuance(issuanceXml(start)); assert.deepEqual(roles(), ['Kay Example (Owner, Applicant)'], view + ': issuance is newer');
+      await refreshIssuance(issuanceXml({[R.K]: [R.SAM], [R.M]: []})); assert.deepEqual(roles(), ['Kay Example (Owner)', 'Sam Test (Applicant)'], view + ': another applicant');
     }
     { // The same person in both: no redraw for a change nobody would see.
       const p = await begin(), same = R.people([KAY], [R.MAX]); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, bodyOf(V.contacts, same));

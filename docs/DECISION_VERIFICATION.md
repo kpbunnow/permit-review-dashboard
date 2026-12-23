@@ -148,7 +148,7 @@ and Certificate of Occupancy, where no stage can be overdue at any age (D-46).
 | Stage | Check | Where |
 |---|---|---|
 | SQL | Rows per case (exact multiplicity), parent, no-review basis, open-task names; five shuffled loads | `tests/test_issuance_cases.py` |
-| Probes | `db_issuance_live` and `db_issuance_no_review` count the same parent keys; `db_issuance_fees_new` the same fee lines | same |
+| Probes | `db_issuance_live` and `db_issuance_no_review` count the same parent keys; `db_issuance_fees_new` the same fee lines; `db_issuance_people` reads the contact, professional and Intake history tables the query needs | same |
 | Server | The answer passes the server's answer checks for the `issuance` view | same |
 | Reader and merge | Every row read; repeated rows and respelled flags (`y`, `n `, `PERMITTING `, ` permit issuance`) give the same permits; a malformed answer is refused whole | `tests/js/issuance-cases.test.js` |
 | Decision | Decision, blockers in order, next action, no-review basis; one permit per record | same |
@@ -931,8 +931,11 @@ no contact until the next good read, and says that its contacts cannot be
 confirmed (D-35).
 
 **The people of Permit Issuance (D-71, maintainer, 23 December 2026).** The issuance answer names a
-permit's applicant and primary professional (7.53). The same rule holds for them: once a contacts
-answer read after the issuance answer covers the permit, issuance adds nobody, also when that answer names
+permit's applicant and primary professional (7.53). They are offered only for a permit the active
+workflow report does not list (D-74): one it lists has that report's own people, also from a copy kept after a
+failed refresh. Reports that disagree on the record's Accela key offer nobody from issuance, and use
+none of its dates. All of this is decided once every report is merged, so it does not depend on which came first.
+For the others the same rule holds: once a contacts answer read after the issuance answer covers the permit, issuance adds nobody, also when that answer names
 nobody. Only an answer whose view lists the permit now counts. The people of the active
 workflow report, Historic, Site Plan and intake are not touched. Read in this order, K has:
 
@@ -943,11 +946,14 @@ workflow report, Historic, Site Plan and intake are not touched. Read in this or
 | read | then read, with nobody | nobody: No contact on file |
 | read | then read, their list failed | Kay, until the list names the permit; then Sam |
 | fails, or is late | already read, newer | Sam |
-| read again, newer | kept, with Sam | Kay and Sam (a limit: issuance names only two people, so its silence about Sam proves nothing) |
+| read again, newer | kept, with Sam | Sam and Kay (a limit: issuance names only two people, so its silence about Sam proves nothing) |
 | "unchanged", so newer or older again | "unchanged" | as above, and drawn again only if somebody differs |
 | Two permits exchange their people | read after it | each permit the newer people only |
 
 No report writes into the active workflow report's own contacts: every redraw starts from copies.
+The issuance clock without a status date starts at the active workflow report's Intake date, else at
+the issuance answer's own, else at the filing date, said as Filed; the Intake answer, whose
+queues count from filing, no longer changes it (`tests/js/issuance.test.js`).
 
 **What a panel says (D-35, D-36, maintainer, 21 December 2026).** "No contact on
 file" only when the newest answer that covers the permit has nobody for it and
