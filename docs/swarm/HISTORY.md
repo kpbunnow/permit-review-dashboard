@@ -77,6 +77,7 @@ For each of the seven that is 10.9 million read again; the workers' figure befor
 | #349 (7.51) at `c3af3fe` | 43 min | 283,022 | **held**; cleared #347 and #348, found a list asked for later counted as the contacts' own |
 | #349 at `efd78e1` | about 63 min | 321,220 | cleared that; **decision**: a removed person offered without a remark |
 | #349 at `eb5ef94` | 23 min | 209,226 | pass; one low finding accepted (TRIAL-85-P); merged as `0067ba1` |
+| #355 at `809d8c7` | 29 min | 232,450 | pass; one low finding stated as a limit |
 
 GitHub on #346: 5 min 14 s from push to green.
 
@@ -239,6 +240,8 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-87-S the speed test's self-check independent of the compiler; approved by the maintainer with `main` red ("Yes approved") | [#351](https://github.com/kpbunnow/permit-review-dashboard/pull/351) |
 | A wholly skipped suite cannot be excused; the real backlog checked in GitHub (Codex); "Also merge 352" | [#352](https://github.com/kpbunnow/permit-review-dashboard/pull/352) |
 | Three swarm rules: evidence before "ready", a table of event orders, combined reviews counted once; approved by the maintainer | [#354](https://github.com/kpbunnow/permit-review-dashboard/pull/354) |
+| TRIAL-43-P Not Required reviews at issuance (7.52) | [#355](https://github.com/kpbunnow/permit-review-dashboard/pull/355) |
+| TRIAL-34-P a past Scheduled inspection (7.52) | [#356](https://github.com/kpbunnow/permit-review-dashboard/pull/356) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is

@@ -14,22 +14,7 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-43-P, Not Required reviews and the issuance queues | P / O, G | 4 | active, `claude/lane-p-5` | `35-review-tasks.js`, `59-issuance.js`, `15-review-types.js` (issuance), DV2, `issuance.cjs` (DV2) |
-| TRIAL-34-P, a past Scheduled inspection beside a later one | S / P | 4 | active, `claude/lane-s-4` | `ISSUED_INSPECTIONS_SQL`, `59a`, `59d`, SOURCE_MANIFEST, inspection tests; S also edits those two `src/` files for this task, P reviews them |
-
-### TRIAL-34-P
-
-D-21. A past Scheduled inspection must not hide a failed permit. Keep the earliest pending date in `ISSUED_INSPECTIONS_SQL` and also return the next scheduled date from today forward. The row says that the past one has no result, not "Next scheduled".
-
-- No task dependencies.
-- Verify yesterday, today, tomorrow, missing dates and a past date alongside a future date. Preserve other queues. Regenerate the source manifest, capture screenshots, version the change and verify the query on a city PC.
-
-### TRIAL-43-P
-
-D-32, D-33, D-34 and D-37. Route permits at issuance with every review marked Not Required to the issuance queues. For mixed cases, show only the other approved or open review’s view. Check `readyOverride` in `35-review-tasks.js`.
-
-- No task dependencies.
-- Test both, one and neither review marked Not Required across the main report, issuance answer, both and unavailable issuance. No permit may disappear from every view. O updates the DV2 text and scope test. Verify counts, chips, saved filters, screenshots and version.
+| 7.52, the combined version of #355 and #356 | coordinator / P, O, G | 4 | review | everything those two change |
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
@@ -42,7 +27,7 @@ Every row is **proposed**. The coordinator takes the most valuable one next, not
 |---|---|---|---|---|
 | TRIAL-31-G | G / P, I | D-06 and D-07: one empty layout with Reset filters; one Full details button; sentence case | none | Every view compared; manual text and pictures updated; screenshots; version |
 | TRIAL-38-S | S / L | D-20: workflow order in `LAND_USE_SQL` | a free writer slot | Case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release |
-| TRIAL-39-P | P / O | D-22: a completed inspection with no date | TRIAL-34-P | Cases for failed, passed, scheduled and dated ones; every other permit's queues unchanged; manual; screenshots; version |
+| TRIAL-39-P | P / O | D-22: a completed inspection with no date | none | Cases for failed, passed, scheduled and dated ones; every other permit's queues unchanged; manual; screenshots; version |
 | TRIAL-42-P | P / S | D-30: no estimated start for a reopened certificate task | none | The November example written first; tasks never completed before keep their estimate; how such rows sort and what Copy list shows is stated; screenshots; version; city-PC run if the query changes |
 | TRIAL-40-I | I / P | D-11: the cleared-order line, with Needs attention ticked; designed | none | Shown only when an order was cleared, with the right count; screenshots; version |
 | TRIAL-52-I (cases on `claude/lane-i-cancelled`) | I / P, S | D-39: a cancelled or rescheduled inspection stays on the day's board, says so, and has no projected time. The route query leaves out Rescheduled ones, and cancelled ones with no result and no order, so it must return them. No Access, Not Ready and the like are results, not cancellations | D-50 answered: skip | Both boards, counts, Copy list and print; status rule, never the disposition; source contract and manifest; screenshots; version; city-PC run of the query |
@@ -51,6 +36,7 @@ Every row is **proposed**. The coordinator takes the most valuable one next, not
 | TRIAL-85-P | P / G | After a first opening whose list failed and was retried alone, a person removed in Accela carries "cannot be confirmed" in that view, but not in the other view or in Building Code, until a full refresh (V, 7.51; 7.50 offered nobody there) | none | The same remark wherever the person is offered; no remark in ordinary use; people unchanged; version |
 | TRIAL-86-G | G / P | An age's hover text says "Permit Ready To Issue"; the card is "At Permit Issuance" (`80-filtering.js`) (P, 7.51) | with other work in that file | Hover text and card agree; version |
 | TRIAL-88-S | S / P | Quadratic work planted in the main report failed the growth check in only 4 of 8 runs (V, 7.51): real paths have too much linear work beside it at the sizes tested | none | The same fault fails every one of 20 runs, quiet and busy; no false failure in 20; total time of the tests about the same |
+| TRIAL-89-O | O / P | D-60 has no effect yet: `ISSUANCE_SQL` never says "no review needed" when a review is Withdrawn or Closed, so such a permit stays in Building Code and Zoning (P, #355) | the maintainer's answer | The query's rule approved; cases for each status; no permit reads as ready that did not before; version; city-PC run |
 | TRIAL-46-G | G / P | A wide table in a section below the contacts cannot be reached by keyboard to scroll it (P, reviewing #310; by reading only, older than 7.47) | none | Reproduced first; then reachable in both Tab directions, with focus still kept in the window; version |
 | TRIAL-44-S | S / G | The comment in `launch_app.py` that any `print()` would crash without a console is inaccurate: `print()` does nothing then, a direct write fails | the next release that changes `launch_app.py` | Comment corrected; no behaviour change |
 | TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | none | Each finding reproduced, then caught or stated as a limit |
@@ -80,6 +66,8 @@ Every row is **proposed**. The coordinator takes the most valuable one next, not
 
 ## City PC checks
 
+- 7.52: `python tools/sql_dev.py check issued_inspections --live` (commands in #356), then compare Failed Inspection Needs Follow-up with Accela. Before staff get the version.
+- 7.52: a real permit at Permit Issuance with Zoning Not Required and no Plan Review: how does the city's report write a review that does not exist (#355)?
 - Site Plan counts (#311): run `python serve_dashboard.py --diagnose --database`. `db_site_plan` and `db_site_plan_live` should be close; the first jumps once.
 - How often Accela clears a stop's route order when a result is entered (D-08, D-10, D-11).
 - Which Historic landmark codes are in use (D-47).
