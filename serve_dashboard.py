@@ -810,7 +810,7 @@ DATABASE_VIEWS = {
                               # its grid); the engine measures legs with them.
                               "X", "Y"),
                   "grain": "one row per routed inspection",
-                  "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status, and (6.85) the day's resulted ones whose order Accela cleared when the result was saved; says nothing about other unrouted inspections or other record types",
+                  "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status, and (6.85) the day's resulted ones whose order Accela cleared when the result was saved, and (7.54) the day's cancelled and rescheduled ones, with or without a route order; says nothing about other unrouted inspections or other record types",
                   "params": ({"name": "date", "type": "date", "required": True},),
                   "reader": "server",
                   "payload": ROUTE_DAY_PAYLOAD_BUDGET},

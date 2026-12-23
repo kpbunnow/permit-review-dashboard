@@ -384,7 +384,7 @@ def survey_cases():
     h.insp(num=401, done=ago(60), comment="Comment with no status.", comment_rec=None)
     add(h.expects(["nextinsp"], ago(300), "completed", 1, last=[401, "Framing", "Approved", ago(60)], history=[401],
                   comments={"401": "Comment with no status."}))
-    return c + schedule_cases()
+    return c + schedule_cases() + undated_cases()
 
 
 # TRIAL-34-P (D-21, the maintainer, December 21, 2026): an old inspection
@@ -477,6 +477,54 @@ def schedule_cases():
                     says=both if later else past,
                     card=None if later else "completed" if inspected else "none"))
                 n += 1
+    return out
+
+
+def undated_cases():
+    """D-22 (the maintainer): a permit whose completed inspections have no date
+    is listed, with "Date not reported": in Failed Inspection Needs Follow-up
+    when the latest one failed and nothing is scheduled (D-21: for today or
+    later, or with no date), otherwise in Needs Next Inspection. Never both,
+    and never a count of days. Among undated ones the latest is the highest
+    number, as in Full details. A dated one still decides."""
+    out = []
+    A = "APPROVED"
+    failed, passed = ("Failed", "DENIED"), ("Approved", A)
+    nothing, past = "Failed, date not reported \u00b7 Nothing scheduled", "Failed, date not reported \u00b7 No upcoming inspection"
+    rows = (
+        # id, title, issued, undated results in order, scheduled dates, the
+        # queues, the state, the follow-up reason, the card when not the state
+        ("U1", "one failure with no date, nothing scheduled", ago(200), [failed], [], ["failinsp"], nothing, None),
+        ("U2", "one failure with no date, only a past one scheduled", ago(200), [failed], ["2099-03-17"], ["failinsp"], past, "completed"),
+        ("U3", "one failure with no date, one scheduled today", ago(200), [failed], ["2099-03-18"], ["nextinsp"], None, None),
+        ("U4", "one failure with no date, one scheduled with no date", ago(200), [failed], [None], ["nextinsp"], None, None),
+        ("U5", "one approval with no date, nothing scheduled", ago(200), [passed], [], ["nextinsp"], None, None),
+        ("U6", "one approval with no date, one scheduled later", ago(200), [passed], ["2099-03-25"], ["nextinsp"], None, None),
+        ("U7", "one approval with no date, only a past one scheduled", ago(200), [passed], ["2099-03-17"], ["nextinsp"], None, "completed"),
+        ("U8", "Not Ready with no date: not a failure", ago(200), [("Not Ready", "DENIED")], [], ["nextinsp"], None, None),
+        ("U9", "an approval then a failure, both with no date: the higher number is the latest", ago(200), [passed, failed], [], ["failinsp"], nothing, None),
+        ("U10", "a failure then an approval, both with no date", ago(200), [failed, passed], [], ["nextinsp"], None, None),
+        ("U11", "issued 5 days ago, one approval with no date", ago(5), [passed], [], ["nextinsp"], None, None),
+        ("U12", "21 months, one failure with no date: also About To Expire", "2097-05-01", [failed], [], ["failinsp", "expiring"], nothing, None),
+    )
+    for i, (cid, title, issued, results, dates, views, why, card) in enumerate(rows):
+        case = Case(160 + i, cid, title, issued)
+        for status, result in results:
+            case.insp(sched=ago(60), done=None, status=status, result=result)
+        for day in dates:
+            case.scheduled(day)
+        first = dates[0] if dates else None
+        says = None if first != "2099-03-17" else "Scheduled 03/17/2099, no result"
+        out.append(case.expects(views, issued, "scheduled" if dates else "completed", len(results), len(dates), first,
+                                [len(results), "Framing", results[-1][0], None],
+                                upcoming=None if says else first, says=says, why=why, card=card,
+                                failed="undated" if "failinsp" in views else None,
+                                history=list(range(len(results), 0, -1))))
+    # A dated result beside an undated one decides, as before.
+    both = Case(172, "U13", "failed 31 days ago, and an approval with no date", ago(200))
+    both.insp(done=ago(31), status="Failed", result="DENIED").insp(sched=ago(60), done=None, status="Approved", result=A)
+    out.append(both.expects(["failinsp"], ago(200), "completed", 2, last=[1, "Framing", "Failed", ago(31)],
+                            failed="recent", history=[1, 2]))
     return out
 
 

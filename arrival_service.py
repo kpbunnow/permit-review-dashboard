@@ -218,7 +218,19 @@ def order_cleared(row):
     return row["RouteOrder"] is None and arrival_actuals.inspection_resulted(row["Status"], row["ResultType"])
 
 
-def route_board(rows, entered_minutes=None):
+def called_off(row, entered=None):
+    """("cancelled", "rescheduled" or "", the status that says so) for one route
+    row (D-39). The route and the entered results are two reads: either one
+    is enough, so an entered result read earlier never hides that the
+    inspection was called off since."""
+    for status in ((entered or {}).get("status"), row["Status"]):
+        off = arrival_actuals.inspection_called_off(status)
+        if off:
+            return off, status
+    return "", None
+
+
+def route_board(rows, entered_minutes=None, entered=None):
     """Group, order and flag every route without a model (route-only mode).
 
     Positions follow the verified route order with the reference's
@@ -226,9 +238,15 @@ def route_board(rows, entered_minutes=None):
     (R-RD-7). A resulted stop whose order was cleared (order_cleared) comes
     first, without a position, in the order its result was entered
     (``entered_minutes``: {stop key: minutes}, from today's entered
-    results), then by inspection number. Returns (routes, stops) in the
-    envelope's shape."""
-    entered_minutes = entered_minutes or {}
+    results), then by inspection number.
+
+    A cancelled or rescheduled inspection (called_off; ``entered``: {stop key:
+    entered result}) stays on its inspector's list with that flag (D-39). A
+    cancelled one that kept its route order keeps its place and number; the
+    others have no place left on the route, so they come last, without a
+    number. Nothing is missing from such a stop: it gets no reason or order
+    note. Returns (routes, stops, unassigned) in the envelope's shape."""
+    entered_minutes, entered = entered_minutes or {}, entered or {}
     stops, groups, unassigned = {}, {}, []
     for row in rows:
         key = stop_key(row)
@@ -248,12 +266,19 @@ def route_board(rows, entered_minutes=None):
             "actual": None, "progress": None,
         }
         stops[key] = stop
-        cleared = order_cleared(row)
-        if cleared:
+        off, status = called_off(row, entered.get(key))
+        cleared = not off and order_cleared(row)
+        if off:
+            stop["flags"], stop["status"] = [off], status
+        elif cleared:
             stop["flags"].append("order_cleared")
         if stop["inspector_id"] is None:
             stop["reasons"].append(arrival_engine.REASON_UNASSIGNED)
             unassigned.append(key)
+            continue
+        if off:
+            kept = off == "cancelled" and order is not None and order > 0
+            groups.setdefault(stop["inspector_id"], []).append((order if kept else None, stop))
             continue
         # Reasons visible without a model (U-4); the engine adds the rest
         # (type, and the route-wide suspension) when it runs.
@@ -270,24 +295,25 @@ def route_board(rows, entered_minutes=None):
     routes = []
     for inspector in sorted(groups):
         members = groups[inspector]
+        off = [m for m in members if arrival_actuals.stop_called_off(m[1])]
         usable = [m for m in members if m[0] is not None]
         cleared = [m for m in members if "order_cleared" in m[1]["flags"]]
         cleared.sort(key=lambda m: (entered_minutes.get(m[1]["key"]) is None,
                                     entered_minutes.get(m[1]["key"]) or 0))
         ordered = sorted(usable, key=lambda m: m[0]) + \
-            [m for m in members if m[0] is None and "order_cleared" not in m[1]["flags"]]
-        dupes = _different_site_ties(usable)
+            [m for m in members if m[0] is None and m not in cleared and m not in off]
+        dupes = _different_site_ties([m for m in usable if m not in off])
         flags = []
         if dupes:
             flags.append("duplicate_orders")
-        if len(members) == 1:
+        if len(members) - len(off) == 1:
             flags.append("single_stop")
         name = _route_name([m[1]["inspector_name"] for m in members])
         for position, (order, stop) in enumerate(ordered, start=1):
             stop["position"] = position
-            if order in dupes:
+            if order in dupes and not arrival_actuals.stop_called_off(stop):
                 stop["flags"].append("duplicate_order")
-        ordered = cleared + ordered
+        ordered = cleared + ordered + [m for m in off if m[0] is None]
         routes.append({
             "inspector_id": inspector, "inspector_name": name,
             "state": "not_projected", "flags": flags, "unknown_inspector": None, "home_category": None,
@@ -328,22 +354,25 @@ def _model_block(pack_state):
             "identity": dict((k, ident[k]) for k in keep)}
 
 
-def _engine_rows(rows):
+def _engine_rows(rows, stops):
     """The planned route stops the engine projects: every row except the
-    resulted ones whose order was cleared (order_cleared, 6.85)."""
+    resulted ones whose order was cleared (order_cleared, 6.85) and the
+    cancelled and rescheduled ones. Without those, the stops after them count
+    neither their work nor the travel to them (D-50, maintainer)."""
     return [{"key": stop_key(row), "inspector_id": row["InspectorId"], "route_order": row["RouteOrder"],
              "address": row["Address"], "inspection_type": row["InspectionType"],
              "inspection_category": row["InspectionCategory"],
              # 6.71: Accela's address coordinates; the engine measures a leg
              # with them when both stops have usable ones.
-             "x": row.get("X"), "y": row.get("Y")} for row in rows if not order_cleared(row)]
+             "x": row.get("X"), "y": row.get("Y")} for row in rows
+            if not order_cleared(row) and not arrival_actuals.stop_called_off(stops[stop_key(row)])]
 
 
 def _apply_projection(routes, stops, day, model):
     by_id = dict((r["inspector"], r) for r in day["routes"])
     for route in routes:
         calc = by_id.get(route["inspector_id"])
-        if calc is None:                 # only cleared stops: nothing planned left
+        if calc is None:                 # only cleared or called-off stops: nothing planned left
             continue
         route["state"] = calc["state"]
         route["unknown_inspector"] = calc["unknown_inspector"]
@@ -359,7 +388,7 @@ def _apply_projection(routes, stops, day, model):
                 route["flags"].append(flag)
     for key, stop in stops.items():
         calc = day["stops"].get(key)
-        if calc is None:                 # an order_cleared stop
+        if calc is None:                 # an order_cleared or called-off stop
             continue
         for reason in calc["reasons"]:
             if reason not in stop["reasons"]:
@@ -400,12 +429,21 @@ def _drop_restarted(routes, stops, progress, minutes):
             progress["updated"] -= 1
 
 
+def _followed(actual_rows, stops):
+    """The completed rows progress may follow: not a result entered for a stop
+    the route read has since found cancelled or rescheduled."""
+    off = set(key for key, stop in stops.items() if arrival_actuals.stop_called_off(stop))
+    return [r for r in actual_rows if arrival_actuals.inspection_called_off(r.get("Status"))
+            or "|".join(_clean(r.get(name)) or "" for name in IDENTITY_COLUMNS) not in off]
+
+
 def _apply_progress(routes, stops, clean, actual_rows, model):
     """arrival_progress.apply, all or nothing: a failure keeps the morning
     projection and says progress is unavailable."""
     saved = dict((k, s["prediction"]) for k, s in stops.items())
     try:
-        return arrival_progress.apply(routes, stops, dict((stop_key(r), r) for r in clean), actual_rows, model)
+        return arrival_progress.apply(routes, stops, dict((stop_key(r), r) for r in clean),
+                                      _followed(actual_rows, stops), model)
     except Exception:                                        # pylint: disable=broad-except
         for key, stop in stops.items():
             stop.update(prediction=saved[key], actual=None, progress=None)
@@ -470,7 +508,7 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
     # whether or not times are projected; 6.85: it also orders the stops
     # whose route order was cleared.
     entered, entered_min = _entered(actual_rows)
-    routes, stops, unassigned = route_board(clean, entered_min)
+    routes, stops, unassigned = route_board(clean, entered_min, entered)
     model_block = _model_block(pack_state)
     for key, stop in stops.items():
         stop["entered"] = entered.get(key)
@@ -479,7 +517,7 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
         if model is None:
             raise ValueError("a ready pack state needs its Model")
         try:
-            _apply_projection(routes, stops, arrival_engine.project_day(model, _engine_rows(clean)), model)
+            _apply_projection(routes, stops, arrival_engine.project_day(model, _engine_rows(clean, stops)), model)
         except Exception:                                    # pylint: disable=broad-except
             # R-EN-4: keep the routes, drop every time, say so safely.
             for stop in stops.values():

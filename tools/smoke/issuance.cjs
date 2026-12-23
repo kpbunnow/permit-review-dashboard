@@ -1642,6 +1642,22 @@ module.exports = async function (scenario, origin) {
         assert.ok(line&&line.includes(coStatus(c)),'copy: '+c.id);
         if (c.expect.group==='ready'&&c.expect.flags.length) assert.match(line,/check by hand/i,'copy flag: '+c.id);
       }
+      // D-30: completed before, no start date: no date, no days, last in both orders.
+      const undated=['R15','R16','R17','R18','R19','R20','N01','N02','N05','N06'].map(id=>coCases.find(x=>x.id===id).record).sort();
+      const n01=coCases.find(x=>x.id==='N01').record,nrow=p.locator('.rec[data-record-id="'+n01+'"]');
+      assert.deepEqual([await nrow.locator('.rec-date').innerText(),await nrow.locator('.age').innerText()],['','\u2014']);
+      assert.match(await nrow.innerText(),/Task start date not reported/);
+      // Folded after its start, the reason still shows (innerText leaves out what is folded).
+      const long=p.locator('.rec[data-record-id="'+coCases.find(x=>x.id==='N06').record+'"] .task-comments');
+      assert.equal(await long.getAttribute('open'),null);assert.match(await long.innerText(),/^Task start date not reported; .*\u2026\s*more$/);
+      assert.match(await nrow.locator('.age').getAttribute('title'),/No start date on file, so no age can be counted\./);
+      assert.deepEqual(lines.find(l=>l.split('\t')[0]===n01).split('\t').slice(-2),['','']);
+      const tail=()=>p.locator('.rec:not(.hidden)').evaluateAll((els,n)=>els.slice(-n).map(e=>e.dataset.recordId).sort(),undated.length);
+      assert.deepEqual(await tail(),undated);
+      await p.locator('.rec:not(.hidden) .age').first().click();assert.deepEqual(await tail(),undated,'oldest first');
+      await (await openDetails(nrow)).click();
+      assert.match(await p.locator('#drawerBody').innerText(),/Task active since\s+Not reported; the task was completed before, so no days are counted/);
+      await p.keyboard.press('Escape');
       // Print keeps every row and its status.
       await p.emulateMedia({media:'print'});
       assert.equal(await p.locator('.rec:visible').count(),coListed.length);
@@ -2181,6 +2197,35 @@ module.exports = async function (scenario, origin) {
       answer=later;await dvRefresh(p);await count(p,2);
       await show(A,A.IntakeDate,34,[A.ApplicantEmail]);
       await show(B,B.StatusDate,18,[B.ApplicantEmail,B.ProfEmail]);
+    });
+
+    await scenario("D-22: an inspection with no date is listed, says so, and shows no count of days from it",async p=>{
+      await isRoute(p,[]);await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const rec=n=>p.locator('.rec[data-record-id="'+isDoc.cases.find(c=>c.id===n).record+'"]');
+      const undated=isDoc.cases.filter(c=>c.expect.failed==='undated').length;
+      const card=p.locator('#cardsArea .card[data-cat="Other"]');
+      await p.locator('#queueChips [data-queue-view="failinsp"]').click();
+      // While a source is still loading, a card shows … in place of its number.
+      await p.waitForFunction(n=>document.querySelector('#cardsArea [data-card-count="Other"]').textContent===String(n),undated);
+      assert.match(await card.innerText(),new RegExp('^'+undated+'\\s+Failed, date not reported'));
+      assert.match(await rec('U1').innerText(),/Failed, date not reported \u00b7 Nothing scheduled[\s\S]*Failed\s+Framing Date not reported/);
+      await card.click();await count(p,undated);
+      // Date, days and Copy list are the issue date's, as on every row here.
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      const u1=isDoc.cases.find(c=>c.id==='U1').record,line=(await p.evaluate(()=>window.__clip)).split(/\r?\n/).find(l=>l.includes(u1)).split('\t');
+      assert.deepEqual(line.slice(-2),['08/30/2098','200']);
+      await p.locator('#q').fill('date not reported');await count(p,undated);await p.locator('#q').fill('');
+      await (await openDetails(rec('U1'))).click();
+      assert.match((await p.locator('#drawerBody').innerText()).replace(/\s+/g,' '),/Latest inspection Failed Framing Date not reported Next Nothing scheduled/);
+      await p.locator('#drawerClose').click();
+      await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
+      assert.match(await rec('U5').innerText(),/Last inspection date not reported/);
+      assert.equal(await rec('U1').isVisible(),false);
+      assert.equal(await card.isVisible(),false,'an empty card is not shown');
     });
 
     // DV8: the contact cases (tools/make_contact_cases.py) in a browser on

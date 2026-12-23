@@ -17,23 +17,15 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-85-P, the same remark on a removed person in every view, with the repair of 7.53 (D-71) | P / G | 4 | active, `claude/lane-p-5` | the contact files and `57-reports.js` |
-| TRIAL-98-C, the first batch of 7.54 (#361, #363) | coordinator / P, G, L | 4 | review | what those two change |
-| TRIAL-39-P, a completed inspection with no date | S / P, O | 4 | active, `claude/lane-s-6` | `59a-issued.js`, `59d-issued-inspections.js`, `ISSUED_INSPECTIONS_SQL` |
+| TRIAL-100-P, contacts remark in the Create Email window; D-71 for Intake | P / G | 4 | active, `claude/lane-p-6` | the contact files, `A1-email-dialog.js` |
+| TRIAL-98-C, the second batch of 7.54 (#362, #365, #366, #367 and TRIAL-93-L) | coordinator / one reviewer each | 4 | review | what those change |
 
-### TRIAL-85-P
+### TRIAL-100-P
 
-After a first opening whose list failed and was retried alone, a person removed in Accela carries "cannot be confirmed" in that view, but not in the other view or in Building Code, until a full refresh (V, 7.51).
-
-- No task dependencies.
-- Done when the same remark stands wherever the person is offered, no remark is added where the contacts are current, and no recipient of another permit appears in any event order; version.
-
-### TRIAL-39-P
-
-D-22. A permit whose only completed inspection has no date is listed with "Date not reported": in Failed Inspection Needs Follow-up if it failed with nothing scheduled, otherwise in Needs Next Inspection.
+The Create Email window gives no sign that a contact cannot be confirmed; a newer issuance applicant whom the older contacts lack gets no remark; an older Intake answer still adds its applicant beside newer contacts (P, #362).
 
 - No task dependencies.
-- Done when there are cases for failed, passed, scheduled and dated ones, every other permit's queues are unchanged, and no date or count of days is invented; manual; screenshots; version.
+- Done when the window shows the same words as Full details, the draft never contains them, and Intake's people are decided after all merges, which also closes the last gap of D-75's safeguard (Intake beside Certificate of Occupancy); version.
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
@@ -56,9 +48,9 @@ the groups from the top, and within one the first that nothing blocks.
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-52-I (cases on `claude/lane-i-cancelled`) | I / P, S | D-39: a cancelled or rescheduled inspection stays on the day's board, says so, and has no projected time. The route query leaves out Rescheduled ones, and cancelled ones with no result and no order, so it must return them. No Access, Not Ready and the like are results, not cancellations | D-50 answered: skip | Both boards, counts, Copy list and print; status rule, never the disposition; source contract and manifest; screenshots; version; city-PC run of the query |
+| TRIAL-101-I | I / P | A time entered for a cancelled inspection in the same minute as a real result elsewhere keeps later stops from following the real one (#367). Rare; it only delays the update | none | Decided with a hand-worked case; training still leaves cancelled ones out |
 | TRIAL-53-P | P / O | Certificate cases that nothing covers (O, reviewing #328): a later Final with the lower number, for the permit and for a linked trade permit, which decides Ready to issue; Fire by date and its tie-breaks; the latest, not the earliest, Permit Issuance; the task's status-text tie-break. Tests only | none | Each fault put into the query on purpose fails a case |
-| TRIAL-42-P | P / S | D-30: no estimated start for a reopened certificate task | none | The November example written first; tasks never completed before keep their estimate; how such rows sort and what Copy list shows is stated; screenshots; version; city-PC run if the query changes |
+| TRIAL-99-P | P / O | Two date gaps that need a count on a city PC first (counts in #365 and #366): a dated approval beside a failure with no date, which no queue shows; a certificate task reopened in place, which looks like a new one and keeps its estimate | the counts | Built only if Accela holds such records |
 | TRIAL-17-P | P / O | A Zoning letter in both the task list and the issuance answer would be listed nowhere (`58-tasks.js`) | none | Confirmed or refuted with a synthetic case; no rule change |
 
 ### P1, what staff use daily
@@ -76,7 +68,6 @@ the groups from the top, and within one the first that nothing blocks.
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-93-L (SL0) | L / P | Profile Site Plan Review with 2,000 records and 25,000 subtasks (4.3 s alone, 8.2 s combined, measured by the maintainer on #358) | none | A measured cause and at least 20% less median time with nothing else changed, or the measurements and a stop; measured again after TRIAL-95-L |
 | TRIAL-38-S | S / L | D-20: workflow order in `LAND_USE_SQL` | a free writer slot | Case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release |
 | TRIAL-94-S (SL1) | S / L, P | Sources for a Building Code approval at a Site Plan location. First a schema and decision worksheet; no SQL until the fields are confirmed on a city PC | none | As SL1 in the review; the maintainer confirms fields, permit types and timing |
 | TRIAL-95-L (SL2) | L / S, O | Location matching tested without showing staff anything | TRIAL-94-S | As SL2 in the review: no false high-confidence match; staff judge at least 30 pairs |
@@ -117,6 +108,8 @@ the groups from the top, and within one the first that nothing blocks.
 
 ## City PC checks
 
+- 7.54: the day's route query live (command in #367): how many rows cancelled and rescheduled inspections add, and whether a cancelled one keeps its scheduled date. Before staff get the version.
+- 7.54: three counts for SSMS, counts only: inspections without a date (#365, two counts) and certificate tasks reopened in place (#366).
 - 7.53: the issuance query live, with its time and the access to workflow history and both contact tables, compared with 7.52 at the same moment: the same tasks, balances, fees, holds and decisions ("First handoff" in the [priorities](../reviews/SWARM_PRIORITIES_2026-12-23.md)). Before staff get the version.
 - 7.52: `python tools/sql_dev.py check issued_inspections --live` (commands in #356), then compare Failed Inspection Needs Follow-up with Accela. Before staff get the version.
 - 7.52: a real permit at Permit Issuance with Zoning Not Required and no Plan Review: how does the city's report write a review that does not exist (#355)?

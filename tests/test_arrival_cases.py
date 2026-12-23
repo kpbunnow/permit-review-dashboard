@@ -230,11 +230,15 @@ class ArrivalCasesTest(unittest.TestCase):
         self.assertTrue(any(p.startswith("P4 ") and "'9:46 AM'" in p for p in problems), problems)
         # Restored, nothing differs.
         self.assertEqual(compare_today(self.today), [])
-        # An inspection that should not be on the route, put back on it.
-        x1 = next(c for c in cases if c["id"] == "X1")
+        # A rescheduled inspection put back on the schedule, and one that
+        # should not be on the route made active.
+        x1, x3 = (next(c for c in cases if c["id"] == n) for n in ("X1", "X3"))
         x1["rows"]["G6ACTION"][0][cols.index("G6_STATUS")] = "Scheduled"
+        x3["rows"]["G6ACTION"][0][cols.index("REC_STATUS")] = "A"
         today, _review = mk.server_answers(mk.answers(cases))
-        self.assertTrue(any(p.startswith("X1 ") and "expected absent" in p for p in compare_today(today)))
+        problems = compare_today(today)
+        self.assertTrue(any(p.startswith("X1 ") and "rescheduled" in p for p in problems), problems)
+        self.assertTrue(any(p.startswith("X3 ") and "expected absent" in p for p in problems), problems)
 
     def test_same_address_results_never_cross_parents(self):
         rows = dict((r["inspection_id"], r) for r in self.review["rows"])

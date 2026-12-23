@@ -197,6 +197,15 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   the stop says **No projected time: Accela cleared the route order of other stops
   on this route** instead. No stop left on the route has a time when a
   cleared stop's entered time cannot be read, because nothing says when it was visited.
+- A **cancelled** or **rescheduled** inspection stays on its day's board. It says
+  **Cancelled** or **Rescheduled** where its projected arrival would be, and has
+  no time. The times of the stops after it leave out its work and the drive to
+  it. A cancelled one that still has its route order keeps its place; the
+  others are at the end of their inspector's list. The counts include them and say how
+  many there are. They are not completed, so **Hide completed** keeps them, and they
+  are never in **Needs attention**. An inspection moved to another day shows on both days:
+  as Rescheduled on the old day, and with its own time on the new one. No Access, Not Ready
+  and Failed are results, not cancellations.
 - **Earlier day's results** uses the current model and the route order still
   in Accela. It cannot recreate a cleared order or tell you exactly what staff
   saw that morning. A stop whose time a cleared order made wrong says **No
@@ -213,11 +222,15 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   again under the inspector; check and correct those times in Accela. A
   result entered in the same minute as one at another site is still
   compared, and says so under its time. In **Projected, no result entered**, a
-  stop whose status is no longer Scheduled is highlighted. Inspector names come
+  stop whose status is no longer Scheduled is highlighted. A cancelled or
+  rescheduled inspection has no projection and is never compared or averaged. It is
+  under **Cancelled or rescheduled**, which has its own card on a day with any; one
+  with a completion date in Accela is with the entered results. Inspector names come
   from the inspection result itself. It opens on the previous working day (weekends and city holidays
   skipped); choose another with **Day**. Summary cards cover the full day;
   Inspector and Show narrow the inspection rows, and the **more than 45 min
-  outside**, **entered, not compared** and **projected, no result** cards
+  outside**, **entered, not compared**, **projected, no result** and **cancelled or
+  rescheduled** cards
   are filters too (press again to show everything). **Copy list** copies the
   rows shown, in the same order (AM/PM rows first). A type-change match must be on the same
   permit and be clear. Work on another permit or an ambiguous match stays
@@ -365,8 +378,8 @@ queue rule.
 | Queue | What it lists |
 |---|---|
 | Needs Inspection | Issued more than 90 calendar days ago with no completed inspection. |
-| Needs Next Inspection | The last completed inspection was more than 45 calendar days ago. It stays listed even if a new inspection is scheduled; check the row. |
-| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
+| Needs Next Inspection | The last completed inspection was more than 45 calendar days ago, or has no date in Accela. It stays listed even if a new inspection is scheduled; check the row. |
+| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, or has no date in Accela, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
 | About To Expire | Issued 21 through 24 months ago. |
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
 | Expired Close Permit | Issued more than 28 and up to 36 months ago. |
@@ -387,6 +400,9 @@ amber; the green style is used only for a passed result. The status pill
 the inspection summary has not loaded or does not list the permit, the line
 reads **Inspections not reported**. That does not mean that nothing is
 scheduled.
+
+*Date not reported* means that Accela has a result with no inspection date. The
+dashboard counts no days from it. Check the record in Accela.
 
 In a queue, the line starts with a short reason in bold, such as *Failed 34
 days ago · No inspection scheduled since*. The age queues state only how long
@@ -453,6 +469,14 @@ certificate task was completed (Accela makes the task active then), and Full
 details adds "estimated from the latest completed earlier workflow step"
 beside **Task active since**. Only when neither is known do both use the issue date, and
 Full details says so.
+
+A certificate task that was completed before and has no start date shows no
+date and **—** for the days, and its row says **Task start date not reported**
+(search for these words to find them all). An earlier step would give the date of its first
+run. Full details says "Not reported; the task was completed before, so no days
+are counted". These permits come last when you sort by days. The
+dashboard cannot yet recognise a task that was reopened in place, without a
+completed one left in Accela: it still shows the estimate.
 
 Full details also shows the permit's contacts (licensed professionals,
 record contacts and the application contact), so **Contact** and the email

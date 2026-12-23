@@ -88,7 +88,24 @@ function parseLandUseXml(text, sourceLabel){
 }
 
 var LAND_USE_ID_RE = /^[A-Za-z]+-\d{2,4}-\d+$/;
-function parseLandUseXmlContent(text, where){
+// The report's columns are named after its textboxes; rows use the field.
+var _luFieldNames = Object.create(null);
+function luFieldName(name){ return _luFieldNames[name] || (_luFieldNames[name] = name.replace(/^Det_/, "")); }
+// TRIAL-93-L: DOMParser and copying its attributes were half of the time to
+// open Site Plan Review (2,000 records, 25,000 subtasks; docs/PERFORMANCE.md).
+// The plain answer the server writes, read by the shared scanner; null for
+// anything else (two columns with one field name included), which
+// readLandUseDocument then reads or refuses exactly as before.
+function scanLandUseRows(text, where){
+  text = checkedReportText(text, where);
+  for (var i = 0, found = null; i < CONFIG.LAND_USE.NAMESPACES.length && !found; i++) {
+    found = scanSourceRows(text, CONFIG.LAND_USE.NAMESPACES[i], luFieldName);
+  }
+  if (!found) return null;
+  found.rows.via = found.via;
+  return found.rows;
+}
+function readLandUseDocument(text, where){
   var doc = readXmlDocument(text, where);
   var root = doc.documentElement;
   if (!landUseRootMatches(root)) {
@@ -116,6 +133,10 @@ function parseLandUseXmlContent(text, where){
   // Which source answered (serve_dashboard.py, LAND_USE_SOURCE: on "auto"
   // the live query, then the daily copy, then the report): the badge says so.
   rows.via = root.getAttribute("DashboardSource") || "";
+  return rows;
+}
+function parseLandUseXmlContent(text, where){
+  var rows = scanLandUseRows(text, where) || readLandUseDocument(text, where);
   if (rows.length) {
     var missing = ["RecordId", "Task"].filter(function(col){
       return !rows.some(function(r){ return Object.prototype.hasOwnProperty.call(r, col); });
