@@ -2223,4 +2223,45 @@ module.exports = async function (scenario, origin) {
         await showsExactly(p,s,c.steps[0].shows,where);
       }
     });
+    // TRIAL-77: the contacts of a view asked for before a Refresh in the other
+    // one, and answering after it. K20 is on that view's list only. Asked for
+    // before the Refresh, they are read once more when drawn (reloadOnOpen).
+    await scenario("DV8: contacts that arrive after a Refresh in the other view are shown and offered to Create Email, and an open email is stopped only if they differ",async p=>{
+      const s=await returning(p),many=[CR.PAT,CR.SAM,CR.LEE],moved=[CR.PAT_MOVED,CR.SAM,CR.LEE];
+      const c={A:CR.view(many,[CR.MAX]),B:CR.view([],[CR.MAX],[CR.M])};
+      for(const way of CR.DIRECTIONS)for(const [what,now,draft] of [['another address',moved],['another address',moved,true],['nobody',[]],['the same people',many,true]]){
+        const A=CR.VIEWS[way.A],where=what+(draft?', an email open':'')+', back to '+way.A;
+        const badge=()=>p.locator('#reportBadges [data-report='+A.ids[1]+']').getAttribute('data-state');
+        // Opens A without waiting for its slow contacts: only its list is in.
+        const openA=async()=>{await s.tick();s.asked=[];const list=p.waitForResponse('**/db/'+A.list+'.xml');
+          await p.locator('input[name=rt][value='+way.A+']').locator('..').click();await list;s.view=way.A;
+          await p.waitForFunction(id=>['loading','refreshing'].indexOf(document.querySelector('#reportBadges [data-report='+id+']').dataset.state)<0,A.ids[0]);
+          await count(p,2);};
+        await s.start(c,way);
+        let go;s.hold={name:A.contacts,until:new Promise(done=>{go=done;})};
+        await openA();
+        assert.deepEqual(s.asked.slice().sort(),[A.list,A.contacts].sort(),where);
+        await s.show(way.B);await s.tick();await s.refresh();
+        await openA();
+        assert.deepEqual(s.asked,[A.list],where+': the slow contacts are not asked for twice');
+        assert.equal(await badge(),'refreshing',where);
+        if(draft)await s.dialog(CR.K);
+        else await showsExactly(p,s,CR.people(many,[CR.MAX]),where+', before');
+        Object.assign(s.bodies,CR.stepAnswers(way.A,{list:c.A.lists,contacts:CR.people(now,[CR.MAX])}));
+        const before=await s.redraws(),late=p.waitForResponse('**/db/'+A.contacts+'.xml');
+        s.hold=null;go();await late;
+        // Not "wait for idle": a badge that never ends must not hide who is shown.
+        await p.waitForFunction(id=>document.querySelector('#reportBadges [data-report='+id+']').dataset.state!=='refreshing',A.ids[1],{timeout:10000}).catch(()=>{});
+        if(draft){
+          const r=await s.write();
+          if(now===many)assert.deepEqual(r.sent,[mailTo(many)],where+' is sent');
+          else{assert.deepEqual(r.sent,[],where+' is stopped');assert.match(r.said,/This record changed/);}
+        }
+        await showsExactly(p,s,CR.people(now,[CR.MAX]),where);
+        await s.idle(way.A);
+        assert.equal(await badge(),'current',where+': the badge ends');
+        assert.deepEqual(s.asked,now===many?[A.list]:[A.list,A.contacts],where+': reads');
+        assert.equal(await s.redraws()-before,now===many?0:1,where+': redraws');
+      }
+    });
 };

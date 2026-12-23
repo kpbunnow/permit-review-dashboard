@@ -828,8 +828,15 @@ directions, with each step's redraws and people written by hand.
 compares every record, whole, with a drawing from the newest answers, also for
 600 permits and random sequences of reads. The browser compares the panel and
 the exact To, Cc and Bcc of the message. An email being written meanwhile is
-sent if nobody changed and stopped if somebody did. A request that fails after
-a later one succeeded changes nothing (TRIAL-66).
+sent if nobody changed and stopped if somebody did. An earlier request that fails
+or answers after a later one for the same reports changes nothing (TRIAL-66).
+
+**A late answer (TRIAL-77).** A Refresh reads only the open view's reports. A
+report of the other view can then still answer for the load before it, and is the
+newest copy of that report. It is drawn at once, or with the Refresh's one
+redraw if that is still running; before, a permit's former address could stay on
+screen and be written to. The page's own Refresh, view switch and file load run through random
+sequences, and after each the page must equal D-48, written again in the test.
 
 **Not covered.** Outlook, and Madison's real contact tables.
 

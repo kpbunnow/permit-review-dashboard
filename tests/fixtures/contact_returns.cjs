@@ -41,6 +41,9 @@ const CASES = [
     steps: [{...back, redraws: 0, shows: people([PAT], [MAX])}]},
   {id: '2', title: 'another address', A: view([PAT], [MAX]), B: view([PAT_MOVED], [MAX]),
     steps: [{...back, redraws: 1, shows: people([PAT], [MAX])}]},
+  // Two people, and only the first differs: every person is compared, not one.
+  {id: '2-first', title: 'another address for the first of two people', A: view([PAT_MOVED, SAM], [MAX]), B: view([PAT, SAM], [MAX]),
+    steps: [{...back, redraws: 1, shows: people([PAT_MOVED, SAM], [MAX])}]},
   {id: '3-role', title: 'the same person in another role', A: view([PAT_OWNER], [MAX]), B: view([PAT], [MAX]),
     steps: [{...back, redraws: 1, shows: people([PAT_OWNER], [MAX])}]},
   {id: '3-name', title: 'the same address under another name', A: view([PAT_RENAMED], [MAX]), B: view([PAT], [MAX]),
@@ -142,4 +145,4 @@ function stepAnswers(view, step) {
 }
 const openAnswers = (view, side) => stepAnswers(view, {list: side.lists, contacts: side.contacts});
 
-module.exports = {K, M, PAT, PAT_MOVED, MAX, people, view,  CASES, VIEWS, DIRECTIONS, line, start, contactsXml, listXml, stepAnswers, openAnswers};
+module.exports = {K, M, PAT, PAT_MOVED, SAM, LEE, MAX, people, view, CASES, VIEWS, DIRECTIONS, line, start, contactsXml, listXml, stepAnswers, openAnswers};

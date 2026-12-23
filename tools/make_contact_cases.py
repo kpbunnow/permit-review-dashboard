@@ -296,8 +296,8 @@ def step_plan():
     which reads fail (their last good answer stays), and the whole expected
     state: {case: expect}, or "unknown" where no contacts read has ever
     succeeded. late: this step's contact answers arrive again AFTER the next
-    step's, and must change nothing (tests/js/contact-returns.test.js
-    checks the page's loader).
+    step's, and must change nothing (tests/js/contact-cases.test.js, with the
+    page's loader).
     only: the sources this step reads (default all): a Refresh reads the open
     view's two. asked: when they were asked for, if not in step order. kept:
     when the server read them, if it hands back an earlier read. file: they
