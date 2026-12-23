@@ -193,7 +193,7 @@ SHOTS["still-loading"] = async p => {
 };
 // A refresh that failed over an earlier list: its numbers stay, its zeros do not.
 SHOTS["refresh-failed"] = async p => {
-  await ready(p); await view(p, "zon");
+  await ready(p); await view(p, "sign");
   await p.route("**/ssrs.xml", r => r.fulfill({status: 503, contentType: "text/plain", body: "not available"}));
   await p.locator("#refreshBtn").click();
   await p.waitForFunction(() => /could not be refreshed/.test(document.getElementById("sourceBanner").textContent)); await ready(p);
