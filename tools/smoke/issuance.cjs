@@ -1643,10 +1643,13 @@ module.exports = async function (scenario, origin) {
         if (c.expect.group==='ready'&&c.expect.flags.length) assert.match(line,/check by hand/i,'copy flag: '+c.id);
       }
       // D-30: completed before, no start date: no date, no days, last in both orders.
-      const undated=['R15','R16','R17','R18','R19','R20','N01','N02','N05'].map(id=>coCases.find(x=>x.id===id).record).sort();
+      const undated=['R15','R16','R17','R18','R19','R20','N01','N02','N05','N06'].map(id=>coCases.find(x=>x.id===id).record).sort();
       const n01=coCases.find(x=>x.id==='N01').record,nrow=p.locator('.rec[data-record-id="'+n01+'"]');
       assert.deepEqual([await nrow.locator('.rec-date').innerText(),await nrow.locator('.age').innerText()],['','\u2014']);
       assert.match(await nrow.innerText(),/Task start date not reported/);
+      // Folded after its start, the reason still shows (innerText leaves out what is folded).
+      const long=p.locator('.rec[data-record-id="'+coCases.find(x=>x.id==='N06').record+'"] .task-comments');
+      assert.equal(await long.getAttribute('open'),null);assert.match(await long.innerText(),/^Task start date not reported; .*\u2026\s*more$/);
       assert.match(await nrow.locator('.age').getAttribute('title'),/No start date on file, so no age can be counted\./);
       assert.deepEqual(lines.find(l=>l.split('\t')[0]===n01).split('\t').slice(-2),['','']);
       const tail=()=>p.locator('.rec:not(.hidden)').evaluateAll((els,n)=>els.slice(-n).map(e=>e.dataset.recordId).sort(),undated.length);

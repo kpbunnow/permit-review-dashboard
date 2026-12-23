@@ -167,11 +167,17 @@ test('D-30: a task completed before with no start date shows no date and no days
     assert.equal(g.t.date, null, c.id);
     assert.deepEqual([clock.days, clock.date], [null, ''], c.id);
     assert.equal(since(g), SAYS, c.id);
-    assert.match(g.t.comments, /(^|; )Task start date not reported$/, c.id);
+    assert.match(g.t.comments, /^Task start date not reported(; |$)/, c.id);
+    // What stays visible of the row's comment, long or short.
+    const shown = D.trackCommentsHtml(g.t.comments).replace(/<span class="trk-c-more">.*$/, '');
+    assert.match(shown, /">Task start date not reported/, c.id);
     // An intake date from another report is never borrowed.
     g.p.intake_date = new Date(2026, 0, 5);
     assert.equal(D.reviewTasks(g.p, 'cof')[0].days, null, c.id);
   }
+  // Three trades with no Final: over 160 characters, so it is folded.
+  assert.ok(of('N06').t.comments.length > 160);
+  assert.match(D.trackCommentsHtml(of('N06').t.comments), /^<details class="task-comments"><summary><span class="trk-c-short">Task start date not reported; Electric /);
   for (const c of listed.filter(c => !none.includes(c) && c.id !== 'N05')) assert.doesNotMatch(of(c.id).t.comments, /start date/, c.id);
   assert.match(since(of('N03')), /^11\/02\/2026 \(estimated from the latest completed earlier workflow step\)$/);
   assert.equal(since(of('N04')), '12/14/2026');

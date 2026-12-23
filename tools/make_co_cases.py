@@ -723,6 +723,14 @@ def reopened_cases():
     c = base(1045, "N05", "reopened with no fee and no start date: clean-up, no estimate")
     c.task(task, "Issued", "N", "Y", "2026-11-30").task(task, None, "Y", "N", "2026-12-14")
     yield c.expects("cleanup", reason="No COO1 fee", flags=flag, row=before, days="none", start_from="")
+    # The row's comment is folded after its start: the reason for the missing
+    # date must be in the part that shows.
+    c = Case(1046, "N06", "reopened with no start date, and three trades with no Final: a long comment")
+    c.permit().issued().final("Approved").task("Inspection", "Complete", "N", "Y", "2026-11-02T15:00:00").paid()
+    missing = ["%s %s: no Final result yet" % (word, c.link(trade, finals=()))
+               for trade, word in (("electrical", "Electric"), ("hvac", "HVAC"), ("plumbing", "Plumbing"))]
+    c.task(task, "Issued", "N", "Y", "2026-11-30").task(task, None, "Y", "N", "2026-12-14")
+    yield c.expects("waiting", missing, flags=flag, row=dict(before, CoTaskReopened="Y"), days="none", start_from="")
 
 
 def all_cases():
