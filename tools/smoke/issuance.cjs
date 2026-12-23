@@ -2142,6 +2142,47 @@ module.exports = async function (scenario, origin) {
       assert.equal(await rec('SB1').isVisible(),true);
     });
 
+    // QC1: what the real issuance SQL answers for two marked permits
+    // (tools/make_field_trace.py), read by the page, refreshed, sorted, and
+    // opened as staff do. The first has a balance due and no status yet, so
+    // its age counts from Intake. Each expected value is its table cell.
+    await scenario("QC1: the issuance query's dates and people reach the row, the order, Full details and Create Email of their own permit",async p=>{
+      const T=JSON.parse(isFix('field_trace_answers.json')).sources.issuance,[A,B]=['a','b'].map(k=>T.values[k][0]);
+      const us=v=>v.slice(5,7)+'/'+v.slice(8,10)+'/'+v.slice(0,4),rec=id=>p.locator('.rec[data-record-id="'+id+'"]');
+      const edit=(id,re)=>x=>x.split('\n').map(l=>l.includes('RecordID="'+id+'"')?l.replace(re,''):l).join('\n');
+      const first=edit(A.RecordID,/ Status="[^"]*"/)(T.xml),later=edit(A.RecordID,/ Prof\w+="[^"]*"/g)(first);
+      let answer=first;
+      await dvRoute(p,()=>answer);
+      await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,2);
+      const show=async(r,start,days,people)=>{
+        const id=r.RecordID;
+        assert.equal(await rec(id).locator('.rec-date').innerText(),us(start),id+' date');
+        assert.equal((await rec(id).locator('.age').innerText()).trim(),String(days),id+' days');
+        await rec(id).locator('.details-btn').click();
+        const panel=p.locator('#drawer .cpanel');
+        assert.ok((await p.locator('#drawerBody').innerText()).includes(us(r.IntakeDate)),id+' Intake date in Full details');
+        assert.deepEqual((await panel.locator('.pick').evaluateAll(els=>els.map(e=>e.dataset.email))).sort(),people.slice().sort(),id+' addresses');
+        for(const box of await panel.locator('.pick').all())await box.check();
+        await panel.locator('.emailsel').click();
+        assert.deepEqual((await p.locator('#emPeople label > span').allInnerTexts()).sort(),people.slice().sort(),id+' recipients');
+        await p.keyboard.press('Escape');await p.locator('#emailDialog').waitFor({state:'hidden'});await p.keyboard.press('Escape');
+      };
+      const order=()=>p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.dataset.recordId));
+      // Weekdays after 01/29/2099 and 02/21/2099, counted by hand (no City holiday between).
+      await show(A,A.IntakeDate,34,[A.ApplicantEmail,A.ProfEmail]);
+      await show(B,B.StatusDate,18,[B.ApplicantEmail,B.ProfEmail]);
+      const before=await order();
+      await rec(A.RecordID).locator('.age').click();const sorted=await order();
+      await rec(A.RecordID).locator('.age').click();
+      assert.deepEqual([sorted,await order()].map(o=>o.join()).sort(),[[A.RecordID,B.RecordID].join(),[B.RecordID,A.RecordID].join()],'sorts by age both ways, first '+before);
+      // The professional is removed in Accela: nobody else's takes the place.
+      answer=later;await dvRefresh(p);await count(p,2);
+      await show(A,A.IntakeDate,34,[A.ApplicantEmail]);
+      await show(B,B.StatusDate,18,[B.ApplicantEmail,B.ProfEmail]);
+    });
+
     // DV8: the contact cases (tools/make_contact_cases.py) in a browser on
     // the cases' fixed clock: the open panel names exactly the permit's own
     // people, and Create Email offers exactly its own usable addresses.
