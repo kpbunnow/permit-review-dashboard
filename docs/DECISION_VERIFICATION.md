@@ -280,7 +280,7 @@ records. The OP1 reconciliation stays with the owner.
 
 ## DV3 · Issued permits and inspections
 
-**Cases.** 78 hand-written cases in
+**Cases.** 117 hand-written cases in
 [`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
 fixed clock (Wednesday 18 March 2099). The queues count calendar days and
 months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
@@ -320,7 +320,45 @@ months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
   and 366 days, a balance due, credit or missing balance, a cancelled
   inspection after a failure, a failure exactly 90 days ago, a scheduled
   inspection with no date, and permits in a month queue and an inspection
-  queue at once.
+  queue at once;
+- the 39 schedule cases (TRIAL-34-P) in the table below.
+
+**An old inspection still marked Scheduled (D-21).** Only one scheduled for
+today or later, or one with no date, keeps a failed permit out of Failed
+Inspection Needs Follow-up. Today is March 18, 2099. Each schedule is a case
+after a failed (40 days ago), a passed (60 days ago) and no inspection. The
+passed ones are always in Needs Next Inspection and the others always in Needs
+Inspection: those rules do not read the schedule.
+
+| Case | Marked Scheduled | Failed one listed | The row says |
+|---|---|---|---|
+| SA | yesterday | yes | Scheduled 03/17/2099, no result |
+| SB, SC | today, also at an hour already past | no | Next scheduled 03/18/2099 |
+| SD | tomorrow | no | Next scheduled 03/19/2099 |
+| SE | no date | no | Scheduled, no date reported |
+| SF | March 2 and 25 | no | Next scheduled 03/25/2099 · Scheduled 03/02/2099, no result |
+| SG | March 2, 20 and 27 | no | Next scheduled 03/20/2099 · Scheduled 03/02/2099, no result |
+| SH | yesterday and today | no | Next scheduled 03/18/2099 · Scheduled 03/17/2099, no result |
+| SI | March 2 and one with no date | no | Scheduled, no date reported · Scheduled 03/02/2099, no result |
+| SJ | March 2, 10 and 17 | yes | Scheduled 03/02/2099, no result |
+| SK | none; three cancelled | yes | Nothing scheduled |
+| SL | March 2; March 25 cancelled | yes | Scheduled 03/02/2099, no result |
+| SM | March 25; March 2 cancelled | no | Next scheduled 03/25/2099 |
+
+*Whose today.* The page decides with its own date, the computer's (US Central
+on a city PC, never UTC), like every other queue. The query's "from today on"
+date (the database server's date) is only a candidate: the last scheduled date
+and the count without a date do not depend on any clock. So an answer kept past
+midnight still gives the right queue. When the "from today on" date has passed
+and several dates may remain, the row says "Next scheduled by" the last one.
+
+| Event | What staff see | Never |
+|---|---|---|
+| The list came, the summary not yet, or it failed | Not in the queue; "Inspections not reported" and the notice above the list | "Nothing scheduled", "no result" |
+| The summary came late, or after midnight | The queue and words of the page's own day | A past date called next |
+| A refresh failed and the old summary stays | The same, with the summary's age | The old day's answer |
+| A retry brings a new appointment | The permit leaves the queue; its date is named | |
+| An older server's answer (no count without a date), several scheduled, the earliest past | Listed: "Others not reported", "Check Accela for a later inspection" | A permit hidden without a word |
 
 **Stages verified.** `tests/test_issued_cases.py` runs the registered
 `ISSUED_SQL`, `ISSUED_INSPECTIONS_SQL` and `INSPECTIONS_SQL` (one permit,

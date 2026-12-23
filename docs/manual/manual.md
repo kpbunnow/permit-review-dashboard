@@ -348,7 +348,7 @@ queue rule.
 |---|---|
 | Needs Inspection | Issued more than 90 calendar days ago with no completed inspection. |
 | Needs Next Inspection | The last completed inspection was more than 45 calendar days ago. It stays listed even if a new inspection is scheduled; check the row. |
-| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, with no inspection pending. |
+| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
 | About To Expire | Issued 21 through 24 months ago. |
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
 | Expired Close Permit | Issued more than 28 and up to 36 months ago. |
@@ -359,7 +359,9 @@ The columns read **Issued** (the issue date) and **Days since issue**, which
 counts calendar days, not business days.
 
 Under each permit, one line shows the latest inspection result in words, with
-its type and date, then the next scheduled inspection. A failed result is
+its type and date, then the next scheduled inspection. *Scheduled 03/02/2026,
+no result* means that the day has passed and Accela still shows the inspection
+as Scheduled, without a result. A failed result is
 amber; the green style is used only for a passed result. The status pill
 **Inspections** is a workflow stage, not a result, so it has no colour. When
 the inspection summary has not loaded or does not list the permit, the line

@@ -58,13 +58,25 @@ function issuedItemFromRow(row){
     // A balance left on an issued permit is worth seeing on the card.
     balanceNote: balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : ""
   };
-  item.comments = issuedItemComments(item);
+  item.comments = issuedItemComments(item, STATE.today);
   return item;
 }
 
 // The row's comment: the balance, then where its inspections stand (6.38).
-function issuedItemComments(t){
-  return [t.balanceNote, issuedInspectionText(t.insp)].filter(Boolean).join("; ");
+function issuedItemComments(t, now){
+  return [t.balanceNote, issuedInspectionText(t.insp, now)].filter(Boolean).join("; ");
+}
+
+// What an item keeps that depends on the day (TRIAL-34-P): its comment, and
+// the next inspection an email may name (never a past or a guessed one).
+// renderAll asks on every draw; it is worked out again only for another day.
+function issuedItemForDay(item, now){
+  var day = dayStart(now).getTime();
+  if (item.insp.day === day) return;
+  var s = issuedSchedule(item.insp, now);
+  item.insp.day = day;
+  item.insp.nextDate = s.exact ? s.date : null;
+  item.comments = issuedItemComments(item, now);
 }
 
 // The inspection summary of each permit (6.38; since 6.39 its own source,
@@ -75,11 +87,19 @@ function issuedItemComments(t){
 function issuedInspectionSummary(row){
   var count = function(v){ v = clean(v); return /^\d+$/.test(v) ? Number(v) : null; };
   var done = count(row.InspectionsDone), pending = count(row.InspectionsPending);
+  var date = function(v){ return parseDate(clean(v)); };
   return {
     known: done !== null,
     done: done === null ? 0 : done,
     pending: pending === null ? 0 : pending,
-    nextDate: parseDate(clean(row.NextInspectionDate)),
+    // Dates of the inspections still marked Scheduled: the earliest, the
+    // next from the database's today on, and the last; undated counts those
+    // without one (null: an older server, which sends only the earliest).
+    firstDate: date(row.NextInspectionDate),
+    upcomingDate: date(row.UpcomingInspectionDate),
+    latestDate: date(row.LatestScheduledDate),
+    undated: count(row.InspectionsUndated),
+    nextDate: null,   // for a day: issuedItemForDay
     lastId: clean(row.LastInspectionId),
     lastDate: parseDate(clean(row.LastInspectionDate)),
     lastType: clean(row.LastInspectionType),
@@ -87,14 +107,56 @@ function issuedInspectionSummary(row){
   };
 }
 
-function issuedInspectionText(insp){
+// Which inspection marked Scheduled is still to come on `now` (D-21, the
+// maintainer, December 21, 2026): one for that day or later, or one with no
+// date. A past one has no result and does not count. `now` is the page's own
+// day, the computer's date (US Central on a city PC), as every queue counts; an
+// answer can be older than that, so its "from today on" date is only a
+// candidate, and its last date decides whether anything is left. Pure.
+//   booked: one counts    date: the next, null if none or only undated ones
+//   exact:  false when `date` is only the last one, so another may come first
+//   past:   the earliest one that has passed without a result, or null
+//   unsure: an older server named only that past one, and there are others
+function issuedSchedule(insp, now){
+  var out = {booked: false, date: null, exact: true, past: null, unsure: false};
+  if (!insp || !insp.known || !insp.pending) return out;
+  var today = dayStart(now).getTime();
+  var due = function(d){ return !!d && dayStart(d).getTime() >= today; };
+  if (!insp.firstDate) { out.booked = true; return out; }
+  if (due(insp.firstDate)) out.date = insp.firstDate;
+  else {
+    out.past = insp.firstDate;
+    if (due(insp.upcomingDate)) out.date = insp.upcomingDate;
+    else if (due(insp.latestDate)) {
+      out.date = insp.latestDate;
+      out.exact = insp.pending - insp.undated === 2;   // the past one and this one
+    }
+  }
+  out.booked = !!out.date || insp.undated > 0;
+  out.unsure = !out.booked && insp.undated === null && insp.pending > 1;
+  return out;
+}
+
+// The scheduled inspections in words, one part each: the next, then a past
+// one that has no result.
+function issuedScheduleParts(s){
+  var parts = [];
+  if (s.date) parts.push("Next scheduled " + (s.exact ? "" : "by ") + fmtDate(s.date));
+  else if (s.booked) parts.push("Scheduled, no date reported");
+  if (s.past) parts.push("Scheduled " + fmtDate(s.past) + ", no result");
+  if (s.unsure) parts.push("Others not reported");
+  return parts;
+}
+
+function issuedInspectionText(insp, now){
   if (!insp || !insp.known) return "";
   var parts = [];
   if (!insp.done) parts.push("No completed inspections");
   else if (insp.lastDate) parts.push("Last inspection " + fmtDate(insp.lastDate) +
     (insp.lastResult ? " (" + insp.lastResult + (insp.lastType ? ", " + insp.lastType : "") + ")" : ""));
-  if (insp.pending) parts.push(insp.nextDate ? "Next scheduled " + fmtDate(insp.nextDate) : "Inspection scheduled");
-  return parts.join("; ");
+  return parts.concat(issuedScheduleParts(issuedSchedule(insp, now)).map(function(text){
+    return text === "Scheduled, no date reported" ? "Inspection scheduled" : text;
+  })).join("; ");
 }
 
 // --- The Issued permits queues (6.38, staff definitions) --------------------
@@ -131,11 +193,11 @@ function issuedNeedsNextInspection(p, now){
 }
 
 // Failed Inspection Needs Follow-up: the last inspection failed, it was
-// completed more than 30 days ago, and nothing is scheduled since (a newer
-// scheduled inspection would be the last one, and it has not failed).
+// completed more than 30 days ago, and none is still to come. An old
+// inspection still marked Scheduled does not count (issuedSchedule, D-21).
 function issuedFailedNeedsFollowUp(p, now){
   var t = issuedQueueItem(p), q = CONFIG.ISSUED.QUEUES;
-  return !!t && t.insp.known && t.insp.done > 0 && !t.insp.pending && !!t.insp.lastDate &&
+  return !!t && t.insp.known && t.insp.done > 0 && !!t.insp.lastDate && !issuedSchedule(t.insp, now).booked &&
     collapse(t.insp.lastResult) === collapse(q.FAILED_RESULT) &&
     calendarDaysBetween(t.insp.lastDate, now) > q.FAILED_FOLLOW_UP_AFTER_DAYS;
 }
@@ -152,7 +214,7 @@ function issuedAboutToExpire(p, now){
 // The queues' own cards (6.43, staff request: status cards like the review
 // views'). Every queue but Failed Inspection Needs Follow-up groups by where
 // the permit's inspections stand; that one by how long ago it failed (all of
-// its permits have nothing scheduled). Before the inspection summary arrives
+// its permits have nothing to come). Before the inspection summary arrives
 // every permit is "Inspections not loaded", never guessed.
 var ISSUED_INSPECTION_CARDS = {unknown: CAT_OTHER, scheduled: CAT_REV_DONE, completed: CAT_ON_APPL, none: CAT_NEEDS_REV};
 function issuedInspectionCategory(t, p){
@@ -188,8 +250,8 @@ function issuedResultOutcome(text){
 // The presentation model of a permit's inspections on `now`. Pure.
 //   state: inspectionSummaryState ("unknown", "none", "completed", "scheduled")
 //   last:  the latest completed inspection, or null (none completed, or unknown)
-//   next:  {date, count} when one is scheduled (date null if none reported),
-//          null when none is (only meaningful once known)
+//   next:  when any is marked Scheduled, issuedSchedule's answer and their
+//          count; null when none is (only meaningful once known)
 function issuedInspectionFacts(item, now){
   var insp = item && item.insp, state = inspectionSummaryState(insp);
   var out = {state: state, known: state !== "unknown", done: 0, last: null, next: null};
@@ -197,7 +259,7 @@ function issuedInspectionFacts(item, now){
   out.done = insp.done;
   if (insp.done) out.last = {result: insp.lastResult, outcome: issuedResultOutcome(insp.lastResult), type: insp.lastType,
     date: insp.lastDate, days: insp.lastDate ? calendarDaysBetween(insp.lastDate, now) : null};
-  if (insp.pending) out.next = {date: insp.nextDate, count: insp.pending};
+  if (insp.pending) out.next = Object.assign(issuedSchedule(insp, now), {count: insp.pending});
   return out;
 }
 
@@ -215,11 +277,11 @@ function issuedMonthsAgo(from, now){
   return issuedMonthsBefore(b, m).getTime() < a.getTime() ? m - 1 : m;
 }
 
-// What is scheduled next, in words, or "" while the summary is unknown.
+// What is scheduled, in words, or "" while the summary is unknown.
 function issuedNextText(f){
   if (!f.known) return "";
   if (!f.next) return "Nothing scheduled";
-  return f.next.date ? "Next scheduled " + fmtDate(f.next.date) : "Scheduled, no date reported";
+  return issuedScheduleParts(f.next).join(" \u00b7 ");
 }
 
 // The latest inspection, in words: "Failed · Rough Electrical · 11/10/2026".
@@ -243,7 +305,8 @@ function issuedReasonNextInspection(p, now){
 }
 function issuedReasonFailed(p, now){
   var t = issuedQueueItem(p), f = issuedInspectionFacts(t, now);
-  return f.last ? "Failed " + issuedAgo(f.last.days) + " \u00b7 No inspection scheduled since" : "";
+  return f.last ? "Failed " + issuedAgo(f.last.days) + " \u00b7 " + (!f.next ? "No inspection scheduled since" :
+    f.next.unsure ? "Check Accela for a later inspection" : "No upcoming inspection") : "";
 }
 function issuedReasonAge(p, now){
   var t = issuedQueueItem(p);
@@ -270,7 +333,10 @@ function issuedRowLineHtml(p, item, now){
     if (last) parts.push('<span class="isd-last"><span class="isd-k">Last inspection</span> ' + issuedResultPill(last) +
       (last.type ? ' <span class="isd-type">' + esc(last.type) + '</span>' : '') + ' <span class="isd-date">' + esc(last.date) + '</span></span>');
     else parts.push('<span class="isd-last isd-none">No completed inspections</span>');
-    parts.push('<span class="isd-next' + (f.next ? ' is-booked' : '') + '">' + esc(issuedNextText(f)) + '</span>');
+    // Only one still to come stands out; a past one without a result does not.
+    (f.next ? issuedScheduleParts(f.next) : [issuedNextText(f)]).forEach(function(text, i){
+      parts.push('<span class="isd-next' + (!i && f.next && f.next.booked ? ' is-booked' : '') + '">' + esc(text) + '</span>');
+    });
   }
   if (item.balanceNote) parts.push('<span class="isd-bal">' + esc(item.balanceNote) + '</span>');
   return '<div class="isd-line">' + why + '<span class="isd-facts">' + parts.join('<span class="isd-sep" aria-hidden="true"> \u00b7 </span>') + '</span></div>';
@@ -342,7 +408,7 @@ function issuedDetailInspectionsHtml(t, now){
   var last = issuedLastParts(f);
   return '<dt>Latest inspection</dt><dd>' + (last ? issuedResultPill(last) + (last.type ? " " + esc(last.type) : "") + " " +
       esc(last.date) + (f.last.days !== null ? " " + muted("(" + issuedAgo(f.last.days) + ")") : "") : muted("No completed inspections")) + '</dd>' +
-    '<dt>Next</dt><dd>' + esc(issuedNextText(f)) + (f.next && f.next.count > 1 ? " " + muted("(" + f.next.count + " scheduled)") : "") + '</dd>' +
+    '<dt>Next</dt><dd>' + esc(issuedNextText(f)) + (f.next && f.next.count > 1 ? " " + muted("(" + f.next.count + (f.next.past ? " still marked Scheduled)" : " scheduled)")) : "") + '</dd>' +
     '<dt>Completed</dt><dd>' + esc(String(f.done)) + '</dd>' +
     '<dt>Inspection summary</dt><dd>' + muted(reportFreshness("issuedInspections", rep, new Date()).short) + '</dd>';
 }

@@ -84,6 +84,10 @@ def compare(cases, rows, summary):
         got = (int(s["InspectionsDone"]), int(s["InspectionsPending"]), day(s.get("NextInspectionDate")))
         if got != (e["done"], e["pending"], e["next"]):
             return "sql-summary: %s reads done/pending/next %r" % (where, got)
+        # TRIAL-34-P: the next one from today on, the last one and the undated.
+        got = (day(s.get("UpcomingInspectionDate")), day(s.get("LatestScheduledDate")), s.get("InspectionsUndated"))
+        if got != (e["upcoming"], e["latest"], str(e["undated"])):
+            return "sql-schedule: %s reads upcoming/latest/undated %r" % (where, got)
         last = [int(s["LastInspectionId"]), s["LastInspectionType"], s["LastInspectionResult"],
                 s["LastInspectionDate"]] if s.get("LastInspectionId") else None
         if last != e["last"]:
@@ -156,6 +160,22 @@ class IssuedSqlStage(unittest.TestCase):
             self.assertEqual(summary, self.summary, "stage sql-load summary, seed %d" % seed)
             h01 = next(c for c in self.cases if c["id"] == "H01")
             self.assertIsNone(compare_history(h01, mk.history_rows(self.cases, h01["record"], seed)), seed)
+
+    def test_only_the_next_date_depends_on_the_databases_day(self):
+        # A minute before and after midnight, by hand: SG1 has inspections
+        # marked Scheduled on 2, 20 and 27 March. The earliest, the last and
+        # the undated count are the same, so an answer kept past midnight can
+        # still be read with the page's own date.
+        cases = [c for c in self.cases if c["id"] in ("SG1", "SB1")]
+        for now, sb1, sg1 in (("2099-03-18 23:59:00", "2099-03-18", "2099-03-20"),
+                              ("2099-03-19 00:01:00", None, "2099-03-20"),
+                              ("2099-03-21 00:01:00", None, "2099-03-27"),
+                              ("2099-03-28 00:01:00", None, None)):
+            got = {r["RecordID"]: r for r in mk.summary_rows(cases, now=now)}
+            rows = {c["id"]: got[c["record"]] for c in cases}
+            self.assertEqual((rows["SB1"]["UpcomingInspectionDate"], rows["SG1"]["UpcomingInspectionDate"]), (sb1, sg1), now)
+            self.assertEqual([rows["SG1"][k] for k in ("NextInspectionDate", "LatestScheduledDate", "InspectionsUndated",
+                                                       "InspectionsPending")], ["2099-03-02", "2099-03-27", "0", "3"], now)
 
     def test_one_changed_fact_is_reported_with_its_case(self):
         # Inspection 10 becomes 8: the failed 9 is now the latest that day.

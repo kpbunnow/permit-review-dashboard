@@ -1163,14 +1163,19 @@ CREATE CLUSTERED INDEX ix_c ON #c (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PE
 SELECT k.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), ISNULL(s.Done, 0)) AS InspectionsDone,
        CONVERT(varchar(20), ISNULL(s.Pending, 0)) AS InspectionsPending,
-       s.NextDate AS NextInspectionDate,
+       CONVERT(varchar(20), ISNULL(s.Undated, 0)) AS InspectionsUndated,
+       s.NextDate AS NextInspectionDate, s.UpcomingDate AS UpcomingInspectionDate,
+       s.LatestDate AS LatestScheduledDate,
        s.LastDate AS LastInspectionDate, s.LastType AS LastInspectionType,
        s.LastResult AS LastInspectionResult, s.LastId AS LastInspectionId
 FROM #c AS k
 LEFT JOIN (
     SELECT i.SERV_PROV_CODE, i.B1_PER_ID1, i.B1_PER_ID2, i.B1_PER_ID3,
            SUM(i.Done) AS Done, SUM(i.Pending) AS Pending,
+           SUM(CASE WHEN i.Pending = 1 AND i.G6_ACT_DD IS NULL THEN 1 ELSE 0 END) AS Undated,
            MIN(CASE WHEN i.Pending = 1 THEN i.G6_ACT_DD END) AS NextDate,
+           MIN(CASE WHEN i.Pending = 1 AND i.G6_ACT_DD >= CAST(GETDATE() AS date) THEN i.G6_ACT_DD END) AS UpcomingDate,
+           MAX(CASE WHEN i.Pending = 1 THEN i.G6_ACT_DD END) AS LatestDate,
            MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.G6_COMPL_DD END) AS LastDate,
            MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.G6_ACT_TYP END) AS LastType,
            MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.G6_STATUS END) AS LastResult,

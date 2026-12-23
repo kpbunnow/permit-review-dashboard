@@ -2032,6 +2032,42 @@ module.exports = async function (scenario, origin) {
       }
     });
 
+    await scenario("TRIAL-34-P: past midnight a failed permit whose inspection was today joins the follow-up list; an open draft is not rewritten",async p=>{
+      const id=n=>isDoc.cases.find(c=>c.id===n).record;await isRoute(p,[]);
+      await p.route('**/db/issued_contacts.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},
+        body:'<Report xmlns="DashboardIssuedContacts" Name="DashboardIssuedContacts" DashboardSource="database"><Contacts><Details_Collection>'+
+          '<Details RecordID="'+id('SB2')+'" Kind="professional" SortOrder="1" ContactType="Contractor" Name="Pat Example" Email="pat@example.com"/></Details_Collection></Contacts></Report>'}));
+      await p.clock.install({time:new Date(2099,2,18,23,50,0)});
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const want=isDoc.cases.filter(c=>c.expect.views.includes('failinsp')).length;
+      const rec=n=>p.locator('.rec[data-record-id="'+id(n)+'"]');
+      await p.locator('#queueChips [data-queue-view="failinsp"]').click();await count(p,want);
+      assert.equal(await rec('SB1').isVisible(),false);
+      assert.match(await rec('SA1').innerText(),/Failed 40 days ago \u00b7 No upcoming inspection/);
+      assert.match(await rec('SA1').innerText(),/Scheduled 03\/17\/2099, no result/);
+      await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
+      assert.match(await rec('SF2').innerText(),/Next scheduled 03\/25\/2099 \u00b7 Scheduled 03\/02\/2099, no result/);
+      // A draft written before midnight.
+      await rec('SB2').locator('.cbtn').click();await rec('SB2').locator('.cpanel .pick').first().check();await rec('SB2').locator('.emailsel').click();
+      await p.locator('#emailDialog[open]').waitFor();
+      await p.locator('#emBody').fill('Synthetic draft: inspection on 03/18/2099.');
+      const draft=()=>p.evaluate(()=>[document.getElementById('emSubject').value,document.getElementById('emBody').value]);
+      const before=await draft();
+      await p.clock.fastForward('00:15:00');
+      await p.waitForFunction(rid=>/Scheduled 03\/18\/2099, no result/.test(document.querySelector('.rec[data-record-id="'+rid+'"]').textContent),id('SB2'));
+      assert.deepEqual(await draft(),before);assert.equal(await p.locator('#emailDialog[open]').count(),1);
+      await p.locator('#emCancel').click();
+      await p.locator('#queueChips [data-queue-view="failinsp"]').click();
+      await rec('SB1').waitFor();
+      assert.match(await rec('SB1').innerText(),/Failed 41 days ago \u00b7 No upcoming inspection/);
+      assert.equal(await rec('SD1').isVisible(),false);   // scheduled for the new today
+      // Search reads the new day's words too.
+      await p.locator('#q').fill('03/18/2099 result');await rec('SA1').waitFor({state:'hidden'});
+      assert.equal(await rec('SB1').isVisible(),true);
+    });
+
     // DV8: the contact cases (tools/make_contact_cases.py) in a browser on
     // the cases' fixed clock: the open panel names exactly the permit's own
     // people, and Create Email offers exactly its own usable addresses.

@@ -154,7 +154,8 @@ function pageFacts(permits){
       address: p.address || '', staff: p.isd_item.reviewer || '',
       contacts: mails(p.contacts), designers: mails(p.designers),
       known: !!i.known, lastId: i.known ? i.lastId || '' : '', lastDate: i.known ? day(i.lastDate) : '',
-      lastType: i.known ? i.lastType || '' : '', lastResult: i.known ? i.lastResult || '' : '', nextDate: i.known ? day(i.nextDate) : ''
+      lastType: i.known ? i.lastType || '' : '', lastResult: i.known ? i.lastResult || '' : '', // The earliest date as reported; before TRIAL-34-P the page called it nextDate.
+      nextDate: i.known ? day(i.firstDate || i.nextDate) : ''
     }]);
   });
   return out;
