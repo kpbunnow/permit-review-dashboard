@@ -931,9 +931,9 @@
   }
   .contact {
     font-size:13px; padding:6px 0;
-    border-bottom:1px solid var(--line);
   }
-  .contact:last-of-type { border-bottom:none; }
+  /* One line between two contacts; a heading and the templates bring their own. */
+  .contact + .contact { border-top:1px solid var(--line); }
   .cn { font-weight:600; color:var(--ink); }
   .cp {
     display:block; font:inherit; font-size:12px;
@@ -1182,13 +1182,22 @@
     .dr-main { grid-template-columns:minmax(0,1fr); }
     .dr-side { position:static; grid-column:1; grid-row:auto; }
     .dr-decision { grid-template-columns:repeat(2, minmax(0,1fr)); }
-    /* Close stays at the top right; the actions take their own line. */
-    .drawer-head { flex-wrap:wrap; }
-    .drawer-ident { flex-basis:calc(100% - 60px); }
+  }
+  /* A narrow or low window (a phone, or 200% zoom): the head would take a
+     quarter of it. Only the number and Close stay in sight; the address, the
+     description and the buttons scroll away with the rest. */
+  @media (max-width:899px), (max-height:600px) {
+    .drawer { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-auto-rows:max-content; overflow:auto; scroll-padding:60px 0 0; }
+    .drawer-head, .drawer-ident { display:contents; }
+    .drawer-head h2, .drawer-close { position:sticky; top:0; z-index:2; background:var(--panel); }
+    .drawer-head h2 { grid-area:1 / 1; align-self:stretch; display:flex; align-items:center; min-height:52px; padding:0 14px;
+      box-shadow:0 1px 0 var(--line); }
+    .drawer-close { grid-area:1 / 2; min-width:52px; border-width:0; border-radius:0; box-shadow:0 1px 0 var(--line); }
+    .drawer-ident-text { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; grid-column:1 / -1; padding:10px 14px 0; }
     .drawer-ident .dr-desc { font-size:13px; }
-    #drawerClose { order:1; }
-    #drawerActions { order:2; flex-basis:100%; }
-    .drawer-body { padding:0 14px 20px; }
+    #drawerActions { grid-column:1 / -1; padding:10px 14px; border-bottom:1px solid var(--line); }
+    .drawer-body { grid-column:1 / -1; overflow:visible; padding:0 14px 20px; min-width:0; }
+    .dr-side { position:static; }
   }
   .dr-btn { font:inherit; font-size:13px; font-weight:600; display:inline-flex; align-items:center; min-height:36px;
     padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--accent);

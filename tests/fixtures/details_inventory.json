@@ -1,0 +1,831 @@
+{
+ "two reviews and a balance": {
+  "head": [
+   "{Permit}",
+   "BLD-2099-00001",
+   "100 EXAMPLE ST",
+   "Commercial tenant alteration, second floor offices",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Latest comment",
+   "Building Code Review, status date 11/24/2026",
+   "Revised stair details uploaded. Check the guard height at the landing.",
+   "Other open work (1)",
+   "Review: Zoning Review | Status: Assigned For Initial Review | Assigned to: Sam Test since 11/25/2026 | Department: Zoning | Status date: 12/05/2026 | Age: 23 {(Overdue · 23 business days)} | Latest comment: Bicycle parking count to be confirmed."
+  ],
+  "side": [
+   "Contacts and email",
+   "Contractor",
+   "Example Builders LLC",
+   "(608) 555-0101",
+   "office@example.com",
+   "Designer",
+   "Jamie Designer",
+   "(608) 555-0110",
+   "design@example.com",
+   "Email templates ▾",
+   "Additional Information Needed",
+   "(Wording not approved yet)",
+   "Plans Approved",
+   "(Wording not approved yet)",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Workflow values from Accela",
+   "(2)",
+   "Status, active and complete, as reported",
+   "Intake: 11/05/2026"
+  ],
+  "fold values": [
+   "Task: Building Code Review | Workflow status: Revision Received | Task active: Yes | Complete: No",
+   "Task: Zoning Review | Workflow status: Assigned for Review | Task active: Yes | Complete: No"
+  ],
+  "first line": [
+   "Building Code Review: Revision Received Balance due $250",
+   "Waiting on: The City",
+   "Assigned to: Pat Example since 11/25/2026 Last action by Alex Sample Example Section",
+   "Age: Overdue · 10 business days Counted from the review's status date, 11/24/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00001&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 100 Example St Copy address",
+   "button Close permit details",
+   "button 96085550101 (608) 555-0101",
+   "checkbox office@example.com",
+   "link mailto:office@example.com office@example.com",
+   "button 96085550110 (608) 555-0110",
+   "checkbox design@example.com",
+   "link mailto:design@example.com design@example.com",
+   "button Email templates ▾",
+   "radio addl_info",
+   "radio approved",
+   "radio main_blank",
+   "button Create Email",
+   "opens Workflow values from Accela (2)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "Limit for Needs Review: due soon at 5, overdue at 10 business days."
+  ],
+  "hover, work": [
+   "Overdue · 23 business days Limit for Needs Review: due soon at 5, overdue at 10 business days."
+  ],
+  "hover, side": [
+   "Click to copy 96085550101 for dialing",
+   "Click to copy 96085550110 for dialing",
+   "Wording not approved yet",
+   "Wording not approved yet"
+  ]
+ },
+ "balance due at issuance": {
+  "head": [
+   "{Permit}",
+   "BLD-2099-00002",
+   "200 EXAMPLE ST",
+   "Water heater and furnace replacement",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "No other open review is reported."
+  ],
+  "side": [
+   "Contacts and email",
+   "Applicant and professional",
+   "Sample Construction",
+   "(608) 555-0102",
+   "info@example.com",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Workflow values from Accela",
+   "(1)",
+   "Status, active and complete, as reported",
+   "Intake: 11/19/2026"
+  ],
+  "fold values": [
+   "Task: Permit Issuance | Workflow status: Ready | Task active: Yes | Complete: No"
+  ],
+  "first line": [
+   "Permit Issuance: Balance due Workflow status: Ready",
+   "Next step: Check payment Balance due $40.00.",
+   "Assigned to: Robin Counter Permit Counter",
+   "Age: 6 business days Counted from the Permit Issuance status date, 12/02/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00002&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 200 Example St Copy address",
+   "button Close permit details",
+   "button 96085550102 (608) 555-0102",
+   "checkbox info@example.com",
+   "link mailto:info@example.com info@example.com",
+   "button Email templates ▾",
+   "radio issuance_blank",
+   "button Create Email",
+   "opens Workflow values from Accela (1)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No time limit is set for Issuance tasks yet, so this age is never flagged."
+  ],
+  "hover, side": [
+   "Click to copy 96085550102 for dialing"
+  ]
+ },
+ "Site Plan with agencies": {
+  "head": [
+   "{Record}",
+   "LNDSPR-2099-00003",
+   "300 EXAMPLE AVE",
+   "Four-story mixed-use building with underground parking",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Agencies remaining under LM Agency Verification (3)",
+   "Other open tasks (1)",
+   "Review: Fire Review | Status: Additional Info Required With the applicant {Task active: Yes · complete: No} | Assigned to: Pat Example | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: Show the aerial access lane and hydrant spacing.",
+   "Review: Traffic Engineering Review | Status: Not started {Task active: Yes · complete: No} | Assigned to: Not Yet Assigned | Department: Traffic Engineering | Status date: — | Age: 31 {(31 business days)} | Latest comment: —",
+   "Review: City Engineering Review | Status: Revision Received {Task active: Yes · complete: No} | Assigned to: Alex Sample | Department: Engineering | Status date: 12/07/2026 | Age: 3 {(3 business days)} | Latest comment: Revised storm water plan received.",
+   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Lee Placeholder | Department: Planning | Status date: 11/10/2026 | Age: 20 {(20 business days)} | Latest comment: —"
+  ],
+  "side": [
+   "Contacts and email",
+   "Applicant",
+   "Avery Applicant (Example Design)",
+   "avery@example.com",
+   "Responsible party",
+   "Rory Responsible (Example Holdings LLC)",
+   "rory@example.com",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Completed reviews",
+   "(2)",
+   "Parks Review, Zoning Review",
+   "Workflow values from Accela",
+   "(6)",
+   "Status, active and complete, as reported",
+   "Opened: 10/26/2026",
+   "Record type: Site Plan Verification",
+   "Record status: In Review"
+  ],
+  "fold done": [
+   "Review: LM Agency Verification › Parks Review | Status: Approved This review is done {Task active: No · complete: Yes} | Assigned to: Robin Park | Department: Parks | Status date: 11/28/2026 | Age: 9 {(Review done · 9 business days)} | Latest comment: Street tree plan approved.",
+   "Review: LM Agency Verification › Zoning Review | Status: Approved This review is done {Task active: No · complete: Yes} | Assigned to: Sam Test | Department: Zoning | Status date: 12/01/2026 | Age: 7 {(Review done · 7 business days)} | Latest comment: —"
+  ],
+  "fold values": [
+   "Task: LM Agency Verification | Workflow status: In Review | Task active: Yes | Complete: No",
+   "Task: LM Agency Verification › Fire Review | Workflow status: Additional Info Required | Task active: Yes | Complete: No",
+   "Task: LM Agency Verification › Traffic Engineering Review | Workflow status: None | Task active: Yes | Complete: No",
+   "Task: LM Agency Verification › City Engineering Review | Workflow status: Revision Received | Task active: Yes | Complete: No",
+   "Task: LM Agency Verification › Parks Review | Workflow status: Approved | Task active: No | Complete: Yes",
+   "Task: LM Agency Verification › Zoning Review | Workflow status: Approved | Task active: No | Complete: Yes"
+  ],
+  "first line": [
+   "LM Agency Verification: In Review",
+   "Next step: LM Agency Verification not ready to advance 2 of 5 reported subtasks explicitly complete.",
+   "Agencies remaining: 3 of 5",
+   "Age: 20 business days Counted from the review's status date, 11/10/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00003&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 300 EXAMPLE AVE Copy address",
+   "button Close permit details",
+   "checkbox avery@example.com",
+   "link mailto:avery@example.com avery@example.com",
+   "checkbox rory@example.com",
+   "link mailto:rory@example.com rory@example.com",
+   "button Email templates ▾",
+   "radio lu_blank",
+   "button Create Email",
+   "opens Completed reviews (2)Parks Review, Zoning Review",
+   "opens Workflow values from Accela (6)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No time limit is set for Site Plan tasks yet, so this age is never flagged."
+  ],
+  "hover, work": [
+   "Task active: Yes · complete: No",
+   "12 business days No time limit is set for Site Plan tasks yet, so this age is never flagged.",
+   "Task active: Yes · complete: No",
+   "31 business days No time limit is set for Site Plan tasks yet, so this age is never flagged.",
+   "Task active: Yes · complete: No",
+   "3 business days No time limit is set for Site Plan tasks yet, so this age is never flagged.",
+   "Task active: Yes · complete: No",
+   "20 business days No time limit is set for Site Plan tasks yet, so this age is never flagged."
+  ],
+  "hover, fold done": [
+   "Task active: No · complete: Yes",
+   "Review done · 9 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment).",
+   "Task active: No · complete: Yes",
+   "Review done · 7 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
+  ]
+ },
+ "issued with inspections": {
+  "head": [
+   "{Permit}",
+   "BLD-2099-00004",
+   "400 SAMPLE AVE",
+   "Garage addition with room above",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Inspections",
+   "All 3 rows for this permit. Fetched 12/10/2026 (time) · live data.",
+   "Date: 12/04/2026 | Inspection: Rough Electrical | Inspector: Pat Example | Result: Failed | Result comment: Box fill at the garage panel. Secure cable within 12 inches of each box.",
+   "Date: 11/20/2026 | Inspection: Framing | Inspector: Sam Test | Result: Approved | Result comment: Hangers corrected on site.",
+   "Date: 10/26/2026 | Inspection: Footing | Inspector: Sam Test | Result: Approved | Result comment: —"
+  ],
+  "side": [
+   "Contacts and email",
+   "Professionals and contacts",
+   "Example Builders LLC · Pat Example (Contractor)",
+   "(608) 555-0104",
+   "pat@example.com",
+   "Sample Electric · Kim Sample (Electrician)",
+   "(608) 555-0105",
+   "kim@example.com",
+   "Robin Sample (Owner)",
+   "(608) 555-0106",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Issued permit facts",
+   "Issue date, status, type, balance, inspection summary"
+  ],
+  "fold issued": [
+   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued: 10/11/2026",
+   "Current status: Inspections since 10/14/2026",
+   "Type: Building / Residential / Addition",
+   "Balance: $0.00",
+   "Latest inspection: Failed Rough Electrical 12/04/2026 (6 days ago)",
+   "Next: Next scheduled 12/14/2026",
+   "Completed: 3",
+   "Inspection summary: Updated (time) · live data · database"
+  ],
+  "first line": [
+   "Issued permit: Inspections",
+   "Latest inspection: Failed Rough Electrical 12/04/2026 (6 days ago) · 3 completed",
+   "Next inspection: Next scheduled 12/14/2026",
+   "Age: 60 days Counted from the issue date, 10/11/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00004&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 400 SAMPLE AVE Copy address",
+   "button Close permit details",
+   "button 96085550104 (608) 555-0104",
+   "checkbox pat@example.com",
+   "link mailto:pat@example.com pat@example.com",
+   "button 96085550105 (608) 555-0105",
+   "checkbox kim@example.com",
+   "link mailto:kim@example.com kim@example.com",
+   "button 96085550106 (608) 555-0106",
+   "button Email templates ▾",
+   "radio issued_blank",
+   "button Create Email",
+   "opens Issued permit facts Issue date, status, type, balance, inspection summary"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No time limit is set for Issued permits tasks yet, so this age is never flagged."
+  ],
+  "hover, side": [
+   "Click to copy 96085550104 for dialing",
+   "Click to copy 96085550105 for dialing",
+   "Click to copy 96085550106 for dialing"
+  ]
+ },
+ "certificate with a Fire check": {
+  "head": [
+   "{Permit}",
+   "BLDNCC-2099-00005",
+   "500 SAMPLE AVE",
+   "Office building, shell and core",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Sign-offs",
+   "{Sign-offs for this certificate}",
+   "Listed from issue until the Certificate of Occupancy task is completed (trial). Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
+   "Inspection: Building | Record: BLDNCC-2099-00005 | Record status: Issued | Latest result: Not Approved 12/01/2026 | Inspector: Sam Test",
+   "Inspection: Electric | Record: ELE-2099-00511 | Record status: Issued | Latest result: Approved 11/20/2026 | Inspector: Pat Example",
+   "Inspection: Plumbing | Record: No plumbing permit linked | Record status: (blank) | Latest result: (blank) | Inspector: (blank)",
+   "Inspection: HVAC | Record: HVA-2099-00512 | Record status: Withdrawn | Latest result: No Final result yet | Inspector: (blank)",
+   "Inspection: Fire | Record: Workflow task | Record status: (blank) | Latest result: Pending 11/29/2026 | Inspector: Lee Placeholder"
+  ],
+  "side": [
+   "Contacts and email",
+   "Professionals and contacts",
+   "Example Builders LLC · Pat Example (Contractor)",
+   "(608) 555-0107",
+   "pat@example.com",
+   "Alex Sample (Owner)",
+   "(608) 555-0108",
+   "Application contact",
+   "Lee Placeholder",
+   "lee@example.com",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Certificate facts",
+   "(6)",
+   "Issued, Task active since, Record status, Type, COO1 fee, Certificate task",
+   "Other related records, not counted",
+   "(1)",
+   "EAR-2099-00513"
+  ],
+  "fold certificate-others": [
+   "{Other related records, not counted}",
+   "Related record: EAR-2099-00513 | Category: Early Start | Status: Closed"
+  ],
+  "first line": [
+   "Certificate of Occupancy: Waiting: 3 open",
+   "Still open (3): Building: latest Final Not Approved Fire Inspection not approved (Pending) HVAC HVA-2099-00512: Withdrawn, cannot be finished",
+   "Check by hand (2): HVAC permit HVA-2099-00512 is Withdrawn No plumbing permit linked",
+   "Age: 14 days Counted from the earlier workflow step (estimated start), 11/26/2026"
+  ],
+  "fold certificate-facts": [
+   "Issued: 02/13/2026",
+   "Task active since: 11/26/2026 (estimated from the latest completed earlier workflow step)",
+   "Record status: Issued",
+   "Type: Building / New Construction / Commercial",
+   "COO1 fee: Invoiced, paid",
+   "Certificate task: Active Pending"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 500 SAMPLE AVE Copy address",
+   "button Close permit details",
+   "button 96085550107 (608) 555-0107",
+   "checkbox pat@example.com",
+   "link mailto:pat@example.com pat@example.com",
+   "button 96085550108 (608) 555-0108",
+   "checkbox lee@example.com",
+   "link mailto:lee@example.com lee@example.com",
+   "button Email templates ▾",
+   "radio certificates_blank",
+   "button Create Email",
+   "opens Certificate facts (6)Issued, Task active since, Record status, Type, COO1 fee, Certificate task",
+   "opens Other related records, not counted (1)EAR-2099-00513"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No time limit is set for Certificate of Occupancy tasks yet, so this age is never flagged."
+  ],
+  "hover, side": [
+   "Click to copy 96085550107 for dialing",
+   "Click to copy 96085550108 for dialing"
+  ]
+ },
+ "certificate without a Fire task": {
+  "head": [
+   "{Permit}",
+   "BLDNCC-2099-00007",
+   "700 SAMPLE AVE",
+   "Warehouse",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Sign-offs",
+   "{Sign-offs for this certificate}",
+   "Listed from issue until the Certificate of Occupancy task is completed (trial). Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
+   "Inspection: Building | Record: BLDNCC-2099-00007 | Record status: Issued | Latest result: Approved 12/01/2026 | Inspector: Sam Test",
+   "Inspection: Electric | Record: ELE-2099-00711 | Record status: Issued | Latest result: Approved 11/20/2026 | Inspector: Pat Example",
+   "Inspection: Plumbing | Record: No plumbing permit linked | Record status: (blank) | Latest result: (blank) | Inspector: (blank)",
+   "Inspection: HVAC | Record: No HVAC permit linked | Record status: (blank) | Latest result: (blank) | Inspector: (blank)",
+   "Inspection: Fire | Record: Workflow task | Record status: (blank) | Latest result: No Fire Inspection task | Inspector: (blank)"
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Certificate facts",
+   "(6)",
+   "Issued, Task active since, Record status, Type, COO1 fee, Certificate task"
+  ],
+  "first line": [
+   "Certificate of Occupancy: Ready to issue",
+   "Next step: Confirm in Accela before issuing",
+   "Check by hand (3): No Fire Inspection task No HVAC permit linked No plumbing permit linked",
+   "Age: 14 days Counted from the certificate task start, 11/26/2026"
+  ],
+  "fold certificate-facts": [
+   "Issued: 02/13/2026",
+   "Task active since: 11/26/2026",
+   "Record status: Issued",
+   "Type: Building / New Construction / Commercial",
+   "COO1 fee: Invoiced, paid",
+   "Certificate task: Active Pending"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 700 SAMPLE AVE Copy address",
+   "button Close permit details",
+   "button Email templates ▾",
+   "radio certificates_blank",
+   "button Create Email",
+   "opens Certificate facts (6)Issued, Task active since, Record status, Type, COO1 fee, Certificate task"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No time limit is set for Certificate of Occupancy tasks yet, so this age is never flagged."
+  ]
+ },
+ "long comment, no contacts": {
+  "head": [
+   "{Permit}",
+   "BLD-2099-00006",
+   "600 PLACEHOLDER LN",
+   "Restaurant in an existing retail space with a new hood, two accessible toilet rooms, a rooftop unit and an outdoor eating area",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Latest comment",
+   "Building Code Review, status date 11/28/2026",
+   "Plans reviewed against IBC 2015 as amended. 1) Provide a complete life-safety plan with occupant loads for each space, exit widths and travel distances. 2) Show the rated separation between the kitchen and the assembly area, with a listed assembly number. 3) Stair S2: guards shall be 42 inches; dimension the openings. 4) Accessible route: show slopes at the north entry and the clear floor space at each door. 5) Structural: submit sealed calculations for the new roof opening, and confirm the existing joists carry the added rooftop unit. 6) Energy: the envelope compliance report lists a different roof area from the drawings; correct one of them. 7) Provide a statement of special inspections. Upload one combined PDF with revisions clouded and a written response to each item. Partial resubmittals will not be reviewed.",
+   "No other open review is reported."
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Additional Information Needed",
+   "(Wording not approved yet)",
+   "Plans Approved",
+   "(Wording not approved yet)",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Completed reviews",
+   "(1)",
+   "Zoning Review",
+   "Workflow values from Accela",
+   "(2)",
+   "Status, active and complete, as reported",
+   "Intake: 10/31/2026"
+  ],
+  "fold done": [
+   "Review: Zoning Review | Status: Approved This review is done | Assigned to: Sam Test | Department: — | Status date: 11/20/2026 | Age: 12 {(Review done · 12 business days)} | Latest comment: —"
+  ],
+  "fold values": [
+   "Task: Building Code Review | Workflow status: Additional Info Required | Task active: Yes | Complete: No",
+   "Task: Zoning Review | Workflow status: Approved | Task active: Not reported | Complete: Not reported"
+  ],
+  "first line": [
+   "Building Code Review: Revisions Needed Workflow status: Additional Info Required",
+   "Waiting on: The applicant",
+   "Assigned to: Lee Placeholder since 11/25/2026 Example Section",
+   "Age: 9 business days Counted from the review's status date, 11/28/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00006&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 600 Placeholder Ln Copy address",
+   "button Close permit details",
+   "button Email templates ▾",
+   "radio addl_info",
+   "radio approved",
+   "radio main_blank",
+   "button Create Email",
+   "opens Completed reviews (1)Zoning Review",
+   "opens Workflow values from Accela (2)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "Limit for Revisions Needed: due soon at 30, overdue at 45 business days."
+  ],
+  "hover, side": [
+   "Wording not approved yet",
+   "Wording not approved yet"
+  ],
+  "hover, fold done": [
+   "Review done · 12 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
+  ]
+ },
+ "review done, permit at issuance": {
+  "head": [
+   "{Permit}",
+   "BLD-2099-00008",
+   "800 EXAMPLE ST",
+   "Sunroom addition",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Latest comment",
+   "Building Code Review, status date 12/02/2026",
+   "Approved with conditions on the drawings.",
+   "Other open work (1)",
+   "Review: Permit Issuance | Status: Balance due Workflow status: Ready Check payment | Assigned to: Robin Counter | Department: Permit Counter | Status date: 12/02/2026 | Age: 6 {(6 business days)} | Latest comment: Balance due $40.00."
+  ],
+  "side": [
+   "Contacts and email",
+   "Contractor",
+   "Sample Construction",
+   "(608) 555-0102",
+   "info@example.com",
+   "Email templates ▾",
+   "Additional Information Needed",
+   "(Wording not approved yet)",
+   "Plans Approved",
+   "(Wording not approved yet)",
+   "Issue Permit Reminder",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Completed reviews",
+   "(1)",
+   "Zoning Review",
+   "Workflow values from Accela",
+   "(3)",
+   "Status, active and complete, as reported",
+   "Intake: 11/19/2026"
+  ],
+  "fold done": [
+   "Review: Zoning Review | Status: Approved Ready for the applicant | Assigned to: Sam Test | Department: — | Status date: 11/30/2026 | Age: 8 {(8 business days)} | Latest comment: —"
+  ],
+  "fold values": [
+   "Task: Building Code Review | Workflow status: Approved | Task active: Not reported | Complete: Not reported",
+   "Task: Zoning Review | Workflow status: Approved | Task active: Not reported | Complete: Not reported",
+   "Task: Permit Issuance | Workflow status: Ready | Task active: Yes | Complete: No"
+  ],
+  "first line": [
+   "Building Code Review: Approved Ready for the applicant",
+   "Next step: Check payment At Permit Issuance; balance due: Balance due $40.00.",
+   "Assigned to: Pat Example",
+   "Age: 6 business days Counted from the review's status date, 12/02/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00008&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 800 Example St Copy address",
+   "button Close permit details",
+   "button 96085550102 (608) 555-0102",
+   "checkbox info@example.com",
+   "link mailto:info@example.com info@example.com",
+   "button Email templates ▾",
+   "radio addl_info",
+   "radio approved",
+   "radio reminder",
+   "radio main_blank",
+   "button Create Email",
+   "opens Completed reviews (1)Zoning Review",
+   "opens Workflow values from Accela (3)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+  ],
+  "hover, work": [
+   "6 business days No time limit is set for Issuance tasks yet, so this age is never flagged."
+  ],
+  "hover, side": [
+   "Click to copy 96085550102 for dialing",
+   "Wording not approved yet",
+   "Wording not approved yet"
+  ],
+  "hover, fold done": [
+   "8 business days Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+  ]
+ },
+ "one Historic review": {
+  "head": [
+   "{Permit}",
+   "BLDRPR-2026-90001",
+   "10 1 EXAMPLE ST",
+   "Replace 3 windows",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Latest comment",
+   "Local Historic Review",
+   "No comment reported.",
+   "No other open review is reported."
+  ],
+  "side": [
+   "Contacts and email",
+   "Contractor",
+   "EXAMPLE WINDOWS LLC",
+   "(608) 555-0111",
+   "windows@example.com",
+   "Email templates ▾",
+   "Historic or Landmark Application Instructions",
+   "Create Email"
+  ],
+  "below": [
+   "Workflow values from Accela",
+   "(1)",
+   "Status, active and complete, as reported",
+   "District or landmark: Third Lake Ridge"
+  ],
+  "fold values": [
+   "Task: Local Historic Review | Workflow status: None | Task active: Not reported | Complete: Not reported"
+  ],
+  "first line": [
+   "Local Historic Review: Application In Line",
+   "Waiting on: The City",
+   "Assigned to: Not reported",
+   "Age: Overdue · 198 business days Counted from intake, 03/02/2026 (no review action recorded yet)"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90001&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 10 1 EXAMPLE ST Copy address",
+   "button Close permit details",
+   "button 96085550111 (608) 555-0111",
+   "checkbox windows@example.com",
+   "link mailto:windows@example.com windows@example.com",
+   "button Email templates ▾",
+   "radio historic_instructions",
+   "button Create Email",
+   "opens Workflow values from Accela (1)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "Limit for In Line For Initial Review: due soon at 15, overdue at 30 business days."
+  ],
+  "hover, side": [
+   "Click to copy 96085550111 for dialing"
+  ]
+ },
+ "two Historic reviews": {
+  "head": [
+   "{Permit}",
+   "BLDRPR-2026-90008",
+   "80 8 SAMPLE AVE",
+   "Window repair",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Latest comment",
+   "Local Historic Review, status date 03/06/2026",
+   "Use wood windows.",
+   "No other open review is reported."
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Historic or Landmark Application Instructions",
+   "Create Email"
+  ],
+  "below": [
+   "Completed reviews",
+   "(1)",
+   "Landmark Review",
+   "Workflow values from Accela",
+   "(2)",
+   "Status, active and complete, as reported",
+   "Intake: 02/18/2026",
+   "District or landmark: Third Lake Ridge, Landmark"
+  ],
+  "fold done": [
+   "Review: Landmark Review | Status: Approved This review is done | Assigned to: Lena Landmark | Department: — | Status date: 03/04/2026 | Age: 196 {(Review done · 196 business days)} | Latest comment: Landmark review is complete."
+  ],
+  "fold values": [
+   "Task: Landmark Review | Workflow status: Approved | Task active: Not reported | Complete: Not reported",
+   "Task: Local Historic Review | Workflow status: Resubmit | Task active: Not reported | Complete: Not reported"
+  ],
+  "first line": [
+   "Local Historic Review: Revisions Needed Workflow status: Resubmit Shown in the list",
+   "Waiting on: The applicant",
+   "Assigned to: Not reported (last action by Hannah Historian)",
+   "Age: Overdue · 194 business days Counted from the review's status date, 03/06/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90008&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 80 8 SAMPLE AVE Copy address",
+   "button Close permit details",
+   "button Email templates ▾",
+   "radio historic_instructions",
+   "button Create Email",
+   "opens Completed reviews (1)Landmark Review",
+   "opens Workflow values from Accela (2)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "Limit for Revisions Needed: due soon at 30, overdue at 45 business days."
+  ],
+  "hover, fold done": [
+   "Review done · 196 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
+  ]
+ },
+ "intake waiting for information": {
+  "head": [
+   "{Record}",
+   "BLDRES-2099-00202",
+   "No address",
+   "Copy Permit Number"
+  ],
+  "work": [
+   "Intake",
+   "Listed because its Intake task is open in Accela (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Filed: 11/20/2026",
+   "Waiting since: 12/02/2026 from the Intake status",
+   "Intake status: Add'l Info Req'd since 12/02/2026",
+   "Record status: Pending Payment",
+   "Type: Building / Residential",
+   "Balance: $125.50",
+   "Intake comment: Need site plan"
+  ],
+  "side": [
+   "Contacts and email",
+   "Applicant and professional",
+   "Example Builders (Contractor)",
+   "(608) 555-0102",
+   "office@example.com",
+   "Email templates ▾",
+   "Additional Information Needed",
+   "(Wording not approved yet)",
+   "Blank email",
+   "Create Email"
+  ],
+  "first line": [
+   "Intake: Add'l Info Req'd",
+   "Next step: Check for applicant reply Intake still open",
+   "Assigned to: Unassigned",
+   "Age: 6 business days Counted from the Intake status, 12/02/2026"
+  ],
+  "controls": [
+   "button Copy Permit Number",
+   "button Close permit details",
+   "button 96085550102 (608) 555-0102",
+   "checkbox office@example.com",
+   "link mailto:office@example.com office@example.com",
+   "button Email templates ▾",
+   "radio needinfo_request",
+   "radio request_blank",
+   "button Create Email"
+  ],
+  "hover, first line": [
+   "Limit for Revisions Needed: due soon at 7, overdue at 10 business days."
+  ],
+  "hover, side": [
+   "Click to copy 96085550102 for dialing",
+   "Wording not approved yet"
+  ]
+ }
+}

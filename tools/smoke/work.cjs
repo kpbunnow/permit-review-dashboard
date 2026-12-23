@@ -103,7 +103,8 @@ module.exports = async function (scenario, origin) {
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('#workBody [name=note]').inputValue(),'Unsaved draft during refresh');
       await p.locator('#workBody button[type=submit]').click();await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('saved for'));
-      await p.locator('[data-work-act=details]').click();assert.match(await p.locator('#drawerBody').innerText(),/Next action and team/);await p.locator('#drawerClose').click();
+      await p.locator('[data-work-act=details]').click();assert.match(await p.locator('#drawerBody').innerText(),/Your next action: /);
+      await p.locator('#drFold-team').click();assert.match(await p.locator('#drawerBody').innerText(),/Next action and team/);await p.locator('#drawerClose').click();
       await p.locator('[data-work-bucket=team]').click();assert.match(await p.locator('#workBody').innerText(),/Staff workload by review task/);
       await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await p.locator('#workTabPersonal').click();await p.locator('[data-work-bucket=followup]').click();assert.match(await p.locator('#workBody').innerText(),/2026-12-04/);

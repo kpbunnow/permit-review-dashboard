@@ -939,9 +939,9 @@
   }
   .contact {
     font-size:13px; padding:6px 0;
-    border-bottom:1px solid var(--line);
   }
-  .contact:last-of-type { border-bottom:none; }
+  /* One line between two contacts; a heading and the templates bring their own. */
+  .contact + .contact { border-top:1px solid var(--line); }
   .cn { font-weight:600; color:var(--ink); }
   .cp {
     display:block; font:inherit; font-size:12px;
@@ -1190,13 +1190,22 @@
     .dr-main { grid-template-columns:minmax(0,1fr); }
     .dr-side { position:static; grid-column:1; grid-row:auto; }
     .dr-decision { grid-template-columns:repeat(2, minmax(0,1fr)); }
-    /* Close stays at the top right; the actions take their own line. */
-    .drawer-head { flex-wrap:wrap; }
-    .drawer-ident { flex-basis:calc(100% - 60px); }
+  }
+  /* A narrow or low window (a phone, or 200% zoom): the head would take a
+     quarter of it. Only the number and Close stay in sight; the address, the
+     description and the buttons scroll away with the rest. */
+  @media (max-width:899px), (max-height:600px) {
+    .drawer { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-auto-rows:max-content; overflow:auto; scroll-padding:60px 0 0; }
+    .drawer-head, .drawer-ident { display:contents; }
+    .drawer-head h2, .drawer-close { position:sticky; top:0; z-index:2; background:var(--panel); }
+    .drawer-head h2 { grid-area:1 / 1; align-self:stretch; display:flex; align-items:center; min-height:52px; padding:0 14px;
+      box-shadow:0 1px 0 var(--line); }
+    .drawer-close { grid-area:1 / 2; min-width:52px; border-width:0; border-radius:0; box-shadow:0 1px 0 var(--line); }
+    .drawer-ident-text { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; grid-column:1 / -1; padding:10px 14px 0; }
     .drawer-ident .dr-desc { font-size:13px; }
-    #drawerClose { order:1; }
-    #drawerActions { order:2; flex-basis:100%; }
-    .drawer-body { padding:0 14px 20px; }
+    #drawerActions { grid-column:1 / -1; padding:10px 14px; border-bottom:1px solid var(--line); }
+    .drawer-body { grid-column:1 / -1; overflow:visible; padding:0 14px 20px; min-width:0; }
+    .dr-side { position:static; }
   }
   .dr-btn { font:inherit; font-size:13px; font-weight:600; display:inline-flex; align-items:center; min-height:36px;
     padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--accent);
@@ -17757,7 +17766,7 @@ function emailUnresolved(s){
 // focus returns to the button that opened it. On a wide screen the work
 // sits beside the contacts; on a narrow one everything stacks.
 //
-// FD1 (prototype): one reading order for every kind of record. The number,
+// FD1: one reading order for every kind of record. The number,
 // address and actions stay in sight above; then one line says where the record
 // stands (status, next step, who has it, age and what it counts from); then the
 // latest comment and the other open work, beside warnings, people and email;
@@ -17782,7 +17791,8 @@ function drawerRecord(id){
 function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 
 // Open in Accela, Copy Permit Number and Copy address: the buttons at the top
-// of every Full details window, beside its title so that they never scroll away.
+// of every Full details window, beside its title. On a small or zoomed window they scroll away and the number
+// and Close stay (styles.css).
 function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
@@ -17843,7 +17853,7 @@ function reviewsTableHtml(p, rt, only, short){
         (picked ? ' data-task-id="' + esc(t.id) + '"' : '') + '>' +
       '<th scope="row">' + esc(short && t.taskType || t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') +
         (picked ? '<span class="rd-pick-note">Shown in the list</span>' : '') + '</th>' +
-      '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub, t.recordStatus), t.cat, t.sub, t.track) +
+      '<td' + (t.track === "lu" && reviewFlagsExpected(t) ? ' title="' + esc(reviewFlagsText(t)) + '"' : '') + '>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub, t.recordStatus), t.cat, t.sub, t.track) +
         ((t.track === "iss" || t.sub === INTAKE_LEFT_SUB) && t.status ? '<span class="rd-sub">Workflow status: ' + esc(t.status) + '</span>' : '') +
         (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
       '<td data-label="Assigned to">' + reviewPersonHtml(t) + '</td>' +
@@ -17902,11 +17912,53 @@ function reviewPersonHtml(t){
 }
 
 // Site Plan: the report's explicit workflow flags, which readiness relies on.
+// "Active, not complete" on every open row said nothing, so the words show only
+// when the flags disagree with the row's group (open or completed) or with its
+// status. Otherwise they are the status cell's hover text and are read aloud,
+// and every task's values are in the "Workflow values from Accela" fold.
+function flagWord(known, value){ return known ? (value ? "Yes" : "No") : "Not reported"; }
+function reviewFlagsText(t){
+  return "Task active: " + flagWord(t.activityKnown, t.active) + " \u00b7 complete: " + flagWord(t.completionKnown, t.complete);
+}
+function reviewFlagsExpected(t){
+  if (!t.activityKnown || !t.completionKnown || t.active === t.complete) return false;
+  var says = landUseStatusMeaning(collapse(t.status)).meaning;
+  return !says || (says.cat === "done") === t.complete;
+}
 function reviewFlagsHtml(t){
   if (t.track !== "lu") return "";
-  function flag(known, value){ return known ? (value ? "Yes" : "No") : "Not reported"; }
-  return '<span class="rd-sub">Task active: ' + flag(t.activityKnown, t.active) +
-    ' · complete: ' + flag(t.completionKnown, t.complete) + '</span>';
+  return reviewFlagsExpected(t) ? '<span class="visually-hidden"> ' + esc(reviewFlagsText(t)) + '</span>' :
+    '<span class="rd-sub">' + esc(reviewFlagsText(t)) + '</span>';
+}
+
+// Every workflow task's own values as Accela has them, set-aside tasks too.
+function workflowValues(p){
+  var out = [];
+  Object.keys(REVIEW_TRACKS).forEach(function(track){
+    var def = REVIEW_TRACKS[track];
+    if (def.kind === "record" || (def.suppress && def.suppress(p))) return;
+    if (def.taskList && def.present && !p[def.present]) return;
+    if (def.taskList) { out = out.concat(def.taskList(p)); return; }
+    tasksFor(p, track).forEach(function(t){
+      // The review's report has no flags; the live task list has them, one row
+      // for each time the task is open.
+      var live = liveTasksFor(p, t.id);
+      if (!live.length) out.push(t);
+      live.forEach(function(x){
+        out.push({label: t.label, status: x.status || t.status, active: x.active === true, activityKnown: x.active !== null,
+          complete: x.complete === true, completionKnown: x.complete !== null});
+      });
+    });
+  });
+  return out;
+}
+function workflowValuesHtml(list){
+  return '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Task</th><th scope="col">Workflow status</th>' +
+    '<th scope="col">Task active</th><th scope="col">Complete</th></tr></thead><tbody>' + list.map(function(t){
+      return '<tr><th scope="row">' + esc(t.label) + '</th><td data-label="Workflow status">' + esc(clean(t.status) || "None") + '</td>' +
+        '<td data-label="Task active">' + flagWord(t.activityKnown, t.active) + '</td>' +
+        '<td data-label="Complete">' + flagWord(t.completionKnown, t.complete) + '</td></tr>';
+    }).join("") + '</tbody></table></div>';
 }
 
 // What sits beside the number in the window's title line: the address and the
@@ -17957,16 +18009,19 @@ function decisionStatusHtml(p, t, several){
   var balance = formatBalance(p.balance_due), iss = (p.iss_tasks || [])[0];
   var said = !!iss && (t.track === "iss" || t.cat === CAT_READY) && iss.evidence.balance > 0 &&
     iss.evidence.balance === issuanceNumber(p.balance_due);
-  // At Permit Issuance the next step is the issuance answer, so whose move the
-  // review itself says it is stays here.
-  var whose = t.cat === CAT_READY && t.track !== "iss" && t.track !== "cof" ? DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] : "";
+  // Where the next cell says what else is needed (Permit Issuance, another
+  // review), what this review itself has come to stays here.
+  var owner = stageOwner(t.cat, t.sub, t.track);
+  var whose = (REVIEW_TRACKS[t.track] || {}).kind !== "record" && t.track !== "iss" && (t.cat === CAT_READY || owner === "done") ? DRAWER_WHOSE[owner] : "";
   return statusPillHtml(shown, t.cat, t.sub, t.track) + drawerSub(raw) + drawerSub(whose) + drawerSub(several ? "Shown in the list" : "") +
     (balance && !said ? drawerSub("Balance due " + balance) : '');
 }
 
-// The next step in the words the page already uses, and what holds it up.
-function decisionNextHtml(p, t){
-  var verdict = issuanceVerdict(p), next, more = "";
+// {label, html}: the next step in the words the page already uses and what holds
+// it up; where the rules decide none, whom the review is waiting on.
+var DRAWER_WAITING = { ours: "The City", applicant: "The applicant", pickup: "The applicant" };
+function decisionNext(p, t){
+  var verdict = issuanceVerdict(p), label = "Next step", next, more = "";
   if (t.track === "iss") {
     next = onlineAction(t);
     more = drawerSub(verdict && verdict.sub === SUB_ISS_READY ? verdict.text : t.comments);
@@ -17980,11 +18035,12 @@ function decisionNextHtml(p, t){
     if (iss) next = onlineAction(iss); else { next = verdict.text; verdict = null; }
   } else {
     var owner = stageOwner(t.cat, t.sub, t.track), wait = owner === "done" ? blockingReviews(p, t.track) : [];
-    next = DRAWER_WHOSE[owner] || (owner === "ours" ? "With the City" : stageLabel(t.cat, t.sub));
-    if (wait.length) more = drawerSub("Other review: " + wait.join("; "));
+    label = "Waiting on";
+    next = DRAWER_WAITING[owner] || (wait.length ? "Other review" : "");
+    more = drawerSub(wait.join("; "));
   }
-  return '<strong>' + esc(next) + '</strong>' + more + (verdict ? drawerSub(verdict.text) : '') +
-    (WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '');
+  return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '<span class="kv-none">Not reported</span>') + more +
+    (verdict ? drawerSub(verdict.text) : '') + (WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '')};
 }
 
 // The direct reviews under LM Agency Verification that Accela still has open.
@@ -17996,14 +18052,21 @@ function landRemaining(tasks){
 // What the age counts from. recordClock calls every task's date "the review's
 // status date"; the records that are not reviews name their own.
 function drawerClockBasis(p, t, clock){
+  // The intake section below has the filing date.
+  if (t && t.track === "itk" && !p.itk_item.requestFrom) return "the date it was filed";
   var own = !t ? "" : t.track === "isd" ? "the issue date" : t.track === "iss" ? "the Permit Issuance status date" :
     t.track === "itk" && p.itk_item.requestFrom ? "the " + p.itk_item.requestFrom : "";
   var from = clock.from.replace(/,\s+\(/, " (");
   return own ? from.replace("the review's status date", own) : from;
 }
 
+// The clock the age is read from: this view's, or the led-with task's own.
+function drawerClock(p, view, t){
+  return recordClock(p, !t || view.track === t.track ? view.id : (REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0] || view).id);
+}
+
 // "Where it stands": four answers in the same four places for every record.
-function drawerDecisionHtml(p, view, t, tasks){
+function drawerDecisionHtml(p, view, t, tasks, lead){
   var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null;
   function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
   if (t) cell(t.label, decisionStatusHtml(p, t, view.track === t.track && t.track !== "lu" &&
@@ -18024,36 +18087,39 @@ function drawerDecisionHtml(p, view, t, tasks){
     cell("Next inspection", insp.next);
   } else {
     var lm = landUseReadyHtml(p, true), left = landRemaining(tasks), ready = p.has_lu ? landReadinessFor(p) : null;
-    var issuance = !t && issuanceVerdict(p);
+    var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t);
     // A Site Plan record's next step is what its LM workflow says; where it
-    // has no LM review, its own task's. A review has no single next step in
-    // the code, only whose move it is, and is not given one here.
-    cell(lm || !t || /^(iss|itk)$/.test(t.track) || t.cat === CAT_READY ? "Next step" : "Next move", lm && (!t || t.track === "lu") ? lm : lm + (t ? decisionNextHtml(p, t) : issuance ? esc(issuance.text) :
-      '<span class="dr-muted">No open review tasks</span>'), "dd-next");
-    if (lm && WORK.person && (!t || t.track === "lu")) cells[cells.length - 1] = cells[cells.length - 1]
-      .replace(/<\/dd><\/div>$/, function(end){ return drawerSub(workNext(p, workTasks(p), WORK.person)) + end; });
+    // has no LM review, its own task's.
+    if (lm && (!t || t.track === "lu"))
+      cell("Next step", lm + (WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : ''), "dd-next");
+    else if (lm) cell("Next step", lm + (next.label === "Next step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>'), "dd-next");
+    else if (t) cell(next.label, next.html, "dd-next");
+    else cell("Next step", issuance ? esc(issuance.text) : '<span class="dr-muted">No open review tasks</span>', "dd-next");
     if (left.length && t && t.track === "lu") {
+      // Their names stand in the table right below.
       cell("Agencies remaining", '<strong>' + left.length + ' of ' + ready.total + '</strong>' +
-        drawerSub(left.map(function(x){ return x.taskType || x.label; }).join(", ")));
+        (lead ? drawerSub(left.map(function(x){ return x.taskType || x.label; }).join(", ")) : ''));
     } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept));
   }
-  var clock = t && recordClock(p, view.track === t.track ? view.id : (REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0] || view).id);
-  if (!t) clock = recordClock(p, view.id);
-  var th = thresholdsFor(clock.cat, clock.sub, t ? t.track : view.track), u = ageUrgency(clock.days, th);
+  var clock = drawerClock(p, view, t), th = thresholdsFor(clock.cat, clock.sub, t ? t.track : view.track), u = ageUrgency(clock.days, th);
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(thresholdText(th)) + '">' + esc(u.text) + '</strong>' +
     (clock.days === null ? '' : drawerSub("Counted from " + drawerClockBasis(p, t, clock))));
-  return '<dl class="dr-decision" aria-label="Where this record stands">' + cells.join("") + '</dl>';
+  return '<dl class="dr-decision" aria-label="Where this record stands"' + (t ? ' data-track="' + esc(t.track) + '" data-task-id="' + esc(t.id) + '"' : '') + '>' + cells.join("") + '</dl>';
 }
 
 // The record's few plain facts, on one quiet line. What the first line already
 // says (balance, issuance) is not said again.
-function drawerFactsHtml(p, view, lead){
+function drawerFactsHtml(p, view, lead, t){
   var start = p.from_task_list ? "earliest task date" : (view.startLabel || "intake");
   var startDate = view.track === "iss" ? issuanceStart(p) : p.intake_date;
   if (view.track === "iss" && issuanceUsesFiled(p)) start = "filed";
+  // Said once: not when the age already counts from it, nor beside the intake
+  // section, which has the filing date itself.
+  var clock = drawerClock(p, view, t);
+  var said = (lead && lead.id === "intake") ||
+    (clock.days !== null && !!startDate && clock.label === "Since " + start + " " + fmtDate(startDate));
   var facts = [
-    // The intake section, when it leads, has the filing date itself.
-    lead && lead.id === "intake" ? ["", ""] : [start.charAt(0).toUpperCase() + start.slice(1), startDate ? fmtDate(startDate) : (p.intake_raw || "")],
+    said ? ["", ""] : [start.charAt(0).toUpperCase() + start.slice(1), startDate ? fmtDate(startDate) : (p.intake_raw || "")],
     ['Record type', p.lu_type || ""],
     ['Record status', p.lu_record_status || ""],
     isLetterPermit(p.record_id) ? ['Zoning letter', "Yes"] : ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
@@ -18123,10 +18189,11 @@ function drawerHtml(p, rt){
   var skip = (view.detailSkip || []).concat(lead ? [lead.id] : []);
   var sections = DETAIL_SECTIONS.filter(function(s){ return s.applies(p) && skip.indexOf(s.id) < 0; });
   var done = lead ? [] : tasks.filter(function(x){ return !sameTask(x, t) && !drawerTaskOpen(x); });
+  var values = lead ? [] : workflowValues(p);
   var team = lead || !WORK.person ? "" : drawerFoldHtml({id: "team", title: "Reported team reviews", count: workTasks(p).length,
     hint: "Who has each review, with yours marked", html: workContextHtml(p)});
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
-    drawerDecisionHtml(p, view, t, tasks) +
+    drawerDecisionHtml(p, view, t, tasks, lead) +
     '<div class="dr-main">' +
       // 6.36: a view with a detailLead (Issued permits: Inspections) shows
       // that section here instead of the reviews and the team block (staff
@@ -18140,9 +18207,11 @@ function drawerHtml(p, rt){
       '</section>' +
       '<div class="dr-below">' +
         sections.filter(function(s){ return !s.fold; }).map(function(s){ return detailSectionHtml(s, p, "dr-extra"); }).join("") +
-        drawerFactsHtml(p, view, lead) +
+        drawerFactsHtml(p, view, lead, t) +
         (done.length ? drawerFoldHtml({id: "done", title: "Completed reviews", count: done.length,
           hint: done.map(function(x){ return x.taskType && x.track === "lu" ? x.taskType : x.label; }).join(", "), html: reviewsTableHtml(p, rt, done)}) : '') +
+        (values.length ? drawerFoldHtml({id: "values", title: "Workflow values from Accela", count: values.length,
+          hint: "Status, active and complete, as reported", html: workflowValuesHtml(values)}) : '') +
         (lead && lead.folds ? lead.folds(p).map(drawerFoldHtml).join("") : '') +
         sections.filter(function(s){ return s.fold; }).map(function(s){ return detailFoldHtml(s, p); }).join("") + team +
       '</div>' +
@@ -18180,7 +18249,7 @@ function openDrawer(recordId, trigger, temp){
   drawer.classList.remove("hidden");
   // A new permit starts at the top. Only after showing: a scroll position set
   // while the window is hidden is ignored, and the last permit's was kept.
-  document.getElementById("drawerBody").scrollTop = 0;
+  drawerScrollTo(0);
   document.getElementById("drawerBackdrop").classList.remove("hidden");
   document.body.classList.add("drawer-modal");             // the page behind does not scroll
   syncDrawerInert();
@@ -18188,12 +18257,20 @@ function openDrawer(recordId, trigger, temp){
   document.getElementById("drawerTitle").focus();
 }
 
+// The body scrolls under the head; on a small or zoomed window the whole
+// window does, so that the head does not take the room (styles.css).
+function drawerScrollTo(y){
+  document.getElementById("drawer").scrollTop = y;
+  document.getElementById("drawerBody").scrollTop = y;
+}
+
 function fillDrawer(){
   var p = drawerRecord(_drawer.id);
   var body = document.getElementById("drawerBody");
+  var drawer = document.getElementById("drawer");
   var same = body.querySelector('.dr-record[data-record-id="' + cssEscape(_drawer.id) + '"]');
   var oldPanel = same && same.querySelector(".cpanel");
-  var choices = oldPanel && contactChoices(oldPanel), scroll = same ? body.scrollTop : 0;
+  var choices = oldPanel && contactChoices(oldPanel), scroll = same ? drawer.scrollTop || body.scrollTop : 0;
   var actions = document.getElementById("drawerActions");
   var hadFocus = body.contains(document.activeElement) || actions.contains(document.activeElement);
   var opened = same ? Array.from(body.querySelectorAll(".dr-fold[open]")).map(function(d){ return d.getAttribute("data-fold"); }) : [];
@@ -18219,11 +18296,11 @@ function fillDrawer(){
   var panel = body.querySelector(".cpanel");
   if (panel && choices) restoreContactChoices(panel, choices);
   if (hadFocus) {
-    var target = selector && document.getElementById("drawer").querySelector(selector);
+    var target = selector && drawer.querySelector(selector);
     if (target && !target.disabled && target.getClientRects().length) target.focus({preventScroll: true});
     else document.getElementById("drawerTitle").focus();
   }
-  body.scrollTop = scroll;
+  drawerScrollTo(scroll);
 }
 
 function closeDrawer(){
@@ -18272,7 +18349,7 @@ function drawerKeydown(ev){
     // window: there is nothing nested here that Escape should close first.
     ev.preventDefault(); closeDrawer(); return;
   }
-  if (ev.key === "Tab") trapTab(ev, document.getElementById("drawer"), 'button:not(:disabled), a[href], input:not(:disabled), summary, [tabindex="0"]');
+  if (ev.key === "Tab") trapTab(ev, document.getElementById("drawer"), 'button:not(:disabled), a[href], input:not(:disabled), summary, .rd-wrap, [tabindex="0"]');
 }
 
 // Keep Tab and Shift+Tab inside a modal window: past the last visible
@@ -18280,7 +18357,9 @@ function drawerKeydown(ev){
 function trapTab(ev, container, selector){
   var nodes = Array.prototype.slice.call(container.querySelectorAll(selector))
     // What a closed section holds is not on the screen, though it may have a size.
-    .filter(function(el){ return el.getClientRects().length > 0 && !el.closest("details:not([open]) > :not(summary)"); });
+    // A table is a Tab stop only while it is too wide and scrolls.
+    .filter(function(el){ return el.getClientRects().length > 0 && !el.closest("details:not([open]) > :not(summary)") &&
+      (!el.classList.contains("rd-wrap") || el.scrollWidth > el.clientWidth); });
   if (!nodes.length) { ev.preventDefault(); return; }
   var active = document.activeElement, index = nodes.indexOf(active);
   // The browser also stops on things not in this list: a table too wide for

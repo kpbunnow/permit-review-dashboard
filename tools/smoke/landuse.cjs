@@ -125,7 +125,7 @@ module.exports = async function (scenario, origin) {
       const details = await p.locator('#drawerBody').innerText();
       assert.match(details, /Opened\s+11\/02\/2026/);
       assert.match(details, /Record type\s+Conditional Use/);
-      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(), 4);
+      assert.equal(await p.locator('#drawer tr[data-track]').count(), 4);
       await p.keyboard.press('Escape');
       // Back to Building Code Review: its own list, reviewers and reports.
       await p.locator('input[name=section][value=bcr]').locator('..').click();
@@ -237,7 +237,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await cu.locator('.track:visible').count(),1);
       assert.equal(await cu.locator('.track.is-filter-match:visible').count(),1);
       await (await openDetails(cu)).click();
-      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(),4);
+      assert.equal(await p.locator('#drawer tr[data-track]').count(),4);
       assert.match(await p.locator('#drawerBody').innerText(),/Unique turnaround requirement/);
     });
 

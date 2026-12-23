@@ -475,7 +475,7 @@ module.exports = async function (scenario, origin) {
     // A route-only permit: its Accela link and today's inspection.
     await p.locator('#arrivalsBoard [data-stop$="|810005"] .arr-details').click();
     await p.waitForFunction(() => /SYN-2026-01005/.test(document.getElementById("drawerTitle").textContent));
-    assert.equal(await p.locator("#drawerBody a.pid").count(), 1);
+    assert.equal(await p.locator("#drawer a.pid").count(), 1);
     // Show on Today's routes from the board's own window: no Back needed.
     await section.locator(".arr-goto").click();
     assert.match(await p.evaluate(() => document.activeElement.getAttribute("data-stop")), /\|810005$/);

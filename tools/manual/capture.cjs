@@ -177,6 +177,7 @@ SHOTS["full-details"] = async p => {
   await ready(p);
   await p.locator(firstRec + " .details-btn").first().click();
   await p.waitForSelector("#drawer:not(.hidden)"); await p.waitForTimeout(600);
+  await p.mouse.move(700, 60);     // off the lines that open, so none looks chosen
   await shot(p, "full-details", {clip: {x: 0, y: 0, width: 1440, height: 900}});
 };
 SHOTS["view-historic"] = async p => {

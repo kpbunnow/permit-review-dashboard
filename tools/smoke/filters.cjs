@@ -69,7 +69,7 @@ module.exports = async function (scenario, origin) {
       await (await openDetails(row)).click();
       const details=await p.locator('#drawer').innerText();
       assert.match(details,/ZONZL-2026-0009[\s\S]*Zoning Review/);
-      assert.match(details,/Earliest task date/i);
+      assert.match(details,/Counted from the earliest assignment or status date, \d\d\/\d\d\/\d{4}/);
       assert.doesNotMatch(details,/Sign permit/i);
       await p.locator('#drawerClose').click();
       await p.locator('#metricsBtn').click();
