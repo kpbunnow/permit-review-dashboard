@@ -173,13 +173,14 @@ async function open(p, [, id, section, view]) {
   else if (section === "bcr") await pick('input[name=rt][value="' + view + '"]');
   const row = p.locator('.rec[data-record-id="' + id + '"]:not(.hidden)');
   await row.waitFor(); await idle(p);
-  // The view's contacts and the permit's inspections have arrived.
-  await p.waitForLoadState("networkidle");
   await row.locator(".details-btn").click();
-  await p.waitForFunction(() => !document.querySelector("#drawerBody .scoped-loading") && !/Loading/.test(document.getElementById("drawerBody").textContent));
+  // Opening a view can read its reports again after the list is there: until
+  // each has arrived and is drawn, the window says so, truthfully. ("networkidle"
+  // does not wait for that: it stays reached once the page has been idle.)
+  await p.waitForFunction(() => !document.querySelector("#drawerBody .scoped-loading") && !/loading|Refreshing/i.test(document.getElementById("drawerBody").textContent));
 }
 const caseNamed = name => CASES.find(c => c[0] === name);
-const refresh = async p => { await p.evaluate(() => document.getElementById("refreshBtn").click()); await p.waitForTimeout(50); await idle(p); await p.waitForLoadState("networkidle"); };
+const refresh = async p => { await p.evaluate(() => document.getElementById("refreshBtn").click()); await p.waitForTimeout(50); await idle(p); };
 
 module.exports = async function (scenario, origin) {
   await scenario("details inventory: every fact, link, warning and recipient of each kind of record is in its place, in both themes and on a narrow window", async p => {
