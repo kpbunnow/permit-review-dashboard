@@ -113,7 +113,8 @@ function lastBracket(name){
 
 // The entries an earlier source filed belong to its own copy, which the next
 // redraw reads again: a role added to one of them would stay after Accela
-// changed it. So a permit gets its own entries before any is added to.
+// changed it. So a permit gets its own entries before any is added to:
+// each redraw's copy of the active workflow report does too (mergeMainSnapshot).
 function ownContactEntries(p){
   [p.contacts, p.designers].forEach(function(bucket){
     Object.keys(bucket).forEach(function(k){ bucket[k] = bucket[k].slice(); _otherContacts.add(p); });
@@ -184,6 +185,12 @@ function noteContactCoverage(){
     if (REPORT_SOURCES[a.id].snapshot) contactAnswerList(REPORT_SOURCES[a.id], REPORT_SOURCES[a.list]);
   });
 }
+// Was this answer first read before its list gained the permit, and only handed
+// out again since? Then it cannot say that the permit has nobody.
+function readBeforeJoining(source, key){
+  var before = source.covers && source.covers.before;
+  return !!before && !answerNumbers(before).has(key);
+}
 // The loaded contact answers, newest first. has: the permits with a row in
 // it; listed: the permits it speaks for.
 function contactAnswers(){
@@ -209,6 +216,40 @@ function contactAnswerUsed(p, id){
   return !newest || newest.id === id;
 }
 
+// D-71 (maintainer, 2026-12-23): the same rule for the applicant and the
+// professional Permit Issuance names (7.53). Once a contacts answer read after
+// the issuance answer covers the permit, issuance adds nobody, also when that
+// answer names nobody. Only an answer whose view lists the permit now can speak
+// for it: no other is shown. Contacts read before issuance are not touched.
+function issuanceContactsReplaced(rid){
+  var key = recordNumberKey(rid), issuance = REPORT_SOURCES.issuance;
+  var on = CONTACT_ANSWERS.filter(function(a){ return answerNumbers(REPORT_SOURCES[a.list].snapshot).has(key); });
+  if (!on.length) return false;
+  var newest = newestCovering(contactAnswers().filter(function(x){
+    return on.some(function(a){ return a.id === x.id; }) && (x.has.has(key) || !readBeforeJoining(REPORT_SOURCES[x.id], key));
+  }), key);
+  return !!newest && newerContactAnswer(newest, issuance) < 0;
+}
+// The permits whose people issuance names and that are left out, as one text.
+// It can change though no answer does: "unchanged" makes the older one newest.
+function issuanceReplacedNow(){
+  return (REPORT_SOURCES.issuance.snapshot || []).filter(function(row){
+    return onlineRowNamesSomebody(row) && issuanceContactsReplaced(row.RecordID);
+  }).map(function(row){ return recordNumberKey(row.RecordID); }).sort().join("\n");
+}
+// Would a drawing now offer other people for one of the permits in which these
+// two texts differ? Asked of a whole new merge, so "no" is exact.
+function issuancePeopleDiffer(was, is, drawn, next){
+  function set(text){ return new Set(text ? text.split("\n") : []); }
+  var a = set(was), b = set(is), moved = new Set();
+  a.forEach(function(k){ if (!b.has(k)) moved.add(k); });
+  b.forEach(function(k){ if (!a.has(k)) moved.add(k); });
+  function people(p){ return p ? JSON.stringify([Object.values(p.contacts), Object.values(p.designers)]) : ""; }
+  var differ = false;
+  next.forEach(function(p, id){ if (!differ && moved.has(recordNumberKey(id))) differ = people(p) !== people(drawn.get(id)); });
+  return differ;
+}
+
 // D-35 (maintainer, 2026-12-21): "No contact on file" only when there really
 // is none. What the page can say about permit p's contacts, from the answer
 // shown for it (the newest that covers it, D-48):
@@ -220,14 +261,28 @@ function contactAnswerUsed(p, id){
 //   unsure     the answer has nobody for p, and p's list was last read
 //              before it (it failed, or only the contacts were refreshed):
 //              p may have left that list, not lost its contact (#329). Also
-//              a person of the other view's older answer, when the open view's
-//              newer one does not cover p
+//              a person of one view's older answer, when the other view's
+//              newer one does not cover p, in every view
 // Until this, all of these read "No contact on file", or nothing at all on
 // the row, which staff take to mean the same.
 var _drawnContacts = null;                 // the answers the records on screen were built from
 function noteDrawnContacts(){
   _drawnContacts = {};
-  CONTACT_ANSWERS.forEach(function(a){ _drawnContacts[a.id] = REPORT_SOURCES[a.id].snapshot; });
+  CONTACT_ANSWERS.forEach(function(a){
+    var source = REPORT_SOURCES[a.id];
+    _drawnContacts[a.id] = source.snapshot;
+    _drawnContacts[a.id + " read"] = source.snapshot && {of: a, readAt: source.readAt, readSeq: source.readSeq,
+      rows: source.snapshot, list: contactAnswerList(source, REPORT_SOURCES[a.list])};
+  });
+}
+// Is a person on screen in doubt by the answers the screen was drawn from (doubt,
+// contactState): named by one, while a newer one did not cover the permit?
+// Returns the answer that names them.
+function drawnInDoubt(p, key){
+  var read = CONTACT_ANSWERS.map(function(a){ return _drawnContacts[a.id + " read"]; })
+    .filter(function(x){ return x && p[x.of.flag]; }).sort(newerContactAnswer);
+  function covers(x){ return answerNumbers(x.rows).has(key) || answerNumbers(x.list).has(key); }
+  return read.length > 1 && !covers(read[0]) && answerNumbers(read[1].rows).has(key) ? read[1].of : null;
 }
 // Whether the list on screen was read with this answer or later, so a permit on
 // both was on the list that answer speaks for. One load asks for both at one
@@ -247,17 +302,19 @@ function contactState(p, now){
   // An answer that arrived and waits for the redraw: with a copy on screen
   // that copy still answers, as during any refresh.
   var waiting = _drawnContacts && own.filter(function(a){ return source(a).snapshot !== _drawnContacts[a.id]; });
+  // Not a person who was in doubt there: the read that settles it is not drawn yet.
+  var doubted = waiting && waiting.length && drawnInDoubt(p, recordNumberKey(p.record_id));
+  if (doubted) return {state: "loading", from: doubted, of: own, doubt: true};
   if (waiting && waiting.length)
     return {state: waiting.some(function(a){ return !_drawnContacts[a.id]; }) || !contactCount(p) ? "loading" : "current"};
   var key = recordNumberKey(p.record_id), found = null;
   own.filter(function(a){ return !!source(a).snapshot; })
     .sort(function(a, b){ return newerContactAnswer(source(a), source(b)); })
     .some(function(a){
-      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list), before = source(a).covers.before;
+      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list);
       // p is on the list as it is now; the numbers are read only for an earlier one.
       var listed = rows === list.snapshot || answerNumbers(rows).has(key);
-      // Read before the list gained p, and only handed out again since.
-      var older = listed && !!before && !answerNumbers(before).has(key);
+      var older = listed && readBeforeJoining(source(a), key);
       var together = listed && !older && listReadWith(source(a), list);
       if (together || answerNumbers(source(a).snapshot).has(key)) found = {of: a, sure: true};
       else if (older) return true;              // it cannot say that p has nobody
@@ -271,10 +328,18 @@ function contactState(p, now){
   //   gap     it was read after that answer and does not cover p: p joined the
   //           list since, or its contact was removed. The page cannot tell which,
   //           so the person stays and is never shown as if current (V, 7.51).
-  var here = [], missed = [], gap = [];
+  // That person is in doubt wherever they are offered, so every view says what
+  // the view that found the gap says (TRIAL-85), except one whose own contacts
+  // are the ones shown and failed: it says that. With nobody to offer, the
+  // other views speak of their own answer.
+  var here = [], missed = [], gap = [], doubt = [];
   if (own.length > 1) {
     var read = sourcesNeeded();
-    here = own.filter(function(a){ return read.indexOf(a.id) >= 0; });
+    if (found && answerNumbers(source(found.of).snapshot).has(key)) doubt = own.filter(function(a){
+      return a !== found.of && source(a).snapshot && newerContactAnswer(source(a), source(found.of)) < 0;
+    });
+    var ownTrouble = found && read.indexOf(found.of.id) >= 0 && source(found.of).error;
+    here = own.filter(function(a){ return read.indexOf(a.id) >= 0 || (doubt.indexOf(a) >= 0 && !ownTrouble); });
   }
   if (found) here.forEach(function(a){
     if (a === found.of) return;
@@ -296,18 +361,19 @@ function contactState(p, now){
   // When the shown answer's source fails too, or none covers p, the open view's own trouble comes first.
   var asked = missed.length ? missed : failing.length && (!found || source(found.of).error) ? failing : found ? [found.of] : own;
   var wrong = problem(asked.map(source));
+  function say(state, more){ return Object.assign({state: state, from: kept, of: own, doubt: doubt.length > 0}, more); }
   if (found && found.sure) {
     // A refresh over a good copy does not make the copy on screen less good, and
     // one that failed does not make a downloaded file a copy of its load time.
     var state = wrong === "unsupported" || wrong === "loading" ? wrong : source(shown).source === "file" ? "file" : wrong ? "stale" :
       freshnessState(Object.assign(reportMeta(source(shown)), {loading: false}), now);
-    return {state: CONTACT_STATE_TEXT[state] ? state : "current", at: source(shown).at, from: shown, of: own};
+    return say(CONTACT_STATE_TEXT[state] ? state : "current", {at: source(shown).at, from: shown});
   }
   var list = found && REPORT_SOURCES[found.of.list], unread = list ? problem([list]) : "";
   if ((found ? asked.concat([found.of]) : own).map(source).some(function(x){ return x.loading && !(x.error && x.error.unsupported); }) ||
-      (list && list.loading && unread !== "unsupported")) return {state: "loading", from: kept, of: own};
-  if (wrong) return {state: wrong, from: kept, of: own};
-  return found ? {state: "unsure", list: list.label, error: unread, from: kept, of: own} : {state: "idle", of: own};
+      (list && list.loading && unread !== "unsupported")) return say("loading");
+  if (wrong) return say(wrong);
+  return found ? say("unsure", {list: list.label, error: unread}) : say("idle");
 }
 function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.designers).length; }
 
@@ -357,8 +423,9 @@ function contactNote(p, now){
   var copied = some && !!s.from;
   var shown = copied && answerNumbers(REPORT_SOURCES[s.from.id].snapshot).has(recordNumberKey(p.record_id));
   // In a view that does not read these contacts and has its own for the permit,
-  // the age of this copy is no remark about what staff came to see.
-  if (copied && (!shown || _otherContacts.has(p))) {
+  // the age of this copy is no remark about what staff came to see. A person
+  // who may have been removed is (doubt).
+  if (copied && !s.doubt && (!shown || _otherContacts.has(p))) {
     var read = sourcesNeeded();
     if (!s.of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "";
   }

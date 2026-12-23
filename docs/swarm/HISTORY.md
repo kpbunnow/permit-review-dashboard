@@ -177,7 +177,8 @@ When authors finished was not recorded then.
 | D-71 | Contacts: once a newer contacts answer covers a permit, an older issuance answer adds nobody (#358, 7.53). A newer issuance answer does not remove people the contacts name | the same: "follow the rule you approved on December 22, that the newest contact list wins, and apply it to the issuance data too" |
 | D-72 | Finished items are merged into `main` one by one, once reviewed, verified and, where staff would see a difference or a rule changes, approved; one package for staff later | the same: "dont worry about a new deploy version until you have made substantial progress" and "you can merge items into the main branch as they are approved and continue to build on that, an new deploy package can be completed later" |
 | D-73 | Visible changes and changed rules may be merged without asking; anything to redo is settled afterwards | the same: "i authorize you to merge visible changes or changed rules, work has been good and i am not needed.  if something needs to be redone after the fact we can address it at that time." |
-| D-74 | The swarm decides and merges; only a staff release is asked. V still passes every program change and writes none of them | the same: "great, i authorize V full autonomous control to continue with the program developments and improvements.  Focus on program improvements, engineering improvements, and user experience improvement.  The only thing i need to authorize is a new staff release version compiling past improvements." |
+| D-74 | The swarm decides and merges; only a staff release is asked. V still passes every program change and writes none of them. (The words name V; the coordinator read them as the whole swarm and told the maintainer so) | the same: "great, i authorize V full autonomous control to continue with the program developments and improvements.  Focus on program improvements, engineering improvements, and user experience improvement.  The only thing i need to authorize is a new staff release version compiling past improvements." |
+| D-75 | A record number belongs to one record, so two records behind one number are not expected; the check for it stays as a safeguard | December 23, 2026 (Central), in the coordinator session: "Records should always have unique ids" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -255,6 +256,11 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-97-V, the independent review of 7.53 | [#358](https://github.com/kpbunnow/permit-review-dashboard/pull/358) |
 | TRIAL-55-L Site Plan records whose open tasks are set aside (7.54) | [#361](https://github.com/kpbunnow/permit-review-dashboard/pull/361) |
 | TRIAL-27-S the replay says what it skipped | [#363](https://github.com/kpbunnow/permit-review-dashboard/pull/363) |
+| TRIAL-39-P an inspection with no date (7.54) | [#365](https://github.com/kpbunnow/permit-review-dashboard/pull/365) |
+| TRIAL-42-P a reopened certificate task without a start date (7.54) | [#366](https://github.com/kpbunnow/permit-review-dashboard/pull/366) |
+| TRIAL-85-P the same contacts remark in every view, and the repairs of 7.53 (7.54) | [#362](https://github.com/kpbunnow/permit-review-dashboard/pull/362) |
+| TRIAL-93-L the cause of the slow Site Plan Review, and a faster one (7.54): 5.1 to 3.6 s on synthetic data | [measures](../PERFORMANCE.md) |
+| TRIAL-52-I cancelled and rescheduled inspections (7.54) | [#367](https://github.com/kpbunnow/permit-review-dashboard/pull/367) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is
@@ -300,3 +306,8 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 | Several open Site Plan tasks read "No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), Traffic Engineering (Not Required)."; one marked Closed gets the same words | #361 |
 | Contacts from the issuance answer only for a permit the Active workflow report does not list; Building Code and Zoning rows as in 7.52 | #362 |
 | The issuance query stays one query; `--diagnose` reads its contact and history tables too | #362 |
+| The failed queue has a card "Failed, date not reported", shown only while it holds something; Needs Next Inspection says "Last inspection date not reported" | #365 |
+| A dated approval beside a failure with no date: the dated one still decides, until a count shows that it happens | #365 |
+| A reopened certificate task with no start date reads "Task start date not reported" and sorts last | #366 |
+| A cancelled or rescheduled inspection reads "Cancelled" or "Rescheduled" in place of its time; in Earlier day's results these have their own group, and "Projected, no result" stays | #367 |
+| The Create Email window will show "Contacts cannot be confirmed" as Full details does; a newer applicant whom the older contacts lack brings the same remark; D-71 also holds for Intake | TRIAL-100-P |

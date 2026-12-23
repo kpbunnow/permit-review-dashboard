@@ -142,10 +142,10 @@ test('Needs attention: unassigned, and a stop before a later finished one', () =
 test('record and inspection counts stay apart, and reading writes nothing', () => {
   writes = [];
   const {board} = rowsById(TODAY);
-  assert.equal(board.counts.inspections, 31);
-  assert.equal(board.counts.permits, 31);
+  assert.equal(board.counts.inspections, 32);
+  assert.equal(board.counts.permits, 32);
   const groups = Object.fromEntries(board.groups.map((g) => [g.id, g]));
-  assert.equal(groups.BIZPA.total, 6);
+  assert.equal(groups.BIZPA.total, 7);
   assert.equal(groups.BIZPA.done, 1);
   assert.equal(groups.BIZCL.done, 2);
   assert.deepEqual(writes, []);

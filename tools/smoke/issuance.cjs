@@ -1642,6 +1642,22 @@ module.exports = async function (scenario, origin) {
         assert.ok(line&&line.includes(coStatus(c)),'copy: '+c.id);
         if (c.expect.group==='ready'&&c.expect.flags.length) assert.match(line,/check by hand/i,'copy flag: '+c.id);
       }
+      // D-30: completed before, no start date: no date, no days, last in both orders.
+      const undated=['R15','R16','R17','R18','R19','R20','N01','N02','N05','N06'].map(id=>coCases.find(x=>x.id===id).record).sort();
+      const n01=coCases.find(x=>x.id==='N01').record,nrow=p.locator('.rec[data-record-id="'+n01+'"]');
+      assert.deepEqual([await nrow.locator('.rec-date').innerText(),await nrow.locator('.age').innerText()],['','\u2014']);
+      assert.match(await nrow.innerText(),/Task start date not reported/);
+      // Folded after its start, the reason still shows (innerText leaves out what is folded).
+      const long=p.locator('.rec[data-record-id="'+coCases.find(x=>x.id==='N06').record+'"] .task-comments');
+      assert.equal(await long.getAttribute('open'),null);assert.match(await long.innerText(),/^Task start date not reported; .*\u2026\s*more$/);
+      assert.match(await nrow.locator('.age').getAttribute('title'),/No start date on file, so no age can be counted\./);
+      assert.deepEqual(lines.find(l=>l.split('\t')[0]===n01).split('\t').slice(-2),['','']);
+      const tail=()=>p.locator('.rec:not(.hidden)').evaluateAll((els,n)=>els.slice(-n).map(e=>e.dataset.recordId).sort(),undated.length);
+      assert.deepEqual(await tail(),undated);
+      await p.locator('.rec:not(.hidden) .age').first().click();assert.deepEqual(await tail(),undated,'oldest first');
+      await (await openDetails(nrow)).click();
+      assert.match(await p.locator('#drawerBody').innerText(),/Task active since\s+Not reported; the task was completed before, so no days are counted/);
+      await p.keyboard.press('Escape');
       // Print keeps every row and its status.
       await p.emulateMedia({media:'print'});
       assert.equal(await p.locator('.rec:visible').count(),coListed.length);
@@ -2142,6 +2158,35 @@ module.exports = async function (scenario, origin) {
       assert.equal(await rec('SB1').isVisible(),true);
     });
 
+    await scenario("D-22: an inspection with no date is listed, says so, and shows no count of days from it",async p=>{
+      await isRoute(p,[]);await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const rec=n=>p.locator('.rec[data-record-id="'+isDoc.cases.find(c=>c.id===n).record+'"]');
+      const undated=isDoc.cases.filter(c=>c.expect.failed==='undated').length;
+      const card=p.locator('#cardsArea .card[data-cat="Other"]');
+      await p.locator('#queueChips [data-queue-view="failinsp"]').click();
+      // While a source is still loading, a card shows … in place of its number.
+      await p.waitForFunction(n=>document.querySelector('#cardsArea [data-card-count="Other"]').textContent===String(n),undated);
+      assert.match(await card.innerText(),new RegExp('^'+undated+'\\s+Failed, date not reported'));
+      assert.match(await rec('U1').innerText(),/Failed, date not reported \u00b7 Nothing scheduled[\s\S]*Failed\s+Framing Date not reported/);
+      await card.click();await count(p,undated);
+      // Date, days and Copy list are the issue date's, as on every row here.
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      const u1=isDoc.cases.find(c=>c.id==='U1').record,line=(await p.evaluate(()=>window.__clip)).split(/\r?\n/).find(l=>l.includes(u1)).split('\t');
+      assert.deepEqual(line.slice(-2),['08/30/2098','200']);
+      await p.locator('#q').fill('date not reported');await count(p,undated);await p.locator('#q').fill('');
+      await (await openDetails(rec('U1'))).click();
+      assert.match((await p.locator('#drawerBody').innerText()).replace(/\s+/g,' '),/Latest inspection Failed Framing Date not reported Next Nothing scheduled/);
+      await p.locator('#drawerClose').click();
+      await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
+      assert.match(await rec('U5').innerText(),/Last inspection date not reported/);
+      assert.equal(await rec('U1').isVisible(),false);
+      assert.equal(await card.isVisible(),false,'an empty card is not shown');
+    });
+
     // DV8: the contact cases (tools/make_contact_cases.py) in a browser on
     // the cases' fixed clock: the open panel names exactly the permit's own
     // people, and Create Email offers exactly its own usable addresses.
@@ -2275,6 +2320,7 @@ module.exports = async function (scenario, origin) {
       await p.route('**/*.xml*',r=>r.fulfill({status:404,contentType:'text/plain',body:'not available'}));
       for(const name of Object.keys(schema))await serve('**/db/'+name+'.xml',name,()=>s.bodies[name],schema[name]);
       await serve('**/ssrs.xml','main',()=>s.bodies.main||xml);
+      await serve('**/db/issuance.xml','issuance',()=>s.bodies.issuance,'4');
       await serve('**/db/tasks.xml','tasks',()=>tasksXml);
       await p.route('**/email-draft',r=>{s.sent.push(JSON.parse(r.request().postData()));return r.fulfill({contentType:'message/rfc822',body:'Subject: test'});});
       s.idle=async view=>{
@@ -2524,7 +2570,7 @@ module.exports = async function (scenario, origin) {
           await s.row(G).locator('.details-btn').click();
           const drawer=await p.locator('#drawerBody .cpanel').evaluate(el=>({say:[...el.querySelectorAll('.contact.muted')].map(e=>e.textContent),mails:[...el.querySelectorAll('.pick')].map(e=>e.dataset.email)}));
           await p.keyboard.press('Escape');
-          assert.deepEqual(drawer,other?{say:view===way.A?['Contacts cannot be confirmed. Refresh data to try again.']:[],mails:[CR.SAM[3]]}:{say:['Contacts are not loaded yet. Refresh data to load them.'],mails:[]},view+' Full details');
+          assert.deepEqual(drawer,other?{say:['Contacts cannot be confirmed. Refresh data to try again.'],mails:[CR.SAM[3]]}:{say:['Contacts are not loaded yet. Refresh data to load them.'],mails:[]},view+' Full details');
           await s.row(G).locator('.cbtn').click();
           assert.deepEqual(await s.row(G).locator('.cpanel .contact.muted').allInnerTexts(),drawer.say,view+' row');
           if(other){await s.dialog(G);assert.deepEqual((await s.write()).sent,[mailTo([CR.SAM])],view+' To, Cc and Bcc');}
@@ -2554,8 +2600,31 @@ module.exports = async function (scenario, origin) {
           assert.deepEqual(await s.row(CR.K).locator('.cpanel').evaluate(read),{say,mails},where+' row');await s.row(CR.K).locator('.cbtn').click();
         };
         await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'after the Retry');
+        // TRIAL-85: the view that read Kay says it too, before it has read anything again.
+        s.hold={name:B.contacts,until:new Promise(()=>{})};
+        await p.locator('input[name=rt][value='+way.B+']').locator('..').click();s.view=way.B;await s.row(CR.K).locator('.details-btn').waitFor();
+        await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'in the other view');
+        s.hold=null;await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;await s.row(CR.K).locator('.details-btn').waitFor();
         await s.tick();await s.refresh();
         await seen(['No contact on file'],[],'after a full read');
+      });
+    // D-71: Permit Issuance was read while Kay was the applicant; the permit was
+    // then issued with Sam on file. Kay is offered and written to nowhere.
+    for(const way of CR.DIRECTIONS)
+      await scenario("D-71: newer contacts of "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" replace the applicant of an older issuance answer, also in Create Email",async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'];
+        const issuance=who=>'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection><Details RecordID="'+CR.K+'" RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" ApplicantName="'+who[1]+'" ApplicantPhone="'+who[2]+'" ApplicantEmail="'+who[3]+'" /></Details_Collection></Issuance></Report>';
+        s.bodies.issuance=issuance(KAY);
+        s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([CR.SAM],[CR.MAX]));
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        const mails=async()=>{await s.row(CR.K).locator('.cbtn').click();const m=await s.row(CR.K).locator('.cpanel .pick').evaluateAll(a=>a.map(e=>e.dataset.email));await s.row(CR.K).locator('.cbtn').click();return m;};
+        await p.locator('input[name=rt][value=issue]').locator('..').click();await s.row(CR.K).waitFor();
+        assert.deepEqual(await mails(),[KAY[3]],'at issuance, before anything newer');
+        await s.tick();await s.show(way.A);
+        assert.deepEqual(await mails(),[CR.SAM[3]],'issued');
+        await s.dialog(CR.K);assert.deepEqual((await s.write()).sent,[mailTo([CR.SAM])],'To, Cc and Bcc');
+        await p.locator('input[name=rt][value=issue]').locator('..').click();await s.row(CR.K).locator('.cbtn').waitFor();
+        assert.deepEqual(await mails(),[CR.SAM[3]],'also in Online Permits');
       });
     // The review's finding on #348: a permit Building Code lists too. Refresh data
     // there never reads these contacts, so the words name the view that does.

@@ -693,4 +693,28 @@ module.exports = async function (scenario, origin) {
       const lee=p.locator('.f-rev[value="Lee Placeholder"]').locator('..');
       assert.equal((await lee.count())===0||!(await lee.isVisible()),true,'FT04');
     });
+    // TRIAL-93-L: the page's own reader (scanner first, DOMParser for the rest)
+    // against this browser's DOMParser, on every hand-written answer
+    // (tests/fixtures/land_use_scan_cases.cjs) and the Site Plan fixtures.
+    await scenario("TRIAL-93-L: Site Plan's two readers agree, and DOMParser still reads what the scanner hands over",async p=>{
+      const {CASES}=require(path.join(root,'tests/fixtures/land_use_scan_cases.cjs'));
+      const html=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8'),end=html.lastIndexOf('})();');
+      await p.route(u=>u.href===origin||u.href===origin+'/',r=>r.fulfill({contentType:'text/html',
+        body:html.slice(0,end)+'window.__lu={read:parseLandUseXml,doc:readLandUseDocument};'+html.slice(end)}));
+      await p.goto(origin);
+      const fixtures=['land_use_report.xml'].map(name=>({name,text:fs.readFileSync(path.join(root,'tests/fixtures',name),'utf8'),by:'parser'}));
+      const got=await p.evaluate(cases=>{
+        const Real=DOMParser;let used=0;
+        window.DOMParser=function(){const d=new Real();this.parseFromString=(t,k)=>{used++;return d.parseFromString(t,k);};};
+        const run=f=>{try{const r=f();return {rows:Array.from(r),via:r.via};}catch(e){return {error:e.message};}};
+        return cases.map(c=>{used=0;const page=run(()=>window.__lu.read(c.text,'X'));const n=used;return {page,used:n,doc:run(()=>window.__lu.doc(c.text,'X'))};});
+      },CASES.concat(fixtures).map(c=>({text:c.text})));
+      CASES.concat(fixtures).forEach((c,i)=>{
+        const g=got[i];
+        assert.equal(g.used,c.by==='parser'?1:0,c.name+': DOMParser used');
+        if(c.error)assert.match(g.page.error||'',c.error,c.name);
+        else assert.deepEqual(g.page,g.doc,c.name+': the two readers');
+        if(c.rows)assert.deepEqual(g.page,{rows:JSON.parse(JSON.stringify(c.rows)),via:c.via||''},c.name);
+      });
+    });
 };

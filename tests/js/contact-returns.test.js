@@ -163,7 +163,8 @@ test('DV8: an earlier request that ' + end + ' after a later one succeeded leave
 // out for 20 seconds more and its failure for 5, and each answer says when its
 // read started. skew: how far the computer's clock was set back meanwhile.
 const KEEPS = 20000, KEEPS_ERROR = 5000;
-function desk() {
+const SOURCE = Object.assign({issuance: 'issuance', main: 'main', intake: 'intake'}, NAMES);
+function desk(more = []) {
   const clock = {now: TODAY.getTime(), skew: 0}, held = [], timers = [], server = {};
   const readFor = name => {
     const mine = server[name] = server[name] || {}, now = clock.now;
@@ -176,7 +177,7 @@ function desk() {
     Object.assign(read, {body, done: clock.now}); mine.run = null;
     if (body === 'fail') mine.error = read; else { mine.copy = read; mine.error = null; }
   };
-  const own = Object.keys(NAMES), snapshots = {}; let D, last = 0;
+  const own = Object.keys(NAMES).concat(more), snapshots = {}; let D, last = 0;
   class Clock extends Date { constructor(...a) { super(...(a.length ? a : [clock.now - clock.skew])); } static now() { return clock.now - clock.skew; } }
   const answerOf = (status, text, token, read) => ({ok: status === 200 || status === 204, status, text: async () => text,
     headers: {get: h => ({'X-Dashboard-Snapshot': token, 'X-Dashboard-Read-Started': read && String(read.started),
@@ -188,7 +189,7 @@ function desk() {
     setTimeout: (fn, ms) => { timers.push({fn, at: clock.now + (ms || 0), id: ++last}); return last; },
     clearTimeout: id => { const i = timers.findIndex(t => t.id === id); if (i >= 0) timers.splice(i, 1); },
     fetch: (url, options) => {
-      const name = own.find(n => D.REPORT_SOURCES[NAMES[n]].url === url);
+      const name = own.find(n => D.REPORT_SOURCES[SOURCE[n]].url === url);
       if (!name) return Promise.resolve(answerOf(502, 'not read'));
       return new Promise(done => held.push({name, read: readFor(name), load: D.STATE.probe().load, at: clock.now, had: options.headers['X-Dashboard-Snapshot'], done}));
     }},
@@ -236,9 +237,21 @@ function desk() {
   return self;
 }
 const people2 = (p, id) => { const r = p.D.STATE.painted.permits.get(id); return r ? section(r.contacts).concat(section(r.designers)) : null; };
+// What Permit Issuance reports (7.53): the permit's applicant, or nobody.
+const ISSUED_TO = (id, v) => ['Applicant', 'Ira Example ' + v, '608-555-01' + id.slice(-2), 'ira' + v + '.k' + id.slice(-2) + '@example.com'];
+const issuanceXml = who => '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>' + Object.keys(who).map(id => '<Details RecordID="' + id +
+  '" RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2"' +
+  who[id].map(c => ' ApplicantName="' + c[1] + '" ApplicantPhone="' + c[2] + '" ApplicantEmail="' + c[3] + '"').join('') + ' />').join('') + '</Details_Collection></Issuance></Report>';
 const PLAIN_LIST = [R.K, R.M];
 const LABELS = {issued: 'Issued permits', co: 'Certificate of Occupancy'};
-const bodyOf = (name, what) => /contacts/.test(name) ? R.contactsXml(name, what) : R.listXml(name, what);
+// One person per permit from the report or from intake, told apart by name.
+const NAMED = {main: (id, v) => ['', 'Mel Example ' + v, '608-555-01' + id.slice(-2), 'mel' + v + '.k' + id.slice(-2) + '@example.com'],
+  intake: (id, v) => ['Applicant', 'Ingrid Example ' + v, '608-555-01' + id.slice(-2), 'ingrid' + v + '.k' + id.slice(-2) + '@example.com']};
+const mainXml = who => '<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>' + Object.keys(who).map(id => '<Details RECORD_ID="' + id +
+  '" PlanReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance"' + who[id].map(c => ' Prof_Business_Name="' + c[1] + '" Prof_Phone1="' + c[2] + '" Prof_Email="' + c[3] + '"').join('') + ' />').join('') + '</Details_Collection></Tablix1></Report>';
+const intakeXml = who => '<Report xmlns="DashboardOnlineIntake" Name="DashboardOnlineIntake"><Intake><Details_Collection>' + Object.keys(who).map(id => '<Details RecordID="' + id +
+  '" FiledDate="2099-03-16T00:00:00" RecordStatus="In Process" RecordGroup="Permitting" RecordType="Building"' + who[id].map(c => ' ApplicantName="' + c[1] + '" ApplicantPhone="' + c[2] + '" ApplicantEmail="' + c[3] + '"').join('') + ' />').join('') + '</Details_Collection></Intake></Report>';
+const bodyOf = (name, what) => name === 'main' ? mainXml(what) : name === 'intake' ? intakeXml(what) : name === 'issuance' ? issuanceXml(what) : /contacts/.test(name) ? R.contactsXml(name, what) : R.listXml(name, what);
 async function answerView(p, view, contacts, lists = PLAIN_LIST) {
   const v = R.VIEWS[view];
   await p.answer(p.asked(v.list), bodyOf(v.list, lists));
@@ -469,8 +482,15 @@ test('D-35, D-48: a person only the older answer of the other view names stays a
     const drawn = p.D.STATE.redraws; await again(A.list, bodyOf(A.list, PLAIN_LIST));
     assert.equal(p.D.STATE.redraws - drawn, 1, where + ' redraws');
     assert.deepEqual([people2(p, R.K), state()], [kept, [remark, true]], where);
-    // The other view reads other contacts, and nothing of its own is missing.
-    if (later === 60000) { p.D.STATE.view = way.B; assert.deepEqual([people2(p, R.K), state()], [kept, [nobody ? 'No contact on file' : '', !nobody]], where + ', in ' + way.B); p.D.STATE.view = way.A; }
+    // Kay is offered in every view, so every view says it (TRIAL-85). Where
+    // nobody is offered, the other view's own answer has nobody, as it says.
+    for (const view of [way.B, 'plan']) {
+      p.D.STATE.view = view;
+      const words = !nobody ? remark.replace('Refresh data', view === 'plan' ? 'Open Issued permits and refresh data there' : 'Refresh data')
+        : later === 60000 ? 'No contact on file' : null;
+      if (words) assert.deepEqual([people2(p, R.K), state()], [kept, [words, !nobody]], where + ', in ' + view);
+    }
+    p.D.STATE.view = way.A;
     // This view's contacts are read again: running, failed, tried again.
     await p.wait(30000); await again(A.contacts);
     assert.deepEqual([people2(p, R.K), state()], [kept, ['Contacts are still loading.', true]], where + ', running');
@@ -483,11 +503,117 @@ test('D-35, D-48: a person only the older answer of the other view names stays a
   }
 });
 
+// TRIAL-85: every order in which that person can come to be offered or go, by
+// hand. Kay (K) and Max (M) are on both lists; this view reads that Kay is gone.
+// After each event: who K and M are offered, and what is said of K in this view
+// (A), the other one (B) and Building Code. M is never in doubt, and nobody is
+// ever offered for another permit.
+test('TRIAL-85: in any order of late, failed and retried reads, every view that offers the person says the same', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], NONE = 'No contact on file';
+  const UNSURE_ = 'Contacts cannot be confirmed. Refresh data to try again.', LOADING = 'Contacts are still loading.';
+  const inPlan = words => words.replace('Refresh data', 'Open Issued permits and refresh data there');
+  for (const way of R.DIRECTIONS) {
+    const A = R.VIEWS[way.A], B = R.VIEWS[way.B], gone = R.people([], [R.MAX]), had = R.people([KAY], [R.MAX]);
+    const start = async () => { const p = desk(); p.D.STATE.view = way.B; await p.refresh(); await answerView(p, way.B, had); await p.wait(60000); return p; };
+    const again = async (p, name, body) => { p.D.STATE.again(NAMES[name]); await settle(); if (body) { await p.answer(p.asked(name), body); await p.wait(300); } };
+    const at = (p, where, kay, a, b = a, plan = inPlan(a)) => {
+      const view = p.D.STATE.view, now = new Date(p.clock.now), records = p.D.STATE.painted.permits;
+      assert.deepEqual([people2(p, R.K), people2(p, R.M)], [kay ? lines([KAY]) : [], lines([R.MAX])], way.A + ', ' + where + ': people');
+      for (const [name, words] of [[way.A, a], [way.B, b], ['plan', plan]]) {
+        p.D.STATE.view = name;
+        if (words !== null) assert.equal(p.D.contactNote(records.get(R.K), now), words, way.A + ', ' + where + ', in ' + name);
+        // words null: that view's own read failed, which is said of M too.
+        if (words !== null) assert.equal(p.D.contactNote(records.get(R.M), now), '', way.A + ', ' + where + ', M in ' + name);
+      }
+      p.D.STATE.view = view;
+    };
+    // Ordinary use: the list and its contacts together, in either order.
+    for (const order of [[A.list, A.contacts], [A.contacts, A.list]]) {
+      const p = await start(); at(p, 'only the other view read', true, '');
+      await p.open(way.A); for (const n of order) { await p.answer(p.asked(n), /contacts/.test(n) ? bodyOf(n, gone) : bodyOf(n, PLAIN_LIST)); await p.wait(300); }
+      at(p, 'read together, ' + order[0] + ' first', false, NONE);
+    }
+    for (const order of ['list', 'contacts']) {
+      const p = await start(), events = {list: () => p.answer(p.asked(A.list), 'fail'), contacts: () => p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone))};
+      await p.open(way.A);
+      await events[order](); await p.wait(300); at(p, order + ' answers first', true, '');   // K is on the other list alone
+      await events[order === 'list' ? 'contacts' : 'list'](); await p.wait(300); at(p, 'the list failed', true, '');
+      await p.wait(60000); await again(p, A.list, bodyOf(A.list, PLAIN_LIST));
+      at(p, 'the list retried alone', true, UNSURE_);
+      // The page says it as soon as the reports say it, not only when drawn again.
+      await p.wait(6 * 3600000); { const later = p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)); assert.equal(later, UNSURE_, way.A + ', hours later'); }
+      p.D.STATE.view = way.B; assert.equal(p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)), UNSURE_, way.B + ', hours later'); p.D.STATE.view = way.A;
+      // The contacts alone again: running, then with that list.
+      await again(p, A.contacts); { const r = p.D.STATE.painted.permits.get(R.K); for (const v of [way.A, way.B]) { p.D.STATE.view = v; assert.equal(p.D.contactNote(r, new Date(p.clock.now)), LOADING, way.A + ' running, in ' + v); } p.D.STATE.view = way.A; }
+      await p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone)); await p.wait(300);
+      assert.deepEqual([people2(p, R.K), people2(p, R.M)], [[], lines([R.MAX])], way.A + ': covered');
+    }
+    const gap = async () => { const p = await start(); await p.open(way.A); await p.answer(p.asked(A.list), 'fail'); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone));
+      await p.wait(60000); await again(p, A.list, bodyOf(A.list, PLAIN_LIST)); await p.wait(30000); return p; };
+    { // A full Refresh here, and one in the other view, each settle it.
+      const p = await gap(); await p.refresh(); await answerView(p, way.A, gone); at(p, 'a full Refresh here', false, NONE);
+      const q = await gap(); await q.open(way.B); await q.refresh(); await answerView(q, way.B, gone); at(q, 'a full Refresh in the other view', false, NONE);
+      const r = await gap(); await r.open(way.B); await r.refresh(); await answerView(r, way.B, had); at(r, 'the other view still has Kay', true, '');
+    }
+    { // The other view's own Refresh fails: its own trouble is said there.
+      const p = await gap(); await p.open(way.B); await p.refresh(); await answerView(p, way.B, 'fail');
+      assert.match(p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)), /^Contacts could not be refreshed; the copy shown is from .+ Refresh data to try again\.$/, way.B);
+      at(p, 'the other view kept its copy', true, UNSURE_, null);
+      await p.wait(30000); await p.refresh(); await answerView(p, way.B, gone); at(p, 'and then read', false, NONE);
+    }
+    { // This view's retry fails after the other view kept Kay.
+      const p = await gap(); await again(p, A.contacts, 'fail');
+      for (const v of [way.A, way.B, 'plan']) { p.D.STATE.view = v; assert.match(p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)), /^Contacts could not be refreshed; the copy shown is from /, way.A + ' retry failed, in ' + v); }
+    }
+    { // Two permits swap their people while this view's list cannot be read:
+      // each keeps its own (D-48) until a read covers it, and never both.
+      const p = await start(); await p.open(way.A); await p.answer(p.asked(A.list), 'fail');
+      await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([R.MAX], [KAY]))); await p.wait(300);
+      await p.wait(60000); await again(p, A.list, bodyOf(A.list, PLAIN_LIST));
+      assert.deepEqual([people2(p, R.K), people2(p, R.M)], [lines([R.MAX]), lines([KAY])], way.A + ': swapped');
+      for (const v of [way.A, way.B, 'plan']) { p.D.STATE.view = v; for (const id of [R.K, R.M]) assert.equal(p.D.contactNote(p.D.STATE.painted.permits.get(id), new Date(p.clock.now)), '', way.A + ' swap in ' + v); }
+    }
+  }
+});
+
+// The same person beside a contact of the permit's own (Online Permits and Building
+// Code show it): there an old copy is no remark (D-35), but a person who may
+// have been removed is one.
+test('TRIAL-85: the person is in doubt also where the permit has a contact of another report', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], open = 'Open Issued permits and refresh data there to try again.';
+  const issuance = '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection><Details RecordID="' + R.K + '" RecordGroup="Permitting" ' +
+    'RecordType="Building" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2" ApplicantName="Sam Test" ApplicantPhone="608-555-0162" ' +
+    'ApplicantEmail="sam.k20@example.com" /></Details_Collection></Issuance></Report>';
+  for (const way of R.DIRECTIONS) {
+    const p = desk(), A = R.VIEWS[way.A], again = async (name, body) => { p.D.STATE.again(NAMES[name]); await settle(); await p.answer(p.asked(name), body); await p.wait(300); };
+    const said = () => [way.A, way.B, 'plan', 'issue'].map(v => { p.D.STATE.view = v; const text = p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)); p.D.STATE.view = way.A; return text; });
+    p.D.STATE.view = way.B; await p.refresh();
+    // Read after every contacts answer here, so its people stay (D-71).
+    Object.assign(p.D.REPORT_SOURCES.issuance, {snapshot: p.D.parseIssuanceXml(issuance), readAt: p.clock.now + 9 * 3600000});
+    await answerView(p, way.B, R.people([KAY], [R.MAX]));
+    const both = lines([KAY, R.SAM]);
+    assert.deepEqual([people2(p, R.K), said()], [both, ['', '', '', '']], way.A + ' at the start');
+    await p.wait(60000); await p.open(way.A);
+    await p.answer(p.asked(A.list), 'fail'); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([], [R.MAX]))); await p.wait(60000);
+    await again(A.list, bodyOf(A.list, PLAIN_LIST));
+    const here = 'Contacts cannot be confirmed. Refresh data to try again.', there = 'Contacts cannot be confirmed. ' + open;
+    assert.deepEqual([people2(p, R.K), said()], [both, [here, here, there, there]], way.A + ', the list retried alone');
+    await p.wait(30000); await again(A.contacts, 'fail');
+    assert.ok(said().every(text => /^Contacts could not be refreshed; /.test(text)), way.A + ', its contacts failed: ' + said().join(' | '));
+    await p.wait(30000); p.D.STATE.again(NAMES[A.contacts]); await settle();
+    assert.deepEqual(said(), Array(4).fill('Contacts are still loading.'), way.A + ', tried again');
+    await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([], [R.MAX]))); await p.wait(300);
+    assert.deepEqual([people2(p, R.K), said()], [lines([R.SAM]), ['', '', '', '']], way.A + ', covered: only its own contact is left');
+  }
+});
+
 // Random work at a desk against D-48 written again from its text, with sets
 // and none of the page's functions: who each permit must show.
 function ruleOfD48(oneRead) {
+  let issuance = null;
+  const plain = {};
   const lists = {}, answers = {}, latest = {}, asks = {}, failed = {}, failedAt = {};
-  const VIEW = {issued: 'issued', issued_contacts: 'issued', certificates: 'co', certificate_contacts: 'co'};
+  const VIEW = {issued: 'issued', issued_contacts: 'issued', certificates: 'co', certificate_contacts: 'co', issuance: 'issuance', main: 'main', intake: 'intake'};
   return {
     ask: r => { latest[r.name] = asks[r.name] = r; const l = lists[VIEW[r.name]]; r.then = l ? l.ids : null; },
     fail: r => { if (latest[r.name] === r) { failed[r.name] = true; failedAt[r.name] = r.at; asks[r.name] = null; } },
@@ -498,6 +624,8 @@ function ruleOfD48(oneRead) {
       if (!r) latest[name] = null;
       const v = VIEW[name], started = r ? r.read.started : 0, load = r ? r.load : 0;
       failed[name] = false; asks[name] = null;
+      if (name === 'issuance') { issuance = {rows: value, started, load}; return; }
+      if (name === 'main' || name === 'intake') { plain[name] = value; return; }
       const old = answers[v], again = /contacts/.test(name) && old && started && old.started === started;
       // The same read handed out again for the same load is the same answer.
       // Its own list: of the same load and not asked for after it (DV8). Without
@@ -522,6 +650,18 @@ function ruleOfD48(oneRead) {
         .sort((a, b) => b.started - a.started || b.load - a.load)[0];
       return newest ? newest.rows[id] || [] : [];
     },
+    // D-71, from its text: the applicant issuance names, unless a contacts answer
+    // read after it covers the permit (on the list of that answer's view).
+    applicant: id => {
+      if (!issuance || !issuance.rows[id]) return null;
+      if (plain.main && plain.main[id]) return [];             // the active workflow report lists it (D-74)
+      const known = ['issued', 'co'].filter(v => lists[v] && lists[v].ids.includes(id) && answers[v]).map(v => answers[v])
+        .filter(a => (a.rows[id] || []).length || ((a.list || []).includes(id) && !(a.knew && !a.knew.includes(id))));   // handed out again, it knows only the permits of its time
+      return known.some(a => (a.started - issuance.started || a.load - issuance.load) > 0) ? [] : issuance.rows[id];
+    },
+    // The active workflow report and intake keep the people of their own newest
+    // answer, whatever else is newer (D-48 and D-71 leave them alone).
+    of: (name, id) => (plain[name] || {})[id] || null,
     // D-35, from its text: "No contact on file" only when the newest answer
     // that knows the permit has nobody for it and its list was read no
     // earlier than that answer (or in the same load, up to one read earlier,
@@ -536,6 +676,11 @@ function ruleOfD48(oneRead) {
       const running = names => names.some(n => asks[n]), broken = names => names.some(n => failed[n]);
       if (v) {
         const a = answers[v], somebody = (a.rows[id] || []).length > 0;
+        // A person whom a newer answer of the other view does not know is in
+        // doubt in every view (TRIAL-85): each says what that other view says,
+        // unless the answer shown is the open view's own and failed since.
+        const newer = on.find(x => x !== v && answers[x] && (answers[x].started - a.started || answers[x].load - a.load) > 0);
+        if (somebody && newer && !(open === v && failed[contacts[v]])) open = newer;
         const missed = open !== v && on.includes(open) && failed[contacts[open]] && !(a.at >= failedAt[contacts[open]]);
         const here = on.length > 1 && on.includes(open) && open !== v, who = missed || (here && failed[contacts[v]] && failed[contacts[open]]) ? open : v;
         // Handed out again, a read still knows only the permits of its time.
@@ -567,12 +712,14 @@ const WORDS = {none: [/^No contact on file$/], fine: [null, /^$/],
 const advised = (note, open, lists) => /Refresh data to/.test(note) ? lists.includes(open)
   : !/Open /.test(note) || lists.some(v => v !== open && note.includes('Open ' + LABELS[v] + ' and'));
 const IDS = [R.K, R.M, 'BLDNRC-2099-00022', 'BLDNRC-2099-00023'];
-async function randomDesk(seed, events, said = {}) {
+async function randomDesk(seed, events, said = {}, more = []) {
   let state = seed + 1;
   const random = n => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return (state >>> 8) % n; };
-  const p = desk(), rule = ruleOfD48({issued: p.D.REPORT_SOURCES.issuedContacts.timeoutMs, co: p.D.REPORT_SOURCES.certificateContacts.timeoutMs}), known = new Set(), values = new Map(), log = [], met = {late: 0, held: 0, again: 0, joined: 0};
+  const p = desk(more), rule = ruleOfD48({issued: p.D.REPORT_SOURCES.issuedContacts.timeoutMs, co: p.D.REPORT_SOURCES.certificateContacts.timeoutMs}), known = new Set(), values = new Map(), log = [], met = {late: 0, held: 0, again: 0, joined: 0};
   const people = id => Array.from({length: random(3)}, (_, i) => ['Applicant', 'Pat Example ' + i, '608-555-01' + id.slice(-2), 'v' + random(3) + '.' + i + '.k' + id.slice(-2) + '@example.com']);
-  const make = name => { const value = /contacts/.test(name) ? Object.fromEntries(IDS.filter(() => random(4)).map(id => [id, people(id)]))
+  const make = name => { const value = NAMED[name] ? Object.fromEntries(IDS.filter(() => random(2)).map(id => [id, random(4) ? [NAMED[name](id, random(3))] : []]))
+      : name === 'issuance' ? Object.fromEntries(IDS.filter(() => random(4)).map(id => [id, random(4) ? [ISSUED_TO(id, random(3))] : []]))
+      : /contacts/.test(name) ? Object.fromEntries(IDS.filter(() => random(4)).map(id => [id, people(id)]))
       : IDS.filter(() => random(4)); const body = bodyOf(name, value); values.set(body, value); return body; };
   const where = () => 'seed ' + seed + ': ' + log.join(' | ');
   const noteAsked = () => p.held.forEach(r => { if (!known.has(r)) { known.add(r); rule.ask(r); } });
@@ -589,7 +736,7 @@ async function randomDesk(seed, events, said = {}) {
   // Every redraw has a reason: a changed answer, or a record that differs.
   let drawn = '', from = [], needless = 0;
   p.D.STATE.drawn = data => {
-    const now = whole(data), holds = p.own.map(n => p.D.REPORT_SOURCES[NAMES[n]].snapshot);
+    const now = whole(data), holds = p.own.map(n => p.D.REPORT_SOURCES[SOURCE[n]].snapshot);
     if (now === drawn && holds.every((s, i) => s === from[i])) needless++;
     drawn = now; from = holds;
   };
@@ -602,6 +749,12 @@ async function randomDesk(seed, events, said = {}) {
     for (const id of IDS) {
       const r = D.STATE.painted.permits.get(id), says = r && rule.says(id, D.STATE.view);
       if (!r) continue;
+      const applicant = rule.applicant(id);
+      // Beside an applicant from issuance the words speak of "other contacts" (contact-cases.test.js).
+      if ([].concat(rule.of('main', id) || [], rule.of('intake', id) || []).length) { met.others = (met.others || 0) + 1; continue; }
+      if (applicant && applicant.length) { met.applicant = (met.applicant || 0) + 1; continue; }
+      if (applicant && more.length) met.nobody = (met.nobody || 0) + 1;
+      if (!r.has_isd && !r.has_cof) { assert.equal(D.contactNote(r, new Date(p.clock.now)), 'No contact on file', id); continue; }   // issuance alone, and it names nobody
       const some = people2(p, id).length > 0, note = D.contactNote(r, new Date(p.clock.now)), words = WORDS[says][some ? 1 : 0];
       assert.ok(words && words.test(note), id + ' must say ' + says + ' and says "' + note + '"; ' + where());
       assert.ok(advised(note, D.STATE.view, [r.has_isd && 'issued', r.has_cof && 'co'].filter(Boolean)), id + ' says "' + note + '" in ' + D.STATE.view + '; ' + where());
@@ -609,15 +762,19 @@ async function randomDesk(seed, events, said = {}) {
       said[says] = (said[says] || 0) + 1;
     }
     assert.ok(drawn === whole(D.combineReports()), 'not the newest answers; ' + where());
-    for (const id of IDS) assert.deepEqual(people2(p, id), rule.shows(id) && lines(rule.shows(id)), id + '; ' + where());
-    for (const n of p.own) if (probe.reports[NAMES[n]].loading) assert.ok(D.REPORT_SOURCES[NAMES[n]].loading, n + ' badge; ' + where());
+    for (const id of IDS) {
+      const applicant = rule.applicant(id), others = rule.shows(id);
+      const all = [rule.of('main', id), rule.of('intake', id), others, applicant].filter(Boolean);
+      assert.deepEqual(people2(p, id), all.length ? lines([].concat(...all)) : null, id + '; ' + where());
+    }
+    for (const n of p.own) if (probe.reports[SOURCE[n]].loading) assert.ok(D.REPORT_SOURCES[SOURCE[n]].loading, n + ' badge; ' + where());
   };
   await p.refresh();
   for (let i = 0; i < events; i++) {
     noteAsked();                                    // also what a drawing asked for
     const what = random(16);
     if (what < 6 && p.held.length) await answer(p.held[random(p.held.length)]);
-    else if (what < 9) { const view = ['issued', 'co', 'co', 'issued', 'plan'][random(5)]; log.push('open ' + view); await p.open(view); }
+    else if (what < 9) { const view = ['issued', 'co', 'co', 'issued', more.length ? ['issue', 'intake', 'plan'][random(more.length)] : 'plan'][random(5)]; log.push('open ' + view); await p.open(view); }
     else if (what < 11) { log.push('Refresh' + (p.D.STATE.probe().busy ? ' (busy)' : '')); await p.refresh(); }
     else if (what < 12) {
       if (random(3)) { p.clock.skew += 600000 * random(3); log.push('the clock is set back'); continue; }
@@ -625,10 +782,10 @@ async function randomDesk(seed, events, said = {}) {
       log.push('file ' + name); rule.got(name, values.get(body), null);
       p.D.STATE.file({report: id, snapshot: p.D.REPORT_SOURCES[id].parse(body, 'file'), filename: 'file.xml'});
     } else if (what < 13) {
-      const name = p.own[random(4)], s = p.D.REPORT_SOURCES[NAMES[name]];
+      const name = p.own[random(p.own.length)], s = p.D.REPORT_SOURCES[SOURCE[name]];
       if (!s.requested || s.loading || !drawn || p.D.STATE.probe().busy) continue;
       const ms = [0, 100000, 300000][random(3)]; log.push(ms / 1000 + ' s, only ' + name + ' again');
-      await p.wait(ms); p.D.STATE.again(NAMES[name]); await settle();
+      await p.wait(ms); p.D.STATE.again(SOURCE[name]); await settle();
     } else { const ms = [1500, 6000, 21000][random(3)]; log.push(ms / 1000 + ' s'); await p.wait(ms); }
     // Sometimes the next thing happens before the page has drawn.
     if (random(4)) { await p.wait(300); check(); } else if (random(2)) await p.wait(random(45));
@@ -643,4 +800,116 @@ test('TRIAL-77: after any sequence of views, Refreshes, late answers and files t
   for (let i = 0; i < runs; i++) { const m = await randomDesk(first + i, 40, said); Object.keys(met).forEach(k => { met[k] += m[k]; }); }
   assert.ok(Object.values(met).every(n => n > runs / 5), 'late, held, repeated and joined answers were met: ' + JSON.stringify(met));
   assert.ok(Object.keys(WORDS).every(s => said[s] > runs / 10), 'every state of the contacts was met: ' + JSON.stringify(said));
+});
+
+// D-71 (maintainer, December 23, 2026): "the newest contact list wins" for the
+// people of Permit Issuance (7.53) too. By hand, K at issuance with Kay as its
+// applicant, then issued (or at its certificate) with Sam, or nobody, on file.
+test('D-71: once newer contacts cover a permit, an older issuance answer adds nobody', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], NONE = 'No contact on file';
+  for (const view of ['issued', 'co']) {
+    const V = R.VIEWS[view], start = {[R.K]: [KAY], [R.M]: [R.MAX]};
+    const say = (p, id = R.K) => p.D.contactNote(p.D.STATE.painted.permits.get(id), new Date(p.clock.now));
+    const at = (p, k, m, where) => assert.deepEqual([people2(p, R.K), people2(p, R.M)], [lines(k), lines(m)], view + ': ' + where);
+    const first = async (name, body) => { await p0.answer(p0.asked(name), body); await p0.wait(300); };
+    let p0;
+    const begin = async () => { p0 = desk(['issuance']); p0.D.STATE.view = 'issue'; await p0.refresh(); await first('issuance', issuanceXml(start)); at(p0, [KAY], [R.MAX], 'only issuance'); await p0.wait(60000); await p0.open(view); return p0; };
+    const refreshIssuance = async body => { await p0.wait(60000); p0.D.STATE.again('issuance'); await settle(); await first('issuance', body); };
+    for (const [sam, m] of [[[R.SAM], [R.MAX]], [[], []]]) for (const order of [[V.list, V.contacts], [V.contacts, V.list]]) {
+      const p = await begin(), now = R.people(sam, m), where = (sam.length ? 'Sam' : 'nobody') + ', ' + order[0] + ' first';
+      await first(order[0], bodyOf(order[0], order[0] === V.list ? PLAIN_LIST : now)); at(p, [KAY], [R.MAX], where + ', the other late');
+      await first(order[1], bodyOf(order[1], order[1] === V.list ? PLAIN_LIST : now)); at(p, sam, m, where + ', both');
+      assert.equal(say(p), sam.length ? '' : NONE, where);
+      // A failed issuance read changes nothing; a good one is newest again.
+      await refreshIssuance('fail'); at(p, sam, m, where + ', issuance failed'); assert.equal(say(p), sam.length ? '' : NONE, where + ', issuance failed');
+      await refreshIssuance(issuanceXml(start)); at(p, sam.concat([KAY]), [R.MAX], where + ', issuance read again');
+      // Both reports say "unchanged": who is newest still changes, and is drawn.
+      const drawn = p.D.STATE.redraws; await p.wait(60000); p.D.STATE.again(NAMES[V.contacts]); await settle(); await first(V.contacts, bodyOf(V.contacts, now));
+      at(p, sam, m, where + ', the contacts read again, unchanged'); assert.equal(p.D.STATE.redraws - drawn, 1, where + ': drawn once');
+    }
+    { // The contacts cannot be read: Kay stays, and what is missing is said.
+      const p = await begin(); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, 'fail');
+      at(p, [KAY], [R.MAX], 'the contacts failed'); assert.equal(say(p), 'Other contacts could not be loaded. Refresh data to try again.');
+      // Read before issuance and kept: they are the older answer, whatever fails later.
+      await p.wait(60000); await p.refresh(); await first('issuance', issuanceXml(start)); await first(V.contacts, bodyOf(V.contacts, R.people([R.SAM], []))); await first(V.list, bodyOf(V.list, PLAIN_LIST));
+      await refreshIssuance(issuanceXml(start)); await p.wait(60000); p.D.STATE.again(NAMES[V.contacts]); await settle(); await first(V.contacts, 'fail');
+      at(p, [R.SAM, KAY], [R.MAX], 'older contacts kept');
+    }
+    { // The list fails, then its own Retry: the contacts name K, so they cover it; not M.
+      const p = await begin(); await first(V.contacts, bodyOf(V.contacts, R.people([R.SAM], []))); await first(V.list, 'fail'); at(p, [KAY], [R.MAX], 'on no list yet');
+      await p.wait(60000); p.D.STATE.again(NAMES[V.list]); await settle(); await first(V.list, bodyOf(V.list, PLAIN_LIST));
+      at(p, [R.SAM], [R.MAX], 'the list retried alone'); assert.equal(say(p, R.M), 'Other contacts are not loaded yet. Refresh data to load them.');
+    }
+    { // Two permits exchange their people after issuance was read.
+      const p = await begin(); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, bodyOf(V.contacts, R.people([R.MAX], [KAY])));
+      at(p, [R.MAX], [KAY], 'exchanged');
+    }
+    { // The same person in both, in two roles: issuance's goes with it, and is
+      // never written into what the contacts' merge keeps for the next redraw.
+      const p = await begin(), OWNER = ['Owner'].concat(KAY.slice(1)); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, bodyOf(V.contacts, R.people([OWNER], [R.MAX])));
+      const roles = () => people2(p, R.K).map(c => c[0]);
+      assert.deepEqual(roles(), ['Kay Example (Owner)'], view);
+      await refreshIssuance(issuanceXml(start)); assert.deepEqual(roles(), ['Kay Example (Owner, Applicant)'], view + ': issuance is newer');
+      await refreshIssuance(issuanceXml({[R.K]: [R.SAM], [R.M]: []})); assert.deepEqual(roles(), ['Kay Example (Owner)', 'Sam Test (Applicant)'], view + ': another applicant');
+    }
+    { // The same person in both: no redraw for a change nobody would see.
+      const p = await begin(), same = R.people([KAY], [R.MAX]); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, bodyOf(V.contacts, same));
+      const drawn = p.D.STATE.redraws; for (let i = 0; i < 3; i++) { await refreshIssuance(issuanceXml(start)); at(p, [KAY], [R.MAX], 'the same'); }
+      assert.equal(p.D.STATE.redraws, drawn, view + ': the same people are not drawn again');
+    }
+  }
+});
+
+test('D-71: after any sequence with Permit Issuance in it, the page offers exactly the people of the newest answers', async () => {
+  const met = {late: 0, held: 0, again: 0, joined: 0}, runs = Number(process.env.CONTACT_RUNS || 60), first = 5000000 + Number(process.env.CONTACT_CASE_SEED || 0) * 100000;
+  let applicant = 0, nobody = 0, others = 0;
+  // Permit Issuance alone, then with the active workflow report and intake too.
+  for (let i = 0; i < runs; i++) { const m = await randomDesk(first + i, 40, {}, i % 2 ? ['issuance'] : ['issuance', 'intake', 'main']); applicant += m.applicant || 0; nobody += m.nobody || 0; others += m.others || 0; }
+  assert.ok(applicant > runs && nobody > runs && others > runs, 'applicants offered, left out and beside others were met: ' + [applicant, nobody, others]);
+});
+
+// Findings on #362, by hand.
+test('TRIAL-85: while a refresh has brought only the contacts, the person in doubt is not shown as current', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], gone = R.people([], [R.MAX]), LOADING = 'Contacts are still loading.';
+  for (const way of R.DIRECTIONS) {
+    const p = desk(), A = R.VIEWS[way.A], says = id => [way.A, way.B].map(v => { p.D.STATE.view = v; const text = p.D.contactNote(p.D.STATE.painted.permits.get(id), new Date(p.clock.now)); p.D.STATE.view = way.A; return text; });
+    p.D.STATE.view = way.B; await p.refresh(); await answerView(p, way.B, R.people([KAY], [R.MAX])); await p.wait(60000); await p.open(way.A);
+    await p.answer(p.asked(A.list), 'fail'); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone)); await p.wait(60000);
+    p.D.STATE.again(NAMES[A.list]); await settle(); await p.answer(p.asked(A.list), bodyOf(A.list, PLAIN_LIST)); await p.wait(60000);
+    await p.refresh(); assert.deepEqual([says(R.K), says(R.M)], [[LOADING, LOADING], ['', '']], way.A + ', running');
+    await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([], [R.MAX, R.LEE]))); await p.wait(300);      // its list is slow
+    assert.deepEqual(people2(p, R.K), lines([KAY]), way.A + ': still offered');
+    assert.deepEqual([says(R.K), says(R.M)], [[LOADING, LOADING], ['', '']], way.A + ', the contacts are in, the list is not');
+    await p.answer(p.asked(A.list), bodyOf(A.list, PLAIN_LIST)); await p.wait(300);
+    assert.deepEqual([people2(p, R.K), says(R.K)[0]], [[], 'No contact on file'], way.A + ', drawn');
+  }
+});
+
+test('D-71: contacts read before the permit joined their list, and handed out again, replace nobody', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'];
+  // named: they had Sam for the permit all along, so they do speak for it.
+  for (const view of ['issued', 'co']) for (const named of [[], [R.SAM]]) {
+    const V = R.VIEWS[view], p = desk(['issuance']), say = () => p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now));
+    p.D.STATE.view = 'issue'; await p.refresh(); await p.answer(p.asked('issuance'), issuanceXml({[R.K]: [KAY]})); await p.wait(60000);
+    await p.open(view); await answerView(p, view, R.people(named, [R.MAX]), [R.M]);
+    // Ten seconds later K is on the list; the server hands the same contacts out again.
+    await p.wait(10000); await p.refresh(); await p.answer(p.asked('issuance'), 'fail');
+    const list = p.asked(V.list); list.read = {name: V.list, started: p.clock.now}; await p.answer(list, bodyOf(V.list, PLAIN_LIST));
+    assert.ok(p.asked(V.contacts).read.done, 'handed out again'); await p.answer(p.asked(V.contacts)); await p.wait(300);
+    assert.deepEqual([people2(p, R.K), say()], named.length ? [lines(named), ''] : [lines([KAY]), 'Other contacts are not loaded yet. Refresh data to load them.'], view);
+    // Read anew, they know K, and that nobody is on file.
+    await p.wait(60000); await p.refresh(); await p.answer(p.asked('issuance'), 'fail'); await answerView(p, view, R.people([], [R.MAX]));
+    assert.deepEqual([people2(p, R.K), say()], [[], 'No contact on file'], view + ', read anew');
+  }
+});
+
+test('D-71: newer contacts stand under their own heading, not under issuance\'s', async () => {
+  const OWNER = ['Owner'].concat(R.SAM.slice(1));
+  for (const view of ['issued', 'co']) {
+    const p = desk(['issuance']), labels = () => p.D.STATE.painted.permits.get(R.K).contact_labels;
+    p.D.STATE.view = 'issue'; await p.refresh(); await p.answer(p.asked('issuance'), issuanceXml({[R.K]: [R.PAT]})); await p.wait(60000);
+    assert.equal(labels(), p.D.CONFIG.INTAKE.LABELS);
+    await p.open(view); await answerView(p, view, R.people([OWNER], []));
+    assert.deepEqual(people2(p, R.K), lines([OWNER])); assert.equal(labels(), p.D.CONFIG.ISSUED.CONTACTS.LABELS, view);
+  }
 });

@@ -74,12 +74,16 @@ function issuanceReasons(e){
   return out;
 }
 
+// The issuance clock's start: the active workflow report's Intake date, else
+// the issuance answer's own, else the filing date, shown as Filed. Never
+// p.intake_date, which another report can fill with a date of its own (Online
+// intake: the filing date), so the age changed when that report arrived.
 function issuanceStart(p){
-  return p.intake_date || p.iss_intake || p.iss_filed || null;
+  return p.main_intake || p.iss_intake || p.iss_filed || null;
 }
 
 function issuanceUsesFiled(p){
-  return !p.intake_date && !p.iss_intake && !!p.iss_filed;
+  return !p.main_intake && !p.iss_intake && !!p.iss_filed;
 }
 
 function issuanceTaskFromRow(row){
@@ -134,16 +138,38 @@ function mergeIssuanceRows(permits, rows){
     if (p.iss_tasks.some(function(x){ return x.id === t.id; })) return;
     p.iss_tasks.push(t);
   });
-  // Wait for all steps to agree on the parent before adding personal data.
-  // Keep the fallback clock local to issuance so other views keep their own dates.
-  seen.forEach(function(row, p){
+  _issuanceRows = seen;
+  if (!_mergingSource) finishIssuance();     // merged alone: no other report follows
+  return { rows: rows.length, skipped: skipped };
+}
+
+// What issuance alone knows of a permit: its dates, and the applicant and the
+// primary professional (7.53). Decided once every report is merged
+// (combineReports), so it never depends on which one came first:
+//   - reports that disagree on the record's Accela key: nothing of this row,
+//     which may be another record's;
+//   - people only for a permit the active workflow report does not list, which
+//     has them itself, and not once newer contacts of its Issued permits or
+//     Certificate of Occupancy list cover it (D-71).
+var _issuanceRows = null;                    // permit -> its first row, of the merge now running
+function finishIssuance(){
+  (_issuanceRows || new Map()).forEach(function(row, p){
     if (identityConflict(p)) return;
     p.iss_intake = parseDate(row.IntakeDate);
     p.iss_filed = parseDate(row.FiledDate);
-    addOnlineContacts(p, row);
-    if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
+    if (p.sources && p.sources.main) return;
+    if (onlineRowNamesSomebody(row) && !issuanceContactsReplaced(row.RecordID)) {
+      // The merges keep these lists for the next redraw (59b): never add to theirs.
+      p.contacts = Object.assign({}, p.contacts); p.designers = Object.assign({}, p.designers);
+      ownContactEntries(p);
+      addOnlineContacts(p, row);
+      if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
+    }
+    // People of its Issued or Certificate list, alone or beside these, stand
+    // under that list's heading.
+    if ((p.has_isd || p.has_cof) && !p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
   });
-  return { rows: rows.length, skipped: skipped };
+  _issuanceRows = null;
 }
 
 // Do the Online Permits queues list this permit under No review needed now?

@@ -306,6 +306,8 @@ function mergeMainSnapshot(permits, snapshot){
       sources: {}, provenance: provenance, identity_evidence: copyEvidence(p.identity_evidence ||
         (IDENTITY_FIELDS.some(function(f){ return !!p[f]; }) ? [{source: "main", parts: IDENTITY_FIELDS.map(function(f){ return p[f] || ""; })}] : [])),
       identity_conflicts: copyEvidence(p.identity_conflicts || [])}));
+    // Every later report may add a role or a fuller name to one of these.
+    ownContactEntries(permits.get(id));
   });
   return {rows: snapshot.total, skipped: snapshot.skipped};
 }
@@ -498,6 +500,7 @@ function combineReports(){
       if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
     }
   });
+  finishIssuance();
   PERF.mergeMs = perfNow() - mergeStarted;
   data.historic = data.reports.historic;
   return data;
@@ -505,6 +508,7 @@ function combineReports(){
 
 var _paintedSnapshots = null;
 var _paintedContacts = null;
+var _paintedIssuanceReplaced = "";
 function updateReportMetadata(){
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var previous = _lastGoodData.reports[id] || {}, meta = reportMeta(REPORT_SOURCES[id]);
@@ -566,10 +570,17 @@ function paintAvailableReports(){
         if (!changed) _paintedContacts = answers;
       }
     }
+    // D-71: the same for issuance's people, whose turn an "unchanged" can end or bring back.
+    if (!changed && _lastGoodData && issuanceReplacedNow() !== _paintedIssuanceReplaced) {
+      data = combineReports();
+      changed = issuancePeopleDiffer(_paintedIssuanceReplaced, issuanceReplacedNow(), _lastGoodData.permits, data.permits);
+      if (!changed) { _paintedIssuanceReplaced = issuanceReplacedNow(); data = null; }
+    }
     if (changed || !_lastGoodData) {
       presentLoadedData(data || combineReports());
       _paintedSnapshots = {};
       _paintedContacts = _contactAnswers;  // only populated for overlapping permits
+      _paintedIssuanceReplaced = issuanceReplacedNow();
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
     } else {
       updateReportMetadata();
