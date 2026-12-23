@@ -290,3 +290,17 @@ test('invalid counts and contradictions require verification even at zero balanc
     assert.equal(task(domain(),{...READY,...fields}).sub,'Needs verification');
   }
 });
+
+test('issuance alone carries a professional without an applicant, never across conflicting parents', () => {
+  const D = domain();
+  const row = {...READY, ProfType:'Electrical', ProfBusiness:'Example Co', ProfPhone:'6085550101',
+    ProfEmail:'trade@example.com', AccelaID1:'99PER', AccelaID2:'00000', AccelaID3:'00001'};
+  task(D,row);
+  const contacts = Object.values(D.STATE.permits[0].contacts);
+  assert.equal(contacts.length,1);
+  assert.match(contacts[0][0], /Example Co.*Electrical/);
+  assert.equal(contacts[0][2], row.ProfEmail);
+  const permits = new Map();
+  D.mergeIssuanceRows(permits,[row,{...row,AccelaID3:'00002'}]);
+  assert.equal(Object.keys(permits.get(row.RecordID).contacts).length,0);
+});

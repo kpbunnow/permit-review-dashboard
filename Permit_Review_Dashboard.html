@@ -3364,6 +3364,7 @@ var REVIEW_TRACKS = {
   // tasks. No time limits have been agreed, so ages are never flagged.
   iss: { name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
+         startDate: issuanceStart,
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
          // The workflow status is context in Full details. The row and
@@ -6333,6 +6334,7 @@ function clockFrom(p, facts, trk, start, line){
     return { days: days, date: stxt, label: "Since status " + stxt, cat: cat, sub: sub,
              from: "the review's status date, " + stxt };
   }
+  if (trk === "iss" && issuanceUsesFiled(p)) start = "filed";
   if (p.from_task_list) {
     return { days: startDays, date: startTxt, label: "Since earliest task date " + startTxt, cat: cat, sub: sub,
              from: "the earliest assignment or status date, " + startTxt };
@@ -7846,7 +7848,8 @@ var REPORT_SOURCES = {
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
       scope: "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages", complete: true,
-      schema: 3, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
+      schema: 4, nullable: ["IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
+        "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "FeeNew", "Holds", "OtherOpenCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59a-issued.js; roadmap S1, 6.10 trial): issued permits
@@ -9373,6 +9376,14 @@ function issuanceReasons(e){
   return out;
 }
 
+function issuanceStart(p){
+  return p.intake_date || p.iss_intake || p.iss_filed || null;
+}
+
+function issuanceUsesFiled(p){
+  return !p.intake_date && !p.iss_intake && !!p.iss_filed;
+}
+
 function issuanceTaskFromRow(row){
   var e = {
     balance: issuanceNumber(row.Balance), totalFee: issuanceNumber(row.TotalFee), totalPaid: issuanceNumber(row.TotalPaid),
@@ -9397,7 +9408,7 @@ function issuanceTaskFromRow(row){
 // the Online Permits tab's Ready To Issue and No-review queues). One Permit Issuance task per permit; a repeated row
 // of the same task instance collapses.
 function mergeIssuanceRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0, seen = new Set();
+  var skipped = rows.scopeSkipped || 0, seen = new Map();
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
@@ -9409,7 +9420,7 @@ function mergeIssuanceRows(permits, rows){
     // or missing flag cannot turn into a no-review claim by row arrival order.
     var basis = clean(row.NoReview).toUpperCase() === "Y" &&
       (!reason || reason === "not_required" || reason === "no_tasks") ? (reason || "not_required") : "";
-    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_conflict = false; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
+    if (!seen.has(p)) { seen.set(p, row); p.iss_tasks = []; p.iss_conflict = false; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
     else if (!basis || basis !== p.iss_no_review_basis) { p.iss_no_review = false; p.iss_no_review_basis = ""; }
     p.has_iss = true;
     takeFirst(p, "address", clean(row.Address));
@@ -9424,6 +9435,15 @@ function mergeIssuanceRows(permits, rows){
     })) p.iss_conflict = true;
     if (p.iss_tasks.some(function(x){ return x.id === t.id; })) return;
     p.iss_tasks.push(t);
+  });
+  // Wait for all steps to agree on the parent before adding personal data.
+  // Keep the fallback clock local to issuance so other views keep their own dates.
+  seen.forEach(function(row, p){
+    if (identityConflict(p)) return;
+    p.iss_intake = parseDate(row.IntakeDate);
+    p.iss_filed = parseDate(row.FiledDate);
+    addOnlineContacts(p, row);
+    if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
   });
   return { rows: rows.length, skipped: skipped };
 }
@@ -10732,6 +10752,14 @@ function intakeContactName(business, name, type){
   return type ? (text ? text + " (" + type + ")" : type) : text;
 }
 
+function addOnlineContacts(p, row){
+  var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
+  if (clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail))
+    addContact(p.contacts, ap, fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail));
+  if (clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail))
+    addContact(p.contacts, intakeContactName(row.ProfBusiness, row.ProfName, row.ProfType), fmtPhone(clean(row.ProfPhone)), clean(row.ProfEmail));
+}
+
 // Which Online Permits queue a record at Intake belongs to (6.51): waiting
 // on the applicant is "needinfo"; otherwise record status Online Submittal
 // is "intake" and anything else "other"; "" when it is not at Intake.
@@ -10750,11 +10778,7 @@ function intakeItemQueue(t){
 function mergeIntakeRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
-    var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
-    if (clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail))
-      addContact(p.contacts, ap, fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail));
-    if (clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail))
-      addContact(p.contacts, intakeContactName(row.ProfBusiness, row.ProfName, row.ProfType), fmtPhone(clean(row.ProfPhone)), clean(row.ProfEmail));
+    addOnlineContacts(p, row);
     if (clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail))
       addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));
     // Headings for a record only this queue lists; one a review view also
@@ -17756,9 +17780,11 @@ function drawerHtml(p, rt){
   var groups = histGroupsFor(p);
   var balance = formatBalance(p.balance_due);
   var start = p.from_task_list ? "earliest task date" : (view.startLabel || "intake");
+  var startDate = view.track === "iss" ? issuanceStart(p) : p.intake_date;
+  if (view.track === "iss" && issuanceUsesFiled(p)) start = "filed";
   var issuance = issuanceVerdict(p);
   var facts = [
-    [start.charAt(0).toUpperCase() + start.slice(1), p.intake_date ? fmtDate(p.intake_date) : (p.intake_raw || "")],
+    [start.charAt(0).toUpperCase() + start.slice(1), startDate ? fmtDate(startDate) : (p.intake_raw || "")],
     ['Record type', p.lu_type || ""],
     ['Record status', p.lu_record_status || ""],
     ['Balance due', balance || ""],
@@ -18911,7 +18937,7 @@ function updateHeaderDates(rt, rows){
     var shownDate = /\d/.test(clock.date) ? clock.date : "";
     dateSpan.textContent = shownDate;
     if (online) {
-      var basis = clock.label.indexOf("Since status") === 0
+      var basis = clock.label.indexOf("Since filed") === 0 ? "Filed" : clock.label.indexOf("Since status") === 0
         ? (view.statusDateLabel || "Status date")
         : (view.startLabel ? view.startLabel.charAt(0).toUpperCase() + view.startLabel.slice(1) : "Intake");
       dateSpan.setAttribute("data-basis", shownDate ? basis : "No date");

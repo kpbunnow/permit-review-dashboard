@@ -8,7 +8,7 @@ module.exports = async function (scenario, origin) {
       const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row('BLDISS-2026-0001')+row('BLDISS-2026-0002','FeeNew="1" FeeNewAmount="80.00"').replace('FeeNew="0" FeeNewAmount="0" ','')+
-        row('BLDISS-2026-0003','Balance="40.00"').replace('Balance="0.00" ','')+'</Details_Collection></Issuance></Report>';
+        row('BLDISS-2026-0003','Balance="40.00" FiledDate="2026-12-03" ProfBusiness="Example Trade" ProfEmail="trade@example.com"').replace('StatusDate="2026-12-01T00:00:00"','').replace('Balance="0.00" ','')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
@@ -36,6 +36,13 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.online-list .list-head .online-action').textContent(),'Next action');
       await p.locator('#onlineFree').click();await count(p,0);
       await p.locator('#onlineFree').click();await count(p,3);
+      const due = p.locator('.rec[data-record-id="BLDISS-2026-0003"]');
+      assert.equal(await due.locator('.rec-date').getAttribute('data-basis'), 'Filed');
+      assert.match(await due.locator('.age').innerText(), /[0-9]/);
+      await (await openDetails(due)).click();
+      assert.match(await p.locator('#drawer').innerText(), /Example Trade/);
+      assert.match(await p.locator('#drawer').innerText(), /Filed\s+12\/03\/2026/i);
+      await p.locator('#drawerClose').click();
       // These records do not occur in the main report: Full details must
       // still use their own issuance evidence, not its missing stage flag.
       await (await openDetails(p.locator('.rec[data-record-id="BLDISS-2026-0001"]'))).click();

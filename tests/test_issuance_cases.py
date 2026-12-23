@@ -103,6 +103,24 @@ class IssuanceCaseFixtures(unittest.TestCase):
 
 
 class IssuanceSqlStage(unittest.TestCase):
+    def test_issuance_only_contact_and_clock_are_scoped_to_the_full_key(self):
+        x = mk.Case(92, "age", "no status date").issuance(date=None).detail(balance=25)
+        x.rows["B1PERMIT"][0][-1] = "2099-01-01"
+        for day, active in [(2, "A"), (4, "A"), (6, "I")]:
+            x.add("GPROCESS_HISTORY", SD_PRO_DES="Intake", SD_APP_DD="2099-01-%02d" % day, REC_STATUS=active)
+        for name, primary, active in [("Other", "N", "A"), ("Trade", "Y", "A"), ("Absent", "Y", "I")]:
+            x.add("B3CONTRA", B1_BUS_NAME=name, B1_PRINT_FLAG=primary, REC_STATUS=active,
+                  B1_EMAIL=name.lower() + "@example.com")
+        y = mk.Case(93, "other", "different parent")
+        y.add("B3CONTACT", B1_CONTACT_TYPE="Applicant", REC_STATUS="A", B1_EMAIL="other@example.com")
+        y.add("GPROCESS_HISTORY", SD_PRO_DES="Intake", SD_APP_DD="2099-02-01", REC_STATUS="A")
+        for seed in (0, 42):
+            row, = mk.answer_rows([x.data(), y.data()], seed)
+            self.assertFalse(row["StatusDate"])
+            self.assertEqual((row["IntakeDate"], row["FiledDate"]), ("2099-01-04", "2099-01-01"))
+            self.assertEqual(row["ProfEmail"], "trade@example.com")
+            self.assertFalse(row["ApplicantEmail"])
+
     @classmethod
     def setUpClass(cls):
         cls.doc = load_doc()
@@ -169,7 +187,7 @@ class IssuanceSqlStage(unittest.TestCase):
 
 class IssuanceTranslation(unittest.TestCase):
     def test_the_batch_is_translated_statement_by_statement(self):
-        stmts = sql_emulate.translate_batch(rs.ISSUANCE_SQL)
+        stmts = sql_emulate.translate_batch(rs.ISSUANCE_SQL, mk.NOW)
         self.assertEqual([s.split(" AS ")[0] for s in stmts[:3]],
                          ["CREATE TEMP TABLE tmp_iss", "CREATE TEMP TABLE tmp_fee", "CREATE TEMP TABLE tmp_hold"])
         self.assertTrue(stmts[-1].startswith("SELECT A.B1_ALT_ID AS RecordID"))
@@ -192,8 +210,8 @@ class IssuanceTranslation(unittest.TestCase):
     def test_temporary_tables_are_dropped_after_each_run(self):
         db = mk.connect()
         self.addCleanup(db.close)
-        sql_emulate.rows(db, rs.ISSUANCE_SQL)
-        sql_emulate.rows(db, rs.ISSUANCE_SQL)
+        sql_emulate.rows(db, rs.ISSUANCE_SQL, mk.NOW)
+        sql_emulate.rows(db, rs.ISSUANCE_SQL, mk.NOW)
         self.assertEqual(db.execute("SELECT COUNT(*) FROM sqlite_temp_master").fetchone()[0], 0)
 
 

@@ -74,6 +74,14 @@ function issuanceReasons(e){
   return out;
 }
 
+function issuanceStart(p){
+  return p.intake_date || p.iss_intake || p.iss_filed || null;
+}
+
+function issuanceUsesFiled(p){
+  return !p.intake_date && !p.iss_intake && !!p.iss_filed;
+}
+
 function issuanceTaskFromRow(row){
   var e = {
     balance: issuanceNumber(row.Balance), totalFee: issuanceNumber(row.TotalFee), totalPaid: issuanceNumber(row.TotalPaid),
@@ -98,7 +106,7 @@ function issuanceTaskFromRow(row){
 // the Online Permits tab's Ready To Issue and No-review queues). One Permit Issuance task per permit; a repeated row
 // of the same task instance collapses.
 function mergeIssuanceRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0, seen = new Set();
+  var skipped = rows.scopeSkipped || 0, seen = new Map();
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
@@ -110,7 +118,7 @@ function mergeIssuanceRows(permits, rows){
     // or missing flag cannot turn into a no-review claim by row arrival order.
     var basis = clean(row.NoReview).toUpperCase() === "Y" &&
       (!reason || reason === "not_required" || reason === "no_tasks") ? (reason || "not_required") : "";
-    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_conflict = false; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
+    if (!seen.has(p)) { seen.set(p, row); p.iss_tasks = []; p.iss_conflict = false; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
     else if (!basis || basis !== p.iss_no_review_basis) { p.iss_no_review = false; p.iss_no_review_basis = ""; }
     p.has_iss = true;
     takeFirst(p, "address", clean(row.Address));
@@ -125,6 +133,15 @@ function mergeIssuanceRows(permits, rows){
     })) p.iss_conflict = true;
     if (p.iss_tasks.some(function(x){ return x.id === t.id; })) return;
     p.iss_tasks.push(t);
+  });
+  // Wait for all steps to agree on the parent before adding personal data.
+  // Keep the fallback clock local to issuance so other views keep their own dates.
+  seen.forEach(function(row, p){
+    if (identityConflict(p)) return;
+    p.iss_intake = parseDate(row.IntakeDate);
+    p.iss_filed = parseDate(row.FiledDate);
+    addOnlineContacts(p, row);
+    if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
   });
   return { rows: rows.length, skipped: skipped };
 }

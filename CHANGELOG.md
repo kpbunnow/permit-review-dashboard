@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.53
+
+- **Online Permits** now reads the applicant, primary licensed professional, latest Intake date and filing date at Permit Issuance. When there is no usable status or Intake date, the age starts at filing and says Filed. This does not change readiness or create a deadline.
+
 ## 7.52
 
 - **A review marked Not Required no longer lists a permit in its view.** At Permit Issuance, when every review is Not Required, or the permit has no review, it is in Online Permits, under At Permit Issuance and No review needed. When one review is Not Required, the permit is only in the other review's view, unless that one is Withdrawn or Closed. If the issuance data is not available, it stays in Building Code or Zoning. The checks for Ready to issue have not changed.

@@ -725,6 +725,37 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND B.SD_CHK_LV1 = 'Y' AND B.SD_CHK_LV2 = 'N'
   AND B.SD_PRO_DES = 'Permit Issuance'""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL)
 
+# Intake and issuance can each be the only report carrying the permit.
+# Choose the same active applicant and primary professional without
+# multiplying the fee or task rows.
+ONLINE_CONTACTS_SQL = r"""OUTER APPLY (   -- the record Applicant, active and not ended
+    SELECT TOP 1
+           NULLIF(LTRIM(RTRIM(ISNULL(C.B1_FNAME,'') + ' ' + ISNULL(C.B1_LNAME,''))),'') AS Name,
+           NULLIF(LTRIM(RTRIM(C.B1_BUSINESS_NAME)),'') AS Business,
+           NULLIF(LTRIM(RTRIM(C.B1_PHONE1)),'') AS Phone,
+           NULLIF(LTRIM(RTRIM(C.B1_EMAIL)),'') AS Email
+    FROM dbo.B3CONTACT AS C
+    WHERE C.SERV_PROV_CODE = A.SERV_PROV_CODE AND C.B1_PER_ID1 = A.B1_PER_ID1
+      AND C.B1_PER_ID2 = A.B1_PER_ID2 AND C.B1_PER_ID3 = A.B1_PER_ID3
+      AND C.REC_STATUS = 'A' AND C.B1_CONTACT_TYPE = 'Applicant'
+      AND (C.B1_END_DATE IS NULL OR C.B1_END_DATE >= CAST(GETDATE() AS date))
+    ORDER BY C.B1_CONTACT_NBR
+) AS ap
+OUTER APPLY (   -- the licensed professional, primary first
+    SELECT TOP 1
+           NULLIF(LTRIM(RTRIM(L.B1_LICENSE_TYPE)),'') AS ContactType,
+           NULLIF(LTRIM(RTRIM(ISNULL(L.B1_CAE_FNAME,'') + ' ' + ISNULL(L.B1_CAE_LNAME,''))),'') AS Name,
+           NULLIF(LTRIM(RTRIM(L.B1_BUS_NAME)),'') AS Business,
+           NULLIF(LTRIM(RTRIM(L.B1_PHONE1)),'') AS Phone,
+           NULLIF(LTRIM(RTRIM(L.B1_EMAIL)),'') AS Email
+    FROM dbo.B3CONTRA AS L
+    WHERE L.SERV_PROV_CODE = A.SERV_PROV_CODE AND L.B1_PER_ID1 = A.B1_PER_ID1
+      AND L.B1_PER_ID2 = A.B1_PER_ID2 AND L.B1_PER_ID3 = A.B1_PER_ID3
+      AND ISNULL(L.REC_STATUS,'A') = 'A'
+    ORDER BY CASE WHEN COALESCE(NULLIF(L.B1_PRINT_FLAG,''),'N') = 'Y' THEN 0 ELSE 1 END, L.B1_BUS_NAME
+) AS pr"""
+
+
 ISSUANCE_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 
@@ -781,6 +812,11 @@ SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), ISNULL(oo.N,0)) AS OtherOpenCount, op.NAMES AS OtherOpen,
        CASE WHEN t.REVIEW_BASIS IS NOT NULL THEN 'Y' END AS NoReview,
        t.REVIEW_BASIS AS NoReviewReason,
+       ink.DT AS IntakeDate, A.B1_FILE_DD AS FiledDate,
+       ap.Name AS ApplicantName, ap.Business AS ApplicantBusiness,
+       ap.Phone AS ApplicantPhone, ap.Email AS ApplicantEmail,
+       pr.ContactType AS ProfType, pr.Name AS ProfName, pr.Business AS ProfBusiness,
+       pr.Phone AS ProfPhone, pr.Email AS ProfEmail,
        A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
 FROM #iss AS t
 JOIN dbo.B1PERMIT AS A
@@ -825,12 +861,21 @@ OUTER APPLY (   -- and which (names, comma separated)
 OUTER APPLY (   -- street line, primary address first (as TASKS_SQL)
 /* ADDRESS_LINE */
 ) AS ad
+OUTER APPLY (   -- same latest active Intake status as the main report
+    SELECT MAX(ih.SD_APP_DD) AS DT
+    FROM dbo.GPROCESS_HISTORY AS ih
+    WHERE ih.SERV_PROV_CODE = A.SERV_PROV_CODE AND ih.B1_PER_ID1 = A.B1_PER_ID1
+      AND ih.B1_PER_ID2 = A.B1_PER_ID2 AND ih.B1_PER_ID3 = A.B1_PER_ID3
+      AND ih.REC_STATUS = 'A' AND ih.SD_PRO_DES = 'Intake'
+) AS ink
+/* ONLINE_CONTACTS */
 ORDER BY A.B1_ALT_ID, t.RELATION_SEQ_ID, t.SD_STP_NUM;
 
 DROP TABLE #hold;
 DROP TABLE #fee;
 DROP TABLE #iss;
-""".replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* ISSUANCE_CANDIDATES */", ISSUANCE_CANDIDATE_FROM_SQL))
+""".replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* ISSUANCE_CANDIDATES */", ISSUANCE_CANDIDATE_FROM_SQL)
+   .replace("/* ONLINE_CONTACTS */", ONLINE_CONTACTS_SQL))
 
 
 # Review history for the Metrics panel (roadmap D1, 5.75): every recorded
@@ -1537,32 +1582,7 @@ LEFT JOIN dbo.BWORKDES AS BW
 OUTER APPLY (   -- street line, primary address first (as ISSUANCE_SQL)
 /* ADDRESS_LINE */
 ) AS ad
-OUTER APPLY (   -- the record Applicant, active and not ended
-    SELECT TOP 1
-           NULLIF(LTRIM(RTRIM(ISNULL(C.B1_FNAME,'') + ' ' + ISNULL(C.B1_LNAME,''))),'') AS Name,
-           NULLIF(LTRIM(RTRIM(C.B1_BUSINESS_NAME)),'') AS Business,
-           NULLIF(LTRIM(RTRIM(C.B1_PHONE1)),'') AS Phone,
-           NULLIF(LTRIM(RTRIM(C.B1_EMAIL)),'') AS Email
-    FROM dbo.B3CONTACT AS C
-    WHERE C.SERV_PROV_CODE = A.SERV_PROV_CODE AND C.B1_PER_ID1 = A.B1_PER_ID1
-      AND C.B1_PER_ID2 = A.B1_PER_ID2 AND C.B1_PER_ID3 = A.B1_PER_ID3
-      AND C.REC_STATUS = 'A' AND C.B1_CONTACT_TYPE = 'Applicant'
-      AND (C.B1_END_DATE IS NULL OR C.B1_END_DATE >= CAST(GETDATE() AS date))
-    ORDER BY C.B1_CONTACT_NBR
-) AS ap
-OUTER APPLY (   -- the licensed professional, primary first
-    SELECT TOP 1
-           NULLIF(LTRIM(RTRIM(L.B1_LICENSE_TYPE)),'') AS ContactType,
-           NULLIF(LTRIM(RTRIM(ISNULL(L.B1_CAE_FNAME,'') + ' ' + ISNULL(L.B1_CAE_LNAME,''))),'') AS Name,
-           NULLIF(LTRIM(RTRIM(L.B1_BUS_NAME)),'') AS Business,
-           NULLIF(LTRIM(RTRIM(L.B1_PHONE1)),'') AS Phone,
-           NULLIF(LTRIM(RTRIM(L.B1_EMAIL)),'') AS Email
-    FROM dbo.B3CONTRA AS L
-    WHERE L.SERV_PROV_CODE = A.SERV_PROV_CODE AND L.B1_PER_ID1 = A.B1_PER_ID1
-      AND L.B1_PER_ID2 = A.B1_PER_ID2 AND L.B1_PER_ID3 = A.B1_PER_ID3
-      AND ISNULL(L.REC_STATUS,'A') = 'A'
-    ORDER BY CASE WHEN COALESCE(NULLIF(L.B1_PRINT_FLAG,''),'N') = 'Y' THEN 0 ELSE 1 END, L.B1_BUS_NAME
-) AS pr
+/* ONLINE_CONTACTS */
 OUTER APPLY (   -- the application contact custom fields
     SELECT NULLIF(LTRIM(RTRIM(MAX(CASE WHEN B.B1_CHECKBOX_DESC = 'Contact Person'   THEN B.B1_CHECKLIST_COMMENT END))),'') AS Name,
            NULLIF(LTRIM(RTRIM(MAX(CASE WHEN B.B1_CHECKBOX_DESC = 'Telephone Number' THEN B.B1_CHECKLIST_COMMENT END))),'') AS Phone,
@@ -1573,7 +1593,8 @@ OUTER APPLY (   -- the application contact custom fields
       AND B.REC_STATUS = 'A' AND B.B1_CHECKBOX_DESC IN ('Contact Person','Telephone Number','Email')
 ) AS ac
 ORDER BY A.B1_FILE_DD, A.B1_ALT_ID;
-""".replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* INTAKE_CANDIDATES */", INTAKE_CANDIDATE_FROM_SQL))
+""".replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* INTAKE_CANDIDATES */", INTAKE_CANDIDATE_FROM_SQL)
+   .replace("/* ONLINE_CONTACTS */", ONLINE_CONTACTS_SQL))
 
 # Certificate of Occupancy (CO1, 7.25): counts-only probes for the planned
 # Certificate of Occupancy tab (docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md).
