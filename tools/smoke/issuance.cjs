@@ -2378,6 +2378,8 @@ module.exports = async function (scenario, origin) {
         assert.equal(await s.row(CR.M).locator('.cbtn').getAttribute('aria-expanded'),'true','the open panel stays');
         assert.equal(await row(),none);
         // A Refresh that holds its redraw for the list, its contacts not read.
+        await s.read(way.A,{[A.list]:'same',[A.contacts]:'same'});
+        assert.equal(await s.row(CR.M).locator('.cbtn').count(),0,'nobody again');
         await s.tick();go=hold(A.list);s.failing=[A.contacts];s.asked=[];
         const failed=p.waitForResponse('**/db/'+A.contacts+'.xml');
         await p.locator('#refreshBtn').click();await failed;await paint();
