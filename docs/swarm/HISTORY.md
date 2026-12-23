@@ -269,6 +269,7 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-38-S the workflow order in the copy's query (7.54) | [#373](https://github.com/kpbunnow/permit-review-dashboard/pull/373) |
 | TRIAL-92-O (QC1) every query field traced to the screen, and the {filed} email field (7.54) | [#374](https://github.com/kpbunnow/permit-review-dashboard/pull/374) |
 | TRIAL-40-I Cleared route positions in Needs attention (7.54) | [#375](https://github.com/kpbunnow/permit-review-dashboard/pull/375) |
+| TRIAL-98-C the third batch of 7.54 (#369 to #375), taken over, corrected and merged by the maintainer with Codex, whose review stood in for V | [#376](https://github.com/kpbunnow/permit-review-dashboard/pull/376) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is
@@ -321,3 +322,5 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 | The Create Email window will show "Contacts cannot be confirmed" as Full details does; a newer applicant whom the older contacts lack brings the same remark; D-71 also holds for Intake | #370 |
 | A Zoning letter that also has an open Permit Issuance task is listed in Sign/Letter while its Zoning Review is open; with the review finished it is in no view, as before | #369 |
 | {filed} in an email template gives a filing date or asks for one; in Building Code and Historic it used the Intake status date | #374 |
+| Needs attention says how many finished stops lost their route order | #375 |
+| Full details: the first line is status, person, next step and age; open work on the left, contacts on the right; completed reviews and Accela's own values folded. It names whom a review waits on only for the applicant or another review, never the City | TRIAL-91-G |

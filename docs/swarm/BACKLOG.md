@@ -3,7 +3,7 @@
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
 status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026, `main` at 7.54
-(`50cb090`).
+(`86efa4a`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -13,12 +13,13 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 ## Now
 
 One package for staff before Monday, December 28 (D-72). Until then finished items go to
-`main` one by one. Staff do not get 7.53 (V: hold; repairs in #362).
+`main` one by one. Staff do not get 7.53 (V: hold; repairs in #362, merged).
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-91-G (FD1), Full details with one reading order | G / P, O, L | 4 | active | `75-drawer.js`, the detail sections, styles |
-| TRIAL-98-C, the third batch of 7.54 (#369 to #375) | coordinator / one reviewer each | 4 | review | what those change |
+| TRIAL-91-G (FD1), Full details with one reading order | G / P, O, L | 4 | review | `75-drawer.js`, the detail sections, styles |
+| TRIAL-81-O, then 88-S, 51-S, 82-S and 14-S (`claude/lane-s-14`) | S / O, P | 4 | active | the row order, `arrival_review.py`, the tests and tools they name |
+| TRIAL-80-P and V's finding on contacts in #368 (`claude/lane-p-8`) | P / O, G | 4 | active | `57-reports.js`, `59b-issued-contacts.js` |
 
 ### TRIAL-91-G
 
@@ -26,6 +27,16 @@ FD1 in the priorities.
 
 - No task dependencies.
 - Done when every fact, link, warning and recipient of the old window is in the new one, by a permanent test; pictures; manual; version.
+
+### TRIAL-81-O
+
+- No task dependencies. First a repair: a cancelled inspection with no inspector is missing from Earlier day's results (V, #368).
+- Done when rows of the same age keep one stated order after every redraw; then the four test and tool items, each as its row says.
+
+### TRIAL-80-P
+
+- No task dependencies. First: a permit whose contacts could not be read again must not say "No contact on file" (V, #368).
+- Done when Refresh in a review view redraws once and the contact cases of #345 are unchanged.
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
@@ -67,19 +78,13 @@ Finished with #371 and #374.
 
 ### P1, quality and continuity
 
-| ID | Owner / reviewer | What | Depends on | Done when |
-|---|---|---|---|---|
-| TRIAL-81-O | O / P | Rows of the same age can swap places after a refresh or a change of view (V, #342; older than 7.50) | none | A stated tie-break, the same after every redraw; the maintainer sees the rule first |
-| TRIAL-80-P | P / G | A review view does not wait for a Refresh's one redraw (`57-reports.js`): with Issued permits' contacts slow, Refresh in Building Code draws the list twice and hides "Refreshing" early. No wrong data (G, #345) | none | One redraw in that sequence; the contact cases of #345 unchanged; ships, so needs a version |
+TRIAL-81-O and TRIAL-80-P are under Now.
 
 ### P2, verification and reliability
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-88-S | S / P | Quadratic work planted in the main report failed the growth check in only 4 of 8 runs (V, 7.51): real paths have too much linear work beside it at the sizes tested | none | The same fault fails every one of 20 runs, quiet and busy; no false failure in 20; total time of the tests about the same |
 | TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | none | Each finding reproduced, then caught or stated as a limit |
-| TRIAL-51-S | S / G | V's gaps on #321: the no-console test does not run `Permit_Dashboard.pyw`, whose code comes before the guard; the CI lint step could be switched off without a test failing | none | A write added before `import launch_app` fails a test; so does `continue-on-error` or `if: false` on the lint step |
-| TRIAL-82-S | S / G | `tools/evidence.py pr` does not say which of `main`'s failures a pull request replaces (V, #339) | none | It names them |
 | TRIAL-56-S | S / G | PowerShell once stalled for 40.8 s, against a median of 1.4 s in 30 Windows runs (`test_query_parameters`, `PowerShellBindingSelfTest`, "did not finish within 40 seconds") | seen again | The cause reported before any change; no limit raised |
 
 ### P3, with nearby work
@@ -87,7 +92,6 @@ Finished with #371 and #374.
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
 | TRIAL-25-S | S / G | Make `tools/check-dashboard.sh` faster without losing a failure | none | Every injected failure still gives a non-zero exit; same counts; timing tests alone |
-| TRIAL-14-S | S / P | Stale case counts; add `HISTORY_TRACKS` and function names to the policies list in ADDING_A_VIEW | none | The documentation name check covers the named functions |
 | TRIAL-71-P | P / G | The comment on `listsWithoutTask` does not say that the function itself must decide whether a record is open; the "filters" row of `docs/ADDING_A_VIEW.md` names neither it nor `hideOverdue` | none | Both say so |
 | TRIAL-44-S | S / G | The comment in `launch_app.py` that any `print()` would crash without a console is inaccurate: `print()` does nothing then, a direct write fails | the next release that changes `launch_app.py` | Comment corrected; no behaviour change |
 

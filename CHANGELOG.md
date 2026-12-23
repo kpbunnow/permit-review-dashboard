@@ -17,6 +17,7 @@ In preparation: not released to staff yet, and more changes are added under this
 - **Site Plan Review:** when the dashboard has to use the daily copy, each record lists its tasks in workflow order, so it shows the same task and age as live data. Before, they came in order of name.
 - **Email templates.** The filed date field now gives only a filing date. When no report gives one, it asks for it, instead of using another date of the permit.
 - **Inspection arrivals.** Needs attention now counts completed stops that lost their route position. Earlier stops still waiting for results may be missing from the list.
+- **Full details** opens on where the record stands: its status, who has it, what comes next where that is known, and its age with the date it counts from. Below are the latest comment and the other open work, with the contacts beside them. Completed reviews and the values as Accela reports them are folded; one click opens them. The buttons and the address are in the window's top line. No fact, link, warning or contact was removed.
 
 ## 7.53
 
