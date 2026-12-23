@@ -78,6 +78,7 @@ For each of the seven that is 10.9 million read again; the workers' figure befor
 | #349 at `efd78e1` | about 63 min | 321,220 | cleared that; **decision**: a removed person offered without a remark |
 | #349 at `eb5ef94` | 23 min | 209,226 | pass; one low finding accepted (TRIAL-85-P); merged as `0067ba1` |
 | #355 at `809d8c7` | 29 min | 232,450 | pass; one low finding stated as a limit |
+| #357 at `c609147` | 27 min | 277,285 | pass; two low, on wording |
 
 GitHub on #346: 5 min 14 s from push to green.
 
@@ -169,6 +170,9 @@ When authors finished was not recorded then.
 | D-65 | BLDCRZ or BLDRRZ with Zoning Not Required and Building Code open or approved stays in Zoning | the same |
 | D-66 | The wording for a past inspection still marked Scheduled, as listed in #356 | the same |
 | D-67 | A permit whose only scheduled inspections are past counts under "Nothing scheduled"; which permits a list shows does not change | the same |
+| D-68 | TRIAL-55-L: both sentences for a record whose only open task is marked Withdrawn or Not Required; the totals (49 and 47 in the test data) stay | the same session: "Approved" |
+| D-69 | Version 7.52, two hover texts, and D-60 not carried out for now | the same: "approve the 7.52 number and the new hover text, and leaving Withdrawn or Closed permits where they are for now" |
+| D-70 | Merge #357 | the same: "merge version 7.52" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -242,10 +246,18 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | Three swarm rules: evidence before "ready", a table of event orders, combined reviews counted once; approved by the maintainer | [#354](https://github.com/kpbunnow/permit-review-dashboard/pull/354) |
 | TRIAL-43-P Not Required reviews at issuance (7.52) | [#355](https://github.com/kpbunnow/permit-review-dashboard/pull/355) |
 | TRIAL-34-P a past Scheduled inspection (7.52) | [#356](https://github.com/kpbunnow/permit-review-dashboard/pull/356) |
+| TRIAL-90-C, the combined version 7.52 | [#357](https://github.com/kpbunnow/permit-review-dashboard/pull/357) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is
 TRIAL-66-P.
+
+Dropped: TRIAL-89-O, D-60 in the issuance query. The maintainer's count in SSMS on
+December 23, 2026 found no such permit, so D-60 has no effect and one that turns
+up stays in Building Code and Zoning. ("Drop TRIAL-89")
+
+Dropped: TRIAL-62-S, what GitHub enforces on `main`: "I don't need that now" (the
+maintainer, December 23, 2026).
 
 Dropped: TRIAL-19-S, a guard in `show_message`. The desktop app already replaces
 a missing console when it starts; the first reproduction was wrong.

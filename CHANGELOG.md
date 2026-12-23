@@ -2,7 +2,7 @@
 
 ## 7.52
 
-- **A review marked Not Required no longer lists a permit in its view.** At Permit Issuance, when every review is Not Required, or the permit has no review, it is in Online Permits, under At Permit Issuance and No review needed. When one review is Not Required, the permit is only in the other review's view. If the issuance data is not available, it stays in Building Code or Zoning. The checks for Ready to issue have not changed.
+- **A review marked Not Required no longer lists a permit in its view.** At Permit Issuance, when every review is Not Required, or the permit has no review, it is in Online Permits, under At Permit Issuance and No review needed. When one review is Not Required, the permit is only in the other review's view, unless that one is Withdrawn or Closed. If the issuance data is not available, it stays in Building Code or Zoning. The checks for Ready to issue have not changed.
 - **Failed Inspection Needs Follow-up no longer misses permits with an old inspection still marked Scheduled.** Only an inspection scheduled for today or later, or one with no date, now keeps a failed permit off the list. A past one reads "Scheduled 03/17/2026, no result" instead of "Next scheduled". The other Issued Permits queues list the same permits as before, and their cards count a permit with only past inspections as having nothing scheduled.
 
 ## 7.51
