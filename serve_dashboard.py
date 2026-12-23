@@ -92,7 +92,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.49"
+VERSION = "7.50"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -2415,8 +2415,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
 
 
 def _provenance_headers(path, body, cache=None, request=None):
-    """X-Dashboard-Freshness / X-Dashboard-Fetched-At for a report answer
-    (REPORT_PROVENANCE). No fetch time when the cache did not produce `body`
+    """X-Dashboard-Freshness / X-Dashboard-Fetched-At / -Read-Started for a
+    report answer (REPORT_PROVENANCE). No times when the cache did not produce `body`
     (a test that replaces the fetch function), so the page uses its own.
     A parameterized view's answer also says what it answers (X-Dashboard-Scope)
     and where the next page starts (X-Dashboard-Next-Cursor)."""
@@ -2449,6 +2449,12 @@ def _provenance_headers(path, body, cache=None, request=None):
     ms = cache.fetch_ms_for(body) if cache is not None else None
     if ms is not None:
         headers.append(("X-Dashboard-Fetch-Ms", str(ms)))
+    # TRIAL-77: when the read of this copy began, in milliseconds, so the page
+    # can tell which of two answers is newer (D-48). The fetch time above is
+    # when a read ended, and stays what staff see.
+    began = cache.read_started_at_for(body) if cache is not None else None
+    if began is not None:
+        headers.append(("X-Dashboard-Read-Started", str(int(began * 1000))))
     return headers + extra
 
 

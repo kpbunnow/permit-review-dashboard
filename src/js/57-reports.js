@@ -433,6 +433,7 @@ function fetchReportTextOnce(provider){
       return {text: text, token: token, unchanged: unchanged, bytes: body.bytes, fetchedAt: at && !isNaN(at.getTime()) ? at : null,
               freshness: response.headers.get("X-Dashboard-Freshness") || "",
               serverMs: isNaN(serverMs) ? null : serverMs,
+              readStarted: parseInt(response.headers.get("X-Dashboard-Read-Started") || "", 10) || null,
               schema: isNaN(schema) ? null : schema,
               sourceAsOf: asOf && !isNaN(asOf.getTime()) ? asOf : null};
     }); }).catch(function(err){
@@ -550,12 +551,18 @@ function paintAvailableReports(){
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
     // Both views can confirm their own unchanged bodies (HTTP 204) yet
     // disagree on recipients. Repaint if the winning order or coverage
-    // changed, while retaining the fast path for identical decisions.
+    // changed anyone shown (not when both name the same people, which
+    // drew 50,000 permits again for nothing).
     if (!changed && _paintedContacts && _paintedContacts.length > 1) {
       var answers = contactAnswers();
-      changed = _paintedContacts.some(function(old, i){
+      if (_paintedContacts.some(function(old, i){
         return !answers[i] || old.id !== answers[i].id || old.listed !== answers[i].listed;
-      });
+      })) {
+        changed = sharedContactsDiffer(_lastGoodData.permits, _paintedContacts, answers);
+        // What is drawn is now also what these answers say, so the next
+        // answer is compared with them.
+        if (!changed) _paintedContacts = answers;
+      }
     }
     if (changed || !_lastGoodData) {
       presentLoadedData(data || combineReports());
@@ -647,7 +654,12 @@ function loadMoreReports(ids){
 
 // Near-simultaneous answers share one render. Rebuilding the entire joined
 // model once per answer was especially costly for issued contacts/summary.
-// Each batch has its original load sequence: a newer Refresh/file load wins.
+// Each batch keeps the number of its load. A report that a later Refresh did
+// not ask for again (one only loadOnOpen views read) can still answer for the
+// earlier load. It is stored then, being the newest copy of that report, so it
+// is drawn too: until TRIAL-77 it was not, and a permit's former address
+// stayed on screen and in Create Email. Only while that Refresh holds its one
+// redraw (loadData) is nothing drawn here: that redraw shows it.
 var _reportPaintBatches = new Map();
 function scheduleReportPaint(seq, group){
   if (_reportPaintBatches.has(seq)) return _reportPaintBatches.get(seq);
@@ -657,7 +669,7 @@ function scheduleReportPaint(seq, group){
       // Large lists can still be transferring when the first body parses.
       // Yield a few short turns for siblings in that case only. Never hold
       // the list for a companion still waiting on SQL or a stuck transfer.
-      if (seq === _loadSeq && group && turns > 0 && group.some(function(id){
+      if (group && turns > 0 && group.some(function(id){
         var p = REPORT_SOURCES[id];
         return p.loading && p.fetchSeq === seq && p.fetchToken && p.fetchToken === p.readingToken;
       })) {
@@ -666,7 +678,7 @@ function scheduleReportPaint(seq, group){
         return;
       }
       _reportPaintBatches.delete(seq);
-      try { if (seq === _loadSeq) paintAvailableReports(); resolve(); }
+      try { if (!_holdPaintSeq || _holdPaintSeq === seq) paintAvailableReports(); resolve(); }
       catch (err) { reject(err); }
     }
     setTimeout(paint, CONFIG.SOURCE_PAINT_BATCH_MS);
@@ -675,13 +687,17 @@ function scheduleReportPaint(seq, group){
   return pending;
 }
 
-// When an answer's data was read, for telling which of two answers is newer:
-// when it was asked for (one asked for earlier can finish later), or the
-// server's own read time when it handed back an earlier read. That time is in
-// whole seconds.
-function answerReadAt(asked, fetchedAt){
-  var at = fetchedAt ? fetchedAt.getTime() : NaN;
-  return at < asked - 1000 ? at : asked;
+// When the read of an answer's data STARTED, for telling which of two answers
+// is newer (D-48). Not when it ended or arrived: a slow read can end after a
+// later one. Not when it was asked for: the server hands a copy it read up to
+// 20 seconds before, or a read already running, to a later request, and until
+// TRIAL-77 a former address could win that way. The server says it, on a clock
+// that never steps back. An older server says only when a read ended, in whole
+// seconds, and how long it took: that gives the start or a little before. With
+// neither, the answer is never the newer one, like a downloaded file.
+function answerReadAt(started, fetchedAt, tookMs){
+  if (started) return started;
+  return fetchedAt && tookMs !== null ? fetchedAt.getTime() - tookMs : 0;
 }
 
 // One report's fetch for load `seq` (`ids`: the reports of the same load,
@@ -695,7 +711,6 @@ function reportJob(id, seq, ids){
   var got = null, started = perfNow(), parsing = 0;
   provider.inFlightSeq = seq;
   provider.started = started;
-  var asked = Date.now();
   var pending = fetchReportText(provider).then(function(answer){
       if (!current()) return null;
       got = answer; parsing = perfNow();
@@ -712,7 +727,7 @@ function reportJob(id, seq, ids){
       provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
-      provider.readAt = answerReadAt(asked, got.fetchedAt); provider.readSeq = seq;
+      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq;
       noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){

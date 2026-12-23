@@ -7,8 +7,9 @@
 // source in REPORT_SOURCES order). Each permit's whole contact panel must be
 // what was written by hand: names, roles, phones and addresses, in order,
 // and nobody else's. Rows are shuffled per seed. "steps" are refreshes of
-// one page. Whether a late reply reaches the merge is the loader's work and
-// is not checked here (TRIAL-21); neither is the open dialog (TRIAL-22).
+// one page; a "late" step's answers also arrive after the next step's. Unchanged
+// answers, more late ones and when the page is drawn again are in
+// contact-returns.test.js; the open dialog is in tools/smoke/issuance.cjs.
 // Replay: CONTACT_CASE=K04 CONTACT_CASE_SEED=7 node --test tests/js/contact-cases.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,13 +51,13 @@ function shuffled(text, seed) {
   return lines.map(l => l.startsWith('<Details ') ? rows.shift() : l).join('\n');
 }
 // One load or refresh. A failed read keeps the source's last good answer.
-// asked: when the answers were asked for; how: a step's kept and file (D-48).
+// asked: when the answers were asked for and their reads started; how: a step's kept and file (D-48).
 const minute = n => TODAY.getTime() + n * 60000;
 function refresh(D, answers, seed, asked = 0, load = asked, how = {}) {
-  const kept = how.kept === undefined || how.kept === null ? null : new Date(minute(how.kept));
+  const kept = how.kept === undefined || how.kept === null ? null : minute(how.kept);
   Object.entries(SOURCES).forEach(([name, id], i) => {
     if (answers[name] === null) return;
-    Object.assign(D.REPORT_SOURCES[id], {readAt: how.file ? 0 : D.answerReadAt(minute(asked), kept), readSeq: how.file ? null : load + 1,
+    Object.assign(D.REPORT_SOURCES[id], {readAt: how.file ? 0 : D.answerReadAt(kept || minute(asked), null, null), readSeq: how.file ? null : load + 1,
       snapshot: D.REPORT_SOURCES[id].parse(shuffled(answers[name], seed && seed + i), 'test')});
   });
   const data = D.combineReports();
@@ -229,12 +230,14 @@ function loader() {
   const held = {}, clock = {now: TODAY.getTime()};
   class Clock extends Date { constructor(...a) { super(...(a.length ? a : [clock.now])); } static now() { return clock.now; } }
   const D = load({Date: Clock, AbortController,
-    fetch: url => new Promise(done => { held[url] = text => done({ok: true, status: 200, text: async () => text, headers: {get: () => null}}); })},
+    fetch: (url, _, started = String(clock.now)) => new Promise(done => { held[url] = text => done({ok: true, status: 200, text: async () => text,
+      headers: {get: h => h === 'X-Dashboard-Read-Started' ? started : null}}); })},
     'paintAvailableReports = function(){}; scheduleReportPaint = function(){}; reviewType = function(){ return "plan"; }; _fileSeq = 1;');
   D.STATE.today = new Date(TODAY);
   const url = name => D.REPORT_SOURCES[SOURCES[name]].url;
   return {D, clock, ask: (seq, names) => D.loadReports(seq, names.map(n => SOURCES[n])),
-    answer: async (name, text) => { held[url(name)](text); for (let i = 0; i < 20; i++) await null; },
+    take: () => Object.assign({}, held),                          // the requests asked so far
+    answer: async (name, text, from = held) => { from[url(name)](text); for (let i = 0; i < 20; i++) await null; },
     k20: () => section(D.combineReports().permits.get(K20).contacts).map(c => c[2])};
 }
 const BOTH = ['issued', 'issued_contacts', 'certificates', 'certificate_contacts'];
@@ -256,6 +259,25 @@ test('DV8: an answer asked for before a Refresh and arriving after it does not w
   assert.deepEqual(page.k20(), ['newpat.k20@example.com']);
 });
 
+// The steps marked "late": both were asked for, the later one answers first.
+test('DV8: the answers of an earlier request for the same reports, arriving after the later one\'s, change nothing', async () => {
+  let ran = 0;
+  for (const plan of DOC.steps) for (const [i, step] of plan.steps.entries()) {
+    if (!step.late) continue;
+    const page = loader(), old = ANSWERS[plan.id + '/' + i], fresh = ANSWERS[plan.id + '/' + (i + 1)];
+    page.ask(1, BOTH); const earlier = page.take();
+    page.clock.now += 60000; page.ask(2, BOTH);
+    for (const name of BOTH) await page.answer(name, fresh[name]);
+    const want = plan.steps[i + 1].expect[K20].contacts.map(c => c.email);
+    assert.deepEqual(page.k20(), want, plan.id);
+    for (const name of BOTH) await page.answer(name, old[name], earlier);
+    assert.deepEqual(page.k20(), want, plan.id + ': after the late answers');
+    assert.notDeepEqual(step.expect[K20].contacts.map(c => c.email), want, 'the late answers name somebody else');
+    ran++;
+  }
+  assert.ok(ran);
+});
+
 test('DV8: a downloaded file of old contacts, loaded after both views, does not win', async () => {
   const page = loader(), D = page.D, now = ANSWERS['changed-address/1'], old = ANSWERS['changed-address/0'];
   await openBoth(page, now);
@@ -265,12 +287,13 @@ test('DV8: a downloaded file of old contacts, loaded after both views, does not 
   assert.deepEqual(page.k20(), ['newpat.k20@example.com']);
 });
 
-test('DV8: an answer is as new as when it was asked for, or as an earlier read the server handed back', () => {
-  const D = domain(), asked = Date.UTC(2099, 2, 18, 15, 0, 0, 400), at = ms => new Date(asked + ms);
-  assert.equal(D.answerReadAt(asked, at(60000)), asked);            // finished a minute later
-  assert.equal(D.answerReadAt(asked, at(-400)), asked);             // the server's whole seconds
-  assert.equal(D.answerReadAt(asked, at(-300000)), asked - 300000); // a kept copy
-  assert.equal(D.answerReadAt(asked, null), asked);
+test('DV8: an answer is as new as the start of its read, and never newer when that is not known', () => {
+  const D = domain(), started = Date.UTC(2099, 2, 18, 15, 0, 0, 400), ended = new Date(started + 7600);
+  assert.equal(D.answerReadAt(started, ended, 7600), started);
+  // An older server: the end in whole seconds, and how long it took.
+  assert.equal(D.answerReadAt(null, new Date(Math.floor((started + 7700) / 1000) * 1000), 7700), started - 100);
+  assert.equal(D.answerReadAt(null, ended, null), 0);
+  assert.equal(D.answerReadAt(null, null, null), 0);
 });
 
 test('DV8: an answer of another source is refused', () => {

@@ -375,6 +375,8 @@ function intakeCardBlurbs(){
 //              "Status date"; Needs information: "Waiting since")
 //   sortGroup(p)  rows of the same age sort by this group (Records left at
 //              Intake: by record status); age always decides first (7.42)
+//   oldestFirst  the list starts with the oldest until staff choose an order
+//              (Intake and Needs Information; ageDirection)
 //   keepGroupsWhileWaiting  a saved choice of sortGroup values is kept while
 //              the view's report is still loading
 // Every field must be in VIEW_FIELDS below (with its aspect and type);
@@ -495,7 +497,7 @@ var REVIEW_TYPES = [
   onlinePermitView({ id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"],
+    selector: "intake", reportSchema: 1, requires: ["hasitk"], oldestFirst: true,
     loadOnOpen: true,
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -506,7 +508,7 @@ var REVIEW_TYPES = [
   onlinePermitView({ id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], statusDateLabel: "Waiting since",
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting since",
     loadOnOpen: true,
     templateScope: "request", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -644,7 +646,7 @@ var VIEW_FIELDS = {
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
   hideCategories: ["categories", "array"], regroup: ["categories", "function"],
-  sortGroup: ["sort", "function"],
+  sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
   queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],
   queueSelfLabel: ["queue", "string"], queueCards: ["queue", "boolean"]

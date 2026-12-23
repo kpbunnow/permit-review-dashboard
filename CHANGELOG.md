@@ -1,5 +1,16 @@
 # Changelog
 
+## 7.50
+
+- **A changed contact is shown as soon as it arrives.** In Issued Permits and Certificate of Occupancy, contacts that were slow to load while you refreshed the other view could arrive without being shown. The former address then stayed on screen, and Create Email offered it, until the list was next redrawn. A slow answer read before a change could also bring the former address back. The newest contacts now appear at once and stay, and the contacts badge no longer stays on "Refreshing...". An email you are writing is still stopped if its recipients changed.
+- **Issued Permits** and **Certificate of Occupancy** come back sooner. Returning to one of them no longer redraws the whole list when no contact changed, and an email you are writing at that moment can still be sent.
+- **Needs Information** (Online Permits): a permit's age now counts from the newest request for information. When staff ask again and give the record's **Additional Info Required** a new date, the age, its colour and **Overdue** start again from that date. The row shows the status that made the newest request and names the other one below it. **Full details** says **Waiting since**, with the date and where it comes from. No permit changes queue.
+- **Intake** and **Needs Information** now start with the oldest first. Other lists still start with the newest. An order you choose stays in every view until you reload.
+- **Left at Intake** shows the Intake status under the record, if it has one, instead of repeating the record status.
+- **Copy list** says "Still loading" when you select it before the list has arrived, instead of "Nothing to copy". The buttons that copy a permit number, address, balance or phone say "Could not copy" when nothing was copied. If the browser blocks the clipboard while a dialog is open, the dashboard copies the text another way; before, it could say "Copied" when nothing was.
+- **Inspections**: a finished stop's projected time is easier to read, in regular type instead of faded; later stops keep their bold times. The header no longer shows when the permit reports were loaded and how many permits they hold. After a refresh, keyboard focus on a stop's Details button stays on it.
+- Maintainers: `intakeRequest` in `59e-intake.js` (decision cases R01 to R15 and N09); view setting `oldestFirst` and `ageDirection` in `80-filtering.js`; `sharedContactsDiffer` in `59b-issued-contacts.js` (D-48; cases in `tests/fixtures/contact_returns.cjs`); `scheduleReportPaint` in `57-reports.js` draws an earlier load's stored answer unless a later Refresh is holding its one redraw; `X-Dashboard-Read-Started` (`report_cache.py`) says when the read of an answer started, and `answerReadAt` compares contact answers by it; `listStillLoading` in `81-list-copy.js`; `legacyCopy` and `copyFromButton` in `A0-event-wiring.js` (`syncCopy` and `flashCopied` are gone).
+
 ## 7.49
 
 - **Permit numbers**: selecting a permit number now only opens it in Accela. It no longer replaces what you copied, and the "Copy Permit Number" menu under the number is gone, in every list and in Inspections. To copy a number, use **Copy Permit Number** at the top of Full details. **Earlier day's results** in Inspections has no Full details: drag across the number there, or use **Copy list**.

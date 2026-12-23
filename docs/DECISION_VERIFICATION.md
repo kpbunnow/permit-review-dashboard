@@ -101,7 +101,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 |---|---|---|---|---|---|---|---|
 | Ready To Issue (`issue`), Online Permits | `issuance` (`ISSUANCE_SQL`), one row per active Permit Issuance task; record by RecordID, parent by AccelaID1–3 | Permitting/Building or Zoning, record active, not void, Permit Issuance active and unfinished; BLD records only; never a Building Code or Zoning permit | Ready to issue / Balance due / Needs verification. Blockers: Collect balance, Credit balance, Missing balance, Uninvoiced fee, Missing fee data, Hold or lock, Missing hold data, Open prerequisite, Missing task data, Inconsistent data, Conflicting evidence, Record identity, Refresh required | Live only; a file copy, an old, failed or future read withdraws Ready | `ISSUANCE_SQL` comment in `report_scripts.py`; [Online Permits review](reviews/ONLINE_PERMITS_REVIEW_7_03.md) | `issuance-cases`, `issuance.test.js`, `online-permits-scope`, smoke `issuance` | **DV1 done** |
 | No-review issuance (`noreview`), queue of Ready To Issue | same source | as above, and no Plan/Zoning Review task, or every one Not Required (both kinds kept apart) | as above; no-review never bypasses a blocker | as above | N1 in the roadmap | same | **DV1 done**; SA17 pending |
-| Intake, Needs Information, Left at Intake (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the status date) business days; Left at Intake never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
+| Intake, Needs Information, Left at Intake (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the newest request) business days; Left at Intake never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
 | Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued-cases`, `issued.test.js`, `test_issued_source.py`, smoke `issuance` | **DV3 done** |
 | Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
 | Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `site-plan-cases`, `dashboard.test.js`, smoke `landuse` | **DV4 done** |
@@ -186,7 +186,7 @@ CI job, not by these cases).
 
 ## DV2 · Online intake
 
-**Cases.** 41 hand-written cases in
+**Cases.** 56 hand-written cases in
 [`tools/make_intake_cases.py`](../tools/make_intake_cases.py) on a fixed
 clock, Wednesday 18 March 2099 (a month with no city holiday, so ages are
 counted by hand). They cover:
@@ -197,6 +197,9 @@ counted by hand). They cover:
   one ending today);
 - Needs Information at 6, 7 and 10 business days, Application Incomplete, a
   request made only on the record status, and other spellings;
+- the newest request (D-26, R01–R15): the record's request after, on and before
+  the day of the task's, either or both without a date, a newer status that is
+  not a request, and a date after today;
 - Left at Intake (In Process, Issued, no record status), never flagged;
 - not listed: completed or inactive Intake, ZON and PERTEM records, inactive
   records, other agencies, no Intake task; and listed with no completion flag
@@ -264,9 +267,16 @@ records. The OP1 reconciliation stays with the owner.
 3. Any status other than the two request statuses returns an online
    submittal to Intake, aged from that status date, not from filing
    (sequence step 3, "Resubmitted").
-4. A task that says Resubmitted while the record status still says Additional
-   Info Required stays in Needs Information, aged from the task's status date
-   (N09).
+4. A status on the Intake task that is not a request does not move the age
+   while the record status still says Additional Info Required (N09). The
+   maintainer, December 22, 2026: "Intake should not say resubmitted so don't
+   worry about that.  Just additional information". The same holds for
+   every other task status, such as Assigned for Review (R12): asked whether only
+   an Additional Info request sets the age, the maintainer answered "Yes for the
+   age question" (December 22, 2026; D-55).
+5. The record keeps saying Additional Info Required, and a new date on it means
+   that what was received was not sufficient. The age counts from the newest
+   request, on the task or the record (maintainer, December 21, 2026; D-26).
 
 ## DV3 · Issued permits and inspections
 
@@ -651,7 +661,7 @@ answers refused, and the earlier day's rows. In the browser (DV6 in
 `tools/smoke/inspections.cjs`) the board, Needs attention and the earlier
 day agree with the cases.
 
-**Repeated reads.** Six more reads (`day_reads` in the same tool, fixture
+**Repeated reads.** Seven more reads (`day_reads` in the same tool, fixture
 `arrival_cases_days.json`) go through one runtime in order, as a page left
 open makes them, and are checked by `tests/test_arrival_days.py` and
 `tests/js/arrival-days.test.js`:
@@ -766,7 +776,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 674 cases, including 267 certificate
+main case lists of the eight suites hold 687 cases, including 267 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written
@@ -801,9 +811,12 @@ file, a permit that leaves the refreshed list, and one that joins
 it while its contacts cannot be read (also as the first permit in both).
 
 **One answer per permit (D-48, maintainer, 22 December 2026).** A permit in both views takes these contacts
-from the newest answer that covers it. Newest is when the answer was asked for,
-or the server's own read time when it hands back an earlier read; a downloaded
-file is never newer than a server answer. An answer covers a permit if it has a
+from the newest answer that covers it. Newest is when its read started: not when
+it ended or arrived, and not when it was asked for, because the server hands a
+copy up to 20 seconds old, or a read already running, to a later request. The
+server says it on a clock that does not step back (`X-Dashboard-Read-Started`).
+A downloaded file, or an answer whose read time is not known, is never newer
+than a server answer. An answer covers a permit if it has a
 row for it, or if the permit is on that view's list of the same load; a list
 that did not arrive counts as it stood then. So a permit covered without a row
 has no contact. A failed read changes nothing. Its limit: when a permit has left
@@ -818,10 +831,28 @@ seeds; and in the browser the open panel and the addresses Create Email
 offers. Two permits that exchange one contact are reported although every
 count is unchanged, in either view's answer alone.
 
-**Not covered.** The To, Cc and Bcc lists taken from the page (TRIAL-22; here
-the page is checked for the addresses it offers). A late reply and the open panel or dialog during a refresh
-(the fixture marks the step whose answers arrive late, for TRIAL-21 and
-TRIAL-22), Outlook, and Madison's real contact tables.
+**Returning to a view (TRIAL-73).** Both answers can say "unchanged" while the
+newest becomes the other one. The page is then drawn again only if somebody
+shown on a permit of both views would differ: a person, role, name, phone,
+address or their order. The cases in
+[`contact_returns.cjs`](../tests/fixtures/contact_returns.cjs) run in both
+directions, with each step's redraws and people written by hand.
+`tests/js/contact-returns.test.js` counts redraws in the page's own loader and
+compares every record, whole, with a drawing from the newest answers, also for
+600 permits and random sequences of reads. The browser compares the panel and
+the exact To, Cc and Bcc of the message. An email being written meanwhile is
+sent if nobody changed and stopped if somebody did. An earlier request that fails
+or answers after a later one for the same reports changes nothing (TRIAL-66).
+
+**A late answer (TRIAL-77).** A Refresh reads only the open view's reports. A
+report of the other view can then still answer for the load before it, and is the
+newest copy of that report. It is drawn at once, or with the Refresh's one
+redraw if that is still running; before, a permit's former address could stay on
+screen and be written to. The page's own Refresh, view switch and file load run through random
+sequences, against a server that keeps copies, joins requests and remembers
+errors as the real one does, also while the computer's clock is set back, and after each the page must equal D-48, written again in the test.
+
+**Not covered.** Outlook, and Madison's real contact tables.
 
 **Decided by the maintainer (22 December 2026); the change comes later.**
 

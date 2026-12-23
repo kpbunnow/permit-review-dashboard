@@ -108,7 +108,8 @@ test('rows say the record status when it is not Online Submittal, the balance an
   assert.equal(t('BLDRES-2099-00201').status, '');
   assert.equal(D.taskStatusText('itk', '', ''), 'New submission');
   assert.equal(t('BLDRES-2099-00202').comments, 'Record status Pending Payment; Balance due $125.50; Need site plan');
-  assert.equal(t('BLDRES-2099-00204').comments, 'Record status Withdrawn');
+  // Left at Intake: the row's status is the record's, so the comment never repeats it (D-16).
+  assert.equal(t('BLDRES-2099-00204').comments, '');
   // Additional information from the record status shows that status (not repeated in the comment).
   assert.equal(t('BLDCOM-2099-00203').status, 'Additional Info Required');
   assert.equal(t('BLDCOM-2099-00203').comments, '');
@@ -258,4 +259,109 @@ test('Online Permits needs complete current workflow even when a different sourc
   D.STATE.onlineBlocked=true;
   assert.equal(D.permitInReviewType(p,'intake'),false);
   assert.equal(D.emailChoices('intake',p).length,0);
+});
+
+// 7.51 (D-26, maintainer, December 21, 2026): the age counts from the newest
+// request for information. Today is Wednesday, December 9, 2026: December 8,
+// 4 and 2 are 1, 3 and 5 business days ago; November 23 is 10 (Thanksgiving
+// and the day after are closed).
+const ASK_TASK = "Add'l Info Req'd", ASK_RECORD = 'Additional Info Required';
+const asked = (n, task, taskDate, record, recordDate) => ({RecordID: 'BLDRES-2099-0070' + n, RecordType: 'Building',
+  FiledDate: '2026-11-18T00:00:00', IntakeStatus: task, IntakeStatusDate: taskDate, RecordStatus: record, RecordStatusDate: recordDate});
+function shown(D, rows) {
+  const permits = new Map();
+  D.mergeIntakeRows(permits, rows);
+  D.STATE.permits = Array.from(permits.values());
+  D.STATE.byId = permits;
+  return D.STATE.permits;
+}
+const rowOf = p => ({getAttribute: k => k === 'data-record-id' ? p.record_id : null});
+
+test('7.51: an unreadable date is no date: the other request, or filing, gives the age', () => {
+  const D = domain();
+  // An impossible day and text that is not a date, on either side.
+  for (const bad of ['', '2026-02-31T00:00:00', 'not a date']) {
+    const [a, b, c] = shown(D, [asked(1, ASK_TASK, '2026-12-04', ASK_RECORD, bad), asked(2, ASK_TASK, bad, ASK_RECORD, '2026-12-04'),
+      asked(3, ASK_TASK, bad, ASK_RECORD, bad)]);
+    assert.deepEqual([a, b].map(p => [task(D, p).status, D.recordClock(p, 'needinfo').date, D.recordClock(p, 'needinfo').days]),
+      [[ASK_TASK, '12/04/2026', 3], [ASK_RECORD, '12/04/2026', 3]], JSON.stringify(bad));
+    const clock = D.recordClock(c, 'needinfo');
+    assert.equal(clock.date, '11/18/2026');
+    assert.equal(clock.label, 'Since filed 11/18/2026');
+    assert.match(D.intakeDetailHtml(c), /Waiting since<\/dt><dd><span class="dr-muted">Not reported; the age counts from filing/);
+    assert.ok([a, b, c].every(p => D.intakeQueue(p) === 'needinfo'));
+  }
+});
+
+test('7.51: the row, Copy list, Overdue, the sort age, the row data and Full details read the same request', () => {
+  const D = domain();
+  const cases = [
+    // [row, status shown, date, age, overdue, where Full details says it is from]
+    [asked(1, ASK_TASK, '2026-11-23', ASK_RECORD, '2026-12-08'), ASK_RECORD, '12/08/2026', 1, false, 'record status'],
+    [asked(2, ASK_TASK, '2026-12-08', ASK_RECORD, '2026-11-23'), ASK_TASK, '12/08/2026', 1, false, 'Intake status'],
+    [asked(3, ASK_TASK, '2026-11-23', 'In Process', '2026-12-08'), ASK_TASK, '11/23/2026', 10, true, 'Intake status'],
+    [asked(4, 'Resubmitted', '2026-12-08', ASK_RECORD, '2026-11-23'), ASK_RECORD, '11/23/2026', 10, true, 'record status']];
+  const permits = shown(D, cases.map(c => c[0]));
+  cases.forEach(([row, status, date, days, overdue, from], i) => {
+    const p = permits[i], t = task(D, p), clock = D.recordClock(p, 'needinfo'), id = row.RecordID;
+    assert.deepEqual([t.status, D.fmtDate(t.date), t.days], [status, date, days], id);
+    assert.deepEqual([clock.date, clock.days, clock.label], [date, days, 'Since status ' + date], id);
+    assert.equal(D.taskMatchesQueue(t, 'overdue', ''), overdue, id);
+    assert.deepEqual(Array.from(D.listCopyRow(rowOf(p), 'needinfo')).slice(4), [status, date, days], id);
+    const html = D.renderOneRecord(p);
+    assert.match(html, new RegExp('data-itk-days="' + days + '"[^>]*data-itk-stxt="' + date + '"[^>]*data-itk-waiting="0"'), id);
+    const detail = D.intakeDetailHtml(p);
+    assert.ok(detail.includes('Waiting since</dt><dd>' + date + ' <span class="dr-muted">from the ' + from + '</span>'), id + detail);
+    // Both statuses keep their own dates there.
+    assert.ok(detail.includes(D.fmtDate(D.parseDate(row.IntakeStatusDate))) && detail.includes(D.fmtDate(D.parseDate(row.RecordStatusDate))), id);
+    // The status the age does not count from stays on the row, and is found by a search.
+    const other = status === row.RecordStatus ? 'Intake status ' + row.IntakeStatus : 'Record status ' + row.RecordStatus;
+    assert.equal(t.comments, other, id);
+    assert.ok(D.buildSearchBlob(p, [], []).toLowerCase().includes(row.IntakeStatus.toLowerCase()), id);
+  });
+});
+
+test('7.51: a refresh with a new request date restarts the age and keeps the permit in Needs Information', () => {
+  const D = domain();
+  const read = date => {
+    const [p] = shown(D, [asked(1, ASK_TASK, '2026-11-23', ASK_RECORD, date)]);
+    return [D.intakeQueue(p), task(D, p).days, D.taskColour(task(D, p))];
+  };
+  assert.deepEqual(read('2026-11-23'), ['needinfo', 10, 'red']);
+  assert.deepEqual(read('2026-12-08'), ['needinfo', 1, 'green']);
+});
+
+test('7.51: Full details of a record nobody asked about has no Waiting since, and never calls a record status the Intake status', () => {
+  const D = domain(), {permits} = merged(D);
+  assert.doesNotMatch(D.intakeDetailHtml(permits.get('BLDRES-2099-00201')), /Waiting since/);
+  assert.doesNotMatch(D.intakeDetailHtml(permits.get('BLDRES-2099-00204')), /Waiting since/);
+  const html = D.intakeDetailHtml(permits.get('BLDCOM-2099-00203'));   // Intake blank, the record asks
+  assert.match(html, /Waiting since<\/dt><dd>11\/30\/2026 <span class="dr-muted">from the record status/);
+  assert.match(html, /Intake status<\/dt><dd><span class="dr-muted">None set</);
+});
+
+test('D-16: Left at Intake gives the Intake status under the row, once each, and both are found by a search', () => {
+  const D = domain();
+  const [p, blank] = shown(D, [asked(1, 'Assigned for Review', '2026-12-04', 'Issued', '2026-12-08'), asked(2, '', '', 'Issued', '2026-12-08')]);
+  const t = task(D, p);
+  assert.equal(D.intakeQueue(p), 'other');
+  assert.equal(D.taskStatusText('itk', t.status, t.sub, t.recordStatus), 'Issued');
+  assert.equal(t.comments, 'Intake status Assigned for Review');
+  assert.equal(task(D, blank).comments, '');
+  const blob = D.buildSearchBlob(p, [], []).toLowerCase();
+  assert.ok(blob.includes('issued') && blob.includes('intake status assigned for review'));
+  assert.equal(D.listCopyRow(rowOf(p), 'intakeother')[4], 'Issued \u2014 Intake still open');
+  // Ages and colours are unchanged: never flagged.
+  assert.equal(D.taskColour(t), 'green');
+  assert.equal(D.taskColour(task(D, blank)), 'green');
+});
+
+test('D-15: only Intake and Needs Information start with the oldest, and an order staff chose holds in every view', () => {
+  const D = domain(), ids = Array.from(D.reviewTypeIds());
+  const oldest = () => ids.filter(id => D.ageDirection(id) === -1);
+  assert.deepEqual(oldest(), ['intake', 'needinfo']);
+  D.STATE.ageDir = 1;
+  assert.deepEqual(oldest(), []);
+  D.STATE.ageDir = -1;
+  assert.deepEqual(oldest(), ids);
 });

@@ -182,7 +182,8 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   a model is available. **Actual arrival** shows the time entered in Accela.
   You can still see results when projections are off. If results fail to load,
   select **Refresh inspections** and check Accela before relying on the list.
-- A result marks the stop complete. A reliable result time also updates
+- A result marks the stop complete: its projected time changes from bold to
+  regular type, beside any entered time. A reliable result time also updates
   estimates for later stops. A
   stop before it with no result of its own says **No result yet**: probably
   done, not entered. Results are often entered late, so check freshness and
@@ -290,7 +291,10 @@ view. A Historic permit still appears here when it qualifies.
 
 Choose a queue below the tabs. Use **Unassigned only** to find work without
 a staff name or **Filters** → **Staff** to see one person's work. Use **Sort
-by age** for oldest or newest first. **Next action** suggests what to check.
+by age** for oldest or newest first. **Intake** and **Needs Information**
+start with the oldest; the other queues start with the newest. An order you
+choose stays in every view until you reopen the dashboard.
+**Next action** suggests what to check.
 Look above each date to see when the count starts.
 
 If **Queue unverified** appears, select **Refresh Active workflow**. Without
@@ -310,7 +314,8 @@ in other views. Check Accela if the problem continues.
 In **Left at Intake**, records sort by age, like every other queue; records
 of the same age are ordered by record status. To focus on one or more
 statuses, select **Filters** → **Record status**. A missing status appears
-as **Status unknown**. Days in the Online Permits queues are business days.
+as **Status unknown**. The line under a record gives its Intake status, if it
+has one. Days in the Online Permits queues are business days.
 
 In **At Permit Issuance**, select a card to narrow the list.
 
@@ -423,8 +428,8 @@ permits, such as an Early Start permit, are listed below the table under
 became active, and **Task active** is that date. When Accela does not record
 that date, the dashboard uses the date the workflow step before the
 certificate task was completed (Accela makes the task active then), and Full
-details adds "when the workflow step before it finished" beside **Task
-active since**. Only when neither is known do both use the issue date, and
+details adds "estimated from the latest completed earlier workflow step"
+beside **Task active since**. Only when neither is known do both use the issue date, and
 Full details says so.
 
 Full details also shows the permit's contacts (licensed professionals,
@@ -570,8 +575,11 @@ not legal deadlines. Hover over an age for the rule used on that row.
 | Online Needs Information | 7 business days | 10 business days |
 
 Intake uses the filed date until a task status and date are available.
-Needs Information shows when the wait began. If that date is missing,
-the row labels the filed date instead.
+Needs Information counts from the newest request for information, on the
+Intake task or on the record. The row shows the status that made it, and
+Full details names it under **Waiting since**. If you ask again, give the
+status its new date in Accela and the age starts again. If no request has a
+date, the row labels the filed date instead.
 In Online Permits, **At Permit Issuance** and **No review needed** show ages
 without colours. Left at Intake, finished reviews, Site Plan, Issued permits and
 Certificate of Occupancy have no overdue colour rule either. Other review stages use 15/30 business days

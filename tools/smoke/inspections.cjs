@@ -4,7 +4,7 @@
 // (tests/fixtures/arrival/, built by arrival_service.py itself).
 // Run just these with: node tools/browser_smoke.cjs inspections
 "use strict";
-const {captureMail, assert, fs, path, root, count, openSupport, xml, watchPermitLinks, usePermitLink} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, count, openDisplay, openSupport, xml, watchPermitLinks, usePermitLink} = require("./common.cjs");
 
 const DIR = path.join(root, "tests/fixtures/arrival");
 const PROJECTED = JSON.parse(fs.readFileSync(path.join(DIR, "derived_projected.json"), "utf8"));
@@ -72,6 +72,46 @@ function longDay(){
   review.source.routes = review.source.actuals = size;
   return {answer, review, size};
 }
+
+// The contrast of every piece of text under each matching element, as drawn:
+// ancestors' backgrounds and opacity are combined as the browser combines
+// them. A colour or picture it cannot work out is an error, never a pass.
+const textContrast = (p, selector) => p.evaluate(selector => {
+  const parse = text => {
+    const m = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(text);
+    if (!m) throw new Error("Cannot read the colour " + text);
+    return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+  };
+  const over = (top, under, a) => [0, 1, 2].map(i => top[i] * a + under[i] * (1 - a));
+  const light = c => c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const draw = (chain, i, behind) => {              // [background, text] at this depth
+    const cs = getComputedStyle(chain[i]), bg = parse(cs.backgroundColor), ink = parse(cs.color);
+    if (cs.backgroundImage !== "none" || cs.filter !== "none" || cs.mixBlendMode !== "normal") throw new Error("Cannot measure " + chain[i].className);
+    const own = over(bg, behind, bg[3]);
+    const inner = i === chain.length - 1 ? [own, over(ink, own, ink[3])] : draw(chain, i + 1, own);
+    return inner.map(c => over(c, behind, +cs.opacity));
+  };
+  const out = [];
+  document.querySelectorAll(selector).forEach(root => {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walk.nextNode());) {
+      const el = node.parentElement;
+      if (!node.data.trim() || !el.checkVisibility({visibilityProperty: true})) continue;
+      const chain = [];
+      for (let e = el; e; e = e.parentElement) chain.unshift(e);
+      const [a, b] = draw(chain, 0, [255, 255, 255]).map(light);
+      out.push({text: node.data.trim(), cls: el.className, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)});
+    }
+  });
+  return out;
+}, selector);
+
+const openInspections = async p => {
+  await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+  await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+  await p.waitForFunction(() => !!document.querySelector("#arrivalsBoard .arr-stop"));
+};
 
 module.exports = async function (scenario, origin) {
   await scenario("Inspections: deferred groups keep scroll, focus, search, copy and print on both boards", async p => {
@@ -1033,5 +1073,111 @@ module.exports = async function (scenario, origin) {
     assert.match(changed, /No projection: Accela cleared the route order of other stops on this route/);
     assert.match(await p.locator('#arrReviewBody [data-stop$="|9101"]').textContent(), /\+10 min.*Within/);
     assert.match(changed, /BLDNRC-2099-00095/);
+  });
+
+  // D-04: a finished stop's projection was drawn at 60% opacity.
+  for (const theme of ["light", "dark"]) await scenario("D-04: every text on a finished stop has a contrast of at least 4.5:1 in the " + theme + " theme, and finished stops differ by more than colour", async p => {
+    const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
+    const progress = JSON.parse(fs.readFileSync(path.join(DIR, "derived_progress.json"), "utf8"));
+    const slip = review.rows.find(x => x.reason === "time_unreadable");
+    slip.reason = "am_pm"; slip.actual = {minutes: 135, time: "2:15 AM"};
+    // Finished stops with a time (one also with a tied order), then finished
+    // stops with no time, among them one whose route order was cleared.
+    let answer = JSON.parse(JSON.stringify(PROJECTED));
+    const entered = progress.stops.find(s => s.key.endsWith("|810001"));
+    for (const id of ["|810001", "|810008"]) Object.assign(answer.stops.find(s => s.key.endsWith(id)),
+      {status: entered.status, result: entered.result, entered: entered.entered, actual: entered.actual});
+    await p.route("**/arrival_status.json", r => r.fulfill({json: STATUS}));
+    await p.route("**/arrival_predictions.json*", r => {
+      const now = new Date().toISOString();
+      return r.fulfill({json: {...answer, date: new URL(r.request().url()).searchParams.get("date"), calculated_at: now,
+        source: {...answer.source, fetched_at: now, freshness: "synthetic"}}});
+    });
+    await p.route("**/arrival_review.json*", r => r.fulfill({json: review}));
+    await p.addInitScript(() => { const add = () => { const s = document.createElement("style"); s.textContent = "*{transition:none!important}"; document.head.append(s); }; document.addEventListener("DOMContentLoaded", add); });
+    await p.goto(origin); await count(p, 4);
+    if (await p.evaluate(() => document.documentElement.dataset.theme || "light") !== theme) {
+      await openDisplay(p); await p.locator("#themeToggle").click(); await p.keyboard.press("Escape");
+    }
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.theme || "light"), theme);
+    await openInspections(p);
+    const check = async (selector, words) => {
+      const found = await textContrast(p, selector);
+      for (const w of words) assert.ok(found.some(t => t.text.includes(w)), selector + " shows " + w);
+      assert.deepEqual(found.filter(t => t.ratio < 4.5), [], theme + " " + selector);
+    };
+    const done = "#arrivalsBoard .arr-done", later = "#arrivalsBoard .arr-stop:not(.arr-done)";
+    assert.equal(await p.locator(done).count(), 2);
+    await check(done, ["Low confidence", "Same order as another stop", "Details", "8:42 AM", "Rebar"]);
+    // Told apart without colour: regular type instead of bold for the
+    // projection, and an entered time beside it.
+    const weight = s => p.locator(s + " .arr-time").evaluateAll(all => Array.from(new Set(all.map(e => getComputedStyle(e).fontWeight))));
+    assert.deepEqual([await weight(done), await weight(later)], [["400"], ["700"]]);
+    assert.ok((await p.locator(done + " .arr-actual").allInnerTexts()).every(t => t));
+    assert.ok((await p.locator(later + " .arr-actual").allInnerTexts()).every(t => !t));
+    await p.locator("#arrSearch").fill("rebar");
+    await p.waitForFunction(() => !!document.querySelector("#arrivalsBoard .arr-done mark"));
+    await check(done, ["Rebar"]);
+    await p.locator("#arrSearch").fill("");
+    answer = progress;
+    await p.locator("#arrRefresh").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-done").length === 3);
+    await check(done, ["Resulted; route order cleared in Accela", "No projected time"]);
+    // The Earlier day's results: every row there is a finished stop.
+    await p.locator("#arrModeReview").click();
+    await p.waitForFunction(() => !!document.querySelector("#arrReviewBody tr.arr-rv-ampm"));
+    assert.equal(await p.locator("#arrReviewBody tr.arr-rv-alert").count(), 1);
+    await check("#arrReviewBody", ["2:15 AM", "Within", "Same minute as another site"]);
+  });
+
+  // D-05: "Loaded ... 5 permits" describes the permit reports, not the routes.
+  await scenario("D-05: the header's permit load line is hidden in Inspections, also after switching and refreshing, and shown in the other sections", async p => {
+    await serveArrivals(p);
+    await p.route("**/arrival_review.json*", r => r.fulfill({json: JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"))}));
+    await p.goto(origin); await count(p, 4);
+    const line = p.locator("#genTimeMeta");
+    const go = id => p.locator("#sectionSwitch input[value=" + id + "]").locator("..").click();
+    const shown = async (where, text) => { assert.equal(await line.isVisible(), true, where); assert.match(await line.innerText(), text, where); };
+    const hidden = async where => {
+      assert.equal(await line.isVisible(), false, where);
+      assert.doesNotMatch(await p.locator("header").innerText(), /Loaded|\d+ (permit|record)/, where);
+    };
+    await shown("at the start", /^Loaded .* 5 permits$/);
+    await openInspections(p); await hidden("Inspections");
+    for (const button of ["#arrRefresh", "#refreshBtn"]) {
+      await p.locator(button).click();
+      await p.waitForFunction(b => !document.querySelector(b).disabled, button);
+      await hidden("after " + button);
+    }
+    await p.locator("#arrModeReview").click();
+    await p.waitForFunction(() => !!document.querySelector("#arrReviewBody .arr-rv-sum"));
+    await hidden("Earlier day's results");
+    await go("lu"); await shown("Site Plan Review", /records?/);
+    await go("insp"); await hidden("back from Site Plan Review");
+    await go("bcr"); await shown("Building Code Review", /^Loaded .* 5 permits$/);
+    await go("insp"); await hidden("back from Building Code Review");
+    await go("bcr"); await shown("Building Code Review again", /^Loaded .* 5 permits$/);
+  });
+
+  await scenario("TRIAL-72-I: a refresh keeps focus on a stop's Details button, on its permit number and on its inspector's heading", async p => {
+    await serveArrivals(p);
+    await p.goto(origin); await count(p, 4);
+    await openInspections(p);
+    for (const cls of ["arr-details", "pid", "arr-toggle"]) {
+      const at = () => p.evaluate(() => { const e = document.activeElement, s = e.closest("[data-stop]"), g = e.closest("[data-group]");
+        return [e.classList[0], s && s.dataset.stop, g && g.dataset.group]; });
+      await p.locator("#arrivalsBoard ." + cls).nth(1).focus();
+      const before = await at();
+      assert.equal(before[0], cls);
+      await p.evaluate(() => { document.querySelector("#arrivalsBoard .arr-stop").dataset.old = "1"; document.getElementById("arrRefresh").click(); });
+      await p.waitForFunction(() => !document.querySelector("#arrivalsBoard [data-old]") && !document.getElementById("arrRefresh").disabled);
+      assert.deepEqual(await at(), before);
+    }
+    // The key still works on the button that kept the focus.
+    await p.locator("#arrivalsBoard .arr-details").nth(1).focus();
+    await p.locator("#arrRefresh").dispatchEvent("click");
+    await p.waitForFunction(() => !document.getElementById("arrRefresh").disabled);
+    await p.keyboard.press("Enter");
+    await p.waitForFunction(() => document.getElementById("drawer").checkVisibility());
   });
 };

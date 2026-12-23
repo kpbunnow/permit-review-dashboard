@@ -1731,8 +1731,6 @@
   .arr-stops { display: block; }
   .arr-stop, .arr-stops-head { grid-template-columns: 150px 200px 160px 80px 220px 80px 110px minmax(140px, 1fr); column-gap: 14px; }
 }
-/* A finished stop: its projection is dimmed; what was entered is not. */
-.arr-done .arr-when { opacity: .6; }
 .arr-note { font-size: 12.5px; color: var(--body); white-space: pre-line; overflow-wrap: anywhere; }
 .arr-status-set { color: var(--ink); font-weight: 600; }
 .arr-when { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
@@ -1741,6 +1739,10 @@
 .arr-window { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .arr-low { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-none { color: var(--warn-ink); font-size: 12px; }
+/* A finished stop: its projection is quieter than what was entered, in
+   regular type and the muted colour. Never by opacity (D-04: at 60% the times
+   fell to 2.9:1 on white; the browser scenario keeps every text at 4.5:1). */
+.arr-done .arr-time, .arr-done .arr-none { color: var(--muted); font-weight: 400; }
 .arr-addr { color: var(--ink); }
 .arr-type { color: var(--body); }
 .arr-status { color: var(--muted); font-size: 12.5px; }
@@ -1832,16 +1834,17 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
   .arr-acc-wrap { overflow:visible; }
   .arr-group .arr-acc-wrap[hidden] { display:block !important; }
   .arr-acc th[scope=row], .arr-rv-t { white-space:normal; }
-  .arr-done .arr-when { opacity:1; }
 }
 /* The Inspections section's panel (6.66): a "routes" layout section shows
-   only this panel; every other section shows everything but it. */
+   only this panel; every other section shows everything but it. The header's
+   "Loaded ... permits" line is about the permit reports (D-05); this board
+   has its own freshness line. */
 .arr-panel { margin: 0 0 18px; }
 html:not([data-layout="routes"]) .arr-panel { display: none; }
 html[data-layout="routes"] .filterbar, html[data-layout="routes"] .status-strip,
 html[data-layout="routes"] .list-wrap, html[data-layout="routes"] #metricsPanel,
 html[data-layout="routes"] #emptyState, html[data-layout="routes"] #workCenter,
-html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #searchAll, html[data-layout="routes"] #metricsBtn,
+html[data-layout="routes"] #genTimeMeta, html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #searchAll, html[data-layout="routes"] #metricsBtn,
 html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCenterBtn { display: none !important; }
 /* 6.83: the Inspections choices sit in a white band across the window, as
    Building Code Review's filter bar does (same controls: .seg, .fb-field,
@@ -3618,6 +3621,8 @@ function intakeCardBlurbs(){
 //              "Status date"; Needs information: "Waiting since")
 //   sortGroup(p)  rows of the same age sort by this group (Records left at
 //              Intake: by record status); age always decides first (7.42)
+//   oldestFirst  the list starts with the oldest until staff choose an order
+//              (Intake and Needs Information; ageDirection)
 //   keepGroupsWhileWaiting  a saved choice of sortGroup values is kept while
 //              the view's report is still loading
 // Every field must be in VIEW_FIELDS below (with its aspect and type);
@@ -3738,7 +3743,7 @@ var REVIEW_TYPES = [
   onlinePermitView({ id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"],
+    selector: "intake", reportSchema: 1, requires: ["hasitk"], oldestFirst: true,
     loadOnOpen: true,
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -3749,7 +3754,7 @@ var REVIEW_TYPES = [
   onlinePermitView({ id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], statusDateLabel: "Waiting since",
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting since",
     loadOnOpen: true,
     templateScope: "request", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -3887,7 +3892,7 @@ var VIEW_FIELDS = {
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
   hideCategories: ["categories", "array"], regroup: ["categories", "function"],
-  sortGroup: ["sort", "function"],
+  sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
   queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],
   queueSelfLabel: ["queue", "string"], queueCards: ["queue", "boolean"]
@@ -8145,6 +8150,7 @@ function fetchReportTextOnce(provider){
       return {text: text, token: token, unchanged: unchanged, bytes: body.bytes, fetchedAt: at && !isNaN(at.getTime()) ? at : null,
               freshness: response.headers.get("X-Dashboard-Freshness") || "",
               serverMs: isNaN(serverMs) ? null : serverMs,
+              readStarted: parseInt(response.headers.get("X-Dashboard-Read-Started") || "", 10) || null,
               schema: isNaN(schema) ? null : schema,
               sourceAsOf: asOf && !isNaN(asOf.getTime()) ? asOf : null};
     }); }).catch(function(err){
@@ -8262,12 +8268,18 @@ function paintAvailableReports(){
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
     // Both views can confirm their own unchanged bodies (HTTP 204) yet
     // disagree on recipients. Repaint if the winning order or coverage
-    // changed, while retaining the fast path for identical decisions.
+    // changed anyone shown (not when both name the same people, which
+    // drew 50,000 permits again for nothing).
     if (!changed && _paintedContacts && _paintedContacts.length > 1) {
       var answers = contactAnswers();
-      changed = _paintedContacts.some(function(old, i){
+      if (_paintedContacts.some(function(old, i){
         return !answers[i] || old.id !== answers[i].id || old.listed !== answers[i].listed;
-      });
+      })) {
+        changed = sharedContactsDiffer(_lastGoodData.permits, _paintedContacts, answers);
+        // What is drawn is now also what these answers say, so the next
+        // answer is compared with them.
+        if (!changed) _paintedContacts = answers;
+      }
     }
     if (changed || !_lastGoodData) {
       presentLoadedData(data || combineReports());
@@ -8359,7 +8371,12 @@ function loadMoreReports(ids){
 
 // Near-simultaneous answers share one render. Rebuilding the entire joined
 // model once per answer was especially costly for issued contacts/summary.
-// Each batch has its original load sequence: a newer Refresh/file load wins.
+// Each batch keeps the number of its load. A report that a later Refresh did
+// not ask for again (one only loadOnOpen views read) can still answer for the
+// earlier load. It is stored then, being the newest copy of that report, so it
+// is drawn too: until TRIAL-77 it was not, and a permit's former address
+// stayed on screen and in Create Email. Only while that Refresh holds its one
+// redraw (loadData) is nothing drawn here: that redraw shows it.
 var _reportPaintBatches = new Map();
 function scheduleReportPaint(seq, group){
   if (_reportPaintBatches.has(seq)) return _reportPaintBatches.get(seq);
@@ -8369,7 +8386,7 @@ function scheduleReportPaint(seq, group){
       // Large lists can still be transferring when the first body parses.
       // Yield a few short turns for siblings in that case only. Never hold
       // the list for a companion still waiting on SQL or a stuck transfer.
-      if (seq === _loadSeq && group && turns > 0 && group.some(function(id){
+      if (group && turns > 0 && group.some(function(id){
         var p = REPORT_SOURCES[id];
         return p.loading && p.fetchSeq === seq && p.fetchToken && p.fetchToken === p.readingToken;
       })) {
@@ -8378,7 +8395,7 @@ function scheduleReportPaint(seq, group){
         return;
       }
       _reportPaintBatches.delete(seq);
-      try { if (seq === _loadSeq) paintAvailableReports(); resolve(); }
+      try { if (!_holdPaintSeq || _holdPaintSeq === seq) paintAvailableReports(); resolve(); }
       catch (err) { reject(err); }
     }
     setTimeout(paint, CONFIG.SOURCE_PAINT_BATCH_MS);
@@ -8387,13 +8404,17 @@ function scheduleReportPaint(seq, group){
   return pending;
 }
 
-// When an answer's data was read, for telling which of two answers is newer:
-// when it was asked for (one asked for earlier can finish later), or the
-// server's own read time when it handed back an earlier read. That time is in
-// whole seconds.
-function answerReadAt(asked, fetchedAt){
-  var at = fetchedAt ? fetchedAt.getTime() : NaN;
-  return at < asked - 1000 ? at : asked;
+// When the read of an answer's data STARTED, for telling which of two answers
+// is newer (D-48). Not when it ended or arrived: a slow read can end after a
+// later one. Not when it was asked for: the server hands a copy it read up to
+// 20 seconds before, or a read already running, to a later request, and until
+// TRIAL-77 a former address could win that way. The server says it, on a clock
+// that never steps back. An older server says only when a read ended, in whole
+// seconds, and how long it took: that gives the start or a little before. With
+// neither, the answer is never the newer one, like a downloaded file.
+function answerReadAt(started, fetchedAt, tookMs){
+  if (started) return started;
+  return fetchedAt && tookMs !== null ? fetchedAt.getTime() - tookMs : 0;
 }
 
 // One report's fetch for load `seq` (`ids`: the reports of the same load,
@@ -8407,7 +8428,6 @@ function reportJob(id, seq, ids){
   var got = null, started = perfNow(), parsing = 0;
   provider.inFlightSeq = seq;
   provider.started = started;
-  var asked = Date.now();
   var pending = fetchReportText(provider).then(function(answer){
       if (!current()) return null;
       got = answer; parsing = perfNow();
@@ -8424,7 +8444,7 @@ function reportJob(id, seq, ids){
       provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
-      provider.readAt = answerReadAt(asked, got.fetchedAt); provider.readSeq = seq;
+      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq;
       noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
@@ -9818,7 +9838,7 @@ function addRecordContactRow(p, row, phone, email, digits){
 // A Refresh reads only the open view's contacts, and both merges only add, so
 // before this a person replaced or removed in Accela was still offered, and
 // could be emailed, from the other view's older answer.
-//   newest   when it was read (answerReadAt), then the later load, then the
+//   newest   when its read started (answerReadAt), then the later load, then the
 //            Issued permits one; a failed read changes neither the answer
 //            nor its time.
 //   covers   it has a contact row for the permit, or the permit is on the
@@ -9877,12 +9897,51 @@ function contactAnswers(){
   }).filter(function(a){ return !!a; }).sort(function(a, b){ return b.readAt - a.readAt || b.readSeq - a.readSeq; });
   return _contactAnswers;
 }
+// The newest of these answers that covers the permit with this number, if any.
+function newestCovering(answers, key){
+  for (var i = 0; i < answers.length; i++) if (answers[i].has.has(key) || answers[i].listed.has(key)) return answers[i];
+  return null;
+}
 // Whether this answer's rows are the ones to show for permit p.
 function contactAnswerUsed(p, id){
   if (!p.has_isd || !p.has_cof) return true;
-  var key = recordNumberKey(p.record_id);
-  var newest = contactAnswers().filter(function(a){ return a.has.has(key) || a.listed.has(key); })[0];
+  var newest = newestCovering(contactAnswers(), recordNumberKey(p.record_id));
   return !newest || newest.id === id;
+}
+
+// Whether anyone shown on a permit of both lists would differ if the
+// page, drawn with the answers `drawn`, were drawn with `now`. Asked only when
+// neither answer's rows changed: "unchanged" from the server says that a view
+// still holds its own copy, not that the two copies agree. Every value a
+// contact is built from is compared, in the order the merges file them, so
+// "no" means the merges would build the same contacts. A difference that would
+// not be seen (a space, say) counts as one: then the page is drawn again.
+var CONTACT_FIELDS = ["Kind", "ContactType", "Business", "Name", "Phone", "Email"];
+function sharedContactsDiffer(permits, drawn, now){
+  var moved = new Map(), rows = Object.create(null);         // number -> the two answers' ids
+  permits.forEach(function(p){
+    if (!p.has_isd || !p.has_cof) return;
+    var key = recordNumberKey(p.record_id), was = newestCovering(drawn, key), is = newestCovering(now, key);
+    was = was ? was.id : ""; is = is ? is.id : "";
+    if (was !== is) moved.set(key, [was, is]);
+  });
+  if (!moved.size) return false;
+  CONTACT_ANSWERS.forEach(function(a){
+    var mine = rows[a.id] = new Map(), last = null, key = "", list;
+    contactRowsInOrder(REPORT_SOURCES[a.id].snapshot || []).forEach(function(row){
+      if (row.RecordID !== last) key = recordNumberKey(last = row.RecordID);
+      if (!moved.has(key)) return;
+      if ((list = mine.get(key))) list.push(row);
+      else mine.set(key, [row]);
+    });
+  });
+  function of(id, key){ return (id && rows[id].get(key)) || []; }
+  return Array.from(moved).some(function(m){
+    var was = of(m[1][0], m[0]), is = of(m[1][1], m[0]);
+    return was.length !== is.length || was.some(function(row, i){
+      return CONTACT_FIELDS.some(function(f){ return (row[f] || "") !== (is[i][f] || ""); });
+    });
+  });
 }
 
 // Adds the rows to the permits the issued source listed (has_isd): licensed
@@ -10112,7 +10171,8 @@ function mergeIssuedInspectionRows(permits, rows){
 //     assumed nobody is assigned on Intake). Still a record track (F6):
 //     these are not reviews, and no review queue or My work counts them.
 // Ages are business days, like the review views: from the date filed while
-// nothing has been set, else from the date the status was set.
+// nothing has been set, else from the date the status was set. In Needs
+// Information they count from the newest request (intakeRequest, 7.51).
 
 function parseIntakeXml(text, sourceLabel){
   return parseSourceRows(text, sourceLabel || "The online intake queue", {
@@ -10138,20 +10198,35 @@ function intakeNeedsInfo(taskStatus, recordStatus){
     intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
 }
 
-// One record's single item on the intake track. The status is the Intake
-// task's; with none set and the record marked Additional Info Required, the
-// record status stands in (dated by the record status date), so the row says
-// why it is in that group and its age counts from when it was set.
+// The newest request for information (7.51; maintainer, December 21, 2026):
+// the record keeps saying Additional Info Required, and staff give it a new
+// date when what was received was not sufficient, so the age starts again
+// there. Before, a status on the Intake task hid that date. A status that is
+// not a request never gives the date. One day, or no date on either: the
+// Intake task's. Returns {status, date, from}, or null when nothing was asked.
+function intakeRequest(taskStatus, taskDate, recordStatus, recordDate){
+  var task = intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ?
+    {status: taskStatus, date: taskDate, from: "Intake status"} : null;
+  var record = intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus) ?
+    {status: recordStatus, date: recordDate, from: "record status"} : null;
+  if (!task || !record) return task || record;
+  return record.date && (!task.date || record.date > task.date) ? record : task;
+}
+
+// One record's single item on the intake track. The status and date are the
+// Intake task's, or those of the newest request for information when there is
+// one, so the row shows the status its age counts from.
 function intakeItemFromRow(row){
   var taskStatus = clean(row.IntakeStatus), recordStatus = clean(row.RecordStatus);
   var balance = issuanceNumber(row.Balance);
-  var byRecord = !taskStatus && intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
+  var taskDate = parseDate(clean(row.IntakeStatusDate)), recordDate = parseDate(clean(row.RecordStatusDate));
+  var request = intakeRequest(taskStatus, taskDate, recordStatus, recordDate);
   var item = {
     id: "itk", key: "itk", task: "Intake", parent: "", label: "Intake",
-    status: byRecord ? recordStatus : taskStatus,
-    date: parseDate(clean(byRecord ? row.RecordStatusDate : row.IntakeStatusDate)),
+    status: request ? request.status : taskStatus, date: request ? request.date : taskDate,
+    taskStatus: taskStatus, taskDate: taskDate, requestFrom: request ? request.from : "",
     filed: parseDate(clean(row.FiledDate)), rawFiled: clean(row.FiledDate),
-    recordStatus: recordStatus, recordStatusDate: parseDate(clean(row.RecordStatusDate)),
+    recordStatus: recordStatus, recordStatusDate: recordDate,
     needsInfo: intakeNeedsInfo(taskStatus, recordStatus),
     type: issuedTypeText(row), balance: balance, intakeComment: clean(row.IntakeComment),
     active: true, activityKnown: true, complete: false, completionKnown: true,
@@ -10161,12 +10236,14 @@ function intakeItemFromRow(row){
   return item;
 }
 
-// The row's comment: the record status when it is not a fresh online
-// submittal (an Issued or Withdrawn record still at Intake is the clean-up
-// staff asked to see), a balance, then the Intake task's own comment.
+// The row's comment: whichever of the two statuses the row does not already
+// show, a balance, then the Intake task's own comment. Left at Intake shows
+// the record status (taskStatusText), so its comment gives the Intake status;
+// it used to repeat the record status (maintainer, December 21, 2026).
 function intakeItemComments(t){
-  var parts = [];
-  if (t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
+  var parts = [], left = intakeItemQueue(t) === "other";
+  if (t.taskStatus && (left || collapse(t.taskStatus) !== collapse(t.status))) parts.push("Intake status " + t.taskStatus);
+  if (!left && t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
       collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
   if (t.balance !== null && t.balance > 0) parts.push("Balance due " + issuanceMoney(t.balance));
   if (t.intakeComment) parts.push(t.intakeComment);
@@ -10313,11 +10390,15 @@ function intakeTrendPanel(){ return intakeTrendHtml(readIntakeTrend(), 14); }
 // Full details: what the source reported about the record's intake.
 function intakeDetailHtml(p){
   var t = p.itk_item, none = '<span class="dr-muted">Not reported</span>';
+  // Which request the age counts from, and its date.
+  var waiting = !t.requestFrom ? '' : '<dt>Waiting since</dt><dd>' + (t.date ?
+    esc(fmtDate(t.date)) + ' <span class="dr-muted">from the ' + esc(t.requestFrom) + '</span>' :
+    '<span class="dr-muted">Not reported; the age counts from filing</span>') + '</dd>';
   return '<dl class="dr-kv">' +
-    '<dt>Filed</dt><dd>' + (t.filed ? esc(fmtDate(t.filed)) : none) + '</dd>' +
-    '<dt>Intake status</dt><dd>' + (t.status ? esc(t.status) :
+    '<dt>Filed</dt><dd>' + (t.filed ? esc(fmtDate(t.filed)) : none) + '</dd>' + waiting +
+    '<dt>Intake status</dt><dd>' + (t.taskStatus ? esc(t.taskStatus) :
       '<span class="dr-muted">' + (intakeItemQueue(t) === "intake" ? "None set (new submission)" : "None set") + '</span>') +
-      (t.date ? ' <span class="dr-muted">since ' + esc(fmtDate(t.date)) + '</span>' : '') + '</dd>' +
+      (t.taskDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.taskDate)) + '</span>' : '') + '</dd>' +
     '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) +
       (t.recordStatusDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.recordStatusDate)) + '</span>' : '') + '</dd>' +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
@@ -12474,7 +12555,7 @@ function arrivalsFocusKey(board){
   if (!el || !board.contains(el)) return null;
   var group = el.closest("[data-group]"), stop = el.closest("[data-stop]");
   if (el.classList.contains("arr-toggle") && group) return {group: group.getAttribute("data-group"), sel: ".arr-toggle"};
-  if (stop) return {stop: stop.getAttribute("data-stop"), sel: ".pid"};
+  if (stop) return {stop: stop.getAttribute("data-stop"), sel: el.classList.contains("arr-details") ? ".arr-details" : ".pid"};
   return null;
 }
 
@@ -13002,7 +13083,8 @@ var STATE = {
   workTaskCache: null,    // My work's per-record answers for this snapshot
   workQualityCache: null,
   // View
-  ageDir: 1,              // 1 = newest first, -1 = oldest first
+  ageDir: 0,              // the age order staff chose: 1 = newest first, -1 = oldest first;
+                          // 0 = none, each view starts in its own (ageDirection)
   lineTasks: new Map(),   // record id -> the task its line shows (36-record-facts.js)
   // Display
   rowAges: new Map()      // record id -> the age its row sorts on (rowAge)
@@ -16350,13 +16432,14 @@ function trackCommentsHtml(comments){
     : '<div class="trk-c">' + esc(comments) + '</div>';
 }
 
+// No aria-label: it would hide "Copied!" and "Could not copy" from a screen
+// reader. The title says what the button is.
 function renderBalancePill(balRaw){
   var formatted = formatBalance(balRaw);
   if (!formatted) return "";
   return (
     '<button class="balance copyable" type="button" title="Click to copy balance"' +
-    ' data-copy="' + esc(formatted) + '"' +
-    ' aria-label="Balance due ' + esc(formatted) + ', click to copy">' + esc(formatted) + '</button>'
+    ' data-copy="' + esc(formatted) + '">' + esc(formatted) + '</button>'
   );
 }
 
@@ -18008,7 +18091,7 @@ function syncOnlineTools(f){
   document.getElementById("list").parentElement.classList.toggle("online-list", online);
   document.getElementById("onlineTools").classList.toggle("hidden", !online || onlineUnavailable(f.view));
   if (!online) return;
-  document.getElementById("onlineOrder").value = String(STATE.ageDir);
+  document.getElementById("onlineOrder").value = String(ageDirection(f.rt));
   document.getElementById("onlineFree").setAttribute("aria-pressed",
     String(f.preset === "unassigned" || f.preset === "online-unassigned"));
   var hint = {
@@ -18379,6 +18462,13 @@ function thresholdText(th){
   return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";
 }
 
+// The age order in use in view `rt`: 1 = newest first, -1 = oldest first. The
+// order staff chose holds in every view; until they choose one, a view with
+// oldestFirst (Intake, Needs Information) starts with the oldest.
+function ageDirection(rt){
+  return STATE.ageDir || (reviewTypeDef(rt).oldestFirst ? -1 : 1);
+}
+
 function sortByAge(){
   var list = document.getElementById("list");
   var before = listRows();
@@ -18387,7 +18477,7 @@ function sortByAge(){
   // first, so the list ran Closed, Expired, In Process, each by age, with
   // nothing on the screen marking a group, and staff read the Days column
   // as not sorted.
-  var sortGroup = reviewTypeDef(reviewType()).sortGroup;
+  var rt = reviewType(), sortGroup = reviewTypeDef(rt).sortGroup, direction = ageDirection(rt);
   // Each row's sort values, read once by record identity, never off the row.
   // A tie keeps the family's permit order (_rowOrder, renderRecordList),
   // which is also the order a freshly built list starts in.
@@ -18400,7 +18490,7 @@ function sortByAge(){
     if (nx === null && ny === null) return a.group.localeCompare(b.group) || a.i - b.i;
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * STATE.ageDir || a.group.localeCompare(b.group) || a.i - b.i;
+    return (nx - ny) * direction || a.group.localeCompare(b.group) || a.i - b.i;
   });
   var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,
@@ -18505,6 +18595,21 @@ function listCopyRow(r, rt){
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
 }
 
+// A source that decides which rows the view lists has not arrived yet and none
+// of its records are here: "Nothing to copy" read as an empty queue. Those
+// are its own list, the one its count needs (the inspection summary of three
+// Issued permits queues) and, for Sign/Letter, the task list that adds
+// letters; never one that only adds details, such as contacts. A list that is
+// empty, failed or filtered to nothing is not loading, nor is one being
+// refreshed.
+function listStillLoading(rt){
+  var def = reviewTypeDef(rt), reports = STATE.reports || {};
+  return queueCountSources(def).concat(def.letterSource || []).some(function(id){
+    var meta = reports[id];
+    return !!meta && !!meta.loading && !meta.at;
+  }) && !listRows().some(function(r){ return inReviewType(r, rt); });
+}
+
 function copyList(btn){
   var rt = reviewType();
   if (onlineUnavailable(reviewTypeDef(rt))) return;
@@ -18512,7 +18617,7 @@ function copyList(btn){
     .map(function(r){ return listCopyRow(r, rt); });
   var noun = reviewTypeDef(rt).noun || "permits";
   function say(text){ flashLabel(btn, text, 4000); }
-  if (!rows.length) { say("Nothing to copy"); return; }
+  if (!rows.length) { say(listStillLoading(rt) ? "Still loading" : "Nothing to copy"); return; }
   copyTable(listCopyTable(rows), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
 }
 
@@ -20115,22 +20220,10 @@ function openAccelaWindow(url){
   try { w.focus(); } catch (e) {}
 }
 
-function syncCopy(text){
-  // Try modern clipboard API first; fall back to legacy execCommand.
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text).catch(function(){
-      legacyCopy(text);
-    });
-    return true;
-  }
-  return legacyCopy(text);
-}
-// Copy, and say whether it worked: done(true|false). syncCopy above answers
-// "true" as soon as the modern clipboard API accepts the request, before it
-// has actually written anything. That is fine for a "Copied!" flash, but not
-// for a message the user is about to paste into an email to an applicant:
+// Copy, and say whether it worked: done(true|false), only once the clipboard
+// has really taken the text or every way failed. Never say "Copied" sooner:
 // a write that failed after the fact would paste whatever was on the
-// clipboard before.
+// clipboard before, into an email to an applicant for instance.
 function copyText(text, done){
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(text).then(
@@ -20149,11 +20242,16 @@ function legacyCopy(text){
   ta.style.position = "fixed";
   ta.style.top = "-1000px";
   ta.style.opacity = "0";
-  document.body.appendChild(ta);
+  // An open dialog makes the rest of the page inert: a text box outside it
+  // cannot be selected, yet the copy command still answers true, so "Copied"
+  // was said with the old text left on the clipboard. The box goes inside
+  // the dialog, and the answer counts only while the box has the focus.
+  var dialogs = document.querySelectorAll("dialog[open]");
+  (dialogs[dialogs.length - 1] || document.body).appendChild(ta);
   ta.select();
   var ok = false;
-  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-  document.body.removeChild(ta);
+  try { ok = document.activeElement === ta && document.execCommand("copy"); } catch (e) { ok = false; }
+  ta.remove();
   if (previousFocus && previousFocus.isConnected) previousFocus.focus({preventScroll: true});
   return ok;
 }
@@ -20188,9 +20286,39 @@ function rehighlightSearch(){
   if (term) applyHighlight(term);
 }
 
-function flashCopied(btn, originalHTML){
-  flashLabel(btn, "Copied!", 800, {cls: "copied", after: rehighlightSearch,
-    restore: originalHTML !== undefined ? originalHTML : btn.innerHTML});
+// Free pixels between a row's balance and the date beside it; no limit for
+// any other button.
+function roomBeforeDate(btn){
+  var date = btn.classList.contains("balance") && btn.closest(".rec").querySelector(".rec-date");
+  if (!date) return Infinity;
+  var a = btn.getBoundingClientRect(), b = date.getBoundingClientRect();
+  // On a narrow window the date is on another line.
+  return b.width && b.left >= a.right && b.top < a.bottom && b.bottom > a.top ? Math.max(0, b.left - a.right - 6) : Infinity;
+}
+
+// A copy button's click: copy `text`, then show `said` on the button, or
+// "Could not copy" when every way failed (the clicks used to say "Copied!"
+// whatever happened). opts as in flashLabel; its look is for a success only.
+function copyFromButton(btn, text, said, ms, opts){
+  copyText(text, function(ok){
+    btn.style.margin = "";               // an earlier failure may still be showing
+    if (ok) { flashLabel(btn, said, ms, opts); return; }
+    // Or any earlier message: measure the button with its own label.
+    if (btn._flashTimer) btn.innerHTML = btn._flashRestore;
+    if (opts.cls) btn.classList.remove(opts.cls);
+    if (opts.color) btn.style.color = "";
+    // The margins make up the change in width, so nothing beside or below
+    // the button moves (a balance would drop to a second line). It grows
+    // into the free space on its right, and past that to its left: over the
+    // end of the status, never over the date, whose rest reads as another.
+    var width = btn.offsetWidth, room = roomBeforeDate(btn);
+    flashLabel(btn, "Could not copy", 4000, {restore: opts.restore, after: function(){
+      btn.style.margin = "";
+      if (opts.after) opts.after();
+    }});
+    var more = btn.offsetWidth - width, left = Math.max(0, more - room);
+    btn.style.margin = "0 " + (left - more) + "px 0 " + -left + "px";
+  });
 }
 
 // Clicks on a permit's controls, in a list row or in the detail drawer
@@ -20237,8 +20365,7 @@ function openPermitLink(link, ev){
 function copyPermitNumber(btn, ev){
   ev.preventDefault();
   var rec = btn.closest("[data-record-id]");
-  syncCopy(rec.getAttribute("data-record-id") || "");
-  flashLabel(btn, "Copied!", 800, {color: "var(--success)"});
+  copyFromButton(btn, rec.getAttribute("data-record-id") || "", "Copied!", 800, {color: "var(--success)"});
 }
 
 // A click on a permit number outside the main list's own handler (the
@@ -20258,26 +20385,27 @@ function permitLinkAuxClick(ev){
 // Address / Balance click-to-copy.
 function copyButtonValue(btn){
   // Read the value from the attribute, not from the button's text:
-  // flashCopied swaps that text to "Copied!" for 800ms, so a quick
+  // copyFromButton swaps that text to "Copied!" for 800ms, so a quick
   // second click used to put the acknowledgement on the clipboard.
   var value = btn.getAttribute("data-copy");
   if (value === null) value = btn.textContent;
   if (!value) return;
-  syncCopy(value);
   // Restore plain text, not the old innerHTML (it may hold stale search
   // <mark>s). A button whose label is not the value itself - the drawer's
   // "Copy address" - names its label in data-label.
-  flashCopied(btn, esc(btn.getAttribute("data-label") || value));
+  copyFromButton(btn, value, "Copied!", 800, {cls: "copied", after: rehighlightSearch,
+    restore: esc(btn.getAttribute("data-label") || value)});
 }
 
 // Age chip: toggles the sort direction.
 function toggleAgeSort(btn, ev){
   ev.preventDefault();
-  setAgeSort(-STATE.ageDir);
+  setAgeSort(-ageDirection(reviewType()));
 }
+// direction: 1 newest first, -1 oldest first; it holds in every view.
 function setAgeSort(direction){
   STATE.ageDir = direction;
-  document.getElementById("onlineOrder").value = String(direction);
+  document.getElementById("onlineOrder").value = String(ageDirection(reviewType()));
   sortByAge();
   var f = readFilters();
   capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
@@ -20288,8 +20416,7 @@ function setAgeSort(direction){
 function copyPhone(btn){
   var dial = btn.getAttribute("data-dial") || "";
   if (!dial) return;
-  syncCopy(dial);
-  flashLabel(btn, "Copied " + dial, 1200, {cls: "copied", after: rehighlightSearch});
+  copyFromButton(btn, dial, "Copied " + dial, 1200, {cls: "copied", after: rehighlightSearch});
 }
 
 // Closes every row's Contact panel except `keep`; what was ticked in it stays.
@@ -22295,8 +22422,9 @@ function wireFileLoading(){
 // Load (or reload) permit data.
 //
 // Every server load takes a number from _loadSeq, stamped on each report it
-// fetches (provider.fetchSeq); only the newest number may store a report,
-// render, show an error or clear the busy state. Hand-loaded files take a
+// fetches (provider.fetchSeq); only the newest number may store that report,
+// show an error or clear the busy state. A stored answer is always drawn, also
+// one that an earlier load asked for (scheduleReportPaint, 57-reports.js). Hand-loaded files take a
 // number from _fileSeq instead. Together that covers the races:
 //   * Duplicate work - a second Refresh click while a fetch is running is
 //     ignored rather than launching another PowerShell fetch upstream.

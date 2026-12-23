@@ -115,6 +115,13 @@ When authors finished was not recorded then.
 | D-50 | The same question: later stops' times skip a cancelled stop's travel and work (stops 3 and 4 at 9:39 and 10:18 in the example, not 10:12 and 10:51) | the same |
 | D-51 | The maintainer's own request | December 22, 2026 (Central), in the coordinator session: "Each of the permit or record IDs contains a copy function built into the link. Since the links now work correctly, that copy function has become less desirable and more of a barrier in the usability of the dashboard. Please remove the copy function from each of the record IDs so that no longer exists." (TRIAL-65-G) |
 | D-52 | "Do you allow each agent to push a second branch, named after its lane, in this repository only?" | December 22, 2026, in the coordinator session: "Allow second branches" |
+| D-53 | Asked on #340: the Intake task says Resubmitted while the record still asks for information; which date counts? | December 22, 2026, in the coordinator session: "Intake should not say resubmitted so don't worry about that.  Just additional information" |
+| D-54 | The look of #340, and when to build a version | the same: "Approved and continue no need to build a new version until several changes have been completed" |
+| D-55 | "Should only an Additional Info request set the age, even if the Intake task later gets another status?" | the same: "Yes for the age question" |
+| D-56 | The order and the Left at Intake line (#342) | the same: "Approved for the queue order" |
+| D-57 | The Copy list failure V reported | the same: "Fix the Copy list problem before the combined version" |
+| D-58 | "May I merge the combined version as 7.50 overnight, once V and every GitHub check pass?" Its scope is copied to the 7.50 pull request | the same: "Yes, merge 7.50 overnight once everything passes" |
+| D-59 | The maintainer's own instruction for the night of December 22, 2026 | the same: "As you progress through the night you I want you to follow your own recommendations for any questions, merge changes as approved and build a new deploy version when meaningful progress is completed". Decided by the coordinator under it: the look of #343; "Still loading" and "Could not copy" (#344) |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -171,6 +178,14 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-11-S names in the documents are checked against their definitions; reviewed by G, verified by V | [#315](https://github.com/kpbunnow/permit-review-dashboard/pull/315) |
 | TRIAL-10-I decision replay runs every counted suite; reviewed by O and P, verified by V | [#312](https://github.com/kpbunnow/permit-review-dashboard/pull/312) |
 | TRIAL-09-O reassignment never restarts the age | [#314](https://github.com/kpbunnow/permit-review-dashboard/pull/314) |
+| TRIAL-76-C the directive in these rules; reviewed by G, verified by V | [#338](https://github.com/kpbunnow/permit-review-dashboard/pull/338) |
+| TRIAL-75-S, with TRIAL-63-S, one evidence script; reviewed by G; V held it once (another patch could pass as the verified one) | [#339](https://github.com/kpbunnow/permit-review-dashboard/pull/339) |
+| TRIAL-35-O the newest request sets the age (7.50) | [#340](https://github.com/kpbunnow/permit-review-dashboard/pull/340) |
+| TRIAL-73-P, TRIAL-66-P, TRIAL-67-P no needless redraw (7.50) | [#341](https://github.com/kpbunnow/permit-review-dashboard/pull/341) |
+| TRIAL-36-O oldest first in two queues (7.50) | [#342](https://github.com/kpbunnow/permit-review-dashboard/pull/342) |
+| TRIAL-29-G, TRIAL-72-I Inspections (7.50) | [#343](https://github.com/kpbunnow/permit-review-dashboard/pull/343) |
+| TRIAL-78-O Copy list and the copy buttons (7.50) | [#344](https://github.com/kpbunnow/permit-review-dashboard/pull/344) |
+| TRIAL-77-P a late contact answer is drawn (7.50) | [#345](https://github.com/kpbunnow/permit-review-dashboard/pull/345) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is
@@ -190,3 +205,11 @@ permits and nothing changed, returning to a view redraws it once, 1,975 to 4,662
 The readings owed from 7.48 were finished on December 22, 2026, with no defect found:
 G on `15-review-types.js` (#324, #325) and O on `issuance.cjs` (#323, #326), as each
 reported to the coordinator.
+
+TRIAL-23-V, the independent check of 7.48, was finished with #341 on December 23, 2026.
+V found one defect, on `main` since 7.07: a contact answer that arrived late was kept
+but not shown, so a permit's own former address could be used (TRIAL-77-P). Checking the
+first repair, V found that a copy kept by the server was dated by the request, not by
+its read, which could bring that address back; the second repair corrects both. It found no
+recipient of another permit. The hold on #319 no longer stands.
+TRIAL-54-P, the manual's sentence on the estimated task start, was corrected in 7.50.
