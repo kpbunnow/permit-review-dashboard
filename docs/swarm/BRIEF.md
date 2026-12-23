@@ -92,11 +92,17 @@ Playwright and Chromium are already installed; do not install them again.
 
 - **While working**, run only the tests your change affects: one test file, one
   browser area (`node tools/browser_smoke.cjs issuance`), the linter.
-- **Before the final push, once:** rebuild generated files; the affected suites; the
-  repository and document tests; and what GitHub does not run, named in
-  [how much checking](COORDINATOR.md#how-much-checking). GitHub then runs everything,
+- **Before the final push, once:** rebuild generated files; the affected suites; and
+  the repository and document tests. GitHub then runs everything,
   on Windows and in Edge too. This is how the swarm meets the "run all of these" in
   AGENTS.md.
+- **Then, on the final commit, before pushing it:** `python tools/evidence.py local`
+  (see [how much checking](COORDINATOR.md#how-much-checking)), with `--seed N` at
+  level 4. It must exit 0. Put base, head, command, seed and exit code in the pull
+  request; only then is it ready.
+- **Table of event orders**, for a change to anything that loads in stages: before
+  writing code, list briefly what can arrive late or fail, and what must never
+  appear. Put it in the pull request.
 - The [full script](../../tools/check-dashboard.sh) is for level 4 changes with
   uncertain coverage, for suspect evidence, and for finding a cause. Run nothing
   heavy beside it: some tests measure time.
