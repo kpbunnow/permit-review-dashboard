@@ -113,7 +113,8 @@ function lastBracket(name){
 
 // The entries an earlier source filed belong to its own copy, which the next
 // redraw reads again: a role added to one of them would stay after Accela
-// changed it. So a permit gets its own entries before any is added to.
+// changed it. So a permit gets its own entries before any is added to:
+// each redraw's copy of the active workflow report does too (mergeMainSnapshot).
 function ownContactEntries(p){
   [p.contacts, p.designers].forEach(function(bucket){
     Object.keys(bucket).forEach(function(k){ bucket[k] = bucket[k].slice(); _otherContacts.add(p); });
@@ -207,6 +208,38 @@ function contactAnswerUsed(p, id){
   if (!p.has_isd || !p.has_cof) return true;
   var newest = newestCovering(contactAnswers(), recordNumberKey(p.record_id));
   return !newest || newest.id === id;
+}
+
+// D-71 (maintainer, 2026-12-23): the same rule for the applicant and the
+// professional Permit Issuance names (7.53). Once a contacts answer read after
+// the issuance answer covers the permit, issuance adds nobody, also when that
+// answer names nobody. Only an answer whose view lists the permit now can speak
+// for it: no other is shown. Contacts read before issuance are not touched.
+function issuanceContactsReplaced(rid){
+  var key = recordNumberKey(rid), issuance = REPORT_SOURCES.issuance;
+  var on = CONTACT_ANSWERS.filter(function(a){ return answerNumbers(REPORT_SOURCES[a.list].snapshot).has(key); });
+  if (!on.length) return false;
+  var newest = newestCovering(contactAnswers().filter(function(x){ return on.some(function(a){ return a.id === x.id; }); }), key);
+  return !!newest && newerContactAnswer(newest, issuance) < 0;
+}
+// The permits whose people issuance names and that are left out, as one text.
+// It can change though no answer does: "unchanged" makes the older one newest.
+function issuanceReplacedNow(){
+  return (REPORT_SOURCES.issuance.snapshot || []).filter(function(row){
+    return onlineRowNamesSomebody(row) && issuanceContactsReplaced(row.RecordID);
+  }).map(function(row){ return recordNumberKey(row.RecordID); }).sort().join("\n");
+}
+// Would a drawing now offer other people for one of the permits in which these
+// two texts differ? Asked of a whole new merge, so "no" is exact.
+function issuancePeopleDiffer(was, is, drawn, next){
+  function set(text){ return new Set(text ? text.split("\n") : []); }
+  var a = set(was), b = set(is), moved = new Set();
+  a.forEach(function(k){ if (!b.has(k)) moved.add(k); });
+  b.forEach(function(k){ if (!a.has(k)) moved.add(k); });
+  function people(p){ return p ? JSON.stringify([Object.values(p.contacts), Object.values(p.designers)]) : ""; }
+  var differ = false;
+  next.forEach(function(p, id){ if (!differ && moved.has(recordNumberKey(id))) differ = people(p) !== people(drawn.get(id)); });
+  return differ;
 }
 
 // D-35 (maintainer, 2026-12-21): "No contact on file" only when there really

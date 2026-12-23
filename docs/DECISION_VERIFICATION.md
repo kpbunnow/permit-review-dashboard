@@ -930,6 +930,25 @@ a view's list, that list cannot be read and its contacts can, the permit shows
 no contact until the next good read, and says that its contacts cannot be
 confirmed (D-35).
 
+**The people of Permit Issuance (D-71, maintainer, 23 December 2026).** The issuance answer names a
+permit's applicant and primary professional (7.53). The same rule holds for them: once a contacts
+answer read after the issuance answer covers the permit, issuance adds nobody, also when that answer names
+nobody. Only an answer whose view lists the permit now counts. The people of the active
+workflow report, Historic, Site Plan and intake are not touched. Read in this order, K has:
+
+| Issuance, with Kay | Issued or Certificate contacts | Offered |
+|---|---|---|
+| read | not read, late or failed | Kay, and what is missing is said |
+| read | then read, with Sam (either order of list and contacts) | Sam |
+| read | then read, with nobody | nobody: No contact on file |
+| read | then read, their list failed | Kay, until the list names the permit; then Sam |
+| fails, or is late | already read, newer | Sam |
+| read again, newer | kept, with Sam | Kay and Sam (a limit: issuance names only two people, so its silence about Sam proves nothing) |
+| "unchanged", so newer or older again | "unchanged" | as above, and drawn again only if somebody differs |
+| Two permits exchange their people | read after it | each permit the newer people only |
+
+No report writes into the active workflow report's own contacts: every redraw starts from copies.
+
 **What a panel says (D-35, D-36, maintainer, 21 December 2026).** "No contact on
 file" only when the newest answer that covers the permit has nobody for it and
 the view's list was read with that answer or later. Contacts that are slow are

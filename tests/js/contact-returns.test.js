@@ -163,7 +163,8 @@ test('DV8: an earlier request that ' + end + ' after a later one succeeded leave
 // out for 20 seconds more and its failure for 5, and each answer says when its
 // read started. skew: how far the computer's clock was set back meanwhile.
 const KEEPS = 20000, KEEPS_ERROR = 5000;
-function desk() {
+const SOURCE = Object.assign({issuance: 'issuance', main: 'main', intake: 'intake'}, NAMES);
+function desk(more = []) {
   const clock = {now: TODAY.getTime(), skew: 0}, held = [], timers = [], server = {};
   const readFor = name => {
     const mine = server[name] = server[name] || {}, now = clock.now;
@@ -176,7 +177,7 @@ function desk() {
     Object.assign(read, {body, done: clock.now}); mine.run = null;
     if (body === 'fail') mine.error = read; else { mine.copy = read; mine.error = null; }
   };
-  const own = Object.keys(NAMES), snapshots = {}; let D, last = 0;
+  const own = Object.keys(NAMES).concat(more), snapshots = {}; let D, last = 0;
   class Clock extends Date { constructor(...a) { super(...(a.length ? a : [clock.now - clock.skew])); } static now() { return clock.now - clock.skew; } }
   const answerOf = (status, text, token, read) => ({ok: status === 200 || status === 204, status, text: async () => text,
     headers: {get: h => ({'X-Dashboard-Snapshot': token, 'X-Dashboard-Read-Started': read && String(read.started),
@@ -188,7 +189,7 @@ function desk() {
     setTimeout: (fn, ms) => { timers.push({fn, at: clock.now + (ms || 0), id: ++last}); return last; },
     clearTimeout: id => { const i = timers.findIndex(t => t.id === id); if (i >= 0) timers.splice(i, 1); },
     fetch: (url, options) => {
-      const name = own.find(n => D.REPORT_SOURCES[NAMES[n]].url === url);
+      const name = own.find(n => D.REPORT_SOURCES[SOURCE[n]].url === url);
       if (!name) return Promise.resolve(answerOf(502, 'not read'));
       return new Promise(done => held.push({name, read: readFor(name), load: D.STATE.probe().load, at: clock.now, had: options.headers['X-Dashboard-Snapshot'], done}));
     }},
@@ -236,9 +237,21 @@ function desk() {
   return self;
 }
 const people2 = (p, id) => { const r = p.D.STATE.painted.permits.get(id); return r ? section(r.contacts).concat(section(r.designers)) : null; };
+// What Permit Issuance reports (7.53): the permit's applicant, or nobody.
+const ISSUED_TO = (id, v) => ['Applicant', 'Ira Example ' + v, '608-555-01' + id.slice(-2), 'ira' + v + '.k' + id.slice(-2) + '@example.com'];
+const issuanceXml = who => '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>' + Object.keys(who).map(id => '<Details RecordID="' + id +
+  '" RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2"' +
+  who[id].map(c => ' ApplicantName="' + c[1] + '" ApplicantPhone="' + c[2] + '" ApplicantEmail="' + c[3] + '"').join('') + ' />').join('') + '</Details_Collection></Issuance></Report>';
 const PLAIN_LIST = [R.K, R.M];
 const LABELS = {issued: 'Issued permits', co: 'Certificate of Occupancy'};
-const bodyOf = (name, what) => /contacts/.test(name) ? R.contactsXml(name, what) : R.listXml(name, what);
+// One person per permit from the report or from intake, told apart by name.
+const NAMED = {main: (id, v) => ['', 'Mel Example ' + v, '608-555-01' + id.slice(-2), 'mel' + v + '.k' + id.slice(-2) + '@example.com'],
+  intake: (id, v) => ['Applicant', 'Ingrid Example ' + v, '608-555-01' + id.slice(-2), 'ingrid' + v + '.k' + id.slice(-2) + '@example.com']};
+const mainXml = who => '<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>' + Object.keys(who).map(id => '<Details RECORD_ID="' + id +
+  '" PlanReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance"' + who[id].map(c => ' Prof_Business_Name="' + c[1] + '" Prof_Phone1="' + c[2] + '" Prof_Email="' + c[3] + '"').join('') + ' />').join('') + '</Details_Collection></Tablix1></Report>';
+const intakeXml = who => '<Report xmlns="DashboardOnlineIntake" Name="DashboardOnlineIntake"><Intake><Details_Collection>' + Object.keys(who).map(id => '<Details RecordID="' + id +
+  '" FiledDate="2099-03-16T00:00:00" RecordStatus="In Process" RecordGroup="Permitting" RecordType="Building"' + who[id].map(c => ' ApplicantName="' + c[1] + '" ApplicantPhone="' + c[2] + '" ApplicantEmail="' + c[3] + '"').join('') + ' />').join('') + '</Details_Collection></Intake></Report>';
+const bodyOf = (name, what) => name === 'main' ? mainXml(what) : name === 'intake' ? intakeXml(what) : name === 'issuance' ? issuanceXml(what) : /contacts/.test(name) ? R.contactsXml(name, what) : R.listXml(name, what);
 async function answerView(p, view, contacts, lists = PLAIN_LIST) {
   const v = R.VIEWS[view];
   await p.answer(p.asked(v.list), bodyOf(v.list, lists));
@@ -575,7 +588,8 @@ test('TRIAL-85: the person is in doubt also where the permit has a contact of an
     const p = desk(), A = R.VIEWS[way.A], again = async (name, body) => { p.D.STATE.again(NAMES[name]); await settle(); await p.answer(p.asked(name), body); await p.wait(300); };
     const said = () => [way.A, way.B, 'plan', 'issue'].map(v => { p.D.STATE.view = v; const text = p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)); p.D.STATE.view = way.A; return text; });
     p.D.STATE.view = way.B; await p.refresh();
-    p.D.REPORT_SOURCES.issuance.snapshot = p.D.parseIssuanceXml(issuance);
+    // Read after every contacts answer here, so its people stay (D-71).
+    Object.assign(p.D.REPORT_SOURCES.issuance, {snapshot: p.D.parseIssuanceXml(issuance), readAt: p.clock.now + 9 * 3600000});
     await answerView(p, way.B, R.people([KAY], [R.MAX]));
     const both = lines([R.SAM, KAY]);
     assert.deepEqual([people2(p, R.K), said()], [both, ['', '', '', '']], way.A + ' at the start');
@@ -596,8 +610,10 @@ test('TRIAL-85: the person is in doubt also where the permit has a contact of an
 // Random work at a desk against D-48 written again from its text, with sets
 // and none of the page's functions: who each permit must show.
 function ruleOfD48(oneRead) {
+  let issuance = null;
+  const plain = {};
   const lists = {}, answers = {}, latest = {}, asks = {}, failed = {}, failedAt = {};
-  const VIEW = {issued: 'issued', issued_contacts: 'issued', certificates: 'co', certificate_contacts: 'co'};
+  const VIEW = {issued: 'issued', issued_contacts: 'issued', certificates: 'co', certificate_contacts: 'co', issuance: 'issuance', main: 'main', intake: 'intake'};
   return {
     ask: r => { latest[r.name] = asks[r.name] = r; const l = lists[VIEW[r.name]]; r.then = l ? l.ids : null; },
     fail: r => { if (latest[r.name] === r) { failed[r.name] = true; failedAt[r.name] = r.at; asks[r.name] = null; } },
@@ -608,6 +624,8 @@ function ruleOfD48(oneRead) {
       if (!r) latest[name] = null;
       const v = VIEW[name], started = r ? r.read.started : 0, load = r ? r.load : 0;
       failed[name] = false; asks[name] = null;
+      if (name === 'issuance') { issuance = {rows: value, started, load}; return; }
+      if (name === 'main' || name === 'intake') { plain[name] = value; return; }
       const old = answers[v], again = /contacts/.test(name) && old && started && old.started === started;
       // The same read handed out again for the same load is the same answer.
       // Its own list: of the same load and not asked for after it (DV8). Without
@@ -632,6 +650,17 @@ function ruleOfD48(oneRead) {
         .sort((a, b) => b.started - a.started || b.load - a.load)[0];
       return newest ? newest.rows[id] || [] : [];
     },
+    // D-71, from its text: the applicant issuance names, unless a contacts answer
+    // read after it covers the permit (on the list of that answer's view).
+    applicant: id => {
+      if (!issuance || !issuance.rows[id]) return null;
+      const known = ['issued', 'co'].filter(v => lists[v] && lists[v].ids.includes(id) && answers[v]).map(v => answers[v])
+        .filter(a => (a.rows[id] || []).length || (a.list || []).includes(id));
+      return known.some(a => (a.started - issuance.started || a.load - issuance.load) > 0) ? [] : issuance.rows[id];
+    },
+    // The active workflow report and intake keep the people of their own newest
+    // answer, whatever else is newer (D-48 and D-71 leave them alone).
+    of: (name, id) => (plain[name] || {})[id] || null,
     // D-35, from its text: "No contact on file" only when the newest answer
     // that knows the permit has nobody for it and its list was read no
     // earlier than that answer (or in the same load, up to one read earlier,
@@ -682,12 +711,14 @@ const WORDS = {none: [/^No contact on file$/], fine: [null, /^$/],
 const advised = (note, open, lists) => /Refresh data to/.test(note) ? lists.includes(open)
   : !/Open /.test(note) || lists.some(v => v !== open && note.includes('Open ' + LABELS[v] + ' and'));
 const IDS = [R.K, R.M, 'BLDNRC-2099-00022', 'BLDNRC-2099-00023'];
-async function randomDesk(seed, events, said = {}) {
+async function randomDesk(seed, events, said = {}, more = []) {
   let state = seed + 1;
   const random = n => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return (state >>> 8) % n; };
-  const p = desk(), rule = ruleOfD48({issued: p.D.REPORT_SOURCES.issuedContacts.timeoutMs, co: p.D.REPORT_SOURCES.certificateContacts.timeoutMs}), known = new Set(), values = new Map(), log = [], met = {late: 0, held: 0, again: 0, joined: 0};
+  const p = desk(more), rule = ruleOfD48({issued: p.D.REPORT_SOURCES.issuedContacts.timeoutMs, co: p.D.REPORT_SOURCES.certificateContacts.timeoutMs}), known = new Set(), values = new Map(), log = [], met = {late: 0, held: 0, again: 0, joined: 0};
   const people = id => Array.from({length: random(3)}, (_, i) => ['Applicant', 'Pat Example ' + i, '608-555-01' + id.slice(-2), 'v' + random(3) + '.' + i + '.k' + id.slice(-2) + '@example.com']);
-  const make = name => { const value = /contacts/.test(name) ? Object.fromEntries(IDS.filter(() => random(4)).map(id => [id, people(id)]))
+  const make = name => { const value = NAMED[name] ? Object.fromEntries(IDS.filter(() => random(2)).map(id => [id, random(4) ? [NAMED[name](id, random(3))] : []]))
+      : name === 'issuance' ? Object.fromEntries(IDS.filter(() => random(4)).map(id => [id, random(4) ? [ISSUED_TO(id, random(3))] : []]))
+      : /contacts/.test(name) ? Object.fromEntries(IDS.filter(() => random(4)).map(id => [id, people(id)]))
       : IDS.filter(() => random(4)); const body = bodyOf(name, value); values.set(body, value); return body; };
   const where = () => 'seed ' + seed + ': ' + log.join(' | ');
   const noteAsked = () => p.held.forEach(r => { if (!known.has(r)) { known.add(r); rule.ask(r); } });
@@ -704,7 +735,7 @@ async function randomDesk(seed, events, said = {}) {
   // Every redraw has a reason: a changed answer, or a record that differs.
   let drawn = '', from = [], needless = 0;
   p.D.STATE.drawn = data => {
-    const now = whole(data), holds = p.own.map(n => p.D.REPORT_SOURCES[NAMES[n]].snapshot);
+    const now = whole(data), holds = p.own.map(n => p.D.REPORT_SOURCES[SOURCE[n]].snapshot);
     if (now === drawn && holds.every((s, i) => s === from[i])) needless++;
     drawn = now; from = holds;
   };
@@ -717,6 +748,12 @@ async function randomDesk(seed, events, said = {}) {
     for (const id of IDS) {
       const r = D.STATE.painted.permits.get(id), says = r && rule.says(id, D.STATE.view);
       if (!r) continue;
+      const applicant = rule.applicant(id);
+      // Beside an applicant from issuance the words speak of "other contacts" (contact-cases.test.js).
+      if ([].concat(rule.of('main', id) || [], rule.of('intake', id) || []).length) { met.others = (met.others || 0) + 1; continue; }
+      if (applicant && applicant.length) { met.applicant = (met.applicant || 0) + 1; continue; }
+      if (applicant && more.length) met.nobody = (met.nobody || 0) + 1;
+      if (!r.has_isd && !r.has_cof) { assert.equal(D.contactNote(r, new Date(p.clock.now)), 'No contact on file', id); continue; }   // issuance alone, and it names nobody
       const some = people2(p, id).length > 0, note = D.contactNote(r, new Date(p.clock.now)), words = WORDS[says][some ? 1 : 0];
       assert.ok(words && words.test(note), id + ' must say ' + says + ' and says "' + note + '"; ' + where());
       assert.ok(advised(note, D.STATE.view, [r.has_isd && 'issued', r.has_cof && 'co'].filter(Boolean)), id + ' says "' + note + '" in ' + D.STATE.view + '; ' + where());
@@ -724,15 +761,19 @@ async function randomDesk(seed, events, said = {}) {
       said[says] = (said[says] || 0) + 1;
     }
     assert.ok(drawn === whole(D.combineReports()), 'not the newest answers; ' + where());
-    for (const id of IDS) assert.deepEqual(people2(p, id), rule.shows(id) && lines(rule.shows(id)), id + '; ' + where());
-    for (const n of p.own) if (probe.reports[NAMES[n]].loading) assert.ok(D.REPORT_SOURCES[NAMES[n]].loading, n + ' badge; ' + where());
+    for (const id of IDS) {
+      const applicant = rule.applicant(id), others = rule.shows(id);
+      const all = [rule.of('main', id), applicant, rule.of('intake', id), others].filter(Boolean);
+      assert.deepEqual(people2(p, id), all.length ? lines([].concat(...all)) : null, id + '; ' + where());
+    }
+    for (const n of p.own) if (probe.reports[SOURCE[n]].loading) assert.ok(D.REPORT_SOURCES[SOURCE[n]].loading, n + ' badge; ' + where());
   };
   await p.refresh();
   for (let i = 0; i < events; i++) {
     noteAsked();                                    // also what a drawing asked for
     const what = random(16);
     if (what < 6 && p.held.length) await answer(p.held[random(p.held.length)]);
-    else if (what < 9) { const view = ['issued', 'co', 'co', 'issued', 'plan'][random(5)]; log.push('open ' + view); await p.open(view); }
+    else if (what < 9) { const view = ['issued', 'co', 'co', 'issued', more.length ? ['issue', 'intake', 'plan'][random(more.length)] : 'plan'][random(5)]; log.push('open ' + view); await p.open(view); }
     else if (what < 11) { log.push('Refresh' + (p.D.STATE.probe().busy ? ' (busy)' : '')); await p.refresh(); }
     else if (what < 12) {
       if (random(3)) { p.clock.skew += 600000 * random(3); log.push('the clock is set back'); continue; }
@@ -740,10 +781,10 @@ async function randomDesk(seed, events, said = {}) {
       log.push('file ' + name); rule.got(name, values.get(body), null);
       p.D.STATE.file({report: id, snapshot: p.D.REPORT_SOURCES[id].parse(body, 'file'), filename: 'file.xml'});
     } else if (what < 13) {
-      const name = p.own[random(4)], s = p.D.REPORT_SOURCES[NAMES[name]];
+      const name = p.own[random(p.own.length)], s = p.D.REPORT_SOURCES[SOURCE[name]];
       if (!s.requested || s.loading || !drawn || p.D.STATE.probe().busy) continue;
       const ms = [0, 100000, 300000][random(3)]; log.push(ms / 1000 + ' s, only ' + name + ' again');
-      await p.wait(ms); p.D.STATE.again(NAMES[name]); await settle();
+      await p.wait(ms); p.D.STATE.again(SOURCE[name]); await settle();
     } else { const ms = [1500, 6000, 21000][random(3)]; log.push(ms / 1000 + ' s'); await p.wait(ms); }
     // Sometimes the next thing happens before the page has drawn.
     if (random(4)) { await p.wait(300); check(); } else if (random(2)) await p.wait(random(45));
@@ -758,4 +799,62 @@ test('TRIAL-77: after any sequence of views, Refreshes, late answers and files t
   for (let i = 0; i < runs; i++) { const m = await randomDesk(first + i, 40, said); Object.keys(met).forEach(k => { met[k] += m[k]; }); }
   assert.ok(Object.values(met).every(n => n > runs / 5), 'late, held, repeated and joined answers were met: ' + JSON.stringify(met));
   assert.ok(Object.keys(WORDS).every(s => said[s] > runs / 10), 'every state of the contacts was met: ' + JSON.stringify(said));
+});
+
+// D-71 (maintainer, December 23, 2026): "the newest contact list wins" for the
+// people of Permit Issuance (7.53) too. By hand, K at issuance with Kay as its
+// applicant, then issued (or at its certificate) with Sam, or nobody, on file.
+test('D-71: once newer contacts cover a permit, an older issuance answer adds nobody', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], NONE = 'No contact on file';
+  for (const view of ['issued', 'co']) {
+    const V = R.VIEWS[view], start = {[R.K]: [KAY], [R.M]: [R.MAX]};
+    const say = (p, id = R.K) => p.D.contactNote(p.D.STATE.painted.permits.get(id), new Date(p.clock.now));
+    const at = (p, k, m, where) => assert.deepEqual([people2(p, R.K), people2(p, R.M)], [lines(k), lines(m)], view + ': ' + where);
+    const first = async (name, body) => { await p0.answer(p0.asked(name), body); await p0.wait(300); };
+    let p0;
+    const begin = async () => { p0 = desk(['issuance']); p0.D.STATE.view = 'issue'; await p0.refresh(); await first('issuance', issuanceXml(start)); at(p0, [KAY], [R.MAX], 'only issuance'); await p0.wait(60000); await p0.open(view); return p0; };
+    const refreshIssuance = async body => { await p0.wait(60000); p0.D.STATE.again('issuance'); await settle(); await first('issuance', body); };
+    for (const [sam, m] of [[[R.SAM], [R.MAX]], [[], []]]) for (const order of [[V.list, V.contacts], [V.contacts, V.list]]) {
+      const p = await begin(), now = R.people(sam, m), where = (sam.length ? 'Sam' : 'nobody') + ', ' + order[0] + ' first';
+      await first(order[0], bodyOf(order[0], order[0] === V.list ? PLAIN_LIST : now)); at(p, [KAY], [R.MAX], where + ', the other late');
+      await first(order[1], bodyOf(order[1], order[1] === V.list ? PLAIN_LIST : now)); at(p, sam, m, where + ', both');
+      assert.equal(say(p), sam.length ? '' : NONE, where);
+      // A failed issuance read changes nothing; a good one is newest again.
+      await refreshIssuance('fail'); at(p, sam, m, where + ', issuance failed');
+      await refreshIssuance(issuanceXml(start)); at(p, [KAY].concat(sam), [R.MAX], where + ', issuance read again');
+      // Both reports say "unchanged": who is newest still changes, and is drawn.
+      const drawn = p.D.STATE.redraws; await p.wait(60000); p.D.STATE.again(NAMES[V.contacts]); await settle(); await first(V.contacts, bodyOf(V.contacts, now));
+      at(p, sam, m, where + ', the contacts read again, unchanged'); assert.equal(p.D.STATE.redraws - drawn, 1, where + ': drawn once');
+    }
+    { // The contacts cannot be read: Kay stays, and what is missing is said.
+      const p = await begin(); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, 'fail');
+      at(p, [KAY], [R.MAX], 'the contacts failed'); assert.equal(say(p), 'Other contacts could not be loaded. Refresh data to try again.');
+      // Read before issuance and kept: they are the older answer, whatever fails later.
+      await p.wait(60000); await p.refresh(); await first('issuance', issuanceXml(start)); await first(V.contacts, bodyOf(V.contacts, R.people([R.SAM], []))); await first(V.list, bodyOf(V.list, PLAIN_LIST));
+      await refreshIssuance(issuanceXml(start)); await p.wait(60000); p.D.STATE.again(NAMES[V.contacts]); await settle(); await first(V.contacts, 'fail');
+      at(p, [KAY, R.SAM], [R.MAX], 'older contacts kept');
+    }
+    { // The list fails, then its own Retry: the contacts name K, so they cover it; not M.
+      const p = await begin(); await first(V.contacts, bodyOf(V.contacts, R.people([R.SAM], []))); await first(V.list, 'fail'); at(p, [KAY], [R.MAX], 'on no list yet');
+      await p.wait(60000); p.D.STATE.again(NAMES[V.list]); await settle(); await first(V.list, bodyOf(V.list, PLAIN_LIST));
+      at(p, [R.SAM], [R.MAX], 'the list retried alone'); assert.equal(say(p, R.M), 'Other contacts are not loaded yet. Refresh data to load them.');
+    }
+    { // Two permits exchange their people after issuance was read.
+      const p = await begin(); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, bodyOf(V.contacts, R.people([R.MAX], [KAY])));
+      at(p, [R.MAX], [KAY], 'exchanged');
+    }
+    { // The same person in both: no redraw for a change nobody would see.
+      const p = await begin(), same = R.people([KAY], [R.MAX]); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, bodyOf(V.contacts, same));
+      const drawn = p.D.STATE.redraws; for (let i = 0; i < 3; i++) { await refreshIssuance(issuanceXml(start)); at(p, [KAY], [R.MAX], 'the same'); }
+      assert.equal(p.D.STATE.redraws, drawn, view + ': the same people are not drawn again');
+    }
+  }
+});
+
+test('D-71: after any sequence with Permit Issuance in it, the page offers exactly the people of the newest answers', async () => {
+  const met = {late: 0, held: 0, again: 0, joined: 0}, runs = Number(process.env.CONTACT_RUNS || 60), first = 5000000 + Number(process.env.CONTACT_CASE_SEED || 0) * 100000;
+  let applicant = 0, nobody = 0, others = 0;
+  // Permit Issuance alone, then with the active workflow report and intake too.
+  for (let i = 0; i < runs; i++) { const m = await randomDesk(first + i, 40, {}, i % 2 ? ['issuance'] : ['issuance', 'intake', 'main']); applicant += m.applicant || 0; nobody += m.nobody || 0; others += m.others || 0; }
+  assert.ok(applicant > runs && nobody > runs && others > runs, 'applicants offered, left out and beside others were met: ' + [applicant, nobody, others]);
 });

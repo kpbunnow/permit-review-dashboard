@@ -140,7 +140,8 @@ function mergeIssuanceRows(permits, rows){
     if (identityConflict(p)) return;
     p.iss_intake = parseDate(row.IntakeDate);
     p.iss_filed = parseDate(row.FiledDate);
-    addOnlineContacts(p, row);
+    // D-71: not once newer contacts of its Issued or Certificate list cover it.
+    if (!onlineRowNamesSomebody(row) || !issuanceContactsReplaced(row.RecordID)) addOnlineContacts(p, row);
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.INTAKE.LABELS;
   });
   return { rows: rows.length, skipped: skipped };

@@ -726,6 +726,10 @@ list. A missing summary does not mean a permit has had zero inspections.
 Select **Contact (n)** on a row to see the reported contacts. Check Accela
 if you need a contact not shown here.
 
+For a permit at issuance, Online Permits lists the applicant and the primary
+professional. Once **Issued permits** or **Certificate of Occupancy** has read
+newer contacts for the permit, those are shown instead, in every view.
+
 In **Issued permits** and **Certificate of Occupancy**, one person with several
 roles is listed once, with every role. When the contacts of a permit are not
 known, its button says **Contact** without a number. The panel and Full details

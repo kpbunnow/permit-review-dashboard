@@ -2275,6 +2275,7 @@ module.exports = async function (scenario, origin) {
       await p.route('**/*.xml*',r=>r.fulfill({status:404,contentType:'text/plain',body:'not available'}));
       for(const name of Object.keys(schema))await serve('**/db/'+name+'.xml',name,()=>s.bodies[name],schema[name]);
       await serve('**/ssrs.xml','main',()=>s.bodies.main||xml);
+      await serve('**/db/issuance.xml','issuance',()=>s.bodies.issuance,'4');
       await serve('**/db/tasks.xml','tasks',()=>tasksXml);
       await p.route('**/email-draft',r=>{s.sent.push(JSON.parse(r.request().postData()));return r.fulfill({contentType:'message/rfc822',body:'Subject: test'});});
       s.idle=async view=>{
@@ -2561,6 +2562,24 @@ module.exports = async function (scenario, origin) {
         s.hold=null;await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;await s.row(CR.K).locator('.details-btn').waitFor();
         await s.tick();await s.refresh();
         await seen(['No contact on file'],[],'after a full read');
+      });
+    // D-71: Permit Issuance was read while Kay was the applicant; the permit was
+    // then issued with Sam on file. Kay is offered and written to nowhere.
+    for(const way of CR.DIRECTIONS)
+      await scenario("D-71: newer contacts of "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" replace the applicant of an older issuance answer, also in Create Email",async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'];
+        const issuance=who=>'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection><Details RecordID="'+CR.K+'" RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" ApplicantName="'+who[1]+'" ApplicantPhone="'+who[2]+'" ApplicantEmail="'+who[3]+'" /></Details_Collection></Issuance></Report>';
+        s.bodies.issuance=issuance(KAY);
+        s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([CR.SAM],[CR.MAX]));
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        const mails=async()=>{await s.row(CR.K).locator('.cbtn').click();const m=await s.row(CR.K).locator('.cpanel .pick').evaluateAll(a=>a.map(e=>e.dataset.email));await s.row(CR.K).locator('.cbtn').click();return m;};
+        await p.locator('input[name=rt][value=issue]').locator('..').click();await s.row(CR.K).waitFor();
+        assert.deepEqual(await mails(),[KAY[3]],'at issuance, before anything newer');
+        await s.tick();await s.show(way.A);
+        assert.deepEqual(await mails(),[CR.SAM[3]],'issued');
+        await s.dialog(CR.K);assert.deepEqual((await s.write()).sent,[mailTo([CR.SAM])],'To, Cc and Bcc');
+        await p.locator('input[name=rt][value=issue]').locator('..').click();await s.row(CR.K).locator('.cbtn').waitFor();
+        assert.deepEqual(await mails(),[CR.SAM[3]],'also in Online Permits');
       });
     // The review's finding on #348: a permit Building Code lists too. Refresh data
     // there never reads these contacts, so the words name the view that does.
