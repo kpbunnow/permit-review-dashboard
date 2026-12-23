@@ -606,6 +606,9 @@ class BacklogTests(unittest.TestCase):
                     handle.write(content)
             return evidence.backlog_problems(root)
 
+    def test_repository_backlog_passes(self):
+        self.assertEqual(evidence.backlog_problems(), [])
+
     def test_a_sound_backlog_passes(self):
         self.assertEqual(self.faults(BACKLOG), [])
 
