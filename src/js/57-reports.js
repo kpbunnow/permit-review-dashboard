@@ -713,6 +713,8 @@ function reportJob(id, seq, ids, asked){
   var got = null, started = perfNow(), parsing = 0;
   provider.inFlightSeq = seq;
   provider.started = started;
+  // The list a companion speaks for if its own load's does not arrive (59b).
+  if (provider.companionOf) provider.askedList = REPORT_SOURCES[provider.companionOf].snapshot;
   var pending = fetchReportText(provider).then(function(answer){
       if (!current()) return null;
       got = answer; parsing = perfNow();

@@ -2389,6 +2389,38 @@ module.exports = async function (scenario, origin) {
         await s.row(CR.M).locator('.cbtn').click();assert.equal(await row(),said,'held: the same words');
         go();await s.idle(way.A);
       });
+    // V's finding on the combined 7.51: the contacts are read, their list is not, and
+    // later the list's own Retry reads only the list. G joined it meanwhile.
+    for(const way of CR.DIRECTIONS)for(const other of [false,true])
+      await scenario("D-35: a permit that joins "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" with the list's own Retry "+(other?"keeps the people the other view read, also in Create Email":"says that its contacts are not loaded yet"),async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],G='BLDNRC-2099-00022';
+        s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([CR.PAT],[]));
+        s.bodies[B.list]=CR.listXml(B.list,[CR.K,CR.M,G]);s.bodies[B.contacts]=CR.contactsXml(B.contacts,{[CR.K]:[CR.PAT],[G]:[CR.SAM]});
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        if(other)await s.show(way.B);
+        await s.tick();await s.show(way.A);
+        await s.read(way.A,{[A.list]:'fail',[A.contacts]:'same'});
+        for(let i=0;i<5;i++)await s.tick();
+        s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M,G]);s.asked=[];const before=await s.redraws();
+        await p.locator('#sourceRefresh > summary').click();
+        await p.locator('#sourceChoices button[data-source='+A.ids[0]+']').click();await s.row(G).waitFor();await s.idle(way.A);
+        assert.deepEqual(s.asked,[A.list],'only the list is read');
+        assert.equal(await s.redraws()-before,1,'redraws');
+        assert.equal(await s.row(CR.M).locator('.cbtn').count(),0,'nobody, as before');
+        const views=other?[way.A,way.B]:[way.A];
+        for(const view of views){
+          if(view!==way.A){await s.tick();s.hold={name:B.contacts,until:new Promise(()=>{})};
+            await p.locator('input[name=rt][value='+view+']').locator('..').click();s.view=view;await s.row(G).locator('.details-btn').waitFor();}
+          await s.row(G).locator('.details-btn').click();
+          const drawer=await p.locator('#drawerBody .cpanel').evaluate(el=>({say:[...el.querySelectorAll('.contact.muted')].map(e=>e.textContent),mails:[...el.querySelectorAll('.pick')].map(e=>e.dataset.email)}));
+          await p.keyboard.press('Escape');
+          assert.deepEqual(drawer,other?{say:[],mails:[CR.SAM[3]]}:{say:['Contacts are not loaded yet. Refresh data to load them.'],mails:[]},view+' Full details');
+          await s.row(G).locator('.cbtn').click();
+          assert.deepEqual(await s.row(G).locator('.cpanel .contact.muted').allInnerTexts(),drawer.say,view+' row');
+          if(other){await s.dialog(G);assert.deepEqual((await s.write()).sent,[mailTo([CR.SAM])],view+' To, Cc and Bcc');}
+          if(await s.row(G).locator('.cbtn').getAttribute('aria-expanded')==='true')await s.row(G).locator('.cbtn').click();
+        }
+      });
     // The review's finding on #348: a permit Building Code lists too. Refresh data
     // there never reads these contacts, so the words name the view that does.
     for(const way of CR.DIRECTIONS)

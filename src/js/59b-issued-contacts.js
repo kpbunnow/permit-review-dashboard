@@ -144,16 +144,23 @@ var _contactAnswers = null;
 // The list rows an answer speaks for, remembered with the answer.
 function contactAnswerList(source, list){
   var mine = source.covers;
+  // The list of the answer's own load: not one asked for after it. The load
+  // number alone does not tell, because the list's own Retry keeps it: a permit
+  // that joined the list since would read "No contact on file", or lose the
+  // people the other view has for it (V, 7.51).
+  function own(askedAt){ return !!list.snapshot && list.readSeq === source.readSeq && !(list.askedAt > askedAt); }
   if (!mine || mine.answer !== source.snapshot || mine.readAt !== source.readAt || mine.readSeq !== source.readSeq) {
     // before: the list this very read was first loaded with, when the server
     // hands the same read out again for a later load (contactState).
-    var before = mine && source.readAt && mine.answer === source.snapshot && mine.readAt === source.readAt ?
-      mine.before || (mine.settled ? mine.rows : null) : null;
-    mine = source.covers = {answer: source.snapshot, readAt: source.readAt, readSeq: source.readSeq, rows: list.snapshot, settled: false, before: before};
+    var before = mine && source.readAt && mine.answer === source.snapshot && mine.readAt === source.readAt ? mine.before || mine.rows : null;
+    // Without its own list, the one on hand when it was asked for (askedList).
+    var together = own(source.askedAt), then = source.askedAt ? source.askedList : list.snapshot;
+    mine = source.covers = {answer: source.snapshot, readAt: source.readAt, readSeq: source.readSeq, askedAt: source.askedAt,
+      rows: together || then === undefined ? list.snapshot : then, settled: together, before: before};
   }
-  // Its own load's list may arrive after it; a list of a later load may not
+  // Its own load's list may arrive after it; a list asked for later may not
   // change what this answer knew.
-  if (!mine.settled && list.snapshot && list.readSeq === source.readSeq) { mine.rows = list.snapshot; mine.settled = true; }
+  if (!mine.settled && own(mine.askedAt)) { mine.rows = list.snapshot; mine.settled = true; }
   return mine.rows;
 }
 // The record numbers in an answer, once per answer (150,000 contact rows).

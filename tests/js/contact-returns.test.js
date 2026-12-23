@@ -237,6 +237,7 @@ function desk() {
 }
 const people2 = (p, id) => { const r = p.D.STATE.painted.permits.get(id); return r ? section(r.contacts).concat(section(r.designers)) : null; };
 const PLAIN_LIST = [R.K, R.M];
+const LABELS = {issued: 'Issued permits', co: 'Certificate of Occupancy'};
 const bodyOf = (name, what) => /contacts/.test(name) ? R.contactsXml(name, what) : R.listXml(name, what);
 async function answerView(p, view, contacts, lists = PLAIN_LIST) {
   const v = R.VIEWS[view];
@@ -399,13 +400,65 @@ test('D-35: contacts the open view could not read are said, also for a permit th
   }
 });
 
+// V's finding on the combined 7.51, by hand: the list alone is read again after the
+// contacts (its own Retry). N joined it meanwhile: nobody read its contacts.
+test('D-35, D-48: a permit that joined with the list\'s own Retry is not loaded yet, and keeps the other view\'s people', async () => {
+  const N = 'BLDNRC-2099-00022', none = 'No contact on file', joined = [R.K, R.M, N], unread = 'Contacts are not loaded yet. Refresh data to load them.';
+  for (const way of R.DIRECTIONS) {
+    const A = R.VIEWS[way.A], B = R.VIEWS[way.B], people = R.people([R.PAT], []);
+    const say = (p, id) => p.D.contactNote(p.D.STATE.painted.permits.get(id), new Date(p.clock.now));
+    const retry = async (p, name, body) => { p.D.STATE.again(NAMES[name]); await settle(); await p.answer(p.asked(name), body); await p.wait(300); };
+    for (const later of [60000, 300000, 180 * 60000]) for (const other of [false, true]) {
+      const where = way.A + ', ' + later / 60000 + ' min' + (other ? ', read in the other view' : '');
+      const p = desk();
+      if (other) { p.D.STATE.view = way.B; await p.refresh(); await answerView(p, way.B, Object.assign({[N]: [R.SAM]}, people), joined); await p.wait(60000); await p.open(way.A); }
+      else { p.D.STATE.view = way.A; await p.refresh(); }
+      await answerView(p, way.A, people);
+      await p.wait(60000); await p.refresh();
+      await p.answer(p.asked(A.contacts), bodyOf(A.contacts, people)); await p.answer(p.asked(A.list), 'fail'); await p.wait(300);
+      assert.deepEqual([say(p, R.K), say(p, R.M)], ['', 'The ' + LABELS[way.A] + ' list could not be refreshed. Contacts cannot be confirmed. Refresh data to try again.'], where);
+      await p.wait(later); const before = p.D.STATE.redraws;
+      await retry(p, A.list, bodyOf(A.list, joined));
+      assert.equal(p.D.STATE.redraws - before, 1, where + ' redraws');
+      assert.deepEqual([say(p, R.K), say(p, R.M)], ['', none], where + ': the others are known');
+      assert.deepEqual(people2(p, N), other ? lines([R.SAM]) : [], where + ': people');
+      assert.equal(say(p, N), other ? '' : unread, where);
+      assert.equal(p.D.noContactOnFile(p.D.STATE.painted.permits.get(N), new Date(p.clock.now)), false, where + ': the row keeps its button');
+      // The contacts' own Retry, or a Refresh, then reads them with that list.
+      await p.wait(30000);
+      if (other) await retry(p, A.contacts, bodyOf(A.contacts, people)); else { await p.refresh(); await answerView(p, way.A, people, joined); }
+      assert.deepEqual([say(p, N), people2(p, N)], [none, []], where + ', read again');
+    }
+    // Both Retries within 20 seconds: the contacts handed out again are the same read.
+    const c = desk(); c.D.STATE.view = way.A; await c.refresh(); await answerView(c, way.A, people); await c.wait(60000); await c.refresh();
+    await c.answer(c.asked(A.contacts), bodyOf(A.contacts, people)); await c.answer(c.asked(A.list), 'fail'); await c.wait(6000);
+    await retry(c, A.list, bodyOf(A.list, joined)); await c.wait(5000);
+    c.D.STATE.again(NAMES[A.contacts]); await settle(); assert.ok(c.asked(A.contacts).read.done, 'the same copy');
+    await c.answer(c.asked(A.contacts)); await c.wait(300);
+    assert.deepEqual([say(c, R.M), say(c, N)], [none, unread], way.A + ', both Retries');
+    // On a first opening whose list fails, the contacts speak for no list at all.
+    const p = desk(); p.D.STATE.view = way.A; await p.refresh();
+    await p.answer(p.asked(A.contacts), bodyOf(A.contacts, people)); await p.answer(p.asked(A.list), 'fail'); await p.wait(120000);
+    await retry(p, A.list, bodyOf(A.list, joined));
+    assert.deepEqual([say(p, R.K), say(p, R.M), say(p, N)], ['', unread, unread], way.A + ', first opening');
+    // The list's Retry answers while the contacts are still being read.
+    const q = desk(); q.D.STATE.view = way.A; await q.refresh(); await answerView(q, way.A, people);
+    await q.wait(60000); await q.open(way.B); await answerView(q, way.B, Object.assign({[N]: [R.SAM]}, people), joined); await q.refresh(); await answerView(q, way.B, Object.assign({[N]: [R.SAM]}, people), joined);
+    await q.wait(60000); await q.open(way.A);
+    await q.answer(q.asked(A.list), 'fail'); await q.wait(30000);
+    await retry(q, A.list, bodyOf(A.list, joined));
+    await q.answer(q.asked(A.contacts), bodyOf(A.contacts, people)); await q.wait(300);
+    assert.deepEqual([say(q, R.M), people2(q, N)], [none, lines([R.SAM])], way.A + ', the contacts answer last');
+  }
+});
+
 // Random work at a desk against D-48 written again from its text, with sets
 // and none of the page's functions: who each permit must show.
 function ruleOfD48(oneRead) {
   const lists = {}, answers = {}, latest = {}, asks = {}, failed = {}, failedAt = {};
   const VIEW = {issued: 'issued', issued_contacts: 'issued', certificates: 'co', certificate_contacts: 'co'};
   return {
-    ask: r => { latest[r.name] = asks[r.name] = r; },
+    ask: r => { latest[r.name] = asks[r.name] = r; const l = lists[VIEW[r.name]]; r.then = l ? l.ids : null; },
     fail: r => { if (latest[r.name] === r) { failed[r.name] = true; failedAt[r.name] = r.at; asks[r.name] = null; } },
     // A server answer, or a file's (request null: its age is not known, and
     // no request still running for that report counts any more).
@@ -416,12 +469,16 @@ function ruleOfD48(oneRead) {
       failed[name] = false; asks[name] = null;
       const old = answers[v], again = /contacts/.test(name) && old && started && old.started === started;
       // The same read handed out again for the same load is the same answer.
+      // Its own list: of the same load and not asked for after it (DV8). Without
+      // one, the list as it stood when the contacts were asked for.
+      const own = !!r && !!lists[v] && lists[v].load === load && lists[v].at <= r.at;
       if (again && old.load === load) old.at = r.at;
-      else if (/contacts/.test(name)) answers[v] = {knew: again ? old.knew || (old.mine && old.list) : null,rows: value, started, load, at: r && r.at, list: lists[v] ? lists[v].ids : [], mine: !!(r && lists[v] && lists[v].load === load)};
+      else if (/contacts/.test(name)) answers[v] = {knew: again ? old.knew || old.list : null, rows: value, started, load, at: r && r.at, asked: r && r.at,
+        list: own || !r ? lists[v] && lists[v].ids : r.then, mine: own};
       else {
         lists[v] = {ids: value, load, at: r && r.at};
         const a = answers[v];
-        if (a && r && a.load === load && !a.mine) { a.list = value; a.mine = true; }
+        if (a && r && a.load === load && !a.mine && r.at <= a.asked) { a.list = value; a.mine = true; }
       }
     },
     shows: id => {
@@ -430,7 +487,7 @@ function ruleOfD48(oneRead) {
       const have = on.filter(v => answers[v]).map(v => [v, answers[v]]);
       if (on.length < 2) return have.length ? have[0][1].rows[id] || [] : [];
       const newest = ['issued', 'co'].filter(v => answers[v]).map(v => answers[v])
-        .filter(a => (a.rows[id] || []).length || a.list.includes(id))
+        .filter(a => (a.rows[id] || []).length || (a.list || []).includes(id))
         .sort((a, b) => b.started - a.started || b.load - a.load)[0];
       return newest ? newest.rows[id] || [] : [];
     },
@@ -443,7 +500,7 @@ function ruleOfD48(oneRead) {
     says: (id, open) => {
       const on = ['issued', 'co'].filter(v => lists[v] && lists[v].ids.includes(id));
       const contacts = {issued: 'issued_contacts', co: 'certificate_contacts'}, list = {issued: 'issued', co: 'certificates'};
-      const v = on.filter(x => answers[x] && ((answers[x].rows[id] || []).length || answers[x].list.includes(id)))
+      const v = on.filter(x => answers[x] && ((answers[x].rows[id] || []).length || (answers[x].list || []).includes(id)))
         .sort((a, b) => answers[b].started - answers[a].started || answers[b].load - answers[a].load)[0];
       const running = names => names.some(n => asks[n]), broken = names => names.some(n => failed[n]);
       if (v) {
@@ -469,7 +526,6 @@ const WORDS = {none: [/^No contact on file$/], fine: [null, /^$/],
   file: [/^The downloaded file has no contact for this permit\. /, /^Contacts are from a downloaded file\. /]};
 // The advice must work in the open view (D-35): Refresh data there reads only
 // that view's own contacts.
-const LABELS = {issued: 'Issued permits', co: 'Certificate of Occupancy'};
 const advised = (note, open, lists) => /Refresh data to/.test(note) ? lists.includes(open)
   : !/Open /.test(note) || lists.some(v => v !== open && note.includes('Open ' + LABELS[v] + ' and'));
 const IDS = [R.K, R.M, 'BLDNRC-2099-00022', 'BLDNRC-2099-00023'];
