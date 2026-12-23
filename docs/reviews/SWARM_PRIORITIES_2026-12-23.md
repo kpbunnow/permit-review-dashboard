@@ -88,4 +88,3 @@ Read AGENTS.md and the current coordinator branch before assigning work. Follow 
 
 Add FD1, QC1 and SL1–SL3 to the coordinator backlog as proposals with their dependencies. Start FD1 with synthetic before and after examples. Start SL1 with a schema and decision worksheet. Do not guess parcel mappings or release an alert without approval. Report the candidate head, affected decisions, failing example, verification evidence, remaining city checks and the next blocked decision. Never send email, deploy or access live city systems as part of automated work.
 ```
-
