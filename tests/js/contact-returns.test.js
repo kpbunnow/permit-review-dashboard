@@ -1065,3 +1065,30 @@ test('D-35: contacts read after their list never say that a permit has nobody', 
     }
   }
 });
+
+// TRIAL-80: Issued permits' contacts are still being read when staff go back to
+// a review view and refresh it. They belong to another load, and wait for that
+// Refresh's one redraw.
+test('TRIAL-80: a Refresh of a review view draws once, whatever another view\'s contacts bring meanwhile', async () => {
+  const NEW = {[R.K]: [NAMED.main(R.K, 2)]}, OLD = {[R.K]: [NAMED.main(R.K, 1)]};
+  for (const way of R.DIRECTIONS) for (const [what, body] of [['their first copy', R.people([R.PAT], [R.MAX])], ['a failure', 'fail']]) for (const when of ['before', 'between', 'after']) {
+    const p = desk(['main', 'issuance']), A = R.VIEWS[way.A], where = way.A + ', ' + what + ' ' + when;
+    const got = async (name, value) => { await p.answer(p.asked(name), value === 'fail' ? 'fail' : bodyOf(name, value)); await p.wait(300); };
+    p.D.STATE.view = 'plan'; await p.refresh(); await got('main', OLD); await got('issuance', {});
+    await p.open(way.A); await got(A.list, PLAIN_LIST); await p.open('plan'); await p.wait(30000);
+    const before = p.D.STATE.redraws, late = () => got(A.contacts, body);
+    await p.refresh();
+    if (when === 'before') await late();
+    await got('main', NEW);
+    if (when === 'between') await late();
+    assert.equal(p.D.STATE.redraws, before, where + ': nothing is drawn while the Refresh runs');
+    assert.deepEqual(people2(p, R.K), lines(OLD[R.K]), where);
+    assert.ok(p.D.STATE.probe().holding, where + ': the Refresh still runs');
+    await got('issuance', {});
+    assert.equal(p.D.STATE.redraws - before, 1, where + ': one redraw');
+    if (when === 'after') await late();
+    assert.equal(p.D.STATE.redraws - before, when === 'after' && body !== 'fail' ? 2 : 1, where + ': in the end');
+    assert.equal(whole(p.D.STATE.painted), whole(p.D.combineReports()), where + ': whole records');
+    assert.equal(badge(p, way), body === 'fail' ? 'unavailable' : 'current', where + ': their badge');
+  }
+});

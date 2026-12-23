@@ -8605,6 +8605,9 @@ function reportJob(id, seq, ids, asked){
         var parent = provider.companionOf || id;
         return scheduleReportPaint(seq, [parent].concat(reportCompanions(parent)));
       }
+      // An answer of another load while a Refresh is held (TRIAL-80: Issued
+      // permits' slow contacts, back in Building Code) waits for its redraw too.
+      if (_holdPaintSeq && _holdPaintSeq !== seq) { updateReportMetadata(); return; }
       paintAvailableReports();
     });
   provider.inFlight = pending;
