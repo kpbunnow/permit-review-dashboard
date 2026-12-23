@@ -18537,6 +18537,14 @@ function listCopyRow(r, rt){
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
 }
 
+// The view's own list has not arrived yet and none of its records are here:
+// "Nothing to copy" read as an empty queue. A list that is empty, failed or
+// filtered to nothing is not loading, and neither is one being refreshed.
+function listStillLoading(rt){
+  var meta = (STATE.reports || {})[reviewTypeDef(rt).report || "main"];
+  return !!meta && !!meta.loading && !meta.at && !listRows().some(function(r){ return inReviewType(r, rt); });
+}
+
 function copyList(btn){
   var rt = reviewType();
   if (onlineUnavailable(reviewTypeDef(rt))) return;
@@ -18544,7 +18552,7 @@ function copyList(btn){
     .map(function(r){ return listCopyRow(r, rt); });
   var noun = reviewTypeDef(rt).noun || "permits";
   function say(text){ flashLabel(btn, text, 4000); }
-  if (!rows.length) { say("Nothing to copy"); return; }
+  if (!rows.length) { say(listStillLoading(rt) ? "Still loading" : "Nothing to copy"); return; }
   copyTable(listCopyTable(rows), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
 }
 
@@ -20181,11 +20189,16 @@ function legacyCopy(text){
   ta.style.position = "fixed";
   ta.style.top = "-1000px";
   ta.style.opacity = "0";
-  document.body.appendChild(ta);
+  // An open dialog makes the rest of the page inert: a text box outside it
+  // cannot be selected, yet the copy command still answers true, so "Copied"
+  // was said with the old text left on the clipboard. The box goes inside
+  // the dialog, and the answer counts only while the box has the focus.
+  var dialogs = document.querySelectorAll("dialog[open]");
+  (dialogs[dialogs.length - 1] || document.body).appendChild(ta);
   ta.select();
   var ok = false;
-  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-  document.body.removeChild(ta);
+  try { ok = document.activeElement === ta && document.execCommand("copy"); } catch (e) { ok = false; }
+  ta.remove();
   if (previousFocus && previousFocus.isConnected) previousFocus.focus({preventScroll: true});
   return ok;
 }

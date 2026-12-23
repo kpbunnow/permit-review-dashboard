@@ -54,6 +54,14 @@ function listCopyRow(r, rt){
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
 }
 
+// The view's own list has not arrived yet and none of its records are here:
+// "Nothing to copy" read as an empty queue. A list that is empty, failed or
+// filtered to nothing is not loading, and neither is one being refreshed.
+function listStillLoading(rt){
+  var meta = (STATE.reports || {})[reviewTypeDef(rt).report || "main"];
+  return !!meta && !!meta.loading && !meta.at && !listRows().some(function(r){ return inReviewType(r, rt); });
+}
+
 function copyList(btn){
   var rt = reviewType();
   if (onlineUnavailable(reviewTypeDef(rt))) return;
@@ -61,7 +69,7 @@ function copyList(btn){
     .map(function(r){ return listCopyRow(r, rt); });
   var noun = reviewTypeDef(rt).noun || "permits";
   function say(text){ flashLabel(btn, text, 4000); }
-  if (!rows.length) { say("Nothing to copy"); return; }
+  if (!rows.length) { say(listStillLoading(rt) ? "Still loading" : "Nothing to copy"); return; }
   copyTable(listCopyTable(rows), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
 }
 

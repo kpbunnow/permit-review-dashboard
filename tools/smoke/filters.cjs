@@ -350,6 +350,136 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy list',null,{timeout:6000});
     });
 
+    // TRIAL-78-O: when the browser refuses its clipboard, the older copy
+    // command is used, and it answers true even when nothing is selected. A
+    // text box outside an open dialog cannot be selected, so "Copied" was
+    // said while the old text stayed. __clip is what the command really took.
+    await scenario("a refused clipboard: every copy says Copied only for text really taken, also with a dialog open", async p=>{
+      await p.addInitScript(()=>{
+        window.__clip='earlier text';window.__fail=false;window.__mail=[];
+        const no=()=>new Promise((_,r)=>setTimeout(()=>r(new DOMException('refused','NotAllowedError')),window.__wait||0));
+        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:no,writeText:no}});
+        document.addEventListener('copy',e=>{const t=e.target;
+          if(t.tagName==='TEXTAREA'&&t.selectionEnd>t.selectionStart)window.__clip=t.value.slice(t.selectionStart,t.selectionEnd);},true);
+        const real=document.execCommand;
+        document.execCommand=function(){return window.__fail?false:real.apply(document,arguments);};
+        const click=HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click=function(){if(/^mailto:/i.test(this.href))window.__mail.push(this.href);else click.call(this);};
+      });
+      const day=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/arrival/derived_projected.json'),'utf8'));
+      await p.route('**/arrival_status.json',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({format:'DashboardArrivalStatus',schema:1,available:true,origin:'share',category:null,model:null,stale:false,validation:null,route_source:'synthetic'})}));
+      await p.route('**/arrival_predictions.json*',r=>{const now=new Date().toISOString();
+        return r.fulfill({contentType:'application/json',body:JSON.stringify({...day,date:new URL(r.request().url()).searchParams.get('date'),calculated_at:now,source:{...day.source,fetched_at:now,freshness:'synthetic'}})});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const clip=()=>p.evaluate(()=>window.__clip);
+      const reset=(fail,wait)=>p.evaluate(([f,w])=>{window.__clip='earlier text';window.__fail=f;window.__wait=w;},[!!fail,wait||0]);
+      const says=(sel,re)=>p.waitForFunction(([s,r])=>new RegExp(r).test(document.querySelector(s).textContent),[sel,re.source]);
+      const focused=()=>p.evaluate(()=>document.activeElement.id);
+      const boxes=()=>p.evaluate(()=>document.querySelectorAll('textarea[readonly]').length);
+      const before=await boxes();
+      // Copy list, then with a dialog opened before the refusal arrives.
+      await p.locator('#copyListBtn').click();await says('#copyListBtn',/^Copied 4 permits$/);
+      assert.equal((await clip()).split('\n').length,5);
+      assert.equal(await focused(),'copyListBtn');
+      await reset(false,400);
+      await p.locator('#copyListBtn').click();await p.locator('#problemBtn').click();
+      await p.locator('#problemKind').focus();
+      await p.waitForFunction(()=>window.__clip!=='earlier text');
+      assert.match(await clip(),/^Record\t/);
+      assert.equal(await focused(),'problemKind','focus stays in the dialog');
+      // Report a problem: Copy text.
+      await reset();
+      await p.locator('#problemCopyBtn').click();await says('#problemStatus',/^Copied\./);
+      assert.equal(await clip(),(await p.locator('#problemPreview').textContent()).replace(/\r\n/g,'\n'));
+      assert.equal(await focused(),'problemCopyBtn');
+      assert.equal(await p.locator('#problemDialog').evaluate(d=>d.open),true);
+      await reset(true);
+      await p.locator('#problemCopyBtn').click();await says('#problemStatus',/^Could not copy\./);
+      await p.locator('#problemCloseBtn').click();
+      await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy list',null,{timeout:6000});
+      await p.locator('#copyListBtn').click();await says('#copyListBtn',/^Could not copy$/);
+      assert.equal(await clip(),'earlier text');
+      // Full details: the permit number and the address.
+      const rec=p.locator('.rec:not(.hidden)',{has:p.locator('.cbtn')}).first(),id=await rec.getAttribute('data-record-id');
+      await reset();
+      await rec.locator('.details-btn').click();
+      await p.locator('#drawer .pid-copy').click();await p.waitForFunction(v=>window.__clip===v,id);
+      const addr=p.locator('#drawer button.addr');
+      await addr.click();await p.waitForFunction(v=>window.__clip===v,await addr.getAttribute('data-copy'));
+      assert.equal(await p.locator('#drawer').isVisible(),true);
+      await p.keyboard.press('Escape');
+      // A long plain email draft is pasted from the clipboard. Nothing is sent.
+      const draft=async()=>{
+        if(!(await rec.locator('.emailsel').isVisible()))await rec.locator('.cbtn').click();
+        await rec.locator('.pick').first().check();
+        await rec.locator('.emailsel').click();await p.locator('#emailDialog').waitFor();
+        await p.locator('#emMethod').selectOption('plain');
+        await p.locator('#emBody').fill('Synthetic long message. '.repeat(120));
+        await p.locator('#emOpen').click();};
+      await reset();await draft();await says('#emNotice',/^Message copied\./);
+      assert.match(await clip(),/Synthetic long message/);
+      assert.equal(await p.locator('#emailDialog').evaluate(d=>d.open),true);
+      await p.locator('#emCancel').click();
+      await reset(true);await draft();await says('#emNotice',/could not be copied/);
+      assert.equal(await clip(),'earlier text');
+      assert.equal(await p.evaluate(()=>window.__mail.length),2);
+      await p.locator('#emCancel').click();
+      // Inspections has its own Copy list.
+      await reset();
+      await p.locator('#sectionSwitch .section-opt',{hasText:'Inspections'}).click();
+      await p.locator('#arrivalsBoard .arr-stop').first().waitFor();
+      await p.locator('#arrCopy').click();await says('#arrCopy',/^Copied \d+ inspections$/);
+      assert.equal((await clip()).split('\n').length-1,Number(/\d+/.exec(await p.locator('#arrCopy').textContent())[0]));
+      assert.equal(await boxes(),before,'no text box is left behind');
+    });
+
+    // TRIAL-78-O: Copy list clicked before the queue's rows arrive said
+    // "Nothing to copy", which reads as an empty queue.
+    await scenario("Copy list says Still loading until the view's own list arrives, and Nothing to copy only for an empty, failed or filtered one", async p=>{
+      await p.addInitScript(()=>{window.__clip=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        write:async items=>{window.__clip.push(await (await items[0].getType('text/plain')).text());}}});});
+      const full=fs.readFileSync(path.join(root,'tests/fixtures/intake_report.xml'),'utf8');
+      const none=full.replace(/<Details [^>]*\/>/g,'');
+      let answer=full,release=null;
+      const hold=()=>new Promise(r=>{release=r;});let gate=hold();
+      await p.route('**/db/intake.xml',async r=>{await gate;
+        return r.fulfill(answer?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:answer}:{status:503,body:'synthetic outage'});});
+      const btn=p.locator('#copyListBtn');
+      const ready=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // Blanked first, so the last message (held for 4 s) is never read as the new one.
+      const press=async want=>{await btn.evaluate(b=>{b.firstChild.data='\u2026';});
+        await btn.click();await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent!=='\u2026');
+        assert.equal(await btn.textContent(),want);};
+      const open=async()=>{await p.goto(origin);await count(p,4);await ready();
+        await p.locator('input[name=rt][value=issue]').locator('..').click();
+        await p.locator('#queuePreset').selectOption('view:intake');};
+      // First open: loading, with and without words in the search; then the rows.
+      await open();
+      await press('Still loading');
+      assert.equal(await p.evaluate(()=>window.__clip.length),0);
+      release();await p.waitForFunction(()=>/^[1-9]/.test(document.getElementById('countbar').textContent));
+      const n=Number(/^\d+/.exec(await p.locator('#countbar').textContent())[0]);
+      await press('Copied '+n+' records');
+      assert.equal((await p.evaluate(()=>window.__clip[0])).split('\r\n').length,n+1);
+      await p.locator('#q').fill('no such words');await count(p,0);
+      await press('Nothing to copy');
+      // A refresh: rows on screen are copied, and a filtered list stays "Nothing to copy".
+      gate=hold();await p.locator('#refreshBtn').click();
+      await press('Nothing to copy');
+      await p.locator('#q').fill('');await count(p,n);
+      await press('Copied '+n+' records');
+      release();await ready();
+      // Failed, then really empty (also while the empty one is refreshed).
+      answer='';gate=Promise.resolve();await open();
+      await p.waitForFunction(()=>/could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
+      await press('Nothing to copy');
+      answer=none;await open();await ready();
+      await press('Nothing to copy');
+      gate=hold();await p.locator('#refreshBtn').click();
+      await press('Nothing to copy');
+      release();
+    });
+
     // DV5: the review-view decision cases (tools/make_review_cases.py) in a
     // browser on the cases' fixed clock (18 March 2099): the main report,
     // Historic and the live task list as the server answers them; each view

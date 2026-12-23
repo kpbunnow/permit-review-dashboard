@@ -167,11 +167,16 @@ function legacyCopy(text){
   ta.style.position = "fixed";
   ta.style.top = "-1000px";
   ta.style.opacity = "0";
-  document.body.appendChild(ta);
+  // An open dialog makes the rest of the page inert: a text box outside it
+  // cannot be selected, yet the copy command still answers true, so "Copied"
+  // was said with the old text left on the clipboard. The box goes inside
+  // the dialog, and the answer counts only while the box has the focus.
+  var dialogs = document.querySelectorAll("dialog[open]");
+  (dialogs[dialogs.length - 1] || document.body).appendChild(ta);
   ta.select();
   var ok = false;
-  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-  document.body.removeChild(ta);
+  try { ok = document.activeElement === ta && document.execCommand("copy"); } catch (e) { ok = false; }
+  ta.remove();
   if (previousFocus && previousFocus.isConnected) previousFocus.focus({preventScroll: true});
   return ok;
 }
