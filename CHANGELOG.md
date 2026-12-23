@@ -10,6 +10,7 @@ In preparation: not released to staff yet, and more changes are added under this
 - **Contacts.** When a person may have been removed in Accela and the dashboard cannot tell, every view that lists the person now says "Contacts cannot be confirmed".
 - **Online Permits.** For a permit at issuance that the active workflow report does not list, Contact shows the applicant and the primary professional. Once Issued permits or Certificate of Occupancy has read newer contacts, those are shown instead. The age no longer changes when the Intake queue loads.
 - **Site Plan Review opens faster**, most noticeably after Issued permits has been opened. In a test with 2,000 made-up records, 25,000 subtasks and 50,000 issued permits, the median fell from 5.1 to 3.6 seconds. Nothing shown changes.
+- **Inspections:** a cancelled or rescheduled inspection now stays on its day's board. It says Cancelled or Rescheduled and has no projected time, and the times of the stops after it no longer count its work or the drive to it. The counts say how many there are. Earlier day's results lists them in their own group, Cancelled or rescheduled.
 
 ## 7.53
 
