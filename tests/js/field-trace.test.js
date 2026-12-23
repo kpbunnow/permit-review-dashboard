@@ -156,6 +156,10 @@ function unmoved(f, source) {
   if (moved('b').length) out.push(f.name + ' of permit A changed ' + moved('b') + ' of permit B');
   const changed = moved('a');
   if (f.shows[0] === 'unused') return changed.length ? out.concat(f.name + ' is not used, but dropping it changed ' + changed) : out;
+  // A date must say that it starts an age or goes into an email: there a date
+  // of another meaning does harm.
+  const said = f.shows.map(s => s.replace('~', ''));
+  if (DAY.test(f.a)) out.push(...['clock', 'email'].filter(s => changed.includes(s) && !said.includes(s)).map(s => f.name + ' is used in ' + s + ', which the table does not say'));
   return out.concat(f.shows.map(s => s.replace('~', '')).filter(s => !changed.includes(s))
     .map(s => f.name + ': ' + s + ' does not depend on it'));
 }

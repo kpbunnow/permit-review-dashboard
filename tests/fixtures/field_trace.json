@@ -1,5 +1,5 @@
 {
- "_about": "QC1, kept by hand: every column each registered query returns. [the table cell it must come from ({row.COLUMN} of tools/make_field_trace.py; |day the date only, |upper capitals; other text is a constant), where staff must find it, why when that is nowhere]. Places: row, details, contacts, email, search, link, clock, listed, metrics, panel; for the two arrival views the parts of a stop in the server's answer, and board; ~place: dropping the field changes that place; required: an answer without it is refused; unused: dropping it changes nothing. clock: per view, the dates the age starts from, in order; no other date may start it. After a deliberate change, edit this table and run python tools/make_field_trace.py.",
+ "_about": "QC1, kept by hand: every column each registered query returns. [the table cell it must come from ({row.COLUMN} of tools/make_field_trace.py; |day the date only, |upper capitals; other text is a constant), where staff must find it, why when that is nowhere]. Places: row, details, contacts, email, search, link, clock, listed, metrics, panel; for the two arrival views the parts of a stop in the server's answer, and board; ~place: dropping the field changes that place; required: an answer without it is refused; unused: dropping it changes nothing; a date that starts an age or is in an email must say so. clock: per view, the dates the age starts from, in order; no other date may start it. After a deliberate change, edit this table and run python tools/make_field_trace.py.",
  "sources": {
   "active_workflow": {
    "record": "RECORD_ID",
@@ -16,7 +16,7 @@
     "ASI_EMAIL": ["{wf.ASI_EMAIL}", "details contacts search"],
     "BALANCE_DUE": ["{wf.BALANCE_DUE}", "row details email"],
     "ACTIVE_WORKFLOW": ["{wf.ACTIVE_WORKFLOW}", "~search"],
-    "Intake_STATUS_DATE": ["{wf.Intake_STATUS_DATE}", "details email"],
+    "Intake_STATUS_DATE": ["{wf.Intake_STATUS_DATE}", "details"],
     "PlanReview_ACTION_BY_NAME_FML": ["{wf.PlanReview_ACTION_BY_NAME_FML}", "row details search"],
     "PlanReview_STATUS": ["{wf.PlanReview_STATUS}", "~row ~details ~email ~search ~clock"],
     "PlanReview_COMMENTS": ["{wf.PlanReview_COMMENTS}", "row details search"],
@@ -59,7 +59,7 @@
     "NoReview": ["Y", "~details ~listed"],
     "NoReviewReason": ["not_required", "unused", "an absent reason reads as not_required (schema 1)"],
     "IntakeDate": ["{intake.SD_APP_DD}", "details"],
-    "FiledDate": ["{permit.B1_FILE_DD}", "unused", "the clock and the date shown only without an Intake date (see clock)"],
+    "FiledDate": ["{permit.B1_FILE_DD}", "email"],
     "ApplicantName": ["{applicant.B1_FNAME} {applicant.B1_LNAME}", "details contacts search"],
     "ApplicantBusiness": ["{applicant.B1_BUSINESS_NAME}", "details contacts search"],
     "ApplicantPhone": ["{applicant.B1_PHONE1}", "details contacts search"],
@@ -166,7 +166,7 @@
     "DesignerEmail": ["{ask_email.B1_CHECKLIST_COMMENT}", "details contacts search"],
     "Balance": ["{detail.BALANCE}", "row details email"],
     "Tasks": ["Landmark Review, Local Historic Review", "~search"],
-    "IntakeDate": ["{intake.SD_APP_DD}", "details email"],
+    "IntakeDate": ["{intake.SD_APP_DD}", "details"],
     "LandmarkReviewer": ["{land.GA_FNAME} {land.GA_MNAME} {land.GA_LNAME}", "row details search"],
     "LandmarkStatus": ["{land.SD_APP_DES}", "~row ~details ~search ~clock"],
     "LandmarkComments": ["{land.SD_COMMENT}", "row details search"],

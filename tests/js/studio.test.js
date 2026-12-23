@@ -44,13 +44,34 @@ test("Studio fields use the record, protect missing data and leave applicant tex
   assert.match(t.editor(p),/\[ENTER ISSUE DATE\]/);
   assert.doesNotMatch(t.editor(p),/Balance due:/);
   Object.assign(p,{description:"{link_fake}", hist_district:"Example", hist_designation:"Landmark",
-    balance_due:"18",intake_date:new Date(2099,0,1),isd_item:{date:new Date(2099,1,1),type:"Test permit",status:"Issued",
+    balance_due:"18",iss_filed:new Date(2099,0,1),intake_date:new Date(2099,0,9),isd_item:{date:new Date(2099,1,1),type:"Test permit",status:"Issued",
       insp:{known:true,lastDate:new Date(2099,2,1),nextDate:new Date(2099,3,1),lastType:"Framing",lastResult:"Passed"}}});
   const text=t.editor(p);
   assert.match(text,/Example Landmark \(link_fake\) \$18 01\/01\/2099 02\/01\/2099 03\/01\/2099 04\/01\/2099 Passed Framing Issued Test permit/);
   assert.match(text,/Balance due: \$18/);
   assert.equal(d.emailRender(text).invalid,false);
   assert.ok(d.emailIssue({to:["a@example.com"],cc:[],bcc:[],subject:"[ENTER ISSUE DATE]",body:"OK"},d.emailRender("OK"),"open"));
+});
+
+// By hand, in every view: {filed} is the day the record was filed (or, for Site
+// Plan, opened) as some loaded report gives it, and otherwise the placeholder.
+// The page starts ages from other dates too: the Intake task's status date and
+// a Zoning Letter's earliest task date (TRIAL-92).
+test("The filed date of an email is a filing date or the placeholder, never the start of an age", () => {
+  const d=load(), none="[ENTER FILED DATE]", task=new Date(2099,0,9), filed=new Date(2099,0,5);
+  const say=(facts,scope)=>d.emailFields(Object.assign(d.makePermit("BLD-2099-00102"),{intake_date:task},facts),scope).filed;
+  for(const scope of ["main","hist","lu","issuance","issued","certificates"]){
+    assert.equal(say({},scope),none,scope+": only the start of the age");
+    assert.equal(say({from_task_list:true},scope),none,scope+": a Zoning Letter known only from the task list");
+    assert.equal(say({iss_filed:filed},scope),"01/05/2099",scope+": from Permit Issuance");
+    assert.equal(say({itk_item:{filed:filed}},scope),"01/05/2099",scope+": from Online intake");
+    assert.equal(say({lu_opened:filed},scope),"01/05/2099",scope+": opened, from Site Plan");
+    assert.equal(say({itk_item:{filed:filed},iss_filed:filed,lu_opened:filed,identity_conflicts:[{}]},scope),none,scope+": the reports name two records");
+  }
+  for(const scope of ["intake","request","other"]){
+    assert.equal(say({itk_item:{filed:filed}},scope),"01/05/2099",scope);
+    assert.equal(say({itk_item:{filed:null},iss_filed:null},scope),none,scope+": not reported");
+  }
 });
 
 test("Shipped Needs Next Inspection follow-up stays in its queue and renders its reviewed links", () => {

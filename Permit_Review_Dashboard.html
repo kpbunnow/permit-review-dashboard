@@ -7457,10 +7457,9 @@ function mergeLandUseRow(p, row, groups){
   // A later row must not silently undo a Closed record.
   if (collapse(recordStatus) === "closed") p.lu_record_status = recordStatus;
   else takeFirst(p, "lu_record_status", recordStatus);
-  if (!p.intake_raw) {
-    var opened = luVal(row, "RecordOpenDate");
-    if (opened) { p.intake_raw = opened; p.intake_date = parseDate(opened); }
-  }
+  var opened = luVal(row, "RecordOpenDate");
+  if (opened && !p.lu_opened) p.lu_opened = parseDate(opened);
+  if (!p.intake_raw && opened) { p.intake_raw = opened; p.intake_date = parseDate(opened); }
   if (!p.has_plan && !p.has_zon && !p.has_hist) p.contact_labels = CONFIG.LAND_USE.CONTACT_LABELS;
   addContact(p.contacts, luContactName(luVal(row, "ApplicantName"), luVal(row, "ApplicantOrg")), "",
     luVal(row, "ApplicantEmail"));
@@ -17635,6 +17634,15 @@ function templateScopeDef(scope){
   return Object.prototype.hasOwnProperty.call(TEMPLATE_SCOPES, scope) ? TEMPLATE_SCOPES[scope] : TEMPLATE_SCOPES.main;
 }
 
+// The day the record was filed (Site Plan: opened), or null when no loaded
+// report gives it. Never p.intake_date, the start of an age: it can be the
+// Intake task's status date or the earliest task date of a Zoning Letter
+// (TRIAL-92). Reports that disagree on the record give none.
+function filingDate(p){
+  if (identityConflict(p)) return null;
+  return p.iss_filed || p.lu_opened || (p.itk_item && p.itk_item.filed) || null;
+}
+
 function emailFields(p, scope){
   // A description pasted into Accela may itself contain a link code. Only
   // staff edits and the template may insert links. Treat source braces as text.
@@ -17653,7 +17661,7 @@ function emailFields(p, scope){
   if (!inspections || !inspections.known) inspections = {};
   return {
     amount: amount || (/^\$?0+(?:\.0+)?$/.test(clean(raw)) ? "$0.00" : "[BALANCE]"),
-    filed: detail(fmtDate(sd.record === "itk_item" ? record && record.filed : p.intake_date), "FILED DATE"),
+    filed: detail(fmtDate(sd.record === "itk_item" ? record && record.filed : filingDate(p)), "FILED DATE"),
     issued: detail(fmtDate(issued && issued.date), "ISSUE DATE"),
     permitType: detail(record && record.type, "PERMIT TYPE"),
     recordStatus: detail(record && (record === issued ? record.status : record.recordStatus), "RECORD STATUS"),

@@ -165,10 +165,9 @@ function mergeLandUseRow(p, row, groups){
   // A later row must not silently undo a Closed record.
   if (collapse(recordStatus) === "closed") p.lu_record_status = recordStatus;
   else takeFirst(p, "lu_record_status", recordStatus);
-  if (!p.intake_raw) {
-    var opened = luVal(row, "RecordOpenDate");
-    if (opened) { p.intake_raw = opened; p.intake_date = parseDate(opened); }
-  }
+  var opened = luVal(row, "RecordOpenDate");
+  if (opened && !p.lu_opened) p.lu_opened = parseDate(opened);
+  if (!p.intake_raw && opened) { p.intake_raw = opened; p.intake_date = parseDate(opened); }
   if (!p.has_plan && !p.has_zon && !p.has_hist) p.contact_labels = CONFIG.LAND_USE.CONTACT_LABELS;
   addContact(p.contacts, luContactName(luVal(row, "ApplicantName"), luVal(row, "ApplicantOrg")), "",
     luVal(row, "ApplicantEmail"));
