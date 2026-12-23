@@ -962,10 +962,14 @@ row for it, or if the permit is on that view's list of the same load; a list
 that did not arrive counts as it stood then: when the contacts were asked for. A list asked for after
 them, by its own Retry or a later load, is not theirs, although a Retry keeps the load's
 number. So a permit covered without a row
-has no contact. A failed read changes nothing. Its limit: when a permit has left
-a view's list, that list cannot be read and its contacts can, the permit shows
-no contact until the next good read, and says that its contacts cannot be
-confirmed (D-35).
+has no contact. A failed read changes nothing.
+
+An answer without a row covers a permit only if it can say that the permit has nobody: the list was read with
+it or later, and the permit was on that list when the answer was first read. (An answer read again beside the same
+list covers it as of the read before, if that one could say so.) The contacts query names only permits of its own list,
+so an answer read after its list may miss a permit that has left the list. Then the
+other view's people stay until an answer that covers the permit arrives, and every view and Create Email
+say that the contacts cannot be confirmed (coordinator, 23 December 2026, from V's finding on #362).
 
 **The people of Permit Issuance and Online intake (D-71, maintainer, 23 December 2026; TRIAL-100).** The issuance answer names a
 permit's applicant and primary professional (7.53). They are offered only for a permit the active
@@ -1036,7 +1040,7 @@ other view, just opened, reads that Kay is gone. Both directions; every view is 
 | The contacts; the list fails | Kay (the permit is on the older view's list only) | nothing | |
 | Then the list, retried alone | Kay | cannot be confirmed | Kay without a remark in any view |
 | Then the contacts again: running, failed | Kay | still loading; could not be refreshed | |
-| Then the contacts again, read | nobody | cannot be confirmed: they were read after the list | Kay |
+| Then the contacts again, read | Kay | cannot be confirmed: they were read after the list | Kay without a remark in any view |
 | Then both, by Refresh data | nobody | No contact on file | Kay |
 | Or a full Refresh in either view | what that read says | nothing, or No contact on file | |
 | Or a Refresh of the older view that fails | Kay | there: could not be refreshed; elsewhere: cannot be confirmed | |

@@ -2675,6 +2675,15 @@ module.exports = async function (scenario, origin) {
         await p.locator('input[name=rt][value='+way.B+']').locator('..').click();s.view=way.B;await s.row(CR.K).locator('.details-btn').waitFor();
         await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'in the other view');
         s.hold=null;await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;await s.row(CR.K).locator('.details-btn').waitFor();
+        // The contacts read again alone come after that list: they cannot say that Kay
+        // is gone (V, #362). Kay stays in doubt, also in Create Email.
+        await s.tick();s.asked=[];const reply=p.waitForResponse('**/db/'+A.contacts+'.xml');
+        await p.evaluate(id=>document.querySelector('#sourceChoices button[data-source='+id+']').click(),A.ids[1]);await reply;await s.idle(way.A);
+        assert.deepEqual(s.asked,[A.contacts],'only the contacts are read');
+        await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'the contacts read again alone');
+        await s.dialog(CR.K);
+        assert.equal(await p.locator('#emContacts').textContent(),'Contacts cannot be confirmed. Refresh data to try again.','Create Email');
+        assert.deepEqual(await p.locator('#emPeople label > span').allInnerTexts(),[KAY[3]]);await p.locator('#emCancel').click();
         await s.tick();await s.refresh();
         await seen(['No contact on file'],[],'after a full read');
       });

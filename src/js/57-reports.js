@@ -563,7 +563,8 @@ function paintAvailableReports(){
     if (!changed && _paintedContacts && _paintedContacts.length > 1) {
       var answers = contactAnswers();
       if (_paintedContacts.some(function(old, i){
-        return !answers[i] || old.id !== answers[i].id || old.listed !== answers[i].listed;
+        var now = answers[i];
+        return !now || old.id !== now.id || ["listed", "together", "before", "said"].some(function(k){ return old[k] !== now[k]; });
       })) {
         changed = sharedContactsDiffer(_lastGoodData.permits, _paintedContacts, answers);
         // What is drawn is now also what these answers say, so the next
