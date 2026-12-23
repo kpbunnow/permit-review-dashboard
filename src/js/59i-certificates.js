@@ -275,10 +275,37 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
     '<th scope="col">Inspector</th></tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
 }
 
-// Full details: the facts the rules read, the linked permits and the verdict.
-function certificateDetailHtml(p){
+// Full details, in parts (FD1): what is open and what to check by hand lead
+// the window, the sign-off table follows, and the facts and other related
+// records are opened on request. A view that does not lead with the
+// certificate shows all of them in one section (certificateDetailHtml).
+function certificateFacts(p){
   var t = p.cof_item, none = '<span class="dr-muted">Not reported</span>';
-  var v = t.verdict, fee = {INVOICED: "Invoiced", NEW: "Assessed, not invoiced", OTHER: "Voided or credited", NONE: "None"}[t.fee.state];
+  var fee = {INVOICED: "Invoiced", NEW: "Assessed, not invoiced", OTHER: "Voided or credited", NONE: "None"}[t.fee.state];
+  var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; days are counted from issue</span>' :
+    esc(fmtDate(t.coTask.start)) + (t.coTask.startFrom === "previous" ?
+      ' <span class="dr-muted">(estimated from the latest completed earlier workflow step)</span>' : '');
+  return [
+    ["Issued", t.issued ? esc(fmtDate(t.issued)) : none],
+    ["Task active since", startText],
+    ["Record status", t.recordStatus ? esc(t.recordStatus) : none],
+    ["Type", t.type ? esc(t.type) : none],
+    ["COO1 fee", esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '')],
+    ["Certificate task", esc((t.coTask.active ? "Active" : "No active task reported") +
+      (t.coTask.uncertain ? ", reopening unconfirmed" : t.coTask.reopened ? ", reopened after completion" : "")) +
+      (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '')]
+  ];
+}
+function certificateFactsHtml(p){
+  return '<dl class="dr-kv">' + certificateFacts(p).map(function(f){ return '<dt>' + esc(f[0]) + '</dt><dd>' + f[1] + '</dd>'; }).join("") + '</dl>';
+}
+// 7.43: staff asked for one table in the order they sign off a
+// certificate: the building permit's own Final, then Electric, Plumbing
+// and HVAC (each linked trade permit, or a row saying none is linked),
+// then the Fire Inspection task (commercial permits, or wherever one
+// exists) with its status, date and who signed it off. Related records
+// that are not trade permits follow in their own short table.
+function certificateSignoffs(p){
   function finalText(result, date){
     return clean(result) ? esc(result) + (date ? ' <span class="dr-muted">' + esc(fmtDate(date)) + '</span>' : '') :
       '<span class="dr-muted">No Final result yet</span>';
@@ -286,45 +313,41 @@ function certificateDetailHtml(p){
   function inspectorText(result, name){
     return !clean(result) ? '' : name ? esc(name) : '<span class="dr-muted">Not reported</span>';
   }
-  // 7.43: staff asked for one table in the order they sign off a
-  // certificate: the building permit's own Final, then Electric, Plumbing
-  // and HVAC (each linked trade permit, or a row saying none is linked),
-  // then the Fire Inspection task (commercial permits, or wherever one
-  // exists) with its status, date and who signed it off. Related records
-  // that are not trade permits follow in their own short table.
-  var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; days are counted from issue</span>' :
-    esc(fmtDate(t.coTask.start)) + (t.coTask.startFrom === "previous" ?
-      ' <span class="dr-muted">(estimated from the latest completed earlier workflow step)</span>' : '');
-  var html = '<dl class="dr-kv">' +
-    '<dt>Issued</dt><dd>' + (t.issued ? esc(fmtDate(t.issued)) : none) + '</dd>' +
-    '<dt>Task active since</dt><dd>' + startText + '</dd>' +
-    '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) + '</dd>' +
-    '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
-    '<dt>COO1 fee</dt><dd>' + esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '') + '</dd>' +
-    '<dt>Certificate task</dt><dd>' + esc((t.coTask.active ? "Active" : "No active task reported") +
-      (t.coTask.uncertain ? ", reopening unconfirmed" : t.coTask.reopened ? ", reopened after completion" : "")) +
-      (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '') + '</dd>' +
-    '</dl>';
-  html += certificateSignoffHtml(p.record_id, t, finalText, inspectorText);
-  var others = t.links.filter(function(l){ return !certificateTrade(l.category); });
-  if (others.length) {
-    html += '<p class="dr-muted">Other related records (not counted):</p><div class="rd-wrap"><table class="rd-table cof-links cof-other">' +
-      '<caption class="visually-hidden">Other related records, not counted</caption>' +
-      '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
-      others.map(function(l){
-        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td data-label="Category">' + esc(l.category || "Other") +
-          '</td><td data-label="Status">' + esc(l.status || "Not reported") + '</td></tr>';
-      }).join("") + '</tbody></table></div>';
-  }
-  if (t.linksUnreadable) html += '<p>Related record list incomplete. Check Accela.</p>';
+  return certificateSignoffHtml(p.record_id, p.cof_item, finalText, inspectorText);
+}
+function certificateOthers(p){
+  return p.cof_item.links.filter(function(l){ return !certificateTrade(l.category); });
+}
+function certificateOthersHtml(p){
+  return '<div class="rd-wrap"><table class="rd-table cof-links cof-other">' +
+    '<caption class="visually-hidden">Other related records, not counted</caption>' +
+    '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
+    certificateOthers(p).map(function(l){
+      return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td data-label="Category">' + esc(l.category || "Other") +
+        '</td><td data-label="Status">' + esc(l.status || "Not reported") + '</td></tr>';
+    }).join("") + '</tbody></table></div>';
+}
+function certificateUnreadableHtml(p){
+  return p.cof_item.linksUnreadable ? '<p>Related record list incomplete. Check Accela.</p>' : '';
+}
+function certificateListHtml(cls, items){
+  return '<ul class="' + cls + '">' + items.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join("") + '</ul>';
+}
+var CERTIFICATE_CLEANUP_TEXT = "The Certificate of Occupancy task is open without an invoiced COO1 fee: close the task or correct the fee in Accela.";
+function certificateSourceHtml(){
+  return '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed (trial). Source: ' +
+    esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
+}
+function certificateDetailHtml(p){
+  var v = p.cof_item.verdict, html = certificateFactsHtml(p) + certificateSignoffs(p);
+  if (certificateOthers(p).length) html += '<p class="dr-muted">Other related records (not counted):</p>' + certificateOthersHtml(p);
+  html += certificateUnreadableHtml(p);
   if (v.group === "cleanup") {
-    html += '<p><strong>' + esc(v.reason) + '.</strong> The Certificate of Occupancy task is open without an invoiced COO1 fee: close the task or correct the fee in Accela.</p>';
+    html += '<p><strong>' + esc(v.reason) + '.</strong> ' + CERTIFICATE_CLEANUP_TEXT + '</p>';
   } else {
     html += '<p><strong>' + esc(v.group === "ready" ? "Ready to issue." : "Still open:") + '</strong></p>' +
-      (v.open.length ? '<ul class="cof-open">' + v.open.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join("") + '</ul>' : '') +
-      (v.flags.length ? '<p><strong>Check by hand:</strong></p><ul class="cof-flags">' +
-        v.flags.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join("") + '</ul>' : '');
+      (v.open.length ? certificateListHtml("cof-open", v.open) : '') +
+      (v.flags.length ? '<p><strong>Check by hand:</strong></p>' + certificateListHtml("cof-flags", v.flags) : '');
   }
-  return html + '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed (trial). Source: ' +
-    esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
+  return html + certificateSourceHtml();
 }

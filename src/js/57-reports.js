@@ -1179,6 +1179,7 @@ function renderReportStatus(viewReport){
   syncSourceRefresh();
   updateLoadedMeta(reviewType());
   syncContactNotes();
+  syncDrawerWarnings();
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
