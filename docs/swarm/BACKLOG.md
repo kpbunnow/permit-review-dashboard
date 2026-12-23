@@ -14,8 +14,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-43-P, Not Required reviews and the issuance queues | P / O, G | 4 | active, `claude/lane-p-5` | `35-review-tasks.js`, `59-issuance.js`, `15-review-types.js` (issuance), DV2, `issuance.cjs` (DV2) |
-| TRIAL-34-P, a past Scheduled inspection beside a later one | S / P | 4 | active, `claude/lane-s-4` | `ISSUED_INSPECTIONS_SQL`, `59a`, `59d`, SOURCE_MANIFEST, inspection tests |
+| TRIAL-43-P, Not Required reviews and the issuance queues | P / O, G | 4 | ready, next; waits for the maintainer: weekly usage limit near | `35-review-tasks.js`, `59-issuance.js`, `15-review-types.js` (issuance), DV2, `issuance.cjs` (DV2) |
+| TRIAL-34-P, a past Scheduled inspection beside a later one | S / P | 4 | ready, next; waits for the maintainer: weekly usage limit near | `ISSUED_INSPECTIONS_SQL`, `59a`, `59d`, SOURCE_MANIFEST, inspection tests |
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
