@@ -61,8 +61,9 @@ function inspectionOutcome(resultType){
 
 // Where a permit's inspections stand, from its summary (59a-issued.js
 // issuedInspectionSummary): "unknown" until the summary reports the permit,
-// then "scheduled" (one is outstanding), "completed" (some done, none
-// scheduled) or "none".
+// then "scheduled" (one is still marked Scheduled, past or not), "completed"
+// (some done, none marked) or "none". Whether one is still to come on a day is
+// issuedSchedule's (59a-issued.js).
 function inspectionSummaryState(insp){
   if (!insp || !insp.known) return "unknown";
   if (insp.pending) return "scheduled";

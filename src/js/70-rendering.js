@@ -64,6 +64,7 @@ function renderAll(data){
   forgetViewTasks();                // the last view's task copies belong to the old snapshot
   STATE.permits.forEach(function(p){
     if (p.cof_item) setCertificateVerdict(p.cof_item, STATE.certificateCurrent, identityConflict(p));
+    if (p.isd_item) issuedItemForDay(p.isd_item, STATE.today);   // a page kept open past midnight
     var tracks = {};
     Object.keys(REVIEW_TRACKS).forEach(function(track){ tracks[track] = reviewTasks(p, track); });
     STATE.tasks.set(p.record_id, tracks);

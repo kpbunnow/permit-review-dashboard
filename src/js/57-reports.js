@@ -144,7 +144,7 @@ var REPORT_SOURCES = {
     records: false, companionOf: "issued", usedBy: "the Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-up, About To Expire, Need Renewal Or Final Inspection and Expired Close Permit queues",
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits", complete: true,
-      schema: 1, nullable: ["NextInspectionDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult", "LastInspectionId"],
+      schema: 1, nullable: ["InspectionsUndated", "NextInspectionDate", "UpcomingInspectionDate", "LatestScheduledDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult", "LastInspectionId"],
       depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.

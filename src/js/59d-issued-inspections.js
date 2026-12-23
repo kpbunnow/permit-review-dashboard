@@ -5,7 +5,8 @@
 // serve_dashboard.DATABASE_VIEWS "issued_inspections"
 // (report_scripts.ISSUED_INSPECTIONS_SQL): one row per permit the
 // issued-permit summary lists, with its completed and scheduled inspection
-// counts, the next scheduled date and the latest completed inspection. The
+// counts, its scheduled dates (the earliest, the next from today on, the last,
+// and how many have none) and the latest completed inspection. The
 // 6.38 queues (Needs Inspection, Needs Next Inspection, Failed Inspection
 // Needs Follow-up, About To Expire) select by it, and every Issued permits
 // queue shows it (REPORT_SOURCES.issuedInspections usedBy). 6.38 read it inside the issued
@@ -22,7 +23,10 @@ function parseIssuedInspectionsXml(text, sourceLabel){
       var key = recordNumberKey(row.RecordID);
       if (seen.has(key)) return "a permit has more than one inspection summary.";
       seen.add(key);
-      return !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ?
+      // An older server does not send InspectionsUndated (issuedSchedule).
+      var undated = clean(row.InspectionsUndated);
+      return !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ||
+        (undated && !/^\d+$/.test(undated)) ?
         "a row has invalid inspection counts." : "";
     }
   });
@@ -41,7 +45,7 @@ function mergeIssuedInspectionRows(permits, rows){
     var p = rid && permits.has(rid) ? permits.get(rid) : null;
     if (!p || !p.has_isd || !p.isd_item) { skipped++; return; }
     p.isd_item.insp = issuedInspectionSummary(row);
-    p.isd_item.comments = issuedItemComments(p.isd_item);
+    issuedItemForDay(p.isd_item, STATE.today);
   });
   // The two snapshots may differ even when their row counts agree.
   var result = {rows: rows.length, skipped: skipped}, missing = 0;

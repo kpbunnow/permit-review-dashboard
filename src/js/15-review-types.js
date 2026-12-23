@@ -280,8 +280,8 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, re
 // `booked` name the three; a queue that cannot hold one passes "".
 function issuedInspectionCards(none, since, booked){
   var c = {};
-  if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled."];
-  if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled since."];
+  if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled for today or later."];
+  if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled for today or later."];
   if (booked) c[CAT_REV_DONE] = [booked, "An inspection is scheduled. The row says when."];
   c[CAT_OTHER] = ["Inspections not loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
   return c;
@@ -574,7 +574,7 @@ var REVIEW_TYPES = [
     issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true,
     issuedNeedsNextInspection, issuedReasonNextInspection),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
-    "The last inspection failed more than 30 days ago and nothing has been scheduled since.",
+    "The last inspection failed more than 30 days ago and no inspection is scheduled for today or later.",
     issuedFailedCategory, issuedFailedCards(), true,
     issuedFailedNeedsFollowUp, issuedReasonFailed),
   issuedQueueView("expiring", "About To Expire",
