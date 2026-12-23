@@ -123,6 +123,14 @@ function intakeContactName(business, name, type){
   return type ? (text ? text + " (" + type + ")" : type) : text;
 }
 
+function addOnlineContacts(p, row){
+  var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
+  if (clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail))
+    addContact(p.contacts, ap, fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail));
+  if (clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail))
+    addContact(p.contacts, intakeContactName(row.ProfBusiness, row.ProfName, row.ProfType), fmtPhone(clean(row.ProfPhone)), clean(row.ProfEmail));
+}
+
 // Which Online Permits queue a record at Intake belongs to (6.51): waiting
 // on the applicant is "needinfo"; otherwise record status Online Submittal
 // is "intake" and anything else "other"; "" when it is not at Intake.
@@ -141,11 +149,7 @@ function intakeItemQueue(t){
 function mergeIntakeRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
     if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
-    var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
-    if (clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail))
-      addContact(p.contacts, ap, fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail));
-    if (clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail))
-      addContact(p.contacts, intakeContactName(row.ProfBusiness, row.ProfName, row.ProfType), fmtPhone(clean(row.ProfPhone)), clean(row.ProfEmail));
+    addOnlineContacts(p, row);
     if (clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail))
       addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));
     // Headings for a record only this queue lists; one a review view also

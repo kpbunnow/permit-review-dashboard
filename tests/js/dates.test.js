@@ -179,3 +179,26 @@ test('problem report local time carries the Central offset, standard and dayligh
   assert.equal(d.problemLocalStamp(new Date('2026-07-01T17:00:00Z')), '2026-07-01 12:00:00 PM local (UTC-05:00)');
   assert.equal(d.problemClock(new Date('2026-12-17T06:05:00Z')), '12:05:00 AM');
 });
+
+test('issuance-only clock uses status, latest intake, then filed, never the due date', () => {
+  const d = load();
+  d.STATE.today = new Date(2026, 11, 8);
+  const row = {RecordID:'BLD-2099-00001', Task:'Permit Issuance', Status:'In Progress',
+    DueDate:'2026-12-08', Active:'Y', Complete:'N', Balance:'25'};
+  for (const [status, intake, filed, label, age] of [
+    ['2026-12-07', '2026-12-04', '2026-12-03', 'Since status', 1],
+    ['', '2026-12-04', '2026-12-03', 'Since intake', 2],
+    ['', 'invalid', '2026-12-03', 'Since filed', 3],
+    ['', '', '', 'Since intake', null]
+  ]) {
+    const permits = new Map();
+    d.mergeIssuanceRows(permits, [{...row, StatusDate:status, IntakeDate:intake, FiledDate:filed}]);
+    const p = permits.get(row.RecordID);
+    assert.equal(d.reviewTasks(p,'iss')[0].days, age);
+    for (const view of ['issue','noreview']) {
+      const clock = d.recordClock(p, view);
+      assert.equal(clock.days, age);
+      assert.equal(clock.label.startsWith(label), true, clock.label);
+    }
+  }
+});
