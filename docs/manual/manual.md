@@ -364,8 +364,8 @@ queue rule.
 | Queue | What it lists |
 |---|---|
 | Needs Inspection | Issued more than 90 calendar days ago with no completed inspection. |
-| Needs Next Inspection | The last completed inspection was more than 45 calendar days ago. It stays listed even if a new inspection is scheduled; check the row. |
-| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
+| Needs Next Inspection | The last completed inspection was more than 45 calendar days ago, or has no date in Accela. It stays listed even if a new inspection is scheduled; check the row. |
+| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, or has no date in Accela, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
 | About To Expire | Issued 21 through 24 months ago. |
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
 | Expired Close Permit | Issued more than 28 and up to 36 months ago. |
@@ -386,6 +386,9 @@ amber; the green style is used only for a passed result. The status pill
 the inspection summary has not loaded or does not list the permit, the line
 reads **Inspections not reported**. That does not mean that nothing is
 scheduled.
+
+*Date not reported* means that Accela has a result with no inspection date. The
+dashboard counts no days from it. Check the record in Accela.
 
 In a queue, the line starts with a short reason in bold, such as *Failed 34
 days ago · No inspection scheduled since*. The age queues state only how long
