@@ -464,10 +464,13 @@ module.exports = async function (scenario, origin) {
         const label=(await btn.textContent()).toUpperCase(),before=await around(btn);
         await reset(false);await btn.click();
         await p.waitForFunction(()=>window.__clip!=='earlier text');
-        assert.equal(await btn.textContent(),said,name);assert.equal(await clip(),want,name);
+        assert.equal(await btn.textContent(),said,name);
+        // A screen reader hears the message: no fixed name covers it.
+        const heard=async text=>assert.equal(await btn.and(p.getByRole('button',{name:text,exact:true})).count(),1,name+' is announced as '+text);
+        await heard(said);assert.equal(await clip(),want,name);
         // At once again, now with every way refused: the success look goes too.
         await reset(true);await btn.click();
-        await becomes(btn,true,700);assert.equal(await btn.textContent(),'Could not copy',name);
+        await becomes(btn,true,700);assert.equal(await btn.textContent(),'Could not copy',name);await heard('Could not copy');
         assert.equal(await clip(),'earlier text',name);
         assert.equal(await btn.evaluate(b=>b.classList.contains('copied')||b.style.color!==''),false,name+' does not look like a success');
         assert.equal(await around(btn),before,name+' moves nothing beside it');
@@ -555,6 +558,51 @@ module.exports = async function (scenario, origin) {
       gate=hold();await p.locator('#refreshBtn').click();
       await press('Nothing to copy');
       release();
+    });
+
+    // TRIAL-78-O: some lists need a second source to know their rows: the
+    // inspection summary for three Issued permits queues, the task list for
+    // the letters in Sign/Letter. Contacts only add details and never count.
+    await scenario("Copy list says Still loading while any source that decides the rows is loading, never for contacts or after a failure", async p=>{
+      await p.addInitScript(()=>{window.__clip=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        write:async items=>{window.__clip.push(await (await items[0].getType('text/plain')).text());}}});});
+      const daysAgo=n=>new Date(Date.now()-n*864e5).toISOString().slice(0,10);
+      const db=(ns,el,rows)=>({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},
+        body:'<Report xmlns="'+ns+'" Name="'+ns+'" DashboardSource="database"><'+el+'><Details_Collection>'+rows+'</Details_Collection></'+el+'></Report>'});
+      const never=new Promise(()=>{});
+      let gate,release,summary;const hold=()=>{gate=new Promise(r=>{release=r;});};
+      await p.route('**/db/issued.xml',r=>r.fulfill(db('DashboardIssuedPermits','Issued','<Details RecordID="ISD-2099-0001" IssuedDate="'+daysAgo(120)+'" RecordGroup="Permitting" RecordType="Building" Status="Issued" />')));
+      await p.route('**/db/issued_contacts.xml',()=>never);
+      await p.route('**/db/issued_inspections.xml',async r=>{await gate;await r.fulfill(summary?db('DashboardIssuedInspections','Inspections',summary):{status:503,body:'synthetic outage'});});
+      const btn=p.locator('#copyListBtn');
+      const press=async want=>{await btn.evaluate(b=>{b.firstChild.data='\u2026';});
+        await btn.click();await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent!=='\u2026');
+        assert.equal(await btn.textContent(),want);};
+      const queue=v=>p.locator('#queuePreset').selectOption('view:'+v);
+      const open=async()=>{hold();await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);};
+      await open();
+      await press('Copied 1 permits');                     // the whole list needs no summary
+      for(const v of ['needinsp','nextinsp','failinsp']){await queue(v);await count(p,0);await press('Still loading');}
+      // Picked by the issue date alone: really empty, whatever still loads.
+      await queue('expiring');await count(p,0);await press('Nothing to copy');
+      // The summary fails; the contacts are still on their way.
+      await queue('needinsp');release();
+      await p.waitForFunction(()=>/Issued permit inspections could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
+      await press('Nothing to copy');
+      summary='<Details RecordID="ISD-2099-0001" InspectionsDone="0" InspectionsPending="0" />';
+      await open();await queue('needinsp');await press('Still loading');
+      release();await count(p,1);await press('Copied 1 permits');
+      await queue('failinsp');await count(p,0);await press('Nothing to copy');
+      // Sign/Letter with no sign in the report: its letters come from the tasks.
+      let answer;const tasks=new Promise(r=>{answer=r;});
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace(/<Details RECORD_ID="ZON-TEST-0005"[^>]*\/>/,'')}));
+      await p.route('**/db/tasks.xml',async r=>{await tasks;await r.fulfill({status:503,body:'synthetic outage'});});
+      await p.goto(origin);await p.waitForFunction(()=>/[1-9]/.test(document.getElementById('countbar').textContent));
+      await p.locator('input[name=rt][value=sign]').locator('..').click();await count(p,0);
+      await press('Still loading');
+      answer();await p.waitForFunction(()=>/Assignments could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
+      await press('Nothing to copy');
     });
 
     // DV5: the review-view decision cases (tools/make_review_cases.py) in a

@@ -932,13 +932,14 @@ function trackCommentsHtml(comments){
     : '<div class="trk-c">' + esc(comments) + '</div>';
 }
 
+// No aria-label: it would hide "Copied!" and "Could not copy" from a screen
+// reader. The title says what the button is.
 function renderBalancePill(balRaw){
   var formatted = formatBalance(balRaw);
   if (!formatted) return "";
   return (
     '<button class="balance copyable" type="button" title="Click to copy balance"' +
-    ' data-copy="' + esc(formatted) + '"' +
-    ' aria-label="Balance due ' + esc(formatted) + ', click to copy">' + esc(formatted) + '</button>'
+    ' data-copy="' + esc(formatted) + '">' + esc(formatted) + '</button>'
   );
 }
 
