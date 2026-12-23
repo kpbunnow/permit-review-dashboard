@@ -151,6 +151,8 @@ class Case:
                 start_from=None):
         """By hand. days: calendar days to the page test's clock (20 December
         2026) from the task start, or from issue when no start is known;
+        "none": no date and no days (D-30, a task completed before whose
+        start is not reported);
         start_from: 'track', 'previous' (the step before) or '' (not known)."""
         self.expect = {"listed": listed}
         if listed:
@@ -688,9 +690,52 @@ def survey_cases():
     yield c.expects("ready", row={"FinalResult": "Approved"})
 
 
+def reopened_cases():
+    """D-30 (the maintainer, December 21, 2026): a certificate task completed
+    before, with no start date, has no estimated start. The step before it was
+    finished for its first run, so that date is old. One never completed keeps
+    the estimate. Whether it was completed before is a completed certificate
+    task on the permit (CoTaskReopened Y or U)."""
+    task, flag = "Certificate of Occupancy", ["Certificate task was reopened"]
+
+    def base(n, cid, title):
+        c = Case(n, cid, title).permit().issued().final("Approved")
+        c.trades()
+        return c.task("Inspection", "Complete", "N", "Y", "2026-11-02T15:00:00")
+    # The November example: inspections finished on 2 November, certificate
+    # issued on the 30th, task reopened on 14 December. The estimate said it
+    # had been active for 48 days, since 2 November.
+    before = {"CoTaskStart": "2026-11-02T15:00:00", "CoTaskStartFrom": "P"}
+    c = base(1041, "N01", "November: completed on the 30th, reopened on 14 December, no start date").paid()
+    c.task(task, "Issued", "N", "Y", "2026-11-30").task(task, None, "Y", "N", "2026-12-14")
+    yield c.expects("ready", flags=flag, row=dict(before, CoTaskReopened="Y"), days="none", start_from="")
+    c = base(1042, "N02", "completed before, and which came last is not clear, no start date").paid()
+    c.task(task, "Issued", "N", "Y", "2026-11-30").task(task, None, "Y", "N", None)
+    yield c.expects("waiting", ["Verify certificate task order in Accela"], row=dict(before, CoTaskReopened="U"),
+                    days="none", start_from="")
+    c = base(1043, "N03", "the same permit, never completed: the estimate stays").paid()
+    c.task(task, None, "Y", "N", "2026-12-14")
+    yield c.expects("ready", row=dict(before, CoTaskReopened="N"), days=48, start_from="previous")
+    c = base(1044, "N04", "reopened, with the start date Accela records").paid()
+    c.task(task, "Issued", "N", "Y", "2026-11-30").task(task, None, "Y", "N", "2026-12-14", start="2026-12-14T09:00:00")
+    yield c.expects("ready", flags=flag, row={"CoTaskStart": "2026-12-14T09:00:00", "CoTaskStartFrom": "T"}, days=6,
+                    start_from="track")
+    c = base(1045, "N05", "reopened with no fee and no start date: clean-up, no estimate")
+    c.task(task, "Issued", "N", "Y", "2026-11-30").task(task, None, "Y", "N", "2026-12-14")
+    yield c.expects("cleanup", reason="No COO1 fee", flags=flag, row=before, days="none", start_from="")
+    # The row's comment is folded after its start: the reason for the missing
+    # date must be in the part that shows.
+    c = Case(1046, "N06", "reopened with no start date, and three trades with no Final: a long comment")
+    c.permit().issued().final("Approved").task("Inspection", "Complete", "N", "Y", "2026-11-02T15:00:00").paid()
+    missing = ["%s %s: no Final result yet" % (word, c.link(trade, finals=()))
+               for trade, word in (("electrical", "Electric"), ("hvac", "HVAC"), ("plumbing", "Plumbing"))]
+    c.task(task, "Issued", "N", "Y", "2026-11-30").task(task, None, "Y", "N", "2026-12-14")
+    yield c.expects("waiting", missing, flags=flag, row=dict(before, CoTaskReopened="Y"), days="none", start_from="")
+
+
 def all_cases():
     hand = hand_cases()
-    return hand + combo_cases(len(hand) + 1) + list(review_cases()) + list(survey_cases())
+    return hand + combo_cases(len(hand) + 1) + list(review_cases()) + list(survey_cases()) + list(reopened_cases())
 
 
 def load(db, cases, seed=0):

@@ -306,8 +306,15 @@ trade's Final in Full details.
   equal status dates, prefer the latest known start, then the higher step
   and status text. Keep the status, step and date on the same task.
   If the start is missing, use the latest completion date at a lower step.
-  This is an estimate. A parallel step or reopening can make it inaccurate.
+  This is an estimate. A parallel step can make it inaccurate.
   Without either date, use the permit issue date.
+- **Reopened, no start (D-30).** When a completed certificate task is on the
+  permit (`CoTaskReopened` Y or U), use neither the estimate nor the issue date:
+  show no date and no days, and say that the start is not reported. Example: the
+  inspections finished on November 2, the certificate was issued on November 30
+  and the task reopened on December 14. On December 20 the estimate said 48 days.
+  A task reopened on its own row leaves no completed task, so it reads N and
+  keeps the estimate; only `GPROCESS_HISTORY` could tell.
 - **Sign-offs.** Verify a pending Fire status and a missing Fire task on
   separate commercial permits. Missing Fire still allows Ready with a manual
   check when all other conditions pass. Inconsistent evidence requires review.

@@ -456,6 +456,14 @@ details adds "estimated from the latest completed earlier workflow step"
 beside **Task active since**. Only when neither is known do both use the issue date, and
 Full details says so.
 
+A certificate task that was completed before and has no start date shows no
+date and **—** for the days, and its row says **Task start date not reported**
+(search for these words to find them all). An earlier step would give the date of its first
+run. Full details says "Not reported; the task was completed before, so no days
+are counted". These permits come last when you sort by days. The
+dashboard cannot yet recognise a task that was reopened in place, without a
+completed one left in Accela: it still shows the estimate.
+
 Full details also shows the permit's contacts (licensed professionals,
 record contacts and the application contact), so **Contact** and the email
 templates work in this view.
