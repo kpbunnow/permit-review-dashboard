@@ -8,6 +8,7 @@ reads, are followed into its answer here; the page half is
 tests/js/field-trace.test.js. Synthetic data only.
 """
 
+import no_city; no_city.on()  # no test may reach a city server
 import functools
 import json
 import os
