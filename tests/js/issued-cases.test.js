@@ -147,7 +147,7 @@ function compare(D, got, cases) {
     }
     if (e.age && g.age !== AGE_CARD[e.age]) return 'age-card: ' + where + ' is ' + JSON.stringify(g.age);
     for (const q of Object.keys(g.cards)) {
-      const want = CARD[q][q === 'failinsp' ? e.failed : e.state];
+      const want = CARD[q][q === 'failinsp' ? e.failed : e.card || e.state];
       if (g.cards[q] !== want) return 'card: ' + where + ' in ' + q + ' is ' + JSON.stringify(g.cards[q]) + ', expected ' + JSON.stringify(want);
     }
     if (g.t.comments.toLowerCase() !== expectedComments(e).toLowerCase()) return 'comments: ' + where + ' ' + JSON.stringify(g.t.comments);
@@ -406,4 +406,23 @@ test('TRIAL-34-P: the comment and the email\'s next inspection follow the day, a
   t('SB1').isd_item.comments = 'kept';
   D.issuedItemForDay(t('SB1').isd_item, next);
   assert.equal(t('SB1').isd_item.comments, 'kept');
+});
+
+test('D-67: a past inspection counts under nothing scheduled, by the page\'s date, and an unknown one never does', () => {
+  if (ONLY) return;
+  const card = (got, id, q) => got.out.get(caseOf(id).key.join('/')).cards[q];
+  const NEXT = 'Next inspection scheduled', NONE = 'Nothing scheduled';
+  // The answer of March 18 on later days: today still counts, yesterday not.
+  for (const [day, sb2, sc2, sd2, se2, sf2] of [[18, NEXT, NEXT, NEXT, NEXT, NEXT], [19, NONE, NONE, NEXT, NEXT, NEXT],
+    [20, NONE, NONE, NONE, NEXT, NEXT], [26, NONE, NONE, NONE, NEXT, NONE]]) {
+    const today = new Date(2099, 2, day, 0, 5), got = run(domain(today), LIST, SUMMARY, today);
+    assert.deepEqual(['SB2', 'SC2', 'SD2', 'SE2', 'SF2'].map(id => card(got, id, 'nextinsp')), [sb2, sc2, sd2, se2, sf2], 'March ' + day);
+  }
+  // An older server: one past inspection is known; of several, the others
+  // are not, so nothing is claimed and the card stays the scheduled one.
+  const got = run(domain(), LIST, older(SUMMARY));
+  assert.deepEqual([card(got, 'SA2', 'nextinsp'), card(got, 'SA3', 'needinsp'), card(got, 'C1', 'expiring'), card(got, 'C3', 'expiring')],
+    [NONE, 'Not scheduled', 'Inspected, nothing scheduled', 'Never inspected']);
+  assert.deepEqual([card(got, 'SF2', 'nextinsp'), card(got, 'SJ2', 'nextinsp'), card(got, 'SJ3', 'needinsp')],
+    [NEXT, NEXT, 'Inspection scheduled']);
 });

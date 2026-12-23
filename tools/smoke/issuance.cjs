@@ -2049,6 +2049,12 @@ module.exports = async function (scenario, origin) {
       assert.match(await rec('SA1').innerText(),/Scheduled 03\/17\/2099, no result/);
       await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
       assert.match(await rec('SF2').innerText(),/Next scheduled 03\/25\/2099\s+\u00b7\s+Scheduled 03\/02\/2099, no result/);
+      // D-67: the cards read the same answer. By hand, "Nothing scheduled"
+      // gains SB2, SC2 and SH2 after midnight (their last one was today), and
+      // Q07, whose approval is then 46 days old and joins the queue.
+      const none=p.locator('#cardsArea .card[data-cat="Revisions Needed"]');
+      const idle=isDoc.cases.filter(c=>c.expect.views.includes('nextinsp')&&(c.expect.card||c.expect.state)==='completed').length;
+      assert.match(await none.innerText(),new RegExp('^'+idle+'\\s+Nothing scheduled'));
       // A draft written before midnight.
       await rec('SB2').locator('.cbtn').click();await rec('SB2').locator('.cpanel .pick').first().check();await rec('SB2').locator('.emailsel').click();
       await p.locator('#emailDialog[open]').waitFor();
@@ -2059,6 +2065,13 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(rid=>/Scheduled 03\/18\/2099, no result/.test(document.querySelector('.rec[data-record-id="'+rid+'"]').textContent),id('SB2'));
       assert.deepEqual(await draft(),before);assert.equal(await p.locator('#emailDialog[open]').count(),1);
       await p.locator('#emCancel').click();
+      assert.match(await none.innerText(),new RegExp('^'+(idle+4)+'\\s+Nothing scheduled'));
+      await none.click();await count(p,idle+4);
+      assert.equal(await rec('SB2').isVisible(),true);assert.equal(await rec('SD2').isVisible(),false);
+      await none.click();
+      await p.locator('#metricsBtn').click();
+      assert.match(await p.locator('#metricsPanel').innerText(),new RegExp('Nothing scheduled\\s+'+(idle+4)+'\\b|\\b'+(idle+4)+'\\s+Nothing scheduled'));
+      await p.locator('#metricsBtn').click();
       await p.locator('#queueChips [data-queue-view="failinsp"]').click();
       await rec('SB1').waitFor();
       assert.match(await rec('SB1').innerText(),/Failed 41 days ago \u00b7 No upcoming inspection/);

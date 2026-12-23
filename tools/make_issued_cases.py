@@ -135,7 +135,7 @@ class Case(dc.Case):
 
     def expects(self, views=(), issued=None, state="none", done=0, pending=0, nxt=None, last=None, staff=None,
                 failed=None, history=None, comments=None, age=None, balance=None, upcoming="", latest="",
-                undated=None, says=None, why=None):
+                undated=None, says=None, why=None, card=None):
         """By hand. views: every Issued permits view it is in (empty: not
         listed). state: where its inspections stand (none, scheduled,
         completed). last: [id, type, result, date] of the latest completed
@@ -148,7 +148,9 @@ class Case(dc.Case):
         from today on, latest: the last one, undated: how many have no date
         (each given where it is not simply nxt's own, TRIAL-34-P). says: the
         row's words for what is scheduled. why: the reason the row gives in
-        Failed Inspection Needs Follow-up."""
+        Failed Inspection Needs Follow-up. card: where the permit counts in the
+        other queues when that is not its state (D-67): none or completed
+        when everything marked Scheduled is past."""
         views = list(views)
         listed = bool(views)
         if listed and "issued" not in views:
@@ -164,6 +166,8 @@ class Case(dc.Case):
             self.expect["says"] = says
         if why:
             self.expect["why"] = why
+        if card:
+            self.expect["card"] = card
         if age:
             self.expect["age"] = age
         if balance:
@@ -449,8 +453,30 @@ def schedule_cases():
                 {"failed": [1, "Framing", "Failed", ago(40)], "passed": [1, "Framing", "Approved", ago(60)],
                  "absent": None}[last],
                 failed="recent" if follow else None, upcoming=upcoming, latest=latest, undated=undated, says=says,
+                card=None if counts or not dates else "none" if last == "absent" else "completed",
                 why=None if not follow else "Failed 40 days ago \u00b7 No upcoming inspection" if dates
                 else "Failed 40 days ago \u00b7 No inspection scheduled since"))
+    # D-67 on the month queues' cards: a past one does not count as scheduled.
+    past, both = "Scheduled 03/02/2099, no result", "Next scheduled 03/25/2099 \u00b7 Scheduled 03/02/2099, no result"
+    n = 140
+    for view, issued in (("expiring", "2097-05-01"), ("renewal", "2097-01-10"), ("expired", "2096-06-01")):
+        for inspected in (True, False):
+            for later in (False, True):
+                case = Case(n, "C%d" % (n - 139), "%s, %s, scheduled: %s" % (
+                    view, "inspected 10 days ago" if inspected else "never inspected",
+                    "a past one and a later one" if later else "only a past one"), issued)
+                if inspected:
+                    case.insp(done=ago(10))
+                case.scheduled("2099-03-02")
+                if later:
+                    case.scheduled("2099-03-25")
+                out.append(case.expects(
+                    [view] if inspected else [view, "needinsp"], issued, "scheduled", int(inspected), 1 + later,
+                    "2099-03-02", [1, "Framing", "Approved", ago(10)] if inspected else None,
+                    upcoming="2099-03-25" if later else None, latest="2099-03-25" if later else "2099-03-02",
+                    says=both if later else past,
+                    card=None if later else "completed" if inspected else "none"))
+                n += 1
     return out
 
 

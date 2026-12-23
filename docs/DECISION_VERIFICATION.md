@@ -280,7 +280,7 @@ records. The OP1 reconciliation stays with the owner.
 
 ## DV3 · Issued permits and inspections
 
-**Cases.** 117 hand-written cases in
+**Cases.** 129 hand-written cases in
 [`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
 fixed clock (Wednesday 18 March 2099). The queues count calendar days and
 months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
@@ -321,7 +321,8 @@ months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
   inspection after a failure, a failure exactly 90 days ago, a scheduled
   inspection with no date, and permits in a month queue and an inspection
   queue at once;
-- the 39 schedule cases (TRIAL-34-P) in the table below.
+- the 39 schedule cases (TRIAL-34-P) in the table below, and 12 for the cards of
+  the three month queues.
 
 **An old inspection still marked Scheduled (D-21).** Only one scheduled for
 today or later, or one with no date, keeps a failed permit out of Failed
@@ -344,6 +345,14 @@ Inspection: those rules do not read the schedule.
 | SK | none; three cancelled | yes | Nothing scheduled |
 | SL | March 2; March 25 cancelled | yes | Scheduled 03/02/2099, no result |
 | SM | March 25; March 2 cancelled | no | Next scheduled 03/25/2099 |
+
+*The cards (D-67).* In the other queues the same answer decides the card. When
+everything marked Scheduled is past, the permit counts under "Nothing scheduled"
+(Needs Next Inspection), "Not scheduled" (Needs Inspection), or "Inspected,
+nothing scheduled" and "Never inspected" (the month queues). Which permits a
+queue lists does not change. When an older server's answer names only the past
+one of several ("Others not reported"), the permit stays on the scheduled card:
+Accela marks several as Scheduled, and "nothing scheduled" is not known.
 
 *Whose today.* The page decides with its own date, the computer's (US Central
 on a city PC, never UTC), like every other queue. The query's "from today on"

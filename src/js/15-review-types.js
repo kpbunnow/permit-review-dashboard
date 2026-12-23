@@ -278,8 +278,8 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, re
 // `booked` name the three; a queue that cannot hold one passes "".
 function issuedInspectionCards(none, since, booked){
   var c = {};
-  if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled."];
-  if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled since."];
+  if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled for today or later."];
+  if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled for today or later."];
   if (booked) c[CAT_REV_DONE] = [booked, "An inspection is scheduled. The row says when."];
   c[CAT_OTHER] = ["Inspections not loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
   return c;

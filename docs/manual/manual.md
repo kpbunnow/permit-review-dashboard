@@ -361,7 +361,9 @@ counts calendar days, not business days.
 Under each permit, one line shows the latest inspection result in words, with
 its type and date, then the next scheduled inspection. *Scheduled 03/02/2026,
 no result* means that the day has passed and Accela still shows the inspection
-as Scheduled, without a result. A failed result is
+as Scheduled, without a result. Such a permit counts on the card for nothing
+scheduled, unless another inspection is scheduled for today or later or has no
+date. A failed result is
 amber; the green style is used only for a passed result. The status pill
 **Inspections** is a workflow stage, not a result, so it has no colour. When
 the inspection summary has not loaded or does not list the permit, the line

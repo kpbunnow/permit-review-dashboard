@@ -120,9 +120,9 @@ function issuedInspectionSummary(row){
 function issuedSchedule(insp, now){
   var out = {booked: false, date: null, exact: true, past: null, unsure: false};
   if (!insp || !insp.known || !insp.pending) return out;
+  if (!insp.firstDate) { out.booked = true; return out; }
   var today = dayStart(now).getTime();
   var due = function(d){ return !!d && dayStart(d).getTime() >= today; };
-  if (!insp.firstDate) { out.booked = true; return out; }
   if (due(insp.firstDate)) out.date = insp.firstDate;
   else {
     out.past = insp.firstDate;
@@ -217,11 +217,20 @@ function issuedAboutToExpire(p, now){
 // views'). Every queue but Failed Inspection Needs Follow-up groups by where
 // the permit's inspections stand; that one by how long ago it failed (all of
 // its permits have nothing to come). Before the inspection summary arrives
-// every permit is "Inspections not loaded", never guessed.
+// every permit is "Inspections not loaded", never guessed. A permit whose only
+// inspections marked Scheduled are past counts as one with nothing scheduled
+// (D-67, the maintainer, December 23, 2026), by the follow-up queue's own
+// answer (issuedSchedule). When an older server does not say whether another
+// is still to come, it stays on the scheduled card: Accela marks several as
+// Scheduled, and "nothing scheduled" would claim what is not known.
 var ISSUED_INSPECTION_CARDS = {unknown: CAT_OTHER, scheduled: CAT_REV_DONE, completed: CAT_ON_APPL, none: CAT_NEEDS_REV};
-function issuedInspectionCategory(t, p){
-  var item = issuedQueueItem(p);
-  return [ISSUED_INSPECTION_CARDS[inspectionSummaryState(item && item.insp)], null];
+function issuedInspectionCategory(t, p, now){
+  var item = issuedQueueItem(p), insp = item && item.insp, state = inspectionSummaryState(insp);
+  if (state === "scheduled") {
+    var s = issuedSchedule(insp, now);
+    if (!s.booked && !s.unsure) state = insp.done ? "completed" : "none";
+  }
+  return [ISSUED_INSPECTION_CARDS[state], null];
 }
 function issuedFailedCategory(t, p, now){
   var item = issuedQueueItem(p), insp = item && item.insp;
