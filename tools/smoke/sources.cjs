@@ -429,6 +429,286 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#statusOverlay').isVisible(),false);
     });
 
+    // TRIAL-30 (D-03): "0 Ready to issue" while the report was still coming read
+    // as no work, and up to five notices said that it was loading.
+    await scenario("TRIAL-30: slow, failed and empty reports in every view: no zero until it is known, one notice while loading, a true zero stays 0", async p => {
+      const none = name => '<Report xmlns="'+name+'" Name="'+name+'" DashboardSource="database"><Details_Collection></Details_Collection></Report>';
+      const empty = {'/ssrs.xml': xml.replace(/<Details\b[^>]*\/>/g, ''), '/historic.xml': historicXml.replace(/<Details\b[^>]*\/>/g, ''),
+        '/landuse.xml': landUseXml.replace(/<Details\b[^>]*\/>/g, ''), '/db/tasks.xml': none('DashboardWorkflowTasks'), '/db/issuance.xml': none('DashboardPermitIssuance'),
+        '/db/issued.xml': none('DashboardIssuedPermits'), '/db/issued_contacts.xml': none('DashboardIssuedContacts'), '/db/issued_inspections.xml': none('DashboardIssuedInspections'),
+        '/db/intake.xml': none('DashboardOnlineIntake'), '/db/certificates.xml': none('DashboardCertificates'), '/db/certificate_contacts.xml': none('DashboardCertificateContacts')};
+      // Every answer waits, except the one that lets the page open.
+      let opener = '', held = [], outcome = '';
+      const send = (r, url) => outcome === 'failed' ? r.fulfill({status: 503, body: 'synthetic outage'}) :
+        r.fulfill({contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': {'/db/issuance.xml': '3', '/db/issued.xml': '3', '/db/certificates.xml': '3'}[url] || '1'}, body: url === opener && url === '/ssrs.xml' ? xml : url === opener ? historicXml : empty[url]});
+      await p.route(u => u.pathname in empty, r => {
+        const url = new URL(r.request().url()).pathname;
+        if (url === opener) { const was = outcome; outcome = ''; const sent = send(r, url); outcome = was; return sent; }
+        if (outcome) return send(r, url);
+        held.push(() => send(r, url));
+      });
+      const settle = async how => { outcome = how; held.splice(0).forEach(f => f());
+        await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled && !document.querySelector('.src-badge[data-state=loading]')); };
+      const read = () => p.evaluate(() => {
+        const shown = e => e.getClientRects().length > 0, text = e => e.textContent.replace(/\s+/g, ' ').trim();
+        const numbers = [...document.querySelectorAll('#cardsArea .card-n, #subChips .subchip-n, #queueChips .card-n, #queueChips .subchip-n')].filter(shown)
+          .map(e => [text(e), e.getAttribute('aria-label')]);
+        const out = {numbers, metrics: [...document.querySelectorAll('#metricsPanel .m-n')].map(text), count: text(document.getElementById('countbar')),
+          header: text(document.getElementById('genTimeMeta')), notices: []};
+        for (const id of ['viewIncomplete', 'sourceBanner', 'emptyState', 'reportBadges']) if (shown(document.getElementById(id)) &&
+          (id !== 'reportBadges' || [...document.querySelectorAll('#reportBadges .src-badge')].some(shown))) out.notices.push(id);
+        out.yellow = text(document.getElementById('viewIncompleteText')); out.others = text(document.getElementById('sourceProgress'));
+        return out;
+      });
+      const views = [['plan', 'Active workflow'], ['zon', 'Active workflow'], ['sign', 'Active workflow'], ['hist', 'Historic'], ['issue', 'Issuance'], ['noreview', 'Issuance'],
+        ['intake', 'Online intake'], ['needinfo', 'Online intake'], ['intakeother', 'Online intake'], ['issued', 'Issued permits'], ['needinsp', 'Issued permits'],
+        ['nextinsp', 'Issued permits'], ['failinsp', 'Issued permits'], ['expiring', 'Issued permits'], ['renewal', 'Issued permits'], ['expired', 'Issued permits'],
+        ['co', 'Certificate of Occupancy'], ['lu', 'Site Plan']];
+      assert.deepEqual((await (await p.goto(origin), p.locator('input[name=rt]').evaluateAll(els => els.map(e => e.value)))).sort(), views.map(v => v[0]).sort(), 'every view');
+      const parents = {noreview: 'issue', intake: 'issue', needinfo: 'issue', intakeother: 'issue', needinsp: 'issued', nextinsp: 'issued', failinsp: 'issued', expiring: 'issued', renewal: 'issued', expired: 'issued'};
+      for (const how of ['failed', 'empty']) for (const [view, label] of views) {
+        held = []; outcome = ''; opener = ['plan', 'zon', 'sign'].includes(view) ? '/historic.xml' : '/ssrs.xml';
+        await p.goto(origin); await p.waitForFunction(() => document.getElementById('statusOverlay').classList.contains('hidden'));
+        if (view === 'lu') await p.locator('input[name=section][value=lu]').locator('..').click();
+        else await p.locator('input[name=rt][value=' + (parents[view] || view) + ']').locator('..').click();
+        if (parents[view]) await p.locator('#queuePreset').selectOption('view:' + view);
+        await p.locator('#metricsBtn').click();
+        // Slow: nothing says 0, everything not known is "\u2026" (heard as "loading"), and one notice names the report.
+        const slow = await read(), at = view + ' slow ' + JSON.stringify(slow);
+        assert.ok(slow.numbers.length + slow.metrics.length > 1, at);
+        assert.ok(slow.numbers.every(n => n[0] === '\u2026' && n[1] === 'loading'), at);
+        assert.ok(slow.metrics.every(n => n === '\u2026loading'), at);
+        assert.match(slow.count, /^\u2026 (permits|records) shownCount loading$/, at);
+        assert.doesNotMatch(slow.header, /\b0 (permit|record)/, at);
+        assert.deepEqual(slow.notices, ['viewIncomplete'], at);
+        assert.match(slow.yellow, new RegExp('Incomplete information: .*' + label + ' is still loading.*(permits|records) appear here when they arrive\\.'), at);
+        assert.equal(slow.others.includes(label), false, at);
+        if (view === 'sign') assert.match(slow.yellow, /Assignments is still loading.*Zoning letters may be missing\./);
+        if (view === 'lu') assert.deepEqual(await p.locator('#queuePreset option[value=lmcheck], #queuePreset option[value=lmone]').evaluateAll(els => els.map(e => [e.textContent, e.getAttribute('aria-label')])),
+          [['One agency remaining (\u2026)', 'One agency remaining, count loading'], ['Check LM workflow (\u2026)', 'Check LM workflow, count loading']]);
+        await settle(how);
+        const end = await read(), was = view + ' ' + how + ' ' + JSON.stringify(end);
+        const want = how === 'failed' ? ['\u2013', 'not available'] : ['0', null];
+        assert.ok(end.numbers.length && end.numbers.every(n => n[0] === want[0] && n[1] === want[1]), was);
+        assert.doesNotMatch(JSON.stringify(end), /\u2026/, was);
+        if (how === 'failed') {
+          assert.equal(end.count, 'Count not available', was);
+          assert.ok(end.metrics.length && end.metrics.every(n => n === '\u2013not available'), was);
+          assert.ok(end.notices.includes('sourceBanner') && end.notices.includes('emptyState'), was);
+          assert.match(end.yellow, new RegExp(label + ' could not be loaded'), was);
+          assert.doesNotMatch(end.yellow, /still loading|appear here/, was);
+        } else {
+          assert.match(end.count, /^0 of 0 (permits|records) shown$/, was);
+          assert.ok(end.metrics.every(n => n === '0'), was);
+          assert.ok(end.notices.includes('emptyState') && !end.notices.includes('viewIncomplete') && !end.notices.includes('sourceBanner'), was);
+        }
+      }
+    });
+
+    await scenario("TRIAL-30: a refresh keeps the earlier numbers; the seconds are shown but not announced; assistive technology hears loading and not available", async p => {
+      let gate = Promise.resolve(), release = () => {}, status = 200;
+      const hold = () => { gate = new Promise(r => { release = r; }); };
+      await p.route('**/historic.xml', async r => { await gate; await r.fulfill(status === 200 ? {contentType: 'application/xml', body: historicXml} : {status, body: 'synthetic outage'}); });
+      hold(); await p.goto(origin); await count(p, 4);
+      const needs = () => p.getByRole('checkbox', {name: /Needs Review$/});
+      // A view that does not read the slow report: its numbers stand, and one line names it.
+      assert.match(await p.locator('#sourceProgress').innerText(), /^Still loading Historic/);
+      assert.equal(await p.locator('#viewIncomplete').isVisible(), false);
+      assert.match(await p.locator('#countbar').innerText(), /^4 of 4 permits shown$/);
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      assert.equal(await p.getByRole('checkbox', {name: 'loading Needs Review', exact: true}).count(), 1, await p.locator('#cardsArea').ariaSnapshot());
+      assert.match(await p.locator('#countbar').ariaSnapshot(), /Count loading/);
+      const said = await p.locator('#viewIncompleteText').innerText();
+      await p.evaluate(() => { window.__said = 0; new MutationObserver(() => { window.__said++; }).observe(document.getElementById('viewIncompleteText'), {childList: true, characterData: true, subtree: true}); });
+      await p.waitForFunction(() => /^Waiting \d+ s$/.test(document.getElementById('viewIncompleteTime').textContent));
+      const first = await p.locator('#viewIncompleteTime').textContent();
+      await p.waitForFunction(t => document.getElementById('viewIncompleteTime').textContent !== t, first);
+      assert.equal(await p.evaluate(() => window.__said), 0, 'the seconds are not announced');
+      assert.equal(await p.locator('#viewIncompleteText').innerText(), said);
+      assert.equal(await p.locator('#viewIncompleteTime').evaluate(e => !!e.closest('[aria-live], [role=status]')), false);
+      status = 503; release();
+      await p.waitForFunction(() => document.getElementById('countbar').textContent === 'Count not available');
+      assert.equal(await p.getByRole('checkbox', {name: 'not available Needs Review', exact: true}).count(), 1);
+      assert.equal(await p.locator('#viewIncompleteTime').textContent(), '');
+      // Retry from the banner: loading again, then the list, with its numbers and no label left behind.
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      status = 200; hold(); await p.locator('#sourceBanner [data-act=retry]').click();
+      await p.waitForFunction(() => /^\u2026/.test(document.getElementById('countbar').textContent));
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
+      release(); await count(p, 7); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#cardsArea [aria-label]').count(), 0);
+      const numbers = () => p.evaluate(() => [document.getElementById('countbar').textContent, document.getElementById('genTimeMeta').textContent,
+        ...[...document.querySelectorAll('#cardsArea .card')].map(e => e.innerText)]);
+      const before = await numbers(); assert.equal(before[0], '7 of 7 permits shown');
+      hold(); await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => document.querySelector('.src-badge[data-report=historic]').getAttribute('data-state') === 'refreshing');
+      assert.deepEqual(await numbers(), before, 'the kept list keeps its numbers');
+      status = 503; release(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      // After a failed refresh the kept list and its numbers stay; a zero of that copy is no longer vouched for.
+      const zeros = before.filter(t => /^0\s/.test(t)).length, after = await numbers();
+      assert.ok(zeros > 0);
+      assert.deepEqual(after, before.map(t => t.replace(/^0(?=\s)/, '\u2013')));
+      await count(p, 7);
+      assert.ok(await needs().count());
+    });
+
+    // Review of TRIAL-30: the chip said "\u2013" while the count line beside it said
+    // "0 of 0", because each had its own idea of a report that can be counted.
+    await scenario("TRIAL-30: every place that shows a count agrees about a zero in every state of its report", async p => {
+      const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+      const db = (name, rows) => ({contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': name === 'DashboardIssuedPermits' ? '3' : '1'},
+        body: '<Report xmlns="' + name + '" Name="' + name + '" DashboardSource="database"><Details_Collection>' + rows + '</Details_Collection></Report>'});
+      const permit = '<Details RecordID="ISD-2099-0701" IssuedDate="' + daysAgo(120) + '" RecordGroup="Permitting" RecordType="Building" Status="Issued" />';
+      // Inspected yesterday with another one booked: in none of the six queues.
+      const done = '<Details RecordID="ISD-2099-0701" InspectionsDone="1" InspectionsPending="1" NextInspectionDate="' + daysAgo(-3) + '" LastInspectionDate="' + daysAgo(1) + '" LastInspectionType="Example Framing" LastInspectionResult="Approved" />';
+      let gate = Promise.resolve(), release = () => {}, answer = 'complete';
+      const hold = () => { gate = new Promise(r => { release = r; }); };
+      await p.route('**/db/issued.xml', r => r.fulfill(db('DashboardIssuedPermits', permit)));
+      await p.route('**/db/issued_contacts.xml', r => r.fulfill(db('DashboardIssuedContacts', '')));
+      await p.route('**/db/issued_inspections.xml', async r => { await gate;
+        await r.fulfill(answer === 'failed' ? {status: 503, body: 'synthetic outage'} : db('DashboardIssuedInspections', answer === 'complete' ? done : '')); });
+      await p.route('**/landuse.xml', async r => { await gate;
+        await r.fulfill(answer === 'failed' ? {status: 503, body: 'synthetic outage'} : {contentType: 'application/xml', body: landUseXml.replace(/<Details\b[^>]*\/>/g, '')}); });
+      const idle = () => p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      // Every place that shows a count of the open view, as the sign it shows.
+      const signs = () => p.evaluate(() => {
+        const shown = e => e.getClientRects().length > 0, first = t => t.trim().charAt(0), out = {};
+        const queue = document.getElementById('queuePreset').value.slice(5);
+        const own = document.querySelector('#queueChips [data-queue-view="' + queue + '"] .subchip-n');
+        if (own) out.chip = first(own.textContent);
+        const count = document.getElementById('countbar').textContent;
+        out.count = count === 'Count not available' ? '\u2013' : first(count);
+        out.cards = [...new Set([...document.querySelectorAll('#cardsArea .card-n')].filter(shown).map(e => first(e.textContent)))].join('');
+        out.metrics = [...new Set([...document.querySelectorAll('#metricsPanel .m-n')].map(e => first(e.textContent)))].join('') ||
+          (/Nothing matches/.test(document.getElementById('metricsPanel').textContent) ? '0' : '?');
+        out.header = first((/([0-9\u2026\u2013])[^\u00b7]*(permits|records)$/.exec(document.getElementById('genTimeMeta').textContent) || ['', '?'])[1]);
+        if (document.querySelector('input[name=section]:checked').value === 'lu')
+          out.options = [...new Set([...document.querySelectorAll('#queuePreset option[value=lmcheck], #queuePreset option[value=lmone]')].map(e => /\((.)\)/.exec(e.textContent)[1]))].join('');
+        return out;
+      });
+      const agree = async (what, sign) => { const seen = await signs();
+        assert.ok(Object.keys(seen).length >= 5, JSON.stringify(seen));
+        for (const [place, s] of Object.entries(seen)) assert.equal(s, sign, what + ', ' + place + ': ' + JSON.stringify(seen)); };
+      const refresh = async (next, during, end) => {
+        answer = next; hold(); await p.locator('#refreshBtn').click();
+        await p.waitForFunction(() => /Refreshing/.test(document.getElementById('loadNotice').textContent) || document.getElementById('refreshBtn').disabled);
+        await agree('refreshing towards ' + next, during);
+        release(); await idle(); await agree(next, end);
+      };
+      for (const view of ['needinsp', 'lu']) {
+        answer = 'complete'; hold(); await p.goto(origin); await count(p, 4);
+        if (view === 'lu') await p.locator('input[name=section][value=lu]').locator('..').click();
+        else { await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 1); await p.locator('#queuePreset').selectOption('view:' + view); }
+        await p.locator('#metricsBtn').click();
+        await agree(view + ' first load', '\u2026');
+        release(); await p.waitForFunction(() => /^0 of 0 /.test(document.getElementById('countbar').textContent)); await idle();
+        await agree(view + ' complete', '0');
+        await refresh('complete', '0', '0');
+        await refresh('failed', '0', '\u2013');
+        await refresh('complete', '\u2026', '0');
+        if (view === 'needinsp') {
+          // The reviewer's case: one permit has no summary, so it might belong here.
+          await refresh('incomplete', '0', '\u2013');
+          assert.match(await p.locator('#viewIncomplete').innerText(), /no summary for 1 issued permit/);
+          assert.match(await p.locator('#emptyStateText').innerText(), /Issued permit inspections report is missing, incomplete or out of date/);
+          await refresh('complete', '\u2026', '0');
+        }
+      }
+    });
+
+    // V's findings on TRIAL-30: with one report failed and the other on its way,
+    // the page promised records that could not come and hid the way to recover.
+    await scenario("TRIAL-30: views that need two reports say the right thing in every pairing of loaded, loading and failed", async p => {
+      const none = name => '<Report xmlns="' + name + '" Name="' + name + '" DashboardSource="database"><Details_Collection></Details_Collection></Report>';
+      const noMain = xml.replace(/<Details\b[^>]*\/>/g, '');
+      const families = [
+        {tab: 'issue', views: ['issue', 'intake', 'needinfo', 'noreview', 'intakeother'], first: {'/db/issuance.xml': none('DashboardPermitIssuance'), '/db/intake.xml': none('DashboardOnlineIntake')}, second: {'/ssrs.xml': noMain}},
+        {tab: 'issued', views: ['needinsp', 'nextinsp', 'failinsp'], first: {'/db/issued.xml': none('DashboardIssuedPermits')}, second: {'/db/issued_inspections.xml': none('DashboardIssuedInspections')}},
+        {tab: 'sign', views: ['sign'], first: {'/ssrs.xml': noMain}, second: {'/db/tasks.xml': none('DashboardWorkflowTasks')}}];
+      let how = {}, body = {};
+      await p.route(u => u.pathname in body, r => { const url = new URL(r.request().url()).pathname;
+        if (how[url] === 'loading') return;
+        return how[url] === 'failed' ? r.fulfill({status: 503, body: 'synthetic outage'}) :
+          r.fulfill({contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': /issu(ance|ed)\.xml/.test(url) ? '3' : '1'}, body: body[url]}); });
+      for (const fam of families) for (const a of ['loaded', 'loading', 'failed']) for (const b of ['loaded', 'loading', 'failed']) {
+        // Historic (and the main report where it is not under test) opens the page.
+        body = Object.assign({'/historic.xml': historicXml}, fam.first, fam.second); how = {};
+        Object.keys(fam.first).forEach(u => { how[u] = a; }); Object.keys(fam.second).forEach(u => { how[u] = b; });
+        await p.goto(origin); await p.waitForFunction(() => document.getElementById('statusOverlay').classList.contains('hidden'));
+        await p.locator('input[name=rt][value=' + fam.tab + ']').locator('..').click();
+        // Until only the held reports are still loading.
+        const held = Object.keys(how).filter(u => how[u] === 'loading').length;
+        await p.waitForFunction(n => document.querySelectorAll('.src-badge[data-state=loading]').length === n, held);
+        const order = fam.tab === 'sign' ? ['loading', 'failed'] : ['failed', 'loading'], want = order.find(w => w === a || w === b) || 'loaded';
+        for (const view of fam.views) {
+          if (view !== fam.tab) await p.locator('#queuePreset').selectOption('view:' + view);
+          const sign = {loaded: '0', loading: '\u2026', failed: '\u2013'}[want], what = view + ': ' + a + ' + ' + b;
+          await p.waitForFunction(([v, sign, blocked]) => { const c = document.getElementById('countbar').textContent;
+            const chip = document.querySelector('#queueChips [data-queue-view="' + v + '"] .subchip-n');
+            return (sign === '\u2013' ? c === (blocked ? 'Queue unverified' : 'Count not available') : c.charAt(0) === sign) && (!chip || chip.textContent === sign);
+          }, [view, sign, fam.tab === 'issue' && b !== 'loaded'], {timeout: 5000}).catch(async () => assert.fail(what + ' expected ' + sign + ', shows ' + await p.locator('#countbar').textContent() + ' / ' + await p.locator('#queueChips').textContent()));
+          const promised = /appear here when they arrive/.test(await p.locator('#viewIncompleteText').textContent());
+          assert.equal(promised, a === 'loading' && want === 'loading', what + ': the promise');
+          assert.equal(await p.locator('#emptyState').isVisible(), want !== 'loading', what + ': the reason');
+          if (fam.tab === 'issue' && b === 'failed') {
+            assert.match(await p.locator('#emptyStateText').innerText(), /needs current Active workflow data/, what);
+            assert.equal(await p.locator('#onlineRetry').isVisible(), true, what);
+          }
+        }
+      }
+      // The way back works while Online intake is still on its way.
+      body = Object.assign({'/historic.xml': historicXml}, families[0].first, families[0].second);
+      how = {'/ssrs.xml': 'failed', '/db/intake.xml': 'loading'};
+      await p.goto(origin); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click(); await p.locator('#queuePreset').selectOption('view:intake');
+      assert.equal(await p.locator('#countbar').textContent(), 'Queue unverified');
+      how['/ssrs.xml'] = 'loaded'; await p.locator('#onlineRetry').click();
+      await p.waitForFunction(() => /^\u2026/.test(document.getElementById('countbar').textContent) && /The records appear here when they arrive/.test(document.getElementById('viewIncompleteText').textContent));
+      assert.equal(await p.locator('#emptyState').isVisible(), false);
+    });
+
+    await scenario("TRIAL-30: a chip says what its list says through a failed refresh and its retry, and keeps the keyboard focus", async p => {
+      const intake = fs.readFileSync(path.join(root, 'tests/fixtures/intake_report.xml'), 'utf8');
+      let status = 200, gate = Promise.resolve(), release = () => {};
+      await p.route('**/db/intake.xml', async r => { await gate; await r.fulfill(status === 200 ? {contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': '1'}, body: intake} : {status, body: 'synthetic outage'}); });
+      const idle = () => p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.goto(origin); await count(p, 4); await idle();
+      await p.locator('input[name=rt][value=issue]').locator('..').click(); await p.locator('#queuePreset').selectOption('view:intake');
+      await p.waitForFunction(() => /^[1-9]/.test(document.getElementById('countbar').textContent)); await idle();
+      const read = () => p.evaluate(() => ({chip: document.querySelector('[data-queue-view=intake] .subchip-n').textContent, count: /^\S+/.exec(document.getElementById('countbar').textContent)[0],
+        card: [...document.querySelectorAll('#cardsArea .card-n')].filter(e => e.getClientRects().length).map(e => e.textContent)[0]}));
+      const first = await read(); assert.equal(first.chip, first.count); assert.equal(first.card, first.count);
+      status = 503; await p.locator('#refreshBtn').click(); await idle();
+      assert.deepEqual(await read(), first, 'after a failed refresh');
+      assert.match(await p.locator('#viewIncomplete').innerText(), /Online intake could not be refreshed; the copy shown is from/);
+      status = 200; gate = new Promise(r => { release = r; });
+      await p.locator('#sourceRefresh summary').click();
+      await p.evaluate(() => { document.querySelector('#sourceChoices [data-source=intake]').click(); document.querySelector('[data-queue-view=intake]').focus(); });
+      assert.deepEqual(await read(), first, 'during the retry');
+      assert.doesNotMatch(await p.locator('#viewIncomplete').innerText(), /appear here when they arrive/, 'an earlier copy is on screen');
+      release(); await idle();
+      assert.deepEqual(await read(), first);
+      assert.equal(await p.evaluate(() => document.activeElement.getAttribute('data-queue-view')), 'intake', 'focus stays on the chip');
+    });
+
+    await scenario("TRIAL-30: a report that times out ends the wait, and Report a problem says the count in words", async p => {
+      const html = fs.readFileSync(path.join(root, 'Permit_Review_Dashboard.html'), 'utf8'), short = html.replace('HISTORIC_REPORT_TIMEOUT_MS: 270000', 'HISTORIC_REPORT_TIMEOUT_MS: 2500');
+      assert.notEqual(short, html);
+      await p.route(origin + '/', r => r.fulfill({contentType: 'text/html', body: short}));
+      await p.route('**/historic.xml', () => {});
+      await p.route('**/support.json', r => r.fulfill({contentType: 'application/json', body: '{"support_email":""}'}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      assert.match(await p.locator('#countbar').textContent(), /^\u2026/);
+      await p.locator('#problemBtn').click();
+      await p.waitForFunction(() => /Shown: /.test(document.getElementById('problemPreview').textContent));
+      assert.match(await p.locator('#problemPreview').textContent(), /Shown: not known \(loading\)\n/);
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => document.getElementById('countbar').textContent === 'Count not available');
+      assert.match(await p.locator('#sourceBanner').innerText(), /timed out/);
+      assert.doesNotMatch(await p.locator('#cardsArea').innerText() + await p.locator('#viewIncomplete').innerText(), /\u2026|still loading/);
+    });
+
     await scenario("7.11: a refresh with one changed source matches a fresh load of the same data in every view, Copy list and print", async p => {
       // Each load samples today. Keep the comparison on one day even if a
       // runner crosses midnight while waiting for the Copy buttons to reset.
@@ -452,7 +732,7 @@ module.exports = async function (scenario, origin) {
         // Historic and Site Plan load when first opened; the Refresh button
         // may still be enabled before that load starts, so wait for rows.
         if (rt === 'hist' || section === 'lu')
-          await p.waitForFunction(() => !/^0 of 0 /.test(document.getElementById('countbar').innerText));
+          await p.waitForFunction(() => !/^(0 of 0|\u2026) /.test(document.getElementById('countbar').innerText));
         await idle();
       };
       const snapshot = async () => {

@@ -33,7 +33,7 @@ var UNASSIGNED_KEY = "";
 var UNASSIGNED_LABEL = "Unassigned / not reported";
 
 function collectMetrics(activeTrack){
-  var m = { total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
+  var m = { wait: viewWait(reviewType(), STATE.reports), total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
     unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {}, categories: {} };
   var rt = reviewType();
   STATE.permits.forEach(function(p){
@@ -78,10 +78,10 @@ function collectMetrics(activeTrack){
 // reads nothing from the page, so it can be tested on its own.
 function recordMetricsHtml(m, view){
   var names = view.categoryNames || {}, cats = Object.keys(names);
-  return '<p class="m-defs">' + m.total + ' loaded ' + esc(view.noun || "records") +
-    '. Each record appears once. These counts cover the loaded view and ignore list filters.</p>' +
+  return '<p class="m-defs">' + (m.total || !m.wait ? m.total + ' loaded ' + esc(view.noun || "records") + '. ' : '') +
+    'Each record appears once. These counts cover the loaded view and ignore list filters.</p>' +
     '<div class="m-tiles">' + cats.map(function(cat){
-      return '<div class="m-tile"><span class="m-n">' + (m.categories[cat] || 0) + '</span>' +
+      return '<div class="m-tile"><span class="m-n">' + countHtml(m.categories[cat], m.wait) + '</span>' +
         '<span class="m-l">' + esc(names[cat]) + '</span></div>';
     }).join("") + '</div>';
 }
@@ -92,6 +92,7 @@ function metricsHtml(m, activeTrack){
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
   var pickup = (REVIEW_TRACKS[activeTrack] || {}).pickup !== false;
   var doneLabel = trackName + " review done";
+  if (!m.total && m.wait) return metricsTilesHtml(m, doneLabel, pickup);
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
       'type, so there is nothing to measure.</p>';
@@ -104,19 +105,19 @@ function metricsTilesHtml(m, doneLabel, pickup){
   var bits = [];
   // --- Where the work sits -------------------------------------------
   bits.push('<div class="m-tiles">' +
-    '<div class="m-tile m-ours"><span class="m-n">' + m.ours + '</span>' +
+    '<div class="m-tile m-ours"><span class="m-n">' + countHtml(m.ours, m.wait) + '</span>' +
       '<span class="m-l">needs review</span></div>' +
     (m.unassigned
       ? '<div class="m-tile m-unassigned"><span class="m-n">' + m.unassigned + '</span>' +
         '<span class="m-l">unassigned</span></div>' : '') +
-    '<div class="m-tile m-alert"><span class="m-n">' + m.oursRed + '</span>' +
+    '<div class="m-tile m-alert"><span class="m-n">' + countHtml(m.oursRed, m.wait) + '</span>' +
       '<span class="m-l">overdue</span></div>' +
-    '<div class="m-tile m-muted"><span class="m-n">' + m.applicant + '</span>' +
+    '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.applicant, m.wait) + '</span>' +
       '<span class="m-l">revisions needed</span></div>' +
     (m.done
       ? '<div class="m-tile m-done"><span class="m-n">' + m.done + '</span>' +
         '<span class="m-l">' + esc(doneLabel) + '</span></div>' : '') +
-    (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + m.pickup + '</span>' +
+    (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.pickup, m.wait) + '</span>' +
       '<span class="m-l">ready to issue</span></div>' : '') +
   '</div>');
   return bits.join("");
@@ -147,7 +148,7 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
       // underneath the table. A zero has nothing to show, so it stays
       // plain text rather than an unresponsive button.
       var cell = function(n, bucket, extraCls){
-        if (!n) return '<td class="m-num m-zero">0</td>';
+        if (!n) return '<td class="m-num m-zero">' + countHtml(0, m.wait) + '</td>';
         return '<td class="m-num' + (extraCls || '') + '">' +
           '<button type="button" class="m-drill" data-rev="' + esc(name) +
           '" data-bucket="' + bucket + '">' + n + '</button></td>';
@@ -189,9 +190,11 @@ function metricsBlockersHtml(m, activeTrack, trackName){
   return bits.join("");
 }
 
+var _metricsWait = "";   // what the drawn numbers were still waiting for (viewWait)
 function renderMetrics(activeTrack){
   var panel = document.getElementById("metricsPanel");
   if (!panel || panel.classList.contains("hidden")) return;
+  _metricsWait = viewWait(reviewType(), STATE.reports);
 
   if ((REVIEW_TRACKS[activeTrack] || {}).kind === "record") {
     var extra = reviewTypeDef(reviewType()).metricsExtra;

@@ -675,8 +675,25 @@ is used for. For example, in Issued permits: *Issued permit inspections could
 not be loaded*. The view tab is marked too. The list you see is then missing
 something: select **Refresh data**, and check Accela before relying on a
 count. If inspection summaries are missing, the note tells you how many.
-A queue that needs those results shows **…** until it has a full count.
-A missing summary does not mean a permit has had zero inspections.
+
+![A view still loading](images/still-loading.png "The Historic report is still loading, so its numbers show … and the yellow note says why.")
+
+While a report is loading, this note is the only notice, and it shows how long
+a slow report has taken. Numbers on the page tell you whether to trust a zero:
+
+| Shown | Meaning |
+|---|---|
+| **…** | The report is still loading. The number appears when it arrives. |
+| **–** or *Count not available* | There may be some, but the page cannot tell: the report failed, its last refresh failed, or part of it is missing. Select **Refresh data**. |
+| **0** | The report has loaded and there are none. |
+
+During a refresh, the earlier list and its numbers stay until the new data
+arrives. If the refresh fails, the earlier list stays, and so does every number
+above zero. A zero becomes **–**, because something may have come in since. A
+queue button always shows the same number as its list. A missing summary does
+not mean a permit has had zero inspections.
+
+![A refresh that failed](images/refresh-failed.png "The refresh failed: the earlier list and its numbers stay, and a zero shows – instead.")
 
 ## The contact panel and email templates
 
@@ -909,7 +926,7 @@ data when the request succeeds.
 
 | Message | Meaning and next step |
 |---|---|
-| Loading / Refreshing | Wait for the request to finish. Avoid repeated clicks. |
+| Loading / Refreshing | Wait for the request to finish. Avoid repeated clicks. Numbers not known yet show **…**. |
 | Unavailable | No usable data from that source. Check the network/VPN, then retry. |
 | Refresh failed | The latest refresh failed, so you see the earlier copy. Retry and confirm urgent work in Accela. |
 | Not refreshed recently | The data loaded more than 4 hours ago (for example, the window stayed open overnight). Select **Refresh data**. |
@@ -918,8 +935,8 @@ data when the request succeeds.
 
 Source notices may be hidden when all needed data loaded normally.
 Hover over a badge or open [Support details](#support-details) for load times.
-One failed source does not stop all other views. A zero count while a needed
-source is missing is not proof of no work.
+One failed source does not stop all other views. A number that needs a missing
+source shows **–** instead of zero. That is not proof of no work.
 
 ## When the dashboard cannot load
 

@@ -339,7 +339,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('[data-queue-view=needinsp] .card-n').innerText(),'0');
       fail=true;await p.locator('#refreshBtn').click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      assert.equal(await p.locator('[data-queue-view=needinsp] .card-n').innerText(),'…');
+      assert.equal(await p.locator('[data-queue-view=needinsp] .card-n').innerText(),'–');
     });
 
     // 6.92 (staff request): the open view says plainly when a source it
@@ -364,7 +364,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.match(await p.locator('#viewIncomplete').innerText(), /no summary for 1 issued permit/);
       const need=p.locator('[data-queue-view=needinsp] .card-n');
-      assert.equal(await need.innerText(),'…');
+      assert.equal(await need.innerText(),'–');
       assert.ok(await p.locator('input[name=rt][value=issued]').locator('..').evaluate(l=>l.classList.contains('src-warn')));
       missing=false;await p.locator('#refreshBtn').click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -855,7 +855,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(hits,1,'the Online Permits tab loads the intake source for its chips');
       const chip=id=>p.locator('#queueChips [data-queue-view="'+id+'"]');
       await p.waitForFunction(()=>/^1\s*Intake/.test((document.querySelector('#queueChips [data-queue-view=intake]')||{}).innerText||''));
-      assert.deepEqual((await p.locator('#queueChips [data-queue-view]').allInnerTexts()).map(t=>t.replace(/^[\d\u2026]+\s*/,'')),
+      assert.deepEqual((await p.locator('#queueChips [data-queue-view]').allInnerTexts()).map(t=>t.replace(/^[\d\u2026\u2013]+\s*/,'')),
         ['Intake','Needs Information','At Permit Issuance','No review needed (trial)','Left at Intake']);
       assert.match(await chip('needinfo').innerText(),/^3/);
       assert.equal(await chip('issue').getAttribute('aria-pressed'),'true');
@@ -982,7 +982,7 @@ module.exports = async function (scenario, origin) {
         assert.equal(await p.locator('.rec:not(.hidden)').count(),0);
         assert.ok(await p.locator('#copyListBtn').isDisabled());
         assert.ok(await p.locator('#cardsArea').isHidden());
-        assert.deepEqual(await p.locator('#queueChips .subchip-n').allTextContents(),Array(5).fill('…'));
+        assert.deepEqual(await p.locator('#queueChips .subchip-n').allTextContents(),Array(5).fill('–'));
       };
       await p.goto(origin);await blocked();
       fail=false;await retry.click();await count(p,1);
@@ -1729,7 +1729,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await dvPill(p,id).innerText(),'Ready to issue');await ready(1);
       // A failed refresh keeps the row and withdraws Ready until a current read.
       step=-1;await dvRefresh(p);
-      assert.equal(await dvPill(p,id).innerText(),'Needs verification');await ready(0);
+      assert.equal(await dvPill(p,id).innerText(),'Needs verification');assert.equal(await p.locator('[data-card-count="Permit Ready To Issue"]').textContent(),'–');
       assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/Refresh/);
       step=2;await dvRefresh(p);
       assert.equal(await dvPill(p,id).innerText(),'Needs verification');

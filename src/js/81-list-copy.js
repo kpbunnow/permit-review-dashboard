@@ -62,8 +62,8 @@ function listCopyRow(r, rt){
 // empty, failed or filtered to nothing is not loading, nor is one being
 // refreshed.
 function listStillLoading(rt){
-  var def = reviewTypeDef(rt), reports = STATE.reports || {};
-  return queueCountSources(def).concat(def.letterSource || []).some(function(id){
+  var reports = STATE.reports || {};
+  return viewListSources(rt).some(function(id){
     var meta = reports[id];
     return !!meta && !!meta.loading && !meta.at;
   }) && !listRows().some(function(r){ return inReviewType(r, rt); });
