@@ -179,8 +179,17 @@ def log_numbers(name, log):
         js_skipped = js["skipped"] + js["todo"]
         if js["fail"] or js["cancelled"] or js["pass"] + js_skipped != js["tests"]:
             raise Unreadable("JavaScript numbers do not add up: %s" % js)
-        return {"Python tests, " + system: (above_zero(ran, "Python tests"), int(skipped or 0)),
-                "JavaScript tests, " + system: (above_zero(js["tests"], "JavaScript tests"), js_skipped)}
+        # Discovered tests include skips and TODOs. A reason can explain a
+        # change in counts, but cannot substitute for a single executed test.
+        total = above_zero(ran, "Python tests")
+        omitted = int(skipped or 0)
+        if omitted >= total:
+            raise Unreadable("Python tests: none executed or invalid skip count")
+        above_zero(js["tests"], "JavaScript tests")
+        if not js["pass"]:
+            raise Unreadable("JavaScript tests: none executed")
+        return {"Python tests, " + system: (total, omitted),
+                "JavaScript tests, " + system: (js["tests"], js_skipped)}
     engine = "Edge" if name == EDGE else "Chromium"
     areas = [re.fullmatch(r"AREA ([a-z]+) (\d+) passed in \d+ ms", line) for line in lines]
     areas = [(m[1], above_zero(m[2], "browser area " + m[1])) for m in areas if m]

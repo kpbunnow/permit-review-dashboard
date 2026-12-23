@@ -228,6 +228,8 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-30-G, TRIAL-79-G no zero while loading (7.51); held once by its reviewers and once by V | [#347](https://github.com/kpbunnow/permit-review-dashboard/pull/347) |
 | TRIAL-45-P contacts that were not loaded say so, and every role (7.51); held once by its reviewers and once by V | [#348](https://github.com/kpbunnow/permit-review-dashboard/pull/348) |
 | TRIAL-84-P a timing test that failed without a fault (with 7.51) | [#350](https://github.com/kpbunnow/permit-review-dashboard/pull/350) |
+| TRIAL-87-S the speed test's self-check independent of the compiler; approved by the maintainer with `main` red ("Yes approved") | [#351](https://github.com/kpbunnow/permit-review-dashboard/pull/351) |
+| A wholly skipped suite cannot be excused; the real backlog checked in GitHub (Codex); "Also merge 352" | [#352](https://github.com/kpbunnow/permit-review-dashboard/pull/352) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is
