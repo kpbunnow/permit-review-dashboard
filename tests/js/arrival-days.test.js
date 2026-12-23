@@ -287,24 +287,27 @@ test('the earlier day lists them apart, with their own card, and leaves Projecte
   const ids = (text) => (text.match(/data-stop="[^"]*"/g) || []).map((x) => x.slice(0, -1).split('|').pop());
   const off = group(html, 'called_off'), missing = group(html, 'unentered');
   assert.match(off, /class="arr-name">Cancelled or rescheduled</);
-  assert.match(off, /4 inspections that day, not projected or compared</);
-  assert.deepEqual(ids(off), ['62012', '62022', '62032', '62062']);
+  assert.match(off, /5 inspections that day, not projected or compared</);
+  assert.deepEqual(ids(off), ['62012', '62022', '62032', '62062', '62081']);
+  // On the day's board under Unassigned, so here with no inspector named.
+  assert.match(off, /\|62081"[^>]*><td>No inspector<\/td>/);
   assert.match(off, /<span class="arr-none">Cancelled<\/span>/);
   assert.match(off, /<span class="arr-none">Rescheduled<\/span>/);
   assert.doesNotMatch(off, /arr-rv-unsched/);
   assert.match(missing, /class="arr-name">Projected, no result entered</);
   assert.match(missing, /16 stops on the route sheet with a projected time and no entered result that day/);
   assert.match(html, /data-show="unentered"[^>]*><span class="m-n">16<\/span><span class="m-l">projected, no result</);
-  assert.match(html, /data-show="called_off"[^>]*><span class="m-n">4<\/span><span class="m-l">cancelled or rescheduled</);
+  assert.match(html, /data-show="called_off"[^>]*><span class="m-n">5<\/span><span class="m-l">cancelled or rescheduled</);
   // Dated in Accela (62042): among the results that were not compared.
   assert.ok(!ids(off).includes('62042') && html.includes('|62042"'));
   // Show, inspector and search narrow it; Copy list follows.
   const only = (opts) => ids(D.arrivalReviewHtml(r, opts));
-  assert.deepEqual(only({show: 'called_off'}), ['62012', '62022', '62032', '62062']);
+  assert.deepEqual(only({show: 'called_off'}), ['62012', '62022', '62032', '62062', '62081']);
   assert.deepEqual(only({show: 'called_off', inspector: 'BIF3'}), ['62032']);
   assert.equal(only({show: 'unentered'}).length, 16);
-  assert.deepEqual(only({search: 'rescheduled'}), ['62032']);
-  assert.equal(D.arrivalReviewCopyRows(r, {show: 'called_off'}).length, 4);
+  assert.deepEqual(only({search: 'rescheduled'}), ['62032', '62081']);
+  assert.equal(D.arrivalReviewCopyRows(r, {show: 'called_off'}).length, 5);
+  assert.equal(D.arrivalReviewCopyRows(r, {show: 'called_off'})[4][0], 'No inspector');
   // A day with none has no such card or group.
   const without = D.arrivalReviewHtml(read(READS.ORD1.review), {});
   assert.doesNotMatch(without, /ancelled or rescheduled/);
@@ -320,7 +323,7 @@ test('the earlier day lists them apart, with their own card, and leaves Projecte
   Object.assign(bare, {rows: [], unentered: [], inspectors: [], state: 'no_projection', model: {state: 'not_enabled'}});
   Object.assign(bare.summary, {completed: 0, matched: 0, within: 0, outside: 0, flagged: 0, no_projection: 0, not_usable: 0,
     unentered: 0, within_share: null, mean_diff: null, mean_abs: null});
-  assert.equal(ids(D.arrivalReviewHtml(read(bare), {})).length, 4);
+  assert.equal(ids(D.arrivalReviewHtml(read(bare), {})).length, 5);
 });
 
 test('a refresh that finds a stop cancelled says the route changed, and the later stops move up', () => {

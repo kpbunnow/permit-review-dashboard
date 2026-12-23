@@ -197,7 +197,7 @@ class ArrivalDaysTest(unittest.TestCase):
         self.assertFalse(rows["62069"]["type_changed"])
         # Their own list, in route order, outside the summary: "projected, no
         # result" counts projected stops only.
-        self.assertEqual([u["inspection_id"] for u in review["called_off"]], ["62012", "62022", "62032", "62062"])
+        self.assertEqual([u["inspection_id"] for u in review["called_off"]], ["62012", "62022", "62032", "62062", "62081"])
         self.assertEqual(review["summary"]["unentered"], len(review["unentered"]))
         self.assertTrue(all(u["projected"] for u in review["unentered"]))
         completed = dict((r["inspector_id"], r["progress"] and r["progress"]["completed"]) for r in today["routes"])
