@@ -38,13 +38,11 @@ def board(today):
 
 
 # A stop listed without a time says why; a cleared order (D-23) reads as None.
-OFF = {"cancelled": "cancelled", "rescheduled": "rescheduled"}
-
-
 def comparison(review):
     return {"date": review["date"], "inspectors": [i["inspector_id"] for i in review["inspectors"]],
             "rows": dict((r["inspection_id"], [r["result"], r["diff"], r["reason"]]) for r in review["rows"]),
-            "unentered": dict((u["inspection_id"], (u["projected"] or {}).get("projected") or OFF.get(u.get("reason"))) for u in review["unentered"])}
+            "unentered": dict((u["inspection_id"], (u["projected"] or {}).get("projected")) for u in review["unentered"])
+                              | dict((u["inspection_id"], u["reason"]) for u in review.get("called_off", []))}
 
 
 class ArrivalDaysTest(unittest.TestCase):
@@ -197,6 +195,11 @@ class ArrivalDaysTest(unittest.TestCase):
         rows = dict((r["inspection_id"], r) for r in review["rows"])
         self.assertTrue(all(rows[k]["projected"] is None for k in ("62042", "62072", "62073")))
         self.assertFalse(rows["62069"]["type_changed"])
+        # Their own list, in route order, outside the summary: "projected, no
+        # result" counts projected stops only.
+        self.assertEqual([u["inspection_id"] for u in review["called_off"]], ["62012", "62022", "62032", "62062"])
+        self.assertEqual(review["summary"]["unentered"], len(review["unentered"]))
+        self.assertTrue(all(u["projected"] for u in review["unentered"]))
         completed = dict((r["inspector_id"], r["progress"] and r["progress"]["completed"]) for r in today["routes"])
         self.assertEqual((completed["BIF7"], completed["BIF6"]), (1, 2), "a cancellation is not an entered result")
 
@@ -265,7 +268,52 @@ class ArrivalDaysTest(unittest.TestCase):
             return dict((s["key"], (s["flags"], s["position"])) for s in env["stops"]
                         if {"cancelled", "rescheduled"} & set(s["flags"]))
         self.assertEqual(off(today), off(with_model))
-        self.assertEqual(review["unentered"], [], "as for every stop without a model")
+        self.assertEqual(review["unentered"], [], "nothing is projected without a model")
+        self.assertEqual(review["called_off"], self.answers["off"][0][1]["called_off"])
+
+    def test_the_route_read_or_the_entered_results_is_enough(self):
+        # Stop 2 was entered at 9:40, then called off, which cleared its order.
+        # The results were read before that, the route after it. Stop 3 follows
+        # stop 1's 9:10 at A + 30 + 9 = 9:49; stop 4 is + 39 = 10:28.
+        def cases(stop2):
+            out = []
+            for n, site in enumerate(mk.ORDER_SITES, start=1):
+                given = {1: dict(status="Approved", result="APPROVED", done=mk.OFF_DAY, clock="9:10", half="AM"), 2: stop2}.get(n, {})
+                given = dict({"order": str(n)}, **given)
+                out.append(mk.Case(n, "TR%d" % n, "stop %d" % n).site(site)
+                           .visit(7200 + n, "BIF1", given.pop("order"), day=mk.OFF_DAY, **given).data())
+            return out
+        entered = dict(status="Approved", result="APPROVED", done=mk.OFF_DAY, clock="9:40", half="AM")
+        days = [mk.OFF_DAY, mk.OFF_PRIOR]
+        before = mk.answers(cases(entered), days=days)
+        for status, flag in (("Rescheduled", "rescheduled"), ("Cancelled", "cancelled")):
+            for order in (None, "2"):
+                after = mk.answers(cases({"status": status, "order": order}), days=days)
+                xml = dict((k, (after if k[0] == "route_day" else before)[k]) for k in after)
+                rt, patcher = mk.runtime(xml, clock=mk.utc("2099-05-13T18:00:00Z"))
+                try:
+                    today = json.loads(rt.predictions()[1])
+                finally:
+                    patcher.stop()
+                with self.subTest(status=status, order=order):
+                    self.assertEqual([r["state"] for r in today["routes"]], ["projected"])
+                    self.assertEqual(board(today)["stops"], {
+                        "7201": mk.shown("9:00 AM", "done", "9:10 AM"), "7202": mk.shown(None, None, "9:40 AM", (flag,)),
+                        "7203": mk.shown("9:49 AM", "updated"), "7204": mk.shown("10:28 AM", "updated")})
+                    self.assertEqual([s["status"] for s in today["stops"] if s["inspection_id"] == "7202"], [status])
+                    self.assertEqual(today["routes"][0]["progress"]["completed"], 1)
+
+    def test_stops_with_no_usable_order_are_not_called_projected(self):
+        # Three Scheduled stops with an order that cannot be read, and one cancelled.
+        cases = [mk.Case(n, "UO%d" % n, "stop %d" % n).site("A").visit(7300 + n, "BIF1", "x", day=mk.OFF_PRIOR).data() for n in (1, 2, 3)]
+        cases.append(mk.Case(4, "UO4", "cancelled").site("A").visit(7304, "BIF1", None, day=mk.OFF_PRIOR, **mk.CANCELLED).data())
+        rt, patcher = mk.runtime(mk.answers(cases, days=[mk.OFF_DAY, mk.OFF_PRIOR]), clock=mk.utc("2099-05-13T18:00:00Z"))
+        try:
+            review = json.loads(rt.review()[1])
+        finally:
+            patcher.stop()
+        self.assertEqual((review["unentered"], review["summary"]["unentered"]), ([], 0))
+        self.assertEqual([u["inspection_id"] for u in review["called_off"]], ["7304"])
 
     def test_shuffled_loads_give_the_same_reads(self):
         extra = os.environ.get("ARRIVAL_CASE_SEED")

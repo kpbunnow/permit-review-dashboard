@@ -221,14 +221,16 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   in its own highlighted **AM/PM** group with the inspector's name, and not
   again under the inspector; check and correct those times in Accela. A
   result entered in the same minute as one at another site is still
-  compared, and says so under its time. In **No result entered**, a
+  compared, and says so under its time. In **Projected, no result entered**, a
   stop whose status is no longer Scheduled is highlighted. A cancelled or
-  rescheduled inspection is listed without a projection and is never compared or
-  averaged. Inspector names come
+  rescheduled inspection has no projection and is never compared or averaged. It is
+  under **Cancelled or rescheduled**, which has its own card on a day with any; one
+  with a completion date in Accela is with the entered results. Inspector names come
   from the inspection result itself. It opens on the previous working day (weekends and city holidays
   skipped); choose another with **Day**. Summary cards cover the full day;
   Inspector and Show narrow the inspection rows, and the **more than 45 min
-  outside**, **entered, not compared** and **no result entered** cards
+  outside**, **entered, not compared**, **projected, no result** and **cancelled or
+  rescheduled** cards
   are filters too (press again to show everything). **Copy list** copies the
   rows shown, in the same order (AM/PM rows first). A type-change match must be on the same
   permit and be clear. Work on another permit or an ambiguous match stays

@@ -706,7 +706,7 @@ var ARRIVAL_CALLED_OFF_TEXT = {cancelled: "Cancelled", rescheduled: "Rescheduled
 // The stop's status (6.84): the entered result's, else the route's. A
 // cancelled or rescheduled one shows Accela's status, never its result type.
 function arrivalStopStatus(stop){
-  if (arrivalStopCalledOff(stop)) return (stop.entered && stop.entered.status) || stop.status || "";
+  if (arrivalStopCalledOff(stop)) return stop.status || "";
   return (stop.entered && stop.entered.status) || stop.result || stop.status || "";
 }
 

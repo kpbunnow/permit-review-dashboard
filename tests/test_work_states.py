@@ -69,10 +69,11 @@ class InspectionStates(unittest.TestCase):
                              ("Rescheduled", "rescheduled"), ("RESCHEDULED ", "rescheduled"), ("No Access", ""),
                              ("Not Ready", ""), ("Failed", ""), ("Scheduled", ""), ("", ""), (None, "")):
             self.assertEqual(actuals.inspection_called_off(status), want, status)
-            self.assertEqual(svc.called_off({"Status": status}), want, status)
-        # The entered result is the later word when the two reads differ.
-        self.assertEqual(svc.called_off({"Status": "Scheduled"}, {"status": "Cancelled"}), "cancelled")
-        self.assertEqual(svc.called_off({"Status": "Cancelled"}, {"status": "Approved"}), "")
+            self.assertEqual(svc.called_off({"Status": status}), (want, status if want else None), status)
+        # The route and the entered results are two reads: either is enough.
+        self.assertEqual(svc.called_off({"Status": "Scheduled"}, {"status": "Cancelled"}), ("cancelled", "Cancelled"))
+        self.assertEqual(svc.called_off({"Status": "Rescheduled"}, {"status": "Approved"}), ("rescheduled", "Rescheduled"))
+        self.assertEqual(svc.called_off({"Status": "Approved"}, {"status": "Approved"}), ("", None))
         # The route query lists both, and asks for no disposition.
         sql = flat(rs.ROUTE_DAY_SQL)
         self.assertIn("OR B.G6_STATUS LIKE '%%Cancel%%' OR B.G6_STATUS = '%s')" % actuals.INSPECTION_RESCHEDULED, sql)

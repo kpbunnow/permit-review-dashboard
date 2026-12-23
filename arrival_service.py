@@ -219,9 +219,15 @@ def order_cleared(row):
 
 
 def called_off(row, entered=None):
-    """"cancelled", "rescheduled" or "" for one route row (D-39): by the
-    entered result's status when there is one, else the route's."""
-    return arrival_actuals.inspection_called_off((entered or {}).get("status") or row["Status"])
+    """("cancelled", "rescheduled" or "", the status that says so) for one route
+    row (D-39). The route and the entered results are two reads: either one
+    is enough, so an entered result read earlier never hides that the
+    inspection was called off since."""
+    for status in ((entered or {}).get("status"), row["Status"]):
+        off = arrival_actuals.inspection_called_off(status)
+        if off:
+            return off, status
+    return "", None
 
 
 def route_board(rows, entered_minutes=None, entered=None):
@@ -260,10 +266,10 @@ def route_board(rows, entered_minutes=None, entered=None):
             "actual": None, "progress": None,
         }
         stops[key] = stop
-        off = called_off(row, entered.get(key))
+        off, status = called_off(row, entered.get(key))
         cleared = not off and order_cleared(row)
         if off:
-            stop["flags"] = [off]
+            stop["flags"], stop["status"] = [off], status
         elif cleared:
             stop["flags"].append("order_cleared")
         if stop["inspector_id"] is None:
@@ -423,12 +429,21 @@ def _drop_restarted(routes, stops, progress, minutes):
             progress["updated"] -= 1
 
 
+def _followed(actual_rows, stops):
+    """The completed rows progress may follow: not a result entered for a stop
+    the route read has since found cancelled or rescheduled."""
+    off = set(key for key, stop in stops.items() if arrival_actuals.stop_called_off(stop))
+    return [r for r in actual_rows if arrival_actuals.inspection_called_off(r.get("Status"))
+            or "|".join(_clean(r.get(name)) or "" for name in IDENTITY_COLUMNS) not in off]
+
+
 def _apply_progress(routes, stops, clean, actual_rows, model):
     """arrival_progress.apply, all or nothing: a failure keeps the morning
     projection and says progress is unavailable."""
     saved = dict((k, s["prediction"]) for k, s in stops.items())
     try:
-        return arrival_progress.apply(routes, stops, dict((stop_key(r), r) for r in clean), actual_rows, model)
+        return arrival_progress.apply(routes, stops, dict((stop_key(r), r) for r in clean),
+                                      _followed(actual_rows, stops), model)
     except Exception:                                        # pylint: disable=broad-except
         for key, stop in stops.items():
             stop.update(prediction=saved[key], actual=None, progress=None)

@@ -824,7 +824,9 @@ open makes them, and are checked by `tests/test_arrival_days.py` and
   day's board, says so and has no projected arrival. A cancelled one with its
   order keeps its number; the others come last without one. It is no
   entered result: it marks no stop as passed, removes no other time, is
-  never compared on the earlier day, and is never scored or trained on.
+  never compared on the earlier day (listed under Cancelled or rescheduled,
+  never as projected), and is never scored or trained on. The route and the
+  entered results are two reads; either one saying so is enough.
 - D-50: the stops after it skip its work and the travel to it (9:39 and 10:18
   in the case, not 10:12 and 10:51). The engine is not given the stop.
 

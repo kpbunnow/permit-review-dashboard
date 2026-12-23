@@ -507,7 +507,7 @@ module.exports = async function (scenario, origin) {
     const text = await p.locator("#arrReviewBody").innerText();
     assert.match(text, /completed inspections/i);
     assert.match(text, /Outside by 105 min/);
-    assert.equal(await p.locator('#arrReviewBody .arr-name', {hasText: 'No result entered'}).count(), 1);
+    assert.match(text, /Projected, no result entered/);
     assert.doesNotMatch(text, /BIZAA|BIZCC/, "inspector names only");
     assert.equal(await p.locator("#arrReviewBody tr.arr-rv-alert").count(), 1, "a row more than 300 minutes off is red");
     assert.match(await p.locator("#arrReviewBody .arr-rv-sum tfoot").innerText(), /All inspectors/);
@@ -605,7 +605,7 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => !!document.querySelector('#arrReviewBody .arr-rv-sum'));
     await p.locator('#arrReviewInspector').selectOption('BIZCC');
     assert.equal(await p.locator('#arrReviewBody tr[data-stop]').count(), 2);
-    assert.equal(await p.locator('#arrReviewBody .arr-name', {hasText: 'No result entered'}).count(), 1);
+    assert.match(await p.locator('#arrReviewBody').innerText(), /Projected, no result entered/);
   });
   await scenario("Inspections: no section while the route source is the shipped placeholder", async p => {
     await serveArrivals(p, {status: {route_source: "not_verified"}});
@@ -1087,6 +1087,11 @@ module.exports = async function (scenario, origin) {
     assert.match(await row("62012"), /CancelledCancelled$/);
     assert.match(await row("62032"), /RescheduledRescheduled$/);
     assert.doesNotMatch(await row("62042"), /within|outside| min/i);
+    // Their own card filters them; the Show choice says the same.
+    await p.locator('#arrReviewBody [data-show="called_off"]').click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 4);
+    assert.equal(await p.locator("#arrReviewShow option:checked").innerText(), "Cancelled or rescheduled");
+    assert.equal(await p.locator("#arrReviewBody .arr-name").innerText(), "Cancelled or rescheduled");
   });
   // DV6: the arrival decision cases (tools/make_arrival_cases.py) on their
   // fixed clock (10:31 AM in Madison, 18 March 2099): the server's own

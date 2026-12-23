@@ -11,7 +11,8 @@
 // strictly and lays it out in the board's own style: summary tiles (three
 // of them filters), one row per inspector with a total for everyone, then
 // each inspector's inspections (6.82: compared or not, by name), the entered
-// results with no inspector, and the projected stops with no result.
+// results with no inspector, the projected stops with no result, and the
+// cancelled and rescheduled inspections (D-39), which have no projection.
 //
 // The entered time is when the result was entered in Accela, which can be
 // after the arrival; the page says so. Never call a difference "late" for
@@ -127,11 +128,18 @@ function parseArrivalReview(obj, expectedDate){
         r.flag !== (r.result === "outside" && r.outside_by > obj.flag_minutes)) return no("a comparison is inconsistent");
   }
   for (var u = 0; u < obj.unentered.length; u++) {
-    // A stop with no time says why (D-23, D-39); any other must have one.
+    // A stop with no time says why (D-23); any other must have one.
     if (!arrivalReviewStopOk(obj.unentered[u]) || !place(obj.unentered[u]) ||
-        !obj.unentered[u].projected !== (obj.unentered[u].reason === ARRIVAL_REVIEW_CLEARED || arrivalReviewCalledOff(obj.unentered[u])) ||
+        !obj.unentered[u].projected !== (obj.unentered[u].reason === ARRIVAL_REVIEW_CLEARED) || arrivalReviewCalledOff(obj.unentered[u]) ||
         model.state !== "ready") return no("a projected stop is malformed");
   }
+  // D-39: with or without a model, and never in the summary. Sent only on a
+  // day that has some.
+  var calledOff = obj.called_off === undefined ? [] : obj.called_off;
+  if (!Array.isArray(calledOff) || calledOff.length > CONFIG.ARRIVALS.MAX_STOPS || !calledOff.every(function(c){
+    if (!arrivalReviewStopOk(c) || keys[c.key] || c.projected || !c.inspector_id || !arrivalReviewCalledOff(c)) return false;
+    return keys[c.key] = true;
+  })) return no("a cancelled or rescheduled inspection is malformed");
   var counts = ["completed", "matched", "within", "outside", "flagged", "no_projection", "not_usable", "unentered"];
   if (!counts.every(function(f){ return arrivalReviewCount(obj.summary[f]); })) return no("the summary is malformed");
   function consistent(summary, rows, unentered){
@@ -160,7 +168,7 @@ function parseArrivalReview(obj, expectedDate){
       Object.keys(owners).some(function(who){ return !inspectors[who]; })) return no("an inspector summary is missing");
   return {ok: true, review: {date: obj.date, failed: false, state: obj.state, model: model,
     calculated_at: obj.calculated_at, source: obj.source || {}, flagMinutes: obj.flag_minutes || 45,
-    rows: obj.rows, unentered: obj.unentered, summary: obj.summary, inspectors: obj.inspectors}};
+    rows: obj.rows, unentered: obj.unentered, calledOff: calledOff, summary: obj.summary, inspectors: obj.inspectors}};
 }
 
 // Entered times that look like an AM/PM slip (arrival_actuals: before
@@ -183,9 +191,23 @@ function arrivalShare(v){ return arrivalReviewNumber(v) ? Math.round(v * 100) + 
 // only when no name came with the day's routes).
 function arrivalReviewWho(id, name){ return name || id || ""; }
 
-// Inspector ids in the order of their names. Pure.
-function arrivalReviewByName(review){
-  return review.inspectors.slice().sort(function(a, b){
+// The inspectors with a line in the summary, and those the day knows only from
+// a cancelled or rescheduled inspection. Pure.
+function arrivalReviewPeople(review){
+  var known = Object.create(null), out = review.inspectors.slice();
+  out.forEach(function(ins){ known[ins.inspector_id] = true; });
+  (review.calledOff || []).forEach(function(c){
+    if (known[c.inspector_id]) return;
+    known[c.inspector_id] = true;
+    out.push({inspector_id: c.inspector_id, inspector_name: c.inspector_name});
+  });
+  return out;
+}
+
+// Inspectors (`list`: every one of the day's when left out) in the order of
+// their names. Pure.
+function arrivalReviewByName(review, list){
+  return (list || arrivalReviewPeople(review)).slice().sort(function(a, b){
     var x = arrivalReviewWho(a.inspector_id, a.inspector_name).toUpperCase();
     var y = arrivalReviewWho(b.inspector_id, b.inspector_name).toUpperCase();
     return x < y ? -1 : x > y ? 1 : a.inspector_id < b.inspector_id ? -1 : 1;
@@ -203,23 +225,25 @@ function arrivalReviewShown(row, opts, names){
   if (opts.show === "outside") return row.result === "outside";
   if (opts.show === "flag") return !!row.flag;
   if (opts.show === "no_projection") return row.result === "no_projection" || row.result === "not_usable" || !row.result;
-  if (opts.show === "unentered") return false;
+  if (opts.show === "unentered" || opts.show === "called_off") return false;
   return true;
 }
 
-// The projected stops with no result that `opts` keeps. Pure.
-function arrivalReviewUnenteredShown(review, opts){
+// The projected stops with no result that `opts` keeps; or (`which`
+// "called_off") the cancelled and rescheduled inspections. Pure.
+function arrivalReviewUnenteredShown(review, opts, which){
   opts = opts || {};
-  if (opts.show && opts.show !== "unentered") return [];
+  which = which || "unentered";
+  if (opts.show && opts.show !== which) return [];
   var names = arrivalReviewNames(review);
-  return review.unentered.filter(function(u){
+  return (which === "called_off" ? review.calledOff || [] : review.unentered).filter(function(u){
     return (!opts.inspector || u.inspector_id === opts.inspector) && arrivalReviewSearched(u, opts, names);
   });
 }
 
 function arrivalReviewNames(review){
   var names = Object.create(null);
-  review.inspectors.forEach(function(ins){ names[ins.inspector_id] = ins.inspector_name; });
+  arrivalReviewPeople(review).forEach(function(ins){ names[ins.inspector_id] = ins.inspector_name; });
   return names;
 }
 
@@ -308,14 +332,15 @@ function arrivalReviewHead(withInspector){
 }
 var ARRIVAL_REVIEW_HEAD = arrivalReviewHead(false);
 
-// The three tiles that are also filters: each sets the Show choice (and a
+// The tiles that are also filters: each sets the Show choice (and a
 // second press clears it).
-var ARRIVAL_REVIEW_TILE_FILTERS = ["flag", "no_projection", "unentered"];
+var ARRIVAL_REVIEW_TILE_FILTERS = ["flag", "no_projection", "unentered", "called_off"];
 
 // The whole view's HTML (pure). `opts`: {inspector, show}.
-// The day's figures as tiles; the last four filter the list (`show` is the
+// The day's figures as tiles (the one for cancelled and rescheduled
+// inspections only on a day that has some); the last ones filter the list (`show` is the
 // one pressed). Pure.
-function arrivalReviewTilesHtml(s, flagMinutes, show){
+function arrivalReviewTilesHtml(s, flagMinutes, show, calledOff){
   function tile(n, label, cls, filter){
     var inner = '<span class="m-n">' + esc(String(n)) + '</span><span class="m-l">' + esc(label) + '</span>';
     if (!filter) return '<div class="m-tile' + (cls ? " " + cls : "") + '">' + inner + '</div>';
@@ -331,7 +356,8 @@ function arrivalReviewTilesHtml(s, flagMinutes, show){
     tile(s.mean_abs === null || s.mean_abs === undefined ? "–" : Math.round(s.mean_abs) + " min", "average miss", "m-muted") +
     tile(s.flagged, "more than " + flagMinutes + " min outside", s.flagged ? "m-alert" : "m-muted", "flag") +
     tile(s.no_projection + s.not_usable, "entered, not compared", "m-muted", "no_projection") +
-    tile(s.unentered, "no result entered", "m-muted", "unentered") + '</div>';
+    tile(s.unentered, "projected, no result", "m-muted", "unentered") +
+    (calledOff ? tile(calledOff, "cancelled or rescheduled", "m-muted", "called_off") : "") + '</div>';
 }
 
 // One row per inspector and the day's total. Pure.
@@ -344,18 +370,19 @@ function arrivalReviewSummaryHtml(byName, total, flagMinutes){
   }
   return '<div class="arr-acc-wrap"><table class="arr-acc arr-rv-sum"><thead><tr><th scope="col">Inspector</th>' +
     ["Completed", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
-     "More than " + flagMinutes + " min", "No result entered"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
+     "More than " + flagMinutes + " min", "Projected, no result"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
     '</tr></thead><tbody>' + byName.map(function(ins){
       return '<tr><th scope="row">' + esc(arrivalReviewWho(ins.inspector_id, ins.inspector_name)) + '</th>' + sumCells(ins) + '</tr>';
     }).join("") + '</tbody><tfoot><tr class="arr-acc-total"><th scope="row">All inspectors</th>' + sumCells(total) +
     '</tr></tfoot></table></div>';
 }
 
-// A route stop with no entered result. 6.83 (maintainer): a stop no
+// A projected stop with no entered result, or a cancelled or rescheduled one
+// (`calledOff`: in their own list, where none stands out). 6.83 (maintainer): a stop no
 // longer Scheduled with no result (cancelled, rescheduled, ...) stands out.
 // Pure.
-function arrivalReviewUnenteredRowHtml(u, names){
-  var unsched = String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
+function arrivalReviewUnenteredRowHtml(u, names, calledOff){
+  var unsched = !calledOff && String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
   return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
     (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
     '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
@@ -384,8 +411,8 @@ function arrivalReviewHtml(review, opts){
       esc(arrivalCount(review.source.order_cleared, "inspection")) +
       '. These stops have no projected time. Comparisons cover only the remaining route.</p></div>');
   }
-  out.push(arrivalReviewTilesHtml(s, review.flagMinutes, opts.show));
-  var byName = arrivalReviewByName(review);
+  out.push(arrivalReviewTilesHtml(s, review.flagMinutes, opts.show, review.calledOff.length));
+  var byName = arrivalReviewByName(review, review.inspectors);
   var names = arrivalReviewNames(review);
   if (byName.length) out.push(arrivalReviewSummaryHtml(byName, s, review.flagMinutes));
   var mine = Object.create(null), nobody = [], ampm = [];
@@ -432,25 +459,31 @@ function arrivalReviewHtml(review, opts){
     group("nobody", "Entered, no inspector", arrivalCount(nobody.length, "inspection") +
       " with an entered result and no inspector given", nobody, "arr-unassigned");
   }
-  // Stops with no result have no time to compare: their own list,
+  // Projected stops with no result have no time to compare: their own list,
   // shown with every inspection or alone.
-  var unentered = arrivalReviewUnenteredShown(review, opts);
-  if (unentered.length) {
-    var uhead = start("unentered", "arr-unassigned", unentered, "No result entered");
-    out.push(uhead.html +
-      '<p class="arr-group-meta">' + esc(arrivalCount(unentered.length, "stop") + " on the route sheet" +
-      (unentered.every(function(u){ return u.projected; }) ? " with a projected time and" : " with") + " no entered result that day") + '</p>' +
-      wrap(uhead) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
+  function missing(key, heading, meta, list, calledOff){
+    var head = start(key, "arr-unassigned", list, heading);
+    out.push(head.html + '<p class="arr-group-meta">' + esc(meta) + '</p>' +
+      wrap(head) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
         "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
       '</tr></thead><tbody>' +
-      unentered.map(function(u){ return arrivalReviewUnenteredRowHtml(u, names); }).join("") +
+      list.map(function(u){ return arrivalReviewUnenteredRowHtml(u, names, calledOff); }).join("") +
       '</tbody></table></div></section>');
   }
-  if (!review.rows.length && !review.unentered.length) {
+  var unentered = arrivalReviewUnenteredShown(review, opts);
+  if (unentered.length) {
+    missing("unentered", "Projected, no result entered", arrivalCount(unentered.length, "stop") + " on the route sheet" +
+      (unentered.every(function(u){ return u.projected; }) ? " with a projected time and" : " with") + " no entered result that day", unentered);
+  }
+  var off = arrivalReviewUnenteredShown(review, opts, "called_off");
+  if (off.length) {
+    missing("called_off", "Cancelled or rescheduled", arrivalCount(off.length, "inspection") + " that day, not projected or compared", off, true);
+  }
+  if (!review.rows.length && !review.unentered.length && !review.calledOff.length) {
     var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "
       : "No routed or completed inspections were found for ";
     out.push('<p class="arr-empty">' + empty + esc(review.date) + '.</p>');
-  } else if (!groups && !nobody.length && !ampm.length && !unentered.length) {
+  } else if (!groups && !nobody.length && !ampm.length && !unentered.length && !off.length) {
     out.push('<p class="arr-empty">No inspection matches these choices.</p>');
   }
   out.push('</div>');
@@ -462,7 +495,7 @@ function arrivalReviewHtml(review, opts){
 function arrivalReviewInNameOrder(review, list){
   var rank = Object.create(null);
   arrivalReviewByName(review).forEach(function(ins, i){ rank[ins.inspector_id] = i; });
-  function place(r){ return r.inspector_id && rank[r.inspector_id] !== undefined ? rank[r.inspector_id] : review.inspectors.length; }
+  function place(r){ return r.inspector_id && rank[r.inspector_id] !== undefined ? rank[r.inspector_id] : 1e9; }
   return list.map(function(r, i){ return {r: r, i: i}; }).sort(function(a, b){
     return place(a.r) - place(b.r) || a.i - b.i;
   }).map(function(x){ return x.r; });
@@ -470,7 +503,8 @@ function arrivalReviewInNameOrder(review, list){
 
 // The shown inspections as Copy list rows, in the page's order: the AM/PM
 // group (6.89), then by inspector name, then the inspections with no
-// inspector, then the projected stops with no result when they are shown.
+// inspector, then the projected stops with no result and the cancelled and
+// rescheduled inspections when they are shown.
 // Pure.
 function arrivalReviewCopyRows(review, opts){
   if (!review || review.failed) return [];
@@ -492,6 +526,9 @@ function arrivalReviewCopyRows(review, opts){
     return [arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]), u.parent.record_id, u.address || "",
       u.inspection_type || "", u.category].concat(times(u.projected), ["", "", u.status || "",
       "No result entered" + (u.projected ? "" : "; " + arrivalReviewNoProjection(u)), ""]);
+  })).concat(inOrder(arrivalReviewUnenteredShown(review, opts, "called_off")).map(function(c){
+    return [arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]), c.parent.record_id, c.address || "",
+      c.inspection_type || "", c.category].concat(times(null), ["", "", c.status || "", arrivalReviewNoProjection(c), ""]);
   }));
 }
 

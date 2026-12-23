@@ -481,7 +481,7 @@ test('earlier day: summary tiles, inspector table and grouped rows', () => {
   assert.match(html, /data-group="i:ZIZQQ"><h3><button[^>]*><span class="arr-caret" aria-hidden="true"><\/span><span class="arr-name">Jo Sample<\/span>[\s\S]*?<span class="arr-none">No projection<\/span>/);
   assert.doesNotMatch(html, /Entered, no projection/);
   assert.match(html, /data-group="nobody"><h3><button[^>]*><span class="arr-caret" aria-hidden="true"><\/span><span class="arr-name">Entered, no inspector<\/span>/);
-  assert.match(html, /arr-name">No result entered</);
+  assert.match(html, /Projected, no result entered/);
   assert.match(html, /<td>Building<\/td>/);
   assert.match(html, /<td>Electric<\/td>/, 'Accela spellings fold into four categories');
   assert.equal((html.match(/data-record-id=/g) || []).length, r.rows.length + r.unentered.length);
@@ -501,10 +501,10 @@ test('earlier day: filters and the spreadsheet-shaped Copy list', () => {
   const flagged = D.arrivalReviewHtml(r, {show: 'flag'});
   assert.equal((flagged.match(/<tr data-stop=/g) || []).length, 3);
   assert.match(flagged, /<span class="m-n">9<\/span>/, 'the summary keeps the whole day');
-  assert.doesNotMatch(flagged, /arr-name">No result entered</);
+  assert.doesNotMatch(flagged, /Projected, no result entered/);
   const notCompared = D.arrivalReviewHtml(r, {show: 'no_projection'});
   assert.equal((notCompared.match(/<tr data-stop=/g) || []).length, 3);
-  assert.doesNotMatch(notCompared, /arr-name">No result entered</);
+  assert.doesNotMatch(notCompared, /Projected, no result entered/);
   const unentered = D.arrivalReviewHtml(r, {show: 'unentered'});
   assert.equal((unentered.match(/<tr data-stop=/g) || []).length, 1);
   assert.match(unentered, /<th scope="col">Inspector<\/th><th scope="col">Permit<\/th><th scope="col">Site address<\/th><th scope="col">Inspection type<\/th><th scope="col">Category<\/th><th scope="col">Projected arrival<\/th><th scope="col">Inspection status<\/th>/);

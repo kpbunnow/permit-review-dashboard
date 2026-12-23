@@ -131,8 +131,9 @@ test('the earlier day opens on the last working day, across the clock change and
       const at = e.id === 'OFF1' ? offTimes[k] || '' : result !== 'within' ? '' : ['9:00 AM', '9:36 AM', '10:12 AM'][e.id === 'ORD1' && k !== '52062' ? Number(k.slice(-1)) - 1 : 0];
       expected[e.records[k]] = [reasons[reason] || text[result], diff === null ? '' : diff, at];
     });
-    Object.keys(want.unentered).forEach((k) => { expected[e.records[k]] = want.unentered[k] && !reasons[want.unentered[k]]
-      ? ['No result entered', '', want.unentered[k]] : ['No result entered; ' + (reasons[want.unentered[k]] || reasons.orders_cleared), '', '']; });
+    Object.keys(want.unentered).forEach((k) => { expected[e.records[k]] = ['cancelled', 'rescheduled'].includes(want.unentered[k])
+      ? [reasons[want.unentered[k]], '', ''] : want.unentered[k]
+      ? ['No result entered', '', want.unentered[k]] : ['No result entered; ' + reasons.orders_cleared, '', '']; });
     assert.deepEqual(got, expected, e.id);
   }
 });
@@ -239,25 +240,59 @@ test('the reader refuses a time on a cancelled stop and a list out of order, and
   // Before this version the server sent no such flag: its answer reads as it did.
   const before = read((o, s) => { const x = s('61012'); x.flags = []; x.prediction = copy(s('61011').prediction); x.progress = 'planned'; });
   assert.ok(before.ok, before.problem);
-  const review = (change) => { const o = copy(READS.OFF1.review); change((k) => o.unentered.concat(o.rows).find((u) => u.inspection_id === k));
+  const review = (change) => { const o = copy(READS.OFF1.review); change((k) => o.unentered.concat(o.rows, o.called_off).find((u) => u.inspection_id === k), o);
     return D.parseArrivalReview(o, '').ok; };
   assert.equal(review(() => {}), true);
   assert.equal(review((u) => { u('62012').projected = copy(u('62014').projected); }), false);
   assert.equal(review((u) => { u('62012').reason = 'other'; }), false);
   assert.equal(review((u) => { u('62014').reason = 'cancelled'; }), false);
   assert.equal(review((u) => { u('62011').reason = 'cancelled'; }), false, 'never compared');
+  assert.equal(review((u, o) => { o.called_off.push(copy(o.called_off[0])); }), false, 'listed twice');
+  assert.equal(review((u, o) => { o.called_off = {}; }), false);
+  assert.equal(review((u, o) => { delete o.called_off; }), true, 'sent only when there are some');
 });
 
-test('the earlier day lists them without a projection, under No result entered', () => {
-  const r = D.parseArrivalReview(copy(READS.OFF1.review), '').review;
-  const row = (html, k) => html.split('<tr ').find((x) => x.includes('|' + k + '"'));
-  const html = D.arrivalReviewHtml(r, {});
-  assert.match(html, /class="arr-name">No result entered</);
-  assert.match(row(html, '62012'), /<span class="arr-none">Cancelled<\/span>/);
-  assert.match(row(html, '62032'), /<span class="arr-none">Rescheduled<\/span>/);
-  assert.match(row(html, '62042'), /<span class="arr-none">Cancelled<\/span><\/td><\/tr>/);   // dated in Accela: "entered, not compared"
-  assert.doesNotMatch(row(html, '62042'), / min</);
-  assert.doesNotMatch(html, /rojected, no result/);
+test('the earlier day lists them apart, with their own card, and leaves Projected, no result alone', () => {
+  const read = (answer) => { const r = D.parseArrivalReview(copy(answer), ''); assert.ok(r.ok, r.problem); return r.review; };
+  const r = read(READS.OFF1.review), html = D.arrivalReviewHtml(r, {});
+  const group = (text, key) => (text.split('<section ').find((x) => x.includes('data-group="' + key + '"')) || '');
+  const ids = (text) => (text.match(/data-stop="[^"]*"/g) || []).map((x) => x.slice(0, -1).split('|').pop());
+  const off = group(html, 'called_off'), missing = group(html, 'unentered');
+  assert.match(off, /class="arr-name">Cancelled or rescheduled</);
+  assert.match(off, /4 inspections that day, not projected or compared</);
+  assert.deepEqual(ids(off), ['62012', '62022', '62032', '62062']);
+  assert.match(off, /<span class="arr-none">Cancelled<\/span>/);
+  assert.match(off, /<span class="arr-none">Rescheduled<\/span>/);
+  assert.doesNotMatch(off, /arr-rv-unsched/);
+  assert.match(missing, /class="arr-name">Projected, no result entered</);
+  assert.match(missing, /16 stops on the route sheet with a projected time and no entered result that day/);
+  assert.match(html, /data-show="unentered"[^>]*><span class="m-n">16<\/span><span class="m-l">projected, no result</);
+  assert.match(html, /data-show="called_off"[^>]*><span class="m-n">4<\/span><span class="m-l">cancelled or rescheduled</);
+  // Dated in Accela (62042): among the results that were not compared.
+  assert.ok(!ids(off).includes('62042') && html.includes('|62042"'));
+  // Show, inspector and search narrow it; Copy list follows.
+  const only = (opts) => ids(D.arrivalReviewHtml(r, opts));
+  assert.deepEqual(only({show: 'called_off'}), ['62012', '62022', '62032', '62062']);
+  assert.deepEqual(only({show: 'called_off', inspector: 'BIF3'}), ['62032']);
+  assert.equal(only({show: 'unentered'}).length, 16);
+  assert.deepEqual(only({search: 'rescheduled'}), ['62032']);
+  assert.equal(D.arrivalReviewCopyRows(r, {show: 'called_off'}).length, 4);
+  // A day with none has no such card or group.
+  const without = D.arrivalReviewHtml(read(READS.ORD1.review), {});
+  assert.doesNotMatch(without, /ancelled or rescheduled/);
+  // An inspector whose only inspection was called off: listed by name, no line in the figures.
+  const lone = copy(READS.OFF1.review);
+  lone.called_off[0].inspector_id = 'BIZQQ'; lone.called_off[0].inspector_name = 'Jo Sample';
+  const l = read(lone), text = D.arrivalReviewHtml(l, {});
+  assert.match(group(text, 'called_off'), /<td>Jo Sample<\/td>/);
+  assert.doesNotMatch(text, /<th scope="row">Jo Sample/);
+  assert.equal(D.arrivalReviewCopyRows(l, {inspector: 'BIZQQ'}).length, 1);
+  // With times off, still listed.
+  const bare = copy(READS.OFF1.review);
+  Object.assign(bare, {rows: [], unentered: [], inspectors: [], state: 'no_projection', model: {state: 'not_enabled'}});
+  Object.assign(bare.summary, {completed: 0, matched: 0, within: 0, outside: 0, flagged: 0, no_projection: 0, not_usable: 0,
+    unentered: 0, within_share: null, mean_diff: null, mean_abs: null});
+  assert.equal(ids(D.arrivalReviewHtml(read(bare), {})).length, 4);
 });
 
 test('a refresh that finds a stop cancelled says the route changed, and the later stops move up', () => {

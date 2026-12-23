@@ -31,8 +31,8 @@ result time.
     its reason and left out of the figures.
   * A cancelled or rescheduled inspection (D-39, maintainer, 2026-12-22) has
     no projection and is never compared, whatever time was entered for it:
-    listed as "cancelled" when Accela dated it, else among the stops
-    with no result, with the reason "cancelled" or "rescheduled".
+    a result row with the reason "cancelled" when Accela dated it, else in
+    the "called_off" list with the reason "cancelled" or "rescheduled".
 
 Pure: the caller supplies the rows and the model. Standard library only.
 """
@@ -303,7 +303,7 @@ def _scored(row, minutes, p):
 def compare(env, actual_rows):
     """The comparison for ``env`` (arrival_service.build_envelope for the
     day, without progress) and that day's completed rows. Returns the
-    answer's "rows", "unentered", "summary" and "inspectors" blocks."""
+    answer's "rows", "unentered", "called_off", "summary" and "inspectors" blocks."""
     every, reasons = arrival_actuals.stop_reasons(actual_rows)
     raw_by_id = dict(zip([id(s) for s in every], actual_rows))
     # 6.83 (maintainer): a result entered in the same minute as one at
@@ -356,32 +356,32 @@ def compare(env, actual_rows):
         return (r["result"] in ("no_projection", "not_usable"), r["inspector_id"] or "~",
                 r["actual"]["minutes"] if r["actual"] else 1e9, r["inspection_id"])
     rows.sort(key=order)
-    # The called-off stops of an inspector's route with no dated result, too;
-    # without a model nothing is listed here.
-    listed = dict(projected)
-    if env["model"]["state"] == "ready":
-        answered = set(_key(s) for s in every)
-        listed.update((s["key"], s) for s in env["stops"] if s["inspector_id"] and s["key"] not in answered
-                      and arrival_actuals.stop_called_off(s))
+    def missing(key, stop):
+        return {"key": key, "inspector_id": stop["inspector_id"],
+                "inspector_name": names.get(stop["inspector_id"]) or stop["inspector_name"],
+                "parent": stop["parent"], "inspection_id": stop["inspection_id"],
+                "address": stop["address"], "inspection_type": stop["inspection_type"],
+                "inspection_category": stop["inspection_category"], "status": stop["status"],
+                "category": category_group(stop["inspection_category"], stop["inspection_type"],
+                                           homes.get(stop["inspector_id"])),
+                "position": stop["position"], "projected": None}
     unentered = []
-    for key, stop in listed.items():
+    for key, stop in projected.items():
         if key in used:
             continue
-        p = stop["prediction"]
-        entry = {"key": key, "inspector_id": stop["inspector_id"],
-                 "inspector_name": names.get(stop["inspector_id"]) or stop["inspector_name"],
-                 "parent": stop["parent"], "inspection_id": stop["inspection_id"],
-                 "address": stop["address"], "inspection_type": stop["inspection_type"],
-                 "inspection_category": stop["inspection_category"], "status": stop["status"],
-                 "category": category_group(stop["inspection_category"], stop["inspection_type"],
-                                            homes.get(stop["inspector_id"])),
-                 "position": stop["position"], "projected": _projection(p) if p is not None else None}
+        entry = missing(key, stop)
         if key in restarted:
-            entry.update(projected=None, reason=ORDERS_CLEARED)
-        elif p is None:
-            entry["reason"] = arrival_actuals.stop_called_off(stop)
+            entry["reason"] = ORDERS_CLEARED
+        else:
+            entry["projected"] = _projection(stop["prediction"])
         unentered.append(entry)
-    unentered.sort(key=lambda u: (u["inspector_id"] or "~", (listed[u["key"]]["prediction"] or {}).get("pred_min", math.inf)))
+    unentered.sort(key=lambda u: (u["inspector_id"] or "~", projected[u["key"]]["prediction"]["pred_min"]))
+    # The called-off stops of an inspector's route with no dated result: their
+    # own list, in route order, with or without a model. They are no part of
+    # the summary, which counts projections and results.
+    answered = set(_key(s) for s in every)
+    called_off = [dict(missing(s["key"], s), reason=arrival_actuals.stop_called_off(s)) for s in env["stops"]
+                  if s["inspector_id"] and s["key"] not in answered and arrival_actuals.stop_called_off(s)]
     inspectors = []
     by_inspector, outstanding = {}, {}
     for r in rows:
@@ -396,7 +396,10 @@ def compare(env, actual_rows):
                                inspector_name=names.get(who), unentered=outstanding.get(who, 0)))
     summary = dict(_summary(rows), unentered=len(unentered),
                    projected=len(projected) - len(restarted))
-    return {"rows": rows, "unentered": unentered, "summary": summary, "inspectors": inspectors}
+    answer = {"rows": rows, "unentered": unentered, "summary": summary, "inspectors": inspectors}
+    if called_off:               # only on a day that has some
+        answer["called_off"] = called_off
+    return answer
 
 
 def previous_working_day(today):
