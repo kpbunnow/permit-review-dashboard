@@ -197,6 +197,15 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   the stop says **No projected time: Accela cleared the route order of other stops
   on this route** instead. No stop left on the route has a time when a
   cleared stop's entered time cannot be read, because nothing says when it was visited.
+- A **cancelled** or **rescheduled** inspection stays on its day's board. It says
+  **Cancelled** or **Rescheduled** where its projected arrival would be, and has
+  no time. The times of the stops after it leave out its work and the drive to
+  it. A cancelled one that still has its route order keeps its place; the
+  others are at the end of their inspector's list. The counts include them and say how
+  many there are. They are not completed, so **Hide completed** keeps them, and they
+  are never in **Needs attention**. An inspection moved to another day shows on both days:
+  as Rescheduled on the old day, and with its own time on the new one. No Access, Not Ready
+  and Failed are results, not cancellations.
 - **Earlier day's results** uses the current model and the route order still
   in Accela. It cannot recreate a cleared order or tell you exactly what staff
   saw that morning. A stop whose time a cleared order made wrong says **No
@@ -212,12 +221,14 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   in its own highlighted **AM/PM** group with the inspector's name, and not
   again under the inspector; check and correct those times in Accela. A
   result entered in the same minute as one at another site is still
-  compared, and says so under its time. In **Projected, no result entered**, a
-  stop whose status is no longer Scheduled is highlighted. Inspector names come
+  compared, and says so under its time. In **No result entered**, a
+  stop whose status is no longer Scheduled is highlighted. A cancelled or
+  rescheduled inspection is listed without a projection and is never compared or
+  averaged. Inspector names come
   from the inspection result itself. It opens on the previous working day (weekends and city holidays
   skipped); choose another with **Day**. Summary cards cover the full day;
   Inspector and Show narrow the inspection rows, and the **more than 45 min
-  outside**, **entered, not compared** and **projected, no result** cards
+  outside**, **entered, not compared** and **no result entered** cards
   are filters too (press again to show everything). **Copy list** copies the
   rows shown, in the same order (AM/PM rows first). A type-change match must be on the same
   permit and be clear. Work on another permit or an ambiguous match stays

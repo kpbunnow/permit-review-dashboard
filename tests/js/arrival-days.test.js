@@ -34,9 +34,10 @@ test('each read of a changing day shows the hand-written board', () => {
     assert.equal(trust.showTimes, true, e.id);
     assert.deepEqual(Object.fromEntries(board.groups.map((g) => [g.id, g.stops.map((s) => id(s.key))])), e.routes, e.id);
     assert.equal(board.counts.inspections, Object.keys(e.stops).length, e.id);
-    assert.equal(board.unassigned.total, 0, e.id);
+    assert.deepEqual(board.unassigned.stops.map((s) => id(s.key)), copy(e.unassigned || []), e.id);
     const rows = D.arrivalCopyRows(board, trust);
-    const keys = [].concat(...board.groups.map((g) => g.stops.map((s) => id(s.key))));
+    const keys = [].concat(...board.groups.map((g) => g.stops.map((s) => id(s.key))), e.unassigned || []);
+    assert.equal(rows.length, keys.length, e.id);
     keys.forEach((k, i) => {
       const want = e.stops[k], row = rows[i], where = e.id + ' ' + k;
       assert.equal(row[COL['Permit Number']], e.records[k], where);
@@ -48,6 +49,8 @@ test('each read of a changing day shows the hand-written board', () => {
       assert.equal(/route order cleared in Accela/.test(note), want.flags.includes('order_cleared'), where);
       assert.equal(note.includes('No projected time: Accela cleared the route order of other stops on this route'),
         want.reasons.includes('orders_cleared'), where);
+      const off = want.flags.find((f) => f === 'cancelled' || f === 'rescheduled');
+      assert.equal((/(Cancelled|Rescheduled): no projected time$/.exec(note) || ['', ''])[1].toLowerCase(), off || '', where);
     });
     // A projected time that has passed never flags a stop (MON2 at 10:30 AM).
     const attention = D.arrivalAttention(env);
@@ -66,13 +69,17 @@ test('results entered out of order finish both stops, and only the one never ent
   assert.match(html, /2 results entered; later stops follow the one entered at 10:20 AM/);
 });
 
-test('an inspector whose last stop was rescheduled is not on the board; a day with no stops says so', () => {
+test('an inspector whose last stop was rescheduled keeps it, without a time; a day with no stops says so', () => {
+  // D-39: before it, this inspector left the board between the two reads.
   assert.ok(view(READS.MON1).board.groups.some((g) => g.id === 'BIZTI'));
-  assert.equal(view(READS.MON2).board.groups.some((g) => g.id === 'BIZTI'), false);
-  // Still chosen in the inspector filter: nothing matches, nothing else is shown.
   const only = view(READS.MON2, {inspectors: ['BIZTI']});
-  assert.equal(only.board.counts.shown, 0);
-  assert.match(D.arrivalBoardHtml(only.board, only.trust, {}), /No inspection matches these filters\./);
+  assert.equal(only.board.counts.shown, 1);
+  const text = D.arrivalBoardHtml(only.board, only.trust, {});
+  assert.match(text, /1 of 1 stop · 1 permit · 1 rescheduled</);
+  assert.match(text, /<span class="arr-when"><span class="arr-none">Rescheduled<\/span><\/span>/);
+  // Chosen in the inspector filter on a day without that inspector: nothing matches.
+  const gone = view(READS.XMAS2, {inspectors: ['BIZTI']});
+  assert.match(D.arrivalBoardHtml(gone.board, gone.trust, {}), /No inspection matches these filters\./);
   const closed = view(READS.XMAS1);
   const html = D.arrivalBoardHtml(closed.board, closed.trust, {});
   assert.match(html, /No inspections are on today&#39;s routes|No inspections are on today's routes/);
@@ -112,17 +119,20 @@ test('the earlier day opens on the last working day, across the clock change and
       got[row[REVIEW_COL['Permit Number']]] = [row[REVIEW_COL['Within / Outside']],
         row[REVIEW_COL['Difference (Actual - Projected, min)']], row[REVIEW_COL['Projected Arrival']]];
     });
-    const text = {within: 'Within', no_projection: 'No projection'};
+    const text = {within: 'Within', outside: 'Outside', no_projection: 'No projection'};
+    // The projected times of OFF1's compared results, by hand (off_read).
+    const offTimes = {62011: '9:00 AM', 62013: '9:39 AM', 62021: '9:00 AM', 62041: '9:00 AM', 62052: '9:36 AM'};
     const reasons = {date_not_scheduled: 'Entered on a different day than scheduled', time_unreadable: 'Entered time cannot be read',
-      orders_cleared: 'No projection: Accela cleared the route order of other stops on this route'};
+      orders_cleared: 'No projection: Accela cleared the route order of other stops on this route',
+      cancelled: 'Cancelled', rescheduled: 'Rescheduled'};
     const expected = {};
     Object.keys(want.rows).forEach((k) => {
       const [result, diff, reason] = want.rows[k];
-      const at = result !== 'within' ? '' : ['9:00 AM', '9:36 AM', '10:12 AM'][e.id === 'ORD1' && k !== '52062' ? Number(k.slice(-1)) - 1 : 0];
+      const at = e.id === 'OFF1' ? offTimes[k] || '' : result !== 'within' ? '' : ['9:00 AM', '9:36 AM', '10:12 AM'][e.id === 'ORD1' && k !== '52062' ? Number(k.slice(-1)) - 1 : 0];
       expected[e.records[k]] = [reasons[reason] || text[result], diff === null ? '' : diff, at];
     });
-    Object.keys(want.unentered).forEach((k) => { expected[e.records[k]] = want.unentered[k]
-      ? ['No result entered', '', want.unentered[k]] : ['No result entered; ' + reasons.orders_cleared, '', '']; });
+    Object.keys(want.unentered).forEach((k) => { expected[e.records[k]] = want.unentered[k] && !reasons[want.unentered[k]]
+      ? ['No result entered', '', want.unentered[k]] : ['No result entered; ' + (reasons[want.unentered[k]] || reasons.orders_cleared), '', '']; });
     assert.deepEqual(got, expected, e.id);
   }
 });
@@ -149,4 +159,110 @@ test('the reader accepts a missing time only with its reason', () => {
   assert.equal(ok((o) => { delete left(o, '52014').reason; }), false);
   assert.equal(ok((o) => { left(o, '52024').reason = 'orders_cleared'; }), false, 'a time and a reason for none');
   assert.equal(ok((o) => { o.rows.find((r) => r.inspection_id === '52021').reason = 'orders_cleared'; }), false);
+});
+
+// D-39 (maintainer): "If an inspection is cancelled or rescheduled I want you
+// to show this information but no longer project an arrival time for the day."
+const OFF_IDS = {61012: 'Cancelled', 61022: 'Cancelled', 61032: 'Rescheduled', 61042: 'Rescheduled', 61073: 'Cancelled',
+  61083: 'Cancelled', 61091: 'Cancelled', 61101: 'Cancelled', 61102: 'Rescheduled'};
+
+test('a cancelled or rescheduled stop says so where its time would be, everywhere it is shown', () => {
+  const {env, trust, board, now} = view(READS.OFF1);
+  const byId = Object.fromEntries(env.stops.map((s) => [s.inspection_id, s]));
+  for (const [k, s] of Object.entries(byId)) {
+    const html = D.arrivalStopHtml(s, trust), want = OFF_IDS[k];
+    assert.equal(html.includes('<span class="arr-when"><span class="arr-none">' + want + '</span></span>'), !!want, k);
+    if (!want) continue;
+    assert.doesNotMatch(html, /arr-time|arr-done|No projected time|No result yet|No inspector assigned/, k);
+    assert.equal(/title="Stop \d on the route"/.test(html), ['61012', '61073', '61083'].includes(k), k);
+    // Full details, and the permit's badge: not coming, never a time.
+    const look = D.arrivalLookup({env}, trust, D.arrivalStopParentKey(s));
+    assert.ok(D.arrivalDetailsHtml(look, trust).includes('<td>' + want + '</td>'), k);
+    assert.deepEqual(copy(D.arrivalBadge(env, D.arrivalStopParentKey(s), trust)),
+      {text: "Today's inspection " + want.toLowerCase(), stop: s.key, timed: false}, k);
+  }
+  const text = D.arrivalBoardHtml(board, trust, {});
+  assert.match(text, /35 of 35 inspections · 9 inspectors · 35 permits · 6 cancelled, 3 rescheduled</);
+  assert.match(text, /4 of 4 stops · 4 permits · 1 cancelled · 9:00 AM–10:18 AM · /);       // BIF1: the times skip stop 2
+  assert.match(text, /1 of 1 stop · 1 permit · 1 cancelled</);                             // BIF9: nothing else to project
+  assert.match(text, /1 result entered; later stops follow the one entered at 9:10 AM/);   // BIF7: the cancellation is no result
+  assert.match(text, /2 of 2 stops · 1 cancelled, 1 rescheduled</);                        // unassigned
+  // The order, and the times, on BIF3's list: the rescheduled one last.
+  const three = board.groups.find((g) => g.id === 'BIF3').stops;
+  assert.deepEqual(three.map((s) => [s.position, s.prediction && s.prediction.projected]),
+    [[1, '9:00 AM'], [2, '9:39 AM'], [3, '10:18 AM'], [null, null]]);
+  // Nothing is written over by a view without times.
+  const old = D.arrivalTrust(env, now + 24 * 3600000, '2099-05-14');
+  assert.equal(old.showTimes, false);
+});
+
+test('a cancelled or rescheduled stop is not completed work and needs no attention', () => {
+  const {env} = view(READS.OFF1);
+  assert.deepEqual(copy(D.arrivalAttention(env)), {});
+  const left = view(READS.OFF1, {hideDone: true}).board;
+  const shown = [].concat(...left.groups.map((g) => g.stops), left.unassigned.stops).map((s) => s.inspection_id);
+  assert.deepEqual(Object.keys(OFF_IDS).filter((k) => !shown.includes(k)), [], 'Hide completed keeps them');
+  assert.deepEqual(['61051', '61052', '61061', '61062', '61071'].filter((k) => shown.includes(k)), [], 'results are hidden');
+  // The Status filter and the search find them by Accela's own word.
+  const by = (opts) => view(READS.OFF1, opts).board.counts.shown;
+  assert.equal(by({search: 'cancelled'}), 6);
+  assert.equal(by({search: 'rescheduled'}), 3);
+  assert.equal(by({statuses: ['Cancelled']}), 5);
+  // By time, they come after every projected stop of their inspector.
+  const seven = view(READS.OFF1, {sort: 'time'}).board.groups.find((g) => g.id === 'BIF7').stops;
+  assert.deepEqual(seven.map((s) => s.inspection_id), ['61071', '61072', '61074', '61073']);
+});
+
+test('one permit with a cancelled and a coming inspection is counted by the coming one', () => {
+  const answer = copy(READS.OFF1.today);
+  const from = answer.stops.find((s) => s.inspection_id === '61012'), to = answer.stops.find((s) => s.inspection_id === '61013');
+  // The same permit for both: a cancelled one, and one at 9:39.
+  const old = from.key;
+  from.parent = copy(to.parent);
+  from.key = to.key.replace(/[^|]+$/, '61012');
+  answer.routes.forEach((r) => { r.stops = r.stops.map((k) => (k === old ? from.key : k)); });
+  const parsed = D.parseArrivalEnvelope(answer, READS.OFF1.expected.day);
+  assert.ok(parsed.ok, parsed.problem);
+  const {trust} = view(READS.OFF1);
+  assert.equal(D.arrivalBadge(parsed.env, D.arrivalStopParentKey(to), trust).text, 'Inspection today ~9:39 AM');
+});
+
+test('the reader refuses a time on a cancelled stop and a list out of order, and reads an earlier server', () => {
+  const read = (change) => { const o = copy(READS.OFF1.today); change(o, (k) => o.stops.find((s) => s.inspection_id === k),
+    (who) => o.routes.find((r) => r.inspector_id === who)); return D.parseArrivalEnvelope(o, READS.OFF1.expected.day); };
+  assert.equal(read(() => {}).ok, true);
+  assert.equal(read((o, s) => { s('61012').prediction = copy(s('61011').prediction); }).ok, false);
+  assert.equal(read((o, s) => { s('61012').progress = 'passed'; }).ok, false);
+  assert.equal(read((o, s, r) => { r('BIF2').stops.reverse(); }).ok, false, 'the unnumbered one is last');
+  assert.equal(read((o, s) => { s('61022').flags = []; }).ok, false, 'only a called-off stop has no number');
+  assert.equal(read((o, s) => { s('61032').position = 5; }).ok, false);
+  // Before this version the server sent no such flag: its answer reads as it did.
+  const before = read((o, s) => { const x = s('61012'); x.flags = []; x.prediction = copy(s('61011').prediction); x.progress = 'planned'; });
+  assert.ok(before.ok, before.problem);
+  const review = (change) => { const o = copy(READS.OFF1.review); change((k) => o.unentered.concat(o.rows).find((u) => u.inspection_id === k));
+    return D.parseArrivalReview(o, '').ok; };
+  assert.equal(review(() => {}), true);
+  assert.equal(review((u) => { u('62012').projected = copy(u('62014').projected); }), false);
+  assert.equal(review((u) => { u('62012').reason = 'other'; }), false);
+  assert.equal(review((u) => { u('62014').reason = 'cancelled'; }), false);
+  assert.equal(review((u) => { u('62011').reason = 'cancelled'; }), false, 'never compared');
+});
+
+test('the earlier day lists them without a projection, under No result entered', () => {
+  const r = D.parseArrivalReview(copy(READS.OFF1.review), '').review;
+  const row = (html, k) => html.split('<tr ').find((x) => x.includes('|' + k + '"'));
+  const html = D.arrivalReviewHtml(r, {});
+  assert.match(html, /class="arr-name">No result entered</);
+  assert.match(row(html, '62012'), /<span class="arr-none">Cancelled<\/span>/);
+  assert.match(row(html, '62032'), /<span class="arr-none">Rescheduled<\/span>/);
+  assert.match(row(html, '62042'), /<span class="arr-none">Cancelled<\/span><\/td><\/tr>/);   // dated in Accela: "entered, not compared"
+  assert.doesNotMatch(row(html, '62042'), / min</);
+  assert.doesNotMatch(html, /rojected, no result/);
+});
+
+test('a refresh that finds a stop cancelled says the route changed, and the later stops move up', () => {
+  const after = view(READS.OFF1), before = copy(READS.OFF1.today);
+  before.source.snapshot_hash = 'earlier';
+  const was = D.parseArrivalEnvelope(before, READS.OFF1.expected.day).env;
+  assert.equal(D.arrivalChangeNotice(was, after.env, after.now), 'Route change observed at 1:00 PM CT.');
 });

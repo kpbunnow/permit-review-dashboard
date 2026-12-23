@@ -21,6 +21,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import arrival_accuracy  # noqa: E402
+import arrival_actuals  # noqa: E402
 import arrival_service  # noqa: E402
 import make_arrival_cases as mk  # noqa: E402
 
@@ -36,10 +37,14 @@ def board(today):
             "routes": dict((r["inspector_id"], [ids[k] for k in r["stops"]]) for r in today["routes"])}
 
 
+# A stop listed without a time says why; a cleared order (D-23) reads as None.
+OFF = {"cancelled": "cancelled", "rescheduled": "rescheduled"}
+
+
 def comparison(review):
     return {"date": review["date"], "inspectors": [i["inspector_id"] for i in review["inspectors"]],
             "rows": dict((r["inspection_id"], [r["result"], r["diff"], r["reason"]]) for r in review["rows"]),
-            "unentered": dict((u["inspection_id"], (u["projected"] or {}).get("projected")) for u in review["unentered"])}
+            "unentered": dict((u["inspection_id"], (u["projected"] or {}).get("projected") or OFF.get(u.get("reason"))) for u in review["unentered"])}
 
 
 class ArrivalDaysTest(unittest.TestCase):
@@ -56,7 +61,7 @@ class ArrivalDaysTest(unittest.TestCase):
                 self.assertEqual(today["source"]["state"], "complete")
                 self.assertEqual(board(today), dict((k, read[k]) for k in ("day", "stops", "routes")))
                 self.assertEqual(today["counts"]["stops"], len(read["stops"]))
-                self.assertEqual(today["unassigned"], [])
+                self.assertEqual([k.rsplit("|", 1)[1] for k in today["unassigned"]], read.get("unassigned", []))
                 self.assertEqual(comparison(review), read["review"])
 
     def test_each_read_of_a_changing_day_matches_by_hand(self):
@@ -69,12 +74,16 @@ class ArrivalDaysTest(unittest.TestCase):
         self.check("orders", self.answers["orders"])
 
     def test_the_stops_left_on_a_route_count_from_one(self):
-        # D-10 (maintainer, 2026-12-22), for now.
+        # D-10 (maintainer, 2026-12-22), for now. The cancelled and rescheduled
+        # ones without a place come last, without a number (D-39).
         for name, answers in self.answers.items():
             for today, _review in answers:
                 stops = dict((s["key"], s) for s in today["stops"])
                 for r in today["routes"]:
                     left = [stops[k]["position"] for k in r["stops"] if "order_cleared" not in stops[k]["flags"]]
+                    while left and left[-1] is None:
+                        self.assertTrue({"cancelled", "rescheduled"} & set(stops[r["stops"][len(r["stops"]) - 1]]["flags"]))
+                        left.pop()
                     self.assertEqual(left, list(range(1, len(left) + 1)), (name, r["inspector_id"]))
 
     def test_without_the_results_no_time_starts_the_day_over(self):
@@ -158,21 +167,105 @@ class ArrivalDaysTest(unittest.TestCase):
         today, _review = self.small_route({1: {"clock": "9:50"}, 3: {"clock": "9:10"}}, sites=("B", "C", "B", "A"))
         self.assertEqual((today["9502"]["progress"], today["9504"]), ("passed", mk.shown("10:26 AM", "updated")))
 
-    def test_a_cancellation_gives_the_7_46_answer(self):
-        # Until D-39 is built, a cancelled inspection neither
-        # removes a time as a cleared order (D-08, D-23) nor marks an earlier
-        # stop as passed (D-09). These are version 7.46's answers, kept.
+    def test_a_dated_cancellation_moves_and_marks_nothing_else(self):
+        # D-39 and D-50: a cancelled inspection has no time. It neither
+        # removes one as a cleared order does (D-08, D-23) nor marks an earlier
+        # stop as passed (D-09), and stop 4 is 9:36 at B + 30 + 6 without it.
         cancelled = {"status": "Insp Cancelled", "result": "Cancelled", "clock": "10:15"}
         first = mk.shown("9:00 AM", "done", "9:10 AM")
         after = {"9502": mk.shown("9:46 AM", "updated"), "9504": mk.shown("10:22 AM", "updated")}
         today, review = self.small_route({1: {"clock": "9:10"}, 3: cancelled})
-        self.assertEqual(today, dict(after, **{"9501": first, "9503": mk.shown("10:12 AM", "done", "10:15 AM")}))
-        self.assertEqual(review["rows"], {"9501": ["within", 10, None], "9503": ["not_usable", None, "cancelled"]})
-        self.assertEqual(review["unentered"], {"9502": "9:36 AM", "9504": "10:51 AM"})
-        today, review = self.small_route({1: {"clock": "9:10"}, 3: dict(cancelled, order=None)})
-        self.assertEqual(today, dict(after, **{"9501": first, "9503": mk.cleared_at("10:15 AM")}))
+        off = mk.shown(None, None, "10:15 AM", ("cancelled",))
+        self.assertEqual(today, dict(after, **{"9501": first, "9503": off}))
         self.assertEqual(review["rows"], {"9501": ["within", 10, None], "9503": ["not_usable", None, "cancelled"]})
         self.assertEqual(review["unentered"], {"9502": "9:36 AM", "9504": "10:12 AM"})
+        today, review = self.small_route({1: {"clock": "9:10"}, 3: dict(cancelled, order=None)})
+        self.assertEqual(today, dict(after, **{"9501": first, "9503": off}))
+        self.assertEqual(review["rows"], {"9501": ["within", 10, None], "9503": ["not_usable", None, "cancelled"]})
+        self.assertEqual(review["unentered"], {"9502": "9:36 AM", "9504": "10:12 AM"})
+
+    def test_called_off_inspections_match_by_hand(self):
+        self.check("off", self.answers["off"])
+
+    def test_a_called_off_inspection_never_carries_a_time(self):
+        today, review = self.answers["off"][0]
+        off = [s for s in today["stops"] if {"cancelled", "rescheduled"} & set(s["flags"])]
+        self.assertEqual(len(off), 9)
+        self.assertTrue(all(s["prediction"] is None and s["progress"] is None for s in off))
+        numbered = dict((s["inspection_id"], s["position"]) for s in off if s["position"])
+        self.assertEqual(numbered, {"61012": 2, "61073": 3, "61083": 3}, "only a cancelled stop with its order kept")
+        rows = dict((r["inspection_id"], r) for r in review["rows"])
+        self.assertTrue(all(rows[k]["projected"] is None for k in ("62042", "62072", "62073")))
+        self.assertFalse(rows["62069"]["type_changed"])
+        completed = dict((r["inspector_id"], r["progress"] and r["progress"]["completed"]) for r in today["routes"])
+        self.assertEqual((completed["BIF7"], completed["BIF6"]), (1, 2), "a cancellation is not an entered result")
+
+    def test_a_stop_moved_to_another_day_is_on_both_days(self):
+        # Accela keeps the old inspection as Rescheduled and adds a new one.
+        day, before = mk.OFF_DAY, mk.OFF_PRIOR
+        def runtime_answers(old_day):
+            c = mk.Case(1, "MV1", "rescheduled").site("A")
+            c.visit(7001, "BIF1", "1", day=old_day, status="Rescheduled").visit(7002, "BIF1", "1", day=day)
+            rt, patcher = mk.runtime(mk.answers([c.data()], days=[day, before]), clock=mk.utc("2099-05-13T18:00:00Z"))
+            try:
+                return board(json.loads(rt.predictions()[1])), comparison(json.loads(rt.review()[1]))
+            finally:
+                patcher.stop()
+        today, review = runtime_answers(before)
+        self.assertEqual(today["stops"], {"7002": mk.shown("9:00 AM", "planned")})
+        self.assertEqual((review["rows"], review["unentered"]), ({}, {"7001": "rescheduled"}))
+        # Moved within the day: both, the old one last.
+        today, review = runtime_answers(day)
+        self.assertEqual(today["routes"], {"BIF1": ["7002", "7001"]})
+        self.assertEqual(today["stops"], {"7001": mk.shown(flags=("rescheduled",)), "7002": mk.shown("9:00 AM", "planned")})
+        self.assertEqual((review["rows"], review["unentered"]), ({}, {}))
+
+    def test_a_time_shown_before_a_cancellation_is_never_scored_or_trained_on(self):
+        # 8:00 AM: stops 1 and 2 at 9:00 and 9:36. By noon 1 was entered at
+        # 9:10 and 2 cancelled, with 9:40 entered for it.
+        def read(at, *visits):
+            cases = []
+            for n, (site, given) in enumerate(zip("AB", visits), start=1):
+                cases.append(mk.Case(n, "SC%d" % n, "stop %d" % n).site(site)
+                             .visit(7100 + n, "BIF1", str(n), day=mk.OFF_DAY, **given))
+            return {"id": at, "at": at, "days": [mk.OFF_DAY, mk.OFF_PRIOR], "cases": cases}
+        entered = {"status": "Approved", "result": "APPROVED", "done": mk.OFF_DAY, "clock": "9:10", "half": "AM"}
+        reads = [read("2099-05-13T13:00:00Z", {}, {}),
+                 read("2099-05-13T17:00:00Z", entered, dict(entered, status="Cancelled", clock="9:40"))]
+        with tempfile.TemporaryDirectory() as folder:
+            store = arrival_accuracy.SnapshotStore(os.path.join(folder, "arrival_history"))
+            first, second = (board(pair[0])["stops"] for pair in mk.play(reads, history=store))
+            self.assertEqual(first["7102"], mk.shown("9:36 AM", "planned"))
+            self.assertEqual(second["7102"], mk.shown(None, None, "9:40 AM", ("cancelled",)))
+            self.assertEqual(len(store.load(mk.OFF_DAY)["stops"]), 2, "both were shown a time at 8:00 AM")
+            rt, patcher = mk.runtime(mk.answers([c.data() for c in reads[1]["cases"]], days=reads[1]["days"]),
+                                     clock=mk.utc(reads[1]["at"]))
+            rt.history = store
+            try:
+                day = json.loads(rt.accuracy()[1])["days"][0]
+                rows = rt.route_source.fetch_actuals(mk.OFF_DAY)
+            finally:
+                patcher.stop()
+        self.assertEqual((day["scored"], day["first"]["mae"]), (1, 10.0))
+        kept, skipped = arrival_actuals.training_stops(rows)
+        self.assertEqual(([s["inspection"] for s in kept], skipped), (["7101"], {"cancelled": 1}))
+
+    def test_without_a_model_a_called_off_stop_still_says_so(self):
+        cases = [c.data() for c in self.sequences["off"][0]["cases"]]
+        rt, patcher = mk.runtime(mk.answers(cases, days=[mk.OFF_DAY, mk.OFF_PRIOR]), clock=mk.utc("2099-05-13T18:00:00Z"))
+        rt.times = False
+        try:
+            today = json.loads(rt.predictions()[1])
+            review = json.loads(rt.review()[1])
+        finally:
+            patcher.stop()
+        self.assertEqual(today["model"]["state"], "not_enabled")
+        with_model = self.answers["off"][0][0]
+        def off(env):
+            return dict((s["key"], (s["flags"], s["position"])) for s in env["stops"]
+                        if {"cancelled", "rescheduled"} & set(s["flags"]))
+        self.assertEqual(off(today), off(with_model))
+        self.assertEqual(review["unentered"], [], "as for every stop without a model")
 
     def test_shuffled_loads_give_the_same_reads(self):
         extra = os.environ.get("ARRIVAL_CASE_SEED")
@@ -195,10 +288,12 @@ class ArrivalDaysTest(unittest.TestCase):
     def test_an_inspector_with_no_stops_has_no_route(self):
         first, second = self.answers["spring"][0][0], self.answers["spring"][1][0]
         self.assertIn("BIZTI", [r["inspector_id"] for r in first["routes"]])
-        # Rescheduled away (BIZTI), or only ever a Zoning result (BIZOU).
-        for who in ("BIZTI", "BIZOU"):
-            self.assertNotIn(who, [r["inspector_id"] for r in second["routes"]])
-            self.assertNotIn(who, [s["inspector_id"] for s in second["stops"]])
+        # Only ever a Zoning result (BIZOU). BIZTI's only stop, rescheduled,
+        # stays listed without a time (D-39).
+        self.assertNotIn("BIZOU", [r["inspector_id"] for r in second["routes"]])
+        self.assertNotIn("BIZOU", [s["inspector_id"] for s in second["stops"]])
+        only = [s for s in second["stops"] if s["inspector_id"] == "BIZTI"]
+        self.assertEqual([(s["flags"], s["position"], s["prediction"]) for s in only], [(["rescheduled"], None, None)])
         # An inspector whose only result had no routed stop still has a
         # line in that day's comparison.
         friday = self.answers["spring"][0][1]

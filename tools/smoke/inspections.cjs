@@ -507,7 +507,7 @@ module.exports = async function (scenario, origin) {
     const text = await p.locator("#arrReviewBody").innerText();
     assert.match(text, /completed inspections/i);
     assert.match(text, /Outside by 105 min/);
-    assert.match(text, /Projected, no result entered/);
+    assert.equal(await p.locator('#arrReviewBody .arr-name', {hasText: 'No result entered'}).count(), 1);
     assert.doesNotMatch(text, /BIZAA|BIZCC/, "inspector names only");
     assert.equal(await p.locator("#arrReviewBody tr.arr-rv-alert").count(), 1, "a row more than 300 minutes off is red");
     assert.match(await p.locator("#arrReviewBody .arr-rv-sum tfoot").innerText(), /All inspectors/);
@@ -605,7 +605,7 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => !!document.querySelector('#arrReviewBody .arr-rv-sum'));
     await p.locator('#arrReviewInspector').selectOption('BIZCC');
     assert.equal(await p.locator('#arrReviewBody tr[data-stop]').count(), 2);
-    assert.match(await p.locator('#arrReviewBody').innerText(), /Projected, no result entered/);
+    assert.equal(await p.locator('#arrReviewBody .arr-name', {hasText: 'No result entered'}).count(), 1);
   });
   await scenario("Inspections: no section while the route source is the shipped placeholder", async p => {
     await serveArrivals(p, {status: {route_source: "not_verified"}});
@@ -1031,6 +1031,62 @@ module.exports = async function (scenario, origin) {
     assert.match(await row("52031"), /\+10 min.*Within/);                      // entered before the cleared stop
     assert.match(await row("52014"), new RegExp("No projection:" + why));     // still listed, no time
     assert.match(await row("52024"), /10:51 AM/);
+  });
+  // D-39, D-50: the called-off day (off_cases). The board is first read before
+  // BIF1's second stop is cancelled, then refreshed.
+  await scenario("DV6: a cancelled or rescheduled inspection stays on the board without a time, and later stops skip it", async p => {
+    const read = JSON.parse(fs.readFileSync(path.join(root, "tests", "fixtures", "arrival_cases_days.json"), "utf8")).reads.find(r => r.expected.id === "OFF1");
+    const stopOf = (env, id) => env.stops.find(s => s.inspection_id === id);
+    let cancelled = false;
+    await captureMail(p, "record");
+    await p.clock.setFixedTime(new Date(read.expected.at));
+    await serveArrivals(p, {answer: read.today, status: {route_source: "live"}, change: env => {
+      if (cancelled) return;
+      env.source.snapshot_hash = "0".repeat(64);
+      const s = stopOf(env, "61012");
+      Object.assign(s, {status: "Scheduled", flags: [], progress: "planned"});
+      s.prediction = JSON.parse(JSON.stringify(Object.assign({}, stopOf(env, "61082").prediction)));     // 9:36 AM
+    }});
+    await p.route("**/arrival_review.json*", r => r.fulfill({json: read.review}));
+    await p.goto(origin);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 35);
+    const when = id => p.locator('#arrivalsBoard [data-stop$="|' + id + '"] .arr-when').textContent();
+    assert.match(await when("61012"), /^9:36 AM/);
+    cancelled = true;
+    await p.locator("#arrRefresh").click();
+    await p.waitForFunction(() => /^Cancelled$/.test(document.querySelector('#arrivalsBoard [data-stop$="|61012"] .arr-when').textContent));
+    assert.match(await p.locator("#arrivalsPanel").innerText(), /Route change observed at 1:00 PM CT\./);
+    const flagWord = f => f.includes("cancelled") ? "Cancelled" : f.includes("rescheduled") ? "Rescheduled" : "";
+    for (const [id, want] of Object.entries(read.expected.stops)) {
+      const text = await when(id);
+      if (flagWord(want.flags)) assert.equal(text, flagWord(want.flags), id);
+      else if (want.projected) assert.ok(text.startsWith(want.projected), id + " " + text);
+    }
+    for (const [who, ids] of Object.entries(read.expected.routes)) {
+      const keys = await p.locator('#arrivalsBoard [data-group="i:' + who + '"] .arr-stop').evaluateAll(els => els.map(e => e.getAttribute("data-stop").split("|").pop()));
+      assert.deepEqual(keys, ids, who);
+    }
+    assert.match(await p.locator("#arrivalsBoard .arr-counts").innerText(), /6 cancelled, 3 rescheduled$/);
+    assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs attention (0)");
+    // Not completed: Hide completed keeps them, and Copy list says why there is no time.
+    await p.locator("#arrHideDone").check();
+    assert.equal(await p.locator('#arrivalsBoard [data-stop$="|61073"]').count(), 1);
+    await p.locator("#arrCopy").click();
+    await p.waitForFunction(() => window.__clip.length > 0);
+    const copied = await p.evaluate(() => window.__clip.join("\n"));
+    assert.match(copied, /Cancelled: no projected time/);
+    assert.match(copied, /Rescheduled: no projected time/);
+    // Printed as shown.
+    await p.emulateMedia({media: "print"});
+    assert.equal(await p.locator('#arrivalsBoard [data-stop$="|61032"] .arr-when').isVisible(), true);
+    await p.emulateMedia({media: null});
+    await p.locator("#arrModeReview").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 29);
+    const row = id => p.locator('#arrReviewBody [data-stop$="|' + id + '"]').textContent();
+    assert.match(await row("62012"), /CancelledCancelled$/);
+    assert.match(await row("62032"), /RescheduledRescheduled$/);
+    assert.doesNotMatch(await row("62042"), /within|outside| min/i);
   });
   // DV6: the arrival decision cases (tools/make_arrival_cases.py) on their
   // fixed clock (10:31 AM in Madison, 18 March 2099): the server's own

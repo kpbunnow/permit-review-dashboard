@@ -3,11 +3,11 @@
  "counts": {
   "incomplete_routes": 2,
   "not_projected_routes": 1,
-  "permits": 31,
+  "permits": 32,
   "projected_routes": 6,
   "projected_stops": 21,
   "routes": 9,
-  "stops": 31,
+  "stops": 32,
   "unassigned": 1
  },
  "date": "2099-03-18",
@@ -125,7 +125,7 @@
    "home_category": "Building",
    "inspector_id": "BIZPA",
    "inspector_name": "Pat Example",
-   "permits": 6,
+   "permits": 7,
    "progress": {
     "completed": 1,
     "through": "9:20 AM",
@@ -139,7 +139,8 @@
     "MADISON|99ARR|00000|00003|1103",
     "MADISON|99ARR|00000|00004|1102",
     "MADISON|99ARR|00000|00005|1104",
-    "MADISON|99ARR|00000|00006|1106"
+    "MADISON|99ARR|00000|00006|1106",
+    "MADISON|99ARR|00000|00081|8101"
    ],
    "unknown_inspector": false
   },
@@ -197,10 +198,10 @@
  "source": {
   "fetched_at": "2099-03-18T15:29:00Z",
   "freshness": "live",
-  "query_hash": "dc7dd20e3660b65a",
-  "rows": 31,
+  "query_hash": "8c5e6a1a9a68704d",
+  "rows": 32,
   "schema": 1,
-  "snapshot_hash": "a49e6737f7da604900e8ecd412a3883003e9424b1badf4f3baff0b0a5cf55962",
+  "snapshot_hash": "a8128fe5b1676dea3eb67eedab511fc175e2813fd40fc6a31c9a974069649add",
   "state": "complete"
  },
  "stops": [
@@ -1031,6 +1032,35 @@
    "result": null,
    "route_order": "6",
    "status": "Scheduled"
+  },
+  {
+   "actual": null,
+   "address": "100 EXAMPLE AVE",
+   "category": "Building",
+   "entered": null,
+   "flags": [
+    "rescheduled"
+   ],
+   "inspection_category": "Building",
+   "inspection_id": "8101",
+   "inspection_type": "Rough",
+   "inspector_id": "BIZPA",
+   "inspector_name": "Pat Example",
+   "key": "MADISON|99ARR|00000|00081|8101",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "99ARR",
+    "id2": "00000",
+    "id3": "00081",
+    "record_id": "BLDNRC-2099-00081"
+   },
+   "position": null,
+   "prediction": null,
+   "progress": null,
+   "reasons": [],
+   "result": null,
+   "route_order": "7",
+   "status": "RESCHEDULED"
   },
   {
    "actual": null,

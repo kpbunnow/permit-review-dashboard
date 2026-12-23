@@ -27,8 +27,12 @@ result time.
     projection" with the reason ORDERS_CLEARED and stays out of the
     figures; a stop with no result stays listed without a time.
   * An entered time that cannot be used (unreadable, an AM/PM slip, dated
-    off its scheduled day, cancelled; arrival_actuals.training_stops) is
-    listed with its reason and left out of the figures.
+    off its scheduled day; arrival_actuals.training_stops) is listed with
+    its reason and left out of the figures.
+  * A cancelled or rescheduled inspection (D-39, maintainer, 2026-12-22) has
+    no projection and is never compared, whatever time was entered for it:
+    listed as "cancelled" when Accela dated it, else among the stops
+    with no result, with the reason "cancelled" or "rescheduled".
 
 Pure: the caller supplies the rows and the model. Standard library only.
 """
@@ -105,7 +109,8 @@ def _first_visits(stops):
     """{inspector: (site, last stop number)}: the stops at one address that
     a route's numbered stops start with."""
     out, ended = {}, set()
-    for stop in sorted((s for s in stops if s["position"]), key=lambda s: s["position"]):
+    numbered = (s for s in stops if s["position"] and not arrival_actuals.stop_called_off(s))
+    for stop in sorted(numbered, key=lambda s: s["position"]):
         who, site = stop["inspector_id"], arrival_engine.address_key(stop["address"] or "")
         if who in ended:
             continue
@@ -134,9 +139,8 @@ def restarted_stops(stops, minutes):
     that result, and nothing says when (D-38, maintainer, 2026-12-22)."""
     cleared = {}                 # inspector -> [(minutes, site)] of that day's cleared stops
     for stop in stops:
-        # A cancelled inspection removes no other time (as in 7.46).
-        if ("order_cleared" in stop["flags"] and stop["inspector_id"]
-                and not arrival_actuals.inspection_cancelled(stop["status"])):
+        # A called-off inspection is never "order_cleared": it removes no other time.
+        if "order_cleared" in stop["flags"] and stop["inspector_id"]:
             entered = cleared.setdefault(stop["inspector_id"], [])
             if stop["key"] in minutes:
                 entered.append((minutes[stop["key"]], arrival_engine.address_key(stop["address"] or "")))
@@ -309,8 +313,10 @@ def compare(env, actual_rows):
     same_minute = set(k for k, v in reasons.items() if v == "same_time_apart")
     for k in same_minute:
         del reasons[k]
-        if arrival_actuals.inspection_cancelled(raw_by_id[k].get("Status")):
-            reasons[k] = "cancelled"
+    for s in every:
+        # Whatever time was entered, there was no visit to compare (D-39).
+        if arrival_actuals.inspection_cancelled(s["status"]):
+            reasons[id(s)] = "cancelled"
     projected = {s["key"]: s for s in env["stops"] if s["prediction"] is not None}
     names = _inspector_names(env, every, raw_by_id)
     homes = dict((r["inspector_id"], r.get("home_category")) for r in env["routes"])
@@ -350,10 +356,18 @@ def compare(env, actual_rows):
         return (r["result"] in ("no_projection", "not_usable"), r["inspector_id"] or "~",
                 r["actual"]["minutes"] if r["actual"] else 1e9, r["inspection_id"])
     rows.sort(key=order)
+    # The called-off stops of an inspector's route with no dated result, too;
+    # without a model nothing is listed here.
+    listed = dict(projected)
+    if env["model"]["state"] == "ready":
+        answered = set(_key(s) for s in every)
+        listed.update((s["key"], s) for s in env["stops"] if s["inspector_id"] and s["key"] not in answered
+                      and arrival_actuals.stop_called_off(s))
     unentered = []
-    for key, stop in projected.items():
+    for key, stop in listed.items():
         if key in used:
             continue
+        p = stop["prediction"]
         entry = {"key": key, "inspector_id": stop["inspector_id"],
                  "inspector_name": names.get(stop["inspector_id"]) or stop["inspector_name"],
                  "parent": stop["parent"], "inspection_id": stop["inspection_id"],
@@ -361,11 +375,13 @@ def compare(env, actual_rows):
                  "inspection_category": stop["inspection_category"], "status": stop["status"],
                  "category": category_group(stop["inspection_category"], stop["inspection_type"],
                                             homes.get(stop["inspector_id"])),
-                 "position": stop["position"], "projected": _projection(stop["prediction"])}
+                 "position": stop["position"], "projected": _projection(p) if p is not None else None}
         if key in restarted:
             entry.update(projected=None, reason=ORDERS_CLEARED)
+        elif p is None:
+            entry["reason"] = arrival_actuals.stop_called_off(stop)
         unentered.append(entry)
-    unentered.sort(key=lambda u: (u["inspector_id"] or "~", projected[u["key"]]["prediction"]["pred_min"]))
+    unentered.sort(key=lambda u: (u["inspector_id"] or "~", (listed[u["key"]]["prediction"] or {}).get("pred_min", math.inf)))
     inspectors = []
     by_inspector, outstanding = {}, {}
     for r in rows:
