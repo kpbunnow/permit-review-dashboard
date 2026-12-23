@@ -568,7 +568,7 @@ def copy_rows(case):
                 "ACTION_BY_DEPT": depts.get(g["SD_AGENCY_CODE"]), "ASSIGNED_NAME_FML_NO": person(g, "ASGN"),
                 "ASSIGNED_DEPT": depts.get(g["ASGN_AGENCY_CODE"]), "DATE_ASSIGNED": g["G6_ASGN_DD"],
                 "DATE_STATUS": g["G6_STAT_DD"], "COMMENTS": g["SD_COMMENT"],
-                # 15 digits: more than an int holds, so TRY_CAST gives NULL.
+                # 15 digits: more than an int holds, so it is read AS bigint.
                 "STEPORDER": "1%014d" % g["SD_PRO_ORD"]})
         # PL_LNDUSE covers only some record types (here, LNDUSE).
         for x in t["B3CONTACT"] if b["B1_ALT_ID"].startswith("LNDUSE") else []:
@@ -585,13 +585,13 @@ def emulated(text):
 
 def copy_sql():
     """LAND_USE_SQL with the spellings the emulator does not read changed: the
-    view columns named X#, TRY_CAST(... AS int) (NULL above an int) and the
+    view columns named X#, TRY_CAST(... AS bigint) (SQLite's integers are as wide) and the
     line break after the first SELECT."""
     sql = emulated(rs.LAND_USE_SQL).replace("SELECT\n", "SELECT ", 1)
-    order = "TRY_CAST(wf.STEPORDER AS int)"
+    order = "TRY_CAST(wf.STEPORDER AS bigint)"
     if sql.count(order) != 1:
         raise ValueError("LAND_USE_SQL no longer orders by " + order)
-    return sql.replace(order, "CASE WHEN CAST(wf.STEPORDER AS INTEGER) <= 2147483647 THEN CAST(wf.STEPORDER AS INTEGER) END")
+    return sql.replace(order, "CAST(wf.STEPORDER AS INTEGER)")
 
 
 def copy_query(cases, sql):

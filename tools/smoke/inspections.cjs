@@ -1024,6 +1024,16 @@ module.exports = async function (scenario, origin) {
       if (want.projected) assert.ok(text.startsWith(want.projected), id + " " + text);
     }
     assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs attention (6)");
+    // D-11: ticked, it says how many finished stops have no place on the route.
+    const cleared = /Accela cleared the route order of 12 finished stops\. An earlier stop still waiting for a result may be missing from this list\./;
+    assert.doesNotMatch(await p.locator("#arrivalsBoard").innerText(), cleared);
+    await p.locator("#arrAttention").check();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 6);
+    assert.match(await p.locator("#arrivalsBoard .arr-attn-notes").innerText(), cleared);
+    await p.emulateMedia({media: "print"});
+    assert.equal(await p.locator("#arrivalsBoard .arr-attn-notes").isVisible(), true);
+    await p.emulateMedia({media: null});
+    await p.locator("#arrAttention").uncheck();
     await p.locator("#arrModeReview").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 24);
     const row = id => p.locator('#arrReviewBody [data-stop$="|' + id + '"]').textContent();

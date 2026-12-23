@@ -55,9 +55,8 @@ def label(row):
     return row["Task"]
 
 
-def compare(cases, rows, ordered=True):
-    """The first stage at which the SQL answer differs from a case, or None.
-    ordered: check the task order too (the live query's; the copy's differs)."""
+def compare(cases, rows):
+    """The first stage at which the SQL answer differs from a case, or None."""
     by_key, seen, repeats = {}, {}, {}
     for r in rows:
         k = (r["RecordId"], r["TID4"], r["TID5"])
@@ -90,7 +89,7 @@ def compare(cases, rows, ordered=True):
         want = sorted(x for x in e["rows"])
         if [x for x in labels if x != mk.lm_child("")] != want:
             return "sql-tasks: %s returns %r" % (where, labels)
-        if ordered and e.get("order") and [label(r) for r in got] != e["order"]:
+        if e.get("order") and [label(r) for r in got] != e["order"]:
             return "sql-order: %s returns %r" % (where, [label(r) for r in got])
     return None
 
@@ -147,7 +146,7 @@ class SitePlanSqlStage(unittest.TestCase):
         cases = mk.in_copy(self.cases)
         self.assertEqual({c["id"] for c in self.cases} - {c["id"] for c in cases}, set(mk.NOT_IN_COPY))
         got = mk.copy_answer_rows(cases)
-        self.assertIsNone(compare(cases, got, ordered=False))
+        self.assertIsNone(compare(cases, got))
         # Where nothing changed since yesterday both queries give the same
         # rows and values, except the contacts of the record types
         # PL_LNDUSE leaves out (documented above LAND_USE_LIVE_SQL).
@@ -164,13 +163,16 @@ class SitePlanSqlStage(unittest.TestCase):
         spr = [r for rows in (self.rows, got) for r in rows if r["RecordId"].startswith("LNDSPR")]
         self.assertEqual([r["ApplicantName"].strip() for r in spr], ["Pat Example", ""])
 
-    def test_the_daily_copy_orders_tasks_by_name(self):
-        # Documented difference: STEPORDER does not fit an int, so the copy's
-        # tasks come by parent, then name; the live query's in workflow order.
+    def test_the_daily_copy_orders_tasks_as_the_live_query_does(self):
+        # D-20 (maintainer, 2026-12-22): workflow order in both.
+        order = ["Planning Review", mk.LM, mk.lm_child("Fire Prevention"), mk.lm_child("Traffic Engineering"), "Final Review"]
         o03 = next(c for c in self.cases if c["id"] == "O03")
-        self.assertEqual([label(r) for r in mk.copy_answer_rows([o03])],
-                         ["Final Review", mk.LM, "Planning Review", mk.lm_child("Fire Prevention"),
-                          mk.lm_child("Traffic Engineering")])
+        self.assertEqual([label(r) for r in mk.copy_answer_rows([o03])], order)
+        self.assertEqual([label(r) for r in self.rows if r["RecordId"] == o03["record"]], order)
+        same = [c for c in mk.in_copy(self.cases) if "copy" not in c]
+        tasks = lambda rows: [(r["RecordId"], r["TID4"], r["TID5"]) for r in rows]
+        keep = {c["record"] for c in same}
+        self.assertEqual(tasks(mk.copy_answer_rows(same)), tasks(r for r in self.rows if r["RecordId"] in keep))
 
     def test_the_probe_counts_the_rows(self):
         db = mk.connect()

@@ -81,6 +81,7 @@ its result columns. Live compile/profile/baseline runs are city-PC only
 (`docs/SQL_DEVELOPMENT_LOOP.md`).
 Every synthetic database fixture is held to its contract, query columns and
 row key by `tests/test_source_fixtures.py`; add a new source's fixture there.
+Every column of every registered query is followed from its table cell to where staff read it and the clock it starts (QC1): add a new column or query to `tests/fixtures/field_trace.json` (by hand) and to `worlds()` in `tools/make_field_trace.py`, then run that script; `tests/test_field_trace.py` and `tests/js/field-trace.test.js` name the field that is lost, exchanged or read as another date.
 Growth with row count is checked by `tests/js/performance.test.js` and
 `tests/test_work_states.py` (four times the rows must stay under eight times
 the time); a new whole-dataset pass belongs in one of them.

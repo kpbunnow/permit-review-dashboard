@@ -45,6 +45,7 @@ kept in the repository.
 | Finished | The most recent **Final** inspection (the same inspection type on every permit) has the result **Approved**, **CO Approved Open** or **CO Approved Closed**. If there is more than one Final, the most recent one decides. |
 | Building permit | Needs its own finished Final as well. |
 | Fire | On **BLDNCC** permits with a **Fire Inspection** task, an approval is required. An unreadable task flag keeps the permit Waiting. Residential permits never need Fire approval. Since 7.29, an Approved task beside a second Fire Inspection task that is not Approved holds the permit Waiting ("Fire Inspection tasks disagree"; owner question below). |
+| Ties | Read from the query and held by cases W01 to W13: the latest Final by completed date, then the higher number, also when an earlier Final has the higher number. Fire: the latest status date; on one date, the row that is not approved first, then status, last name and first name. Issued twice: the later issue date. |
 | Missing trade | If a permit has no linked electrical, HVAC or plumbing permit, the row says so, for example "No plumbing permit linked". Staff check it by hand when they issue. |
 | Closed-out trade | A linked trade permit that is voided, withdrawn or expired is **flagged** for a manual check, never ignored. It cannot be finished, so the permit stays Waiting. |
 

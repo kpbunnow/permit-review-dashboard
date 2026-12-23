@@ -555,8 +555,8 @@ P12 answer on its own, pass the server's checks.
 same cases with its view rows built by the mapping documented above
 `LAND_USE_LIVE_SQL`. Where nothing changed since yesterday it gives the same
 rows and values, except contacts for the record types `PL_LNDUSE` leaves out;
-in C01 to C05 it gives yesterday's. It lists tasks by parent and name, not in
-workflow order. Three cases are left out because nothing documents what the
+in C01 to C05 it gives yesterday's. It lists tasks in workflow order, as the live
+query does (D-20), so a record shows the same task and age from either. Three cases are left out because nothing documents what the
 views hold there: an inactive record (W12), another agency (W13) and a
 subprocess naming two parents (P11).
 
@@ -921,6 +921,10 @@ decision cases (no list or queue decision reads it), the SSRS reports themselves
 Madison's tables, actual arrival accuracy, and My work & team (acceptance
 deferred).
 
+A reference is the start of a test's name and stands for one test. The few
+that stand for more say how many under `stands_for`, so the loss of one of them
+fails the replay. A JavaScript file without a test fails too.
+
 ## DV8 · Contacts of Issued permits and Certificate of Occupancy
 
 **Cases.** 20 hand-written permits in
@@ -963,7 +967,7 @@ a view's list, that list cannot be read and its contacts can, the permit shows
 no contact until the next good read, and says that its contacts cannot be
 confirmed (D-35).
 
-**The people of Permit Issuance (D-71, maintainer, 23 December 2026).** The issuance answer names a
+**The people of Permit Issuance and Online intake (D-71, maintainer, 23 December 2026; TRIAL-100).** The issuance answer names a
 permit's applicant and primary professional (7.53). They are offered only for a permit the active
 workflow report does not list (D-74): one it lists has that report's own people, also from a copy kept after a
 failed refresh. Reports that disagree on the record's Accela key offer nobody from issuance or Online intake, and use
@@ -971,7 +975,8 @@ none of issuance's dates. All of this is decided once every report is merged, so
 For the others the same rule holds: once a contacts answer read after the issuance answer covers the permit, issuance adds nobody, also when that answer names
 nobody. Only an answer whose view lists the permit now counts, and not one read before the permit joined that list and only
 handed out again. The people of the active
-workflow report, Historic, Site Plan and intake are not touched. Read in this order, K has:
+workflow report, Historic and Site Plan are not touched. Online intake follows the same rule with its applicant,
+professional and application contact, also for a permit the active workflow report lists. Read in this order, K has:
 
 | Issuance, with Kay | Issued or Certificate contacts | Offered |
 |---|---|---|
@@ -980,9 +985,14 @@ workflow report, Historic, Site Plan and intake are not touched. Read in this or
 | read | then read, with nobody | nobody: No contact on file |
 | read | then read, their list failed | Kay, until the list names the permit; then Sam |
 | fails, or is late | already read, newer | Sam |
-| read again, newer | kept, with Sam | Sam and Kay (a limit: issuance names only two people, so its silence about Sam proves nothing) |
+| read again, newer | kept, with Sam | Sam and Kay; every view says "Contacts cannot be confirmed" (issuance names only two people, so its silence about Sam proves nothing) |
+| read again, newer | kept, and they name Kay too, by address or by name, or name nobody | Kay once; nothing is said |
 | "unchanged", so newer or older again | "unchanged" | as above, and drawn again only if somebody differs |
 | Two permits exchange their people | read after it | each permit the newer people only |
+
+**Create Email (TRIAL-100)** says above the recipients what Full details says of the contacts, and follows a refresh while
+it is open. The message never contains it, and no recipient is removed or excluded because of it. A
+person who has left the contacts meanwhile stays listed in the window, and the draft is stopped, as before, because the record changed.
 
 No report writes into the active workflow report's own contacts: every redraw starts from copies.
 The issuance clock without a status date starts at the active workflow report's Intake date, else at
@@ -1030,8 +1040,9 @@ other view, just opened, reads that Kay is gone. Both directions; every view is 
 **Stages verified.** The contact rows of each permit in both answers, whole,
 and the same for shuffled loads; the server's checks; the recipients of the
 message `email_drafts.py` writes; the page's readers and combine for six
-seeds; and in the browser the open panel and the addresses Create Email
-offers. Two permits that exchange one contact are reported although every
+seeds; and in the browser, in each view from its own answers, the open panel
+and the addresses Create Email offers (every case in Certificate of Occupancy);
+two addresses exchanged in that view's answer are named on screen. Two permits that exchange one contact are reported although every
 count is unchanged, in either view's answer alone.
 
 **Returning to a view (TRIAL-73).** Both answers can say "unchanged" while the

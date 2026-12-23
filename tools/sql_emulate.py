@@ -389,7 +389,7 @@ def _convert(sql):
 def _string_plus(sql):
     if re.search(r"(?<![\w.'])\d+(?:\.\d+)?\s*\+|\+\s*\d", sql):
         raise ValueError("'+' next to a number: numeric addition is not translated")
-    return sql.replace(" + ", " || ")
+    return re.sub(r" \+(?=\s)", " ||", sql)     # also at the end of a line (LAND_USE_LIVE_SQL's street line)
 
 
 def _statements(text):
@@ -437,7 +437,9 @@ def _expression(text, address=False):
     text = _top1(text)
     text = _wrap_isnull(text)
     text = _string_plus(text)
-    if re.search(r"\b(TOP|APPLY|ISNULL|CONVERT|STUFF|INTO|NOLOCK|PIVOT|MERGE|DATEADD|DATEDIFF)\b|#|FOR XML", text):
+    # Quoted text is data (the street line's ", #" before a unit), not syntax.
+    if re.search(r"\b(TOP|APPLY|ISNULL|CONVERT|STUFF|INTO|NOLOCK|PIVOT|MERGE|DATEADD|DATEDIFF)\b|#|FOR XML",
+                 re.sub(r"'[^']*'", "''", text)):
         raise ValueError("untranslated SQL Server syntax remains")
     return text
 

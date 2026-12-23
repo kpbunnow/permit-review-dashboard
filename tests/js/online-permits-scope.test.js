@@ -172,7 +172,8 @@ test('a refresh that gives a permit a review moves it out of its queue, and one 
 });
 
 // A letter's workflow has no Permit Issuance step (CONFIG.TASKS), so only the
-// sign is offered there; both are offered at an open Intake.
+// sign is offered there (a letter there all the same: the next test); both are
+// offered at an open Intake.
 test('signs and Zoning letters stay in Sign/Letter, never in an Online Permits queue', () => {
   const {D, shown, id} = pageWith(null), sign = 'ZONSGN-2099-00801', letter = 'ZONZL-2099-00802';
   const add = (source, parse, ns, collection, rows) => { D.REPORT_SOURCES[source].snapshot = parse(REPORT(ns, collection, rows)); };
@@ -185,6 +186,70 @@ test('signs and Zoning letters stay in Sign/Letter, never in an Online Permits q
   D.STATE.permits = Array.from(D.combineReports().permits.values());
   assert.equal(shown('sign'), [sign, letter].sort().join());
   assert.deepEqual(Object.keys(HOME).map(shown), [id(1), '', '', id(4), id(4)]);
+});
+
+// TRIAL-17-P: the issuance answer is read before the task list and may already
+// have made a letter's record. A letter with an open Zoning Review is in
+// Sign/Letter whichever answers name it, in whatever order they arrive.
+test('a Zoning letter with an open review is in Sign/Letter once, whichever answers name it and in any order', () => {
+  const letter = 'ZONZL-2099-00802', other = 'ZONOTH-2099-00803';
+  const task = (extra) => attrs(Object.assign({RecordID: letter, ProcessId: '1', StepId: '1', Task: 'Zoning Review', Status: 'In Review',
+    Active: 'Y', Complete: 'N', StatusDate: '2099-03-16T00:00:00', AssignedDate: '2099-03-15T00:00:00', AssignedTo: 'Pat Example'}, extra || {}));
+  const answers = D => ({
+    tasks: rows => D.parseTasksXml(REPORT('DashboardWorkflowTasks', 'Tasks', rows || [task()])),
+    intake: () => D.parseIntakeXml(REPORT('DashboardOnlineIntake', 'Intake', [intakeRow(letter, 'In Process', '')])),
+    issuance: rows => D.parseIssuanceXml(REPORT('DashboardPermitIssuance', 'Issuance', rows || [issuanceRow(letter)]))});
+  function views(D) {
+    D.STATE.permits = Array.from(D.combineReports().permits.values());
+    assert.ok(D.STATE.permits.filter(p => p.record_id === letter).length <= 1, 'one record');
+    return Array.from(D.REVIEW_TYPES).filter(t => D.STATE.permits.some(p => p.record_id === letter && D.permitInReviewType(p, t.id))).map(t => t.id).join(' ');
+  }
+  const fresh = () => { const {D} = pageWith(null); D.REPORT_SOURCES.intake.snapshot = D.REPORT_SOURCES.issuance.snapshot = null; return D; };
+  const orders = [['tasks'], ['tasks', 'intake'], ['intake', 'tasks'], ['tasks', 'issuance'], ['issuance', 'tasks'],
+    ['tasks', 'intake', 'issuance'], ['tasks', 'issuance', 'intake'], ['intake', 'tasks', 'issuance'],
+    ['intake', 'issuance', 'tasks'], ['issuance', 'tasks', 'intake'], ['issuance', 'intake', 'tasks']];
+  for (const order of orders) {
+    const D = fresh(), make = answers(D);
+    order.forEach((source, i) => {
+      D.REPORT_SOURCES[source].snapshot = make[source]();
+      assert.equal(views(D), order.slice(0, i + 1).includes('tasks') ? 'sign' : '', order.slice(0, i + 1).join(', then '));
+    });
+    const p = D.STATE.permits.find(x => x.record_id === letter);
+    assert.deepEqual([p.zon_status, D.taskAssignment(p, 'zon').name, p.intake_raw, p.wf_tasks.length], ['In Review', 'Pat Example', '2099-03-15T00:00:00', 1]);
+  }
+  // Two open reviews: one record, the newer status, as without the issuance answer.
+  const D = fresh(), make = answers(D), two = [task(), task({ProcessId: '2', Status: 'Additional Info Required', StatusDate: '2099-03-17T00:00:00'})];
+  D.REPORT_SOURCES.issuance.snapshot = make.issuance();
+  for (const rows of [two, two.slice().reverse()]) {
+    D.REPORT_SOURCES.tasks.snapshot = make.tasks(rows);
+    assert.equal(views(D), 'sign');
+    const p = D.STATE.permits.find(x => x.record_id === letter);
+    assert.deepEqual([p.zon_status, p.wf_tasks.length], ['Additional Info Required', 2]);
+  }
+  // A finished review, or none on the list, leaves Sign/Letter as before; a later refresh brings it back.
+  for (const rows of [[task({Active: 'N', Complete: 'Y'})], [task({Complete: 'Y'})], [task({Task: 'Plan Review'})], [task({RecordID: 'BLDRES-2099-00709'})]]) {
+    D.REPORT_SOURCES.tasks.snapshot = make.tasks(rows);
+    assert.equal(views(D), '', rows[0]);
+    D.REPORT_SOURCES.tasks.snapshot = make.tasks();
+    assert.equal(views(D), 'sign');
+  }
+  // A refresh of the task list that fails keeps its last answer, and so the letter.
+  D.REPORT_SOURCES.tasks.error = new Error('synthetic');
+  assert.equal(views(D), 'sign');
+  D.REPORT_SOURCES.tasks.error = null;
+  // The issuance task ends: the task list alone still lists it.
+  D.REPORT_SOURCES.issuance.snapshot = make.issuance([issuanceRow('BLDRES-2099-00704')]);
+  assert.equal(views(D), 'sign');
+  // Only the prefixes in CONFIG.TASKS: another record is as before.
+  D.REPORT_SOURCES.issuance.snapshot = make.issuance([issuanceRow(other), issuanceRow('BLDRES-2099-00704')]);
+  D.REPORT_SOURCES.tasks.snapshot = make.tasks([task({RecordID: other}), task({RecordID: 'BLDRES-2099-00704'})]);
+  views(D);
+  for (const rid of [other, 'BLDRES-2099-00704']) {
+    const p = D.STATE.permits.find(x => x.record_id === rid);
+    assert.deepEqual([p.has_zon, p.from_task_list], [false, undefined], rid);
+  }
+  const online = D.STATE.permits.find(p => p.record_id === 'BLDRES-2099-00704');
+  assert.deepEqual(['issue', 'noreview', 'zon', 'sign'].map(v => D.permitInReviewType(online, v)), [true, true, false, false]);
 });
 
 // ---------------------------------------------------------------------------

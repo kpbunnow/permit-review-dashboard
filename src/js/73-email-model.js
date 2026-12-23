@@ -40,6 +40,16 @@ function templateScopeDef(scope){
   return Object.prototype.hasOwnProperty.call(TEMPLATE_SCOPES, scope) ? TEMPLATE_SCOPES[scope] : TEMPLATE_SCOPES.main;
 }
 
+// The day the record was filed (Site Plan: opened), or null when no loaded
+// report gives it. Never p.intake_date, the start of an age: it can be the
+// Intake task's status date or the earliest task date of a Zoning Letter
+// (TRIAL-92). Reports that disagree on the record give none.
+function filingDate(p, scopeDef){
+  if (identityConflict(p)) return null;
+  if (scopeDef.record === "itk_item") return p.itk_item && p.itk_item.filed;
+  return p.iss_filed || p.lu_opened || (p.itk_item && p.itk_item.filed) || null;
+}
+
 function emailFields(p, scope){
   // A description pasted into Accela may itself contain a link code. Only
   // staff edits and the template may insert links. Treat source braces as text.
@@ -58,7 +68,7 @@ function emailFields(p, scope){
   if (!inspections || !inspections.known) inspections = {};
   return {
     amount: amount || (/^\$?0+(?:\.0+)?$/.test(clean(raw)) ? "$0.00" : "[BALANCE]"),
-    filed: detail(fmtDate(sd.record === "itk_item" ? record && record.filed : p.intake_date), "FILED DATE"),
+    filed: detail(fmtDate(filingDate(p, sd)), "FILED DATE"),
     issued: detail(fmtDate(issued && issued.date), "ISSUE DATE"),
     permitType: detail(record && record.type, "PERMIT TYPE"),
     recordStatus: detail(record && (record === issued ? record.status : record.recordStatus), "RECORD STATUS"),

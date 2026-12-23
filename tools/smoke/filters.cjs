@@ -81,6 +81,25 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="ZONZL-2026-0009"]').count(),0);
     });
 
+    await scenario("TRIAL-17: a Zoning Letter that the issuance answer also names is listed under Sign/Letter", async p=>{
+      const id='ZONZL-2099-0002', extra='<Details RecordID="'+id+'" ProcessId="8" StepId="2" Task="Zoning Review" Status="Assigned for Review" StatusDate="2026-03-05T00:00:00" Active="Y" Complete="N" AssignedTo="Pat Example" Address="9 EXAMPLE ST" />';
+      const issuance='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection><Details RecordID="'+id+'" RecordGroup="Permitting" RecordType="Zoning" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="8" StepId="3" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="1" OtherOpen="Zoning Review" NoReview="N" /></Details_Collection></Issuance></Report>';
+      let asked=0;
+      await p.route('**/db/issuance.xml',r=>{asked++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:issuance});});
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('</Details_Collection>',extra+'</Details_Collection>')}));
+      await p.goto(origin);await count(p,4);
+      // Read the issuance answer, then look for the letter.
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      await p.waitForFunction(()=>document.querySelector('.src-badge[data-report=issuance]')?.dataset.state==='current');
+      assert.ok(asked>0);
+      assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="'+id+'"]').count(),0,'Online Permits lists BLD records only');
+      await p.locator('input[name=rt][value=sign]').locator('..').click();
+      const row=p.locator('.rec:not(.hidden)[data-record-id="'+id+'"]');
+      await row.waitFor();
+      assert.equal(await p.locator('.rec[data-record-id="'+id+'"]').count(),1);
+      assert.match(await row.innerText(),/Letter[\s\S]*Pat Example/);
+    });
+
     await scenario("Sign/Letter keeps signs and warns about missing zoning letters", async p=>{
       await p.route('**/db/tasks.xml',r=>r.fulfill({status:502,body:'database unavailable'}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
