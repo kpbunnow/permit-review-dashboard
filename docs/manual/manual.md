@@ -182,7 +182,8 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   a model is available. **Actual arrival** shows the time entered in Accela.
   You can still see results when projections are off. If results fail to load,
   select **Refresh inspections** and check Accela before relying on the list.
-- A result marks the stop complete. A reliable result time also updates
+- A result marks the stop complete: its projected time changes from bold to
+  regular type, beside the entered time. A reliable result time also updates
   estimates for later stops. A
   stop before it with no result of its own says **No result yet**: probably
   done, not entered. Results are often entered late, so check freshness and

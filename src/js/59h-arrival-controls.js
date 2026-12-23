@@ -680,7 +680,7 @@ function arrivalsFocusKey(board){
   if (!el || !board.contains(el)) return null;
   var group = el.closest("[data-group]"), stop = el.closest("[data-stop]");
   if (el.classList.contains("arr-toggle") && group) return {group: group.getAttribute("data-group"), sel: ".arr-toggle"};
-  if (stop) return {stop: stop.getAttribute("data-stop"), sel: ".pid"};
+  if (stop) return {stop: stop.getAttribute("data-stop"), sel: el.classList.contains("arr-details") ? ".arr-details" : ".pid"};
   return null;
 }
 
