@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.51
+
+- **Contacts that are not known say so.** In Issued Permits and Certificate of Occupancy, "No contact on file" now appears only when the contacts were read and have nobody for the permit. While contacts are loading, or when they or their list could not be read, the row keeps its Contact button, and the panel and Full details say what is missing and what to do.
+- **Every role is shown.** A person who is, for example, both Contractor and Applicant is listed once with both roles.
+- While a report is loading, numbers that are not known yet show "…" instead of 0: status cards, queue buttons, the count line, the header total, Metrics and the Site Plan queue choices. If the report fails they show "–" or "Count not available"; after a failed refresh the earlier numbers stay and only a zero becomes "–". A real zero still shows 0, and a refresh keeps the earlier numbers.
+- While a report is loading, only the yellow "Incomplete information" note says so. It also says how long a slow report has taken. After a failure, the red message with its buttons still appears.
+- A queue button always shows the same number as its list, also after a failed refresh. An Issued Permits queue whose inspection summary failed names the missing report instead of suggesting Reset filters.
+- **Copy list** in Inspections says "Still loading" while the inspections are being read.
+
 ## 7.50
 
 - **A changed contact is shown as soon as it arrives.** In Issued Permits and Certificate of Occupancy, contacts that were slow to load while you refreshed the other view could arrive without being shown. The former address then stayed on screen, and Create Email offered it, until the list was next redrawn. A slow answer read before a change could also bring the former address back. The newest contacts now appear at once and stay, and the contacts badge no longer stays on "Refreshing...". An email you are writing is still stopped if its recipients changed.

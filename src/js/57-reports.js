@@ -477,6 +477,7 @@ function combineReports(){
   var data = {permits: new Map(), total: 0, skipped: 0, reports: {}};
   _contactAnswers = null;                 // chosen again from what is loaded now (59b)
   noteContactCoverage();
+  noteDrawnContacts();
   var aliases = new Map();
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var provider = REPORT_SOURCES[id];
@@ -692,7 +693,7 @@ function scheduleReportPaint(seq, group){
 // later one. Not when it was asked for: the server hands a copy it read up to
 // 20 seconds before, or a read already running, to a later request, and until
 // TRIAL-77 a former address could win that way. The server says it, on a clock
-// that never steps back. An older server says only when a read ended, in whole
+// that never steps back within one server run. An older server says only when a read ended, in whole
 // seconds, and how long it took: that gives the start or a little before. With
 // neither, the answer is never the newer one, like a downloaded file.
 function answerReadAt(started, fetchedAt, tookMs){
@@ -703,7 +704,8 @@ function answerReadAt(started, fetchedAt, tookMs){
 // One report's fetch for load `seq` (`ids`: the reports of the same load,
 // for holding the paint until the last answers). Shares a fetch already in
 // flight for the same load; a newer load or a file makes its answer stale.
-function reportJob(id, seq, ids){
+// asked: when these reports were asked for, one time for all of them.
+function reportJob(id, seq, ids, asked){
   var provider = REPORT_SOURCES[id];
   if (provider.inFlight && provider.inFlightSeq === seq && provider.loading) return provider.inFlight;
   var token = {}; provider.fetchToken = token;
@@ -727,12 +729,12 @@ function reportJob(id, seq, ids){
       provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
-      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq;
+      provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq; provider.askedAt = asked;
       noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
       if (!current()) return;
-      err.report = id; provider.error = err;
+      err.report = id; provider.error = err; provider.failedAt = asked;
       // 6.94: the problem report's trail says which report failed, and how.
       noteProblemAction(provider.label + " could not be loaded (" + problemErrorCode(err) + ")");
     })
@@ -790,7 +792,7 @@ function loadReports(seq, only){
     }
   });
   if (_lastGoodData) updateReportMetadata();
-  var jobs = ids.map(function(id){ return reportJob(id, seq, ids); });
+  var asked = perfNow(), jobs = ids.map(function(id){ return reportJob(id, seq, ids, asked); });
   syncSourceRefresh();
   if (Object.keys(plan.errors).length) {
     // Normal error UI remains scoped to its report, including an empty root.
@@ -812,7 +814,7 @@ function commitFileReports(results, seq){
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.confirmed = false; provider.snapshotToken = ""; delete PERF.sources[result.report];
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
-    provider.readAt = 0; provider.readSeq = null;          // how old a file's contents are is not known
+    provider.readAt = 0; provider.readSeq = provider.askedAt = null;          // how old a file's contents are is not known
   });
   noteContactCoverage();
   // Each provider records its own file name (Support details reads it).
@@ -1173,6 +1175,7 @@ function sourceIsQuiet(f, meta){
 function renderReportStatus(viewReport){
   syncSourceRefresh();
   updateLoadedMeta(reviewType());
+  syncContactNotes();
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));

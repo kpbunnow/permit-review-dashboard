@@ -210,9 +210,25 @@ class EndpointTests(unittest.TestCase):
         after it, be joined by a later request, or be handed out again from the
         cache. Each time they are dated by the start of their read, also when
         the computer's clock is set back; the fetch time staff see is its end."""
-        begun, go, order = threading.Event(), threading.Event(), []
-        wall = {"back": 0.0}
-        real = time.time
+        begun, go, waits, order = threading.Event(), threading.Event(), threading.Event(), []
+        base, clock = time.monotonic(), {"passed": 0.0, "back": 0.0}      # moved by hand, so nothing sleeps
+        fake = mock.Mock(monotonic=lambda: base + clock["passed"],
+                         time=lambda: 4076838000.0 + clock["passed"] - clock["back"])
+
+        class Lock:
+            """The cache's own lock; says when a request has to wait for the
+            read that holds it, which is what joining a read means."""
+            def __init__(self):
+                self.lock = threading.Lock()
+
+            def acquire(self, timeout):
+                if self.lock.acquire(blocking=False):
+                    return True
+                waits.set()
+                return self.lock.acquire(timeout=timeout)
+
+            def release(self):
+                self.lock.release()
 
         def run(report, **_kw):
             order.append(report)
@@ -223,6 +239,7 @@ class EndpointTests(unittest.TestCase):
 
         caches = {v: sd._SSRSCache(20, 5, 10, func=lambda v=v: sd._fetch_database_view(v))
                   for v in ("issued_contacts", "certificate_contacts")}
+        caches["issued_contacts"]._fetch_lock = Lock()
         got = {}
 
         def ask(key):
@@ -231,16 +248,17 @@ class EndpointTests(unittest.TestCase):
         with mock.patch.dict(sd._database_view_caches, caches), \
              mock.patch.object(sd, "_run_sql_report", side_effect=run), \
              mock.patch.object(sd, "_database_answer_problem", return_value=None), \
-             mock.patch.object(sd.report_cache.time, "time", side_effect=lambda: real() - wall["back"]):
+             mock.patch.object(sd.report_cache, "time", fake):
             slow = threading.Thread(target=ask, args=("slow",))
             slow.start()
             self.assertTrue(begun.wait(10))
-            time.sleep(0.02)
-            wall["back"] = 3600.0
+            clock.update(passed=1.0, back=3600.0)
             _, other, _ = self._req("/db/certificate_contacts.xml")
             joined = threading.Thread(target=ask, args=("joined",))
             joined.start()
-            time.sleep(1.1)                       # so its end is a later whole second
+            self.assertTrue(waits.wait(10), "the second request must wait for the running read")
+            self.assertEqual(got, {})                       # and is not answered before it ends
+            clock["passed"] = 3.0
             go.set()
             slow.join(10)
             joined.join(10)
@@ -258,8 +276,9 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(unchanged.status, 204)
         name = "X-Dashboard-Read-Started"
         started = {got[k][1][name] for k in ("slow", "joined", "again")} | {unchanged.getheader(name)}
-        self.assertEqual(len(started), 1, started)
-        self.assertLess(int(started.pop()), int(other[name]))
+        begins = sd.report_cache._CLOCK_OFFSET + base
+        self.assertEqual(started, {str(int(begins * 1000))})
+        self.assertEqual(other[name], str(int((begins + 1.0) * 1000)))
         self.assertGreater(got["slow"][1]["X-Dashboard-Fetched-At"], other["X-Dashboard-Fetched-At"])
 
     def test_only_registered_views_exist(self):

@@ -30,10 +30,11 @@ contact of another permit is recognised wherever it appears.
 
 expect.contacts and expect.application list EVERY entry of the Contact
 panel's two sections, in order: name (business and person), roles, phone and
-email. expect.draft is one email: who is chosen (as) and the exact To, Cc and
-Bcc. Two decided outcomes are not stated until their change ships: one person
-in two roles shows both (D-36; one_person accepts either), and a panel whose
-source did not load says so (D-35).
+email; one person in two roles shows both (D-36). expect.draft is one email:
+who is chosen (as) and the exact To, Cc and Bcc. A step's says is what the
+panel of a permit without a contact must say (D-35): "none" (No contact on
+file), "failed", "stale" (nobody in an earlier copy) or "unsure" (its list
+could not be read with the contacts).
 """
 
 import argparse
@@ -88,10 +89,9 @@ def shown(name, roles, phone, email):
 
 
 def one_person(name, reported, phone, email):
-    """One entry for a person the query reports in several roles. Which roles
-    the entry names is not stated until D-36 ships: all of them, decided by
-    the maintainer; today these two views name the first."""
-    return dict(shown(name, [], phone, email), roles=None, reported=list(reported))
+    """One entry for a person the query reports in several roles: it names all
+    of them, in the order reported (D-36)."""
+    return shown(name, reported, phone, email)
 
 
 class Case(dc.Case):
@@ -303,6 +303,7 @@ def step_plan():
     when it started, if the server hands back an earlier read. file: they
     are downloaded files, of unknown age. expect:
     {case number: expect} where the page may not show the cases' own state.
+    says: {case number: what its empty panel says}, where not "none".
     """
     def pat(n, person="pat", role="Applicant", lists=("issued", "co")):
         # Issued permits lists only the last three years.
@@ -319,7 +320,7 @@ def step_plan():
     return [
         {"id": "first-read-fails", "steps": [
             {"title": "the lists load, both contact reads fail", "cases": [pat(20), pat(21)], "failed": contacts,
-             "state": "unknown"},
+             "state": "unknown", "says": {20: "failed", 21: "failed"}},
             {"title": "the contacts are read", "cases": [pat(20), pat(21)]}]},
         {"id": "changed-address", "steps": [
             {"title": "K20 and K21", "cases": [pat(20), pat(21)], "late": True},
@@ -359,7 +360,7 @@ def step_plan():
             {"title": "K20's contact is removed; Refresh in Certificate of Occupancy", "cases": [nobody(20), pat(21)],
              "only": co},
             {"title": "the next Refresh there cannot read contacts: the removal stands", "cases": [nobody(20), pat(21)],
-             "only": co, "failed": ["certificate_contacts"]}]},
+             "only": co, "failed": ["certificate_contacts"], "says": {20: "stale"}}]},
         {"id": "one-read-fails", "steps": [
             {"title": "both views were opened", "cases": [pat(20), pat(21)]},
             {"title": "K20's address changes; Refresh in Issued permits cannot read contacts",
@@ -369,7 +370,7 @@ def step_plan():
         {"id": "removed-while-the-list-fails", "steps": [
             {"title": "both views were opened", "cases": [pat(20), pat(21)]},
             {"title": "K20's contact is removed; the contacts are read, the Issued list is not",
-             "cases": [nobody(20), pat(21)], "only": issued, "failed": ["issued"]}]},
+             "cases": [nobody(20), pat(21)], "only": issued, "failed": ["issued"], "says": {20: "unsure"}}]},
         {"id": "late-older-answer", "steps": [
             {"title": "Issued permits was opened", "cases": [pat(20), pat(21)], "only": issued,
              "expect": {20: pat(20, lists=("issued",)), 21: pat(21, lists=("issued",))}},
@@ -408,7 +409,8 @@ def step_plan():
         {"id": "leaves-a-list-that-cannot-be-read", "steps": [
             {"title": "both views were opened", "cases": [pat(20), pat(21)]},
             {"title": "K20 leaves Issued permits; the contacts are read, the list is not: no contact until the next good read",
-             "cases": [pat(20, lists=("co",)), pat(21)], "only": issued, "failed": ["issued"], "expect": {20: nobody(20)}},
+             "cases": [pat(20, lists=("co",)), pat(21)], "only": issued, "failed": ["issued"], "expect": {20: nobody(20)},
+             "says": {20: "unsure"}},
             {"title": "the list is read again: the certificate contacts stand", "cases": [pat(20, lists=("co",)), pat(21)],
              "only": issued}]},
     ]
@@ -437,6 +439,8 @@ def steps():
                                                 for name, text in got.items()}
             shown_as = {c.alt: c.expect for c in s.get("expect", {}).values()}
             out.append({"title": s["title"], "failed": failed, "late": bool(s.get("late")), "read": only,
+                        "says": {c["record"]: s.get("says", {}).get(int(c["record"][-2:]), "none") for c in cases
+                                 if s.get("state") or not shown_as.get(c["record"], c["expect"])["contacts"]},
                         "asked": s.get("asked", i), "kept": s.get("kept"), "file": bool(s.get("file")),
                         "expect": {c["record"]: s.get("state") or shown_as.get(c["record"], c["expect"]) for c in cases}})
         plans.append({"id": plan["id"], "steps": out})

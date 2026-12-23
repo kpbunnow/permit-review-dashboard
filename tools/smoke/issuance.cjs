@@ -2046,7 +2046,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const listed=cDoc.cases.filter(c=>c.expect.lists.includes('issued'));
       await count(p,listed.length);
-      for(const c of listed.filter(x=>['K01','K02','K04','K05','K09','K10','K13'].includes(x.id))){
+      for(const c of listed.filter(x=>['K01','K02','K03','K04','K05','K09','K10','K13'].includes(x.id))){
         const rec=p.locator('.rec[data-record-id="'+c.record+'"]'),want=c.expect.contacts.concat(c.expect.application);
         if(!want.length){assert.equal(await rec.locator('.cbtn').count(),0,c.id);continue;}
         await rec.locator('.cbtn').click();
@@ -2164,7 +2164,7 @@ module.exports = async function (scenario, origin) {
       });
       await p.route('**/*.xml*',r=>r.fulfill({status:404,contentType:'text/plain',body:'not available'}));
       for(const name of Object.keys(schema))await serve('**/db/'+name+'.xml',name,()=>s.bodies[name],schema[name]);
-      await serve('**/ssrs.xml','main',()=>xml);
+      await serve('**/ssrs.xml','main',()=>s.bodies.main||xml);
       await serve('**/db/tasks.xml','tasks',()=>tasksXml);
       await p.route('**/email-draft',r=>{s.sent.push(JSON.parse(r.request().postData()));return r.fulfill({contentType:'message/rfc822',body:'Subject: test'});});
       s.idle=async view=>{
@@ -2268,6 +2268,161 @@ module.exports = async function (scenario, origin) {
           assert.equal(ran.reduce((a,b)=>a+b),CR.CASES.length);
         }finally{for(const context of more)await context.close();}
         assert.deepEqual(errors,[]);
+      });
+    // D-35 and D-36: what the row's panel and Full details say while the contacts
+    // load, when they or only their list cannot be read, and when there are
+    // none. Said without drawing the page again, and what is ticked stays.
+    for(const way of CR.DIRECTIONS)
+      await scenario("D-35: in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" contacts that are loading, failed, old or really none each say so on the row and in Full details",async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],G='BLDNRC-2099-00022',alerts=[];
+        p.on('dialog',d=>{alerts.push(d.message());d.accept();});
+        const list=way.A==='co'?'Certificate of Occupancy':'Issued permits';
+        // An open panel covers the next row, so each is closed after use.
+        const panel=async(id,want)=>{const b=s.row(id).locator('.cbtn');if(await b.getAttribute('aria-expanded')!==String(want))await b.click();};
+        // Both places, word for word. none: the row has no button at all.
+        const says=async(id,text,where)=>{
+          const row=s.row(id),none=text==='No contact on file';
+          assert.equal(await row.locator('.cbtn').count(),none?0:1,where+' '+id+' button');
+          if(!none){
+            await panel(id,true);
+            assert.deepEqual(await row.locator('.cpanel .contact.muted').allInnerTexts(),text?[text]:[],where+' '+id+' row');
+            await panel(id,false);
+          }
+          await row.locator('.details-btn').click();
+          assert.deepEqual(await p.locator('#drawerBody .cpanel .contact.muted').allInnerTexts(),text?[text]:[],where+' '+id+' Full details');
+          await p.keyboard.press('Escape');
+        };
+        const label=id=>s.row(id).locator('.cbtn').innerText();
+        // Create Email without anybody on the page offers nobody.
+        const nobody=async(id,where)=>{
+          await panel(id,true);
+          assert.equal(await s.row(id).locator('.cpanel .pick').count(),0,where);
+          const n=alerts.length;await s.row(id).locator('.emailsel').click();
+          assert.match(alerts[n]||'',/Select at least one valid contact/,where);assert.equal(await p.locator('#emailDialog').isVisible(),false,where);
+          await panel(id,false);
+        };
+        const both=['Contractor','Pat Example','608-555-0160','pat.k20@example.com',{kind:'professional',sort:1}];
+        s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([both,CR.PAT],[]));
+        let go;s.hold={name:A.contacts,until:new Promise(done=>{go=done;})};
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;
+        await s.row(CR.M).locator('.cbtn').waitFor();
+        for(const id of [CR.K,CR.M]){assert.equal((await label(id)).trim(),'Contact \u25be');await says(id,'Contacts are still loading.','loading');await nobody(id,'loading');}
+        // The first read fails while K20's panel is open.
+        await panel(CR.K,true);
+        const drawn=await s.redraws();
+        s.failing=[A.contacts];s.hold=null;go();await s.idle(way.A);
+        assert.equal(await s.redraws(),drawn,'a failure draws nothing again');
+        assert.equal(await s.row(CR.K).locator('.cbtn').getAttribute('aria-expanded'),'true','the open panel stays');
+        assert.equal(await s.row(CR.K).locator('.cpanel .contact.muted').innerText(),'Contacts could not be loaded. Refresh data to try again.','the open panel');
+        await panel(CR.K,false);
+        for(const id of [CR.K,CR.M]){await says(id,'Contacts could not be loaded. Refresh data to try again.','failed');await nobody(id,'failed');}
+        s.failing=[];await s.read(way.A,{[A.list]:'same',[A.contacts]:'same'});
+        assert.equal((await label(CR.K)).trim(),'Contact (1) \u25be');
+        await says(CR.K,'','read');await says(CR.M,'No contact on file','read');
+        assert.deepEqual(await s.row(CR.K).locator('.cpanel .cn').allInnerTexts(),['Pat Example (Contractor, Applicant)']);
+        await panel(CR.K,true);await s.row(CR.K).locator('.cpanel .pick').check();
+        // The next read of the contacts fails; the copy on screen is old.
+        assert.equal(await s.read(way.A,{[A.list]:'same',[A.contacts]:'fail'}),0,'a failed refresh draws nothing again');
+        const words=await p.evaluate(id=>document.querySelector('.rec[data-record-id="'+id+'"] .cpanel .contact.muted').textContent,CR.K);
+        assert.match(words,/^Contacts could not be refreshed; the copy shown is from .*\d:\d\d [AP]M\. Refresh data to try again\.$/);
+        assert.equal(await s.row(CR.K).locator('.cpanel .pick').isChecked(),true,'what is ticked stays');
+        const time=words.match(/from (.*M)\. /)[1];
+        await says(CR.K,words,'old');await says(CR.M,'Contacts could not be refreshed. The copy from '+time+' has no contact for this permit. Refresh data to try again.','old');
+        // The contacts are read, their list is not. (The certificate view is
+        // drawn once for its own reason.)
+        await s.read(way.A,{[A.list]:'fail',[A.contacts]:'same'});
+        await says(CR.K,'','list failed');await says(CR.M,'The '+list+' list could not be refreshed. Contacts cannot be confirmed. Refresh data to try again.','list failed');
+        await nobody(CR.M,'list failed');
+        await s.read(way.A,{[A.list]:'same',[A.contacts]:'same'});
+        await says(CR.K,'','both read');await says(CR.M,'No contact on file','both read');
+        // The list gains a permit and the contacts cannot be read.
+        await s.read(way.A,{[A.list]:CR.listXml(A.list,[CR.K,CR.M,G]),[A.contacts]:'fail'});
+        await says(G,'Contacts could not be loaded. Refresh data to try again.','gained');await nobody(G,'gained');
+        await s.read(way.A,{[A.list]:'same',[A.contacts]:CR.contactsXml(A.contacts,{[CR.K]:[both,CR.PAT],[G]:[CR.SAM]})});
+        await says(G,'','gained, read');await showsExactly(p,s,CR.people([['Contractor, Applicant'].concat(both.slice(1))],[]),'at the end');
+      });
+    // While somebody reads: Full details and an open panel take the new words in
+    // place, and during a held Refresh the row and Full details agree.
+    for(const way of CR.DIRECTIONS)
+      await scenario("D-35: open details, an open panel and a held Refresh in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" keep up with the contacts",async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],none='No contact on file';
+        const hold=name=>{let go;s.hold={name,until:new Promise(done=>{go=done;})};return ()=>{s.hold=null;go();};};
+        const drawer=()=>p.locator('#drawerBody .cpanel .contact.muted').innerText();
+        const row=()=>s.row(CR.M).locator('.cpanel .contact.muted').innerText();
+        const paint=()=>p.evaluate(()=>new Promise(done=>setTimeout(()=>requestAnimationFrame(()=>done()),150)));
+        const badge=(id,state)=>p.waitForFunction(([id,state])=>document.querySelector('#reportBadges [data-report='+id+']').dataset.state===state,[id,state]);
+        for(const v of [A,B]){s.bodies[v.list]=CR.listXml(v.list,v===A?[CR.K,CR.M]:[CR.K]);s.bodies[v.contacts]=CR.contactsXml(v.contacts,CR.people([CR.PAT],[]));}
+        // Full details is open when the first read fails.
+        let go=hold(A.contacts);
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;
+        await s.row(CR.M).locator('.details-btn').click();
+        assert.equal(await drawer(),'Contacts are still loading.');
+        s.failing=[A.contacts];let drawn=await s.redraws();go();await badge(A.ids[1],'unavailable');await paint();
+        assert.equal(await drawer(),'Contacts could not be loaded. Refresh data to try again.');
+        assert.equal(await s.redraws(),drawn,'without a redraw');
+        await p.keyboard.press('Escape');
+        s.failing=[];await s.read(way.A,{[A.list]:'same',[A.contacts]:'same'});
+        assert.equal(await s.row(CR.M).locator('.cbtn').count(),0);
+        // Back in this view, its contacts are confirmed before its list: the panel
+        // opened meanwhile stays when there turns out to be nobody.
+        await s.tick();await s.show(way.B);await s.tick();await s.refresh();
+        await s.tick();go=hold(A.list);
+        const got=p.waitForResponse('**/db/'+A.contacts+'.xml');
+        await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;await got;
+        await s.row(CR.M).locator('.cbtn').click();
+        assert.equal(await row(),'Contacts are still loading.');
+        drawn=await s.redraws();go();await s.idle(way.A);
+        assert.equal(await s.redraws(),drawn);
+        assert.equal(await s.row(CR.M).locator('.cbtn').getAttribute('aria-expanded'),'true','the open panel stays');
+        assert.equal(await row(),none);
+        // A Refresh that holds its redraw for the list, its contacts not read.
+        await s.read(way.A,{[A.list]:'same',[A.contacts]:'same'});
+        assert.equal(await s.row(CR.M).locator('.cbtn').count(),0,'nobody again');
+        await s.tick();go=hold(A.list);s.failing=[A.contacts];s.asked=[];
+        const failed=p.waitForResponse('**/db/'+A.contacts+'.xml');
+        await p.locator('#refreshBtn').click();await failed;await paint();
+        assert.equal(await s.row(CR.M).locator('.cbtn').count(),1,'held: the row has its button');
+        await s.row(CR.M).locator('.details-btn').click();const said=await drawer();await p.keyboard.press('Escape');
+        assert.match(said,/^Contacts could not be refreshed\. The copy from .* has no contact for this permit\. Refresh data to try again\.$/);
+        await s.row(CR.M).locator('.cbtn').click();assert.equal(await row(),said,'held: the same words');
+        go();await s.idle(way.A);
+      });
+    // The review's finding on #348: a permit Building Code lists too. Refresh data
+    // there never reads these contacts, so the words name the view that does.
+    for(const way of CR.DIRECTIONS)
+      await scenario("D-35: Building Code says where to refresh the contacts of "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+", and nothing about an old copy beside its own",async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],OWN=CR.K,label=way.A==='co'?'Certificate of Occupancy':'Issued permits';
+        const note=async()=>{await s.row(OWN).locator('.cbtn').click();const t=await s.row(OWN).locator('.cpanel .contact.muted').allInnerTexts();
+          assert.equal(await s.row(OWN).locator('.cpanel a[href="mailto:builder@example.com"]').count(),1,'its own contact');
+          await s.row(OWN).locator('.cbtn').click();return t;};
+        const show=async view=>{await p.locator('input[name=rt][value='+view+']').locator('..').click();s.view=view;await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+          await p.evaluate(()=>new Promise(done=>setTimeout(()=>requestAnimationFrame(()=>done()),80)));};
+        const refresh=async()=>{await s.tick();s.asked=[];await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+          await p.evaluate(()=>new Promise(done=>setTimeout(()=>requestAnimationFrame(()=>done()),80)));};
+        s.bodies.main=xml.replaceAll('TEST-2026-0001',OWN);
+        s.bodies[A.list]=CR.listXml(A.list,[OWN]);
+        s.bodies[A.contacts]=CR.contactsXml(A.contacts,{[OWN]:[['Applicant','Pat Example','608-555-0160','pat@example.com']]});
+        s.failing=[A.contacts];
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await s.show(way.A);
+        assert.deepEqual(await note(),['Other contacts could not be loaded. Refresh data to try again.']);
+        await show('plan');
+        const there=['Other contacts could not be loaded. Open '+label+' and refresh data there to try again.'];
+        assert.deepEqual(await note(),there);
+        await refresh();
+        assert.ok(!s.asked.includes(A.contacts),'Building Code reads no more reports');
+        assert.deepEqual(await note(),there,'after a Refresh');
+        // Full details says the same.
+        await s.row(OWN).locator('.details-btn').click();
+        assert.deepEqual(await p.locator('#drawerBody .cpanel .contact.muted').allInnerTexts(),there);await p.keyboard.press('Escape');
+        // The advice works.
+        s.failing=[];await s.tick();await s.show(way.A);if(!s.asked.includes(A.contacts))await s.refresh();
+        assert.deepEqual(await note(),[]);
+        await show('plan');s.clock+=5*3600000;await refresh();
+        assert.deepEqual(await note(),[],'five hours later, beside its own fresh contact');
+        assert.equal(await s.row(OWN).locator('.cpanel .pick').count(),2);
       });
     // An email being written while the contacts are read again. The people it
     // was opened with must still be the people on file, or it is stopped.

@@ -26,8 +26,9 @@ const TODAY = new Date(2099, 2, 18, 9, 0, 0);
 const SOURCES = {issued: 'issued', issued_contacts: 'issuedContacts', certificates: 'certificates',
   certificate_contacts: 'certificateContacts'};
 
-function domain() {
-  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'plan'}; }}});
+// view: the open view, which decides what the page advises (D-35).
+function domain(view = 'plan') {
+  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: view}; }}});
   D.STATE.today = new Date(TODAY);
   return D;
 }
@@ -56,8 +57,9 @@ const minute = n => TODAY.getTime() + n * 60000;
 function refresh(D, answers, seed, asked = 0, load = asked, how = {}) {
   const kept = how.kept === undefined || how.kept === null ? null : minute(how.kept);
   Object.entries(SOURCES).forEach(([name, id], i) => {
+    if ((how.failed || []).includes(name)) D.REPORT_SOURCES[id].error = new Error('not read');
     if (answers[name] === null) return;
-    Object.assign(D.REPORT_SOURCES[id], {readAt: how.file ? 0 : D.answerReadAt(kept || minute(asked), null, null), readSeq: how.file ? null : load + 1,
+    Object.assign(D.REPORT_SOURCES[id], {error: null, at: new Date(minute(load)), readAt: how.file ? 0 : D.answerReadAt(kept || minute(asked), null, null), readSeq: how.file ? null : load + 1,
       snapshot: D.REPORT_SOURCES[id].parse(shuffled(answers[name], seed && seed + i), 'test')});
   });
   const data = D.combineReports();
@@ -68,13 +70,10 @@ function refresh(D, answers, seed, asked = 0, load = asked, how = {}) {
 
 // Every entry of a panel section as the panel shows it, in order.
 const section = bucket => Object.values(bucket).map(c => [c[0], c[1] || '', c[2] || '']);
-// A person reported in several roles (roles null): the entry names at least
-// one of them and nothing else; which ones is an open question.
-const settled = (row, s) => {
-  if (!s || s.roles) return row;
-  const m = row[0].match(/^(.*) \(([^()]*)\)$/);
-  return m && m[1] === s.name && m[2].split(', ').every(x => s.reported.includes(x)) ? [s.name].concat(row.slice(1)) : row;
-};
+// What a panel without a contact says (D-35), by the state the cases name.
+const SAYS = {none: /^No contact on file$/, failed: /^Contacts could not be loaded\. Refresh data to try again\.$/,
+  stale: /^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\. Refresh data to try again\.$/,
+  unsure: /^The (Issued permits|Certificate of Occupancy) list could not be refreshed\. Contacts cannot be confirmed\. Refresh data to try again\.$/};
 const wanted = list => list.map(s => [s.roles && s.roles.length ? s.name + ' (' + s.roles.join(', ') + ')' : s.name, s.phone, s.email]);
 const addresses = (D, p) => Array.from(new Set([].concat(...Object.values(p.contacts).concat(Object.values(p.designers))
   .map(c => Array.from(D.splitEmails(c[2]))))));
@@ -89,7 +88,7 @@ function problem(D, p, id, e) {
   for (const [name, bucket] of [['contacts', p.contacts], ['application', p.designers]]) {
     // any_order: the query's ORDER BY leaves these entries tied.
     const order = list => e.any_order ? list.slice().sort() : list;
-    if (JSON.stringify(order(section(bucket).map((row, i) => settled(row, e[name][i])))) !== JSON.stringify(order(wanted(e[name])))) return name + ': ' + id + ' ' + JSON.stringify(section(bucket));
+    if (JSON.stringify(order(section(bucket))) !== JSON.stringify(order(wanted(e[name])))) return name + ': ' + id + ' ' + JSON.stringify(section(bucket));
   }
   const usable = addresses(D, p);
   if (JSON.stringify(usable.slice().sort()) !== JSON.stringify(Object.keys(e.draft.as).sort())) return 'recipients: ' + id + ' ' + JSON.stringify(usable);
@@ -158,13 +157,20 @@ test('DV8: two permits that exchange a contact are both reported, though every c
 test('DV8: after each refresh every permit shows its hand-written contacts, and the end equals a clean load', () => {
   if (ONLY) return;
   for (const plan of DOC.steps) {
-    const D = domain();
+    const D = domain('issued');
     plan.steps.forEach((s, i) => {
       const where = plan.id + ' step ' + i + ' (' + s.title + ')';
       const data = refresh(D, ANSWERS[plan.id + '/' + i], 0, s.asked, i, s);
       assert.deepEqual(Array.from(data.permits.keys()).sort(), Object.keys(s.expect).sort(), where);
       for (const [record, e] of Object.entries(s.expect)) {
-        const p = data.permits.get(record), id = 'K' + record.slice(-2);
+        const p = data.permits.get(record), id = 'K' + record.slice(-2), says = s.says[record];
+        assert.equal(!says, !!Object.keys(p.contacts).length, where + ' ' + id);
+        if (says) {
+          const now = new Date(minute(i + 1)), panel = D.renderContactPanel(p, [], []);
+          assert.match(D.contactNote(p, now), SAYS[says], where + ' ' + id);
+          assert.equal(/No contact on file/.test(panel), says === 'none', where + ' ' + id + ' panel');
+          assert.equal(/class="cbtn"/.test(D.renderOneRecord(p)), says !== 'none', where + ' ' + id + ' row');
+        }
         if (e !== 'unknown') { assert.equal(problem(D, p, id, e), null, where); continue; }
         // Never read: no contact may be claimed, and the source is not current.
         assert.deepEqual([section(p.contacts), section(p.designers)], [[], []], where);
@@ -301,4 +307,142 @@ test('DV8: an answer of another source is refused', () => {
   assert.throws(() => D.parseIssuedContactsXml(ANSWERS.cases.certificate_contacts));
   assert.throws(() => D.parseCertificateContactsXml(ANSWERS.cases.issued_contacts));
   assert.throws(() => D.parseIssuedContactsXml(ANSWERS.cases.issued_contacts.replace(/ Kind="contact"/, '')), /no RecordID, Kind or SortOrder/);
+});
+
+// D-36: one person in several roles, by hand. Rows: kind, role, business, name, phone, email.
+test('D-36: one person shows every role once, and nothing else about the entry changes', () => {
+  const row = (kind, type, business, name, phone, email, sort) => ({RecordID: K20, Kind: kind, ContactType: type, Business: business,
+    Name: name, Phone: phone, Email: email, SortOrder: String(sort || (kind === 'professional' ? 1 : kind === 'contact' ? 3 : 9))});
+  const phone = '608-555-0160', mail = 'pat.k20@example.com', seen = '(608) 555-0160';
+  const pro = (...a) => row('professional', ...a), rec = (...a) => row('contact', ...a), app = (...a) => row('application', ...a);
+  for (const [what, rows, contacts, application] of [
+    ['both roles', [pro('Contractor', '', 'Pat Example', phone, mail), rec('Applicant', '', 'Pat Example', phone, mail)], [['Pat Example (Contractor, Applicant)', seen, mail]]],
+    ['three roles, one of them twice', [rec('Owner', '', 'Pat Example', phone, mail), rec('Applicant', '', 'Pat Example', phone, mail), rec('OWNER', '', 'Pat Example', phone, mail), rec('Tenant', '', 'Pat Example', phone, mail)],
+      [['Pat Example (Owner, Applicant, Tenant)', seen, mail]]],
+    ['no address', [pro('Contractor', '', 'Pat Example', phone, ''), rec('Applicant', '', 'PAT EXAMPLE', phone, '')], [['Pat Example (Contractor, Applicant)', seen, '']]],
+    ['no name at all', [pro('Contractor', '', '', phone, mail), rec('Applicant', '', '', phone, mail), rec('Owner', '', '', phone, mail)], [['Contractor, Applicant, Owner', seen, mail]]],
+    ['no name and no role at first', [rec('', '', '', phone, ''), rec('Contractor', '', '', phone, ''), rec('Applicant', '', '', phone, ''), rec('contractor', '', '', phone, '')], [['Contractor, Applicant', seen, '']]],
+    ['no role at first, a name', [rec('', '', 'Pat Example', phone, ''), rec('Contractor', '', 'Pat Example', phone, ''), rec('Applicant', '', 'Pat Example', phone, '')], [['Pat Example (Contractor, Applicant)', seen, '']]],
+    ['roles alone first, then the same address with a name', [rec('Owner', '', '', phone, mail), rec('Contractor', '', '', phone, mail), rec('Owner', '', 'Pat Example', phone, mail)],
+      [['Pat Example (Owner, Contractor)', seen, mail]]],
+    ['the first row has no role', [rec('', 'Example (Madison)', '', phone, mail), rec('Applicant', 'Example (Madison)', '', phone, mail)], [['Example (Madison) (Applicant)', seen, mail]]],
+    ['a role with brackets', [pro('Contractor (GC)', '', 'Pat Example', phone, mail), rec('Applicant', '', 'Pat Example', phone, mail), rec('Owner', '', 'Pat Example', phone, mail)],
+      [['Pat Example (Contractor (GC), Applicant, Owner)', seen, mail]]],
+    ['two people keep their own roles', [pro('Contractor', '', 'Pat Example', phone, mail), pro('Architect', '', 'Sam Test', '608-555-0162', 'sam.k20@example.com'), rec('Applicant', '', 'Sam Test', '608-555-0162', 'sam.k20@example.com')],
+      [['Pat Example (Contractor)', seen, mail], ['Sam Test (Architect, Applicant)', '(608) 555-0162', 'sam.k20@example.com']]],
+    ['same phone, two addresses: the role goes to its own', [rec('Applicant', '', 'Pat Example', phone, mail), rec('Owner', '', 'Pat Example', phone, 'office.k20@example.com'), rec('Tenant', '', 'Pat Example', phone, 'office.k20@example.com')],
+      [['Pat Example (Applicant)', seen, mail], ['Pat Example (Owner, Tenant)', seen, 'office.k20@example.com']]],
+    ['same address, two phones: the role goes to its own', [rec('Applicant', '', 'Pat Example', phone, mail), rec('Owner', '', 'Pat Example', '608-555-0161', mail), rec('Tenant', '', 'Pat Example', '608-555-0161', mail)],
+      [['Pat Example (Applicant)', seen, mail], ['Pat Example (Owner, Tenant)', '(608) 555-0161', mail]]],
+    ['same phone, no address, two names: the role goes to its own', [rec('Applicant', '', 'Pat Example', phone, ''), rec('Owner', '', 'Sam Test', phone, ''), rec('Tenant', '', 'Sam Test', phone, '')],
+      [['Pat Example (Applicant)', seen, ''], ['Sam Test (Owner, Tenant)', seen, '']]],
+    ['the application contact gives no role and stays one entry', [pro('Contractor', '', 'Pat Example', phone, mail), app('Applicant', '', 'Pat Example', phone, mail)], [['Pat Example (Contractor)', seen, mail]], []]
+  ]) for (const [flag, merge] of [['has_isd', 'mergeIssuedContactRows'], ['has_cof', 'mergeCertificateContactRows']]) {
+    const D = domain(), p = D.makePermit(K20);
+    p[flag] = true;
+    D[merge](new Map([[K20, p]]), rows);
+    assert.deepEqual([section(p.contacts), section(p.designers)], [contacts, application || []], what + ', ' + flag);
+  }
+});
+
+test('D-36: a role added to a contact another report also has goes when Accela changes it', () => {
+  const contact = role => ({RecordID: K20, Kind: 'contact', ContactType: role, Name: 'Pat Example', Phone: '608-555-0160', Email: 'pat.k20@example.com', SortOrder: '3'});
+  for (const [list, contacts] of [['issued', 'issuedContacts'], ['certificates', 'certificateContacts']]) {
+    const D = domain(), from = ANSWERS['issued-refresh-changed/0'], main = D.makePermit(K20);
+    D.addContact(main.contacts, 'Pat Example', '(608) 555-0160', 'pat.k20@example.com');
+    D.REPORT_SOURCES.main.snapshot = {permits: new Map([[K20, main]]), total: 1, skipped: 0};
+    D.REPORT_SOURCES[list].snapshot = D.REPORT_SOURCES[list].parse(from[list], 'test');
+    for (const role of ['Applicant', 'Owner']) {
+      D.REPORT_SOURCES[contacts].snapshot = [contact(role)];
+      assert.deepEqual(section(D.combineReports().permits.get(K20).contacts).map(c => c[0]), ['Pat Example (' + role + ')'], contacts);
+    }
+    assert.deepEqual(section(main.contacts).map(c => c[0]), ['Pat Example'], 'the report\'s own copy');
+  }
+});
+
+test('D-35: a permit another report also lists says that other contacts are missing, and one on neither list is as before', () => {
+  const D = domain('issued'), main = D.makePermit(K20), now = new Date(minute(5));
+  D.addContact(main.contacts, 'Lee Placeholder', '(608) 555-0199', 'lee.k20@example.com');
+  assert.equal(D.contactNote(main, now), '');
+  assert.equal(D.contactNote(D.makePermit(K20), now), 'No contact on file');
+  D.REPORT_SOURCES.main.snapshot = {permits: new Map([[K20, main]]), total: 1, skipped: 0};
+  refresh(D, Object.assign({}, ANSWERS['issued-refresh-changed/0'], {issued_contacts: null, certificate_contacts: null}), 0);
+  const note = () => D.contactNote(D.combineReports().permits.get(K20), now);
+  D.REPORT_SOURCES.issuedContacts.loading = true;
+  assert.equal(note(), 'Other contacts are still loading.');
+  D.REPORT_SOURCES.issuedContacts.loading = false;
+  D.REPORT_SOURCES.issuedContacts.error = new Error('not read');
+  assert.equal(note(), 'Other contacts could not be loaded. Refresh data to try again.');
+  D.REPORT_SOURCES.issuedContacts.error.unsupported = true;
+  assert.match(note(), /^Other contacts cannot be read by this version of the dashboard\./);
+});
+
+// The review's finding on #348: Refresh data reads these contacts only in the views
+// of their own list. Written by hand for every view the page has.
+const READS = {issued: 'issued', needinsp: 'issued', nextinsp: 'issued', failinsp: 'issued', expiring: 'issued', renewal: 'issued', expired: 'issued',
+  co: 'co', plan: '', zon: '', sign: '', hist: '', issue: '', noreview: '', intake: '', needinfo: '', intakeother: '', lu: ''};
+test('D-35: in every view the advice works there, and an old copy is no remark beside the view\'s own contacts', () => {
+  const view = {value: 'plan'};
+  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector: () => view}});
+  D.STATE.today = new Date(TODAY);
+  assert.deepEqual(Object.keys(READS).sort(), Array.from(D.REVIEW_TYPES, t => t.id).sort(), 'a new view needs a line in READS');
+  const main = D.makePermit(K20), S = D.REPORT_SOURCES;
+  const inMain = on => { S.main.snapshot = on ? {permits: new Map([[K20, main]]), total: 1, skipped: 0} : null; };
+  const now = new Date(minute(5)), late = new Date(minute(400));
+  const each = (own, label, list, contacts, what) => {
+    const p = D.combineReports().permits.get(K20);
+    for (const id of Object.keys(READS)) { view.value = id; what(p, id, READS[id] === own, 'Open ' + label + ' and refresh data there '); }
+  };
+  for (const [own, label, list, contacts] of [['issued', 'Issued permits', 'issued', 'issuedContacts'], ['co', 'Certificate of Occupancy', 'certificates', 'certificateContacts']]) {
+    const name = {issuedContacts: 'issued_contacts', certificateContacts: 'certificate_contacts'}[contacts];
+    const reset = () => { for (const id of Object.values(SOURCES)) Object.assign(S[id], {snapshot: null, error: null, at: null, askedAt: null, readAt: null, readSeq: null, covers: null}); };
+    reset(); inMain(false); main.contacts = {};
+    refresh(D, Object.assign({}, NONE, {[list]: ANSWERS['issued-refresh-changed/0'][list]}), 0);
+    const listText = ANSWERS['issued-refresh-changed/0'][list];
+    // Not loaded, failed.
+    each(own, label, list, contacts, (p, id, here, open) => assert.equal(D.contactNote(p, now),
+      'Contacts are not loaded yet. ' + (here ? 'Refresh data to load them.' : open + 'to load them.'), id));
+    S[contacts].error = new Error('not read');
+    each(own, label, list, contacts, (p, id, here, open) => assert.equal(D.contactNote(p, now),
+      'Contacts could not be loaded. ' + (here ? 'Refresh data to try again.' : open + 'to try again.'), id));
+    // Loaded with a contact, long ago and then a failed refresh; first without, then with the view's own contact.
+    for (const both of [false, true]) {
+      reset(); main.contacts = {};
+      if (both) D.addContact(main.contacts, 'Lee Placeholder', '(608) 555-0199', 'lee.k20@example.com');
+      inMain(both);
+      refresh(D, Object.assign({}, NONE, {[list]: listText, [name]: ANSWERS['issued-refresh-changed/0'][name]}), 0);
+      each(own, label, list, contacts, (p, id, here, open) => {
+        assert.equal(D.contactNote(p, now), '', id);
+        assert.equal(D.contactNote(p, late), both && !here ? '' :
+          'Contacts were last loaded 7 hours ago. ' + (here ? 'Refresh data to check again.' : open + 'to check again.'), id + ' both ' + both);
+      });
+      S[contacts].error = new Error('not read');
+      each(own, label, list, contacts, (p, id, here, open) => { const said = D.contactNote(p, now), end = here ? 'Refresh data to try again.' : open + 'to try again.';
+        if (both && !here) assert.equal(said, '', id);
+        else assert.ok(/^Contacts could not be refreshed; the copy shown is from \d+:\d\d [AP]M\. /.test(said) && said.endsWith('M. ' + end), id + ' ' + said); });
+      // The copy has nobody for the permit: it never claims the contact another report gave.
+      reset();
+      refresh(D, Object.assign({}, NONE, {[list]: listText, [name]: ANSWERS['issued-refresh-removed/1'][name] || ANSWERS['co-refresh-removed/1'][name]}), 0);
+      each(own, label, list, contacts, (p, id, here, open) => {
+        assert.equal(D.contactNote(p, now), both ? '' : 'No contact on file', id);
+        assert.equal(D.contactNote(p, late), both && !here ? '' : (both ? 'Other contacts were last loaded 7 hours ago, with no other contact' : 'Contacts were last loaded 7 hours ago, with no contact') +
+          ' for this permit. ' + (here ? 'Refresh data to check again.' : open + 'to check again.'), id);
+      });
+      // Only the list failed.
+      S[list].error = new Error('not read'); S[contacts].readSeq = 9; S[contacts].covers = null;
+      each(own, label, list, contacts, (p, id, here, open) => assert.equal(D.contactNote(p, now), 'The ' + label + ' list could not be refreshed. ' +
+        (both ? 'Other contacts' : 'Contacts') + ' cannot be confirmed. ' + (here ? 'Refresh data to try again.' : open + 'to try again.'), id));
+    }
+  }
+});
+
+test('D-35: contacts loaded long ago say when, with and without a contact', () => {
+  const D = domain('issued');
+  refresh(D, ANSWERS['issued-refresh-removed/1'], 0);
+  refresh(D, Object.assign({}, NONE, {certificates: ANSWERS['issued-refresh-removed/0'].certificates, certificate_contacts: ANSWERS['issued-refresh-removed/0'].certificate_contacts}), 0);
+  const permits = refresh(D, Object.assign({}, NONE, {issued: ANSWERS['issued-refresh-removed/1'].issued, issued_contacts: ANSWERS['issued-refresh-removed/1'].issued_contacts}), 0, 1).permits;
+  const say = n => ['BLDNRC-2099-00020', 'BLDNRC-2099-00021'].map(id => D.contactNote(permits.get(id), new Date(minute(1 + n))));
+  assert.deepEqual(say(239), ['No contact on file', '']);
+  assert.deepEqual(say(241), ['Contacts were last loaded 4 hours ago, with no contact for this permit. Refresh data to check again.',
+    'Contacts were last loaded 4 hours ago. Refresh data to check again.']);
 });
