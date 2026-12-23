@@ -2,8 +2,8 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026: 7.50, which
-combines #340 to #345; no other open pull request.
+status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026, `main` at 7.50
+(`32c26d6`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -14,7 +14,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| 7.50, the combined version of #340 to #345 | coordinator / P, G, O, I | 4 | review | everything those six change |
+| TRIAL-45-P, contacts that were not loaded say so; both roles | P / S, G | 4 | active, `claude/lane-p-3` | `57-reports.js` (contacts), `59a`, `59b`, `59i`, `59j`, `72-contacts.js`, `75-drawer.js`, contact tests, `issuance.cjs` |
+| TRIAL-30-G and TRIAL-79-G, no zero while loading; Copy list in Inspections | G / P | 4 | active, `claude/lane-g-2` | `15-review-types.js`, `57-reports.js` (counts and notices), `70-rendering.js`, `80-filtering.js`, `59f`, `59h`, `styles.css`, `template.html` |
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
@@ -62,6 +63,7 @@ Every row is **proposed**. The coordinator takes the most valuable one next, not
 
 - **City acceptance of 7.48, 7.49 and 7.50** and their installation: the maintainer's, not inferred from any check here.
 - **GitHub does not protect `main`.** Nothing there stops a merge with failing checks (TRIAL-62-S).
+- **Look at what was decided for you on the night of December 22** (D-59): the Inspections pictures in #343, and "Still loading" and "Could not copy" in #344.
 - The wording in TRIAL-55-L, and #329's limit under TRIAL-45-P, when that work starts.
 
 ## City PC checks

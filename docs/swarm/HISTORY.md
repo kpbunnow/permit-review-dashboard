@@ -16,6 +16,7 @@ pull request's opening to its merge; from round 2, from the ready report.
 | 2 (so far) | 5 | 1: a former contact stays offered after a refresh (D-48), from 7.41, before the trial | 0 | 0 | 6.1 h (2.3 to 10.6), from opening, because the times of the ready reports were not kept; it includes an overnight stop at the usage limit and waits for V |
 | 3 | 10, with #330 | 0 known; V has not checked 7.48 | 1: #324 with #325, in `15-review-types.js` | 2, both on #329 before its merge: its new browser scenario read the page too early (fixed); a 40-second Windows limit (TRIAL-60-S) | #328: 23 min; the others merged as one batch |
 | 4 | 5 (#331 to #335), two of them verified by V | 1 found: seven Python tests started a real database connection attempt, older than the trial (TRIAL-69-S) | 1: #332 with #335, in `test_browser_ci.py` | 0 new | #332: 7 min to green, V 10 min; #331: 9 and 23 |
+| 5 | 9 (#338 to #346; #346 is 7.50 and combines #340 to #345), all verified by V | 1, older than the trial: a late contact answer was not shown (from 7.07); corrected in 7.50 | 0 | 0 on a final head | #338: 18 min; #339: 15 min; the six in 7.50 waited for each other, 4.1 to 5.2 h, 2 h 20 min of it at the usage limit |
 
 ### Before the second directive
 
@@ -41,6 +42,38 @@ length of a session: the workers' stood at 235,000 (S), 540,000 (G), 603,000 (L)
 
 GitHub: median 480 s, 95th percentile 714 s (28 runs, below). After #337 there is one
 run on a pull request, 323 s, and one on `main`, 371 s: **pending**.
+
+### After the second directive, so far
+
+Seven pull requests by workers, #339 to #345, one new session for each assignment. **No
+gain is claimed**: ten comparable pull requests do not exist yet, two of these seven
+came from one session, and the coordinator's own tokens are not counted here.
+
+| Session | Read again from context | Output |
+|---|---|---|
+| #339 | 9.2 million | 66,000 |
+| #341 | 14.3 million | 63,000 |
+| #340 and #342 | 16.6 million | 62,000 |
+| #343 | 4.1 million | 22,000 |
+| #344 | 17.7 million | 74,000 |
+| #345 | 14.4 million | 80,000 |
+
+For each of the seven that is 10.9 million read again; the workers' figure before was
+25.6 million (664.9 million for 26).
+
+| V run | Time | Tokens reported | Result |
+|---|---|---|---|
+| #338 | 10 min, then under 1 | 181,983 and 102,778 | held, then passed |
+| #339 | 2.5 min, 2, under 1 | 130,432, 126,916, 98,423 | held, then passed |
+| #340 | 6 min | 180,949 | passed |
+| #341 | 21 min | 233,131 | passed; found the late contact answer |
+| #342 | 8 min | 155,869 | passed |
+| #343 | 3 min | 166,700 | passed |
+| #344 | 16 min | 211,672 | passed |
+| #345 | 36 min | 242,929 | **held: release blocker** that GitHub, the author's 16,500 random runs and the reviewer had passed |
+| #346, 7.50 | 46 min | 261,524 | passed; cleared the hold on #345 |
+
+GitHub on #346: 5 min 14 s from push to green.
 
 ### Check times before the changes
 
@@ -186,6 +219,7 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-29-G, TRIAL-72-I Inspections (7.50) | [#343](https://github.com/kpbunnow/permit-review-dashboard/pull/343) |
 | TRIAL-78-O Copy list and the copy buttons (7.50) | [#344](https://github.com/kpbunnow/permit-review-dashboard/pull/344) |
 | TRIAL-77-P a late contact answer is drawn (7.50) | [#345](https://github.com/kpbunnow/permit-review-dashboard/pull/345) |
+| **7.50**, the six above and TRIAL-54-P, merged with a merge commit; verified by V as one | [#346](https://github.com/kpbunnow/permit-review-dashboard/pull/346) |
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is
