@@ -18,8 +18,7 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
 | TRIAL-85-P, the same remark on a removed person in every view, with the repair of 7.53 (D-71) | P / G | 4 | active, `claude/lane-p-5` | the contact files and `57-reports.js` |
-| TRIAL-98-C, the first batch of 7.54 (#361, #363) | coordinator / P, G, L | 4 | review | what those two change |
-| TRIAL-39-P, a completed inspection with no date | S / P, O | 4 | active, `claude/lane-s-6` | `59a-issued.js`, `59d-issued-inspections.js`, `ISSUED_INSPECTIONS_SQL` |
+| TRIAL-98-C, the second batch of 7.54 (#362, #365, #366, #367 and TRIAL-93-L) | coordinator / one reviewer each | 4 | review | what those change |
 
 ### TRIAL-85-P
 
@@ -27,13 +26,6 @@ After a first opening whose list failed and was retried alone, a person removed 
 
 - No task dependencies.
 - Done when the same remark stands wherever the person is offered, no remark is added where the contacts are current, and no recipient of another permit appears in any event order; version.
-
-### TRIAL-39-P
-
-D-22. A permit whose only completed inspection has no date is listed with "Date not reported": in Failed Inspection Needs Follow-up if it failed with nothing scheduled, otherwise in Needs Next Inspection.
-
-- No task dependencies.
-- Done when there are cases for failed, passed, scheduled and dated ones, every other permit's queues are unchanged, and no date or count of days is invented; manual; screenshots; version.
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
@@ -58,7 +50,7 @@ the groups from the top, and within one the first that nothing blocks.
 |---|---|---|---|---|
 | TRIAL-52-I (cases on `claude/lane-i-cancelled`) | I / P, S | D-39: a cancelled or rescheduled inspection stays on the day's board, says so, and has no projected time. The route query leaves out Rescheduled ones, and cancelled ones with no result and no order, so it must return them. No Access, Not Ready and the like are results, not cancellations | D-50 answered: skip | Both boards, counts, Copy list and print; status rule, never the disposition; source contract and manifest; screenshots; version; city-PC run of the query |
 | TRIAL-53-P | P / O | Certificate cases that nothing covers (O, reviewing #328): a later Final with the lower number, for the permit and for a linked trade permit, which decides Ready to issue; Fire by date and its tie-breaks; the latest, not the earliest, Permit Issuance; the task's status-text tie-break. Tests only | none | Each fault put into the query on purpose fails a case |
-| TRIAL-42-P | P / S | D-30: no estimated start for a reopened certificate task | none | The November example written first; tasks never completed before keep their estimate; how such rows sort and what Copy list shows is stated; screenshots; version; city-PC run if the query changes |
+| TRIAL-99-P | P / O | Two date gaps that need a count on a city PC first (counts in #365 and #366): a dated approval beside a failure with no date, which no queue shows; a certificate task reopened in place, which looks like a new one and keeps its estimate | the counts | Built only if Accela holds such records |
 | TRIAL-17-P | P / O | A Zoning letter in both the task list and the issuance answer would be listed nowhere (`58-tasks.js`) | none | Confirmed or refuted with a synthetic case; no rule change |
 
 ### P1, what staff use daily
