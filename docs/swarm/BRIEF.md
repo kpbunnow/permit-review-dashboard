@@ -97,6 +97,15 @@ Playwright and Chromium are already installed; do not install them again.
   [how much checking](COORDINATOR.md#how-much-checking). GitHub then runs everything,
   on Windows and in Edge too. This is how the swarm meets the "run all of these" in
   AGENTS.md.
+- **Then, on the final head:** `python tools/evidence.py local`, with `--seed N` at
+  level 4. It must exit 0. Put base, head, command, seed and exit code in the pull
+  request; only then is it ready.
+- **Table of event orders**, for a change to anything that loads in stages or is
+  shared between views: before writing code, list what can arrive late, fail, be
+  retried, be old or leave and return; what staff see each time; and what must never
+  appear. Each row becomes a case. It goes in the pull request.
+- **After a hold**, add a case that fails without the repair, and one for a
+  neighbouring order of events, and look for the same fault wherever the rule is used.
 - The [full script](../../tools/check-dashboard.sh) is for level 4 changes with
   uncertain coverage, for suspect evidence, and for finding a cause. Run nothing
   heavy beside it: some tests measure time.

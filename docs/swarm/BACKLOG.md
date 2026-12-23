@@ -3,7 +3,7 @@
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
 status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026, `main` at 7.51
-(`0067ba1`).
+(`4fd0bb8`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -14,8 +14,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-43-P, Not Required reviews and the issuance queues | P / O, G | 4 | ready, next; waits for the maintainer: weekly usage limit near | `35-review-tasks.js`, `59-issuance.js`, `15-review-types.js` (issuance), DV2, `issuance.cjs` (DV2) |
-| TRIAL-34-P, a past Scheduled inspection beside a later one | S / P | 4 | ready, next; waits for the maintainer: weekly usage limit near | `ISSUED_INSPECTIONS_SQL`, `59a`, `59d`, SOURCE_MANIFEST, inspection tests |
+| TRIAL-43-P, Not Required reviews and the issuance queues | P / O, G | 4 | active, `claude/lane-p-5` | `35-review-tasks.js`, `59-issuance.js`, `15-review-types.js` (issuance), DV2, `issuance.cjs` (DV2) |
+| TRIAL-34-P, a past Scheduled inspection beside a later one | S / P | 4 | active, `claude/lane-s-4` | `ISSUED_INSPECTIONS_SQL`, `59a`, `59d`, SOURCE_MANIFEST, inspection tests |
 
 ### TRIAL-34-P
 
