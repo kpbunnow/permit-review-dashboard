@@ -11,6 +11,9 @@ In preparation: not released to staff yet, and more changes are added under this
 - **Online Permits.** For a permit at issuance that the active workflow report does not list, Contact shows the applicant and the primary professional. Once Issued permits or Certificate of Occupancy has read newer contacts, those are shown instead. The age no longer changes when the Intake queue loads.
 - **Site Plan Review opens faster**, most noticeably after Issued permits has been opened. In a test with 2,000 made-up records, 25,000 subtasks and 50,000 issued permits, the median fell from 5.1 to 3.6 seconds. Nothing shown changes.
 - **Inspections:** a cancelled or rescheduled inspection now stays on its day's board. It says Cancelled or Rescheduled and has no projected time, and the times of the stops after it no longer count its work or the drive to it. The counts say how many there are. Earlier day's results lists them in their own group, Cancelled or rescheduled.
+- **Create Email** now shows, above the recipients, the same note about the contacts as Full details: for example that they cannot be confirmed, or are still loading. The note is not part of the message.
+- **Contacts.** When Permit Issuance names a newer applicant than the contacts on file, both are listed and the page says that the contacts cannot be confirmed. Newer contacts of Issued permits or Certificate of Occupancy now also replace the people of an older Intake answer.
+- **Sign/Letter:** a Zoning letter with an open Zoning Review is listed also when it has an open Permit Issuance task. It could be missing from every view.
 
 ## 7.53
 

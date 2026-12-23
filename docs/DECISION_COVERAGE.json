@@ -66,7 +66,20 @@
           "tests/js/online-permits-scope.test.js::a permit the Building Code view lists never appears in Online Permits",
           "tests/js/online-permits-scope.test.js::Zoning and Sign/Letter permits stay out; Historic permits qualify",
           "tests/js/online-permits-scope.test.js::each queue leaves out a permit exactly while",
-          "tests/js/online-permits-scope.test.js::TRIAL-43: at Permit Issuance, each Not Required case"
+          "tests/js/online-permits-scope.test.js::TRIAL-43: at Permit Issuance, each Not Required case",
+          "tests/js/online-permits-scope.test.js::the queues wait for the main report before counting",
+          "tests/js/online-permits-scope.test.js::a queue chip counts what its list shows, without Building Code permits",
+          "tests/js/online-permits-scope.test.js::a refresh that gives a permit a review moves it out of its queue, and one that ends the review brings it back",
+          "tests/js/online-permits-scope.test.js::signs and Zoning letters stay in Sign/Letter, never in an Online Permits queue",
+          "tests/js/online-permits-scope.test.js::a Zoning letter with an open review is in Sign/Letter once, whichever answers name it and in any order",
+          "tests/js/online-permits-scope.test.js::TRIAL-43: a permit only the issuance answer lists, and one the main report does not yet show at issuance, stay in the queues",
+          "tests/js/online-permits-scope.test.js::TRIAL-43: D-64 a sign stays in Sign/Letter, D-65 a BLDCRZ or BLDRRZ permit stays in Zoning",
+          "tests/js/online-permits-scope.test.js::TRIAL-43: D-60 to D-63 in both report orders, with a failed and an old issuance answer: never in no view",
+          "tests/js/online-permits-scope.test.js::TRIAL-43: a review the live task list still has open is never taken as Not Required or absent",
+          "tests/js/online-permits-scope.test.js::TRIAL-43: Ready To Issue keeps every safety check on a permit that moves there",
+          "tests/js/online-permits-scope.test.js::TRIAL-43: a review reopened as not started stays in the queues, never ready, until issuance refreshes",
+          "tests/js/online-permits-scope.test.js::TRIAL-43: whichever report is late, fails or comes back, the permit has one home",
+          "tests/js/online-permits-scope.test.js::TRIAL-43: only the view changes: the reviews, Full details and search text of the permit stay"
         ],
         "counts": [
           "tests/js/issuance-cases.test.js::DV1: view counts equal the hand-written cases"

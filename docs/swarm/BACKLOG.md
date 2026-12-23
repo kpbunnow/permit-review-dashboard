@@ -17,15 +17,31 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-100-P, contacts remark in the Create Email window; D-71 for Intake | P / G | 4 | active, `claude/lane-p-6` | the contact files, `A1-email-dialog.js` |
-| TRIAL-98-C, the second batch of 7.54 (#362, #365, #366, #367 and TRIAL-93-L) | coordinator / one reviewer each | 4 | review | what those change |
+| TRIAL-92-O (QC1), checks from the SQL answer to the screen | P / S, O | 4 | active, `claude/lane-p-7` | tests; the email date fields |
+| TRIAL-38-S, workflow order in `LAND_USE_SQL` (D-20) | S / L | 4 | active, `claude/lane-s-12` | `LAND_USE_SQL` |
+| TRIAL-91-G (FD1), Full details with one reading order | G / P, O, L | 4 | active | `75-drawer.js`, the detail sections, styles |
+| TRIAL-98-C, the third batch of 7.54 (#369 to #372, then TRIAL-91-G) | coordinator / one reviewer each | 4 | review | what those change |
 
-### TRIAL-100-P
+### TRIAL-92-O
 
-The Create Email window gives no sign that a contact cannot be confirmed; a newer issuance applicant whom the older contacts lack gets no remark; an older Intake answer still adds its applicant beside newer contacts (P, #362).
+QC1 in the [priorities](../reviews/SWARM_PRIORITIES_2026-12-23.md): checks that catch a date or a contact lost between the SQL answer and the screen, found by staff in 7.52.
 
 - No task dependencies.
-- Done when the window shows the same words as Full details, the draft never contains them, and Intake's people are decided after all merges, which also closes the last gap of D-75's safeguard (Intake beside Certificate of Occupancy); version.
+- Done when each projection dropped, contacts swapped, or a due date used as a start fails the right test. It also repairs {filed}, which gave a Zoning letter's earliest task date.
+
+### TRIAL-38-S
+
+D-20: the copy of the Land Use report's query returns the workflow order too.
+
+- No task dependencies.
+- Done when case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release.
+
+### TRIAL-91-G
+
+FD1 in the priorities.
+
+- No task dependencies.
+- Done when every fact, link, warning and recipient of the old window is in the new one, by a permanent test; pictures; manual; version.
 
 ### Small ones, taken with other work in the same files
 - TRIAL-60-S: the Windows half of the timing work. #337 prints the 25 slowest Python tests and Edge times per area; decide on ten runs whether two Windows test groups are worth it
@@ -38,28 +54,22 @@ the groups from the top, and within one the first that nothing blocks.
 
 ### P0, evidence
 
-| ID | Owner / reviewer | What | Depends on | Done when |
-|---|---|---|---|---|
-| TRIAL-26-O | O / P | DV1 covers the views the Online Permits scope suite checks, but does not count it: with the Zoning exclusion removed, `--phase DV1` still passes (found reviewing #312). Also: a JavaScript suite with no tests reads "ok (0 of the 0)", and a prefix that covers two tests hides the loss of one (#363) | none | The same fault fails the DV1 replay |
-| TRIAL-68-O | O / P | Some browser scenarios wait for Refresh after opening a view, which that never disables: the first DV8 contact scenario, D-13, DV2 and "Queue list" | none | They wait for the answers themselves; the first DV8 scenario also answers the inspection summary |
-| TRIAL-74-G | G / P | Each DV8 contact case shown on screen in Certificate of Occupancy; three faults are caught only in the data today | none | Fails with addresses swapped in that view |
+Finished with #371; TRIAL-92-O is under Now.
 
 ### P0, field decisions
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
 | TRIAL-101-I | I / P | A time entered for a cancelled inspection in the same minute as a real result elsewhere keeps later stops from following the real one (#367). Rare; it only delays the update | none | Decided with a hand-worked case; training still leaves cancelled ones out |
-| TRIAL-53-P | P / O | Certificate cases that nothing covers (O, reviewing #328): a later Final with the lower number, for the permit and for a linked trade permit, which decides Ready to issue; Fire by date and its tie-breaks; the latest, not the earliest, Permit Issuance; the task's status-text tie-break. Tests only | none | Each fault put into the query on purpose fails a case |
 | TRIAL-99-P | P / O | Two date gaps that need a count on a city PC first (counts in #365 and #366): a dated approval beside a failure with no date, which no queue shows; a certificate task reopened in place, which looks like a new one and keeps its estimate | the counts | Built only if Accela holds such records |
-| TRIAL-17-P | P / O | A Zoning letter in both the task list and the issuance answer would be listed nowhere (`58-tasks.js`) | none | Confirmed or refuted with a synthetic case; no rule change |
 
 ### P1, what staff use daily
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-91-G (FD1) | G / P, I | Full details with one reading order: the decision and the next step first. A prototype with synthetic before and after pictures, then the maintainer | TRIAL-55-L | As FD1 in the review: five records with the same facts, links, warnings and recipients; keyboard; both themes and sizes; look approved; version |
 | TRIAL-31-G | G / P, I | D-06 and D-07: one empty layout with Reset filters; one Full details button; sentence case | none | Every view compared; manual text and pictures updated; screenshots; version |
 | TRIAL-46-G | G / P | A wide table in a section below the contacts cannot be reached by keyboard to scroll it (P, reviewing #310; by reading only, older than 7.47) | none | Reproduced first; then reachable in both Tab directions, with focus still kept in the window; version |
+| TRIAL-102-G | G / P | The assignment date is read for issuance, Intake and Site Plan tasks but never shown (P, tracing the fields for QC1) | TRIAL-91-G | "since <date>" beside the assignee in Full details; pictures; version |
 | TRIAL-16-G | G / P | Do the queue buttons also run number and name together for screen readers? | none | Shown in the accessibility tree; fixed if so; ships, so needs a version |
 | TRIAL-86-G | G / P | An age's hover text says "Permit Ready To Issue"; the card is "At Permit Issuance" (`80-filtering.js`) (P, 7.51) | with other work in that file | Hover text and card agree; version |
 | TRIAL-83-O | O / G | V's low findings on #344: "Still loading" when Issued permits failed and only its inspection summary still loads; the balance button's name for screen readers is only the amount; a press while a copy button shrinks after its message does nothing; two planted faults no scenario caught (`listStillLoading` without its row check, `legacyCopy` without its focus guard) | none | Each reproduced, then fixed or stated as a limit; both faults caught; visible parts shown to the maintainer; version |
@@ -68,8 +78,6 @@ the groups from the top, and within one the first that nothing blocks.
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-38-S | S / L | D-20: workflow order in `LAND_USE_SQL` | a free writer slot | Case O03 shows the same task live and from the copy; SQL audit and manifest pass; version; city-PC run before release |
-| TRIAL-94-S (SL1) | S / L, P | Sources for a Building Code approval at a Site Plan location. First a schema and decision worksheet; no SQL until the fields are confirmed on a city PC | none | As SL1 in the review; the maintainer confirms fields, permit types and timing |
 | TRIAL-95-L (SL2) | L / S, O | Location matching tested without showing staff anything | TRIAL-94-S | As SL2 in the review: no false high-confidence match; staff judge at least 30 pairs |
 | TRIAL-96-G (SL3) | G / L, P | The Building Code approval filter and the notice in Site Plan Review | TRIAL-95-L, TRIAL-91-G | As SL3 in the review; look approved; version |
 
@@ -77,7 +85,6 @@ the groups from the top, and within one the first that nothing blocks.
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-92-O (QC1) | O / S, P | Checks that catch a date or a contact lost between the SQL answer and the screen, found by staff in 7.52 and corrected in 7.53 | TRIAL-85-P | As QC1 in the review: each projection dropped, contacts swapped, or a due date used as a start fails the right test |
 | TRIAL-81-O | O / P | Rows of the same age can swap places after a refresh or a change of view (V, #342; older than 7.50) | none | A stated tie-break, the same after every redraw; the maintainer sees the rule first |
 | TRIAL-80-P | P / G | A review view does not wait for a Refresh's one redraw (`57-reports.js`): with Issued permits' contacts slow, Refresh in Building Code draws the list twice and hides "Refreshing" early. No wrong data (G, #345) | none | One redraw in that sequence; the contact cases of #345 unchanged; ships, so needs a version |
 | TRIAL-40-I | I / P | D-11: the cleared-order line, with Needs attention ticked; designed | none | Shown only when an order was cleared, with the right count; screenshots; version |
@@ -108,6 +115,7 @@ the groups from the top, and within one the first that nothing blocks.
 
 ## City PC checks
 
+- Site Plan location alerts: six decisions, seven metadata commands and five records to look up, in the [worksheet](../SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md) (#372). Not needed for 7.54.
 - 7.54: the day's route query live (command in #367): how many rows cancelled and rescheduled inspections add, and whether a cancelled one keeps its scheduled date. Before staff get the version.
 - 7.54: three counts for SSMS, counts only: inspections without a date (#365, two counts) and certificate tasks reopened in place (#366).
 - 7.53: the issuance query live, with its time and the access to workflow history and both contact tables, compared with 7.52 at the same moment: the same tasks, balances, fees, holds and decisions ("First handoff" in the [priorities](../reviews/SWARM_PRIORITIES_2026-12-23.md)). Before staff get the version.
