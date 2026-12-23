@@ -307,3 +307,74 @@ test('DV8: an answer of another source is refused', () => {
   assert.throws(() => D.parseCertificateContactsXml(ANSWERS.cases.issued_contacts));
   assert.throws(() => D.parseIssuedContactsXml(ANSWERS.cases.issued_contacts.replace(/ Kind="contact"/, '')), /no RecordID, Kind or SortOrder/);
 });
+
+// D-36: one person in several roles, by hand. Rows: kind, role, business, name, phone, email.
+test('D-36: one person shows every role once, and nothing else about the entry changes', () => {
+  const row = (kind, type, business, name, phone, email, sort) => ({RecordID: K20, Kind: kind, ContactType: type, Business: business,
+    Name: name, Phone: phone, Email: email, SortOrder: String(sort || (kind === 'professional' ? 1 : kind === 'contact' ? 3 : 9))});
+  const phone = '608-555-0160', mail = 'pat.k20@example.com', seen = '(608) 555-0160';
+  const pro = (...a) => row('professional', ...a), rec = (...a) => row('contact', ...a), app = (...a) => row('application', ...a);
+  for (const [what, rows, contacts, application] of [
+    ['both roles', [pro('Contractor', '', 'Pat Example', phone, mail), rec('Applicant', '', 'Pat Example', phone, mail)], [['Pat Example (Contractor, Applicant)', seen, mail]]],
+    ['three roles, one of them twice', [rec('Owner', '', 'Pat Example', phone, mail), rec('Applicant', '', 'Pat Example', phone, mail), rec('OWNER', '', 'Pat Example', phone, mail), rec('Tenant', '', 'Pat Example', phone, mail)],
+      [['Pat Example (Owner, Applicant, Tenant)', seen, mail]]],
+    ['no address', [pro('Contractor', '', 'Pat Example', phone, ''), rec('Applicant', '', 'PAT EXAMPLE', phone, '')], [['Pat Example (Contractor, Applicant)', seen, '']]],
+    ['no name at all', [pro('Contractor', '', '', phone, mail), rec('Applicant', '', '', phone, mail), rec('Owner', '', '', phone, mail)], [['Contractor, Applicant, Owner', seen, mail]]],
+    ['roles alone first, then the same address with a name', [rec('Owner', '', '', phone, mail), rec('Contractor', '', '', phone, mail), rec('Owner', '', 'Pat Example', phone, mail)],
+      [['Pat Example (Owner, Contractor)', seen, mail]]],
+    ['the first row has no role', [rec('', 'Example (Madison)', '', phone, mail), rec('Applicant', 'Example (Madison)', '', phone, mail)], [['Example (Madison) (Applicant)', seen, mail]]],
+    ['a role with brackets', [pro('Contractor (GC)', '', 'Pat Example', phone, mail), rec('Applicant', '', 'Pat Example', phone, mail), rec('Owner', '', 'Pat Example', phone, mail)],
+      [['Pat Example (Contractor (GC), Applicant, Owner)', seen, mail]]],
+    ['two people keep their own roles', [pro('Contractor', '', 'Pat Example', phone, mail), pro('Architect', '', 'Sam Test', '608-555-0162', 'sam.k20@example.com'), rec('Applicant', '', 'Sam Test', '608-555-0162', 'sam.k20@example.com')],
+      [['Pat Example (Contractor)', seen, mail], ['Sam Test (Architect, Applicant)', '(608) 555-0162', 'sam.k20@example.com']]],
+    ['the application contact gives no role and stays one entry', [pro('Contractor', '', 'Pat Example', phone, mail), app('Applicant', '', 'Pat Example', phone, mail)], [['Pat Example (Contractor)', seen, mail]], []]
+  ]) for (const [flag, merge] of [['has_isd', 'mergeIssuedContactRows'], ['has_cof', 'mergeCertificateContactRows']]) {
+    const D = domain(), p = D.makePermit(K20);
+    p[flag] = true;
+    D[merge](new Map([[K20, p]]), rows);
+    assert.deepEqual([section(p.contacts), section(p.designers)], [contacts, application || []], what + ', ' + flag);
+  }
+});
+
+test('D-36: a role added to a contact another report also has goes when Accela changes it', () => {
+  const contact = role => ({RecordID: K20, Kind: 'contact', ContactType: role, Name: 'Pat Example', Phone: '608-555-0160', Email: 'pat.k20@example.com', SortOrder: '3'});
+  for (const [list, contacts] of [['issued', 'issuedContacts'], ['certificates', 'certificateContacts']]) {
+    const D = domain(), from = ANSWERS['issued-refresh-changed/0'], main = D.makePermit(K20);
+    D.addContact(main.contacts, 'Pat Example', '(608) 555-0160', 'pat.k20@example.com');
+    D.REPORT_SOURCES.main.snapshot = {permits: new Map([[K20, main]]), total: 1, skipped: 0};
+    D.REPORT_SOURCES[list].snapshot = D.REPORT_SOURCES[list].parse(from[list], 'test');
+    for (const role of ['Applicant', 'Owner']) {
+      D.REPORT_SOURCES[contacts].snapshot = [contact(role)];
+      assert.deepEqual(section(D.combineReports().permits.get(K20).contacts).map(c => c[0]), ['Pat Example (' + role + ')'], contacts);
+    }
+    assert.deepEqual(section(main.contacts).map(c => c[0]), ['Pat Example'], 'the report\'s own copy');
+  }
+});
+
+test('D-35: a permit another report also lists says that other contacts are missing, and one on neither list is as before', () => {
+  const D = domain(), main = D.makePermit(K20), now = new Date(minute(5));
+  D.addContact(main.contacts, 'Lee Placeholder', '(608) 555-0199', 'lee.k20@example.com');
+  assert.equal(D.contactNote(main, now), '');
+  assert.equal(D.contactNote(D.makePermit(K20), now), 'No contact on file');
+  D.REPORT_SOURCES.main.snapshot = {permits: new Map([[K20, main]]), total: 1, skipped: 0};
+  refresh(D, Object.assign({}, ANSWERS['issued-refresh-changed/0'], {issued_contacts: null, certificate_contacts: null}), 0);
+  const note = () => D.contactNote(D.combineReports().permits.get(K20), now);
+  D.REPORT_SOURCES.issuedContacts.loading = true;
+  assert.equal(note(), 'Other contacts are still loading.');
+  D.REPORT_SOURCES.issuedContacts.loading = false;
+  D.REPORT_SOURCES.issuedContacts.error = new Error('not read');
+  assert.equal(note(), 'Other contacts could not be loaded. Refresh data to try again.');
+  D.REPORT_SOURCES.issuedContacts.error.unsupported = true;
+  assert.match(note(), /^Other contacts cannot be read by this version of the dashboard\./);
+});
+
+test('D-35: contacts loaded long ago say when, with and without a contact', () => {
+  const D = domain();
+  refresh(D, ANSWERS['issued-refresh-removed/1'], 0);
+  refresh(D, Object.assign({}, NONE, {certificates: ANSWERS['issued-refresh-removed/0'].certificates, certificate_contacts: ANSWERS['issued-refresh-removed/0'].certificate_contacts}), 0);
+  const permits = refresh(D, Object.assign({}, NONE, {issued: ANSWERS['issued-refresh-removed/1'].issued, issued_contacts: ANSWERS['issued-refresh-removed/1'].issued_contacts}), 0, 1).permits;
+  const say = n => ['BLDNRC-2099-00020', 'BLDNRC-2099-00021'].map(id => D.contactNote(permits.get(id), new Date(minute(1 + n))));
+  assert.deepEqual(say(239), ['No contact on file', '']);
+  assert.deepEqual(say(241), ['Contacts were last loaded 4 hours ago, with no contact for this permit. Refresh data to check again.',
+    'Contacts were last loaded 4 hours ago. Refresh data to check again.']);
+});
