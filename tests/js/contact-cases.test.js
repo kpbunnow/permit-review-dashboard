@@ -26,8 +26,9 @@ const TODAY = new Date(2099, 2, 18, 9, 0, 0);
 const SOURCES = {issued: 'issued', issued_contacts: 'issuedContacts', certificates: 'certificates',
   certificate_contacts: 'certificateContacts'};
 
-function domain() {
-  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'plan'}; }}});
+// view: the open view, which decides what the page advises (D-35).
+function domain(view = 'plan') {
+  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: view}; }}});
   D.STATE.today = new Date(TODAY);
   return D;
 }
@@ -156,7 +157,7 @@ test('DV8: two permits that exchange a contact are both reported, though every c
 test('DV8: after each refresh every permit shows its hand-written contacts, and the end equals a clean load', () => {
   if (ONLY) return;
   for (const plan of DOC.steps) {
-    const D = domain();
+    const D = domain('issued');
     plan.steps.forEach((s, i) => {
       const where = plan.id + ' step ' + i + ' (' + s.title + ')';
       const data = refresh(D, ANSWERS[plan.id + '/' + i], 0, s.asked, i, s);
@@ -358,7 +359,7 @@ test('D-36: a role added to a contact another report also has goes when Accela c
 });
 
 test('D-35: a permit another report also lists says that other contacts are missing, and one on neither list is as before', () => {
-  const D = domain(), main = D.makePermit(K20), now = new Date(minute(5));
+  const D = domain('issued'), main = D.makePermit(K20), now = new Date(minute(5));
   D.addContact(main.contacts, 'Lee Placeholder', '(608) 555-0199', 'lee.k20@example.com');
   assert.equal(D.contactNote(main, now), '');
   assert.equal(D.contactNote(D.makePermit(K20), now), 'No contact on file');
@@ -374,8 +375,65 @@ test('D-35: a permit another report also lists says that other contacts are miss
   assert.match(note(), /^Other contacts cannot be read by this version of the dashboard\./);
 });
 
+// The review's finding on #348: Refresh data reads these contacts only in the views
+// of their own list. Written by hand for every view the page has.
+const READS = {issued: 'issued', needinsp: 'issued', nextinsp: 'issued', failinsp: 'issued', expiring: 'issued', renewal: 'issued', expired: 'issued',
+  co: 'co', plan: '', zon: '', sign: '', hist: '', issue: '', noreview: '', intake: '', needinfo: '', intakeother: '', lu: ''};
+test('D-35: in every view the advice works there, and an old copy is no remark beside the view\'s own contacts', () => {
+  const view = {value: 'plan'};
+  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector: () => view}});
+  D.STATE.today = new Date(TODAY);
+  assert.deepEqual(Object.keys(READS).sort(), Array.from(D.REVIEW_TYPES, t => t.id).sort(), 'a new view needs a line in READS');
+  const main = D.makePermit(K20), S = D.REPORT_SOURCES;
+  const inMain = on => { S.main.snapshot = on ? {permits: new Map([[K20, main]]), total: 1, skipped: 0} : null; };
+  const now = new Date(minute(5)), late = new Date(minute(400));
+  const each = (own, label, list, contacts, what) => {
+    const p = D.combineReports().permits.get(K20);
+    for (const id of Object.keys(READS)) { view.value = id; what(p, id, READS[id] === own, 'Open ' + label + ' and refresh data there '); }
+  };
+  for (const [own, label, list, contacts] of [['issued', 'Issued permits', 'issued', 'issuedContacts'], ['co', 'Certificate of Occupancy', 'certificates', 'certificateContacts']]) {
+    const name = {issuedContacts: 'issued_contacts', certificateContacts: 'certificate_contacts'}[contacts];
+    const reset = () => { for (const id of Object.values(SOURCES)) Object.assign(S[id], {snapshot: null, error: null, at: null, askedAt: null, readAt: null, readSeq: null, covers: null}); };
+    reset(); inMain(false); main.contacts = {};
+    refresh(D, Object.assign({}, NONE, {[list]: ANSWERS['issued-refresh-changed/0'][list]}), 0);
+    const listText = ANSWERS['issued-refresh-changed/0'][list];
+    // Not loaded, failed.
+    each(own, label, list, contacts, (p, id, here, open) => assert.equal(D.contactNote(p, now),
+      'Contacts are not loaded yet. ' + (here ? 'Refresh data to load them.' : open + 'to load them.'), id));
+    S[contacts].error = new Error('not read');
+    each(own, label, list, contacts, (p, id, here, open) => assert.equal(D.contactNote(p, now),
+      'Contacts could not be loaded. ' + (here ? 'Refresh data to try again.' : open + 'to try again.'), id));
+    // Loaded with a contact, long ago and then a failed refresh; first without, then with the view's own contact.
+    for (const both of [false, true]) {
+      reset(); main.contacts = {};
+      if (both) D.addContact(main.contacts, 'Lee Placeholder', '(608) 555-0199', 'lee.k20@example.com');
+      inMain(both);
+      refresh(D, Object.assign({}, NONE, {[list]: listText, [name]: ANSWERS['issued-refresh-changed/0'][name]}), 0);
+      each(own, label, list, contacts, (p, id, here, open) => {
+        assert.equal(D.contactNote(p, now), '', id);
+        assert.equal(D.contactNote(p, late), both && !here ? '' :
+          'Contacts were last loaded 7 hours ago. ' + (here ? 'Refresh data to check again.' : open + 'to check again.'), id + ' both ' + both);
+      });
+      S[contacts].error = new Error('not read');
+      each(own, label, list, contacts, (p, id, here) => assert.match(D.contactNote(p, now), both && !here ? /^$/ : /^Contacts could not be refreshed; the copy shown is from /, id));
+      // The copy has nobody for the permit: it never claims the contact another report gave.
+      reset();
+      refresh(D, Object.assign({}, NONE, {[list]: listText, [name]: ANSWERS['issued-refresh-removed/1'][name] || ANSWERS['co-refresh-removed/1'][name]}), 0);
+      each(own, label, list, contacts, (p, id, here, open) => {
+        assert.equal(D.contactNote(p, now), both ? '' : 'No contact on file', id);
+        assert.equal(D.contactNote(p, late), both && !here ? '' : (both ? 'Other contacts were last loaded 7 hours ago, with no other contact' : 'Contacts were last loaded 7 hours ago, with no contact') +
+          ' for this permit. ' + (here ? 'Refresh data to check again.' : open + 'to check again.'), id);
+      });
+      // Only the list failed.
+      S[list].error = new Error('not read'); S[contacts].readSeq = 9; S[contacts].covers = null;
+      each(own, label, list, contacts, (p, id, here, open) => assert.equal(D.contactNote(p, now), 'The ' + label + ' list could not be refreshed. ' +
+        (both ? 'Other contacts' : 'Contacts') + ' cannot be confirmed. ' + (here ? 'Refresh data to try again.' : open + 'to try again.'), id));
+    }
+  }
+});
+
 test('D-35: contacts loaded long ago say when, with and without a contact', () => {
-  const D = domain();
+  const D = domain('issued');
   refresh(D, ANSWERS['issued-refresh-removed/1'], 0);
   refresh(D, Object.assign({}, NONE, {certificates: ANSWERS['issued-refresh-removed/0'].certificates, certificate_contacts: ANSWERS['issued-refresh-removed/0'].certificate_contacts}), 0);
   const permits = refresh(D, Object.assign({}, NONE, {issued: ANSWERS['issued-refresh-removed/1'].issued, issued_contacts: ANSWERS['issued-refresh-removed/1'].issued_contacts}), 0, 1).permits;

@@ -2164,7 +2164,7 @@ module.exports = async function (scenario, origin) {
       });
       await p.route('**/*.xml*',r=>r.fulfill({status:404,contentType:'text/plain',body:'not available'}));
       for(const name of Object.keys(schema))await serve('**/db/'+name+'.xml',name,()=>s.bodies[name],schema[name]);
-      await serve('**/ssrs.xml','main',()=>xml);
+      await serve('**/ssrs.xml','main',()=>s.bodies.main||xml);
       await serve('**/db/tasks.xml','tasks',()=>tasksXml);
       await p.route('**/email-draft',r=>{s.sent.push(JSON.parse(r.request().postData()));return r.fulfill({contentType:'message/rfc822',body:'Subject: test'});});
       s.idle=async view=>{
@@ -2340,6 +2340,41 @@ module.exports = async function (scenario, origin) {
         await says(G,'Contacts could not be loaded. Refresh data to try again.','gained');await nobody(G,'gained');
         await s.read(way.A,{[A.list]:'same',[A.contacts]:CR.contactsXml(A.contacts,{[CR.K]:[both,CR.PAT],[G]:[CR.SAM]})});
         await says(G,'','gained, read');await showsExactly(p,s,CR.people([['Contractor, Applicant'].concat(both.slice(1))],[]),'at the end');
+      });
+    // The review's finding on #348: a permit Building Code lists too. Refresh data
+    // there never reads these contacts, so the words name the view that does.
+    for(const way of CR.DIRECTIONS)
+      await scenario("D-35: Building Code says where to refresh the contacts of "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+", and nothing about an old copy beside its own",async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],OWN=CR.K,label=way.A==='co'?'Certificate of Occupancy':'Issued permits';
+        const note=async()=>{await s.row(OWN).locator('.cbtn').click();const t=await s.row(OWN).locator('.cpanel .contact.muted').allInnerTexts();
+          assert.equal(await s.row(OWN).locator('.cpanel a[href="mailto:builder@example.com"]').count(),1,'its own contact');
+          await s.row(OWN).locator('.cbtn').click();return t;};
+        const show=async view=>{await p.locator('input[name=rt][value='+view+']').locator('..').click();s.view=view;await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+          await p.evaluate(()=>new Promise(done=>setTimeout(()=>requestAnimationFrame(()=>done()),80)));};
+        const refresh=async()=>{await s.tick();s.asked=[];await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+          await p.evaluate(()=>new Promise(done=>setTimeout(()=>requestAnimationFrame(()=>done()),80)));};
+        s.bodies.main=xml.replaceAll('TEST-2026-0001',OWN);
+        s.bodies[A.list]=CR.listXml(A.list,[OWN]);
+        s.bodies[A.contacts]=CR.contactsXml(A.contacts,{[OWN]:[['Applicant','Pat Example','608-555-0160','pat@example.com']]});
+        s.failing=[A.contacts];
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await s.show(way.A);
+        assert.deepEqual(await note(),['Other contacts could not be loaded. Refresh data to try again.']);
+        await show('plan');
+        const there=['Other contacts could not be loaded. Open '+label+' and refresh data there to try again.'];
+        assert.deepEqual(await note(),there);
+        await refresh();
+        assert.ok(!s.asked.includes(A.contacts),'Building Code reads no more reports');
+        assert.deepEqual(await note(),there,'after a Refresh');
+        // Full details says the same.
+        await s.row(OWN).locator('.details-btn').click();
+        assert.deepEqual(await p.locator('#drawerBody .cpanel .contact.muted').allInnerTexts(),there);await p.keyboard.press('Escape');
+        // The advice works.
+        s.failing=[];await s.tick();await s.show(way.A);if(!s.asked.includes(A.contacts))await s.refresh();
+        assert.deepEqual(await note(),[]);
+        await show('plan');s.clock+=5*3600000;await refresh();
+        assert.deepEqual(await note(),[],'five hours later, beside its own fresh contact');
+        assert.equal(await s.row(OWN).locator('.cpanel .pick').count(),2);
       });
     // An email being written while the contacts are read again. The people it
     // was opened with must still be the people on file, or it is stopped.

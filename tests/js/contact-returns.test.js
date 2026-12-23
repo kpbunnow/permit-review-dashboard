@@ -429,11 +429,16 @@ function ruleOfD48(oneRead) {
 }
 // The words of each state, first for a permit without a contact, then with one.
 const WORDS = {none: [/^No contact on file$/], fine: [null, /^$/],
-  loading: [/^Contacts are still loading\.$/], failed: [/^Contacts could not be loaded\. Refresh data to try again\.$/],
-  idle: [/^Contacts are not loaded yet\. Refresh data to load them\.$/],
-  unsure: [/^(The (Issued permits|Certificate of Occupancy) list could not be refreshed\. )?Contacts cannot be confirmed\. Refresh data to try again\.$/],
+  loading: [/^Contacts are still loading\.$/], failed: [/^Contacts could not be loaded\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
+  idle: [/^Contacts are not loaded yet\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to load them\.$/],
+  unsure: [/^(The (Issued permits|Certificate of Occupancy) list could not be refreshed\. )?Contacts cannot be confirmed\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
   stale: [/^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\.$/, /^Contacts could not be refreshed; the copy shown is from .+\.$/],
   file: [/^The downloaded file has no contact for this permit\. /, /^Contacts are from a downloaded file\. /]};
+// The advice must work in the open view (D-35): Refresh data there reads only
+// that view's own contacts.
+const LABELS = {issued: 'Issued permits', co: 'Certificate of Occupancy'};
+const advised = (note, open, lists) => /Refresh data to/.test(note) ? lists.includes(open)
+  : !/Open /.test(note) || lists.some(v => v !== open && note.includes('Open ' + LABELS[v] + ' and'));
 const IDS = [R.K, R.M, 'BLDNRC-2099-00022', 'BLDNRC-2099-00023'];
 async function randomDesk(seed, events, said = {}) {
   let state = seed + 1;
@@ -472,6 +477,7 @@ async function randomDesk(seed, events, said = {}) {
       if (!r) continue;
       const some = people2(p, id).length > 0, note = D.contactNote(r, new Date(p.clock.now)), words = WORDS[says][some ? 1 : 0];
       assert.ok(words && words.test(note), id + ' must say ' + says + ' and says "' + note + '"; ' + where());
+      assert.ok(advised(note, D.STATE.view, [r.has_isd && 'issued', r.has_cof && 'co'].filter(Boolean)), id + ' says "' + note + '" in ' + D.STATE.view + '; ' + where());
       assert.equal(D.noContactOnFile(r, new Date(p.clock.now)), says === 'none', id + '; ' + where());
       said[says] = (said[says] || 0) + 1;
     }

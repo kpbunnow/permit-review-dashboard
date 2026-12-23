@@ -48,7 +48,8 @@ function syncContactNotes(){
   if (_holdPaintSeq && Object.keys(REPORT_SOURCES).some(function(id){
     var s = REPORT_SOURCES[id]; return s.loading && s.fetchSeq === _holdPaintSeq;
   })) return;
-  var facts = [STATE.byId];
+  // The advice depends on what Refresh data reads in the open view.
+  var facts = [STATE.byId, sourcesNeeded().join()];
   CONTACT_ANSWERS.forEach(function(a){
     [a.id, a.list].forEach(function(id){
       var s = REPORT_SOURCES[id];

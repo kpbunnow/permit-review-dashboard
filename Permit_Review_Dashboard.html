@@ -9883,7 +9883,7 @@ function lastBracket(name){
 // changed it. So a permit gets its own entries before any is added to.
 function ownContactEntries(p){
   [p.contacts, p.designers].forEach(function(bucket){
-    Object.keys(bucket).forEach(function(k){ bucket[k] = bucket[k].slice(); });
+    Object.keys(bucket).forEach(function(k){ bucket[k] = bucket[k].slice(); _otherContacts.add(p); });
   });
 }
 
@@ -10025,13 +10025,14 @@ function contactState(p, now){
     // A refresh that is running does not make the copy on screen less good, and
     // one that failed does not make a downloaded file a copy of its load time.
     var state = source(found.of).source === "file" ? "file" : freshnessState(Object.assign(reportMeta(source(found.of)), {loading: false}), now);
-    return {state: ["stale", "old", "file"].indexOf(state) >= 0 ? state : "current", at: source(found.of).at};
+    return {state: ["stale", "old", "file"].indexOf(state) >= 0 ? state : "current", at: source(found.of).at, of: [found.of]};
   }
   var asked = found ? [found.of] : own, list = found && REPORT_SOURCES[found.of.list];
   if (asked.some(function(a){ return source(a).loading; }) || (list && list.loading)) return {state: "loading"};
   var errors = asked.map(function(a){ return source(a).error; }).filter(function(e){ return !!e; });
-  if (errors.length) return {state: errors.every(function(e){ return e.unsupported; }) ? "unsupported" : "failed"};
-  return found ? {state: "unsure", list: list.label, error: !!list.error} : {state: "idle"};
+  if (errors.length) return {state: errors.every(function(e){ return e.unsupported; }) ? "unsupported" : "failed",
+    of: asked.filter(function(a){ return !!source(a).error; })};
+  return found ? {state: "unsure", list: list.label, error: !!list.error, of: asked} : {state: "idle", of: asked};
 }
 function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.designers).length; }
 
@@ -10039,28 +10040,45 @@ function contactCount(p){ return Object.keys(p.contacts).length + Object.keys(p.
 // only (callers escape it); "" when the contacts need no remark. With some
 // contacts from another report on the permit it speaks of the others.
 var CONTACT_STATE_TEXT = {
-  loading: function(s, who){ return who + " are still loading."; },
-  failed: function(s, who){ return who + " could not be loaded. Refresh data to try again."; },
-  unsupported: function(s, who){ return who + " cannot be read by this version of the dashboard. Close and reopen the dashboard or ask for an update."; },
-  idle: function(s, who){ return who + " are not loaded yet. Refresh data to load them."; },
-  unsure: function(s, who){
-    return (s.error ? "The " + s.list + " list could not be refreshed. " : "") + who + " cannot be confirmed. Refresh data to try again.";
+  loading: function(s, x){ return x.who + " are still loading."; },
+  failed: function(s, x){ return x.who + " could not be loaded. " + contactAdvice(s, "to try again"); },
+  unsupported: function(s, x){ return x.who + " cannot be read by this version of the dashboard. Close and reopen the dashboard or ask for an update."; },
+  idle: function(s, x){ return x.who + " are not loaded yet. " + contactAdvice(s, "to load them"); },
+  unsure: function(s, x){
+    return (s.error ? "The " + s.list + " list could not be refreshed. " : "") + x.who + " cannot be confirmed. " + contactAdvice(s, "to try again");
   },
-  stale: function(s, who, some, now){
-    var time = freshTime(s.at, now);
-    return "Contacts could not be refreshed" + (some ? "; the copy shown is from " + time + "." : ". The copy from " + time + " has no contact for this permit.");
+  stale: function(s, x){
+    var time = freshTime(s.at, x.now);
+    return x.who + " could not be refreshed" + (x.shown ? "; the copy shown is from " + time + "." : ". The copy from " + time + x.none);
   },
-  old: function(s, who, some, now){
-    return "Contacts were last loaded " + freshAgo(s.at, now) + (some ? "." : ", with no contact for this permit.") + " Refresh data to check again.";
+  old: function(s, x){
+    return x.who + " were last loaded " + freshAgo(s.at, x.now) + (x.shown ? ". " : ", with" + x.none.slice(4) + " ") + contactAdvice(s, "to check again");
   },
-  file: function(s, who, some){
-    return (some ? "Contacts are from a downloaded file." : "The downloaded file has no contact for this permit.") +
-      " A downloaded copy does not say when the report was run.";
+  file: function(s, x){
+    return (x.shown ? "Contacts are from a downloaded file." : "The downloaded file" + x.none) + " A downloaded copy does not say when the report was run.";
   }
 };
+// What to do about it, true where it is read: Refresh data reads these
+// contacts only while a view of their own list is open (sourcesNeeded), so in
+// any other view it would change nothing, and the sentence names that view.
+function contactAdvice(s, purpose){
+  var read = sourcesNeeded(), of = s.of || [];
+  if (!of.length || of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "Refresh data " + purpose + ".";
+  return "Open " + REPORT_SOURCES[of[0].list].label + " and refresh data there " + purpose + ".";
+}
+// The permits another report gave a contact too (noted by the merges).
+var _otherContacts = new WeakSet();
 function contactNote(p, now){
   var s = contactState(p, now), some = contactCount(p) > 0, text = s && CONTACT_STATE_TEXT[s.state];
-  return text ? text(s, some ? "Other contacts" : "Contacts", some, now) : some ? "" : "No contact on file";
+  if (!text) return some ? "" : "No contact on file";
+  // shown: people of this answer are among those on the page.
+  var copied = some && ["stale", "old", "file"].indexOf(s.state) >= 0;
+  var shown = copied && answerNumbers(REPORT_SOURCES[s.of[0].id].snapshot).has(recordNumberKey(p.record_id));
+  // In a view that does not read these contacts and has its own for the permit,
+  // the age of this copy is no remark about what staff came to see.
+  if (copied && (!shown || _otherContacts.has(p)) && sourcesNeeded().indexOf(s.of[0].id) < 0) return "";
+  return text(s, {who: some && !shown ? "Other contacts" : "Contacts", shown: shown, now: now,
+    none: some ? " has no other contact for this permit." : " has no contact for this permit."});
 }
 // Whether the page can say that p has no contact, so its row needs no
 // Contact button (6.21).
@@ -16900,7 +16918,8 @@ function syncContactNotes(){
   if (_holdPaintSeq && Object.keys(REPORT_SOURCES).some(function(id){
     var s = REPORT_SOURCES[id]; return s.loading && s.fetchSeq === _holdPaintSeq;
   })) return;
-  var facts = [STATE.byId];
+  // The advice depends on what Refresh data reads in the open view.
+  var facts = [STATE.byId, sourcesNeeded().join()];
   CONTACT_ANSWERS.forEach(function(a){
     [a.id, a.list].forEach(function(id){
       var s = REPORT_SOURCES[id];

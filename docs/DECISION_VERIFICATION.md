@@ -831,7 +831,10 @@ asked for once more in the same load, so there the list may be older by at most
 one read. Otherwise the row keeps a **Contact** button without a number, and its
 panel and Full details say that contacts are still loading, could not be loaded,
 are not loaded yet (the list gained the permit after they were read), cannot be
-confirmed, or come from an earlier copy or a downloaded file. One person in
+confirmed, or come from an earlier copy or a downloaded file. Refresh data reads
+these contacts only in the views of their own list, so in any other view the
+words name the view to open; and where such a view has a contact of its own for the
+permit, the age of this copy is not mentioned. One person in
 several roles is one entry with every role; the application contact gives none.
 Each step's `says` is written by hand, and the random sequences check the words
 for every permit against the rule written again in the test.

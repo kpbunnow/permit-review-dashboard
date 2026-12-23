@@ -689,7 +689,8 @@ In **Issued permits** and **Certificate of Occupancy**, one person with several
 roles is listed once, with every role. When the contacts of a permit are not
 known, its button says **Contact** without a number. The panel and Full details
 then say why: the contacts are still loading, could not be loaded or refreshed,
-or cannot be confirmed. Select **Refresh data** to try again. *No contact on
+or cannot be confirmed. They also say what to do: select **Refresh data**, or
+open the view that reads these contacts and refresh there. *No contact on
 file* means that there really is none.
 
 ### Sending an email from a template
