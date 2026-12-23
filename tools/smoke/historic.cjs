@@ -219,11 +219,13 @@ module.exports = async function (scenario, origin) {
       assert.equal(after[6], (await rec.locator('.age-t').innerText()).replace('\u2014', ''), 'Days matches the age badge');
       assert.notEqual(after[6], before[6]);
       await (await openDetails(rec)).click();
-      const picked = p.locator('#drawer tr.rd-pick');
+      // FD1: the window leads with the row's task (before: a marked table row).
+      const picked = p.locator('#drawer .dr-decision');
       await picked.waitFor();
       assert.match(await picked.innerText(), /Lena Landmark/);
+      assert.match(await picked.innerText(), /Shown in the list/);
       assert.match(await picked.innerText(), /03\/04\/2026/);
-      assert.equal((await picked.locator('.rd-age').innerText()).split('(')[0].trim(), after[6]);
+      assert.equal(/(\d+) business days/.exec(await picked.locator('.dd-age').innerText())[1], after[6]);
     });
 
     await scenario("Historic view: lists, filters and ages like the other three", async p => {
@@ -487,6 +489,8 @@ module.exports = async function (scenario, origin) {
       assert.doesNotMatch(await rec.innerText(), /Example Companion/);
       await (await openDetails(rec)).click();
       assert.match(await p.locator('.dr-record').innerText(), /Local Historic Review: Approved by Example Companion/);
-      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(), 1);
+      // Its one task leads the window and is in no table beside it.
+      assert.equal(await p.locator('#drawer .dr-decision dt').first().innerText(), 'Landmark Review');
+      assert.equal(await p.locator('#drawer tr[data-track]').count(), 0);
     });
 };

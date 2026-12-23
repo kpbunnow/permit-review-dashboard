@@ -461,15 +461,15 @@ Full details shows the inspections as one table in sign-off order:
 and, when the permit has a Fire Inspection task, **Fire**. Each row gives the
 record, its status, the latest result and its date, and the inspector. A
 trade with no linked permit says so. Related records that are not trade
-permits, such as an Early Start permit, are listed below the table under
-**Other related records (not counted)**.
+permits, such as an Early Start permit, are below the table: open
+**Other related records, not counted**.
 
 **Days active** counts calendar days since the Certificate of Occupancy task
 became active, and **Task active** is that date. When Accela does not record
 that date, the dashboard uses the date the workflow step before the
 certificate task was completed (Accela makes the task active then), and Full
 details adds "estimated from the latest completed earlier workflow step"
-beside **Task active since**. Only when neither is known do both use the issue date, and
+beside **Task active since**, under **Certificate facts**. Only when neither is known do both use the issue date, and
 Full details says so.
 
 A certificate task that was completed before and has no start date shows no
@@ -814,13 +814,25 @@ record in Accela. For a blank draft or no response, see [Email help](#an-email-d
 
 Select **Full details** on a row. The window can include:
 
-- **Open in Accela**, **Copy Permit Number** and **Copy address**.
-- Filed date, balance and other record facts.
-- A **Reviews** table with status, assigned person, department, date, age and
-  latest comment. Read “last action by” labels as reported history.
+- **Open in Accela**, **Copy Permit Number** and **Copy address**, beside the
+  permit number.
+- A first line that says where the record stands: its status and any balance,
+  who it is assigned to, and its age with the date it counts from. It also says
+  the **Next step** when one is known, or **Waiting on** when the applicant or
+  another review has to act first. Read “last action by” labels as reported
+  history. Site Plan shows **Agencies remaining** here, an issued permit its
+  latest and next inspection, and a certificate what to **Check by hand**.
+- The **Latest comment**, then **Other open work**: each other open review with
+  status, assigned person, department, date, age and comment. Site Plan lists
+  the remaining agencies first.
 - **Contacts and email**, as in the [contact panel](#the-contact-panel-and-email-templates).
+  A yellow note above it means some of the data is old or did not load.
 - Completed **Inspections** for an issued permit. Check result, date, type,
   inspector and comments. Some detail data loads when you open it.
+- Lines you can open with a click or **Enter**: **Completed reviews**, the
+  facts of an issued permit or certificate, and **Workflow values from
+  Accela** (each task's own status, and whether Accela has it as active and
+  complete). They stay open when the data refreshes.
 - **Today's inspections**, when the Inspections section is available: every
   inspection on today's routes for this permit, with inspector, stop, type,
   projected arrival and status. A permit is matched by its full Accela record

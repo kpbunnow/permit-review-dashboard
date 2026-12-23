@@ -53,11 +53,12 @@ test("Historic: a filter that picks the second task moves the row's clock, stage
   assert.equal(copied[5], clock.date);
   assert.equal(copied[6], clock.days);
   const details = d.drawerHtml(p, "hist");
-  const picked = details.match(/<tr class="rd-this rd-pick"[^>]*data-task-id="([^"]+)"[\s\S]*?<\/tr>/);
+  // FD1: the window leads with the row's task (before: a marked table row).
+  const picked = details.match(/<dl class="dr-decision"[^>]*data-task-id="([^"]+)"[\s\S]*?<\/dl>/);
   assert.ok(picked, "Full details marks the row's task");
   assert.equal(picked[1], other.id);
   assert.match(picked[0], new RegExp(d.fmtDate(other.date).replace(/\//g, "\\/")));
-  assert.match(picked[0], new RegExp(">" + other.days + "<"));
+  assert.match(picked[0], new RegExp(other.days + " business days<"));
   assert.match(picked[0], /Shown in the list/);
   // Clearing the filter returns every consumer to the default.
   assert.equal(d.noteSelectedTask(p, "hist", def), true);
@@ -214,4 +215,26 @@ test("Online applications: filed date until Intake has a status date; Needs Info
   const a = d.rowClock(rowFor(d, fresh), "intake"), b = d.rowClock(rowFor(d, info), "needinfo");
   assert.equal(a.date, d.fmtDate(filed));
   assert.equal(b.date, d.fmtDate(asked));
+});
+
+// FD1: "Task active: Yes · complete: No" on every open row said nothing. The
+// flags are read aloud and in the hover text, and shown in words only where
+// they disagree with the row's group or its status.
+test("Full details shows a task's flags in words only when they disagree; every task's values stay in one fold", () => {
+  const d = load(), flags = (status, active, complete, known) => d.reviewFlagsHtml(Object.assign({track: "lu", status,
+    active, complete, activityKnown: true, completionKnown: true}, known));
+  const quiet = /^<span class="visually-hidden"> Task active: (Yes · complete: No|No · complete: Yes)<\/span>$/;
+  const loud = /^<span class="rd-sub">Task active: /;
+  assert.match(flags("In Review", true, false), quiet);
+  assert.match(flags("", true, false), quiet);
+  assert.match(flags("Approved", false, true), quiet);
+  for (const [why, html] of Object.entries({
+    "approved but still open": flags("Approved", true, false),
+    "complete but in review": flags("In Review", false, true),
+    "complete and still active": flags("Approved", true, true),
+    "neither active nor complete": flags("In Review", false, false),
+    "activity not reported": flags("In Review", false, false, {activityKnown: false}),
+    "completion not reported": flags("In Review", true, false, {completionKnown: false})})) assert.match(html, loud, why);
+  assert.match(flags("In Review", true, false, {completionKnown: false}), /complete: Not reported/);
+  assert.equal(d.reviewFlagsHtml({track: "plan"}), "", "only Site Plan has the flags");
 });

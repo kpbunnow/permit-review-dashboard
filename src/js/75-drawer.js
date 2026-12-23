@@ -12,8 +12,16 @@
 // screen space as efficiently as possible", replacing the 5.41 side panel.
 // The dashboard behind is dimmed, inert and does not scroll; Tab stays
 // inside; Escape, the close button or a click on the dimmed edge closes it and
-// focus returns to the button that opened it. On a wide screen the reviews
-// table sits beside the contacts; on a narrow one everything stacks.
+// focus returns to the button that opened it. On a wide screen the work
+// sits beside the contacts; on a narrow one everything stacks.
+//
+// FD1: one reading order for every kind of record. The number,
+// address and actions stay in sight above; then one line says where the record
+// stands (status, next step, who has it, age and what it counts from); then the
+// latest comment and the other open work, beside warnings, people and email;
+// then completed work and secondary facts, opened on request. Nothing here
+// decides anything: the line only repeats what issuanceVerdict, onlineAction,
+// certificateVerdict, landReadinessFor, stageOwner and recordClock answer.
 // (Internal names still say "drawer"; it began as a side drawer.)
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
@@ -32,9 +40,10 @@ function drawerRecord(id){
 function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 
 // Open in Accela, Copy Permit Number and Copy address: the buttons at the top
-// of every Full details window.
+// of every Full details window, beside its title. On a small or zoomed window they scroll away and the number
+// and Close stay (styles.css).
 function drawerActionsHtml(p, accela){
-  return '<div class="dr-actions">' +
+  return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
       ' title="Open this record in Accela">Open in Accela</a>' : '') +
     '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
@@ -45,9 +54,7 @@ function drawerActionsHtml(p, accela){
 // A route-only permit's window: what the route says, with the same Accela
 // link (module preference included) and copy buttons as any permit.
 function routeOnlyDrawerHtml(p){
-  var accela = accelaLinkFor(p);
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
-    '<div class="dr-top">' + drawerActionsHtml(p, accela) + '</div>' +
     '<p class="dr-note">This permit is not in any list loaded on this computer. Only today\'s inspections are shown.</p>' +
     detailSectionsHtml(p, []) + '</div>';
 }
@@ -65,8 +72,7 @@ function routeOnlyDrawerHtml(p){
 
 // Every review task on permit p, this view's first, one row each. Pure:
 // reads only p, STATE.today (through tasksFor) and config.
-function reviewsTableHtml(p, rt){
-  var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
+function drawerTasks(p, view){
   var tasks = [];
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     var def = REVIEW_TRACKS[track];
@@ -74,22 +80,29 @@ function reviewsTableHtml(p, rt){
     tasksFor(p, track).forEach(function(t){ tasks.push(t); });
   });
   var ours = tasks.filter(function(t){ return t.track === view.track; });
-  tasks = ours.concat(tasks.filter(function(t){ return t.track !== view.track; }));
+  return ours.concat(tasks.filter(function(t){ return t.track !== view.track; }));
+}
+// only (FD1): the tasks to list, when the window has already said the rest;
+// short: their own names, where the heading names the task they belong to.
+function reviewsTableHtml(p, rt, only, short){
+  var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
+  var tasks = only || drawerTasks(p, view);
+  var ours = drawerTasks(p, view).filter(function(t){ return t.track === view.track; });
   // With several tasks on this view's track, the one the list row shows (the
   // filters' choice, 36-record-facts.js) is marked, so its owner, status,
   // date and age read the same here as on the row and in Copy list (7.09).
   var pick = ours.length > 1 ? selectedTask(p, view.track) : null;
   var rows = tasks.map(function(t){
-    var mine = t.track === view.track, picked = !!pick && mine && t.id === pick.id;
+    var mine = !only && t.track === view.track, picked = !!pick && t.track === view.track && t.id === pick.id;
     var th = thresholdsFor(t.cat, t.sub, t.track);
     var u = ageUrgency(t.days, th);
     var whose = t.track === "itk" ? "Intake still open" :
       t.track === "iss" ? onlineAction(t) : DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] || "";
-    return '<tr' + (mine ? ' class="rd-this' + (picked ? ' rd-pick' : '') + '"' : '') + ' data-track="' + esc(t.track) + '"' +
+    return '<tr' + (mine || picked ? ' class="rd-this' + (picked ? ' rd-pick' : '') + '"' : '') + ' data-track="' + esc(t.track) + '"' +
         (picked ? ' data-task-id="' + esc(t.id) + '"' : '') + '>' +
-      '<th scope="row">' + esc(t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') +
+      '<th scope="row">' + esc(short && t.taskType || t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') +
         (picked ? '<span class="rd-pick-note">Shown in the list</span>' : '') + '</th>' +
-      '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub, t.recordStatus), t.cat, t.sub, t.track) +
+      '<td' + (t.track === "lu" && reviewFlagsExpected(t) ? ' title="' + esc(reviewFlagsText(t)) + '"' : '') + '>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub, t.recordStatus), t.cat, t.sub, t.track) +
         ((t.track === "iss" || t.sub === INTAKE_LEFT_SUB) && t.status ? '<span class="rd-sub">Workflow status: ' + esc(t.status) + '</span>' : '') +
         (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
       '<td data-label="Assigned to">' + reviewPersonHtml(t) + '</td>' +
@@ -148,11 +161,53 @@ function reviewPersonHtml(t){
 }
 
 // Site Plan: the report's explicit workflow flags, which readiness relies on.
+// "Active, not complete" on every open row said nothing, so the words show only
+// when the flags disagree with the row's group (open or completed) or with its
+// status. Otherwise they are the status cell's hover text and are read aloud,
+// and every task's values are in the "Workflow values from Accela" fold.
+function flagWord(known, value){ return known ? (value ? "Yes" : "No") : "Not reported"; }
+function reviewFlagsText(t){
+  return "Task active: " + flagWord(t.activityKnown, t.active) + " \u00b7 complete: " + flagWord(t.completionKnown, t.complete);
+}
+function reviewFlagsExpected(t){
+  if (!t.activityKnown || !t.completionKnown || t.active === t.complete) return false;
+  var says = landUseStatusMeaning(collapse(t.status)).meaning;
+  return !says || (says.cat === "done") === t.complete;
+}
 function reviewFlagsHtml(t){
   if (t.track !== "lu") return "";
-  function flag(known, value){ return known ? (value ? "Yes" : "No") : "Not reported"; }
-  return '<span class="rd-sub">Task active: ' + flag(t.activityKnown, t.active) +
-    ' · complete: ' + flag(t.completionKnown, t.complete) + '</span>';
+  return reviewFlagsExpected(t) ? '<span class="visually-hidden"> ' + esc(reviewFlagsText(t)) + '</span>' :
+    '<span class="rd-sub">' + esc(reviewFlagsText(t)) + '</span>';
+}
+
+// Every workflow task's own values as Accela has them, set-aside tasks too.
+function workflowValues(p){
+  var out = [];
+  Object.keys(REVIEW_TRACKS).forEach(function(track){
+    var def = REVIEW_TRACKS[track];
+    if (def.kind === "record" || (def.suppress && def.suppress(p))) return;
+    if (def.taskList && def.present && !p[def.present]) return;
+    if (def.taskList) { out = out.concat(def.taskList(p)); return; }
+    tasksFor(p, track).forEach(function(t){
+      // The review's report has no flags; the live task list has them, one row
+      // for each time the task is open.
+      var live = liveTasksFor(p, t.id);
+      if (!live.length) out.push(t);
+      live.forEach(function(x){
+        out.push({label: t.label, status: x.status || t.status, active: x.active === true, activityKnown: x.active !== null,
+          complete: x.complete === true, completionKnown: x.complete !== null});
+      });
+    });
+  });
+  return out;
+}
+function workflowValuesHtml(list){
+  return '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Task</th><th scope="col">Workflow status</th>' +
+    '<th scope="col">Task active</th><th scope="col">Complete</th></tr></thead><tbody>' + list.map(function(t){
+      return '<tr><th scope="row">' + esc(t.label) + '</th><td data-label="Workflow status">' + esc(clean(t.status) || "None") + '</td>' +
+        '<td data-label="Task active">' + flagWord(t.activityKnown, t.active) + '</td>' +
+        '<td data-label="Complete">' + flagWord(t.completionKnown, t.complete) + '</td></tr>';
+    }).join("") + '</tbody></table></div>';
 }
 
 // What sits beside the number in the window's title line: the address and the
@@ -162,55 +217,257 @@ function drawerIdentHtml(p){
     (p.description ? '<span class="dr-desc">' + esc(p.description) + '</span>' : '');
 }
 
-// The whole window body for permit p, with the selected view's review first:
-// a band of facts and actions across the top, then the reviews (side by side
-// where there is room) and the contacts column.
-// Reads only p, STATE.today (through reviewTasks), config and which task the
-// list row shows (selectedTask).
-function drawerHtml(p, rt){
-  var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
-  var accela = accelaLinkFor(p), lead = detailLeadSection(view, p);
-  var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
-  var groups = histGroupsFor(p);
-  var balance = formatBalance(p.balance_due);
+// Is this task still work for someone? workOpen's rule, except that a review
+// filed under Permit Issuance is judged by its own status: only a finished one
+// may be folded away.
+function drawerTaskOpen(t){
+  if (t.cat === CAT_READY && !(REVIEW_TRACKS[t.track] || {}).taskList) {
+    var cat = taskCategory(t.status, t.track)[0];
+    return cat !== null && cat !== CAT_REV_DONE;
+  }
+  return workOpen(t);
+}
+
+// Completed work and secondary facts: closed until asked for, with a count and
+// a word on what is inside. A native details element, so Enter, Space and the
+// browser's own find work. f: {id, title, count, hint, html, attrs}.
+function drawerFoldHtml(f){
+  return '<details class="dr-fold" data-fold="' + esc(f.id) + '"' + (f.attrs || '') + '><summary id="drFold-' + esc(f.id) + '">' +
+    '<span class="dr-fold-t">' + esc(f.title) + '</span> <span class="dr-fold-n">' +
+    (f.count === undefined ? '' : '(' + f.count + ')') + '</span>' +
+    (f.hint ? '<span class="dr-fold-h">' + esc(f.hint) + '</span>' : '') + '</summary><div class="dr-fold-b">' + f.html + '</div></details>';
+}
+
+// The task the window leads with: this view's (the one the list row shows),
+// else, for a record opened from somewhere else, its first open one.
+function drawerTask(p, view, tasks){
+  return selectedTask(p, view.track) || tasks.filter(drawerTaskOpen)[0] || tasks[0] || null;
+}
+
+function sameTask(a, b){ return !!a && !!b && a.track === b.track && a.id === b.id; }
+
+function drawerSub(text){ return text ? '<span class="rd-sub">' + esc(text) + '</span>' : ''; }
+
+// The status, in the list's own words; Accela's word under it when that differs.
+function decisionStatusHtml(p, t, several){
+  var shown = taskStatusText(t.track, t.status, t.sub, t.recordStatus);
+  // The certificate's and the issued permit's status is a summary or a record
+  // status; only a workflow task has a raw one.
+  var raw = t.track !== "cof" && clean(t.status) && collapse(t.status) !== collapse(shown) ? "Workflow status: " + clean(t.status) : "";
+  // Said once: not here when the next step already names the same amount.
+  var balance = formatBalance(p.balance_due), iss = (p.iss_tasks || [])[0];
+  var said = !!iss && (t.track === "iss" || t.cat === CAT_READY) && iss.evidence.balance > 0 &&
+    iss.evidence.balance === issuanceNumber(p.balance_due);
+  // Where the next cell says what else is needed (Permit Issuance, another
+  // review), what this review itself has come to stays here.
+  var owner = stageOwner(t.cat, t.sub, t.track);
+  var whose = (REVIEW_TRACKS[t.track] || {}).kind !== "record" && t.track !== "iss" && (t.cat === CAT_READY || owner === "done") ? DRAWER_WHOSE[owner] : "";
+  return statusPillHtml(shown, t.cat, t.sub, t.track) + drawerSub(raw) + drawerSub(whose) + drawerSub(several ? "Shown in the list" : "") +
+    (balance && !said ? drawerSub("Balance due " + balance) : '');
+}
+
+// {label, html}: the next step in the words the page already uses and what holds
+// it up; else the applicant or the other review this one waits on; else null.
+var DRAWER_WAITING = { applicant: "The applicant", pickup: "The applicant" };
+function decisionNext(p, t){
+  var verdict = issuanceVerdict(p), label = "Next step", next, more = "";
+  if (t.track === "iss") {
+    next = onlineAction(t);
+    more = drawerSub(verdict && verdict.sub === SUB_ISS_READY ? verdict.text : t.comments);
+    verdict = null;
+  } else if (t.track === "itk") {
+    next = onlineAction(t);
+    more = drawerSub("Intake still open");
+  } else if (verdict && t.cat === CAT_READY) {
+    // The queue's own action when its evidence is here; the full sentence below.
+    var iss = tasksFor(p, "iss")[0];
+    if (iss) next = onlineAction(iss); else { next = verdict.text; verdict = null; }
+  } else {
+    var owner = stageOwner(t.cat, t.sub, t.track), wait = owner === "done" ? blockingReviews(p, t.track) : [];
+    next = DRAWER_WAITING[owner] || (wait.length ? "Other review" : "");
+    more = drawerSub(wait.join("; "));
+    // The City's own work is not said to wait on the City (staff, 5.47).
+    if (next) label = "Waiting on"; else if (!verdict) return null;
+  }
+  return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '') + more + (verdict ? drawerSub(verdict.text) : '')};
+}
+
+// The direct reviews under LM Agency Verification that Accela still has open.
+function landRemaining(tasks){
+  var parent = collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK);
+  return tasks.filter(function(t){ return t.track === "lu" && collapse(t.parent) === parent && drawerTaskOpen(t); });
+}
+
+// What the age counts from. recordClock calls every task's date "the review's
+// status date"; the records that are not reviews name their own.
+function drawerClockBasis(p, t, clock){
+  // The intake section below has the filing date.
+  if (t && t.track === "itk" && !p.itk_item.requestFrom) return "the date it was filed";
+  var own = !t ? "" : t.track === "isd" ? "the issue date" : t.track === "iss" ? "the Permit Issuance status date" :
+    t.track === "itk" && p.itk_item.requestFrom ? "the " + p.itk_item.requestFrom : "";
+  var from = clock.from.replace(/,\s+\(/, " (");
+  return own ? from.replace("the review's status date", own) : from;
+}
+
+// The clock the age is read from: this view's, or the led-with task's own.
+function drawerClock(p, view, t){
+  return recordClock(p, !t || view.track === t.track ? view.id : (REVIEW_TYPES.filter(function(x){ return x.track === t.track; })[0] || view).id);
+}
+
+// "Where it stands": the same answers in the same places for every
+// record; one that has nothing to say is left out.
+function drawerDecisionHtml(p, view, t, tasks, lead){
+  var cells = [], v = t && t.track === "cof" ? p.cof_item.verdict : null;
+  function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
+  if (t) cell(t.label, decisionStatusHtml(p, t, view.track === t.track && t.track !== "lu" &&
+    tasks.filter(function(x){ return x.track === t.track; }).length > 1));
+  else {
+    var balance = formatBalance(p.balance_due);
+    cell("Status", '<strong>No open review</strong>' + drawerSub(balance ? "Balance due " + balance : ""));
+  }
+  if (v) {
+    if (v.group === "waiting") cell("Still open (" + v.open.length + ")", certificateListHtml("cof-open", v.open), "dd-next");
+    else cell("Next step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
+      '<strong>' + esc(v.reason) + '</strong>' + drawerSub(CERTIFICATE_CLEANUP_TEXT), "dd-next");
+    cell("Check by hand" + (v.flags.length ? " (" + v.flags.length + ")" : ""), v.flags.length ? certificateListHtml("cof-flags", v.flags) :
+      '<span class="dr-muted">Nothing flagged</span>', v.flags.length ? "dd-warn" : "");
+  } else if (t && t.track === "isd") {
+    var insp = issuedDecision(p.isd_item, STATE.today);
+    cell("Latest inspection", insp.latest, "dd-next");
+    cell("Next inspection", insp.next);
+  } else {
+    var lm = landUseReadyHtml(p, true), left = landRemaining(tasks), ready = p.has_lu ? landReadinessFor(p) : null;
+    var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t), said = cells.length;
+    // My work's sentence: under the next step, or beside the person without one.
+    var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
+    // A Site Plan record's next step is what its LM workflow says; where it
+    // has no LM review, its own task's.
+    if (lm && (!t || t.track === "lu")) cell("Next step", lm + mine, "dd-next");
+    else if (lm) cell("Next step", lm + (!next ? '' : next.label === "Next step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
+    else if (next) cell(next.label, next.html + mine, "dd-next");
+    else if (issuance) cell("Next step", esc(issuance.text), "dd-next");
+    if (cells.length > said) mine = '';
+    if (left.length && t && t.track === "lu") {
+      // Their names stand in the table right below.
+      cell("Agencies remaining", '<strong>' + left.length + ' of ' + ready.total + '</strong>' +
+        (lead ? drawerSub(left.map(function(x){ return x.taskType || x.label; }).join(", ")) : '') + mine);
+    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
+  }
+  var clock = drawerClock(p, view, t), th = thresholdsFor(clock.cat, clock.sub, t ? t.track : view.track), u = ageUrgency(clock.days, th);
+  cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(thresholdText(th)) + '">' + esc(u.text) + '</strong>' +
+    (clock.days === null ? drawerSub(v ? certificateStartNote(p.cof_item) : "") : drawerSub("Counted from " + drawerClockBasis(p, t, clock))));
+  return '<dl class="dr-decision' + (cells.length < 4 ? ' is-short' : '') + '" aria-label="Where this record stands"' + (t ? ' data-track="' + esc(t.track) + '" data-task-id="' + esc(t.id) + '"' : '') + '>' + cells.join("") + '</dl>';
+}
+
+// The record's few plain facts, on one quiet line. What the first line already
+// says (balance, issuance) is not said again.
+function drawerFactsHtml(p, view, lead, t){
   var start = p.from_task_list ? "earliest task date" : (view.startLabel || "intake");
   var startDate = view.track === "iss" ? issuanceStart(p) : p.intake_date;
   if (view.track === "iss" && issuanceUsesFiled(p)) start = "filed";
-  var issuance = issuanceVerdict(p);
+  // Said once: not when the age already counts from it, nor beside the intake
+  // section, which has the filing date itself.
+  var clock = drawerClock(p, view, t);
+  var said = (lead && lead.id === "intake") ||
+    (clock.days !== null && !!startDate && clock.label === "Since " + start + " " + fmtDate(startDate));
   var facts = [
-    [start.charAt(0).toUpperCase() + start.slice(1), startDate ? fmtDate(startDate) : (p.intake_raw || "")],
+    said ? ["", ""] : [start.charAt(0).toUpperCase() + start.slice(1), startDate ? fmtDate(startDate) : (p.intake_raw || "")],
     ['Record type', p.lu_type || ""],
     ['Record status', p.lu_record_status || ""],
-    ['Balance due', balance || ""],
     isLetterPermit(p.record_id) ? ['Zoning letter', "Yes"] : ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
-    ['Permit Issuance', issuance ? issuance.text : ""],
-    ['District or landmark', groups.join(", ")],
-    ['Other Historic review', histContextText(p)],
-    ['Record identity', identityConflictText(p)]
+    ['District or landmark', histGroupsFor(p).join(", ")],
+    ['Other Historic review', histContextText(p)]
   ].filter(function(f){ return f[1]; });
+  return facts.length ? '<dl class="dr-facts" aria-label="Record facts">' + facts.map(function(f){
+    return '<div class="dr-fact"><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>';
+  }).join("") + '</dl>' : '';
+}
+
+// What makes the window less than certain: sources that disagree on the
+// record's Accela key, and any report the open view reads that is old, failed
+// or incomplete (the flag beside the list's count, in the same words). The
+// contacts' own remark stays with the contacts (contactNoteHtml).
+function drawerWarningsHtml(p){
+  var out = [identityConflictText(p)].filter(Boolean);
+  // Not the reports that only count the queues beside this one.
+  var own = reviewTypeDef(reviewType()).report || "main";
+  var reads = [own, reviewTypeDef(reviewType()).letterSource].concat(reportCompanions(own), ((REPORT_SOURCES[own] || {}).contract || {}).depends || []);
+  if (STATE.reports) viewCompleteness(reviewType(), STATE.reports, new Date()).forEach(function(x){
+    if (reads.indexOf(x.id) >= 0 && !CONTACT_ANSWERS.some(function(a){ return a.id === x.id; })) out.push(x.detail);
+  });
+  return out.map(function(text){ return '<p>' + esc(text) + '</p>'; }).join("");
+}
+function syncDrawerWarnings(){
+  var p = drawerIsOpen() && drawerRecord(_drawer.id), box = p && document.querySelector("#drawerBody .dr-warnings");
+  if (!box) return;
+  var html = drawerWarningsHtml(p);
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+
+// The current task's comment, then every other task still open: open agencies
+// first on a Site Plan record. Completed ones are folded below (drawerHtml).
+function drawerWorkHtml(p, rt, t, tasks){
+  var open = tasks.filter(drawerTaskOpen), html = "";
+  function table(title, list, short){
+    return list.length ? '<section class="dr-reviews" aria-label="' + esc(title) + '"><h3 class="dr-sec">' + esc(title) + ' (' + list.length + ')</h3>' +
+      reviewsTableHtml(p, rt, list, short) + '</section>' : '';
+  }
+  if (t && t.track === "lu") {
+    var left = landRemaining(tasks), rest = open.filter(function(x){ return left.indexOf(x) < 0; });
+    // The picked task is in a table whatever its state, so its comment,
+    // flags and dates are never out of sight.
+    if (!drawerTaskOpen(t)) rest = [t].concat(rest);
+    return table("Agencies remaining under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left, true) + table(left.length ? "Other open tasks" : "Open tasks", rest);
+  }
+  if (!t) {
+    var none = landUseNoTaskWords(p);   // D-68
+    return '<p class="rd-note">' + esc(none ? none.note : "No open review tasks.") + '</p>';
+  }
+  // Online Permits' comment is the list of what holds it up, said above.
+  if (t.track !== "iss") html += '<section aria-label="Latest comment"><h3 class="dr-sec">Latest comment <span class="dr-sec-of">' + esc(t.label) +
+    (t.date ? ", status date " + esc(fmtDate(t.date)) : "") + '</span></h3>' +
+    (t.comments ? '<p class="dr-comment">' + esc(t.comments) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
+  var others = open.filter(function(x){ return !sameTask(x, t); });
+  return html + (table("Other open work", others) || '<p class="rd-note">No other open review is reported.</p>');
+}
+
+// The whole window body for permit p (see FD1 at the top of this file).
+// Reads only p, STATE (through tasksFor, recordClock and the source
+// states), config and which task the list row shows (selectedTask).
+function drawerHtml(p, rt){
+  var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
+  var lead = detailLeadSection(view, p), tasks = drawerTasks(p, view), t = drawerTask(p, view, tasks);
+  var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
+  var skip = (view.detailSkip || []).concat(lead ? [lead.id] : []);
+  var sections = DETAIL_SECTIONS.filter(function(s){ return s.applies(p) && skip.indexOf(s.id) < 0; });
+  var done = lead ? [] : tasks.filter(function(x){ return !sameTask(x, t) && !drawerTaskOpen(x); });
+  var values = lead ? [] : workflowValues(p);
+  var team = lead || !WORK.person ? "" : drawerFoldHtml({id: "team", title: "Reported team reviews", count: workTasks(p).length,
+    hint: "Who has each review, with yours marked", html: workContextHtml(p)});
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
-    (lead ? '' : workContextHtml(p)) + landUseReadyHtml(p, true) + '<div class="dr-top">' +
-      drawerActionsHtml(p, accela) +
-      (facts.length ? '<dl class="dr-facts">' + facts.map(function(f){
-        return '<div class="dr-fact"><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>';
-      }).join("") + '</dl>' : '') +
-    '</div>' +
+    drawerDecisionHtml(p, view, t, tasks, lead) +
     '<div class="dr-main">' +
       // 6.36: a view with a detailLead (Issued permits: Inspections) shows
-      // that section here instead of Reviews and the team block (staff
+      // that section here instead of the reviews and the team block (staff
       // request: an issued permit has no reviews left to work).
-      (lead ? detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead") :
-      '<section class="dr-reviews" aria-label="Reviews">' +
-        '<h3 class="dr-sec">Reviews</h3>' +
-        reviewsTableHtml(p, rt) +
-      '</section>') +
+      '<div class="dr-work">' + (lead ? detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead", true) : drawerWorkHtml(p, rt, t, tasks)) + '</div>' +
       '<section class="dr-side" aria-label="Contacts and email">' +
+        '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
           '<button class="emailsel" type="button">Create Email</button></div>' +
       '</section>' +
+      '<div class="dr-below">' +
+        sections.filter(function(s){ return !s.fold; }).map(function(s){ return detailSectionHtml(s, p, "dr-extra"); }).join("") +
+        drawerFactsHtml(p, view, lead, t) +
+        (done.length ? drawerFoldHtml({id: "done", title: "Completed reviews", count: done.length,
+          hint: done.map(function(x){ return x.taskType && x.track === "lu" ? x.taskType : x.label; }).join(", "), html: reviewsTableHtml(p, rt, done)}) : '') +
+        (values.length ? drawerFoldHtml({id: "values", title: "Workflow values from Accela", count: values.length,
+          hint: "Status, active and complete, as reported", html: workflowValuesHtml(values)}) : '') +
+        (lead && lead.folds ? lead.folds(p).map(drawerFoldHtml).join("") : '') +
+        sections.filter(function(s){ return s.fold; }).map(function(s){ return detailFoldHtml(s, p); }).join("") + team +
+      '</div>' +
     '</div>' +
-    detailSectionsHtml(p, (view.detailSkip || []).concat(lead ? [lead.id] : [])) +
   '</div>';
 }
 
@@ -244,7 +501,7 @@ function openDrawer(recordId, trigger, temp){
   drawer.classList.remove("hidden");
   // A new permit starts at the top. Only after showing: a scroll position set
   // while the window is hidden is ignored, and the last permit's was kept.
-  document.getElementById("drawerBody").scrollTop = 0;
+  drawerScrollTo(0);
   document.getElementById("drawerBackdrop").classList.remove("hidden");
   document.body.classList.add("drawer-modal");             // the page behind does not scroll
   syncDrawerInert();
@@ -252,13 +509,23 @@ function openDrawer(recordId, trigger, temp){
   document.getElementById("drawerTitle").focus();
 }
 
+// The body scrolls under the head; on a small or zoomed window the whole
+// window does, so that the head does not take the room (styles.css).
+function drawerScrollTo(y){
+  document.getElementById("drawer").scrollTop = y;
+  document.getElementById("drawerBody").scrollTop = y;
+}
+
 function fillDrawer(){
   var p = drawerRecord(_drawer.id);
   var body = document.getElementById("drawerBody");
+  var drawer = document.getElementById("drawer");
   var same = body.querySelector('.dr-record[data-record-id="' + cssEscape(_drawer.id) + '"]');
   var oldPanel = same && same.querySelector(".cpanel");
-  var choices = oldPanel && contactChoices(oldPanel), scroll = same ? body.scrollTop : 0;
-  var hadFocus = body.contains(document.activeElement);
+  var choices = oldPanel && contactChoices(oldPanel), scroll = same ? drawer.scrollTop || body.scrollTop : 0;
+  var actions = document.getElementById("drawerActions");
+  var hadFocus = body.contains(document.activeElement) || actions.contains(document.activeElement);
+  var opened = same ? Array.from(body.querySelectorAll(".dr-fold[open]")).map(function(d){ return d.getAttribute("data-fold"); }) : [];
   var selector = same && hadFocus && recordControlSelector(document.activeElement);
   // A land use record, or one opened from a view of "records" (the intake
   // queues), is a "record": it is not a permit yet.
@@ -268,21 +535,24 @@ function fillDrawer(){
   document.getElementById("drawerTitle").innerHTML = '<span class="visually-hidden">' + (asRecord ? "Record " : "Permit ") +
     '</span>' + esc(_drawer.id);
   document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
+  actions.innerHTML = p ? drawerActionsHtml(p, accelaLinkFor(p)) : "";
   body.innerHTML = p ? (p.route_only ? routeOnlyDrawerHtml(p) : drawerHtml(p, reviewType()))
     // A record a refresh removed shows only that it is gone: nothing of
     // another record, and nothing kept from before (plan R3, 7.10).
     : '<p class="dr-muted dr-gone">This ' + (asRecord ? "record" : "permit") + ' is no longer in the report.</p>';
+  // A refresh keeps open what was opened, for this record only.
+  body.querySelectorAll(".dr-fold").forEach(function(d){ d.open = opened.indexOf(d.getAttribute("data-fold")) >= 0; });
   hydrateScopedSections(body);
   noteTemplateRoot(body);
   syncTemplateChoices(reviewType(), true, body);
   var panel = body.querySelector(".cpanel");
   if (panel && choices) restoreContactChoices(panel, choices);
   if (hadFocus) {
-    var target = selector && body.querySelector(selector);
+    var target = selector && drawer.querySelector(selector);
     if (target && !target.disabled && target.getClientRects().length) target.focus({preventScroll: true});
     else document.getElementById("drawerTitle").focus();
   }
-  body.scrollTop = scroll;
+  drawerScrollTo(scroll);
 }
 
 function closeDrawer(){
@@ -294,6 +564,7 @@ function closeDrawer(){
   document.body.classList.remove("drawer-modal");
   document.getElementById("drawerBody").innerHTML = "";
   document.getElementById("drawerIdent").innerHTML = "";
+  document.getElementById("drawerActions").innerHTML = "";
   syncDrawerInert();
   if (!_drawer.temp) markDrawerRow(id, false);
   _drawer.temp = null;
@@ -330,14 +601,17 @@ function drawerKeydown(ev){
     // window: there is nothing nested here that Escape should close first.
     ev.preventDefault(); closeDrawer(); return;
   }
-  if (ev.key === "Tab") trapTab(ev, document.getElementById("drawer"), 'button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]');
+  if (ev.key === "Tab") trapTab(ev, document.getElementById("drawer"), 'button:not(:disabled), a[href], input:not(:disabled), summary, .rd-wrap, [tabindex="0"]');
 }
 
 // Keep Tab and Shift+Tab inside a modal window: past the last visible
 // control back to the first, and the other way round.
 function trapTab(ev, container, selector){
   var nodes = Array.prototype.slice.call(container.querySelectorAll(selector))
-    .filter(function(el){ return el.getClientRects().length > 0; });
+    // What a closed section holds is not on the screen, though it may have a size.
+    // A table is a Tab stop only while it is too wide and scrolls.
+    .filter(function(el){ return el.getClientRects().length > 0 && !el.closest("details:not([open]) > :not(summary)") &&
+      (!el.classList.contains("rd-wrap") || el.scrollWidth > el.clientWidth); });
   if (!nodes.length) { ev.preventDefault(); return; }
   var active = document.activeElement, index = nodes.indexOf(active);
   // The browser also stops on things not in this list: a table too wide for

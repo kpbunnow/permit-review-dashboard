@@ -420,10 +420,7 @@ function issuedDetailInspectionsHtml(t, now){
   var f = issuedInspectionFacts(t, now), rep = (STATE.reports || {}).issuedInspections;
   var muted = function(text){ return '<span class="dr-muted">' + esc(text) + '</span>'; };
   if (!f.known) {
-    var why = rep && rep.error && !rep.loading ? "The inspection summary did not load, so nothing is known about this permit's inspections." :
-      !rep || !rep.ok ? "The inspection summary has not loaded yet." :
-      "The inspection summary does not list this permit. Check its inspections in Accela.";
-    return '<dt>Inspections</dt><dd>' + muted(why) + '</dd>';
+    return '<dt>Inspections</dt><dd>' + muted(issuedUnknownText()) + '</dd>';
   }
   var last = issuedLastParts(f);
   return '<dt>Latest inspection</dt><dd>' + (last ? issuedResultPill(last) + (last.type ? " " + esc(last.type) : "") + " " +
@@ -431,6 +428,27 @@ function issuedDetailInspectionsHtml(t, now){
     '<dt>Next</dt><dd>' + esc(issuedNextText(f)) + (f.next && f.next.count > 1 ? " " + muted("(" + f.next.count + (f.next.past ? " still marked Scheduled)" : " scheduled)")) : "") + '</dd>' +
     '<dt>Completed</dt><dd>' + esc(String(f.done)) + '</dd>' +
     '<dt>Inspection summary</dt><dd>' + muted(reportFreshness("issuedInspections", rep, new Date()).short) + '</dd>';
+}
+
+// The same model as two answers for Full details' first line (FD1): the
+// latest completed inspection and what is scheduled. An unknown summary says
+// why it is unknown, never "none".
+function issuedDecision(t, now){
+  var f = issuedInspectionFacts(t, now), last = issuedLastParts(f);
+  if (!f.known) return {latest: '<span class="dr-muted">' + esc(issuedUnknownText()) + '</span>', next: '<span class="dr-muted">Not reported</span>'};
+  return {
+    latest: last ? issuedResultPill(last) + (last.type ? ' <strong>' + esc(last.type) + '</strong>' : '') +
+      '<span class="rd-sub">' + esc(last.date + (f.last.days !== null ? " (" + issuedAgo(f.last.days) + ")" : "") + " \u00b7 " + f.done + " completed") + '</span>'
+      : '<strong>No completed inspections</strong>',
+    next: '<strong>' + esc(issuedNextText(f)) + '</strong>' + (f.next && f.next.count > 1 ?
+      '<span class="rd-sub">' + f.next.count + (f.next.past ? " still marked Scheduled" : " scheduled") + '</span>' : '')
+  };
+}
+function issuedUnknownText(){
+  var rep = (STATE.reports || {}).issuedInspections;
+  return rep && rep.error && !rep.loading ? "The inspection summary did not load, so nothing is known about this permit's inspections." :
+    !rep || !rep.ok ? "The inspection summary has not loaded yet." :
+    "The inspection summary does not list this permit. Check its inspections in Accela.";
 }
 
 // Full details: what the source reported about the issuance.
