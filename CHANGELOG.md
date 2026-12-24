@@ -4,7 +4,7 @@
 
 - **Ready To Issue.** A permit whose Plan or Zoning Review was never finished is listed as Needs verification, also when that review is not active in Accela. The row names the review. Reviews marked Not Required, Withdrawn or Closed do not count.
 - **Site Plan Review.** A task without a name in Accela no longer keeps the whole list from loading. Only its record is marked Incomplete, listed in Check LM workflow, and never shown as ready to advance.
-- **Issued permits.** The results Not Ready and No Access count as failed inspections. A permit whose last inspection had one of them, more than 30 days ago and with nothing scheduled, is listed in Failed Inspection Needs Follow-up under that result. A permit issued more than 36 months ago stays in Expired Close Permit until it leaves the list.
+- **Issued permits.** The results Not Ready, No Access and Not Approved count as failed inspections. A permit whose last inspection had one of them, more than 30 days ago and with nothing scheduled, is listed in Failed Inspection Needs Follow-up under that result. A permit issued more than 36 months ago stays in Expired Close Permit until it leaves the list.
 
 ## 7.56
 

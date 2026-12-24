@@ -15,7 +15,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 One package for staff before Monday, December 28 (D-72). Until then finished items go to
 `main` one by one. Staff do not get 7.53 (V: hold; repairs in #362, merged).
 
-Nothing is being written. The maintainer's rules of December 24 (D-80) are done (#399 to #401).
+Nothing is being written. The maintainer's rules of December 24 (D-80) are done (#399 to #401, #403). 7.57
+is the package for Monday (D-82).
 
 ## Then
 
