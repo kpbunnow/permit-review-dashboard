@@ -627,7 +627,7 @@
    "Open this record in Accela"
   ],
   "hover, first line": [
-   "Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+   "Limit for At Permit Issuance: due soon at 60, overdue at 120 business days."
   ],
   "hover, work": [
    "6 business days No time limit is set for Issuance tasks yet, so this age is never flagged."
@@ -638,7 +638,7 @@
    "Wording not approved yet"
   ],
   "hover, fold done": [
-   "8 business days Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+   "8 business days Limit for At Permit Issuance: due soon at 60, overdue at 120 business days."
   ]
  },
  "one Historic review": {
@@ -819,7 +819,7 @@
    "button Create Email"
   ],
   "hover, first line": [
-   "Limit for Revisions Needed: due soon at 7, overdue at 10 business days."
+   "Limit for Needs Information: due soon at 7, overdue at 10 business days."
   ],
   "hover, side": [
    "Click to copy 96085550102 for dialing",
@@ -1094,7 +1094,7 @@
    "Open this record in Accela"
   ],
   "hover, first line": [
-   "Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+   "Limit for At Permit Issuance: due soon at 60, overdue at 120 business days."
   ],
   "hover, work": [
    "6 business days No time limit is set for Issuance tasks yet, so this age is never flagged."
@@ -1932,10 +1932,10 @@
    "Open this record in Accela"
   ],
   "hover, first line": [
-   "Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+   "Limit for At Permit Issuance: due soon at 60, overdue at 120 business days."
   ],
   "hover, work": [
-   "12 business days Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+   "12 business days Limit for At Permit Issuance: due soon at 60, overdue at 120 business days."
   ],
   "hover, side": [
    "Wording not approved yet",
@@ -2086,7 +2086,7 @@
    "button Create Email"
   ],
   "hover, first line": [
-   "Limit for Revisions Needed: due soon at 7, overdue at 10 business days."
+   "Limit for Needs Information: due soon at 7, overdue at 10 business days."
   ],
   "hover, side": [
    "Wording not approved yet"

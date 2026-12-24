@@ -887,13 +887,23 @@ function thresholdsFor(cat, sub, track){
     return { warn: r.warn, alert: r.alert,
              none: (r.warn === null && r.alert === null),
              track: track,
-             label: r.sub ? (r.cat + " \u2014 " + r.sub) : r.cat };
+             label: stageCardName(cat, track) + (r.sub ? " \u2014 " + r.sub : "") };
   }
   // A track may set its own default; {warn: null, alert: null} means a stage
   // with no limit yet (Site Plan): its age is shown and never flagged.
   var d = (REVIEW_TRACKS[track] || {}).ageDefault || CONFIG.AGE_DEFAULT || { warn: 15, alert: 30 };
   return { warn: d.warn, alert: d.alert, unlimited: d.warn === null && d.alert === null,
-           track: track, label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
+           track: track, label: (sub ? stageCardName(cat, track) + " \u2014 " + sub : stageCardName(cat, track)) || "this stage" };
+}
+
+// A stage by the name of its status card, for the words about its age limit.
+// The rules keep the stored value ("Permit Ready To Issue"), and the hover text
+// repeated it beside a card that says "At Permit Issuance". By track, not by
+// the open view: views that share a track share these words (updateHeaderDates).
+function stageCardName(cat, track){
+  for (var i = 0; i < REVIEW_TYPES.length; i++)
+    if (REVIEW_TYPES[i].track === track) return (REVIEW_TYPES[i].categoryNames || {})[cat] || cat;
+  return cat;
 }
 
 // A row's clock in view `rt`: the record's (recordClock, 36-record-facts.js),

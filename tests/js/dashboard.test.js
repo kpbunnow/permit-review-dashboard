@@ -406,6 +406,25 @@ test("threshold text says which limit applies, or that the stage never becomes o
   assert.match(D.thresholdText({ none: true }), /never becomes overdue/);
 });
 
+// TRIAL-86-G: the hover text said "Limit for Permit Ready To Issue" beside the
+// card "At Permit Issuance" (and "Revisions Needed" beside "Needs Information").
+test("an age's limit names its stage as the view's status card does, in every view", () => {
+  let checked = 0;
+  for (const view of D.REVIEW_TYPES) for (const cat of ["In Line For Initial Review", "Needs Review", "Revisions Needed", "Permit Ready To Issue", "Other"]) {
+    if ((view.hideCategories || []).includes(cat)) continue;
+    // Every record of this queue has moved on from Intake, which never has a limit.
+    const th = D.thresholdsFor(cat, view.id === "intakeother" ? "Left at Intake" : "", view.track), text = D.thresholdText(th);
+    if (th.none || th.unlimited) continue;
+    assert.ok(text.startsWith("Limit for " + D.categoryLabel(cat, view.id) + ": due soon at "), view.id + ": " + text);
+    checked++;
+  }
+  assert.ok(checked >= 15, String(checked));
+  assert.equal(D.thresholdText(D.thresholdsFor("Permit Ready To Issue", "Ready to issue", "plan")),
+    "Limit for At Permit Issuance: due soon at 60, overdue at 120 business days.");
+  // The rules themselves still read the stored value.
+  assert.equal(D.thresholdsFor("At Permit Issuance", "", "plan").warn, 15);
+});
+
 test("details window: every open review with its stage and owner; text escaped; own template group", () => {
   D.STATE.today = new Date(2026, 2, 20);
   const p = D.makePermit("BLDRES-2026-90001");
