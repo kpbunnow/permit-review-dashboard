@@ -1,5 +1,5 @@
 {
- "_about": "QC1, kept by hand: every column each registered query returns. [the table cell it must come from ({row.COLUMN} of tools/make_field_trace.py; |day the date only, |upper capitals; other text is a constant), where staff must find it, why when that is nowhere]. Places: row, details, contacts, email, search, link, clock, listed, metrics, panel; for the two arrival views the parts of a stop in the server's answer, and board; ~place: dropping the field changes that place; required: an answer without it is refused; unused: dropping it changes nothing; a date that starts an age or is in an email must say so. clock: per view, the dates the age starts from, in order; no other date may start it. After a deliberate change, edit this table and run python tools/make_field_trace.py.",
+ "_about": "QC1, kept by hand: every column each registered query returns. [the table cell it must come from ({row.COLUMN} of tools/make_field_trace.py; |day the date only, |upper capitals; other text is a constant), where staff must find it, why when that is nowhere]. Places: row, details, contacts, email, search, link, clock, listed, metrics, panel; for the two arrival views the parts of a stop in the server's answer, and board; ~place: dropping the field changes that place; required: an answer without it is refused; unused: dropping it changes nothing; a date that starts an age or is in an email must say so. clock: per view, the dates the age starts from, in order; no other date may start it. like: the columns not written are that entry's. After a deliberate change, edit this table and run python tools/make_field_trace.py.",
  "sources": {
   "active_workflow": {
    "record": "RECORD_ID",
@@ -106,6 +106,17 @@
     "AppContactName": ["{ask_name.B1_CHECKLIST_COMMENT}", "details contacts search"],
     "AppContactPhone": ["{ask_phone.B1_CHECKLIST_COMMENT}", "details contacts search"],
     "AppContactEmail": ["{ask_email.B1_CHECKLIST_COMMENT}", "details contacts search"]}},
+  "intake:asked": {"like": "intake",
+   "clock": {"needinfo": ["RecordStatusDate", "IntakeStatusDate", "FiledDate"]},
+   "columns": {
+    "RecordStatusDate": ["{permit.B1_APPL_STATUS_DATE}", "row details clock"],
+    "IntakeStatus": ["{task.SD_APP_DES}", "~row ~details ~search"],
+    "IntakeStatusDate": ["{task.G6_STAT_DD}", "details"]}},
+  "intake:asked_again": {"like": "intake",
+   "clock": {"needinfo": ["IntakeStatusDate", "RecordStatusDate", "FiledDate"]},
+   "columns": {
+    "RecordStatusDate": ["{permit.B1_APPL_STATUS_DATE}", "details"],
+    "IntakeStatusDate": ["{task.G6_STAT_DD}", "row details clock"]}},
   "tasks": {
    "columns": {
     "RecordID": ["{permit.B1_ALT_ID}", "required row email search"],
@@ -117,12 +128,12 @@
     "StatusDate": ["{task.G6_STAT_DD}", "unused", "the main report's status date is the one shown; this one only orders two open assignments"],
     "DueDate": ["{task.B1_DUE_DD}", "unused", "a due date is never a start, a status date or an age"],
     "Active": ["{task.SD_CHK_LV1}", "~row ~details ~search"],
-    "Complete": ["{task.SD_CHK_LV2}", "unused", "an open task (N) and an unreported flag read the same; Y removes the assignment (tests/js/tasks.test.js)"],
+    "Complete": ["{task.SD_CHK_LV2}", "~details"],
     "AssignedTo": ["{task.ASGN_FNAME} {task.ASGN_MNAME} {task.ASGN_LNAME}", "row details search"],
     "AssignedDate": ["{task.G6_ASGN_DD}", "details"],
     "AssignedDept": ["{asg.R3_DEPTNAME}", "details search"],
     "ActionBy": ["{task.GA_FNAME} {task.GA_MNAME} {task.GA_LNAME}", "details"],
-    "ActionDept": ["{act.R3_DEPTNAME}", "unused", "shown only when nobody is assigned"],
+    "ActionDept": ["{act.R3_DEPTNAME}", "unused", "read, never shown, also when nobody is assigned (tasks:unassigned); reported to the coordinator"],
     "Comments": ["{task.SD_COMMENT}", "unused", "the main report's comment is the one shown"],
     "Address": ["{addr.B1_HSE_NBR_START} {addr.B1_HSE_FRAC_NBR_START|upper} {addr.B1_STR_DIR|upper} {addr.B1_STR_NAME|upper} {addr.B1_STR_SUFFIX|upper} {addr.B1_STR_SUFFIX_DIR|upper}, {addr.B1_UNIT_TYPE|upper} {addr.B1_UNIT_START|upper}", "unused", "the main report's is the one shown"],
     "Description": ["{work.B1_WORK_DESC}", "unused", "the main report's is the one shown"],
@@ -141,18 +152,22 @@
     "StatusDate": ["{task.G6_STAT_DD}", "row details clock"],
     "DueDate": ["{task.B1_DUE_DD}", "unused", "a due date is never a start, a status date or an age"],
     "Active": ["{task.SD_CHK_LV1}", "~row ~details ~contacts ~email ~search ~link ~clock ~listed"],
-    "Complete": ["{task.SD_CHK_LV2}", "unused", "an open task (N) and an unreported flag read the same; Y removes the assignment (tests/js/tasks.test.js)"],
+    "Complete": ["{task.SD_CHK_LV2}", "~details"],
     "AssignedTo": ["{task.ASGN_FNAME} {task.ASGN_MNAME} {task.ASGN_LNAME}", "row details search"],
     "AssignedDate": ["{task.G6_ASGN_DD}", "details"],
     "AssignedDept": ["{asg.R3_DEPTNAME}", "details search"],
     "ActionBy": ["{task.GA_FNAME} {task.GA_MNAME} {task.GA_LNAME}", "details search"],
-    "ActionDept": ["{act.R3_DEPTNAME}", "unused", "shown only when nobody is assigned"],
+    "ActionDept": ["{act.R3_DEPTNAME}", "unused", "read, never shown, also when nobody is assigned (tasks:unassigned); reported to the coordinator"],
     "Comments": ["{task.SD_COMMENT}", "row details search"],
     "Address": ["{addr.B1_HSE_NBR_START} {addr.B1_HSE_FRAC_NBR_START|upper} {addr.B1_STR_DIR|upper} {addr.B1_STR_NAME|upper} {addr.B1_STR_SUFFIX|upper} {addr.B1_STR_SUFFIX_DIR|upper}, {addr.B1_UNIT_TYPE|upper} {addr.B1_UNIT_START|upper}", "~row ~details ~email ~search"],
     "Description": ["{work.B1_WORK_DESC}", "row email search"],
     "AccelaID1": ["{permit.B1_PER_ID1}", "~details link"],
     "AccelaID2": ["{permit.B1_PER_ID2}", "~details link"],
     "AccelaID3": ["{permit.B1_PER_ID3}", "~details link"]}},
+  "tasks:unassigned": {"like": "tasks:letter",
+   "columns": {
+    "AssignedTo": [null, "unused", "nobody is assigned in this case"],
+    "ActionBy": ["{task.GA_FNAME} {task.GA_MNAME} {task.GA_LNAME}", "row details search"]}},
   "historic": {
    "clock": {"hist": ["HistoricStatusDate", "IntakeDate"]},
    "columns": {

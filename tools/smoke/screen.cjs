@@ -32,21 +32,27 @@ module.exports = async function (scenario, origin) {
       for (const view of ['plan','hist']) {
         await p.locator('input[name=rt][value='+view+']').locator('..').click();
         await p.waitForFunction(v=>document.querySelector('input[name=rt][value='+v+']').checked&&document.querySelector('.rec:not(.hidden) .cbtn'),view);
-        // A permit with a contact, so its panel has controls to reach.
-        const row=p.locator('.rec:not(.hidden)').filter({has:p.locator('.cbtn')}).first();
+        // A permit with a contact, so its panel has controls to reach; in
+        // Building Code one with other open work, whose table comes before it.
+        const row=view==='plan'?p.locator('.rec[data-record-id="TEST-2026-0004"]'):p.locator('.rec:not(.hidden)').filter({has:p.locator('.cbtn')}).first();
         const id=await row.getAttribute('data-record-id');
         await row.locator('.details-btn').focus();await p.keyboard.press('Enter');
         assert.equal(await at(),'drawerTitle',view);
         const contact=await p.evaluate(()=>[...document.querySelectorAll('#drawer .cpanel .cp, #drawer .cpanel .pick')].map(e=>e.className));
         assert.ok(contact.length,view+': the permit has a contact control');
-        const forward=await walk('Tab','emailsel');
-        assert.ok(forward.includes('rd-wrap'),view+': the wide table is a Tab stop: '+forward);
-        assert.equal(forward[forward.length-1],'emailsel',view+': Tab reaches Create Email: '+forward);
-        for (const c of contact) assert.ok(forward.indexOf(c)>forward.indexOf('rd-wrap'),view+': Tab reaches '+c+': '+forward);
-        await p.keyboard.press('Tab');assert.equal(await at(),'drawerClose',view);
-        await p.keyboard.press('Shift+Tab');assert.equal(await at(),'emailsel',view);
-        const back=await walk('Shift+Tab','drawerClose');
-        assert.deepEqual(['emailsel'].concat(back),forward.slice().reverse(),view+': Shift+Tab: '+back);
+        // The folded table of workflow values, opened, is a wide table at the end.
+        await p.evaluate(()=>{document.querySelector('#drawer [data-fold=values]').open=true;});
+        await p.keyboard.press('Tab');
+        const first=await at(),forward=[first].concat((await walk('Tab',first)).slice(0,-1));
+        assert.match(first,/dr-btn/,view+': the actions come first');
+        assert.equal(forward[forward.length-1],'rd-wrap',view+': the opened wide table is the last Tab stop: '+forward);
+        assert.ok(forward.indexOf('pid-copy dr-btn')<forward.indexOf('drawerClose')&&forward.includes('pid-copy dr-btn'),view+': '+forward);
+        const at0=forward.indexOf(view==='plan'?'rd-wrap':'drawerClose');
+        assert.ok(at0>0&&at0<forward.indexOf('emailsel'),view+': '+forward);
+        for (const c of contact.concat('emailsel')) assert.ok(forward.indexOf(c)>at0,view+': Tab reaches '+c+': '+forward);
+        assert.equal(await at(),first,view+': from the last table back to the first control');
+        const back=await walk('Shift+Tab',first);
+        assert.deepEqual([first].concat(back.slice(0,-1).reverse()),forward,view+': Shift+Tab: '+back);
         await walk('Tab','emailsel');await p.keyboard.press('Escape');
         assert.equal(await p.locator('#drawer').isVisible(),false);
         assert.deepEqual(await p.evaluate(()=>[document.activeElement.className,document.activeElement.closest('.rec').dataset.recordId]),['details-btn',id],view);
@@ -61,12 +67,16 @@ module.exports = async function (scenario, origin) {
         await p.locator('input[name=rt][value='+view+']').locator('..').click();
         await p.waitForFunction(v=>document.querySelector('input[name=rt][value='+v+']').checked&&document.querySelector('.rec:not(.hidden) .cbtn'),view);
         await p.locator('.rec:not(.hidden)').filter({has:p.locator('.cbtn')}).first().locator('.details-btn').click();
+        // This low the whole window scrolls; the title and Close stick to its top.
         const r=await p.evaluate(()=>{const d=document.getElementById('drawer'),b=document.getElementById('drawerBody'),out=[];
+          b.querySelectorAll('details').forEach(f=>{f.open=true;});
+          const at=()=>['drawerTitle','drawerClose'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return Math.round(r.top-d.getBoundingClientRect().top)+','+Math.round(r.left);}).join(' ');
+          const home=at();
           b.querySelectorAll('*').forEach(e=>{e.scrollIntoView({block:'start'});
-            if (d.scrollTop||d.scrollLeft) out.push(e.tagName+'.'+e.className+' '+d.scrollTop);d.scrollTop=d.scrollLeft=0;});
-          return {out,hidden:b.querySelectorAll('.rd-wrap .visually-hidden').length,scrolls:b.scrollHeight>b.clientHeight};});
+            if (at()!==home||d.scrollLeft) out.push(e.tagName+'.'+e.className+' '+at()+' not '+home);});
+          return {out,hidden:b.querySelectorAll('.rd-wrap .visually-hidden').length,scrolls:d.scrollHeight>d.clientHeight};});
         assert.ok(r.hidden&&r.scrolls,view+': hidden text in a window that scrolls');
-        assert.deepEqual(r.out,[],view+': the window itself scrolled');
+        assert.deepEqual(r.out,[],view+': the title or Close moved');
         await p.keyboard.press('Escape');
       }
     });
@@ -255,7 +265,7 @@ module.exports = async function (scenario, origin) {
       assert.doesNotMatch(await rec.locator('.track:visible .trk-r').evaluate(el => {
         const c = el.cloneNode(true); c.querySelectorAll('.visually-hidden').forEach(h => h.remove()); return c.textContent;
       }), /Assigned to:|Status:|Status date|Waiting To Be Assigned/);
-      // Full details opens the window directly (6.20), with every review in one table and this view's first.
+      // Full details opens the window directly (6.20), with this view's review first and the other in the table.
       const btn = rec.locator('.details-btn');
       await btn.click();
       assert.equal(await p.locator('#drawer').isVisible(), true);
@@ -263,10 +273,9 @@ module.exports = async function (scenario, origin) {
       assert.equal(await rec.locator('.rec-details').count(), 0);           // no panel in the card any more
       assert.equal(await p.locator('#drawerBody .drawer-btn').count(), 0);  // and no second button
       assert.match(await p.locator('#drawerTitle').innerText(), new RegExp(id));
-      const heads = await p.locator('#drawerBody .rd-table tbody th').allInnerTexts();
-      assert.match(heads[0], /^Building Code Review\s*\(this view\)$/);
-      assert.ok(heads.some(h => /^Zoning Review$/.test(h)), heads.join('|'));
-      assert.equal(await p.locator('#drawerBody .rd-table thead th').allInnerTexts().then(h => h.join('|')),
+      assert.equal(await p.locator('#drawerBody .dr-decision dt').first().innerText(), 'Building Code Review');
+      assert.deepEqual(await p.locator('#drawerBody tr[data-track] th').allInnerTexts(), ['Zoning Review']);
+      assert.equal(await p.locator('#drawerBody .dr-work .rd-table thead th').allInnerTexts().then(h => h.join('|')),
         'Review|Status|Assigned to|Department|Status date|Age|Latest comment');
       // Escape comes back to Full details.
       await p.keyboard.press('Escape');
@@ -277,7 +286,7 @@ module.exports = async function (scenario, origin) {
       const zrec = p.locator('#list .rec[data-record-id="' + id + '"]');
       if (await zrec.isVisible()) {
         await zrec.locator('.details-btn').click();
-        assert.match((await p.locator('#drawerBody .rd-table tbody th').allInnerTexts())[0], /^Zoning Review\s*\(this view\)$/);
+        assert.equal(await p.locator('#drawerBody .dr-decision dt').first().innerText(), 'Zoning Review');
         await p.keyboard.press('Escape');
       }
     });
@@ -615,6 +624,7 @@ module.exports = async function (scenario, origin) {
       assert.ok(Math.abs(addrBox.y + addrBox.height - (titleBox.y + titleBox.height)) < 12 && addrBox.x > titleBox.x + titleBox.width - 1,
         JSON.stringify([titleBox, addrBox]));
       assert.doesNotMatch(await p.locator('#drawerBody').innerText(), /With the City/);
+      assert.match(await p.locator('#drawerBody').innerText(), /Waiting on\s+Other review\s+Under Review\n/);
       // Nearly the whole width, as tall as the permit needs (never past the window);
       // the dashboard behind is dimmed, inert and does not scroll.
       const box = await p.locator('#drawer').boundingBox();
@@ -622,12 +632,12 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#drawerBackdrop').isVisible(), true);
       assert.equal(await p.locator('main').evaluate(el => el.inert), true);
       assert.equal(await p.evaluate(() => getComputedStyle(document.body).overflow), 'hidden');
-      // Reviews in one table (6.20), one row each, contacts to its right; no Clock line.
-      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(), 2);
-      const table = await p.locator('#drawer .rd-table').boundingBox();
+      // This view's review leads, the other open one is in the table (FD1), contacts to its right; no Clock line.
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#drawer dl[data-track], #drawer tr[data-track]')].map(e => e.tagName + ' ' + e.dataset.track)), ['DL plan', 'TR zon']);
+      const table = await p.locator('#drawer .dr-work .rd-table').boundingBox();
       const side = await p.locator('#drawer .dr-side').boundingBox();
       assert.ok(side.x >= table.x + table.width - 1, "contacts column is to the right");
-      assert.ok(await p.locator('#drawer .rd-wrap').evaluate(el => el.scrollWidth <= el.clientWidth + 1), "the table fits without sideways scrolling");
+      assert.ok(await p.locator('#drawer .dr-work .rd-wrap').evaluate(el => el.scrollWidth <= el.clientWidth + 1), "the table fits without sideways scrolling");
       assert.doesNotMatch(await p.locator('#drawerBody').innerText(), /Clock|Counts from/);
       // Tab stays inside.
       for (let i = 0; i < 12; i++) {
@@ -722,11 +732,12 @@ module.exports = async function (scenario, origin) {
       const copy = p.locator('#drawer .pid-copy');
       await copy.click();
       assert.equal(await copy.evaluate(el => el === document.activeElement),true);
-      await p.locator('#drawerBody').evaluate(el => { el.scrollTop = el.scrollHeight; });
-      assert.ok(await p.locator('#drawerBody').evaluate(el => el.scrollTop > 0));
+      // This small, the window itself scrolls under the number and Close.
+      await p.locator('#drawer').evaluate(el => { el.scrollTop = el.scrollHeight; });
+      assert.ok(await p.locator('#drawer').evaluate(el => el.scrollTop > 0));
       await p.keyboard.press('Escape');
       await (await openDetails(p.locator('.rec[data-record-id="TEST-2026-0004"]'))).click();
-      assert.equal(await p.locator('#drawerBody').evaluate(el => el.scrollTop),0);
+      assert.deepEqual(await p.evaluate(() => ['drawer','drawerBody'].map(id => document.getElementById(id).scrollTop)),[0,0]);
     });
 
     await scenario("reading surfaces and urgency text retain contrast in both themes", async p => {
@@ -771,11 +782,12 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=section][value=lu]').locator('..').click();
       await (await openDetails(p.locator('.rec[data-record-id="LNDUSE-2026-90001"]'))).click();
-      // 6.20: one table, one row per task; it fits at every width (rows stack on narrow screens).
-      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(),4);
+      // One row per task (6.20); every table, the folded ones too, fits at every width (rows stack on narrow screens).
+      assert.equal(await p.locator('#drawer tr[data-track]').count(),4);
+      await p.evaluate(()=>document.querySelectorAll('#drawer details').forEach(d=>{d.open=true;}));
       for(const width of [1440,1024,390]){
         await p.setViewportSize({width,height:844});
-        await p.waitForFunction(()=>{const w=document.querySelector('#drawer .rd-wrap');return w&&w.scrollWidth<=w.clientWidth+1;});
+        await p.waitForFunction(()=>{const w=[...document.querySelectorAll('#drawer .rd-wrap')];return w.length>1&&w.every(x=>x.scrollWidth<=x.clientWidth+1);});
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       }
     });
@@ -965,4 +977,6 @@ module.exports = async function (scenario, origin) {
     });
 
     await require('../manual/smoke.cjs')(scenario, origin);
+    // Full details against its written inventory (tests/fixtures/details_inventory.json).
+    await require("../details_inventory.cjs")(scenario, origin);
 };

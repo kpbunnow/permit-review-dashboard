@@ -134,6 +134,8 @@ def worlds():
     land = {"task": ("GPROCESS", dict(ACTIVE, **STAFFED)), "group": ("GPROCESS_GROUP", dict(RELATION_SEQ_ID="{task.RELATION_SEQ_ID}")), "asg": ASSIGNED_DEPT, "act": ACTION_DEPT,
             "applicant": ("B3CONTACT", dict(B1_CONTACT_TYPE="Applicant")),
             "party": ("B3CONTACT", dict(B1_CONTACT_TYPE="Responsible Party"))}
+    intake = dict({"task": ("GPROCESS", dict(ACTIVE, SD_PRO_DES="Intake", SD_APP_DES="Additional Info Required")),
+                   "applicant": APPLICANT, "pro": ("B3CONTRA", dict(B1_PRINT_FLAG="Y"))}, **APP_CONTACT)
     out = {
         "active_workflow": {"sql": rs.ACTIVE_WORKFLOW_SQL, "local": True, "rows": {
             "wf": ("BI_PERMIT_ACTIVE_WORKFLOW", dict(
@@ -148,15 +150,26 @@ def worlds():
             "fee": ("F4FEEITEM", dict(GF_ITEM_STATUS_FLAG="NEW")), "paid_fee": ("F4FEEITEM", dict(GF_ITEM_STATUS_FLAG="INVOICED")),
             "hold": ("B6CONDIT", dict(B1_CON_STATUS="Applied", B1_CON_IMPACT_CODE="Hold")),
             "applicant": APPLICANT, "pro": ("B3CONTRA", dict(B1_PRINT_FLAG="Y"))}),
-        "intake": world("BLDRES", rs.INTAKE_SQL, dict({
-            "task": ("GPROCESS", dict(ACTIVE, SD_PRO_DES="Intake", SD_APP_DES="Additional Info Required")),
-            "applicant": APPLICANT, "pro": ("B3CONTRA", dict(B1_PRINT_FLAG="Y"))}, **APP_CONTACT)),
+        "intake": world("BLDRES", rs.INTAKE_SQL, intake),
         "tasks": world("BLDNRC", rs.TASKS_SQL, {
             "task": ("GPROCESS", dict(ACTIVE, SD_PRO_DES="Plan Review", SD_APP_DES="In Review", **STAFFED)),
             "group": ("GPROCESS_GROUP", dict(RELATION_SEQ_ID="{task.RELATION_SEQ_ID}")), "asg": ASSIGNED_DEPT, "act": ACTION_DEPT}),
+        # The newest request for information gives the row's status and date:
+        # the record's here, then the Intake task's.
+        "intake:asked": world("BLDRES", rs.INTAKE_SQL, dict(intake, task=("GPROCESS", dict(
+            ACTIVE, SD_PRO_DES="Intake", SD_APP_DES="Application Incomplete", G6_STAT_DD="-7"))),
+            record=dict(B1_APPL_STATUS="Additional Info Required", B1_APPL_STATUS_DATE="-3")),
+        "intake:asked_again": world("BLDRES", rs.INTAKE_SQL, dict(intake, task=("GPROCESS", dict(
+            ACTIVE, SD_PRO_DES="Intake", SD_APP_DES="Application Incomplete", G6_STAT_DD="-3"))),
+            record=dict(B1_APPL_STATUS="Additional Info Required", B1_APPL_STATUS_DATE="-7")),
         # A Zoning Letter is on no report: the task list alone makes its record.
         "tasks:letter": world("ZONZL", rs.TASKS_SQL, {
             "task": ("GPROCESS", dict(ACTIVE, SD_PRO_DES="Zoning Review", SD_APP_DES="In Review", **STAFFED)),
+            "group": ("GPROCESS_GROUP", dict(RELATION_SEQ_ID="{task.RELATION_SEQ_ID}")), "asg": ASSIGNED_DEPT, "act": ACTION_DEPT},
+            record=dict(B1_PER_TYPE="Zoning")),
+        "tasks:unassigned": world("ZONZL", rs.TASKS_SQL, {
+            "task": ("GPROCESS", dict(ACTIVE, SD_PRO_DES="Zoning Review", SD_APP_DES="In Review", ASGN_FNAME=None,
+                                      ASGN_MNAME=None, ASGN_LNAME=None, **STAFFED)),
             "group": ("GPROCESS_GROUP", dict(RELATION_SEQ_ID="{task.RELATION_SEQ_ID}")), "asg": ASSIGNED_DEPT, "act": ACTION_DEPT},
             record=dict(B1_PER_TYPE="Zoning")),
         "historic": world("BLDEXT", rs.HISTORIC_SQL, dict({
@@ -294,8 +307,15 @@ def query_rows(spec, sql=None):
 
 
 def trace():
+    """The hand-written table. "like": the rest is another entry's, and only
+    the columns that differ are written."""
     with open(TRACE_PATH, encoding="utf-8") as fh:
-        return json.load(fh)["sources"]
+        table = json.load(fh)["sources"]
+    for source, entry in table.items():
+        if "like" in entry:
+            base = table[entry["like"]]
+            table[source] = dict(base, **dict(entry, columns=dict(base["columns"], **entry["columns"])))
+    return table
 
 
 def expected(origin, cells):

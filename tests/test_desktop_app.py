@@ -16,6 +16,7 @@ import os
 import re
 import socket
 import struct
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1511,6 +1512,50 @@ os._exit(0)
                 self.assertEqual(done.returncode, 1, done.stdout)
                 self.assertIn("'NoneType' object has no attribute 'write'", done.stdout)
                 self.assertIn(failed_in, done.stdout)
+
+
+    # The shortcut's own file, as pythonw starts it: its code runs before
+    # launch_app gives the streams a stand-in, so it may not write at all.
+    SHORTCUT = """
+import os, runpy, sys, traceback
+script = sys.argv[1]
+sys.argv = [script, "--check"]
+sys.stdout = sys.stderr = None
+try:
+    runpy.run_path(script, run_name="__main__")
+    code = "it never ended"
+except SystemExit as end:
+    code = end.code
+except BaseException:
+    code = traceback.format_exc()
+os.write(1, str(code).encode())
+os._exit(0)
+"""
+
+    def test_the_shortcut_file_starts_with_no_standard_streams(self):
+        source = read_file(os.path.join(ROOT, "Permit_Dashboard.pyw"), encoding="utf-8")
+        stray = 'sys.stderr.write("a stray write")\n'
+        hand_over = "        import launch_app\n"
+        self.assertEqual(source.count(hand_over), 1, "the shortcut hands over differently now; update this test to match it")
+        version = la.sd.VERSION
+        with tempfile.TemporaryDirectory() as root:
+            program = os.path.join(root, "versions", version)
+            os.makedirs(program)
+            for name in os.listdir(ROOT):
+                if name.endswith(".py") or name == "Permit_Review_Dashboard.html":
+                    shutil.copyfile(os.path.join(ROOT, name), os.path.join(program, name))
+            write_file(os.path.join(root, "current.txt"), version + "\n", encoding="utf-8")
+            script = os.path.join(root, "Permit_Dashboard.pyw")
+            for title, text, fine in (
+                    ("as it ships", source, True),
+                    ("a write at the top", source.replace("\nimport sys\n", "\nimport sys\n" + stray, 1), False),
+                    ("a write before launch_app", source.replace(hand_over, "        " + stray + hand_over), False)):
+                with self.subTest(title):
+                    self.assertEqual(text == source, fine)
+                    write_file(script, text, encoding="utf-8")
+                    done = subprocess.run([sys.executable, "-B", "-c", self.SHORTCUT, script], cwd=root,
+                                          capture_output=True, text=True, timeout=60)
+                    self.assertEqual(done.stdout == "0", fine, done.stdout + done.stderr)
 
 
 @unittest.skipUnless(sys.platform == "win32", "a real .lnk can only be made and read on Windows")

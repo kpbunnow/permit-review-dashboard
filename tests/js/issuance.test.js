@@ -90,7 +90,7 @@ test('an issuance-only permit has the same verdict in its list, eligibility and 
   assert.equal(D.reviewTasks(p, 'iss')[0].sub, 'Ready to issue');
   assert.equal(D.issuanceVerdict(p).sub, 'Ready to issue');
   assert.equal(D.eligibility('issuance', p).state, 'eligible');
-  assert.match(D.drawerHtml(p, 'issue'), /<dt>Permit Issuance<\/dt><dd>Ready to issue/);
+  assert.match(D.drawerHtml(p, 'issue'), /<dt>Permit Issuance<\/dt><dd><span class="st-pill st-ok">Ready to issue</);
   D.STATE.reports.issuance.source = 'file';
   assert.equal(D.eligibility('issuance', p).state, 'unknown');
 });

@@ -475,7 +475,7 @@ module.exports = async function (scenario, origin) {
     // A route-only permit: its Accela link and today's inspection.
     await p.locator('#arrivalsBoard [data-stop$="|810005"] .arr-details').click();
     await p.waitForFunction(() => /SYN-2026-01005/.test(document.getElementById("drawerTitle").textContent));
-    assert.equal(await p.locator("#drawerBody a.pid").count(), 1);
+    assert.equal(await p.locator("#drawer a.pid").count(), 1);
     // Show on Today's routes from the board's own window: no Back needed.
     await section.locator(".arr-goto").click();
     assert.match(await p.evaluate(() => document.activeElement.getAttribute("data-stop")), /\|810005$/);
@@ -1092,14 +1092,14 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator('#arrivalsBoard [data-stop$="|61032"] .arr-when').isVisible(), true);
     await p.emulateMedia({media: null});
     await p.locator("#arrModeReview").click();
-    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 29);
+    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 30);
     const row = id => p.locator('#arrReviewBody [data-stop$="|' + id + '"]').textContent();
     assert.match(await row("62012"), /CancelledCancelled$/);
     assert.match(await row("62032"), /RescheduledRescheduled$/);
     assert.doesNotMatch(await row("62042"), /within|outside| min/i);
     // Their own card filters them; the Show choice says the same.
     await p.locator('#arrReviewBody [data-show="called_off"]').click();
-    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 4);
+    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 5);
     assert.equal(await p.locator("#arrReviewShow option:checked").innerText(), "Cancelled or rescheduled");
     assert.equal(await p.locator("#arrReviewBody .arr-name").innerText(), "Cancelled or rescheduled");
   });

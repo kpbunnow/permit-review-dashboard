@@ -47,8 +47,8 @@ test('after reassignment from A to B, open work belongs to B; A stays the last a
   // 6.15: the line shows the name only; the label and department are in the hover text.
   if (row) assert.match(row, /title="Assigned to: Current Owner \(Example Section\)"><span class="visually-hidden">Assigned to: <\/span><span class="trk-name">Current Owner<\/span><\/span>/);
   const drawer = D.drawerHtml(p, 'plan');
-  // 6.20: the window's reviews table, "Assigned to" column.
-  assert.match(drawer, /<td data-label="Assigned to">Current Owner <span class="kv-dept">since 12\/01\/2026<\/span><span class="rd-sub">Last action by Previous Actor<\/span>/);
+  // FD1: the first line of the window, with the department (before: the reviews table's "Assigned to" column).
+  assert.match(drawer, /<dt>Assigned to<\/dt><dd>Current Owner <span class="kv-dept">since 12\/01\/2026<\/span><span class="rd-sub">Last action by Previous Actor<\/span><span class="rd-sub">Example Section<\/span><\/dd>/);
 });
 
 test('unknown assignment stays unknown: shown as last action, never owned', () => {
@@ -65,7 +65,7 @@ test('unknown assignment stays unknown: shown as last action, never owned', () =
   assert.match(next, /You acted last on Building Code Review; its current assignment is not reported/);
   assert.match(D.workNext(p, tasks, 'Someone Else'), /Current assignment is not reported/);
   const drawer = D.drawerHtml(p, 'plan');
-  assert.match(drawer, /<td data-label="Assigned to"><span class="kv-none">Not reported<\/span> <span class="kv-dept">\(last action by Previous Actor\)<\/span><\/td>/);
+  assert.match(drawer, /<dt>Assigned to<\/dt><dd><span class="kv-none">Not reported<\/span> <span class="kv-dept">\(last action by Previous Actor\)<\/span><\/dd>/);
 });
 
 test('an approved task without a live assignee uses its approval actor', () => {
@@ -76,7 +76,7 @@ test('an approved task without a live assignee uses its approval actor', () => {
   assert.equal(t.assignment, 'approval');
   assert.equal(t.rev, 'Decider');
   // 6.32: the name alone; "(from approval)" is no longer shown (staff request).
-  assert.match(D.drawerHtml(p, 'plan'), /<td data-label="Assigned to">Decider<\/td>/);
+  assert.match(D.drawerHtml(p, 'plan'), /<dt>Assigned to<\/dt><dd>Decider<\/dd>/);
   assert.doesNotMatch(D.reviewsTableHtml(p, 'plan'), /from approval/);
 });
 
@@ -100,7 +100,7 @@ test('6.32: with nobody assigned, the Staff column and details name the last act
   const row = D.renderOneRecord(p);
   assert.match(row, /<span class="trk-name">Last Actor<\/span>/);
   assert.match(row, /title="Last action by: Last Actor \u2014 not yet assigned"/);
-  assert.match(D.drawerHtml(p, 'plan'), /<td data-label="Assigned to">Last Actor<span class="rd-sub">Last action; not yet assigned since 12\/07\/2026<\/span>/);
+  assert.match(D.drawerHtml(p, 'plan'), /<dt>Assigned to<\/dt><dd>Last Actor<span class="rd-sub">Last action; not yet assigned since 12\/07\/2026<\/span>/);
   assert.equal(D.workPersonText(t, 'none'), 'Last Actor (last action)');
 });
 

@@ -111,6 +111,20 @@ class CoverageRegister(unittest.TestCase):
         made = {"tools/" + n for n in os.listdir(os.path.join(ROOT, "tools")) if re.match(r"make_\w+_cases\.py$", n)}
         self.assertEqual(sorted(made - generators), [])
 
+    def test_the_document_counts_the_cases_there_are(self):
+        # TRIAL-14: the numbers in DECISION_VERIFICATION.md went stale unseen.
+        text = _read("docs/DECISION_VERIFICATION.md")
+        counts = {p["id"]: dr.case_count(p) for p in REG["phases"]}
+        said = {}
+        for section in re.split(r"(?m)^## ", text)[1:]:
+            number = re.search(r"^\*\*Cases\.\*\* (\d+) hand-written ", section, re.M)
+            if number:
+                said[re.match(r"\w+", section).group()] = int(number.group(1))
+        self.assertGreaterEqual(len(said), 7)
+        self.assertEqual(said, {phase: counts[phase] for phase in said})
+        self.assertRegex(re.sub(r"\s+", " ", text), r"main case lists of the eight suites hold %d cases, including %d certificate cases"
+                         % (sum(counts.values()), counts["CO2"]))
+
     def test_every_recovery_kind_is_covered(self):
         for kind in ("cold_load", "partial", "malformed", "timeout", "stale", "out_of_order", "recovery", "limits"):
             self.assertTrue(REG["recovery"].get(kind), kind)

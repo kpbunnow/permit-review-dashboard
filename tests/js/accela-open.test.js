@@ -57,7 +57,7 @@ test('the confirmed module and exact record key reach list and detail links for 
   for(const [index,view] of D.REVIEW_TYPES.entries()) {
     const p=D.makePermit('SYNTH-2099-'+String(index+1).padStart(5,'0'));
     p.accela_id1='99XX1';p.accela_id2='00000';p.accela_id3=String(index+1).padStart(5,'0');
-    for(const [place,html] of [['list',D.renderOneRecord(p)],['details',D.drawerHtml(p,view.id)]]) {
+    for(const [place,html] of [['list',D.renderOneRecord(p)],['details',D.drawerActionsHtml(p,D.accelaLinkFor(p))]]) {
       const href=/<a class="pid(?: [^"]*)?" href="([^"]+)"/.exec(html);
       assert.ok(href,view.id+' '+place+' has a record link');
       const url=new URL(href[1].replace(/&amp;/g,'&'));

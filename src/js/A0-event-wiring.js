@@ -224,12 +224,14 @@ function copyFromButton(btn, text, said, ms, opts){
     // the button moves (a balance would drop to a second line). It grows
     // into the free space on its right, and past that to its left: over the
     // end of the status, never over the date, whose rest reads as another.
-    var width = btn.offsetWidth, room = roomBeforeDate(btn);
+    // Exact widths: whole pixels left the buttons of Full details, which
+    // are aligned to the right, up to half a pixel out.
+    var width = btn.getBoundingClientRect().width, room = roomBeforeDate(btn);
     flashLabel(btn, "Could not copy", 4000, {restore: opts.restore, after: function(){
       btn.style.margin = "";
       if (opts.after) opts.after();
     }});
-    var more = btn.offsetWidth - width, left = Math.max(0, more - room);
+    var more = btn.getBoundingClientRect().width - width, left = Math.max(0, more - room);
     btn.style.margin = "0 " + (left - more) + "px 0 " + -left + "px";
   });
 }

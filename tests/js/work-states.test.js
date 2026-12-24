@@ -31,6 +31,16 @@ test('a task is completed, outstanding or set aside only on explicit flags', () 
   assert.equal(D.taskSetAside(t('', 'N')), false, 'activity not reported');
   assert.equal(D.taskActive({active: null}), false);
   assert.equal(D.taskCompleted(null), false);
+  // Reported as finished (Full details folds only that): the flag decides where
+  // there is one, a blank flag is unknown, and only a report without any flag
+  // is read by its status.
+  assert.equal(D.taskFinished(t('N', 'Y'), false), true);
+  assert.equal(D.taskFinished(t('Y', 'N'), true), false);
+  assert.equal(D.taskFinished(t('Y', ''), true), false);
+  assert.equal(D.taskFinished(t('N', ''), true), false);
+  assert.equal(D.taskFinished({}, true), true);
+  assert.equal(D.taskFinished({}, false), false);
+  assert.equal(D.taskFinished(null, true), false);
   // The live task list's open rows: active and not explicitly complete.
   assert.equal(D.taskRowOpen({Active: 'Y', Complete: ''}), true);
   assert.equal(D.taskRowOpen({Active: 'Y', Complete: 'Y'}), false);

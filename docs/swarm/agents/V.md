@@ -36,9 +36,10 @@ and code that will be hard to maintain.
 7. Whenever a file that ships changes, at any level: a release in temporary folders
    (the version is new, the right files ship, an update from the previous version
    works, an incomplete package is refused, a rollback works). When loading or
-   drawing changes: the speed, limit and comparison runs in
-   [AGENTS.md](../../../AGENTS.md). They pass when no limit fails, no timing is clearly
-   worse than `main` in the same run, and every difference in what staff
+   drawing changes: the limit and comparison runs in
+   [AGENTS.md](../../../AGENTS.md); the speed run only in the final check of a staff
+   release (D-77). They pass when no limit fails, no timing is clearly
+   worse than the version staff have, and every difference in what staff
    read is one the pull request states.
 8. Check that a visible change or a rule change is declared, and is still what the
    maintainer approved. Settle each earlier finding by name.

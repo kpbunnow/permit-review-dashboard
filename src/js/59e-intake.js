@@ -155,7 +155,7 @@ var _intakeRows = null;                      // permit -> its row, of the merge 
 function mergeIntakeRows(permits, rows){
   var named = _intakeRows = new Map();
   var result = mergeRecordItemRows(permits, rows, "itk", "intake", intakeItemFromRow, function(p, row){
-    if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
+    if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; p.intake_from = "intake"; }
     if (onlineRowNamesSomebody(row)) named.set(p, row);
     // Headings for a record only this queue lists; one a review view also
     // lists keeps that view's Contractor / Designer headings.

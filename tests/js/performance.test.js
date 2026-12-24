@@ -7,8 +7,13 @@
 // staff computer. Machine speed cancels out: the same process times both
 // sizes. Synthetic data only. tools/scale_audit.cjs remains the full browser
 // check at real sizes (manual).
+// TRIAL-88: the last test counts the same work instead of timing it. At these
+// sizes a small quadratic step hides behind the linear work beside it (it was
+// caught in 4 of 8 timed runs); its count cannot, on any computer.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const inspector = require('node:inspector');
+const v8 = require('node:v8');
 const {load} = require('./harness');
 
 const LIMIT = 8;      // 4x the rows may take at most 8x the time (quadratic: ~16x)
@@ -70,19 +75,23 @@ function issuedXml(n) {
   };
 }
 
-test('main report ingest and categories grow linearly', () => {
+const WORK = {};        // name -> () => {D, build, run}: the work both kinds of check do
+function timed(name) { const w = WORK[name](); assertLinear(name, w.build, w.run, 1500); }
+
+WORK['main report'] = () => {
   const D = load();
-  assertLinear('main report', mainXml, xml => {
+  return {D, build: mainXml, run: xml => {
     const r = D.parseReportXml(xml, 'The report');
     for (const p of r.permits.values()) D.permitCategories(p);
-  }, 1500);
-});
+  }};
+};
+test('main report ingest and categories grow linearly', () => timed('main report'));
 
-test('issued summary, its inspection companion and the six queues grow linearly', () => {
+WORK['issued queues'] = () => {
   const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'plan'}; }}});
   D.STATE.today = NOW;
   const queues = ['needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired'];
-  assertLinear('issued queues', issuedXml, xml => {
+  return {D, build: issuedXml, run: xml => {
     const permits = new Map();
     D.mergeIssuedRows(permits, D.parseIssuedXml(xml.issued));
     D.mergeIssuedInspectionRows(permits, D.parseIssuedInspectionsXml(xml.inspections));
@@ -90,8 +99,9 @@ test('issued summary, its inspection companion and the six queues grow linearly'
     let listed = 0;
     for (const q of queues) listed += Array.from(D.selectRecords(q, list, NOW)).length;
     assert.ok(listed > 0);
-  }, 1500);
-});
+  }};
+};
+test('issued summary, its inspection companion and the six queues grow linearly', () => timed('issued queues'));
 
 test('the check itself catches work that grows with the square of the rows', () => {
   // Every row searched for in all the rows, by the engine's own indexOf. A loop
@@ -106,15 +116,16 @@ test('the check itself catches work that grows with the square of the rows', () 
   assert.throws(() => assertLinear('quadratic', build, quadratic, 800), /800 rows took/);
 });
 
-test('building searchable list shells scales with the number of permits', () => {
+WORK['searchable rows'] = () => {
   const D = load();
   D.STATE.today = NOW;
-  assertLinear('searchable rows', n => Array.from(D.parseReportXml(mainXml(n), 'Synthetic').permits.values()), permits => {
+  return {D, build: n => Array.from(D.parseReportXml(mainXml(n), 'Synthetic').permits.values()), run: permits => {
     const html = permits.map(p => D.renderRecordPlaceholder(p)).join('');
     assert.equal((html.match(/class="rec rec-shell"/g) || []).length, permits.length);
     assert.doesNotMatch(html, /details-btn|class="tracks"/);
-  }, 1500);
-});
+  }};
+};
+test('building searchable list shells scales with the number of permits', () => timed('searchable rows'));
 
 test('Database XML with trailing whitespace is scanned in linear time', () => {
   const D = load();
@@ -134,12 +145,12 @@ function sitePlanXml(n) {
   }
   return '<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks"><TaskTablix><Details_Collection>' + rows + '</Details_Collection></TaskTablix></Report>';
 }
-test('Site Plan reading, merging and change tracking grow linearly', () => {
+WORK['Site Plan'] = () => {
   const D = load();
   D.STATE.today = NOW;
   D.WORK.person = 'Test Reviewer 3';
   const at = new Date(Date.now() - 60000), meta = {ok: true, source: 'server', at, schema: 1};
-  assertLinear('Site Plan', sitePlanXml, xml => {
+  return {D, build: sitePlanXml, run: xml => {
     const permits = new Map(), rows = D.scanLandUseRows(xml, 'Synthetic');
     assert.ok(rows, 'read by the scanner');
     D.mergeLandUseRows(permits, rows);
@@ -148,5 +159,87 @@ test('Site Plan reading, merging and change tracking grow linearly', () => {
     D.WORK.sources = Object.create(null);
     D.observeWork();
     assert.ok(Object.keys(D.WORK.sources.landuse.items).length > 0);
-  }, 1500);
+  }};
+};
+test('Site Plan reading, merging and change tracking grow linearly', () => timed('Site Plan'));
+
+// How often every block of the page's code runs, from the engine's own counts,
+// and how many items its array searches and copies pass over (they run no
+// block). The same on every computer, busy or not. Not counted, because the
+// engine does it alone: Object.keys, new Set or Map, join, sort's own moves,
+// Array.from, JSON.stringify and a string's indexOf. Those are left to the
+// timed tests above.
+const SCANS = ['indexOf', 'lastIndexOf', 'includes', 'slice', 'concat', 'splice', 'shift', 'unshift'];
+// Counting starts before make() loads the page: code compiled earlier is
+// counted by whole function only, and a loop inside one is never seen.
+function counting(make, use) {
+  const session = new inspector.Session();
+  const post = (method, params) => { let got; session.post(method, params, (err, r) => { if (err) throw err; got = r; }); return got; };
+  session.connect();
+  post('Profiler.enable');
+  post('Profiler.startPreciseCoverage', {callCount: true, detailed: true});
+  try { return use(make(), () => post('Profiler.takePreciseCoverage').result); } finally {
+    post('Profiler.stopPreciseCoverage');
+    session.disconnect();
+  }
+}
+function counts(D, take, work) {
+  const out = new Map(), lists = [Array.prototype, Object.getPrototypeOf(D.REVIEW_TYPES)], own = [];
+  take();                                 // from zero
+  for (const list of lists) for (const name of SCANS) {
+    const real = list[name];
+    own.push(() => { list[name] = real; });
+    list[name] = function () { out.set('Array ' + name, (out.get('Array ' + name) || 0) + this.length); return real.apply(this, arguments); };
+  }
+  try { work(); } finally { own.forEach(restore => restore()); }
+  let blocks = false;
+  for (const script of take()) {
+    if (!script.url.startsWith('Permit_Review_Dashboard.html')) continue;
+    for (const f of script.functions) {
+      blocks = blocks || f.isBlockCoverage;
+      f.ranges.forEach((range, i) => {
+        const key = (f.functionName || 'a function') + ' at ' + range.startOffset + (i ? '-' + range.endOffset : '');
+        out.set(key, (out.get(key) || 0) + range.count);
+      });
+    }
+  }
+  return {out, blocks};
+}
+
+// What ran more than LIMIT times as often for four times the rows.
+const SMALL = 150;
+function steep(make) {
+  return counting(make, (w, take) => {
+    const at = n => {
+      const input = w.build(n), got = counts(w.D, take, () => w.run(input));
+      assert.ok(got.blocks, 'the engine counted blocks, not whole functions only');
+      return got.out;
+    };
+    w.run(w.build(20));                   // once-only work first (caches, lists)
+    const few = at(SMALL), many = at(SMALL * 4), out = [];
+    assert.ok(many.size > 20, 'the engine counted the page\'s code');
+    many.forEach((n, key) => { if (n > SMALL * 4 * LIMIT && n / Math.max(few.get(key) || 0, 1) >= LIMIT) out.push(key + ': ' + (few.get(key) || 0) + ' then ' + n); });
+    return out;
+  });
+}
+
+// The last test of this file on purpose: calls that Node's optimizing compilers
+// have folded into their caller are not counted, so they are switched off from
+// here on, before the page's code is loaded again. So is the compilation cache:
+// it would hand back the code the tests above compiled, with no block counts.
+test('no step of the same work runs with the square of the rows, by count', () => {
+  for (const flag of ['--no-opt', '--no-maglev', '--no-sparkplug', '--no-compilation-cache']) v8.setFlagsFromString(flag);
+  for (const name of Object.keys(WORK)) assert.deepEqual(steep(WORK[name]), [], name);
+  // The count itself: a plain loop over the earlier rows, a search that calls
+  // back for each, and one the engine does alone, planted in the page's own
+  // merge of the main report.
+  for (const [plant, says] of [['for (var i = 0; i < seen.length; i++) if (seen[i] === row) break; seen.push(row);', /^mergeRow at \d+-\d+: \d+ then \d+$/m],
+    ['seen.some(function(x){ return x === row; }); seen.push(row);', /: \d+ then \d+/],
+    ['seen.indexOf(row); seen.push(row);', /^Array indexOf/]]) {
+    const planted = () => {
+      const D = load({}, 'var seen = [], realMerge = mergeRow; mergeRow = function(p, row){ ' + plant + ' return realMerge.apply(this, arguments); };');
+      return {D, build: mainXml, run: xml => { D.parseReportXml(xml, 'The report'); }};
+    };
+    assert.match(steep(planted).join('\n'), says);
+  }
 });
