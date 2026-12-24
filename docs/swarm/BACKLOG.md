@@ -61,7 +61,9 @@ Finished with #388.
 
 ### P3, with nearby work
 
-Finished with TRIAL-110-C.
+| ID | Owner / reviewer | What | Depends on | Done when |
+|---|---|---|---|---|
+| TRIAL-111-S | S / P | Installer, two low findings on #389: a `settings.ini` locked for one read only, with a package that names no update folder, loses its update folder (the installer says that updates are off); a second unreadable file overwrites the kept copy of the first | the next change of `install_dashboard.py` | Rewritten only when the file cannot be understood; both copies kept; a test for each |
 
 ## Waiting for the maintainer
 

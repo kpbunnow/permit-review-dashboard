@@ -28,7 +28,7 @@
 - **Copy list** says "Nothing to copy", not "Still loading", when the list itself could not be loaded and no earlier copy is kept, and "Copied 1 permit" for a single one. A copy button pressed just as its message ends now copies.
 - **Contacts:** an applicant read at the same moment as an older, empty contact answer is marked "Other contacts cannot be confirmed".
 - **Issued permits:** searching for "date not reported" also finds a permit whose last inspection has neither a date nor a result.
-- **Updates.** A release that was cut short or changed while it was copied is refused, and the dashboard keeps the version it has. A damaged version on a PC is copied again from the update folder at the next start; if that cannot be done, the version used before opens. A settings file that cannot be read no longer keeps the dashboard from opening. The installer says which file is damaged.
+- **Updates.** A release that was cut short or changed while it was copied is refused, and the dashboard keeps the version it has. A damaged version on a PC is copied again from the update folder at the next start; if that cannot be done, the version used before opens. When a computer's settings file cannot be read, the dashboard opens and says at each start how to correct it; running the installer again repairs it. The installer says which file is damaged.
 
 ## 7.53
 
