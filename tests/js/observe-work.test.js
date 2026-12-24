@@ -165,3 +165,16 @@ test('A partial refresh never turns one assignment into a removal and a new task
     assert.match(texts(D)[0], /No longer yours: .*Sam/);
   }
 });
+
+test('A general workflow snapshot does not need Assignments until a person is selected', () => {
+  const D = load();
+  D.STATE.permits = [permit(D, 'TEST-A', 'Alex')];
+  refresh(D, 0, ['main']);
+  assert.deepEqual(kept(D, 'main'), []);
+  D.WORK.person = 'Alex';
+  refresh(D, 1, ['main']);
+  assert.deepEqual(kept(D, 'main'), []);
+  refresh(D, 2, BOTH);
+  assert.deepEqual(kept(D, 'main'), ['TEST-A']);
+  assert.deepEqual(texts(D), []);
+});

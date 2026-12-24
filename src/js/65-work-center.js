@@ -438,7 +438,7 @@ function observationProvenance(source, items){
   var ids = new Set([source]), sources = Object.create(null), usable = true;
   // An empty list of my reviews also depends on Assignments. During a
   // partial refresh no item may be left to name that dependency.
-  if (source === "main" || source === "historic") ids.add("tasks");
+  if (WORK.person && (source === "main" || source === "historic")) ids.add("tasks");
   Object.keys(items).forEach(function(key){
     var fields = (items[key].evidence || {}).fields || {};
     Object.keys(fields).forEach(function(field){ if (fields[field]) ids.add(fields[field]); });
