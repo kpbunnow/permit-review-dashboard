@@ -18584,9 +18584,12 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     else if (next) cell(next.label, next.html + mine, "dd-next");
     else if (issuance) cell("Next step", esc(issuance.text), "dd-next");
     if (cells.length > said) mine = '';
-    if (left.length && t && t.track === "lu") {
-      // Their names stand in the table right below.
-      cell("Agencies remaining", '<strong>' + left.length + ' of ' + ready.total + '</strong>' +
+    // The open table filters out inactive and set-aside tasks. Only an
+    // explicit completion removes an agency from the readiness count.
+    var remaining = ready && ready.total - ready.completed;
+    if (remaining && t && t.track === "lu") {
+      cell("Agencies remaining", '<strong>' + remaining + ' of ' + ready.total + '</strong>' +
+        (remaining > left.length ? drawerSub("Includes unfinished tasks outside the open list. Check LM workflow.") : '') +
         (lead ? drawerSub(left.map(function(x){ return x.taskType || x.label; }).join(", ")) : '') + mine);
     } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
   }
@@ -18645,7 +18648,12 @@ function syncDrawerWarnings(){
   var p = drawerIsOpen() && drawerRecord(_drawer.id), box = p && document.querySelector("#drawerBody .dr-warnings");
   if (!box) return;
   var html = drawerWarningsHtml(p);
-  if (box.innerHTML !== html) box.innerHTML = html;
+  // Browsers serialize escaped quotes in text as literal quotes. Compare
+  // parsed content so an unchanged warning is not announced every minute.
+  if (box.innerHTML === html) return;
+  var next = document.createElement("div");
+  next.innerHTML = html;
+  if (box.innerHTML !== next.innerHTML) box.innerHTML = html;
 }
 
 // Permit Issuance beside a record that is not a review (an issued permit, a
@@ -18669,7 +18677,7 @@ function drawerWorkHtml(p, rt, t, tasks){
     // The picked task is in a table whatever its state, so its comment,
     // flags and dates are never out of sight.
     if (drawerTaskDone(p, t)) rest = [t].concat(rest);
-    return table("Agencies remaining under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left, true) + table(left.length ? "Other open tasks" : "Open tasks", rest);
+    return table("Open agencies under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left, true) + table(left.length ? "Other open tasks" : "Open tasks", rest);
   }
   if (!t) {
     var none = landUseNoTaskWords(p);   // D-68

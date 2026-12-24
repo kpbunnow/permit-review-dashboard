@@ -285,3 +285,41 @@ test('My work orders records of one age as the list does', () => {
   assert.deepEqual(want.map(id => ages[id]), Object.values(ages).sort((a, b) => b - a));
   assert.deepEqual(order(groups.slice().reverse()), want);
 });
+
+test("Site Plan counts every unfinished LM child even when only some appear as open work", () => {
+  const d = load();
+  const pending = {IsActive: "Y", IsComplete: "N", TaskStatus: "In Review"};
+  const done = {IsActive: "N", IsComplete: "Y", TaskStatus: "Approved"};
+  for (const other of ["Withdrawn", "Not Required", "Closed", "inactive"]) {
+    const hidden = other === "inactive" ? {...pending, IsActive:"N"} : {...pending, TaskStatus:other};
+    for (const rows of [[hidden, done], [pending, hidden, done]]) {
+      const p = sitePlan(d, rows);
+      snapshot(d, [p]);
+      const html = d.drawerHtml(p, "lu");
+      assert.equal(d.landReadinessFor(p).ready, false);
+      assert.ok(html.includes('Agencies remaining</dt><dd><strong>' + (rows.length - 1) + ' of ' + rows.length + '</strong>'), other + " " + html.match(/Agencies remaining.{0,75}/));
+    }
+  }
+});
+
+test("Unchanged warnings with quoted text are not announced again", () => {
+  let writes = 0, sync;
+  const element = () => ({
+    get innerHTML(){ return this.value || ""; },
+    set innerHTML(html){ this.value = html.replace(/&quot;/g, '"'); }
+  });
+  const box = element(), record = {record_id:"SITE-TEST", warning:'<p>Check &quot;task&quot;</p>'};
+  const target = new Proxy(box, {set(obj, key, value){ writes++; obj[key] = value; return true; }});
+  load({document:{readyState:"loading", addEventListener(){}, querySelector(){return target;}, createElement:element},
+    keep:fn=>{sync=fn;}, record}, `
+    _drawer.id = record.record_id;
+    _drawer.temp = record;
+    drawerWarningsHtml = p => p.warning;
+    keep(syncDrawerWarnings);`);
+  sync();
+  sync();
+  assert.equal(writes, 1);
+  record.warning = "";
+  sync();
+  assert.equal(writes, 2);
+});

@@ -19,6 +19,12 @@ In preparation: not released to staff yet, and more changes are added under this
 - **Inspection arrivals.** Needs attention now counts completed stops that lost their route position. Earlier stops still waiting for results may be missing from the list.
 - **Full details** opens on where the record stands: its status, who has it, what comes next where that is known, and its age with the date it counts from. Below are the latest comment and the other open work, with the contacts beside them. Completed reviews and the values as Accela reports them are folded; one click opens them. The buttons and the address are in the window's top line. No fact, link, warning or contact was removed.
 
+- **Full details.** The Site Plan agency count includes all subtasks without confirmed completion. The open table lists actionable tasks separately.
+- **Contacts.** When a later read cannot confirm an empty contact list, the dashboard says so. Refresh waits for the contact check before finishing.
+- **Sign/Letter.** Opening Issued permits no longer hides a letter with an open Zoning Review.
+- **Sorting.** Equal ages use the older date first, then the record number.
+- **Inspections.** Earlier day results include cancelled and rescheduled inspections without an inspector.
+
 ## 7.53
 
 - **Online Permits** now reads the applicant, primary licensed professional, latest Intake date and filing date at Permit Issuance. When there is no usable status or Intake date, the age starts at filing and says Filed. This does not change readiness or create a deadline.
