@@ -353,6 +353,7 @@ function intakeCardBlurbs(){
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
 //   readyQueue  offers the "LM ready to advance" Queue choice (Site Plan)
+//   withoutTaskQueue  the Queue choice that lists them, where All views opens one
 //   listsWithoutTask(p, preset)  true: this Queue choice lists the record
 //              although it has no task to show (Site Plan's Check LM
 //              workflow: landUseListedWithoutTask, D-44). recordOpen is not
@@ -609,7 +610,7 @@ var REVIEW_TYPES = [
     categoryBlurbs: certificateCardBlurbs() },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true, readyQueue: true,
-    recordOpen: function(p){ return landUseRecordOpen(p); }, listsWithoutTask: landUseListedWithoutTask,
+    recordOpen: function(p){ return landUseRecordOpen(p); }, listsWithoutTask: landUseListedWithoutTask, withoutTaskQueue: "lmcheck",
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
     approvedLabel: "Has completed tasks", templateScope: "lu",
     // A saved staff or department choice stays, matching nothing, when its
@@ -648,7 +649,7 @@ var VIEW_FIELDS = {
   approvedLabel: ["fields", "string"], why: ["fields", "string"], detailLead: ["fields", "string"],
   detailSkip: ["fields", "array"], metricsExtra: ["fields", "function"],
   groupFilter: ["filters", "boolean"], groupLabel: ["filters", "string"], taskGroup: ["filters", "function"],
-  taskTypeFilter: ["filters", "boolean"], taskTypeParents: ["filters", "array"], readyQueue: ["filters", "boolean"], listsWithoutTask: ["filters", "function"],
+  taskTypeFilter: ["filters", "boolean"], taskTypeParents: ["filters", "array"], readyQueue: ["filters", "boolean"], listsWithoutTask: ["filters", "function"], withoutTaskQueue: ["filters", "string"],
   hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],

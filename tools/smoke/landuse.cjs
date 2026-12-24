@@ -675,6 +675,14 @@ module.exports = async function (scenario, origin) {
       assert.equal(lines.length,nCheck);
       const p21=lines.find(l=>l.includes(doc.cases.find(c=>c.id==='P21').record)).split('\t');
       assert.deepEqual(p21.slice(-4),['','','03/02/2099','12'],'no staff or status; opened date and days');
+      // TRIAL-118: the mark is copied too, on its record only.
+      const marked=lines.filter(l=>/Incomplete: task without a name/.test(l)).map(l=>l.split('\t')[0]).sort();
+      assert.deepEqual(marked,listed.filter(c=>c.expect.unnamed).map(c=>c.record).sort());
+      // All views finds a record that only this queue lists, and opens it there.
+      await p.selectOption('#queuePreset','all');await p.locator('#qAll').check();await p.locator('#q').fill('P21');
+      await p.locator('#searchAll .sa-open').click();
+      assert.equal(await p.locator('#queuePreset').inputValue(),'lmcheck');assert.equal(await bare.isVisible(),true);
+      await p.locator('#q').fill('');await p.selectOption('#queuePreset','lmcheck');await count(p,nCheck);
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,nCheck);
       await p.selectOption('#queuePreset','all');await count(p,withTask.length);
       const f01=doc.cases.find(c=>c.id==='F01').record,row=p.locator('.rec[data-record-id="'+f01+'"]');

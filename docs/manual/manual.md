@@ -542,6 +542,7 @@ The queue also lists records with these flags:
 | LM finished, still active | Accela marks LM Agency Verification complete, but it is still an active task. Check whether it needs to be advanced. |
 | LM agency open, parent not active | An agency subtask is open, but LM Agency Verification is not active. It may have been reopened after the parent finished. |
 | LM agency open, parent finished | An agency subtask is open, but LM Agency Verification is already marked complete. |
+| Incomplete: task without a name | Accela reports a task without a name on this record, so what is shown is incomplete. Check the record in Accela. The yellow notice beside the count says how many records have one. |
 
 An agency marked Not Required or Withdrawn that Accela still has open is
 flagged too, and **Full details** gives its status. If every open task on a

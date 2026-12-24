@@ -135,6 +135,14 @@ function readLandUseDocument(text, where){
   rows.via = root.getAttribute("DashboardSource") || "";
   return rows;
 }
+// Too many rows without a task name to be single gaps in Accela?
+function landUseLayoutLost(rows){
+  var L = CONFIG.LAND_USE, unnamed = rows.filter(function(r){ return !luVal(r, "Task"); });
+  // Records, not rows: a join can repeat one gap.
+  function records(list){ return new Set(list.map(function(r){ return luVal(r, "RecordId"); })).size; }
+  return unnamed.length > 0 && (unnamed.length * 2 >= rows.length ||
+    records(unnamed) > Math.max(L.UNNAMED_RECORDS, records(rows) * L.UNNAMED_SHARE));
+}
 function parseLandUseXmlContent(text, where){
   var rows = scanLandUseRows(text, where) || readLandUseDocument(text, where);
   if (rows.length) {
@@ -142,9 +150,9 @@ function parseLandUseXmlContent(text, where){
       return !rows.some(function(r){ return Object.prototype.hasOwnProperty.call(r, col); });
     });
     var badIds = rows.filter(function(r){ return !LAND_USE_ID_RE.test(luVal(r, "RecordId")); }).length;
-    if (missing.length || badIds || rows.some(function(r){ return !luVal(r, "Task"); })) {
+    if (missing.length || badIds || landUseLayoutLost(rows)) {
       throw new Error(where + " has a different layout than this dashboard expects, so it was not used. " +
-        (missing.length ? "Missing column(s): " + missing.join(", ") + "." : badIds ? "The RecordId column does not hold record numbers." : "A row is missing its task name.") +
+        (missing.length ? "Missing column(s): " + missing.join(", ") + "." : badIds ? "The RecordId column does not hold record numbers." : "Too many rows are missing their task name.") +
         " The report was probably edited; 56-land-use.js in the dashboard needs updating to match.");
     }
   }
@@ -173,7 +181,9 @@ function mergeLandUseRows(permits, rows){
     });
     landUseTaskKeys(p.lu_tasks);
   });
-  return { rows: rows.length, skipped: skipped };
+  var out = { rows: rows.length, skipped: skipped };
+  seen.forEach(function(groups, p){ if (p.lu_missing_task && landUseRecordOpen(p)) out.unnamedRecords = (out.unnamedRecords || 0) + 1; });
+  return out;
 }
 
 function mergeLandUseRow(p, row, groups){
@@ -309,7 +319,7 @@ function landUseReadiness(p){
   if (!parent && parents.length === 1 && taskOutstanding(parents[0]))
     problems.push(CONFIG.LAND_USE.AGENCY_PARENT_TASK + ' is still open with status "' + parents[0].status + '".');
   else if (!parent && parents.length) problems.push("Parent workflow flags are missing or inconsistent.");
-  if (p.lu_missing_task) problems.push("A task name is missing.");
+  if (p.lu_missing_task) problems.push("A task has no name in Accela, so what is shown here is incomplete.");
   if (!children.length) problems.push("No subtasks reported.");
   var unknown = children.filter(function(t){ return !t.completionKnown; });
   if (unknown.length) problems.push("Check completion for " + unknown.map(function(t){ return t.task; }).join(", ") + ".");
@@ -346,7 +356,9 @@ function landUseReadiness(p){
   var openChildren = children.filter(function(t){
     return landUseTaskOpen(t) || (!parentActive && taskOutstanding(t) && /^(not required|withdrawn)$/.test(collapse(t.status)));
   });
-  var flag = !open || parents.length ? "" :
+  // Which task it is, and so what is left to do, is not known: whatever else
+  // the record shows, it is listed in Check LM workflow and says so first.
+  var flag = !open ? "" : p.lu_missing_task ? "unnamed" : parents.length ? "" :
     openChildren.length ? (finished.length ? "open-parent-finished" : "open-no-parent") :
     parentActive ? "finished-active" : "";
   // D-19: the latest status date among the agencies, and only when every one
@@ -426,11 +438,16 @@ function landUseReadyHtml(p, detail){
     : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready' + copy + '</span>';
 }
 
+var LAND_USE_UNNAMED_TAG = "Incomplete: task without a name";     // row tag and Copy list
 // D-18: the words for a flagged record: its row tag, and the heading and
 // sentence of Full details. null when the record has no flag.
 function landUseFlagText(p, result, progress){
   var parent = CONFIG.LAND_USE.AGENCY_PARENT_TASK;
   if (!result.flag) return null;
+  if (result.flag === "unnamed") {
+    return {tag: LAND_USE_UNNAMED_TAG, heading: "This record is incomplete",
+      text: "Check its workflow in Accela before relying on it." + (result.total ? " " + progress : "")};
+  }
   if (result.flag === "finished-active") {
     return {tag: "LM finished, still active", heading: parent + " finished but still active",
       text: "Accela marks " + parent + " complete, but it is still an active task. " + progress +

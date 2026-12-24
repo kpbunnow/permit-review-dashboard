@@ -501,7 +501,7 @@ a suitable pair exists.
 
 ## DV4 · Site Plan Review
 
-**Cases.** 68 hand-written cases and 24 filter checks in
+**Cases.** 71 hand-written cases and 24 filter checks in
 [`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
 same fixed clock (Wednesday 18 March 2099). The window is records opened
 from 18 March 2098, a year back to the day. They cover:
@@ -554,8 +554,8 @@ from 18 March 2098, a year back to the day. They cover:
 shuffled loads give the same answer; keys are unique; one changed fact (P04's
 parent made inactive, W02's date a day earlier) is reported, then restored.
 `db_site_plan_live` counts what the cases say, and `db_site_plan` (the daily
-copy) counts the same tasks: equal on the same data, case by case. The answer, and the refused
-P12 answer on its own, pass the server's checks.
+copy) counts the same tasks: equal on the same data, case by case. The answer passes
+the server's checks; the answer with as many unnamed tasks as named ones (P30) is refused by the server and the page alike.
 
 `LAND_USE_SQL`, the daily copy read when the live query fails, runs on the
 same cases with its view rows built by the mapping documented above
@@ -577,7 +577,7 @@ flagged (Site Plan has no age limits yet). The 24 filter checks run through
 - the LM counts: records, one per verdict, never a check counted as ready;
 - one changed fact (a P01 subtask reopened) reported, then restored;
 - a paired swap of P02 and P03;
-- the unnamed subtask refusing the whole answer;
+- a task without a name marking its own record incomplete, and how many refuse the answer;
 - a respelled parent name becoming its own Task type choice;
 - refusal of an answer from another report;
 - the tasks in the answer's order;
@@ -610,8 +610,16 @@ the parent's row is there and marked complete.
 
 **Owner decisions.**
 
-1. One task row with no name refuses the whole Site Plan answer (7.07, all
-   or nothing; P12). A single bad row hides every record until it is fixed.
+1. **Decided December 24, 2026.** A task without a name no longer refuses the
+   whole Site Plan answer. Its record stays, says **Incomplete: task without a
+   name**, is listed in Check LM workflow, and is never ready to advance or
+   "one agency remaining" (P12, P28, P29). The flag beside the count says how
+   many records. More than 3 such records and more than 1 in 100, or as many
+   such rows as named ones, is still refused as a changed layout, by the page and the
+   server alike (P30, `tests/fixtures/land_use_unnamed.json`, which also says
+   what reads as blank). A finished task without a name counts too: it may be
+   one of the agencies. Copy list carries the mark, and All views finds a
+   record with no other task.
 2. Task type choices use Accela's exact spelling: a name spelled two ways
    is two choices. LM readiness compares names ignoring case and spaces, so
    the verdict is the same either way.
@@ -891,7 +899,7 @@ space, a tab, a line break or CRLF; changing that padding to a visible
 character fails every phase, so the variation is really read.
 
 **Targeted replay.** In 7.32 an explicit case selects its checks, including
-the refused Site Plan answer P12. Shared controls, probes and browser
+the refused Site Plan answer P30. Shared controls, probes and browser
 scenarios can still exercise the whole phase. Replay clears inherited case
 and seed filters, runs whole any extra suite a phase names in `suites` (DV6's
 repeated reads), passes the extra seed (0–4294967295) to both SQL and page
@@ -919,7 +927,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 807 cases, including 286 certificate
+main case lists of the eight suites hold 810 cases, including 286 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written

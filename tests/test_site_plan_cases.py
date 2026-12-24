@@ -180,8 +180,8 @@ class SitePlanSqlStage(unittest.TestCase):
         mk.load(db, self.cases)
         # Task rows, not answer rows: D01's repeats come from a join the
         # probe does not make.
-        want = sum(len(c["expect"]["rows"]) for c in self.cases) + sum(
-            1 for c in self.cases if c["id"] == "P12")              # P12's unnamed subtask is a row too
+        # A task without a name is a row too (TRIAL-118).
+        want = sum(len(c["expect"]["rows"]) + c["expect"].get("unnamed", 0) for c in self.cases)
         self.assertEqual(sql_emulate.count(db, dict(rs.DB_PROBES)["db_site_plan_live"], mk.NOW), want)
 
     def test_both_probes_count_the_same_tasks_on_the_same_data(self):
@@ -211,12 +211,12 @@ class SitePlanSqlStage(unittest.TestCase):
         self.assertEqual(sd._database_answer_problem(data, False, ("Det_RecordId",), "land_use_live"), "")
         with open(mk.COPY_PATH, "rb") as fh:
             self.assertEqual(sd._database_answer_problem(fh.read(), False, ("Det_RecordId",), "land_use"), "")
-        # The server sends an answer with an unnamed task on; the page is the
-        # one that refuses it (tests/js/site-plan-cases.test.js).
+            self.assertEqual(sd._land_use_answer_problem(data, "land_use_live"), "", "its few unnamed tasks are gaps, not a layout")
+        # As many unnamed as named: the server refuses it, as the page does
+        # (tests/js/site-plan-cases.test.js), and tries its next source.
         for c in load_doc()["cases"]:
             if c["expect"]["refused"]:
-                self.assertEqual(sd._database_answer_problem(c["answer"].encode("utf-8"), False, ("Det_RecordId",),
-                                                             "land_use_live"), "", c["id"])
+                self.assertIn("without a task name", sd._land_use_answer_problem(c["answer"].encode("utf-8"), "land_use_live"), c["id"])
 
 
 if __name__ == "__main__":
