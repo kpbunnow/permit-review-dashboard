@@ -154,7 +154,9 @@ function issuedInspectionText(insp, now){
   if (!insp || !insp.known) return "";
   var parts = [];
   if (!insp.done) parts.push("No completed inspections");
-  else if (insp.lastDate || insp.lastResult) parts.push("Last inspection " + (insp.lastDate ? fmtDate(insp.lastDate) : "date not reported") +
+  // One whose date and result are both missing is said too: the row says so, and
+  // a search for "date not reported" reads this text.
+  else parts.push("Last inspection " + (insp.lastDate ? fmtDate(insp.lastDate) : "date not reported") +
     (insp.lastResult ? " (" + insp.lastResult + (insp.lastType ? ", " + insp.lastType : "") + ")" : ""));
   return parts.concat(issuedScheduleParts(issuedSchedule(insp, now)).map(function(text){
     return text === "Scheduled, no date reported" ? "Inspection scheduled" : text;

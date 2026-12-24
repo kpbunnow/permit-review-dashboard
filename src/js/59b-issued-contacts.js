@@ -372,11 +372,13 @@ function contactState(p, now){
     var by = contactAnswerOf(cover.id), ownList = REPORT_SOURCES[by.list];
     // Contacts that were slow are asked for once more when they are drawn
     // (reloadOnOpen): then the read before may say it, for one read's time,
-    // but not of a person an issuance or Intake answer named between the two.
+    // but not of a person an issuance or Intake answer named between the two,
+    // or in the very moment of the first (V, #377): that person is offered too
+    // (onlineContactsReplaced).
     found = {of: by, sure: !cover.earlier || (source(by).readSeq === ownList.readSeq && !ownList.error &&
       source(by).askedAt - ownList.askedAt <= source(by).timeoutMs && !(contactCount(p) && ONLINE_PEOPLE.some(function(id){
         var online = REPORT_SOURCES[id];
-        return online.snapshot && newerContactAnswer(online, cover) < 0 && newerContactAnswer(source(by), online) < 0 && answerNumbers(online.snapshot).has(key);
+        return online.snapshot && newerContactAnswer(online, cover) <= 0 && newerContactAnswer(source(by), online) < 0 && answerNumbers(online.snapshot).has(key);
       })))};
   } else {
     // No answer covers p. The newest that lists it cannot be confirmed, unless

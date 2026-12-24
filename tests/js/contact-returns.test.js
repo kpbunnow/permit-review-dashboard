@@ -1080,6 +1080,24 @@ test('D-35: contacts read after their list never say that a permit has nobody', 
   }
 });
 
+// V on #377: both reports read in the same millisecond of one load. Neither is
+// newer, so the applicant stays, and the contacts that named nobody then are
+// no proof against a person of the same moment.
+test('TRIAL-106: an applicant issuance named in the very moment of the contacts is in doubt once only the contacts are read again', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'];
+  for (const view of ['issued', 'co']) for (const apart of [0, 1]) {
+    const V = R.VIEWS[view], p = desk(['issuance']), gone = R.people([], [R.MAX]), where = view + ', ' + apart + ' ms apart';
+    const say = () => p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now));
+    p.D.STATE.view = view; await p.refresh(); await p.wait(apart); await p.open('issue'); p.D.STATE.view = view;
+    const [contacts, issuance] = [p.asked(V.contacts), p.asked('issuance')];
+    assert.equal(issuance.read.started - contacts.read.started, apart, where);
+    await answerView(p, view, gone); await p.answer(issuance, issuanceXml({[R.K]: [KAY], [R.M]: [R.MAX]})); await p.wait(60000);
+    assert.equal(p.D.REPORT_SOURCES.issuance.readSeq, p.D.REPORT_SOURCES[NAMES[V.contacts]].readSeq, where + ': one load');
+    p.D.STATE.again(NAMES[V.contacts]); await settle(); await p.answer(p.asked(V.contacts), bodyOf(V.contacts, gone)); await p.wait(300);
+    assert.deepEqual([people2(p, R.K), say()], [lines([KAY]), 'Other contacts cannot be confirmed. Refresh data to try again.'], where);
+  }
+});
+
 // By hand (D-48 with V's finding on #362): K and M are on both lists, Kay and
 // Max on file in both answers; the other view (B) was read first. K leaves this
 // view's list (A), so A's contacts no longer name K, whatever K's contacts are.

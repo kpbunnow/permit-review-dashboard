@@ -399,7 +399,9 @@ function migrateObservationAliases(previous, items){
     Object.keys(items).forEach(function(key){ var e = items[key].evidence || {}; if (e.conflict || e.keyVerified === false) unverified.add(key); });
     return {previous: previous, ignored: unverified};
   }
-  var old = Object.assign(Object.create(null), previous.items), ignored = new Set();
+  var old = Object.create(null), ignored = new Set();
+  // An empty entry says nothing about its task (reading the saved ones back drops it too).
+  Object.keys(previous.items).forEach(function(key){ if (previous.items[key]) old[key] = previous.items[key]; });
   function groups(map){
     var out = Object.create(null);
     Object.keys(map).forEach(function(key){

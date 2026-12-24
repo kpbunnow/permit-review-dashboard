@@ -9989,7 +9989,9 @@ function issuedInspectionText(insp, now){
   if (!insp || !insp.known) return "";
   var parts = [];
   if (!insp.done) parts.push("No completed inspections");
-  else if (insp.lastDate || insp.lastResult) parts.push("Last inspection " + (insp.lastDate ? fmtDate(insp.lastDate) : "date not reported") +
+  // One whose date and result are both missing is said too: the row says so, and
+  // a search for "date not reported" reads this text.
+  else parts.push("Last inspection " + (insp.lastDate ? fmtDate(insp.lastDate) : "date not reported") +
     (insp.lastResult ? " (" + insp.lastResult + (insp.lastType ? ", " + insp.lastType : "") + ")" : ""));
   return parts.concat(issuedScheduleParts(issuedSchedule(insp, now)).map(function(text){
     return text === "Scheduled, no date reported" ? "Inspection scheduled" : text;
@@ -10674,11 +10676,13 @@ function contactState(p, now){
     var by = contactAnswerOf(cover.id), ownList = REPORT_SOURCES[by.list];
     // Contacts that were slow are asked for once more when they are drawn
     // (reloadOnOpen): then the read before may say it, for one read's time,
-    // but not of a person an issuance or Intake answer named between the two.
+    // but not of a person an issuance or Intake answer named between the two,
+    // or in the very moment of the first (V, #377): that person is offered too
+    // (onlineContactsReplaced).
     found = {of: by, sure: !cover.earlier || (source(by).readSeq === ownList.readSeq && !ownList.error &&
       source(by).askedAt - ownList.askedAt <= source(by).timeoutMs && !(contactCount(p) && ONLINE_PEOPLE.some(function(id){
         var online = REPORT_SOURCES[id];
-        return online.snapshot && newerContactAnswer(online, cover) < 0 && newerContactAnswer(source(by), online) < 0 && answerNumbers(online.snapshot).has(key);
+        return online.snapshot && newerContactAnswer(online, cover) <= 0 && newerContactAnswer(source(by), online) < 0 && answerNumbers(online.snapshot).has(key);
       })))};
   } else {
     // No answer covers p. The newest that lists it cannot be confirmed, unless
@@ -14987,7 +14991,9 @@ function migrateObservationAliases(previous, items){
     Object.keys(items).forEach(function(key){ var e = items[key].evidence || {}; if (e.conflict || e.keyVerified === false) unverified.add(key); });
     return {previous: previous, ignored: unverified};
   }
-  var old = Object.assign(Object.create(null), previous.items), ignored = new Set();
+  var old = Object.create(null), ignored = new Set();
+  // An empty entry says nothing about its task (reading the saved ones back drops it too).
+  Object.keys(previous.items).forEach(function(key){ if (previous.items[key]) old[key] = previous.items[key]; });
   function groups(map){
     var out = Object.create(null);
     Object.keys(map).forEach(function(key){
@@ -17526,14 +17532,14 @@ function trackCommentsHtml(comments){
     : '<div class="trk-c">' + esc(comments) + '</div>';
 }
 
-// No aria-label: it would hide "Copied!" and "Could not copy" from a screen
-// reader. The title says what the button is.
+// The name says what the amount is; "Copied!" and "Could not copy" replace it
+// while they show (flashLabel).
 function renderBalancePill(balRaw){
   var formatted = formatBalance(balRaw);
   if (!formatted) return "";
   return (
     '<button class="balance copyable" type="button" title="Click to copy balance"' +
-    ' data-copy="' + esc(formatted) + '">' + esc(formatted) + '</button>'
+    ' aria-label="Balance ' + esc(formatted) + '" data-copy="' + esc(formatted) + '">' + esc(formatted) + '</button>'
   );
 }
 
@@ -20140,17 +20146,21 @@ function listCopyRow(r, rt){
 
 // A source that decides which rows the view lists has not arrived yet and none
 // of its records are here: "Nothing to copy" read as an empty queue. Those
-// are its own list, the one its count needs (the inspection summary of three
-// Issued permits queues) and, for Sign/Letter, the task list that adds
-// letters; never one that only adds details, such as contacts. A list that is
-// empty, failed or filtered to nothing is not loading, nor is one being
-// refreshed.
+// are the reports its count needs (the inspection summary of three Issued
+// permits queues) and, for Sign/Letter, the task list that adds letters; never
+// one that only adds details, such as contacts. Once a needed one failed with
+// no copy, nothing can be listed whatever else is loading. One that failed but
+// kept its earlier copy can still list rows, so it does not end the wait, though
+// the count is then "not available" (viewWait). Rows that are here and only
+// filtered away are not loading, nor is a list being refreshed.
 function listStillLoading(rt){
-  var reports = STATE.reports || {};
-  return viewListSources(rt).some(function(id){
-    var meta = reports[id];
-    return !!meta && !!meta.loading && !meta.at;
-  }) && !listRows().some(function(r){ return inReviewType(r, rt); });
+  var reports = STATE.reports || {}, def = reviewTypeDef(rt), needed = queueCountSources(def);
+  function without(loading){                     // no copy yet: still loading, or failed
+    return function(id){ var meta = reports[id]; return !!meta && !meta.at && !!meta.loading === loading; };
+  }
+  var coming = needed.some(without(true)) && !needed.some(without(false));
+  return (coming || [].concat(def.letterSource || []).some(without(true))) &&
+    !listRows().some(function(r){ return inReviewType(r, rt); });
 }
 
 function copyList(btn){
@@ -21822,16 +21832,26 @@ function legacyCopy(text){
 //   cls      a class held while the message shows
 //   color    a text colour held while it shows
 //   after    run once the label is back
+// A button named by aria-label is named by its message meanwhile, or a screen
+// reader would never hear it. The label waits while the button is held down:
+// it can be narrower than the message, and a press near the edge then ended
+// beside the button and did nothing (V, #344).
 function flashLabel(btn, text, ms, opts){
   opts = opts || {};
-  if (!btn._flashTimer) btn._flashRestore = opts.restore !== undefined ? opts.restore : esc(btn.textContent);
+  if (!btn._flashTimer) {
+    btn._flashRestore = opts.restore !== undefined ? opts.restore : esc(btn.textContent);
+    btn._flashName = btn.getAttribute("aria-label");
+  }
+  btn.removeAttribute("aria-label");
   btn.textContent = text;
   if (opts.cls) btn.classList.add(opts.cls);
   if (opts.color) btn.style.color = opts.color;
   clearTimeout(btn._flashTimer);
-  btn._flashTimer = setTimeout(function(){
+  btn._flashTimer = setTimeout(function restore(){
+    if (btn.matches(":active")) { btn._flashTimer = setTimeout(restore, 100); return; }
     btn._flashTimer = null;
     btn.innerHTML = btn._flashRestore;
+    if (btn._flashName !== null) btn.setAttribute("aria-label", btn._flashName);
     if (opts.cls) btn.classList.remove(opts.cls);
     if (opts.color) btn.style.color = "";
     if (opts.after) opts.after();
