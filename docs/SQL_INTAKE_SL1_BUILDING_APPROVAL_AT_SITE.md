@@ -85,24 +85,16 @@ contact field is needed at all.
 
 ## What to run on a city PC
 
-Metadata only: table and column names, types and keys. These read no permit
-rows. Run them in the developer kit's folder
-([SQL development loop](SQL_DEVELOPMENT_LOOP.md)); none has been run for this
-worksheet.
+One command, in the developer kit's folder. It reads table and column names only, no
+permit rows, and says which expected field is missing:
 
 ```powershell
-python tools/sql_discovery.py search PARCEL --live --linked
-python tools/sql_discovery.py search XPAR --live --linked
-python tools/sql_discovery.py columns dbo XPARADDR --live --linked
-python tools/sql_discovery.py keys dbo XPARADDR --live --linked
-python tools/sql_discovery.py columns dbo B3ADDRES --live --linked
-python tools/sql_discovery.py keys dbo B3ADDRES --live --linked
-python tools/sql_discovery.py columns dbo GPROCESS_HISTORY --live --linked
+python tools/site_approvals.py fields --live
 ```
 
-Then `columns` and `keys` for each table that the first search finds and that
-looks like the parcel of a record. A table that is not listed can also mean that
-the account may not see it.
+The other steps, up to the blind trial, are in the
+[city trial](SITE_PLAN_APPROVAL_TRIAL.md). A table that is not listed can also mean
+that the account may not see it.
 
 ## What to look up in Accela by hand
 
@@ -238,4 +230,5 @@ says one thing in its field and another in the street name.
 | Decisions 1 to 6 | Approved as recommended (D-76) |
 | Match on synthetic data (SL2) | Written; staff still have to judge at least 30 real pairs |
 | Hand lookup of five records | **Open** |
-| Query, contract, cases, probe | Waits for field confirmation and five hand lookups. Validate 30 pairs after the probe and before SL3 |
+| Draft query, adapter, trial tool | Written and tested on made-up tables ([city trial](SITE_PLAN_APPROVAL_TRIAL.md)). Not a registered source |
+| Registered query, contract, probe | After the trial: 30 judged pairs with no wrong confident match |
