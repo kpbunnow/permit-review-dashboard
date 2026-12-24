@@ -685,7 +685,12 @@ DROP TABLE #tk;
 #     and the page never calls a permit ready while any are reported.
 #   - Holds: applied conditions of Lock or Hold severity (B6CONDIT).
 #   - OtherOpen / OtherOpenCount: other active tasks on the permit (reviews
-#     still open), inspection and closing stages left out as in TASKS_SQL.
+#     still open), inspection and closing stages left out as in TASKS_SQL;
+#     and any Plan or Zoning Review that never finished though it is not
+#     active, named "(not finished)" (maintainer, December 24, 2026). Finished
+#     is the page's taskFinished (31-work-states.js): the completion flag
+#     decides, and a blank one is not finished. A review that is Not Required,
+#     Withdrawn or Closed (STATUS_INACTIVE in the page) decides nothing here.
 #   - NoReview: 'Y' when no Plan/Zoning Review tasks exist, or every reported
 #     task of those types is Not Required. NoReviewReason distinguishes
 #     'no_tasks' from 'not_required'. Unknown/blank/other review statuses do
@@ -725,6 +730,13 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
   AND B.SD_CHK_LV1 = 'Y' AND B.SD_CHK_LV2 = 'N'
   AND B.SD_PRO_DES = 'Permit Issuance'""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL)
+
+ISSUANCE_UNFINISHED_REVIEW_SQL = r"""(g.SD_PRO_DES IN ('Plan Review','Zoning Review')
+       AND ISNULL(g.SD_CHK_LV1,'N') <> 'Y' AND ISNULL(g.SD_CHK_LV2,'N') <> 'Y'
+       AND UPPER(LTRIM(RTRIM(ISNULL(g.SD_APP_DES,'')))) NOT IN ('NOT REQUIRED','WITHDRAWN','CLOSED'))"""
+ISSUANCE_OPEN_TASK_SQL = r"""((g.SD_CHK_LV1 = 'Y' AND g.SD_PRO_DES <> 'Permit Issuance'
+       AND g.SD_PRO_DES NOT LIKE '%Inspect%' AND g.SD_PRO_DES NOT LIKE '%Clos%')
+       OR """ + ISSUANCE_UNFINISHED_REVIEW_SQL + ")"
 
 # Intake and issuance can each be the only report carrying the permit.
 # Choose the same active applicant and primary professional without
@@ -842,22 +854,20 @@ LEFT JOIN dbo.G3DPTTYP AS D1
  AND D1.R3_BUREAU_CODE = t.ASGN_BUREAU_CODE AND D1.R3_DIVISION_CODE = t.ASGN_DIVISION_CODE
  AND D1.R3_SECTION_CODE = t.ASGN_SECTION_CODE AND D1.R3_GROUP_CODE = t.ASGN_GROUP_CODE
  AND D1.R3_OFFICE_CODE = t.ASGN_OFFICE_CODE
-OUTER APPLY (   -- other open tasks: how many
+OUTER APPLY (   -- other open tasks and unfinished reviews: how many
     SELECT COUNT(*) AS N
     FROM dbo.GPROCESS AS g
     WHERE g.SERV_PROV_CODE = t.SERV_PROV_CODE AND g.B1_PER_ID1 = t.B1_PER_ID1
       AND g.B1_PER_ID2 = t.B1_PER_ID2 AND g.B1_PER_ID3 = t.B1_PER_ID3
-      AND g.SD_CHK_LV1 = 'Y' AND g.SD_PRO_DES <> 'Permit Issuance'
-      AND g.SD_PRO_DES NOT LIKE '%Inspect%' AND g.SD_PRO_DES NOT LIKE '%Clos%'
+      AND /* OPEN_TASK */
 ) AS oo
 OUTER APPLY (   -- and which (names, comma separated)
     SELECT STUFF((
-        SELECT ', ' + g.SD_PRO_DES
+        SELECT ', ' + g.SD_PRO_DES + CASE WHEN g.SD_CHK_LV1 = 'Y' THEN '' ELSE ' (not finished)' END
         FROM dbo.GPROCESS AS g
         WHERE g.SERV_PROV_CODE = t.SERV_PROV_CODE AND g.B1_PER_ID1 = t.B1_PER_ID1
           AND g.B1_PER_ID2 = t.B1_PER_ID2 AND g.B1_PER_ID3 = t.B1_PER_ID3
-          AND g.SD_CHK_LV1 = 'Y' AND g.SD_PRO_DES <> 'Permit Issuance'
-          AND g.SD_PRO_DES NOT LIKE '%Inspect%' AND g.SD_PRO_DES NOT LIKE '%Clos%'
+          AND /* OPEN_TASK */
         ORDER BY g.SD_PRO_DES
         FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '') AS NAMES
 ) AS op
@@ -878,7 +888,7 @@ DROP TABLE #hold;
 DROP TABLE #fee;
 DROP TABLE #iss;
 """.replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* ISSUANCE_CANDIDATES */", ISSUANCE_CANDIDATE_FROM_SQL)
-   .replace("/* ONLINE_CONTACTS */", ONLINE_CONTACTS_SQL))
+   .replace("/* OPEN_TASK */", ISSUANCE_OPEN_TASK_SQL).replace("/* ONLINE_CONTACTS */", ONLINE_CONTACTS_SQL))
 
 
 # Review history for the Metrics panel (roadmap D1, 5.75): every recorded
@@ -2136,6 +2146,14 @@ DB_PROBES = (
      "AND F.GF_ITEM_STATUS_FLAG = 'NEW' AND EXISTS (SELECT 1 " + ISSUANCE_CANDIDATE_FROM_SQL +
      " AND A.SERV_PROV_CODE = F.SERV_PROV_CODE AND A.B1_PER_ID1 = F.B1_PER_ID1 "
      "AND A.B1_PER_ID2 = F.B1_PER_ID2 AND A.B1_PER_ID3 = F.B1_PER_ID3)")),
+    # Permits there whose Plan or Zoning Review never finished though it is not
+    # active: Needs verification since December 24, 2026. A number near
+    # db_issuance_live means that Madison leaves such tasks open as a rule.
+    ("db_issuance_unfinished_review",
+     remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
+     "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +
+     " AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS g WHERE g.SERV_PROV_CODE = A.SERV_PROV_CODE AND g.B1_PER_ID1 = A.B1_PER_ID1 "
+     "AND g.B1_PER_ID2 = A.B1_PER_ID2 AND g.B1_PER_ID3 = A.B1_PER_ID3 AND " + ISSUANCE_UNFINISHED_REVIEW_SQL + ")) AS permits")),
     # 7.53: ISSUANCE_SQL also reads the applicant, the professional and the
     # Intake history. An account refused one of these tables would lose the whole
     # queue, so this one count reads all three.
