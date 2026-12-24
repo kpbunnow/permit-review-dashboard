@@ -334,7 +334,7 @@ records. The OP1 reconciliation stays with the owner.
 
 ## DV3 · Issued permits and inspections
 
-**Cases.** 142 hand-written cases in
+**Cases.** 149 hand-written cases in
 [`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
 fixed clock (Wednesday 18 March 2099). The queues count calendar days and
 months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
@@ -356,14 +356,14 @@ months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
   next date is the earliest);
 - Failed Inspection Needs Follow-up at 30 and 31 days, with a new one
   scheduled, failed then approved, approved then failed 91 days ago (in two
-  queues), a result in other case, Not Ready (denied, not Failed), and three
+  queues), a result in other case, Not Ready and No Access (failed too) beside other denied results, and three
   same-day pairs: higher inspection number wins, as a number (10 after 9),
   in both directions, and a later time wins over a higher number;
 - the same record ids under another agency, a linked trade permit with its
   own inspection, and two permits at one street address: each parent reads
   only its own inspections;
 - About To Expire, Need Renewal Or Final Inspection and Expired Close Permit
-  on both sides of 21, 24, 28 and 36 months, and never-inspected and
+  on both sides of 21, 24 and 28 months, and past 36, and never-inspected and
   scheduled-only permits in two queues;
 - one permit's Full details history: completed results only (cancelled,
   rescheduled, inactive and scheduled left out), newest first, the result
@@ -485,13 +485,17 @@ a suitable pair exists.
    nothing is scheduled (for today or later, or with no date: D-21), otherwise
    in Needs Next Inspection, never in both. A dated result still decides when
    there is one (U13).
-3. Failed means the result text Failed (any case). Other denials, such as
-   Not Ready or No Access, do not put a permit in Failed Inspection Needs
-   Follow-up (Q17).
+3. **Decided December 24, 2026.** The results Failed, Not Ready and No Access
+   (any case) count as a failed inspection, and the row gives the inspector's
+   own result (Q17, R01 to R07, U8). Other denied results do not: Not
+   Approved, Permit Expired, Incorrect Installation, Additional Stop. A
+   cancelled or rescheduled inspection is no result: Accela's status says so,
+   whatever disposition it is filed under.
 4. Re-issue: the latest Issued date decides the list and every month queue
    (L15, L16).
-5. A permit older than 36 months but inside the 1,096-day window is listed
-   in no queue (L03).
+5. **Decided December 24, 2026.** A permit past 36 months stays in Expired
+   Close Permit until the list's own window lets it go (L03). The window did
+   not change.
 
 ## DV4 · Site Plan Review
 
@@ -913,7 +917,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 791 cases, including 286 certificate
+main case lists of the eight suites hold 798 cases, including 286 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written

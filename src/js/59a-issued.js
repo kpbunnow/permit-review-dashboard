@@ -199,6 +199,13 @@ function issuedNeedsNextInspection(p, now){
   return calendarDaysBetween(t.insp.lastDate, now) > CONFIG.ISSUED.QUEUES.NEXT_INSPECTION_AFTER_DAYS;
 }
 
+// The result as CONFIG names it when it counts as a failed inspection, else "".
+// By the exact text, never a word in it: a cancelled inspection, whatever
+// Accela files it under, has the status Cancelled and is no result at all.
+function issuedFailedResult(text){
+  return CONFIG.ISSUED.QUEUES.FAILED_RESULTS.filter(function(r){ return collapse(r) === collapse(text); })[0] || "";
+}
+
 // Failed Inspection Needs Follow-up: the last inspection failed, it was
 // completed more than 30 days ago, and none is still to come. An old
 // inspection still marked Scheduled does not count (issuedSchedule, D-21).
@@ -206,7 +213,7 @@ function issuedNeedsNextInspection(p, now){
 function issuedFailedNeedsFollowUp(p, now){
   var t = issuedQueueItem(p), q = CONFIG.ISSUED.QUEUES;
   return !!t && t.insp.known && t.insp.done > 0 && !issuedSchedule(t.insp, now).booked &&
-    collapse(t.insp.lastResult) === collapse(q.FAILED_RESULT) &&
+    !!issuedFailedResult(t.insp.lastResult) &&
     (!t.insp.lastDate || calendarDaysBetween(t.insp.lastDate, now) > q.FAILED_FOLLOW_UP_AFTER_DAYS);
 }
 
@@ -255,13 +262,13 @@ function issuedFailedCategory(t, p, now){
 // shown in words beside its date and type. A summary that has not reported
 // the permit is "not reported", never "nothing scheduled".
 
-// What a reported result means: Failed is the queue's own failed result
-// (CONFIG.ISSUED.QUEUES.FAILED_RESULT); otherwise the shared result mapping
+// What a reported result means: failed by the queue's own rule
+// (issuedFailedResult); otherwise the shared result mapping
 // (inspectionOutcome). Anything else is shown in words with no colour.
 function issuedResultOutcome(text){
   var v = collapse(text);
   if (!v) return "";
-  if (v === collapse(CONFIG.ISSUED.QUEUES.FAILED_RESULT)) return "failed";
+  if (issuedFailedResult(text)) return "failed";
   return inspectionOutcome(text);
 }
 
@@ -326,7 +333,7 @@ function issuedReasonFailed(p, now){
   var t = issuedQueueItem(p), f = issuedInspectionFacts(t, now);
   if (!f.last) return "";
   // With no date, "since" would claim an order that is not known.
-  return "Failed" + (f.last.date ? " " + issuedAgo(f.last.days) : ", date not reported") + " \u00b7 " +
+  return issuedFailedResult(f.last.result) + (f.last.date ? " " + issuedAgo(f.last.days) : ", date not reported") + " \u00b7 " +
     (!f.next ? (f.last.date ? "No inspection scheduled since" : "Nothing scheduled") :
     f.next.unsure ? "Check Accela for a later inspection" : "No upcoming inspection");
 }
@@ -372,14 +379,14 @@ function issuedResultPill(last){
 }
 
 
-// Issued more than `from` and up to `to` calendar months ago (6.43). The
-// day exactly `from` months back belongs to the queue before.
+// Issued more than `from` and up to `to` calendar months ago (6.43; to null:
+// no upper end). The day exactly `from` months back belongs to the queue before.
 function issuedIssuedBetweenMonths(p, now, from, to){
   var t = issuedQueueItem(p);
   if (!t) return false;
   var day = dayStart(t.date).getTime();
   return day < issuedMonthsBefore(now, from).getTime() &&
-         day >= issuedMonthsBefore(now, to).getTime();
+         (to === null || day >= issuedMonthsBefore(now, to).getTime());
 }
 
 // Need Renewal Or Final Inspection: issued more than 24 and up to 28 months ago.
@@ -388,10 +395,10 @@ function issuedNeedsRenewal(p, now){
   return issuedIssuedBetweenMonths(p, now, q.RENEWAL_FROM_MONTHS, q.RENEWAL_TO_MONTHS);
 }
 
-// Expired Close Permit: issued more than 28 and up to 36 months ago.
+// Expired Close Permit: issued more than 28 months ago, until the list's own
+// window lets the permit go (decided December 24, 2026; it ended at 36 months).
 function issuedExpiredToClose(p, now){
-  var q = CONFIG.ISSUED.QUEUES;
-  return issuedIssuedBetweenMonths(p, now, q.EXPIRED_FROM_MONTHS, q.EXPIRED_TO_MONTHS);
+  return issuedIssuedBetweenMonths(p, now, CONFIG.ISSUED.QUEUES.EXPIRED_FROM_MONTHS, null);
 }
 
 // Adds the issued permits to the record map. One row per permit (the

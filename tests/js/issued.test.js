@@ -319,7 +319,7 @@ test('About To Expire: issued 21 to 24 calendar months ago, both ends included',
   assert.equal(D.issuedMonthsBefore(new Date(2026, 1, 15), 24).getFullYear(), 2024);
 });
 
-test('Need Renewal Or Final Inspection: past 24 up to 28 months; Expired Close Permit: past 28 up to 36', () => {
+test('Need Renewal Or Final Inspection: past 24 up to 28 months; Expired Close Permit: past 28, with no upper end', () => {
   const D = domain();
   const list = queueRows(D, [
     {RecordID: 'BLD-2099-00241', IssuedDate: '2024-12-09T08:00:00'},  // exactly 24 months: About To Expire
@@ -332,10 +332,37 @@ test('Need Renewal Or Final Inspection: past 24 up to 28 months; Expired Close P
   ]);
   assert.deepEqual(ids(D, 'expiring', list), ['BLD-2099-00241']);
   assert.deepEqual(ids(D, 'renewal', list), ['BLD-2099-00242', 'BLD-2099-00243']);
-  assert.deepEqual(ids(D, 'expired', list), ['BLD-2099-00244', 'BLD-2099-00245', 'BLD-2099-00247']);
+  assert.deepEqual(ids(D, 'expired', list), ['BLD-2099-00244', 'BLD-2099-00245', 'BLD-2099-00246', 'BLD-2099-00247']);
   // The window always reaches the day exactly 36 months back (leap years included).
   const back = D.issuedMonthsBefore(new Date(2026, 11, 9), 36);
   assert.ok(D.calendarDaysBetween(back, new Date(2026, 11, 9)) <= D.CONFIG.ISSUED.WINDOW_DAYS - 1);
+});
+
+// Beside 7.56, by hand: every result the city enters (docs/PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md
+// lists them), its age, and whether one is to come. Only Not Ready and No Access differ.
+test('TRIAL-119: which last results need follow-up, beside 7.56', () => {
+  const D = domain(), NOW = new Date(2026, 11, 9);
+  D.STATE.today = NOW;
+  const day = n => { const d = new Date(2026, 11, 9 - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + 'T08:00:00'; };
+  const before = {Failed: true}, now = {Failed: true, 'Not Ready': true, 'No Access': true};
+  const results = ['Failed', 'Not Ready', 'No Access', 'Not Approved', 'Permit Expired', 'Incorrect Installation', 'Additional Stop', 'Approved', 'Partial Approval',
+    'Approved with Conditions', 'Approved Partial', 'Correctly Installed', 'Completed', 'CO Approved Closed', 'CO Approved Open', 'Cancelled', 'No Access Fee', 'Not Ready Yet'];
+  let moved = 0;
+  for (const result of results) for (const age of [0, 30, 31, 90, 91, null]) for (const next of [null, -3, 0, 5]) {
+    const p = queueRows(D, [{RecordID: 'BLD-2099-00300', IssuedDate: day(200), InspectionsDone: '1', LastInspectionResult: result, LastInspectionDate: age === null ? undefined : day(age),
+      InspectionsPending: next === null ? '0' : '1', NextInspectionDate: next === null ? undefined : day(-next), UpcomingInspectionDate: next !== null && next >= 0 ? day(-next) : undefined,
+      LatestScheduledDate: next === null ? undefined : day(-next), InspectionsUndated: '0'}]);
+    const due = (age === null || age > 30) && (next === null || next < 0), where = [result, age, next].join(' ');
+    const listed = ids(D, 'failinsp', p).length === 1;
+    assert.equal(listed, due && !!now[result], where);
+    if (listed !== (due && !!before[result])) { moved++; assert.ok(result === 'Not Ready' || result === 'No Access', where); }
+    // An undated one is in one of the two queues, never both.
+    if (age === null) assert.equal(ids(D, 'nextinsp', p).length, listed ? 0 : 1, where);
+    const permit = Array.from(p.values ? p.values() : p)[0];
+    assert.equal(D.issuedReasonFailed(permit, NOW).startsWith(listed ? result : ''), true, where);
+    assert.equal(D.issuedInspectionFacts(permit.isd_item, NOW).last.outcome === 'failed', !!now[result], where);
+  }
+  assert.equal(moved, 2 * 4 * 2, 'two results, at 31, 90, 91 days or undated, with nothing to come');
 });
 
 test('each queue has its own status cards (6.43), filed from its inspections; the track keeps its age cards', () => {

@@ -33,12 +33,14 @@ TIMEOUT = 300                   # seconds for one count; the server adds 30 to e
 
 _DONE = ("FROM dbo.G6ACTION AS I WHERE " + rs._co_same("I", "A") + " AND I.REC_STATUS = 'A' "
          "AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'")
-_UNDATED_FAILURE = "EXISTS (SELECT 1 " + _DONE + " AND I.G6_COMPL_DD IS NULL AND I.G6_STATUS = 'Failed')"
+# What counts as a failed inspection: CONFIG.ISSUED.QUEUES.FAILED_RESULTS in the page.
+FAILED = "('Failed','Not Ready','No Access')"
+_UNDATED_FAILURE = "EXISTS (SELECT 1 " + _DONE + " AND I.G6_COMPL_DD IS NULL AND I.G6_STATUS IN " + FAILED + ")"
 # The result that decides today, as ISSUED_INSPECTIONS_SQL orders them.
 _DECIDES = "(SELECT TOP 1 I.%s " + _DONE + " AND I.G6_COMPL_DD IS NOT NULL ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC)"
 # A dated result there is, and it is no failure (one without a status is none either).
 _DATED = " AND EXISTS (SELECT 1 " + _DONE + " AND I.G6_COMPL_DD IS NOT NULL)"
-_HIDDEN = _UNDATED_FAILURE + _DATED + " AND ISNULL(" + _DECIDES % "G6_STATUS" + ",'') <> 'Failed'"
+_HIDDEN = _UNDATED_FAILURE + _DATED + " AND ISNULL(" + _DECIDES % "G6_STATUS" + ",'') NOT IN " + FAILED
 _CO = "SD_PRO_DES = 'Certificate of Occupancy'"
 _OPEN = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + rs._co_same("G", "A") + " AND G." + _CO +
          " AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y') AND NOT " + rs._CO_TASK_DONE)
@@ -72,7 +74,7 @@ COUNTS = {
     "undated_failure_hidden": _permits(_HIDDEN),
     # ... and the hidden failure has the higher inspection number, so it was probably requested later.
     "undated_failure_hidden_and_numbered_later": _permits(
-        _HIDDEN + " AND EXISTS (SELECT 1 " + _DONE + " AND I.G6_COMPL_DD IS NULL AND I.G6_STATUS = 'Failed' AND I.G6_ACT_NUM > " +
+        _HIDDEN + " AND EXISTS (SELECT 1 " + _DONE + " AND I.G6_COMPL_DD IS NULL AND I.G6_STATUS IN " + FAILED + " AND I.G6_ACT_NUM > " +
         _DECIDES.replace("I.", "J.").replace(" AS I ", " AS J ") % "G6_ACT_NUM" + ")"),
     # The statuses that completed certificate tasks have now ...
     "completing_statuses": rs.remote_batch(
@@ -146,7 +148,7 @@ def next_steps(found):
     hidden, later = n("undated_failure_hidden"), n("undated_failure_hidden_and_numbered_later")
     out = [("Issued permits whose completed inspections all lack a date", n("only_undated"),
             "Nothing to build: 7.54 lists them. Expect about this many more permits in the inspection queues."),
-           ("Failed inspections without a date, hidden by a dated result", hidden,
+           ("Failed inspections (Failed, Not Ready, No Access) without a date, hidden by a dated result", hidden,
             "Drop this part of TRIAL-99: the case does not exist." if not hidden else
             "Build it: these permits need a line that says the order cannot be told and to verify in Accela. "
             "For %d of them the hidden failure has the higher number, so it was probably the later one. "

@@ -110,7 +110,7 @@ test('for every day across 40 months, each row reason matches its queue and the 
     InspectionsDone: String(n % 3), InspectionsPending: String(n % 5 === 0 ? 1 : 0), NextInspectionDate: n % 10 === 0 ? daysAgo(-2) : undefined,
     LastInspectionDate: n % 3 ? daysAgo(Math.floor(n / 2)) : undefined, LastInspectionResult: n % 3 ? (n % 7 ? 'Approved' : 'Failed') : undefined});
   const permits = permitsFrom(D, rows);
-  const limits = {expiring: [21, 24], renewal: [24, 28], expired: [28, 36]};
+  const limits = {expiring: [21, 24], renewal: [24, 28], expired: [28, 40]};
   for (const p of permits) {
     const r = reasons(D, p);
     assert.deepEqual(Object.keys(r).sort(), queuesOf(D, p).sort(), p.record_id);

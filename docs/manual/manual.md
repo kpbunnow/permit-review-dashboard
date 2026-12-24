@@ -383,10 +383,10 @@ queue rule.
 |---|---|
 | Needs Inspection | Issued more than 90 calendar days ago with no completed inspection. |
 | Needs Next Inspection | The last completed inspection was more than 45 calendar days ago, or has no date in Accela. It stays listed even if a new inspection is scheduled; check the row. |
-| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, or has no date in Accela, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
+| Failed Inspection Needs Follow-up | The last result was Failed, Not Ready or No Access more than 30 calendar days ago, or has no date in Accela, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
 | About To Expire | Issued 21 through 24 months ago. |
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
-| Expired Close Permit | Issued more than 28 and up to 36 months ago. |
+| Expired Close Permit | Issued more than 28 months ago, until the permit leaves the list (after 1,097 days). |
 
 These are follow-up lists based on the issue date. They do not prove that a
 permit is legally expired or may be closed. Check the record and office rules.

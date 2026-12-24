@@ -79,8 +79,8 @@ def certificate_cases():
 
 
 # By hand, from the cases above.
-EXPECTED = {"only_undated": {"permits": 1}, "undated_failure_beside_a_date": {"permits": 4}, "undated_failure_hidden": {"permits": 3},
-            "undated_failure_hidden_and_numbered_later": {"permits": 2},
+EXPECTED = {"only_undated": {"permits": 1}, "undated_failure_beside_a_date": {"permits": 5}, "undated_failure_hidden": {"permits": 4},
+            "undated_failure_hidden_and_numbered_later": {"permits": 3},
             "completing_statuses": {"(blank)": 1, "Issued": 2}, "completions_in_history": {"in history": 2, "not in history": 1},
             "history_of_open_tasks": {"(blank)": 1, "In Review": 1, "Issued": 1},
             "history_after_own_start": {"In Review": 1, "Issued": 3}}
