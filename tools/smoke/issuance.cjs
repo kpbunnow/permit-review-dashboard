@@ -1720,11 +1720,12 @@ module.exports = async function (scenario, origin) {
       const paid=coAnswer.replace(rowOf(f03),rowOf(f03).replace('FeePaid="N"','FeePaid="Y"'));
       const state={answer:coAnswer};
       await coRoute(p,state);await coOpen(p);
-      // Each refresh is answered slowly, and the details window is opened
-      // while it runs, so the new answer lands under the open window.
+      // Hold the synthetic response until the drawer is open. With a fixed
+      // delay, a busy browser can lose the row before the click finishes.
+      let drawerOpen;
       await p.unroute('**/db/certificates.xml');
       await p.route('**/db/certificates.xml',async r=>{
-        await new Promise(ok=>setTimeout(ok,700));
+        await drawerOpen;
         const s=state.answer;
         if (s==='abort') return r.abort('timedout');
         return r.fulfill(typeof s==='string'?{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:s}:s);
@@ -1733,8 +1734,15 @@ module.exports = async function (scenario, origin) {
       const drawer=()=>p.locator('#drawerBody').innerText();
       const refreshUnder=async c=>{
         if (await p.locator('#drawer:not(.hidden)').count()) await p.keyboard.press('Escape');
-        await p.locator('#refreshBtn').click();
-        await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
+        let release;
+        drawerOpen=new Promise(resolve=>{release=resolve;});
+        try {
+          await p.locator('#refreshBtn').click();
+          await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
+          await p.locator('#drawer:not(.hidden)').waitFor();
+        } finally {
+          release();
+        }
         await idle();
       };
       const waiting=coListed.filter(c=>c.expect.group==='waiting').length;
