@@ -91,6 +91,25 @@ Automated checks use synthetic fixtures and mocked GitHub/SQL only.
    the exact code, so we can fix and push a small change; repeat steps 1–3.
    Keep real rows, screenshots with identifiers and private metadata local.
 
+## Count the open date exceptions (TRIAL-99)
+
+```powershell
+python tools/date_exceptions.py --live
+```
+
+Six read-only counts, about a minute each at most. The output is counts and status
+names, never a permit, so all of it can be sent back. Under them it says what each
+number means:
+
+| Question | Zero | More than zero |
+|---|---|---|
+| Is a failed inspection without a date hidden by a dated result? | Drop it | A line that asks staff to verify the order in Accela; first decide the queue |
+| Is a certificate task reopened in place? | Drop it, unless a task has a history entry without a status | One more fact in the certificate query, then no start date for these permits |
+
+Without `--live` it prints the same six queries for SSMS and reads nothing. Made-up
+copies of both cases, with what the dashboard shows for them today, are in
+`tools/make_date_exceptions.py` and `tests/js/date-exceptions.test.js`.
+
 ## Audit every query at once (6.89)
 
 `audit` runs the checks above over **every** registered query in one report,

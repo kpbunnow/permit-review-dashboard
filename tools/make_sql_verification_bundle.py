@@ -21,7 +21,7 @@ FILES = (
     "docs/archive/SQL_VERIFICATION_SESSION.md", "docs/SQL_FIRST_DATASET_CHECKLIST.md",
     "docs/SQL_SOURCE_INTAKE_TEMPLATE.md", "docs/SQL_SOURCE_RECIPE.md",
     "docs/ACCEPTANCE_RECORD_TEMPLATE.md", "docs/SOURCE_MANIFEST.json",
-    "tests/fixtures/sql_metadata.json",
+    "tests/fixtures/sql_metadata.json", "tools/date_exceptions.py",
 )
 START = """# No-Git SQL developer kit
 
