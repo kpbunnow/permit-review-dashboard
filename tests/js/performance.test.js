@@ -165,57 +165,81 @@ test('Site Plan reading, merging and change tracking grow linearly', () => timed
 
 // How often every block of the page's code runs, from the engine's own counts,
 // and how many items its array searches and copies pass over (they run no
-// block). The same on every computer, busy or not.
+// block). The same on every computer, busy or not. Not counted, because the
+// engine does it alone: Object.keys, new Set or Map, join, sort's own moves,
+// Array.from, JSON.stringify and a string's indexOf. Those are left to the
+// timed tests above.
 const SCANS = ['indexOf', 'lastIndexOf', 'includes', 'slice', 'concat', 'splice', 'shift', 'unshift'];
-function counts(D, work) {
-  const out = new Map(), lists = [Array.prototype, Object.getPrototypeOf(D.REVIEW_TYPES)], own = [];
+// Counting starts before make() loads the page: code compiled earlier is
+// counted by whole function only, and a loop inside one is never seen.
+function counting(make, use) {
   const session = new inspector.Session();
   const post = (method, params) => { let got; session.post(method, params, (err, r) => { if (err) throw err; got = r; }); return got; };
   session.connect();
   post('Profiler.enable');
   post('Profiler.startPreciseCoverage', {callCount: true, detailed: true});
+  try { return use(make(), () => post('Profiler.takePreciseCoverage').result); } finally {
+    post('Profiler.stopPreciseCoverage');
+    session.disconnect();
+  }
+}
+function counts(D, take, work) {
+  const out = new Map(), lists = [Array.prototype, Object.getPrototypeOf(D.REVIEW_TYPES)], own = [];
+  take();                                 // from zero
   for (const list of lists) for (const name of SCANS) {
     const real = list[name];
     own.push(() => { list[name] = real; });
     list[name] = function () { out.set('Array ' + name, (out.get('Array ' + name) || 0) + this.length); return real.apply(this, arguments); };
   }
-  try { work(); } finally {
-    own.forEach(restore => restore());
-    for (const script of post('Profiler.takePreciseCoverage').result) {
-      if (!script.url.startsWith('Permit_Review_Dashboard.html')) continue;
-      for (const f of script.functions) f.ranges.forEach((range, i) => {
+  try { work(); } finally { own.forEach(restore => restore()); }
+  let blocks = false;
+  for (const script of take()) {
+    if (!script.url.startsWith('Permit_Review_Dashboard.html')) continue;
+    for (const f of script.functions) {
+      blocks = blocks || f.isBlockCoverage;
+      f.ranges.forEach((range, i) => {
         const key = (f.functionName || 'a function') + ' at ' + range.startOffset + (i ? '-' + range.endOffset : '');
         out.set(key, (out.get(key) || 0) + range.count);
       });
     }
-    post('Profiler.stopPreciseCoverage');
-    session.disconnect();
   }
-  return out;
+  return {out, blocks};
 }
 
 // What ran more than LIMIT times as often for four times the rows.
 const SMALL = 150;
-function steep(w) {
-  const at = n => { const input = w.build(n); return counts(w.D, () => w.run(input)); };
-  w.run(w.build(20));                     // once-only work first (caches, lists)
-  const few = at(SMALL), many = at(SMALL * 4), out = [];
-  assert.ok(many.size > 20, 'the engine counted the page\'s code');
-  many.forEach((n, key) => { if (n > SMALL * 4 * LIMIT && n / Math.max(few.get(key) || 0, 1) >= LIMIT) out.push(key + ': ' + (few.get(key) || 0) + ' then ' + n); });
-  return out;
+function steep(make) {
+  return counting(make, (w, take) => {
+    const at = n => {
+      const input = w.build(n), got = counts(w.D, take, () => w.run(input));
+      assert.ok(got.blocks, 'the engine counted blocks, not whole functions only');
+      return got.out;
+    };
+    w.run(w.build(20));                   // once-only work first (caches, lists)
+    const few = at(SMALL), many = at(SMALL * 4), out = [];
+    assert.ok(many.size > 20, 'the engine counted the page\'s code');
+    many.forEach((n, key) => { if (n > SMALL * 4 * LIMIT && n / Math.max(few.get(key) || 0, 1) >= LIMIT) out.push(key + ': ' + (few.get(key) || 0) + ' then ' + n); });
+    return out;
+  });
 }
 
 // The last test of this file on purpose: calls that Node's optimizing compilers
 // have folded into their caller are not counted, so they are switched off from
-// here on, before the page's code is loaded again.
+// here on, before the page's code is loaded again. So is the compilation cache:
+// it would hand back the code the tests above compiled, with no block counts.
 test('no step of the same work runs with the square of the rows, by count', () => {
-  for (const flag of ['--no-opt', '--no-maglev', '--no-sparkplug']) v8.setFlagsFromString(flag);
-  for (const name of Object.keys(WORK)) assert.deepEqual(steep(WORK[name]()), [], name);
-  // The count itself: a search that calls back for each earlier row, and one
-  // the engine does alone, planted in the page's own merge of the main report.
-  for (const [plant, says] of [['seen.some(function(x){ return x === row; }); seen.push(row);', /: \d+ then \d+/],
+  for (const flag of ['--no-opt', '--no-maglev', '--no-sparkplug', '--no-compilation-cache']) v8.setFlagsFromString(flag);
+  for (const name of Object.keys(WORK)) assert.deepEqual(steep(WORK[name]), [], name);
+  // The count itself: a plain loop over the earlier rows, a search that calls
+  // back for each, and one the engine does alone, planted in the page's own
+  // merge of the main report.
+  for (const [plant, says] of [['for (var i = 0; i < seen.length; i++) if (seen[i] === row) break; seen.push(row);', /^mergeRow at \d+-\d+: \d+ then \d+$/m],
+    ['seen.some(function(x){ return x === row; }); seen.push(row);', /: \d+ then \d+/],
     ['seen.indexOf(row); seen.push(row);', /^Array indexOf/]]) {
-    const w = WORK['main report'](), D = load({}, 'var seen = [], realMerge = mergeRow; mergeRow = function(p, row){ ' + plant + ' return realMerge.apply(this, arguments); };');
-    assert.match(steep({D, build: w.build, run: xml => { D.parseReportXml(xml, 'The report'); }}).join('\n'), says);
+    const planted = () => {
+      const D = load({}, 'var seen = [], realMerge = mergeRow; mergeRow = function(p, row){ ' + plant + ' return realMerge.apply(this, arguments); };');
+      return {D, build: mainXml, run: xml => { D.parseReportXml(xml, 'The report'); }};
+    };
+    assert.match(steep(planted).join('\n'), says);
   }
 });
