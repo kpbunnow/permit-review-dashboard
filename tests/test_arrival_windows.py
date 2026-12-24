@@ -1,6 +1,7 @@
 """tools/arrival_windows.py (TRIAL-114): saved windows against entered results.
 Synthetic days only; the expected numbers are worked out by hand."""
 import no_city; no_city.on()  # no test may reach a city server
+import itertools
 import json
 import os
 import sys
@@ -104,6 +105,12 @@ class TogetherTests(unittest.TestCase):
         same = {"Address": "101 EXAMPLE ST", "X": row(1, 960)["X"]}
         self.assertEqual(together([row(1, 960), row(2, 961, **same), row(3, 962)]), {key(1), key(2), key(3)}, "the other place comes third")
 
+    def test_one_minute_at_two_places_without_an_inspector_stays_set_aside(self):
+        rows = [row(1, 960, ""), row(2, 960, ""), row(3, 700, "")]
+        self.assertEqual(list(aw.day_results(rows)), [key(3)])
+        report = aw.evaluate([(DAY, history({n: saved(PLAN, UPDATE) for n in (1, 2, 3)}), rows)])
+        self.assertEqual((report["counts"]["result_set_aside"], report["counts"]["measured_visits"]), (2, 1))
+
     def test_a_visit_is_one_place_until_the_inspector_moves_on(self):
         same = {"Address": "101 EXAMPLE ST", "X": row(1, 600)["X"]}
         found = aw.day_results([row(1, 600), row(2, 640, **same), row(3, 700), row(4, 760, **same), row(5, 640, "STEST", **same)])
@@ -196,10 +203,35 @@ class ReadingTests(unittest.TestCase):
             self.assertEqual(not report["reading"][0].startswith("Not enough evidence"), enough)
 
     @staticmethod
-    def verdict(plan, progress, closer=5):
+    def verdict(plan, progress, closer=5, further=None):
         """Each (median error, share inside, median width)."""
         names = ("median_absolute_error", "inside", "median_width")
-        return aw._verdict(dict(zip(names, plan)), dict(zip(names, progress)), closer, 5)
+        if further is None:                              # as the errors say, on every day
+            closer, further = (0, closer) if progress[0] > plan[0] else (closer, 0)
+        return aw._verdict(dict(zip(names, plan)), dict(zip(names, progress)), closer, further, 5)
+
+    def test_every_combination_in_both_directions(self):
+        """The rule, by hand. A side is better when it is clearly ahead somewhere and nowhere
+        behind; an error that does not hold on most days cannot earn that by itself."""
+        base, step = (20, .75, 60), ((-5, 0, 5), (.1, 0, -.1), (-20, 0, 20))        # progress ahead, equal, behind
+        for error, inside, width in itertools.product((1, 0, -1), repeat=3):
+            progress = tuple(base[m] + step[m][1 - g] for m, g in enumerate((error, inside, width)))
+            for most in (True, False):
+                days = (4 if most else 2) if error else 0
+                got = self.verdict(base, progress, *((days, 5 - days) if error > 0 else (5 - days, days) if error else (0, 0)))
+                signs = {g for g in (error, inside, width) if g}
+                earned = inside or width or most
+                want = "Mixed" if len(signs) == 2 else "No clear" if not signs or not earned else \
+                    "Progress windows were better" if signs == {1} else "Plan windows were better"
+                self.assertTrue(got.startswith(want), (error, inside, width, most, got))
+
+    def test_an_error_of_few_days_still_counts_against_the_other_side(self):
+        """Days of 90, 90, 8, 8 and 8 visits: progress is far closer on the two large
+        ones, and its windows are wider."""
+        days = many(2, 90, 5, 40) + [(day, saved_day, rows) for day, saved_day, rows in many(5, 8, 25, 40)[2:]]
+        report = aw.evaluate(days)
+        self.assertEqual((report["days_progress_was_closer"], report["days_plan_was_closer"]), (2, 3))
+        self.assertTrue(report["reading"][0].startswith("Mixed"), report["reading"][0])
 
     def test_better_only_when_nothing_is_clearly_worse(self):
         base = (20, .75, 60)
@@ -215,12 +247,12 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual(aw.evaluate([])["clear_difference"], {"error_minutes": 2, "share_inside": .05, "width_minutes": 15})
 
     def test_a_smaller_error_on_few_days_is_no_clear_difference(self):
-        self.assertTrue(self.verdict((20, .75, 60), (10, .75, 60), closer=2).startswith("No clear"))
+        self.assertTrue(self.verdict((20, .75, 60), (10, .75, 60), closer=2, further=3).startswith("No clear"))
 
     def test_the_whole_way_from_days_to_words(self):
         got = aw.evaluate(many(5, 40, 5))["reading"]
         self.assertTrue(got[0].startswith("Progress windows were better. Plan, then progress: median error 20.0 and 5.0"), got)
-        self.assertIn("closer on 5 of 5 days", got[0])
+        self.assertIn("closer on 5 and the plan on 0 of 5 days", got[0])
         self.assertIn("calibrate", got[-1])
 
 

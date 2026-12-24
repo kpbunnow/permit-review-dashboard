@@ -103,7 +103,9 @@ def day_results(actual_rows):
     stops, reasons = arrival_actuals.stop_reasons(rows)
     by_inspector = {}
     for stop in stops:
-        if reasons.get(id(stop)) in (None, "same_time_apart") and stop["inspection"] and all(stop["identity"][:4]):
+        reason = reasons.get(id(stop))
+        # Without an inspector nobody can say whose batch it is: it stays set aside.
+        if (reason is None or reason == "same_time_apart" and stop["inspector"]) and stop["inspection"] and all(stop["identity"][:4]):
             by_inspector.setdefault(stop["inspector"], []).append(stop)
     out, visit = {}, 0
     for inspector, found in sorted(by_inspector.items()):
@@ -189,6 +191,7 @@ def evaluate(days):
                      for name, items in sorted(models.items()) if name != "mixed models"},
         "days_with_mixed_models": sum(1 for _d, h, _r in days if (h.get("model") or {}).get("version") == MIXED),
         "days_progress_was_closer": sum(1 for plan, progress in by_day if progress < plan),
+        "days_plan_was_closer": sum(1 for plan, progress in by_day if plan < progress),
         "days_compared": len(by_day),
         "not_in_the_histories": list(NOT_IN_HISTORIES)}
     report["reading"] = reading(report)
@@ -202,20 +205,23 @@ def _groups(items, name_of):
     return {name: measure(found) for name, found in sorted(groups.items())}
 
 
-def _verdict(plan, progress, closer, days):
+def _verdict(plan, progress, closer, further, days):
     """Which windows were better. One is only when none of the three is clearly worse."""
     gains = (round(plan["median_absolute_error"] - progress["median_absolute_error"], 1) / CLEAR["error_minutes"],
              round(progress["inside"] - plan["inside"], 3) / CLEAR["share_inside"],
              round(plan["median_width"] - progress["median_width"], 1) / CLEAR["width_minutes"])
-    # A smaller error has to hold on most days, not on one bad day.
-    better = any(g >= 1 for g in gains[1:]) or gains[0] >= 1 and closer * 2 > days
-    worse = any(g <= -1 for g in gains)
-    said = ("Mixed, neither is better" if better and worse else "Progress windows were better" if better else
-            "Plan windows were better" if worse else "No clear difference between plan and progress windows")
+    ahead, behind = [n for n, g in enumerate(gains) if g >= 1], [n for n, g in enumerate(gains) if g <= -1]
+
+    def holds(measures, days_closer):
+        # A smaller error (measure 0) earns "better" only when it holds on most days. It
+        # still counts against the other side.
+        return any(n or days_closer * 2 > days for n in measures)
+    said = ("Mixed, neither is better" if ahead and behind else "Progress windows were better" if holds(ahead, closer) else
+            "Plan windows were better" if holds(behind, further) else "No clear difference between plan and progress windows")
     return ("%s. Plan, then progress: median error %.1f and %.1f minutes, inside the window %.1f%% and %.1f%%, median width %.0f and %.0f "
-            "minutes. Progress was closer on %d of %d days." % (
+            "minutes. Progress was closer on %d and the plan on %d of %d days." % (
                 said, plan["median_absolute_error"], progress["median_absolute_error"], plan["inside"] * 100, progress["inside"] * 100,
-                plan["median_width"], progress["median_width"], closer, days))
+                plan["median_width"], progress["median_width"], closer, further, days))
 
 
 def reading(report):
@@ -226,7 +232,7 @@ def reading(report):
     if report["days_compared"] < MIN_DAYS or not plan or plan["n"] < MIN_PAIRS or report["inspectors_compared"] < MIN_INSPECTORS:
         return ["Not enough evidence: %d days, %d visits with both windows and %d inspectors; at least %d, %d and %d are needed."
                 % (report["days_compared"], plan["n"] if plan else 0, report["inspectors_compared"], MIN_DAYS, MIN_PAIRS, MIN_INSPECTORS)]
-    out = [_verdict(plan, progress, report["days_progress_was_closer"], report["days_compared"])]
+    out = [_verdict(plan, progress, report["days_progress_was_closer"], report["days_plan_was_closer"], report["days_compared"])]
     whole = report["last_window_shown"]["all"]
     if whole["inside"] < 0.65:
         out.append("Only %d%% of results fell inside the last window shown; the windows aim for about 75%%." % round(whole["inside"] * 100))
