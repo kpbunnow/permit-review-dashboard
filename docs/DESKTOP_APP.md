@@ -187,7 +187,12 @@ anything is switched. When one does not match:
   Without one, the version used before runs again and the next start tries again.
   With no other version either, the person is told to run the installer.
 - One click repairs at most once. If files are missing again right after that (an
-  antivirus program can remove them), the version used before runs.
+  antivirus program can remove them), the version used before runs. It also goes
+  back at most once: if that version is damaged too, the person is told.
+- A second click while a repair is running can say once that the dashboard is
+  already open, or that another version is. Open it again after the repair.
+- `launcher_settings.ini` or a computer's `settings.ini` that cannot be read as
+  settings is left out, with a line in the log; the other one still counts.
 - Only a damaged `launch_app.py` can keep it from noticing. Then the person sees an
   error message, and `Install_Dashboard.bat` repairs it.
 - A file that is there but cannot be read, for example while it is being scanned,
@@ -206,6 +211,9 @@ This points `latest.txt` at an already-published version. Everyone moves to it
 the next time they open the app. (The rule is "run the published version",
 not "run the newest", which is why a rollback works.) The bad version's folder
 can stay or be deleted afterwards.
+
+7.53 and earlier do not open on a computer whose `settings.ini` was saved as "UTF-8 with
+BOM": before such a rollback, save it in Notepad as "UTF-8". The installer writes no BOM.
 
 ## What is installed where
 

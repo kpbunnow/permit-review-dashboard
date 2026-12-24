@@ -113,7 +113,10 @@ FIRST_PING_SECONDS = 60        # after a hand-off, how long to wait for the page
 HANDOFF_IDLE_SECONDS = 600     # ...and how long without a heartbeat means it was closed
 HEARTBEAT_POLL_SECONDS = 2.0   # how often the fallback looks at the heartbeat
 
-JUST_INSTALLED = "--just-installed"     # argument of a start that relaunch() makes
+# How a start that relaunch() makes came about. Something can remove or lock
+# files as they arrive (an antivirus program), so neither may repeat for ever.
+JUST_INSTALLED = "--just-installed"     # it does not install again
+FELL_BACK = "--fell-back"               # nor go to yet another version: it says so
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 
@@ -183,11 +186,19 @@ def read_settings(root, version_dir):
     arrival_times.
     Per-machine settings.ini beats the default shipped in the release;
     PERMIT_DASH_UPDATE_SOURCE beats both for the update folder (and
-    PERMIT_DASH_*_SOURCE for the data sources, see apply_data_sources)."""
-    parser = configparser.ConfigParser(interpolation=None)   # a "%" in a path is just a "%"
-    parser.read([os.path.join(version_dir, DEFAULT_SETTINGS_NAME),
-                 os.path.join(root, SETTINGS_NAME)], encoding="utf-8-sig")   # Notepad may add a BOM
-    section = parser["launcher"] if parser.has_section("launcher") else {}
+    PERMIT_DASH_*_SOURCE for the data sources, see apply_data_sources).
+    A file that cannot be read as settings is left out, and only that file."""
+    section = {}
+    for path in (os.path.join(version_dir, DEFAULT_SETTINGS_NAME), os.path.join(root, SETTINGS_NAME)):
+        parser = configparser.ConfigParser(interpolation=None)   # a "%" in a path is just a "%"
+        try:
+            parser.read(path, encoding="utf-8-sig")              # Notepad may add a BOM
+        except (configparser.Error, UnicodeDecodeError) as exc:
+            log.warning("%s cannot be read as settings (%s); it was left out",
+                        os.path.basename(path), type(exc).__name__)
+            continue
+        if parser.has_section("launcher"):
+            section.update(parser["launcher"])
     source = os.environ.get("PERMIT_DASH_UPDATE_SOURCE") or section.get("update_source", "")
     size = str(section.get("window_size", "1366x900")).strip()
     m = SIZE_RE.match(size)
@@ -718,12 +729,10 @@ def wait_for_window(proc, idle_seconds=None, first_ping_seconds=None, baseline=0
 # Putting it together
 # ---------------------------------------------------------------------------
 
-def relaunch(root):
-    """Start a fresh copy of the launcher (to load the version just installed).
-    JUST_INSTALLED: when that start finds damage, something removes files as
-    they arrive (an antivirus program); installing once more would go on for ever."""
+def relaunch(root, reason=JUST_INSTALLED):
+    """Start a fresh copy of the launcher (to load the version now current)."""
     script = os.path.join(root, "Permit_Dashboard.pyw")
-    subprocess.Popen([sys.executable, script, "--no-update", JUST_INSTALLED], cwd=root,
+    subprocess.Popen([sys.executable, script, "--no-update", reason], cwd=root,
                      creationflags=_NO_WINDOW, close_fds=True)
 
 
@@ -806,38 +815,36 @@ def used_before(root, version):
     return next((v for v in reversed(started) if v != version), None)
 
 
-def set_aside_damaged(root, version_dir, just_installed=False):
-    """True when this version is damaged and a whole one is current instead.
+def set_aside_damaged(root, version_dir, reason=None):
+    """When this version is damaged and a whole one is current instead, the
+    reason to restart with (JUST_INSTALLED or FELL_BACK); else None.
 
     The updaters before RELEASE_CHECKS.txt copy a release without checking it,
     so the first program able to notice is the damaged one, when it starts. A
     whole copy in the update folder is installed at once. Without one the
     version used before runs, and this folder loses its page, which makes every
-    updater and Permit_Dashboard.pyw treat it as not installed. One start
-    installs at most once (just_installed: see relaunch).
+    updater and Permit_Dashboard.pyw treat it as not installed. `reason` is
+    why this start was made, so one click installs once and falls back once.
     """
     version = os.path.basename(version_dir)
     try:
         problem = release_problem(version_dir)
     except OSError as exc:
         if sd is not None:
-            return False                    # could not be read just now: no proof of damage
+            return None                     # could not be read just now: no proof of damage
         problem = "a file cannot be read: %s" % os.path.basename(str(exc.filename or ""))
     if not problem:
-        return False
+        return None
     os.chdir(root)                          # Windows cannot replace the folder a program is in
     try:
         start_log()
     except Exception:                       # pylint: disable=broad-except
         pass                                # the server file itself is cut short
     log.warning("Version %s is damaged: %s", version, problem)
-    try:
-        settings = read_settings(root, version_dir)
-    except (configparser.Error, UnicodeDecodeError):
-        settings = {}
-    if not just_installed and check_for_update(root, settings, "the damaged " + version, damaged=version):
-        return True
-    others = [v for v in installed_versions(root) if v != version]
+    if not reason and check_for_update(root, read_settings(root, version_dir),
+                                       "the damaged " + version, damaged=version):
+        return JUST_INSTALLED
+    others = [v for v in installed_versions(root) if v != version] if reason != FELL_BACK else []
     if others:
         before = used_before(root, version)
         other = before if before in others else others[0]
@@ -857,13 +864,13 @@ def set_aside_damaged(root, version_dir, just_installed=False):
             except OSError:
                 pass                        # open in another window, or already gone
             log.warning("Running %s instead", other)
-            return True
+            return FELL_BACK
     if sd is not None:                      # else _main says that it cannot start
         show_message("The dashboard program on this computer is damaged (%s).\n\n"
                      "Run Install_Dashboard.bat again from the shared folder, or ask the "
                      "dashboard maintainer." % problem)
     os.chdir(version_dir)                   # it runs after all
-    return False
+    return None
 
 
 def version_lease(root, version):
@@ -878,8 +885,10 @@ def version_lease(root, version):
 
 
 def main(root, version_dir, argv=None):
-    if set_aside_damaged(root, version_dir, JUST_INSTALLED in (argv or [])):
-        relaunch(root)
+    made_by = next((r for r in (JUST_INSTALLED, FELL_BACK) if r in (argv or [])), None)
+    restart = set_aside_damaged(root, version_dir, made_by)
+    if restart:
+        relaunch(root, restart)
         return 0
     with version_lease(root, os.path.basename(version_dir)):
         os.chdir(version_dir)               # another start may have replaced the folder this one was in
