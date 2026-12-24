@@ -142,6 +142,10 @@ CASES = [
     ("repeated digits with dashes on both", site(parcels=("1111-111-1111-1",)), [permit(parcels=("1111-111-1111-1",))], "possible", "address_only"),
     ("a placeholder, 100 E and 100 W without their direction", site(parcels=("111111111111",), addresses=[addr(direction="")]),
      [permit(parcels=("111111111111",), addresses=[addr(direction="")])], "possible", "address_only"),
+    ("a prefix and zeros on both", site(parcels=("070000000000",)), [permit(parcels=("070000000000",))], "possible", "address_only"),
+    ("one and zeros on both", site(parcels=("100000000000",)), [permit(parcels=("100000000000",))], "possible", "address_only"),
+    ("a prefix and nines on both", site(parcels=("070999999999",)), [permit(parcels=("070999999999",))], "possible", "address_only"),
+    ("a map section and zeros on one side", site(parcels=("0709-123-0000-0",)), [permit()], "possible", "address_only"),
     ("a placeholder on the permit only", site(), [permit(parcels=("999999999999",))], "possible", "address_only"),
     ("a placeholder on the Site Plan only", site(parcels=("123456789012",)), [permit()], "possible", "address_only"),
     ("a placeholder beside the real parcel", site(parcels=(P1, "999999999999")), [permit()], "possible", "location_not_exact"),
@@ -154,10 +158,25 @@ CASES = [
     ("the direction typed into the name", site(parcels=()), [permit(parcels=(), addresses=[addr(street="E EXAMPLE", direction="")])], "possible", "address_incomplete"),
     ("the direction in both places", site(parcels=()), [permit(parcels=(), addresses=[addr(street="East Example")])], "possible", "address_incomplete"),
     ("the street type typed into the name", site(parcels=()), [permit(parcels=(), addresses=[addr(street="EXAMPLE STREET", suffix="")])], "possible", "address_incomplete"),
+    ("E West Hill and West Hill", site(parcels=(), addresses=[addr(street="WEST HILL")]),
+     [permit(parcels=(), addresses=[addr(street="WEST HILL", direction="")])], "possible", "address_incomplete"),
+    ("West Hill Street in the name only", site(parcels=(), addresses=[addr(street="WEST HILL")]),
+     [permit(parcels=(), addresses=[addr(street="WEST HILL STREET", direction="", suffix="")])], "possible", "address_incomplete"),
+    ("West Hill and W Hill", site(parcels=(), addresses=[addr(street="WEST HILL", direction="")]),
+     [permit(parcels=(), addresses=[addr(street="HILL", direction="W")])], "possible", "address_incomplete"),
+    ("Sample Trail Road and Sample Trail", site(parcels=(), addresses=[addr(street="SAMPLE TRAIL", suffix="RD")]),
+     [permit(parcels=(), addresses=[addr(street="SAMPLE TRAIL", suffix="")])], "possible", "address_incomplete"),
+    ("ZIP 00000", site(parcels=()), [permit(parcels=(), addresses=[addr(zip="00000")])], "possible", "address_incomplete"),
+    ("the unit typed into the name", site(parcels=(), addresses=[addr(unit_type="APT", unit="3")]),
+     [permit(parcels=(), addresses=[addr(street="EXAMPLE APARTMENT 3")])], "possible", "address_incomplete"),
+    ("the unit after a # in the name", site(parcels=(), addresses=[addr(unit_type="APT", unit="3")]),
+     [permit(parcels=(), addresses=[addr(street="E EXAMPLE STREET #3", direction="", suffix="")])], "possible", "address_incomplete"),
     ("the whole street in the name", site(parcels=()), [permit(parcels=(), addresses=[addr(street="E. EXAMPLE ST.", direction="", suffix="")])], "possible", "address_incomplete"),
     # Contradicted, kept for diagnosis
     ("explicitly different units", site(addresses=[addr(unit_type="APT", unit="3")]),
      [permit(addresses=[addr(unit_type="APT", unit="4")])], "no_alert", "different_units"),
+    ("another unit, typed into the name", site(addresses=[addr(unit_type="APT", unit="3")]),
+     [permit(addresses=[addr(street="EXAMPLE APT 4")])], "no_alert", "different_units"),
     ("two buildings by name", site(addresses=[addr(unit_type="BLDG", unit="A")]), [permit(addresses=[addr(unit_type="Building", unit="B")])], "no_alert", "different_units"),
     ("a street whose name begins with a direction", site(addresses=[addr(street="WEST HILL", direction="")]),
      [permit(parcels=(P2,), addresses=[addr(street="WEST HILL", direction="")])], "no_alert", "different_parcels"),
@@ -193,6 +212,16 @@ CASES = [
     ("permit expired", site(), [permit(status="Permit Expired")], "none_found", None),
     ("1/2 and 1/4, no parcels", site(parcels=(), addresses=[addr(fraction="1/2")]), [permit(parcels=(), addresses=[addr(fraction="1/4")])], "none_found", None),
     ("two states, no parcels", site(parcels=()), [permit(parcels=(), addresses=[addr(state="IL")])], "none_found", None),
+    ("West Hill and E Hill, no parcels", site(parcels=(), addresses=[addr(street="WEST HILL", direction="")]),
+     [permit(parcels=(), addresses=[addr(street="HILL")])], "none_found", None),
+    ("two units typed into the name, no parcels", site(parcels=(), addresses=[addr(street="EXAMPLE APT 3")]),
+     [permit(parcels=(), addresses=[addr("102", "EXAMPLE APT 3")])], "none_found", None),
+    ("two ZIPs, no parcels", site(parcels=()), [permit(parcels=(), addresses=[addr(zip="53701")])], "none_found", None),
+    ("100 A and 100 unit A, a declared limit", site(parcels=(), addresses=[addr("100A")]), [permit(parcels=(), addresses=[addr(unit="A")])], "none_found", None),
+    ("one unit in its field and another in the name, a declared limit", site(parcels=(), addresses=[addr(unit_type="APT", unit="4")]),
+     [permit(parcels=(), addresses=[addr(street="EXAMPLE APT 3", unit_type="APT", unit="4")])], "none_found", None),
+    ("an apartment in its field and a building in the name, the same", site(parcels=(), addresses=[addr(unit_type="APT", unit="3")]),
+     [permit(parcels=(), addresses=[addr(street="EXAMPLE BLDG 3", unit_type="APT", unit="3")])], "none_found", None),
     ("W typed into the name, no parcels", site(parcels=()), [permit(parcels=(), addresses=[addr(street="W EXAMPLE", direction="")])], "none_found", None),
     ("E West Hill St is not W Hill St", site(parcels=(), addresses=[addr(street="WEST HILL")]),
      [permit(parcels=(), addresses=[addr(street="HILL", direction="W")])], "none_found", None),
@@ -299,6 +328,44 @@ class HandCases(unittest.TestCase):
         self.assertEqual((got["result"], got["reasons"], got["approved_permits_without_location"]), ("no_alert", ["different_parcels", "permits_without_location"], 2))
         self.assertEqual(one(site(), [])["approved_permits_without_location"], 0)
 
+    def test_a_permit_is_placed_by_an_address_or_a_comparable_parcel_only(self):
+        for parcel in ("LOT 47", "0709-000", "07090000010", "0709000001015", "251/0709-000-0010-1", "0709/000/0020/2", "999999999999",
+                       {"number": P2, "changed": True}):
+            got = one(site(), [permit(parcels=(parcel,), addresses=[])])
+            self.assertEqual((got["result"], got["reasons"], got["approved_permits_without_location"]), ("none_found", ["permits_without_location"], 1), parcel)
+            got = one(site(), [permit(parcels=(parcel,), addresses=[addr("900")])])
+            self.assertEqual((got["result"], got["approved_permits_without_location"]), ("none_found", 0), "placed by its address")
+        self.assertEqual(one(site(), [permit(parcels=(P2, "N/A"), addresses=[])])["approved_permits_without_location"], 1)
+        for parcel in (P2, "0709-000-0020-2", "0709 000 0020 2", "70900000202", {"number": P2, "changed": False}):
+            self.assertEqual(one(site(), [permit(parcels=(parcel,), addresses=[])])["approved_permits_without_location"], 0, parcel)
+
+    def test_a_parcel_on_two_different_streets_is_weak_evidence(self):
+        # Fillers that no rule about digits knows, and a real parcel just as well.
+        for parcel in ("121212121212", "999999999998", P1):
+            def there(street, n=9, **more):
+                return permit(n, parcels=(parcel,), addresses=[addr("500", street, **more)], status="Void")
+            self.assertEqual(one(site(parcels=(parcel,)), [permit(parcels=(parcel,))])["result"], "same_location")
+            self.assertEqual(one(site(parcels=(parcel,)), [permit(parcels=(parcel,)), there("EXAMPLE")])["result"], "same_location")
+            self.assertEqual(one(site(parcels=(parcel,)), [permit(parcels=(parcel,)), there("EXAMPLE", direction="", suffix="")])["result"], "same_location")
+            for other in (there("SAMPLE"), there("EXAMPLE", direction="W"), there("EXAMPLE", suffix="AVE"), dict(there("SAMPLE"), key=None)):
+                got = one(site(parcels=(parcel,)), [permit(parcels=(parcel,)), other])
+                self.assertEqual((got["result"], "parcel_on_several_streets" in got["reasons"]), ("possible", True), other)
+                # Never a conflict, on either side.
+                got = one(site(parcels=(parcel,)), [permit(parcels=(P2,)), other])
+                self.assertEqual((got["result"], "address_only" in got["reasons"]), ("possible", True), other)
+                got = one(site(parcels=(P2,)), [permit(parcels=(parcel,)), other, dict(site(8, parcels=(parcel,)), status="Void", reviews=[])])
+                self.assertEqual((got["result"], "address_only" in got["reasons"]), ("possible", True), other)
+            # Nothing found there may be nothing looked for there; nobody knows where a permit on it is.
+            got = one(site(parcels=(parcel,)), [there("SAMPLE")])
+            self.assertEqual((got["result"], got["reasons"]), ("unable", ["parcel_on_several_streets"]))
+            got = one(site(parcels=(P2,), addresses=[addr("900")]), [there("SAMPLE"), there("EXAMPLE", 8), permit(parcels=(parcel,), addresses=[])])
+            self.assertEqual((got["result"], got["approved_permits_without_location"]), ("none_found", 1))
+        # The other street may stand on a Site Plan record too, and a corner lot is one place.
+        out = lm.match([site(1), site(2, addresses=[addr("500", "SAMPLE")])], [permit()], FULL)["results"]
+        self.assertEqual([r["result"] for r in out], ["possible", "possible"])
+        corner = [addr(), addr("500", "SAMPLE")]
+        self.assertEqual(one(site(addresses=corner), [permit(addresses=corner), permit(9, addresses=[addr()], status="Void")])["result"], "same_location")
+
     def test_records_are_paired_by_both_full_keys(self):
         # The same three ID parts at another agency are another record.
         other = dict(permit(), key=("ELSEWHERE",) + permit()["key"][1:])
@@ -318,7 +385,8 @@ class HandCases(unittest.TestCase):
 
 # ---------------------------------------------------------------------------
 # The second model: every record against every permit, on plain strings. An
-# address is one line of words here, and a parcel a row of digits.
+# address is one line of words here. A parcel is not analysed at all: the clerk who
+# typed it (TYPED, below) knows which parcel was meant and how it was typed.
 # ---------------------------------------------------------------------------
 SPELL = {"EAST": "E", "WEST": "W", "STREET": "ST", "AVENUE": "AVE", "APARTMENT": "APT", "SUITE": "STE"}
 GOOD = {"approved", "approved with conditions"}
@@ -342,60 +410,86 @@ def m_numbers(a):
     return []
 
 
-def m_real(parcel):
-    """Its digits as a number, or None for a filler: the steps from one digit to
-    the next are all 0, all +1 or all -1 (9 is followed by 0)."""
-    digits = [int(d) for d in parcel if d.isdigit()]
-    while digits and digits[0] == 0:
-        digits.pop(0)
-    whole = [int(d) for d in parcel if d.isdigit()]
-    for row in (digits, whole):
-        if len({(b - a) % 10 for a, b in zip(row, row[1:])} - {0}) == 0 or {(b - a) % 10 for a, b in zip(row, row[1:])} in ({1}, {9}):
-            return None
-    return int("".join(map(str, digits)))
+PARCELS = (P1, P2, P3, "170900000101", "070900000404", "070900000505", "070900000606", "070900000707")
+# What a clerk may type: {typed: (what it names, how)}. "exact" names one parcel in
+# the usual form, "other" the same in another form, "odd" is a scrap that could mean
+# several or none, "filler" is no parcel. A filler nobody listed looks exact.
+UNLISTED = ("121212121212", "999999999998", "070900000011")
+FILLERS = ("999999999999", "111111111111", "123456789012", "000000000000", "N/A", "0000-000-0000-0",
+           "070000000000", "100000000000", "070999999999", "0709-000-0000-0")
+ODD = {"LOT 47": "lot 47", "0709-000": "book 0709-000", "0709000001015": "one digit too many",
+       "251/0709-000-0010-1": "with the county"}
+TYPED = {"": None}
+for _p in PARCELS + UNLISTED:
+    TYPED[_p] = (_p, "exact")
+    if _p[0] == "0":
+        TYPED[_p[1:]] = (_p, "other")
+    TYPED["%s-%s-%s-%s" % (_p[:4], _p[4:7], _p[7:11], _p[11])] = (_p, "other")
+TYPED.update({f: (None, "filler") for f in FILLERS})
+TYPED.update({o: (name, "odd") for o, name in ODD.items()})
 
 
 def m_place(record):
-    raw = [(words(p["number"]), p.get("changed")) if isinstance(p, dict) else (words(p), False) for p in record["parcels"]]
-    raw = [(p, c) for p, c in raw if p]
+    typed = [(words(p["number"] if isinstance(p, dict) else p), isinstance(p, dict)) for p in record["parcels"]]
+    typed = [(text,) + TYPED[text] + (old,) for text, old in typed if text]
     listed = [a for a in record["addresses"] if any(words(v) for v in a.values())]
     good = [a for a in listed if m_numbers(a)]
-    return {"parcels": {p for p, _ in raw if m_real(p) is not None}, "ids": {m_real(p) for p, _ in raw} - {None},
-            "parcels_fine": all(m_real(p) is not None and len(p) == 12 and p.isdigit() and not c for p, c in raw),
+    return {"parcels": {text for text, meant, _, _ in typed if meant}, "ids": {meant for _, meant, _, _ in typed} - {None},
+            "parcels_fine": all(how == "exact" and not old for _, _, how, old in typed),
+            "findable": bool(typed) and all(how in ("exact", "other") and not old for _, _, how, old in typed),
             "addresses": good, "all_read": len(good) == len(listed),
             "addresses_fine": len(good) == len(listed) and all(a.get("number_end") in (None, "", a["number"]) for a in good)}
 
 
-def m_line(a):
-    """(direction, name, street type) read from the whole line."""
-    line = [w for part in ("direction", "street", "suffix") for w in words(a.get(part)).split()]
-    line = [SPELL.get(w, w) for w in line]
-    way, kind = "", ""
-    while len(line) > 1 and line[0] in "EW" and way in ("", line[0]):
-        way = line.pop(0)
-    while len(line) > 1 and line[-1] in ("ST", "AVE", "STRT") and kind in ("", line[-1]):
-        kind = line.pop()
-    return way, " ".join(line), kind
+def m_lines(a):
+    """Every (direction, name, street type, unit type, unit) the line can be split
+    into: a first word that may be a direction, last words that may be a type or a unit."""
+    field = {k: words(a.get(k)) for k in ("direction", "suffix", "unit_type", "unit")}
+    line, out = [SPELL.get(w, w) for w in words(a["street"]).split()], []
+    units = [(line, field["unit_type"], field["unit"])]
+    if len(line) > 2 and line[-2] in ("APT", "BLDG") and field["unit"] in ("", line[-1]) and field["unit_type"] in ("", line[-2]):
+        units.append((line[:-2], line[-2], line[-1]))
+    for rest, kind, unit in units:
+        for first in (0, 1):
+            for last in (0, 1):
+                name = rest[first:len(rest) - last]
+                ways = {field["direction"]} | set(rest[:first])
+                types = {field["suffix"]} | set(rest[len(rest) - last:])
+                if name and (not first or rest[0] in ("E", "W")) and (not last or rest[-1] in ("ST", "AVE", "TRL")) and \
+                   len(ways - {""}) < 2 and len(types - {""}) < 2:
+                    out.append((max(ways), " ".join(name), max(types), kind, unit))
+    return out
+
+
+def m_streets_differ(one, two):
+    """No address of the one can be on a street of the other."""
+    return not any(x[1] == y[1] and (x[0] == y[0] or "" in (x[0], y[0])) and (x[2] == y[2] or "" in (x[2], y[2]))
+                   for a in one for b in two for x in m_lines(a) for y in m_lines(b))
 
 
 def m_pair(a, b):
-    """None: no common base. 0 another address, 1 explicitly another unit,
-    2 incomplete, 3 exactly the same."""
-    mine, other = m_line(a), m_line(b)
-    if mine[1] != other[1] or not set(m_numbers(a)) & set(m_numbers(b)):
-        return None
-    told = [(mine[0], other[0]), (mine[2], other[2])]
-    for part, form in (("fraction", r"\d/\d"), ("city", ".+"), ("state", "[A-Z][A-Z]"), ("zip", ".+")):
-        x, y = words(a.get(part)), words(b.get(part))
-        told.append((x, y) if re.fullmatch(form, x) and re.fullmatch(form, y) else ("", ""))
-    if any(x and y and x != y and "STRT" not in (x, y) for x, y in told):
-        return 0
-    x, y = words(a.get("unit")), words(b.get("unit"))
-    kinds = words(a.get("unit_type")), words(b.get("unit_type"))
-    if x and y and x != y and x.isalnum() and y.isalnum() and x.lstrip("0") != y.lstrip("0") and kinds[0] == kinds[1] != "":
-        return 1
-    exact = all(words(a.get(k)) == words(b.get(k)) for k in lm.PARTS) and not (kinds[0] and not x)
-    return 3 if exact and len(m_numbers(a)) == 1 else 2
+    """What each way of reading the two says: 0 another address, 1 explicitly
+    another unit, 2 incomplete, 3 exactly the same. Empty: no common base."""
+    if not set(m_numbers(a)) & set(m_numbers(b)):
+        return set()
+    exact = all(words(a.get(k)) == words(b.get(k)) for k in lm.PARTS) and not (words(a.get("unit_type")) and not words(a.get("unit")))
+    out = set()
+    for mine in m_lines(a):
+        for other in m_lines(b):
+            if mine[1] != other[1]:
+                continue
+            told = [(mine[0], other[0]), (mine[2], other[2])]
+            for part, form in (("fraction", r"\d/\d"), ("city", ".+"), ("state", "[A-Z][A-Z]"), ("zip", "53.+")):
+                x, y = words(a.get(part)), words(b.get(part))
+                told.append((x, y) if re.fullmatch(form, x) and re.fullmatch(form, y) else ("", ""))
+            x, y = mine[4], other[4]
+            if any(v and w and v != w for v, w in told):
+                out.add(0)
+            elif x and y and x.lstrip("0") != y.lstrip("0") and mine[3] == other[3] != "":
+                out.add(1)
+            else:
+                out.add(3 if exact and len(m_numbers(a)) == 1 else 2)
+    return out
 
 
 def m_approval(p):
@@ -422,13 +516,22 @@ def model(sites, permits, limit):
     if any(p["key"] is None and m_approval(p)[0] for p in permits):
         return ["unable"] * len(sites)
     out, matched = [], {}
-    approved = [(p, m_place(p)) + m_approval(p)[1:] for p in permits if m_approval(p)[0]]
-    lost = sum(not (there["parcels"] or there["addresses"]) or not there["all_read"] for _, there, _, _ in approved)
-    for s in sites:
-        here, seen, conflicts, around = m_place(s), [], 0, 0
+    everyone = [m_place(x) for x in list(sites) + list(permits)]
+    for one_ in everyone:
+        # A parcel that two records put on two streets proves little.
+        if any(other["ids"] & one_["ids"] & third["ids"] and other["addresses"] and third["addresses"] and
+               m_streets_differ(other["addresses"], third["addresses"]) for other in everyone for third in everyone):
+            one_["weak"] = True
+    for one_ in everyone:
+        if one_.get("weak"):
+            one_["parcels_fine"] = one_["findable"] = False
+    approved = [(p, there) + m_approval(p)[1:] for p, there in zip(permits, everyone[len(sites):]) if m_approval(p)[0]]
+    lost = sum(not there["all_read"] or not (there["addresses"] or there["findable"]) for _, there, _, _ in approved)
+    for s, here in zip(sites, everyone):
+        seen, conflicts, around = [], 0, 0
         for p, there, sure, on in approved:
             grid = [[m_pair(a, b) for b in there["addresses"]] for a in here["addresses"]]
-            flat = [v for row in grid for v in row if v is not None]
+            flat = [v for row in grid for cell in row for v in cell]
             both = here["ids"] & there["ids"]
             around += bool(both or flat)
             if on and s["filed"] and on < s["filed"]:
@@ -440,7 +543,7 @@ def model(sites, permits, limit):
             elif both or best:
                 exact = bool(both) and here["parcels"] == there["parcels"] and here["parcels_fine"] and there["parcels_fine"] and \
                     here["addresses_fine"] and there["addresses_fine"] and best == 3 and set(flat) == {3} and \
-                    all(3 in row for row in grid) and all(3 in col for col in zip(*grid))
+                    all(any(row) for row in grid) and all(any(col) for col in zip(*grid))
                 seen.append((exact and sure and bool(on) and bool(s["filed"]), p["key"]))
         usable = here["parcels"] or here["addresses"]
         for _, key in seen if usable else ():
@@ -460,13 +563,13 @@ def city(rng, buildings):
     units, two street types, a parcel that differs only in a leading digit."""
     out, seen = [], set()
     while len(out) < buildings:
-        a = addr(str(rng.choice((100, 102, 104, 110))), rng.choice(("EXAMPLE", "EXAMPLE HILL", "SAMPLE")),
-                 direction=rng.choice("EW"), suffix=rng.choice(("ST", "AVE")))
+        a = addr(str(rng.choice((100, 102, 104, 110))), rng.choice(("EXAMPLE", "EXAMPLE", "EXAMPLE", "EXAMPLE HILL", "WEST HILL", "HILL", "SAMPLE TRAIL", "SAMPLE")),
+                 direction=rng.choice(("E", "W", "E", "W", "")), suffix=rng.choice(("ST", "AVE")))
         if rng.random() < .4:
             a.update(unit_type=rng.choice(("APT", "APT", "BLDG")), unit=rng.choice(("1", "2", "01", "12")))
         if rng.random() < .1:
             a["fraction"] = rng.choice(("1/2", "1/4"))
-        parcel = rng.choice((P1, P2, P3, "170900000101"))
+        parcel = rng.choice(PARCELS)
         if out and rng.random() < .3:  # the last building's twin across the yard
             parcel, a = out[-1][0], dict(out[-1][1])
             a["direction"] = "W" if a["direction"] == "E" else "E"
@@ -475,9 +578,6 @@ def city(rng, buildings):
             seen.add(name)
             out.append((parcel, a))
     return out
-
-
-FILLERS = ("999999999999", "111111111111", "123456789012", "000000000000", "N/A", "0000-000-0000-0")
 
 
 def written(rng, building, care, habit=None):
@@ -490,8 +590,10 @@ def written(rng, building, care, habit=None):
     if rng.random() < care:
         return [parcel], [a]
     r = rng.random()
-    parcels = [parcel] if r < .62 else [] if r < .68 else [parcel.lstrip("0")] if r < .72 else ["-".join((parcel[:4], parcel[4:7], parcel[7:]))] if r < .76 else \
-        [{"number": parcel, "changed": True}] if r < .79 else [parcel, P3] if r < .82 else [rng.choice(FILLERS)] if r < .97 else [parcel, rng.choice(FILLERS)]
+    other = sorted(text for text, meant in TYPED.items() if meant == (parcel, "other"))
+    parcels = [parcel] if r < .55 else [] if r < .62 else [rng.choice(other)] if r < .7 else [{"number": parcel, "changed": True}] if r < .73 else \
+        [parcel, P3] if r < .76 else [rng.choice(FILLERS)] if r < .86 else [parcel, rng.choice(FILLERS)] if r < .89 else \
+        [rng.choice(UNLISTED)] if r < .95 else [rng.choice(sorted(ODD))]
     if rng.random() < .3:
         a[rng.choice(("direction", "suffix", "city", "zip", "unit", "fraction"))] = ""
     r = rng.random()
@@ -508,15 +610,20 @@ def written(rng, building, care, habit=None):
         a["state"] = "Wisconsin"
     elif r < .32 and a.get("fraction"):
         a["fraction"] = a["fraction"].replace("/", " / ")
+    elif r < .36 and a.get("unit"):
+        a["street"], a["unit_type"], a["unit"] = "%s %s %s" % (a["street"], a["unit_type"], a["unit"]), "", ""
+    elif r < .4:
+        a["zip"] = "00000"
     r = rng.random()
     addresses = [a] if r < .85 else [] if r < .9 else [dict(a, number_end=str(int(a["number"]) + 6))] if r < .95 else [a, addr("LOT 4")]
     return parcels, addresses
 
 
 def left_out_by_both(site_row, permit_row, one_building, other):
-    """Do the two records share the real parcel, and does neither write any part
-    that tells the two buildings apart? No rule can see that difference."""
-    if one_building[0] != other[0]:
+    """Do the two records share the real parcel (or one filler that nobody listed),
+    and does neither write any part that tells the two buildings apart? No rule can
+    see that difference."""
+    if one_building[0] != other[0] and not (site_row["parcels"] == permit_row["parcels"] and site_row["parcels"][0] in UNLISTED):
         return False
     apart = [p for p in lm.PARTS if one_building[1].get(p, "") != other[1].get(p, "")]
     return bool(apart) and all(not words(a.get(p)) for row in (site_row, permit_row) for a in row["addresses"] for p in apart)
@@ -575,7 +682,7 @@ class RandomSequences(unittest.TestCase):
                             permits[i]["number"] = ""
         # The sequences reach every answer, or the agreement says little.
         for result in ("same_location", "possible", "no_alert", "unable", "none_found", "too_many_candidates", "permit_without_key",
-                       "several_site_plans", "permits_without_location", "permit_status_not_recognised", "parcel_written_differently"):
+                       "several_site_plans", "permits_without_location", "permit_status_not_recognised", "parcel_written_differently", "parcel_on_several_streets"):
             self.assertGreater(totals.get(result, 0), 50, totals)
         self.assertGreater(totals.get("left out by both", 0), 5, "the known limit is met, and is the only way to join two buildings")
 

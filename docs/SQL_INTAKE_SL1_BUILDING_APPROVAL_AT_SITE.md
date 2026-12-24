@@ -122,6 +122,18 @@ Useful picks: one building on several parcels, several buildings on one parcel, 
 building with units, a corner lot with two addresses, and a permit that has
 already been issued.
 
+The match also needs these answers about parcel numbers, from anyone who knows them
+(forms only, never a real number):
+
+- **Fillers:** what is typed when the parcel is not known? The match knows zeros,
+  one digit repeated, digits in order and a prefix filled up with zeros or nines.
+- **Length and prefixes:** is a parcel always twelve digits? Do some carry a county
+  number in front, or a shorter or older form? May a real one end in five zeros or nines?
+- **Split, merged and retired parcels:** how is one marked, and does the old number
+  stay on old permits?
+- **One parcel on several streets:** how common is it apart from corner lots and
+  campuses? The match calls such a parcel weak evidence.
+
 ## Planned source (only after the answers)
 
 - **Its own fixed, read-only query**, loaded with Site Plan Review only, one
@@ -170,8 +182,19 @@ permits it gives one result per Site Plan record:
 The limit counts distinct permit keys, even when a permit matches both the parcel and address. A second plausible Site Plan record makes the match uncertain even if only one record has an exact address and parcel. A known older approval or a conflicting unit does not compete. A Site Plan record that is over the limit, or whose row has no full key, still competes for its permits.
 
 A **placeholder** is no parcel: no digit 1 to 9 (`N/A`, zeros), one digit repeated,
-or the digits in order (`123456789012`), with or without leading zeros. It never
-matches and never contradicts, and its side is "possible" at most.
+the digits in order (`123456789012`), or a prefix filled up with zeros or nines
+(`070000000000`). It never matches and never contradicts, and its side is "possible"
+at most.
+
+A **parcel on different streets** is weak evidence. When two records in either source,
+whatever their type or status, put one parcel on streets that cannot be the same (another
+name, direction or street type), it may be a filler nobody listed. It is "possible" at
+most, never a conflict, and a Site Plan record on it with nothing found is "unable to
+verify". A large real parcel, such as a campus, is treated the same.
+
+An approved permit is **located** by its addresses, all readable, or without an address
+by unchanged parcels in a comparable form: twelve digits, with or without dashes and the
+one leading zero. Every other one is in the count.
 
 **Assumed until the city answers:**
 
@@ -179,6 +202,8 @@ matches and never contradicts, and its side is "possible" at most.
 - Issued, Closed and In Process are the live permit statuses. Void, Voided,
   Withdrawn, Expired, Permit Expired, Cancelled and Canceled never count. Any other
   status is "possible" at most.
+- No real parcel ends in five zeros or five nines. A filler that no rule names
+  (`121212121212`) and that stands on one street only is taken for a real parcel.
 - An approved permit row without a record number is "possible" at most.
 - Equal spellings are the abbreviations of USPS Publication 28 in the file, no others.
 - A part that **both** sides leave out, such as the direction, cannot be noticed:
@@ -188,7 +213,8 @@ matches and never contradicts, and its side is "possible" at most.
 
 **Known limits, all on the side of a missed match without a shared parcel:** another
 spelling of the street name itself or of the city, a fraction typed into the house
-number (counted as unreadable), a direction that says one thing in its field and another in the street name.
+number (counted as unreadable), "100A" beside 100 unit A, a direction or unit that
+says one thing in its field and another in the street name.
 
 ## What can go wrong
 

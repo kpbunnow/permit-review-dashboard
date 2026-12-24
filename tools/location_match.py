@@ -47,11 +47,15 @@ LIVE = ("issued", "closed", "in process")
 # ASSUMED, not confirmed (SL1 leaves the format open): twelve digits, no dashes.
 # Any other form is compared as it is written and is never enough for a match.
 PARCEL_FORMAT = re.compile(r"[0-9]{12}")
+# The same number without its dashes or its one leading zero can still be compared.
+PARCEL_COMPARABLE = re.compile(r"[0-9]{12}|[1-9][0-9]{10}")
 RANGE_LIMIT = 200          # house numbers one address range may span
 CANDIDATE_LIMIT = 500      # approved permits looked at for one Site Plan record
 
 PARTS = ("number", "number_end", "fraction", "direction", "street", "suffix",
          "suffix_direction", "unit_type", "unit", "city", "state", "zip")
+
+STREET_PARTS = ("direction", "suffix", "suffix_direction")
 
 # The only spellings treated as equal: abbreviations in USPS Publication 28.
 DIRECTIONS = {"NORTH": "N", "SOUTH": "S", "EAST": "E", "WEST": "W",
@@ -60,7 +64,8 @@ SUFFIXES = {"STREET": "ST", "AVENUE": "AVE", "ROAD": "RD", "DRIVE": "DR", "LANE"
             "COURT": "CT", "CIRCLE": "CIR", "PLACE": "PL", "BOULEVARD": "BLVD",
             "PARKWAY": "PKWY", "TERRACE": "TER", "TRAIL": "TRL", "HIGHWAY": "HWY"}
 UNIT_TYPES = {"APARTMENT": "APT", "SUITE": "STE", "BUILDING": "BLDG"}
-_FORM = {"fraction": r"[0-9]+/[0-9]+", "state": r"[A-Z]{2}", "zip": r"[0-9]{5}"}
+_FORM = {"fraction": r"[0-9]+/[0-9]+", "state": r"[A-Z]{2}", "zip": r"(?!([0-9])\1{4})[0-9]{5}"}
+_UNIT_IN_STREET = re.compile(r"(.+?) (?:(APT|APARTMENT|STE|SUITE|UNIT|BLDG|BUILDING) #?|#)([0-9A-Z]+)")
 _KNOWN = {"direction": set(DIRECTIONS.values()), "suffix_direction": set(DIRECTIONS.values()),
           "suffix": set(SUFFIXES.values())}
 
@@ -100,11 +105,13 @@ def _bare(number):
 
 def _placeholder(number):
     """Typed because the field wanted something: no digit 1 to 9, one digit
-    repeated, or the digits in order (1234..., 9876...), with or without leading
-    zeros. It names no parcel, so it neither matches nor contradicts one."""
+    repeated, the digits in order (1234..., 9876...), with or without leading
+    zeros, or a prefix filled up with zeros or nines. It names no parcel, so it
+    neither matches nor contradicts one. ASSUMED: no real parcel ends in five
+    zeros or nines. Other fillers show by the streets they stand on (_mark_shared)."""
     digits = re.sub(r"[^0-9]", "", number)
     run = "0123456789" * 3
-    return not digits.strip("0") or any(
+    return not digits.strip("0") or digits.endswith(("00000", "99999")) or any(
         len(set(d)) == 1 or d in run or d in run[::-1] for d in (digits, digits.lstrip("0")))
 
 
@@ -112,22 +119,32 @@ def _placeholder(number):
 # Location
 # ---------------------------------------------------------------------------
 
-def _reading(a):
-    """The address with a direction or street type that was typed into the street
-    name moved to its own part.
-    Used to find and to contradict; only the parts as written can be equal."""
-    a, words = dict(a), a["street"].split()
-
-    def take(at, part, spellings):
+def _readings(a):
+    """The address as written, and with a direction, street type or unit that was
+    typed into the street name moved to its own part, in every combination: the
+    WEST of WEST HILL may be a direction or the name. Used to find and to
+    contradict; only the parts as written can be equal."""
+    def moved(b, at, part, spellings):
+        words = b["street"].split()
         word = words[at].rstrip(".")
         word = spellings.get(word, word)
-        if len(words) > 1 and word in _KNOWN[part] and a[part] in ("", word):
-            a[part] = word
-            del words[at]
-    take(0, "direction", DIRECTIONS)
-    take(-1, "suffix_direction", DIRECTIONS)
-    take(-1, "suffix", SUFFIXES)
-    return dict(a, street=" ".join(words))
+        if len(words) > 1 and word in _KNOWN[part] and b[part] in ("", word):
+            return [dict(b, street=" ".join(words[:-1] if at else words[1:]), **{part: word})]
+        return []
+
+    def unit_moved(b):
+        m = _UNIT_IN_STREET.fullmatch(b["street"])
+        kind = UNIT_TYPES.get(m[2], m[2] or "") if m else ""
+        if m and b["unit"] in ("", m[3]) and (b["unit_type"] == kind or not b["unit_type"] or not kind):
+            return [dict(b, street=m[1], unit_type=b["unit_type"] or kind, unit=m[3])]
+        return []
+    out = [a]
+    for step in (unit_moved,
+                 lambda b: moved(b, -1, "suffix_direction", DIRECTIONS),
+                 lambda b: moved(b, -1, "suffix", SUFFIXES),
+                 lambda b: moved(b, 0, "direction", DIRECTIONS)):
+        out += [c for b in out for c in step(b)]
+    return out
 
 
 def _address(raw):
@@ -157,11 +174,14 @@ class _Place:
     """Every parcel and address of one record. parcels_sure and addresses_sure
     are False when any of them cannot be read exactly: the record can then
     support a "possible" at most, and that side of it can contradict nothing.
-    located is False when no address or parcel, or not every address, could be read."""
+    located: a Site Plan record at this place would have found it. Every address
+    was readable or, without one, every parcel is unchanged and comparable.
+    shared: one of its parcels stands on different streets (_mark_shared)."""
 
     def __init__(self, rows):
         self.parcels, self.addresses = set(), {}
-        self.parcels_sure = self.addresses_sure = self.located = True
+        self.parcels_sure = self.addresses_sure = True
+        self.shared, comparable, unread = False, True, False
         for row in rows:
             for parcel in row.get("parcels") or ():
                 changed = isinstance(parcel, dict)
@@ -169,35 +189,78 @@ class _Place:
                 if not number:
                     continue
                 if _placeholder(number):
-                    self.parcels_sure = False
+                    self.parcels_sure = comparable = False
                     continue
                 self.parcels.add(number)
-                if (changed and parcel.get("changed")) or not PARCEL_FORMAT.fullmatch(number):
+                changed = changed and bool(parcel.get("changed"))
+                if changed or not PARCEL_FORMAT.fullmatch(number):
                     self.parcels_sure = False
+                if changed or not PARCEL_COMPARABLE.fullmatch(re.sub(r"[- ]", "", number)):
+                    comparable = False
             for raw in row.get("addresses") or ():
                 if not any(_text(raw.get(part)) for part in PARTS):
                     continue                             # an empty row
                 address = _address(raw)
                 if address is None:
-                    self.addresses_sure = self.located = False
+                    self.addresses_sure, unread = False, True
                     continue
                 self.addresses[tuple(address[0][p] for p in PARTS)] = address
                 self.addresses_sure = self.addresses_sure and address[2]
-        self.sure = self.parcels_sure and self.addresses_sure
         self.bare = {_bare(parcel) for parcel in self.parcels}
-        # (house number, street) -> the addresses that cover it, as written and as read
+        # (house number, street) -> the addresses that cover it, as written and as
+        # read with that street
         self.at = {}
         for parts, numbers, _ in self.addresses.values():
-            reading = _reading(parts)
-            for number in numbers:
-                self.at.setdefault((number, reading["street"]), []).append((parts, reading))
-        self.located = self.located and self.usable()
+            for reading in _readings(parts):
+                for number in numbers:
+                    self.at.setdefault((number, reading["street"]), []).append((parts, reading))
+        self.located = not unread and bool(self.addresses or (self.parcels and comparable))
+
+    @property
+    def sure(self):
+        return self.parcels_sure and self.addresses_sure
+
+    def streets(self):
+        """Its streets, each as every (name, directions, type) it can be read as."""
+        return {frozenset(tuple(r[p] for p in ("street",) + STREET_PARTS) for r in _readings(parts))
+                for parts, _, _ in self.addresses.values()}
+
+    def mark_shared(self):
+        """Weak evidence: it may be a filler nobody listed, so this record's parcels
+        are not sure, and without an address nobody knows where it is."""
+        self.shared, self.parcels_sure = True, False
+        self.located = self.located and bool(self.addresses)
 
     def usable(self):
         return bool(self.parcels or self.addresses)
 
     def looked_up_by(self):
         return [("parcel", p) for p in self.bare] + [("address", a) for a in self.at]
+
+
+def _one_street(a, b):
+    """May two streets, each with its readings, be the same one?"""
+    return any(x[0] == y[0] and not any(v != w and _plain(p, v) and _plain(p, w)
+                                        for p, v, w in zip(STREET_PARTS, x[1:], y[1:])) for x in a for y in b)
+
+
+def _mark_shared(places):
+    """A parcel on records that have no street in common is weak evidence. It may
+    be a filler, and a real one that large says little about one building."""
+    seen, shared = {}, set()
+    for place in places:
+        streets = frozenset(place.streets()) if place.bare else None
+        for parcel in place.bare if streets else ():
+            known = seen.setdefault(parcel, set())
+            if parcel in shared or streets in known:
+                continue
+            if all(any(_one_street(a, b) for a in streets for b in other) for other in known):
+                known.add(streets)
+            else:
+                shared.add(parcel)
+    for place in places:
+        if place.bare & shared:
+            place.mark_shared()
 
 
 def _plain(part, value):
@@ -215,15 +278,13 @@ def _compare_address(a, b):
         x, y = read_a[part], read_b[part]
         if x != y and x and y and _plain(part, x) and _plain(part, y):
             return "different"                           # else left out, or a spelling nobody documented
-    x, y, kind = a["unit"], b["unit"], a["unit_type"]
-    if x != y:
-        # Another unit only when both are the same kind of unit: building 1 may
-        # have a unit 2. A list ("1-4"), or 03 beside 3, says nothing either.
-        if x and y and kind and kind == b["unit_type"] and x.isalnum() and y.isalnum() and x.lstrip("0") != y.lstrip("0"):
-            return "unit"
-        unclear = True
-    elif kind != b["unit_type"] or (kind and not x):
-        unclear = True                                   # or a unit that neither side names
+    x, y, kind = read_a["unit"], read_b["unit"], read_a["unit_type"]
+    # Another unit only when both are the same kind of unit: building 1 may
+    # have a unit 2. A list ("1-4"), or 03 beside 3, says nothing either.
+    if x and y and kind and kind == read_b["unit_type"] and x.isalnum() and y.isalnum() and x.lstrip("0") != y.lstrip("0"):
+        return "unit"
+    if a["unit"] != b["unit"] or a["unit_type"] != b["unit_type"] or (a["unit_type"] and not a["unit"]):
+        unclear = True                                   # also a unit that neither side names
     return "unclear" if unclear else "same"
 
 
@@ -251,6 +312,8 @@ def _compare(site, permit):
     reasons = []
     if not site.sure or not permit.sure:
         reasons.append("location_not_exact")
+    if site.shared or permit.shared:
+        reasons.append("parcel_on_several_streets")
     if not alike:
         reasons.append("address_only")
     elif not shared:
@@ -303,7 +366,7 @@ def _approval(rows):
             "conditions": any(_text(r.get("status")).lower() == APPROVED_CONDITIONS for r in good)}
 
 
-def _permit(key, rows):
+def _permit(key, rows, place):
     """The permit as a candidate, or None when it can never be one."""
     types = {_text(row.get("number")).split("-")[0].strip() for row in rows}
     if not types & (set(BUILDING_PLAN_TYPES) | {""}):
@@ -325,7 +388,7 @@ def _permit(key, rows):
     return {"key": key, "number": _only(_text(row.get("number")) for row in rows),
             "status": _only(" ".join(str(row.get("status") or "").split()) for row in rows),
             "approved_on": approval["on"], "conditions": approval["conditions"],
-            "reasons": reasons, "place": _Place(rows)}
+            "reasons": reasons, "place": place}
 
 
 # ---------------------------------------------------------------------------
@@ -354,20 +417,25 @@ def match(sites, permits, coverage):
     permit_rows, permits_without_key = _by_key(permits)
     complete = all((coverage or {}).get(side) == "complete" for side in ("sites", "permits"))
     stop = "source_not_complete" if not complete else \
-        "permit_without_key" if any(_permit(None, [row]) for row in permits_without_key) else None
+        "permit_without_key" if any(_permit(None, [row], None) for row in permits_without_key) else None
     index, unlocated = {}, 0
+    # A Site Plan row without a full key gets no result, but its project is real:
+    # it competes for its permits like any other.
+    asked = [(key, site_rows[key]) for key in sorted(site_rows)] + [(None, [row]) for row in sites_without_key]
     if not stop:
+        permit_places = {key: _Place(rows) for key, rows in permit_rows.items()}
+        site_places = [_Place(rows) for _, rows in asked]
+        # Every record says where a parcel is, also a permit that never counts.
+        _mark_shared(site_places + list(permit_places.values()) + [_Place([row]) for row in permits_without_key])
         for key, rows in permit_rows.items():
-            permit = _permit(key, rows)
+            permit = _permit(key, rows, permit_places[key])
             if permit is None:
                 continue
             unlocated += not permit["place"].located
             for at in permit["place"].looked_up_by():
                 index.setdefault(at, []).append(permit)
     out, pairs, claimed, crowded = [], 0, {}, {}
-    # A Site Plan row without a full key gets no result, but its project is real:
-    # it competes for its permits like any other.
-    for key, rows in [(key, site_rows[key]) for key in sorted(site_rows)] + [(None, [row]) for row in sites_without_key]:
+    for n, (key, rows) in enumerate(asked):
         result = {"key": key, "number": _only(_text(r.get("number")) for r in rows),
                   "result": UNABLE, "reasons": [], "candidates": [], "older": []}
         if key is not None:
@@ -375,7 +443,7 @@ def match(sites, permits, coverage):
         if stop:
             result["reasons"] = [stop]
             continue
-        site, filed = _Place(rows), _only(_date(r.get("filed")) for r in rows)
+        site, filed = site_places[n], _only(_date(r.get("filed")) for r in rows)
         if not site.usable():
             result["reasons"] = ["no_usable_location"]
             continue
@@ -450,7 +518,7 @@ def _decide(result, site, unlocated):
         result["reasons"] = ["several_permits"] if len(plausible) > 1 else plausible[0]["reasons"]
     elif not site.sure:
         # Part of its location could not be looked up, so "none" would be untrue.
-        result["reasons"] = ["location_not_exact"]
+        result["reasons"] = ["parcel_on_several_streets" if site.shared else "location_not_exact"]
     else:
         result["result"] = NO_ALERT if result["candidates"] else NONE_FOUND
         result["reasons"] = sorted({r for c in result["candidates"] for r in c["reasons"]}) or \
