@@ -198,16 +198,18 @@ var CONFIG = {
       NO_INSPECTION_AFTER_DAYS: 90,   // Needs Inspection: issued longer ago, nothing completed
       NEXT_INSPECTION_AFTER_DAYS: 45, // Needs Next Inspection: last completed longer ago
       FAILED_FOLLOW_UP_AFTER_DAYS: 30,// Failed Inspection Needs Follow-up
-      FAILED_RESULT: "Failed",        // Accela's result text for a failed inspection
+      // Accela's result texts that count as a failed inspection (maintainer,
+      // December 24, 2026: Not Ready and No Access too). Not the other denied ones.
+      FAILED_RESULTS: ["Failed", "Not Ready", "No Access"],
       FAILED_LONG_AGO_DAYS: 90,       // its cards (6.43): failed 31-90 days ago, or longer
       EXPIRE_FROM_MONTHS: 21,         // About To Expire: issued 21 to 24 months ago
       EXPIRE_TO_MONTHS: 24,
       // 6.43 (staff request): past 24 months up to 28 months, then past 28
-      // up to 36 (the lower end belongs to the queue before).
+      // for as long as the list holds the permit (the lower end belongs to the
+      // queue before; no upper end since December 24, 2026).
       RENEWAL_FROM_MONTHS: 24,        // Need Renewal Or Final Inspection
       RENEWAL_TO_MONTHS: 28,
-      EXPIRED_FROM_MONTHS: 28,        // Expired Close Permit
-      EXPIRED_TO_MONTHS: 36
+      EXPIRED_FROM_MONTHS: 28         // Expired Close Permit
     }
   },
   // Online intake (59e-intake.js; report_scripts.INTAKE_SQL, 6.50 trial).

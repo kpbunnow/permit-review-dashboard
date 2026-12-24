@@ -580,7 +580,7 @@ var REVIEW_TYPES = [
     issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true,
     issuedNeedsNextInspection, issuedReasonNextInspection),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
-    "The last inspection failed more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later.",
+    "The last inspection failed (Failed, Not Ready or No Access) more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later.",
     issuedFailedCategory, issuedFailedCards(), true,
     issuedFailedNeedsFollowUp, issuedReasonFailed),
   issuedQueueView("expiring", "About To Expire",
@@ -593,7 +593,7 @@ var REVIEW_TYPES = [
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled"), false,
     issuedNeedsRenewal, issuedReasonAge),
   issuedQueueView("expired", "Expired Close Permit",
-    "Issued more than 28 and up to 36 months ago.",
+    "Issued more than 28 months ago and still on the list.",
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled"), false,
     issuedExpiredToClose, issuedReasonAge),
   // Certificate of Occupancy (roadmap CO1, 7.26 trial; rules decided by the
