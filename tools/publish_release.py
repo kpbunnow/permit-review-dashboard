@@ -8,7 +8,8 @@ FOLDER is the "update_source" staff computers are set to (usually a shared
 network folder). Its layout:
 
     FOLDER/latest.txt          one line: the version everyone should run
-    FOLDER/5.16/...            that release's files, plus RELEASE_FILES.txt
+    FOLDER/5.16/...            that release's files, plus RELEASE_FILES.txt and
+                               RELEASE_CHECKS.txt (their names, sizes and SHA-256)
     FOLDER/5.15/...            older releases stay put, so a rollback is instant
     FOLDER/Install/...         (with --with-installer) what a person double-clicks
                                to install; its launcher_settings.ini already
@@ -99,7 +100,8 @@ def write_installer(folder, program, staging, manifest, update_source):
     files["launcher_settings.ini"] = installer_settings(program["launcher_settings.ini"], update_source)
     for name, data in files.items():
         write_file(os.path.join(target, name), data)
-    write_file(os.path.join(target, make_release.MANIFEST_NAME), manifest.encode("utf-8"))
+    for name, data in make_release.lists(program, staging, manifest).items():
+        write_file(os.path.join(target, name), data)
     return target
 
 
@@ -155,7 +157,7 @@ def publish(folder, with_installer=False, update_source=None, test_version=None,
     version, program, staging, manifest = build(test_version)
     if support_email:
         program["launcher_settings.ini"] = with_support_email(program["launcher_settings.ini"], support_email)
-    files = {**program, make_release.MANIFEST_NAME: manifest.encode("utf-8")}
+    files = {**program, **make_release.lists(program, staging, manifest)}
     target = stage_version(folder, version, files)
     if with_installer:
         write_installer(folder, program, staging, manifest, update_source or folder)

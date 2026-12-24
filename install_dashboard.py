@@ -222,10 +222,23 @@ def install(source_dir, root, shortcuts=True, update_source=None,
             raise InstallError("%s is missing from this folder. Copy the whole "
                                "dashboard folder again." % name)
     try:
+        # Read once and checked before anything on this computer changes.
+        try:
+            checks = launch_app.read_checks(source_dir) or {}
+        except ValueError as exc:
+            raise ValueError("%s. Copy the whole dashboard folder again" % exc) from exc
+        launcher = {}
+        for name in STAGING_FILES:
+            with open(os.path.join(source_dir, name), "rb") as fh:
+                launcher[name] = fh.read()
+            problem = launch_app.file_problem(checks[name], name, launcher[name]) if name in checks else ""
+            if problem:
+                raise ValueError("%s. Copy the whole dashboard folder again" % problem)
         os.makedirs(root, exist_ok=True)
         launch_app.install_version(source_dir, root, version)
-        for name in STAGING_FILES:
-            shutil.copyfile(os.path.join(source_dir, name), os.path.join(root, name))
+        for name, data in launcher.items():
+            with open(os.path.join(root, name), "wb") as fh:
+                fh.write(data)
         settings = os.path.join(root, launch_app.SETTINGS_NAME)
         template = os.path.join(source_dir, launch_app.DEFAULT_SETTINGS_NAME)
         if update_source is not None:
@@ -294,7 +307,8 @@ def version_folder_problem(folder, version):
     if inside != version:
         return ("it holds version %s, not %s (the folder was renamed or mixed up)"
                 % (inside or "(unknown)", version))
-    return ""
+    problem = launch_app.release_problem(path, names)
+    return "%s (copy the whole folder again)" % problem if problem else ""
 
 
 def check_update_folder(folder):

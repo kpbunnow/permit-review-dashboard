@@ -24,6 +24,8 @@ and old Notepad shows LF-only text as one line.
 Standard library only.
 """
 
+import configparser
+import hashlib
 import os
 import re
 import sys
@@ -83,6 +85,11 @@ STAGING_FILES = [
 ]
 
 MANIFEST_NAME = "RELEASE_FILES.txt"
+# Size and SHA-256 of every file, so an updater can refuse a copy that was cut
+# short or changed (launch_app.read_checks reads it). Named in the manifest, so
+# updaters that do not know it copy it like any program file.
+CHECKS_NAME = "RELEASE_CHECKS.txt"
+SETTINGS_FILE = "launcher_settings.ini"
 CRLF_SUFFIXES = (".bat", ".ps1", ".ini")
 
 
@@ -139,8 +146,36 @@ def collect_release():
     staging = {name: _read(name) for name in STAGING_FILES}
     manifest = ("# Files that make up this release; read by the installer and by\r\n"
                 "# the auto-update. One plain file name per line.\r\n"
-                + "".join(name + "\r\n" for name in VERSION_FILES + BUILT_FILES))
+                # First: a manifest cut short still names it.
+                + "".join(name + "\r\n" for name in [CHECKS_NAME] + VERSION_FILES + BUILT_FILES))
     return version, program, staging, manifest
+
+
+def lists(program, staging, manifest):
+    """{name: bytes} of the two lists that go with these files. The same beside
+    the installer and in the version folder: the settings file, the only one
+    that differs there and that an administrator edits, is listed by the names
+    it must hold instead of its bytes."""
+    lines = ["# Size and SHA-256 of each file of this release. Checked before an",
+             "# update or an installation is used. Do not edit."]
+
+    def add(kind, name, data):
+        if name == SETTINGS_FILE:
+            parser = configparser.ConfigParser(interpolation=None)
+            parser.read_string(data.decode("utf-8"))
+            lines.append("settings 0 %s %s" % (",".join(sorted(parser.options("launcher"))), name))
+        else:
+            lines.append("%s %d %s %s" % (kind, len(data), hashlib.sha256(data).hexdigest(), name))
+
+    manifest = manifest.encode("utf-8")
+    add("file", MANIFEST_NAME, manifest)
+    for name, data in sorted(program.items()):
+        add("file", name, data)
+    for name, data in sorted(staging.items()):
+        add("installer", name, data)
+    body = "".join(line + "\r\n" for line in lines).encode("utf-8")
+    end = "end %d %s\r\n" % (len(lines), hashlib.sha256(body).hexdigest())
+    return {MANIFEST_NAME: manifest, CHECKS_NAME: body + end.encode("ascii")}
 
 
 def main():
@@ -151,9 +186,8 @@ def main():
     folder = "PermitDashboard"
 
     with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for name, data in list(program.items()) + list(staging.items()):
+        for name, data in {**program, **staging, **lists(program, staging, manifest)}.items():
             zf.writestr("%s/%s" % (folder, name), data)
-        zf.writestr("%s/%s" % (folder, MANIFEST_NAME), manifest.encode("utf-8"))
 
     print("Wrote %s" % os.path.relpath(out_path, ROOT))
     print("Unzip on the staff machine and double-click Install_Dashboard.bat.")
