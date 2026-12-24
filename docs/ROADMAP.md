@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime **[v7.56](../CHANGELOG.md#756)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime **[v7.57](../CHANGELOG.md#757)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
 
 The coordinated agent trial keeps its own tasks, measures and the questions it raises in the [swarm backlog](swarm/BACKLOG.md) until they are decided; a decision that changes the product plan is then recorded here.
 
@@ -487,11 +487,10 @@ order, not ID order), absent fields and no completed inspections. Completion
 uses recorded result type: retain Failed/No Access even when Accela's disposition
 says Insp Cancelled; exclude unresulted cancelled and Rescheduled entries.
 Confirm the six rules: no completed inspection after >90 days issued; latest
-completion >45 days ago (scheduled work stays visible); Failed >30 days ago
+completion >45 days ago (scheduled work stays visible); Failed, Not Ready or No Access >30 days ago
 with no pending inspection; 21–24 calendar months since issued, inclusive;
 renewal/final inspection strictly over 24 through 28 months; and close-out
-strictly over 28 through
-36 months. Every boundary day belongs to one age queue. Age is triage,
+strictly over 28 months, until the permit leaves the list (D-80). Every boundary day belongs to one age queue. Age is triage,
 not proof of legal expiration. Test exact boundaries and pending/stale/failed
 inspection-summary loads; an unavailable summary must not become zero history.
 

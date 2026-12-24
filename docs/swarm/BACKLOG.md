@@ -15,29 +15,7 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 One package for staff before Monday, December 28 (D-72). Until then finished items go to
 `main` one by one. Staff do not get 7.53 (V: hold; repairs in #362, merged).
 
-| Task | Owner / reviewer | Level | State | Reservation |
-|---|---|---|---|---|
-| TRIAL-117-P, Ready To Issue: a Plan or Zoning Review never finished and not marked active gives Needs verification, with its name | S / one reviewer, V | 4 | active | `59-issuance.js` and its tests |
-| TRIAL-118-L, Site Plan Review: one task without a name no longer refuses the whole answer; that record is marked incomplete | S / one reviewer, V | 4 | ready | `56-land-use.js`, the server's answer check, tests |
-| TRIAL-119-P, Issued permits: Not Ready and No Access count as failed inspections; past 36 months stays in Expired Close Permit until it leaves the list | S / one reviewer, V | 4 | ready | `59a-issued.js`, `59d-issued-inspections.js`, `10-config.js`, tests |
-
-The maintainer's rules of December 24 (D-80), together as the next version. The offline parts
-of D-78 are done (#393 to #395); what is left of them is on the city's side, below.
-
-### TRIAL-117-P
-
-- No task dependencies.
-- Done when row, chips, Copy list, Full details and Ready for handoff agree, and D-60 to D-65 still hold.
-
-### TRIAL-118-L
-
-- No task dependencies.
-- Done when the page says that the answer is incomplete, the record is never shown as ready to advance, and a changed layout is still refused.
-
-### TRIAL-119-P
-
-- No task dependencies.
-- Done when both results lead to follow-up under their own name, a called-off inspection does not, and no permit past 36 months is without a queue while it is listed.
+Nothing is being written. The maintainer's rules of December 24 (D-80) are done (#399 to #401).
 
 ## Then
 
@@ -81,6 +59,7 @@ Finished with #392 and #397.
 ## City PC checks
 
 - 7.54: `python tools/sql_dev.py compare-site-plan --live --against copy` on 7.52 and on 7.54 (#373). Any new difference blocks the release; no difference does not prove the repair, because 6.18 showed none either.
+- 7.57, before staff get it: `python tools/sql_dev.py check issuance --live` again (the query changed), and `python serve_dashboard.py --diagnose --database` for `db_issuance_unfinished_review` and `db_issuance_approved_unmarked` beside `db_issuance_live` (#399). Many of either: the rule goes back to the maintainer.
 - Site Plan location alerts: the [city trial](../SITE_PLAN_APPROVAL_TRIAL.md) (#393), six steps. TRIAL-96-G waits for it. Not needed for a release.
 - The two date gaps: `python tools/date_exceptions.py --live` (#394), all of its output.
 - 7.54, on one PC with a **test** update folder (steps in #384): a normal update from 7.53 without a flash; a page cut short in the folder is refused; an installed file damaged by hand is repaired at the next start.

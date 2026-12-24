@@ -160,9 +160,9 @@ Keep actual records and names on the city workstation.
    a date, the latest timestamp should be first even when its ID is lower.
 3. Check Needs Inspection (>90 days issued, none completed), Needs Next
    Inspection (>45 days since latest completed, including scheduled work),
-   Failed Inspection Needs Follow-up (Failed >30 days, none pending) and
+   Failed Inspection Needs Follow-up (Failed, Not Ready or No Access >30 days, none pending) and
    About To Expire (21–24 calendar months inclusive), renewal/final inspection
-   (>24 through 28 months) and close-out (>28 through 36 months). Check boundary examples;
+   (>24 through 28 months) and close-out (>28 months, until it leaves the list). Check boundary examples;
    record No suitable case where needed. Age alone is not legal expiration.
 4. Note issued/contacts/inspection-summary load times, page render and filter
    p95 at the three-year population. The pre-compiled-writer 6.43 city SQL

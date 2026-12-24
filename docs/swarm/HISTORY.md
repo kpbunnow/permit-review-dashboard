@@ -295,6 +295,9 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-99-P eight counts for the two date gaps, each with its next step | [#394](https://github.com/kpbunnow/permit-review-dashboard/pull/394) |
 | TRIAL-114-I how the arrival windows staff saw compare with entered results | [#395](https://github.com/kpbunnow/permit-review-dashboard/pull/395) |
 | TRIAL-116-P My work, Changes: a late report no longer ends a handoff that is still open | [#397](https://github.com/kpbunnow/permit-review-dashboard/pull/397) |
+| TRIAL-117-P Ready To Issue waits for a Plan or Zoning Review that was never finished | [#399](https://github.com/kpbunnow/permit-review-dashboard/pull/399) |
+| TRIAL-118-L Site Plan Review keeps its list when a task has no name | [#400](https://github.com/kpbunnow/permit-review-dashboard/pull/400) |
+| TRIAL-119-P Not Ready and No Access count as failed; past 36 months stays in Expired Close Permit | [#401](https://github.com/kpbunnow/permit-review-dashboard/pull/401) |
 
 Dropped by D-77: TRIAL-25-S and TRIAL-60-S, faster checks.
 
@@ -338,6 +341,8 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 
 | Decided | Where |
 |---|---|
+| Unnamed Site Plan tasks: more than 3 records and more than 1 in 100, or half of the rows, is still refused as a changed layout; a finished unnamed task also marks its record incomplete | #400 |
+| An unfinished review is judged by Accela's completion mark, not by its status: one that reads Approved without the mark gives Needs verification, "(not marked complete)" | #399 |
 | Left as V found it on 7.56, because of D-79: after a first list made while a report is out, a permit that was ready then and becomes the person's later gives no handoff line; a history with over 3,000 ready permits needs more room; no test holds the Site Plan handoff comparison | #398 |
 | Handoff changes are decided per permit: reported at once when issuance alone proves the end; held back only while the person's own task is not read yet. Labelled 7.56, so that the 7.55 package stays one thing | #397 |
 | City trial of the Site Plan match: at least 30 pairs judged yes or no, at least 10 of them confident matches; otherwise too few to decide | #393 |
