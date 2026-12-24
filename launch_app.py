@@ -43,8 +43,9 @@ import time
 import webbrowser
 import uuid
 
-# A pythonw process has no console: sys.stdout / sys.stderr are None, and any
-# print() or sys.stderr.write() would crash. Give them somewhere harmless.
+# A pythonw process has no console: sys.stdout / sys.stderr are None. print()
+# does nothing then, but a direct write (sys.stderr.write) fails. Give them
+# somewhere harmless.
 for _stream in ("stdout", "stderr"):
     if getattr(sys, _stream) is None:
         setattr(sys, _stream, open(os.devnull, "w", encoding="utf-8"))
