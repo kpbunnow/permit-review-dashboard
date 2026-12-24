@@ -126,7 +126,7 @@ def template_update_source(template):
     try:
         parser.read(template, encoding="utf-8-sig")
         return parser.get("launcher", "update_source", fallback="").strip().strip('"')
-    except (OSError, configparser.Error):
+    except (OSError, configparser.Error, UnicodeDecodeError):
         return ""
 
 
@@ -193,11 +193,16 @@ def write_settings(root, update_source):
     kept = []
     try:
         parser = configparser.ConfigParser(interpolation=None)
-        parser.read(path, encoding="utf-8-sig")
+        with open(path, encoding="utf-8-sig") as fh:
+            parser.read_file(fh)
         if parser.has_section("launcher"):
             kept = [(k, v) for k, v in parser.items("launcher") if k != "update_source"]
-    except (OSError, configparser.Error):
-        kept = []
+    except (configparser.Error, UnicodeDecodeError):
+        # Its choices cannot be told apart. Kept beside it, for whoever wants
+        # to copy them back; the app needs a file that it can read.
+        shutil.copyfile(path, path + ".unreadable")
+    except FileNotFoundError:
+        pass                    # any other failure stops here: its choices must not be lost
     lines = ["[launcher]", "update_source = %s" % update_source]
     lines += ["%s = %s" % (k, v) for k, v in kept]
     with open(path, "w", encoding="utf-8", newline="") as fh:
@@ -245,7 +250,7 @@ def install(source_dir, root, shortcuts=True, update_source=None,
             write_settings(root, update_source)
         elif template_update_source(template):
             write_settings(root, template_update_source(template))
-        elif not os.path.exists(settings):
+        elif not os.path.exists(settings) or launch_app.read_settings(root, source_dir)["unreadable"]:
             write_settings(root, "")
         launch_app.set_current(root, version)
         launch_app.prune_versions(root)
