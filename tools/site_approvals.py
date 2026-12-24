@@ -121,10 +121,10 @@ def draft_sql(options=()):
             _select(kind + "_address", addresses + " WHERE y.REC_STATUS = 'A'", **address),
             _select(kind + "_parcel_by_address", addresses +
                     " JOIN dbo.XPARADDR AS x ON x.L1_ADDRESS_NBR = y.L1_ADDRESS_NBR AND x.SOURCE_SEQ_NBR = %d" % PARCEL_SOURCE +
-                    " WHERE y.REC_STATUS = 'A' AND x.REC_STATUS = 'A'", **_keys("t"), Parcel="x.L1_PARCEL_NBR")]
+                    " WHERE y.REC_STATUS = 'A' AND x.REC_STATUS = 'A'", **_keys("t"), Parcel="CONVERT(varchar(100), x.L1_PARCEL_NBR)")]
         if "record_parcel" in options:
             branches.append(_select(kind + "_parcel_on_record", "FROM %s AS t JOIN dbo.B3PARCEL AS r ON %s WHERE r.REC_STATUS = 'A'"
-                                    % (table, _same("r", "t")), **_keys("t"), Parcel="r.B1_PARCEL_NBR"))
+                                    % (table, _same("r", "t")), **_keys("t"), Parcel="CONVERT(varchar(100), r.B1_PARCEL_NBR)"))
     branches.append(_select(
         "permit_review", "FROM #p AS t JOIN dbo.GPROCESS AS G ON " + _same("G", "t") + " WHERE G.SD_PRO_DES = 'Plan Review'",
         **_keys("t"), Task="G.SD_PRO_DES", Status="G.SD_APP_DES", Active="G.SD_CHK_LV1", Complete="G.SD_CHK_LV2",
@@ -528,6 +528,7 @@ def main(argv=None, out=print, ask=input):
             out("Judge %s first. Do not open the other two before that. All hold real record numbers: keep them on this PC." % PAIRS)
         else:
             sites, _permits = adapt(rows, "address")
+            whole(sites, _permits)
             entered = {s["key"]: s for s in adapt(rows, "record")[0]}
             wanted = ask("Site Plan record number: ").strip().upper()
             found = [s for s in sites if (s["number"] or "").strip().upper() == wanted]

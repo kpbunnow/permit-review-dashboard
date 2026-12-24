@@ -332,11 +332,12 @@ class OnTheCityPc(unittest.TestCase):
         whole = self.rows
         for lost, words in (("permit", "building plan permits"), ("site", "Site Plan records"), ("permit_review", "Plan Review tasks")):
             self.rows = [r for r in whole if (r["Kind"] != lost if lost == "permit_review" else not r["Kind"].startswith(lost))]
-            for command in (["counts"], ["pilot", os.path.join(self.tmp.name, "none")]):
+            for command in (["counts"], ["pilot", os.path.join(self.tmp.name, "none")], ["lookup"]):
                 code, said = self.run_tool(*command, "--live")
                 self.assertEqual(code, 1)
                 self.assertIn("holds no " + words, said)
                 self.assertNotIn("none_found", said)
+                self.assertNotIn("Not in the list", said)
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "none")))
 
     def pilot(self):
@@ -554,6 +555,8 @@ class WhereItLives(unittest.TestCase):
                 types.setdefault(column, set()).add(kind)
             self.assertGreaterEqual(set(types), {"Parcel", "Task", "Active", "Complete", "RecordID", "HouseEnd"})
             self.assertEqual({c: k for c, k in types.items() if len(k) != 1}, {})
+            # The parcel columns' own types are not confirmed: a number would win over text.
+            self.assertEqual(re.findall(r"(?<!varchar\(100\), )\b[xr]\.\w+_PARCEL_NBR", sql), [])
 
     def test_it_is_in_the_developer_kit_and_in_nothing_staff_get(self):
         for name in ("tools/site_approvals.py", "tools/location_match.py", "docs/SITE_PLAN_APPROVAL_TRIAL.md"):
