@@ -186,6 +186,7 @@ When authors finished was not recorded then.
 | D-80 | An unfinished review that is not active: Needs verification in Ready To Issue. One unnamed Site Plan task: keep the other records, mark that one incomplete. Not Ready and No Access count as failed inspections. Past 36 months: Expired Close Permit until the permit leaves the list. "Approved with Conditions" does not exist for reviews, only for inspections: nothing to change | December 24, 2026, in S's session: "Needs verification works for me", "fine with item number 3 as you recommend", "not ready and no access, do count as failed inspections", "anything past 36 months stays in the expired closed permit until it comes off of the list" |
 | D-81 | Not Approved counts as a failed inspection too | December 24, 2026, in S's session: "Not approved should also count as a failed inspection" |
 | D-82 | 7.57 is the package for staff on Monday, December 28; nothing new before it, to save usage | the same: "get the next package ready to roll out to staff on Monday morning" |
+| D-83 | Two Fire Inspection tasks, one approved: the approved one counts. After 7.57 | December 24, 2026, in S's session: "The fire inspection with approved counts" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -301,6 +302,7 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-118-L Site Plan Review keeps its list when a task has no name | [#400](https://github.com/kpbunnow/permit-review-dashboard/pull/400) |
 | TRIAL-119-P Not Ready and No Access count as failed; past 36 months stays in Expired Close Permit | [#401](https://github.com/kpbunnow/permit-review-dashboard/pull/401) |
 | TRIAL-120-P Not Approved counts as failed too | [#403](https://github.com/kpbunnow/permit-review-dashboard/pull/403) |
+| 7.57 combined; V: pass, four low findings | [#402](https://github.com/kpbunnow/permit-review-dashboard/pull/402) |
 
 Dropped by D-77: TRIAL-25-S and TRIAL-60-S, faster checks.
 

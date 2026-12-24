@@ -2,8 +2,8 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.56
-(`261e3cb`).
+status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.57
+(`ca72e5b`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -50,7 +50,10 @@ Finished with #388.
 
 ### P3, with nearby work
 
-Finished with #392 and #397.
+| ID | Owner / reviewer | What | Depends on | Done when |
+|---|---|---|---|---|
+| TRIAL-121-C | S / one reviewer | Certificate of Occupancy: one approved Fire Inspection task satisfies Fire, even beside one that is not approved (D-83). First after the rollout of 7.57 | the maintainer restarts work | Page, readiness count, cases, manual and messages agree |
+| TRIAL-122-L | S / one reviewer | V on 7.57: a Site Plan record whose only open task is unnamed also says "No open review tasks"; the issuance rule in `32-records.js` keeps its old number and text | with TRIAL-121-C | One message; the rule text is true |
 
 ## Waiting for the maintainer
 
