@@ -19707,7 +19707,10 @@ function syncQueueChips(rt){
     var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
     return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
-      '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
+      '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span>' +
+      // Read as "3 Needs Inspection", not "3Needs Inspection", as on the status
+      // cards. The small queue buttons are laid out apart, which does the same.
+      (asCards ? '<span class="card-gap"> </span>' : '') + '<span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
   }
   // Counting again must not drop the keyboard focus of the chip in use.
   var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-queue-view") : "";
