@@ -200,7 +200,8 @@ python tools/arrival_windows.py --history "$env:LOCALAPPDATA\PermitDashboard\arr
 3. Read `inside` together with `median_width`: a wider window holds more results
    without being better. The report calls plan or progress better only when none of
    error, share inside and width is clearly worse (by 2 minutes, 5 points, 15
-   minutes); otherwise it says "Mixed" and gives all three.
+   minutes); otherwise it says "Mixed" and gives all three. A smaller
+   error alone counts as better only when it holds on most days.
 4. The numbers count visits: several inspections at one place, one after the other,
    are one. `entered_together` counts results entered within three minutes of each
    other at different places. They were not all entered on site, so the main
