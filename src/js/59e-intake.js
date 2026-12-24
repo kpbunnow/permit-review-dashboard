@@ -86,7 +86,7 @@ function intakeItemFromRow(row){
     needsInfo: intakeNeedsInfo(taskStatus, recordStatus),
     type: issuedTypeText(row), balance: balance, intakeComment: clean(row.IntakeComment),
     active: true, activityKnown: true, complete: false, completionKnown: true,
-    reviewer: clean(row.AssignedTo), assigned: parseDate(clean(row.AssignedDate)), dept: ""
+    reviewer: clean(row.AssignedTo), assignedDate: parseDate(clean(row.AssignedDate)), dept: ""
   };
   item.comments = intakeItemComments(item);
   return item;

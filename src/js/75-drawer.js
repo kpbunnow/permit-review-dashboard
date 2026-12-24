@@ -154,13 +154,18 @@ function drawerAge(p, t, days, cat, sub, track){
   return {u: ageUrgency(days, {warn: null, alert: null, track: track}), limit: reviewTaskOpen(p, t) ? "No limit applies: the review has its final status, but its task is still open in Accela." : thresholdText(th)};
 }
 
+// The assignment's own date, beside the name. The age counts from the date
+// named under Age, never from this one.
+function assignedSinceHtml(t){ return t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : ''; }
+
 // Who has the task. Site Plan and the live task list (assignment "known") say
 // who it is assigned to; otherwise the report only knows the last person who
 // acted, and the table says so instead of calling them the owner (roadmap A3).
 // Other active instances of the same review (roadmap R10) are listed, never
 // dropped, and the last actor is shown when that is not the assignee.
 function reviewPersonHtml(t){
-  if ((REVIEW_TRACKS[t.track] || {}).kind === "record") return '<span class="kv-none">Not applicable</span>';
+  // Intake is a record track (REVIEW_TRACKS.itk), but its task has an assignee.
+  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return '<span class="kv-none">Not applicable</span>';
   var html;
   if (t.assignment === "unknown") {
     html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
@@ -172,7 +177,7 @@ function reviewPersonHtml(t){
         '; not yet assigned' + (t.assignedDate ? ' since ' + esc(fmtDate(t.assignedDate)) : '') + '</span>';
     } else {
       html = (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>') +
-        (t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : '');
+        assignedSinceHtml(t);
     }
     if (t.rev && t.actionBy && t.actionBy !== t.rev) {
       html += '<span class="rd-sub">Last action by ' + esc(t.actionBy) + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') + '</span>';
@@ -397,7 +402,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
       // Their names stand in the table right below, unless one has no row there.
       cell("Agencies remaining", '<strong>' + left.all.length + ' of ' + left.total + '</strong>' +
         (lead || left.rows.length < left.all.length ? drawerSub(left.all.map(landUseRemainingName).join(", ")) : '') + mine);
-    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
+    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
   }
   var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(age.limit) + '">' + esc(u.text) + '</strong>' +

@@ -5940,12 +5940,16 @@ function reviewTasks(p, track){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
       var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
+      // assignedDate: since when the assignee has the task. Only for a person the
+      // source names, and only while it is theirs (not once it is completed).
+      // No age, group or limit reads it.
       return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
         cat: tr[0], sub: tr[1] || "",
         recordStatus: t.recordStatus || "", blockers: t.blockers || "", nextAction: t.nextAction || "", comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
+        assignedDate: t.reviewer && !taskCompleted(t) && t.assignedDate || null,
         days: def.calendarAge && t.date ? Math.max(0, calendarDaysBetween(t.date, STATE.today)) :
           taskAge(t.status, t.date || null, def.startDate ? def.startDate(p, t) : p.intake_date) };
     }).filter(function(t){ return t !== null; });
@@ -6069,7 +6073,7 @@ function copyListTask(t){
     status: t.status, date: t.date, startDate: t.startDate, cat: t.cat, sub: t.sub,
     recordStatus: t.recordStatus, blockers: t.blockers, nextAction: t.nextAction, comments: t.comments, dept: t.dept, taskType: t.taskType, parent: t.parent,
     active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
-    actionBy: t.actionBy, actionDept: t.actionDept, days: t.days };
+    actionBy: t.actionBy, actionDept: t.actionDept, assignedDate: t.assignedDate, days: t.days };
 }
 
 // Only reuse normalized tasks for the exact immutable snapshot and age day.
@@ -7639,7 +7643,9 @@ function mergeLandUseRow(p, row, groups){
     reviewer: reviewerName(luVal(row, "AssignedTo")),
     dept: luVal(row, "AssignedDept"),
     actionBy: reviewerName(luVal(row, "ActionBy")), actionDept: luVal(row, "ActionByDept"),
-    date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
+    date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments"),
+    // Since when the assignee has it: said beside the name, never an age's start.
+    assignedDate: parseDate(luVal(row, "DateAssigned")) };
   var key = JSON.stringify([collapse(parent), collapse(task), instance]);
   if (!groups.has(key)) groups.set(key, []);
   groups.get(key).push(t);
@@ -7663,6 +7669,7 @@ function landUseLatestTask(rows){
   if (disputed) {
     latest.active = latest.activityKnown = latest.complete = latest.completionKnown = false;
     latest.reviewer = latest.actionBy = latest.dept = latest.actionDept = "";
+    latest.assignedDate = null;
     latest.status = "Check workflow flags";
   }
   return latest;
@@ -11131,7 +11138,7 @@ function intakeItemFromRow(row){
     needsInfo: intakeNeedsInfo(taskStatus, recordStatus),
     type: issuedTypeText(row), balance: balance, intakeComment: clean(row.IntakeComment),
     active: true, activityKnown: true, complete: false, completionKnown: true,
-    reviewer: clean(row.AssignedTo), assigned: parseDate(clean(row.AssignedDate)), dept: ""
+    reviewer: clean(row.AssignedTo), assignedDate: parseDate(clean(row.AssignedDate)), dept: ""
   };
   item.comments = intakeItemComments(item);
   return item;
@@ -18356,13 +18363,18 @@ function drawerAge(p, t, days, cat, sub, track){
   return {u: ageUrgency(days, {warn: null, alert: null, track: track}), limit: reviewTaskOpen(p, t) ? "No limit applies: the review has its final status, but its task is still open in Accela." : thresholdText(th)};
 }
 
+// The assignment's own date, beside the name. The age counts from the date
+// named under Age, never from this one.
+function assignedSinceHtml(t){ return t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : ''; }
+
 // Who has the task. Site Plan and the live task list (assignment "known") say
 // who it is assigned to; otherwise the report only knows the last person who
 // acted, and the table says so instead of calling them the owner (roadmap A3).
 // Other active instances of the same review (roadmap R10) are listed, never
 // dropped, and the last actor is shown when that is not the assignee.
 function reviewPersonHtml(t){
-  if ((REVIEW_TRACKS[t.track] || {}).kind === "record") return '<span class="kv-none">Not applicable</span>';
+  // Intake is a record track (REVIEW_TRACKS.itk), but its task has an assignee.
+  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return '<span class="kv-none">Not applicable</span>';
   var html;
   if (t.assignment === "unknown") {
     html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
@@ -18374,7 +18386,7 @@ function reviewPersonHtml(t){
         '; not yet assigned' + (t.assignedDate ? ' since ' + esc(fmtDate(t.assignedDate)) : '') + '</span>';
     } else {
       html = (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>') +
-        (t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : '');
+        assignedSinceHtml(t);
     }
     if (t.rev && t.actionBy && t.actionBy !== t.rev) {
       html += '<span class="rd-sub">Last action by ' + esc(t.actionBy) + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') + '</span>';
@@ -18599,7 +18611,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
       // Their names stand in the table right below, unless one has no row there.
       cell("Agencies remaining", '<strong>' + left.all.length + ' of ' + left.total + '</strong>' +
         (lead || left.rows.length < left.all.length ? drawerSub(left.all.map(landUseRemainingName).join(", ")) : '') + mine);
-    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
+    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
   }
   var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(age.limit) + '">' + esc(u.text) + '</strong>' +

@@ -118,7 +118,7 @@
   "first line": [
    "Permit Issuance: Balance due Workflow status: Ready",
    "Next step: Check payment Balance due $40.00.",
-   "Assigned to: Robin Counter Permit Counter",
+   "Assigned to: Robin Counter since 12/02/2026 Permit Counter",
    "Age: 6 business days Counted from the Permit Issuance status date, 12/02/2026"
   ],
   "controls": [
@@ -157,10 +157,10 @@
   "work": [
    "Open agencies under LM Agency Verification (3)",
    "Other open tasks (1)",
-   "Review: Fire Review | Status: Additional Info Required With the applicant {Task active: Yes · complete: No} | Assigned to: Pat Example | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: Show the aerial access lane and hydrant spacing.",
+   "Review: Fire Review | Status: Additional Info Required With the applicant {Task active: Yes · complete: No} | Assigned to: Pat Example since 11/10/2026 | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: Show the aerial access lane and hydrant spacing.",
    "Review: Traffic Engineering Review | Status: Not started {Task active: Yes · complete: No} | Assigned to: Not Yet Assigned | Department: Traffic Engineering | Status date: — | Age: 31 {(31 business days)} | Latest comment: —",
-   "Review: City Engineering Review | Status: Revision Received {Task active: Yes · complete: No} | Assigned to: Alex Sample | Department: Engineering | Status date: 12/07/2026 | Age: 3 {(3 business days)} | Latest comment: Revised storm water plan received.",
-   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Lee Placeholder | Department: Planning | Status date: 11/10/2026 | Age: 20 {(20 business days)} | Latest comment: —"
+   "Review: City Engineering Review | Status: Revision Received {Task active: Yes · complete: No} | Assigned to: Alex Sample since 11/10/2026 | Department: Engineering | Status date: 12/07/2026 | Age: 3 {(3 business days)} | Latest comment: Revised storm water plan received.",
+   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Lee Placeholder since 11/10/2026 | Department: Planning | Status date: 11/10/2026 | Age: 20 {(20 business days)} | Latest comment: —"
   ],
   "side": [
    "Contacts and email",
@@ -566,7 +566,7 @@
    "Building Code Review, status date 12/02/2026",
    "Approved with conditions on the drawings.",
    "Other open work (1)",
-   "Review: Permit Issuance | Status: Balance due Workflow status: Ready Check payment | Assigned to: Robin Counter | Department: Permit Counter | Status date: 12/02/2026 | Age: 6 {(6 business days)} | Latest comment: Balance due $40.00."
+   "Review: Permit Issuance | Status: Balance due Workflow status: Ready Check payment | Assigned to: Robin Counter since 12/02/2026 | Department: Permit Counter | Status date: 12/02/2026 | Age: 6 {(6 business days)} | Latest comment: Balance due $40.00."
   ],
   "side": [
    "Contacts and email",
@@ -1047,7 +1047,7 @@
    "Building Code Review, status date 11/20/2026",
    "No comment reported.",
    "Other open work (1)",
-   "Review: Permit Issuance | Status: Ready to issue Workflow status: Ready Confirm in Accela | Assigned to: Robin Counter | Department: Permit Counter | Status date: 12/02/2026 | Age: 6 {(6 business days)} | Latest comment: —"
+   "Review: Permit Issuance | Status: Ready to issue Workflow status: Ready Confirm in Accela | Assigned to: Robin Counter since 12/02/2026 | Department: Permit Counter | Status date: 12/02/2026 | Age: 6 {(6 business days)} | Latest comment: —"
   ],
   "side": [
    "Contacts and email",
@@ -1395,8 +1395,8 @@
   "work": [
    "Open agencies under LM Agency Verification (1)",
    "Other open tasks (1)",
-   "Review: Fire Review | Status: Additional Info Required With the applicant Task active: Yes · complete: Not reported | Assigned to: Sam Test | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: Show the hydrant.",
-   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —"
+   "Review: Fire Review | Status: Additional Info Required With the applicant Task active: Yes · complete: Not reported | Assigned to: Sam Test since 11/10/2026 | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: Show the hydrant.",
+   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test since 11/10/2026 | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —"
   ],
   "side": [
    "Contacts and email",
@@ -1479,8 +1479,8 @@
   "work": [
    "Open agencies under LM Agency Verification (1)",
    "Other open tasks (1)",
-   "Review: Traffic Engineering Review | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —",
-   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —"
+   "Review: Traffic Engineering Review | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test since 11/10/2026 | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —",
+   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test since 11/10/2026 | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —"
   ],
   "side": [
    "Contacts and email",
@@ -1552,7 +1552,7 @@
   ],
   "work": [
    "Other open tasks (1)",
-   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —"
+   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test since 11/10/2026 | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —"
   ],
   "side": [
    "Contacts and email",
@@ -1652,7 +1652,7 @@
   "first line": [
    "Permit Issuance: Ready to issue Status date 12/02/2026",
    "Next step: Confirm in Accela Ready to issue.",
-   "Assigned to: Robin Counter Permit Counter",
+   "Assigned to: Robin Counter since 12/02/2026 Permit Counter",
    "Age: 20 business days Counted from the date it was filed, 11/10/2026 (no review action recorded yet)"
   ],
   "controls": [
@@ -1686,7 +1686,7 @@
    "Building Code Review, status date 11/20/2026",
    "No comment reported.",
    "Other open work (1)",
-   "Review: Permit Issuance | Status: Needs verification Workflow status: Ready Check record identity | Assigned to: Robin Counter | Department: Permit Counter | Status date: 12/02/2026 | Age: 6 {(6 business days)} | Latest comment: Sources disagree on this record's Accela key; check the record identity in Accela."
+   "Review: Permit Issuance | Status: Needs verification Workflow status: Ready Check record identity | Assigned to: Robin Counter since 12/02/2026 | Department: Permit Counter | Status date: 12/02/2026 | Age: 6 {(6 business days)} | Latest comment: Sources disagree on this record's Accela key; check the record identity in Accela."
   ],
   "warnings": [
    "Sources disagree on this record's Accela key (Active workflow, Issuance). Open it in Accela by its number and check."
