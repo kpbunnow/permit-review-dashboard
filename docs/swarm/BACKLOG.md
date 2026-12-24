@@ -2,8 +2,8 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.54
-(`7d94adf`).
+status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.55
+(`0afc8b6`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -15,16 +15,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 One package for staff before Monday, December 28 (D-72). Until then finished items go to
 `main` one by one. Staff do not get 7.53 (V: hold; repairs in #362, merged).
 
-| Task | Owner / reviewer | Level | State | Reservation |
-|---|---|---|---|---|
-| TRIAL-110-C, the last part of 7.54 (#389, #390) and the check of the whole package | coordinator / one reviewer each | 4 | review | what those change |
-
-### TRIAL-110-C
-
-Holds TRIAL-107-S and TRIAL-109-P.
-
-- No task dependencies.
-- Done when V passes the whole of 7.54 against the 7.52 that staff use (the package, install, update, rollback, limits, one speed comparison), all checks are green, and the maintainer has the package, the decisions and the city PC steps. Only the maintainer releases it to staff.
+Nothing is being written. The offline parts of the maintainer's three priorities (D-78) are
+done (#393, #394, #395). What is left of them is on the city's side, below.
 
 ## Then
 
@@ -38,10 +30,7 @@ Finished with #371 and #374.
 
 ### P0, field decisions
 
-| ID | Owner / reviewer | What | Depends on | Done when |
-|---|---|---|---|---|
-| TRIAL-101-I | I / P | A time entered for a cancelled inspection in the same minute as a real result elsewhere keeps later stops from following the real one (#367). Rare; it only delays the update | none | Decided with a hand-worked case; training still leaves cancelled ones out |
-| TRIAL-99-P | P / O | Two date gaps that need a count on a city PC first (counts in #365 and #366): a dated approval beside a failure with no date, which no queue shows; a certificate task reopened in place, which looks like a new one and keeps its estimate | the counts | Built only if Accela holds such records |
+TRIAL-101-I finished with #392 and TRIAL-99-P with #394. Its counts decide whether anything is changed.
 
 ### P1, what staff use daily
 
@@ -63,8 +52,7 @@ Finished with #388.
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-111-S | S / P | Installer, two low findings on #389: a `settings.ini` locked for one read only, with a package that names no update folder, loses its update folder (the installer says that updates are off); a second unreadable file overwrites the kept copy of the first | the next change of `install_dashboard.py` | Rewritten only when the file cannot be understood; both copies kept; a test for each |
-| TRIAL-112-P | P / O | My work, Changes: when Active workflow loads before Assignments, one permit can get the false pair "No longer yours" and then "Newly reported" (V, the same in 7.52) | none | Changes compared only once both have been read; a test in each order of loading |
+| TRIAL-116-P | P / O | My work, Changes: when Issuance answers before Active workflow, a permit still ready for handoff reads "No longer reported" until the next refresh (V on #392; the same in 7.52). The tests also pass without `historic` in the #392 condition, and with the score policy set back to v3 | none | Handoffs compared only when each report they read has settled; a test for each of the three |
 
 ## Waiting for the maintainer
 
@@ -74,7 +62,9 @@ Finished with #388.
 ## City PC checks
 
 - 7.54: `python tools/sql_dev.py compare-site-plan --live --against copy` on 7.52 and on 7.54 (#373). Any new difference blocks the release; no difference does not prove the repair, because 6.18 showed none either.
-- Site Plan location alerts: seven metadata commands and five records to look up, in the [worksheet](../SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md) (#372). Not needed for 7.54.
+- Site Plan location alerts: the [city trial](../SITE_PLAN_APPROVAL_TRIAL.md) (#393), six steps. TRIAL-96-G waits for it. Not needed for a release.
+- The two date gaps: `python tools/date_exceptions.py --live` (#394), all of its output.
+- Arrival windows: `tools/arrival_windows.py` (#395), as in the [guide](../INSPECTION_STREET_MODEL.md#check-the-windows-staff-saw-trial-114).
 - 7.54, on one PC with a **test** update folder (steps in #384): a normal update from 7.53 without a flash; a page cut short in the folder is refused; an installed file damaged by hand is repaired at the next start.
 - 7.54: the day's route query live (command in #367): how many rows cancelled and rescheduled inspections add, and whether a cancelled one keeps its scheduled date. Before staff get the version.
 - 7.54: three counts for SSMS, counts only: inspections without a date (#365, two counts) and certificate tasks reopened in place (#366).

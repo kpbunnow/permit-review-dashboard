@@ -181,6 +181,7 @@ When authors finished was not recorded then.
 | D-75 | A record number belongs to one record, so two records behind one number are not expected; the check for it stays as a safeguard | December 23, 2026 (Central), in the coordinator session: "Records should always have unique ids" |
 | D-76 | Site Plan locations, the six decisions of the worksheet as recommended: BLDNRC and BLDNCC count as building plans, others may be added; an approval on or after filing counts, an earlier one is shown apart as older; Approved with Conditions counts and says so; an issued or closed permit still counts, with its status; a reopened review counts again only when approved again; Not Required never counts. The order of work: Full details, then SL2 and SL3 | December 23, 2026 (Central), in the coordinator session: "All approved", and "I recommend prioritizing: 1. Full details redesign (FD1) ... 2. Building permit and Site Plan matching (SL2–SL3)" |
 | D-77 | No more work on loading speed, and no speed run per change; one speed comparison in the final check of a staff release. Tests against growth and the load limits stay | the same: "Scrap the items to speed up loading it's already fast enough for staff" and "it take to much usage for minimal impact" |
+| D-78 | Site Plan and building permit matching first, then the inspection and certificate date gaps, then how accurate the arrival windows were; as far as can be done without the city | December 24, 2026, in S's session: "Proceed and bring this to the point where the remaining work is all city side." |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -285,6 +286,12 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-108-C the fifth batch of 7.54 (#384 to #387 and the row above) | [#388](https://github.com/kpbunnow/permit-review-dashboard/pull/388) |
 | TRIAL-107-S one way back for each click in the updater, and each settings file read on its own (7.54) | [#389](https://github.com/kpbunnow/permit-review-dashboard/pull/389) |
 | TRIAL-109-P Reset filters in My work for saved records, and a test that an assignment date starts no clock (7.54) | [#390](https://github.com/kpbunnow/permit-review-dashboard/pull/390) |
+| TRIAL-110-C the last part of 7.54, and V's check of all of it against 7.52 | [#391](https://github.com/kpbunnow/permit-review-dashboard/pull/391) |
+| TRIAL-101-I, 111-S and 112-P, by the maintainer with Codex (7.55): a called-off stop no longer hides a real visit; the installer and a locked settings file; My work waits for Assignments | [#392](https://github.com/kpbunnow/permit-review-dashboard/pull/392) |
+| TRIAL-115-C V on 7.55 against 7.54: pass; one finding, older than 7.55, went to the backlog | [#392](https://github.com/kpbunnow/permit-review-dashboard/pull/392) |
+| TRIAL-113-L the Site Plan approval city trial: draft query, adapter, blind judging and score | [#393](https://github.com/kpbunnow/permit-review-dashboard/pull/393) |
+| TRIAL-99-P eight counts for the two date gaps, each with its next step | [#394](https://github.com/kpbunnow/permit-review-dashboard/pull/394) |
+| TRIAL-114-I how the arrival windows staff saw compare with entered results | [#395](https://github.com/kpbunnow/permit-review-dashboard/pull/395) |
 
 Dropped by D-77: TRIAL-25-S and TRIAL-60-S, faster checks.
 
@@ -328,6 +335,8 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 
 | Decided | Where |
 |---|---|
+| City trial of the Site Plan match: at least 30 pairs judged yes or no, at least 10 of them confident matches; otherwise too few to decide | #393 |
+| Arrival windows: one side is called better only when error (2 minutes), share inside (5 points) and width (15 minutes) are none of them clearly worse; at least 3 inspectors | #395 |
 | The update is labelled 7.54 | #361 |
 | Several open Site Plan tasks read "No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), Traffic Engineering (Not Required)."; one marked Closed gets the same words | #361 |
 | Contacts from the issuance answer only for a permit the Active workflow report does not list; Building Code and Zoning rows as in 7.52 | #362 |
