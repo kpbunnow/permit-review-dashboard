@@ -453,12 +453,13 @@ function drawerWarningsHtml(p){
 function syncDrawerWarnings(){
   var p = drawerIsOpen() && drawerRecord(_drawer.id), box = p && document.querySelector("#drawerBody .dr-warnings");
   if (!box) return;
-  // Compared with what was written, not with innerHTML: the browser gives an
-  // apostrophe back unescaped, and every rewrite is announced again.
   var html = drawerWarningsHtml(p);
-  if (box.getAttribute("data-text") === html) return;
-  box.setAttribute("data-text", html);
-  box.innerHTML = html;
+  // Browsers serialize escaped quotes in text as literal quotes. Compare
+  // parsed content so an unchanged warning is not announced every minute.
+  if (box.innerHTML === html) return;
+  var next = document.createElement("div");
+  next.innerHTML = html;
+  if (box.innerHTML !== next.innerHTML) box.innerHTML = html;
 }
 
 // Permit Issuance beside a record that is not a review (an issued permit, a
@@ -482,10 +483,8 @@ function drawerWorkHtml(p, rt, t, tasks){
     // The picked task is in a table whatever its state, so its comment,
     // flags and dates are never out of sight.
     if (drawerTaskDone(p, t)) rest = [t].concat(rest);
-    // The heading's number counts the rows. Where that is not every remaining
-    // agency, it is not called that: the first line has the number and names.
-    return table((left.rows.length < left.all.length ? "Reviews in progress under " : "Agencies remaining under ") + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) +
-      table(left.all.length ? "Other open tasks" : "Open tasks", rest);
+    // The heading counts the rows; the first line has every remaining agency.
+    return table("Open agencies under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) + table(left.all.length ? "Other open tasks" : "Open tasks", rest);
   }
   if (!t) {
     var none = landUseNoTaskWords(p);   // D-68
@@ -513,7 +512,7 @@ function drawerHtml(p, rt){
   var done = lead ? [] : tasks.filter(function(x){ return !sameTask(x, t) && drawerTaskDone(p, x); });
   // "Not Required" and "Withdrawn" reviews are finished, not completed.
   var closed = done.some(function(x){ return !(REVIEW_TRACKS[x.track] || {}).taskList && taskCategory(x.status, x.track)[0] === null; });
-  var values = lead ? [] : workflowValues(p), warnings = drawerWarningsHtml(p);
+  var values = lead ? [] : workflowValues(p);
   var team = lead || !WORK.person ? "" : drawerFoldHtml({id: "team", title: "Reported team reviews", count: workTasks(p).length,
     hint: "Who has each review, with yours marked", html: workContextHtml(p)});
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
@@ -524,7 +523,7 @@ function drawerHtml(p, rt){
       // request: an issued permit has no reviews left to work).
       '<div class="dr-work">' + (lead ? detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead", true) + drawerIssuanceHtml(p) : drawerWorkHtml(p, rt, t, tasks)) + '</div>' +
       '<section class="dr-side" aria-label="Contacts and email">' +
-        '<div class="dr-warnings" role="status" data-text="' + esc(warnings) + '">' + warnings + '</div>' +
+        '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
           '<button class="emailsel" type="button">Create Email</button></div>' +

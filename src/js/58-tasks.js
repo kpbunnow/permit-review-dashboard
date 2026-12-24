@@ -62,9 +62,10 @@ function mergeTaskRows(permits, rows){
     var p = permits.get(rid);
     if (!p && taskAddsRecord(rid, row)) p = recordFromTask(permits, rid);
     if (!p) return;
-    // 7.54: the issuance answer, read first, may already have made the letter.
-    // No view of its own lists a letter, so without this it was in none.
-    if (onlyIssuanceNames(p) && taskAddsRecord(rid, row)) listFromTask(p);
+    // 7.54: the issuance answer, read first, may already have made the letter;
+    // so may Issued permits' list (TRIAL-103). None of those says that its
+    // Zoning Review is open, so without this it was not in Sign/Letter.
+    if (noReviewReported(p) && taskAddsRecord(rid, row)) listFromTask(p);
     // Every open Zoning Review task of a record built here is offered: the
     // latest one sets its status (adoptTrack keeps the newest), as the
     // report does for the records it lists.
@@ -105,9 +106,17 @@ function listFromTask(p){
   return p;
 }
 
-// Known from the issuance answer and from no other list or review.
-function onlyIssuanceNames(p){
-  return !!p.has_iss && !Object.keys(REVIEW_TRACKS).some(function(track){ return track !== "iss" && trackPresent(p, track); });
+// Known from the issuance answer or a list of records (Issued permits, Online
+// intake, Certificate of Occupancy), and from no report of its reviews.
+function noReviewReported(p){
+  var listed = false;
+  var reviewed = Object.keys(REVIEW_TRACKS).some(function(track){
+    if (!trackPresent(p, track)) return false;
+    if (track !== "iss" && REVIEW_TRACKS[track].kind !== "record") return true;
+    listed = true;
+    return false;
+  });
+  return listed && !reviewed;
 }
 
 // One open Zoning Review task's facts onto a record built from the list.

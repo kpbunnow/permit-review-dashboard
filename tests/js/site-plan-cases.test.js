@@ -331,14 +331,14 @@ test('DV4: a loaded file with a finished, inactive LM parent is flagged only whe
 // every one has a row), the heading over the rows with their count, the rows.
 test('DV4: Agencies remaining counts and names every agency not complete, with a row or without', () => {
   const FP = 'Fire Prevention', TE = 'Traffic Engineering', open = [TE, 'In Review', 'Y', 'N'];
-  const LEFT = 'Agencies remaining under LM Agency Verification', SOME = 'Reviews in progress under LM Agency Verification';
+  const OPEN = 'Open agencies under LM Agency Verification';
   for (const [title, agencies, number, names, heading, rows] of [
-    ['set aside beside open', [[FP, 'Withdrawn', 'Y', 'N'], open], '2 of 2', FP + ' (Withdrawn), ' + TE, SOME + ' (1)', [TE]],
-    ['Closed beside open', [[FP, 'Closed', 'Y', 'N'], open], '2 of 2', FP + ' (Closed), ' + TE, SOME + ' (1)', [TE]],
-    ['inactive beside open', [[FP, '', 'N', 'N'], open], '2 of 2', FP + ' (inactive, no status), ' + TE, SOME + ' (1)', [TE]],
-    ['completion not reported', [[FP, 'Approved', 'N', 'Y'], [TE, 'In Review', 'Y', '']], '1 of 2', '', LEFT + ' (1)', [TE]],
-    ['set aside, completion not reported', [[FP, 'Not Required', 'Y', ''], open], '2 of 2', FP + ' (Not Required), ' + TE, SOME + ' (1)', [TE]],
-    ['set aside and complete', [[FP, 'Not Required', 'N', 'Y'], open], '1 of 2', '', LEFT + ' (1)', [TE]],
+    ['set aside beside open', [[FP, 'Withdrawn', 'Y', 'N'], open], '2 of 2', FP + ' (Withdrawn), ' + TE, OPEN + ' (1)', [TE]],
+    ['Closed beside open', [[FP, 'Closed', 'Y', 'N'], open], '2 of 2', FP + ' (Closed), ' + TE, OPEN + ' (1)', [TE]],
+    ['inactive beside open', [[FP, '', 'N', 'N'], open], '2 of 2', FP + ' (inactive, no status), ' + TE, OPEN + ' (1)', [TE]],
+    ['completion not reported', [[FP, 'Approved', 'N', 'Y'], [TE, 'In Review', 'Y', '']], '1 of 2', '', OPEN + ' (1)', [TE]],
+    ['set aside, completion not reported', [[FP, 'Not Required', 'Y', ''], open], '2 of 2', FP + ' (Not Required), ' + TE, OPEN + ' (1)', [TE]],
+    ['set aside and complete', [[FP, 'Not Required', 'N', 'Y'], open], '1 of 2', '', OPEN + ' (1)', [TE]],
     ['all complete', [[FP, 'Approved', 'N', 'Y'], [TE, 'Approved', 'N', 'Y']], null],
     ['only set-aside left', [[FP, 'Withdrawn', 'Y', 'N'], [TE, 'Not Required', 'N', 'N'], ['Zoning Office', 'Approved', 'N', 'Y']],
       '2 of 3', FP + ' (Withdrawn), ' + TE + ' (Not Required)', null]]) {

@@ -164,8 +164,11 @@ test('DV8: after each refresh every permit shows its hand-written contacts, and 
       assert.deepEqual(Array.from(data.permits.keys()).sort(), Object.keys(s.expect).sort(), where);
       for (const [record, e] of Object.entries(s.expect)) {
         const p = data.permits.get(record), id = 'K' + record.slice(-2), says = s.says[record];
-        assert.equal(!says, !!Object.keys(p.contacts).length, where + ' ' + id);
-        if (says) {
+        // kept: the other view's people stay, in doubt: an answer read after a list
+        // that failed cannot say that they are gone.
+        assert.equal(!says || says === 'kept', !!Object.keys(p.contacts).length, where + ' ' + id);
+        if (says === 'kept') assert.match(D.contactNote(p, new Date(minute(i + 1))), SAYS.unsure, where + ' ' + id);
+        else if (says) {
           const now = new Date(minute(i + 1)), panel = D.renderContactPanel(p, [], []);
           assert.match(D.contactNote(p, now), SAYS[says], where + ' ' + id);
           assert.equal(/No contact on file/.test(panel), says === 'none', where + ' ' + id + ' panel');

@@ -82,7 +82,8 @@ result carried over as described under "When a commit moves".
    nothing need no version.
 6. **Manual and speed.** After a visible change the author has checked the manual.
    After a change to loading or drawing, the speed, limit and release comparison
-   runs in [AGENTS.md](../../AGENTS.md) are done before it is proposed as a release.
+   runs in [AGENTS.md](../../AGENTS.md) are done before it is proposed as a release:
+   the speed run once, for the whole release (D-77).
 
 The checks, by name, because GitHub enforces none of them here: Python 3.14 on
 ubuntu-24.04 and on windows-latest; Browser foundation sources filters, landuse

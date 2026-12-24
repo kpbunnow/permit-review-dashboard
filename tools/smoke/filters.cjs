@@ -1,7 +1,7 @@
 // Browser scenarios: search, filters, queue presets, saved views and Staff names.
 // Run just these with: node tools/browser_smoke.cjs filters
 "use strict";
-const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("queue view transitions do not leak the outgoing queue into the next visit", async p=>{
@@ -98,6 +98,33 @@ module.exports = async function (scenario, origin) {
       await row.waitFor();
       assert.equal(await p.locator('.rec[data-record-id="'+id+'"]').count(),1);
       assert.match(await row.innerText(),/Letter[\s\S]*Pat Example/);
+    });
+
+    await scenario("TRIAL-81: rows of one age keep one order: older date, then record number, in the list and Copy list, after every redraw", async p=>{
+      // A Saturday, a Sunday and the Friday before; two records on the Saturday.
+      const rows=[['BLD-2026-0903','2026-03-08'],['BLD-2026-0902','2026-03-07'],['BLD-2026-0901','2026-03-07'],['BLD-2026-0904','2026-03-02'],['BLD-2026-0905','2026-03-10']];
+      const xml=list=>'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'+list.map(([id,day])=>
+        '<Details RECORD_ID="'+id+'" ADDR_LINE="1 EXAMPLE ST" ACTIVE_WORKFLOW="Plan Review" Intake_STATUS_DATE="2026-02-02T00:00:00" PlanReview_STATUS="Additional Info Required" PlanReview_ACTION_BY_NAME_FML="Pat Example" PlanReview_STATUS_DATE="'+day+'T00:00:00"/>').join('')+'</Details_Collection></Tablix1></Report>';
+      let list=rows;
+      await captureMail(p,'record');
+      await p.clock.setFixedTime(new Date(2026,2,16,9,0,0));
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:xml(list)}));
+      await p.goto(origin);await count(p,5);
+      const ids=()=>p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.dataset.recordId.slice(-1)).join(''));
+      const ages=await p.locator('.rec:not(.hidden)').evaluateAll(els=>Object.fromEntries(els.map(e=>[e.dataset.recordId.slice(-1),e.dataset.age])));
+      assert.ok(ages[1]===ages[2]&&ages[2]===ages[3]&&+ages[4]>+ages[1]&&+ages[1]>+ages[5],JSON.stringify(ages));
+      assert.equal(await ids(),'51234');
+      const view=async v=>p.locator('input[name=rt][value='+v+']').locator('..').click();
+      await view('issue');await view('plan');await count(p,5);assert.equal(await ids(),'51234','back from another view');
+      for(const next of [rows.slice().reverse(),[rows[1],rows[3],rows[0],rows[4],rows[2]]]){
+        list=next;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await count(p,5);assert.equal(await ids(),'51234','after a refresh in another order');
+      }
+      await p.locator('.rec:not(.hidden) .age').first().click();
+      assert.equal(await ids(),'41235','oldest first: only the ages turn round');
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.__clip.length>0);
+      const copied=await p.evaluate(()=>window.__clip.at(-1).split(/\r?\n/).map(l=>/^BLD-2026-090(\d)/.exec(l)).filter(Boolean).map(m=>m[1]).join(''));
+      assert.equal(copied,'41235');
     });
 
     await scenario("Sign/Letter keeps signs and warns about missing zoning letters", async p=>{

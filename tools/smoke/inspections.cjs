@@ -1092,14 +1092,14 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator('#arrivalsBoard [data-stop$="|61032"] .arr-when').isVisible(), true);
     await p.emulateMedia({media: null});
     await p.locator("#arrModeReview").click();
-    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 29);
+    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 30);
     const row = id => p.locator('#arrReviewBody [data-stop$="|' + id + '"]').textContent();
     assert.match(await row("62012"), /CancelledCancelled$/);
     assert.match(await row("62032"), /RescheduledRescheduled$/);
     assert.doesNotMatch(await row("62042"), /within|outside| min/i);
     // Their own card filters them; the Show choice says the same.
     await p.locator('#arrReviewBody [data-show="called_off"]').click();
-    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 4);
+    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 5);
     assert.equal(await p.locator("#arrReviewShow option:checked").innerText(), "Cancelled or rescheduled");
     assert.equal(await p.locator("#arrReviewBody .arr-name").innerText(), "Cancelled or rescheduled");
   });

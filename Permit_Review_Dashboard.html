@@ -5918,6 +5918,12 @@ function taskTypeMatches(view, task, selected){
 function taskAge(status, date, intake){
   return daysBetween(countFromIntake(status) || !date ? intake : date, STATE.today);
 }
+// The date reviewTasks counted a task's age from.
+function taskAgeDate(p, t){
+  var def = REVIEW_TRACKS[t.track] || {};
+  if (t.date && (def.calendarAge || !countFromIntake(t.status))) return t.date;
+  return def.startDate ? t.startDate : p.intake_date;
+}
 
 function reviewTasks(p, track){
   var def = REVIEW_TRACKS[track] || {};
@@ -6440,11 +6446,44 @@ function clockFrom(p, facts, trk, start, line){
            from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + startTxt + " (" + (none ? none.clock : "no review action recorded yet") + ")" };
 }
 
-// The age a row sorts on, by record identity (updateHeaderDates fills
-// STATE.rowAges from recordClock; renderAll clears it).
-function rowAge(id){
-  var days = STATE.rowAges ? STATE.rowAges.get(id) : undefined;
-  return days === undefined ? null : days;
+// What a row sorts on, by record identity: {days, tie}, its age and its place
+// among rows of that age (updateHeaderDates fills STATE.rowAges from
+// recordClock, once per snapshot and view; renderAll clears it).
+var NO_ROW_SORT = {days: null, tie: Infinity};
+function rowSort(id){
+  return (STATE.rowAges && STATE.rowAges.get(id)) || NO_ROW_SORT;
+}
+function rowAge(id){ return rowSort(id).days; }
+
+// TRIAL-81: rows of the same age keep one stated order in every redraw and
+// view, whatever order the reports named them in: the older date first (several
+// dates share an age: a weekend, a holiday), then the record number. It is the
+// same whichever way the ages run. No date comes last. The list (so Copy list
+// too) and My work both use it. a, b: {date: as shown, "MM/DD/YYYY", id}.
+function compareSameAge(a, b){
+  var x = dateOrder(a.date), y = dateOrder(b.date);
+  return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+// 20260307 for "03/07/2026". Text that is not such a date (a source's raw
+// value, for which the row shows no date) is no date.
+var NO_DATE_ORDER = 99999999;
+function dateOrder(shown){
+  var m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(shown || "");
+  return m && buildDate(+m[3], +m[1], +m[2]) ? +m[3] * 10000 + +m[1] * 100 + +m[2] : NO_DATE_ORDER;
+}
+// The same order as one number for the list, which redraws 50,000 rows: the
+// date, then the record number's place among the snapshot's (at most 10
+// million, so the number stays exact).
+function tieOrder(date, id){
+  if (!STATE.recordRanks) {
+    STATE.recordRanks = new Map();
+    STATE.dateOrders = new Map();       // 50,000 permits share a thousand dates
+    Array.from(STATE.byId ? STATE.byId.keys() : []).sort(function(a, b){ return a < b ? -1 : a > b ? 1 : 0; })
+      .forEach(function(key, i){ STATE.recordRanks.set(key, i); });
+  }
+  var rank = STATE.recordRanks.get(id), day = STATE.dateOrders.get(date);
+  if (day === undefined) { day = dateOrder(date); STATE.dateOrders.set(date, day); }
+  return day * 10000000 + (rank === undefined ? 9999999 : rank);
 }
 
 // Site Plan LM readiness for this snapshot: the value renderAll calculated,
@@ -8485,7 +8524,11 @@ function paintAvailableReports(){
     if (!changed && _paintedContacts && _paintedContacts.length > 1) {
       var answers = contactAnswers();
       if (_paintedContacts.some(function(old, i){
-        return !answers[i] || old.id !== answers[i].id || old.listed !== answers[i].listed;
+        var now = answers[i];
+        // An answer that covers a permit as of an earlier read (said) can change
+        // places with the other one without changing the order of the two.
+        return !now || old.id !== now.id || ["listed", "together", "before", "said"].concat(answers.some(function(x){ return x.said; }) ? ["readAt", "readSeq"] : [])
+          .some(function(k){ return old[k] !== now[k]; });
       })) {
         changed = sharedContactsDiffer(_lastGoodData.permits, _paintedContacts, answers);
         // What is drawn is now also what these answers say, so the next
@@ -8506,6 +8549,8 @@ function paintAvailableReports(){
       _paintedOnlineReplaced = onlineReplacedNow();
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
     } else {
+      // Nobody differs, but who is newest may: the screen now stands for these reads.
+      if (_paintedSnapshots) noteDrawnContacts();
       updateReportMetadata();
       // A confirmed identical body can have a newer fetch time. Keep
       // provenance, recovery and the header in step without rebuilding rows.
@@ -8667,6 +8712,8 @@ function reportJob(id, seq, ids, asked){
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
       provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq; provider.askedAt = asked;
+      // Answered sooner than the read took: it had begun before it was asked for.
+      provider.fromCopy = got.serverMs !== null && parsing - started < got.serverMs;
       noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
@@ -8689,6 +8736,9 @@ function reportJob(id, seq, ids, asked){
         var parent = provider.companionOf || id;
         return scheduleReportPaint(seq, [parent].concat(reportCompanions(parent)));
       }
+      // An answer of another load while a Refresh is held (TRIAL-80: Issued
+      // permits' slow contacts, back in Building Code) waits for its redraw too.
+      if (_holdPaintSeq && _holdPaintSeq !== seq) { updateReportMetadata(); return; }
       paintAvailableReports();
     });
   provider.inFlight = pending;
@@ -8751,7 +8801,7 @@ function commitFileReports(results, seq){
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.confirmed = false; provider.snapshotToken = ""; delete PERF.sources[result.report];
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
-    provider.readAt = 0; provider.readSeq = provider.askedAt = null;          // how old a file's contents are is not known
+    provider.readAt = 0; provider.readSeq = provider.askedAt = null; provider.fromCopy = false;          // how old a file's contents are is not known
   });
   noteContactCoverage();
   // Each provider records its own file name (Support details reads it).
@@ -9338,9 +9388,10 @@ function mergeTaskRows(permits, rows){
     var p = permits.get(rid);
     if (!p && taskAddsRecord(rid, row)) p = recordFromTask(permits, rid);
     if (!p) return;
-    // 7.54: the issuance answer, read first, may already have made the letter.
-    // No view of its own lists a letter, so without this it was in none.
-    if (onlyIssuanceNames(p) && taskAddsRecord(rid, row)) listFromTask(p);
+    // 7.54: the issuance answer, read first, may already have made the letter;
+    // so may Issued permits' list (TRIAL-103). None of those says that its
+    // Zoning Review is open, so without this it was not in Sign/Letter.
+    if (noReviewReported(p) && taskAddsRecord(rid, row)) listFromTask(p);
     // Every open Zoning Review task of a record built here is offered: the
     // latest one sets its status (adoptTrack keeps the newest), as the
     // report does for the records it lists.
@@ -9381,9 +9432,17 @@ function listFromTask(p){
   return p;
 }
 
-// Known from the issuance answer and from no other list or review.
-function onlyIssuanceNames(p){
-  return !!p.has_iss && !Object.keys(REVIEW_TRACKS).some(function(track){ return track !== "iss" && trackPresent(p, track); });
+// Known from the issuance answer or a list of records (Issued permits, Online
+// intake, Certificate of Occupancy), and from no report of its reviews.
+function noReviewReported(p){
+  var listed = false;
+  var reviewed = Object.keys(REVIEW_TRACKS).some(function(track){
+    if (!trackPresent(p, track)) return false;
+    if (track !== "iss" && REVIEW_TRACKS[track].kind !== "record") return true;
+    listed = true;
+    return false;
+  });
+  return listed && !reviewed;
 }
 
 // One open Zoning Review task's facts onto a record built from the list.
@@ -10383,6 +10442,7 @@ var CONTACT_ANSWERS = [
   {id: "certificateContacts", list: "certificates", flag: "has_cof"}
 ];
 var _contactAnswers = null;
+function contactAnswerOf(id){ return CONTACT_ANSWERS.filter(function(a){ return a.id === id; })[0]; }
 
 // The list rows an answer speaks for, remembered with the answer.
 function contactAnswerList(source, list){
@@ -10398,8 +10458,12 @@ function contactAnswerList(source, list){
     var before = mine && source.readAt && mine.answer === source.snapshot && mine.readAt === source.readAt ? mine.before || mine.rows : null;
     // Without its own list, the one on hand when it was asked for (askedList).
     var together = own(source.askedAt), then = source.askedAt ? source.askedList : list.snapshot;
+    // said: the last answer before this one that was read with the list on hand
+    // now (contactCover).
+    var said = !mine ? null : !list.snapshot || !listReadWith(mine, list) ? mine.said :
+      {answer: mine.answer, knew: mine.before || mine.rows, list: list.snapshot, readAt: mine.readAt, readSeq: mine.readSeq};
     mine = source.covers = {answer: source.snapshot, readAt: source.readAt, readSeq: source.readSeq, askedAt: source.askedAt,
-      rows: together || then === undefined ? list.snapshot : then, settled: together, before: before};
+      rows: together || then === undefined ? list.snapshot : then, settled: together, before: before, said: said};
   }
   // Its own load's list may arrive after it; a list asked for later may not
   // change what this answer knew.
@@ -10424,32 +10488,53 @@ function answerNumbers(rows){
 function noteContactCoverage(){
   _contactAnswers = null;
   CONTACT_ANSWERS.forEach(function(a){
-    if (REPORT_SOURCES[a.id].snapshot) contactAnswerList(REPORT_SOURCES[a.id], REPORT_SOURCES[a.list]);
+    var source = REPORT_SOURCES[a.id], list = REPORT_SOURCES[a.list];
+    if (!source.snapshot) return;
+    contactAnswerList(source, list);
+    if (source.readAt && list.readAt && listReadWith(source.covers, list)) list.contactsWith = {list: list.readAt, contacts: source.readAt};
   });
 }
-// Was this answer first read before its list gained the permit, and only handed
-// out again since? Then it cannot say that the permit has nobody.
-function readBeforeJoining(source, key){
-  var before = source.covers && source.covers.before;
-  return !!before && !answerNumbers(before).has(key);
-}
 // The loaded contact answers, newest first. has: the permits with a row in
-// it; listed: the permits it speaks for.
+// it; listed: the permits it may speak for (contactCover). Kept with a drawing,
+// so the rest is as it was then: together, whether the list was read with it or
+// later; before and said (contactAnswerList).
 function contactAnswers(){
   if (_contactAnswers) return _contactAnswers;
   _contactAnswers = CONTACT_ANSWERS.map(function(a){
     var source = REPORT_SOURCES[a.id];
     if (!source.snapshot) return null;
-    return {id: a.id, flag: a.flag, readAt: source.readAt || 0, readSeq: source.readSeq || 0,
-      has: answerNumbers(source.snapshot), listed: answerNumbers(contactAnswerList(source, REPORT_SOURCES[a.list]))};
+    var list = REPORT_SOURCES[a.list], listed = answerNumbers(contactAnswerList(source, list)), mine = source.covers;
+    return {id: a.id, flag: a.flag, readAt: source.readAt || 0, readSeq: source.readSeq || 0, has: answerNumbers(source.snapshot), listed: listed,
+      together: listReadWith(mine, list), before: mine.before, said: mine.said && mine.said.list === list.snapshot ? mine.said : null};
   }).filter(function(a){ return !!a; }).sort(newerContactAnswer);
   return _contactAnswers;
 }
 function newerContactAnswer(a, b){ return (b.readAt || 0) - (a.readAt || 0) || (b.readSeq || 0) - (a.readSeq || 0); }
-// The newest of these answers that covers the permit with this number, if any.
+// The read by which this answer covers the permit with this number, or null:
+//   it has a row for the permit, or
+//   it can say that the permit has nobody: the permit is on the list it speaks
+//   for, read with it or later, and joined before the answer was first read
+//   (before: the server only handed it out again since), or
+//   the answer before it, read with the same list, said so (said).
+// An answer that cannot speak for a permit leaves the other's people (V, #362).
+function contactCover(x, key){
+  if (x.has.has(key)) return x;
+  if (!x.listed.has(key) || (x.before && !answerNumbers(x.before).has(key))) return null;
+  if (x.together) return x;
+  var s = x.said;
+  return s && answerNumbers(s.knew).has(key) && !answerNumbers(s.answer).has(key) ? {id: x.id, readAt: s.readAt, readSeq: s.readSeq, earlier: true} : null;
+}
+// The newest read among these answers that covers the permit, if any; of two
+// at one time the Issued permits one.
 function newestCovering(answers, key){
-  for (var i = 0; i < answers.length; i++) if (answers[i].has.has(key) || answers[i].listed.has(key)) return answers[i];
-  return null;
+  var best = null;
+  CONTACT_ANSWERS.forEach(function(a){
+    answers.forEach(function(x){
+      var read = x.id === a.id ? contactCover(x, key) : null;
+      if (read && (!best || newerContactAnswer(read, best) < 0)) best = read;
+    });
+  });
+  return best;
 }
 // Whether this answer's rows are the ones to show for permit p.
 function contactAnswerUsed(p, id){
@@ -10458,18 +10543,36 @@ function contactAnswerUsed(p, id){
   return !newest || newest.id === id;
 }
 
+// Was the list read with this answer (read: its source.covers, which keeps when
+// it was first asked for) or later? The
+// query names only permits of its own list at that moment, so beside an older
+// list a permit without a row may have left the list, not lost its contacts
+// (V on #362). One load asks for both at one time, and a request may have to
+// wait its turn in the browser; but the server can hand out a copy of a list
+// it read before that (fromCopy). Contacts read again alone, or beside a list
+// that failed, are newer than it. settled: the answer when a read time is not
+// known (a downloaded file). Two reads that counted as together stay so
+// (contactsWith): a Refresh within 20 seconds is handed copies of both, which
+// say nothing new, though the contacts had waited their turn after the list.
+var CONTACT_READS_TOGETHER_MS = 1000;
+function listReadWith(read, list){
+  if (!read.askedAt || !list.askedAt) return read.settled;
+  if (list.askedAt === read.askedAt && !list.fromCopy) return true;
+  var pair = list.contactsWith;
+  if (pair && read.readAt && pair.contacts === read.readAt && pair.list === list.readAt) return true;
+  return read.readAt && list.readAt ? list.readAt >= read.readAt - CONTACT_READS_TOGETHER_MS : list.askedAt >= read.askedAt;
+}
 // D-71 (maintainer, 2026-12-23): the same rule for the people Permit Issuance
 // (7.53) and Online intake (TRIAL-100) name. Once a contacts answer read after
 // theirs covers the permit, they add nobody, also when that answer names
-// nobody. Only an answer whose view lists the permit now can speak for it: no
-// other is shown. Contacts read before them are not touched.
+// nobody and can say so (contactCover). Only an answer whose view lists the
+// permit now can speak for it: no other is shown. Contacts read before them are
+// not touched.
 var ONLINE_PEOPLE = ["issuance", "intake"];
 function onlineContactsReplaced(id, rid){
   var key = recordNumberKey(rid);
-  var on = CONTACT_ANSWERS.filter(function(a){ return answerNumbers(REPORT_SOURCES[a.list].snapshot).has(key); });
-  if (!on.length) return false;
   var newest = newestCovering(contactAnswers().filter(function(x){
-    return on.some(function(a){ return a.id === x.id; }) && (x.has.has(key) || !readBeforeJoining(REPORT_SOURCES[x.id], key));
+    return answerNumbers(REPORT_SOURCES[contactAnswerOf(x.id).list].snapshot).has(key);
   }), key);
   return !!newest && newerContactAnswer(newest, REPORT_SOURCES[id]) < 0;
 }
@@ -10536,33 +10639,21 @@ var _drawnContacts = null;                 // the answers the records on screen 
 function noteDrawnContacts(){
   _drawnContacts = {};
   CONTACT_ANSWERS.forEach(function(a){
-    var source = REPORT_SOURCES[a.id];
-    _drawnContacts[a.id] = source.snapshot;
-    _drawnContacts[a.id + " read"] = source.snapshot && {of: a, readAt: source.readAt, readSeq: source.readSeq,
-      rows: source.snapshot, list: contactAnswerList(source, REPORT_SOURCES[a.list])};
+    _drawnContacts[a.id] = REPORT_SOURCES[a.id].snapshot;
   });
+  _drawnContacts.answers = contactAnswers();
 }
 // Is a person on screen in doubt by the answers the screen was drawn from (doubt,
-// contactState): named by one, while a newer one did not cover the permit?
+// contactState): named by the answer shown, while a newer one was read that did
+// not cover the permit, or only as of a read before the one shown?
 // Returns the answer that names them.
 function drawnInDoubt(p, key){
-  var read = CONTACT_ANSWERS.map(function(a){ return _drawnContacts[a.id + " read"]; })
-    .filter(function(x){ return x && p[x.of.flag]; }).sort(newerContactAnswer);
-  function covers(x){ return answerNumbers(x.rows).has(key) || answerNumbers(x.list).has(key); }
+  var read = _drawnContacts.answers.filter(function(x){ return p[x.flag]; });
   // An applicant only a newer issuance answer names (TRIAL-100) is in doubt beside any of them.
-  if (p.iss_unmatched) return (read.filter(function(x){ return answerNumbers(x.rows).has(key); })[0] || {}).of || null;
-  return read.length > 1 && !covers(read[0]) && answerNumbers(read[1].rows).has(key) ? read[1].of : null;
-}
-// Whether the list on screen was read with this answer or later, so a permit on
-// both was on the list that answer speaks for. One load asks for both at one
-// time; but contacts that were slow are asked for once more when they are
-// drawn (reloadOnOpen), so within a load the list may be older by one read.
-// Refreshing the contacts alone after that, or beside a list that failed,
-// proves nothing. Not known for a downloaded file: then as noted with the answer.
-function listReadWith(source, list){
-  if (!source.askedAt || !list.askedAt) return source.covers.settled;
-  return list.askedAt >= source.askedAt || (source.readSeq === list.readSeq && !list.error &&
-    source.askedAt - list.askedAt <= source.timeoutMs);
+  var cover = newestCovering(read, key), shown = cover && read.filter(function(x){ return x.id === cover.id; })[0];
+  var names = p.iss_unmatched ? read.filter(function(x){ return x.has.has(key); })[0] :
+    shown && shown.has.has(key) && newerContactAnswer(read[0], shown) < 0 ? shown : null;
+  return names ? contactAnswerOf(names.id) : null;
 }
 function contactState(p, now){
   var own = CONTACT_ANSWERS.filter(function(a){ return p[a.flag]; });
@@ -10577,19 +10668,23 @@ function contactState(p, now){
   if (waiting && waiting.length)
     return {state: waiting.some(function(a){ return !_drawnContacts[a.id]; }) || !contactCount(p) ? "loading" : "current"};
   var key = recordNumberKey(p.record_id), found = null;
-  own.filter(function(a){ return !!source(a).snapshot; })
-    .sort(function(a, b){ return newerContactAnswer(source(a), source(b)); })
-    .some(function(a){
-      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list);
-      // p is on the list as it is now; the numbers are read only for an earlier one.
-      var listed = rows === list.snapshot || answerNumbers(rows).has(key);
-      var older = listed && readBeforeJoining(source(a), key);
-      var together = listed && !older && listReadWith(source(a), list);
-      if (together || answerNumbers(source(a).snapshot).has(key)) found = {of: a, sure: true};
-      else if (older) return true;              // it cannot say that p has nobody
-      else if (listed) found = {of: a, sure: false};
-      return !!found;
-    });
+  var answers = contactAnswers().filter(function(x){ return p[x.flag]; }), cover = newestCovering(answers, key);
+  if (cover) {
+    var by = contactAnswerOf(cover.id), ownList = REPORT_SOURCES[by.list];
+    // Contacts that were slow are asked for once more when they are drawn
+    // (reloadOnOpen): then the read before may say it, for one read's time,
+    // but not of a person an issuance or Intake answer named between the two.
+    found = {of: by, sure: !cover.earlier || (source(by).readSeq === ownList.readSeq && !ownList.error &&
+      source(by).askedAt - ownList.askedAt <= source(by).timeoutMs && !(contactCount(p) && ONLINE_PEOPLE.some(function(id){
+        var online = REPORT_SOURCES[id];
+        return online.snapshot && newerContactAnswer(online, cover) < 0 && newerContactAnswer(source(by), online) < 0 && answerNumbers(online.snapshot).has(key);
+      })))};
+  } else {
+    // No answer covers p. The newest that lists it cannot be confirmed, unless
+    // it was only handed out again since p joined: then it is not loaded.
+    var listing = answers.filter(function(x){ return x.listed.has(key); })[0];
+    if (listing && !(listing.before && !answerNumbers(listing.before).has(key))) found = {of: contactAnswerOf(listing.id), sure: false};
+  }
   // A permit on both lists shows the other view's people (D-48) when the open
   // view's own contacts do not speak for it. The read staff just asked for is
   // the one spoken of, in the views that read it:
@@ -12270,7 +12365,7 @@ function parseArrivalReview(obj, expectedDate){
   // day that has some.
   var calledOff = obj.called_off === undefined ? [] : obj.called_off;
   if (!Array.isArray(calledOff) || calledOff.length > CONFIG.ARRIVALS.MAX_STOPS || !calledOff.every(function(c){
-    if (!arrivalReviewStopOk(c) || keys[c.key] || c.projected || !c.inspector_id || !arrivalReviewCalledOff(c)) return false;
+    if (!arrivalReviewStopOk(c) || keys[c.key] || c.projected || !arrivalReviewCalledOff(c)) return false;
     return keys[c.key] = true;
   })) return no("a cancelled or rescheduled inspection is malformed");
   var counts = ["completed", "matched", "within", "outside", "flagged", "no_projection", "not_usable", "unentered"];
@@ -12330,7 +12425,7 @@ function arrivalReviewPeople(review){
   var known = Object.create(null), out = review.inspectors.slice();
   out.forEach(function(ins){ known[ins.inspector_id] = true; });
   (review.calledOff || []).forEach(function(c){
-    if (known[c.inspector_id]) return;
+    if (!c.inspector_id || known[c.inspector_id]) return;
     known[c.inspector_id] = true;
     out.push({inspector_id: c.inspector_id, inspector_name: c.inspector_name});
   });
@@ -12518,7 +12613,7 @@ function arrivalReviewUnenteredRowHtml(u, names, calledOff){
   var unsched = !calledOff && String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
   return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
     (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
-    '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
+    '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]) || "No inspector") + '</td>' +
     '<td>' + arrivalReviewPermitHtml(u) + '</td><td>' + esc(u.address || "No address") + '</td>' +
     '<td class="arr-type">' + esc(u.inspection_type || "Type not given") + '</td><td>' + esc(u.category) + '</td>' +
     '<td class="arr-rv-t">' + (u.projected ? arrivalReviewProjectedHtml(u.projected)
@@ -12660,7 +12755,7 @@ function arrivalReviewCopyRows(review, opts){
       u.inspection_type || "", u.category].concat(times(u.projected), ["", "", u.status || "",
       "No result entered" + (u.projected ? "" : "; " + arrivalReviewNoProjection(u)), ""]);
   })).concat(inOrder(arrivalReviewUnenteredShown(review, opts, "called_off")).map(function(c){
-    return [arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]), c.parent.record_id, c.address || "",
+    return [arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]) || "No inspector", c.parent.record_id, c.address || "",
       c.inspection_type || "", c.category].concat(times(null), ["", "", c.status || "", arrivalReviewNoProjection(c), ""]);
   }));
 }
@@ -14048,7 +14143,9 @@ var STATE = {
                           // 0 = none, each view starts in its own (ageDirection)
   lineTasks: new Map(),   // record id -> the task its line shows (36-record-facts.js)
   // Display
-  rowAges: new Map()      // record id -> the age its row sorts on (rowAge)
+  rowAges: new Map(),     // record id -> what its row sorts on (rowSort)
+  recordRanks: null,      // record id -> its place by number in this snapshot (tieOrder)
+  dateOrders: null        // a shown date -> its number (tieOrder)
 };
 // ============================================================================
 // RECORD UI STATE ACROSS A REBUILD
@@ -16158,7 +16255,8 @@ function renderWorkHeader(groups){
 
 // Records in the selected queue (or workload drill-down) that match the
 // panel's search, most pressing first: earliest personal follow-up, then the
-// worst age colour of the person's own tasks, then the oldest, then number.
+// worst age colour of the person's own tasks, then the oldest; records of the
+// same age as in the list (compareSameAge): the older date, then the number.
 function workQueueMatches(groups, search){
   var matches = groups.filter(function(g){
     var inQueue = WORK.drill
@@ -16185,15 +16283,21 @@ function workQueueMatches(groups, search){
       }, 0),
       age: g.owned.reduce(function(n, t){
         return Math.max(n, t.days || 0);
-      }, 0)
+      }, 0),
+      id: g.p.record_id
     });
+    // The oldest date among the tasks of that age, as shown.
+    var tie = keys.get(g);
+    tie.date = g.owned.filter(function(t){ return (t.days || 0) === tie.age; })
+      .map(function(t){ return fmtDate(taskAgeDate(g.p, t)); })
+      .sort(function(x, y){ return compareSameAge({date: x, id: ""}, {date: y, id: ""}); })[0] || "";
   });
   return matches.sort(function(a, b){
     var follow = (a.personal.followup || "9999").localeCompare(b.personal.followup || "9999");
     if (follow) return follow;
     var ka = keys.get(a),
       kb = keys.get(b);
-    return kb.rank - ka.rank || kb.age - ka.age || a.p.record_id.localeCompare(b.p.record_id);
+    return kb.rank - ka.rank || kb.age - ka.age || compareSameAge(ka, kb);
   });
 }
 
@@ -16530,7 +16634,8 @@ function renderAll(data){
   // Filter choices belong to one snapshot (36-record-facts.js).
   STATE.lineTasks = new Map();
   STATE.recordFacts = new Map();   // rows' filter and age state (recordFacts)
-  STATE.rowAges = new Map();       // rows' sort ages (rowAge)
+  STATE.rowAges = new Map();       // rows' sort values (rowSort)
+  STATE.recordRanks = null;        // record numbers in order (tieOrder)
   STATE.taskCacheDay = STATE.today.getTime();
   STATE.tasks = new Map();
   forgetViewTasks();                // the last view's task copies belong to the old snapshot
@@ -16916,8 +17021,7 @@ function renderRecordList(rt){
   var onlyTrack = _rowFamily === "review" ? null : trackFor(rt);
   var permits = permitsForFamily(_rowFamily);
   list.classList.toggle("large-report", permits.length >= CONFIG.WORK.LARGE_REPORT);
-  // The family's permit order: the sort's tie-break (sortByAge), so a list
-  // built afresh and one whose rows were kept sort the same way.
+  // Each record's place in the family (parked rows are found by it).
   _rowOrder = new Map();
   permits.forEach(function(p, i){ _rowOrder.set(p.record_id, i); });
   // Parked rows (syncParkedRows): only a long placeholder list.
@@ -16962,8 +17066,8 @@ function renderRecordList(rt){
 // WeakMap, never the HTML itself (that would hold tens of megabytes; a
 // string fingerprint held 3.5 MB for 50,000 rows). A changed placeholder
 // replaces its row in place; a new record's row is added and a gone record's
-// removed. The sort then orders every row by age and, on a tie, by the
-// family's permit order (_rowOrder), so the order is what a fresh list gives.
+// removed. The sort then orders every row by age and, on a tie, by its
+// date and record number (sortByAge), so the order is what a fresh list gives.
 var _shellPrints = new WeakMap(), _shellKey = null, _rowOrder = new Map();
 function shellPrint(html){
   var a = 0x811c9dc5 ^ html.length, b = 0x01000193 ^ Math.imul(html.length, 0x9e3779b1);
@@ -18551,12 +18655,13 @@ function drawerWarningsHtml(p){
 function syncDrawerWarnings(){
   var p = drawerIsOpen() && drawerRecord(_drawer.id), box = p && document.querySelector("#drawerBody .dr-warnings");
   if (!box) return;
-  // Compared with what was written, not with innerHTML: the browser gives an
-  // apostrophe back unescaped, and every rewrite is announced again.
   var html = drawerWarningsHtml(p);
-  if (box.getAttribute("data-text") === html) return;
-  box.setAttribute("data-text", html);
-  box.innerHTML = html;
+  // Browsers serialize escaped quotes in text as literal quotes. Compare
+  // parsed content so an unchanged warning is not announced every minute.
+  if (box.innerHTML === html) return;
+  var next = document.createElement("div");
+  next.innerHTML = html;
+  if (box.innerHTML !== next.innerHTML) box.innerHTML = html;
 }
 
 // Permit Issuance beside a record that is not a review (an issued permit, a
@@ -18580,10 +18685,8 @@ function drawerWorkHtml(p, rt, t, tasks){
     // The picked task is in a table whatever its state, so its comment,
     // flags and dates are never out of sight.
     if (drawerTaskDone(p, t)) rest = [t].concat(rest);
-    // The heading's number counts the rows. Where that is not every remaining
-    // agency, it is not called that: the first line has the number and names.
-    return table((left.rows.length < left.all.length ? "Reviews in progress under " : "Agencies remaining under ") + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) +
-      table(left.all.length ? "Other open tasks" : "Open tasks", rest);
+    // The heading counts the rows; the first line has every remaining agency.
+    return table("Open agencies under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) + table(left.all.length ? "Other open tasks" : "Open tasks", rest);
   }
   if (!t) {
     var none = landUseNoTaskWords(p);   // D-68
@@ -18611,7 +18714,7 @@ function drawerHtml(p, rt){
   var done = lead ? [] : tasks.filter(function(x){ return !sameTask(x, t) && drawerTaskDone(p, x); });
   // "Not Required" and "Withdrawn" reviews are finished, not completed.
   var closed = done.some(function(x){ return !(REVIEW_TRACKS[x.track] || {}).taskList && taskCategory(x.status, x.track)[0] === null; });
-  var values = lead ? [] : workflowValues(p), warnings = drawerWarningsHtml(p);
+  var values = lead ? [] : workflowValues(p);
   var team = lead || !WORK.person ? "" : drawerFoldHtml({id: "team", title: "Reported team reviews", count: workTasks(p).length,
     hint: "Who has each review, with yours marked", html: workContextHtml(p)});
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
@@ -18622,7 +18725,7 @@ function drawerHtml(p, rt){
       // request: an issued permit has no reviews left to work).
       '<div class="dr-work">' + (lead ? detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead", true) + drawerIssuanceHtml(p) : drawerWorkHtml(p, rt, t, tasks)) + '</div>' +
       '<section class="dr-side" aria-label="Contacts and email">' +
-        '<div class="dr-warnings" role="status" data-text="' + esc(warnings) + '">' + warnings + '</div>' +
+        '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
           '<button class="emailsel" type="button">Create Email</button></div>' +
@@ -19732,11 +19835,13 @@ function updateHeaderDates(rt, rows){
     var clock = rowClock(r, rt);
     var days = clock.days, dateLabel = clock.label, clockFrom = clock.from;
 
-    // The sort reads this number by record identity (rowAge), computed once
-    // here; data-age mirrors it for the browser checks.
+    // The sort reads these numbers by record identity (rowSort), computed
+    // once here; data-age mirrors the age for the browser checks.
     var sortDays = days !== null && !isNaN(days) ? days : null;
     if (!STATE.rowAges) STATE.rowAges = new Map();
-    STATE.rowAges.set(r.getAttribute("data-record-id"), sortDays);
+    var id = r.getAttribute("data-record-id");
+    STATE.rowAges.set(id, {days: sortDays, tie: tieOrder(clock.date, id)});
+    _sorted = null;
     r.setAttribute("data-age", sortDays === null ? "" : days);
 
     // Thresholds depend on the stage this permit is in, so a plan sitting
@@ -19897,6 +20002,10 @@ function ageDirection(rt){
   return STATE.ageDir || (reviewTypeDef(rt).oldestFirst ? -1 : 1);
 }
 
+// The rows as last sorted, and by what. A view that shares them (an Issued
+// permits queue) or a redraw with the same ages has nothing to sort, compare
+// or move. updateHeaderDates forgets it when any row's sort values are set.
+var _sorted = null;
 function sortByAge(){
   var list = document.getElementById("list");
   var before = listRows();
@@ -19906,19 +20015,23 @@ function sortByAge(){
   // nothing on the screen marking a group, and staff read the Days column
   // as not sorted.
   var rt = reviewType(), sortGroup = reviewTypeDef(rt).sortGroup, direction = ageDirection(rt);
+  if (_sorted && _sorted.rows === before && _sorted.group === sortGroup && _sorted.direction === direction) return;
+  _sorted = null;
   // Each row's sort values, read once by record identity, never off the row.
-  // A tie keeps the family's permit order (_rowOrder, renderRecordList),
-  // which is also the order a freshly built list starts in.
-  var items = before.map(function(r, i){
-    var id = r.getAttribute("data-record-id"), ord = _rowOrder.get(id);
-    return { r: r, i: ord === undefined ? before.length + i : ord, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
+  // Rows of one age go by compareSameAge's order, already one number (tieOrder).
+  var items = before.map(function(r){
+    var id = r.getAttribute("data-record-id"), sort = rowSort(id);
+    return { r: r, days: sort.days, tie: sort.tie, group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
+  function tie(a, b){
+    return (sortGroup ? a.group.localeCompare(b.group) : 0) || a.tie - b.tie || 0;   // two unknown rows: NaN
+  }
   items.sort(function(a, b){
     var nx = a.days, ny = b.days;
-    if (nx === null && ny === null) return a.group.localeCompare(b.group) || a.i - b.i;
+    if (nx === null && ny === null) return tie(a, b);
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * direction || a.group.localeCompare(b.group) || a.i - b.i;
+    return (nx - ny) * direction || tie(a, b);
   });
   var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,
@@ -19929,10 +20042,11 @@ function sortByAge(){
   for (var i = 0; i < recs.length; i++) {
     if (recs[i] !== before[i]) { moved = true; break; }
   }
-  if (!moved) return;
+  function sorted(rows){ _sorted = {rows: rows, group: sortGroup, direction: direction}; }
+  if (!moved) { sorted(before); return; }
   // Parked rows are reordered in the model only; the next capRows puts the
   // drawn ones into the page in the new order (every caller runs it next).
-  if (_parkRows) { _parkRows = recs; return; }
+  if (_parkRows) { _parkRows = recs; sorted(recs); return; }
   recs.forEach(function(r){ list.appendChild(r); });
   forgetListRows();
 }

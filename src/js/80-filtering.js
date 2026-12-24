@@ -913,11 +913,13 @@ function updateHeaderDates(rt, rows){
     var clock = rowClock(r, rt);
     var days = clock.days, dateLabel = clock.label, clockFrom = clock.from;
 
-    // The sort reads this number by record identity (rowAge), computed once
-    // here; data-age mirrors it for the browser checks.
+    // The sort reads these numbers by record identity (rowSort), computed
+    // once here; data-age mirrors the age for the browser checks.
     var sortDays = days !== null && !isNaN(days) ? days : null;
     if (!STATE.rowAges) STATE.rowAges = new Map();
-    STATE.rowAges.set(r.getAttribute("data-record-id"), sortDays);
+    var id = r.getAttribute("data-record-id");
+    STATE.rowAges.set(id, {days: sortDays, tie: tieOrder(clock.date, id)});
+    _sorted = null;
     r.setAttribute("data-age", sortDays === null ? "" : days);
 
     // Thresholds depend on the stage this permit is in, so a plan sitting
@@ -1078,6 +1080,10 @@ function ageDirection(rt){
   return STATE.ageDir || (reviewTypeDef(rt).oldestFirst ? -1 : 1);
 }
 
+// The rows as last sorted, and by what. A view that shares them (an Issued
+// permits queue) or a redraw with the same ages has nothing to sort, compare
+// or move. updateHeaderDates forgets it when any row's sort values are set.
+var _sorted = null;
 function sortByAge(){
   var list = document.getElementById("list");
   var before = listRows();
@@ -1087,19 +1093,23 @@ function sortByAge(){
   // nothing on the screen marking a group, and staff read the Days column
   // as not sorted.
   var rt = reviewType(), sortGroup = reviewTypeDef(rt).sortGroup, direction = ageDirection(rt);
+  if (_sorted && _sorted.rows === before && _sorted.group === sortGroup && _sorted.direction === direction) return;
+  _sorted = null;
   // Each row's sort values, read once by record identity, never off the row.
-  // A tie keeps the family's permit order (_rowOrder, renderRecordList),
-  // which is also the order a freshly built list starts in.
-  var items = before.map(function(r, i){
-    var id = r.getAttribute("data-record-id"), ord = _rowOrder.get(id);
-    return { r: r, i: ord === undefined ? before.length + i : ord, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
+  // Rows of one age go by compareSameAge's order, already one number (tieOrder).
+  var items = before.map(function(r){
+    var id = r.getAttribute("data-record-id"), sort = rowSort(id);
+    return { r: r, days: sort.days, tie: sort.tie, group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
+  function tie(a, b){
+    return (sortGroup ? a.group.localeCompare(b.group) : 0) || a.tie - b.tie || 0;   // two unknown rows: NaN
+  }
   items.sort(function(a, b){
     var nx = a.days, ny = b.days;
-    if (nx === null && ny === null) return a.group.localeCompare(b.group) || a.i - b.i;
+    if (nx === null && ny === null) return tie(a, b);
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * direction || a.group.localeCompare(b.group) || a.i - b.i;
+    return (nx - ny) * direction || tie(a, b);
   });
   var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,
@@ -1110,10 +1120,11 @@ function sortByAge(){
   for (var i = 0; i < recs.length; i++) {
     if (recs[i] !== before[i]) { moved = true; break; }
   }
-  if (!moved) return;
+  function sorted(rows){ _sorted = {rows: rows, group: sortGroup, direction: direction}; }
+  if (!moved) { sorted(before); return; }
   // Parked rows are reordered in the model only; the next capRows puts the
   // drawn ones into the page in the new order (every caller runs it next).
-  if (_parkRows) { _parkRows = recs; return; }
+  if (_parkRows) { _parkRows = recs; sorted(recs); return; }
   recs.forEach(function(r){ list.appendChild(r); });
   forgetListRows();
 }

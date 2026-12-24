@@ -238,3 +238,88 @@ test("Full details shows a task's flags in words only when they disagree; every 
   assert.match(flags("In Review", true, false, {completionKnown: false}), /complete: Not reported/);
   assert.equal(d.reviewFlagsHtml({track: "plan"}), "", "only Site Plan has the flags");
 });
+
+// TRIAL-81: same age, then the older date, then the record number.
+test('records of one age keep one order, whatever order they arrive in', () => {
+  const D = load();
+  const want = [{date: '12/31/2025', id: 'BLD-9'}, {date: '03/06/2026', id: 'BLD-2'}, {date: '03/07/2026', id: 'BLD-1'},
+    {date: '03/07/2026', id: 'BLDNRC-1'}, {date: '03/08/2026', id: 'BLD-0'}, {date: '', id: 'BLD-3'}, {date: '', id: 'BLD-4'}];
+  for (let turn = 0; turn < want.length; turn++) {
+    const mixed = want.slice(turn).concat(want.slice(0, turn)).reverse();
+    assert.deepEqual(mixed.sort(D.compareSameAge).map(x => x.id), want.map(x => x.id));
+  }
+});
+
+test('text that is not a date is no date: it sorts among the undated rows, by record number', () => {
+  const D = load();
+  const want = [{date: '03/08/2026', id: 'BLD-9'}, {date: '', id: 'BLD-1'}, {date: 'Not reported', id: 'BLD-2'}, {date: '2026-03-01', id: 'BLD-3'},
+    {date: '3/1/2026', id: 'BLD-4'}, {date: '02/31/2026', id: 'BLD-5'}, {date: '03/01/2026 08:00', id: 'BLD-6'}, {date: undefined, id: 'BLD-7'}];
+  D.STATE.byId = new Map(want.slice().reverse().map(x => [x.id, {}]));
+  D.STATE.recordRanks = null;
+  const ids = (list, order) => list.slice().reverse().sort(order).map(x => x.id);
+  assert.deepEqual(ids(want, D.compareSameAge), want.map(x => x.id));
+  // The list's one number gives the same order.
+  assert.deepEqual(ids(want, (a, b) => D.tieOrder(a.date, a.id) - D.tieOrder(b.date, b.id)), want.map(x => x.id));
+});
+
+test('My work orders records of one age as the list does', () => {
+  const D = load();
+  D.STATE.today = new Date(2026, 2, 16);
+  D.STATE.byId = new Map();
+  // Friday to Sunday share one age in business days; dates by the review's status.
+  const group = (id, status, intake) => {
+    const p = Object.assign(D.makePermit(id), {has_plan: true, plan_status: 'Additional Info Required', plan_status_date: status,
+      plan_reviewer: 'Pat Example', intake_date: intake});
+    const tasks = D.reviewTasks(p, 'plan');
+    return {p, tasks, owned: tasks, personal: {}};
+  };
+  const day = n => new Date(2026, 2, n), old = new Date(2026, 1, 2);
+  const groups = [group('BLD-4', day(8), old), group('BLD-3', day(7), old), group('BLD-2', day(7), old), group('BLD-5', day(6), old),
+    group('BLD-1', new Date(2026, 1, 25), old), group('BLD-6', day(12), old)];
+  const ages = Object.fromEntries(groups.map(g => [g.p.record_id, g.owned[0].days]));
+  assert.equal(new Set(['BLD-2', 'BLD-3', 'BLD-4'].map(id => ages[id])).size, 1, JSON.stringify(ages));
+  assert.ok(ages['BLD-1'] > ages['BLD-2'] && ages['BLD-2'] > ages['BLD-6'], JSON.stringify(ages));
+  const order = list => D.workQueueMatches(list, '').map(g => g.p.record_id);
+  const want = order(groups);
+  assert.deepEqual(want.filter(id => ['BLD-2', 'BLD-3', 'BLD-4'].includes(id)), ['BLD-2', 'BLD-3', 'BLD-4']);
+  assert.deepEqual(want.map(id => ages[id]), Object.values(ages).sort((a, b) => b - a));
+  assert.deepEqual(order(groups.slice().reverse()), want);
+});
+
+test("Site Plan counts every unfinished LM child even when only some appear as open work", () => {
+  const d = load();
+  const pending = {IsActive: "Y", IsComplete: "N", TaskStatus: "In Review"};
+  const done = {IsActive: "N", IsComplete: "Y", TaskStatus: "Approved"};
+  for (const other of ["Withdrawn", "Not Required", "Closed", "inactive"]) {
+    const hidden = other === "inactive" ? {...pending, IsActive:"N"} : {...pending, TaskStatus:other};
+    for (const rows of [[hidden, done], [pending, hidden, done]]) {
+      const p = sitePlan(d, rows);
+      snapshot(d, [p]);
+      const html = d.drawerHtml(p, "lu");
+      assert.equal(d.landReadinessFor(p).ready, false);
+      assert.ok(html.includes('Agencies remaining</dt><dd><strong>' + (rows.length - 1) + ' of ' + rows.length + '</strong>'), other + " " + html.match(/Agencies remaining.{0,75}/));
+    }
+  }
+});
+
+test("Unchanged warnings with quoted text are not announced again", () => {
+  let writes = 0, sync;
+  const element = () => ({
+    get innerHTML(){ return this.value || ""; },
+    set innerHTML(html){ this.value = html.replace(/&quot;/g, '"'); }
+  });
+  const box = element(), record = {record_id:"SITE-TEST", warning:'<p>Check &quot;task&quot;</p>'};
+  const target = new Proxy(box, {set(obj, key, value){ writes++; obj[key] = value; return true; }});
+  load({document:{readyState:"loading", addEventListener(){}, querySelector(){return target;}, createElement:element},
+    keep:fn=>{sync=fn;}, record}, `
+    _drawer.id = record.record_id;
+    _drawer.temp = record;
+    drawerWarningsHtml = p => p.warning;
+    keep(syncDrawerWarnings);`);
+  sync();
+  sync();
+  assert.equal(writes, 1);
+  record.warning = "";
+  sync();
+  assert.equal(writes, 2);
+});

@@ -563,7 +563,11 @@ function paintAvailableReports(){
     if (!changed && _paintedContacts && _paintedContacts.length > 1) {
       var answers = contactAnswers();
       if (_paintedContacts.some(function(old, i){
-        return !answers[i] || old.id !== answers[i].id || old.listed !== answers[i].listed;
+        var now = answers[i];
+        // An answer that covers a permit as of an earlier read (said) can change
+        // places with the other one without changing the order of the two.
+        return !now || old.id !== now.id || ["listed", "together", "before", "said"].concat(answers.some(function(x){ return x.said; }) ? ["readAt", "readSeq"] : [])
+          .some(function(k){ return old[k] !== now[k]; });
       })) {
         changed = sharedContactsDiffer(_lastGoodData.permits, _paintedContacts, answers);
         // What is drawn is now also what these answers say, so the next
@@ -584,6 +588,8 @@ function paintAvailableReports(){
       _paintedOnlineReplaced = onlineReplacedNow();
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
     } else {
+      // Nobody differs, but who is newest may: the screen now stands for these reads.
+      if (_paintedSnapshots) noteDrawnContacts();
       updateReportMetadata();
       // A confirmed identical body can have a newer fetch time. Keep
       // provenance, recovery and the header in step without rebuilding rows.
@@ -745,6 +751,8 @@ function reportJob(id, seq, ids, asked){
       provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       provider.freshness = got.freshness;
       provider.readAt = answerReadAt(got.readStarted, got.fetchedAt, got.serverMs); provider.readSeq = seq; provider.askedAt = asked;
+      // Answered sooner than the read took: it had begun before it was asked for.
+      provider.fromCopy = got.serverMs !== null && parsing - started < got.serverMs;
       noteContactCoverage();
       provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
     }, function(err){
@@ -767,6 +775,9 @@ function reportJob(id, seq, ids, asked){
         var parent = provider.companionOf || id;
         return scheduleReportPaint(seq, [parent].concat(reportCompanions(parent)));
       }
+      // An answer of another load while a Refresh is held (TRIAL-80: Issued
+      // permits' slow contacts, back in Building Code) waits for its redraw too.
+      if (_holdPaintSeq && _holdPaintSeq !== seq) { updateReportMetadata(); return; }
       paintAvailableReports();
     });
   provider.inFlight = pending;
@@ -829,7 +840,7 @@ function commitFileReports(results, seq){
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.confirmed = false; provider.snapshotToken = ""; delete PERF.sources[result.report];
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
-    provider.readAt = 0; provider.readSeq = provider.askedAt = null;          // how old a file's contents are is not known
+    provider.readAt = 0; provider.readSeq = provider.askedAt = null; provider.fromCopy = false;          // how old a file's contents are is not known
   });
   noteContactCoverage();
   // Each provider records its own file name (Support details reads it).

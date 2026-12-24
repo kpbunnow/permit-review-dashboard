@@ -33,7 +33,7 @@ function readDetails(root) {
     const heads = [...tr.closest("table").querySelectorAll("thead th")].map(text), cells = {};
     [...tr.children].forEach((c, i) => { cells[heads[i]] = {v: parts(c), title: [c, ...c.querySelectorAll("[title]")].map(e => clean(e.title || "")).join(" ").trim()}; });
     if (heads[0] === "Review" && heads.includes("Latest comment")) {
-      const sec = tr.closest(".dr-reviews"), under = sec && /^(?:Agencies remaining|Reviews in progress) under (.*)$/.exec(sec.getAttribute("aria-label") || "");
+      const sec = tr.closest(".dr-reviews"), under = sec && /^(?:Agencies remaining|Open agencies) under (.*)$/.exec(sec.getAttribute("aria-label") || "");
       out.tasks.push({track: tr.dataset.track, name: (under ? under[1] + " › " : "") + cells.Review.v[0], fold: fold(tr), cells});
     } else out.rows.push({section: section(tr), fold: fold(tr), text: Object.keys(cells).map(k => k + ": " + cells[k].v.join(" ")).join(" | ")});
   });

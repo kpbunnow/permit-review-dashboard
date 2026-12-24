@@ -69,5 +69,7 @@ var STATE = {
                           // 0 = none, each view starts in its own (ageDirection)
   lineTasks: new Map(),   // record id -> the task its line shows (36-record-facts.js)
   // Display
-  rowAges: new Map()      // record id -> the age its row sorts on (rowAge)
+  rowAges: new Map(),     // record id -> what its row sorts on (rowSort)
+  recordRanks: null,      // record id -> its place by number in this snapshot (tieOrder)
+  dateOrders: null        // a shown date -> its number (tieOrder)
 };

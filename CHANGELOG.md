@@ -18,6 +18,12 @@ In preparation: not released to staff yet, and more changes are added under this
 - **Email templates.** The filed date field now gives only a filing date. When no report gives one, it asks for it, instead of using another date of the permit.
 - **Inspection arrivals.** Needs attention now counts completed stops that lost their route position. Earlier stops still waiting for results may be missing from the list.
 - **Full details** opens on where the record stands: its status, who has it, what comes next where that is known, and its age with the date it counts from. Below are the latest comment and the other open work, with the contacts beside them. Completed reviews and the values as Accela reports them are folded; one click opens them. The buttons and the address are in the window's top line. No fact, link, warning or contact was removed.
+- **Full details, Site Plan.** Agencies remaining counts every agency under LM Agency Verification not reported complete, and names any that is set aside or inactive with its status. The table below it lists the open ones.
+- **Contacts.** When only the contacts were read again, a permit that may have left the list no longer says "No contact on file". It says that its contacts cannot be confirmed until list and contacts are read together, and people already found stay listed.
+- **Refresh** no longer redraws the Building Code list twice, or hides its note early, while contacts are still loading.
+- **Sign/Letter:** a Zoning letter with an open Zoning Review stays listed when Issued permits or another list names it too.
+- **Rows of the same age** keep one order: the older date first, then the record number.
+- **Inspections, Earlier day's results:** a cancelled or rescheduled inspection with no inspector is listed too.
 
 ## 7.53
 
