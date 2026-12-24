@@ -2,8 +2,8 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.54
-(`7d94adf`).
+status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.55
+(`0afc8b6`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -17,14 +17,32 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-110-C, the last part of 7.54 (#389, #390) and the check of the whole package | coordinator / one reviewer each | 4 | review | what those change |
+| TRIAL-115-C, an independent check of 7.55 (#392, by the maintainer with Codex) | coordinator / V | 4 | review | none; repairs, if any, in the files of #392 |
+| TRIAL-113-L, the offline part of SL3: a synthetic adapter from the proposed query's rows to the matcher | S / one reviewer | 3 | active | `tests/`, developer tools |
+| TRIAL-99-P, the two date gaps: counts for the city, and offline reproductions | S / one reviewer | 3 | ready | `tests/`, developer tools |
+| TRIAL-114-I, how reliable the arrival windows were, from saved forecasts | S / one reviewer | 3 | ready | a new developer tool and its tests |
 
-### TRIAL-110-C
+The order and the goal are the maintainer's (December 24, D-78): the point where the remaining work is all on the city's side. Scope: [after 7.54](../reviews/SWARM_NEXT_2026-12-24.md).
 
-Holds TRIAL-107-S and TRIAL-109-P.
+### TRIAL-115-C
 
 - No task dependencies.
-- Done when V passes the whole of 7.54 against the 7.52 that staff use (the package, install, update, rollback, limits, one speed comparison), all checks are green, and the maintainer has the package, the decisions and the city PC steps. Only the maintainer releases it to staff.
+- Done when V has passed 7.55 and the maintainer knows which package to give to staff. Only the maintainer releases it.
+
+### TRIAL-113-L
+
+- No task dependencies.
+- Done when made-up rows of the proposed query give the matcher's own answers, sites without a match and records that could not be compared are counted, and what the city must look up is listed. Nothing registered, shown or shipped.
+
+### TRIAL-114-I
+
+- No task dependencies.
+- Done when made-up saved days give hand-worked numbers for each measure in the review, and what the histories lack is stated. No model is trained or activated.
+
+### TRIAL-99-P
+
+- Depends on the maintainer's counts before any decision changes.
+- Done when each possible count leads to a named next step and each case is reproduced offline.
 
 ## Then
 
@@ -38,10 +56,7 @@ Finished with #371 and #374.
 
 ### P0, field decisions
 
-| ID | Owner / reviewer | What | Depends on | Done when |
-|---|---|---|---|---|
-| TRIAL-101-I | I / P | A time entered for a cancelled inspection in the same minute as a real result elsewhere keeps later stops from following the real one (#367). Rare; it only delays the update | none | Decided with a hand-worked case; training still leaves cancelled ones out |
-| TRIAL-99-P | P / O | Two date gaps that need a count on a city PC first (counts in #365 and #366): a dated approval beside a failure with no date, which no queue shows; a certificate task reopened in place, which looks like a new one and keeps its estimate | the counts | Built only if Accela holds such records |
+TRIAL-101-I finished with #392; TRIAL-99-P is under Now.
 
 ### P1, what staff use daily
 
@@ -61,10 +76,7 @@ Finished with #388.
 
 ### P3, with nearby work
 
-| ID | Owner / reviewer | What | Depends on | Done when |
-|---|---|---|---|---|
-| TRIAL-111-S | S / P | Installer, two low findings on #389: a `settings.ini` locked for one read only, with a package that names no update folder, loses its update folder (the installer says that updates are off); a second unreadable file overwrites the kept copy of the first | the next change of `install_dashboard.py` | Rewritten only when the file cannot be understood; both copies kept; a test for each |
-| TRIAL-112-P | P / O | My work, Changes: when Active workflow loads before Assignments, one permit can get the false pair "No longer yours" and then "Newly reported" (V, the same in 7.52) | none | Changes compared only once both have been read; a test in each order of loading |
+Finished with #392.
 
 ## Waiting for the maintainer
 
