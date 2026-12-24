@@ -658,6 +658,17 @@ module.exports = async function (scenario, origin) {
       for(const v of ['needinsp','failinsp']){await queue(v);await count(p,0);
         await p.waitForFunction(()=>/could not be loaded/.test(document.getElementById('viewIncomplete').textContent));await press('Nothing to copy');}
       down=false;release();await open();
+      // The list fails with its earlier copy kept, after a summary that failed:
+      // that copy and the summary still coming can list the permit.
+      await queue('needinsp');release();
+      await p.waitForFunction(()=>/Issued permit inspections could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      down=true;hold();summary='<Details RecordID="ISD-2099-0001" InspectionsDone="0" InspectionsPending="0" />';
+      const failed=p.waitForResponse(r=>/\/db\/issued\.xml/.test(r.url())&&r.status()===503);
+      await p.locator('#refreshBtn').click();await failed;await p.waitForTimeout(500);await count(p,0);
+      await press('Still loading');
+      release();await count(p,1);await press('Copied 1 permits');
+      down=false;summary='';await open();
       // The summary fails; the contacts are still on their way.
       await queue('needinsp');release();
       await p.waitForFunction(()=>/Issued permit inspections could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
