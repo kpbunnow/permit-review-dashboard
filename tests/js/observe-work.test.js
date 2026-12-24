@@ -119,7 +119,7 @@ test('a watched record\'s handoff is followed though nobody chosen holds its tas
   D.STATE.permits = Array.from(permits.values());
   D.WORK.personal['TEST-W'] = {watch: true, doing: false, followup: '', note: ''};
   D.WORK.personal['TEST-U'] = {watch: false, doing: false, followup: '', note: ''};
-  const at = new Date(); D.STATE.reports = {issuance: {ok: true, source: 'server', freshness: 'live', at}};
+  const at = new Date(); D.STATE.reports = {issuance: {ok: true, source: 'server', freshness: 'live', at}, main: {ok: true, source: 'server', at}, historic: {ok: true, source: 'server', at}, tasks: {ok: true, source: 'server', schema: 2, at}};
   D.observeWork();
   assert.deepEqual(Object.keys(D.WORK.sources.issuance.items), [JSON.stringify(['TEST-W', 'handoff', 'Permit issuance'])]);
   D.WORK.person = ''; D.WORK.sources = Object.create(null); D.observeWork();
@@ -177,4 +177,92 @@ test('A general workflow snapshot does not need Assignments until a person is se
   refresh(D, 2, BOTH);
   assert.deepEqual(kept(D, 'main'), ['TEST-A']);
   assert.deepEqual(texts(D), []);
+});
+
+// TRIAL-116-P. A Permit issuance handoff is followed on records where the chosen
+// person has a task, so it reads the issuance report and the three that hold tasks.
+const READS = ['issuance', 'main', 'historic', 'tasks'];
+const READY = {RecordID: 'BLDNRC-2099-1', ProcessId: '1', StepId: '2', Task: 'Permit Issuance', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0'};
+// `mine`: whether the reports loaded so far show the task Pat approved; `ready`: the issuance answer.
+function records(D, mine, ready) {
+  const permits = new Map(); D.mergeIssuanceRows(permits, [Object.assign({}, READY, ready ? {} : {FeeNew: '1'})]);
+  const p = permits.get('BLDNRC-2099-1');
+  if (mine) { p.has_plan = true; p.plan_status = 'Approved'; p.plan_reviewer = 'Pat Example'; }
+  D.STATE.permits = [p];
+}
+function reports(D, minute, states) {
+  D.STATE.reports = {};
+  READS.forEach(id => {
+    const state = (states || {})[id] || 'ok', at = new Date(BASE + (state === 'ok' ? minute : +state || 0) * 60000);
+    if (state !== 'absent') D.STATE.reports[id] = {ok: state !== 'failed', loading: state === 'loading', stale: state === 'stale' || state === 'failed',
+      source: 'server', freshness: 'live', schema: id === 'tasks' ? 2 : 1, at};
+  });
+  D.observeWork();
+}
+const handoffs = D => texts(D).filter(t => /Permit issuance/.test(t));
+const pat = () => { const D = load(); D.WORK.person = 'Pat Example'; return D; };
+
+test('a handoff is no change while a report it reads is loading, failed, old or not loaded yet', () => {
+  for (const late of ['main', 'historic', 'tasks'])
+    for (const state of ['loading', 'failed', 'stale', 'absent']) {
+      const D = pat(); records(D, true, true); reports(D, 0);
+      assert.deepEqual(handoffs(D), [], 'the first list');
+      records(D, false, true); reports(D, 1, {[late]: state});
+      assert.deepEqual(handoffs(D), [], late + ' ' + state);
+      records(D, true, true); reports(D, 2);
+      assert.deepEqual(handoffs(D), [], late + ' settled: nothing had changed');
+    }
+});
+
+test('a change waits for the report that failed and is then reported once', () => {
+  for (const [before, after, words] of [[true, false, /No longer reported: Permit issuance/], [false, true, /Newly reported: Permit issuance/]])
+    for (const state of ['loading', 'failed', 'stale', 'absent']) {
+      const D = pat(); records(D, true, before); reports(D, 0);
+      records(D, true, after);
+      for (let minute = 1; minute < 4; minute++) { reports(D, minute, {main: state}); assert.deepEqual(handoffs(D), [], state); }
+      reports(D, 5); assert.equal(handoffs(D).length, 1, state); assert.match(handoffs(D)[0], words);
+      reports(D, 6); assert.equal(handoffs(D).length, 1, 'once');
+    }
+});
+
+test('a change survives closing the dashboard while a report still fails', async () => {
+  const pc = () => { const saved = {}; return {getItem: k => k in saved ? saved[k] : null, setItem: (k, v) => { saved[k] = String(v); }, removeItem: k => { delete saved[k]; }}; };
+  let storage = pc(); const open = () => { const D = load({localStorage: storage}); D.workLoad(); D.WORK.person = 'Pat Example'; return D; };
+  let D = open(); records(D, true, true); reports(D, 0); await D.workPersist();
+  D = open(); records(D, true, false); reports(D, 1, {main: 'failed'}); await D.workPersist();
+  assert.deepEqual(handoffs(D), []);
+  D = open(); records(D, true, false); reports(D, 2);
+  assert.equal(handoffs(D).length, 1); assert.match(handoffs(D)[0], /No longer reported/);
+  // A first list that never could be compared stays a first list, also after a restart.
+  storage = pc();
+  D = open(); records(D, true, true); reports(D, 0, {main: 'failed'}); await D.workPersist();
+  D = open(); records(D, true, true); reports(D, 1);
+  assert.deepEqual(handoffs(D), []); assert.equal(kept(D, 'issuance').length, 1);
+  records(D, true, false); reports(D, 2); assert.equal(handoffs(D).length, 1);
+});
+
+test('the wait ends when the last report arrives, though the issuance answer is the same one', () => {
+  const D = pat(); records(D, true, true); reports(D, 0);
+  records(D, true, false);
+  reports(D, 1, {main: 'loading'}); assert.deepEqual(handoffs(D), []);
+  reports(D, 2, {issuance: '1'});                          // read at minute 1, as before
+  assert.equal(handoffs(D).length, 1);
+});
+
+test('another person\'s handoffs are never carried over while reports load', () => {
+  const D = pat(); records(D, true, true); reports(D, 0);
+  D.WORK.person = 'Sam Test'; reports(D, 1, {main: 'loading'});
+  assert.deepEqual(kept(D, 'issuance'), []);
+  reports(D, 2); assert.deepEqual(handoffs(D), []);
+});
+
+test('an empty list of historic reviews waits for Assignments, as the main one does', () => {
+  // Historic answers before Assignments: nothing names Alex yet, and that is no change.
+  const D = load(); D.WORK.person = 'Alex';
+  const hist = who => { const p = D.makePermit('TEST-H'); p.has_hist = p.has_hld = true; p.hist_status = 'In Review';
+    if (who) p.wf_tasks = [D.workflowTaskFromRow({RecordID: 'TEST-H', ProcessId: '1', StepId: '1', Task: 'Local Historic Review', Active: 'Y', Complete: 'N', AssignedTo: who})];
+    D.STATE.permits = [p]; };
+  hist('Alex'); refresh(D, 0, ['historic', 'tasks']); assert.deepEqual(kept(D, 'historic'), ['TEST-H']);
+  hist(''); refresh(D, 1, ['historic']); assert.deepEqual(texts(D), []);
+  hist('Alex'); refresh(D, 2, ['historic', 'tasks']); assert.deepEqual(texts(D), []);
 });

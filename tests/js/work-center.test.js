@@ -70,7 +70,8 @@ test('verified issuance handoff first observation remains stable until readiness
  const p=permits.get('TEST'), tasks=p.iss_tasks.slice();d.STATE.permits=[p];
  d.WORK.person='Alex';d.WORK.personal.TEST={watch:true,doing:false,followup:'',note:''};   // 6.29: the chosen person's watched record
  const base=Date.now()-5*60000;
- const set=n=>{d.STATE.reports={issuance:{ok:true,source:'server',freshness:'live',at:new Date(base+n*60000)}};d.observeWork();};
+ const set=n=>{const at=new Date(base+n*60000);d.STATE.reports={issuance:{ok:true,source:'server',freshness:'live',at}};
+  ['main','historic','tasks'].forEach(id=>{d.STATE.reports[id]={ok:true,source:'server',at};});d.observeWork();};   // every report a handoff reads
  set(0);const first=d.workFirstSeen('TEST','Permit issuance');assert.doesNotMatch(first,/Not observed/);
  set(1);assert.equal(d.workFirstSeen('TEST','Permit issuance'),first);
  p.iss_tasks=[];set(2);p.iss_tasks=tasks;set(3);assert.notEqual(d.workFirstSeen('TEST','Permit issuance'),first);
