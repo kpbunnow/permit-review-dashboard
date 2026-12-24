@@ -660,7 +660,7 @@ test("Land Use readiness requires an active unfinished parent and explicit compl
   }
   assert.equal(evaluate([parent,{...child,RecordStatus:"Closed"},child]).ready,false);
   assert.throws(()=>D.parseLandUseXml('<Report xmlns="LandUseActiveWorkflowTasks">'+
-    '<Details RecordId="LNDUSE-2026-1" Task="Planning Review"/><Details RecordId="LNDUSE-2026-1" Task=" "/></Report>'),/missing its task name/);
+    '<Details RecordId="LNDUSE-2026-1" Task="Planning Review"/><Details RecordId="LNDUSE-2026-1" Task=" "/></Report>'),/missing their task name/);
   const reopened={...child,IsActive:"Y",IsComplete:"N",DateStatus:"2026-11-25T15:00:00"};
   const earlier={...child,DateStatus:"2026-11-25T09:00:00"};
   for(const rows of [[parent,earlier,reopened],[parent,reopened,earlier]]) assert.equal(evaluate(rows).ready,false);

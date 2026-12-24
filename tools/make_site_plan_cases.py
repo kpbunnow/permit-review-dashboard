@@ -69,6 +69,8 @@ TABLES = {
 NUMERIC = {"RELATION_SEQ_ID", "SD_STP_NUM", "SD_PRO_ORD", "B1_CONTACT_NBR"}
 COLUMNS = {t: c.split(", ") for t, c in TABLES.items()}
 LM = "LM Agency Verification"
+INCOMPLETE = "Incomplete: task without a name"
+NOT_WHOLE = "A task has no name in Accela, so what is shown here is incomplete."
 # Departments by their six organisation codes (G3DPTTYP).
 DEPTS = {"Planning Division": "PLN", "Traffic Engineering": "TRF", "Fire Prevention": "FIR", "Zoning Office": "ZON"}
 # People and their departments. Lee never holds an open task (FT04 and the
@@ -155,7 +157,7 @@ class Case(dc.Case):
         return self.task(name, active, done, status, proc, who, day, order)
 
     def expects(self, rows=(), shown=None, lm=None, total=0, completed=0, remaining=None, ages=None, refused=False,
-                order=None, repeats=0, tag=None, says=None, never=(), bare=False, none=None):
+                order=None, repeats=0, tag=None, says=None, never=(), bare=False, none=None, unnamed=0):
         """By hand. rows: the task labels the query returns (empty: not
         listed). shown: the tasks the record shows (default: every row).
         lm: the LM Agency Verification verdict (ready, one, check, progress,
@@ -169,7 +171,8 @@ class Case(dc.Case):
         shows; says: sentences Full details shows; never: words neither may
         show. bare: the record has no task to show, so it is listed in Check
         LM workflow only (D-44). none: [what Full details says under Reviews,
-        what the age's hover text says in brackets] for such a record (D-68)."""
+        what the age's hover text says in brackets] for such a record (D-68).
+        unnamed: rows the query returns without a task name."""
         rows = list(rows)
         self.expect = {"listed": bool(rows), "rows": sorted(rows),
                        "shown": sorted(rows if shown is None else shown), "lm": lm, "total": total,
@@ -177,6 +180,8 @@ class Case(dc.Case):
                        "order": order, "repeats": repeats, "tag": tag, "says": says or [], "never": list(never), "bare": bare}
         if none:
             self.expect["none"] = none
+        if unnamed:
+            self.expect["unnamed"] = unnamed
         return self
 
     def yesterday(self, before=None):
@@ -253,8 +258,20 @@ def hand_cases():
     p11 = Case(31, "P11", "the subprocess names two parents: no subtask is reported").lm()
     p11.sub(fp).sub(te, active="Y", done="N", status="In Review").group(2, "Other Parent")
     add(p11.expects([LM, te], lm="check"))
-    add(Case(32, "P12", "a subtask with no name: the page refuses the whole answer (7.07)").lm().sub(fp)
-        .sub(None, active="Y", done="Y").expects([LM, lm_child(fp)], lm="check", total=1, completed=1, refused=True))
+    add(Case(32, "P12", "a subtask with no name, everything else complete: incomplete, never ready").lm().sub(fp)
+        .sub(None, active="Y", done="Y").expects([LM, lm_child(fp)], lm="check", total=1, completed=1, unnamed=1,
+                                                 tag=INCOMPLETE, says=[NOT_WHOLE, "This record is incomplete",
+                                                                       "1 of 1 reported subtasks explicitly complete."],
+                                                 never=["ready to advance", "Check LM workflow"]))
+    # TRIAL-118 (maintainer, December 24, 2026): the other records stay.
+    add(Case(47, "P28", "one agency left and a subtask with no name: not one remaining").lm().sub(fp)
+        .sub(te, active="Y", done="N", status="In Review", who="Sam Test").sub(None, active="N", done="Y")
+        .expects([LM, lm_child(fp), lm_child(te)], lm="check", total=2, completed=1, unnamed=1, tag=INCOMPLETE,
+                 says=[NOT_WHOLE], never=["One agency remaining"]))
+    add(Case(48, "P29", "no LM task, and one task with no name").task(PR).task("Zoning Review").task(None)
+        .expects([PR, "Zoning Review"], lm="check", unnamed=1, tag=INCOMPLETE, says=[NOT_WHOLE], never=["LM"]))
+    add(Case(49, "P30", "as many tasks without a name as with one: a changed layout, refused whole").task(PR).task(None)
+        .expects([PR], lm="check", unnamed=1, refused=True))
     add(Case(33, "P13", "the record closed with everything complete: not listed", status="Closed").lm().sub(fp)
         .expects())
     add(Case(34, "P14", "the parent status says Approved but it is still open: ready").lm(status="Approved").sub(fp)

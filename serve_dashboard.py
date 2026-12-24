@@ -1755,6 +1755,31 @@ _report_not_published = source_fallback.report_not_published
 _land_use_answer = (None, "unknown")
 
 
+# Site Plan tasks without a name (TRIAL-118): a few are gaps in Accela, and the
+# page marks their records incomplete. More records with one than this, or as many
+# such rows as named ones, means the answer's layout changed. CONFIG.LAND_USE.UNNAMED_* are the same.
+LAND_USE_UNNAMED_RECORDS = 3
+LAND_USE_UNNAMED_SHARE = 0.01
+
+
+def _land_use_answer_problem(data, report):
+    """_database_answer_problem for a Site Plan answer, and the limit above."""
+    why = _database_answer_problem(data, False, ("Det_RecordId",), report)
+    if why:
+        return why
+    rows, _names, _root, unnamed, _foreign = _report_rows(data, ("Det_Task",))
+    if not unnamed:
+        return ""
+    records, lost = set(), set()
+    for row in answer_details_rows(data):
+        records.add(row["Det_RecordId"].strip())
+        if not (row.get("Det_Task") or "").strip():
+            lost.add(row["Det_RecordId"].strip())
+    if unnamed * 2 >= rows or len(lost) > max(LAND_USE_UNNAMED_RECORDS, len(records) * LAND_USE_UNNAMED_SHARE):
+        return "had %d of %d rows without a task name" % (unnamed, rows)
+    return ""
+
+
 def _land_use_from_database():
     """Site Plan rows from the database: live Accela data (LAND_USE_LIVE_SQL)
     first, then the daily copy (LAND_USE_SQL) if the live query fails or its
@@ -1763,7 +1788,7 @@ def _land_use_from_database():
     global _land_use_answer
     data, freshness = source_fallback.live_then_copy(
         lambda: _run_powershell_land_use_live_sql(), lambda: _run_powershell_sql(),
-        lambda data: _database_answer_problem(data, False, ("Det_RecordId",), "land_use_live"))
+        lambda data: _land_use_answer_problem(data, "land_use_live"))
     _land_use_answer = (data, freshness)
     return data
 
@@ -1772,9 +1797,9 @@ def fetch_land_use_upstream():
     """The Site Plan XML from the database (live, then the daily copy) or the
     report server (LAND_USE_SOURCE), with the same rule as the other sources.
     Raise SSRSError on failure."""
-    return _from_source(LAND_USE_SOURCE, lambda: _land_use_from_database(),
-                        lambda: _run_powershell_fetch(LAND_USE_URL), "Site Plan",
-                        required=("Det_RecordId",), report="land_use")
+    return source_fallback.from_source(LAND_USE_SOURCE, lambda: _land_use_from_database(),
+                                       lambda: _run_powershell_fetch(LAND_USE_URL), "Site Plan",
+                                       lambda data: _land_use_answer_problem(data, "land_use"))
 
 
 def _report_rows(data, required=(), budget=None, label=None):

@@ -46,7 +46,7 @@ const CASES = [
   {name: "an answer that is blank", text: "  ", by: "neither", error: /came back empty/},
   {name: "a sign-in page", text: "<!doctype html><html></html>", by: "neither", error: /looks like a web page/},
   {name: "no Task column", text: wrap('<Details Det_RecordId="' + ID + '"/>'), by: "scanner", error: /Missing column\(s\): Task/},
-  {name: "a row without its task", text: wrap(det() + '<Details Det_RecordId="' + ID2 + '" Det_Task=""/>'), by: "scanner", error: /missing its task name/},
+  {name: "a row without its task", text: wrap(det() + '<Details Det_RecordId="' + ID2 + '" Det_Task=""/>'), by: "scanner", error: /missing their task name/},
   {name: "a bad record number", text: wrap(det("", "zzz")), by: "scanner", error: /does not hold record numbers/},
 ];
 module.exports = {NS, CASES};

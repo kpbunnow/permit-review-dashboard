@@ -1,0 +1,5 @@
+{
+ "note": "TRIAL-118, by hand: [tasks with a name, tasks without, is the Site Plan answer used]. Each task is on a record of its own. At most 3 records, or 1 in 100, and fewer such rows than named ones. Read by tests/js/site-plan-cases.test.js and tests/test_land_use_database.py.",
+ "answers": [[1, 0, true], [0, 1, false], [1, 1, false], [2, 1, true], [2, 2, false], [3, 2, true], [3, 3, false], [4, 3, true], [5, 4, false],
+  [100, 3, true], [100, 4, false], [396, 4, true], [395, 4, false], [495, 5, true], [494, 5, false], [10, 10, false], [5, 20, false]]
+}

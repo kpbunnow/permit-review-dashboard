@@ -2940,6 +2940,10 @@ var CONFIG = {
     // SQL uses the anniversary of today through today. SSRS controls its own dates.
     WINDOW_NOTE: "Records opened in the past year",
     KNOWN_WORK_STATUSES: ["in review", "assigned for review", "under review", "in progress", "not started", "application in line"],
+    // Tasks without a name (TRIAL-118): so many records with one still leave
+    // the answer usable, each marked incomplete. More, or as many such rows as
+    // named ones, means a changed layout. LAND_USE_UNNAMED_* in serve_dashboard.py are the same.
+    UNNAMED_RECORDS: 3, UNNAMED_SHARE: 0.01,
     // How a land use task's status becomes a card category. PROVISIONAL:
     // written before a real export was available, from the usual Accela
     // workflow wording; check it against the report and adjust. The first
@@ -7570,6 +7574,14 @@ function readLandUseDocument(text, where){
   rows.via = root.getAttribute("DashboardSource") || "";
   return rows;
 }
+// Too many rows without a task name to be single gaps in Accela?
+function landUseLayoutLost(rows){
+  var L = CONFIG.LAND_USE, unnamed = rows.filter(function(r){ return !luVal(r, "Task"); });
+  // Records, not rows: a join can repeat one gap.
+  function records(list){ return new Set(list.map(function(r){ return luVal(r, "RecordId"); })).size; }
+  return unnamed.length > 0 && (unnamed.length * 2 >= rows.length ||
+    records(unnamed) > Math.max(L.UNNAMED_RECORDS, records(rows) * L.UNNAMED_SHARE));
+}
 function parseLandUseXmlContent(text, where){
   var rows = scanLandUseRows(text, where) || readLandUseDocument(text, where);
   if (rows.length) {
@@ -7577,9 +7589,9 @@ function parseLandUseXmlContent(text, where){
       return !rows.some(function(r){ return Object.prototype.hasOwnProperty.call(r, col); });
     });
     var badIds = rows.filter(function(r){ return !LAND_USE_ID_RE.test(luVal(r, "RecordId")); }).length;
-    if (missing.length || badIds || rows.some(function(r){ return !luVal(r, "Task"); })) {
+    if (missing.length || badIds || landUseLayoutLost(rows)) {
       throw new Error(where + " has a different layout than this dashboard expects, so it was not used. " +
-        (missing.length ? "Missing column(s): " + missing.join(", ") + "." : badIds ? "The RecordId column does not hold record numbers." : "A row is missing its task name.") +
+        (missing.length ? "Missing column(s): " + missing.join(", ") + "." : badIds ? "The RecordId column does not hold record numbers." : "Too many rows are missing their task name.") +
         " The report was probably edited; 56-land-use.js in the dashboard needs updating to match.");
     }
   }
@@ -7608,7 +7620,9 @@ function mergeLandUseRows(permits, rows){
     });
     landUseTaskKeys(p.lu_tasks);
   });
-  return { rows: rows.length, skipped: skipped };
+  var out = { rows: rows.length, skipped: skipped };
+  seen.forEach(function(groups, p){ if (p.lu_missing_task && landUseRecordOpen(p)) out.unnamedRecords = (out.unnamedRecords || 0) + 1; });
+  return out;
 }
 
 function mergeLandUseRow(p, row, groups){
@@ -7744,7 +7758,7 @@ function landUseReadiness(p){
   if (!parent && parents.length === 1 && taskOutstanding(parents[0]))
     problems.push(CONFIG.LAND_USE.AGENCY_PARENT_TASK + ' is still open with status "' + parents[0].status + '".');
   else if (!parent && parents.length) problems.push("Parent workflow flags are missing or inconsistent.");
-  if (p.lu_missing_task) problems.push("A task name is missing.");
+  if (p.lu_missing_task) problems.push("A task has no name in Accela, so what is shown here is incomplete.");
   if (!children.length) problems.push("No subtasks reported.");
   var unknown = children.filter(function(t){ return !t.completionKnown; });
   if (unknown.length) problems.push("Check completion for " + unknown.map(function(t){ return t.task; }).join(", ") + ".");
@@ -7781,7 +7795,9 @@ function landUseReadiness(p){
   var openChildren = children.filter(function(t){
     return landUseTaskOpen(t) || (!parentActive && taskOutstanding(t) && /^(not required|withdrawn)$/.test(collapse(t.status)));
   });
-  var flag = !open || parents.length ? "" :
+  // Which task it is, and so what is left to do, is not known: whatever else
+  // the record shows, it is listed in Check LM workflow and says so first.
+  var flag = !open ? "" : p.lu_missing_task ? "unnamed" : parents.length ? "" :
     openChildren.length ? (finished.length ? "open-parent-finished" : "open-no-parent") :
     parentActive ? "finished-active" : "";
   // D-19: the latest status date among the agencies, and only when every one
@@ -7866,6 +7882,10 @@ function landUseReadyHtml(p, detail){
 function landUseFlagText(p, result, progress){
   var parent = CONFIG.LAND_USE.AGENCY_PARENT_TASK;
   if (!result.flag) return null;
+  if (result.flag === "unnamed") {
+    return {tag: "Incomplete: task without a name", heading: "This record is incomplete",
+      text: "Check its workflow in Accela before relying on it." + (result.total ? " " + progress : "")};
+  }
   if (result.flag === "finished-active") {
     return {tag: "LM finished, still active", heading: parent + " finished but still active",
       text: "Accela marks " + parent + " complete, but it is still an active task. " + progress +
@@ -8475,6 +8495,7 @@ function combineReports(){
       if (!provider.section && provider.records !== false) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
       if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
+      if (merged.unnamedRecords) meta.unnamedRecords = merged.unnamedRecords;
     }
   });
   finishIntake();
@@ -8498,6 +8519,7 @@ function updateReportMetadata(){
     }
     meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
     if (previous.missingPermits) meta.missingPermits = previous.missingPermits;
+    if (previous.unnamedRecords) meta.unnamedRecords = previous.unnamedRecords;
     _lastGoodData.reports[id] = meta;
   });
   _lastGoodData.historic = _lastGoodData.reports.historic;
@@ -9141,6 +9163,13 @@ function viewCompleteness(rt, reports, now){
     out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
   });
+  // Whole and current, but some of its records are not (TRIAL-118).
+  var gaps = ((reports[own] || {}).ok && reports[own].unnamedRecords) || 0;
+  if (gaps) {
+    var ownLabel = (REPORT_SOURCES[own] || {}).label || own, gapText = "has a task without a name on " + gaps + (gaps === 1 ? " record" : " records");
+    out.push({id: own, label: ownLabel, state: "incomplete records", text: gapText, note: "",
+      detail: ownLabel + " " + gapText + ". Open the Check LM workflow queue to see " + (gaps === 1 ? "it" : "them") + "."});
+  }
   var schema = viewSourceNotice(def.letterSource ? Object.assign({}, def, {letterSource: null}) : def, reports[own], reports);
   if (schema) out.push({id: own, label: (REPORT_SOURCES[own] || {}).label || own, state: "unconfirmed",
     text: "cannot confirm full coverage", detail: schema});
@@ -18756,6 +18785,7 @@ function drawerWarningsHtml(p){
   var own = reviewTypeDef(reviewType()).report || "main";
   var reads = [own, reviewTypeDef(reviewType()).letterSource].concat(reportCompanions(own), ((REPORT_SOURCES[own] || {}).contract || {}).depends || []);
   if (STATE.reports) viewCompleteness(reviewType(), STATE.reports, new Date()).forEach(function(x){
+    if (x.state === "incomplete records") return;     // said on those records themselves
     if (reads.indexOf(x.id) >= 0 && !CONTACT_ANSWERS.some(function(a){ return a.id === x.id; })) out.push(x.detail);
   });
   return out.map(function(text){ return '<p>' + esc(text) + '</p>'; }).join("");

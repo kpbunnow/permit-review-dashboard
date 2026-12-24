@@ -325,7 +325,7 @@
         ],
         "malformed": [
           "tests/js/site-plan-cases.test.js::DV4: a foreign or unreadable answer is refused",
-          "tests/js/site-plan-cases.test.js::DV4: an answer with an unnamed task is refused whole"
+          "tests/js/site-plan-cases.test.js::DV4: as many tasks without a name as with one is a changed layout, refused whole"
         ],
         "swap": [
           "tests/js/site-plan-cases.test.js::DV4: a paired swap of the remaining subtask"

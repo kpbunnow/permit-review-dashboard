@@ -438,6 +438,10 @@ var CONFIG = {
     // SQL uses the anniversary of today through today. SSRS controls its own dates.
     WINDOW_NOTE: "Records opened in the past year",
     KNOWN_WORK_STATUSES: ["in review", "assigned for review", "under review", "in progress", "not started", "application in line"],
+    // Tasks without a name (TRIAL-118): so many records with one still leave
+    // the answer usable, each marked incomplete. More, or as many such rows as
+    // named ones, means a changed layout. LAND_USE_UNNAMED_* in serve_dashboard.py are the same.
+    UNNAMED_RECORDS: 3, UNNAMED_SHARE: 0.01,
     // How a land use task's status becomes a card category. PROVISIONAL:
     // written before a real export was available, from the usual Accela
     // workflow wording; check it against the report and adjust. The first
