@@ -188,7 +188,7 @@ function mergeLandUseRow(p, row, groups){
   else takeFirst(p, "lu_record_status", recordStatus);
   var opened = luVal(row, "RecordOpenDate");
   if (opened && !p.lu_opened) p.lu_opened = parseDate(opened);
-  if (!p.intake_raw && opened) { p.intake_raw = opened; p.intake_date = parseDate(opened); }
+  if (!p.intake_raw && opened) { p.intake_raw = opened; p.intake_date = parseDate(opened); p.intake_from = "landuse"; }
   if (!p.has_plan && !p.has_zon && !p.has_hist) p.contact_labels = CONFIG.LAND_USE.CONTACT_LABELS;
   addContact(p.contacts, luContactName(luVal(row, "ApplicantName"), luVal(row, "ApplicantOrg")), "",
     luVal(row, "ApplicantEmail"));
@@ -355,7 +355,7 @@ function landUseReadiness(p){
     flag: flag, openIds: flag ? openChildren.map(function(t){ return t.id; }) : [],
     check: open && (!!flag || (!!parents.length && !!(problems.length || inactive.length))),
     parentId: parent ? parent.id : "", total: children.length, completed: completed,
-    problems: problems, setAside: inactive,
+    problems: problems, setAside: inactive, unfinished: unfinished,
     remainingId: one ? unfinished[0].id : "", remaining: one ? unfinished[0].task : ""};
 }
 
@@ -459,6 +459,13 @@ function landUseRemainingText(p, result){
   if (!result || !result.remainingId) return "";
   var agency = landUseAgencyText(p, result.remainingId);
   return agency ? "One agency remaining: " + agency + "." : "";
+}
+
+// An agency still remaining, named with its status when that sets it aside or
+// its task is inactive: it then has no row among the open reviews (D-17, D-68).
+function landUseRemainingName(t){
+  var aside = taskSetAside(t) || STATUS_INACTIVE[collapse(t.status)];
+  return t.task + (aside ? " (" + (clean(t.status) || "inactive, no status") + ")" : "");
 }
 
 // Visible even when list filters exclude a ready record; the section count

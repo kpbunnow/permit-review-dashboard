@@ -931,9 +931,9 @@
   }
   .contact {
     font-size:13px; padding:6px 0;
-    border-bottom:1px solid var(--line);
   }
-  .contact:last-of-type { border-bottom:none; }
+  /* One line between two contacts; a heading and the templates bring their own. */
+  .contact + .contact { border-top:1px solid var(--line); }
   .cn { font-weight:600; color:var(--ink); }
   .cp {
     display:block; font:inherit; font-size:12px;
@@ -1130,29 +1130,76 @@
   .drawer-ident .dr-desc { flex:1 1 16em; min-width:min(16em, 100%); color:var(--muted); }
   .drawer-head h2:focus { outline:none; }
   .drawer-head h2:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  #drawerActions { flex:0 0 auto; }
   .drawer-close { font:inherit; font-size:18px; line-height:1; min-width:40px; min-height:40px; border-radius:8px;
     border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
   .drawer-close:hover { border-color:var(--accent); }
   .drawer-body { flex:1 1 auto; overflow:auto; padding:0 18px 20px; font-size:var(--fs-row); }
-  /* Top band: what the permit is, its actions and facts, on one wrapping line. */
-  .dr-top { display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; padding:14px 0;
-    border-bottom:1px solid var(--line); margin-bottom:6px; }
+  /* Where the record stands (FD1): the same answers in the same places. */
+  .dr-decision { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1.9fr) minmax(0,1.3fr) minmax(0,1.2fr); gap:10px 28px;
+    margin:0; padding:12px 0 14px; border-bottom:1px solid var(--line); }
+  /* Fewer answers share the line, at any width. */
+  .dr-decision.is-short { grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); }
+  .dd-cell { min-width:0; overflow-wrap:anywhere; }
+  .dd-cell dt { font-size:12px; font-weight:600; color:var(--muted); margin-bottom:3px; }
+  .dd-cell dd { margin:0; color:var(--body); }
+  .dd-cell strong { color:var(--ink); }
+  .dd-cell .rd-sub { font-size:13px; }
+  .dd-cell ul { margin:0; padding-left:18px; color:var(--ink); }
+  .dd-cell li { margin:0 0 2px; }
+  .dd-cell strong.dd-age.is-warn, .dd-cell strong.dd-age.is-alert { color:var(--warn-chip-ink); }
+  .dd-cell strong.dd-age.is-alert { color:var(--alert-chip-ink); }
+  /* The LM answer keeps its colour here but not its box. */
+  .dd-cell .land-ready-detail.land-ready-detail { padding:0; margin:0; border:0; background:none; }
+  .dd-cell .land-ready-detail p { color:var(--body); }
   .dr-addr { margin:0; font-size:var(--fs-primary); font-weight:700; color:var(--ink); }
   .dr-desc { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .dr-actions { display:flex; flex-wrap:wrap; gap:8px; }
-  .dr-facts { display:flex; flex-wrap:wrap; gap:4px 18px; margin:0; flex:1 1 100%; }
+  .dr-facts { display:flex; flex-wrap:wrap; gap:4px 18px; margin:16px 0 12px; font-size:var(--fs-track); }
   .dr-fact { display:flex; gap:6px; }
   .dr-fact dt { font-weight:700; color:var(--muted); }
   .dr-fact dd { margin:0; }
   /* Reviews (one table, 6.20) and the contacts column. */
-  .dr-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,360px); gap:20px; align-items:start; }
+  .dr-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,360px); gap:0 24px; align-items:start;
+    grid-template-rows:auto 1fr; }
+  .dr-work, .dr-below { grid-column:1; min-width:0; }
   .dr-reviews { container-type:inline-size; container-name:detail-reviews; min-width:0; }
-  .dr-side { position:sticky; top:0; }
+  .dr-side { position:sticky; top:0; grid-column:2; grid-row:1 / span 2; }
+  .dr-warnings p { margin:14px 0 0; padding:8px 12px; border-left:3px solid var(--warn-bd); background:var(--warn-bg); color:var(--warn-ink); font-size:13px; }
+  .dr-sec-of { font-weight:400; font-size:13px; color:var(--muted); margin-left:4px; }
+  .dr-work > .rd-note { margin-top:14px; }
+  .dr-comment { margin:0 0 6px; white-space:pre-wrap; overflow-wrap:anywhere; max-width:90ch; color:var(--ink); }
+  /* Completed work and secondary facts, opened on request. */
+  .dr-fold { border-top:1px solid var(--line); }
+  .dr-fold:last-of-type { border-bottom:1px solid var(--line); }
+  .dr-fold > summary { cursor:pointer; padding:9px 2px; font-size:var(--fs-track); }
+  .dr-fold > summary:hover .dr-fold-t { color:var(--accent); }
+  .dr-fold-t { font-weight:700; color:var(--ink); }
+  .dr-fold-n { color:var(--body); }
+  .dr-fold-n.is-warn { color:var(--warn-chip-ink); font-weight:700; }
+  .dr-fold-h { margin-left:10px; color:var(--muted); font-size:13px; }
+  .dr-fold-b { padding:2px 0 12px 16px; container-type:inline-size; container-name:detail-reviews; }
   @media (max-width:899px) {
     .drawer { inset:0; max-height:none; border-radius:0; border:none; max-width:none; }
     .dr-main { grid-template-columns:minmax(0,1fr); }
+    .dr-side { position:static; grid-column:1; grid-row:auto; }
+    .dr-decision { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  }
+  /* A narrow or low window (a phone, or 200% zoom): the head would take a
+     quarter of it. Only the number and Close stay in sight; the address, the
+     description and the buttons scroll away with the rest. */
+  @media (max-width:899px), (max-height:600px) {
+    .drawer { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-auto-rows:max-content; overflow:auto; scroll-padding:60px 0 0; }
+    .drawer-head, .drawer-ident { display:contents; }
+    .drawer-head h2, .drawer-close { position:sticky; top:0; z-index:2; background:var(--panel); }
+    .drawer-head h2 { grid-area:1 / 1; align-self:stretch; display:flex; align-items:center; min-height:52px; padding:0 14px;
+      box-shadow:0 1px 0 var(--line); }
+    .drawer-close { grid-area:1 / 2; min-width:52px; border-width:0; border-radius:0; box-shadow:0 1px 0 var(--line); }
+    .drawer-ident-text { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; grid-column:1 / -1; padding:10px 14px 0; }
+    .drawer-ident .dr-desc { font-size:13px; }
+    #drawerActions { grid-column:1 / -1; padding:10px 14px; border-bottom:1px solid var(--line); }
+    .drawer-body { grid-column:1 / -1; overflow:visible; padding:0 14px 20px; min-width:0; }
     .dr-side { position:static; }
-    .drawer-body { padding:0 14px 20px; }
   }
   .dr-btn { font:inherit; font-size:13px; font-weight:600; display:inline-flex; align-items:center; min-height:36px;
     padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--accent);

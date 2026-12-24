@@ -12,15 +12,18 @@ const path = require('path');
 const {load} = require('./harness');
 
 const read = n => JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures', n), 'utf8')).sources;
-const TABLE = read('field_trace.json'), ANSWERS = read('field_trace_answers.json');
+const TABLE = read('field_trace.json');
+// "like": the columns not written are that entry's.
+for (const [k, e] of Object.entries(TABLE)) if (e.like) TABLE[k] = {...TABLE[e.like], ...e, columns: {...TABLE[e.like].columns, ...e.columns}};
+const ANSWERS = read('field_trace_answers.json');
 // The page's own Date class with the clock stopped.
 class Clock extends Date { constructor(...a) { super(...(a.length ? a : [2099, 2, 18, 9, 0, 0])); } static now() { return new Clock().getTime(); } }
 const NOW = new Clock();
-const SOURCE = {'tasks:letter': 'tasks', active_workflow: 'main', issued_contacts: 'issuedContacts', issued_inspections: 'issuedInspections',
+const SOURCE = {'tasks:letter': 'tasks', 'tasks:unassigned': 'tasks', 'intake:asked': 'intake', 'intake:asked_again': 'intake', active_workflow: 'main', issued_contacts: 'issuedContacts', issued_inspections: 'issuedInspections',
   certificate_contacts: 'certificateContacts', land_use: 'landuse', land_use_live: 'landuse'};
 // The list a companion adds to.
 const WITH = {tasks: 'active_workflow', issued_contacts: 'issued', issued_inspections: 'issued', certificate_contacts: 'certificates'};
-const VIEWS = {active_workflow: ['plan', 'zon'], tasks: ['plan'], 'tasks:letter': ['sign'], historic: ['hist'], issuance: ['issue'], intake: ['intakeother'], issued: ['issued'],
+const VIEWS = {active_workflow: ['plan', 'zon'], tasks: ['plan'], 'tasks:letter': ['sign'], 'tasks:unassigned': ['sign'], 'intake:asked': ['needinfo'], 'intake:asked_again': ['needinfo'], historic: ['hist'], issuance: ['issue'], intake: ['intakeother'], issued: ['issued'],
   issued_contacts: ['issued'], issued_inspections: ['issued'], certificates: ['co'], certificate_contacts: ['co'], land_use: ['lu'], land_use_live: ['lu']};
 
 const ENTITIES = {amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#039': "'", nbsp: ' '};
@@ -61,7 +64,8 @@ function places(D, view, p) {
   return {
     listed: D.REVIEW_TYPES.map(v => v.id).filter(v => D.permitInReviewType(p, v, D.STATE.permits, NOW)).join(' ') || 'no',
     row: words(D.renderOneRecord(p)) + ' ' + D.listCopyRow(row, view).join(' '),
-    details: words(D.drawerHtml(p, view)),
+    // The window's head (address, buttons) and its body.
+    details: words(D.drawerIdentHtml(p) + ' ' + D.drawerActionsHtml(p, D.accelaLinkFor(p)) + ' ' + D.drawerHtml(p, view)),
     contacts: JSON.stringify([p.contacts, p.designers]),
     email: JSON.stringify([D.emailFields(p, D.templateScopeFor(view)), D.emailChoices(view, p).map(t => t.id)]),
     search: D.recordSearchText(p),

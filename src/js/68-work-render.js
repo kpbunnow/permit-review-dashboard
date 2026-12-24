@@ -347,7 +347,8 @@ function renderWorkHeader(groups){
 
 // Records in the selected queue (or workload drill-down) that match the
 // panel's search, most pressing first: earliest personal follow-up, then the
-// worst age colour of the person's own tasks, then the oldest, then number.
+// worst age colour of the person's own tasks, then the oldest; records of the
+// same age as in the list (compareSameAge): the older date, then the number.
 function workQueueMatches(groups, search){
   var matches = groups.filter(function(g){
     var inQueue = WORK.drill
@@ -374,15 +375,21 @@ function workQueueMatches(groups, search){
       }, 0),
       age: g.owned.reduce(function(n, t){
         return Math.max(n, t.days || 0);
-      }, 0)
+      }, 0),
+      id: g.p.record_id
     });
+    // The oldest date among the tasks of that age, as shown.
+    var tie = keys.get(g);
+    tie.date = g.owned.filter(function(t){ return (t.days || 0) === tie.age; })
+      .map(function(t){ return fmtDate(taskAgeDate(g.p, t)); })
+      .sort(function(x, y){ return compareSameAge({date: x, id: ""}, {date: y, id: ""}); })[0] || "";
   });
   return matches.sort(function(a, b){
     var follow = (a.personal.followup || "9999").localeCompare(b.personal.followup || "9999");
     if (follow) return follow;
     var ka = keys.get(a),
       kb = keys.get(b);
-    return kb.rank - ka.rank || kb.age - ka.age || a.p.record_id.localeCompare(b.p.record_id);
+    return kb.rank - ka.rank || kb.age - ka.age || compareSameAge(ka, kb);
   });
 }
 

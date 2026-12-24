@@ -9,6 +9,8 @@ function makePermit(recordId){
     description: "",
     intake_date: null,
     intake_raw: "",
+    intake_from: "",          // the REPORT_SOURCES id that gave the intake date
+    balance_from: "",         // and the balance
     has_plan: false, plan_reviewer: "", plan_status: "",
     plan_status_date: null, plan_comments: "",
     has_zon: false, zon_reviewer: "", zon_status: "",
@@ -227,13 +229,13 @@ function mergeRow(p, row){
   if (!p.intake_raw) {
     var raw = cellVal(row, "Intake_STATUS_DATE");
     if (raw) {
-      p.intake_raw = raw;
+      p.intake_raw = raw; p.intake_from = "main";
       p.intake_date = p.main_intake = parseDate(raw);
     }
   }
 
   var bal = cellVal(row, "BALANCE_DUE");
-  if (bal && !p.balance_due) p.balance_due = bal;
+  if (bal && !p.balance_due) { p.balance_due = bal; p.balance_from = "main"; }
 
   var taskVal = cellVal(row, "ACTIVE_WORKFLOW");
   if (taskVal) {

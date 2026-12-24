@@ -726,6 +726,10 @@ def off_cases():
     out.append(Case(61101, "F61101", "cancelled, no inspector").site("B").visit(61101, None, None, day=OFF_DAY, **CANCELLED))
     out.append(Case(61102, "F61102", "rescheduled, no inspector").site("C")
                .visit(61102, None, "4", day=OFF_DAY, **RESCHEDULED))
+    out.append(Case(62081, "F62081", "the day before: rescheduled, no inspector").site("B")
+               .visit(62081, None, "4", day=OFF_PRIOR, **RESCHEDULED))
+    out.append(Case(62082, "F62082", "the day before: scheduled, no inspector (not listed on that view)").site("C")
+               .visit(62082, None, "5", day=OFF_PRIOR))
     return out
 
 
@@ -778,7 +782,8 @@ def off_read():
                             "62024": "10:18 AM", "62031": "9:00 AM", "62032": "rescheduled", "62033": "9:39 AM",
                             "62034": "10:18 AM", "62043": "9:39 AM", "62044": "10:18 AM", "62051": "9:00 AM",
                             "62053": "10:12 AM", "62054": "10:51 AM", "62061": "9:00 AM", "62062": "cancelled",
-                            "62063": "9:39 AM", "62064": "10:18 AM", "62071": "9:00 AM", "62074": "9:00 AM"}}
+                            "62063": "9:39 AM", "62064": "10:18 AM", "62071": "9:00 AM", "62074": "9:00 AM",
+                            "62081": "rescheduled"}}
     return {"sequence": "off", "id": "OFF1", "title": "Cancelled and rescheduled inspections, shown without a time",
             "at": "2099-05-13T18:00:00Z", "local": "1:00 PM", "day": OFF_DAY, "days": [OFF_DAY, OFF_PRIOR],
             "cases": off_cases(), "routes": routes, "stops": stops, "review": review, "unassigned": ["61101", "61102"],
