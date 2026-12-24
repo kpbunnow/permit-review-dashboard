@@ -184,8 +184,8 @@ def hand_cases():
     add(Case(1, "L01", "issued today, no inspections", ago(0)).expects(["issued"], ago(0)))
     add(Case(2, "L02", "issued today with a time of day", ago(0, "08:15:00"))
         .expects(["issued"], ago(0)))
-    add(Case(3, "L03", "first day of the window: listed, in no queue (older than 36 months)", "2096-03-17")
-        .insp(done=ago(10)).expects(["issued"], "2096-03-17", "completed", 1, last=[1, "Framing", "Approved", ago(10)]))
+    add(Case(3, "L03", "first day of the window, a day past 36 months: Expired Close Permit", "2096-03-17")
+        .insp(done=ago(10)).expects(["expired"], "2096-03-17", "completed", 1, last=[1, "Framing", "Approved", ago(10)]))
     add(Case(4, "L04", "the day before the window", "2096-03-16").expects())
     add(Case(5, "L05", "issued tomorrow (a future-dated task)", "2099-03-19").expects())
     add(Case(6, "L06", "closed (finaled)", ago(5), closed=ago(1)).expects())
@@ -254,9 +254,10 @@ def hand_cases():
                  failed="long"))
     add(Case(36, "Q16", "result text in other case", ago(200)).insp(done=ago(40), status="FAILED", result="DENIED")
         .expects(["failinsp"], ago(200), "completed", 1, last=[1, "Framing", "FAILED", ago(40)], failed="recent"))
-    add(Case(37, "Q17", "denied as Not Ready, not Failed", ago(200))
+    add(Case(37, "Q17", "Not Ready counts as failed (December 24, 2026), under its own name", ago(200))
         .insp(done=ago(40), status="Not Ready", result="DENIED")
-        .expects(["issued"], ago(200), "completed", 1, last=[1, "Framing", "Not Ready", ago(40)]))
+        .expects(["failinsp"], ago(200), "completed", 1, last=[1, "Framing", "Not Ready", ago(40)], failed="recent",
+                 why="Not Ready 40 days ago \u00b7 No inspection scheduled since"))
     add(Case(38, "Q18", "same day: inspection 10 approved after 9 failed (numbers, not text)", ago(200))
         .insp(num=9, done=ago(40), status="Failed", result="DENIED").insp(num=10, typ="Final", done=ago(40))
         .expects(["issued"], ago(200), "completed", 2, last=[10, "Final", "Approved", ago(40)], history=[10, 9]))
@@ -288,7 +289,7 @@ def hand_cases():
 
     # --- About To Expire (21-24 months back, both ends), Need Renewal Or
     # Final Inspection (more than 24, up to 28), Expired Close Permit (more
-    # than 28, up to 36). Each has a recent approval so only its month queue
+    # than 28, no upper end). Each has a recent approval so only its month queue
     # applies.
     for n, cid, day, views, title in (
             (47, "M01", "2097-06-19", [], "one day short of 21 months"),
@@ -371,6 +372,28 @@ def survey_cases():
     add(Case(75, "Q30", "failed, then a later partial approval: the approval is the last", ago(200))
         .insp(done=ago(60), status="Failed", result="DENIED").insp(done=ago(40), status="Partial Approval", result=A)
         .expects(["issued"], ago(200), "completed", 2, last=[2, "Framing", "Partial Approval", ago(40)]))
+    # --- What counts as failed (December 24, 2026): Failed, Not Ready, No
+    # Access and Not Approved by name; never another denied result, a cancelled or a rescheduled one.
+    def denied(n, cid, title, status, views, failed=None, days=31, why=None, result="DENIED"):
+        x = Case(n, cid, title, ago(200)).insp(done=ago(days), status=status, result=result)
+        return x.expects(views, ago(200), "completed", 1, last=[1, "Framing", status, ago(days)], failed=failed, why=why)
+    add(denied(190, "R01", "No Access 31 days ago", "No Access", ["failinsp"], "recent",
+               why="No Access 31 days ago \u00b7 No inspection scheduled since"))
+    add(denied(191, "R02", "No Access exactly 30 days ago", "No Access", ["issued"], days=30))
+    add(denied(192, "R03", "NOT READY in capitals, 91 days ago: also Needs Next Inspection", "NOT READY", ["nextinsp", "failinsp"], "long", days=91,
+               why="Not Ready 91 days ago \u00b7 No inspection scheduled since"))
+    add(denied(193, "R04", "Not Approved 31 days ago: failed, whatever word it holds", "Not Approved", ["failinsp"], "recent",
+               why="Not Approved 31 days ago \u00b7 No inspection scheduled since"))
+    add(denied(194, "R05", "Permit Expired is denied, but not one of the four", "Permit Expired", ["issued"]))
+    add(Case(195, "R06", "No Access, and a new one scheduled", ago(200)).insp(done=ago(31), status="No Access", result="DENIED")
+        .scheduled("2099-03-25").expects(["issued"], ago(200), "scheduled", 1, 1, "2099-03-25", last=[1, "Framing", "No Access", ago(31)]))
+    add(denied(197, "R08", "Approved 31 days ago is no failure", "Approved", ["issued"], result=A))
+    add(Case(198, "R09", "Not Approved with no date", ago(200)).insp(sched=ago(60), done=None, status="Not Approved", result="DENIED")
+        .expects(["failinsp"], ago(200), "completed", 1, last=[1, "Framing", "Not Approved", None], failed="undated",
+                 why="Not Approved, date not reported \u00b7 Nothing scheduled"))
+    add(Case(196, "R07", "approved, then a cancelled and a rescheduled one: neither is a result", ago(200)).insp(done=ago(31))
+        .insp(sched=ago(20), done=None, status="Cancelled", result=None).insp(done=ago(10), status="Rescheduled", result="DENIED")
+        .expects(["issued"], ago(200), "completed", 1, last=[1, "Framing", "Approved", ago(31)]))
     # --- Queues that overlap: a month queue and an inspection queue.
     add(Case(76, "M11", "exactly 24 months, last inspected 46 days ago: About To Expire and Needs Next Inspection",
              "2097-03-18").insp(done=ago(46))
@@ -501,7 +524,8 @@ def undated_cases():
         ("U5", "one approval with no date, nothing scheduled", ago(200), [passed], [], ["nextinsp"], None, None),
         ("U6", "one approval with no date, one scheduled later", ago(200), [passed], ["2099-03-25"], ["nextinsp"], None, None),
         ("U7", "one approval with no date, only a past one scheduled", ago(200), [passed], ["2099-03-17"], ["nextinsp"], None, "completed"),
-        ("U8", "Not Ready with no date: not a failure", ago(200), [("Not Ready", "DENIED")], [], ["nextinsp"], None, None),
+        ("U8", "Not Ready with no date: a failure too", ago(200), [("Not Ready", "DENIED")], [], ["failinsp"],
+         "Not Ready, date not reported \u00b7 Nothing scheduled", None),
         ("U9", "an approval then a failure, both with no date: the higher number is the latest", ago(200), [passed, failed], [], ["failinsp"], nothing, None),
         ("U10", "a failure then an approval, both with no date", ago(200), [failed, passed], [], ["nextinsp"], None, None),
         ("U11", "issued 5 days ago, one approval with no date", ago(5), [passed], [], ["nextinsp"], None, None),

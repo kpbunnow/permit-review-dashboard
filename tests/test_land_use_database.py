@@ -9,6 +9,7 @@ database, so the XML writing is checked on Windows PowerShell 5.1 itself.
 
 import no_city; no_city.on()  # no test may reach a city server
 import base64
+import json
 import os
 import re
 import shutil
@@ -55,6 +56,45 @@ class FallbackTests(unittest.TestCase):
              mock.patch.object(sd, "_run_powershell_sql", return_value=self.ROWS):
             self.assertEqual(sd.fetch_land_use_upstream(), self.ROWS)
         fetch.assert_not_called()
+
+    @staticmethod
+    def answer(named, unnamed):
+        """`named` rows with a task and `unnamed` without: missing, empty or blank."""
+        rows = [b'<Details Det_RecordId="LNDUSE-2099-%05d" Det_Task="Planning Review" />' % i for i in range(named)] + [
+            b'<Details Det_RecordId="LNDUSE-2099-%05d"%s />' % (named + i, (b"", b' Det_Task=""', b' Det_Task="  "')[i % 3]) for i in range(unnamed)]
+        return FallbackTests.ROWS.replace(b'<Details Det_RecordId="LNDUSE-2026-00001" Det_Task="Planning Review" />', b"".join(rows))
+
+    def test_how_many_tasks_without_a_name_still_leave_the_answer_usable(self):
+        """TRIAL-118: the page's own table (tests/js/site-plan-cases.test.js)."""
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "land_use_unnamed.json"), encoding="utf-8") as fh:
+            table = json.load(fh)["answers"]
+        for named, unnamed, used in table:
+            if named:                                        # with no name at all the column itself is missing
+                self.assertEqual(sd._land_use_answer_problem(self.answer(named, unnamed), "land_use") == "", used, (named, unnamed))
+        self.assertIn("without a task name", sd._land_use_answer_problem(self.answer(0, 3), "land_use"))
+
+    def test_a_blank_name_is_what_the_page_reads_as_blank(self):
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "land_use_unnamed.json"), encoding="utf-8") as fh:
+            table = json.load(fh)
+        for texts, used in ((table["blank"], False), (table["named"], True)):
+            for text in texts:
+                root = ET.fromstring(self.answer(1, 0))
+                rows = next(root.iter(NS + "Details_Collection"))
+                ET.SubElement(rows, NS + "Details", {"Det_RecordId": "LNDUSE-2099-00009", "Det_Task": text})
+                self.assertEqual(sd._land_use_answer_problem(ET.tostring(root), "land_use") == "", used, repr(text))
+        self.assertEqual(sd._page_value("\ufeffx "), "x")
+
+    def test_too_many_unnamed_tasks_try_the_next_source(self):
+        lost, whole = self.answer(3, 5), self.answer(5, 1)
+        with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
+             mock.patch.object(sd, "_run_powershell_land_use_live_sql", return_value=lost), \
+             mock.patch.object(sd, "_run_powershell_sql", return_value=whole):
+            self.assertEqual(sd.fetch_land_use_upstream(), whole, "the daily copy, with its one gap")
+        fetch.assert_not_called()
+        with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<Report/>") as fetch, \
+             mock.patch.object(sd, "_run_powershell_sql", return_value=lost):
+            self.assertEqual(sd.fetch_land_use_upstream(), b"<Report/>")
+        fetch.assert_called_once()
 
     def test_an_empty_site_plan_answer_is_legitimate(self):
         # The one-year window can genuinely be empty; only the active workflow is never empty.

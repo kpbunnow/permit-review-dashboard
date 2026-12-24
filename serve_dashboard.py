@@ -92,7 +92,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.56"
+VERSION = "7.57"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -1755,6 +1755,43 @@ _report_not_published = source_fallback.report_not_published
 _land_use_answer = (None, "unknown")
 
 
+# Site Plan tasks without a name (TRIAL-118): a few are gaps in Accela, and the
+# page marks their records incomplete. More records with one than this, or as many
+# such rows as named ones, means the answer's layout changed. CONFIG.LAND_USE.UNNAMED_* are the same.
+LAND_USE_UNNAMED_RECORDS = 3
+LAND_USE_UNNAMED_SHARE = 0.01
+
+
+# What the page reads as blank (clean and cellVal): JavaScript's own white
+# space, U+FEFF included, or nothing but the word NULL.
+_PAGE_SPACE = ("\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+               "\u2028\u2029\u202f\u205f\u3000\ufeff")
+
+
+def _page_value(value):
+    text = (value or "").strip(_PAGE_SPACE)
+    return "" if text.upper() == "NULL" else text
+
+
+def _land_use_answer_problem(data, report):
+    """_database_answer_problem for a Site Plan answer, and the limit above."""
+    why = _database_answer_problem(data, False, ("Det_RecordId",), report)
+    if why:
+        return why
+    rows, unnamed, records, lost = 0, 0, set(), set()
+    for row in answer_details_rows(data):
+        rows += 1
+        records.add(_page_value(row["Det_RecordId"]))
+        if not _page_value(row.get("Det_Task")):
+            unnamed += 1
+            lost.add(_page_value(row["Det_RecordId"]))
+    if not unnamed:
+        return ""
+    if unnamed * 2 >= rows or len(lost) > max(LAND_USE_UNNAMED_RECORDS, len(records) * LAND_USE_UNNAMED_SHARE):
+        return "had %d of %d rows without a task name" % (unnamed, rows)
+    return ""
+
+
 def _land_use_from_database():
     """Site Plan rows from the database: live Accela data (LAND_USE_LIVE_SQL)
     first, then the daily copy (LAND_USE_SQL) if the live query fails or its
@@ -1763,7 +1800,7 @@ def _land_use_from_database():
     global _land_use_answer
     data, freshness = source_fallback.live_then_copy(
         lambda: _run_powershell_land_use_live_sql(), lambda: _run_powershell_sql(),
-        lambda data: _database_answer_problem(data, False, ("Det_RecordId",), "land_use_live"))
+        lambda data: _land_use_answer_problem(data, "land_use_live"))
     _land_use_answer = (data, freshness)
     return data
 
@@ -1772,9 +1809,9 @@ def fetch_land_use_upstream():
     """The Site Plan XML from the database (live, then the daily copy) or the
     report server (LAND_USE_SOURCE), with the same rule as the other sources.
     Raise SSRSError on failure."""
-    return _from_source(LAND_USE_SOURCE, lambda: _land_use_from_database(),
-                        lambda: _run_powershell_fetch(LAND_USE_URL), "Site Plan",
-                        required=("Det_RecordId",), report="land_use")
+    return source_fallback.from_source(LAND_USE_SOURCE, lambda: _land_use_from_database(),
+                                       lambda: _run_powershell_fetch(LAND_USE_URL), "Site Plan",
+                                       lambda data: _land_use_answer_problem(data, "land_use"))
 
 
 def _report_rows(data, required=(), budget=None, label=None):

@@ -113,7 +113,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 
 ## DV1 · Ready to Issue and no-review issuance
 
-**Cases.** 62 hand-written cases in
+**Cases.** 78 hand-written cases in
 [`tools/make_issuance_cases.py`](../tools/make_issuance_cases.py)
 (fixtures `tests/fixtures/issuance_cases.json` and
 `issuance_cases_answer.xml`; never edit them by hand). They cover:
@@ -172,8 +172,14 @@ CI job, not by these cases).
 
 **Owner decisions (current behaviour is kept until decided).**
 
-1. A Plan or Zoning Review task that is neither active nor finished does not
-   block readiness. Only active tasks are prerequisites (case N06 is Ready).
+1. **Decided December 24, 2026.** A Plan or Zoning Review that never finished
+   makes the permit Needs verification although it is not active, and is named
+   "(not marked complete)" (N06, V01 to V16). Its completion flag decides, as in Full
+   details (`taskFinished`). A review that is Not Required, Withdrawn or Closed
+   does not count (D-60 to D-65). Other tasks still count only while active.
+   `db_issuance_unfinished_review` counts these permits in the city, and
+   `db_issuance_approved_unmarked` those that only lack the flag on an Approved
+   review.
 2. The balance is the payment authority. TotalFee and TotalPaid are shown but
    not compared. A zero balance with less paid than assessed stays Ready.
 3. Only applied Lock and Hold conditions block. Notice and other severities
@@ -334,7 +340,7 @@ records. The OP1 reconciliation stays with the owner.
 
 ## DV3 · Issued permits and inspections
 
-**Cases.** 142 hand-written cases in
+**Cases.** 151 hand-written cases in
 [`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
 fixed clock (Wednesday 18 March 2099). The queues count calendar days and
 months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
@@ -356,14 +362,14 @@ months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
   next date is the earliest);
 - Failed Inspection Needs Follow-up at 30 and 31 days, with a new one
   scheduled, failed then approved, approved then failed 91 days ago (in two
-  queues), a result in other case, Not Ready (denied, not Failed), and three
+  queues), a result in other case, Not Ready, No Access and Not Approved (failed too) beside other denied results, and three
   same-day pairs: higher inspection number wins, as a number (10 after 9),
   in both directions, and a later time wins over a higher number;
 - the same record ids under another agency, a linked trade permit with its
   own inspection, and two permits at one street address: each parent reads
   only its own inspections;
 - About To Expire, Need Renewal Or Final Inspection and Expired Close Permit
-  on both sides of 21, 24, 28 and 36 months, and never-inspected and
+  on both sides of 21, 24 and 28 months, and past 36, and never-inspected and
   scheduled-only permits in two queues;
 - one permit's Full details history: completed results only (cancelled,
   rescheduled, inactive and scheduled left out), newest first, the result
@@ -485,17 +491,22 @@ a suitable pair exists.
    nothing is scheduled (for today or later, or with no date: D-21), otherwise
    in Needs Next Inspection, never in both. A dated result still decides when
    there is one (U13).
-3. Failed means the result text Failed (any case). Other denials, such as
-   Not Ready or No Access, do not put a permit in Failed Inspection Needs
-   Follow-up (Q17).
+3. **Decided December 24, 2026.** The results Failed, Not Ready, No Access
+   and Not Approved
+   (any case) count as a failed inspection, and the row gives the inspector's
+   own result (Q17, R01 to R09, U8). Other denied results do not: Permit
+   Expired, Incorrect Installation, Additional Stop. A
+   cancelled or rescheduled inspection is no result: Accela's status says so,
+   whatever disposition it is filed under.
 4. Re-issue: the latest Issued date decides the list and every month queue
    (L15, L16).
-5. A permit older than 36 months but inside the 1,096-day window is listed
-   in no queue (L03).
+5. **Decided December 24, 2026.** A permit past 36 months stays in Expired
+   Close Permit until the list's own window lets it go (L03). The window did
+   not change.
 
 ## DV4 · Site Plan Review
 
-**Cases.** 68 hand-written cases and 24 filter checks in
+**Cases.** 71 hand-written cases and 24 filter checks in
 [`tools/make_site_plan_cases.py`](../tools/make_site_plan_cases.py) on the
 same fixed clock (Wednesday 18 March 2099). The window is records opened
 from 18 March 2098, a year back to the day. They cover:
@@ -548,8 +559,8 @@ from 18 March 2098, a year back to the day. They cover:
 shuffled loads give the same answer; keys are unique; one changed fact (P04's
 parent made inactive, W02's date a day earlier) is reported, then restored.
 `db_site_plan_live` counts what the cases say, and `db_site_plan` (the daily
-copy) counts the same tasks: equal on the same data, case by case. The answer, and the refused
-P12 answer on its own, pass the server's checks.
+copy) counts the same tasks: equal on the same data, case by case. The answer passes
+the server's checks; the answer with as many unnamed tasks as named ones (P30) is refused by the server and the page alike.
 
 `LAND_USE_SQL`, the daily copy read when the live query fails, runs on the
 same cases with its view rows built by the mapping documented above
@@ -571,7 +582,7 @@ flagged (Site Plan has no age limits yet). The 24 filter checks run through
 - the LM counts: records, one per verdict, never a check counted as ready;
 - one changed fact (a P01 subtask reopened) reported, then restored;
 - a paired swap of P02 and P03;
-- the unnamed subtask refusing the whole answer;
+- a task without a name marking its own record incomplete, and how many refuse the answer;
 - a respelled parent name becoming its own Task type choice;
 - refusal of an answer from another report;
 - the tasks in the answer's order;
@@ -604,8 +615,16 @@ the parent's row is there and marked complete.
 
 **Owner decisions.**
 
-1. One task row with no name refuses the whole Site Plan answer (7.07, all
-   or nothing; P12). A single bad row hides every record until it is fixed.
+1. **Decided December 24, 2026.** A task without a name no longer refuses the
+   whole Site Plan answer. Its record stays, says **Incomplete: task without a
+   name**, is listed in Check LM workflow, and is never ready to advance or
+   "one agency remaining" (P12, P28, P29). The flag beside the count says how
+   many records. More than 3 such records and more than 1 in 100, or as many
+   such rows as named ones, is still refused as a changed layout, by the page and the
+   server alike (P30, `tests/fixtures/land_use_unnamed.json`, which also says
+   what reads as blank). A finished task without a name counts too: it may be
+   one of the agencies. Copy list carries the mark, and All views finds a
+   record with no other task.
 2. Task type choices use Accela's exact spelling: a name spelled two ways
    is two choices. LM readiness compares names ignoring case and spaces, so
    the verdict is the same either way.
@@ -885,7 +904,7 @@ space, a tab, a line break or CRLF; changing that padding to a visible
 character fails every phase, so the variation is really read.
 
 **Targeted replay.** In 7.32 an explicit case selects its checks, including
-the refused Site Plan answer P12. Shared controls, probes and browser
+the refused Site Plan answer P30. Shared controls, probes and browser
 scenarios can still exercise the whole phase. Replay clears inherited case
 and seed filters, runs whole any extra suite a phase names in `suites` (DV6's
 repeated reads), passes the extra seed (0–4294967295) to both SQL and page
@@ -913,7 +932,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 791 cases, including 286 certificate
+main case lists of the eight suites hold 819 cases, including 286 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written

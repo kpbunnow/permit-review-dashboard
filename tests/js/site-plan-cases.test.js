@@ -285,10 +285,59 @@ test('DV4: a paired swap of the remaining subtask moves One agency remaining wit
   assert.equal(g3.lm, 'one'); assert.equal(g3.ready.remaining, 'Zoning Office');
 });
 
-test('DV4: an answer with an unnamed task is refused whole, and the server alone would have sent it (owner decision)', () => {
+test('DV4: as many tasks without a name as with one is a changed layout, refused whole', () => {
   for (const c of DOC.cases.filter(x => x.expect.refused && (!ONLY || x.id === ONLY))) {
-    assert.throws(() => domain().parseLandUseXml(c.answer), /missing its task name/, c.id);
+    assert.throws(() => domain().parseLandUseXml(c.answer), /missing their task name/, c.id);
   }
+});
+
+// TRIAL-118: named and unnamed rows, and whether the answer is used. The server
+// has the same table (tests/test_land_use_database.py).
+const UNNAMED = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/land_use_unnamed.json'), 'utf8')), LIMITS = UNNAMED.answers;
+test('TRIAL-118: a blank task name reads the same on the page and the server', () => {
+  const D = domain();
+  for (const [list, used] of [[UNNAMED.blank, false], [UNNAMED.named, true]]) for (const name of list) {
+    const text = '<Report xmlns="LandUseActiveWorkflowTasks"><Details RecordId="LNDUSE-2099-1" Task="Planning Review"/><Details RecordId="LNDUSE-2099-9" Task="' +
+      name.replace(/\t/g, '&#9;') + '"/></Report>';
+    if (used) assert.equal(D.parseLandUseXml(text).length, 2, JSON.stringify(name));
+    else assert.throws(() => D.parseLandUseXml(text), /missing their task name/, JSON.stringify(name));
+  }
+});
+test('TRIAL-118: how many tasks without a name still leave the answer usable', () => {
+  const D = domain();
+  for (const [named, unnamed, used] of LIMITS) {
+    const rows = [];
+    for (let i = 0; i < named + unnamed; i++) rows.push('<Details RecordId="LNDUSE-2099-' + (i + 1) + '" Task="' + (i < named ? 'Planning Review' : i % 2 ? ' ' : '') + '" IsActive="Y" IsComplete="N"/>');
+    const text = '<Report xmlns="LandUseActiveWorkflowTasks">' + rows.join('') + '</Report>', where = named + ' named, ' + unnamed + ' unnamed';
+    if (!used) { assert.throws(() => D.parseLandUseXml(text), /missing their task name/, where); continue; }
+    const permits = new Map(), merged = D.mergeLandUseRows(permits, D.parseLandUseXml(text));
+    assert.equal(permits.size, named + unnamed, where);
+    assert.equal(merged.unnamedRecords || 0, unnamed, where);
+    const lost = Array.from(permits.values()).filter(p => p.lu_missing_task);
+    assert.equal(lost.length, unnamed, where);
+    lost.forEach(p => { const r = D.landUseReadiness(p); assert.equal(r.check, true); assert.equal(r.ready, false); assert.equal(r.remainingId, ''); });
+  }
+});
+
+test('TRIAL-118: a closed record is not counted, and a repeated row is one gap', () => {
+  const D = domain(), row = more => Object.assign({RecordId: 'LNDUSE-2099-1', Task: '', IsActive: 'Y', IsComplete: 'N'}, more);
+  assert.equal(D.mergeLandUseRows(new Map(), [row({RecordStatus: 'Closed'})]).unnamedRecords, undefined);
+  assert.equal(D.mergeLandUseRows(new Map(), [row(), row(), row({RecordId: 'LNDUSE-2099-2'})]).unnamedRecords, 2);
+});
+
+test('TRIAL-118: the flag beside the count says how many records, for Site Plan only', () => {
+  const D = domain(), now = new Date(), live = more => Object.assign({ok: true, loading: false, requested: true, at: now, source: 'server', freshness: 'live', schema: 1}, more);
+  const say = more => plain(D.viewCompleteness('lu', {landuse: live(more)}, now)).map(x => x.text);
+  assert.deepEqual(say({}), []);
+  assert.deepEqual(say({unnamedRecords: 1}), ['has a task without a name on 1 record']);
+  assert.deepEqual(say({unnamedRecords: 2}), ['has a task without a name on 2 records']);
+  assert.equal(say({unnamedRecords: 2, ok: false, stale: true, message: 'x'}).some(t => /without a name/.test(t)), false, 'a failed refresh says that instead');
+  // Full details of the other records do not repeat it; their own say it (P12).
+  const W = load({document: {readyState: 'loading', addEventListener() {}, querySelector: () => ({value: 'lu'})}});
+  W.STATE.reports = {landuse: live({unnamedRecords: 2})};
+  const permits = new Map(); W.mergeLandUseRows(permits, [{RecordId: 'LNDUSE-2099-1', Task: 'Planning Review', IsActive: 'Y', IsComplete: 'N'}]);
+  assert.equal(W.drawerWarningsHtml(permits.get('LNDUSE-2099-1')), '');
+  assert.equal(D.viewCompleteness('plan', {main: live(), landuse: live({unnamedRecords: 2})}, now).some(x => /without a name/.test(x.text)), false);
 });
 
 test('DV4: a respelled task name is its own Task type choice (explained difference)', () => {

@@ -24,8 +24,14 @@
 function searchAllViewsFor(r, p, views){
   var tasks = (STATE.tasks && STATE.tasks.get(p.record_id)) || {};
   return views.filter(function(v){
-    return inReviewType(r, v.id) && viewRecordOpen(v, p) && ((tasks[v.track] || []).length > 0);
+    if (!viewRecordOpen(v, p)) return false;
+    return (tasks[v.track] || []).length > 0 ? inReviewType(r, v.id) : searchAllWithoutTask(v, p);
   });
+}
+
+// A record with no task to show, which one queue of the view lists all the same.
+function searchAllWithoutTask(v, p){
+  return !!v.withoutTaskQueue && v.listsWithoutTask(p, v.withoutTaskQueue);
 }
 
 // The views a search can look in now, and the ones it cannot, with why.
@@ -161,7 +167,9 @@ function searchAllOpen(viewId, recordId){
     _viewFilters[previous] = snap;
   }
   radio.checked = true;
-  applySavedFilters({rt: viewId});
+  var view = reviewTypeDef(viewId), p = STATE.byId && STATE.byId.get(recordId);
+  var bare = p && !((STATE.tasks && STATE.tasks.get(recordId) || {})[view.track] || []).length && searchAllWithoutTask(view, p);
+  applySavedFilters(bare ? {rt: viewId, preset: view.withoutTaskQueue} : {rt: viewId});
   apply();
   var row = listRowFor(recordId);
   if (!row || row.classList.contains("hidden")) return;

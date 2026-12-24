@@ -49,6 +49,7 @@ def inspection_cases():
         .insp(sched=ago(3), rec="I", **FAILED).insp(sched=ago(2), done=None, status="Rescheduled", result="DENIED"),
         case(7, "D7", "as D1, but the permit is closed", closed=ago(1)).insp(done=ago(10)).insp(sched=ago(3), **FAILED),
         case(8, "D8", "approved 10 days ago, then Not Ready with no date").insp(done=ago(10)).insp(sched=ago(3), done=None, status="Not Ready", result="DENIED"),
+        case(10, "D10", "approved 10 days ago, then Not Approved with no date").insp(done=ago(10)).insp(sched=ago(3), done=None, status="Not Approved", result="DENIED"),
         case(9, "D9", "a result 10 days ago whose status is empty, then a failure with no date").insp(done=ago(10), status=None).insp(sched=ago(3), **FAILED),
     ]
 
@@ -79,8 +80,8 @@ def certificate_cases():
 
 
 # By hand, from the cases above.
-EXPECTED = {"only_undated": {"permits": 1}, "undated_failure_beside_a_date": {"permits": 4}, "undated_failure_hidden": {"permits": 3},
-            "undated_failure_hidden_and_numbered_later": {"permits": 2},
+EXPECTED = {"only_undated": {"permits": 1}, "undated_failure_beside_a_date": {"permits": 6}, "undated_failure_hidden": {"permits": 5},
+            "undated_failure_hidden_and_numbered_later": {"permits": 4},
             "completing_statuses": {"(blank)": 1, "Issued": 2}, "completions_in_history": {"in history": 2, "not in history": 1},
             "history_of_open_tasks": {"(blank)": 1, "In Review": 1, "Issued": 1},
             "history_after_own_start": {"In Review": 1, "Issued": 3}}

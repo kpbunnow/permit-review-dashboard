@@ -182,6 +182,10 @@ When authors finished was not recorded then.
 | D-76 | Site Plan locations, the six decisions of the worksheet as recommended: BLDNRC and BLDNCC count as building plans, others may be added; an approval on or after filing counts, an earlier one is shown apart as older; Approved with Conditions counts and says so; an issued or closed permit still counts, with its status; a reopened review counts again only when approved again; Not Required never counts. The order of work: Full details, then SL2 and SL3 | December 23, 2026 (Central), in the coordinator session: "All approved", and "I recommend prioritizing: 1. Full details redesign (FD1) ... 2. Building permit and Site Plan matching (SL2–SL3)" |
 | D-77 | No more work on loading speed, and no speed run per change; one speed comparison in the final check of a staff release. Tests against growth and the load limits stay | the same: "Scrap the items to speed up loading it's already fast enough for staff" and "it take to much usage for minimal impact" |
 | D-78 | Site Plan and building permit matching first, then the inspection and certificate date gaps, then how accurate the arrival windows were; as far as can be done without the city | December 24, 2026, in S's session: "Proceed and bring this to the point where the remaining work is all city side." |
+| D-79 | No more work on My work or on analytics (metrics, arrival accuracy); all attention to what the program does and its rules | December 24, 2026, in S's session: "Let's move away from the my work and any analytic aspects and give all attention and focus on program functions and logic" |
+| D-80 | An unfinished review that is not active: Needs verification in Ready To Issue. One unnamed Site Plan task: keep the other records, mark that one incomplete. Not Ready and No Access count as failed inspections. Past 36 months: Expired Close Permit until the permit leaves the list. "Approved with Conditions" does not exist for reviews, only for inspections: nothing to change | December 24, 2026, in S's session: "Needs verification works for me", "fine with item number 3 as you recommend", "not ready and no access, do count as failed inspections", "anything past 36 months stays in the expired closed permit until it comes off of the list" |
+| D-81 | Not Approved counts as a failed inspection too | December 24, 2026, in S's session: "Not approved should also count as a failed inspection" |
+| D-82 | 7.57 is the package for staff on Monday, December 28; nothing new before it, to save usage | the same: "get the next package ready to roll out to staff on Monday morning" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -293,6 +297,10 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-99-P eight counts for the two date gaps, each with its next step | [#394](https://github.com/kpbunnow/permit-review-dashboard/pull/394) |
 | TRIAL-114-I how the arrival windows staff saw compare with entered results | [#395](https://github.com/kpbunnow/permit-review-dashboard/pull/395) |
 | TRIAL-116-P My work, Changes: a late report no longer ends a handoff that is still open | [#397](https://github.com/kpbunnow/permit-review-dashboard/pull/397) |
+| TRIAL-117-P Ready To Issue waits for a Plan or Zoning Review that was never finished | [#399](https://github.com/kpbunnow/permit-review-dashboard/pull/399) |
+| TRIAL-118-L Site Plan Review keeps its list when a task has no name | [#400](https://github.com/kpbunnow/permit-review-dashboard/pull/400) |
+| TRIAL-119-P Not Ready and No Access count as failed; past 36 months stays in Expired Close Permit | [#401](https://github.com/kpbunnow/permit-review-dashboard/pull/401) |
+| TRIAL-120-P Not Approved counts as failed too | [#403](https://github.com/kpbunnow/permit-review-dashboard/pull/403) |
 
 Dropped by D-77: TRIAL-25-S and TRIAL-60-S, faster checks.
 
@@ -336,6 +344,9 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 
 | Decided | Where |
 |---|---|
+| Unnamed Site Plan tasks: more than 3 records and more than 1 in 100, or half of the rows, is still refused as a changed layout; a finished unnamed task also marks its record incomplete | #400 |
+| An unfinished review is judged by Accela's completion mark, not by its status: one that reads Approved without the mark gives Needs verification, "(not marked complete)" | #399 |
+| Left as V found it on 7.56, because of D-79: after a first list made while a report is out, a permit that was ready then and becomes the person's later gives no handoff line; a history with over 3,000 ready permits needs more room; no test holds the Site Plan handoff comparison | #398 |
 | Handoff changes are decided per permit: reported at once when issuance alone proves the end; held back only while the person's own task is not read yet. Labelled 7.56, so that the 7.55 package stays one thing | #397 |
 | City trial of the Site Plan match: at least 30 pairs judged yes or no, at least 10 of them confident matches; otherwise too few to decide | #393 |
 | Arrival windows: one side is called better only when error (2 minutes), share inside (5 points) and width (15 minutes) are none of them clearly worse; at least 3 inspectors | #395 |

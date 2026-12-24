@@ -353,6 +353,7 @@ function intakeCardBlurbs(){
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
 //   readyQueue  offers the "LM ready to advance" Queue choice (Site Plan)
+//   withoutTaskQueue  the Queue choice that lists them, where All views opens one
 //   listsWithoutTask(p, preset)  true: this Queue choice lists the record
 //              although it has no task to show (Site Plan's Check LM
 //              workflow: landUseListedWithoutTask, D-44). recordOpen is not
@@ -466,7 +467,7 @@ var REVIEW_TYPES = [
       var b = {};
       b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Read the reason on each row.";
       b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
-      b[CAT_READY] = "Balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
+      b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks and no Plan or Zoning Review left unfinished in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() }),
@@ -579,7 +580,7 @@ var REVIEW_TYPES = [
     issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true,
     issuedNeedsNextInspection, issuedReasonNextInspection),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
-    "The last inspection failed more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later.",
+    "The last inspection failed (Failed, Not Ready, No Access or Not Approved) more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later.",
     issuedFailedCategory, issuedFailedCards(), true,
     issuedFailedNeedsFollowUp, issuedReasonFailed),
   issuedQueueView("expiring", "About To Expire",
@@ -592,7 +593,7 @@ var REVIEW_TYPES = [
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled"), false,
     issuedNeedsRenewal, issuedReasonAge),
   issuedQueueView("expired", "Expired Close Permit",
-    "Issued more than 28 and up to 36 months ago.",
+    "Issued more than 28 months ago and still on the list.",
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled"), false,
     issuedExpiredToClose, issuedReasonAge),
   // Certificate of Occupancy (roadmap CO1, 7.26 trial; rules decided by the
@@ -609,7 +610,7 @@ var REVIEW_TYPES = [
     categoryBlurbs: certificateCardBlurbs() },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true, readyQueue: true,
-    recordOpen: function(p){ return landUseRecordOpen(p); }, listsWithoutTask: landUseListedWithoutTask,
+    recordOpen: function(p){ return landUseRecordOpen(p); }, listsWithoutTask: landUseListedWithoutTask, withoutTaskQueue: "lmcheck",
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
     approvedLabel: "Has completed tasks", templateScope: "lu",
     // A saved staff or department choice stays, matching nothing, when its
@@ -648,7 +649,7 @@ var VIEW_FIELDS = {
   approvedLabel: ["fields", "string"], why: ["fields", "string"], detailLead: ["fields", "string"],
   detailSkip: ["fields", "array"], metricsExtra: ["fields", "function"],
   groupFilter: ["filters", "boolean"], groupLabel: ["filters", "string"], taskGroup: ["filters", "function"],
-  taskTypeFilter: ["filters", "boolean"], taskTypeParents: ["filters", "array"], readyQueue: ["filters", "boolean"], listsWithoutTask: ["filters", "function"],
+  taskTypeFilter: ["filters", "boolean"], taskTypeParents: ["filters", "array"], readyQueue: ["filters", "boolean"], listsWithoutTask: ["filters", "function"], withoutTaskQueue: ["filters", "string"],
   hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],

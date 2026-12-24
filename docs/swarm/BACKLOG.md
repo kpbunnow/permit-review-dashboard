@@ -2,8 +2,8 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.55
-(`5afd788`).
+status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.56
+(`261e3cb`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -15,8 +15,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 One package for staff before Monday, December 28 (D-72). Until then finished items go to
 `main` one by one. Staff do not get 7.53 (V: hold; repairs in #362, merged).
 
-Nothing is being written. The offline parts of the maintainer's three priorities (D-78) are
-done (#393, #394, #395). What is left of them is on the city's side, below.
+Nothing is being written. The maintainer's rules of December 24 (D-80) are done (#399 to #401, #403). 7.57
+is the package for Monday (D-82).
 
 ## Then
 
@@ -60,9 +60,9 @@ Finished with #392 and #397.
 ## City PC checks
 
 - 7.54: `python tools/sql_dev.py compare-site-plan --live --against copy` on 7.52 and on 7.54 (#373). Any new difference blocks the release; no difference does not prove the repair, because 6.18 showed none either.
+- 7.57, before staff get it: `python tools/sql_dev.py check issuance --live` again (the query changed), and `python serve_dashboard.py --diagnose --database` for `db_issuance_unfinished_review` and `db_issuance_approved_unmarked` beside `db_issuance_live` (#399). Many of either: the rule goes back to the maintainer.
 - Site Plan location alerts: the [city trial](../SITE_PLAN_APPROVAL_TRIAL.md) (#393), six steps. TRIAL-96-G waits for it. Not needed for a release.
 - The two date gaps: `python tools/date_exceptions.py --live` (#394), all of its output.
-- Arrival windows: `tools/arrival_windows.py` (#395), as in the [guide](../INSPECTION_STREET_MODEL.md#check-the-windows-staff-saw-trial-114).
 - 7.54, on one PC with a **test** update folder (steps in #384): a normal update from 7.53 without a flash; a page cut short in the folder is refused; an installed file damaged by hand is repaired at the next start.
 - 7.54: the day's route query live (command in #367): how many rows cancelled and rescheduled inspections add, and whether a cancelled one keeps its scheduled date. Before staff get the version.
 - 7.54: three counts for SSMS, counts only: inspections without a date (#365, two counts) and certificate tasks reopened in place (#366).

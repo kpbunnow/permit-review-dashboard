@@ -26,6 +26,7 @@ import collections
 import copy
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -180,10 +181,25 @@ class IssuanceSqlStage(unittest.TestCase):
         no_review = sorted(tuple(c["key"]) for c in self.cases if c["expect"]["basis"])
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_no_review"]), no_review,
                          "stage probe: db_issuance_no_review")
+        unfinished = sorted(tuple(c["key"]) for c in self.cases if "(not marked complete)" in (c["expect"].get("other") or ""))
+        self.assertGreater(len(unfinished), 5)
+        self.assertEqual(sql_emulate.members(db, probes["db_issuance_unfinished_review"]), unfinished,
+                         "stage probe: db_issuance_unfinished_review")
+        # Of those, by hand, the ones that only lack the flag on an Approved review.
+        approved = sorted(tuple(c["key"]) for c in self.cases if c["id"] in ("V06", "V16"))
+        self.assertEqual(sql_emulate.members(db, probes["db_issuance_approved_unmarked"]), approved,
+                         "stage probe: db_issuance_approved_unmarked")
         # Active NEW fee lines on listed permits, counted from the inputs.
         new = sum(1 for c in self.cases if c["expect"]["rows"] for f in c["rows"]["F4FEEITEM"]
                   if f[4] == "A" and f[5].upper() == "NEW")
         self.assertEqual(sql_emulate.count(db, probes["db_issuance_fees_new"]), new, "stage probe: db_issuance_fees_new")
+
+    def test_the_reviews_left_aside_are_the_pages(self):
+        """The query and the page name the same statuses that decide nothing."""
+        with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
+            page = re.search(r"var STATUS_INACTIVE = \{(.*?)\}", fh.read()).group(1)
+        query = re.search(r"NOT IN \((.*?)\)", rs.ISSUANCE_UNFINISHED_REVIEW_SQL).group(1)
+        self.assertEqual(sorted(re.findall(r'"(.*?)"', page)), sorted(t.lower() for t in re.findall(r"'(.*?)'", query)))
 
     def test_the_answer_passes_the_servers_checks(self):
         spec = sd.DATABASE_VIEWS["issuance"]

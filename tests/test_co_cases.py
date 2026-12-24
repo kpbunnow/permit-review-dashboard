@@ -162,6 +162,17 @@ class COCaseSqlStage(unittest.TestCase):
         self.assertEqual(ready(probe.replace("I.G6_COMPL_DD DESC, ", "")), {"W01", "W03"})
         self.assertEqual(ready(probe.replace("I.G6_ACT_NUM DESC", "I.G6_ACT_NUM")), {"W02", "W04", "W05", "W06"})
 
+    def test_a_final_that_is_not_approved_is_never_ready(self):
+        """TRIAL-120: the words, whole, in the query and its probe; not "Approved" in them."""
+        def ready(result):
+            case = mk.Case(1099, "X01", "one Final").permit().issued().co_task().paid().final(result)
+            case.trades()
+            db = co_sqlite.connect()
+            self.addCleanup(db.close)
+            mk.load(db, [case.data()])
+            return len(co_sqlite.members(db, dict(rs.DB_PROBES)["db_co_ready"]))
+        self.assertEqual([ready(r) for r in ("Approved", "Not Approved", "NOT APPROVED ", "Failed")], [1, 0, 0, 0])
+
     def test_shuffled_and_repeated_rows_give_the_same_answer(self):
         base = [dedupe_links(r) for r in self.rows]
         for seed in SEEDS:

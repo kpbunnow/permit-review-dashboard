@@ -358,7 +358,7 @@ In **At Permit Issuance**, select a card to narrow the list.
 |---|---|
 | Needs verification | Fees, holds, open tasks or missing data need a check. Read the reason on the row. |
 | Balance due | Money is due and no other blocker is reported. |
-| Ready to issue | Current data reports a zero balance, invoiced fees, no holds and no other open tasks. |
+| Ready to issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks and no Plan or Zoning Review left unfinished. |
 
 **Full details** shows the original workflow status. The list and
 [Copy list](#copy-list) use the dashboard's decision. A copied **Needs
@@ -382,11 +382,11 @@ queue rule.
 | Queue | What it lists |
 |---|---|
 | Needs Inspection | Issued more than 90 calendar days ago with no completed inspection. |
-| Needs Next Inspection | The last completed inspection was more than 45 calendar days ago, or has no date in Accela. It stays listed even if a new inspection is scheduled; check the row. |
-| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, or has no date in Accela, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
+| Needs Next Inspection | The last completed inspection was more than 45 calendar days ago, or has no date in Accela. It stays listed even if a new inspection is scheduled; check the row. A failed one with no date and nothing scheduled is in Failed Inspection Needs Follow-up instead. |
+| Failed Inspection Needs Follow-up | The last result was Failed, Not Ready, No Access or Not Approved more than 30 calendar days ago, or has no date in Accela, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
 | About To Expire | Issued 21 through 24 months ago. |
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
-| Expired Close Permit | Issued more than 28 and up to 36 months ago. |
+| Expired Close Permit | Issued more than 28 months ago, until the permit leaves the list (after 1,097 days). |
 
 These are follow-up lists based on the issue date. They do not prove that a
 permit is legally expired or may be closed. Check the record and office rules.
@@ -542,6 +542,7 @@ The queue also lists records with these flags:
 | LM finished, still active | Accela marks LM Agency Verification complete, but it is still an active task. Check whether it needs to be advanced. |
 | LM agency open, parent not active | An agency subtask is open, but LM Agency Verification is not active. It may have been reopened after the parent finished. |
 | LM agency open, parent finished | An agency subtask is open, but LM Agency Verification is already marked complete. |
+| Incomplete: task without a name | Accela reports a task without a name on this record, so what is shown is incomplete. Check the record in Accela. The yellow notice beside the count says how many records have one. |
 
 An agency marked Not Required or Withdrawn that Accela still has open is
 flagged too, and **Full details** gives its status. If every open task on a

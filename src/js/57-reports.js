@@ -498,6 +498,7 @@ function combineReports(){
       if (!provider.section && provider.records !== false) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
       if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
+      if (merged.unnamedRecords) meta.unnamedRecords = merged.unnamedRecords;
     }
   });
   finishIntake();
@@ -521,6 +522,7 @@ function updateReportMetadata(){
     }
     meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
     if (previous.missingPermits) meta.missingPermits = previous.missingPermits;
+    if (previous.unnamedRecords) meta.unnamedRecords = previous.unnamedRecords;
     _lastGoodData.reports[id] = meta;
   });
   _lastGoodData.historic = _lastGoodData.reports.historic;
@@ -1164,6 +1166,13 @@ function viewCompleteness(rt, reports, now){
     out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
   });
+  // Whole and current, but some of its records are not (TRIAL-118).
+  var gaps = ((reports[own] || {}).ok && reports[own].unnamedRecords) || 0;
+  if (gaps) {
+    var ownLabel = (REPORT_SOURCES[own] || {}).label || own, gapText = "has a task without a name on " + gaps + (gaps === 1 ? " record" : " records");
+    out.push({id: own, label: ownLabel, state: "incomplete records", text: gapText, note: "",
+      detail: ownLabel + " " + gapText + ". Open the Check LM workflow queue to see " + (gaps === 1 ? "it" : "them") + "."});
+  }
   var schema = viewSourceNotice(def.letterSource ? Object.assign({}, def, {letterSource: null}) : def, reports[own], reports);
   if (schema) out.push({id: own, label: (REPORT_SOURCES[own] || {}).label || own, state: "unconfirmed",
     text: "cannot confirm full coverage", detail: schema});

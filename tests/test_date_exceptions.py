@@ -28,6 +28,11 @@ class Counts(unittest.TestCase):
     def test_the_counts_are_those_written_by_hand(self):
         self.assertEqual(made.counted(), made.EXPECTED)
 
+    def test_a_failure_is_what_the_page_calls_one(self):
+        with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
+            page = re.search(r"FAILED_RESULTS: \[(.*?)\]", fh.read()).group(1)
+        self.assertEqual(re.findall(r'"(.*?)"', page), re.findall(r"'(.*?)'", de.FAILED))
+
     def test_the_fixture_is_current(self):
         self.assertEqual(made.main(["--check"]), 0)
 
@@ -47,7 +52,7 @@ class NextSteps(unittest.TestCase):
         return [(answer, step.split(":")[0]) for _question, answer, step in de.next_steps(found)]
 
     def test_zero_drops_the_work_and_more_than_zero_names_it(self):
-        self.assertEqual(self.steps()[1:], [(3, "Build it"), (3, "Look up one record first")])
+        self.assertEqual(self.steps()[1:], [(5, "Build it"), (3, "Look up one record first")])
         none = {"permits": 0}
         self.assertEqual(self.steps(undated_failure_hidden=none, history_of_open_tasks={}, history_after_own_start={}, completions_in_history=self.PROVEN)[1:],
                          [(0, "Drop this part of TRIAL-99"), (0, "Drop this part of TRIAL-99")])
