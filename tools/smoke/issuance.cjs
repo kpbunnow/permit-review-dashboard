@@ -343,19 +343,24 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const cdp=await p.context().newCDPSession(p);
       const names=async(role,sel)=>{
-        const labels=await p.locator(sel).evaluateAll(els=>els.filter(e=>e.getClientRects().length).map(e=>e.textContent));
+        // Found and read in one step: evaluateAll takes two, and buttons drawn
+        // again between them are no longer on the page and count as not shown.
+        const labels=await p.evaluate(sel=>[...document.querySelectorAll(sel)].filter(e=>e.getClientRects().length).map(e=>e.textContent),sel);
         const all=(await cdp.send('Accessibility.getFullAXTree')).nodes.filter(n=>n.role&&n.role.value===role&&n.name).map(n=>n.name.value.trim());
         return labels.map(l=>all.find(x=>x.endsWith(l)&&/^(\d+|loading|not available)\b/.test(x))||'nothing ends with '+l);};
       const each=(got,least,where)=>{assert.ok(got.length>=least,where+': '+got);
         assert.deepEqual(got.filter(x=>!/^(\d+|loading|not available) \S/.test(x)),[],where);};
-      const view=async id=>{await p.locator('input[name=rt][value='+id+']').locator('..').click();
-        await p.waitForFunction(()=>document.querySelectorAll('#queueChips [data-queue-view]').length>0);};
+      // Wait for the buttons that are read next: on a slow computer the last
+      // view's are still there, or the new ones not yet shown.
+      const view=async(id,sel,least)=>{await p.locator('input[name=rt][value='+id+']').locator('..').click();
+        await p.waitForFunction(([sel,least])=>[...document.querySelectorAll(sel)].filter(e=>e.getClientRects().length).length>=least,[sel,least]);
+        each(await names('button',sel),least,id+': queue buttons');};
       each(await names('checkbox','.card-l'),4,'status cards');
       await p.locator('.f-cat[value="Needs Review"]').locator('..').click();
       each(await names('checkbox','.subchip-l'),2,'inside Needs Review');
       await p.locator('.f-cat[value="Needs Review"]').locator('..').click();
-      await view('issue');each(await names('button','#queueChips .subchip-l'),5,'Online Permits queue buttons');
-      await view('issued');each(await names('button','#queueChips .card-l'),6,'Issued permits queue buttons');
+      await view('issue','#queueChips .subchip-l',5);
+      await view('issued','#queueChips .card-l',6);
       // The space between them has no width: nothing moves on the screen.
       const gaps=await p.locator('#queueChips .card-gap').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().width));
       assert.deepEqual(gaps,[0,0,0,0,0,0]);

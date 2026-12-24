@@ -2,8 +2,8 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026, `main` at 7.54
-(`eec7d1c`).
+status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.54
+(`7d94adf`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -17,14 +17,14 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-108-C, the fifth batch of 7.54 (#384 to #387 and G's five commits) | coordinator / one reviewer each | 4 | review | what those change |
+| TRIAL-110-C, the last part of 7.54 (#389, #390) and the check of the whole package | coordinator / one reviewer each | 4 | review | what those change |
 
-### TRIAL-108-C
+### TRIAL-110-C
 
-Holds TRIAL-95-L (SL2, with the maintainer's #383), 104-S, 106-P, 83-O, 102-G, 46-G, 16-G, 86-G, 31-G, 44-S, 41-S and 71-P.
+Holds TRIAL-107-S and TRIAL-109-P.
 
 - No task dependencies.
-- Done when V passes the combined head, all checks are green, and the records name each part.
+- Done when V passes the whole of 7.54 against the 7.52 that staff use (the package, install, update, rollback, limits, one speed comparison), all checks are green, and the maintainer has the package, the decisions and the city PC steps. Only the maintainer releases it to staff.
 
 ## Then
 
@@ -45,7 +45,7 @@ Finished with #371 and #374.
 
 ### P1, what staff use daily
 
-Finished with TRIAL-108-C.
+Finished with #388.
 
 ### P1, Site Plan Review
 
@@ -63,7 +63,8 @@ Finished with TRIAL-108-C.
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-107-S | S / P | Updater, two low findings on #384: two installed versions that both hold a file that cannot be read, and whose pages cannot be removed, start each other for ever; several clicks during a repair can say "already open" once | the next release that changes `launch_app.py` | At most one restart per click in every case; a test for each |
+| TRIAL-111-S | S / P | Installer, two low findings on #389: a `settings.ini` locked for one read only, with a package that names no update folder, loses its update folder (the installer says that updates are off); a second unreadable file overwrites the kept copy of the first | the next change of `install_dashboard.py` | Rewritten only when the file cannot be understood; both copies kept; a test for each |
+| TRIAL-112-P | P / O | My work, Changes: when Active workflow loads before Assignments, one permit can get the false pair "No longer yours" and then "Newly reported" (V, the same in 7.52) | none | Changes compared only once both have been read; a test in each order of loading |
 
 ## Waiting for the maintainer
 

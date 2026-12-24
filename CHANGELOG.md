@@ -2,12 +2,10 @@
 
 ## 7.54
 
-In preparation: not released to staff yet, and more changes are added under this number.
-
 - **Site Plan Review says what is still open.** A record in Check LM workflow whose open task is marked Withdrawn, Not Required or Closed said "No open review tasks". Full details and the age's hover text now name each such task and its status. Ages, totals and lists are unchanged.
 - **An inspection with no date no longer hides a permit.** When none of a permit's completed inspections has a date in Accela, it is now listed in Failed Inspection Needs Follow-up if the last one failed and nothing is scheduled, otherwise in Needs Next Inspection. The row says "date not reported", and no days are counted from it.
 - **Certificate of Occupancy: no false age for a reopened task.** When a certificate task was completed before and Accela gives no start date for the new run, the list shows no date and no days and says "Task start date not reported". Before, it counted from the step before the first run. Which permits are listed, and which are ready, does not change.
-- **Contacts.** When a person may have been removed in Accela and the dashboard cannot tell, every view that lists the person now says "Contacts cannot be confirmed".
+- **Contacts.** When a person may have been removed in Accela and the dashboard cannot tell, every view that lists the person now says that the contacts cannot be confirmed, or why they could not be read.
 - **Online Permits.** For a permit at issuance that the active workflow report does not list, Contact shows the applicant and the primary professional. Once Issued permits or Certificate of Occupancy has read newer contacts, those are shown instead. The age no longer changes when the Intake queue loads.
 - **Site Plan Review opens faster**, most noticeably after Issued permits has been opened. In a test with 2,000 made-up records, 25,000 subtasks and 50,000 issued permits, the median fell from 5.1 to 3.6 seconds. Nothing shown changes.
 - **Inspections:** a cancelled or rescheduled inspection now stays on its day's board. It says Cancelled or Rescheduled and has no projected time, and the times of the stops after it no longer count its work or the drive to it. The counts say how many there are. Earlier day's results lists them in their own group, Cancelled or rescheduled.
@@ -25,12 +23,12 @@ In preparation: not released to staff yet, and more changes are added under this
 - **Rows of the same age** keep one order: the older date first, then the record number.
 - **Inspections, Earlier day's results:** a cancelled or rescheduled inspection with no inspector is listed too.
 - **Full details** says since when the assigned person has a task, for Permit Issuance, Intake and Site Plan tasks. No age counts from it.
-- **Nothing matches:** Inspections and My work & team now show the same message box as the permit lists, with **Reset filters** where there is something to clear.
+- **Nothing matches:** Inspections and My work & team now show the same message box as the permit lists, with **Reset filters** where there is something to clear, also when a search hides saved changes or tracked records before a report is loaded.
 - **One wording.** Every button that opens the details window says **Full details**, and an age's hover text uses the name on its status card. Screen readers hear the number and name of a queue button apart, and "Balance" before the amount.
-- **Copy list** says "Nothing to copy", not "Still loading", when the list itself could not be loaded. A copy button pressed just as its message ends now copies.
+- **Copy list** says "Nothing to copy", not "Still loading", when the list itself could not be loaded and no earlier copy is kept, and "Copied 1 permit" for a single one. A copy button pressed just as its message ends now copies.
 - **Contacts:** an applicant read at the same moment as an older, empty contact answer is marked "Other contacts cannot be confirmed".
 - **Issued permits:** searching for "date not reported" also finds a permit whose last inspection has neither a date nor a result.
-- **Updates.** A release that was cut short or changed while it was copied is refused, and the dashboard keeps the version it has. A damaged version on a PC is copied again from the update folder at the next start. The installer says which file is damaged.
+- **Updates.** A release that was cut short or changed while it was copied is refused, and the dashboard keeps the version it has. A damaged version on a PC is copied again from the update folder at the next start; if that cannot be done, the version used before opens. When a computer's settings file cannot be read, the dashboard opens and says at each start how to correct it; running the installer again repairs it. The installer says which file is damaged.
 
 ## 7.53
 

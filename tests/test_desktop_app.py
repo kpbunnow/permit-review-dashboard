@@ -421,6 +421,7 @@ class DamagedReleaseTests(Base):
                 self.ran_in = os.getcwd()
             finally:
                 os.chdir(here)
+        self.restart_reason = relaunch.call_args.args[1] if relaunch.called else None
         return code, relaunch.called, run.called, shown.called
 
     RUNS, RESTARTS = (7, False, True, False), (0, True, False, False)
@@ -537,7 +538,7 @@ class DamagedReleaseTests(Base):
                     last = self.start(version, *arguments)
                     if last[2]:
                         break
-                    arguments = [la.JUST_INSTALLED]
+                    arguments = [self.restart_reason]
             self.assertEqual((starts, len(installs), version), (3, 1, "5.41") if others else (2, 1, "5.42"))
             self.assertEqual(last[3], not others, "told only when nothing else can run")
             la.set_current(self.root, "5.42")
@@ -549,9 +550,67 @@ class DamagedReleaseTests(Base):
             la.relaunch(self.root)
         self.assertEqual(popen.call_args.args[0][-2:], ["--no-update", la.JUST_INSTALLED])
 
-    def unreadable_program(self):
+    def test_two_versions_that_cannot_load_do_not_start_each_other_for_ever(self):
+        # Nothing to repair them with, and neither page can be removed.
+        self.assertEqual(self.old_updater(), "5.42")
+        self.share = ""
+        for version in ("5.41", "5.42"):
+            self.unreadable_program(version)
+        real = la.os.remove
+
+        def remove(path):
+            if path.endswith(PAGE):
+                raise PermissionError(13, "synthetic")
+            real(path)
+        starts, arguments = [], []
+        with mock.patch.object(la, "sd", None), mock.patch.object(la.os, "remove", side_effect=remove):
+            while len(starts) < 10:
+                starts.append(self.bootstrap_picks())
+                last = self.start(starts[-1], *arguments)
+                if not last[1]:
+                    break
+                arguments = [self.restart_reason]
+        self.assertEqual((starts, last[2]), (["5.42", "5.41"], True), "_main says that it cannot start")
+
+    def test_a_shipped_settings_file_cut_in_a_line_is_repaired_from_the_computer_s_own_folder(self):
+        # The only installed version; the update folder is named in settings.ini alone.
+        self.assertEqual(self.old_updater(), "5.42")
+        la.shutil.rmtree(os.path.join(self.root, "versions", "5.41"))
+        inst.write_settings(self.root, self.share)
+        self.share = ""                                        # no PERMIT_DASH_UPDATE_SOURCE
+        shipped = self.installed("5.42", la.DEFAULT_SETTINGS_NAME)
+        whole = read_file(shipped, "rb")
+        write_file(shipped, whole[:whole.index(b"arrival_times = on") + 8], "wb")
+        self.assertEqual(self.start("5.42"), self.RESTARTS)
+        self.assertEqual(read_file(shipped, "rb"), whole)
+
+    def test_each_settings_file_is_read_on_its_own(self):
+        folder = os.path.dirname(self.installed("5.41"))
+        own, shipped = os.path.join(self.root, la.SETTINGS_NAME), os.path.join(folder, la.DEFAULT_SETTINGS_NAME)
+        whole = read_file(shipped, "rb")
+        for broken in (b"[launcher]\nwindow_si", b"window_size = 1x1\n", b"[launcher]\n\xff\xfe = 1\n"):
+            with self.subTest(broken), mock.patch.dict(os.environ):
+                os.environ.pop("PERMIT_DASH_UPDATE_SOURCE", None)
+                write_file(shipped, broken, "wb")
+                write_file(own, b"[launcher]\nupdate_source = X:\\mine\n", "wb")
+                with self.assertLogs("permit_dashboard", "WARNING"):
+                    settings = la.read_settings(self.root, folder)
+                self.assertEqual((settings["update_source"], settings["window_size"]), ("X:\\mine", (1366, 900)))
+                write_file(shipped, whole, "wb")
+                write_file(own, broken, "wb")
+                with self.assertLogs("permit_dashboard", "WARNING"):
+                    self.assertEqual(la.read_settings(self.root, folder)["arrival_routes"], "live")
+
+    def test_the_installer_writes_settings_that_7_53_can_read(self):
+        # 7.52 and 7.53 fail on a byte-order mark, so a rollback would not open.
+        own = os.path.join(self.root, la.SETTINGS_NAME)
+        write_file(own, b"\xef\xbb\xbf[launcher]\r\nhistoric_source = report\r\n", "wb")
+        inst.write_settings(self.root, "X:\\share")
+        self.assertEqual(read_file(own, "rb"), b"[launcher]\r\nupdate_source = X:\\share\r\nhistoric_source = report\r\n")
+
+    def unreadable_program(self, version="5.42"):
         """A folder where a program file belongs: it can never be read."""
-        path = self.installed("5.42", "diagnostics.py")
+        path = self.installed(version, "diagnostics.py")
         os.remove(path)
         os.makedirs(path)
         return path
@@ -597,7 +656,7 @@ class DamagedReleaseTests(Base):
         cut(os.path.join(self.new, PAGE))
         self.assertEqual(self.old_updater(), "5.42")
         child = ("import sys; sys.path.insert(0, sys.argv[1]); import launch_app as la; "
-                 "la.relaunch = lambda root: print('restart'); la._main = lambda *a: print('ran') or 7; "
+                 "la.relaunch = lambda root, reason: print('restart'); la._main = lambda *a: print('ran') or 7; "
                  "la.show_message = lambda *a, **k: print('told'); "
                  "sys.exit(la.main(sys.argv[2], sys.argv[1], ['--no-update']))")
         env = dict(os.environ, PERMIT_DASH_UPDATE_SOURCE=self.share, PERMIT_DASH_LOG_DIR=os.path.join(self.tmp, "logs"))
@@ -652,7 +711,7 @@ for name in sorted(names):
         import launch_app as la
         failed += la.sd is None
         restarted = []
-        la.relaunch = restarted.append
+        la.relaunch = lambda root, reason: restarted.append(reason)
         la.run_app = lambda *a: 7
         la.show_message = lambda *a, **k: None
         la.set_current(root, "5.42")
@@ -959,6 +1018,93 @@ class MainTests(Base):
             self.assertEqual(la.main(self.root, self.version_dir, []), 0)
         relaunch.assert_called_once_with(self.root)
         run.assert_not_called()
+
+    # Every way settings.ini was found to be unreadable: a choice given twice, no
+    # section, a line cut short, and saved as ANSI (with an accent) or as UTF-16.
+    UNREADABLE = (b"[launcher]\r\nhistoric_source = auto\r\nhistoric_source = report\r\n",
+                  b"historic_source = report\r\n", b"[launcher]\r\nupdate_sou",
+                  "[launcher]\r\nupdate_source = X:\\Caf\u00e9\r\n".encode("cp1252"),
+                  "[launcher]\r\nupdate_source = X:\\share\r\n".encode("utf-16"))
+
+    def start(self, source=""):
+        """The messages of one start, and whether the dashboard ran."""
+        with mock.patch.dict(os.environ, {"PERMIT_DASH_UPDATE_SOURCE": source}), \
+                mock.patch.object(la, "relaunch"), mock.patch.object(la, "show_message") as shown, \
+                mock.patch.object(la, "run_app", return_value=0) as run:
+            self.assertEqual(la.main(self.root, self.version_dir, []), 0)
+        return [call.args[0] for call in shown.call_args_list], run.called
+
+    def test_an_unreadable_settings_file_of_the_computer_is_told_at_each_start(self):
+        own = os.path.join(self.root, la.SETTINGS_NAME)
+        for data in self.UNREADABLE:
+            with self.subTest(data):
+                write_file(own, data, "wb")
+                for _ in range(2):
+                    messages, ran = self.start()
+                    self.assertEqual((len(messages), ran), (1, True))
+                    for words in (own, "gets no updates", "standard settings", "Install_Dashboard.bat"):
+                        self.assertIn(words, messages[0])
+                # With an update folder from elsewhere, updates still work.
+                messages, ran = self.start(self.share)
+                self.assertEqual((len(messages), ran), (1, True))
+                self.assertNotIn("updates", messages[0])
+        with mock.patch("builtins.open", side_effect=self.locked(own)):
+            self.assertEqual(len(self.start()[0]), 1, "a file that is there but locked")
+
+    @staticmethod
+    def locked(path, real=open):
+        def opened(name, *args, **kw):
+            if name == path and "w" not in args:        # it can be written again a moment later
+                raise PermissionError(13, "synthetic")
+            return real(name, *args, **kw)
+        return opened
+
+    def test_a_readable_or_missing_settings_file_is_not_mentioned(self):
+        self.assertEqual(self.start(), ([], True))
+        write_file(os.path.join(self.root, la.SETTINGS_NAME), "[launcher]\nupdate_source =\n")
+        self.assertEqual(self.start(), ([], True))
+
+    def test_an_unreadable_shipped_settings_file_is_not_mentioned(self):
+        write_file(os.path.join(self.version_dir, la.DEFAULT_SETTINGS_NAME), self.UNREADABLE[0], "wb")
+        with mock.patch.object(la, "set_aside_damaged", return_value=None):
+            self.assertEqual(self.start(), ([], True))
+
+    def test_the_dashboard_opens_while_the_settings_message_waits(self):
+        write_file(os.path.join(self.root, la.SETTINGS_NAME), self.UNREADABLE[0], "wb")
+        answered = threading.Event()
+        self.addCleanup(answered.set)
+        with mock.patch.dict(os.environ, {"PERMIT_DASH_UPDATE_SOURCE": ""}), \
+                mock.patch.object(la, "show_message", side_effect=lambda *a: answered.wait(30)), \
+                mock.patch.object(la, "UNREAD_MESSAGE_SECONDS", 0.1), \
+                mock.patch.object(la, "run_app", return_value=0) as run:
+            started = time.monotonic()
+            self.assertEqual(la.main(self.root, self.version_dir, []), 0)
+        self.assertLess(time.monotonic() - started, 10)
+        run.assert_called_once()
+
+    def test_the_installer_repairs_an_unreadable_settings_file(self):
+        own, source = os.path.join(self.root, la.SETTINGS_NAME), os.path.join(self.tmp, "package")
+        _program, staging = write_release(source, "5.1")
+        for name, data in staging.items():
+            write_file(os.path.join(source, name), data, "wb")
+        template = os.path.join(source, la.DEFAULT_SETTINGS_NAME)
+        blank = read_file(template, "rb")
+        for folder in ("X:\\share", ""):                         # the package from the share; one that names none
+            write_file(template, blank.replace(b"update_source =\r\n", b"update_source = %s\r\n" % folder.encode()), "wb")
+            for data in self.UNREADABLE:
+                with self.subTest(folder=folder, data=data):
+                    write_file(own, data, "wb")
+                    inst.install(source, self.root, shortcuts=False, verify=False)
+                    self.assertEqual(self.start(), ([], True))
+                    with mock.patch.dict(os.environ):
+                        os.environ.pop("PERMIT_DASH_UPDATE_SOURCE", None)
+                        self.assertEqual(la.read_settings(self.root, self.version_dir)["update_source"], folder)
+                    self.assertEqual(read_file(own + ".unreadable", "rb"), data)
+        # A file that is only locked just now keeps its choices.
+        write_file(own, "[launcher]\nupdate_source = X:\\mine\n")
+        with mock.patch("builtins.open", side_effect=self.locked(own)), self.assertRaises(inst.InstallError):
+            inst.install(source, self.root, shortcuts=False, verify=False)
+        self.assertIn("X:\\mine", read_file(own))
 
     def test_no_update_flag_goes_straight_to_the_app(self):
         self.publish("5.2")

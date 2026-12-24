@@ -434,10 +434,13 @@ function workChangesHtml(search){
 // Nothing to list here (D-06). A queue is a place, like a view of the permit
 // lists, not a filter: Reset filters clears the search, the count opened from
 // Team workload and the check type, and stays in the queue. As in the permit
-// lists, no button while no record is loaded: resetting could show nothing.
+// lists, no button while no record is loaded and resetting could show nothing.
+// Saved changes and tracked records are listed without any report, though: a
+// search that hides those can be cleared (V, 7.54).
 function workEmptyHtml(text){
   var filtered = collapse(WORK.search) || WORK.drill || (WORK.bucket === "quality" && (WORK.qualityType || "all") !== "all");
-  return emptyStateHtml(text, filtered && (STATE.permits || []).length ? "work" : "");
+  var hidden = (STATE.permits || []).length || (WORK.bucket === "changes" ? workEventsForPerson() : workUntrackedIds("")).length;
+  return emptyStateHtml(text, filtered && hidden ? "work" : "");
 }
 function resetWorkFilters(){
   WORK.search = "";
