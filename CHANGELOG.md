@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.56
+
+- **My work, Changes.** A permit ready for issuance is no longer listed as "No longer reported" while the other reports are still loading, or when one of them failed. One that really ended is listed at once.
+
 ## 7.55
 
 - **Inspection arrivals.** A cancelled or rescheduled stop at another address no longer hides a real visit recorded in the same minute, including when scoring earlier forecasts.

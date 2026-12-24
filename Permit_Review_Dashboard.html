@@ -14790,7 +14790,8 @@ function workLoadSources(sources){
       WORK.sources[id] = { at: s.at, items: items, contract: s.contract ? workClone(s.contract) : null,
         revision: typeof s.revision === "string" ? s.revision : "", provenance: s.provenance ? workClone(s.provenance) : null,
         person: typeof s.person === "string" ? s.person : null,
-        observed: typeof s.observed === "string" ? s.observed : "" };
+        observed: typeof s.observed === "string" ? s.observed : "",
+        unsure: Array.isArray(s.unsure) ? s.unsure.filter(function(key){ return typeof key === "string"; }).slice(0, CONFIG.WORK.MAX_SNAPSHOT_TASKS) : [] };
     });
 }
 
@@ -15062,8 +15063,16 @@ function migrateObservationAliases(previous, items){
   });
   return {previous: Object.assign({}, previous, {items: old}), ignored: ignored};
 }
+// The handoff that a report's changes include, and every report it is read from.
+// The issuance report alone says whether a permit is ready, but it is followed
+// where the chosen person has a task, which another report may hold. With that
+// one not read yet, an open handoff read as "No longer reported" (TRIAL-116-P).
+var WORK_HANDOFF_READS = {
+  landuse: {type: "LM verification", reads: ["landuse"]},
+  issuance: {type: "Permit issuance", reads: ["issuance", "main", "historic", "tasks"]}
+};
 function observationProvenance(source, items){
-  var ids = new Set([source]), sources = Object.create(null), usable = true;
+  var ids = new Set([source]);
   // An empty list of my reviews also depends on Assignments. During a
   // partial refresh no item may be left to name that dependency.
   if (WORK.person && (source === "main" || source === "historic")) ids.add("tasks");
@@ -15071,6 +15080,12 @@ function observationProvenance(source, items){
     var fields = (items[key].evidence || {}).fields || {};
     Object.keys(fields).forEach(function(field){ if (fields[field]) ids.add(fields[field]); });
   });
+  return observationSources(ids);
+}
+// When each of these reports and those they depend on was read, and whether all
+// of them are whole, current and from the server.
+function observationSources(ids){
+  var sources = Object.create(null), usable = true;
   Array.from(ids).forEach(function(id){
     var plan = sourceLoadPlan([id]);
     plan.ids.forEach(function(dep){ ids.add(dep); });
@@ -15110,6 +15125,7 @@ function observeWork(){
     // dates of the tasks both share.
     var samePerson = !previous || staffName(previous.person) === WORK.person;
     var items = Object.create(null), legacy = Object.create(null), elsewhere = Object.create(null);
+    var handoff = WORK_HANDOFF_READS[source], ready = Object.create(null);
     // What every source's pass reads of a record, worked out once: only a
     // record with a task or on the watch list can add anything below.
     // (TRIAL-93-L: 50,000 Issued permits were walked again for each source.)
@@ -15129,7 +15145,8 @@ function observeWork(){
       tasks.forEach(function(t){
         if (t.source === source && observed.indexOf(t) < 0) elsewhere[t.key] = workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported");
       });
-      if (!observed.length && !w.watched) return;
+      var followed = observed.length > 0 || w.watched;
+      if (!followed && !handoff) return;
       observed.filter(function(t){ return t.source === source; }).forEach(function(t){
         if (t.legacyKey) legacy[t.key] = t.legacyKey;
         var fields = {status: source, assigned: t.assignment === "known" && !(REVIEW_TRACKS[t.track] || {}).taskList ? "tasks" : source, flags: source};
@@ -15139,11 +15156,13 @@ function observeWork(){
           evidence: observationEvidence(p, fields, t.keyVerified)};
       });
       workHandoffs(p, tasks).filter(function(h){
-        return (source === "landuse" && h.type === "LM verification") || (source === "issuance" && h.type === "Permit issuance");
+        return !!handoff && h.type === handoff.type;
       }).forEach(function(h){
-        items[JSON.stringify([p.record_id, "handoff", h.type])] = {record: p.record_id, label: h.type + " ready for handoff",
+        var key = JSON.stringify([p.record_id, "handoff", h.type]);
+        ready[key] = {record: p.record_id, label: h.type + " ready for handoff",
           summary: h.reason, signature: h.reason,
           evidence: Object.assign(observationEvidence(p, {rule: source}, true), {ruleVersion: h.type === "Permit issuance" ? ELIGIBILITY_RULES.issuance.version : "strict-completion-1"})};
+        if (followed) items[key] = ready[key];
       });
     });
     if (Object.keys(items).length > CONFIG.WORK.MAX_SNAPSHOT_TASKS) {
@@ -15151,7 +15170,22 @@ function observeWork(){
     }
     var provenance = observationProvenance(source, items);
     if (!provenance.usable) return;
-    var revision = subjectSignature(provenance), compatible = previous && subjectSignature(previous.contract) === subjectSignature(contract);
+    var compatible = previous && subjectSignature(previous.contract) === subjectSignature(contract), unsure = [];
+    if (handoff) {
+      var read = observationSources(new Set(handoff.reads)), before = compatible && samePerson ? previous.items : null;
+      Object.assign(provenance.sources, read.sources);
+      // Still ready, and only the person's task is missing while a report that
+      // may hold it is not read: not ended.
+      if (before && !read.usable) Object.keys(before).forEach(function(key){ if (ready[key] && !items[key]) items[key] = before[key]; });
+      // What was ready when this person's first list was made, but could not be
+      // tied to them then, belongs to that list when a late report ties it.
+      if (before) {
+        previous = Object.assign({}, previous, {items: Object.assign({}, before)});
+        (previous.unsure || []).forEach(function(key){ if (items[key] && !before[key]) previous.items[key] = Object.assign({}, items[key], {first: ""}); });
+      }
+      if (!read.usable) unsure = (before ? previous.unsure || [] : Object.keys(ready)).filter(function(key){ return ready[key] && !items[key]; });
+    }
+    var revision = subjectSignature(provenance);
     if (previous && previous.revision === revision && compatible && samePerson) return;
     var alias = migrateObservationAliases(migrateWorkKeys(previous, items, legacy), items);
     previous = alias.previous;
@@ -15165,7 +15199,8 @@ function observeWork(){
     if (alias.ignored.size) WORK.observationNotice = "Some task identities are missing or ambiguous; change alerts for those tasks were not inferred. Personal notes were not moved.";
     differences.forEach(function(e, i){ WORK.events.push({id: JSON.stringify([source, at, revision, WORK.person, i]), person: WORK.person, record: e.record, text: e.text, at: at, seen: false}); });
     WORK.events = WORK.events.slice(-CONFIG.WORK.MAX_EVENTS);
-    WORK.sources[source] = {at: at, items: items, contract: contract, revision: revision, provenance: provenance, person: WORK.person, observed: new Date().toISOString()};
+    WORK.sources[source] = {at: at, items: items, contract: contract, revision: revision, provenance: provenance, person: WORK.person, observed: new Date().toISOString(),
+      unsure: unsure};
     changed = true;
   });
   if (changed) workPersist();

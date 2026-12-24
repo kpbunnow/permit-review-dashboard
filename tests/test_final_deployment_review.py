@@ -86,6 +86,18 @@ class FinalHistoryTests(unittest.TestCase):
             self.assertEqual(read.call_count, 1)
             self.assertEqual(store.load(h["date"])["score_policy"], acc.SCORE_POLICY)
 
+    def test_a_score_saved_under_the_policy_before_7_55_is_read_again(self):
+        """7.55 leaves called-off stops out of the score; one saved before still holds them."""
+        h = history("2026-12-09")
+        h.update(score={"stops": 1, "scored": 0, "first": None, "last": None}, score_policy="before-result-workday-v3")
+        with tempfile.TemporaryDirectory() as folder:
+            store = acc.SnapshotStore(folder)
+            store.save(h)
+            read = mock.Mock(return_value=[])
+            store.report("2026-12-14", read)
+            store.report("2026-12-14", read)
+            self.assertEqual(read.call_count, 1, "once, and then kept under today's policy")
+
     def test_updates_are_bounded_and_unchanged_projections_keep_their_first_observation(self):
         h = acc.record(None, self.env(540), 480)
         h = acc.record(h, self.env(540), 500)

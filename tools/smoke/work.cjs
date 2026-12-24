@@ -44,6 +44,42 @@ module.exports = async function (scenario, origin) {
       await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     });
 
+    // TRIAL-116-P: the handoff is followed because Pat approved the permit, which only
+    // the main report says; the issuance answer comes well before it.
+    await scenario("My work, Changes: a handoff still ready is no change while the main report is loading or has failed, and one that ended shows once", async p=>{
+      const id='BLDNRC-2099-0116';let main='ok',ready=true,release=()=>{};
+      await p.addInitScript(()=>{if(!localStorage.getItem('permit-dash-work-v1'))localStorage.setItem('permit-dash-work-v1',JSON.stringify({version:1,person:'Pat Example',open:true,personal:{}}));});
+      const body='<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection><Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" PlanReview_ACTION_BY_NAME_FML="Pat Example" ACTIVE_WORKFLOW="Permit Issuance"/></Details_Collection></Tablix1></Report>';
+      await p.unroute('**/historic.xml');await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body:tasksXml}));
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="'+(ready?'0':'1')+'" Holds="0" OtherOpenCount="0"/></Details_Collection></Report>'}));
+      await p.route('**/ssrs.xml',async r=>{
+        if(main==='held')await new Promise(ok=>{release=ok;});
+        return main==='failed'?r.fulfill({status:503,body:'Synthetic outage'}):r.fulfill({contentType:'application/xml',body});
+      });
+      const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const saved=()=>p.evaluate(()=>{const h=JSON.parse(localStorage.getItem('permit-dash-history-v1')||'null')||{sources:{},events:[]};
+        return {events:h.events.map(e=>e.text).filter(t=>/Permit issuance/.test(t)),handoffs:Object.keys((h.sources.issuance||{items:{}}).items).length};});
+      await p.goto(origin);await idle();
+      await p.waitForFunction(()=>/handoff/.test(localStorage.getItem('permit-dash-history-v1')||''));
+      assert.deepEqual(await saved(),{events:[],handoffs:1});
+      main='held';await p.reload();
+      await p.locator('.rec').first().waitFor({state:'attached'});
+      await p.waitForTimeout(400);
+      assert.deepEqual(await saved(),{events:[],handoffs:1});
+      main='ok';release();await idle();await p.waitForTimeout(100);
+      assert.deepEqual((await saved()).events,[]);
+      main='failed';await p.reload();await idle();await p.waitForTimeout(100);
+      assert.deepEqual(await saved(),{events:[],handoffs:1});
+      // It really ends while the main report fails: the issuance report proves it, once.
+      ready=false;await p.locator('#refreshBtn').click();await idle();
+      await p.waitForFunction(()=>/No longer reported: Permit issuance/.test(localStorage.getItem('permit-dash-history-v1')));
+      main='ok';await p.locator('#refreshBtn').click();await idle();await p.waitForTimeout(100);
+      assert.equal((await saved()).events.length,1);
+      await p.locator('#workTabChanges').click();
+      assert.match(await p.locator('#workBody').innerText(),/No longer reported: Permit issuance ready for handoff/);
+    });
+
     // D-06, D-07: the permit lists' own box and button.
     await scenario("My work: when nothing matches, Reset filters clears the search, count or check type and keeps the queue and the name, and Full details looks as in the lists", async p=>{
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
