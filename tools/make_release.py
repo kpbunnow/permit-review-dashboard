@@ -24,7 +24,6 @@ and old Notepad shows LF-only text as one line.
 Standard library only.
 """
 
-import configparser
 import hashlib
 import os
 import re
@@ -154,16 +153,14 @@ def collect_release():
 def lists(program, staging, manifest):
     """{name: bytes} of the two lists that go with these files. The same beside
     the installer and in the version folder: the settings file, the only one
-    that differs there and that an administrator edits, is listed by the names
-    it must hold instead of its bytes."""
+    that differs there and that an administrator edits, is listed by name only
+    (launch_app.file_problem)."""
     lines = ["# Size and SHA-256 of each file of this release. Checked before an",
              "# update or an installation is used. Do not edit."]
 
     def add(kind, name, data):
         if name == SETTINGS_FILE:
-            parser = configparser.ConfigParser(interpolation=None)
-            parser.read_string(data.decode("utf-8"))
-            lines.append("settings 0 %s %s" % (",".join(sorted(parser.options("launcher"))), name))
+            lines.append("settings 0 - %s" % name)
         else:
             lines.append("%s %d %s %s" % (kind, len(data), hashlib.sha256(data).hexdigest(), name))
 

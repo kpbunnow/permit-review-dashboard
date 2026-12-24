@@ -124,7 +124,7 @@ def template_update_source(template):
     """The update_source a release's launcher_settings.ini names ('' if none)."""
     parser = configparser.ConfigParser(interpolation=None)
     try:
-        parser.read(template, encoding="utf-8")
+        parser.read(template, encoding="utf-8-sig")
         return parser.get("launcher", "update_source", fallback="").strip().strip('"')
     except (OSError, configparser.Error):
         return ""
@@ -193,7 +193,7 @@ def write_settings(root, update_source):
     kept = []
     try:
         parser = configparser.ConfigParser(interpolation=None)
-        parser.read(path, encoding="utf-8")
+        parser.read(path, encoding="utf-8-sig")
         if parser.has_section("launcher"):
             kept = [(k, v) for k, v in parser.items("launcher") if k != "update_source"]
     except (OSError, configparser.Error):
@@ -307,7 +307,10 @@ def version_folder_problem(folder, version):
     if inside != version:
         return ("it holds version %s, not %s (the folder was renamed or mixed up)"
                 % (inside or "(unknown)", version))
-    problem = launch_app.release_problem(path, names)
+    try:
+        problem = launch_app.release_problem(path, names)
+    except OSError as exc:
+        return "a file in it cannot be read (%s)" % exc
     return "%s (copy the whole folder again)" % problem if problem else ""
 
 

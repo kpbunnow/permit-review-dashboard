@@ -350,11 +350,34 @@ class DamagedReleaseTests(Base):
     def test_settings_an_administrator_edited_are_accepted_but_not_when_cut(self):
         path = os.path.join(self.new, la.DEFAULT_SETTINGS_NAME)
         whole = read_file(path, "rb")
-        for bad in (whole.replace(b"; end of settings", b""), whole[:-5], whole.replace(b"arrival_times = on", b"")):
+        for bad in (whole.replace(b"; end of settings", b""), whole[:-5], whole[:len(whole) // 2], b"\xff" + whole):
             write_file(path, bad, "wb")
             self.refused(la.DEFAULT_SETTINGS_NAME)
-        write_file(path, whole.replace(b"arrival_routes = live", b"arrival_routes = off"), "wb")
+        write_file(path, whole[:-5], "wb")
+        self.assertIn('no last line "; end of settings" (add it', inst.version_folder_problem(self.share, "5.42"))
+        for good in (whole.replace(b"arrival_routes = live", b"arrival_routes = off"),
+                     b"\xef\xbb\xbf" + whole,                                    # saved by Notepad with a BOM
+                     whole + b"\r\nanother = 1\r\n; a note\r\n",
+                     whole.replace(b"\r\nhistoric_source = auto", b"\r\n;historic_source = auto").replace(b"window_size = 1366x900", b"")):
+            write_file(path, good, "wb")
+            self.assertEqual(inst.version_folder_problem(self.share, "5.42"), "")
         self.assertEqual(self.update(), "5.42")
+        write_file(path, b"\xef\xbb\xbf" + whole, "wb")
+        self.assertEqual(la.read_settings(self.root, self.new)["arrival_routes"], "live")
+
+    def test_every_setting_has_a_default_when_its_line_is_removed(self):
+        folder = os.path.join(self.tmp, "blank")
+        os.makedirs(folder)
+        write_file(os.path.join(folder, la.DEFAULT_SETTINGS_NAME), "[launcher]\n; end of settings\n")
+        with mock.patch.dict(os.environ), mock.patch.object(la.sd, "set_arrival_sources") as arrivals:
+            os.environ.pop("PERMIT_DASH_UPDATE_SOURCE", None)
+            settings = la.read_settings(folder, folder)
+            before = [la.sd.ACTIVE_WORKFLOW_SOURCE, la.sd.HISTORIC_SOURCE, la.sd.LAND_USE_SOURCE]
+            la.apply_data_sources(settings, folder)
+            self.assertEqual([la.sd.ACTIVE_WORKFLOW_SOURCE, la.sd.HISTORIC_SOURCE, la.sd.LAND_USE_SOURCE], before)
+        self.assertEqual(settings["window_size"], (1366, 900))
+        self.assertEqual((settings["update_source"], settings["support_email"]), ("", ""))     # updates off, no recipient
+        self.assertEqual(arrivals.call_args.args[3:5], ("", ""))                                # both off: see set_arrival_sources
 
     def without_list(self, folder):
         """The folder as releases were before the list (their launcher does not know it)."""
@@ -381,44 +404,205 @@ class DamagedReleaseTests(Base):
 
     # An updater from before the list, 7.52 or 7.53: it copies what the manifest
     # names and checks only that the three main files are there and not empty.
-    def old_updater(self):
+    def old_updater(self, current="5.41"):
         with mock.patch.object(la, "release_problem", return_value=""):
-            return self.update()
+            return self.update(current)
 
     def start(self, version):
-        with mock.patch.object(la, "relaunch") as relaunch, mock.patch.object(la, "_main", return_value=7) as run, \
+        """(exit code, restarted, ran, told) for a start of an installed version."""
+        here = os.getcwd()
+        with mock.patch.dict(os.environ, {"PERMIT_DASH_UPDATE_SOURCE": self.share,
+                                          "PERMIT_DASH_LOG_DIR": os.path.join(self.tmp, "logs")}), \
+                mock.patch.object(la, "relaunch") as relaunch, mock.patch.object(la, "_main", return_value=7) as run, \
                 mock.patch.object(la, "show_message") as shown, mock.patch.object(la.sd, "setup_logging"):
-            code = la.main(self.root, os.path.join(self.root, "versions", version), ["--no-update"])
+            try:
+                code = la.main(self.root, os.path.join(self.root, "versions", version), ["--no-update"])
+            finally:
+                os.chdir(here)
         return code, relaunch.called, run.called, shown.called
+
+    RUNS, RESTARTS = (7, False, True, False), (0, True, False, False)
+
+    def bootstrap_picks(self):
+        boot = load_bootstrap()
+        with mock.patch.object(boot, "ROOT", self.root):
+            return os.path.basename(boot.pick_version_dir())
+
+    def installed(self, version, name=PAGE):
+        return os.path.join(self.root, "versions", version, name)
 
     def test_an_older_updater_takes_a_whole_release(self):
         self.assertEqual(self.old_updater(), "5.42")
-        self.assertEqual(self.start("5.42"), (7, False, True, False))
+        self.assertEqual(self.start("5.42"), self.RUNS)
 
     def test_a_damaged_release_an_older_updater_took_is_set_aside_and_copied_again(self):
         path = os.path.join(self.new, PAGE)
         whole = read_file(path, "rb")
         cut(path)
         self.assertEqual(self.old_updater(), "5.42")
-        self.assertEqual(self.start("5.42"), (0, True, False, False))
-        self.assertEqual(read_file(os.path.join(self.root, la.CURRENT_NAME)), "5.41\n")
-        boot = load_bootstrap()
-        with mock.patch.object(boot, "ROOT", self.root):
-            self.assertEqual(os.path.basename(boot.pick_version_dir()), "5.41")
+        self.assertEqual(self.start("5.42"), self.RESTARTS)
+        self.assertEqual(la.named_version(self.root), "5.41")
+        self.assertEqual(self.bootstrap_picks(), "5.41")
         write_file(path, whole, "wb")
         self.assertEqual(self.old_updater(), "5.42", "the older updater copies it afresh")
-        self.assertEqual(self.start("5.42"), (7, False, True, False))
+        self.assertEqual(self.start("5.42"), self.RUNS)
 
-    def test_a_damaged_version_in_use_or_the_only_one_is_left_alone(self):
+    def test_a_whole_copy_in_the_update_folder_repairs_it_at_once(self):
+        # Also the only installed version: nothing else could run.
         self.assertEqual(self.old_updater(), "5.42")
-        page = os.path.join(self.root, "versions", "5.42", PAGE)
-        cut(page)
-        with la.FileLease(self.root, "version-5.42"):
-            self.assertEqual(self.start("5.42"), (7, False, True, False))
-        self.assertTrue(os.path.isfile(page))
         la.shutil.rmtree(os.path.join(self.root, "versions", "5.41"))
-        self.assertEqual(self.start("5.42"), (7, False, True, True), "the person is told what to do")
-        self.assertTrue(os.path.isfile(page))
+        cut(self.installed("5.42"))
+        self.assertEqual(self.start("5.42"), self.RESTARTS)
+        self.assertEqual(self.bootstrap_picks(), "5.42")
+        self.assertEqual(la.release_problem(os.path.dirname(self.installed("5.42"))), "")
+        self.assertEqual(os.listdir(os.path.join(self.root, "versions")), ["5.42"])
+        self.assertEqual(self.start("5.42"), self.RUNS)
+
+    def test_a_repair_that_cannot_finish_leaves_the_version_where_it_was(self):
+        self.assertEqual(self.old_updater(), "5.42")
+        cut(self.installed("5.42"))
+        real = la.os.replace
+
+        def replace(source, target):
+            if ".incoming-" in source and not source.endswith("-damaged") and target.endswith("5.42"):
+                raise PermissionError(13, "synthetic")
+            real(source, target)
+        with mock.patch.object(la.os, "replace", side_effect=replace):
+            self.assertIsNone(self.update())
+        self.assertTrue(os.path.isfile(self.installed("5.42")))
+
+    def test_a_file_that_cannot_be_read_proves_nothing(self):
+        self.assertEqual(self.old_updater(), "5.42")
+        for name in (PAGE, la.CHECKS_NAME, "arrival_engine.py"):
+            real = la._read_bytes
+
+            def read(folder, wanted, name=name, real=real):
+                if wanted == name:
+                    raise PermissionError(13, "synthetic")
+                return real(folder, wanted)
+            with mock.patch.object(la, "_read_bytes", side_effect=read):
+                self.assertEqual(self.start("5.42"), self.RUNS, name)
+                self.assertTrue(la.is_valid_version_dir(os.path.dirname(self.installed("5.42")), "5.42"))
+                self.assertIn("cannot be read", inst.version_folder_problem(self.share, "5.42"))
+                # But such a copy is never installed.
+                with self.assertRaises(OSError):
+                    la.install_version(self.new, os.path.join(self.tmp, "other"), "5.42")
+        self.assertTrue(os.path.isfile(self.installed("5.42")))
+        self.assertEqual(la.named_version(self.root), "5.42")
+
+    def test_a_second_start_of_a_version_already_set_aside_restarts_too(self):
+        cut(os.path.join(self.new, PAGE))
+        self.assertEqual(self.old_updater(), "5.42")
+        for _ in range(3):
+            self.assertEqual(self.start("5.42"), self.RESTARTS)
+        self.assertFalse(os.path.exists(self.installed("5.42")))
+        self.assertEqual(self.bootstrap_picks(), "5.41")
+
+    def test_an_open_window_keeps_its_page_and_the_start_still_switches(self):
+        cut(os.path.join(self.new, PAGE))
+        self.assertEqual(self.old_updater(), "5.42")
+        with la.FileLease(self.root, "version-5.42"):
+            self.assertEqual(self.start("5.42"), self.RESTARTS)
+            self.assertTrue(os.path.isfile(self.installed("5.42")))
+        self.assertEqual(self.bootstrap_picks(), "5.41")
+
+    def test_a_version_another_start_just_repaired_keeps_its_page(self):
+        self.assertEqual(self.old_updater(), "5.42")
+        page = self.installed("5.42")
+        whole = read_file(page, "rb")
+        cut(page)
+
+        def repaired_elsewhere(*_args):
+            write_file(page, whole, "wb")
+        with mock.patch.object(la, "check_for_update", side_effect=repaired_elsewhere):
+            self.assertEqual(self.start("5.42"), self.RESTARTS)
+        self.assertEqual(read_file(page, "rb"), whole)
+
+    def test_starts_at_the_same_moment_all_restart(self):
+        cut(os.path.join(self.new, PAGE))
+        self.assertEqual(self.old_updater(), "5.42")
+        child = ("import sys; sys.path.insert(0, sys.argv[1]); import launch_app as la; "
+                 "la.relaunch = lambda root: print('restart'); la._main = lambda *a: print('ran') or 7; "
+                 "la.show_message = lambda *a, **k: print('told'); "
+                 "sys.exit(la.main(sys.argv[2], sys.argv[1], ['--no-update']))")
+        env = dict(os.environ, PERMIT_DASH_UPDATE_SOURCE=self.share, PERMIT_DASH_LOG_DIR=os.path.join(self.tmp, "logs"))
+        starts = [subprocess.Popen([sys.executable, "-c", child, os.path.dirname(self.installed("5.42")), self.root], env=env,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for _ in range(4)]
+        for start in starts:
+            out = start.communicate(timeout=60)[0]
+            self.assertEqual((start.returncode, "restart" in out, "ran" in out), (0, True, False), out)
+        self.assertEqual(self.bootstrap_picks(), "5.41")
+
+    def test_it_goes_back_to_the_version_used_before_not_the_newest(self):
+        # Rolled back from 5.41 to 5.40, then given a damaged 5.42.
+        self.install_local("5.40")
+        cut(os.path.join(self.new, PAGE))
+        with la.FileLease(self.root, "version-5.40"):          # it is running, so it is kept
+            self.assertEqual(self.old_updater("5.40"), "5.42")
+        os.makedirs(os.path.join(self.tmp, "logs"), exist_ok=True)
+        write_file(os.path.join(self.tmp, "logs", "permit_dashboard.log"),
+                   "".join("x INFO Launcher starting (version folder %s)\n" % v for v in ("5.41", "5.40", "5.42")))
+        self.assertEqual(self.start("5.42"), self.RESTARTS)
+        self.assertEqual(la.named_version(self.root), "5.40")
+
+    def test_without_any_whole_version_the_person_is_told(self):
+        cut(os.path.join(self.new, PAGE))
+        self.assertEqual(self.old_updater(), "5.42")
+        la.shutil.rmtree(os.path.join(self.root, "versions", "5.41"))
+        self.assertEqual(self.start("5.42"), (7, False, True, True))
+        self.assertTrue(os.path.isfile(self.installed("5.42")))
+
+    # Every program file of an installed version, emptied and cut between two
+    # statements: whatever error that gives, the version must be set aside.
+    EACH_FILE = """
+import ast, os, sys
+root, folder = sys.argv[1:3]
+sys.path.insert(0, folder)
+sys.dont_write_bytecode = True
+names = [n for n in os.listdir(folder) if n.endswith(".py") and n != "launch_app.py"]
+page = os.path.join(folder, "Permit_Review_Dashboard.html")
+whole_page = open(page, "rb").read()
+failed = 0
+for name in sorted(names):
+    path = os.path.join(folder, name)
+    whole = open(path, "rb").read()
+    lines = whole.splitlines(keepends=True)
+    body = ast.parse(whole).body
+    cuts = [b""] + [b"".join(lines[:body[i].end_lineno]) for i in (len(body) // 3, len(body) * 2 // 3)]
+    for data in [c for c in cuts if len(c) < len(whole.rstrip())]:
+        with open(path, "wb") as fh:
+            fh.write(data)
+        for loaded in [m for m in sys.modules if m + ".py" in names or m == "launch_app"]:
+            del sys.modules[loaded]
+        import launch_app as la
+        failed += la.sd is None
+        restarted = []
+        la.relaunch = restarted.append
+        la.run_app = lambda *a: 7
+        la.show_message = lambda *a, **k: None
+        la.set_current(root, "5.42")
+        code = la.main(root, folder, ["--no-update"])
+        if (code, len(restarted), la.named_version(root)) != (0, 1, "5.41"):
+            sys.exit("%s cut to %d bytes: %r" % (name, len(data), (code, restarted, la.named_version(root))))
+        with open(page, "wb") as fh:
+            fh.write(whole_page)
+        for handler in list(la.log.handlers):
+            la.log.removeHandler(handler)
+            handler.close()
+    with open(path, "wb") as fh:
+        fh.write(whole)
+print(len(names), failed)
+"""
+
+    def test_a_damaged_program_file_of_any_kind_is_set_aside(self):
+        self.assertEqual(self.old_updater(), "5.42")
+        env = dict(os.environ, PERMIT_DASH_UPDATE_SOURCE="", PERMIT_DASH_LOG_DIR=os.path.join(self.tmp, "logs"))
+        done = subprocess.run([sys.executable, "-c", self.EACH_FILE, self.root, os.path.dirname(self.installed("5.42"))],
+                              env=env, cwd=self.tmp, capture_output=True, text=True, timeout=300)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        files, failed = map(int, done.stdout.split()[-2:])
+        self.assertGreater(files, 20)
+        self.assertGreater(failed, files, "most of these stop the program from loading")
 
 
 class PublishTests(Base):

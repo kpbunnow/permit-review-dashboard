@@ -176,12 +176,20 @@ anything is switched. When one does not match:
   again at the next start, so a release that is still being copied is taken once
   it is complete.
 - The installer says which file it is and changes nothing.
-- `launcher_settings.ini` may be edited. It is refused only when a setting or its
-  last line, `; end of settings`, is missing. Keep that line last.
+- `launcher_settings.ini` may be edited. It is refused only when it cannot be read
+  as settings or its last line, `; end of settings`, is missing: add the line, or
+  copy the file again. A setting that is removed has its built-in default:
+  updates off, a 1366x900 window, the database first, no address for problem
+  reports, and for the two `arrival_` choices **off**, not the shipped `live` and `on`.
 - A release without the list, made before there was one, installs as before.
-- An updater from before the list still takes a damaged release. If that release
-  can start, it notices the damage, goes back to another installed version, and
-  is copied again at the next start.
+- An updater from before the list still takes a damaged release. When it starts,
+  it notices the damage. A whole copy in the update folder replaces it at once.
+  Without one, the version used before runs again and the next start tries again.
+  With no other version either, the person is told to run the installer.
+- Only a damaged `launch_app.py` can keep it from noticing. Then the person sees an
+  error message, and `Install_Dashboard.bat` repairs it.
+- A file that is there but cannot be read, for example while it is being scanned,
+  is not treated as damaged: an installed version runs, and an update waits.
 
 New installs (`Install_Dashboard.bat` from the zip) always work too; updates
 are only for computers already installed.

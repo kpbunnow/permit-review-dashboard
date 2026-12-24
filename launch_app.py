@@ -73,17 +73,19 @@ else:
     except SystemExit:
         sd = None
         IMPORT_PROBLEM = _captured.getvalue().strip() or "The dashboard server could not start."
-    except (ImportError, SyntaxError):
+    except Exception as _exc:                                # pylint: disable=broad-except
         # A program file next to serve_dashboard.py (report_scripts.py,
         # report_powershell.py, source_requests.py, sql_workers.py, report_cache.py,
         # source_registry.py, source_fallback.py, diagnostics.py
         # or arrival_*.py) is
-        # missing or cut short: a damaged copy. Say what to do instead of failing silently
+        # missing, empty or cut short (an empty one is an AttributeError here,
+        # not an ImportError): a damaged copy. main() must still run, because
+        # it is what replaces a damaged version. Say what to do instead of failing silently
         # under pythonw, which has no console to show a traceback.
         sd = None
-        IMPORT_PROBLEM = ("Part of the dashboard program is missing from this computer. "
+        IMPORT_PROBLEM = ("Part of the dashboard program is missing or damaged on this computer. "
                           "Run Install_Dashboard.bat again from the shared folder, or ask "
-                          "the dashboard maintainer.")
+                          "the dashboard maintainer.\n\n(%s: %s)" % (type(_exc).__name__, _exc))
     finally:
         sys.stderr = _real_stderr
 
@@ -99,7 +101,7 @@ LATEST_NAME = "latest.txt"                   # in the update folder: version to 
 CURRENT_NAME = "current.txt"                 # in the install root: version in use
 SETTINGS_NAME = "settings.ini"               # per-machine, survives updates
 DEFAULT_SETTINGS_NAME = "launcher_settings.ini"   # shipped with each release
-SETTINGS_END = "; end of settings"           # last line of DEFAULT_SETTINGS_NAME
+SETTINGS_END = "; end of settings"           # a DEFAULT_SETTINGS_NAME without it was cut short
 REQUIRED_FILES = ("serve_dashboard.py", "Permit_Review_Dashboard.html", "launch_app.py")
 
 UPDATE_CHECK_SECONDS = 5       # longest to wait to READ latest.txt (a dead share can hang)
@@ -181,7 +183,7 @@ def read_settings(root, version_dir):
     PERMIT_DASH_*_SOURCE for the data sources, see apply_data_sources)."""
     parser = configparser.ConfigParser(interpolation=None)   # a "%" in a path is just a "%"
     parser.read([os.path.join(version_dir, DEFAULT_SETTINGS_NAME),
-                 os.path.join(root, SETTINGS_NAME)], encoding="utf-8")
+                 os.path.join(root, SETTINGS_NAME)], encoding="utf-8-sig")   # Notepad may add a BOM
     section = parser["launcher"] if parser.has_section("launcher") else {}
     source = os.environ.get("PERMIT_DASH_UPDATE_SOURCE") or section.get("update_source", "")
     size = str(section.get("window_size", "1366x900")).strip()
@@ -237,10 +239,9 @@ def read_checks(folder):
     None for a release made before there was one. tools/make_release.py writes it.
 
     kind is "file" (the program), "installer" (only beside the installer) or
-    "settings" (launcher_settings.ini, which an administrator may edit: its
-    third value is the setting names it must still hold). The last line is the
-    number of lines above it and their SHA-256, so a damaged list is refused
-    too. Raises ValueError when it is missing or cannot be trusted.
+    "settings" (launcher_settings.ini, which an administrator may edit). The
+    last line is the number of lines above it and their SHA-256, so a damaged
+    list is refused too. Raises ValueError when it is missing or cannot be trusted.
     """
     try:
         data = _read_bytes(folder, CHECKS_NAME)
@@ -266,15 +267,14 @@ def file_problem(check, name, data):
     """"" when `data` is the file `name` that was published, else what is wrong."""
     kind, size, value = check
     if kind == "settings":
-        parser = configparser.ConfigParser(interpolation=None)
         try:
-            text = data.decode("utf-8")
-            parser.read_string(text)
-            whole = text.rstrip().endswith(SETTINGS_END) and \
-                set(value.split(",")) <= set(parser.options("launcher"))
+            text = data.decode("utf-8-sig")
+            configparser.ConfigParser(interpolation=None).read_string(text)
         except (configparser.Error, UnicodeDecodeError):
-            whole = False
-        return "" if whole else "%s is not complete" % name
+            return "%s cannot be read as settings" % name
+        if SETTINGS_END in [line.strip() for line in text.splitlines()]:
+            return ""
+        return '%s has no last line "%s" (add it, or copy the file again)' % (name, SETTINGS_END)
     if len(data) != size:
         return "%s has %d bytes instead of %d" % (name, len(data), size)
     return "" if hashlib.sha256(data).hexdigest() == value else "%s is not the published file" % name
@@ -284,7 +284,8 @@ def release_problem(folder, names=None):
     """"" when every program file in `folder` is the one that was published (or
     the release is older than the list), else the first that is not. `names`
     are the files a release folder says it has; an installed one has no such
-    list of names. Files that belong to neither are never looked at."""
+    list of names. Files that belong to neither are never looked at. Raises
+    OSError when a file is there but cannot be read: that proves nothing."""
     try:
         checks = read_checks(folder)
         if checks is None:
@@ -302,7 +303,9 @@ def release_problem(folder, names=None):
                 problem = "%s is missing" % name
             if problem:
                 return problem
-    except (OSError, ValueError) as exc:
+    except FileNotFoundError as exc:
+        return "%s is missing" % os.path.basename(exc.filename)
+    except ValueError as exc:
         return str(exc)
     return ""
 
@@ -315,8 +318,12 @@ def is_valid_version_dir(path, version):
             return False
     except OSError:
         return False
-    return (read_version_from_file(os.path.join(path, "serve_dashboard.py")) == version
-            and not release_problem(path))
+    if read_version_from_file(os.path.join(path, "serve_dashboard.py")) != version:
+        return False
+    try:
+        return not release_problem(path)
+    except OSError:
+        return True                         # not proven damaged
 
 
 def installed_versions(root):
@@ -333,13 +340,18 @@ def installed_versions(root):
     return sorted(found, key=version_key, reverse=True)
 
 
-def current_version(root):
-    """The version current.txt names, else the newest installed, else None."""
+def named_version(root):
+    """What current.txt says, "" when it cannot be read."""
     try:
         with open(os.path.join(root, CURRENT_NAME), encoding="utf-8") as fh:
-            named = fh.readline().strip()
+            return fh.readline().strip()
     except OSError:
-        named = ""
+        return ""
+
+
+def current_version(root):
+    """The version current.txt names, else the newest installed, else None."""
+    named = named_version(root)
     if VERSION_RE.match(named) and is_valid_version_dir(
             os.path.join(root, "versions", named), named):
         return named
@@ -448,8 +460,17 @@ def _install_version(source_dir, root, version):
         if not is_valid_version_dir(staging, version):
             raise ValueError("release folder is not a complete %s" % version)
         with FileLease(root, "version-" + version, exclusive=True):
-            shutil.rmtree(final, ignore_errors=True)     # inactive damaged copy only
-            os.replace(staging, final)
+            # A damaged copy moves away whole, or stays: never half removed.
+            damaged = staging + "-damaged"
+            if os.path.lexists(final):
+                os.replace(final, damaged)
+            try:
+                os.replace(staging, final)
+            except OSError:
+                if os.path.lexists(damaged):
+                    os.replace(damaged, final)
+                raise
+            shutil.rmtree(damaged, ignore_errors=True)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
@@ -758,36 +779,73 @@ def run_app(root, settings):
     return code
 
 
+def start_log():
+    """Write the log to its file, once: a damaged version starts it early."""
+    if sd is not None and not any(hasattr(h, "baseFilename") for h in log.handlers):
+        sd.setup_logging(to_console=False)
+
+
+def used_before(root, version):
+    """The version that ran before `version`, from the log, or None."""
+    log_dir = os.environ.get("PERMIT_DASH_LOG_DIR") or os.path.join(root, "logs")
+    try:
+        with open(os.path.join(log_dir, "permit_dashboard.log"), encoding="utf-8", errors="replace") as fh:
+            started = re.findall(r"Launcher starting \(version folder ([0-9.]+)\)", fh.read())
+    except OSError:
+        return None
+    return next((v for v in reversed(started) if v != version), None)
+
+
 def set_aside_damaged(root, version_dir):
-    """True when this version is damaged and another one was made current.
+    """True when this version is damaged and a whole one is current instead.
 
     The updaters before RELEASE_CHECKS.txt copy a release without checking it,
-    so the first program able to notice is the damaged one, when it starts. It
-    removes its own page, which makes every updater and Permit_Dashboard.pyw
-    treat the folder as not installed: the next start copies it afresh.
+    so the first program able to notice is the damaged one, when it starts. A
+    whole copy in the update folder is installed at once. Without one the
+    version used before runs, and this folder loses its page, which makes every
+    updater and Permit_Dashboard.pyw treat it as not installed.
     """
-    problem = release_problem(version_dir)
-    if not problem:
-        return False
     version = os.path.basename(version_dir)
     try:
-        others = [v for v in installed_versions(root) if v != version]
-        if others:
-            with FileLease(root, "update", exclusive=True), \
-                    FileLease(root, "version-" + version, exclusive=True):
-                set_current(root, others[0])
-                os.remove(os.path.join(version_dir, "Permit_Review_Dashboard.html"))
-            if sd is not None:
-                sd.setup_logging(to_console=False)       # this process ends here
-            log.warning("Version %s is damaged (%s); running %s", version, problem, others[0])
-            return True
-    except OSError as exc:
-        # Another window is running it. Leave everything as it is.
-        log.warning("Version %s is damaged (%s) and in use (%s)", version, problem, exc)
+        problem = release_problem(version_dir)
+    except OSError:
+        return False                        # could not be read just now: no proof of damage
+    if not problem:
         return False
-    show_message("The dashboard program on this computer is damaged (%s).\n\n"
-                 "Run Install_Dashboard.bat again from the shared folder, or ask the "
-                 "dashboard maintainer." % problem)
+    os.chdir(root)                          # Windows cannot replace the folder a program is in
+    try:
+        start_log()
+    except Exception:                       # pylint: disable=broad-except
+        pass                                # the server file itself is cut short
+    log.warning("Version %s is damaged: %s", version, problem)
+    try:
+        settings = read_settings(root, version_dir)
+    except (configparser.Error, UnicodeDecodeError):
+        settings = {}
+    if check_for_update(root, settings, "the damaged " + version):
+        return True
+    others = [v for v in installed_versions(root) if v != version]
+    if others:
+        before = used_before(root, version)
+        other = before if before in others else others[0]
+        try:
+            set_current(root, other)
+        except OSError:
+            pass                            # another start is switching it too
+        if named_version(root) != version:
+            try:
+                with FileLease(root, "version-" + version, exclusive=True):
+                    if release_problem(version_dir):         # not repaired meanwhile
+                        os.remove(os.path.join(version_dir, "Permit_Review_Dashboard.html"))
+            except OSError:
+                pass                        # open in another window, or already gone
+            log.warning("Running %s instead", other)
+            return True
+    if sd is not None:                      # else _main says that it cannot start
+        show_message("The dashboard program on this computer is damaged (%s).\n\n"
+                     "Run Install_Dashboard.bat again from the shared folder, or ask the "
+                     "dashboard maintainer." % problem)
+    os.chdir(version_dir)                   # it runs after all
     return False
 
 
@@ -805,7 +863,7 @@ def _main(root, version_dir, argv=None):
     if sd is None:
         show_message(IMPORT_PROBLEM)
         return 1
-    sd.setup_logging(to_console=False)
+    start_log()
     sd.email_drafts.cleanup()
     sd.RUNNING_AS = "desktop app"       # 6.94: the problem report says so
     log.info("Launcher starting (version folder %s)", os.path.basename(version_dir))
