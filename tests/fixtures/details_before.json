@@ -4684,6 +4684,359 @@
   "foldTitle": "",
   "comment": []
  },
+ "approved, task still open, from its view": {
+  "facts": [
+   {
+    "section": "",
+    "fold": "",
+    "k": "Intake",
+    "v": "11/02/2026"
+   }
+  ],
+  "tasks": [
+   {
+    "track": "plan",
+    "name": "Building Code Review",
+    "fold": "",
+    "cells": {
+     "Review": {
+      "v": [
+       "Building Code Review",
+       "(this view)"
+      ],
+      "title": ""
+     },
+     "Status": {
+      "v": [
+       "Approved",
+       "This review is done"
+      ],
+      "title": ""
+     },
+     "Assigned to": {
+      "v": [
+       "Pat Example",
+       "since 11/25/2026"
+      ],
+      "title": ""
+     },
+     "Department": {
+      "v": [
+       "Example Section"
+      ],
+      "title": ""
+     },
+     "Status date": {
+      "v": [
+       "11/20/2026"
+      ],
+      "title": ""
+     },
+     "Age": {
+      "v": [
+       "12",
+       "(Review done · 12 business days)"
+      ],
+      "title": "Review done · 12 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
+     },
+     "Latest comment": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     }
+    }
+   }
+  ],
+  "rows": [],
+  "texts": [
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Permit"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "BLD-2099-00029"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "2900 MIXED ST"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Synthetic 29"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "✕"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Open in Accela"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Copy Permit Number"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Copy address"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Reviews"
+   }
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Additional Information Needed",
+   "(Wording not approved yet)",
+   "Plans Approved",
+   "(Wording not approved yet)",
+   "Blank email",
+   "Create Email"
+  ],
+  "controls": [
+   "BUTTON ✕",
+   "A https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00029&clearForm=clearForm Open in Accela",
+   "BUTTON Copy Permit Number",
+   "BUTTON 2900 MIXED ST Copy address",
+   "BUTTON Email templates ▾",
+   "INPUT radio",
+   "INPUT radio",
+   "INPUT radio",
+   "BUTTON Create Email"
+  ],
+  "line": null,
+  "folds": [],
+  "foldTitle": "",
+  "comment": []
+ },
+ "not required, task still open at issuance": {
+  "facts": [
+   {
+    "section": "",
+    "fold": "",
+    "k": "Intake",
+    "v": "11/02/2026"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "k": "Permit Issuance",
+    "v": "At Permit Issuance; readiness not verified (no current issuance evidence)."
+   }
+  ],
+  "tasks": [
+   {
+    "track": "zon",
+    "name": "Zoning Review",
+    "fold": "",
+    "cells": {
+     "Review": {
+      "v": [
+       "Zoning Review",
+       "(this view)"
+      ],
+      "title": ""
+     },
+     "Status": {
+      "v": [
+       "Approved",
+       "Ready for the applicant"
+      ],
+      "title": ""
+     },
+     "Assigned to": {
+      "v": [
+       "Sam Test"
+      ],
+      "title": ""
+     },
+     "Department": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     },
+     "Status date": {
+      "v": [
+       "11/20/2026"
+      ],
+      "title": ""
+     },
+     "Age": {
+      "v": [
+       "12",
+       "(12 business days)"
+      ],
+      "title": "12 business days Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+     },
+     "Latest comment": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     }
+    }
+   },
+   {
+    "track": "plan",
+    "name": "Building Code Review",
+    "fold": "",
+    "cells": {
+     "Review": {
+      "v": [
+       "Building Code Review"
+      ],
+      "title": ""
+     },
+     "Status": {
+      "v": [
+       "Not Required",
+       "Ready for the applicant"
+      ],
+      "title": ""
+     },
+     "Assigned to": {
+      "v": [
+       "Not Yet Assigned",
+       "since 11/25/2026"
+      ],
+      "title": ""
+     },
+     "Department": {
+      "v": [
+       "Example Section"
+      ],
+      "title": ""
+     },
+     "Status date": {
+      "v": [
+       "11/20/2026"
+      ],
+      "title": ""
+     },
+     "Age": {
+      "v": [
+       "12",
+       "(12 business days)"
+      ],
+      "title": "12 business days Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+     },
+     "Latest comment": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     }
+    }
+   }
+  ],
+  "rows": [],
+  "texts": [
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Permit"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "BLD-2099-00030"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "3000 MIXED ST"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Synthetic 30"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "✕"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Open in Accela"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Copy Permit Number"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Copy address"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Reviews"
+   }
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Additional Information Needed",
+   "(Wording not approved yet)",
+   "Plans Approved",
+   "(Wording not approved yet)",
+   "Blank email",
+   "Create Email"
+  ],
+  "controls": [
+   "BUTTON ✕",
+   "A https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00030&clearForm=clearForm Open in Accela",
+   "BUTTON Copy Permit Number",
+   "BUTTON 3000 MIXED ST Copy address",
+   "BUTTON Email templates ▾",
+   "INPUT radio",
+   "INPUT radio",
+   "INPUT radio",
+   "BUTTON Create Email"
+  ],
+  "line": null,
+  "folds": [],
+  "foldTitle": "",
+  "comment": []
+ },
  "two filing dates": {
   "facts": [
    {

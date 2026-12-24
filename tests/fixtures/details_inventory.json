@@ -1645,7 +1645,141 @@
    "Limit for Needs Review: due soon at 5, overdue at 10 business days."
   ],
   "hover, work": [
-   "12 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
+   "12 business days No limit applies: the review has its final status, but its task is still open in Accela."
+  ],
+  "hover, side": [
+   "Wording not approved yet",
+   "Wording not approved yet"
+  ]
+ },
+ "approved, task still open, from its view": {
+  "head": [
+   "{Permit}",
+   "BLD-2099-00029",
+   "2900 MIXED ST",
+   "Synthetic 29",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Latest comment",
+   "Building Code Review, status date 11/20/2026",
+   "No comment reported.",
+   "No other open review is reported."
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Additional Information Needed",
+   "(Wording not approved yet)",
+   "Plans Approved",
+   "(Wording not approved yet)",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Workflow values from Accela",
+   "(1)",
+   "Status, active and complete, as reported",
+   "Intake: 11/02/2026"
+  ],
+  "fold values": [
+   "Task: Building Code Review | Workflow status: Approved | Task active: Yes | Complete: No"
+  ],
+  "first line": [
+   "Building Code Review: Approved Task still open in Accela",
+   "Assigned to: Pat Example since 11/25/2026 Example Section",
+   "Age: 12 business days Counted from the review's status date, 11/20/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00029&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 2900 MIXED ST Copy address",
+   "button Close permit details",
+   "button Email templates ▾",
+   "radio addl_info",
+   "radio approved",
+   "radio main_blank",
+   "button Create Email",
+   "opens Workflow values from Accela (1)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No limit applies: the review has its final status, but its task is still open in Accela."
+  ],
+  "hover, side": [
+   "Wording not approved yet",
+   "Wording not approved yet"
+  ]
+ },
+ "not required, task still open at issuance": {
+  "head": [
+   "{Permit}",
+   "BLD-2099-00030",
+   "3000 MIXED ST",
+   "Synthetic 30",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Latest comment",
+   "Zoning Review, status date 11/20/2026",
+   "No comment reported.",
+   "Other open work (1)",
+   "Review: Building Code Review | Status: Not Required Task still open in Accela | Assigned to: Not Yet Assigned since 11/25/2026 | Department: Example Section | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —"
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Additional Information Needed",
+   "(Wording not approved yet)",
+   "Plans Approved",
+   "(Wording not approved yet)",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Workflow values from Accela",
+   "(2)",
+   "Status, active and complete, as reported",
+   "Intake: 11/02/2026"
+  ],
+  "fold values": [
+   "Task: Building Code Review | Workflow status: Not Required | Task active: Yes | Complete: No",
+   "Task: Zoning Review | Workflow status: Approved | Task active: Not reported | Complete: Not reported"
+  ],
+  "first line": [
+   "Zoning Review: Approved Ready for the applicant",
+   "Next step: At Permit Issuance; readiness not verified (no current issuance evidence).",
+   "Assigned to: Sam Test",
+   "Age: 12 business days Counted from the review's status date, 11/20/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00030&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 3000 MIXED ST Copy address",
+   "button Close permit details",
+   "button Email templates ▾",
+   "radio addl_info",
+   "radio approved",
+   "radio main_blank",
+   "button Create Email",
+   "opens Workflow values from Accela (2)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+  ],
+  "hover, work": [
+   "12 business days Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
   ],
   "hover, side": [
    "Wording not approved yet",

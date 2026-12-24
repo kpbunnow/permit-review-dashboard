@@ -101,6 +101,9 @@ tasks.push(task("BLD-2099-00026",1,"Plan Review","Pat Example"),task("BLD-2099-0
 // Approved, but its task is still open in Accela.
 main.push(mainRow(27,{ZoningReview_STATUS:"Assigned for Review",ZoningReview_ACTION_BY_NAME_FML:"Sam Test",ZoningReview_STATUS_DATE:day(6)}));
 tasks.push(task("BLD-2099-00027",1,"Plan Review","Pat Example"));
+// The same, opened from its own view; and "Not Required" at Permit Issuance.
+main.push(mainRow(29),mainRow(30,{ACTIVE_WORKFLOW:"Permit Issuance",PlanReview_STATUS:"Not Required",ZoningReview_STATUS:"Approved",ZoningReview_ACTION_BY_NAME_FML:"Sam Test",ZoningReview_STATUS_DATE:day(20)}));
+tasks.push(task("BLD-2099-00029",1,"Plan Review","Pat Example"),task("BLD-2099-00030",1,"Plan Review","Pat Example"));
 // The active workflow report's date is not the one Online intake has.
 main.push(mainRow(28,{RECORD_ID:"BLDCOM-2099-00203",PlanReview_STATUS:null,PlanReview_ACTION_BY_NAME_FML:null,PlanReview_STATUS_DATE:null,ACTIVE_WORKFLOW:null,T_ID3:null,T_ID1:null,T_ID2:null}));
 
@@ -129,6 +132,8 @@ const CASES = [
   ["Permit Issuance without a status, filed", "BLD-2099-00025", "bcr", "issue"],
   ["two Accela records, open twice", "BLD-2099-00026", "bcr", "plan"],
   ["approved, task still open", "BLD-2099-00027", "bcr", "zon"],
+  ["approved, task still open, from its view", "BLD-2099-00029", "bcr", "plan"],
+  ["not required, task still open at issuance", "BLD-2099-00030", "bcr", "zon"],
   ["two filing dates", "BLDCOM-2099-00203", "bcr", "needinfo"]
 ];
 

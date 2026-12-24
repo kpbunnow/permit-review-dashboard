@@ -18185,12 +18185,9 @@ function reviewsTableHtml(p, rt, only, short){
   var pick = ours.length > 1 ? selectedTask(p, view.track) : null;
   var rows = tasks.map(function(t){
     var mine = !only && t.track === view.track, picked = !!pick && t.track === view.track && t.id === pick.id;
-    var th = thresholdsFor(t.cat, t.sub, t.track);
-    var finished = drawerTaskDone(p, t);
-    // An approved review that Accela still has open is not "Review done".
-    var u = ageUrgency(t.days, th.none && !finished ? {warn: null, alert: null, track: t.track} : th);
+    var age = drawerAge(p, t, t.days, t.cat, t.sub, t.track), u = age.u;
     var whose = t.track === "itk" ? "Intake still open" :
-      t.track === "iss" ? onlineAction(t) : drawerWhose(t, finished);
+      t.track === "iss" ? onlineAction(t) : drawerWhose(p, t);
     return '<tr' + (mine || picked ? ' class="rd-this' + (picked ? ' rd-pick' : '') + '"' : '') + ' data-track="' + esc(t.track) + '"' +
         (picked ? ' data-task-id="' + esc(t.id) + '"' : '') + '>' +
       '<th scope="row">' + esc(short && t.taskType || t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') +
@@ -18203,7 +18200,7 @@ function reviewsTableHtml(p, rt, only, short){
       '<td data-label="Status date">' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
       // The count only, coloured by state (6.21, staff request); the words
       // ("Overdue · 196 business days") are in the hover text and read aloud.
-      '<td data-label="Age"><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + thresholdText(th)) + '">' +
+      '<td data-label="Age"><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + age.limit) + '">' +
         (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
         '<span class="visually-hidden"> (' + esc(u.text) + ')</span></span></td>' +
       '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
@@ -18226,10 +18223,26 @@ var DRAWER_WHOSE = { applicant: "With the applicant", pickup: "Ready for the app
 // Never "done" beside work that is still open: a record (an issued permit) is no
 // review, and a review whose task Accela still has open says that instead. A
 // Site Plan task's own flags are written out there (reviewFlagsHtml).
-function drawerWhose(t, finished){
-  var owner = stageOwner(t.cat, t.sub, t.track), def = REVIEW_TRACKS[t.track] || {};
-  if (owner === "done" && !finished) return def.kind === "record" || def.taskList ? "" : "Task still open in Accela";
+function drawerWhose(p, t){
+  var owner = stageOwner(t.cat, t.sub, t.track);
+  // Also at Permit Issuance, where every review reads "Ready for the applicant".
+  if ((owner === "done" || owner === "pickup") && reviewTaskOpen(p, t)) return "Task still open in Accela";
+  if (owner === "done" && !drawerTaskDone(p, t)) return "";
   return DRAWER_WHOSE[owner] || "";
+}
+
+// Does the live task list still have this review's task open, whatever its
+// status says? Never for a track that carries its own flags.
+function reviewTaskOpen(p, t){
+  return !(REVIEW_TRACKS[t.track] || {}).taskList && liveTasksFor(p, t.id).some(function(x){ return x.complete !== true; });
+}
+
+// The age of task t in words and its limit, for its row and for the first line
+// alike: an approved review that Accela still has open is not "Review done".
+function drawerAge(p, t, days, cat, sub, track){
+  var th = thresholdsFor(cat, sub, track);
+  if (!t || !th.none || drawerTaskDone(p, t)) return {u: ageUrgency(days, th), limit: thresholdText(th)};
+  return {u: ageUrgency(days, {warn: null, alert: null, track: track}), limit: reviewTaskOpen(p, t) ? "No limit applies: the review has its final status, but its task is still open in Accela." : thresholdText(th)};
 }
 
 // Who has the task. Site Plan and the live task list (assignment "known") say
@@ -18326,8 +18339,7 @@ function drawerIdentHtml(p){
 function drawerTaskDone(p, t){
   if ((REVIEW_TRACKS[t.track] || {}).taskList) return taskFinished(t);
   var cat = taskCategory(t.status, t.track)[0];
-  return taskFinished(t, cat === null || cat === CAT_REV_DONE) &&
-    !liveTasksFor(p, t.id).some(function(x){ return x.complete !== true; });
+  return taskFinished(t, cat === null || cat === CAT_REV_DONE) && !reviewTaskOpen(p, t);
 }
 
 // Completed work and secondary facts: closed until asked for, with a count and
@@ -18359,7 +18371,7 @@ function decisionStatusHtml(p, t, several){
   // Where the next cell says what else is needed (Permit Issuance, another
   // review), what this review itself has come to stays here.
   var owner = stageOwner(t.cat, t.sub, t.track);
-  var whose = (REVIEW_TRACKS[t.track] || {}).kind !== "record" && t.track !== "iss" && (t.cat === CAT_READY || owner === "done") ? drawerWhose(t, drawerTaskDone(p, t)) : "";
+  var whose = (REVIEW_TRACKS[t.track] || {}).kind !== "record" && t.track !== "iss" && (t.cat === CAT_READY || owner === "done") ? drawerWhose(p, t) : "";
   // The age counts from another date where no status is reported (Permit
   // Issuance); every other task's status date is beside its comment.
   var dated = t.track === "iss" && t.date && countFromIntake(t.status) ? "Status date " + fmtDate(t.date) : "";
@@ -18474,8 +18486,8 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
         (lead ? drawerSub(left.map(function(x){ return x.taskType || x.label; }).join(", ")) : '') + mine);
     } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
   }
-  var clock = drawerClock(p, view, t), th = thresholdsFor(clock.cat, clock.sub, t ? t.track : view.track), u = ageUrgency(clock.days, th);
-  cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(thresholdText(th)) + '">' + esc(u.text) + '</strong>' +
+  var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
+  cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(age.limit) + '">' + esc(u.text) + '</strong>' +
     (clock.days === null ? drawerSub(v ? certificateStartNote(p.cof_item) : "") : drawerSub("Counted from " + drawerClockBasis(p, t, clock))));
   return '<dl class="dr-decision' + (cells.length < 4 ? ' is-short' : '') + '" aria-label="Where this record stands"' + (t ? ' data-track="' + esc(t.track) + '" data-task-id="' + esc(t.id) + '"' : '') + '>' + cells.join("") + '</dl>';
 }

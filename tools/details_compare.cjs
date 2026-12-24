@@ -127,6 +127,7 @@ function compareDetails(a, b) {
         } else if (k === "Status" && x === "This review is done" && (t.track === "isd" || t.track === "itk" || /complete: (No|Not reported)/.test(was.v.join(" ")) || here.v.includes("Task still open in Accela") || place.includes("Task still open in Accela")))
           add("reworded", what, x, t.track === "isd" ? "left out: an issued permit is no review" : "Task still open in Accela");
         else if (k === "Status" && x === "With the applicant" && next[0] === "The applicant") add("reworded", what, x, "Waiting on: The applicant");
+        else if (k === "Status" && x === "Ready for the applicant" && here.v.concat(place).includes("Task still open in Accela")) add("reworded", what, x, "Task still open in Accela");
         else if (k === "Status" && x === "Ready for the applicant" && next[0] === "The applicant") add("reworded", what, x, "Waiting on: The applicant");
         else if (k === "Status" && led && next.includes(x)) add("moved", what, x, "the next step");
         else if (k === "Age") {
