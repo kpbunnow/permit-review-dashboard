@@ -508,8 +508,8 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issued]').locator('..').click();
       const inPage=()=>p.evaluate(()=>document.querySelectorAll('#list > .rec').length);
-      const drawn=k=>p.waitForFunction(k=>document.querySelectorAll('#list > .rec:not(.hidden):not(.rec-capped)').length===k&&
-        document.querySelectorAll('#list > .rec').length===k,k);
+      const drawn=(k,timeout)=>p.waitForFunction(k=>document.querySelectorAll('#list > .rec:not(.hidden):not(.rec-capped)').length===k&&
+        document.querySelectorAll('#list > .rec').length===k,k,{timeout});
       await drawn(1000);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.match(await p.locator('#countbar').innerText(),/^6000 of 6000 /);
@@ -559,8 +559,11 @@ module.exports = async function (scenario, origin) {
       await p.waitForSelector('#list .pid mark');
       await p.emulateMedia({media:'print'});
       await p.waitForFunction(n=>Array.from(document.querySelectorAll('#list > .rec')).filter(r=>getComputedStyle(r).display!=='none').length===n,n);
+      // The page hears of the screen only once the browser has painted all
+      // 6,000 rows for paper: 8 s on a quiet computer, 16 s on a busy one, and
+      // over the usual 30 s on a slow GitHub machine (#388).
       await p.emulateMedia({media:'screen'});
-      await drawn(1000);
+      await drawn(1000,120000);
       // Rows drawn for print are discarded. Showing them again with the
       // same search must also redraw the highlights.
       await p.locator('#listMoreBtn').click();await drawn(2000);
