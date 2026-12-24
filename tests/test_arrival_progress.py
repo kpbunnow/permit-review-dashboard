@@ -39,6 +39,19 @@ def by_id(env):
 
 
 class ProgressTests(unittest.TestCase):
+    def test_called_off_elsewhere_does_not_hide_a_real_visit_in_the_same_minute(self):
+        real = fx.actual_rows()
+        expected = by_id(fx.street_envelope(real))["810004"]["prediction"]
+        for status in ("Cancelled", "Rescheduled"):
+            off = dict(real[1], InspectionId="819999", X="880000", Address="99 OTHER ST", Status=status)
+            for rows in (real + [off], [off] + real):
+                stops = by_id(fx.street_envelope(rows))
+                self.assertEqual(stops["810003"]["actual"], {"minutes": 590, "time": "9:50 AM"})
+                self.assertEqual(stops["810004"]["prediction"], expected)
+        # A second actual visit at another site still makes this minute ambiguous.
+        other = dict(off, Status="Failed")
+        self.assertIsNone(by_id(fx.street_envelope(real + [other]))["810003"]["actual"])
+
     def test_finished_passed_and_updated_stops(self):
         env = fx.street_envelope(fx.actual_rows())
         stops = by_id(env)
