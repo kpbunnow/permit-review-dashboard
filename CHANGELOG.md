@@ -24,6 +24,13 @@ In preparation: not released to staff yet, and more changes are added under this
 - **Sign/Letter:** a Zoning letter with an open Zoning Review stays listed when Issued permits or another list names it too.
 - **Rows of the same age** keep one order: the older date first, then the record number.
 - **Inspections, Earlier day's results:** a cancelled or rescheduled inspection with no inspector is listed too.
+- **Full details** says since when the assigned person has a task, for Permit Issuance, Intake and Site Plan tasks. No age counts from it.
+- **Nothing matches:** Inspections and My work & team now show the same message box as the permit lists, with **Reset filters** where there is something to clear.
+- **One wording.** Every button that opens the details window says **Full details**, and an age's hover text uses the name on its status card. Screen readers hear the number and name of a queue button apart, and "Balance" before the amount.
+- **Copy list** says "Nothing to copy", not "Still loading", when the list itself could not be loaded. A copy button pressed just as its message ends now copies.
+- **Contacts:** an applicant read at the same moment as an older, empty contact answer is marked "Other contacts cannot be confirmed".
+- **Issued permits:** searching for "date not reported" also finds a permit whose last inspection has neither a date nor a result.
+- **Updates.** A release that was cut short or changed while it was copied is refused, and the dashboard keeps the version it has. A damaged version on a PC is copied again from the update folder at the next start. The installer says which file is damaged.
 
 ## 7.53
 

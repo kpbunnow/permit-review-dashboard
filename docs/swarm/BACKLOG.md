@@ -3,7 +3,7 @@
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
 status is in [ROADMAP](../ROADMAP.md). As of December 23, 2026, `main` at 7.54
-(`86efa4a`).
+(`eec7d1c`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -17,30 +17,14 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-105-C, the fourth batch of 7.54 (#377, #378, #379, #381, and the maintainer's #382) | coordinator / one reviewer each | 4 | review | what those change |
-| TRIAL-95-L (SL2), location matching, developers only (#380, in the maintainer's #383) | L / S, O | 3 | review | `tools/location_match.py`, the SL1 worksheet |
-| TRIAL-104-S, the updater refuses a release with a damaged file (`claude/lane-s-15`) | S / P | 4 | active | `launch_app.py`, `tools/make_release.py`, `tools/publish_release.py` |
+| TRIAL-108-C, the fifth batch of 7.54 (#384 to #387 and G's five commits) | coordinator / one reviewer each | 4 | review | what those change |
 
-### TRIAL-105-C
+### TRIAL-108-C
 
-Holds TRIAL-91-G (FD1), 81-O, 80-P, 103-P, 88-S, 51-S, 82-S and 14-S.
+Holds TRIAL-95-L (SL2, with the maintainer's #383), 104-S, 106-P, 83-O, 102-G, 46-G, 16-G, 86-G, 31-G, 44-S, 41-S and 71-P.
 
 - No task dependencies.
 - Done when V passes the combined head, all checks are green, and the records name each part.
-
-### TRIAL-95-L
-
-SL2 in the priorities, second in the maintainer's order (D-76).
-
-- Depends on: TRIAL-94-S (merged).
-- Done when no false high-confidence match is found on synthetic data. Real pairs wait for the city PC checks below; staff judge at least 30 before anything is shown.
-
-### TRIAL-104-S
-
-From V on #377: an update accepted a cut-off page file.
-
-- No task dependencies.
-- Done when a release with a missing, cut-off or changed file is refused with a clear message, the old version keeps running, and older releases still update.
 
 ## Then
 
@@ -61,34 +45,25 @@ Finished with #371 and #374.
 
 ### P1, what staff use daily
 
-| ID | Owner / reviewer | What | Depends on | Done when |
-|---|---|---|---|---|
-| TRIAL-31-G | G / P, I | D-06 and D-07: one empty layout with Reset filters; one Full details button; sentence case | none | Every view compared; manual text and pictures updated; screenshots; version |
-| TRIAL-46-G | G / P | A wide table in a section below the contacts cannot be reached by keyboard to scroll it (P, reviewing #310; by reading only, older than 7.47) | none | Reproduced first; then reachable in both Tab directions, with focus still kept in the window; version |
-| TRIAL-102-G | G / P | The assignment date is read for issuance, Intake and Site Plan tasks but never shown (P, tracing the fields for QC1) | none | "since <date>" beside the assignee in Full details; pictures; version |
-| TRIAL-16-G | G / P | Do the queue buttons also run number and name together for screen readers? | none | Shown in the accessibility tree; fixed if so; ships, so needs a version |
-| TRIAL-86-G | G / P | An age's hover text says "Permit Ready To Issue"; the card is "At Permit Issuance" (`80-filtering.js`) (P, 7.51) | with other work in that file | Hover text and card agree; version |
-| TRIAL-83-O | O / G | V's low findings on #344: "Still loading" when Issued permits failed and only its inspection summary still loads; the balance button's name for screen readers is only the amount; a press while a copy button shrinks after its message does nothing; two planted faults no scenario caught (`listStillLoading` without its row check, `legacyCopy` without its focus guard) | none | Each reproduced, then fixed or stated as a limit; both faults caught; visible parts shown to the maintainer; version |
+Finished with TRIAL-108-C.
 
 ### P1, Site Plan Review
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-96-G (SL3) | G / L, P | The Building Code approval filter and the notice in Site Plan Review | TRIAL-95-L, the city PC checks, 30 pairs judged by staff | As SL3 in the review; look approved; version |
+| TRIAL-96-G (SL3) | G / L, P | The Building Code approval filter and the notice in Site Plan Review | the city PC checks, the query, 30 pairs judged by staff | As SL3 in the review; look approved; version |
 
 ### P2, verification and reliability
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-41-S | S / G | The low findings on the names test (G and V, #315); first the continued name that can fall back to an unrelated one | none | Each finding reproduced, then caught or stated as a limit |
 | TRIAL-56-S | S / G | PowerShell once stalled for 40.8 s, against a median of 1.4 s in 30 Windows runs (`test_query_parameters`, `PowerShellBindingSelfTest`, "did not finish within 40 seconds") | seen again | The cause reported before any change; no limit raised |
 
 ### P3, with nearby work
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
-| TRIAL-71-P | P / G | The comment on `listsWithoutTask` does not say that the function itself must decide whether a record is open; the "filters" row of `docs/ADDING_A_VIEW.md` names neither it nor `hideOverdue` | none | Both say so |
-| TRIAL-44-S | S / G | The comment in `launch_app.py` that any `print()` would crash without a console is inaccurate: `print()` does nothing then, a direct write fails | the next release that changes `launch_app.py` | Comment corrected; no behaviour change |
+| TRIAL-107-S | S / P | Updater, two low findings on #384: two installed versions that both hold a file that cannot be read, and whose pages cannot be removed, start each other for ever; several clicks during a repair can say "already open" once | the next release that changes `launch_app.py` | At most one restart per click in every case; a test for each |
 
 ## Waiting for the maintainer
 
@@ -99,6 +74,7 @@ Finished with #371 and #374.
 
 - 7.54: `python tools/sql_dev.py compare-site-plan --live --against copy` on 7.52 and on 7.54 (#373). Any new difference blocks the release; no difference does not prove the repair, because 6.18 showed none either.
 - Site Plan location alerts: seven metadata commands and five records to look up, in the [worksheet](../SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md) (#372). Not needed for 7.54.
+- 7.54, on one PC with a **test** update folder (steps in #384): a normal update from 7.53 without a flash; a page cut short in the folder is refused; an installed file damaged by hand is repaired at the next start.
 - 7.54: the day's route query live (command in #367): how many rows cancelled and rescheduled inspections add, and whether a cancelled one keeps its scheduled date. Before staff get the version.
 - 7.54: three counts for SSMS, counts only: inspections without a date (#365, two counts) and certificate tasks reopened in place (#366).
 - 7.53: the issuance query live, with its time and the access to workflow history and both contact tables, compared with 7.52 at the same moment: the same tasks, balances, fees, holds and decisions ("First handoff" in the [priorities](../reviews/SWARM_PRIORITIES_2026-12-23.md)). Before staff get the version.
