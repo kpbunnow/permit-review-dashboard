@@ -162,20 +162,33 @@ permits it gives one result per Site Plan record:
 | Result | When |
 |---|---|
 | Same location | One approved permit with the same parcels and exactly the same addresses, unit included, approved on or after filing |
-| Possible, verify | Parcel only, address only, a part or a unit left out on one side, a range, a parcel of unknown form or a split one, further parcels or addresses, an unknown date, an unclear review or permit status, several permits, or several Site Plan records for one permit |
-| No alert, kept for diagnosis | Only permits with an explicitly different unit, or the same address on different known parcels |
-| Unable to verify | A source that is not complete, no usable location, a location that is partly unreadable with nothing found, or more than 500 approved permits at the place |
-| None found | Both sources complete, a usable location, no approval since filing; older ones are listed apart |
+| Possible, verify | Parcel only, address only, a part or a unit left out on one side, a range, a parcel of unknown form, a split one or one written differently (dashes, no leading zeros), further parcels or addresses, an unknown date, an unclear review, a permit status that is unclear or not recognised, several permits, or several Site Plan records for one permit |
+| No alert, kept for diagnosis | Only permits with an explicitly different unit of the same kind, or the same address on different known parcels |
+| Unable to verify | A source that is not complete, an approved permit row without its full key anywhere in the source (also beside a good match), no usable location, a location that is partly unreadable with nothing found, or more than 500 approved permits at the place |
+| None found | Both sources complete, a usable location, no approval since filing; older ones are listed apart. The result carries the number of approved permits whose own location could not be read: above 0 it is no clean answer |
 
-The limit counts distinct permit keys, even when a permit matches both the parcel and address. A second plausible Site Plan record makes the match uncertain even if only one record has an exact address and parcel. A known older approval or a conflicting unit does not compete.
+The limit counts distinct permit keys, even when a permit matches both the parcel and address. A second plausible Site Plan record makes the match uncertain even if only one record has an exact address and parcel. A known older approval or a conflicting unit does not compete. A Site Plan record that is over the limit, or whose row has no full key, still competes for its permits.
+
+A **placeholder** is no parcel: no digit 1 to 9 (`N/A`, zeros), one digit repeated,
+or the digits in order (`123456789012`), with or without leading zeros. It never
+matches and never contradicts, and its side is "possible" at most.
 
 **Assumed until the city answers:**
 
 - A parcel is twelve digits without dashes. Any other form is "possible" at most.
+- Issued, Closed and In Process are the live permit statuses. Void, Voided,
+  Withdrawn, Expired, Permit Expired, Cancelled and Canceled never count. Any other
+  status is "possible" at most.
+- An approved permit row without a record number is "possible" at most.
 - Equal spellings are the abbreviations of USPS Publication 28 in the file, no others.
-- A part that **both** sides leave out, such as the direction, cannot be noticed.
+- A part that **both** sides leave out, such as the direction, cannot be noticed:
+  two buildings on one real parcel can then be called the same location.
 - An approved permit without any location is counted, and does not turn every
-  "none found" into "unable".
+  "none found" into "unable". The count goes with the answer.
+
+**Known limits, all on the side of a missed match without a shared parcel:** another
+spelling of the street name itself or of the city, a fraction typed into the house
+number (counted as unreadable), a direction that says one thing in its field and another in the street name.
 
 ## What can go wrong
 
