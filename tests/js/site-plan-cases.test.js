@@ -324,3 +324,38 @@ test('DV4: a loaded file with a finished, inactive LM parent is flagged only whe
   assert.equal(open.r.check, true); assert.equal(open.r.ready, false);
   assert.match(open.html, />LM agency open, parent finished</);
 });
+
+// D-17: Full details' "Agencies remaining" is the readiness answer's total less
+// its completed, whatever the window lists. Each agency: name, status, active,
+// complete. Expected by hand: the number, the names said beside it (none when
+// every one has a row), the heading over the rows with their count, the rows.
+test('DV4: Agencies remaining counts and names every agency not complete, with a row or without', () => {
+  const FP = 'Fire Prevention', TE = 'Traffic Engineering', open = [TE, 'In Review', 'Y', 'N'];
+  const LEFT = 'Agencies remaining under LM Agency Verification', SOME = 'Reviews in progress under LM Agency Verification';
+  for (const [title, agencies, number, names, heading, rows] of [
+    ['set aside beside open', [[FP, 'Withdrawn', 'Y', 'N'], open], '2 of 2', FP + ' (Withdrawn), ' + TE, SOME + ' (1)', [TE]],
+    ['Closed beside open', [[FP, 'Closed', 'Y', 'N'], open], '2 of 2', FP + ' (Closed), ' + TE, SOME + ' (1)', [TE]],
+    ['inactive beside open', [[FP, '', 'N', 'N'], open], '2 of 2', FP + ' (inactive, no status), ' + TE, SOME + ' (1)', [TE]],
+    ['completion not reported', [[FP, 'Approved', 'N', 'Y'], [TE, 'In Review', 'Y', '']], '1 of 2', '', LEFT + ' (1)', [TE]],
+    ['set aside, completion not reported', [[FP, 'Not Required', 'Y', ''], open], '2 of 2', FP + ' (Not Required), ' + TE, SOME + ' (1)', [TE]],
+    ['set aside and complete', [[FP, 'Not Required', 'N', 'Y'], open], '1 of 2', '', LEFT + ' (1)', [TE]],
+    ['all complete', [[FP, 'Approved', 'N', 'Y'], [TE, 'Approved', 'N', 'Y']], null],
+    ['only set-aside left', [[FP, 'Withdrawn', 'Y', 'N'], [TE, 'Not Required', 'N', 'N'], ['Zoning Office', 'Approved', 'N', 'Y']],
+      '2 of 3', FP + ' (Withdrawn), ' + TE + ' (Not Required)', null]]) {
+    const D = domain(), permits = new Map();
+    const row = (task, status, active, complete, parent) => ({RecordId: 'LNDUSE-2099-00922', RecordType: 'Site Plan Review', RecordStatus: 'In Review',
+      ParentTask: parent || '', Task: task, TaskStatus: status, IsActive: active, IsComplete: complete, DateStatus: '2099-03-11T00:00:00'});
+    D.mergeLandUseRows(permits, [row('LM Agency Verification', 'In Review', 'Y', 'N')].concat(agencies.map(a => row(...a, 'LM Agency Verification'))));
+    const html = D.drawerHtml(permits.get('LNDUSE-2099-00922'), 'lu'), cell = /<dt>Agencies remaining<\/dt><dd>(.*?)<\/dd>/.exec(html);
+    if (number === null) { assert.equal(cell, null, title); assert.match(html, /LM Agency Verification ready to advance/, title); continue; }
+    assert.ok(cell, title);
+    assert.equal(cell[1], '<strong>' + number + '</strong>' + (names ? '<span class="rd-sub">' + names + '</span>' : ''), title);
+    // The same answer as the sentence beside it.
+    const done = /(\d+) of (\d+) reported subtasks/.exec(html), n = number.split(' of ').map(Number);
+    assert.deepEqual([n[1] - n[0], n[1]], [Number(done[1]), Number(done[2])], title);
+    const table = /<section class="dr-reviews" aria-label="[^"]* under [^"]*"><h3 class="dr-sec">(.*?)<\/h3>([\s\S]*?)<\/section>/.exec(html);
+    if (!heading) { assert.equal(table, null, title); assert.match(html, /<h3 class="dr-sec">Other open tasks \(1\)<\/h3>/, title); continue; }
+    assert.equal(table[1], heading, title);
+    assert.deepEqual(Array.from(table[2].matchAll(/<th scope="row">([^<]*)/g), m => m[1]), rows, title);
+  }
+});

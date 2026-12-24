@@ -821,7 +821,8 @@ Select **Full details** on a row. The window can include:
   the **Next step** when one is known, or **Waiting on** when the applicant or
   another review has to act first. When two reports give different balances, or
   different filing dates, both are shown with the name of the report. Read “last
-  action by” labels as reported history. Site Plan shows **Agencies remaining** here, an issued permit its
+  action by” labels as reported history. Site Plan shows **Agencies remaining** here, with
+  the names and statuses when one is set aside or inactive; an issued permit shows its
   latest and next inspection, and a certificate what to **Check by hand**.
 - The **Latest comment**, then **Other open work**: each other open review with
   status, assigned person, department, date, age and comment. Site Plan lists

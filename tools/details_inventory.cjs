@@ -93,6 +93,11 @@ const lu24=(task,o)=>lu(task,Object.assign({Det_RecordId:"LNDSPR-2099-00024",Det
 const land24=[lu24("LM Agency Verification",{Det_RowSource:"Other Active Task",Det_ParentTask:""}),
  lu24("Fire Review",{Det_TaskStatus:"Additional Info Required",Det_IsComplete:"",Det_Comments:"Show the hydrant."}),
  lu24("Parks Review",{Det_TaskStatus:"Approved",Det_IsActive:"N",Det_IsComplete:"Y"})];
+// An agency set aside but not complete beside an open one; and only such left (D-17).
+const luOf=n=>(task,o)=>lu24(task,Object.assign({Det_RecordId:"LNDSPR-2099-000"+n,Det_TID3:"000"+n,Det_SiteAddress:n+"00 MIXED AVE, MADISON, WI 53703"},o)), lu31=luOf(31), lu32=luOf(32);
+land24.push(lu31("LM Agency Verification",{Det_RowSource:"Other Active Task",Det_ParentTask:""}),lu31("Fire Review",{Det_TaskStatus:"Withdrawn"}),lu31("Traffic Engineering Review",{Det_TaskStatus:"In Review"}),
+ lu32("LM Agency Verification",{Det_RowSource:"Other Active Task",Det_ParentTask:""}),lu32("Fire Review",{Det_TaskStatus:"Not Required"}),
+ lu32("Parks Review",{Det_TaskStatus:"In Review",Det_IsActive:"N"}),lu32("Zoning Review",{Det_TaskStatus:"Approved",Det_IsActive:"N",Det_IsComplete:"Y"}));
 // Permit Issuance with no workflow status, and only a filing date.
 issuance.push(issRow(25,{Status:"",IntakeDate:null,FiledDate:day(30)}));
 // Two sources name two Accela records; the review is open twice.
@@ -104,6 +109,9 @@ tasks.push(task("BLD-2099-00027",1,"Plan Review","Pat Example"));
 // The same, opened from its own view; and "Not Required" at Permit Issuance.
 main.push(mainRow(29),mainRow(30,{ACTIVE_WORKFLOW:"Permit Issuance",PlanReview_STATUS:"Not Required",ZoningReview_STATUS:"Approved",ZoningReview_ACTION_BY_NAME_FML:"Sam Test",ZoningReview_STATUS_DATE:day(20)}));
 tasks.push(task("BLD-2099-00029",1,"Plan Review","Pat Example"),task("BLD-2099-00030",1,"Plan Review","Pat Example"));
+// Issued, seen from Building Code; its inspections cannot be loaded.
+main.push(mainRow(33,{PlanReview_STATUS:"Revision Received"})); issued.push(issuedRow(33));
+const NO_INSPECTIONS="BLD-2099-00033";
 // The active workflow report's date is not the one Online intake has.
 main.push(mainRow(28,{RECORD_ID:"BLDCOM-2099-00203",PlanReview_STATUS:null,PlanReview_ACTION_BY_NAME_FML:null,PlanReview_STATUS_DATE:null,ACTIVE_WORKFLOW:null,T_ID3:null,T_ID1:null,T_ID2:null}));
 
@@ -129,11 +137,14 @@ const CASES = [
   ["issued, from Building Code", "BLD-2099-00022", "bcr", "plan"],
   ["certificate, Permit Issuance still open", "BLDNCC-2099-00023", "bcr", "co"],
   ["Site Plan, completion not reported", "LNDSPR-2099-00024", "lu", "lu"],
+  ["Site Plan, an agency set aside beside an open one", "LNDSPR-2099-00031", "lu", "lu"],
+  ["Site Plan, only set-aside agencies left", "LNDSPR-2099-00032", "lu", "lu"],
   ["Permit Issuance without a status, filed", "BLD-2099-00025", "bcr", "issue"],
   ["two Accela records, open twice", "BLD-2099-00026", "bcr", "plan"],
   ["approved, task still open", "BLD-2099-00027", "bcr", "zon"],
   ["approved, task still open, from its view", "BLD-2099-00029", "bcr", "plan"],
   ["not required, task still open at issuance", "BLD-2099-00030", "bcr", "zon"],
+  ["folded inspections that could not load", NO_INSPECTIONS, "bcr", "plan"],
   ["two filing dates", "BLDCOM-2099-00203", "bcr", "needinfo"]
 ];
 
@@ -212,6 +223,7 @@ async function start(p, origin, opt) {
   await answer("**/db/issued_contacts.xml", wrap("DashboardIssuedContacts", issCon), 1);
   // Each permit's own inspections, under its own scope.
   await p.route("**/db/inspections.xml?*", r => { const id = new URL(r.request().url()).searchParams.get("record");
+    if (id === NO_INSPECTIONS) return r.fulfill({status: 503, contentType: "text/plain", body: "Synthetic failure"});
     return r.fulfill({contentType: "application/xml", headers: {"X-Dashboard-Freshness": "live", "X-Dashboard-Schema": "1"},
       body: wrap("DashboardInspections", insp.concat(inspUndated).filter(x => x.RecordID === id), ' DashboardScope="record=' + id + '" DashboardSchema="1"')}); });
   await answer("**/db/certificates.xml", wrap("DashboardCertificates", cert), 3);
@@ -311,6 +323,26 @@ module.exports = async function (scenario, origin) {
         assert.deepEqual(fit, {wide: 0, out: [], unreadable: 0}, c[0] + " at " + width);
       }
     }
+  });
+
+  // The box is a live region: rewritten, it is read aloud again. The warning
+  // has an apostrophe ("this record's"), which the browser gives back unescaped.
+  await scenario("details inventory: idle minutes write nothing in the warnings box, and a new warning is written", async p => {
+    await start(p, origin);
+    await open(p, caseNamed("two Accela records, open twice"));
+    const box = p.locator("#drawerBody .dr-warnings");
+    assert.match(await box.innerText(), /this record's Accela key/);
+    await box.evaluate(e => { window.__writes = 0; new MutationObserver(l => { window.__writes += l.filter(m => m.type === "childList").length; }).observe(e, {childList: true, subtree: true, characterData: true}); });
+    const writes = () => p.evaluate(() => new Promise(r => queueMicrotask(() => r(window.__writes))));
+    await p.clock.runFor(4 * 60000);
+    assert.equal(await writes(), 0);
+    // Four hours on the copy is old: that is new, and it is said.
+    await p.clock.runFor(4 * 3600000);
+    assert.match(await box.innerText(), /this record's Accela key[\s\S]*Active workflow was last loaded/);
+    const said = await writes();
+    await p.clock.runFor(2 * 60000);
+    assert.ok(said > 0);
+    assert.equal(await writes(), said);
   });
 
   await scenario("details inventory: nothing the window said before it was rearranged is lost, and a missing fact is noticed", async p => {

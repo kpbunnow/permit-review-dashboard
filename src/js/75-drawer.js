@@ -337,10 +337,14 @@ function decisionNext(p, t){
   return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '') + more + (verdict ? drawerSub(verdict.text) : '')};
 }
 
-// The direct reviews under LM Agency Verification not reported as complete.
+// The agencies under LM Agency Verification not reported as complete, from the
+// one readiness answer, so the number is always its total less its completed.
+// rows: those among `tasks`. One that is set aside or inactive has no row.
 function landRemaining(p, tasks){
-  var parent = collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK);
-  return tasks.filter(function(t){ return t.track === "lu" && collapse(t.parent) === parent && !drawerTaskDone(p, t); });
+  var ready = p.has_lu ? landReadinessFor(p) : {unfinished: [], total: 0}, all = ready.unfinished;
+  return {all: all, total: ready.total, rows: tasks.filter(function(t){
+    return t.track === "lu" && all.some(function(x){ return x.id === t.id; });
+  })};
 }
 
 // What the age counts from. recordClock calls every task's date "the review's
@@ -378,7 +382,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     cell("Latest inspection", insp.latest, "dd-next");
     cell("Next inspection", insp.next);
   } else {
-    var lm = landUseReadyHtml(p, true), left = landRemaining(p, tasks), ready = p.has_lu ? landReadinessFor(p) : null;
+    var lm = landUseReadyHtml(p, true), left = landRemaining(p, tasks);
     var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t), said = cells.length;
     // My work's sentence: under the next step, or beside the person without one.
     var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
@@ -389,10 +393,10 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     else if (next) cell(next.label, next.html + mine, "dd-next");
     else if (issuance) cell("Next step", esc(issuance.text), "dd-next");
     if (cells.length > said) mine = '';
-    if (left.length && t && t.track === "lu") {
-      // Their names stand in the table right below.
-      cell("Agencies remaining", '<strong>' + left.length + ' of ' + ready.total + '</strong>' +
-        (lead ? drawerSub(left.map(function(x){ return x.taskType || x.label; }).join(", ")) : '') + mine);
+    if (left.all.length && (lm || left.rows.length) && (!t || t.track === "lu")) {
+      // Their names stand in the table right below, unless one has no row there.
+      cell("Agencies remaining", '<strong>' + left.all.length + ' of ' + left.total + '</strong>' +
+        (lead || left.rows.length < left.all.length ? drawerSub(left.all.map(landUseRemainingName).join(", ")) : '') + mine);
     } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
   }
   var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
@@ -449,8 +453,12 @@ function drawerWarningsHtml(p){
 function syncDrawerWarnings(){
   var p = drawerIsOpen() && drawerRecord(_drawer.id), box = p && document.querySelector("#drawerBody .dr-warnings");
   if (!box) return;
+  // Compared with what was written, not with innerHTML: the browser gives an
+  // apostrophe back unescaped, and every rewrite is announced again.
   var html = drawerWarningsHtml(p);
-  if (box.innerHTML !== html) box.innerHTML = html;
+  if (box.getAttribute("data-text") === html) return;
+  box.setAttribute("data-text", html);
+  box.innerHTML = html;
 }
 
 // Permit Issuance beside a record that is not a review (an issued permit, a
@@ -470,11 +478,14 @@ function drawerWorkHtml(p, rt, t, tasks){
       reviewsTableHtml(p, rt, list, short) + '</section>' : '';
   }
   if (t && t.track === "lu") {
-    var left = landRemaining(p, tasks), rest = open.filter(function(x){ return left.indexOf(x) < 0; });
+    var left = landRemaining(p, tasks), rest = open.filter(function(x){ return left.rows.indexOf(x) < 0; });
     // The picked task is in a table whatever its state, so its comment,
     // flags and dates are never out of sight.
     if (drawerTaskDone(p, t)) rest = [t].concat(rest);
-    return table("Agencies remaining under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left, true) + table(left.length ? "Other open tasks" : "Open tasks", rest);
+    // The heading's number counts the rows. Where that is not every remaining
+    // agency, it is not called that: the first line has the number and names.
+    return table((left.rows.length < left.all.length ? "Reviews in progress under " : "Agencies remaining under ") + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) +
+      table(left.all.length ? "Other open tasks" : "Open tasks", rest);
   }
   if (!t) {
     var none = landUseNoTaskWords(p);   // D-68
@@ -502,7 +513,7 @@ function drawerHtml(p, rt){
   var done = lead ? [] : tasks.filter(function(x){ return !sameTask(x, t) && drawerTaskDone(p, x); });
   // "Not Required" and "Withdrawn" reviews are finished, not completed.
   var closed = done.some(function(x){ return !(REVIEW_TRACKS[x.track] || {}).taskList && taskCategory(x.status, x.track)[0] === null; });
-  var values = lead ? [] : workflowValues(p);
+  var values = lead ? [] : workflowValues(p), warnings = drawerWarningsHtml(p);
   var team = lead || !WORK.person ? "" : drawerFoldHtml({id: "team", title: "Reported team reviews", count: workTasks(p).length,
     hint: "Who has each review, with yours marked", html: workContextHtml(p)});
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
@@ -513,7 +524,7 @@ function drawerHtml(p, rt){
       // request: an issued permit has no reviews left to work).
       '<div class="dr-work">' + (lead ? detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead", true) + drawerIssuanceHtml(p) : drawerWorkHtml(p, rt, t, tasks)) + '</div>' +
       '<section class="dr-side" aria-label="Contacts and email">' +
-        '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
+        '<div class="dr-warnings" role="status" data-text="' + esc(warnings) + '">' + warnings + '</div>' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
           '<button class="emailsel" type="button">Create Email</button></div>' +

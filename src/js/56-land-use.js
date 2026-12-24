@@ -355,7 +355,7 @@ function landUseReadiness(p){
     flag: flag, openIds: flag ? openChildren.map(function(t){ return t.id; }) : [],
     check: open && (!!flag || (!!parents.length && !!(problems.length || inactive.length))),
     parentId: parent ? parent.id : "", total: children.length, completed: completed,
-    problems: problems, setAside: inactive,
+    problems: problems, setAside: inactive, unfinished: unfinished,
     remainingId: one ? unfinished[0].id : "", remaining: one ? unfinished[0].task : ""};
 }
 
@@ -459,6 +459,13 @@ function landUseRemainingText(p, result){
   if (!result || !result.remainingId) return "";
   var agency = landUseAgencyText(p, result.remainingId);
   return agency ? "One agency remaining: " + agency + "." : "";
+}
+
+// An agency still remaining, named with its status when that sets it aside or
+// its task is inactive: it then has no row among the open reviews (D-17, D-68).
+function landUseRemainingName(t){
+  var aside = taskSetAside(t) || STATUS_INACTIVE[collapse(t.status)];
+  return t.task + (aside ? " (" + (clean(t.status) || "inactive, no status") + ")" : "");
 }
 
 // Visible even when list filters exclude a ready record; the section count

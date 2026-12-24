@@ -1466,6 +1466,162 @@
    "Review done · 12 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
   ]
  },
+ "Site Plan, an agency set aside beside an open one": {
+  "head": [
+   "{Record}",
+   "LNDSPR-2099-00031",
+   "3100 MIXED AVE",
+   "Four-story mixed-use building with underground parking",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Reviews in progress under LM Agency Verification (1)",
+   "Other open tasks (1)",
+   "Review: Traffic Engineering Review | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —",
+   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —"
+  ],
+  "side": [
+   "Contacts and email",
+   "Applicant",
+   "Avery Applicant (Example Design)",
+   "avery@example.com",
+   "Responsible party",
+   "Rory Responsible (Example Holdings LLC)",
+   "rory@example.com",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Workflow values from Accela",
+   "(3)",
+   "Status, active and complete, as reported",
+   "Opened: 10/26/2026",
+   "Record type: Site Plan Verification",
+   "Record status: In Review"
+  ],
+  "fold values": [
+   "Task: LM Agency Verification | Workflow status: In Review | Task active: Yes | Complete: No",
+   "Task: LM Agency Verification › Fire Review | Workflow status: Withdrawn | Task active: Yes | Complete: No",
+   "Task: LM Agency Verification › Traffic Engineering Review | Workflow status: In Review | Task active: Yes | Complete: No"
+  ],
+  "first line": [
+   "LM Agency Verification: In Review",
+   "Next step: LM Agency Verification not ready to advance 0 of 2 reported subtasks explicitly complete. Fire Review is still open with status \"Withdrawn\".",
+   "Agencies remaining: 2 of 2 Fire Review (Withdrawn), Traffic Engineering Review",
+   "Age: 12 business days Counted from the review's status date, 11/20/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00031&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 3100 MIXED AVE Copy address",
+   "button Close permit details",
+   "checkbox avery@example.com",
+   "link mailto:avery@example.com avery@example.com",
+   "checkbox rory@example.com",
+   "link mailto:rory@example.com rory@example.com",
+   "button Email templates ▾",
+   "radio lu_blank",
+   "button Create Email",
+   "opens Workflow values from Accela (3)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No time limit is set for Site Plan tasks yet, so this age is never flagged."
+  ],
+  "hover, work": [
+   "Task active: Yes · complete: No",
+   "12 business days No time limit is set for Site Plan tasks yet, so this age is never flagged.",
+   "Task active: Yes · complete: No",
+   "12 business days No time limit is set for Site Plan tasks yet, so this age is never flagged."
+  ]
+ },
+ "Site Plan, only set-aside agencies left": {
+  "head": [
+   "{Record}",
+   "LNDSPR-2099-00032",
+   "3200 MIXED AVE",
+   "Four-story mixed-use building with underground parking",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Other open tasks (1)",
+   "Review: LM Agency Verification Shown in the list | Status: In Review {Task active: Yes · complete: No} | Assigned to: Sam Test | Department: Fire | Status date: 11/20/2026 | Age: 12 {(12 business days)} | Latest comment: —"
+  ],
+  "side": [
+   "Contacts and email",
+   "Applicant",
+   "Avery Applicant (Example Design)",
+   "avery@example.com",
+   "Responsible party",
+   "Rory Responsible (Example Holdings LLC)",
+   "rory@example.com",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Completed reviews",
+   "(1)",
+   "Zoning Review",
+   "Workflow values from Accela",
+   "(4)",
+   "Status, active and complete, as reported",
+   "Opened: 10/26/2026",
+   "Record type: Site Plan Verification",
+   "Record status: In Review"
+  ],
+  "fold done": [
+   "Review: LM Agency Verification › Zoning Review | Status: Approved This review is done {Task active: No · complete: Yes} | Assigned to: Sam Test | Department: Fire | Status date: 11/20/2026 | Age: 12 {(Review done · 12 business days)} | Latest comment: —"
+  ],
+  "fold values": [
+   "Task: LM Agency Verification | Workflow status: In Review | Task active: Yes | Complete: No",
+   "Task: LM Agency Verification › Fire Review | Workflow status: Not Required | Task active: Yes | Complete: No",
+   "Task: LM Agency Verification › Parks Review | Workflow status: In Review | Task active: No | Complete: No",
+   "Task: LM Agency Verification › Zoning Review | Workflow status: Approved | Task active: No | Complete: Yes"
+  ],
+  "first line": [
+   "LM Agency Verification: In Review",
+   "Next step: LM Agency Verification not ready to advance 1 of 3 reported subtasks explicitly complete. Fire Review is still open with status \"Not Required\". Inactive unfinished subtasks: Parks Review (status \"In Review\").",
+   "Agencies remaining: 2 of 3 Fire Review (Not Required), Parks Review (In Review)",
+   "Age: 12 business days Counted from the review's status date, 11/20/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00032&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 3200 MIXED AVE Copy address",
+   "button Close permit details",
+   "checkbox avery@example.com",
+   "link mailto:avery@example.com avery@example.com",
+   "checkbox rory@example.com",
+   "link mailto:rory@example.com rory@example.com",
+   "button Email templates ▾",
+   "radio lu_blank",
+   "button Create Email",
+   "opens Completed reviews (1)Zoning Review",
+   "opens Workflow values from Accela (4)Status, active and complete, as reported"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "No time limit is set for Site Plan tasks yet, so this age is never flagged."
+  ],
+  "hover, work": [
+   "Task active: Yes · complete: No",
+   "12 business days No time limit is set for Site Plan tasks yet, so this age is never flagged."
+  ],
+  "hover, fold done": [
+   "Task active: No · complete: Yes",
+   "Review done · 12 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
+  ]
+ },
  "Permit Issuance without a status, filed": {
   "head": [
    "{Permit}",
@@ -1780,6 +1936,99 @@
   ],
   "hover, work": [
    "12 business days Limit for Permit Ready To Issue: due soon at 60, overdue at 120 business days."
+  ],
+  "hover, side": [
+   "Wording not approved yet",
+   "Wording not approved yet"
+  ]
+ },
+ "folded inspections that could not load": {
+  "head": [
+   "{Permit}",
+   "BLD-2099-00033",
+   "3300 MIXED ST",
+   "Synthetic 33",
+   "Open in Accela",
+   "Copy Permit Number",
+   "Copy address"
+  ],
+  "work": [
+   "Latest comment",
+   "Building Code Review, status date 11/20/2026",
+   "No comment reported.",
+   "Other open work (1)",
+   "Review: Issued permit | Status: Inspections | Assigned to: Not applicable | Department: — | Status date: 10/11/2026 | Age: 60 {(60 days)} | Latest comment: No completed inspections"
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Additional Information Needed",
+   "(Wording not approved yet)",
+   "Plans Approved",
+   "(Wording not approved yet)",
+   "Blank email",
+   "Create Email"
+  ],
+  "below": [
+   "Workflow values from Accela",
+   "(1)",
+   "Status, active and complete, as reported",
+   "Issued permit facts",
+   "Issue date, status, type, balance, inspection summary",
+   "Inspections",
+   "could not be loaded",
+   "Completed inspections",
+   "Intake: 11/02/2026"
+  ],
+  "fold issued": [
+   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued: 10/11/2026",
+   "Current status: Inspections since 10/14/2026",
+   "Type: Building / Residential / Addition",
+   "Balance: $0.00",
+   "Latest inspection: No completed inspections",
+   "Next: Nothing scheduled",
+   "Completed: 0",
+   "Inspection summary: Updated (time) · live data · database"
+  ],
+  "fold inspections": [
+   "Inspections could not be loaded: HTTP 503",
+   "Try again"
+  ],
+  "fold values": [
+   "Task: Building Code Review | Workflow status: Revision Received | Task active: Not reported | Complete: Not reported"
+  ],
+  "first line": [
+   "Building Code Review: Revision Received",
+   "Assigned to: Not reported (last action by Pat Example)",
+   "Age: Overdue · 12 business days Counted from the review's status date, 11/20/2026"
+  ],
+  "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00033&clearForm=clearForm Open in Accela",
+   "button Copy Permit Number",
+   "button 3300 MIXED ST Copy address",
+   "button Close permit details",
+   "button Email templates ▾",
+   "radio addl_info",
+   "radio approved",
+   "radio main_blank",
+   "button Create Email",
+   "opens Workflow values from Accela (1)Status, active and complete, as reported",
+   "opens Issued permit facts Issue date, status, type, balance, inspection summary",
+   "opens Inspections could not be loadedCompleted inspections"
+  ],
+  "controls in fold inspections": [
+   "button Try again"
+  ],
+  "hover, head": [
+   "Open this record in Accela"
+  ],
+  "hover, first line": [
+   "Limit for Needs Review: due soon at 5, overdue at 10 business days."
+  ],
+  "hover, work": [
+   "60 days No time limit is set for Issued permits tasks yet, so this age is never flagged."
   ],
   "hover, side": [
    "Wording not approved yet",

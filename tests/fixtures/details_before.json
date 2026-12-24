@@ -4139,6 +4139,461 @@
   "foldTitle": "",
   "comment": []
  },
+ "Site Plan, an agency set aside beside an open one": {
+  "facts": [
+   {
+    "section": "",
+    "fold": "",
+    "k": "Opened",
+    "v": "10/26/2026"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "k": "Record type",
+    "v": "Site Plan Verification"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "k": "Record status",
+    "v": "In Review"
+   }
+  ],
+  "tasks": [
+   {
+    "track": "lu",
+    "name": "LM Agency Verification",
+    "fold": "",
+    "cells": {
+     "Review": {
+      "v": [
+       "LM Agency Verification",
+       "(this view)",
+       "Shown in the list"
+      ],
+      "title": ""
+     },
+     "Status": {
+      "v": [
+       "In Review",
+       "Task active: Yes · complete: No"
+      ],
+      "title": ""
+     },
+     "Assigned to": {
+      "v": [
+       "Sam Test"
+      ],
+      "title": ""
+     },
+     "Department": {
+      "v": [
+       "Fire"
+      ],
+      "title": ""
+     },
+     "Status date": {
+      "v": [
+       "11/20/2026"
+      ],
+      "title": ""
+     },
+     "Age": {
+      "v": [
+       "12",
+       "(12 business days)"
+      ],
+      "title": "12 business days No time limit is set for Site Plan tasks yet, so this age is never flagged."
+     },
+     "Latest comment": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     }
+    }
+   },
+   {
+    "track": "lu",
+    "name": "LM Agency Verification › Traffic Engineering Review",
+    "fold": "",
+    "cells": {
+     "Review": {
+      "v": [
+       "LM Agency Verification › Traffic Engineering Review",
+       "(this view)"
+      ],
+      "title": ""
+     },
+     "Status": {
+      "v": [
+       "In Review",
+       "Task active: Yes · complete: No"
+      ],
+      "title": ""
+     },
+     "Assigned to": {
+      "v": [
+       "Sam Test"
+      ],
+      "title": ""
+     },
+     "Department": {
+      "v": [
+       "Fire"
+      ],
+      "title": ""
+     },
+     "Status date": {
+      "v": [
+       "11/20/2026"
+      ],
+      "title": ""
+     },
+     "Age": {
+      "v": [
+       "12",
+       "(12 business days)"
+      ],
+      "title": "12 business days No time limit is set for Site Plan tasks yet, so this age is never flagged."
+     },
+     "Latest comment": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     }
+    }
+   }
+  ],
+  "rows": [],
+  "texts": [
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Record"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "LNDSPR-2099-00031"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "3100 MIXED AVE"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Four-story mixed-use building with underground parking"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "✕"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "LM Agency Verification not ready to advance"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "0 of 2 reported subtasks explicitly complete. Fire Review is still open with status \"Withdrawn\"."
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Open in Accela"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Copy Permit Number"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Copy address"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Reviews"
+   }
+  ],
+  "side": [
+   "Contacts and email",
+   "Applicant",
+   "Avery Applicant (Example Design)",
+   "avery@example.com",
+   "Responsible party",
+   "Rory Responsible (Example Holdings LLC)",
+   "rory@example.com",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "controls": [
+   "BUTTON ✕",
+   "A https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00031&clearForm=clearForm Open in Accela",
+   "BUTTON Copy Permit Number",
+   "BUTTON 3100 MIXED AVE Copy address",
+   "INPUT avery@example.com checkbox",
+   "A mailto:avery@example.com avery@example.com",
+   "INPUT rory@example.com checkbox",
+   "A mailto:rory@example.com rory@example.com",
+   "BUTTON Email templates ▾",
+   "INPUT radio",
+   "BUTTON Create Email"
+  ],
+  "line": null,
+  "folds": [],
+  "foldTitle": "",
+  "comment": []
+ },
+ "Site Plan, only set-aside agencies left": {
+  "facts": [
+   {
+    "section": "",
+    "fold": "",
+    "k": "Opened",
+    "v": "10/26/2026"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "k": "Record type",
+    "v": "Site Plan Verification"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "k": "Record status",
+    "v": "In Review"
+   }
+  ],
+  "tasks": [
+   {
+    "track": "lu",
+    "name": "LM Agency Verification",
+    "fold": "",
+    "cells": {
+     "Review": {
+      "v": [
+       "LM Agency Verification",
+       "(this view)",
+       "Shown in the list"
+      ],
+      "title": ""
+     },
+     "Status": {
+      "v": [
+       "In Review",
+       "Task active: Yes · complete: No"
+      ],
+      "title": ""
+     },
+     "Assigned to": {
+      "v": [
+       "Sam Test"
+      ],
+      "title": ""
+     },
+     "Department": {
+      "v": [
+       "Fire"
+      ],
+      "title": ""
+     },
+     "Status date": {
+      "v": [
+       "11/20/2026"
+      ],
+      "title": ""
+     },
+     "Age": {
+      "v": [
+       "12",
+       "(12 business days)"
+      ],
+      "title": "12 business days No time limit is set for Site Plan tasks yet, so this age is never flagged."
+     },
+     "Latest comment": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     }
+    }
+   },
+   {
+    "track": "lu",
+    "name": "LM Agency Verification › Zoning Review",
+    "fold": "",
+    "cells": {
+     "Review": {
+      "v": [
+       "LM Agency Verification › Zoning Review",
+       "(this view)"
+      ],
+      "title": ""
+     },
+     "Status": {
+      "v": [
+       "Approved",
+       "This review is done",
+       "Task active: No · complete: Yes"
+      ],
+      "title": ""
+     },
+     "Assigned to": {
+      "v": [
+       "Sam Test"
+      ],
+      "title": ""
+     },
+     "Department": {
+      "v": [
+       "Fire"
+      ],
+      "title": ""
+     },
+     "Status date": {
+      "v": [
+       "11/20/2026"
+      ],
+      "title": ""
+     },
+     "Age": {
+      "v": [
+       "12",
+       "(Review done · 12 business days)"
+      ],
+      "title": "Review done · 12 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
+     },
+     "Latest comment": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     }
+    }
+   }
+  ],
+  "rows": [],
+  "texts": [
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Record"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "LNDSPR-2099-00032"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "3200 MIXED AVE"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Four-story mixed-use building with underground parking"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "✕"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "LM Agency Verification not ready to advance"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "1 of 3 reported subtasks explicitly complete. Fire Review is still open with status \"Not Required\". Inactive unfinished subtasks: Parks Review (status \"In Review\")."
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Open in Accela"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Copy Permit Number"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Copy address"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Reviews"
+   }
+  ],
+  "side": [
+   "Contacts and email",
+   "Applicant",
+   "Avery Applicant (Example Design)",
+   "avery@example.com",
+   "Responsible party",
+   "Rory Responsible (Example Holdings LLC)",
+   "rory@example.com",
+   "Email templates ▾",
+   "Blank email",
+   "Create Email"
+  ],
+  "controls": [
+   "BUTTON ✕",
+   "A https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00032&clearForm=clearForm Open in Accela",
+   "BUTTON Copy Permit Number",
+   "BUTTON 3200 MIXED AVE Copy address",
+   "INPUT avery@example.com checkbox",
+   "A mailto:avery@example.com avery@example.com",
+   "INPUT rory@example.com checkbox",
+   "A mailto:rory@example.com rory@example.com",
+   "BUTTON Email templates ▾",
+   "INPUT radio",
+   "BUTTON Create Email"
+  ],
+  "line": null,
+  "folds": [],
+  "foldTitle": "",
+  "comment": []
+ },
  "Permit Issuance without a status, filed": {
   "facts": [
    {
@@ -5031,6 +5486,283 @@
    "INPUT radio",
    "INPUT radio",
    "BUTTON Create Email"
+  ],
+  "line": null,
+  "folds": [],
+  "foldTitle": "",
+  "comment": []
+ },
+ "folded inspections that could not load": {
+  "facts": [
+   {
+    "section": "",
+    "fold": "",
+    "k": "Intake",
+    "v": "11/02/2026"
+   },
+   {
+    "section": "issued",
+    "fold": "",
+    "k": "Issued",
+    "v": "10/11/2026"
+   },
+   {
+    "section": "issued",
+    "fold": "",
+    "k": "Current status",
+    "v": "Inspections since 10/14/2026"
+   },
+   {
+    "section": "issued",
+    "fold": "",
+    "k": "Type",
+    "v": "Building / Residential / Addition"
+   },
+   {
+    "section": "issued",
+    "fold": "",
+    "k": "Balance",
+    "v": "$0.00"
+   },
+   {
+    "section": "issued",
+    "fold": "",
+    "k": "Latest inspection",
+    "v": "No completed inspections"
+   },
+   {
+    "section": "issued",
+    "fold": "",
+    "k": "Next",
+    "v": "Nothing scheduled"
+   },
+   {
+    "section": "issued",
+    "fold": "",
+    "k": "Completed",
+    "v": "0"
+   },
+   {
+    "section": "issued",
+    "fold": "",
+    "k": "Inspection summary",
+    "v": "Updated (time) · live data · database"
+   }
+  ],
+  "tasks": [
+   {
+    "track": "plan",
+    "name": "Building Code Review",
+    "fold": "",
+    "cells": {
+     "Review": {
+      "v": [
+       "Building Code Review",
+       "(this view)"
+      ],
+      "title": ""
+     },
+     "Status": {
+      "v": [
+       "Revision Received"
+      ],
+      "title": ""
+     },
+     "Assigned to": {
+      "v": [
+       "Not reported",
+       "(last action by Pat Example)"
+      ],
+      "title": ""
+     },
+     "Department": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     },
+     "Status date": {
+      "v": [
+       "11/20/2026"
+      ],
+      "title": ""
+     },
+     "Age": {
+      "v": [
+       "12",
+       "(Overdue · 12 business days)"
+      ],
+      "title": "Overdue · 12 business days Limit for Needs Review: due soon at 5, overdue at 10 business days."
+     },
+     "Latest comment": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     }
+    }
+   },
+   {
+    "track": "isd",
+    "name": "Issued permit",
+    "fold": "",
+    "cells": {
+     "Review": {
+      "v": [
+       "Issued permit"
+      ],
+      "title": ""
+     },
+     "Status": {
+      "v": [
+       "Inspections",
+       "This review is done"
+      ],
+      "title": ""
+     },
+     "Assigned to": {
+      "v": [
+       "Not applicable"
+      ],
+      "title": ""
+     },
+     "Department": {
+      "v": [
+       "—"
+      ],
+      "title": ""
+     },
+     "Status date": {
+      "v": [
+       "10/11/2026"
+      ],
+      "title": ""
+     },
+     "Age": {
+      "v": [
+       "60",
+       "(60 days)"
+      ],
+      "title": "60 days No time limit is set for Issued permits tasks yet, so this age is never flagged."
+     },
+     "Latest comment": {
+      "v": [
+       "No completed inspections"
+      ],
+      "title": ""
+     }
+    }
+   }
+  ],
+  "rows": [],
+  "texts": [
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Permit"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "BLD-2099-00033"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "3300 MIXED ST"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Synthetic 33"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "✕"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Open in Accela"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Copy Permit Number"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Copy address"
+   },
+   {
+    "section": "",
+    "fold": "",
+    "warn": false,
+    "t": "Reviews"
+   },
+   {
+    "section": "issued",
+    "fold": "",
+    "warn": false,
+    "t": "Issued"
+   },
+   {
+    "section": "issued",
+    "fold": "",
+    "warn": false,
+    "t": "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting."
+   },
+   {
+    "section": "inspections",
+    "fold": "",
+    "warn": false,
+    "t": "Inspections"
+   },
+   {
+    "section": "inspections",
+    "fold": "",
+    "warn": false,
+    "t": "Inspections could not be loaded: HTTP 503"
+   },
+   {
+    "section": "inspections",
+    "fold": "",
+    "warn": false,
+    "t": "Try again"
+   }
+  ],
+  "side": [
+   "Contacts and email",
+   "No contact on file",
+   "Email templates ▾",
+   "Additional Information Needed",
+   "(Wording not approved yet)",
+   "Plans Approved",
+   "(Wording not approved yet)",
+   "Blank email",
+   "Create Email"
+  ],
+  "controls": [
+   "BUTTON ✕",
+   "A https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00033&clearForm=clearForm Open in Accela",
+   "BUTTON Copy Permit Number",
+   "BUTTON 3300 MIXED ST Copy address",
+   "BUTTON Email templates ▾",
+   "INPUT radio",
+   "INPUT radio",
+   "INPUT radio",
+   "BUTTON Create Email",
+   "BUTTON Try again"
   ],
   "line": null,
   "folds": [],
