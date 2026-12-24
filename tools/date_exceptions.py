@@ -34,7 +34,7 @@ TIMEOUT = 300                   # seconds for one count; the server adds 30 to e
 _DONE = ("FROM dbo.G6ACTION AS I WHERE " + rs._co_same("I", "A") + " AND I.REC_STATUS = 'A' "
          "AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'")
 # What counts as a failed inspection: CONFIG.ISSUED.QUEUES.FAILED_RESULTS in the page.
-FAILED = "('Failed','Not Ready','No Access')"
+FAILED = "('Failed','Not Ready','No Access','Not Approved')"
 _UNDATED_FAILURE = "EXISTS (SELECT 1 " + _DONE + " AND I.G6_COMPL_DD IS NULL AND I.G6_STATUS IN " + FAILED + ")"
 # The result that decides today, as ISSUED_INSPECTIONS_SQL orders them.
 _DECIDES = "(SELECT TOP 1 I.%s " + _DONE + " AND I.G6_COMPL_DD IS NOT NULL ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC)"
@@ -148,7 +148,7 @@ def next_steps(found):
     hidden, later = n("undated_failure_hidden"), n("undated_failure_hidden_and_numbered_later")
     out = [("Issued permits whose completed inspections all lack a date", n("only_undated"),
             "Nothing to build: 7.54 lists them. Expect about this many more permits in the inspection queues."),
-           ("Failed inspections (Failed, Not Ready, No Access) without a date, hidden by a dated result", hidden,
+           ("Failed inspections (Failed, Not Ready, No Access, Not Approved) without a date, hidden by a dated result", hidden,
             "Drop this part of TRIAL-99: the case does not exist." if not hidden else
             "Build it: these permits need a line that says the order cannot be told and to verify in Accela. "
             "For %d of them the hidden failure has the higher number, so it was probably the later one. "

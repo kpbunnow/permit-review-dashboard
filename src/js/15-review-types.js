@@ -580,7 +580,7 @@ var REVIEW_TYPES = [
     issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true,
     issuedNeedsNextInspection, issuedReasonNextInspection),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
-    "The last inspection failed (Failed, Not Ready or No Access) more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later.",
+    "The last inspection failed (Failed, Not Ready, No Access or Not Approved) more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later.",
     issuedFailedCategory, issuedFailedCards(), true,
     issuedFailedNeedsFollowUp, issuedReasonFailed),
   issuedQueueView("expiring", "About To Expire",

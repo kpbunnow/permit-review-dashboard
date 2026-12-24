@@ -52,7 +52,7 @@ class NextSteps(unittest.TestCase):
         return [(answer, step.split(":")[0]) for _question, answer, step in de.next_steps(found)]
 
     def test_zero_drops_the_work_and_more_than_zero_names_it(self):
-        self.assertEqual(self.steps()[1:], [(4, "Build it"), (3, "Look up one record first")])
+        self.assertEqual(self.steps()[1:], [(5, "Build it"), (3, "Look up one record first")])
         none = {"permits": 0}
         self.assertEqual(self.steps(undated_failure_hidden=none, history_of_open_tasks={}, history_after_own_start={}, completions_in_history=self.PROVEN)[1:],
                          [(0, "Drop this part of TRIAL-99"), (0, "Drop this part of TRIAL-99")])

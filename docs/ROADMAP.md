@@ -487,7 +487,7 @@ order, not ID order), absent fields and no completed inspections. Completion
 uses recorded result type: retain Failed/No Access even when Accela's disposition
 says Insp Cancelled; exclude unresulted cancelled and Rescheduled entries.
 Confirm the six rules: no completed inspection after >90 days issued; latest
-completion >45 days ago (scheduled work stays visible); Failed, Not Ready or No Access >30 days ago
+completion >45 days ago (scheduled work stays visible); Failed, Not Ready, No Access or Not Approved >30 days ago
 with no pending inspection; 21–24 calendar months since issued, inclusive;
 renewal/final inspection strictly over 24 through 28 months; and close-out
 strictly over 28 months, until the permit leaves the list (D-80). Every boundary day belongs to one age queue. Age is triage,

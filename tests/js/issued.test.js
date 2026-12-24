@@ -300,7 +300,7 @@ test('Failed Inspection Needs Follow-up: last result Failed over 30 days ago, no
     failed('BLD-2099-00224', '2026-10-01T10:00:00', {LastInspectionResult: 'Not Approved'}),
     failed('BLD-2099-00225', '2026-10-01T10:00:00', {LastInspectionResult: 'failed'}),
   ]);
-  assert.deepEqual(ids(D, 'failinsp', list), ['BLD-2099-00221', 'BLD-2099-00225']);
+  assert.deepEqual(ids(D, 'failinsp', list), ['BLD-2099-00221', 'BLD-2099-00224', 'BLD-2099-00225']);
 });
 
 test('About To Expire: issued 21 to 24 calendar months ago, both ends included', () => {
@@ -339,14 +339,14 @@ test('Need Renewal Or Final Inspection: past 24 up to 28 months; Expired Close P
 });
 
 // Beside 7.56, by hand: every result the city enters (docs/PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md
-// lists them), its age, and whether one is to come. Only Not Ready and No Access differ.
+// lists them), its age, and whether one is to come. Only Not Ready, No Access and Not Approved differ.
 test('TRIAL-119: which last results need follow-up, beside 7.56', () => {
   const D = domain(), NOW = new Date(2026, 11, 9);
   D.STATE.today = NOW;
   const day = n => { const d = new Date(2026, 11, 9 - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + 'T08:00:00'; };
-  const before = {Failed: true}, now = {Failed: true, 'Not Ready': true, 'No Access': true};
+  const before = {Failed: true}, now = {Failed: true, 'Not Ready': true, 'No Access': true, 'Not Approved': true};
   const results = ['Failed', 'Not Ready', 'No Access', 'Not Approved', 'Permit Expired', 'Incorrect Installation', 'Additional Stop', 'Approved', 'Partial Approval',
-    'Approved with Conditions', 'Approved Partial', 'Correctly Installed', 'Completed', 'CO Approved Closed', 'CO Approved Open', 'Cancelled', 'No Access Fee', 'Not Ready Yet'];
+    'Approved with Conditions', 'Approved Partial', 'Correctly Installed', 'Completed', 'CO Approved Closed', 'CO Approved Open', 'Cancelled', 'No Access Fee', 'Not Ready Yet', 'Not Approved Yet'];
   let moved = 0;
   for (const result of results) for (const age of [0, 30, 31, 90, 91, null]) for (const next of [null, -3, 0, 5]) {
     const p = queueRows(D, [{RecordID: 'BLD-2099-00300', IssuedDate: day(200), InspectionsDone: '1', LastInspectionResult: result, LastInspectionDate: age === null ? undefined : day(age),
@@ -355,14 +355,34 @@ test('TRIAL-119: which last results need follow-up, beside 7.56', () => {
     const due = (age === null || age > 30) && (next === null || next < 0), where = [result, age, next].join(' ');
     const listed = ids(D, 'failinsp', p).length === 1;
     assert.equal(listed, due && !!now[result], where);
-    if (listed !== (due && !!before[result])) { moved++; assert.ok(result === 'Not Ready' || result === 'No Access', where); }
+    if (listed !== (due && !!before[result])) { moved++; assert.ok(['Not Ready', 'No Access', 'Not Approved'].includes(result), where); }
     // An undated one is in one of the two queues, never both.
     if (age === null) assert.equal(ids(D, 'nextinsp', p).length, listed ? 0 : 1, where);
     const permit = Array.from(p.values ? p.values() : p)[0];
     assert.equal(D.issuedReasonFailed(permit, NOW).startsWith(listed ? result : ''), true, where);
     assert.equal(D.issuedInspectionFacts(permit.isd_item, NOW).last.outcome === 'failed', !!now[result], where);
   }
-  assert.equal(moved, 2 * 4 * 2, 'two results, at 31, 90, 91 days or undated, with nothing to come');
+  assert.equal(moved, 3 * 4 * 2, 'three results, at 31, 90, 91 days or undated, with nothing to come');
+});
+
+// "Not Approved" holds the word "Approved": every rule that reads a result or a
+// status must take it as what it is (TRIAL-120).
+test('TRIAL-120: Not Approved is nowhere read as approved', () => {
+  const D = domain();
+  for (const text of ['Not Approved', 'NOT APPROVED', ' not  approved ']) {
+    assert.equal(D.issuedResultOutcome(text), 'failed', text);
+    assert.equal(D.issuedInspectionFacts({insp: {known: true, done: 1, pending: 0, lastResult: text}}, new Date(2026, 11, 9)).last.outcome, 'failed', text);
+    // Review statuses: no approval, and its last actor is not its assignee.
+    for (const track of ['plan', 'zon']) assert.notEqual(D.taskCategory(text, track)[0], D.taskCategory('Approved', track)[0], text);
+    assert.equal(D.approvalAssignee(text, '', 'Pat Example'), '', text);
+    assert.notEqual(D.landUseCategory({status: text})[0], D.landUseCategory({status: 'Approved', complete: true})[0], text);
+    // A Final on a certificate.
+    assert.equal(D.certificateFinalApproved(text), false, text);
+  }
+  assert.equal(D.approvalAssignee('Approved', '', 'Pat Example'), 'Pat Example');
+  assert.equal(D.certificateFinalApproved('Approved'), true);
+  // Full details' history goes by the result type, which Accela gives as DENIED.
+  assert.equal(D.inspectionTone({Result: 'Not Approved', ResultType: 'DENIED'}), 'st-warn');
 });
 
 test('each queue has its own status cards (6.43), filed from its inspections; the track keeps its age cards', () => {

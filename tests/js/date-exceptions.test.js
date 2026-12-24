@@ -27,10 +27,10 @@ test('a failure without a date is hidden by a dated approval, whichever came fir
   const queues = id => ['needinsp', 'nextinsp', 'failinsp'].filter(v => D.permitInReviewType(permits.get(DOC.records[id]), v, all, now));
   const says = id => D.issuedRowLineHtml(permits.get(DOC.records[id]), permits.get(DOC.records[id]).isd_item, now).replace(/<[^>]*>/g, ' ');
   // The gap: in no queue, and the row names only the approval.
-  for (const id of ['D1', 'D2', 'D8']) {                   // D8: Not Ready, a failure since December 24, 2026
+  for (const id of ['D1', 'D2', 'D8', 'D10']) {                   // D8, D10: Not Ready and Not Approved, failures since December 24, 2026
     assert.deepEqual(queues(id), [], id);
     assert.match(says(id), /Approved/, id);
-    assert.doesNotMatch(says(id), /Failed|Not Ready/, id);
+    assert.doesNotMatch(says(id), /Failed|Not Ready|Not Approved/, id);
   }
   // Beside it, what is right today and has to stay so.
   assert.deepEqual(queues('D3'), ['failinsp']);

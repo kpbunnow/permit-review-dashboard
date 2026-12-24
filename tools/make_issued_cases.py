@@ -372,8 +372,8 @@ def survey_cases():
     add(Case(75, "Q30", "failed, then a later partial approval: the approval is the last", ago(200))
         .insp(done=ago(60), status="Failed", result="DENIED").insp(done=ago(40), status="Partial Approval", result=A)
         .expects(["issued"], ago(200), "completed", 2, last=[2, "Framing", "Partial Approval", ago(40)]))
-    # --- What counts as failed (December 24, 2026): Failed, Not Ready and No
-    # Access by name; never another denied result, a cancelled or a rescheduled one.
+    # --- What counts as failed (December 24, 2026): Failed, Not Ready, No
+    # Access and Not Approved by name; never another denied result, a cancelled or a rescheduled one.
     def denied(n, cid, title, status, views, failed=None, days=31, why=None, result="DENIED"):
         x = Case(n, cid, title, ago(200)).insp(done=ago(days), status=status, result=result)
         return x.expects(views, ago(200), "completed", 1, last=[1, "Framing", status, ago(days)], failed=failed, why=why)
@@ -382,10 +382,15 @@ def survey_cases():
     add(denied(191, "R02", "No Access exactly 30 days ago", "No Access", ["issued"], days=30))
     add(denied(192, "R03", "NOT READY in capitals, 91 days ago: also Needs Next Inspection", "NOT READY", ["nextinsp", "failinsp"], "long", days=91,
                why="Not Ready 91 days ago \u00b7 No inspection scheduled since"))
-    add(denied(193, "R04", "Not Approved is denied, but not one of the three", "Not Approved", ["issued"]))
-    add(denied(194, "R05", "Permit Expired is denied, but not one of the three", "Permit Expired", ["issued"]))
+    add(denied(193, "R04", "Not Approved 31 days ago: failed, whatever word it holds", "Not Approved", ["failinsp"], "recent",
+               why="Not Approved 31 days ago \u00b7 No inspection scheduled since"))
+    add(denied(194, "R05", "Permit Expired is denied, but not one of the four", "Permit Expired", ["issued"]))
     add(Case(195, "R06", "No Access, and a new one scheduled", ago(200)).insp(done=ago(31), status="No Access", result="DENIED")
         .scheduled("2099-03-25").expects(["issued"], ago(200), "scheduled", 1, 1, "2099-03-25", last=[1, "Framing", "No Access", ago(31)]))
+    add(denied(197, "R08", "Approved 31 days ago is no failure", "Approved", ["issued"], result=A))
+    add(Case(198, "R09", "Not Approved with no date", ago(200)).insp(sched=ago(60), done=None, status="Not Approved", result="DENIED")
+        .expects(["failinsp"], ago(200), "completed", 1, last=[1, "Framing", "Not Approved", None], failed="undated",
+                 why="Not Approved, date not reported \u00b7 Nothing scheduled"))
     add(Case(196, "R07", "approved, then a cancelled and a rescheduled one: neither is a result", ago(200)).insp(done=ago(31))
         .insp(sched=ago(20), done=None, status="Cancelled", result=None).insp(done=ago(10), status="Rescheduled", result="DENIED")
         .expects(["issued"], ago(200), "completed", 1, last=[1, "Framing", "Approved", ago(31)]))
