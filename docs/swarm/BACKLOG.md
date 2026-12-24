@@ -15,10 +15,29 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 One package for staff before Monday, December 28 (D-72). Until then finished items go to
 `main` one by one. Staff do not get 7.53 (V: hold; repairs in #362, merged).
 
-**Paused for new work (D-79):** S has put five rule fixes to the maintainer; none starts before the answer.
+| Task | Owner / reviewer | Level | State | Reservation |
+|---|---|---|---|---|
+| TRIAL-117-P, Ready To Issue: a Plan or Zoning Review never finished and not marked active gives Needs verification, with its name | S / one reviewer, V | 4 | active | `59-issuance.js` and its tests |
+| TRIAL-118-L, Site Plan Review: one task without a name no longer refuses the whole answer; that record is marked incomplete | S / one reviewer, V | 4 | ready | `56-land-use.js`, the server's answer check, tests |
+| TRIAL-119-P, Issued permits: Not Ready and No Access count as failed inspections; past 36 months stays in Expired Close Permit until it leaves the list | S / one reviewer, V | 4 | ready | `59a-issued.js`, `59d-issued-inspections.js`, `10-config.js`, tests |
 
-Nothing is being written. The offline parts of the maintainer's three priorities (D-78) are
-done (#393, #394, #395). What is left of them is on the city's side, below.
+The maintainer's rules of December 24 (D-80), together as the next version. The offline parts
+of D-78 are done (#393 to #395); what is left of them is on the city's side, below.
+
+### TRIAL-117-P
+
+- No task dependencies.
+- Done when row, chips, Copy list, Full details and Ready for handoff agree, and D-60 to D-65 still hold.
+
+### TRIAL-118-L
+
+- No task dependencies.
+- Done when the page says that the answer is incomplete, the record is never shown as ready to advance, and a changed layout is still refused.
+
+### TRIAL-119-P
+
+- No task dependencies.
+- Done when both results lead to follow-up under their own name, a called-off inspection does not, and no permit past 36 months is without a queue while it is listed.
 
 ## Then
 
