@@ -176,12 +176,14 @@ function clockFrom(p, facts, trk, start, line){
            from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + startTxt + " (" + (none ? none.clock : "no review action recorded yet") + ")" };
 }
 
-// The age a row sorts on, by record identity (updateHeaderDates fills
-// STATE.rowAges from recordClock; renderAll clears it).
-function rowAge(id){
-  var days = STATE.rowAges ? STATE.rowAges.get(id) : undefined;
-  return days === undefined ? null : days;
+// What a row sorts on, by record identity: {days, tie}, its age and its place
+// among rows of that age (updateHeaderDates fills STATE.rowAges from
+// recordClock, once per snapshot and view; renderAll clears it).
+var NO_ROW_SORT = {days: null, tie: Infinity};
+function rowSort(id){
+  return (STATE.rowAges && STATE.rowAges.get(id)) || NO_ROW_SORT;
 }
+function rowAge(id){ return rowSort(id).days; }
 
 // TRIAL-81: rows of the same age keep one stated order in every redraw and
 // view, whatever order the reports named them in: the older date first (several
@@ -192,8 +194,26 @@ function compareSameAge(a, b){
   var x = dateOrder(a.date), y = dateOrder(b.date);
   return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
+// 20260307 for "03/07/2026". Text that is not such a date (a source's raw
+// value, for which the row shows no date) is no date.
+var NO_DATE_ORDER = 99999999;
 function dateOrder(shown){
-  return shown ? shown.slice(6) + shown.slice(0, 2) + shown.slice(3, 5) : "~";
+  var m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(shown || "");
+  return m && buildDate(+m[3], +m[1], +m[2]) ? +m[3] * 10000 + +m[1] * 100 + +m[2] : NO_DATE_ORDER;
+}
+// The same order as one number for the list, which redraws 50,000 rows: the
+// date, then the record number's place among the snapshot's (at most 10
+// million, so the number stays exact).
+function tieOrder(date, id){
+  if (!STATE.recordRanks) {
+    STATE.recordRanks = new Map();
+    STATE.dateOrders = new Map();       // 50,000 permits share a thousand dates
+    Array.from(STATE.byId ? STATE.byId.keys() : []).sort(function(a, b){ return a < b ? -1 : a > b ? 1 : 0; })
+      .forEach(function(key, i){ STATE.recordRanks.set(key, i); });
+  }
+  var rank = STATE.recordRanks.get(id), day = STATE.dateOrders.get(date);
+  if (day === undefined) { day = dateOrder(date); STATE.dateOrders.set(date, day); }
+  return day * 10000000 + (rank === undefined ? 9999999 : rank);
 }
 
 // Site Plan LM readiness for this snapshot: the value renderAll calculated,

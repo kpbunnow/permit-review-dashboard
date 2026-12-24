@@ -227,6 +227,18 @@ test('records of one age keep one order, whatever order they arrive in', () => {
   }
 });
 
+test('text that is not a date is no date: it sorts among the undated rows, by record number', () => {
+  const D = load();
+  const want = [{date: '03/08/2026', id: 'BLD-9'}, {date: '', id: 'BLD-1'}, {date: 'Not reported', id: 'BLD-2'}, {date: '2026-03-01', id: 'BLD-3'},
+    {date: '3/1/2026', id: 'BLD-4'}, {date: '02/31/2026', id: 'BLD-5'}, {date: '03/01/2026 08:00', id: 'BLD-6'}, {date: undefined, id: 'BLD-7'}];
+  D.STATE.byId = new Map(want.slice().reverse().map(x => [x.id, {}]));
+  D.STATE.recordRanks = null;
+  const ids = (list, order) => list.slice().reverse().sort(order).map(x => x.id);
+  assert.deepEqual(ids(want, D.compareSameAge), want.map(x => x.id));
+  // The list's one number gives the same order.
+  assert.deepEqual(ids(want, (a, b) => D.tieOrder(a.date, a.id) - D.tieOrder(b.date, b.id)), want.map(x => x.id));
+});
+
 test('My work orders records of one age as the list does', () => {
   const D = load();
   D.STATE.today = new Date(2026, 2, 16);

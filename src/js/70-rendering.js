@@ -58,7 +58,8 @@ function renderAll(data){
   // Filter choices belong to one snapshot (36-record-facts.js).
   STATE.lineTasks = new Map();
   STATE.recordFacts = new Map();   // rows' filter and age state (recordFacts)
-  STATE.rowAges = new Map();       // rows' sort ages (rowAge)
+  STATE.rowAges = new Map();       // rows' sort values (rowSort)
+  STATE.recordRanks = null;        // record numbers in order (tieOrder)
   STATE.taskCacheDay = STATE.today.getTime();
   STATE.tasks = new Map();
   forgetViewTasks();                // the last view's task copies belong to the old snapshot
