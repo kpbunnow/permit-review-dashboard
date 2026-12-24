@@ -192,7 +192,10 @@ anything is switched. When one does not match:
 - A second click while a repair is running can say once that the dashboard is
   already open, or that another version is. Open it again after the repair.
 - `launcher_settings.ini` or a computer's `settings.ini` that cannot be read as
-  settings is left out, with a line in the log; the other one still counts.
+  settings is left out, with a line in the log; the other one still counts. Without
+  its own `settings.ini` a computer usually has no update folder, so each start says so.
+  `Install_Dashboard.bat` writes a new one with the update folder; other choices made
+  there are lost, and the old file stays beside it as `settings.ini.unreadable`.
 - Only a damaged `launch_app.py` can keep it from noticing. Then the person sees an
   error message, and `Install_Dashboard.bat` repairs it.
 - A file that is there but cannot be read, for example while it is being scanned,

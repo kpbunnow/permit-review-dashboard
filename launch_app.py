@@ -107,6 +107,7 @@ REQUIRED_FILES = ("serve_dashboard.py", "Permit_Review_Dashboard.html", "launch_
 
 UPDATE_CHECK_SECONDS = 5       # longest to wait to READ latest.txt (a dead share can hang)
 UPDATE_COPY_SECONDS = 90       # longest to wait for the copy itself
+UNREAD_MESSAGE_SECONDS = 60    # longest a finished start stays for its settings message
 KEEP_VERSIONS = 2              # installed versions kept (current + one to fall back on)
 HANDOFF_SECONDS = 5            # a browser that exits sooner than this handed our window off
 FIRST_PING_SECONDS = 60        # after a hand-off, how long to wait for the page to appear
@@ -187,15 +188,20 @@ def read_settings(root, version_dir):
     Per-machine settings.ini beats the default shipped in the release;
     PERMIT_DASH_UPDATE_SOURCE beats both for the update folder (and
     PERMIT_DASH_*_SOURCE for the data sources, see apply_data_sources).
-    A file that cannot be read as settings is left out, and only that file."""
-    section = {}
-    for path in (os.path.join(version_dir, DEFAULT_SETTINGS_NAME), os.path.join(root, SETTINGS_NAME)):
+    A file that cannot be read as settings is left out, and only that file;
+    "unreadable" is this computer's own file when it is that one, else ""."""
+    section, unreadable, own = {}, "", os.path.join(root, SETTINGS_NAME)
+    for path in (os.path.join(version_dir, DEFAULT_SETTINGS_NAME), own):
         parser = configparser.ConfigParser(interpolation=None)   # a "%" in a path is just a "%"
         try:
-            parser.read(path, encoding="utf-8-sig")              # Notepad may add a BOM
-        except (configparser.Error, UnicodeDecodeError) as exc:
+            with open(path, encoding="utf-8-sig") as fh:         # Notepad may add a BOM
+                parser.read_file(fh)
+        except FileNotFoundError:
+            continue
+        except (configparser.Error, UnicodeDecodeError, OSError) as exc:
             log.warning("%s cannot be read as settings (%s); it was left out",
                         os.path.basename(path), type(exc).__name__)
+            unreadable = path if path == own else unreadable
             continue
         if parser.has_section("launcher"):
             section.update(parser["launcher"])
@@ -203,6 +209,7 @@ def read_settings(root, version_dir):
     size = str(section.get("window_size", "1366x900")).strip()
     m = SIZE_RE.match(size)
     return {
+        "unreadable": unreadable,
         "update_source": source.strip().strip('"'),
         "window_size": (int(m.group(1)), int(m.group(2))) if m else (1366, 900),
         # Checked by serve_dashboard.set_data_source; blank = the default.
@@ -884,6 +891,22 @@ def version_lease(root, version):
     return FileLease(root, "version-" + version)
 
 
+def tell_unreadable_settings(settings):
+    """One message that this computer's settings.ini was left out. Shown beside
+    the dashboard, which must not wait for somebody to answer it. Returns the
+    thread, or None."""
+    if not settings.get("unreadable"):
+        return None
+    updates = "" if settings["update_source"] else "this computer gets no updates and "
+    text = ("The dashboard settings of this computer cannot be read:\n%s\n\n"
+            "Until this is corrected, %sthe dashboard uses its standard settings.\n\n"
+            "Run Install_Dashboard.bat from the shared folder. Or correct the file in "
+            "Notepad and save it with the encoding UTF-8." % (settings["unreadable"], updates))
+    teller = threading.Thread(target=show_message, args=(text,), daemon=True)
+    teller.start()
+    return teller
+
+
 def main(root, version_dir, argv=None):
     made_by = next((r for r in (JUST_INSTALLED, FELL_BACK) if r in (argv or [])), None)
     restart = set_aside_damaged(root, version_dir, made_by)
@@ -913,7 +936,11 @@ def _main(root, version_dir, argv=None):
             relaunch(root)
             return 0
     apply_data_sources(settings, root)
-    return run_app(root, settings)
+    teller = tell_unreadable_settings(settings)
+    code = run_app(root, settings)
+    if teller:
+        teller.join(UNREAD_MESSAGE_SECONDS)     # a second click ends at once: leave time to read
+    return code
 
 
 def apply_data_sources(settings, root=None):

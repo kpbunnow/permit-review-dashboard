@@ -1019,6 +1019,93 @@ class MainTests(Base):
         relaunch.assert_called_once_with(self.root)
         run.assert_not_called()
 
+    # Every way settings.ini was found to be unreadable: a choice given twice, no
+    # section, a line cut short, and saved as ANSI (with an accent) or as UTF-16.
+    UNREADABLE = (b"[launcher]\r\nhistoric_source = auto\r\nhistoric_source = report\r\n",
+                  b"historic_source = report\r\n", b"[launcher]\r\nupdate_sou",
+                  "[launcher]\r\nupdate_source = X:\\Caf\u00e9\r\n".encode("cp1252"),
+                  "[launcher]\r\nupdate_source = X:\\share\r\n".encode("utf-16"))
+
+    def start(self, source=""):
+        """The messages of one start, and whether the dashboard ran."""
+        with mock.patch.dict(os.environ, {"PERMIT_DASH_UPDATE_SOURCE": source}), \
+                mock.patch.object(la, "relaunch"), mock.patch.object(la, "show_message") as shown, \
+                mock.patch.object(la, "run_app", return_value=0) as run:
+            self.assertEqual(la.main(self.root, self.version_dir, []), 0)
+        return [call.args[0] for call in shown.call_args_list], run.called
+
+    def test_an_unreadable_settings_file_of_the_computer_is_told_at_each_start(self):
+        own = os.path.join(self.root, la.SETTINGS_NAME)
+        for data in self.UNREADABLE:
+            with self.subTest(data):
+                write_file(own, data, "wb")
+                for _ in range(2):
+                    messages, ran = self.start()
+                    self.assertEqual((len(messages), ran), (1, True))
+                    for words in (own, "gets no updates", "standard settings", "Install_Dashboard.bat"):
+                        self.assertIn(words, messages[0])
+                # With an update folder from elsewhere, updates still work.
+                messages, ran = self.start(self.share)
+                self.assertEqual((len(messages), ran), (1, True))
+                self.assertNotIn("updates", messages[0])
+        with mock.patch("builtins.open", side_effect=self.locked(own)):
+            self.assertEqual(len(self.start()[0]), 1, "a file that is there but locked")
+
+    @staticmethod
+    def locked(path, real=open):
+        def opened(name, *args, **kw):
+            if name == path and "w" not in args:        # it can be written again a moment later
+                raise PermissionError(13, "synthetic")
+            return real(name, *args, **kw)
+        return opened
+
+    def test_a_readable_or_missing_settings_file_is_not_mentioned(self):
+        self.assertEqual(self.start(), ([], True))
+        write_file(os.path.join(self.root, la.SETTINGS_NAME), "[launcher]\nupdate_source =\n")
+        self.assertEqual(self.start(), ([], True))
+
+    def test_an_unreadable_shipped_settings_file_is_not_mentioned(self):
+        write_file(os.path.join(self.version_dir, la.DEFAULT_SETTINGS_NAME), self.UNREADABLE[0], "wb")
+        with mock.patch.object(la, "set_aside_damaged", return_value=None):
+            self.assertEqual(self.start(), ([], True))
+
+    def test_the_dashboard_opens_while_the_settings_message_waits(self):
+        write_file(os.path.join(self.root, la.SETTINGS_NAME), self.UNREADABLE[0], "wb")
+        answered = threading.Event()
+        self.addCleanup(answered.set)
+        with mock.patch.dict(os.environ, {"PERMIT_DASH_UPDATE_SOURCE": ""}), \
+                mock.patch.object(la, "show_message", side_effect=lambda *a: answered.wait(30)), \
+                mock.patch.object(la, "UNREAD_MESSAGE_SECONDS", 0.1), \
+                mock.patch.object(la, "run_app", return_value=0) as run:
+            started = time.monotonic()
+            self.assertEqual(la.main(self.root, self.version_dir, []), 0)
+        self.assertLess(time.monotonic() - started, 10)
+        run.assert_called_once()
+
+    def test_the_installer_repairs_an_unreadable_settings_file(self):
+        own, source = os.path.join(self.root, la.SETTINGS_NAME), os.path.join(self.tmp, "package")
+        _program, staging = write_release(source, "5.1")
+        for name, data in staging.items():
+            write_file(os.path.join(source, name), data, "wb")
+        template = os.path.join(source, la.DEFAULT_SETTINGS_NAME)
+        blank = read_file(template, "rb")
+        for folder in ("X:\\share", ""):                         # the package from the share; one that names none
+            write_file(template, blank.replace(b"update_source =\r\n", b"update_source = %s\r\n" % folder.encode()), "wb")
+            for data in self.UNREADABLE:
+                with self.subTest(folder=folder, data=data):
+                    write_file(own, data, "wb")
+                    inst.install(source, self.root, shortcuts=False, verify=False)
+                    self.assertEqual(self.start(), ([], True))
+                    with mock.patch.dict(os.environ):
+                        os.environ.pop("PERMIT_DASH_UPDATE_SOURCE", None)
+                        self.assertEqual(la.read_settings(self.root, self.version_dir)["update_source"], folder)
+                    self.assertEqual(read_file(own + ".unreadable", "rb"), data)
+        # A file that is only locked just now keeps its choices.
+        write_file(own, "[launcher]\nupdate_source = X:\\mine\n")
+        with mock.patch("builtins.open", side_effect=self.locked(own)), self.assertRaises(inst.InstallError):
+            inst.install(source, self.root, shortcuts=False, verify=False)
+        self.assertIn("X:\\mine", read_file(own))
+
     def test_no_update_flag_goes_straight_to_the_app(self):
         self.publish("5.2")
         with mock.patch.dict(os.environ, {"PERMIT_DASH_UPDATE_SOURCE": self.share}), \
