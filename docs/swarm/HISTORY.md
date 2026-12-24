@@ -288,7 +288,7 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-109-P Reset filters in My work for saved records, and a test that an assignment date starts no clock (7.54) | [#390](https://github.com/kpbunnow/permit-review-dashboard/pull/390) |
 | TRIAL-110-C the last part of 7.54, and V's check of all of it against 7.52 | [#391](https://github.com/kpbunnow/permit-review-dashboard/pull/391) |
 | TRIAL-101-I, 111-S and 112-P, by the maintainer with Codex (7.55): a called-off stop no longer hides a real visit; the installer and a locked settings file; My work waits for Assignments | [#392](https://github.com/kpbunnow/permit-review-dashboard/pull/392) |
-| TRIAL-115-C V on 7.55 against 7.54: pass; one finding older than 7.55 is TRIAL-116-P | [#392](https://github.com/kpbunnow/permit-review-dashboard/pull/392) |
+| TRIAL-115-C V on 7.55 against 7.54: pass; one finding, older than 7.55, went to the backlog | [#392](https://github.com/kpbunnow/permit-review-dashboard/pull/392) |
 
 Dropped by D-77: TRIAL-25-S and TRIAL-60-S, faster checks.
 
