@@ -289,6 +289,9 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-110-C the last part of 7.54, and V's check of all of it against 7.52 | [#391](https://github.com/kpbunnow/permit-review-dashboard/pull/391) |
 | TRIAL-101-I, 111-S and 112-P, by the maintainer with Codex (7.55): a called-off stop no longer hides a real visit; the installer and a locked settings file; My work waits for Assignments | [#392](https://github.com/kpbunnow/permit-review-dashboard/pull/392) |
 | TRIAL-115-C V on 7.55 against 7.54: pass; one finding, older than 7.55, went to the backlog | [#392](https://github.com/kpbunnow/permit-review-dashboard/pull/392) |
+| TRIAL-113-L the Site Plan approval city trial: draft query, adapter, blind judging and score | [#393](https://github.com/kpbunnow/permit-review-dashboard/pull/393) |
+| TRIAL-99-P eight counts for the two date gaps, each with its next step | [#394](https://github.com/kpbunnow/permit-review-dashboard/pull/394) |
+| TRIAL-114-I how the arrival windows staff saw compare with entered results | [#395](https://github.com/kpbunnow/permit-review-dashboard/pull/395) |
 
 Dropped by D-77: TRIAL-25-S and TRIAL-60-S, faster checks.
 
@@ -332,6 +335,8 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 
 | Decided | Where |
 |---|---|
+| City trial of the Site Plan match: at least 30 pairs judged yes or no, at least 10 of them confident matches; otherwise too few to decide | #393 |
+| Arrival windows: one side is called better only when error (2 minutes), share inside (5 points) and width (15 minutes) are none of them clearly worse; at least 3 inspectors | #395 |
 | The update is labelled 7.54 | #361 |
 | Several open Site Plan tasks read "No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), Traffic Engineering (Not Required)."; one marked Closed gets the same words | #361 |
 | Contacts from the issuance answer only for a permit the Active workflow report does not list; Building Code and Zoning rows as in 7.52 | #362 |

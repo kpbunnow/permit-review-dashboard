@@ -15,28 +15,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 One package for staff before Monday, December 28 (D-72). Until then finished items go to
 `main` one by one. Staff do not get 7.53 (V: hold; repairs in #362, merged).
 
-| Task | Owner / reviewer | Level | State | Reservation |
-|---|---|---|---|---|
-| TRIAL-113-L, the offline part of SL3: a synthetic adapter from the proposed query's rows to the matcher | S / one reviewer | 3 | active | `tests/`, developer tools |
-| TRIAL-99-P, the two date gaps: counts for the city, and offline reproductions | S / one reviewer | 3 | ready | `tests/`, developer tools |
-| TRIAL-114-I, how reliable the arrival windows were, from saved forecasts | S / one reviewer | 3 | ready | a new developer tool and its tests |
-
-The order and the goal are the maintainer's (December 24, D-78): the point where the remaining work is all on the city's side. Scope: [after 7.54](../reviews/SWARM_NEXT_2026-12-24.md).
-
-### TRIAL-113-L
-
-- No task dependencies.
-- Done when made-up rows of the proposed query give the matcher's own answers, sites without a match and records that could not be compared are counted, and what the city must look up is listed. Nothing registered, shown or shipped.
-
-### TRIAL-114-I
-
-- No task dependencies.
-- Done when made-up saved days give hand-worked numbers for each measure in the review, and what the histories lack is stated. No model is trained or activated.
-
-### TRIAL-99-P
-
-- Depends on the maintainer's counts before any decision changes.
-- Done when each possible count leads to a named next step and each case is reproduced offline.
+Nothing is being written. The offline parts of the maintainer's three priorities (D-78) are
+done (#393, #394, #395). What is left of them is on the city's side, below.
 
 ## Then
 
@@ -50,7 +30,7 @@ Finished with #371 and #374.
 
 ### P0, field decisions
 
-TRIAL-101-I finished with #392; TRIAL-99-P is under Now.
+TRIAL-101-I finished with #392 and TRIAL-99-P with #394. Its counts decide whether anything is changed.
 
 ### P1, what staff use daily
 
@@ -82,7 +62,9 @@ Finished with #388.
 ## City PC checks
 
 - 7.54: `python tools/sql_dev.py compare-site-plan --live --against copy` on 7.52 and on 7.54 (#373). Any new difference blocks the release; no difference does not prove the repair, because 6.18 showed none either.
-- Site Plan location alerts: seven metadata commands and five records to look up, in the [worksheet](../SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md) (#372). Not needed for 7.54.
+- Site Plan location alerts: the [city trial](../SITE_PLAN_APPROVAL_TRIAL.md) (#393), six steps. TRIAL-96-G waits for it. Not needed for a release.
+- The two date gaps: `python tools/date_exceptions.py --live` (#394), all of its output.
+- Arrival windows: `tools/arrival_windows.py` (#395), as in the [guide](../INSPECTION_STREET_MODEL.md#check-the-windows-staff-saw-trial-114).
 - 7.54, on one PC with a **test** update folder (steps in #384): a normal update from 7.53 without a flash; a page cut short in the folder is refused; an installed file damaged by hand is repaired at the next start.
 - 7.54: the day's route query live (command in #367): how many rows cancelled and rescheduled inspections add, and whether a cancelled one keeps its scheduled date. Before staff get the version.
 - 7.54: three counts for SSMS, counts only: inspections without a date (#365, two counts) and certificate tasks reopened in place (#366).
