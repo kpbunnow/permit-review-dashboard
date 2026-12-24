@@ -49,6 +49,20 @@ def _permits(condition):
                            " AND " + condition + ";\n")
 
 
+def _open_history(condition):
+    """Permits by status in the history of their open certificate task. TrackStart is read as
+    CO_SQL reads it: the unqualified name is A's NULL where GPROCESS has no such column."""
+    keys = "A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID, "
+    return rs.remote_batch(
+        "\nSELECT ISNULL(NULLIF(H.SD_APP_DES,''),'(blank)') AS Name, CONVERT(varchar(20), COUNT_BIG(DISTINCT L.B1_ALT_ID)) AS N FROM ("
+        "SELECT " + keys + "(SELECT TOP 1 SD_TRACK_START_DATE AS TrackStart FROM dbo.GPROCESS AS G WHERE " +
+        rs._co_same("G", "A") + " AND G." + _CO + " AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y' "
+        "ORDER BY G.G6_STAT_DD DESC, TrackStart DESC) AS TrackStart FROM ("
+        "SELECT " + keys + "CAST(NULL AS datetime) AS SD_TRACK_START_DATE " + rs.CO_LIST_FROM_SQL + " AND " + _OPEN + ") AS A"
+        ") AS L JOIN dbo.GPROCESS_HISTORY AS H ON " + rs._co_same("H", "L") + " AND H." + _CO + " WHERE " + condition +
+        " GROUP BY ISNULL(NULLIF(H.SD_APP_DES,''),'(blank)');\n")
+
+
 COUNTS = {
     # Issued permits whose completed inspections all lack a date: listed since 7.54.
     "only_undated": _permits("EXISTS (SELECT 1 " + _DONE + ") AND NOT EXISTS (SELECT 1 " + _DONE + " AND I.G6_COMPL_DD IS NOT NULL)"),
@@ -75,18 +89,12 @@ COUNTS = {
         "FROM dbo.B1PERMIT AS A JOIN dbo.GPROCESS AS G ON " + rs._co_same("G", "A") + " AND G." + _CO + " AND G.SD_CHK_LV2 = 'Y' "
         "WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A' AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR A.B1_ALT_ID LIKE 'BLDNCC%')"
         ") AS L GROUP BY L.Name;\n"),
-    # ... and the statuses in the history of tasks that are open, with no completed row beside
-    # them. Not those with Accela's own start date: their age is right already. As in
-    # CO_SQL, the unqualified name is A's NULL where GPROCESS has no such column.
-    "history_of_open_tasks": rs.remote_batch(
-        "\nSELECT ISNULL(NULLIF(H.SD_APP_DES,''),'(blank)') AS Name, CONVERT(varchar(20), COUNT_BIG(DISTINCT L.B1_ALT_ID)) AS N FROM ("
-        "SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID FROM ("
-        "SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID, CAST(NULL AS datetime) AS SD_TRACK_START_DATE " +
-        rs.CO_LIST_FROM_SQL + " AND " + _OPEN + ") AS A WHERE (SELECT TOP 1 SD_TRACK_START_DATE AS TrackStart FROM dbo.GPROCESS AS G WHERE " +
-        rs._co_same("G", "A") + " AND G." + _CO + " AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y' "
-        "ORDER BY G.G6_STAT_DD DESC, TrackStart DESC) IS NULL"
-        ") AS L JOIN dbo.GPROCESS_HISTORY AS H ON " + rs._co_same("H", "L") + " AND H." + _CO + " "
-        "GROUP BY ISNULL(NULLIF(H.SD_APP_DES,''),'(blank)');\n"),
+    # ... and the statuses in the history of tasks that are open, with no completed row beside them.
+    "history_of_open_tasks": _open_history("L.TrackStart IS NULL"),
+    # The same for tasks with Accela's own start date, which the page shows: only entries of that
+    # day or later, or without a date. Completed after it and open again, the date is an old one.
+    "history_after_own_start": _open_history(
+        "L.TrackStart IS NOT NULL AND ISNULL(CONVERT(varchar(10), H.SD_APP_DD, 23),'9999') >= CONVERT(varchar(10), L.TrackStart, 23)"),
 }
 ONE_NUMBER = tuple(name for name, sql in COUNTS.items() if "SELECT ''permits'' AS Name" in sql)
 # The history counts as proof of "never" only when it holds this share of at least so many completions.
@@ -94,33 +102,41 @@ CONTROL_SHARE, CONTROL_LEAST = 0.95, 20
 
 
 def _certificate_step(found):
-    """(answer, next step) for certificate tasks reopened in place."""
+    """(answer, next step) for certificate tasks reopened in place. Every finding is
+    named; "Drop" only when there is none and the control count is proven."""
     completing = {name.strip().lower() for name in found["completing_statuses"]} - {"(blank)"}
     inside = found["completions_in_history"].get("in history", 0)
     total = inside + found["completions_in_history"].get("not in history", 0)
-    proven = total >= CONTROL_LEAST and inside >= CONTROL_SHARE * total
-    history = found["history_of_open_tasks"]
+    match, other = {}, {}
+    for count in ("history_of_open_tasks", "history_after_own_start"):
+        for name, number in found[count].items():
+            (match if name.strip().lower() in completing else other).setdefault(count, {})[name] = number
 
     def named(some):
-        return ", ".join("%s (%d)" % (name, history[name]) for name in sorted(some))
+        return ", ".join("%s (%d)" % item for item in sorted(some.items()))
+    said = []
+    if "history_of_open_tasks" in match:
+        said.append("Open tasks have an earlier entry with a status that completed tasks also have: %s. A status can be used while a task is "
+                    "open too: for each one, find such a permit in Accela. Was its certificate task completed and then opened again?"
+                    % named(match["history_of_open_tasks"]))
+    if "history_after_own_start" in match:
+        said.append("Open tasks have such an entry on or after Accela's own start date, which the page shows: %s. For each one, find such a "
+                    "permit in Accela. Was the task completed and opened again, and did its start date stay the old one?"
+                    % named(match["history_after_own_start"]))
+    for count, where in (("history_of_open_tasks", "open tasks"), ("history_after_own_start", "open tasks with their own start date")):
+        if count in other:
+            said.append("The history of %s holds statuses that no completed task has now: %s. For each one, look up one permit in Accela: "
+                        "did it complete the certificate task then?" % (where, named(other[count])))
+    if not (total >= CONTROL_LEAST and inside >= CONTROL_SHARE * total):
+        said.append("The history holds the completion of only %d of %d completed certificate tasks (needed: %d%% of at least %d), so it cannot "
+                    "show that no task was reopened. Look at one reopened task in Accela." % (inside, total, round(CONTROL_SHARE * 100), CONTROL_LEAST))
     if not completing:
-        return "unknown", "Not proven: no completed certificate task has a status, so the history cannot show it. Look at one reopened task in Accela."
-    match = [name for name in history if name.strip().lower() in completing]
-    other = [name for name in history if name not in match]
-    if match:
-        return max(history[name] for name in match), (
-            "Look up one record first: open tasks have an earlier entry with a status that completed tasks also have: %s. "
-            "A status can be used while a task is open too, so for each one find such a permit in Accela: was its certificate task "
-            "completed and then opened again? If so for one of them, the certificate query needs that fact, and the page then shows no start "
-            "date for those permits, as for other reopened tasks. If for none, drop this part of TRIAL-99." % named(match))
-    if other:
-        return 0, ("Not proven: the history of open tasks holds statuses that no completed task has now: %s. For each one, look up one "
-                   "permit in Accela: did it complete the certificate task then? If none did, drop this part of TRIAL-99." % named(other))
-    if not proven:
-        return 0, ("Not proven: the history holds the completion of only %d of %d completed certificate tasks (needed: %d%% of at least %d), "
-                   "so it cannot show that no task was reopened. Look at one reopened task in Accela."
-                   % (inside, total, round(CONTROL_SHARE * 100), CONTROL_LEAST))
-    return 0, "Drop this part of TRIAL-99: the case does not exist. The history does record completions (%d of %d)." % (inside, total)
+        said.append("No completed certificate task has a status, so the history cannot show a completion.")
+    most = max([number for some in match.values() for number in some.values()], default=0)
+    if not said:
+        return most, "Drop this part of TRIAL-99: the case does not exist. The history does record completions (%d of %d)." % (inside, total)
+    return most, "%s: %s Send the answers back; until then nothing is built, and the question stays open." % (
+        "Look up one record first" if match else "Not proven", " ".join(said))
 
 
 def next_steps(found):
