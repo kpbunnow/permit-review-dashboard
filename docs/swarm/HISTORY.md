@@ -179,6 +179,8 @@ When authors finished was not recorded then.
 | D-73 | Visible changes and changed rules may be merged without asking; anything to redo is settled afterwards | the same: "i authorize you to merge visible changes or changed rules, work has been good and i am not needed.  if something needs to be redone after the fact we can address it at that time." |
 | D-74 | The swarm decides and merges; only a staff release is asked. V still passes every program change and writes none of them. (The words name V; the coordinator read them as the whole swarm and told the maintainer so) | the same: "great, i authorize V full autonomous control to continue with the program developments and improvements.  Focus on program improvements, engineering improvements, and user experience improvement.  The only thing i need to authorize is a new staff release version compiling past improvements." |
 | D-75 | A record number belongs to one record, so two records behind one number are not expected; the check for it stays as a safeguard | December 23, 2026 (Central), in the coordinator session: "Records should always have unique ids" |
+| D-76 | Site Plan locations, the six decisions of the worksheet as recommended: BLDNRC and BLDNCC count as building plans, others may be added; an approval on or after filing counts, an earlier one is shown apart as older; Approved with Conditions counts and says so; an issued or closed permit still counts, with its status; a reopened review counts again only when approved again; Not Required never counts. The order of work: Full details, then SL2 and SL3 | December 23, 2026 (Central), in the coordinator session: "All approved", and "I recommend prioritizing: 1. Full details redesign (FD1) ... 2. Building permit and Site Plan matching (SL2–SL3)" |
+| D-77 | No more work on loading speed, and no speed run per change; one speed comparison in the final check of a staff release. Tests against growth and the load limits stay | the same: "Scrap the items to speed up loading it's already fast enough for staff" and "it take to much usage for minimal impact" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -269,6 +271,14 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-38-S the workflow order in the copy's query (7.54) | [#373](https://github.com/kpbunnow/permit-review-dashboard/pull/373) |
 | TRIAL-92-O (QC1) every query field traced to the screen, and the {filed} email field (7.54) | [#374](https://github.com/kpbunnow/permit-review-dashboard/pull/374) |
 | TRIAL-40-I Cleared route positions in Needs attention (7.54) | [#375](https://github.com/kpbunnow/permit-review-dashboard/pull/375) |
+| TRIAL-98-C the third batch of 7.54 (#369 to #375), taken over, corrected and merged by the maintainer with Codex, whose review stood in for V | [#376](https://github.com/kpbunnow/permit-review-dashboard/pull/376) |
+| TRIAL-91-G (FD1) Full details with one reading order (7.54) | [#377](https://github.com/kpbunnow/permit-review-dashboard/pull/377) |
+| TRIAL-80-P one redraw per Refresh, and contacts read alone never say "No contact on file" (7.54) | [#378](https://github.com/kpbunnow/permit-review-dashboard/pull/378) |
+| TRIAL-81-O one order for rows of the same age; TRIAL-88-S, 51-S, 82-S and 14-S, tests and tools (7.54) | [#379](https://github.com/kpbunnow/permit-review-dashboard/pull/379) |
+| TRIAL-103-P a Zoning letter that is also issued stays in Sign/Letter (7.54) | [#381](https://github.com/kpbunnow/permit-review-dashboard/pull/381) |
+| The four together, with the correction of the Site Plan agency count by the maintainer with Codex (7.54) | [#382](https://github.com/kpbunnow/permit-review-dashboard/pull/382) |
+
+Dropped by D-77: TRIAL-25-S and TRIAL-60-S, faster checks.
 
 Dropped: TRIAL-21-S, the refresh suite. It passes on 7.48, and with faults planted in
 the page the tests already on `main` caught all but one of them (S); that case is
@@ -321,3 +331,10 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 | The Create Email window will show "Contacts cannot be confirmed" as Full details does; a newer applicant whom the older contacts lack brings the same remark; D-71 also holds for Intake | #370 |
 | A Zoning letter that also has an open Permit Issuance task is listed in Sign/Letter while its Zoning Review is open; with the review finished it is in no view, as before | #369 |
 | {filed} in an email template gives a filing date or asks for one; in Building Code and Historic it used the Intake status date | #374 |
+| Needs attention says how many finished stops lost their route order | #375 |
+| Full details: the first line is status, person, next step and age; open work on the left, contacts on the right; completed reviews and Accela's own values folded. It names whom a review waits on only for the applicant or another review, never the City | #377 |
+| Agencies remaining counts every agency not reported complete, and names one that is set aside or inactive with its status | #377, #382 |
+| Rows of the same age: the older date first, then the record number | #379 |
+| Earlier day's results also lists a cancelled or rescheduled inspection with no inspector | #379 |
+| People found by another view stay listed, with "Contacts cannot be confirmed", until contacts that cover the permit are read | #378 |
+| A Zoning letter with an open Zoning Review is in Sign/Letter whichever other list names it | #381 |

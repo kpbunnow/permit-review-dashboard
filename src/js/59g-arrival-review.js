@@ -137,7 +137,7 @@ function parseArrivalReview(obj, expectedDate){
   // day that has some.
   var calledOff = obj.called_off === undefined ? [] : obj.called_off;
   if (!Array.isArray(calledOff) || calledOff.length > CONFIG.ARRIVALS.MAX_STOPS || !calledOff.every(function(c){
-    if (!arrivalReviewStopOk(c) || keys[c.key] || c.projected || !c.inspector_id || !arrivalReviewCalledOff(c)) return false;
+    if (!arrivalReviewStopOk(c) || keys[c.key] || c.projected || !arrivalReviewCalledOff(c)) return false;
     return keys[c.key] = true;
   })) return no("a cancelled or rescheduled inspection is malformed");
   var counts = ["completed", "matched", "within", "outside", "flagged", "no_projection", "not_usable", "unentered"];
@@ -197,7 +197,7 @@ function arrivalReviewPeople(review){
   var known = Object.create(null), out = review.inspectors.slice();
   out.forEach(function(ins){ known[ins.inspector_id] = true; });
   (review.calledOff || []).forEach(function(c){
-    if (known[c.inspector_id]) return;
+    if (!c.inspector_id || known[c.inspector_id]) return;
     known[c.inspector_id] = true;
     out.push({inspector_id: c.inspector_id, inspector_name: c.inspector_name});
   });
@@ -385,7 +385,7 @@ function arrivalReviewUnenteredRowHtml(u, names, calledOff){
   var unsched = !calledOff && String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
   return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
     (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
-    '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
+    '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]) || "No inspector") + '</td>' +
     '<td>' + arrivalReviewPermitHtml(u) + '</td><td>' + esc(u.address || "No address") + '</td>' +
     '<td class="arr-type">' + esc(u.inspection_type || "Type not given") + '</td><td>' + esc(u.category) + '</td>' +
     '<td class="arr-rv-t">' + (u.projected ? arrivalReviewProjectedHtml(u.projected)
@@ -527,7 +527,7 @@ function arrivalReviewCopyRows(review, opts){
       u.inspection_type || "", u.category].concat(times(u.projected), ["", "", u.status || "",
       "No result entered" + (u.projected ? "" : "; " + arrivalReviewNoProjection(u)), ""]);
   })).concat(inOrder(arrivalReviewUnenteredShown(review, opts, "called_off")).map(function(c){
-    return [arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]), c.parent.record_id, c.address || "",
+    return [arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]) || "No inspector", c.parent.record_id, c.address || "",
       c.inspection_type || "", c.category].concat(times(null), ["", "", c.status || "", arrivalReviewNoProjection(c), ""]);
   }));
 }

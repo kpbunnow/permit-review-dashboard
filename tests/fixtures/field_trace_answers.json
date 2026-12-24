@@ -285,8 +285,158 @@
     ]
    }
   },
+  "intake:asked": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardOnlineIntake\" Name=\"DashboardOnlineIntake\" DashboardSource=\"database\" DashboardColumns=\"RecordID FiledDate RecordStatus RecordStatusDate RecordGroup RecordType RecordSubType RecordCategory Address Description Balance IntakeStatus IntakeStatusDate IntakeComment AssignedTo AssignedDate AccelaID1 AccelaID2 AccelaID3 ApplicantName ApplicantBusiness ApplicantPhone ApplicantEmail ProfType ProfName ProfBusiness ProfPhone ProfEmail AppContactName AppContactPhone AppContactEmail\"><Intake><Details_Collection>\n<Details RecordID=\"BLDRES-2099-00002\" FiledDate=\"2099-02-25T00:00:00\" RecordStatus=\"Additional Info Required\" RecordStatusDate=\"2099-03-11T00:00:00\" RecordGroup=\"Permitting\" RecordType=\"Building\" RecordSubType=\"Qce00b\" RecordCategory=\"Qce01b\" Address=\"1101 QCE11B QCE12B QCE14B QCE15B QCE16B, QCE19B QCE13B\" Description=\"Qce07b\" Balance=\"1031\" IntakeStatus=\"Application Incomplete\" IntakeStatusDate=\"2099-03-03T00:00:00\" IntakeComment=\"Qce37b\" AssignedTo=\"Qce25b Qce26b Qce27b\" AssignedDate=\"2099-02-23T00:00:00\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" ApplicantName=\"Qce46b Qce47b\" ApplicantBusiness=\"Qce48b\" ApplicantPhone=\"608-555-0101\" ApplicantEmail=\"qce49b@example.com\" ProfType=\"Qce50b\" ProfName=\"Qce51b Qce52b\" ProfBusiness=\"Qce53b\" ProfPhone=\"608-555-0103\" ProfEmail=\"qce54b@example.com\" AppContactName=\"Qce55b\" AppContactPhone=\"608-555-0105\" AppContactEmail=\"qce56b@example.com\" />\n<Details RecordID=\"BLDRES-2099-00001\" FiledDate=\"2099-02-26T00:00:00\" RecordStatus=\"Additional Info Required\" RecordStatusDate=\"2099-03-12T00:00:00\" RecordGroup=\"Permitting\" RecordType=\"Building\" RecordSubType=\"Qce00a\" RecordCategory=\"Qce01a\" Address=\"1100 QCE11A QCE12A QCE14A QCE15A QCE16A, QCE19A QCE13A\" Description=\"Qce07a\" Balance=\"1030\" IntakeStatus=\"Application Incomplete\" IntakeStatusDate=\"2099-03-04T00:00:00\" IntakeComment=\"Qce37a\" AssignedTo=\"Qce25a Qce26a Qce27a\" AssignedDate=\"2099-02-24T00:00:00\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" ApplicantName=\"Qce46a Qce47a\" ApplicantBusiness=\"Qce48a\" ApplicantPhone=\"608-555-0100\" ApplicantEmail=\"qce49a@example.com\" ProfType=\"Qce50a\" ProfName=\"Qce51a Qce52a\" ProfBusiness=\"Qce53a\" ProfPhone=\"608-555-0102\" ProfEmail=\"qce54a@example.com\" AppContactName=\"Qce55a\" AppContactPhone=\"608-555-0104\" AppContactEmail=\"qce56a@example.com\" />\n</Details_Collection></Intake></Report>\n",
+   "values": {
+    "a": [
+     {
+      "RecordID": "BLDRES-2099-00001",
+      "FiledDate": "2099-02-26 00:00:00",
+      "RecordStatus": "Additional Info Required",
+      "RecordStatusDate": "2099-03-12 00:00:00",
+      "RecordGroup": "Permitting",
+      "RecordType": "Building",
+      "RecordSubType": "Qce00a",
+      "RecordCategory": "Qce01a",
+      "Address": "1100 QCE11A QCE12A QCE14A QCE15A QCE16A, QCE19A QCE13A",
+      "Description": "Qce07a",
+      "Balance": "1030",
+      "IntakeStatus": "Application Incomplete",
+      "IntakeStatusDate": "2099-03-04 00:00:00",
+      "IntakeComment": "Qce37a",
+      "AssignedTo": "Qce25a Qce26a Qce27a",
+      "AssignedDate": "2099-02-24 00:00:00",
+      "AccelaID1": "99QCA",
+      "AccelaID2": "20001",
+      "AccelaID3": "10001",
+      "ApplicantName": "Qce46a Qce47a",
+      "ApplicantBusiness": "Qce48a",
+      "ApplicantPhone": "608-555-0100",
+      "ApplicantEmail": "qce49a@example.com",
+      "ProfType": "Qce50a",
+      "ProfName": "Qce51a Qce52a",
+      "ProfBusiness": "Qce53a",
+      "ProfPhone": "608-555-0102",
+      "ProfEmail": "qce54a@example.com",
+      "AppContactName": "Qce55a",
+      "AppContactPhone": "608-555-0104",
+      "AppContactEmail": "qce56a@example.com"
+     }
+    ],
+    "b": [
+     {
+      "RecordID": "BLDRES-2099-00002",
+      "FiledDate": "2099-02-25 00:00:00",
+      "RecordStatus": "Additional Info Required",
+      "RecordStatusDate": "2099-03-11 00:00:00",
+      "RecordGroup": "Permitting",
+      "RecordType": "Building",
+      "RecordSubType": "Qce00b",
+      "RecordCategory": "Qce01b",
+      "Address": "1101 QCE11B QCE12B QCE14B QCE15B QCE16B, QCE19B QCE13B",
+      "Description": "Qce07b",
+      "Balance": "1031",
+      "IntakeStatus": "Application Incomplete",
+      "IntakeStatusDate": "2099-03-03 00:00:00",
+      "IntakeComment": "Qce37b",
+      "AssignedTo": "Qce25b Qce26b Qce27b",
+      "AssignedDate": "2099-02-23 00:00:00",
+      "AccelaID1": "99QCB",
+      "AccelaID2": "20002",
+      "AccelaID3": "10002",
+      "ApplicantName": "Qce46b Qce47b",
+      "ApplicantBusiness": "Qce48b",
+      "ApplicantPhone": "608-555-0101",
+      "ApplicantEmail": "qce49b@example.com",
+      "ProfType": "Qce50b",
+      "ProfName": "Qce51b Qce52b",
+      "ProfBusiness": "Qce53b",
+      "ProfPhone": "608-555-0103",
+      "ProfEmail": "qce54b@example.com",
+      "AppContactName": "Qce55b",
+      "AppContactPhone": "608-555-0105",
+      "AppContactEmail": "qce56b@example.com"
+     }
+    ]
+   }
+  },
+  "intake:asked_again": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardOnlineIntake\" Name=\"DashboardOnlineIntake\" DashboardSource=\"database\" DashboardColumns=\"RecordID FiledDate RecordStatus RecordStatusDate RecordGroup RecordType RecordSubType RecordCategory Address Description Balance IntakeStatus IntakeStatusDate IntakeComment AssignedTo AssignedDate AccelaID1 AccelaID2 AccelaID3 ApplicantName ApplicantBusiness ApplicantPhone ApplicantEmail ProfType ProfName ProfBusiness ProfPhone ProfEmail AppContactName AppContactPhone AppContactEmail\"><Intake><Details_Collection>\n<Details RecordID=\"BLDRES-2099-00002\" FiledDate=\"2099-02-25T00:00:00\" RecordStatus=\"Additional Info Required\" RecordStatusDate=\"2099-03-03T00:00:00\" RecordGroup=\"Permitting\" RecordType=\"Building\" RecordSubType=\"Qcf00b\" RecordCategory=\"Qcf01b\" Address=\"1101 QCF11B QCF12B QCF14B QCF15B QCF16B, QCF19B QCF13B\" Description=\"Qcf07b\" Balance=\"1031\" IntakeStatus=\"Application Incomplete\" IntakeStatusDate=\"2099-03-11T00:00:00\" IntakeComment=\"Qcf37b\" AssignedTo=\"Qcf25b Qcf26b Qcf27b\" AssignedDate=\"2099-02-23T00:00:00\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" ApplicantName=\"Qcf46b Qcf47b\" ApplicantBusiness=\"Qcf48b\" ApplicantPhone=\"608-555-0101\" ApplicantEmail=\"qcf49b@example.com\" ProfType=\"Qcf50b\" ProfName=\"Qcf51b Qcf52b\" ProfBusiness=\"Qcf53b\" ProfPhone=\"608-555-0103\" ProfEmail=\"qcf54b@example.com\" AppContactName=\"Qcf55b\" AppContactPhone=\"608-555-0105\" AppContactEmail=\"qcf56b@example.com\" />\n<Details RecordID=\"BLDRES-2099-00001\" FiledDate=\"2099-02-26T00:00:00\" RecordStatus=\"Additional Info Required\" RecordStatusDate=\"2099-03-04T00:00:00\" RecordGroup=\"Permitting\" RecordType=\"Building\" RecordSubType=\"Qcf00a\" RecordCategory=\"Qcf01a\" Address=\"1100 QCF11A QCF12A QCF14A QCF15A QCF16A, QCF19A QCF13A\" Description=\"Qcf07a\" Balance=\"1030\" IntakeStatus=\"Application Incomplete\" IntakeStatusDate=\"2099-03-12T00:00:00\" IntakeComment=\"Qcf37a\" AssignedTo=\"Qcf25a Qcf26a Qcf27a\" AssignedDate=\"2099-02-24T00:00:00\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" ApplicantName=\"Qcf46a Qcf47a\" ApplicantBusiness=\"Qcf48a\" ApplicantPhone=\"608-555-0100\" ApplicantEmail=\"qcf49a@example.com\" ProfType=\"Qcf50a\" ProfName=\"Qcf51a Qcf52a\" ProfBusiness=\"Qcf53a\" ProfPhone=\"608-555-0102\" ProfEmail=\"qcf54a@example.com\" AppContactName=\"Qcf55a\" AppContactPhone=\"608-555-0104\" AppContactEmail=\"qcf56a@example.com\" />\n</Details_Collection></Intake></Report>\n",
+   "values": {
+    "a": [
+     {
+      "RecordID": "BLDRES-2099-00001",
+      "FiledDate": "2099-02-26 00:00:00",
+      "RecordStatus": "Additional Info Required",
+      "RecordStatusDate": "2099-03-04 00:00:00",
+      "RecordGroup": "Permitting",
+      "RecordType": "Building",
+      "RecordSubType": "Qcf00a",
+      "RecordCategory": "Qcf01a",
+      "Address": "1100 QCF11A QCF12A QCF14A QCF15A QCF16A, QCF19A QCF13A",
+      "Description": "Qcf07a",
+      "Balance": "1030",
+      "IntakeStatus": "Application Incomplete",
+      "IntakeStatusDate": "2099-03-12 00:00:00",
+      "IntakeComment": "Qcf37a",
+      "AssignedTo": "Qcf25a Qcf26a Qcf27a",
+      "AssignedDate": "2099-02-24 00:00:00",
+      "AccelaID1": "99QCA",
+      "AccelaID2": "20001",
+      "AccelaID3": "10001",
+      "ApplicantName": "Qcf46a Qcf47a",
+      "ApplicantBusiness": "Qcf48a",
+      "ApplicantPhone": "608-555-0100",
+      "ApplicantEmail": "qcf49a@example.com",
+      "ProfType": "Qcf50a",
+      "ProfName": "Qcf51a Qcf52a",
+      "ProfBusiness": "Qcf53a",
+      "ProfPhone": "608-555-0102",
+      "ProfEmail": "qcf54a@example.com",
+      "AppContactName": "Qcf55a",
+      "AppContactPhone": "608-555-0104",
+      "AppContactEmail": "qcf56a@example.com"
+     }
+    ],
+    "b": [
+     {
+      "RecordID": "BLDRES-2099-00002",
+      "FiledDate": "2099-02-25 00:00:00",
+      "RecordStatus": "Additional Info Required",
+      "RecordStatusDate": "2099-03-03 00:00:00",
+      "RecordGroup": "Permitting",
+      "RecordType": "Building",
+      "RecordSubType": "Qcf00b",
+      "RecordCategory": "Qcf01b",
+      "Address": "1101 QCF11B QCF12B QCF14B QCF15B QCF16B, QCF19B QCF13B",
+      "Description": "Qcf07b",
+      "Balance": "1031",
+      "IntakeStatus": "Application Incomplete",
+      "IntakeStatusDate": "2099-03-11 00:00:00",
+      "IntakeComment": "Qcf37b",
+      "AssignedTo": "Qcf25b Qcf26b Qcf27b",
+      "AssignedDate": "2099-02-23 00:00:00",
+      "AccelaID1": "99QCB",
+      "AccelaID2": "20002",
+      "AccelaID3": "10002",
+      "ApplicantName": "Qcf46b Qcf47b",
+      "ApplicantBusiness": "Qcf48b",
+      "ApplicantPhone": "608-555-0101",
+      "ApplicantEmail": "qcf49b@example.com",
+      "ProfType": "Qcf50b",
+      "ProfName": "Qcf51b Qcf52b",
+      "ProfBusiness": "Qcf53b",
+      "ProfPhone": "608-555-0103",
+      "ProfEmail": "qcf54b@example.com",
+      "AppContactName": "Qcf55b",
+      "AppContactPhone": "608-555-0105",
+      "AppContactEmail": "qcf56b@example.com"
+     }
+    ]
+   }
+  },
   "tasks:letter": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardWorkflowTasks\" Name=\"DashboardWorkflowTasks\" DashboardSource=\"database\" DashboardColumns=\"RecordID ProcessId StepId Task ParentTask Status StatusDate DueDate Active Complete AssignedTo AssignedDate AssignedDept ActionBy ActionDept Comments Address Description AccelaID1 AccelaID2 AccelaID3\"><Tasks><Details_Collection>\n<Details RecordID=\"ZONZL-2099-00001\" ProcessId=\"1240\" StepId=\"1250\" Task=\"Zoning Review\" ParentTask=\"Qce34a\" Status=\"In Review\" StatusDate=\"2099-02-22T00:00:00\" DueDate=\"2099-02-16T00:00:00\" Active=\"Y\" Complete=\"N\" AssignedTo=\"Qce26a Qce27a Qce28a\" AssignedDate=\"2099-02-20T00:00:00\" AssignedDept=\"Qce35a\" ActionBy=\"Qce29a Qce30a Qce31a\" ActionDept=\"Qce36a\" Comments=\"Qce32a\" Address=\"1110 QCE12A QCE13A QCE15A QCE16A QCE17A, QCE20A QCE14A\" Description=\"Qce08a\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" />\n<Details RecordID=\"ZONZL-2099-00002\" ProcessId=\"1241\" StepId=\"1251\" Task=\"Zoning Review\" ParentTask=\"Qce34b\" Status=\"In Review\" StatusDate=\"2099-02-21T00:00:00\" DueDate=\"2099-02-15T00:00:00\" Active=\"Y\" Complete=\"N\" AssignedTo=\"Qce26b Qce27b Qce28b\" AssignedDate=\"2099-02-19T00:00:00\" AssignedDept=\"Qce35b\" ActionBy=\"Qce29b Qce30b Qce31b\" ActionDept=\"Qce36b\" Comments=\"Qce32b\" Address=\"1111 QCE12B QCE13B QCE15B QCE16B QCE17B, QCE20B QCE14B\" Description=\"Qce08b\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" />\n</Details_Collection></Tasks></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardWorkflowTasks\" Name=\"DashboardWorkflowTasks\" DashboardSource=\"database\" DashboardColumns=\"RecordID ProcessId StepId Task ParentTask Status StatusDate DueDate Active Complete AssignedTo AssignedDate AssignedDept ActionBy ActionDept Comments Address Description AccelaID1 AccelaID2 AccelaID3\"><Tasks><Details_Collection>\n<Details RecordID=\"ZONZL-2099-00001\" ProcessId=\"1240\" StepId=\"1250\" Task=\"Zoning Review\" ParentTask=\"Qcg34a\" Status=\"In Review\" StatusDate=\"2099-02-22T00:00:00\" DueDate=\"2099-02-16T00:00:00\" Active=\"Y\" Complete=\"N\" AssignedTo=\"Qcg26a Qcg27a Qcg28a\" AssignedDate=\"2099-02-20T00:00:00\" AssignedDept=\"Qcg35a\" ActionBy=\"Qcg29a Qcg30a Qcg31a\" ActionDept=\"Qcg36a\" Comments=\"Qcg32a\" Address=\"1110 QCG12A QCG13A QCG15A QCG16A QCG17A, QCG20A QCG14A\" Description=\"Qcg08a\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" />\n<Details RecordID=\"ZONZL-2099-00002\" ProcessId=\"1241\" StepId=\"1251\" Task=\"Zoning Review\" ParentTask=\"Qcg34b\" Status=\"In Review\" StatusDate=\"2099-02-21T00:00:00\" DueDate=\"2099-02-15T00:00:00\" Active=\"Y\" Complete=\"N\" AssignedTo=\"Qcg26b Qcg27b Qcg28b\" AssignedDate=\"2099-02-19T00:00:00\" AssignedDept=\"Qcg35b\" ActionBy=\"Qcg29b Qcg30b Qcg31b\" ActionDept=\"Qcg36b\" Comments=\"Qcg32b\" Address=\"1111 QCG12B QCG13B QCG15B QCG16B QCG17B, QCG20B QCG14B\" Description=\"Qcg08b\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" />\n</Details_Collection></Tasks></Report>\n",
    "values": {
     "a": [
      {
@@ -294,20 +444,20 @@
       "ProcessId": "1240",
       "StepId": "1250",
       "Task": "Zoning Review",
-      "ParentTask": "Qce34a",
+      "ParentTask": "Qcg34a",
       "Status": "In Review",
       "StatusDate": "2099-02-22 00:00:00",
       "DueDate": "2099-02-16 00:00:00",
       "Active": "Y",
       "Complete": "N",
-      "AssignedTo": "Qce26a Qce27a Qce28a",
+      "AssignedTo": "Qcg26a Qcg27a Qcg28a",
       "AssignedDate": "2099-02-20 00:00:00",
-      "AssignedDept": "Qce35a",
-      "ActionBy": "Qce29a Qce30a Qce31a",
-      "ActionDept": "Qce36a",
-      "Comments": "Qce32a",
-      "Address": "1110 QCE12A QCE13A QCE15A QCE16A QCE17A, QCE20A QCE14A",
-      "Description": "Qce08a",
+      "AssignedDept": "Qcg35a",
+      "ActionBy": "Qcg29a Qcg30a Qcg31a",
+      "ActionDept": "Qcg36a",
+      "Comments": "Qcg32a",
+      "Address": "1110 QCG12A QCG13A QCG15A QCG16A QCG17A, QCG20A QCG14A",
+      "Description": "Qcg08a",
       "AccelaID1": "99QCA",
       "AccelaID2": "20001",
       "AccelaID3": "10001"
@@ -319,20 +469,75 @@
       "ProcessId": "1241",
       "StepId": "1251",
       "Task": "Zoning Review",
-      "ParentTask": "Qce34b",
+      "ParentTask": "Qcg34b",
       "Status": "In Review",
       "StatusDate": "2099-02-21 00:00:00",
       "DueDate": "2099-02-15 00:00:00",
       "Active": "Y",
       "Complete": "N",
-      "AssignedTo": "Qce26b Qce27b Qce28b",
+      "AssignedTo": "Qcg26b Qcg27b Qcg28b",
       "AssignedDate": "2099-02-19 00:00:00",
-      "AssignedDept": "Qce35b",
-      "ActionBy": "Qce29b Qce30b Qce31b",
-      "ActionDept": "Qce36b",
-      "Comments": "Qce32b",
-      "Address": "1111 QCE12B QCE13B QCE15B QCE16B QCE17B, QCE20B QCE14B",
-      "Description": "Qce08b",
+      "AssignedDept": "Qcg35b",
+      "ActionBy": "Qcg29b Qcg30b Qcg31b",
+      "ActionDept": "Qcg36b",
+      "Comments": "Qcg32b",
+      "Address": "1111 QCG12B QCG13B QCG15B QCG16B QCG17B, QCG20B QCG14B",
+      "Description": "Qcg08b",
+      "AccelaID1": "99QCB",
+      "AccelaID2": "20002",
+      "AccelaID3": "10002"
+     }
+    ]
+   }
+  },
+  "tasks:unassigned": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardWorkflowTasks\" Name=\"DashboardWorkflowTasks\" DashboardSource=\"database\" DashboardColumns=\"RecordID ProcessId StepId Task ParentTask Status StatusDate DueDate Active Complete AssignedTo AssignedDate AssignedDept ActionBy ActionDept Comments Address Description AccelaID1 AccelaID2 AccelaID3\"><Tasks><Details_Collection>\n<Details RecordID=\"ZONZL-2099-00001\" ProcessId=\"1240\" StepId=\"1250\" Task=\"Zoning Review\" ParentTask=\"Qch31a\" Status=\"In Review\" StatusDate=\"2099-02-22T00:00:00\" DueDate=\"2099-02-16T00:00:00\" Active=\"Y\" Complete=\"N\" AssignedDate=\"2099-02-20T00:00:00\" AssignedDept=\"Qch32a\" ActionBy=\"Qch26a Qch27a Qch28a\" ActionDept=\"Qch33a\" Comments=\"Qch29a\" Address=\"1110 QCH12A QCH13A QCH15A QCH16A QCH17A, QCH20A QCH14A\" Description=\"Qch08a\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" />\n<Details RecordID=\"ZONZL-2099-00002\" ProcessId=\"1241\" StepId=\"1251\" Task=\"Zoning Review\" ParentTask=\"Qch31b\" Status=\"In Review\" StatusDate=\"2099-02-21T00:00:00\" DueDate=\"2099-02-15T00:00:00\" Active=\"Y\" Complete=\"N\" AssignedDate=\"2099-02-19T00:00:00\" AssignedDept=\"Qch32b\" ActionBy=\"Qch26b Qch27b Qch28b\" ActionDept=\"Qch33b\" Comments=\"Qch29b\" Address=\"1111 QCH12B QCH13B QCH15B QCH16B QCH17B, QCH20B QCH14B\" Description=\"Qch08b\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" />\n</Details_Collection></Tasks></Report>\n",
+   "values": {
+    "a": [
+     {
+      "RecordID": "ZONZL-2099-00001",
+      "ProcessId": "1240",
+      "StepId": "1250",
+      "Task": "Zoning Review",
+      "ParentTask": "Qch31a",
+      "Status": "In Review",
+      "StatusDate": "2099-02-22 00:00:00",
+      "DueDate": "2099-02-16 00:00:00",
+      "Active": "Y",
+      "Complete": "N",
+      "AssignedTo": null,
+      "AssignedDate": "2099-02-20 00:00:00",
+      "AssignedDept": "Qch32a",
+      "ActionBy": "Qch26a Qch27a Qch28a",
+      "ActionDept": "Qch33a",
+      "Comments": "Qch29a",
+      "Address": "1110 QCH12A QCH13A QCH15A QCH16A QCH17A, QCH20A QCH14A",
+      "Description": "Qch08a",
+      "AccelaID1": "99QCA",
+      "AccelaID2": "20001",
+      "AccelaID3": "10001"
+     }
+    ],
+    "b": [
+     {
+      "RecordID": "ZONZL-2099-00002",
+      "ProcessId": "1241",
+      "StepId": "1251",
+      "Task": "Zoning Review",
+      "ParentTask": "Qch31b",
+      "Status": "In Review",
+      "StatusDate": "2099-02-21 00:00:00",
+      "DueDate": "2099-02-15 00:00:00",
+      "Active": "Y",
+      "Complete": "N",
+      "AssignedTo": null,
+      "AssignedDate": "2099-02-19 00:00:00",
+      "AssignedDept": "Qch32b",
+      "ActionBy": "Qch26b Qch27b Qch28b",
+      "ActionDept": "Qch33b",
+      "Comments": "Qch29b",
+      "Address": "1111 QCH12B QCH13B QCH15B QCH16B QCH17B, QCH20B QCH14B",
+      "Description": "Qch08b",
       "AccelaID1": "99QCB",
       "AccelaID2": "20002",
       "AccelaID3": "10002"
@@ -341,36 +546,36 @@
    }
   },
   "historic": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"ActiveLandmarkHistoricReviewPermits\" Name=\"ActiveLandmarkHistoricReviewPermits\" DashboardSource=\"database\" DashboardColumns=\"RecordID Address District Designation Description DesignerName DesignerPhone DesignerEmail Balance Tasks IntakeDate LandmarkReviewer LandmarkStatus LandmarkComments LandmarkStatusDate HistoricReviewer HistoricStatus HistoricComments HistoricStatusDate LandmarkActive LandmarkComplete HistoricActive HistoricComplete ContractorName ContractorPhone ContractorEmail AccelaID1 AccelaID2 AccelaID3\"><Tablix1><Details_Collection>\n<Details RecordID=\"BLDEXT-2099-00002\" Address=\"1111 QCF12B QCF13B QCF15B QCF16B QCF17B, QCF20B QCF14B\" District=\"Qcf79b\" Designation=\"Qcf80b\" Description=\"Qcf08b\" DesignerName=\"Qcf81b\" DesignerPhone=\"608-555-0103\" DesignerEmail=\"qcf82b@example.com\" Balance=\"1041\" Tasks=\"Landmark Review, Local Historic Review\" IntakeDate=\"2099-02-05T00:00:00\" LandmarkReviewer=\"Qcf29b Qcf30b Qcf31b\" LandmarkStatus=\"In Review\" LandmarkComments=\"Qcf38b\" LandmarkStatusDate=\"2099-02-21T00:00:00\" HistoricReviewer=\"Qcf51b Qcf52b Qcf53b\" HistoricStatus=\"Additional Info Required\" HistoricComments=\"Qcf60b\" HistoricStatusDate=\"2099-02-13T00:00:00\" LandmarkActive=\"Y\" LandmarkComplete=\"N\" HistoricActive=\"Y\" HistoricComplete=\"N\" ContractorName=\"Qcf76b\" ContractorPhone=\"608-555-0101\" ContractorEmail=\"qcf77b@example.com\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" />\n<Details RecordID=\"BLDEXT-2099-00001\" Address=\"1110 QCF12A QCF13A QCF15A QCF16A QCF17A, QCF20A QCF14A\" District=\"Qcf79a\" Designation=\"Qcf80a\" Description=\"Qcf08a\" DesignerName=\"Qcf81a\" DesignerPhone=\"608-555-0102\" DesignerEmail=\"qcf82a@example.com\" Balance=\"1040\" Tasks=\"Landmark Review, Local Historic Review\" IntakeDate=\"2099-02-06T00:00:00\" LandmarkReviewer=\"Qcf29a Qcf30a Qcf31a\" LandmarkStatus=\"In Review\" LandmarkComments=\"Qcf38a\" LandmarkStatusDate=\"2099-02-22T00:00:00\" HistoricReviewer=\"Qcf51a Qcf52a Qcf53a\" HistoricStatus=\"Additional Info Required\" HistoricComments=\"Qcf60a\" HistoricStatusDate=\"2099-02-14T00:00:00\" LandmarkActive=\"Y\" LandmarkComplete=\"N\" HistoricActive=\"Y\" HistoricComplete=\"N\" ContractorName=\"Qcf76a\" ContractorPhone=\"608-555-0100\" ContractorEmail=\"qcf77a@example.com\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" />\n</Details_Collection></Tablix1></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"ActiveLandmarkHistoricReviewPermits\" Name=\"ActiveLandmarkHistoricReviewPermits\" DashboardSource=\"database\" DashboardColumns=\"RecordID Address District Designation Description DesignerName DesignerPhone DesignerEmail Balance Tasks IntakeDate LandmarkReviewer LandmarkStatus LandmarkComments LandmarkStatusDate HistoricReviewer HistoricStatus HistoricComments HistoricStatusDate LandmarkActive LandmarkComplete HistoricActive HistoricComplete ContractorName ContractorPhone ContractorEmail AccelaID1 AccelaID2 AccelaID3\"><Tablix1><Details_Collection>\n<Details RecordID=\"BLDEXT-2099-00002\" Address=\"1111 QCI12B QCI13B QCI15B QCI16B QCI17B, QCI20B QCI14B\" District=\"Qci79b\" Designation=\"Qci80b\" Description=\"Qci08b\" DesignerName=\"Qci81b\" DesignerPhone=\"608-555-0103\" DesignerEmail=\"qci82b@example.com\" Balance=\"1041\" Tasks=\"Landmark Review, Local Historic Review\" IntakeDate=\"2099-02-05T00:00:00\" LandmarkReviewer=\"Qci29b Qci30b Qci31b\" LandmarkStatus=\"In Review\" LandmarkComments=\"Qci38b\" LandmarkStatusDate=\"2099-02-21T00:00:00\" HistoricReviewer=\"Qci51b Qci52b Qci53b\" HistoricStatus=\"Additional Info Required\" HistoricComments=\"Qci60b\" HistoricStatusDate=\"2099-02-13T00:00:00\" LandmarkActive=\"Y\" LandmarkComplete=\"N\" HistoricActive=\"Y\" HistoricComplete=\"N\" ContractorName=\"Qci76b\" ContractorPhone=\"608-555-0101\" ContractorEmail=\"qci77b@example.com\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" />\n<Details RecordID=\"BLDEXT-2099-00001\" Address=\"1110 QCI12A QCI13A QCI15A QCI16A QCI17A, QCI20A QCI14A\" District=\"Qci79a\" Designation=\"Qci80a\" Description=\"Qci08a\" DesignerName=\"Qci81a\" DesignerPhone=\"608-555-0102\" DesignerEmail=\"qci82a@example.com\" Balance=\"1040\" Tasks=\"Landmark Review, Local Historic Review\" IntakeDate=\"2099-02-06T00:00:00\" LandmarkReviewer=\"Qci29a Qci30a Qci31a\" LandmarkStatus=\"In Review\" LandmarkComments=\"Qci38a\" LandmarkStatusDate=\"2099-02-22T00:00:00\" HistoricReviewer=\"Qci51a Qci52a Qci53a\" HistoricStatus=\"Additional Info Required\" HistoricComments=\"Qci60a\" HistoricStatusDate=\"2099-02-14T00:00:00\" LandmarkActive=\"Y\" LandmarkComplete=\"N\" HistoricActive=\"Y\" HistoricComplete=\"N\" ContractorName=\"Qci76a\" ContractorPhone=\"608-555-0100\" ContractorEmail=\"qci77a@example.com\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" />\n</Details_Collection></Tablix1></Report>\n",
    "values": {
     "a": [
      {
       "RecordID": "BLDEXT-2099-00001",
-      "Address": "1110 QCF12A QCF13A QCF15A QCF16A QCF17A, QCF20A QCF14A",
-      "District": "Qcf79a",
-      "Designation": "Qcf80a",
-      "Description": "Qcf08a",
-      "DesignerName": "Qcf81a",
+      "Address": "1110 QCI12A QCI13A QCI15A QCI16A QCI17A, QCI20A QCI14A",
+      "District": "Qci79a",
+      "Designation": "Qci80a",
+      "Description": "Qci08a",
+      "DesignerName": "Qci81a",
       "DesignerPhone": "608-555-0102",
-      "DesignerEmail": "qcf82a@example.com",
+      "DesignerEmail": "qci82a@example.com",
       "Balance": "1040",
       "Tasks": "Landmark Review, Local Historic Review",
       "IntakeDate": "2099-02-06 00:00:00",
-      "LandmarkReviewer": "Qcf29a Qcf30a Qcf31a",
+      "LandmarkReviewer": "Qci29a Qci30a Qci31a",
       "LandmarkStatus": "In Review",
-      "LandmarkComments": "Qcf38a",
+      "LandmarkComments": "Qci38a",
       "LandmarkStatusDate": "2099-02-22 00:00:00",
-      "HistoricReviewer": "Qcf51a Qcf52a Qcf53a",
+      "HistoricReviewer": "Qci51a Qci52a Qci53a",
       "HistoricStatus": "Additional Info Required",
-      "HistoricComments": "Qcf60a",
+      "HistoricComments": "Qci60a",
       "HistoricStatusDate": "2099-02-14 00:00:00",
       "LandmarkActive": "Y",
       "LandmarkComplete": "N",
       "HistoricActive": "Y",
       "HistoricComplete": "N",
-      "ContractorName": "Qcf76a",
+      "ContractorName": "Qci76a",
       "ContractorPhone": "608-555-0100",
-      "ContractorEmail": "qcf77a@example.com",
+      "ContractorEmail": "qci77a@example.com",
       "AccelaID1": "99QCA",
       "AccelaID2": "20001",
       "AccelaID3": "10001"
@@ -379,31 +584,31 @@
     "b": [
      {
       "RecordID": "BLDEXT-2099-00002",
-      "Address": "1111 QCF12B QCF13B QCF15B QCF16B QCF17B, QCF20B QCF14B",
-      "District": "Qcf79b",
-      "Designation": "Qcf80b",
-      "Description": "Qcf08b",
-      "DesignerName": "Qcf81b",
+      "Address": "1111 QCI12B QCI13B QCI15B QCI16B QCI17B, QCI20B QCI14B",
+      "District": "Qci79b",
+      "Designation": "Qci80b",
+      "Description": "Qci08b",
+      "DesignerName": "Qci81b",
       "DesignerPhone": "608-555-0103",
-      "DesignerEmail": "qcf82b@example.com",
+      "DesignerEmail": "qci82b@example.com",
       "Balance": "1041",
       "Tasks": "Landmark Review, Local Historic Review",
       "IntakeDate": "2099-02-05 00:00:00",
-      "LandmarkReviewer": "Qcf29b Qcf30b Qcf31b",
+      "LandmarkReviewer": "Qci29b Qci30b Qci31b",
       "LandmarkStatus": "In Review",
-      "LandmarkComments": "Qcf38b",
+      "LandmarkComments": "Qci38b",
       "LandmarkStatusDate": "2099-02-21 00:00:00",
-      "HistoricReviewer": "Qcf51b Qcf52b Qcf53b",
+      "HistoricReviewer": "Qci51b Qci52b Qci53b",
       "HistoricStatus": "Additional Info Required",
-      "HistoricComments": "Qcf60b",
+      "HistoricComments": "Qci60b",
       "HistoricStatusDate": "2099-02-13 00:00:00",
       "LandmarkActive": "Y",
       "LandmarkComplete": "N",
       "HistoricActive": "Y",
       "HistoricComplete": "N",
-      "ContractorName": "Qcf76b",
+      "ContractorName": "Qci76b",
       "ContractorPhone": "608-555-0101",
-      "ContractorEmail": "qcf77b@example.com",
+      "ContractorEmail": "qci77b@example.com",
       "AccelaID1": "99QCB",
       "AccelaID2": "20002",
       "AccelaID3": "10002"
@@ -412,7 +617,7 @@
    }
   },
   "history": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardReviewHistory\" Name=\"DashboardReviewHistory\" DashboardSource=\"database\" DashboardColumns=\"RecordID ProcessId StepId Task Status StatusDate Seq ActionBy Truncated Bounded\"><History><Details_Collection>\n<Details RecordID=\"BLDNRC-2099-00001\" ProcessId=\"70\" StepId=\"7\" Task=\"Plan Review\" Status=\"Assigned for Review\" StatusDate=\"2099-02-28T00:00:00\" Seq=\"1\" ActionBy=\"Qcg24a Qcg25a\" />\n<Details RecordID=\"BLDNRC-2099-00001\" ProcessId=\"70\" StepId=\"7\" Task=\"Plan Review\" Status=\"Additional Info Required\" StatusDate=\"2099-03-08T00:00:00\" Seq=\"2\" ActionBy=\"Qcg26a Qcg27a\" />\n<Details RecordID=\"BLDNRC-2099-00002\" ProcessId=\"70\" StepId=\"7\" Task=\"Plan Review\" Status=\"Assigned for Review\" StatusDate=\"2099-02-27T00:00:00\" Seq=\"1\" ActionBy=\"Qcg24b Qcg25b\" />\n<Details RecordID=\"BLDNRC-2099-00002\" ProcessId=\"70\" StepId=\"7\" Task=\"Plan Review\" Status=\"Additional Info Required\" StatusDate=\"2099-03-07T00:00:00\" Seq=\"2\" ActionBy=\"Qcg26b Qcg27b\" />\n</Details_Collection></History></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardReviewHistory\" Name=\"DashboardReviewHistory\" DashboardSource=\"database\" DashboardColumns=\"RecordID ProcessId StepId Task Status StatusDate Seq ActionBy Truncated Bounded\"><History><Details_Collection>\n<Details RecordID=\"BLDNRC-2099-00001\" ProcessId=\"70\" StepId=\"7\" Task=\"Plan Review\" Status=\"Assigned for Review\" StatusDate=\"2099-02-28T00:00:00\" Seq=\"1\" ActionBy=\"Qcj24a Qcj25a\" />\n<Details RecordID=\"BLDNRC-2099-00001\" ProcessId=\"70\" StepId=\"7\" Task=\"Plan Review\" Status=\"Additional Info Required\" StatusDate=\"2099-03-08T00:00:00\" Seq=\"2\" ActionBy=\"Qcj26a Qcj27a\" />\n<Details RecordID=\"BLDNRC-2099-00002\" ProcessId=\"70\" StepId=\"7\" Task=\"Plan Review\" Status=\"Assigned for Review\" StatusDate=\"2099-02-27T00:00:00\" Seq=\"1\" ActionBy=\"Qcj24b Qcj25b\" />\n<Details RecordID=\"BLDNRC-2099-00002\" ProcessId=\"70\" StepId=\"7\" Task=\"Plan Review\" Status=\"Additional Info Required\" StatusDate=\"2099-03-07T00:00:00\" Seq=\"2\" ActionBy=\"Qcj26b Qcj27b\" />\n</Details_Collection></History></Report>\n",
    "values": {
     "a": [
      {
@@ -423,7 +628,7 @@
       "Status": "Assigned for Review",
       "StatusDate": "2099-02-28 00:00:00",
       "Seq": "1",
-      "ActionBy": "Qcg24a Qcg25a",
+      "ActionBy": "Qcj24a Qcj25a",
       "Truncated": null,
       "Bounded": null
      },
@@ -435,7 +640,7 @@
       "Status": "Additional Info Required",
       "StatusDate": "2099-03-08 00:00:00",
       "Seq": "2",
-      "ActionBy": "Qcg26a Qcg27a",
+      "ActionBy": "Qcj26a Qcj27a",
       "Truncated": null,
       "Bounded": null
      }
@@ -449,7 +654,7 @@
       "Status": "Assigned for Review",
       "StatusDate": "2099-02-27 00:00:00",
       "Seq": "1",
-      "ActionBy": "Qcg24b Qcg25b",
+      "ActionBy": "Qcj24b Qcj25b",
       "Truncated": null,
       "Bounded": null
      },
@@ -461,7 +666,7 @@
       "Status": "Additional Info Required",
       "StatusDate": "2099-03-07 00:00:00",
       "Seq": "2",
-      "ActionBy": "Qcg26b Qcg27b",
+      "ActionBy": "Qcj26b Qcj27b",
       "Truncated": null,
       "Bounded": null
      }
@@ -469,80 +674,80 @@
    }
   },
   "issued": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardIssuedPermits\" Name=\"DashboardIssuedPermits\" DashboardSource=\"database\" DashboardColumns=\"RecordID IssuedDate Status StatusDate RecordGroup RecordType RecordSubType RecordCategory Address Description Balance AccelaID1 AccelaID2 AccelaID3 AssignedStaff\"><Issued><Details_Collection>\n<Details RecordID=\"BLDRES-2099-00001\" IssuedDate=\"2099-02-22T00:00:00\" Status=\"Qch00a\" StatusDate=\"2099-02-24T00:00:00\" RecordGroup=\"Permitting\" RecordType=\"Building\" RecordSubType=\"Qch01a\" RecordCategory=\"Qch02a\" Address=\"1110 QCH12A QCH13A QCH15A QCH16A QCH17A, QCH20A QCH14A\" Description=\"Qch08a\" Balance=\"1040\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" AssignedStaff=\"Qch47a Qch48a\" />\n<Details RecordID=\"BLDRES-2099-00002\" IssuedDate=\"2099-02-21T00:00:00\" Status=\"Qch00b\" StatusDate=\"2099-02-23T00:00:00\" RecordGroup=\"Permitting\" RecordType=\"Building\" RecordSubType=\"Qch01b\" RecordCategory=\"Qch02b\" Address=\"1111 QCH12B QCH13B QCH15B QCH16B QCH17B, QCH20B QCH14B\" Description=\"Qch08b\" Balance=\"1041\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" AssignedStaff=\"Qch47b Qch48b\" />\n</Details_Collection></Issued></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardIssuedPermits\" Name=\"DashboardIssuedPermits\" DashboardSource=\"database\" DashboardColumns=\"RecordID IssuedDate Status StatusDate RecordGroup RecordType RecordSubType RecordCategory Address Description Balance AccelaID1 AccelaID2 AccelaID3 AssignedStaff\"><Issued><Details_Collection>\n<Details RecordID=\"BLDRES-2099-00001\" IssuedDate=\"2099-02-22T00:00:00\" Status=\"Qck00a\" StatusDate=\"2099-02-24T00:00:00\" RecordGroup=\"Permitting\" RecordType=\"Building\" RecordSubType=\"Qck01a\" RecordCategory=\"Qck02a\" Address=\"1110 QCK12A QCK13A QCK15A QCK16A QCK17A, QCK20A QCK14A\" Description=\"Qck08a\" Balance=\"1040\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" AssignedStaff=\"Qck47a Qck48a\" />\n<Details RecordID=\"BLDRES-2099-00002\" IssuedDate=\"2099-02-21T00:00:00\" Status=\"Qck00b\" StatusDate=\"2099-02-23T00:00:00\" RecordGroup=\"Permitting\" RecordType=\"Building\" RecordSubType=\"Qck01b\" RecordCategory=\"Qck02b\" Address=\"1111 QCK12B QCK13B QCK15B QCK16B QCK17B, QCK20B QCK14B\" Description=\"Qck08b\" Balance=\"1041\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" AssignedStaff=\"Qck47b Qck48b\" />\n</Details_Collection></Issued></Report>\n",
    "values": {
     "a": [
      {
       "RecordID": "BLDRES-2099-00001",
       "IssuedDate": "2099-02-22 00:00:00",
-      "Status": "Qch00a",
+      "Status": "Qck00a",
       "StatusDate": "2099-02-24 00:00:00",
       "RecordGroup": "Permitting",
       "RecordType": "Building",
-      "RecordSubType": "Qch01a",
-      "RecordCategory": "Qch02a",
-      "Address": "1110 QCH12A QCH13A QCH15A QCH16A QCH17A, QCH20A QCH14A",
-      "Description": "Qch08a",
+      "RecordSubType": "Qck01a",
+      "RecordCategory": "Qck02a",
+      "Address": "1110 QCK12A QCK13A QCK15A QCK16A QCK17A, QCK20A QCK14A",
+      "Description": "Qck08a",
       "Balance": "1040",
       "AccelaID1": "99QCA",
       "AccelaID2": "20001",
       "AccelaID3": "10001",
-      "AssignedStaff": "Qch47a Qch48a"
+      "AssignedStaff": "Qck47a Qck48a"
      }
     ],
     "b": [
      {
       "RecordID": "BLDRES-2099-00002",
       "IssuedDate": "2099-02-21 00:00:00",
-      "Status": "Qch00b",
+      "Status": "Qck00b",
       "StatusDate": "2099-02-23 00:00:00",
       "RecordGroup": "Permitting",
       "RecordType": "Building",
-      "RecordSubType": "Qch01b",
-      "RecordCategory": "Qch02b",
-      "Address": "1111 QCH12B QCH13B QCH15B QCH16B QCH17B, QCH20B QCH14B",
-      "Description": "Qch08b",
+      "RecordSubType": "Qck01b",
+      "RecordCategory": "Qck02b",
+      "Address": "1111 QCK12B QCK13B QCK15B QCK16B QCK17B, QCK20B QCK14B",
+      "Description": "Qck08b",
       "Balance": "1041",
       "AccelaID1": "99QCB",
       "AccelaID2": "20002",
       "AccelaID3": "10002",
-      "AssignedStaff": "Qch47b Qch48b"
+      "AssignedStaff": "Qck47b Qck48b"
      }
     ]
    }
   },
   "issued_contacts": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardIssuedContacts\" Name=\"DashboardIssuedContacts\" DashboardSource=\"database\" DashboardColumns=\"RecordID Kind ContactType Name Business Phone Email SortOrder\"><Contacts><Details_Collection>\n<Details RecordID=\"BLDRES-2099-00001\" Kind=\"professional\" ContactType=\"Qci46a\" Name=\"Qci47a Qci48a\" Business=\"Qci49a\" Phone=\"608-555-0100\" Email=\"qci50a@example.com\" SortOrder=\"1\" />\n<Details RecordID=\"BLDRES-2099-00001\" Kind=\"contact\" ContactType=\"Qci52a\" Name=\"Qci53a Qci54a\" Business=\"Qci55a\" Phone=\"608-555-0102\" Email=\"qci56a@example.com\" SortOrder=\"3\" />\n<Details RecordID=\"BLDRES-2099-00001\" Kind=\"application\" ContactType=\"Application contact\" Name=\"Qci57a\" Phone=\"608-555-0104\" Email=\"qci58a@example.com\" SortOrder=\"4\" />\n<Details RecordID=\"BLDRES-2099-00002\" Kind=\"professional\" ContactType=\"Qci46b\" Name=\"Qci47b Qci48b\" Business=\"Qci49b\" Phone=\"608-555-0101\" Email=\"qci50b@example.com\" SortOrder=\"1\" />\n<Details RecordID=\"BLDRES-2099-00002\" Kind=\"contact\" ContactType=\"Qci52b\" Name=\"Qci53b Qci54b\" Business=\"Qci55b\" Phone=\"608-555-0103\" Email=\"qci56b@example.com\" SortOrder=\"3\" />\n<Details RecordID=\"BLDRES-2099-00002\" Kind=\"application\" ContactType=\"Application contact\" Name=\"Qci57b\" Phone=\"608-555-0105\" Email=\"qci58b@example.com\" SortOrder=\"4\" />\n</Details_Collection></Contacts></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardIssuedContacts\" Name=\"DashboardIssuedContacts\" DashboardSource=\"database\" DashboardColumns=\"RecordID Kind ContactType Name Business Phone Email SortOrder\"><Contacts><Details_Collection>\n<Details RecordID=\"BLDRES-2099-00001\" Kind=\"professional\" ContactType=\"Qcl46a\" Name=\"Qcl47a Qcl48a\" Business=\"Qcl49a\" Phone=\"608-555-0100\" Email=\"qcl50a@example.com\" SortOrder=\"1\" />\n<Details RecordID=\"BLDRES-2099-00001\" Kind=\"contact\" ContactType=\"Qcl52a\" Name=\"Qcl53a Qcl54a\" Business=\"Qcl55a\" Phone=\"608-555-0102\" Email=\"qcl56a@example.com\" SortOrder=\"3\" />\n<Details RecordID=\"BLDRES-2099-00001\" Kind=\"application\" ContactType=\"Application contact\" Name=\"Qcl57a\" Phone=\"608-555-0104\" Email=\"qcl58a@example.com\" SortOrder=\"4\" />\n<Details RecordID=\"BLDRES-2099-00002\" Kind=\"professional\" ContactType=\"Qcl46b\" Name=\"Qcl47b Qcl48b\" Business=\"Qcl49b\" Phone=\"608-555-0101\" Email=\"qcl50b@example.com\" SortOrder=\"1\" />\n<Details RecordID=\"BLDRES-2099-00002\" Kind=\"contact\" ContactType=\"Qcl52b\" Name=\"Qcl53b Qcl54b\" Business=\"Qcl55b\" Phone=\"608-555-0103\" Email=\"qcl56b@example.com\" SortOrder=\"3\" />\n<Details RecordID=\"BLDRES-2099-00002\" Kind=\"application\" ContactType=\"Application contact\" Name=\"Qcl57b\" Phone=\"608-555-0105\" Email=\"qcl58b@example.com\" SortOrder=\"4\" />\n</Details_Collection></Contacts></Report>\n",
    "values": {
     "a": [
      {
       "RecordID": "BLDRES-2099-00001",
       "Kind": "professional",
-      "ContactType": "Qci46a",
-      "Name": "Qci47a Qci48a",
-      "Business": "Qci49a",
+      "ContactType": "Qcl46a",
+      "Name": "Qcl47a Qcl48a",
+      "Business": "Qcl49a",
       "Phone": "608-555-0100",
-      "Email": "qci50a@example.com",
+      "Email": "qcl50a@example.com",
       "SortOrder": "1"
      },
      {
       "RecordID": "BLDRES-2099-00001",
       "Kind": "contact",
-      "ContactType": "Qci52a",
-      "Name": "Qci53a Qci54a",
-      "Business": "Qci55a",
+      "ContactType": "Qcl52a",
+      "Name": "Qcl53a Qcl54a",
+      "Business": "Qcl55a",
       "Phone": "608-555-0102",
-      "Email": "qci56a@example.com",
+      "Email": "qcl56a@example.com",
       "SortOrder": "3"
      },
      {
       "RecordID": "BLDRES-2099-00001",
       "Kind": "application",
       "ContactType": "Application contact",
-      "Name": "Qci57a",
+      "Name": "Qcl57a",
       "Business": null,
       "Phone": "608-555-0104",
-      "Email": "qci58a@example.com",
+      "Email": "qcl58a@example.com",
       "SortOrder": "4"
      }
     ],
@@ -550,38 +755,38 @@
      {
       "RecordID": "BLDRES-2099-00002",
       "Kind": "professional",
-      "ContactType": "Qci46b",
-      "Name": "Qci47b Qci48b",
-      "Business": "Qci49b",
+      "ContactType": "Qcl46b",
+      "Name": "Qcl47b Qcl48b",
+      "Business": "Qcl49b",
       "Phone": "608-555-0101",
-      "Email": "qci50b@example.com",
+      "Email": "qcl50b@example.com",
       "SortOrder": "1"
      },
      {
       "RecordID": "BLDRES-2099-00002",
       "Kind": "contact",
-      "ContactType": "Qci52b",
-      "Name": "Qci53b Qci54b",
-      "Business": "Qci55b",
+      "ContactType": "Qcl52b",
+      "Name": "Qcl53b Qcl54b",
+      "Business": "Qcl55b",
       "Phone": "608-555-0103",
-      "Email": "qci56b@example.com",
+      "Email": "qcl56b@example.com",
       "SortOrder": "3"
      },
      {
       "RecordID": "BLDRES-2099-00002",
       "Kind": "application",
       "ContactType": "Application contact",
-      "Name": "Qci57b",
+      "Name": "Qcl57b",
       "Business": null,
       "Phone": "608-555-0105",
-      "Email": "qci58b@example.com",
+      "Email": "qcl58b@example.com",
       "SortOrder": "4"
      }
     ]
    }
   },
   "issued_inspections": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardIssuedInspections\" Name=\"DashboardIssuedInspections\" DashboardSource=\"database\" DashboardColumns=\"RecordID InspectionsDone InspectionsPending InspectionsUndated NextInspectionDate UpcomingInspectionDate LatestScheduledDate LastInspectionDate LastInspectionType LastInspectionResult LastInspectionId\"><Inspections><Details_Collection>\n<Details RecordID=\"BLDRES-2099-00001\" InspectionsDone=\"2\" InspectionsPending=\"4\" InspectionsUndated=\"1\" NextInspectionDate=\"2099-03-14T00:00:00\" UpcomingInspectionDate=\"2099-03-24T00:00:00\" LatestScheduledDate=\"2099-03-30T00:00:00\" LastInspectionDate=\"2099-03-10T00:00:00\" LastInspectionType=\"Qcj54a\" LastInspectionResult=\"Qcj55a\" LastInspectionId=\"21\" />\n<Details RecordID=\"BLDRES-2099-00002\" InspectionsDone=\"2\" InspectionsPending=\"4\" InspectionsUndated=\"1\" NextInspectionDate=\"2099-03-13T00:00:00\" UpcomingInspectionDate=\"2099-03-23T00:00:00\" LatestScheduledDate=\"2099-03-29T00:00:00\" LastInspectionDate=\"2099-03-09T00:00:00\" LastInspectionType=\"Qcj54b\" LastInspectionResult=\"Qcj55b\" LastInspectionId=\"22\" />\n</Details_Collection></Inspections></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardIssuedInspections\" Name=\"DashboardIssuedInspections\" DashboardSource=\"database\" DashboardColumns=\"RecordID InspectionsDone InspectionsPending InspectionsUndated NextInspectionDate UpcomingInspectionDate LatestScheduledDate LastInspectionDate LastInspectionType LastInspectionResult LastInspectionId\"><Inspections><Details_Collection>\n<Details RecordID=\"BLDRES-2099-00001\" InspectionsDone=\"2\" InspectionsPending=\"4\" InspectionsUndated=\"1\" NextInspectionDate=\"2099-03-14T00:00:00\" UpcomingInspectionDate=\"2099-03-24T00:00:00\" LatestScheduledDate=\"2099-03-30T00:00:00\" LastInspectionDate=\"2099-03-10T00:00:00\" LastInspectionType=\"Qcm54a\" LastInspectionResult=\"Qcm55a\" LastInspectionId=\"21\" />\n<Details RecordID=\"BLDRES-2099-00002\" InspectionsDone=\"2\" InspectionsPending=\"4\" InspectionsUndated=\"1\" NextInspectionDate=\"2099-03-13T00:00:00\" UpcomingInspectionDate=\"2099-03-23T00:00:00\" LatestScheduledDate=\"2099-03-29T00:00:00\" LastInspectionDate=\"2099-03-09T00:00:00\" LastInspectionType=\"Qcm54b\" LastInspectionResult=\"Qcm55b\" LastInspectionId=\"22\" />\n</Details_Collection></Inspections></Report>\n",
    "values": {
     "a": [
      {
@@ -593,8 +798,8 @@
       "UpcomingInspectionDate": "2099-03-24 00:00:00",
       "LatestScheduledDate": "2099-03-30 00:00:00",
       "LastInspectionDate": "2099-03-10 00:00:00",
-      "LastInspectionType": "Qcj54a",
-      "LastInspectionResult": "Qcj55a",
+      "LastInspectionType": "Qcm54a",
+      "LastInspectionResult": "Qcm55a",
       "LastInspectionId": "21"
      }
     ],
@@ -608,61 +813,61 @@
       "UpcomingInspectionDate": "2099-03-23 00:00:00",
       "LatestScheduledDate": "2099-03-29 00:00:00",
       "LastInspectionDate": "2099-03-09 00:00:00",
-      "LastInspectionType": "Qcj54b",
-      "LastInspectionResult": "Qcj55b",
+      "LastInspectionType": "Qcm54b",
+      "LastInspectionResult": "Qcm55b",
       "LastInspectionId": "22"
      }
     ]
    }
   },
   "inspections": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardInspections\" Name=\"DashboardInspections\" DashboardSource=\"database\" DashboardColumns=\"RecordID InspectionId InspectionType InspectionDate Inspector Result ResultType ResultComment\"><Inspections><Details_Collection>\n<Details RecordID=\"BLDRES-2099-00001\" InspectionId=\"1240\" InspectionType=\"Qck25a\" InspectionDate=\"2099-02-20T00:00:00\" Inspector=\"Qck27a Qck28a\" Result=\"Qck26a\" ResultType=\"Approved\" ResultComment=\"Qck33a\" />\n<Details RecordID=\"BLDRES-2099-00002\" InspectionId=\"1241\" InspectionType=\"Qck25b\" InspectionDate=\"2099-02-19T00:00:00\" Inspector=\"Qck27b Qck28b\" Result=\"Qck26b\" ResultType=\"Approved\" ResultComment=\"Qck33b\" />\n</Details_Collection></Inspections></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardInspections\" Name=\"DashboardInspections\" DashboardSource=\"database\" DashboardColumns=\"RecordID InspectionId InspectionType InspectionDate Inspector Result ResultType ResultComment\"><Inspections><Details_Collection>\n<Details RecordID=\"BLDRES-2099-00001\" InspectionId=\"1240\" InspectionType=\"Qcn25a\" InspectionDate=\"2099-02-20T00:00:00\" Inspector=\"Qcn27a Qcn28a\" Result=\"Qcn26a\" ResultType=\"Approved\" ResultComment=\"Qcn33a\" />\n<Details RecordID=\"BLDRES-2099-00002\" InspectionId=\"1241\" InspectionType=\"Qcn25b\" InspectionDate=\"2099-02-19T00:00:00\" Inspector=\"Qcn27b Qcn28b\" Result=\"Qcn26b\" ResultType=\"Approved\" ResultComment=\"Qcn33b\" />\n</Details_Collection></Inspections></Report>\n",
    "values": {
     "a": [
      {
       "RecordID": "BLDRES-2099-00001",
       "InspectionId": "1240",
-      "InspectionType": "Qck25a",
+      "InspectionType": "Qcn25a",
       "InspectionDate": "2099-02-20 00:00:00",
-      "Inspector": "Qck27a Qck28a",
-      "Result": "Qck26a",
+      "Inspector": "Qcn27a Qcn28a",
+      "Result": "Qcn26a",
       "ResultType": "Approved",
-      "ResultComment": "Qck33a"
+      "ResultComment": "Qcn33a"
      }
     ],
     "b": [
      {
       "RecordID": "BLDRES-2099-00002",
       "InspectionId": "1241",
-      "InspectionType": "Qck25b",
+      "InspectionType": "Qcn25b",
       "InspectionDate": "2099-02-19 00:00:00",
-      "Inspector": "Qck27b Qck28b",
-      "Result": "Qck26b",
+      "Inspector": "Qcn27b Qcn28b",
+      "Result": "Qcn26b",
       "ResultType": "Approved",
-      "ResultComment": "Qck33b"
+      "ResultComment": "Qcn33b"
      }
     ]
    }
   },
   "certificates": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardCertificates\" Name=\"DashboardCertificates\" DashboardSource=\"database\" DashboardColumns=\"RecordID IssuedDate Status RecordType RecordSubType RecordCategory Address Description AccelaID1 AccelaID2 AccelaID3 FeeState FeePaid CoTaskStatus CoTaskActive CoTaskStart CoTaskStartFrom CoTaskReopened FireTask FireApproved FireStatus FireDate FireInspector FinalResult FinalDate FinalInspector Links\"><Certificates><Details_Collection>\n<Details RecordID=\"BLDNCC-2099-00001\" IssuedDate=\"2099-02-22T00:00:00\" Status=\"Qcl00a\" RecordType=\"Building\" RecordSubType=\"Qcl01a\" RecordCategory=\"Qcl02a\" Address=\"1110 QCL12A QCL13A QCL15A QCL16A QCL17A, QCL20A QCL14A\" Description=\"Qcl08a\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" FeeState=\"INVOICED\" FeePaid=\"Y\" CoTaskStatus=\"Qcl47a\" CoTaskActive=\"Y\" CoTaskStart=\"2099-02-10T00:00:00\" CoTaskStartFrom=\"T\" CoTaskReopened=\"N\" FireTask=\"Y\" FireApproved=\"Y\" FireStatus=\"Approved\" FireDate=\"2099-01-29T00:00:00\" FireInspector=\"Qcl94a Qcl96a\" FinalResult=\"Approved\" FinalDate=\"2099-01-19T00:00:00\" FinalInspector=\"Qcl112a Qcl113a\" Links=\"BLDELE-2099-00101~New Electrical~Issued~Approved~2099-01-11~Qcl121a Qcl122a\" />\n<Details RecordID=\"BLDNCC-2099-00002\" IssuedDate=\"2099-02-21T00:00:00\" Status=\"Qcl00b\" RecordType=\"Building\" RecordSubType=\"Qcl01b\" RecordCategory=\"Qcl02b\" Address=\"1111 QCL12B QCL13B QCL15B QCL16B QCL17B, QCL20B QCL14B\" Description=\"Qcl08b\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" FeeState=\"INVOICED\" FeePaid=\"Y\" CoTaskStatus=\"Qcl47b\" CoTaskActive=\"Y\" CoTaskStart=\"2099-02-09T00:00:00\" CoTaskStartFrom=\"T\" CoTaskReopened=\"N\" FireTask=\"Y\" FireApproved=\"Y\" FireStatus=\"Approved\" FireDate=\"2099-01-28T00:00:00\" FireInspector=\"Qcl94b Qcl96b\" FinalResult=\"Approved\" FinalDate=\"2099-01-18T00:00:00\" FinalInspector=\"Qcl112b Qcl113b\" Links=\"BLDELE-2099-00102~New Electrical~Issued~Approved~2099-01-10~Qcl121b Qcl122b\" />\n</Details_Collection></Certificates></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardCertificates\" Name=\"DashboardCertificates\" DashboardSource=\"database\" DashboardColumns=\"RecordID IssuedDate Status RecordType RecordSubType RecordCategory Address Description AccelaID1 AccelaID2 AccelaID3 FeeState FeePaid CoTaskStatus CoTaskActive CoTaskStart CoTaskStartFrom CoTaskReopened FireTask FireApproved FireStatus FireDate FireInspector FinalResult FinalDate FinalInspector Links\"><Certificates><Details_Collection>\n<Details RecordID=\"BLDNCC-2099-00001\" IssuedDate=\"2099-02-22T00:00:00\" Status=\"Qco00a\" RecordType=\"Building\" RecordSubType=\"Qco01a\" RecordCategory=\"Qco02a\" Address=\"1110 QCO12A QCO13A QCO15A QCO16A QCO17A, QCO20A QCO14A\" Description=\"Qco08a\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" FeeState=\"INVOICED\" FeePaid=\"Y\" CoTaskStatus=\"Qco47a\" CoTaskActive=\"Y\" CoTaskStart=\"2099-02-10T00:00:00\" CoTaskStartFrom=\"T\" CoTaskReopened=\"N\" FireTask=\"Y\" FireApproved=\"Y\" FireStatus=\"Approved\" FireDate=\"2099-01-29T00:00:00\" FireInspector=\"Qco94a Qco96a\" FinalResult=\"Approved\" FinalDate=\"2099-01-19T00:00:00\" FinalInspector=\"Qco112a Qco113a\" Links=\"BLDELE-2099-00101~New Electrical~Issued~Approved~2099-01-11~Qco121a Qco122a\" />\n<Details RecordID=\"BLDNCC-2099-00002\" IssuedDate=\"2099-02-21T00:00:00\" Status=\"Qco00b\" RecordType=\"Building\" RecordSubType=\"Qco01b\" RecordCategory=\"Qco02b\" Address=\"1111 QCO12B QCO13B QCO15B QCO16B QCO17B, QCO20B QCO14B\" Description=\"Qco08b\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" FeeState=\"INVOICED\" FeePaid=\"Y\" CoTaskStatus=\"Qco47b\" CoTaskActive=\"Y\" CoTaskStart=\"2099-02-09T00:00:00\" CoTaskStartFrom=\"T\" CoTaskReopened=\"N\" FireTask=\"Y\" FireApproved=\"Y\" FireStatus=\"Approved\" FireDate=\"2099-01-28T00:00:00\" FireInspector=\"Qco94b Qco96b\" FinalResult=\"Approved\" FinalDate=\"2099-01-18T00:00:00\" FinalInspector=\"Qco112b Qco113b\" Links=\"BLDELE-2099-00102~New Electrical~Issued~Approved~2099-01-10~Qco121b Qco122b\" />\n</Details_Collection></Certificates></Report>\n",
    "values": {
     "a": [
      {
       "RecordID": "BLDNCC-2099-00001",
       "IssuedDate": "2099-02-22 00:00:00",
-      "Status": "Qcl00a",
+      "Status": "Qco00a",
       "RecordType": "Building",
-      "RecordSubType": "Qcl01a",
-      "RecordCategory": "Qcl02a",
-      "Address": "1110 QCL12A QCL13A QCL15A QCL16A QCL17A, QCL20A QCL14A",
-      "Description": "Qcl08a",
+      "RecordSubType": "Qco01a",
+      "RecordCategory": "Qco02a",
+      "Address": "1110 QCO12A QCO13A QCO15A QCO16A QCO17A, QCO20A QCO14A",
+      "Description": "Qco08a",
       "AccelaID1": "99QCA",
       "AccelaID2": "20001",
       "AccelaID3": "10001",
       "FeeState": "INVOICED",
       "FeePaid": "Y",
-      "CoTaskStatus": "Qcl47a",
+      "CoTaskStatus": "Qco47a",
       "CoTaskActive": "Y",
       "CoTaskStart": "2099-02-10 00:00:00",
       "CoTaskStartFrom": "T",
@@ -671,29 +876,29 @@
       "FireApproved": "Y",
       "FireStatus": "Approved",
       "FireDate": "2099-01-29 00:00:00",
-      "FireInspector": "Qcl94a Qcl96a",
+      "FireInspector": "Qco94a Qco96a",
       "FinalResult": "Approved",
       "FinalDate": "2099-01-19 00:00:00",
-      "FinalInspector": "Qcl112a Qcl113a",
-      "Links": "BLDELE-2099-00101~New Electrical~Issued~Approved~2099-01-11~Qcl121a Qcl122a"
+      "FinalInspector": "Qco112a Qco113a",
+      "Links": "BLDELE-2099-00101~New Electrical~Issued~Approved~2099-01-11~Qco121a Qco122a"
      }
     ],
     "b": [
      {
       "RecordID": "BLDNCC-2099-00002",
       "IssuedDate": "2099-02-21 00:00:00",
-      "Status": "Qcl00b",
+      "Status": "Qco00b",
       "RecordType": "Building",
-      "RecordSubType": "Qcl01b",
-      "RecordCategory": "Qcl02b",
-      "Address": "1111 QCL12B QCL13B QCL15B QCL16B QCL17B, QCL20B QCL14B",
-      "Description": "Qcl08b",
+      "RecordSubType": "Qco01b",
+      "RecordCategory": "Qco02b",
+      "Address": "1111 QCO12B QCO13B QCO15B QCO16B QCO17B, QCO20B QCO14B",
+      "Description": "Qco08b",
       "AccelaID1": "99QCB",
       "AccelaID2": "20002",
       "AccelaID3": "10002",
       "FeeState": "INVOICED",
       "FeePaid": "Y",
-      "CoTaskStatus": "Qcl47b",
+      "CoTaskStatus": "Qco47b",
       "CoTaskActive": "Y",
       "CoTaskStart": "2099-02-09 00:00:00",
       "CoTaskStartFrom": "T",
@@ -702,47 +907,47 @@
       "FireApproved": "Y",
       "FireStatus": "Approved",
       "FireDate": "2099-01-28 00:00:00",
-      "FireInspector": "Qcl94b Qcl96b",
+      "FireInspector": "Qco94b Qco96b",
       "FinalResult": "Approved",
       "FinalDate": "2099-01-18 00:00:00",
-      "FinalInspector": "Qcl112b Qcl113b",
-      "Links": "BLDELE-2099-00102~New Electrical~Issued~Approved~2099-01-10~Qcl121b Qcl122b"
+      "FinalInspector": "Qco112b Qco113b",
+      "Links": "BLDELE-2099-00102~New Electrical~Issued~Approved~2099-01-10~Qco121b Qco122b"
      }
     ]
    }
   },
   "certificate_contacts": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardCertificateContacts\" Name=\"DashboardCertificateContacts\" DashboardSource=\"database\" DashboardColumns=\"RecordID Kind ContactType Name Business Phone Email SortOrder\"><Contacts><Details_Collection>\n<Details RecordID=\"BLDNCC-2099-00001\" Kind=\"professional\" ContactType=\"Qcm68a\" Name=\"Qcm69a Qcm70a\" Business=\"Qcm71a\" Phone=\"608-555-0100\" Email=\"qcm72a@example.com\" SortOrder=\"1\" />\n<Details RecordID=\"BLDNCC-2099-00001\" Kind=\"contact\" ContactType=\"Qcm74a\" Name=\"Qcm75a Qcm76a\" Business=\"Qcm77a\" Phone=\"608-555-0102\" Email=\"qcm78a@example.com\" SortOrder=\"3\" />\n<Details RecordID=\"BLDNCC-2099-00001\" Kind=\"application\" ContactType=\"Application contact\" Name=\"Qcm79a\" Phone=\"608-555-0104\" Email=\"qcm80a@example.com\" SortOrder=\"4\" />\n<Details RecordID=\"BLDNCC-2099-00002\" Kind=\"professional\" ContactType=\"Qcm68b\" Name=\"Qcm69b Qcm70b\" Business=\"Qcm71b\" Phone=\"608-555-0101\" Email=\"qcm72b@example.com\" SortOrder=\"1\" />\n<Details RecordID=\"BLDNCC-2099-00002\" Kind=\"contact\" ContactType=\"Qcm74b\" Name=\"Qcm75b Qcm76b\" Business=\"Qcm77b\" Phone=\"608-555-0103\" Email=\"qcm78b@example.com\" SortOrder=\"3\" />\n<Details RecordID=\"BLDNCC-2099-00002\" Kind=\"application\" ContactType=\"Application contact\" Name=\"Qcm79b\" Phone=\"608-555-0105\" Email=\"qcm80b@example.com\" SortOrder=\"4\" />\n</Details_Collection></Contacts></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardCertificateContacts\" Name=\"DashboardCertificateContacts\" DashboardSource=\"database\" DashboardColumns=\"RecordID Kind ContactType Name Business Phone Email SortOrder\"><Contacts><Details_Collection>\n<Details RecordID=\"BLDNCC-2099-00001\" Kind=\"professional\" ContactType=\"Qcp68a\" Name=\"Qcp69a Qcp70a\" Business=\"Qcp71a\" Phone=\"608-555-0100\" Email=\"qcp72a@example.com\" SortOrder=\"1\" />\n<Details RecordID=\"BLDNCC-2099-00001\" Kind=\"contact\" ContactType=\"Qcp74a\" Name=\"Qcp75a Qcp76a\" Business=\"Qcp77a\" Phone=\"608-555-0102\" Email=\"qcp78a@example.com\" SortOrder=\"3\" />\n<Details RecordID=\"BLDNCC-2099-00001\" Kind=\"application\" ContactType=\"Application contact\" Name=\"Qcp79a\" Phone=\"608-555-0104\" Email=\"qcp80a@example.com\" SortOrder=\"4\" />\n<Details RecordID=\"BLDNCC-2099-00002\" Kind=\"professional\" ContactType=\"Qcp68b\" Name=\"Qcp69b Qcp70b\" Business=\"Qcp71b\" Phone=\"608-555-0101\" Email=\"qcp72b@example.com\" SortOrder=\"1\" />\n<Details RecordID=\"BLDNCC-2099-00002\" Kind=\"contact\" ContactType=\"Qcp74b\" Name=\"Qcp75b Qcp76b\" Business=\"Qcp77b\" Phone=\"608-555-0103\" Email=\"qcp78b@example.com\" SortOrder=\"3\" />\n<Details RecordID=\"BLDNCC-2099-00002\" Kind=\"application\" ContactType=\"Application contact\" Name=\"Qcp79b\" Phone=\"608-555-0105\" Email=\"qcp80b@example.com\" SortOrder=\"4\" />\n</Details_Collection></Contacts></Report>\n",
    "values": {
     "a": [
      {
       "RecordID": "BLDNCC-2099-00001",
       "Kind": "professional",
-      "ContactType": "Qcm68a",
-      "Name": "Qcm69a Qcm70a",
-      "Business": "Qcm71a",
+      "ContactType": "Qcp68a",
+      "Name": "Qcp69a Qcp70a",
+      "Business": "Qcp71a",
       "Phone": "608-555-0100",
-      "Email": "qcm72a@example.com",
+      "Email": "qcp72a@example.com",
       "SortOrder": "1"
      },
      {
       "RecordID": "BLDNCC-2099-00001",
       "Kind": "contact",
-      "ContactType": "Qcm74a",
-      "Name": "Qcm75a Qcm76a",
-      "Business": "Qcm77a",
+      "ContactType": "Qcp74a",
+      "Name": "Qcp75a Qcp76a",
+      "Business": "Qcp77a",
       "Phone": "608-555-0102",
-      "Email": "qcm78a@example.com",
+      "Email": "qcp78a@example.com",
       "SortOrder": "3"
      },
      {
       "RecordID": "BLDNCC-2099-00001",
       "Kind": "application",
       "ContactType": "Application contact",
-      "Name": "Qcm79a",
+      "Name": "Qcp79a",
       "Business": null,
       "Phone": "608-555-0104",
-      "Email": "qcm80a@example.com",
+      "Email": "qcp80a@example.com",
       "SortOrder": "4"
      }
     ],
@@ -750,38 +955,38 @@
      {
       "RecordID": "BLDNCC-2099-00002",
       "Kind": "professional",
-      "ContactType": "Qcm68b",
-      "Name": "Qcm69b Qcm70b",
-      "Business": "Qcm71b",
+      "ContactType": "Qcp68b",
+      "Name": "Qcp69b Qcp70b",
+      "Business": "Qcp71b",
       "Phone": "608-555-0101",
-      "Email": "qcm72b@example.com",
+      "Email": "qcp72b@example.com",
       "SortOrder": "1"
      },
      {
       "RecordID": "BLDNCC-2099-00002",
       "Kind": "contact",
-      "ContactType": "Qcm74b",
-      "Name": "Qcm75b Qcm76b",
-      "Business": "Qcm77b",
+      "ContactType": "Qcp74b",
+      "Name": "Qcp75b Qcp76b",
+      "Business": "Qcp77b",
       "Phone": "608-555-0103",
-      "Email": "qcm78b@example.com",
+      "Email": "qcp78b@example.com",
       "SortOrder": "3"
      },
      {
       "RecordID": "BLDNCC-2099-00002",
       "Kind": "application",
       "ContactType": "Application contact",
-      "Name": "Qcm79b",
+      "Name": "Qcp79b",
       "Business": null,
       "Phone": "608-555-0105",
-      "Email": "qcm80b@example.com",
+      "Email": "qcp80b@example.com",
       "SortOrder": "4"
      }
     ]
    }
   },
   "land_use_live": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks\" Name=\"Land Use Active Workflow Tasks\" DashboardSource=\"database\" DashboardColumns=\"Det_RecordId Det_AgencyId Det_TID1 Det_TID2 Det_TID3 Det_TID4 Det_TID5 Det_RecordType Det_DetailedDescription Det_RecordStatus Det_RecordOpenDate Det_SiteAddress Det_RespPartyName Det_RespPartyOrg Det_RespPartyEmail Det_ApplicantName Det_ApplicantOrg Det_ApplicantEmail Det_RowSource Det_ParentTask Det_Task Det_TaskStatus Det_IsActive Det_IsComplete Det_ActionBy Det_ActionByDept Det_AssignedTo Det_AssignedDept Det_DateAssigned Det_DateStatus Det_Comments\"><TaskTablix><Details_Collection>\n<Details Det_RecordId=\"LNDUSE-2099-00001\" Det_AgencyId=\"MADISON\" Det_TID1=\"99QCA\" Det_TID2=\"20001\" Det_TID3=\"10001\" Det_TID4=\"1230\" Det_TID5=\"1240\" Det_RecordType=\"Qcn02a\" Det_DetailedDescription=\"Qcn07a\" Det_RecordStatus=\"In Review\" Det_RecordOpenDate=\"2099-02-26T00:00:00\" Det_SiteAddress=\"1100 Qcn11a Qcn12a Qcn14a Qcn15a Qcn16a, Qcn19a Qcn13a, Qcn20a, Qcn21a Qcn22a\" Det_RespPartyName=\"Qcn44a Qcn45a\" Det_RespPartyOrg=\"Qcn46a\" Det_RespPartyEmail=\"qcn47a@example.com\" Det_ApplicantName=\"Qcn39a Qcn40a\" Det_ApplicantOrg=\"Qcn41a\" Det_ApplicantEmail=\"qcn42a@example.com\" Det_RowSource=\"Other Active Task\" Det_ParentTask=\"Qcn35a\" Det_Task=\"Qcn25a\" Det_TaskStatus=\"Qcn26a\" Det_IsActive=\"Y\" Det_IsComplete=\"N\" Det_ActionBy=\"Qcn30a Qcn31a Qcn32a\" Det_ActionByDept=\"Qcn37a\" Det_AssignedTo=\"Qcn27a Qcn28a Qcn29a\" Det_AssignedDept=\"Qcn36a\" Det_DateAssigned=\"2099-02-20T00:00:00\" Det_DateStatus=\"2099-02-22T00:00:00\" Det_Comments=\"Qcn33a\" />\n<Details Det_RecordId=\"LNDUSE-2099-00002\" Det_AgencyId=\"MADISON\" Det_TID1=\"99QCB\" Det_TID2=\"20002\" Det_TID3=\"10002\" Det_TID4=\"1231\" Det_TID5=\"1241\" Det_RecordType=\"Qcn02b\" Det_DetailedDescription=\"Qcn07b\" Det_RecordStatus=\"In Review\" Det_RecordOpenDate=\"2099-02-25T00:00:00\" Det_SiteAddress=\"1101 Qcn11b Qcn12b Qcn14b Qcn15b Qcn16b, Qcn19b Qcn13b, Qcn20b, Qcn21b Qcn22b\" Det_RespPartyName=\"Qcn44b Qcn45b\" Det_RespPartyOrg=\"Qcn46b\" Det_RespPartyEmail=\"qcn47b@example.com\" Det_ApplicantName=\"Qcn39b Qcn40b\" Det_ApplicantOrg=\"Qcn41b\" Det_ApplicantEmail=\"qcn42b@example.com\" Det_RowSource=\"Other Active Task\" Det_ParentTask=\"Qcn35b\" Det_Task=\"Qcn25b\" Det_TaskStatus=\"Qcn26b\" Det_IsActive=\"Y\" Det_IsComplete=\"N\" Det_ActionBy=\"Qcn30b Qcn31b Qcn32b\" Det_ActionByDept=\"Qcn37b\" Det_AssignedTo=\"Qcn27b Qcn28b Qcn29b\" Det_AssignedDept=\"Qcn36b\" Det_DateAssigned=\"2099-02-19T00:00:00\" Det_DateStatus=\"2099-02-21T00:00:00\" Det_Comments=\"Qcn33b\" />\n</Details_Collection></TaskTablix></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks\" Name=\"Land Use Active Workflow Tasks\" DashboardSource=\"database\" DashboardColumns=\"Det_RecordId Det_AgencyId Det_TID1 Det_TID2 Det_TID3 Det_TID4 Det_TID5 Det_RecordType Det_DetailedDescription Det_RecordStatus Det_RecordOpenDate Det_SiteAddress Det_RespPartyName Det_RespPartyOrg Det_RespPartyEmail Det_ApplicantName Det_ApplicantOrg Det_ApplicantEmail Det_RowSource Det_ParentTask Det_Task Det_TaskStatus Det_IsActive Det_IsComplete Det_ActionBy Det_ActionByDept Det_AssignedTo Det_AssignedDept Det_DateAssigned Det_DateStatus Det_Comments\"><TaskTablix><Details_Collection>\n<Details Det_RecordId=\"LNDUSE-2099-00001\" Det_AgencyId=\"MADISON\" Det_TID1=\"99QCA\" Det_TID2=\"20001\" Det_TID3=\"10001\" Det_TID4=\"1230\" Det_TID5=\"1240\" Det_RecordType=\"Qcq02a\" Det_DetailedDescription=\"Qcq07a\" Det_RecordStatus=\"In Review\" Det_RecordOpenDate=\"2099-02-26T00:00:00\" Det_SiteAddress=\"1100 Qcq11a Qcq12a Qcq14a Qcq15a Qcq16a, Qcq19a Qcq13a, Qcq20a, Qcq21a Qcq22a\" Det_RespPartyName=\"Qcq44a Qcq45a\" Det_RespPartyOrg=\"Qcq46a\" Det_RespPartyEmail=\"qcq47a@example.com\" Det_ApplicantName=\"Qcq39a Qcq40a\" Det_ApplicantOrg=\"Qcq41a\" Det_ApplicantEmail=\"qcq42a@example.com\" Det_RowSource=\"Other Active Task\" Det_ParentTask=\"Qcq35a\" Det_Task=\"Qcq25a\" Det_TaskStatus=\"Qcq26a\" Det_IsActive=\"Y\" Det_IsComplete=\"N\" Det_ActionBy=\"Qcq30a Qcq31a Qcq32a\" Det_ActionByDept=\"Qcq37a\" Det_AssignedTo=\"Qcq27a Qcq28a Qcq29a\" Det_AssignedDept=\"Qcq36a\" Det_DateAssigned=\"2099-02-20T00:00:00\" Det_DateStatus=\"2099-02-22T00:00:00\" Det_Comments=\"Qcq33a\" />\n<Details Det_RecordId=\"LNDUSE-2099-00002\" Det_AgencyId=\"MADISON\" Det_TID1=\"99QCB\" Det_TID2=\"20002\" Det_TID3=\"10002\" Det_TID4=\"1231\" Det_TID5=\"1241\" Det_RecordType=\"Qcq02b\" Det_DetailedDescription=\"Qcq07b\" Det_RecordStatus=\"In Review\" Det_RecordOpenDate=\"2099-02-25T00:00:00\" Det_SiteAddress=\"1101 Qcq11b Qcq12b Qcq14b Qcq15b Qcq16b, Qcq19b Qcq13b, Qcq20b, Qcq21b Qcq22b\" Det_RespPartyName=\"Qcq44b Qcq45b\" Det_RespPartyOrg=\"Qcq46b\" Det_RespPartyEmail=\"qcq47b@example.com\" Det_ApplicantName=\"Qcq39b Qcq40b\" Det_ApplicantOrg=\"Qcq41b\" Det_ApplicantEmail=\"qcq42b@example.com\" Det_RowSource=\"Other Active Task\" Det_ParentTask=\"Qcq35b\" Det_Task=\"Qcq25b\" Det_TaskStatus=\"Qcq26b\" Det_IsActive=\"Y\" Det_IsComplete=\"N\" Det_ActionBy=\"Qcq30b Qcq31b Qcq32b\" Det_ActionByDept=\"Qcq37b\" Det_AssignedTo=\"Qcq27b Qcq28b Qcq29b\" Det_AssignedDept=\"Qcq36b\" Det_DateAssigned=\"2099-02-19T00:00:00\" Det_DateStatus=\"2099-02-21T00:00:00\" Det_Comments=\"Qcq33b\" />\n</Details_Collection></TaskTablix></Report>\n",
    "values": {
     "a": [
      {
@@ -792,30 +997,30 @@
       "TID3": "10001",
       "TID4": "1230",
       "TID5": "1240",
-      "RecordType": "Qcn02a",
-      "DetailedDescription": "Qcn07a",
+      "RecordType": "Qcq02a",
+      "DetailedDescription": "Qcq07a",
       "RecordStatus": "In Review",
       "RecordOpenDate": "2099-02-26 00:00:00",
-      "SiteAddress": "1100 Qcn11a Qcn12a Qcn14a Qcn15a Qcn16a, Qcn19a Qcn13a, Qcn20a, Qcn21a Qcn22a",
-      "RespPartyName": "Qcn44a Qcn45a",
-      "RespPartyOrg": "Qcn46a",
-      "RespPartyEmail": "qcn47a@example.com",
-      "ApplicantName": "Qcn39a Qcn40a",
-      "ApplicantOrg": "Qcn41a",
-      "ApplicantEmail": "qcn42a@example.com",
+      "SiteAddress": "1100 Qcq11a Qcq12a Qcq14a Qcq15a Qcq16a, Qcq19a Qcq13a, Qcq20a, Qcq21a Qcq22a",
+      "RespPartyName": "Qcq44a Qcq45a",
+      "RespPartyOrg": "Qcq46a",
+      "RespPartyEmail": "qcq47a@example.com",
+      "ApplicantName": "Qcq39a Qcq40a",
+      "ApplicantOrg": "Qcq41a",
+      "ApplicantEmail": "qcq42a@example.com",
       "RowSource": "Other Active Task",
-      "ParentTask": "Qcn35a",
-      "Task": "Qcn25a",
-      "TaskStatus": "Qcn26a",
+      "ParentTask": "Qcq35a",
+      "Task": "Qcq25a",
+      "TaskStatus": "Qcq26a",
       "IsActive": "Y",
       "IsComplete": "N",
-      "ActionBy": "Qcn30a Qcn31a Qcn32a",
-      "ActionByDept": "Qcn37a",
-      "AssignedTo": "Qcn27a Qcn28a Qcn29a",
-      "AssignedDept": "Qcn36a",
+      "ActionBy": "Qcq30a Qcq31a Qcq32a",
+      "ActionByDept": "Qcq37a",
+      "AssignedTo": "Qcq27a Qcq28a Qcq29a",
+      "AssignedDept": "Qcq36a",
       "DateAssigned": "2099-02-20 00:00:00",
       "DateStatus": "2099-02-22 00:00:00",
-      "Comments": "Qcn33a"
+      "Comments": "Qcq33a"
      }
     ],
     "b": [
@@ -827,36 +1032,36 @@
       "TID3": "10002",
       "TID4": "1231",
       "TID5": "1241",
-      "RecordType": "Qcn02b",
-      "DetailedDescription": "Qcn07b",
+      "RecordType": "Qcq02b",
+      "DetailedDescription": "Qcq07b",
       "RecordStatus": "In Review",
       "RecordOpenDate": "2099-02-25 00:00:00",
-      "SiteAddress": "1101 Qcn11b Qcn12b Qcn14b Qcn15b Qcn16b, Qcn19b Qcn13b, Qcn20b, Qcn21b Qcn22b",
-      "RespPartyName": "Qcn44b Qcn45b",
-      "RespPartyOrg": "Qcn46b",
-      "RespPartyEmail": "qcn47b@example.com",
-      "ApplicantName": "Qcn39b Qcn40b",
-      "ApplicantOrg": "Qcn41b",
-      "ApplicantEmail": "qcn42b@example.com",
+      "SiteAddress": "1101 Qcq11b Qcq12b Qcq14b Qcq15b Qcq16b, Qcq19b Qcq13b, Qcq20b, Qcq21b Qcq22b",
+      "RespPartyName": "Qcq44b Qcq45b",
+      "RespPartyOrg": "Qcq46b",
+      "RespPartyEmail": "qcq47b@example.com",
+      "ApplicantName": "Qcq39b Qcq40b",
+      "ApplicantOrg": "Qcq41b",
+      "ApplicantEmail": "qcq42b@example.com",
       "RowSource": "Other Active Task",
-      "ParentTask": "Qcn35b",
-      "Task": "Qcn25b",
-      "TaskStatus": "Qcn26b",
+      "ParentTask": "Qcq35b",
+      "Task": "Qcq25b",
+      "TaskStatus": "Qcq26b",
       "IsActive": "Y",
       "IsComplete": "N",
-      "ActionBy": "Qcn30b Qcn31b Qcn32b",
-      "ActionByDept": "Qcn37b",
-      "AssignedTo": "Qcn27b Qcn28b Qcn29b",
-      "AssignedDept": "Qcn36b",
+      "ActionBy": "Qcq30b Qcq31b Qcq32b",
+      "ActionByDept": "Qcq37b",
+      "AssignedTo": "Qcq27b Qcq28b Qcq29b",
+      "AssignedDept": "Qcq36b",
       "DateAssigned": "2099-02-19 00:00:00",
       "DateStatus": "2099-02-21 00:00:00",
-      "Comments": "Qcn33b"
+      "Comments": "Qcq33b"
      }
     ]
    }
   },
   "land_use": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks\" Name=\"Land Use Active Workflow Tasks\" DashboardSource=\"database\" DashboardColumns=\"Det_RecordId Det_AgencyId Det_TID1 Det_TID2 Det_TID3 Det_TID4 Det_TID5 Det_RecordType Det_DetailedDescription Det_RecordStatus Det_RecordOpenDate Det_SiteAddress Det_RespPartyName Det_RespPartyOrg Det_RespPartyEmail Det_ApplicantName Det_ApplicantOrg Det_ApplicantEmail Det_RowSource Det_ParentTask Det_Task Det_TaskStatus Det_IsActive Det_IsComplete Det_ActionBy Det_ActionByDept Det_AssignedTo Det_AssignedDept Det_DateAssigned Det_DateStatus Det_Comments\"><TaskTablix><Details_Collection>\n<Details Det_RecordId=\"LNDUSE-2099-00001\" Det_AgencyId=\"MADISON\" Det_TID1=\"99QCA\" Det_TID2=\"20001\" Det_TID3=\"10001\" Det_TID4=\"Qco00a\" Det_TID5=\"Qco01a\" Det_RecordType=\"Qco02a\" Det_DetailedDescription=\"Qco18a\" Det_RecordStatus=\"In Review\" Det_RecordOpenDate=\"2099-02-26T00:00:00\" Det_SiteAddress=\"\" Det_RespPartyName=\"Qco10a Qco11a\" Det_RespPartyOrg=\"Qco12a\" Det_RespPartyEmail=\"qco13a@example.com\" Det_ApplicantName=\"Qco14a Qco15a\" Det_ApplicantOrg=\"Qco16a\" Det_ApplicantEmail=\"qco17a@example.com\" Det_RowSource=\"Other Active Task\" Det_ParentTask=\"Site Plan Review Process\" Det_Task=\"Qco03a\" Det_TaskStatus=\"Qco04a\" Det_IsActive=\"Y\" Det_IsComplete=\"N\" Det_ActionBy=\"Qco05a\" Det_ActionByDept=\"Qco06a\" Det_AssignedTo=\"Qco07a\" Det_AssignedDept=\"Qco08a\" Det_DateAssigned=\"2099-02-24T00:00:00\" Det_DateStatus=\"2099-02-22T00:00:00\" Det_Comments=\"Qco09a\" />\n<Details Det_RecordId=\"LNDUSE-2099-00002\" Det_AgencyId=\"MADISON\" Det_TID1=\"99QCB\" Det_TID2=\"20002\" Det_TID3=\"10002\" Det_TID4=\"Qco00b\" Det_TID5=\"Qco01b\" Det_RecordType=\"Qco02b\" Det_DetailedDescription=\"Qco18b\" Det_RecordStatus=\"In Review\" Det_RecordOpenDate=\"2099-02-25T00:00:00\" Det_SiteAddress=\"\" Det_RespPartyName=\"Qco10b Qco11b\" Det_RespPartyOrg=\"Qco12b\" Det_RespPartyEmail=\"qco13b@example.com\" Det_ApplicantName=\"Qco14b Qco15b\" Det_ApplicantOrg=\"Qco16b\" Det_ApplicantEmail=\"qco17b@example.com\" Det_RowSource=\"Other Active Task\" Det_ParentTask=\"Site Plan Review Process\" Det_Task=\"Qco03b\" Det_TaskStatus=\"Qco04b\" Det_IsActive=\"Y\" Det_IsComplete=\"N\" Det_ActionBy=\"Qco05b\" Det_ActionByDept=\"Qco06b\" Det_AssignedTo=\"Qco07b\" Det_AssignedDept=\"Qco08b\" Det_DateAssigned=\"2099-02-23T00:00:00\" Det_DateStatus=\"2099-02-21T00:00:00\" Det_Comments=\"Qco09b\" />\n</Details_Collection></TaskTablix></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks\" Name=\"Land Use Active Workflow Tasks\" DashboardSource=\"database\" DashboardColumns=\"Det_RecordId Det_AgencyId Det_TID1 Det_TID2 Det_TID3 Det_TID4 Det_TID5 Det_RecordType Det_DetailedDescription Det_RecordStatus Det_RecordOpenDate Det_SiteAddress Det_RespPartyName Det_RespPartyOrg Det_RespPartyEmail Det_ApplicantName Det_ApplicantOrg Det_ApplicantEmail Det_RowSource Det_ParentTask Det_Task Det_TaskStatus Det_IsActive Det_IsComplete Det_ActionBy Det_ActionByDept Det_AssignedTo Det_AssignedDept Det_DateAssigned Det_DateStatus Det_Comments\"><TaskTablix><Details_Collection>\n<Details Det_RecordId=\"LNDUSE-2099-00001\" Det_AgencyId=\"MADISON\" Det_TID1=\"99QCA\" Det_TID2=\"20001\" Det_TID3=\"10001\" Det_TID4=\"Qcr00a\" Det_TID5=\"Qcr01a\" Det_RecordType=\"Qcr02a\" Det_DetailedDescription=\"Qcr18a\" Det_RecordStatus=\"In Review\" Det_RecordOpenDate=\"2099-02-26T00:00:00\" Det_SiteAddress=\"\" Det_RespPartyName=\"Qcr10a Qcr11a\" Det_RespPartyOrg=\"Qcr12a\" Det_RespPartyEmail=\"qcr13a@example.com\" Det_ApplicantName=\"Qcr14a Qcr15a\" Det_ApplicantOrg=\"Qcr16a\" Det_ApplicantEmail=\"qcr17a@example.com\" Det_RowSource=\"Other Active Task\" Det_ParentTask=\"Site Plan Review Process\" Det_Task=\"Qcr03a\" Det_TaskStatus=\"Qcr04a\" Det_IsActive=\"Y\" Det_IsComplete=\"N\" Det_ActionBy=\"Qcr05a\" Det_ActionByDept=\"Qcr06a\" Det_AssignedTo=\"Qcr07a\" Det_AssignedDept=\"Qcr08a\" Det_DateAssigned=\"2099-02-24T00:00:00\" Det_DateStatus=\"2099-02-22T00:00:00\" Det_Comments=\"Qcr09a\" />\n<Details Det_RecordId=\"LNDUSE-2099-00002\" Det_AgencyId=\"MADISON\" Det_TID1=\"99QCB\" Det_TID2=\"20002\" Det_TID3=\"10002\" Det_TID4=\"Qcr00b\" Det_TID5=\"Qcr01b\" Det_RecordType=\"Qcr02b\" Det_DetailedDescription=\"Qcr18b\" Det_RecordStatus=\"In Review\" Det_RecordOpenDate=\"2099-02-25T00:00:00\" Det_SiteAddress=\"\" Det_RespPartyName=\"Qcr10b Qcr11b\" Det_RespPartyOrg=\"Qcr12b\" Det_RespPartyEmail=\"qcr13b@example.com\" Det_ApplicantName=\"Qcr14b Qcr15b\" Det_ApplicantOrg=\"Qcr16b\" Det_ApplicantEmail=\"qcr17b@example.com\" Det_RowSource=\"Other Active Task\" Det_ParentTask=\"Site Plan Review Process\" Det_Task=\"Qcr03b\" Det_TaskStatus=\"Qcr04b\" Det_IsActive=\"Y\" Det_IsComplete=\"N\" Det_ActionBy=\"Qcr05b\" Det_ActionByDept=\"Qcr06b\" Det_AssignedTo=\"Qcr07b\" Det_AssignedDept=\"Qcr08b\" Det_DateAssigned=\"2099-02-23T00:00:00\" Det_DateStatus=\"2099-02-21T00:00:00\" Det_Comments=\"Qcr09b\" />\n</Details_Collection></TaskTablix></Report>\n",
    "values": {
     "a": [
      {
@@ -865,32 +1070,32 @@
       "TID1": "99QCA",
       "TID2": "20001",
       "TID3": "10001",
-      "TID4": "Qco00a",
-      "TID5": "Qco01a",
-      "RecordType": "Qco02a",
-      "DetailedDescription": "Qco18a",
+      "TID4": "Qcr00a",
+      "TID5": "Qcr01a",
+      "RecordType": "Qcr02a",
+      "DetailedDescription": "Qcr18a",
       "RecordStatus": "In Review",
       "RecordOpenDate": "2099-02-26 00:00:00",
       "SiteAddress": null,
-      "RespPartyName": "Qco10a Qco11a",
-      "RespPartyOrg": "Qco12a",
-      "RespPartyEmail": "qco13a@example.com",
-      "ApplicantName": "Qco14a Qco15a",
-      "ApplicantOrg": "Qco16a",
-      "ApplicantEmail": "qco17a@example.com",
+      "RespPartyName": "Qcr10a Qcr11a",
+      "RespPartyOrg": "Qcr12a",
+      "RespPartyEmail": "qcr13a@example.com",
+      "ApplicantName": "Qcr14a Qcr15a",
+      "ApplicantOrg": "Qcr16a",
+      "ApplicantEmail": "qcr17a@example.com",
       "RowSource": "Other Active Task",
       "ParentTask": "Site Plan Review Process",
-      "Task": "Qco03a",
-      "TaskStatus": "Qco04a",
+      "Task": "Qcr03a",
+      "TaskStatus": "Qcr04a",
       "IsActive": "Y",
       "IsComplete": "N",
-      "ActionBy": "Qco05a",
-      "ActionByDept": "Qco06a",
-      "AssignedTo": "Qco07a",
-      "AssignedDept": "Qco08a",
+      "ActionBy": "Qcr05a",
+      "ActionByDept": "Qcr06a",
+      "AssignedTo": "Qcr07a",
+      "AssignedDept": "Qcr08a",
       "DateAssigned": "2099-02-24 00:00:00",
       "DateStatus": "2099-02-22 00:00:00",
-      "Comments": "Qco09a"
+      "Comments": "Qcr09a"
      }
     ],
     "b": [
@@ -900,38 +1105,38 @@
       "TID1": "99QCB",
       "TID2": "20002",
       "TID3": "10002",
-      "TID4": "Qco00b",
-      "TID5": "Qco01b",
-      "RecordType": "Qco02b",
-      "DetailedDescription": "Qco18b",
+      "TID4": "Qcr00b",
+      "TID5": "Qcr01b",
+      "RecordType": "Qcr02b",
+      "DetailedDescription": "Qcr18b",
       "RecordStatus": "In Review",
       "RecordOpenDate": "2099-02-25 00:00:00",
       "SiteAddress": null,
-      "RespPartyName": "Qco10b Qco11b",
-      "RespPartyOrg": "Qco12b",
-      "RespPartyEmail": "qco13b@example.com",
-      "ApplicantName": "Qco14b Qco15b",
-      "ApplicantOrg": "Qco16b",
-      "ApplicantEmail": "qco17b@example.com",
+      "RespPartyName": "Qcr10b Qcr11b",
+      "RespPartyOrg": "Qcr12b",
+      "RespPartyEmail": "qcr13b@example.com",
+      "ApplicantName": "Qcr14b Qcr15b",
+      "ApplicantOrg": "Qcr16b",
+      "ApplicantEmail": "qcr17b@example.com",
       "RowSource": "Other Active Task",
       "ParentTask": "Site Plan Review Process",
-      "Task": "Qco03b",
-      "TaskStatus": "Qco04b",
+      "Task": "Qcr03b",
+      "TaskStatus": "Qcr04b",
       "IsActive": "Y",
       "IsComplete": "N",
-      "ActionBy": "Qco05b",
-      "ActionByDept": "Qco06b",
-      "AssignedTo": "Qco07b",
-      "AssignedDept": "Qco08b",
+      "ActionBy": "Qcr05b",
+      "ActionByDept": "Qcr06b",
+      "AssignedTo": "Qcr07b",
+      "AssignedDept": "Qcr08b",
       "DateAssigned": "2099-02-23 00:00:00",
       "DateStatus": "2099-02-21 00:00:00",
-      "Comments": "Qco09b"
+      "Comments": "Qcr09b"
      }
     ]
    }
   },
   "route_day": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardRouteDay\" Name=\"DashboardRouteDay\" DashboardSource=\"database\" DashboardColumns=\"Agency AccelaID1 AccelaID2 AccelaID3 InspectionId RecordID ScheduledDate InspectorId InspectorFirst InspectorLast RouteOrder Address InspectionType InspectionCategory Status ResultType X Y\"><RouteDay><Details_Collection>\n<Details Agency=\"MADISON\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" InspectionId=\"1240\" RecordID=\"BLDNRC-2099-00001\" ScheduledDate=\"2099-03-18\" InspectorId=\"Qcp30a\" InspectorFirst=\"Qcp26a\" InspectorLast=\"Qcp27a\" RouteOrder=\"1\" Address=\"1110 QCP12A QCP13A QCP14A QCP15A QCP16A QCP17A\" InspectionType=\"Qcp25a\" InspectionCategory=\"Qcp02a\" Status=\"Approved\" ResultType=\"Pass\" X=\"1180\" Y=\"1190\" />\n<Details Agency=\"MADISON\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" InspectionId=\"1241\" RecordID=\"BLDNRC-2099-00002\" ScheduledDate=\"2099-03-18\" InspectorId=\"Qcp30b\" InspectorFirst=\"Qcp26b\" InspectorLast=\"Qcp27b\" RouteOrder=\"2\" Address=\"1111 QCP12B QCP13B QCP14B QCP15B QCP16B QCP17B\" InspectionType=\"Qcp25b\" InspectionCategory=\"Qcp02b\" Status=\"Approved\" ResultType=\"Pass\" X=\"1181\" Y=\"1191\" />\n</Details_Collection></RouteDay></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardRouteDay\" Name=\"DashboardRouteDay\" DashboardSource=\"database\" DashboardColumns=\"Agency AccelaID1 AccelaID2 AccelaID3 InspectionId RecordID ScheduledDate InspectorId InspectorFirst InspectorLast RouteOrder Address InspectionType InspectionCategory Status ResultType X Y\"><RouteDay><Details_Collection>\n<Details Agency=\"MADISON\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" InspectionId=\"1240\" RecordID=\"BLDNRC-2099-00001\" ScheduledDate=\"2099-03-18\" InspectorId=\"Qcs30a\" InspectorFirst=\"Qcs26a\" InspectorLast=\"Qcs27a\" RouteOrder=\"1\" Address=\"1110 QCS12A QCS13A QCS14A QCS15A QCS16A QCS17A\" InspectionType=\"Qcs25a\" InspectionCategory=\"Qcs02a\" Status=\"Approved\" ResultType=\"Pass\" X=\"1180\" Y=\"1190\" />\n<Details Agency=\"MADISON\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" InspectionId=\"1241\" RecordID=\"BLDNRC-2099-00002\" ScheduledDate=\"2099-03-18\" InspectorId=\"Qcs30b\" InspectorFirst=\"Qcs26b\" InspectorLast=\"Qcs27b\" RouteOrder=\"2\" Address=\"1111 QCS12B QCS13B QCS14B QCS15B QCS16B QCS17B\" InspectionType=\"Qcs25b\" InspectionCategory=\"Qcs02b\" Status=\"Approved\" ResultType=\"Pass\" X=\"1181\" Y=\"1191\" />\n</Details_Collection></RouteDay></Report>\n",
    "values": {
     "a": [
      {
@@ -942,13 +1147,13 @@
       "InspectionId": "1240",
       "RecordID": "BLDNRC-2099-00001",
       "ScheduledDate": "2099-03-18",
-      "InspectorId": "Qcp30a",
-      "InspectorFirst": "Qcp26a",
-      "InspectorLast": "Qcp27a",
+      "InspectorId": "Qcs30a",
+      "InspectorFirst": "Qcs26a",
+      "InspectorLast": "Qcs27a",
       "RouteOrder": "1",
-      "Address": "1110 QCP12A QCP13A QCP14A QCP15A QCP16A QCP17A",
-      "InspectionType": "Qcp25a",
-      "InspectionCategory": "Qcp02a",
+      "Address": "1110 QCS12A QCS13A QCS14A QCS15A QCS16A QCS17A",
+      "InspectionType": "Qcs25a",
+      "InspectionCategory": "Qcs02a",
       "Status": "Approved",
       "ResultType": "Pass",
       "X": "1180",
@@ -964,13 +1169,13 @@
       "InspectionId": "1241",
       "RecordID": "BLDNRC-2099-00002",
       "ScheduledDate": "2099-03-18",
-      "InspectorId": "Qcp30b",
-      "InspectorFirst": "Qcp26b",
-      "InspectorLast": "Qcp27b",
+      "InspectorId": "Qcs30b",
+      "InspectorFirst": "Qcs26b",
+      "InspectorLast": "Qcs27b",
       "RouteOrder": "2",
-      "Address": "1111 QCP12B QCP13B QCP14B QCP15B QCP16B QCP17B",
-      "InspectionType": "Qcp25b",
-      "InspectionCategory": "Qcp02b",
+      "Address": "1111 QCS12B QCS13B QCS14B QCS15B QCS16B QCS17B",
+      "InspectionType": "Qcs25b",
+      "InspectionCategory": "Qcs02b",
       "Status": "Approved",
       "ResultType": "Pass",
       "X": "1181",
@@ -1023,8 +1228,8 @@
        "single_stop"
       ],
       "home_category": null,
-      "inspector_id": "QCP30A",
-      "inspector_name": "Qcp26a Qcp27a",
+      "inspector_id": "QCS30A",
+      "inspector_name": "Qcs26a Qcs27a",
       "permits": 1,
       "progress": null,
       "state": "not_projected",
@@ -1038,8 +1243,8 @@
        "single_stop"
       ],
       "home_category": null,
-      "inspector_id": "QCP30B",
-      "inspector_name": "Qcp26b Qcp27b",
+      "inspector_id": "QCS30B",
+      "inspector_name": "Qcs26b Qcs27b",
       "permits": 1,
       "progress": null,
       "state": "not_projected",
@@ -1056,7 +1261,7 @@
      "query_hash": "8c5e6a1a9a68704d",
      "rows": 2,
      "schema": 1,
-     "snapshot_hash": "a11aab7c2c92fe0c40d89b50a3ec0497f6786716c0ed493b2f3003e789dfdade",
+     "snapshot_hash": "9a08b88f216f32703181caaa14803cd8e6991ba79e086e7b5c9c96d632b0afc7",
      "state": "complete"
     },
     "stops": [
@@ -1065,19 +1270,19 @@
        "minutes": 551,
        "time": "9:11 AM"
       },
-      "address": "1110 QCP12A QCP13A QCP14A QCP15A QCP16A QCP17A",
+      "address": "1110 QCS12A QCS13A QCS14A QCS15A QCS16A QCS17A",
       "category": "Building",
       "entered": {
-       "note": "Qcq29a",
+       "note": "Qct29a",
        "status": "Approved",
        "time": "9:11 AM"
       },
       "flags": [],
-      "inspection_category": "Qcp02a",
+      "inspection_category": "Qcs02a",
       "inspection_id": "1240",
-      "inspection_type": "Qcp25a",
-      "inspector_id": "QCP30A",
-      "inspector_name": "Qcp26a Qcp27a",
+      "inspection_type": "Qcs25a",
+      "inspector_id": "QCS30A",
+      "inspector_name": "Qcs26a Qcs27a",
       "key": "MADISON|99QCA|20001|10001|1240",
       "parent": {
        "agency": "MADISON",
@@ -1101,19 +1306,19 @@
        "minutes": 552,
        "time": "9:12 AM"
       },
-      "address": "1111 QCP12B QCP13B QCP14B QCP15B QCP16B QCP17B",
+      "address": "1111 QCS12B QCS13B QCS14B QCS15B QCS16B QCS17B",
       "category": "Building",
       "entered": {
-       "note": "Qcq29b",
+       "note": "Qct29b",
        "status": "Approved",
        "time": "9:12 AM"
       },
       "flags": [],
-      "inspection_category": "Qcp02b",
+      "inspection_category": "Qcs02b",
       "inspection_id": "1241",
-      "inspection_type": "Qcp25b",
-      "inspector_id": "QCP30B",
-      "inspector_name": "Qcp26b Qcp27b",
+      "inspection_type": "Qcs25b",
+      "inspector_id": "QCS30B",
+      "inspector_name": "Qcs26b Qcs27b",
       "key": "MADISON|99QCB|20002|10002|1241",
       "parent": {
        "agency": "MADISON",
@@ -1137,7 +1342,7 @@
    }
   },
   "inspection_actuals": {
-   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardInspectionActuals\" Name=\"DashboardInspectionActuals\" DashboardSource=\"database\" DashboardColumns=\"Agency AccelaID1 AccelaID2 AccelaID3 InspectionId RecordID CompletedDate CompletedClock CompletedAmPm InspectorId InspectorFirst InspectorLast InspectionType RecordType InspectionCategory Status ResultType ScheduledDate RouteOrder Address X Y ResultComment\"><Actuals><Details_Collection>\n<Details Agency=\"MADISON\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" InspectionId=\"1240\" RecordID=\"BLDNRC-2099-00001\" CompletedDate=\"2099-03-18\" CompletedClock=\"09:11\" CompletedAmPm=\"AM\" InspectorId=\"Qcq28a\" InspectorFirst=\"Qcq26a\" InspectorLast=\"Qcq27a\" InspectionType=\"Qcq25a\" RecordType=\"Building\" InspectionCategory=\"Qcq02a\" Status=\"Approved\" ResultType=\"Pass\" ScheduledDate=\"2099-03-18\" RouteOrder=\"1\" Address=\"1110 QCQ12A QCQ13A QCQ14A QCQ15A QCQ16A QCQ17A\" X=\"1180\" Y=\"1190\" ResultComment=\"Qcq29a\" />\n<Details Agency=\"MADISON\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" InspectionId=\"1241\" RecordID=\"BLDNRC-2099-00002\" CompletedDate=\"2099-03-18\" CompletedClock=\"09:12\" CompletedAmPm=\"AM\" InspectorId=\"Qcq28b\" InspectorFirst=\"Qcq26b\" InspectorLast=\"Qcq27b\" InspectionType=\"Qcq25b\" RecordType=\"Building\" InspectionCategory=\"Qcq02b\" Status=\"Approved\" ResultType=\"Pass\" ScheduledDate=\"2099-03-18\" RouteOrder=\"2\" Address=\"1111 QCQ12B QCQ13B QCQ14B QCQ15B QCQ16B QCQ17B\" X=\"1181\" Y=\"1191\" ResultComment=\"Qcq29b\" />\n</Details_Collection></Actuals></Report>\n",
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- QC1: what the query returns for two marked permits (tools/make_field_trace.py). Fake values only. -->\n<Report xmlns=\"DashboardInspectionActuals\" Name=\"DashboardInspectionActuals\" DashboardSource=\"database\" DashboardColumns=\"Agency AccelaID1 AccelaID2 AccelaID3 InspectionId RecordID CompletedDate CompletedClock CompletedAmPm InspectorId InspectorFirst InspectorLast InspectionType RecordType InspectionCategory Status ResultType ScheduledDate RouteOrder Address X Y ResultComment\"><Actuals><Details_Collection>\n<Details Agency=\"MADISON\" AccelaID1=\"99QCA\" AccelaID2=\"20001\" AccelaID3=\"10001\" InspectionId=\"1240\" RecordID=\"BLDNRC-2099-00001\" CompletedDate=\"2099-03-18\" CompletedClock=\"09:11\" CompletedAmPm=\"AM\" InspectorId=\"Qct28a\" InspectorFirst=\"Qct26a\" InspectorLast=\"Qct27a\" InspectionType=\"Qct25a\" RecordType=\"Building\" InspectionCategory=\"Qct02a\" Status=\"Approved\" ResultType=\"Pass\" ScheduledDate=\"2099-03-18\" RouteOrder=\"1\" Address=\"1110 QCT12A QCT13A QCT14A QCT15A QCT16A QCT17A\" X=\"1180\" Y=\"1190\" ResultComment=\"Qct29a\" />\n<Details Agency=\"MADISON\" AccelaID1=\"99QCB\" AccelaID2=\"20002\" AccelaID3=\"10002\" InspectionId=\"1241\" RecordID=\"BLDNRC-2099-00002\" CompletedDate=\"2099-03-18\" CompletedClock=\"09:12\" CompletedAmPm=\"AM\" InspectorId=\"Qct28b\" InspectorFirst=\"Qct26b\" InspectorLast=\"Qct27b\" InspectionType=\"Qct25b\" RecordType=\"Building\" InspectionCategory=\"Qct02b\" Status=\"Approved\" ResultType=\"Pass\" ScheduledDate=\"2099-03-18\" RouteOrder=\"2\" Address=\"1111 QCT12B QCT13B QCT14B QCT15B QCT16B QCT17B\" X=\"1181\" Y=\"1191\" ResultComment=\"Qct29b\" />\n</Details_Collection></Actuals></Report>\n",
    "values": {
     "a": [
      {
@@ -1150,20 +1355,20 @@
       "CompletedDate": "2099-03-18",
       "CompletedClock": "09:11",
       "CompletedAmPm": "AM",
-      "InspectorId": "Qcq28a",
-      "InspectorFirst": "Qcq26a",
-      "InspectorLast": "Qcq27a",
-      "InspectionType": "Qcq25a",
+      "InspectorId": "Qct28a",
+      "InspectorFirst": "Qct26a",
+      "InspectorLast": "Qct27a",
+      "InspectionType": "Qct25a",
       "RecordType": "Building",
-      "InspectionCategory": "Qcq02a",
+      "InspectionCategory": "Qct02a",
       "Status": "Approved",
       "ResultType": "Pass",
       "ScheduledDate": "2099-03-18",
       "RouteOrder": "1",
-      "Address": "1110 QCQ12A QCQ13A QCQ14A QCQ15A QCQ16A QCQ17A",
+      "Address": "1110 QCT12A QCT13A QCT14A QCT15A QCT16A QCT17A",
       "X": "1180",
       "Y": "1190",
-      "ResultComment": "Qcq29a"
+      "ResultComment": "Qct29a"
      }
     ],
     "b": [
@@ -1177,20 +1382,20 @@
       "CompletedDate": "2099-03-18",
       "CompletedClock": "09:12",
       "CompletedAmPm": "AM",
-      "InspectorId": "Qcq28b",
-      "InspectorFirst": "Qcq26b",
-      "InspectorLast": "Qcq27b",
-      "InspectionType": "Qcq25b",
+      "InspectorId": "Qct28b",
+      "InspectorFirst": "Qct26b",
+      "InspectorLast": "Qct27b",
+      "InspectionType": "Qct25b",
       "RecordType": "Building",
-      "InspectionCategory": "Qcq02b",
+      "InspectionCategory": "Qct02b",
       "Status": "Approved",
       "ResultType": "Pass",
       "ScheduledDate": "2099-03-18",
       "RouteOrder": "2",
-      "Address": "1111 QCQ12B QCQ13B QCQ14B QCQ15B QCQ16B QCQ17B",
+      "Address": "1111 QCT12B QCT13B QCT14B QCT15B QCT16B QCT17B",
       "X": "1181",
       "Y": "1191",
-      "ResultComment": "Qcq29b"
+      "ResultComment": "Qct29b"
      }
     ]
    }

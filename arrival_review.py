@@ -376,12 +376,13 @@ def compare(env, actual_rows):
             entry["projected"] = _projection(stop["prediction"])
         unentered.append(entry)
     unentered.sort(key=lambda u: (u["inspector_id"] or "~", projected[u["key"]]["prediction"]["pred_min"]))
-    # The called-off stops of an inspector's route with no dated result: their
-    # own list, in route order, with or without a model. They are no part of
+    # The called-off stops with no dated result: their own list, in route
+    # order, those with no inspector last (they are on the day's board too),
+    # with or without a model. They are no part of
     # the summary, which counts projections and results.
     answered = set(_key(s) for s in every)
     called_off = [dict(missing(s["key"], s), reason=arrival_actuals.stop_called_off(s)) for s in env["stops"]
-                  if s["inspector_id"] and s["key"] not in answered and arrival_actuals.stop_called_off(s)]
+                  if s["key"] not in answered and arrival_actuals.stop_called_off(s)]
     inspectors = []
     by_inspector, outstanding = {}, {}
     for r in rows:

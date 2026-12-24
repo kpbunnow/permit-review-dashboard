@@ -528,21 +528,32 @@ var DETAIL_SECTIONS = [
       return '<p class="dr-note">' + esc(issuanceReviewExplanation(p)) + '</p>';
     } },
   // Issued-permit summary (6.10, trial): the issuance facts the source reported.
-  { id: "issued", title: "Issued",
+  { id: "issued", title: "Issued", foldTitle: "Issued permit facts", fold: true, hint: "Issue date, status, type, balance, inspection summary",
     applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
     html: function(p){ return issuedDetailHtml(p); } },
   // Online intake (6.50, trial): what the source reported about the intake.
-  { id: "intake", title: "Intake",
+  { id: "intake", title: "Intake", fold: true, hint: "Filed, intake status, record status, type, balance",
     applies: function(p){ return !!(p && p.has_itk && p.itk_item); },
     html: function(p){ return intakeDetailHtml(p); } },
   // Certificate of Occupancy (7.26, trial): the fee, tasks, Finals and the
   // linked permits the tab's rules read, and what is still open.
   { id: "certificate", title: "Certificate of Occupancy",
     applies: function(p){ return !!(p && p.has_cof && p.cof_item); },
-    html: function(p){ return certificateDetailHtml(p); } },
+    html: function(p){ return certificateDetailHtml(p); },
+    // As the view's lead: the window's first line already lists what is open
+    // and what to check by hand, so only the sign-offs stay in sight.
+    leadTitle: "Sign-offs",
+    lead: function(p){ return certificateSignoffs(p) + certificateUnreadableHtml(p) + certificateSourceHtml(); },
+    folds: function(p){
+      var others = certificateOthers(p), out = [{id: "certificate-facts", title: "Certificate facts", count: certificateFacts(p).length,
+        hint: certificateFacts(p).map(function(f){ return f[0]; }).join(", "), html: certificateFactsHtml(p)}];
+      if (others.length) out.push({id: "certificate-others", title: "Other related records, not counted", count: others.length,
+        hint: others.map(function(l){ return l.id; }).join(", "), html: certificateOthersHtml(p)});
+      return out;
+    } },
   // Completed inspections (6.33): loaded for this permit only, when Full
   // details opens on an issued permit (59c-inspections.js).
-  { id: "inspections", title: "Inspections", source: "inspections",
+  { id: "inspections", title: "Inspections", source: "inspections", fold: true, hint: "Completed inspections",
     applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
     params: function(p){ return { record: p.record_id }; },
     html: function(p, view){ return inspectionsHtml(p, view); } },
@@ -558,9 +569,19 @@ function detailSectionsHtml(p, skip){
     return detailSectionHtml(s, p, "dr-extra");
   }).join("");
 }
-function detailSectionHtml(s, p, cls){
-  return '<section class="' + cls + '" data-section="' + esc(s.id) + '" aria-label="' + esc(s.title) + '">' +
-    '<h3 class="dr-sec">' + esc(s.title) + '</h3>' + (s.source ? scopedSectionHtml(s, p) : s.html(p)) + '</section>';
+// FD1: `fold` sections hold completed work or secondary facts, opened on
+// request; any other keeps its place in sight. `hint` says what is inside.
+// A section loaded on opening says in its closed line how that went
+// (syncScopedFold, 92-scoped-sources.js).
+function detailFoldHtml(s, p){
+  return drawerFoldHtml({id: s.id, title: s.foldTitle || s.title, hint: s.hint, attrs: ' data-section="' + esc(s.id) + '"',
+    html: s.source ? scopedSectionHtml(s, p) : s.html(p)});
+}
+function detailSectionHtml(s, p, cls, asLead){
+  var title = asLead && s.leadTitle || s.title;
+  return '<section class="' + cls + '" data-section="' + esc(s.id) + '" aria-label="' + esc(title) + '">' +
+    '<h3 class="dr-sec">' + esc(title) + '</h3>' +
+    (s.source ? scopedSectionHtml(s, p) : asLead && s.lead ? s.lead(p) : s.html(p)) + '</section>';
 }
 // The section a view puts in place of Reviews (REVIEW_TYPES detailLead),
 // when it applies to this record.

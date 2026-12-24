@@ -41,15 +41,15 @@ module.exports = async function (scenario, origin) {
       assert.match(await due.locator('.age').innerText(), /[0-9]/);
       await (await openDetails(due)).click();
       assert.match(await p.locator('#drawer').innerText(), /Example Trade/);
-      assert.match(await p.locator('#drawer').innerText(), /Filed\s+12\/03\/2026/i);
+      assert.match(await p.locator('#drawer').innerText(), /Counted from the date it was filed, 12\/03\/2026/);
       await p.locator('#drawerClose').click();
       // These records do not occur in the main report: Full details must
       // still use their own issuance evidence, not its missing stage flag.
       await (await openDetails(p.locator('.rec[data-record-id="BLDISS-2026-0001"]'))).click();
-      assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+Ready to issue/);
+      assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+Ready to issue\s+Workflow status: /);
       await p.locator('#drawerClose').click();
       await (await openDetails(p.locator('.rec[data-record-id="BLDISS-2026-0002"]'))).click();
-      assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+At Permit Issuance; needs verification/);
+      assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+Needs verification\s+Workflow status: /);
       await p.locator('#drawerClose').click();
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLDISS-2026-0001');
@@ -115,6 +115,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id="ISD-2026-0001"]:not(.hidden)').count(),0);
       await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,3);
       await (await openDetails(p.locator('.rec[data-record-id="ISD-2026-0001"]'))).click();
+      await p.locator('#drFold-issued').click();
       assert.match(await p.locator('#drawer').innerText(),/Building \/ Residential/);
       await p.locator('#drawerClose').click();
       // A card the view hides never filters, even when a saved choice ticks it.
@@ -1188,11 +1189,12 @@ module.exports = async function (scenario, origin) {
       await p.locator('.f-rev[value="Robin Q Example"]').locator('..').click();
       const ids = await p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids, ['ISD-2026-0201', 'ISD-2026-0202']);
-      // Full details: Inspections first (beside Contacts and email), Issued last; no Reviews or team block.
+      // Full details: Inspections first (beside Contacts and email), the issued permit's facts folded below; no Reviews or team block.
       await p.locator('.rec[data-record-id="ISD-2026-0201"] .details-btn').click();
       await p.waitForFunction(() => /Example Final/.test(document.getElementById('drawer').innerText));
       const order = await p.locator('#drawer h3').allInnerTexts();
-      assert.deepEqual(order.slice(0, 3), ['Inspections', 'Contacts and email', 'Issued'], order.join('|'));
+      assert.deepEqual(order, ['Inspections', 'Contacts and email'], order.join('|'));
+      assert.match((await p.locator('#drawer .dr-below summary').allInnerTexts())[0], /^Issued permit facts/);
       assert.doesNotMatch(await p.locator('#drawer').innerText(), /Next action and team|Reported team reviews|\nReviews\n/);
     });
 
@@ -1334,7 +1336,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(() => /Latest inspection/.test(document.getElementById('drawer').innerText));
       const d = await p.locator('#drawer').innerText();
       assert.match(d, /Latest inspection\s+Approved\s+Example Rough/);
-      assert.match(d, /Next\s+Next scheduled \d\d\/\d\d\/\d{4}/);
+      assert.match(d, /Next inspection\s+Next scheduled \d\d\/\d\d\/\d{4}/);
       await noSidewaysScroll(p, 'issued row reasons');
     });
     await scenario("7.16 (plan R7): an over-limit answer is refused whole; a refresh keeps the earlier copy and says so", async p=>{
@@ -1437,7 +1439,8 @@ module.exports = async function (scenario, origin) {
       await (await openDetails(waiting)).click();
       const dlg=p.locator('#drawer');
       assert.match(await dlg.innerText(),/Certificate of Occupancy/);
-      assert.match(await dlg.innerText(),/Other related records \(not counted\)[\s\S]*Early Start/);
+      await dlg.locator('#drFold-certificate-facts').click();await dlg.locator('#drFold-certificate-others').click();
+      assert.match(await dlg.innerText(),/Other related records, not counted \(1\)[\s\S]*Early Start/);
       // 7.43: one sign-off table, Building first and Fire last.
       assert.match(await dlg.innerText(),/Building[\s\S]*Electric[\s\S]*Plumbing[\s\S]*HVAC[\s\S]*Fire\s+Workflow task/);
       assert.match(await dlg.innerText(),/No plumbing permit linked/);
@@ -1446,6 +1449,7 @@ module.exports = async function (scenario, origin) {
       await p.keyboard.press('Escape');
       // 7.41: contacts, the task start and each Final's inspector.
       await (await openDetails(ready)).click();
+      await dlg.locator('#drFold-certificate-facts').click();
       const text=await dlg.innerText();
       assert.match(text,/Pat Example/);
       assert.doesNotMatch(text,/No contact on file/);
@@ -1501,6 +1505,7 @@ module.exports = async function (scenario, origin) {
         await p.setViewportSize({width,height:900});
         await row.locator('.details-btn').focus();await p.keyboard.press('Enter');
         assert.equal((await at()).what,'drawerTitle');
+        await p.locator('#drFold-certificate-others').click();
         const t=await tree();
         assert.ok(t.names('dialog').includes('Permit '+id));
         assert.deepEqual(t.tables(),[
@@ -1518,24 +1523,24 @@ module.exports = async function (scenario, origin) {
         for (let i=0;i<20;i++) {await p.keyboard.press(key);const s=await at();
           assert.ok(s.ring,'no focus ring on '+s.what);seen.push(s.what);if (s.what===last) break;}
         return seen;};
-      const forward=await walk('Tab','emailsel');
-      // Close, the actions, the wide sign-off table, each contact control,
-      // then Create Email; and the same stops backwards.
-      const order=['drawerClose','pid dr-btn','pid-copy dr-btn','addr dr-btn','rd-wrap'];
+      const last='drFold-certificate-others',forward=await walk('Tab',last);
+      // The actions, Close, the wide sign-off table, each contact control,
+      // Create Email, then the folds; and the same stops backwards.
+      const order=['pid dr-btn','pid-copy dr-btn','addr dr-btn','drawerClose','rd-wrap'];
       assert.deepEqual(forward.slice(0,5),order,'Tab: '+forward);
       assert.equal(await p.locator('#drawer .rd-wrap').first().locator('.cof-signoff').count(),1);
       assert.ok(forward.includes('cp'),'Tab reaches the contact phone: '+forward);
       assert.ok(forward.includes('pick'),'Tab reaches the contact email: '+forward);
-      assert.equal(forward[forward.length-1],'emailsel','Tab reaches Create Email: '+forward);
-      await p.keyboard.press('Tab');assert.equal((await at()).what,'drawerClose');
-      await p.keyboard.press('Shift+Tab');assert.equal((await at()).what,'emailsel');
-      const back=await walk('Shift+Tab','drawerClose');
-      assert.deepEqual(['emailsel'].concat(back),forward.slice().reverse(),'Shift+Tab: '+back);
+      assert.deepEqual(forward.slice(-3),['emailsel','drFold-certificate-facts',last],'Tab reaches Create Email and the folds: '+forward);
+      await p.keyboard.press('Tab');assert.equal((await at()).what,'pid dr-btn');
+      await p.keyboard.press('Shift+Tab');assert.equal((await at()).what,last);
+      const back=await walk('Shift+Tab','pid dr-btn');
+      assert.deepEqual([last].concat(back),forward.slice().reverse(),'Shift+Tab: '+back);
       // Escape from Create Email returns to the button that opened the window.
       await walk('Tab','emailsel');await p.keyboard.press('Escape');
       assert.equal(await p.locator('#drawer').isVisible(),false);
       assert.deepEqual([(await at()).what,(await at()).record],['details-btn',id]);
-      await p.keyboard.press('Enter');await p.keyboard.press('Tab');
+      await p.keyboard.press('Enter');await walk('Tab','drawerClose');
       assert.equal((await at()).what,'drawerClose');
       // Enter on Close returns to the button that opened the window.
       await p.keyboard.press('Enter');
@@ -1575,14 +1580,18 @@ module.exports = async function (scenario, origin) {
       assert.ok(cells.includes('Issued'),'cells: '+cells);
       assert.deepEqual(cells.filter(c=>/^(Record|Record status|Latest result|Inspector|Category|Status):/.test(c)),[]);
       // A screen reader brings what it reads into view, hidden captions and
-      // headings too: only the part below the title may scroll.
+      // headings too: the title and Close stay at the top. (On a low or narrow
+      // window the whole window scrolls and they stick to its top.)
+      await p.evaluate(()=>document.querySelectorAll('#drawer details').forEach(d=>{d.open=true;}));
       for (const [width,height] of [[1920,1080],[1000,900],[1920,500],[1280,600],[960,540],[760,900],[390,900]]) {
         await p.setViewportSize({width,height});
         const moved=await p.evaluate(()=>{const d=document.getElementById('drawer'),out=[];
+          const at=()=>['drawerTitle','drawerClose'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return Math.round(r.top-d.getBoundingClientRect().top)+','+Math.round(r.left);}).join(' ');
+          d.scrollTop=0;const home=at();
           document.querySelectorAll('#drawerBody *').forEach(e=>{e.scrollIntoView({block:'start'});
-            if (d.scrollTop||d.scrollLeft) out.push(e.tagName+' '+d.scrollTop);d.scrollTop=d.scrollLeft=0;});
+            if (at()!==home||d.scrollLeft) out.push(e.tagName+' '+at()+' not '+home);});
           return out;});
-        assert.deepEqual(moved,[],'the window itself scrolled at '+width+'x'+height);
+        assert.deepEqual(moved,[],'the title or Close moved at '+width+'x'+height);
       }
     });
     // CO2 (7.29): the decision cases (tools/make_co_cases.py) as staff see
@@ -1623,7 +1632,9 @@ module.exports = async function (scenario, origin) {
         await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
         const text=await p.locator('#drawerBody').innerText();
         for (const item of c.expect.open.concat(c.expect.flags)) assert.ok(text.includes(item),id+': '+item);
-        if (c.expect.group!=='ready') assert.doesNotMatch(text,/Ready to issue\./,id);
+        // FD1: the pill "Ready to issue" and "Confirm in Accela before issuing" as the next step.
+        assert[c.expect.group==='ready'?'match':'doesNotMatch'](text,/Ready to issue\s+Next step\s+Confirm in Accela before issuing/,id);
+        if (c.expect.group!=='ready') assert.doesNotMatch(text,/Ready to issue/,id);
         if (c.expect.group==='cleanup') assert.match(text,new RegExp(c.expect.reason));
         await p.keyboard.press('Escape');
       }
@@ -1656,6 +1667,8 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(await tail(),undated);
       await p.locator('.rec:not(.hidden) .age').first().click();assert.deepEqual(await tail(),undated,'oldest first');
       await (await openDetails(nrow)).click();
+      assert.match(await p.locator('#drawerBody .dr-decision').innerText(),/Task start date not reported/);
+      await p.locator('#drFold-certificate-facts').click();
       assert.match(await p.locator('#drawerBody').innerText(),/Task active since\s+Not reported; the task was completed before, so no days are counted/);
       await p.keyboard.press('Escape');
       // Print keeps every row and its status.
@@ -1698,14 +1711,14 @@ module.exports = async function (scenario, origin) {
       };
       // The fee is paid: Ready in the open window; it leaves the Waiting filter.
       state.answer=paid;await refreshUnder(f03);
-      assert.match(await drawer(),/Ready to issue\./);
+      assert.match(await drawer(),/Ready to issue\s+Next step\s+Confirm in Accela before issuing/);
       await count(p,waiting-1);await kept();
       // The certificate task is completed: no longer listed, never Ready.
       await p.keyboard.press('Escape');
       await p.locator('.card[data-cat="Needs Review"]').click();await count(p,coListed.length);
       state.answer=paid.replace(rowOf(f03).replace('FeePaid="N"','FeePaid="Y"'),'');
       await refreshUnder(f03);
-      assert.doesNotMatch(await drawer(),/Ready to issue\./);
+      assert.doesNotMatch(await drawer(),/Ready to issue/);
       await p.keyboard.press('Escape');
       await count(p,coListed.length-1);
       assert.equal(await p.locator('.rec[data-record-id="'+f03.record+'"]').count(),0);
@@ -1721,7 +1734,7 @@ module.exports = async function (scenario, origin) {
       for (const bad of ['<Report xmlns="SomethingElse"><x/></Report>','abort',stale]) {
         state.answer=bad;await refreshUnder(f03);
         const detail=await drawer();
-        assert.doesNotMatch(detail,/close the task|Ready to issue\./i,JSON.stringify(bad).slice(0,40));
+        assert.doesNotMatch(detail,/close the task|Ready to issue/i,JSON.stringify(bad).slice(0,40));
         assert.match(detail,/Refresh Certificate of Occupancy before acting/);
         await p.keyboard.press('Escape');
         await p.locator('.card[data-cat="Needs Review"]').click();
@@ -2221,7 +2234,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(line.slice(-2),['08/30/2098','200']);
       await p.locator('#q').fill('date not reported');await count(p,undated);await p.locator('#q').fill('');
       await (await openDetails(rec('U1'))).click();
-      assert.match((await p.locator('#drawerBody').innerText()).replace(/\s+/g,' '),/Latest inspection Failed Framing Date not reported Next Nothing scheduled/);
+      assert.match((await p.locator('#drawerBody').innerText()).replace(/\s+/g,' '),/Latest inspection Failed Framing Date not reported \u00b7 1 completed Next inspection Nothing scheduled/);
       await p.locator('#drawerClose').click();
       await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
       assert.match(await rec('U5').innerText(),/Last inspection date not reported/);
@@ -2368,16 +2381,17 @@ module.exports = async function (scenario, origin) {
       const page=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8'),at='function renderAll(data){';
       assert.equal(page.split(at).length,2);
       await p.route(u=>u.pathname==='/',r=>r.fulfill({contentType:'text/html',body:page.replace(at,at+'window.__redraws=(window.__redraws||0)+1;')}));
-      const s={bodies:{},failing:[],asked:[],sent:[],hold:null,reads:{},clock:new Date(2099,2,18,9,0,0).getTime(),view:null};
+      const s={bodies:{},failing:[],asked:[],sent:[],hold:null,reads:{},apart:{},takes:0,clock:new Date(2099,2,18,9,0,0).getTime(),view:null};
       const schema={issued:'3',issued_contacts:'1',certificates:'3',certificate_contacts:'1'};
       const serve=(url,name,body,v)=>p.route(url,async r=>{
         if(schema[name])s.asked.push(name);
         const mine=s.reads[name]=s.reads[name]||{};
         let read=mine.copy&&s.clock-mine.copy.done<20000?mine.copy:mine.run;
         if(!read){
-          read=mine.run={started:s.clock};
-          read.ends=(async()=>{if(s.hold&&s.hold.name===name)await s.hold.until;
-            read.text=s.failing.includes(name)?undefined:body();read.done=s.clock;mine.run=null;if(read.text!==undefined)mine.copy=read;})();
+          // apart: how much later than the others this read starts; takes: how long, in real time.
+          read=mine.run={started:s.clock+(s.apart[name]||0)};
+          read.ends=(async()=>{if(s.hold&&s.hold.name===name)await s.hold.until;if(s.takes)await new Promise(done=>setTimeout(done,s.takes));
+            read.text=s.failing.includes(name)?undefined:body();read.done=Math.max(s.clock,read.started+s.takes);mine.run=null;if(read.text!==undefined)mine.copy=read;})();
         }
         await read.ends;
         const text=read.text;
@@ -2675,8 +2689,36 @@ module.exports = async function (scenario, origin) {
         await p.locator('input[name=rt][value='+way.B+']').locator('..').click();s.view=way.B;await s.row(CR.K).locator('.details-btn').waitFor();
         await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'in the other view');
         s.hold=null;await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;await s.row(CR.K).locator('.details-btn').waitFor();
+        // The contacts read again alone come after that list: they cannot say that Kay
+        // is gone (V, #362). Kay stays in doubt, also in Create Email.
+        await s.tick();s.asked=[];const reply=p.waitForResponse('**/db/'+A.contacts+'.xml');
+        await p.evaluate(id=>document.querySelector('#sourceChoices button[data-source='+id+']').click(),A.ids[1]);await reply;await s.idle(way.A);
+        assert.deepEqual(s.asked,[A.contacts],'only the contacts are read');
+        await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'the contacts read again alone');
+        await s.dialog(CR.K);
+        assert.equal(await p.locator('#emContacts').textContent(),'Contacts cannot be confirmed. Refresh data to try again.','Create Email');
+        assert.deepEqual(await p.locator('#emPeople label > span').allInnerTexts(),[KAY[3]]);await p.locator('#emCancel').click();
         await s.tick();await s.refresh();
         await seen(['No contact on file'],[],'after a full read');
+      });
+    // The finding on #378: a Refresh within 20 seconds is handed the same two reads
+    // again, whose contacts had started 1.5 seconds after their list.
+    for(const way of CR.DIRECTIONS)
+      await scenario("D-48: a second Refresh within 20 seconds never brings a removed person back in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits"),async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'];
+        s.bodies[B.list]=CR.listXml(B.list,[CR.K,CR.M]);s.bodies[B.contacts]=CR.contactsXml(B.contacts,CR.people([KAY],[CR.MAX]));
+        s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([],[CR.MAX]));
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await s.show(way.B);await s.tick();s.apart={[A.contacts]:1500};s.takes=400;await s.show(way.A);
+        const nobody=async where=>{assert.equal(await s.row(CR.K).locator('.cbtn').count(),0,where+': no Contact button');
+          await s.row(CR.K).locator('.details-btn').click();assert.equal(await p.locator('#drawerBody .contact.muted').innerText(),'No contact on file',where);
+          assert.equal(await p.locator('#drawerBody .pick').count(),0,where);await p.keyboard.press('Escape');};
+        await nobody('read');
+        for(let i=0;i<2;i++){
+          const reads=[A.list,A.contacts].map(n=>s.reads[n].copy);s.clock+=5000;await p.clock.setFixedTime(new Date(s.clock));s.asked=[];await s.refresh();
+          assert.deepEqual(s.asked.slice().sort(),[A.list,A.contacts].sort());assert.deepEqual([A.list,A.contacts].map(n=>s.reads[n].copy===reads[[A.list,A.contacts].indexOf(n)]),[true,true],'the same two reads');
+          await nobody('refreshed');
+        }
       });
     // TRIAL-100: the Create Email window says of the contacts what Full details
     // says, also while a refresh runs under it. The message never carries it, and

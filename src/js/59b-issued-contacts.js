@@ -141,6 +141,7 @@ var CONTACT_ANSWERS = [
   {id: "certificateContacts", list: "certificates", flag: "has_cof"}
 ];
 var _contactAnswers = null;
+function contactAnswerOf(id){ return CONTACT_ANSWERS.filter(function(a){ return a.id === id; })[0]; }
 
 // The list rows an answer speaks for, remembered with the answer.
 function contactAnswerList(source, list){
@@ -156,8 +157,12 @@ function contactAnswerList(source, list){
     var before = mine && source.readAt && mine.answer === source.snapshot && mine.readAt === source.readAt ? mine.before || mine.rows : null;
     // Without its own list, the one on hand when it was asked for (askedList).
     var together = own(source.askedAt), then = source.askedAt ? source.askedList : list.snapshot;
+    // said: the last answer before this one that was read with the list on hand
+    // now (contactCover).
+    var said = !mine ? null : !list.snapshot || !listReadWith(mine, list) ? mine.said :
+      {answer: mine.answer, knew: mine.before || mine.rows, list: list.snapshot, readAt: mine.readAt, readSeq: mine.readSeq};
     mine = source.covers = {answer: source.snapshot, readAt: source.readAt, readSeq: source.readSeq, askedAt: source.askedAt,
-      rows: together || then === undefined ? list.snapshot : then, settled: together, before: before};
+      rows: together || then === undefined ? list.snapshot : then, settled: together, before: before, said: said};
   }
   // Its own load's list may arrive after it; a list asked for later may not
   // change what this answer knew.
@@ -182,32 +187,53 @@ function answerNumbers(rows){
 function noteContactCoverage(){
   _contactAnswers = null;
   CONTACT_ANSWERS.forEach(function(a){
-    if (REPORT_SOURCES[a.id].snapshot) contactAnswerList(REPORT_SOURCES[a.id], REPORT_SOURCES[a.list]);
+    var source = REPORT_SOURCES[a.id], list = REPORT_SOURCES[a.list];
+    if (!source.snapshot) return;
+    contactAnswerList(source, list);
+    if (source.readAt && list.readAt && listReadWith(source.covers, list)) list.contactsWith = {list: list.readAt, contacts: source.readAt};
   });
 }
-// Was this answer first read before its list gained the permit, and only handed
-// out again since? Then it cannot say that the permit has nobody.
-function readBeforeJoining(source, key){
-  var before = source.covers && source.covers.before;
-  return !!before && !answerNumbers(before).has(key);
-}
 // The loaded contact answers, newest first. has: the permits with a row in
-// it; listed: the permits it speaks for.
+// it; listed: the permits it may speak for (contactCover). Kept with a drawing,
+// so the rest is as it was then: together, whether the list was read with it or
+// later; before and said (contactAnswerList).
 function contactAnswers(){
   if (_contactAnswers) return _contactAnswers;
   _contactAnswers = CONTACT_ANSWERS.map(function(a){
     var source = REPORT_SOURCES[a.id];
     if (!source.snapshot) return null;
-    return {id: a.id, flag: a.flag, readAt: source.readAt || 0, readSeq: source.readSeq || 0,
-      has: answerNumbers(source.snapshot), listed: answerNumbers(contactAnswerList(source, REPORT_SOURCES[a.list]))};
+    var list = REPORT_SOURCES[a.list], listed = answerNumbers(contactAnswerList(source, list)), mine = source.covers;
+    return {id: a.id, flag: a.flag, readAt: source.readAt || 0, readSeq: source.readSeq || 0, has: answerNumbers(source.snapshot), listed: listed,
+      together: listReadWith(mine, list), before: mine.before, said: mine.said && mine.said.list === list.snapshot ? mine.said : null};
   }).filter(function(a){ return !!a; }).sort(newerContactAnswer);
   return _contactAnswers;
 }
 function newerContactAnswer(a, b){ return (b.readAt || 0) - (a.readAt || 0) || (b.readSeq || 0) - (a.readSeq || 0); }
-// The newest of these answers that covers the permit with this number, if any.
+// The read by which this answer covers the permit with this number, or null:
+//   it has a row for the permit, or
+//   it can say that the permit has nobody: the permit is on the list it speaks
+//   for, read with it or later, and joined before the answer was first read
+//   (before: the server only handed it out again since), or
+//   the answer before it, read with the same list, said so (said).
+// An answer that cannot speak for a permit leaves the other's people (V, #362).
+function contactCover(x, key){
+  if (x.has.has(key)) return x;
+  if (!x.listed.has(key) || (x.before && !answerNumbers(x.before).has(key))) return null;
+  if (x.together) return x;
+  var s = x.said;
+  return s && answerNumbers(s.knew).has(key) && !answerNumbers(s.answer).has(key) ? {id: x.id, readAt: s.readAt, readSeq: s.readSeq, earlier: true} : null;
+}
+// The newest read among these answers that covers the permit, if any; of two
+// at one time the Issued permits one.
 function newestCovering(answers, key){
-  for (var i = 0; i < answers.length; i++) if (answers[i].has.has(key) || answers[i].listed.has(key)) return answers[i];
-  return null;
+  var best = null;
+  CONTACT_ANSWERS.forEach(function(a){
+    answers.forEach(function(x){
+      var read = x.id === a.id ? contactCover(x, key) : null;
+      if (read && (!best || newerContactAnswer(read, best) < 0)) best = read;
+    });
+  });
+  return best;
 }
 // Whether this answer's rows are the ones to show for permit p.
 function contactAnswerUsed(p, id){
@@ -216,18 +242,36 @@ function contactAnswerUsed(p, id){
   return !newest || newest.id === id;
 }
 
+// Was the list read with this answer (read: its source.covers, which keeps when
+// it was first asked for) or later? The
+// query names only permits of its own list at that moment, so beside an older
+// list a permit without a row may have left the list, not lost its contacts
+// (V on #362). One load asks for both at one time, and a request may have to
+// wait its turn in the browser; but the server can hand out a copy of a list
+// it read before that (fromCopy). Contacts read again alone, or beside a list
+// that failed, are newer than it. settled: the answer when a read time is not
+// known (a downloaded file). Two reads that counted as together stay so
+// (contactsWith): a Refresh within 20 seconds is handed copies of both, which
+// say nothing new, though the contacts had waited their turn after the list.
+var CONTACT_READS_TOGETHER_MS = 1000;
+function listReadWith(read, list){
+  if (!read.askedAt || !list.askedAt) return read.settled;
+  if (list.askedAt === read.askedAt && !list.fromCopy) return true;
+  var pair = list.contactsWith;
+  if (pair && read.readAt && pair.contacts === read.readAt && pair.list === list.readAt) return true;
+  return read.readAt && list.readAt ? list.readAt >= read.readAt - CONTACT_READS_TOGETHER_MS : list.askedAt >= read.askedAt;
+}
 // D-71 (maintainer, 2026-12-23): the same rule for the people Permit Issuance
 // (7.53) and Online intake (TRIAL-100) name. Once a contacts answer read after
 // theirs covers the permit, they add nobody, also when that answer names
-// nobody. Only an answer whose view lists the permit now can speak for it: no
-// other is shown. Contacts read before them are not touched.
+// nobody and can say so (contactCover). Only an answer whose view lists the
+// permit now can speak for it: no other is shown. Contacts read before them are
+// not touched.
 var ONLINE_PEOPLE = ["issuance", "intake"];
 function onlineContactsReplaced(id, rid){
   var key = recordNumberKey(rid);
-  var on = CONTACT_ANSWERS.filter(function(a){ return answerNumbers(REPORT_SOURCES[a.list].snapshot).has(key); });
-  if (!on.length) return false;
   var newest = newestCovering(contactAnswers().filter(function(x){
-    return on.some(function(a){ return a.id === x.id; }) && (x.has.has(key) || !readBeforeJoining(REPORT_SOURCES[x.id], key));
+    return answerNumbers(REPORT_SOURCES[contactAnswerOf(x.id).list].snapshot).has(key);
   }), key);
   return !!newest && newerContactAnswer(newest, REPORT_SOURCES[id]) < 0;
 }
@@ -294,33 +338,21 @@ var _drawnContacts = null;                 // the answers the records on screen 
 function noteDrawnContacts(){
   _drawnContacts = {};
   CONTACT_ANSWERS.forEach(function(a){
-    var source = REPORT_SOURCES[a.id];
-    _drawnContacts[a.id] = source.snapshot;
-    _drawnContacts[a.id + " read"] = source.snapshot && {of: a, readAt: source.readAt, readSeq: source.readSeq,
-      rows: source.snapshot, list: contactAnswerList(source, REPORT_SOURCES[a.list])};
+    _drawnContacts[a.id] = REPORT_SOURCES[a.id].snapshot;
   });
+  _drawnContacts.answers = contactAnswers();
 }
 // Is a person on screen in doubt by the answers the screen was drawn from (doubt,
-// contactState): named by one, while a newer one did not cover the permit?
+// contactState): named by the answer shown, while a newer one was read that did
+// not cover the permit, or only as of a read before the one shown?
 // Returns the answer that names them.
 function drawnInDoubt(p, key){
-  var read = CONTACT_ANSWERS.map(function(a){ return _drawnContacts[a.id + " read"]; })
-    .filter(function(x){ return x && p[x.of.flag]; }).sort(newerContactAnswer);
-  function covers(x){ return answerNumbers(x.rows).has(key) || answerNumbers(x.list).has(key); }
+  var read = _drawnContacts.answers.filter(function(x){ return p[x.flag]; });
   // An applicant only a newer issuance answer names (TRIAL-100) is in doubt beside any of them.
-  if (p.iss_unmatched) return (read.filter(function(x){ return answerNumbers(x.rows).has(key); })[0] || {}).of || null;
-  return read.length > 1 && !covers(read[0]) && answerNumbers(read[1].rows).has(key) ? read[1].of : null;
-}
-// Whether the list on screen was read with this answer or later, so a permit on
-// both was on the list that answer speaks for. One load asks for both at one
-// time; but contacts that were slow are asked for once more when they are
-// drawn (reloadOnOpen), so within a load the list may be older by one read.
-// Refreshing the contacts alone after that, or beside a list that failed,
-// proves nothing. Not known for a downloaded file: then as noted with the answer.
-function listReadWith(source, list){
-  if (!source.askedAt || !list.askedAt) return source.covers.settled;
-  return list.askedAt >= source.askedAt || (source.readSeq === list.readSeq && !list.error &&
-    source.askedAt - list.askedAt <= source.timeoutMs);
+  var cover = newestCovering(read, key), shown = cover && read.filter(function(x){ return x.id === cover.id; })[0];
+  var names = p.iss_unmatched ? read.filter(function(x){ return x.has.has(key); })[0] :
+    shown && shown.has.has(key) && newerContactAnswer(read[0], shown) < 0 ? shown : null;
+  return names ? contactAnswerOf(names.id) : null;
 }
 function contactState(p, now){
   var own = CONTACT_ANSWERS.filter(function(a){ return p[a.flag]; });
@@ -335,19 +367,23 @@ function contactState(p, now){
   if (waiting && waiting.length)
     return {state: waiting.some(function(a){ return !_drawnContacts[a.id]; }) || !contactCount(p) ? "loading" : "current"};
   var key = recordNumberKey(p.record_id), found = null;
-  own.filter(function(a){ return !!source(a).snapshot; })
-    .sort(function(a, b){ return newerContactAnswer(source(a), source(b)); })
-    .some(function(a){
-      var list = REPORT_SOURCES[a.list], rows = contactAnswerList(source(a), list);
-      // p is on the list as it is now; the numbers are read only for an earlier one.
-      var listed = rows === list.snapshot || answerNumbers(rows).has(key);
-      var older = listed && readBeforeJoining(source(a), key);
-      var together = listed && !older && listReadWith(source(a), list);
-      if (together || answerNumbers(source(a).snapshot).has(key)) found = {of: a, sure: true};
-      else if (older) return true;              // it cannot say that p has nobody
-      else if (listed) found = {of: a, sure: false};
-      return !!found;
-    });
+  var answers = contactAnswers().filter(function(x){ return p[x.flag]; }), cover = newestCovering(answers, key);
+  if (cover) {
+    var by = contactAnswerOf(cover.id), ownList = REPORT_SOURCES[by.list];
+    // Contacts that were slow are asked for once more when they are drawn
+    // (reloadOnOpen): then the read before may say it, for one read's time,
+    // but not of a person an issuance or Intake answer named between the two.
+    found = {of: by, sure: !cover.earlier || (source(by).readSeq === ownList.readSeq && !ownList.error &&
+      source(by).askedAt - ownList.askedAt <= source(by).timeoutMs && !(contactCount(p) && ONLINE_PEOPLE.some(function(id){
+        var online = REPORT_SOURCES[id];
+        return online.snapshot && newerContactAnswer(online, cover) < 0 && newerContactAnswer(source(by), online) < 0 && answerNumbers(online.snapshot).has(key);
+      })))};
+  } else {
+    // No answer covers p. The newest that lists it cannot be confirmed, unless
+    // it was only handed out again since p joined: then it is not loaded.
+    var listing = answers.filter(function(x){ return x.listed.has(key); })[0];
+    if (listing && !(listing.before && !answerNumbers(listing.before).has(key))) found = {of: contactAnswerOf(listing.id), sure: false};
+  }
   // A permit on both lists shows the other view's people (D-48) when the open
   // view's own contacts do not speak for it. The read staff just asked for is
   // the one spoken of, in the views that read it:

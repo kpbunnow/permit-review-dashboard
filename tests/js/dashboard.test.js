@@ -424,14 +424,22 @@ test("details window: every open review with its stage and owner; text escaped; 
   assert.match(ident, /class="dr-desc">Deck &amp; stairs/);
   assert.doesNotMatch(ident + html, /<b>Fake/);
   assert.doesNotMatch(html, /With the City/);                 // removed at staff request (5.47)
+  // Only the applicant or another review is waited on, never the City (FD1):
+  // then the first line has no such item, and nothing empty in its place.
+  assert.match(html, /<dt>Waiting on<\/dt><dd><strong>The applicant<\/strong>/);
+  const ours = D.drawerHtml(p, "plan");
+  assert.match(ours, /class="dr-decision is-short"/);
+  assert.equal((ours.match(/<dt>[^<]*<\/dt>/g) || []).slice(0, 3).join(""), "<dt>Building Code Review</dt><dt>Assigned to</dt><dt>Age</dt>");
+  assert.doesNotMatch(ours, /Waiting on|Next step|The City/);
   // The selected view's review comes first.
   assert.ok(html.indexOf("Zoning Review") < html.indexOf("Building Code Review"), "zoning first");
   assert.doesNotMatch(html, /Clock|Counts from/);           // the Clock line was removed at staff request
-  // The age is a bare count (6.21); its words and the limit are the tooltip.
+  // The led-with review's age in words, with its limit in the tooltip (FD1).
+  assert.match(html, /<dt>Age<\/dt><dd><strong class="dd-age is-\w+" title="[^"]*">[^<]*\d+ business days<\/strong><span class="rd-sub">Counted from the review&#39;s status date, 03\/10\/2026</);
+  // In the table of other open work the age is a bare count (6.21); its words and the limit are the tooltip.
   assert.match(html, /title="Overdue · \d+ business days\nLimit for [^"]*">\d+<span class="visually-hidden"> \(Overdue/);
-  // Facts band, the reviews table (6.20) and the contacts column.
-  assert.match(html, /class="dr-top"[\s\S]*class="rd-table"[\s\S]*class="dr-side"/);
-  assert.match(html, /With the applicant/);
+  // Where it stands, the other open work (6.20's table) and the contacts column.
+  assert.match(html, /class="dr-decision"[\s\S]*Other open work \(1\)[\s\S]*class="rd-table"[\s\S]*class="dr-side"/);
   assert.match(html, /Pat Reviewer/);
   assert.match(html, /name="tmpl-BLDRES-2026-90001-drawer"/);   // not the row panel's radio group
   assert.match(html, /class="emailsel"/);

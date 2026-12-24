@@ -336,6 +336,17 @@ function paintScopedSection(el, key){
   var fresh = document.createElement("div");
   fresh.innerHTML = scopedSectionHtml(s, p);
   el.innerHTML = fresh.firstChild.innerHTML;
+  syncScopedFold(el);
+}
+// A folded section's closed line says whether its rows are here, how many,
+// or that they could not be loaded: a failure is never hidden in a fold.
+function syncScopedFold(el){
+  var fold = el.closest(".dr-fold"), chain = scopedChain(el.getAttribute("data-scoped-key"));
+  var note = fold && fold.querySelector(".dr-fold-n");
+  if (!note) return;
+  var view = chain ? scopedView(chain) : {loading: true};
+  note.textContent = view.error ? "could not be loaded" : view.pages ? "(" + view.rows.length + (view.more ? "+" : "") + ")" : "loading\u2026";
+  note.classList.toggle("is-warn", !!view.error);
 }
 
 // Load a section's next page (or its first). The answer lands in its own
@@ -401,6 +412,7 @@ function hydrateScopedSections(container){
   container.querySelectorAll(".dr-scoped[data-scoped-key]").forEach(function(el){
     var chain = scopedChain(el.getAttribute("data-scoped-key"));
     if (!chain || (!chain.pages.length && !chain.loading && !chain.error)) loadScopedPage(el);
+    syncScopedFold(el);
   });
   if (container._scopedWired) return;
   container._scopedWired = true;

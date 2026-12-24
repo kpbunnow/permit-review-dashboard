@@ -370,7 +370,7 @@ def step_plan():
         {"id": "removed-while-the-list-fails", "steps": [
             {"title": "both views were opened", "cases": [pat(20), pat(21)]},
             {"title": "K20's contact is removed; the contacts are read, the Issued list is not",
-             "cases": [nobody(20), pat(21)], "only": issued, "failed": ["issued"], "says": {20: "unsure"}}]},
+             "cases": [nobody(20), pat(21)], "only": issued, "failed": ["issued"], "expect": {20: pat(20)}, "says": {20: "kept"}}]},
         {"id": "late-older-answer", "steps": [
             {"title": "Issued permits was opened", "cases": [pat(20), pat(21)], "only": issued,
              "expect": {20: pat(20, lists=("issued",)), 21: pat(21, lists=("issued",))}},
@@ -404,13 +404,13 @@ def step_plan():
             {"title": "both views were opened", "cases": [pat(20, "newpat"), pat(21)]},
             {"title": "an older downloaded file of the certificate contacts", "cases": [pat(20), pat(21)],
              "only": ["certificate_contacts"], "file": True, "expect": {20: pat(20, "newpat")}}]},
-        # The rule's limit, accepted with it: the old Issued list still shows
-        # K20, and nobody can tell "left the list" from "contact removed".
+        # The old Issued list still shows K20, and nobody can tell "left the list"
+        # from "contact removed": the certificate contacts stay, in doubt (kept).
         {"id": "leaves-a-list-that-cannot-be-read", "steps": [
             {"title": "both views were opened", "cases": [pat(20), pat(21)]},
-            {"title": "K20 leaves Issued permits; the contacts are read, the list is not: no contact until the next good read",
-             "cases": [pat(20, lists=("co",)), pat(21)], "only": issued, "failed": ["issued"], "expect": {20: nobody(20)},
-             "says": {20: "unsure"}},
+            {"title": "K20 leaves Issued permits; the contacts are read, the list is not: the certificate contacts stay, in doubt",
+             "cases": [pat(20, lists=("co",)), pat(21)], "only": issued, "failed": ["issued"], "expect": {20: pat(20)},
+             "says": {20: "kept"}},
             {"title": "the list is read again: the certificate contacts stand", "cases": [pat(20, lists=("co",)), pat(21)],
              "only": issued}]},
     ]
@@ -440,7 +440,7 @@ def steps():
             shown_as = {c.alt: c.expect for c in s.get("expect", {}).values()}
             out.append({"title": s["title"], "failed": failed, "late": bool(s.get("late")), "read": only,
                         "says": {c["record"]: s.get("says", {}).get(int(c["record"][-2:]), "none") for c in cases
-                                 if s.get("state") or not shown_as.get(c["record"], c["expect"])["contacts"]},
+                                 if s.get("state") or int(c["record"][-2:]) in s.get("says", {}) or not shown_as.get(c["record"], c["expect"])["contacts"]},
                         "asked": s.get("asked", i), "kept": s.get("kept"), "file": bool(s.get("file")),
                         "expect": {c["record"]: s.get("state") or shown_as.get(c["record"], c["expect"]) for c in cases}})
         plans.append({"id": plan["id"], "steps": out})
