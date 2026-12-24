@@ -15064,6 +15064,9 @@ function migrateObservationAliases(previous, items){
 }
 function observationProvenance(source, items){
   var ids = new Set([source]), sources = Object.create(null), usable = true;
+  // An empty list of my reviews also depends on Assignments. During a
+  // partial refresh no item may be left to name that dependency.
+  if (source === "main" || source === "historic") ids.add("tasks");
   Object.keys(items).forEach(function(key){
     var fields = (items[key].evidence || {}).fields || {};
     Object.keys(fields).forEach(function(field){ if (fields[field]) ids.add(fields[field]); });
@@ -15075,7 +15078,7 @@ function observationProvenance(source, items){
   });
   Array.from(ids).sort().forEach(function(id){
     var meta = (STATE.reports || {})[id], coverage = sourceCoverage(id, meta, new Date(), STATE.reports || {});
-    if (!meta || !meta.ok || meta.stale || meta.unsupported || meta.source !== "server" || !meta.at ||
+    if (!meta || !meta.ok || meta.loading || meta.stale || meta.unsupported || meta.source !== "server" || !meta.at ||
         meta.partial || (REPORT_SOURCES[id] && REPORT_SOURCES[id].contract.complete === false) || coverage.blocked) usable = false;
     sources[id] = {at: meta && meta.at ? meta.at.toISOString() : null, sourceAsOf: meta && meta.sourceAsOf ? meta.sourceAsOf.toISOString() : null,
       schema: (meta && meta.schema) || null, freshness: (meta && meta.freshness) || "unknown", coverage: coverage.state};
