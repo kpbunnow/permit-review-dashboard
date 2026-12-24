@@ -711,7 +711,7 @@ of your **current section**. In Building Code Review it returns to Building
 Code. In Site Plan it stays in Site Plan. Saved filters are not erased.
 When nothing matches, a **Reset filters** button stands where the list would be.
 Inspections and My work & team have it too: there it clears that page's own
-search and choices. The day, your name and saved choices stay.
+search and choices. The day, the work queue, your name and saved choices stay.
 See [Saved filters](#save-my-filters) to remove a saved starting view.
 
 ### The count line and longer lists

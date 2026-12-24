@@ -431,19 +431,19 @@ function workChangesHtml(search){
   );
 }
 
-// Nothing to list here (D-06). Reset filters shows every reported record again,
-// as the permit lists' Reset does; in Changes and Data checks, all of theirs.
+// Nothing to list here (D-06). A queue is a place, like a view of the permit
+// lists, not a filter: Reset filters clears the search, the count opened from
+// Team workload and the check type, and stays in the queue. As in the permit
+// lists, no button while no record is loaded: resetting could show nothing.
 function workEmptyHtml(text){
-  var own = WORK.bucket === "changes" || WORK.bucket === "quality";
-  return emptyStateHtml(text, WORK.search || WORK.drill || (WORK.bucket === "quality" && (WORK.qualityType || "all") !== "all") ||
-    (!own && WORK.bucket !== "all") ? "work" : "");
+  var filtered = collapse(WORK.search) || WORK.drill || (WORK.bucket === "quality" && (WORK.qualityType || "all") !== "all");
+  return emptyStateHtml(text, filtered && (STATE.permits || []).length ? "work" : "");
 }
 function resetWorkFilters(){
   WORK.search = "";
   document.getElementById("workSearch").value = "";
   WORK.drill = null;
-  WORK.qualityType = "all";
-  if (WORK.bucket !== "changes" && WORK.bucket !== "quality") WORK.bucket = "all";
+  if (WORK.bucket === "quality") WORK.qualityType = "all";
   WORK.page = 1;
   renderWorkCenter();
   document.getElementById("workSearch").focus();
