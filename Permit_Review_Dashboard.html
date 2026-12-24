@@ -15207,9 +15207,6 @@ function observeWork(){
         if (followed) items[key] = ready[key];
       });
     });
-    if (Object.keys(items).length > CONFIG.WORK.MAX_SNAPSHOT_TASKS) {
-      WORK.storageError = "Report exceeds personal history capacity; change tracking was not updated."; return;
-    }
     var provenance = observationProvenance(source, items);
     if (!provenance.usable) return;
     var compatible = previous && subjectSignature(previous.contract) === subjectSignature(contract), unsure = [];
@@ -15233,6 +15230,10 @@ function observeWork(){
         (previous.unsure || []).forEach(function(key){ if (items[key] && !before[key]) previous.items[key] = Object.assign({}, items[key], {first: ""}); });
       }
       if (!read.usable) unsure = (before ? previous.unsure || [] : Object.keys(ready)).filter(function(key){ return ready[key] && !items[key]; });
+    }
+    // Include carried tasks and handoffs so workLoadSources can read the saved list.
+    if (Object.keys(items).length > CONFIG.WORK.MAX_SNAPSHOT_TASKS || unsure.length > CONFIG.WORK.MAX_SNAPSHOT_TASKS) {
+      WORK.storageError = "Report exceeds personal history capacity; change tracking was not updated."; return;
     }
     var revision = subjectSignature(provenance);
     if (previous && previous.revision === revision && compatible && samePerson) return;

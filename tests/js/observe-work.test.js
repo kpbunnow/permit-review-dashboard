@@ -361,3 +361,28 @@ test('a Site Plan task that lost its name is no change, and other changes on its
   // A gap on another record carries nothing here.
   assert.deepEqual(step([row('', {RecordId: 'LNDUSE-2099-2'}), row('Zoning Review', {RecordId: 'LNDUSE-2099-2', AssignedTo: 'Sam'})]), ['No longer reported: Planning Review']);
 });
+
+test('the history limit includes Site Plan tasks retained across a missing name', () => {
+  const D = load(); D.WORK.person = 'Alex';
+  D.CONFIG.WORK.MAX_SNAPSHOT_TASKS = 2;
+  const step = (minute, names) => {
+    const permits = new Map();
+    const merged = D.mergeLandUseRows(permits, names.map((Task, i) => ({
+      RecordId: 'LNDUSE-2099-1', Task, TID4: '1', TID5: String(i + 1),
+      IsActive: 'Y', IsComplete: 'N', TaskStatus: 'In Review', AssignedTo: 'Alex'
+    })));
+    D.STATE.permits = [...permits.values()];
+    D.STATE.reports = {landuse: {ok: true, source: 'server', at: new Date(BASE + minute * 60000),
+      schema: 1, unnamedRecords: merged.unnamedRecords}};
+    D.observeWork();
+  };
+  step(0, ['Fire Review', 'Planning Review']);
+  const baseline = D.WORK.sources.landuse;
+  assert.equal(Object.keys(baseline.items).length, 2);
+  step(1, ['', 'Planning Review', 'Zoning Review']);
+  assert.match(D.WORK.storageError, /capacity/);
+  assert.equal(D.WORK.sources.landuse, baseline);
+  assert.deepEqual(texts(D), []);
+  step(2, ['Fire Review', 'Planning Review']);
+  assert.deepEqual(texts(D), []);
+});
