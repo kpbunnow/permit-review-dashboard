@@ -2381,16 +2381,17 @@ module.exports = async function (scenario, origin) {
       const page=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8'),at='function renderAll(data){';
       assert.equal(page.split(at).length,2);
       await p.route(u=>u.pathname==='/',r=>r.fulfill({contentType:'text/html',body:page.replace(at,at+'window.__redraws=(window.__redraws||0)+1;')}));
-      const s={bodies:{},failing:[],asked:[],sent:[],hold:null,reads:{},clock:new Date(2099,2,18,9,0,0).getTime(),view:null};
+      const s={bodies:{},failing:[],asked:[],sent:[],hold:null,reads:{},apart:{},takes:0,clock:new Date(2099,2,18,9,0,0).getTime(),view:null};
       const schema={issued:'3',issued_contacts:'1',certificates:'3',certificate_contacts:'1'};
       const serve=(url,name,body,v)=>p.route(url,async r=>{
         if(schema[name])s.asked.push(name);
         const mine=s.reads[name]=s.reads[name]||{};
         let read=mine.copy&&s.clock-mine.copy.done<20000?mine.copy:mine.run;
         if(!read){
-          read=mine.run={started:s.clock};
-          read.ends=(async()=>{if(s.hold&&s.hold.name===name)await s.hold.until;
-            read.text=s.failing.includes(name)?undefined:body();read.done=s.clock;mine.run=null;if(read.text!==undefined)mine.copy=read;})();
+          // apart: how much later than the others this read starts; takes: how long, in real time.
+          read=mine.run={started:s.clock+(s.apart[name]||0)};
+          read.ends=(async()=>{if(s.hold&&s.hold.name===name)await s.hold.until;if(s.takes)await new Promise(done=>setTimeout(done,s.takes));
+            read.text=s.failing.includes(name)?undefined:body();read.done=Math.max(s.clock,read.started+s.takes);mine.run=null;if(read.text!==undefined)mine.copy=read;})();
         }
         await read.ends;
         const text=read.text;
@@ -2688,8 +2689,36 @@ module.exports = async function (scenario, origin) {
         await p.locator('input[name=rt][value='+way.B+']').locator('..').click();s.view=way.B;await s.row(CR.K).locator('.details-btn').waitFor();
         await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'in the other view');
         s.hold=null;await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;await s.row(CR.K).locator('.details-btn').waitFor();
+        // The contacts read again alone come after that list: they cannot say that Kay
+        // is gone (V, #362). Kay stays in doubt, also in Create Email.
+        await s.tick();s.asked=[];const reply=p.waitForResponse('**/db/'+A.contacts+'.xml');
+        await p.evaluate(id=>document.querySelector('#sourceChoices button[data-source='+id+']').click(),A.ids[1]);await reply;await s.idle(way.A);
+        assert.deepEqual(s.asked,[A.contacts],'only the contacts are read');
+        await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'the contacts read again alone');
+        await s.dialog(CR.K);
+        assert.equal(await p.locator('#emContacts').textContent(),'Contacts cannot be confirmed. Refresh data to try again.','Create Email');
+        assert.deepEqual(await p.locator('#emPeople label > span').allInnerTexts(),[KAY[3]]);await p.locator('#emCancel').click();
         await s.tick();await s.refresh();
         await seen(['No contact on file'],[],'after a full read');
+      });
+    // The finding on #378: a Refresh within 20 seconds is handed the same two reads
+    // again, whose contacts had started 1.5 seconds after their list.
+    for(const way of CR.DIRECTIONS)
+      await scenario("D-48: a second Refresh within 20 seconds never brings a removed person back in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits"),async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'];
+        s.bodies[B.list]=CR.listXml(B.list,[CR.K,CR.M]);s.bodies[B.contacts]=CR.contactsXml(B.contacts,CR.people([KAY],[CR.MAX]));
+        s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([],[CR.MAX]));
+        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await s.show(way.B);await s.tick();s.apart={[A.contacts]:1500};s.takes=400;await s.show(way.A);
+        const nobody=async where=>{assert.equal(await s.row(CR.K).locator('.cbtn').count(),0,where+': no Contact button');
+          await s.row(CR.K).locator('.details-btn').click();assert.equal(await p.locator('#drawerBody .contact.muted').innerText(),'No contact on file',where);
+          assert.equal(await p.locator('#drawerBody .pick').count(),0,where);await p.keyboard.press('Escape');};
+        await nobody('read');
+        for(let i=0;i<2;i++){
+          const reads=[A.list,A.contacts].map(n=>s.reads[n].copy);s.clock+=5000;await p.clock.setFixedTime(new Date(s.clock));s.asked=[];await s.refresh();
+          assert.deepEqual(s.asked.slice().sort(),[A.list,A.contacts].sort());assert.deepEqual([A.list,A.contacts].map(n=>s.reads[n].copy===reads[[A.list,A.contacts].indexOf(n)]),[true,true],'the same two reads');
+          await nobody('refreshed');
+        }
       });
     // TRIAL-100: the Create Email window says of the contacts what Full details
     // says, also while a refresh runs under it. The message never carries it, and

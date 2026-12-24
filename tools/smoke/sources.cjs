@@ -327,6 +327,31 @@ module.exports = async function (scenario, origin) {
       await count(p, 4);
     });
 
+    await scenario("TRIAL-80: Issued permits' slow contacts neither redraw Building Code during its Refresh nor hide the note", async p => {
+      const gate=()=>{let open;const wait=new Promise(done=>{open=done;});return {open,wait};},contacts=gate(),main=gate();let hold=false;
+      const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s});
+      const issued='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection><Details RecordID="BLDRES-2099-00080" IssuedDate="2099-01-05T00:00:00" RecordGroup="Permitting" RecordType="Building" /></Details_Collection></Issued></Report>';
+      const people='<Report xmlns="DashboardIssuedContacts" Name="DashboardIssuedContacts"><Contacts><Details_Collection><Details RecordID="BLDRES-2099-00080" Kind="contact" ContactType="Applicant" Name="Pat Example" Phone="608-555-0180" SortOrder="3" /></Details_Collection></Contacts></Report>';
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:live('3'),body:issued}));
+      await p.route('**/db/issued_contacts.xml',async r=>{await contacts.wait;await r.fulfill({contentType:'application/xml',headers:live('1'),body:people});});
+      await p.route('**/historic.xml',async r=>{if(hold)await main.wait;await r.fallback();});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
+      hold=true;await p.locator('#refreshBtn').click();
+      const noted=()=>p.evaluate(()=>/once every report has answered/.test(document.getElementById('loadNotice').textContent)&&!document.getElementById('loadNotice').classList.contains('hidden'));
+      await p.waitForFunction(()=>/once every report has answered/.test(document.getElementById('loadNotice').textContent));
+      // A redraw builds the rows again, so a mark on one is lost.
+      await p.evaluate(()=>{document.querySelector('#list .rec').dataset.kept='1';});
+      const came=p.waitForResponse('**/db/issued_contacts.xml');contacts.open();await (await came).finished();await p.waitForTimeout(400);
+      assert.equal(await p.locator('#list .rec[data-kept]').count(),1,'not drawn while the Refresh runs');
+      assert.equal(await noted(),true,'the note stays');
+      main.open();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#list .rec[data-kept]').count(),0,'drawn by the Refresh');assert.equal(await p.locator('#loadNotice').isHidden(),true);
+      await count(p,4);await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);
+      await p.locator('.rec:not(.hidden) .cbtn').click();assert.match(await p.locator('.rec:not(.hidden) .cpanel').innerText(),/Pat Example/);
+    });
+
     await scenario("recovery dialog traps focus and support details omit report data", async p => {
       await p.goto(origin); await count(p, 4);
       await p.locator('#supportDetails > summary').click();

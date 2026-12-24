@@ -962,10 +962,16 @@ row for it, or if the permit is on that view's list of the same load; a list
 that did not arrive counts as it stood then: when the contacts were asked for. A list asked for after
 them, by its own Retry or a later load, is not theirs, although a Retry keeps the load's
 number. So a permit covered without a row
-has no contact. A failed read changes nothing. Its limit: when a permit has left
-a view's list, that list cannot be read and its contacts can, the permit shows
-no contact until the next good read, and says that its contacts cannot be
-confirmed (D-35).
+has no contact. A failed read changes nothing.
+
+An answer without a row covers a permit only if it can say that the permit has nobody: the list was read with
+it or later, and the permit was on that list when the answer was first read. (An answer read again beside the same
+list covers it as of the read before, if that one could say so.) The contacts query names only permits of its own list,
+so an answer read after its list may miss a permit that has left the list. Then the
+other view's people stay until an answer that covers the permit arrives, and every view and Create Email
+say that the contacts cannot be confirmed (coordinator, 23 December 2026, from V's finding on #362).
+A list and contacts asked for together count as read together, though the contacts may start seconds later
+(the browser sends six requests at a time). They stay so when the server hands the same two reads out again.
 
 **The people of Permit Issuance and Online intake (D-71, maintainer, 23 December 2026; TRIAL-100).** The issuance answer names a
 permit's applicant and primary professional (7.53). They are offered only for a permit the active
@@ -974,7 +980,7 @@ failed refresh. Reports that disagree on the record's Accela key offer nobody fr
 none of issuance's dates. All of this is decided once every report is merged, so it does not depend on which came first.
 For the others the same rule holds: once a contacts answer read after the issuance answer covers the permit, issuance adds nobody, also when that answer names
 nobody. Only an answer whose view lists the permit now counts, and not one read before the permit joined that list and only
-handed out again. The people of the active
+handed out again. Contacts without the permit count only if they can say that it has nobody (below). The people of the active
 workflow report, Historic and Site Plan are not touched. Online intake follows the same rule with its applicant,
 professional and application contact, also for a permit the active workflow report lists. Read in this order, K has:
 
@@ -983,6 +989,7 @@ professional and application contact, also for a permit the active workflow repo
 | read | not read, late or failed | Kay, and what is missing is said |
 | read | then read, with Sam (either order of list and contacts) | Sam |
 | read | then read, with nobody | nobody: No contact on file |
+| read | already read; then only the contacts again, with nobody | Kay, and "Other contacts cannot be confirmed", until both are read |
 | read | then read, their list failed | Kay, until the list names the permit; then Sam |
 | fails, or is late | already read, newer | Sam |
 | read again, newer | kept, with Sam | Sam and Kay; every view says "Contacts cannot be confirmed" (issuance names only two people, so its silence about Sam proves nothing) |
@@ -1001,10 +1008,13 @@ queues count from filing, no longer changes it (`tests/js/issuance.test.js`).
 
 **What a panel says (D-35, D-36, maintainer, 21 December 2026).** "No contact on
 file" only when the newest answer that covers the permit has nobody for it and
-the view's list was read with that answer or later. Contacts that are slow are
-asked for once more in the same load, so there the list may be older by at most
-one read (200 seconds): a permit that left the list in that time can still say it, and so can one that joined it
-while a read of the contacts ran that a later request shared, or up to 20 seconds after it. When the
+the view's list was read with that answer or later. The contacts query names only
+permits on its own list at that moment, so contacts read after the list (again
+alone, or beside a copy of the list the server had read before) cannot say it: the permit
+may have left the list. Then they cannot be confirmed until the next full read. Contacts that are slow are
+asked for once more in the same load; there the answer before may say it, if it was read with the same list,
+had nobody either, and no issuance or Online intake answer has named somebody since. A permit that joined the list
+while a read of the contacts ran that a later request shared, or up to 20 seconds after it, can still say it. When the
 open view's own contacts could not be read after the answer shown for a permit on both
 lists, the panel says that they could not be refreshed, whoever is shown. When they were read
 after that answer and do not cover the permit, the person of the older answer stays, because
@@ -1032,7 +1042,8 @@ other view, just opened, reads that Kay is gone. Both directions; every view is 
 | The contacts; the list fails | Kay (the permit is on the older view's list only) | nothing | |
 | Then the list, retried alone | Kay | cannot be confirmed | Kay without a remark in any view |
 | Then the contacts again: running, failed | Kay | still loading; could not be refreshed | |
-| Then the contacts again, read | nobody | No contact on file | Kay |
+| Then the contacts again, read | Kay | cannot be confirmed: they were read after the list | Kay without a remark in any view |
+| Then both, by Refresh data | nobody | No contact on file | Kay |
 | Or a full Refresh in either view | what that read says | nothing, or No contact on file | |
 | Or a Refresh of the older view that fails | Kay | there: could not be refreshed; elsewhere: cannot be confirmed | |
 | Two permits exchange their people | each the newest answer's | nothing | a person of the other permit's older answer |
