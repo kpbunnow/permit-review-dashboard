@@ -358,7 +358,7 @@ In **At Permit Issuance**, select a card to narrow the list.
 |---|---|
 | Needs verification | Fees, holds, open tasks or missing data need a check. Read the reason on the row. |
 | Balance due | Money is due and no other blocker is reported. |
-| Ready to issue | Current data reports a zero balance, invoiced fees, no holds and no other open tasks. |
+| Ready to issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks and no Plan or Zoning Review left unfinished. |
 
 **Full details** shows the original workflow status. The list and
 [Copy list](#copy-list) use the dashboard's decision. A copied **Needs
