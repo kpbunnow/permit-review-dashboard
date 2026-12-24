@@ -53,14 +53,18 @@ module.exports = async function (scenario, origin) {
         // TRIAL-46-G: reached from the last control before it, and back, the
         // table below the contacts scrolls with the arrow keys and focus stays
         // in the window (until 7.54 Tab jumped from the contacts to Close).
-        const wide=()=>p.evaluate(()=>{const e=document.activeElement;return [e.className,!!e.closest('.dr-below'),e.scrollLeft>0];});
+        const wide=()=>p.evaluate(()=>{const e=document.activeElement;return [e.className,!!e.closest('.dr-below')];});
+        // The arrow keys scroll smoothly: read the place once it stands still.
+        const place=()=>p.evaluate(async()=>{const e=document.activeElement;let was=-1,same=0;
+          while (same<10) {same=e.scrollLeft===was?same+1:0;was=e.scrollLeft;await new Promise(r=>requestAnimationFrame(r));}
+          return was;});
         for (const key of ['Shift+Tab','Tab']) {
           if (key==='Tab') await p.locator('#drawer [data-fold=values] summary').focus();
           await p.keyboard.press(key);
-          assert.deepEqual(await wide(),['rd-wrap',true,false],view+': '+key+' reaches the table below the contacts');
+          assert.deepEqual(await wide(),['rd-wrap',true],view+': '+key+' reaches the table below the contacts');
+          const from=await place();
           await p.keyboard.press('ArrowRight');
-          await p.waitForFunction(()=>document.activeElement.scrollLeft>0);
-          await p.evaluate(()=>{document.activeElement.scrollLeft=0;});
+          assert.ok(await place()>from,view+': '+key+': the arrow key scrolls the table');
         }
         await p.keyboard.press('Tab');
         assert.equal(await at(),first,view+': from the last table back to the first control');

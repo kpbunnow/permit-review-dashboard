@@ -199,7 +199,7 @@ function accelaCustomUrl(p){
 // The classic CapTabSummary link is session-sensitive: it works when the
 // user has an active Accela session, and intermittently returns "Access
 // is denied ... (capTabSummary 8395R)" when they don't. Then copy the number
-// (select it, or Copy Permit Number in Full details) and paste it into
+// (select it, or Copy permit number in Full details) and paste it into
 // Accela's own search. The link itself copies nothing (D-51).
 function accelaLinkFor(p){
   var A = CONFIG.ACCELA;

@@ -320,11 +320,11 @@
   .health-list li { margin:2px 0; }
   summary { cursor:pointer; padding:6px 0; }
   /* Buttons in the page body that have no class of their own. */
-  .empty-state button, #supportDetails button, #loadFailure button {
+  .empty-state button, .work-center .empty-state button, #supportDetails button, #loadFailure button {
     font:inherit; font-size:13px; font-weight:600; min-height:34px; padding:6px 14px; margin-top:8px;
     border:1px solid var(--line); border-radius:var(--radius-xs); background:var(--panel); color:var(--accent); cursor:pointer;
   }
-  .empty-state button:hover, #supportDetails button:hover, #loadFailure button:hover { border-color:var(--accent); }
+  .empty-state button:hover, .work-center .empty-state button:hover, #supportDetails button:hover, #loadFailure button:hover { border-color:var(--accent); }
   .empty-state { padding:24px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
   .status-card .actions {
     margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;
@@ -1795,7 +1795,6 @@
 .arr-type { color: var(--body); }
 .arr-status { color: var(--muted); font-size: 12.5px; }
 .arr-flag { background: var(--alert-chip-bg); color: var(--alert-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
-.arr-empty { color: var(--muted); }
 /* 6.78: an entered result and a stop passed without one; the accuracy-table
    styles (.arr-acc) are the earlier day's summary table's (6.84: the
    accuracy panel itself is gone). */
@@ -1808,11 +1807,20 @@
 /* 7.23 (INSP2): a permit's way to its stop and back. */
 .arr-back { margin: 6px 0; }
 .arr-stop.arr-focus { outline: 3px solid var(--focus); outline-offset: -3px; }
-.arr-details { margin-left: 6px; font-size: 11px; padding: 0 6px; border: 1px solid var(--line, #ccc); border-radius: 4px;
-  background: transparent; color: inherit; cursor: pointer; }
+.arr-details { margin-left: 8px; }
+/* D-07: Full details is one button wherever it stands; its look is the permit
+   row's (.rec .details-btn). */
+.arr-details, .work-center button[data-work-act="details"] {
+  font:inherit; font-size:calc(var(--fs-row) * .86); font-weight:500; color:var(--body); background:transparent;
+  border:1px solid var(--line); border-radius:6px; padding:3px 9px; min-height:0; white-space:nowrap; cursor:pointer;
+}
+.arr-details:hover, .work-center button[data-work-act="details"]:hover { border-color:var(--accent); color:var(--accent); background:transparent; }
+@media (pointer:coarse), (max-width:640px) {
+  .arr-details, .work-center button[data-work-act="details"] { min-height:36px; }
+}
 .arr-detail { border-collapse: collapse; font-size: 13px; margin: 4px 0; }
 .arr-detail th, .arr-detail td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line, #ddd); }
-@media print { .arr-details, .arr-back { display: none; } }
+@media print { .arr-details, .arr-back, .empty-state button { display: none; } }
 .arr-acc-wrap { overflow-x: auto; }
 .arr-acc { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .arr-acc th, .arr-acc td { border: 1px solid var(--line); padding: 3px 8px; text-align: right; color: var(--body); }
@@ -6719,7 +6727,7 @@ function accelaCustomUrl(p){
 // The classic CapTabSummary link is session-sensitive: it works when the
 // user has an active Accela session, and intermittently returns "Access
 // is denied ... (capTabSummary 8395R)" when they don't. Then copy the number
-// (select it, or Copy Permit Number in Full details) and paste it into
+// (select it, or Copy permit number in Full details) and paste it into
 // Accela's own search. The link itself copies nothing (D-51).
 function accelaLinkFor(p){
   var A = CONFIG.ACCELA;
@@ -12103,6 +12111,9 @@ function arrivalReasonText(stop){
   return stop.reasons.map(function(r){ return ARRIVAL_REASON_TEXT[r] || r; }).join("; ");
 }
 
+// Nothing to show on either Inspections view, in the box every list uses.
+function arrivalEmptyHtml(text, reset){ return '<div class="arr-empty">' + emptyStateHtml(text, reset) + '</div>'; }
+
 function arrivalStopHtml(stop, trust, attention){
   var p = stop.prediction, when, e = stop.entered || null, off = arrivalStopCalledOff(stop);
   // 6.84 (maintainer): the projected time stays beside the entered one, so
@@ -12138,7 +12149,7 @@ function arrivalStopHtml(stop, trust, attention){
     '" data-record-id="' + esc(stop.parent.record_id) + '"' +
     (stop.position ? ' title="Stop ' + esc(String(stop.position)) + ' on the route"' : "") + '>' +
     '<span class="arr-permit">' + permit +
-      '<button type="button" class="arr-details" data-arr-details="' + esc(stop.key) + '" title="Full details for this permit">Details</button></span>' +
+      '<button type="button" class="arr-details" data-arr-details="' + esc(stop.key) + '" aria-label="Full details for ' + esc(stop.parent.record_id) + '">Full details</button></span>' +
     '<span class="arr-addr">' + esc(stop.address || "No address") + '</span>' +
     '<span class="arr-type">' + esc(stop.inspection_type || "Type not given") + '</span>' +
     '<span class="arr-cat">' + esc(stop.category) + '</span>' +
@@ -12222,13 +12233,13 @@ function arrivalBoardHtml(board, trust, collapsed){
   });
   if (board.unassigned.total) section(board.unassigned, "Unassigned inspections");
   if (!board.counts.inspections) {
-    out.push('<p class="arr-empty">No inspections are on today\'s routes. Routes may not be entered yet.</p>');
+    out.push(arrivalEmptyHtml("No inspections are on today's routes. Routes may not be entered yet."));
   } else if (!board.counts.shown && info) {
-    out.push('<p class="arr-empty">' + esc(info.results === "read"
+    out.push(arrivalEmptyHtml(info.results === "read"
       ? "Nothing needs attention within these filters: no unassigned inspection and no stop waiting for a result before a later one."
-      : "No unassigned inspection within these filters. Stops waiting for a result could not be checked.") + '</p>');
+      : "No unassigned inspection within these filters. Stops waiting for a result could not be checked.", "today"));
   } else if (!board.counts.shown) {
-    out.push('<p class="arr-empty">No inspection matches these filters.</p>');
+    out.push(arrivalEmptyHtml("No inspection matches these filters.", "today"));
   }
   out.push('</div>');
   return out.join("");
@@ -12717,9 +12728,9 @@ function arrivalReviewHtml(review, opts){
   if (!review.rows.length && !review.unentered.length && !review.calledOff.length) {
     var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "
       : "No routed or completed inspections were found for ";
-    out.push('<p class="arr-empty">' + empty + esc(review.date) + '.</p>');
+    out.push(arrivalEmptyHtml(empty + review.date + "."));
   } else if (!groups && !nobody.length && !ampm.length && !unentered.length && !off.length) {
-    out.push('<p class="arr-empty">No inspection matches these choices.</p>');
+    out.push(arrivalEmptyHtml("No inspection matches these choices.", "review"));
   }
   out.push('</div>');
   return out.join("");
@@ -12884,6 +12895,13 @@ function arrivalReviewWire(){
   var copyBtn = document.getElementById("arrReviewCopy");
   if (copyBtn) copyBtn.addEventListener("click", function(){ arrivalReviewCopy(copyBtn); });
   on("arrReviewBody", "click", function(ev){
+    // The day stays: it is what is being looked at, not a filter on it.
+    if (ev.target.closest("[data-empty-reset]")) {
+      ["arrReviewInspector", "arrReviewShow", "arrSearch"].forEach(function(id){ document.getElementById(id).value = ""; });
+      renderArrivalReview();
+      document.getElementById("arrSearch").focus();
+      return;
+    }
     var tile = ev.target.closest("button.arr-rv-filter");
     var show = document.getElementById("arrReviewShow");
     if (tile && show) {
@@ -13308,6 +13326,12 @@ function arrivalsControlsApply(c){
   arrivalsInspectorCount();
 }
 
+// No filter on today's board; the sort is not one.
+function arrivalsResetControls(){
+  arrivalsControlsApply({search: "", inspectors: [], categories: [], statuses: [], hideDone: false, attention: false,
+    sort: readArrivalControls().sort});
+}
+
 function arrivalsBoardShows(board, key){
   var groups = board.groups.concat([board.unassigned]);
   return groups.some(function(g){ return g.stops.some(function(s){ return s.key === key; }); });
@@ -13329,8 +13353,7 @@ function arrivalsGoto(key){
   if (ARV.mode === "review") arrivalsSetMode("today");
   // Filters that would hide the stop are cleared; Back puts them back.
   if (!arrivalsBoardShows(arrivalBoard(env, readArrivalControls()), key)) {
-    arrivalsControlsApply({search: "", inspectors: [], categories: [], statuses: [], hideDone: false, attention: false,
-      sort: readArrivalControls().sort});
+    arrivalsResetControls();
     if (ARR.back) ARR.back.cleared = true;
   }
   var stop = env.byKey[key];
@@ -13681,6 +13704,12 @@ function arrivalsWire(){
   });
   var board = document.getElementById("arrivalsBoard");
   if (board) board.addEventListener("click", function(ev){
+    if (ev.target.closest("[data-empty-reset]")) {
+      arrivalsResetControls();
+      renderArrivals();
+      document.getElementById("arrSearch").focus();
+      return;
+    }
     var details = ev.target.closest(".arr-details");
     if (details) { arrivalsOpenDetails(details.getAttribute("data-arr-details"), details); return; }
     var toggle = ev.target.closest(".arr-toggle");
@@ -15304,7 +15333,7 @@ function workCompactRow(g){
         })
         .join("; ")
     ) +
-    '</p></div><div><button type="button" data-work-act="details">Open record</button> <button type="button" data-work-act="copy-summary">Copy coordination summary</button></div></article>'
+    '</p></div><div><button type="button" data-work-act="details" aria-label="Full details for ' + esc(g.p.record_id) + '">Full details</button> <button type="button" data-work-act="copy-summary">Copy coordination summary</button></div></article>'
   );
 }
 // Counts only cover what is loaded; say so when any report is not current.
@@ -15858,7 +15887,7 @@ function renderWorkQuality(groups, search){
           esc(r.g.p.record_id) +
           " " +
           esc((r.g.p.address || "").toUpperCase()) +
-          '</h3><button type="button" data-work-act="details">Open record / Accela</button></div><ul>' +
+          '</h3><button type="button" data-work-act="details" aria-label="Full details for ' + esc(r.g.p.record_id) + '">Full details</button></div><ul>' +
           r.issues
             .map(function(i){
               var meta = (STATE.reports || {})[i.source];
@@ -15889,7 +15918,7 @@ function renderWorkQuality(groups, search){
       ? '<button type="button" data-work-act="more">Show more records</button>'
       : "") +
     (!records.length
-      ? "<p>No matching checks in the loaded reports. Missing or unavailable reports cannot be evaluated.</p>"
+      ? workEmptyHtml("No matching checks in the loaded reports. Missing or unavailable reports cannot be evaluated.")
       : "")
   );
 }
@@ -15983,7 +16012,7 @@ function workCardHtml(g){
     " <span>" +
     esc((g.p.address || "").toUpperCase()) +
     "</span></h3>" +
-    '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details">Open full details / Accela</button></div></div><p>' +
+    '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details" aria-label="Full details for ' + esc(id) + '">Full details</button></div></div><p>' +
     esc(workNext(g.p, g.tasks, WORK.person)) +
     "</p>" +
     // Personal markers are labelled as personal, so nobody mistakes them for
@@ -16342,8 +16371,26 @@ function workChangesHtml(search){
     '</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>' +
     events.slice(0, shown).map(workChangeHtml).join("") +
     (events.length > shown ? '<button type="button" data-work-act="more">Show more changes</button>' : "") +
-    (!events.length ? "<p>No observed changes yet.</p>" : "")
+    (!events.length ? workEmptyHtml(search ? "No observed change matches your search." : "No observed changes yet.") : "")
   );
+}
+
+// Nothing to list here (D-06). Reset filters shows every reported record again,
+// as the permit lists' Reset does; in Changes and Data checks, all of theirs.
+function workEmptyHtml(text){
+  var own = WORK.bucket === "changes" || WORK.bucket === "quality";
+  return emptyStateHtml(text, WORK.search || WORK.drill || (WORK.bucket === "quality" && (WORK.qualityType || "all") !== "all") ||
+    (!own && WORK.bucket !== "all") ? "work" : "");
+}
+function resetWorkFilters(){
+  WORK.search = "";
+  document.getElementById("workSearch").value = "";
+  WORK.drill = null;
+  WORK.qualityType = "all";
+  if (WORK.bucket !== "changes" && WORK.bucket !== "quality") WORK.bucket = "all";
+  WORK.page = 1;
+  renderWorkCenter();
+  document.getElementById("workSearch").focus();
 }
 
 function workChangeHtml(e){
@@ -16354,7 +16401,7 @@ function workChangeHtml(e){
     esc(e.record) +
     "</strong>" +
     (STATE.byId && STATE.byId.has(e.record)
-      ? '<button type="button" data-work-act="details">Open record</button>'
+      ? '<button type="button" data-work-act="details" aria-label="Full details for ' + esc(e.record) + '">Full details</button>'
       : "<span> — Record not in loaded reports</span>") +
     "<p>" +
     esc(e.text) +
@@ -16388,7 +16435,7 @@ function workQueueHtml(matches, untrackedIds){
       .join("") +
     (matches.length > shown ? '<button type="button" data-work-act="more">Show more records</button>' : "") +
     untrackedIds.map(workUntrackedHtml).join("") +
-    (!matches.length && !untrackedIds.length ? "<p>No matching work in the loaded reports.</p>" : "")
+    (!matches.length && !untrackedIds.length ? workEmptyHtml("No matching work in the loaded reports.") : "")
   );
 }
 
@@ -16453,7 +16500,8 @@ function workCenterClick(ev){
     ack = btn.getAttribute("data-work-ack"),
     act = btn.getAttribute("data-work-act"),
     action = act && Object.prototype.hasOwnProperty.call(WORK_ACTIONS, act) ? WORK_ACTIONS[act] : null;
-  if (bucket) openWorkBucket(bucket);
+  if (btn.hasAttribute("data-empty-reset")) resetWorkFilters();
+  else if (bucket) openWorkBucket(bucket);
   else if (btn.hasAttribute("data-work-count")) drillWorkCount(btn);
   else if (ack) acknowledgeWorkChange(ack);
   else if (action) action(btn, btn.closest("[data-work-record]"));
@@ -17789,7 +17837,7 @@ function updateSaveFiltersBtn(){
 // CONTACTS — the Contact bubble on each row and its panel (also used in Full
 // details): contact rows, phone and email controls, and the email template
 // choices. Addresses are validated here (splitEmails / mailtoHref) for every
-// mail path; Create Email opens the editor in A1-email-dialog.js.
+// mail path; Create email opens the editor in A1-email-dialog.js.
 // ============================================================================
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
@@ -17865,7 +17913,7 @@ function hydrateContactPanel(panel){
   if (!p) return;
   if (panel.getAttribute("data-hydrated") === "1") { syncContactNote(panel, p); return; }
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
-    '<button class="emailsel" type="button">Create Email</button>';
+    '<button class="emailsel" type="button">Create email</button>';
   panel.setAttribute("data-hydrated", "1");
   noteTemplateRoot(panel);
   syncTemplateChoices(reviewType(), true, panel);
@@ -18235,7 +18283,7 @@ function emailUnresolved(s){
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
 // link opens the one shared Accela window (and copies nothing), copy
-// buttons flash "Copied!", and "Create Email" offers only the selected
+// buttons flash "Copied!", and "Create email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null, temp: null};
 
@@ -18248,14 +18296,14 @@ function drawerRecord(id){
 
 function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 
-// Open in Accela, Copy Permit Number and Copy address: the buttons at the top
+// Open in Accela, Copy permit number and Copy address: the buttons at the top
 // of every Full details window, beside its title. On a small or zoomed window they scroll away and the number
 // and Close stay (styles.css).
 function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
       ' title="Open this record in Accela">Open in Accela</a>' : '') +
-    '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+    '<button type="button" class="pid-copy dr-btn">Copy permit number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
     '</div>';
 }
@@ -18740,7 +18788,7 @@ function drawerHtml(p, rt){
         '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
-          '<button class="emailsel" type="button">Create Email</button></div>' +
+          '<button class="emailsel" type="button">Create email</button></div>' +
       '</section>' +
       '<div class="dr-below">' +
         sections.filter(function(s){ return !s.fold; }).map(function(s){ return detailSectionHtml(s, p, "dr-extra"); }).join("") +
@@ -18902,7 +18950,7 @@ function trapTab(ev, container, selector){
   // The browser also stops on things not in this list: a table too wide for
   // the window scrolls, and Chrome and Edge let Tab focus it. From there the
   // next control is the browser's to find; going back to the first one put
-  // the contacts and Create Email out of Tab's reach.
+  // the contacts and Create email out of Tab's reach.
   if (index < 0 && container.contains(active) && nodes.some(function(el){
     return !!(active.compareDocumentPosition(el) &
       (ev.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING));
@@ -18944,7 +18992,7 @@ function reviewType(){
 // Each Review Type offers its own email templates (see EMAIL_TEMPLATES
 // `scope` and REVIEW_TYPES templateScope). This hides the other views'
 // options and makes sure a visible one is the ticked one, so what the user
-// sees selected is what Create Email opens. Runs when the Review Type
+// sees selected is what Create email opens. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
 // The template choices live only in contact panels that have been opened
@@ -19485,6 +19533,14 @@ function countChips(tasks, out){
       out.subChipCounts[t.sub] = (out.subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
     }
   });
+}
+
+// "Nothing matches", the same box in every view (D-06): why, and Reset filters
+// while there is something to reset. `reset` names what the button resets for
+// the panel's own click handler. The permit lists' box is #emptyState.
+function emptyStateHtml(text, reset){
+  return '<div class="empty-state"><p>' + esc(text) + '</p>' +
+    (reset ? '<button type="button" data-empty-reset="' + esc(reset) + '">Reset filters</button>' : '') + '</div>';
 }
 
 // Why nothing is shown, most specific reason first. `inType` is how many
@@ -21926,7 +21982,7 @@ var RECORD_ACTIONS = [
   ["button.cp", copyPhone],
   [".cbtn", toggleContactPanel],
   [".tmpl-toggle", toggleTemplateList],
-  [".emailsel", sendSelectedEmails]        // "Create Email"
+  [".emailsel", sendSelectedEmails]        // "Create email"
 ];
 
 // Permit ID link: opens the record in Accela, and nothing else.
@@ -21945,7 +22001,7 @@ function openPermitLink(link, ev){
   openAccela(link.getAttribute("href"));
 }
 
-// The "Copy Permit Number" button at the top of Full details.
+// The "Copy permit number" button at the top of Full details.
 function copyPermitNumber(btn, ev){
   ev.preventDefault();
   var rec = btn.closest("[data-record-id]");
@@ -23293,7 +23349,9 @@ var PROBLEM_USAGE_MAX_KEYS = 80;
 var PROBLEM_TRAIL = { items: [], where: "" };
 
 // Controls named by what they do, by class (their own text can hold a
-// permit number, an address or a person's name, so it is never read).
+// permit number, an address or a person's name, so it is never read). A name
+// is also what its use is counted under on this computer, so it stays when a
+// button is reworded ("Create Email").
 var PROBLEM_ROW_CONTROLS = { "pid": "permit link", "pid-copy": "copy permit number", "addr": "copy address",
   "balance": "copy balance", "age": "age sort", "cp": "copy phone", "cbtn": "contact panel",
   "tmpl-toggle": "template list", "emailsel": "Create Email", "details-btn": "Full details",

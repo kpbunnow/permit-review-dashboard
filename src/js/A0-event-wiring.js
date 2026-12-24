@@ -257,7 +257,7 @@ var RECORD_ACTIONS = [
   ["button.cp", copyPhone],
   [".cbtn", toggleContactPanel],
   [".tmpl-toggle", toggleTemplateList],
-  [".emailsel", sendSelectedEmails]        // "Create Email"
+  [".emailsel", sendSelectedEmails]        // "Create email"
 ];
 
 // Permit ID link: opens the record in Accela, and nothing else.
@@ -276,7 +276,7 @@ function openPermitLink(link, ev){
   openAccela(link.getAttribute("href"));
 }
 
-// The "Copy Permit Number" button at the top of Full details.
+// The "Copy permit number" button at the top of Full details.
 function copyPermitNumber(btn, ev){
   ev.preventDefault();
   var rec = btn.closest("[data-record-id]");

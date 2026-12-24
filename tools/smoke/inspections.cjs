@@ -940,6 +940,48 @@ module.exports = async function (scenario, origin) {
     assert.equal(reads, 2, "a single read restarts polling");
   });
 
+  // D-06, D-07: the permit lists' own box and button, on both views.
+  await scenario("Inspections: when nothing matches, Reset filters shows every inspection again, and Full details looks as in the lists", async p => {
+    await serveArrivals(p);
+    const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
+    await p.route("**/arrival_review.json*", r => r.fulfill({contentType: "application/json", body: JSON.stringify(review)}));
+    await p.goto(origin);
+    await p.waitForFunction(() => !document.getElementById("refreshBtn").disabled);
+    const look = sel => p.locator(sel).first().evaluate(e => { const c = getComputedStyle(e), r = e.getBoundingClientRect();
+      return [e.innerText, Math.round(r.width), Math.round(r.height), c.fontSize, c.fontWeight, c.borderRadius, c.color]; });
+    const inList = await look(".rec:not(.hidden) .details-btn");
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await stops(p).first().waitFor();
+    assert.deepEqual(await look("#arrivalsBoard .arr-details"), inList);
+    assert.match(await p.locator("#arrivalsBoard .arr-details").first().getAttribute("aria-label"), /^Full details for SYN-/);
+    const all = await stops(p).count(), focused = () => p.evaluate(() => document.activeElement.id);
+    // Every filter at once; the sort is not a filter and stays.
+    const sort = await p.locator("#arrSort option").nth(1).getAttribute("value");
+    await p.locator("#arrSort").selectOption(sort);
+    await p.locator("#arrCategory").selectOption({index: 1}); await p.locator("#arrStatus").selectOption({index: 1});
+    await p.locator("#arrHideDone").check(); await p.locator("#arrAttention").check();
+    await p.locator("#arrInspectors input").first().evaluate(e => { e.checked = true; e.dispatchEvent(new Event("change", {bubbles: true})); });
+    await p.locator("#arrSearch").fill("no such words");
+    const reset = p.locator("#arrivalsBoard .empty-state button");
+    assert.equal(await reset.innerText(), "Reset filters");
+    await reset.focus(); await p.keyboard.press("Enter");
+    assert.equal(await stops(p).count(), all);
+    assert.equal(await focused(), "arrSearch");
+    assert.deepEqual(await p.evaluate(() => [...["arrSearch", "arrCategory", "arrStatus", "arrSort"].map(id => document.getElementById(id).value),
+      document.getElementById("arrHideDone").checked, document.getElementById("arrAttention").checked,
+      document.querySelectorAll("#arrInspectors input:checked").length]), ["", "", "", sort, false, false, 0]);
+    await p.locator("#arrModeReview").click();
+    const rows = p.locator("#arrReviewBody tr[data-stop]");
+    await rows.first().waitFor();
+    const every = await rows.count(), day = await p.locator("#arrReviewDate").inputValue();
+    await p.locator("#arrReviewShow").selectOption("flag"); await p.locator("#arrReviewInspector").selectOption({index: 1});
+    await p.locator("#arrSearch").fill("no such words");
+    await p.locator("#arrReviewBody .empty-state button").click();
+    assert.equal(await rows.count(), every);
+    assert.deepEqual([await focused(), await p.locator("#arrReviewShow").inputValue(), await p.locator("#arrReviewInspector").inputValue(),
+      await p.locator("#arrReviewDate").inputValue()], ["arrSearch", "", "", day]);
+  });
+
   // 6.92 (staff request): optional personal defaults for Inspections.
   await scenario("Inspections: saved filters survive an empty first read and failed storage writes are visible", async p => {
     let empty = true;
@@ -1179,7 +1221,7 @@ module.exports = async function (scenario, origin) {
     };
     const done = "#arrivalsBoard .arr-done", later = "#arrivalsBoard .arr-stop:not(.arr-done)";
     assert.equal(await p.locator(done).count(), 2);
-    await check(done, ["Low confidence", "Same order as another stop", "Details", "8:42 AM", "Rebar"]);
+    await check(done, ["Low confidence", "Same order as another stop", "Full details", "8:42 AM", "Rebar"]);
     // Told apart without colour: regular type instead of bold for the
     // projection, and an entered time beside it.
     const weight = s => p.locator(s + " .arr-time").evaluateAll(all => Array.from(new Set(all.map(e => getComputedStyle(e).fontWeight))));

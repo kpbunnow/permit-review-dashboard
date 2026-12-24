@@ -53,6 +53,10 @@ function readDetails(root) {
 
 const DATE = /\d\d\/\d\d\/\d{4}/;
 const HEADINGS = new Set(["Reviews", "Issued", "Certificate of Occupancy", "Inspections", "Intake", "Contacts and email"]);
+// The same button in sentence case (D-07). Each text is looked for as it reads
+// now, so a missing, second or otherwise reworded one is still found.
+const RELABELLED = new Map([["Copy Permit Number", "Copy permit number"], ["Create Email", "Create email"],
+  ["BUTTON Copy Permit Number", "BUTTON Copy permit number"], ["BUTTON Create Email", "BUTTON Create email"]]);
 
 function compareDetails(a, b) {
   const out = [], add = (kind, what, was, now) => out.push({kind, what, was, now: now || ""});
@@ -158,7 +162,7 @@ function compareDetails(a, b) {
   }
   const heads = new Set(line.cells.map(c => c.k)), decision = [].concat(...line.cells.map(c => c.v));
   for (const x of a.texts) {
-    const same = b.texts.filter(y => y.t === x.t);
+    const same = b.texts.filter(y => y.t === (RELABELLED.get(x.t) || x.t));
     if (same.some(y => !y.fold)) continue;
     if (same.length) add("moved", "text", x.t, "the fold " + same[0].fold);
     else if (decision.includes(x.t)) add("moved", "text", x.t, "the first line");
@@ -173,7 +177,7 @@ function compareDetails(a, b) {
   }
   for (const [what, was, now] of [["contacts", a.side, b.side], ["buttons and links", a.controls, b.controls]]) {
     const left = now.slice();
-    for (const x of was) { const i = left.indexOf(x); if (i < 0) add("lost", what, x); else left.splice(i, 1); }
+    for (const x of was) { const i = left.indexOf(RELABELLED.get(x) || x); if (i < 0) add("lost", what, x); else left.splice(i, 1); }
     if (what !== "contacts") left.forEach(x => add("lost", "not expected: " + what, x));
   }
   return out;

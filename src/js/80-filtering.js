@@ -10,7 +10,7 @@ function reviewType(){
 // Each Review Type offers its own email templates (see EMAIL_TEMPLATES
 // `scope` and REVIEW_TYPES templateScope). This hides the other views'
 // options and makes sure a visible one is the ticked one, so what the user
-// sees selected is what Create Email opens. Runs when the Review Type
+// sees selected is what Create email opens. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
 // The template choices live only in contact panels that have been opened
@@ -551,6 +551,14 @@ function countChips(tasks, out){
       out.subChipCounts[t.sub] = (out.subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
     }
   });
+}
+
+// "Nothing matches", the same box in every view (D-06): why, and Reset filters
+// while there is something to reset. `reset` names what the button resets for
+// the panel's own click handler. The permit lists' box is #emptyState.
+function emptyStateHtml(text, reset){
+  return '<div class="empty-state"><p>' + esc(text) + '</p>' +
+    (reset ? '<button type="button" data-empty-reset="' + esc(reset) + '">Reset filters</button>' : '') + '</div>';
 }
 
 // Why nothing is shown, most specific reason first. `inType` is how many

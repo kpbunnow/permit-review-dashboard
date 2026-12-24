@@ -44,6 +44,32 @@ module.exports = async function (scenario, origin) {
       await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     });
 
+    // D-06, D-07: the permit lists' own box and button.
+    await scenario("My work: when nothing matches, Reset filters shows the records again and keeps the name, and Full details looks as in the lists", async p=>{
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const look=sel=>p.locator(sel).first().evaluate(e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect();return [e.innerText,Math.round(r.width),Math.round(r.height),c.fontSize,c.fontWeight,c.borderRadius,c.color];});
+      const inList=await look('.rec:not(.hidden) .details-btn'),records=p.locator('#workBody [data-work-record]'),empty=p.locator('#workBody .empty-state');
+      await p.locator('#workCenterBtn').click();await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
+      await p.locator('[data-work-bucket=all]').click();const all=await records.count();assert.ok(all>1);
+      assert.deepEqual(await look('#workBody [data-work-act=details]'),inList);
+      assert.match(await p.locator('#workBody [data-work-act=details]').first().getAttribute('aria-label'),/^Full details for TEST-/);
+      // An ordinary queue and a search: every reported record is back.
+      await p.locator('[data-work-bucket=watch]').click();await p.locator('#workSearch').fill('no such words');
+      await empty.locator('button').focus();await p.keyboard.press('Enter');
+      assert.equal(await records.count(),all);assert.equal(await p.locator('#workSearch').inputValue(),'');
+      assert.equal(await p.locator('#workPerson').inputValue(),'Pat Reviewer');
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'workSearch');
+      // Data checks stay data checks.
+      await p.locator('[data-work-bucket=quality]').click();const checks=await records.count();
+      await p.locator('#workSearch').fill('no such words');await empty.locator('button').click();
+      assert.equal(await records.count(),checks);assert.equal(await p.locator('#workQualityType').inputValue(),'all');
+      // Nothing to reset, no button; a search that hides the changes is named.
+      await p.locator('[data-work-bucket=changes]').click();
+      assert.match(await empty.innerText(),/No observed changes yet/);assert.equal(await empty.locator('button').count(),0);
+      await p.locator('#workSearch').fill('no such words');assert.match(await empty.innerText(),/No observed change matches your search/);
+      assert.equal(await empty.locator('button').innerText(),'Reset filters');
+    });
+
     await scenario("workload counts drill into exact tasks, compact rows and record return", async p=>{
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
       assert.match(await p.locator('#workFreshness').innerText(),/incomplete/);

@@ -6,7 +6,7 @@
    "100 EXAMPLE ST",
    "Commercial tenant alteration, second floor offices",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -32,7 +32,7 @@
    "Plans Approved",
    "(Wording not approved yet)",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -51,7 +51,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00001&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 100 Example St Copy address",
    "button Close permit details",
    "button 96085550101 (608) 555-0101",
@@ -64,7 +64,7 @@
    "radio addl_info",
    "radio approved",
    "radio main_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
   "hover, head": [
@@ -90,7 +90,7 @@
    "200 EXAMPLE ST",
    "Water heater and furnace replacement",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -104,7 +104,7 @@
    "info@example.com",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -123,7 +123,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00002&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 200 Example St Copy address",
    "button Close permit details",
    "button 96085550102 (608) 555-0102",
@@ -131,7 +131,7 @@
    "link mailto:info@example.com info@example.com",
    "button Email templates ▾",
    "radio issuance_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (1)Status, active and complete, as reported"
   ],
   "hover, head": [
@@ -151,7 +151,7 @@
    "300 EXAMPLE AVE",
    "Four-story mixed-use building with underground parking",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -172,7 +172,7 @@
    "rory@example.com",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Completed reviews",
@@ -205,7 +205,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00003&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 300 EXAMPLE AVE Copy address",
    "button Close permit details",
    "checkbox avery@example.com",
@@ -214,7 +214,7 @@
    "link mailto:rory@example.com rory@example.com",
    "button Email templates ▾",
    "radio lu_blank",
-   "button Create Email",
+   "button Create email",
    "opens Completed reviews (2)Parks Review, Zoning Review",
    "opens Workflow values from Accela (6)Status, active and complete, as reported"
   ],
@@ -248,7 +248,7 @@
    "400 SAMPLE AVE",
    "Garage addition with room above",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -271,7 +271,7 @@
    "(608) 555-0106",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Issued permit facts",
@@ -296,7 +296,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00004&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 400 SAMPLE AVE Copy address",
    "button Close permit details",
    "button 96085550104 (608) 555-0104",
@@ -308,7 +308,7 @@
    "button 96085550106 (608) 555-0106",
    "button Email templates ▾",
    "radio issued_blank",
-   "button Create Email",
+   "button Create email",
    "opens Issued permit facts Issue date, status, type, balance, inspection summary"
   ],
   "hover, head": [
@@ -330,7 +330,7 @@
    "500 SAMPLE AVE",
    "Office building, shell and core",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -356,7 +356,7 @@
    "lee@example.com",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Certificate facts",
@@ -386,7 +386,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 500 SAMPLE AVE Copy address",
    "button Close permit details",
    "button 96085550107 (608) 555-0107",
@@ -397,7 +397,7 @@
    "link mailto:lee@example.com lee@example.com",
    "button Email templates ▾",
    "radio certificates_blank",
-   "button Create Email",
+   "button Create email",
    "opens Certificate facts (6)Issued, Task active since, Record status, Type, COO1 fee, Certificate task",
    "opens Other related records, not counted (1)EAR-2099-00513"
   ],
@@ -419,7 +419,7 @@
    "700 SAMPLE AVE",
    "Warehouse",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -437,7 +437,7 @@
    "No contact on file",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Certificate facts",
@@ -460,12 +460,12 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 700 SAMPLE AVE Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio certificates_blank",
-   "button Create Email",
+   "button Create email",
    "opens Certificate facts (6)Issued, Task active since, Record status, Type, COO1 fee, Certificate task"
   ],
   "hover, head": [
@@ -482,7 +482,7 @@
    "600 PLACEHOLDER LN",
    "Restaurant in an existing retail space with a new hood, two accessible toilet rooms, a rooftop unit and an outdoor eating area",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -500,7 +500,7 @@
    "Plans Approved",
    "(Wording not approved yet)",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Completed reviews",
@@ -526,14 +526,14 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00006&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 600 Placeholder Ln Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio addl_info",
    "radio approved",
    "radio main_blank",
-   "button Create Email",
+   "button Create email",
    "opens Completed reviews (1)Zoning Review",
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
@@ -558,7 +558,7 @@
    "800 EXAMPLE ST",
    "Sunroom addition",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -581,7 +581,7 @@
    "(Wording not approved yet)",
    "Issue Permit Reminder",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Completed reviews",
@@ -608,7 +608,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00008&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 800 Example St Copy address",
    "button Close permit details",
    "button 96085550102 (608) 555-0102",
@@ -619,7 +619,7 @@
    "radio approved",
    "radio reminder",
    "radio main_blank",
-   "button Create Email",
+   "button Create email",
    "opens Completed reviews (1)Zoning Review",
    "opens Workflow values from Accela (3)Status, active and complete, as reported"
   ],
@@ -648,7 +648,7 @@
    "10 1 EXAMPLE ST",
    "Replace 3 windows",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -665,7 +665,7 @@
    "windows@example.com",
    "Email templates ▾",
    "Historic or Landmark Application Instructions",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -683,7 +683,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90001&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 10 1 EXAMPLE ST Copy address",
    "button Close permit details",
    "button 96085550111 (608) 555-0111",
@@ -691,7 +691,7 @@
    "link mailto:windows@example.com windows@example.com",
    "button Email templates ▾",
    "radio historic_instructions",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (1)Status, active and complete, as reported"
   ],
   "hover, head": [
@@ -711,7 +711,7 @@
    "80 8 SAMPLE AVE",
    "Window repair",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -725,7 +725,7 @@
    "No contact on file",
    "Email templates ▾",
    "Historic or Landmark Application Instructions",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Completed reviews",
@@ -752,12 +752,12 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90008&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 80 8 SAMPLE AVE Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio historic_instructions",
-   "button Create Email",
+   "button Create email",
    "opens Completed reviews (1)Landmark Review",
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
@@ -776,7 +776,7 @@
    "{Record}",
    "BLDRES-2099-00202",
    "No address",
-   "Copy Permit Number"
+   "Copy permit number"
   ],
   "work": [
    "Intake",
@@ -799,7 +799,7 @@
    "Additional Information Needed",
    "(Wording not approved yet)",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "first line": [
    "Intake: Add'l Info Req'd",
@@ -808,7 +808,7 @@
    "Age: 6 business days Counted from the Intake status, 12/02/2026"
   ],
   "controls": [
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button Close permit details",
    "button 96085550102 (608) 555-0102",
    "checkbox office@example.com",
@@ -816,7 +816,7 @@
    "button Email templates ▾",
    "radio needinfo_request",
    "radio request_blank",
-   "button Create Email"
+   "button Create email"
   ],
   "hover, first line": [
    "Limit for Needs Information: due soon at 7, overdue at 10 business days."
@@ -833,7 +833,7 @@
    "1000 SAMPLE AVE",
    "Clinic",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -851,7 +851,7 @@
    "No contact on file",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Certificate facts",
@@ -874,12 +874,12 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 1000 SAMPLE AVE Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio certificates_blank",
-   "button Create Email",
+   "button Create email",
    "opens Certificate facts (6)Issued, Task active since, Record status, Type, COO1 fee, Certificate task"
   ],
   "hover, head": [
@@ -896,7 +896,7 @@
    "900 SAMPLE AVE",
    "Porch",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -909,7 +909,7 @@
    "No contact on file",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Issued permit facts",
@@ -934,12 +934,12 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00009&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 900 SAMPLE AVE Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio issued_blank",
-   "button Create Email",
+   "button Create email",
    "opens Issued permit facts Issue date, status, type, balance, inspection summary"
   ],
   "hover, head": [
@@ -956,7 +956,7 @@
    "1100 SAMPLE AVE",
    "Fence",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -978,7 +978,7 @@
    "morgan@example.com",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Issued permit facts",
@@ -1003,7 +1003,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00011&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 1100 SAMPLE AVE Copy address",
    "button Close permit details",
    "button 96085550111 (608) 555-0111",
@@ -1014,7 +1014,7 @@
    "link mailto:morgan@example.com morgan@example.com",
    "button Email templates ▾",
    "radio issued_blank",
-   "button Create Email",
+   "button Create email",
    "opens Issued permit facts Issue date, status, type, balance, inspection summary"
   ],
   "hover, head": [
@@ -1039,7 +1039,7 @@
    "2000 MIXED ST",
    "Synthetic 20",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1059,7 +1059,7 @@
    "(Wording not approved yet)",
    "Issue Permit Reminder",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -1079,7 +1079,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00020&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2000 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
@@ -1087,7 +1087,7 @@
    "radio approved",
    "radio reminder",
    "radio main_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
   "hover, head": [
@@ -1111,7 +1111,7 @@
    "2100 MIXED ST",
    "Synthetic 21",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1126,7 +1126,7 @@
    "No contact on file",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Issued permit facts",
@@ -1151,12 +1151,12 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00021&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2100 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio issued_blank",
-   "button Create Email",
+   "button Create email",
    "opens Issued permit facts Issue date, status, type, balance, inspection summary"
   ],
   "hover, head": [
@@ -1173,7 +1173,7 @@
    "2200 MIXED ST",
    "Synthetic 22",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1186,7 +1186,7 @@
    "No contact on file",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Issued permit facts",
@@ -1212,12 +1212,12 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2200 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio issued_blank",
-   "button Create Email",
+   "button Create email",
    "opens Issued permit facts Issue date, status, type, balance, inspection summary"
   ],
   "hover, head": [
@@ -1234,7 +1234,7 @@
    "2200 MIXED ST",
    "Synthetic 22",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1253,7 +1253,7 @@
    "Plans Approved",
    "(Wording not approved yet)",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -1291,14 +1291,14 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2200 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio addl_info",
    "radio approved",
    "radio main_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (1)Status, active and complete, as reported",
    "opens Issued permit facts Issue date, status, type, balance, inspection summary",
    "opens Inspections (0)Completed inspections"
@@ -1324,7 +1324,7 @@
    "2300 MIXED ST",
    "Synthetic 23",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1344,7 +1344,7 @@
    "No contact on file",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Certificate facts",
@@ -1367,12 +1367,12 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2300 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio certificates_blank",
-   "button Create Email",
+   "button Create email",
    "opens Certificate facts (6)Issued, Task active since, Record status, Type, COO1 fee, Certificate task"
   ],
   "hover, head": [
@@ -1389,7 +1389,7 @@
    "2400 MIXED AVE",
    "Four-story mixed-use building with underground parking",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1408,7 +1408,7 @@
    "rory@example.com",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Completed reviews",
@@ -1437,7 +1437,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00024&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2400 MIXED AVE Copy address",
    "button Close permit details",
    "checkbox avery@example.com",
@@ -1446,7 +1446,7 @@
    "link mailto:rory@example.com rory@example.com",
    "button Email templates ▾",
    "radio lu_blank",
-   "button Create Email",
+   "button Create email",
    "opens Completed reviews (1)Parks Review",
    "opens Workflow values from Accela (3)Status, active and complete, as reported"
   ],
@@ -1473,7 +1473,7 @@
    "3100 MIXED AVE",
    "Four-story mixed-use building with underground parking",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1492,7 +1492,7 @@
    "rory@example.com",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -1515,7 +1515,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00031&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 3100 MIXED AVE Copy address",
    "button Close permit details",
    "checkbox avery@example.com",
@@ -1524,7 +1524,7 @@
    "link mailto:rory@example.com rory@example.com",
    "button Email templates ▾",
    "radio lu_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (3)Status, active and complete, as reported"
   ],
   "hover, head": [
@@ -1547,7 +1547,7 @@
    "3200 MIXED AVE",
    "Four-story mixed-use building with underground parking",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1564,7 +1564,7 @@
    "rory@example.com",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Completed reviews",
@@ -1594,7 +1594,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00032&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 3200 MIXED AVE Copy address",
    "button Close permit details",
    "checkbox avery@example.com",
@@ -1603,7 +1603,7 @@
    "link mailto:rory@example.com rory@example.com",
    "button Email templates ▾",
    "radio lu_blank",
-   "button Create Email",
+   "button Create email",
    "opens Completed reviews (1)Zoning Review",
    "opens Workflow values from Accela (4)Status, active and complete, as reported"
   ],
@@ -1628,7 +1628,7 @@
    "BLD-2099-00025",
    "2500 MIXED ST",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1639,7 +1639,7 @@
    "No contact on file",
    "Email templates ▾",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -1657,12 +1657,12 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00025&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2500 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio issuance_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (1)Status, active and complete, as reported"
   ],
   "hover, head": [
@@ -1678,7 +1678,7 @@
    "BLD-2099-00026",
    "2600 MIXED ST",
    "Synthetic 26",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1700,7 +1700,7 @@
    "Plans Approved",
    "(Wording not approved yet)",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -1719,14 +1719,14 @@
    "Age: Overdue · 26 business days Counted from intake, 11/02/2026 (no review action recorded yet)"
   ],
   "controls": [
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2600 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio addl_info",
    "radio approved",
    "radio main_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (3)Status, active and complete, as reported"
   ],
   "hover, first line": [
@@ -1747,7 +1747,7 @@
    "2700 MIXED ST",
    "Synthetic 27",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1766,7 +1766,7 @@
    "Plans Approved",
    "(Wording not approved yet)",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -1784,14 +1784,14 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00027&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2700 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio addl_info",
    "radio approved",
    "radio main_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
   "hover, head": [
@@ -1815,7 +1815,7 @@
    "2900 MIXED ST",
    "Synthetic 29",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1833,7 +1833,7 @@
    "Plans Approved",
    "(Wording not approved yet)",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -1851,14 +1851,14 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00029&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2900 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio addl_info",
    "radio approved",
    "radio main_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (1)Status, active and complete, as reported"
   ],
   "hover, head": [
@@ -1879,7 +1879,7 @@
    "3000 MIXED ST",
    "Synthetic 30",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1898,7 +1898,7 @@
    "Plans Approved",
    "(Wording not approved yet)",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -1918,14 +1918,14 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00030&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 3000 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio addl_info",
    "radio approved",
    "radio main_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
   "hover, head": [
@@ -1949,7 +1949,7 @@
    "3300 MIXED ST",
    "Synthetic 33",
    "Open in Accela",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -1968,7 +1968,7 @@
    "Plans Approved",
    "(Wording not approved yet)",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "below": [
    "Workflow values from Accela",
@@ -2006,14 +2006,14 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00033&clearForm=clearForm Open in Accela",
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 3300 MIXED ST Copy address",
    "button Close permit details",
    "button Email templates ▾",
    "radio addl_info",
    "radio approved",
    "radio main_blank",
-   "button Create Email",
+   "button Create email",
    "opens Workflow values from Accela (1)Status, active and complete, as reported",
    "opens Issued permit facts Issue date, status, type, balance, inspection summary",
    "opens Inspections could not be loadedCompleted inspections"
@@ -2041,7 +2041,7 @@
    "BLDCOM-2099-00203",
    "2800 MIXED ST",
    "Synthetic 28",
-   "Copy Permit Number",
+   "Copy permit number",
    "Copy address"
   ],
   "work": [
@@ -2063,7 +2063,7 @@
    "Additional Information Needed",
    "(Wording not approved yet)",
    "Blank email",
-   "Create Email"
+   "Create email"
   ],
   "first line": [
    "Intake: Additional Info Required",
@@ -2075,7 +2075,7 @@
    "Filed: 11/02/2026 (Active workflow)"
   ],
   "controls": [
-   "button Copy Permit Number",
+   "button Copy permit number",
    "button 2800 MIXED ST Copy address",
    "button Close permit details",
    "checkbox sam@example.com",
@@ -2083,7 +2083,7 @@
    "button Email templates ▾",
    "radio needinfo_request",
    "radio request_blank",
-   "button Create Email"
+   "button Create email"
   ],
   "hover, first line": [
    "Limit for Needs Information: due soon at 7, overdue at 10 business days."

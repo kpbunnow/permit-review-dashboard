@@ -26,7 +26,7 @@
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
 // link opens the one shared Accela window (and copies nothing), copy
-// buttons flash "Copied!", and "Create Email" offers only the selected
+// buttons flash "Copied!", and "Create email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null, temp: null};
 
@@ -39,14 +39,14 @@ function drawerRecord(id){
 
 function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 
-// Open in Accela, Copy Permit Number and Copy address: the buttons at the top
+// Open in Accela, Copy permit number and Copy address: the buttons at the top
 // of every Full details window, beside its title. On a small or zoomed window they scroll away and the number
 // and Close stay (styles.css).
 function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
       ' title="Open this record in Accela">Open in Accela</a>' : '') +
-    '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+    '<button type="button" class="pid-copy dr-btn">Copy permit number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
     '</div>';
 }
@@ -531,7 +531,7 @@ function drawerHtml(p, rt){
         '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
-          '<button class="emailsel" type="button">Create Email</button></div>' +
+          '<button class="emailsel" type="button">Create email</button></div>' +
       '</section>' +
       '<div class="dr-below">' +
         sections.filter(function(s){ return !s.fold; }).map(function(s){ return detailSectionHtml(s, p, "dr-extra"); }).join("") +
@@ -693,7 +693,7 @@ function trapTab(ev, container, selector){
   // The browser also stops on things not in this list: a table too wide for
   // the window scrolls, and Chrome and Edge let Tab focus it. From there the
   // next control is the browser's to find; going back to the first one put
-  // the contacts and Create Email out of Tab's reach.
+  // the contacts and Create email out of Tab's reach.
   if (index < 0 && container.contains(active) && nodes.some(function(el){
     return !!(active.compareDocumentPosition(el) &
       (ev.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING));

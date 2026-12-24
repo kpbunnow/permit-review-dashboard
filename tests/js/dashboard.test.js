@@ -664,3 +664,11 @@ test("email: preview escapes record and staff text, resolves only approved links
     assert.ok(D.emailIssue(data,D.emailRender(body),"open"));
   assert.ok(D.emailIssue({...data,to:["A@example.com?cc=bad"]},rendered,"open"));
 });
+
+// TRIAL-31-G (D-06): "nothing matches" is one box, with Reset filters while
+// there is something to reset.
+test("the empty box escapes its words and offers Reset filters only when told what it resets", () => {
+  assert.equal(D.emptyStateHtml("No <b> & c", "today"),
+    '<div class="empty-state"><p>No &lt;b&gt; &amp; c</p><button type="button" data-empty-reset="today">Reset filters</button></div>');
+  assert.equal(D.emptyStateHtml("Nothing yet."), '<div class="empty-state"><p>Nothing yet.</p></div>');
+});
