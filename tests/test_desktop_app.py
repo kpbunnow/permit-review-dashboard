@@ -1082,6 +1082,26 @@ class MainTests(Base):
         self.assertLess(time.monotonic() - started, 10)
         run.assert_called_once()
 
+    def test_a_single_locked_read_never_erases_the_existing_update_folder(self):
+        own, source = os.path.join(self.root, la.SETTINGS_NAME), os.path.join(self.tmp, "package")
+        _, staging = write_release(source, "5.1")
+        for name, data in staging.items():
+            write_file(os.path.join(source, name), data, "wb")
+        original = "[launcher]\nupdate_source = X:\\mine\nwindow_size = 950x600\n"
+        write_file(own, original)
+        real, locked = open, [True]
+
+        def once(path, *args, **kwargs):
+            if path == own and locked:
+                locked.pop()
+                raise PermissionError(13, "synthetic")
+            return real(path, *args, **kwargs)
+
+        with mock.patch("builtins.open", side_effect=once):
+            inst.install(source, self.root, shortcuts=False, verify=False)
+        self.assertFalse(locked)
+        self.assertEqual(read_file(own), original)
+
     def test_the_installer_repairs_an_unreadable_settings_file(self):
         own, source = os.path.join(self.root, la.SETTINGS_NAME), os.path.join(self.tmp, "package")
         _program, staging = write_release(source, "5.1")
@@ -1089,6 +1109,7 @@ class MainTests(Base):
             write_file(os.path.join(source, name), data, "wb")
         template = os.path.join(source, la.DEFAULT_SETTINGS_NAME)
         blank = read_file(template, "rb")
+        backups = []
         for folder in ("X:\\share", ""):                         # the package from the share; one that names none
             write_file(template, blank.replace(b"update_source =\r\n", b"update_source = %s\r\n" % folder.encode()), "wb")
             for data in self.UNREADABLE:
@@ -1099,7 +1120,10 @@ class MainTests(Base):
                     with mock.patch.dict(os.environ):
                         os.environ.pop("PERMIT_DASH_UPDATE_SOURCE", None)
                         self.assertEqual(la.read_settings(self.root, self.version_dir)["update_source"], folder)
-                    self.assertEqual(read_file(own + ".unreadable", "rb"), data)
+                    backups.append(data)
+                    for i, expected in enumerate(backups):
+                        path = own + ".unreadable" + (".%d" % i if i else "")
+                        self.assertEqual(read_file(path, "rb"), expected)
         # A file that is only locked just now keeps its choices.
         write_file(own, "[launcher]\nupdate_source = X:\\mine\n")
         with mock.patch("builtins.open", side_effect=self.locked(own)), self.assertRaises(inst.InstallError):

@@ -433,8 +433,8 @@ def _followed(actual_rows, stops):
     """The completed rows progress may follow: not a result entered for a stop
     the route read has since found cancelled or rescheduled."""
     off = set(key for key, stop in stops.items() if arrival_actuals.stop_called_off(stop))
-    return [r for r in actual_rows if arrival_actuals.inspection_called_off(r.get("Status"))
-            or "|".join(_clean(r.get(name)) or "" for name in IDENTITY_COLUMNS) not in off]
+    return [r for r in actual_rows
+            if "|".join(_clean(r.get(name)) or "" for name in IDENTITY_COLUMNS) not in off]
 
 
 def _apply_progress(routes, stops, clean, actual_rows, model):

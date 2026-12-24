@@ -37,7 +37,7 @@ MAX_STOPS = 3000
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_UPDATES = 16
 REPORT_SECONDS = 90
-SCORE_POLICY = "before-result-workday-v3"
+SCORE_POLICY = "before-result-workday-v4"
 NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.json$")
 
 

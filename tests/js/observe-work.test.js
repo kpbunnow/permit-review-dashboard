@@ -142,3 +142,39 @@ test('an empty saved entry drops out alone and the refresh is still compared', (
       (damaged === 'TEST-A' ? ['TEST-A: Newly reported'] : []).concat('TEST-B: Reported change'), damaged);
   }
 });
+
+test('A partial refresh never turns one assignment into a removal and a new task', () => {
+  for (const first of BOTH) {
+    const D = load(); D.WORK.person = 'Alex';
+    D.STATE.permits = [permit(D, 'TEST-A', 'Alex')];
+    refresh(D, 0, BOTH);
+    const baseline = D.WORK.sources.main;
+    D.STATE.permits = first === 'main' ? [Object.assign(permit(D, 'TEST-A', 'Alex'), {wf_tasks: []})] : [];
+    refresh(D, 1, [first]);
+    assert.equal(D.WORK.sources.main === baseline, true, first + ' alone');
+    D.STATE.permits = [permit(D, 'TEST-A', 'Alex')];
+    refresh(D, 2, BOTH);
+    assert.deepEqual(texts(D), []);
+    D.STATE.permits = [permit(D, 'TEST-A', 'Sam')];
+    D.STATE.reports.tasks.loading = true;
+    D.STATE.reports.main.at = new Date(BASE + 3 * 60000);
+    D.observeWork();
+    assert.deepEqual(texts(D), []);
+    refresh(D, 4, BOTH);
+    assert.equal(texts(D).length, 1);
+    assert.match(texts(D)[0], /No longer yours: .*Sam/);
+  }
+});
+
+test('A general workflow snapshot does not need Assignments until a person is selected', () => {
+  const D = load();
+  D.STATE.permits = [permit(D, 'TEST-A', 'Alex')];
+  refresh(D, 0, ['main']);
+  assert.deepEqual(kept(D, 'main'), []);
+  D.WORK.person = 'Alex';
+  refresh(D, 1, ['main']);
+  assert.deepEqual(kept(D, 'main'), []);
+  refresh(D, 2, BOTH);
+  assert.deepEqual(kept(D, 'main'), ['TEST-A']);
+  assert.deepEqual(texts(D), []);
+});
