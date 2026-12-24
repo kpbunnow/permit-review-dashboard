@@ -339,3 +339,25 @@ test('an empty list of historic reviews waits for Assignments, as the main one d
   hist(''); refresh(D, 1, ['historic']); assert.deepEqual(texts(D), []);
   hist('Alex'); refresh(D, 2, ['historic', 'tasks']); assert.deepEqual(texts(D), []);
 });
+
+// TRIAL-118: a Site Plan task without a name may be any saved task that is missing
+// on its record, so those are carried silently; every other change still shows.
+test('a Site Plan task that lost its name is no change, and other changes on its record still show', () => {
+  const D = load(); D.WORK.person = 'Alex';
+  const row = (task, more) => Object.assign({RecordId: 'LNDUSE-2099-1', Task: task, TID4: '1', TID5: task || '9', IsActive: 'Y', IsComplete: 'N', TaskStatus: 'In Review', AssignedTo: 'Alex'}, more);
+  let minute = 0;
+  const step = rows => { const n = texts(D).length, permits = new Map(), merged = D.mergeLandUseRows(permits, rows); D.STATE.permits = [...permits.values()];
+    D.STATE.reports = {landuse: {ok: true, source: 'server', at: new Date(BASE + minute++ * 60000), schema: 1, unnamedRecords: merged.unnamedRecords}}; D.observeWork();
+    return texts(D).slice(n).map(t => t.replace('LNDUSE-2099-1: ', '').replace(/( —|\.).*/, '')).sort(); };
+  const fire = row('Fire Review'), plan = row('Planning Review'), lost = row('', {TID5: 'Fire Review'});
+  assert.deepEqual(step([fire, plan]), []);
+  assert.deepEqual(step([lost, plan]), [], 'its name is gone');
+  assert.deepEqual(step([lost, row('Planning Review', {TaskStatus: 'Revisions Required'})]), ['Reported change: Planning Review']);
+  assert.deepEqual(step([lost, row('Planning Review', {AssignedTo: 'Sam'})]), ['No longer yours: Planning Review']);
+  assert.deepEqual(step([lost, plan]), ['Newly reported: Planning Review']);
+  assert.deepEqual(step([fire, plan]), [], 'its name is back');
+  assert.deepEqual(step([lost, plan]), []);
+  assert.deepEqual(step([plan]), ['No longer reported: Fire Review'], 'no gap any more, and really gone');
+  // A gap on another record carries nothing here.
+  assert.deepEqual(step([row('', {RecordId: 'LNDUSE-2099-2'}), row('Zoning Review', {RecordId: 'LNDUSE-2099-2', AssignedTo: 'Sam'})]), ['No longer reported: Planning Review']);
+});

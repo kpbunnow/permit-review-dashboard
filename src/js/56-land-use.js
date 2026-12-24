@@ -438,13 +438,14 @@ function landUseReadyHtml(p, detail){
     : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready' + copy + '</span>';
 }
 
+var LAND_USE_UNNAMED_TAG = "Incomplete: task without a name";     // row tag and Copy list
 // D-18: the words for a flagged record: its row tag, and the heading and
 // sentence of Full details. null when the record has no flag.
 function landUseFlagText(p, result, progress){
   var parent = CONFIG.LAND_USE.AGENCY_PARENT_TASK;
   if (!result.flag) return null;
   if (result.flag === "unnamed") {
-    return {tag: "Incomplete: task without a name", heading: "This record is incomplete",
+    return {tag: LAND_USE_UNNAMED_TAG, heading: "This record is incomplete",
       text: "Check its workflow in Accela before relying on it." + (result.total ? " " + progress : "")};
   }
   if (result.flag === "finished-active") {

@@ -293,7 +293,16 @@ test('DV4: as many tasks without a name as with one is a changed layout, refused
 
 // TRIAL-118: named and unnamed rows, and whether the answer is used. The server
 // has the same table (tests/test_land_use_database.py).
-const LIMITS = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/land_use_unnamed.json'), 'utf8')).answers;
+const UNNAMED = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/land_use_unnamed.json'), 'utf8')), LIMITS = UNNAMED.answers;
+test('TRIAL-118: a blank task name reads the same on the page and the server', () => {
+  const D = domain();
+  for (const [list, used] of [[UNNAMED.blank, false], [UNNAMED.named, true]]) for (const name of list) {
+    const text = '<Report xmlns="LandUseActiveWorkflowTasks"><Details RecordId="LNDUSE-2099-1" Task="Planning Review"/><Details RecordId="LNDUSE-2099-9" Task="' +
+      name.replace(/\t/g, '&#9;') + '"/></Report>';
+    if (used) assert.equal(D.parseLandUseXml(text).length, 2, JSON.stringify(name));
+    else assert.throws(() => D.parseLandUseXml(text), /missing their task name/, JSON.stringify(name));
+  }
+});
 test('TRIAL-118: how many tasks without a name still leave the answer usable', () => {
   const D = domain();
   for (const [named, unnamed, used] of LIMITS) {

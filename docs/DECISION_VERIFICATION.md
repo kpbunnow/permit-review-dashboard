@@ -610,7 +610,10 @@ the parent's row is there and marked complete.
    "one agency remaining" (P12, P28, P29). The flag beside the count says how
    many records. More than 3 such records and more than 1 in 100, or as many
    such rows as named ones, is still refused as a changed layout, by the page and the
-   server alike (P30, `tests/fixtures/land_use_unnamed.json`).
+   server alike (P30, `tests/fixtures/land_use_unnamed.json`, which also says
+   what reads as blank). A finished task without a name counts too: it may be
+   one of the agencies. Copy list carries the mark, and All views finds a
+   record with no other task.
 2. Task type choices use Accela's exact spelling: a name spelled two ways
    is two choices. LM readiness compares names ignoring case and spaces, so
    the verdict is the same either way.

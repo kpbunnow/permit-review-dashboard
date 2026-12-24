@@ -73,6 +73,17 @@ class FallbackTests(unittest.TestCase):
                 self.assertEqual(sd._land_use_answer_problem(self.answer(named, unnamed), "land_use") == "", used, (named, unnamed))
         self.assertIn("without a task name", sd._land_use_answer_problem(self.answer(0, 3), "land_use"))
 
+    def test_a_blank_name_is_what_the_page_reads_as_blank(self):
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "land_use_unnamed.json"), encoding="utf-8") as fh:
+            table = json.load(fh)
+        for texts, used in ((table["blank"], False), (table["named"], True)):
+            for text in texts:
+                root = ET.fromstring(self.answer(1, 0))
+                rows = next(root.iter(NS + "Details_Collection"))
+                ET.SubElement(rows, NS + "Details", {"Det_RecordId": "LNDUSE-2099-00009", "Det_Task": text})
+                self.assertEqual(sd._land_use_answer_problem(ET.tostring(root), "land_use") == "", used, repr(text))
+        self.assertEqual(sd._page_value("\ufeffx "), "x")
+
     def test_too_many_unnamed_tasks_try_the_next_source(self):
         lost, whole = self.answer(3, 5), self.answer(5, 1)
         with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \

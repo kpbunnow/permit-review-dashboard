@@ -546,6 +546,13 @@ function observeWork(){
     if (handoff) {
       var read = observationSources(new Set(handoff.reads)), before = compatible && samePerson ? previous.items : null;
       Object.assign(provenance.sources, read.sources);
+      // A task without a name may be any of the saved ones that are missing on
+      // its record (TRIAL-118), unless somebody else has it now.
+      if (before && meta.unnamedRecords) {
+        var gaps = new Set();
+        STATE.permits.forEach(function(p){ if (p.lu_missing_task && landUseRecordOpen(p)) gaps.add(p.record_id); });
+        Object.keys(before).forEach(function(key){ if (!items[key] && !elsewhere[key] && gaps.has(before[key].record)) items[key] = before[key]; });
+      }
       // Still ready, and only the person's task is missing while a report that
       // may hold it is not read: not ended.
       if (before && !read.usable) Object.keys(before).forEach(function(key){ if (ready[key] && !items[key]) items[key] = before[key]; });

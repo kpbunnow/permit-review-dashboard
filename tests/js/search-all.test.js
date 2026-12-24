@@ -30,6 +30,16 @@ test("Only records with every word and in at least one view are listed, in row o
   assert.deepEqual(plain(d.searchAllMatches(rows, [], 10, viewsFor)), {total: 0, listed: []}, "no words, no answer");
 });
 
+test("A record whose only task has no name is found, in the queue that lists it (TRIAL-118)", () => {
+  const d = load(), lu = d.REVIEW_TYPES.find(v => v.id === "lu"), permits = new Map();
+  d.mergeLandUseRows(permits, [{RecordId: "LNDUSE-2099-1", Task: "", IsActive: "Y", IsComplete: "N"},
+    {RecordId: "LNDUSE-2099-2", Task: "", IsActive: "Y", IsComplete: "N", RecordStatus: "Closed"}]);
+  d.STATE.tasks = new Map();
+  const found = id => plain(d.searchAllViewsFor({}, permits.get(id), [lu]).map(v => v.id));
+  assert.deepEqual(found("LNDUSE-2099-1"), ["lu"]);
+  assert.deepEqual(found("LNDUSE-2099-2"), [], "a closed record is in no view");
+});
+
 test("The panel names every view a record is in, escapes what it shows and says what was not searched", () => {
   const d = load();
   const issued = d.REVIEW_TYPES.find(v => !v.queueOf && v.loadOnOpen && d.REVIEW_TYPES.some(q => q.queueOf === v.id));

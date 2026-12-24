@@ -49,6 +49,7 @@ function listCopyRow(r, rt){
   if (trk === "iss" && task && task.sub === SUB_ISS_VERIFY && task.blockers) status += " — " + task.blockers;
   if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
+  if (trk === "lu" && p.lu_missing_task) status += (status ? " — " : "") + LAND_USE_UNNAMED_TAG;
   return [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
     task ? taskStaff(task) : "", status,
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];

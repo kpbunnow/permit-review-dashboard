@@ -1762,19 +1762,31 @@ LAND_USE_UNNAMED_RECORDS = 3
 LAND_USE_UNNAMED_SHARE = 0.01
 
 
+# What the page reads as blank (clean and cellVal): JavaScript's own white
+# space, U+FEFF included, or nothing but the word NULL.
+_PAGE_SPACE = ("\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+               "\u2028\u2029\u202f\u205f\u3000\ufeff")
+
+
+def _page_value(value):
+    text = (value or "").strip(_PAGE_SPACE)
+    return "" if text.upper() == "NULL" else text
+
+
 def _land_use_answer_problem(data, report):
     """_database_answer_problem for a Site Plan answer, and the limit above."""
     why = _database_answer_problem(data, False, ("Det_RecordId",), report)
     if why:
         return why
-    rows, _names, _root, unnamed, _foreign = _report_rows(data, ("Det_Task",))
+    rows, unnamed, records, lost = 0, 0, set(), set()
+    for row in answer_details_rows(data):
+        rows += 1
+        records.add(_page_value(row["Det_RecordId"]))
+        if not _page_value(row.get("Det_Task")):
+            unnamed += 1
+            lost.add(_page_value(row["Det_RecordId"]))
     if not unnamed:
         return ""
-    records, lost = set(), set()
-    for row in answer_details_rows(data):
-        records.add(row["Det_RecordId"].strip())
-        if not (row.get("Det_Task") or "").strip():
-            lost.add(row["Det_RecordId"].strip())
     if unnamed * 2 >= rows or len(lost) > max(LAND_USE_UNNAMED_RECORDS, len(records) * LAND_USE_UNNAMED_SHARE):
         return "had %d of %d rows without a task name" % (unnamed, rows)
     return ""

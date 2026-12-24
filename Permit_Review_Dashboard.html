@@ -3662,6 +3662,7 @@ function intakeCardBlurbs(){
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
 //   readyQueue  offers the "LM ready to advance" Queue choice (Site Plan)
+//   withoutTaskQueue  the Queue choice that lists them, where All views opens one
 //   listsWithoutTask(p, preset)  true: this Queue choice lists the record
 //              although it has no task to show (Site Plan's Check LM
 //              workflow: landUseListedWithoutTask, D-44). recordOpen is not
@@ -3918,7 +3919,7 @@ var REVIEW_TYPES = [
     categoryBlurbs: certificateCardBlurbs() },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true, readyQueue: true,
-    recordOpen: function(p){ return landUseRecordOpen(p); }, listsWithoutTask: landUseListedWithoutTask,
+    recordOpen: function(p){ return landUseRecordOpen(p); }, listsWithoutTask: landUseListedWithoutTask, withoutTaskQueue: "lmcheck",
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
     approvedLabel: "Has completed tasks", templateScope: "lu",
     // A saved staff or department choice stays, matching nothing, when its
@@ -3957,7 +3958,7 @@ var VIEW_FIELDS = {
   approvedLabel: ["fields", "string"], why: ["fields", "string"], detailLead: ["fields", "string"],
   detailSkip: ["fields", "array"], metricsExtra: ["fields", "function"],
   groupFilter: ["filters", "boolean"], groupLabel: ["filters", "string"], taskGroup: ["filters", "function"],
-  taskTypeFilter: ["filters", "boolean"], taskTypeParents: ["filters", "array"], readyQueue: ["filters", "boolean"], listsWithoutTask: ["filters", "function"],
+  taskTypeFilter: ["filters", "boolean"], taskTypeParents: ["filters", "array"], readyQueue: ["filters", "boolean"], listsWithoutTask: ["filters", "function"], withoutTaskQueue: ["filters", "string"],
   hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
@@ -7877,13 +7878,14 @@ function landUseReadyHtml(p, detail){
     : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready' + copy + '</span>';
 }
 
+var LAND_USE_UNNAMED_TAG = "Incomplete: task without a name";     // row tag and Copy list
 // D-18: the words for a flagged record: its row tag, and the heading and
 // sentence of Full details. null when the record has no flag.
 function landUseFlagText(p, result, progress){
   var parent = CONFIG.LAND_USE.AGENCY_PARENT_TASK;
   if (!result.flag) return null;
   if (result.flag === "unnamed") {
-    return {tag: "Incomplete: task without a name", heading: "This record is incomplete",
+    return {tag: LAND_USE_UNNAMED_TAG, heading: "This record is incomplete",
       text: "Check its workflow in Accela before relying on it." + (result.total ? " " + progress : "")};
   }
   if (result.flag === "finished-active") {
@@ -15203,6 +15205,13 @@ function observeWork(){
     if (handoff) {
       var read = observationSources(new Set(handoff.reads)), before = compatible && samePerson ? previous.items : null;
       Object.assign(provenance.sources, read.sources);
+      // A task without a name may be any of the saved ones that are missing on
+      // its record (TRIAL-118), unless somebody else has it now.
+      if (before && meta.unnamedRecords) {
+        var gaps = new Set();
+        STATE.permits.forEach(function(p){ if (p.lu_missing_task && landUseRecordOpen(p)) gaps.add(p.record_id); });
+        Object.keys(before).forEach(function(key){ if (!items[key] && !elsewhere[key] && gaps.has(before[key].record)) items[key] = before[key]; });
+      }
       // Still ready, and only the person's task is missing while a report that
       // may hold it is not read: not ended.
       if (before && !read.usable) Object.keys(before).forEach(function(key){ if (ready[key] && !items[key]) items[key] = before[key]; });
@@ -20291,6 +20300,7 @@ function listCopyRow(r, rt){
   if (trk === "iss" && task && task.sub === SUB_ISS_VERIFY && task.blockers) status += " — " + task.blockers;
   if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
+  if (trk === "lu" && p.lu_missing_task) status += (status ? " — " : "") + LAND_USE_UNNAMED_TAG;
   return [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
     task ? taskStaff(task) : "", status,
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
@@ -20368,8 +20378,14 @@ function copyTable(table, done){
 function searchAllViewsFor(r, p, views){
   var tasks = (STATE.tasks && STATE.tasks.get(p.record_id)) || {};
   return views.filter(function(v){
-    return inReviewType(r, v.id) && viewRecordOpen(v, p) && ((tasks[v.track] || []).length > 0);
+    if (!viewRecordOpen(v, p)) return false;
+    return (tasks[v.track] || []).length > 0 ? inReviewType(r, v.id) : searchAllWithoutTask(v, p);
   });
+}
+
+// A record with no task to show, which one queue of the view lists all the same.
+function searchAllWithoutTask(v, p){
+  return !!v.withoutTaskQueue && v.listsWithoutTask(p, v.withoutTaskQueue);
 }
 
 // The views a search can look in now, and the ones it cannot, with why.
@@ -20505,7 +20521,9 @@ function searchAllOpen(viewId, recordId){
     _viewFilters[previous] = snap;
   }
   radio.checked = true;
-  applySavedFilters({rt: viewId});
+  var view = reviewTypeDef(viewId), p = STATE.byId && STATE.byId.get(recordId);
+  var bare = p && !((STATE.tasks && STATE.tasks.get(recordId) || {})[view.track] || []).length && searchAllWithoutTask(view, p);
+  applySavedFilters(bare ? {rt: viewId, preset: view.withoutTaskQueue} : {rt: viewId});
   apply();
   var row = listRowFor(recordId);
   if (!row || row.classList.contains("hidden")) return;
