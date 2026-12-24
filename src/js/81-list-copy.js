@@ -79,6 +79,7 @@ function copyList(btn){
   var rows = listRows().filter(function(r){ return !r.classList.contains("hidden"); })
     .map(function(r){ return listCopyRow(r, rt); });
   var noun = reviewTypeDef(rt).noun || "permits";
+  if (rows.length === 1) noun = noun.replace(/s$/, "");
   function say(text){ flashLabel(btn, text, 4000); }
   if (!rows.length) { say(listStillLoading(rt) ? "Still loading" : "Nothing to copy"); return; }
   copyTable(listCopyTable(rows), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
