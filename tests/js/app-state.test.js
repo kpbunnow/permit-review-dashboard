@@ -122,7 +122,7 @@ test("A missing record has no age, so it cannot inherit another record's clock",
 test("Page elements carry no business values as properties", () => {
   const src = path.join(__dirname, "..", "..", "src", "js");
   const allowed = new Set(["_datesKey", "_layoutTrack", "_highlightKey", "_searchOpened", "_scopedWired",
-    "_flashTimer", "_flashRestore", "_fileModule", "_fileEmailMode"]);
+    "_flashTimer", "_flashRestore", "_flashName", "_fileModule", "_fileEmailMode"]);
   const found = [];
   for (const name of fs.readdirSync(src).filter(n => n.endsWith(".js"))) {
     const text = fs.readFileSync(path.join(src, name), "utf8");

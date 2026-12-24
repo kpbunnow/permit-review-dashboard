@@ -274,14 +274,15 @@ test('My work orders records of one age as the list does', () => {
     return {p, tasks, owned: tasks, personal: {}};
   };
   const day = n => new Date(2026, 2, n), old = new Date(2026, 1, 2);
-  const groups = [group('BLD-4', day(8), old), group('BLD-3', day(7), old), group('BLD-2', day(7), old), group('BLD-5', day(6), old),
+  const groups = [group('BLD-3', day(8), old), group('BLD-2', day(8), old), group('BLD-4', day(7), old), group('BLD-5', day(6), old),
     group('BLD-1', new Date(2026, 1, 25), old), group('BLD-6', day(12), old)];
   const ages = Object.fromEntries(groups.map(g => [g.p.record_id, g.owned[0].days]));
-  assert.equal(new Set(['BLD-2', 'BLD-3', 'BLD-4'].map(id => ages[id])).size, 1, JSON.stringify(ages));
+  assert.equal(new Set(['BLD-2', 'BLD-3', 'BLD-4', 'BLD-5'].map(id => ages[id])).size, 1, JSON.stringify(ages));
   assert.ok(ages['BLD-1'] > ages['BLD-2'] && ages['BLD-2'] > ages['BLD-6'], JSON.stringify(ages));
   const order = list => D.workQueueMatches(list, '').map(g => g.p.record_id);
   const want = order(groups);
-  assert.deepEqual(want.filter(id => ['BLD-2', 'BLD-3', 'BLD-4'].includes(id)), ['BLD-2', 'BLD-3', 'BLD-4']);
+  // The older date first, whatever the number says; the number only within one date.
+  assert.deepEqual(want, ['BLD-1', 'BLD-5', 'BLD-4', 'BLD-2', 'BLD-3', 'BLD-6']);
   assert.deepEqual(want.map(id => ages[id]), Object.values(ages).sort((a, b) => b - a));
   assert.deepEqual(order(groups.slice().reverse()), want);
 });

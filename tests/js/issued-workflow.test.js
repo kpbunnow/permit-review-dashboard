@@ -76,6 +76,8 @@ test('unknown, none completed, scheduled without a date, scheduled and failed ar
   assert.equal(line(cases.undated), 'No completed inspections · Scheduled, no date reported');
   assert.equal(line(cases.booked), 'Last inspection Approved 11/19/2026 · Next scheduled 12/12/2026');
   assert.equal(line(cases.noresult), 'Last inspection Result not reported Date not reported · Nothing scheduled');
+  // Its comment, which the search reads, says it too.
+  assert.equal(cases.noresult.isd_item.comments, 'Last inspection date not reported');
   // Nothing missing is ever called "nothing scheduled".
   assert.doesNotMatch(line(cases.unknown), /Nothing scheduled|No completed/);
 });

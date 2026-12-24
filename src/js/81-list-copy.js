@@ -55,18 +55,12 @@ function listCopyRow(r, rt){
 }
 
 // A source that decides which rows the view lists has not arrived yet and none
-// of its records are here: "Nothing to copy" read as an empty queue. Those
-// are its own list, the one its count needs (the inspection summary of three
-// Issued permits queues) and, for Sign/Letter, the task list that adds
-// letters; never one that only adds details, such as contacts. A list that is
-// empty, failed or filtered to nothing is not loading, nor is one being
-// refreshed.
+// of its records are here: "Nothing to copy" read as an empty queue. Which
+// sources those are, and that nothing can be listed once a needed one failed
+// whatever else is loading, is the count's own answer (viewWait), so the button
+// and the count agree. Rows that are here and only filtered away are not loading.
 function listStillLoading(rt){
-  var reports = STATE.reports || {};
-  return viewListSources(rt).some(function(id){
-    var meta = reports[id];
-    return !!meta && !!meta.loading && !meta.at;
-  }) && !listRows().some(function(r){ return inReviewType(r, rt); });
+  return viewWait(rt, STATE.reports) === "loading" && !listRows().some(function(r){ return inReviewType(r, rt); });
 }
 
 function copyList(btn){

@@ -177,16 +177,26 @@ function legacyCopy(text){
 //   cls      a class held while the message shows
 //   color    a text colour held while it shows
 //   after    run once the label is back
+// A button named by aria-label is named by its message meanwhile, or a screen
+// reader would never hear it. The label waits while the button is held down:
+// it can be narrower than the message, and a press near the edge then ended
+// beside the button and did nothing (V, #344).
 function flashLabel(btn, text, ms, opts){
   opts = opts || {};
-  if (!btn._flashTimer) btn._flashRestore = opts.restore !== undefined ? opts.restore : esc(btn.textContent);
+  if (!btn._flashTimer) {
+    btn._flashRestore = opts.restore !== undefined ? opts.restore : esc(btn.textContent);
+    btn._flashName = btn.getAttribute("aria-label");
+  }
+  btn.removeAttribute("aria-label");
   btn.textContent = text;
   if (opts.cls) btn.classList.add(opts.cls);
   if (opts.color) btn.style.color = opts.color;
   clearTimeout(btn._flashTimer);
-  btn._flashTimer = setTimeout(function(){
+  btn._flashTimer = setTimeout(function restore(){
+    if (btn.matches(":active")) { btn._flashTimer = setTimeout(restore, 100); return; }
     btn._flashTimer = null;
     btn.innerHTML = btn._flashRestore;
+    if (btn._flashName !== null) btn.setAttribute("aria-label", btn._flashName);
     if (opts.cls) btn.classList.remove(opts.cls);
     if (opts.color) btn.style.color = "";
     if (opts.after) opts.after();

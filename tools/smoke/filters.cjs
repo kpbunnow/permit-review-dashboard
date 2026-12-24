@@ -445,6 +445,13 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy list',null,{timeout:6000});
       await p.locator('#copyListBtn').click();await says('#copyListBtn',/^Could not copy$/);
       assert.equal(await clip(),'earlier text');
+      // The page cannot take the focus when the refusal arrives: the command
+      // still answers true there, with nothing copied.
+      await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy list',null,{timeout:6000});
+      await reset(false,300);await p.locator('#copyListBtn').click();
+      await p.evaluate(()=>{document.body.inert=true;});await says('#copyListBtn',/^(Could not copy|Copied .*)$/);
+      assert.deepEqual([await p.locator('#copyListBtn').textContent(),await clip()],['Could not copy','earlier text']);
+      await p.evaluate(()=>{document.body.inert=false;});
       // Full details: the permit number and the address.
       const rec=p.locator('.rec:not(.hidden)',{has:p.locator('.cbtn')}).first(),id=await rec.getAttribute('data-record-id');
       await reset();
@@ -542,6 +549,16 @@ module.exports = async function (scenario, origin) {
       done.push(await check('phone in Full details',dp,await dp.getAttribute('data-dial'),'Copied '+await dp.getAttribute('data-dial')));
       for(const back of done.splice(0))await back();
       await p.locator('#drawerClose').click();
+      // Pressed on the message's edge while it is about to end: the label, which
+      // is narrower, waits for the button to be let go, so the press counts.
+      const wide=await bal.evaluate(b=>b.getBoundingClientRect().width);
+      await reset(true);await bal.click();await becomes(bal,true,700);
+      const box=await bal.boundingBox();assert.ok(box.width>wide+8,'the message is wider than the label');
+      await p.waitForTimeout(3500);
+      await p.mouse.move(box.x+2,box.y+box.height/2);await p.mouse.down();await p.waitForTimeout(1200);
+      assert.equal(await bal.textContent(),'Could not copy','no change under the press');
+      await reset(false);await p.mouse.up();
+      await p.waitForFunction(()=>window.__clip!=='earlier text');assert.equal(await clip(),await bal.getAttribute('data-copy'));
       // The two buttons that answer in a line of their own.
       const link=p.locator('.rec[data-record-id="TEST-2026-0002"] a.pid'),href=await link.getAttribute('href');
       const line=(sel,re)=>p.waitForFunction(([s,r])=>new RegExp(r).test(document.querySelector(s).textContent),[sel,re.source]);
@@ -617,7 +634,8 @@ module.exports = async function (scenario, origin) {
         body:'<Report xmlns="'+ns+'" Name="'+ns+'" DashboardSource="database"><'+el+'><Details_Collection>'+rows+'</Details_Collection></'+el+'></Report>'});
       const never=new Promise(()=>{});
       let gate,release,summary;const hold=()=>{gate=new Promise(r=>{release=r;});};
-      await p.route('**/db/issued.xml',r=>r.fulfill(db('DashboardIssuedPermits','Issued','<Details RecordID="ISD-2099-0001" IssuedDate="'+daysAgo(120)+'" RecordGroup="Permitting" RecordType="Building" Status="Issued" />')));
+      let down=false;
+      await p.route('**/db/issued.xml',r=>r.fulfill(down?{status:503,body:'synthetic outage'}:db('DashboardIssuedPermits','Issued','<Details RecordID="ISD-2099-0001" IssuedDate="'+daysAgo(120)+'" RecordGroup="Permitting" RecordType="Building" Status="Issued" />')));
       await p.route('**/db/issued_contacts.xml',()=>never);
       await p.route('**/db/issued_inspections.xml',async r=>{await gate;await r.fulfill(summary?db('DashboardIssuedInspections','Inspections',summary):{status:503,body:'synthetic outage'});});
       const btn=p.locator('#copyListBtn');
@@ -625,13 +643,18 @@ module.exports = async function (scenario, origin) {
         await btn.click();await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent!=='\u2026');
         assert.equal(await btn.textContent(),want);};
       const queue=v=>p.locator('#queuePreset').selectOption('view:'+v);
-      const open=async()=>{hold();await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-        await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);};
+      const open=async(n=1)=>{hold();await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,n);};
       await open();
       await press('Copied 1 permits');                     // the whole list needs no summary
       for(const v of ['needinsp','nextinsp','failinsp']){await queue(v);await count(p,0);await press('Still loading');}
       // Picked by the issue date alone: really empty, whatever still loads.
       await queue('expiring');await count(p,0);await press('Nothing to copy');
+      // The list itself failed: nothing can be listed, whatever its summary brings.
+      down=true;await open(0);
+      for(const v of ['needinsp','failinsp']){await queue(v);await count(p,0);
+        await p.waitForFunction(()=>/could not be loaded/.test(document.getElementById('viewIncomplete').textContent));await press('Nothing to copy');}
+      down=false;release();await open();
       // The summary fails; the contacts are still on their way.
       await queue('needinsp');release();
       await p.waitForFunction(()=>/Issued permit inspections could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
@@ -642,10 +665,15 @@ module.exports = async function (scenario, origin) {
       await queue('failinsp');await count(p,0);await press('Nothing to copy');
       // Sign/Letter with no sign in the report: its letters come from the tasks.
       let answer;const tasks=new Promise(r=>{answer=r;});
-      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace(/<Details RECORD_ID="ZON-TEST-0005"[^>]*\/>/,'')}));
       await p.route('**/db/tasks.xml',async r=>{await tasks;await r.fulfill({status:503,body:'synthetic outage'});});
-      await p.goto(origin);await p.waitForFunction(()=>/[1-9]/.test(document.getElementById('countbar').textContent));
-      await p.locator('input[name=rt][value=sign]').locator('..').click();await count(p,0);
+      // With a sign on the list, a search that finds none is an answer, not a wait.
+      let signs=true;
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:signs?xml:xml.replace(/<Details RECORD_ID="ZON-TEST-0005"[^>]*\/>/,'')}));
+      const sign=async()=>{await p.goto(origin);await p.waitForFunction(()=>/[1-9]/.test(document.getElementById('countbar').textContent));
+        await p.locator('input[name=rt][value=sign]').locator('..').click();};
+      await sign();await count(p,1);await p.locator('#q').fill('no such words');await count(p,0);
+      await press('Nothing to copy');
+      signs=false;await sign();await p.locator('#q').fill('');await count(p,0);
       await press('Still loading');
       answer();await p.waitForFunction(()=>/Assignments could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
       await press('Nothing to copy');
