@@ -17,17 +17,11 @@ One package for staff before Monday, December 28 (D-72). Until then finished ite
 
 | Task | Owner / reviewer | Level | State | Reservation |
 |---|---|---|---|---|
-| TRIAL-115-C, an independent check of 7.55 (#392, by the maintainer with Codex) | coordinator / V | 4 | review | none; repairs, if any, in the files of #392 |
 | TRIAL-113-L, the offline part of SL3: a synthetic adapter from the proposed query's rows to the matcher | S / one reviewer | 3 | active | `tests/`, developer tools |
 | TRIAL-99-P, the two date gaps: counts for the city, and offline reproductions | S / one reviewer | 3 | ready | `tests/`, developer tools |
 | TRIAL-114-I, how reliable the arrival windows were, from saved forecasts | S / one reviewer | 3 | ready | a new developer tool and its tests |
 
 The order and the goal are the maintainer's (December 24, D-78): the point where the remaining work is all on the city's side. Scope: [after 7.54](../reviews/SWARM_NEXT_2026-12-24.md).
-
-### TRIAL-115-C
-
-- No task dependencies.
-- Done when V has passed 7.55 and the maintainer knows which package to give to staff. Only the maintainer releases it.
 
 ### TRIAL-113-L
 
@@ -76,7 +70,9 @@ Finished with #388.
 
 ### P3, with nearby work
 
-Finished with #392.
+| ID | Owner / reviewer | What | Depends on | Done when |
+|---|---|---|---|---|
+| TRIAL-116-P | P / O | My work, Changes: when Issuance answers before Active workflow, a permit still ready for handoff reads "No longer reported" until the next refresh (V on #392; the same in 7.52). The tests also pass without `historic` in the #392 condition, and with the score policy set back to v3 | none | Handoffs compared only when each report they read has settled; a test for each of the three |
 
 ## Waiting for the maintainer
 
