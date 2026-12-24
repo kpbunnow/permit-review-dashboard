@@ -313,9 +313,11 @@ def pull_evidence(api, run_git, number, head=None, verified=None, reason=None, s
     except Unreadable as err:
         problems.append(str(err))
     try:
-        main_run, main_jobs, _ = newest_run(api, main, "push", "main")
+        main_run, main_jobs, main_others = newest_run(api, main, "push", "main")
         mains, unread = test_numbers(api, main_jobs)
         say("  main's own checks: %s" % result(main_run))
+        for other in main_others:
+            say("  also on main: %s" % other)
         problems += ["main: " + what for what in check_problems(main_run, main_jobs, on_main=True) + unread]
     except Unreadable as err:
         mains = {}

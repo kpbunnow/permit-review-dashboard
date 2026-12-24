@@ -320,6 +320,8 @@ a staff name or **Filters** → **Staff** to see one person's work. Use **Sort
 by age** for oldest or newest first. **Intake** and **Needs Information**
 start with the oldest; the other queues start with the newest. An order you
 choose stays in every view until you reopen the dashboard.
+In every view, records of the same age are listed by date, the older first, then by
+record number.
 **Next action** suggests what to check.
 Look above each date to see when the count starts.
 
@@ -338,7 +340,7 @@ in other views. Check Accela if the problem continues.
 ![The Intake queue](images/view-online-intake.png "Intake lists submissions that need an initial response.")
 
 In **Left at Intake**, records sort by age, like every other queue; records
-of the same age are ordered by record status. To focus on one or more
+of the same age are ordered by record status first. To focus on one or more
 statuses, select **Filters** → **Record status**. A missing status appears
 as **Status unknown**. The line under a record gives its Intake status, if it
 has one. Days in the Online Permits queues are business days.

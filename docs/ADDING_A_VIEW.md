@@ -133,11 +133,13 @@ Some track-level wording and rules still check a track id in shared code:
   intake status colour (`statusPillHtml`), the issuance and intake words a
   search finds (`buildSearchBlob`), and the Building Code date styling
   (`trackOpenTag`);
-- `75-drawer.js`: the "whose turn" wording and the issuance workflow status,
-  and Site Plan's workflow flags (`reviewFlagsHtml`);
-- `80-filtering.js`: "All records" on Site Plan;
+- `75-drawer.js`: the "whose turn" wording and the issuance workflow status
+  (`reviewsTableHtml`), the issuance start date (`drawerHtml`), and Site Plan's
+  workflow flags (`reviewFlagsHtml`);
+- `80-filtering.js`: "All records" on Site Plan (`syncFilterControls`);
 - `81-list-copy.js`: the status notes for issuance, intake and certificates
-  (`listCopyRow`).
+  (`listCopyRow`);
+- `91-history.js`: only the tracks in `HISTORY_TRACKS` have a review history.
 
 A new track needs none of these: the synthetic track uses none. Move one into
 a `REVIEW_TRACKS` field when a second track needs the same behaviour.

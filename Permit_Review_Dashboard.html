@@ -5918,6 +5918,12 @@ function taskTypeMatches(view, task, selected){
 function taskAge(status, date, intake){
   return daysBetween(countFromIntake(status) || !date ? intake : date, STATE.today);
 }
+// The date reviewTasks counted a task's age from.
+function taskAgeDate(p, t){
+  var def = REVIEW_TRACKS[t.track] || {};
+  if (t.date && (def.calendarAge || !countFromIntake(t.status))) return t.date;
+  return def.startDate ? t.startDate : p.intake_date;
+}
 
 function reviewTasks(p, track){
   var def = REVIEW_TRACKS[track] || {};
@@ -6440,11 +6446,44 @@ function clockFrom(p, facts, trk, start, line){
            from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + startTxt + " (" + (none ? none.clock : "no review action recorded yet") + ")" };
 }
 
-// The age a row sorts on, by record identity (updateHeaderDates fills
-// STATE.rowAges from recordClock; renderAll clears it).
-function rowAge(id){
-  var days = STATE.rowAges ? STATE.rowAges.get(id) : undefined;
-  return days === undefined ? null : days;
+// What a row sorts on, by record identity: {days, tie}, its age and its place
+// among rows of that age (updateHeaderDates fills STATE.rowAges from
+// recordClock, once per snapshot and view; renderAll clears it).
+var NO_ROW_SORT = {days: null, tie: Infinity};
+function rowSort(id){
+  return (STATE.rowAges && STATE.rowAges.get(id)) || NO_ROW_SORT;
+}
+function rowAge(id){ return rowSort(id).days; }
+
+// TRIAL-81: rows of the same age keep one stated order in every redraw and
+// view, whatever order the reports named them in: the older date first (several
+// dates share an age: a weekend, a holiday), then the record number. It is the
+// same whichever way the ages run. No date comes last. The list (so Copy list
+// too) and My work both use it. a, b: {date: as shown, "MM/DD/YYYY", id}.
+function compareSameAge(a, b){
+  var x = dateOrder(a.date), y = dateOrder(b.date);
+  return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+// 20260307 for "03/07/2026". Text that is not such a date (a source's raw
+// value, for which the row shows no date) is no date.
+var NO_DATE_ORDER = 99999999;
+function dateOrder(shown){
+  var m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(shown || "");
+  return m && buildDate(+m[3], +m[1], +m[2]) ? +m[3] * 10000 + +m[1] * 100 + +m[2] : NO_DATE_ORDER;
+}
+// The same order as one number for the list, which redraws 50,000 rows: the
+// date, then the record number's place among the snapshot's (at most 10
+// million, so the number stays exact).
+function tieOrder(date, id){
+  if (!STATE.recordRanks) {
+    STATE.recordRanks = new Map();
+    STATE.dateOrders = new Map();       // 50,000 permits share a thousand dates
+    Array.from(STATE.byId ? STATE.byId.keys() : []).sort(function(a, b){ return a < b ? -1 : a > b ? 1 : 0; })
+      .forEach(function(key, i){ STATE.recordRanks.set(key, i); });
+  }
+  var rank = STATE.recordRanks.get(id), day = STATE.dateOrders.get(date);
+  if (day === undefined) { day = dateOrder(date); STATE.dateOrders.set(date, day); }
+  return day * 10000000 + (rank === undefined ? 9999999 : rank);
 }
 
 // Site Plan LM readiness for this snapshot: the value renderAll calculated,
@@ -12310,7 +12349,7 @@ function parseArrivalReview(obj, expectedDate){
   // day that has some.
   var calledOff = obj.called_off === undefined ? [] : obj.called_off;
   if (!Array.isArray(calledOff) || calledOff.length > CONFIG.ARRIVALS.MAX_STOPS || !calledOff.every(function(c){
-    if (!arrivalReviewStopOk(c) || keys[c.key] || c.projected || !c.inspector_id || !arrivalReviewCalledOff(c)) return false;
+    if (!arrivalReviewStopOk(c) || keys[c.key] || c.projected || !arrivalReviewCalledOff(c)) return false;
     return keys[c.key] = true;
   })) return no("a cancelled or rescheduled inspection is malformed");
   var counts = ["completed", "matched", "within", "outside", "flagged", "no_projection", "not_usable", "unentered"];
@@ -12370,7 +12409,7 @@ function arrivalReviewPeople(review){
   var known = Object.create(null), out = review.inspectors.slice();
   out.forEach(function(ins){ known[ins.inspector_id] = true; });
   (review.calledOff || []).forEach(function(c){
-    if (known[c.inspector_id]) return;
+    if (!c.inspector_id || known[c.inspector_id]) return;
     known[c.inspector_id] = true;
     out.push({inspector_id: c.inspector_id, inspector_name: c.inspector_name});
   });
@@ -12558,7 +12597,7 @@ function arrivalReviewUnenteredRowHtml(u, names, calledOff){
   var unsched = !calledOff && String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
   return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
     (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
-    '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
+    '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]) || "No inspector") + '</td>' +
     '<td>' + arrivalReviewPermitHtml(u) + '</td><td>' + esc(u.address || "No address") + '</td>' +
     '<td class="arr-type">' + esc(u.inspection_type || "Type not given") + '</td><td>' + esc(u.category) + '</td>' +
     '<td class="arr-rv-t">' + (u.projected ? arrivalReviewProjectedHtml(u.projected)
@@ -12700,7 +12739,7 @@ function arrivalReviewCopyRows(review, opts){
       u.inspection_type || "", u.category].concat(times(u.projected), ["", "", u.status || "",
       "No result entered" + (u.projected ? "" : "; " + arrivalReviewNoProjection(u)), ""]);
   })).concat(inOrder(arrivalReviewUnenteredShown(review, opts, "called_off")).map(function(c){
-    return [arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]), c.parent.record_id, c.address || "",
+    return [arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]) || "No inspector", c.parent.record_id, c.address || "",
       c.inspection_type || "", c.category].concat(times(null), ["", "", c.status || "", arrivalReviewNoProjection(c), ""]);
   }));
 }
@@ -14088,7 +14127,9 @@ var STATE = {
                           // 0 = none, each view starts in its own (ageDirection)
   lineTasks: new Map(),   // record id -> the task its line shows (36-record-facts.js)
   // Display
-  rowAges: new Map()      // record id -> the age its row sorts on (rowAge)
+  rowAges: new Map(),     // record id -> what its row sorts on (rowSort)
+  recordRanks: null,      // record id -> its place by number in this snapshot (tieOrder)
+  dateOrders: null        // a shown date -> its number (tieOrder)
 };
 // ============================================================================
 // RECORD UI STATE ACROSS A REBUILD
@@ -16198,7 +16239,8 @@ function renderWorkHeader(groups){
 
 // Records in the selected queue (or workload drill-down) that match the
 // panel's search, most pressing first: earliest personal follow-up, then the
-// worst age colour of the person's own tasks, then the oldest, then number.
+// worst age colour of the person's own tasks, then the oldest; records of the
+// same age as in the list (compareSameAge): the older date, then the number.
 function workQueueMatches(groups, search){
   var matches = groups.filter(function(g){
     var inQueue = WORK.drill
@@ -16225,15 +16267,21 @@ function workQueueMatches(groups, search){
       }, 0),
       age: g.owned.reduce(function(n, t){
         return Math.max(n, t.days || 0);
-      }, 0)
+      }, 0),
+      id: g.p.record_id
     });
+    // The oldest date among the tasks of that age, as shown.
+    var tie = keys.get(g);
+    tie.date = g.owned.filter(function(t){ return (t.days || 0) === tie.age; })
+      .map(function(t){ return fmtDate(taskAgeDate(g.p, t)); })
+      .sort(function(x, y){ return compareSameAge({date: x, id: ""}, {date: y, id: ""}); })[0] || "";
   });
   return matches.sort(function(a, b){
     var follow = (a.personal.followup || "9999").localeCompare(b.personal.followup || "9999");
     if (follow) return follow;
     var ka = keys.get(a),
       kb = keys.get(b);
-    return kb.rank - ka.rank || kb.age - ka.age || a.p.record_id.localeCompare(b.p.record_id);
+    return kb.rank - ka.rank || kb.age - ka.age || compareSameAge(ka, kb);
   });
 }
 
@@ -16570,7 +16618,8 @@ function renderAll(data){
   // Filter choices belong to one snapshot (36-record-facts.js).
   STATE.lineTasks = new Map();
   STATE.recordFacts = new Map();   // rows' filter and age state (recordFacts)
-  STATE.rowAges = new Map();       // rows' sort ages (rowAge)
+  STATE.rowAges = new Map();       // rows' sort values (rowSort)
+  STATE.recordRanks = null;        // record numbers in order (tieOrder)
   STATE.taskCacheDay = STATE.today.getTime();
   STATE.tasks = new Map();
   forgetViewTasks();                // the last view's task copies belong to the old snapshot
@@ -16956,8 +17005,7 @@ function renderRecordList(rt){
   var onlyTrack = _rowFamily === "review" ? null : trackFor(rt);
   var permits = permitsForFamily(_rowFamily);
   list.classList.toggle("large-report", permits.length >= CONFIG.WORK.LARGE_REPORT);
-  // The family's permit order: the sort's tie-break (sortByAge), so a list
-  // built afresh and one whose rows were kept sort the same way.
+  // Each record's place in the family (parked rows are found by it).
   _rowOrder = new Map();
   permits.forEach(function(p, i){ _rowOrder.set(p.record_id, i); });
   // Parked rows (syncParkedRows): only a long placeholder list.
@@ -17002,8 +17050,8 @@ function renderRecordList(rt){
 // WeakMap, never the HTML itself (that would hold tens of megabytes; a
 // string fingerprint held 3.5 MB for 50,000 rows). A changed placeholder
 // replaces its row in place; a new record's row is added and a gone record's
-// removed. The sort then orders every row by age and, on a tie, by the
-// family's permit order (_rowOrder), so the order is what a fresh list gives.
+// removed. The sort then orders every row by age and, on a tie, by its
+// date and record number (sortByAge), so the order is what a fresh list gives.
 var _shellPrints = new WeakMap(), _shellKey = null, _rowOrder = new Map();
 function shellPrint(html){
   var a = 0x811c9dc5 ^ html.length, b = 0x01000193 ^ Math.imul(html.length, 0x9e3779b1);
@@ -19761,11 +19809,13 @@ function updateHeaderDates(rt, rows){
     var clock = rowClock(r, rt);
     var days = clock.days, dateLabel = clock.label, clockFrom = clock.from;
 
-    // The sort reads this number by record identity (rowAge), computed once
-    // here; data-age mirrors it for the browser checks.
+    // The sort reads these numbers by record identity (rowSort), computed
+    // once here; data-age mirrors the age for the browser checks.
     var sortDays = days !== null && !isNaN(days) ? days : null;
     if (!STATE.rowAges) STATE.rowAges = new Map();
-    STATE.rowAges.set(r.getAttribute("data-record-id"), sortDays);
+    var id = r.getAttribute("data-record-id");
+    STATE.rowAges.set(id, {days: sortDays, tie: tieOrder(clock.date, id)});
+    _sorted = null;
     r.setAttribute("data-age", sortDays === null ? "" : days);
 
     // Thresholds depend on the stage this permit is in, so a plan sitting
@@ -19926,6 +19976,10 @@ function ageDirection(rt){
   return STATE.ageDir || (reviewTypeDef(rt).oldestFirst ? -1 : 1);
 }
 
+// The rows as last sorted, and by what. A view that shares them (an Issued
+// permits queue) or a redraw with the same ages has nothing to sort, compare
+// or move. updateHeaderDates forgets it when any row's sort values are set.
+var _sorted = null;
 function sortByAge(){
   var list = document.getElementById("list");
   var before = listRows();
@@ -19935,19 +19989,23 @@ function sortByAge(){
   // nothing on the screen marking a group, and staff read the Days column
   // as not sorted.
   var rt = reviewType(), sortGroup = reviewTypeDef(rt).sortGroup, direction = ageDirection(rt);
+  if (_sorted && _sorted.rows === before && _sorted.group === sortGroup && _sorted.direction === direction) return;
+  _sorted = null;
   // Each row's sort values, read once by record identity, never off the row.
-  // A tie keeps the family's permit order (_rowOrder, renderRecordList),
-  // which is also the order a freshly built list starts in.
-  var items = before.map(function(r, i){
-    var id = r.getAttribute("data-record-id"), ord = _rowOrder.get(id);
-    return { r: r, i: ord === undefined ? before.length + i : ord, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
+  // Rows of one age go by compareSameAge's order, already one number (tieOrder).
+  var items = before.map(function(r){
+    var id = r.getAttribute("data-record-id"), sort = rowSort(id);
+    return { r: r, days: sort.days, tie: sort.tie, group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
+  function tie(a, b){
+    return (sortGroup ? a.group.localeCompare(b.group) : 0) || a.tie - b.tie || 0;   // two unknown rows: NaN
+  }
   items.sort(function(a, b){
     var nx = a.days, ny = b.days;
-    if (nx === null && ny === null) return a.group.localeCompare(b.group) || a.i - b.i;
+    if (nx === null && ny === null) return tie(a, b);
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * direction || a.group.localeCompare(b.group) || a.i - b.i;
+    return (nx - ny) * direction || tie(a, b);
   });
   var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,
@@ -19958,10 +20016,11 @@ function sortByAge(){
   for (var i = 0; i < recs.length; i++) {
     if (recs[i] !== before[i]) { moved = true; break; }
   }
-  if (!moved) return;
+  function sorted(rows){ _sorted = {rows: rows, group: sortGroup, direction: direction}; }
+  if (!moved) { sorted(before); return; }
   // Parked rows are reordered in the model only; the next capRows puts the
   // drawn ones into the page in the new order (every caller runs it next).
-  if (_parkRows) { _parkRows = recs; return; }
+  if (_parkRows) { _parkRows = recs; sorted(recs); return; }
   recs.forEach(function(r){ list.appendChild(r); });
   forgetListRows();
 }
