@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.58
+
+- **My work, Changes.** If keeping tasks through a partial refresh would exceed the personal history limit, the dashboard keeps the last usable list and warns you.
+
 ## 7.57
 
 - **Ready To Issue.** A permit whose Plan or Zoning Review was never finished is listed as Needs verification, also when that review is not active in Accela. The row names the review. Reviews marked Not Required, Withdrawn or Closed do not count.
