@@ -113,6 +113,8 @@ FIRST_PING_SECONDS = 60        # after a hand-off, how long to wait for the page
 HANDOFF_IDLE_SECONDS = 600     # ...and how long without a heartbeat means it was closed
 HEARTBEAT_POLL_SECONDS = 2.0   # how often the fallback looks at the heartbeat
 
+JUST_INSTALLED = "--just-installed"     # argument of a start that relaunch() makes
+
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 
 
@@ -448,7 +450,11 @@ def _install_version(source_dir, root, version):
             raise ValueError("%s. The copy of the release is damaged or not finished: "
                              "copy the whole folder again" % problem)
         os.remove(os.path.join(staging, MANIFEST_NAME))
-        if is_valid_version_dir(final, version):
+        try:
+            sound = is_valid_version_dir(final, version) and not release_problem(final)
+        except OSError:
+            sound = False                   # it cannot be read, so it cannot be kept
+        if sound:
             # Immutable healthy installs: reinstalling identical bytes is an
             # idempotent repair, different bytes require a new version.
             if all(n == DEFAULT_SETTINGS_NAME or _same_file(os.path.join(staging, n), os.path.join(final, n)) for n in names):
@@ -537,13 +543,14 @@ def read_published(source):
     return text if VERSION_RE.match(text) else None
 
 
-def check_for_update(root, settings, current):
+def check_for_update(root, settings, current, damaged=None):
     """Install the published release if it differs from `current`.
 
     "Differs", not "is newer": publishing an older version's name in
     latest.txt is how a bad release is rolled back, and every machine then
     follows. Returns the version now to run, or None to keep the current one.
     Never raises: a failed update must not stop the app from starting.
+    `damaged` is a version to copy again even where nothing proves it damaged.
     """
     source = settings.get("update_source", "")
     if not source:
@@ -553,7 +560,7 @@ def check_for_update(root, settings, current):
         if not published or published == current:
             return None
         final = os.path.join(root, "versions", published)
-        if not is_valid_version_dir(final, published):
+        if published == damaged or not is_valid_version_dir(final, published):
             copied = call_with_timeout(
                 lambda: install_version(os.path.join(source, published), root, published),
                 UPDATE_COPY_SECONDS)
@@ -712,9 +719,11 @@ def wait_for_window(proc, idle_seconds=None, first_ping_seconds=None, baseline=0
 # ---------------------------------------------------------------------------
 
 def relaunch(root):
-    """Start a fresh copy of the launcher (to load the version just installed)."""
+    """Start a fresh copy of the launcher (to load the version just installed).
+    JUST_INSTALLED: when that start finds damage, something removes files as
+    they arrive (an antivirus program); installing once more would go on for ever."""
     script = os.path.join(root, "Permit_Dashboard.pyw")
-    subprocess.Popen([sys.executable, script, "--no-update"], cwd=root,
+    subprocess.Popen([sys.executable, script, "--no-update", JUST_INSTALLED], cwd=root,
                      creationflags=_NO_WINDOW, close_fds=True)
 
 
@@ -797,20 +806,23 @@ def used_before(root, version):
     return next((v for v in reversed(started) if v != version), None)
 
 
-def set_aside_damaged(root, version_dir):
+def set_aside_damaged(root, version_dir, just_installed=False):
     """True when this version is damaged and a whole one is current instead.
 
     The updaters before RELEASE_CHECKS.txt copy a release without checking it,
     so the first program able to notice is the damaged one, when it starts. A
     whole copy in the update folder is installed at once. Without one the
     version used before runs, and this folder loses its page, which makes every
-    updater and Permit_Dashboard.pyw treat it as not installed.
+    updater and Permit_Dashboard.pyw treat it as not installed. One start
+    installs at most once (just_installed: see relaunch).
     """
     version = os.path.basename(version_dir)
     try:
         problem = release_problem(version_dir)
-    except OSError:
-        return False                        # could not be read just now: no proof of damage
+    except OSError as exc:
+        if sd is not None:
+            return False                    # could not be read just now: no proof of damage
+        problem = "a file cannot be read: %s" % os.path.basename(str(exc.filename or ""))
     if not problem:
         return False
     os.chdir(root)                          # Windows cannot replace the folder a program is in
@@ -823,7 +835,7 @@ def set_aside_damaged(root, version_dir):
         settings = read_settings(root, version_dir)
     except (configparser.Error, UnicodeDecodeError):
         settings = {}
-    if check_for_update(root, settings, "the damaged " + version):
+    if not just_installed and check_for_update(root, settings, "the damaged " + version, damaged=version):
         return True
     others = [v for v in installed_versions(root) if v != version]
     if others:
@@ -836,7 +848,11 @@ def set_aside_damaged(root, version_dir):
         if named_version(root) != version:
             try:
                 with FileLease(root, "version-" + version, exclusive=True):
-                    if release_problem(version_dir):         # not repaired meanwhile
+                    try:
+                        damaged = release_problem(version_dir)       # or repaired meanwhile?
+                    except OSError:
+                        damaged = sd is None
+                    if damaged:
                         os.remove(os.path.join(version_dir, "Permit_Review_Dashboard.html"))
             except OSError:
                 pass                        # open in another window, or already gone
@@ -850,11 +866,23 @@ def set_aside_damaged(root, version_dir):
     return False
 
 
+def version_lease(root, version):
+    """The shared lease of a running version. Another start holds it alone for
+    a moment while it replaces that version's folder."""
+    for _ in range(50):
+        try:
+            return FileLease(root, "version-" + version)
+        except OSError:
+            time.sleep(0.1)
+    return FileLease(root, "version-" + version)
+
+
 def main(root, version_dir, argv=None):
-    if set_aside_damaged(root, version_dir):
+    if set_aside_damaged(root, version_dir, JUST_INSTALLED in (argv or [])):
         relaunch(root)
         return 0
-    with FileLease(root, "version-" + os.path.basename(version_dir)):
+    with version_lease(root, os.path.basename(version_dir)):
+        os.chdir(version_dir)               # another start may have replaced the folder this one was in
         return _main(root, version_dir, argv)
 
 

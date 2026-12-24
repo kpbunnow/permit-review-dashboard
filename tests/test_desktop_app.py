@@ -409,15 +409,16 @@ class DamagedReleaseTests(Base):
         with mock.patch.object(la, "release_problem", return_value=""):
             return self.update(current)
 
-    def start(self, version):
+    def start(self, version, *arguments):
         """(exit code, restarted, ran, told) for a start of an installed version."""
         here = os.getcwd()
         with mock.patch.dict(os.environ, {"PERMIT_DASH_UPDATE_SOURCE": self.share,
                                           "PERMIT_DASH_LOG_DIR": os.path.join(self.tmp, "logs")}), \
                 mock.patch.object(la, "relaunch") as relaunch, mock.patch.object(la, "_main", return_value=7) as run, \
-                mock.patch.object(la, "show_message") as shown, mock.patch.object(la.sd, "setup_logging"):
+                mock.patch.object(la, "show_message") as shown, mock.patch.object(la, "start_log"):
             try:
-                code = la.main(self.root, os.path.join(self.root, "versions", version), ["--no-update"])
+                code = la.main(self.root, os.path.join(self.root, "versions", version), ["--no-update", *arguments])
+                self.ran_in = os.getcwd()
             finally:
                 os.chdir(here)
         return code, relaunch.called, run.called, shown.called
@@ -513,11 +514,84 @@ class DamagedReleaseTests(Base):
         whole = read_file(page, "rb")
         cut(page)
 
-        def repaired_elsewhere(*_args):
+        def repaired_elsewhere(*_args, **_kw):
             write_file(page, whole, "wb")
         with mock.patch.object(la, "check_for_update", side_effect=repaired_elsewhere):
             self.assertEqual(self.start("5.42"), self.RESTARTS)
         self.assertEqual(read_file(page, "rb"), whole)
+
+    def test_files_that_keep_disappearing_do_not_restart_it_for_ever(self):
+        # An antivirus program removes one file after every installation.
+        self.assertEqual(self.old_updater(), "5.42")
+        for others in (True, False):
+            if not others:
+                la.shutil.rmtree(os.path.join(self.root, "versions", "5.41"))
+            installs, starts, arguments = [], 0, []
+            real = la.install_version
+            with mock.patch.object(la, "install_version", side_effect=lambda *a: installs.append(1) or real(*a)):
+                while starts < 10:
+                    version = self.bootstrap_picks()
+                    if version == "5.42" and os.path.isfile(self.installed(version, "arrival_admin.py")):
+                        os.remove(self.installed(version, "arrival_admin.py"))
+                    starts += 1
+                    last = self.start(version, *arguments)
+                    if last[2]:
+                        break
+                    arguments = [la.JUST_INSTALLED]
+            self.assertEqual((starts, len(installs), version), (3, 1, "5.41") if others else (2, 1, "5.42"))
+            self.assertEqual(last[3], not others, "told only when nothing else can run")
+            la.set_current(self.root, "5.42")
+            if others:
+                self.assertEqual(self.old_updater(), "5.42")
+
+    def test_a_restart_says_that_it_just_installed(self):
+        with mock.patch.object(la.subprocess, "Popen") as popen:
+            la.relaunch(self.root)
+        self.assertEqual(popen.call_args.args[0][-2:], ["--no-update", la.JUST_INSTALLED])
+
+    def unreadable_program(self):
+        """A folder where a program file belongs: it can never be read."""
+        path = self.installed("5.42", "diagnostics.py")
+        os.remove(path)
+        os.makedirs(path)
+        return path
+
+    def test_a_program_file_that_can_never_be_read_is_repaired_or_set_aside(self):
+        self.assertEqual(self.old_updater(), "5.42")
+        path = self.unreadable_program()
+        with mock.patch.object(la, "sd", None):                # as when the import fails
+            self.assertEqual(self.start("5.42"), self.RESTARTS)
+        self.assertTrue(os.path.isfile(path), "copied again from the update folder")
+        self.unreadable_program()
+        with mock.patch.object(la, "sd", None):
+            self.assertEqual(self.start("5.42", la.JUST_INSTALLED), self.RESTARTS)
+        self.assertEqual(self.bootstrap_picks(), "5.41")
+        self.assertFalse(os.path.exists(self.installed("5.42")), "an older updater copies it again")
+
+    def test_the_installer_replaces_a_version_it_cannot_read(self):
+        self.assertEqual(self.old_updater(), "5.42")
+        path = self.unreadable_program()
+        la.install_version(self.new, self.root, "5.42")
+        self.assertTrue(os.path.isfile(path))
+
+    def test_a_start_during_a_repair_runs_in_the_new_folder(self):
+        # The page is opened by its bare name, so the working folder counts.
+        self.assertEqual(self.old_updater(), "5.42")
+        folder = os.path.dirname(self.installed("5.42"))
+        real = la.version_lease
+
+        def swapped(root, version):
+            os.chdir(root)                                       # the old folder is gone
+            return real(root, version)
+        with mock.patch.object(la, "version_lease", side_effect=swapped):
+            self.assertEqual(self.start("5.42"), self.RUNS)
+        self.assertEqual(os.path.realpath(self.ran_in), os.path.realpath(folder))
+
+    def test_a_start_waits_while_another_replaces_the_folder(self):
+        held = la.FileLease(self.root, "version-5.42", exclusive=True)
+        threading.Timer(0.3, held.file.close).start()
+        with la.version_lease(self.root, "5.42"):
+            pass
 
     def test_starts_at_the_same_moment_all_restart(self):
         cut(os.path.join(self.new, PAGE))
@@ -867,9 +941,11 @@ class MainTests(Base):
         self._env = mock.patch.dict(os.environ, {"PERMIT_DASH_LOG_DIR": os.path.join(self.tmp, "logs")})
         self._env.start()
         self.install_local("5.1")
+        self._here = os.getcwd()
         self.version_dir = os.path.join(self.root, "versions", "5.1")
 
     def tearDown(self):
+        os.chdir(self._here)
         for handler in list(sd.log.handlers):
             sd.log.removeHandler(handler)
             handler.close()

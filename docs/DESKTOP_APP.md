@@ -186,6 +186,8 @@ anything is switched. When one does not match:
   it notices the damage. A whole copy in the update folder replaces it at once.
   Without one, the version used before runs again and the next start tries again.
   With no other version either, the person is told to run the installer.
+- One click repairs at most once. If files are missing again right after that (an
+  antivirus program can remove them), the version used before runs.
 - Only a damaged `launch_app.py` can keep it from noticing. Then the person sees an
   error message, and `Install_Dashboard.bat` repairs it.
 - A file that is there but cannot be read, for example while it is being scanned,
