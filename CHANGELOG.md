@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.55
+
+- **Inspection arrivals.** A cancelled or rescheduled stop at another address no longer hides a real visit recorded in the same minute.
+- **My work.** Review changes wait for Assignments, so a refresh no longer says work left and returned while the reports were loading.
+- **Installation.** A temporary settings lock no longer clears the update folder. Each unreadable settings file has its own backup.
+
 ## 7.54
 
 - **Site Plan Review says what is still open.** A record in Check LM workflow whose open task is marked Withdrawn, Not Required or Closed said "No open review tasks". Full details and the age's hover text now name each such task and its status. Ages, totals and lists are unchanged.

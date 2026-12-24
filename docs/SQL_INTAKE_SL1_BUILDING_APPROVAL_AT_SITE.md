@@ -4,7 +4,7 @@ Worksheet, December 23, 2026. **No query is written yet, on purpose**: the
 location fields and the rules below come first. It follows the
 [intake template](SQL_SOURCE_INTAKE_TEMPLATE.md) and the
 [SL1 proposal](reviews/SWARM_PRIORITIES_2026-12-23.md#sl1--verify-approval-and-location-sources).
-SL2 (matching, shown to nobody) and SL3 (the filter staff see) wait for it.
+SL2 is tested on synthetic records. The SQL adapter and SL3 staff filter still need city evidence.
 
 - **Known** means a query that already ships reads it this way. It does not mean
   that it was checked for this use.
@@ -238,4 +238,4 @@ says one thing in its field and another in the street name.
 | Decisions 1 to 6 | Approved as recommended (D-76) |
 | Match on synthetic data (SL2) | Written; staff still have to judge at least 30 real pairs |
 | Hand lookup of five records | **Open** |
-| Query, contract, cases, probe | Not started; waits for the open rows above |
+| Query, contract, cases, probe | Waits for field confirmation and five hand lookups. Validate 30 pairs after the probe and before SL3 |
