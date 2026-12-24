@@ -64,6 +64,7 @@ Finished with #388.
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
 | TRIAL-111-S | S / P | Installer, two low findings on #389: a `settings.ini` locked for one read only, with a package that names no update folder, loses its update folder (the installer says that updates are off); a second unreadable file overwrites the kept copy of the first | the next change of `install_dashboard.py` | Rewritten only when the file cannot be understood; both copies kept; a test for each |
+| TRIAL-112-P | P / O | My work, Changes: when Active workflow loads before Assignments, one permit can get the false pair "No longer yours" and then "Newly reported" (V, the same in 7.52) | none | Changes compared only once both have been read; a test in each order of loading |
 
 ## Waiting for the maintainer
 
