@@ -49,12 +49,16 @@ function reviewTasks(p, track){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
       var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
+      // assignedDate: since when the assignee has the task. Only for a person the
+      // source names, and only while it is theirs (not once it is completed).
+      // No age, group or limit reads it.
       return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
         cat: tr[0], sub: tr[1] || "",
         recordStatus: t.recordStatus || "", blockers: t.blockers || "", nextAction: t.nextAction || "", comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
+        assignedDate: t.reviewer && !taskCompleted(t) && t.assignedDate || null,
         days: def.calendarAge && t.date ? Math.max(0, calendarDaysBetween(t.date, STATE.today)) :
           taskAge(t.status, t.date || null, def.startDate ? def.startDate(p, t) : p.intake_date) };
     }).filter(function(t){ return t !== null; });
@@ -178,7 +182,7 @@ function copyListTask(t){
     status: t.status, date: t.date, startDate: t.startDate, cat: t.cat, sub: t.sub,
     recordStatus: t.recordStatus, blockers: t.blockers, nextAction: t.nextAction, comments: t.comments, dept: t.dept, taskType: t.taskType, parent: t.parent,
     active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
-    actionBy: t.actionBy, actionDept: t.actionDept, days: t.days };
+    actionBy: t.actionBy, actionDept: t.actionDept, assignedDate: t.assignedDate, days: t.days };
 }
 
 // Only reuse normalized tasks for the exact immutable snapshot and age day.

@@ -24,7 +24,9 @@ var PROBLEM_USAGE_MAX_KEYS = 80;
 var PROBLEM_TRAIL = { items: [], where: "" };
 
 // Controls named by what they do, by class (their own text can hold a
-// permit number, an address or a person's name, so it is never read).
+// permit number, an address or a person's name, so it is never read). A name
+// is also what its use is counted under on this computer, so it stays when a
+// button is reworded ("Create Email").
 var PROBLEM_ROW_CONTROLS = { "pid": "permit link", "pid-copy": "copy permit number", "addr": "copy address",
   "balance": "copy balance", "age": "age sort", "cp": "copy phone", "cbtn": "contact panel",
   "tmpl-toggle": "template list", "emailsel": "Create Email", "details-btn": "Full details",

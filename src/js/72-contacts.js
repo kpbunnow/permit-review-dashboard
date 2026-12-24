@@ -2,7 +2,7 @@
 // CONTACTS — the Contact bubble on each row and its panel (also used in Full
 // details): contact rows, phone and email controls, and the email template
 // choices. Addresses are validated here (splitEmails / mailtoHref) for every
-// mail path; Create Email opens the editor in A1-email-dialog.js.
+// mail path; Create email opens the editor in A1-email-dialog.js.
 // ============================================================================
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
@@ -78,7 +78,7 @@ function hydrateContactPanel(panel){
   if (!p) return;
   if (panel.getAttribute("data-hydrated") === "1") { syncContactNote(panel, p); return; }
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
-    '<button class="emailsel" type="button">Create Email</button>';
+    '<button class="emailsel" type="button">Create email</button>';
   panel.setAttribute("data-hydrated", "1");
   noteTemplateRoot(panel);
   syncTemplateChoices(reviewType(), true, panel);

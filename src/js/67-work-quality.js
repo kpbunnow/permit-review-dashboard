@@ -236,7 +236,7 @@ function renderWorkQuality(groups, search){
           esc(r.g.p.record_id) +
           " " +
           esc((r.g.p.address || "").toUpperCase()) +
-          '</h3><button type="button" data-work-act="details">Open record / Accela</button></div><ul>' +
+          '</h3><button type="button" data-work-act="details" aria-label="Full details for ' + esc(r.g.p.record_id) + '">Full details</button></div><ul>' +
           r.issues
             .map(function(i){
               var meta = (STATE.reports || {})[i.source];
@@ -267,7 +267,7 @@ function renderWorkQuality(groups, search){
       ? '<button type="button" data-work-act="more">Show more records</button>'
       : "") +
     (!records.length
-      ? "<p>No matching checks in the loaded reports. Missing or unavailable reports cannot be evaluated.</p>"
+      ? workEmptyHtml("No matching checks in the loaded reports. Missing or unavailable reports cannot be evaluated.")
       : "")
   );
 }

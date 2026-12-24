@@ -406,6 +406,12 @@ function arrivalsControlsApply(c){
   arrivalsInspectorCount();
 }
 
+// No filter on today's board; the sort is not one.
+function arrivalsResetControls(){
+  arrivalsControlsApply({search: "", inspectors: [], categories: [], statuses: [], hideDone: false, attention: false,
+    sort: readArrivalControls().sort});
+}
+
 function arrivalsBoardShows(board, key){
   var groups = board.groups.concat([board.unassigned]);
   return groups.some(function(g){ return g.stops.some(function(s){ return s.key === key; }); });
@@ -427,8 +433,7 @@ function arrivalsGoto(key){
   if (ARV.mode === "review") arrivalsSetMode("today");
   // Filters that would hide the stop are cleared; Back puts them back.
   if (!arrivalsBoardShows(arrivalBoard(env, readArrivalControls()), key)) {
-    arrivalsControlsApply({search: "", inspectors: [], categories: [], statuses: [], hideDone: false, attention: false,
-      sort: readArrivalControls().sort});
+    arrivalsResetControls();
     if (ARR.back) ARR.back.cleared = true;
   }
   var stop = env.byKey[key];
@@ -779,6 +784,12 @@ function arrivalsWire(){
   });
   var board = document.getElementById("arrivalsBoard");
   if (board) board.addEventListener("click", function(ev){
+    if (ev.target.closest("[data-empty-reset]")) {
+      arrivalsResetControls();
+      renderArrivals();
+      document.getElementById("arrSearch").focus();
+      return;
+    }
     var details = ev.target.closest(".arr-details");
     if (details) { arrivalsOpenDetails(details.getAttribute("data-arr-details"), details); return; }
     var toggle = ev.target.closest(".arr-toggle");

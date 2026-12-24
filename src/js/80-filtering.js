@@ -10,7 +10,7 @@ function reviewType(){
 // Each Review Type offers its own email templates (see EMAIL_TEMPLATES
 // `scope` and REVIEW_TYPES templateScope). This hides the other views'
 // options and makes sure a visible one is the ticked one, so what the user
-// sees selected is what Create Email opens. Runs when the Review Type
+// sees selected is what Create email opens. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
 // The template choices live only in contact panels that have been opened
@@ -553,6 +553,14 @@ function countChips(tasks, out){
   });
 }
 
+// "Nothing matches", the same box in every view (D-06): why, and Reset filters
+// while there is something to reset. `reset` names what the button resets for
+// the panel's own click handler. The permit lists' box is #emptyState.
+function emptyStateHtml(text, reset){
+  return '<div class="empty-state"><p>' + esc(text) + '</p>' +
+    (reset ? '<button type="button" data-empty-reset="' + esc(reset) + '">Reset filters</button>' : '') + '</div>';
+}
+
 // Why nothing is shown, most specific reason first. `inType` is how many
 // records the view holds before the filters.
 function emptyStateText(f, inType){
@@ -773,7 +781,10 @@ function syncQueueChips(rt){
     var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
     return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
-      '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
+      '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span>' +
+      // Read as "3 Needs Inspection", not "3Needs Inspection", as on the status
+      // cards. The small queue buttons are laid out apart, which does the same.
+      (asCards ? '<span class="card-gap"> </span>' : '') + '<span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
   }
   // Counting again must not drop the keyboard focus of the chip in use.
   var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-queue-view") : "";
@@ -884,13 +895,23 @@ function thresholdsFor(cat, sub, track){
     return { warn: r.warn, alert: r.alert,
              none: (r.warn === null && r.alert === null),
              track: track,
-             label: r.sub ? (r.cat + " \u2014 " + r.sub) : r.cat };
+             label: stageCardName(cat, track) + (r.sub ? " \u2014 " + r.sub : "") };
   }
   // A track may set its own default; {warn: null, alert: null} means a stage
   // with no limit yet (Site Plan): its age is shown and never flagged.
   var d = (REVIEW_TRACKS[track] || {}).ageDefault || CONFIG.AGE_DEFAULT || { warn: 15, alert: 30 };
   return { warn: d.warn, alert: d.alert, unlimited: d.warn === null && d.alert === null,
-           track: track, label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
+           track: track, label: (sub ? stageCardName(cat, track) + " \u2014 " + sub : stageCardName(cat, track)) || "this stage" };
+}
+
+// A stage by the name of its status card, for the words about its age limit.
+// The rules keep the stored value ("Permit Ready To Issue"), and the hover text
+// repeated it beside a card that says "At Permit Issuance". By track, not by
+// the open view: views that share a track share these words (updateHeaderDates).
+function stageCardName(cat, track){
+  for (var i = 0; i < REVIEW_TYPES.length; i++)
+    if (REVIEW_TYPES[i].track === track) return (REVIEW_TYPES[i].categoryNames || {})[cat] || cat;
+  return cat;
 }
 
 // A row's clock in view `rt`: the record's (recordClock, 36-record-facts.js),

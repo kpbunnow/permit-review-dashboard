@@ -72,7 +72,7 @@ function workCompactRow(g){
         })
         .join("; ")
     ) +
-    '</p></div><div><button type="button" data-work-act="details">Open record</button> <button type="button" data-work-act="copy-summary">Copy coordination summary</button></div></article>'
+    '</p></div><div><button type="button" data-work-act="details" aria-label="Full details for ' + esc(g.p.record_id) + '">Full details</button> <button type="button" data-work-act="copy-summary">Copy coordination summary</button></div></article>'
   );
 }
 // Counts only cover what is loaded; say so when any report is not current.

@@ -176,8 +176,8 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
 - Use **Refresh inspections** below the bar or **Refresh data** in the header after a change.
   The board also checks about every ten minutes while the page is visible.
   If it misses a check while hidden, it checks when you return.
-- **Details** beside a stop's permit number opens that permit's
-  [Full details](#full-details), found by its full Accela record ID. A permit
+- **[Full details](#full-details)** beside a stop's permit number opens that
+  permit's window, found by its full Accela record ID. A permit
   that no list on this computer has opens a short window with **Open in
   Accela**, the copy buttons and today's inspections.
 - **Projected arrival** is an estimate. It appears when times are enabled and
@@ -599,7 +599,7 @@ A grey line can show a comment, hold or inspection summary. Check
 
 Selecting a permit number only opens Accela. What you copied before stays on
 the clipboard. To copy the number, open [Full details](#full-details) and
-select **Copy Permit Number**. *Copied!* confirms it. You can also drag across
+select **Copy permit number**. *Copied!* confirms it. You can also drag across
 the number, starting in the empty space beside it, and press **Ctrl+C**.
 **Earlier day's results** in Inspections has no Full details: drag across the
 number there, or use **Copy list**.
@@ -709,6 +709,9 @@ the current filters and search without leaving the view.
 list filters, cards, search and **All views**, then returns to the first view
 of your **current section**. In Building Code Review it returns to Building
 Code. In Site Plan it stays in Site Plan. Saved filters are not erased.
+When nothing matches, a **Reset filters** button stands where the list would be.
+Inspections and My work & team have it too: there it clears that page's own
+search and choices. The day, the work queue, your name and saved choices stay.
 See [Saved filters](#save-my-filters) to remove a saved starting view.
 
 ### The count line and longer lists
@@ -774,7 +777,7 @@ left the list in between can still show it.
 ### Sending an email from a template
 
 1. In **Contact** or **Full details**, check the addresses you need.
-2. Open **Email templates ▾** and choose a message. Select **Create Email**.
+2. Open **Email templates ▾** and choose a message. Select **Create email**.
 3. Read any note above the recipients: it says when the contacts are old or
    cannot be confirmed. It is not part of the message.
    Check each address. Choose **To**, **Cc**, **Bcc** or **Exclude**. People in
@@ -816,10 +819,12 @@ record in Accela. For a blank draft or no response, see [Email help](#an-email-d
 
 Select **Full details** on a row. The window can include:
 
-- **Open in Accela**, **Copy Permit Number** and **Copy address**, beside the
+- **Open in Accela**, **Copy permit number** and **Copy address**, beside the
   permit number.
 - A first line that says where the record stands: its status and any balance,
-  who it is assigned to, and its age with the date it counts from. It also says
+  who it is assigned to (with **since** and the assignment date, when Accela has
+  one; the age does not count from it), and its age with the date it counts from.
+  It also says
   the **Next step** when one is known, or **Waiting on** when the applicant or
   another review has to act first. When two reports give different balances, or
   different filing dates, both are shown with the name of the report. Read “last
@@ -909,7 +914,8 @@ workspace.
 
 Use **Search work** to find a task or person. **Record display** changes between
 reading cards and compact rows. **Copy coordination summary** copies text you
-can paste into an email; it does not notify a coworker.
+can paste into an email; it does not notify a coworker. **Full details** opens
+the same window as in the permit lists.
 
 ### Personal tracking: watch, follow-up, notes
 
@@ -1236,7 +1242,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 - [Connection checks](#about-the-connection-checks)
 - [Contact panel](#the-contact-panel-and-email-templates)
 - [Copy list](#copy-list)
-- [Copy Permit Number](#copying-the-permit-number)
+- [Copy permit number](#copying-the-permit-number)
 - [Count line](#the-count-line-and-longer-lists)
 
 **D**
