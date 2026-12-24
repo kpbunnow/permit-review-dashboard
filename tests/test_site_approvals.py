@@ -12,6 +12,7 @@ import io
 import json
 import os
 import random
+import re
 import sys
 import tempfile
 import unittest
@@ -317,9 +318,26 @@ class OnTheCityPc(unittest.TestCase):
     def test_lookup_shows_one_record_here_only(self):
         code, said = self.run_tool("lookup", "--live", ask=lambda prompt: " lnduse-2099-00004 ")
         self.assertEqual(code, 0)
-        self.assertIn("070900000004", said)
+        self.assertIn("Parcels (address): none\nParcels (record):  070900000004\n", said, "apart, as step 3 asks")
         self.assertIn("104 E EXAMPLE ST", said)
         self.assertIn("Not in the list", self.run_tool("lookup", "--live", ask=lambda prompt: "LNDUSE-1")[1])
+
+    def test_lookup_keeps_the_two_ways_apart_and_says_when_one_is_missing(self):
+        self.rows = world(cases.site(), [cases.permit()], through="address").read()
+        shown = lambda **more: self.run_tool("lookup", "--live", ask=lambda prompt: "LNDUSE-2099-00001", **more)[1]  # noqa: E731
+        self.assertIn("Parcels (address): %s\nParcels (record):  none\n" % cases.P1, shown())
+        self.assertIn("Parcels (record):  not available here", shown(fields=dict(FIELDS, B3PARCEL=set())))
+
+    def test_an_empty_list_stops_instead_of_saying_that_nothing_matches(self):
+        whole = self.rows
+        for lost, words in (("permit", "building plan permits"), ("site", "Site Plan records"), ("permit_review", "Plan Review tasks")):
+            self.rows = [r for r in whole if (r["Kind"] != lost if lost == "permit_review" else not r["Kind"].startswith(lost))]
+            for command in (["counts"], ["pilot", os.path.join(self.tmp.name, "none")]):
+                code, said = self.run_tool(*command, "--live")
+                self.assertEqual(code, 1)
+                self.assertIn("holds no " + words, said)
+                self.assertNotIn("none_found", said)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "none")))
 
     def pilot(self):
         folder = os.path.join(self.tmp.name, "trial")
@@ -331,18 +349,51 @@ class OnTheCityPc(unittest.TestCase):
         folder = self.pilot()
         sheet = text_of(os.path.join(folder, sa.PAIRS))
         self.assertGreater(len(sheet.splitlines()), 30)
-        for word in ("same_location", "possible", "near_not_named", "no_alert", "older"):
+        for word in ("same_location", "possible", "near_by", "no_alert", "older"):
             self.assertNotIn(word, sheet)
         kinds = [row[3] for row in sa._table(os.path.join(folder, sa.LABELS))]
         self.assertGreater(len(set(kinds)), 2)
         changes = sum(1 for a, b in zip(kinds, kinds[1:]) if a != b)
         self.assertGreater(changes, 2 * len(set(kinds)), "the order must not give the kinds away")
-        self.assertEqual(sa.sample(self.rows), sa.sample(list(reversed(self.rows))), "the same choice each time")
+        self.assertEqual(sa.trial(self.rows)[0], sa.trial(list(reversed(self.rows)))[0], "the same choice each time")
 
     def test_a_pair_is_confident_only_when_its_record_is(self):
         # Two exact permits at one place: the matcher is certain of neither.
-        chosen = sa.sample(world(cases.site(), [cases.permit(1), cases.permit(2)]).read())
+        chosen, _named = sa.trial(world(cases.site(), [cases.permit(1), cases.permit(2)]).read())
         self.assertEqual([item[0] for item in chosen], ["possible", "possible"])
+
+    def test_a_neighbour_is_a_permit_the_matcher_could_have_named(self):
+        """One on the street and one on the next lot of another street; never one
+        without an approval, or one that has ended."""
+        far = [cases.addr("7", "RENAMED")]
+        elsewhere = "081522430417"                       # another part of the city
+        next_lot = cases.P1[:-1] + ("8" if cases.P1[-1] != "8" else "7")
+        street, lot = cases.permit(2, parcels=(elsewhere,), addresses=[cases.addr("900")]), cases.permit(3, parcels=(next_lot,), addresses=far)
+        good = [cases.permit(1), street, lot]
+        bad = [cases.permit(4, parcels=(elsewhere,), addresses=[cases.addr("902")], status="Void"),
+               dict(cases.permit(5, parcels=(next_lot,), addresses=far), reviews=[]),
+               cases.permit(6, parcels=(elsewhere,), addresses=[cases.addr("55", "FAR AWAY")])]
+        for seed in range(4):
+            chosen, _named = sa.trial(world(cases.site(), good + bad, seed=seed).read())
+            self.assertEqual({(kind, permit) for kind, _s, _n, _k, permit in chosen},
+                             {("same_location", good[0]["key"]), ("near_by_street", street["key"]), ("near_by_parcel", lot["key"])})
+        chosen, _named = sa.trial(world(cases.site(), bad + good[:1]).read())
+        self.assertEqual([item[0] for item in chosen], ["same_location"], "neither the void nor the unapproved one")
+
+    def test_a_parcel_this_reading_does_not_see_still_makes_a_neighbour(self):
+        w = world(cases.site(), [cases.permit(addresses=[cases.addr("7", "RENAMED")])])          # one parcel, entered on both records
+        self.assertEqual([i[0] for i in sa.trial(w.read(), "address")[0]], ["near_by_parcel"])
+
+    def test_a_folder_on_the_network_or_in_a_worktree_is_refused(self):
+        for folder in ("//server/share/trial", "\\\\server\\share\\trial"):
+            self.assertIn("not on a network drive", self.run_tool("pilot", folder, "--live")[1])
+        with mock.patch.object(sa.os.path, "realpath", return_value="\\\\server\\share\\trial"):
+            self.assertIn("not on a network drive", self.run_tool("pilot", "S:/trial", "--live")[1], "a mapped letter")
+        tree = os.path.join(self.tmp.name, "tree")
+        os.makedirs(tree)
+        with open(os.path.join(tree, ".git"), "w", encoding="utf-8") as fh:
+            fh.write("gitdir: elsewhere")
+        self.assertIn("outside a Git checkout", self.run_tool("pilot", os.path.join(tree, "a"), "--live")[1])
 
     def test_the_files_are_not_written_over_or_into_a_checkout(self):
         folder = self.pilot()
@@ -363,16 +414,16 @@ class OnTheCityPc(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             return sa.score(folder)
 
-    def judged_again(self, answer):
+    def judged_again(self, answer, extra=()):
         folder = os.path.join(self.tmp.name, "trial")
         for name in os.listdir(folder):
             os.remove(os.path.join(folder, name))
-        return self.judge(answer)
+        return self.judge(answer, extra)
 
     def test_a_right_trial_is_scored_in_counts_only(self):
         right = lambda kind: ("yes", "yes") if kind in ("same_location", "possible") else ("no", "")  # noqa: E731
         for encoding, separator in (("utf-8-sig", ","), ("cp1252", ";")):
-            result = self.judge(right, [("", "LNDUSE-2099-1", "BLDNRC-2099-1", "Yes", "", "missed")], encoding, separator)
+            result = self.judge(right, [("", "LNDUSE-2099-00001", "BLDNRC-2099-00002", "Yes", "", "")], encoding, separator)
             self.assertEqual((result["verdict"], result["wrong_confident"], result["missed"], result["problems"]),
                              ("no wrong confident match in this sample", 0, 1, []))
             self.assertNotIn("2099", json.dumps(result))
@@ -382,12 +433,96 @@ class OnTheCityPc(unittest.TestCase):
     def test_one_wrong_confident_match_blocks(self):
         result = self.judge(lambda kind: ("no", "no"))
         self.assertTrue(result["verdict"].startswith("blocked"))
-        self.assertEqual(result["wrong_confident"], 12)
+        self.assertEqual(result["wrong_confident"], 16)
+        # Something else wrong in the file does not hide it.
+        path = os.path.join(self.tmp.name, "trial", sa.PAIRS)
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(",LNDUSE-2099-00001,,,,\n")
+        result = sa.score(os.path.dirname(path))
+        self.assertEqual((result["verdict"][:7], len(result["problems"])), ("blocked", 1))
+
+    RIGHT = staticmethod(lambda kind: ("yes", "yes") if kind in ("same_location", "possible") else ("no", ""))
+
+    def test_only_yes_and_no_count(self):
+        """One confident yes and thirty "cannot tell" decide nothing."""
+        first = []
+
+        def one_yes(kind):
+            if kind == "same_location" and not first:
+                first.append(1)
+                return "yes", "yes"
+            return "cannot tell", ""
+        result = self.judge(one_yes)
+        self.assertEqual((result["judged_yes_or_no"], result["confident_judged"]), (1, 1))
+        self.assertEqual(result["verdict"], "too few to decide: too many pairs could not be told")
+
+    def test_ten_confident_and_thirty_in_all(self):
+        def answers(confident, others):
+            left = {True: confident, False: others}
+
+            def answer(kind):
+                sure = kind == "same_location"
+                left[sure] -= 1
+                return self.RIGHT(kind) if left[sure] >= 0 else ("cannot tell", "")
+            return answer
+        good = "no wrong confident match in this sample"
+        for n, (confident, others, want) in enumerate(((10, 20, good), (9, 22, "too few"), (10, 19, "too few"))):
+            result = (self.judged_again if n else self.judge)(answers(confident, others))
+            self.assertEqual((result["judged_yes_or_no"], result["confident_judged"]), (confident + others, confident))
+            self.assertTrue(result["verdict"].startswith(want), result["verdict"])
+
+    def test_a_confident_match_left_blank_is_not_finished(self):
+        left = [10]
+
+        def answer(kind):
+            left[0] -= kind == "same_location"
+            return self.RIGHT(kind) if left[0] >= 0 or kind != "same_location" else ("", "")
+        result = self.judge(answer)
+        self.assertEqual((result["confident_judged"], result["judged_yes_or_no"] >= 30), (10, True))
+        self.assertTrue(result["verdict"].startswith("not finished: judge every confident match"))
+
+    def test_a_known_match_that_was_called_contradicted_is_a_miss(self):
+        folder = self.pilot()
+        with open(os.path.join(folder, sa.NAMED), "a", encoding="utf-8") as fh:
+            fh.write("LNDUSE-2099-1,BLDNRC-2099-1,no_alert\n")
+        with open(os.path.join(folder, sa.PAIRS), "a", encoding="utf-8") as fh:
+            fh.write(",LNDUSE-2099-1,BLDNRC-2099-1,yes,,\n")
+        result = sa.score(folder)
+        self.assertEqual((result["known_matches"], result["missed"]), ({"no_alert": 1}, 1))
+
+    def test_a_city_with_few_confident_matches_cannot_decide(self):
+        self.world = World()
+        for n in range(1, 41):
+            here = [cases.addr(str(100 + n), "EXAMPLE")]
+            self.world.site(cases.site(n, parcels=("0709%08d" % n,), addresses=here))
+            self.world.permit(cases.permit(n, parcels=("0709%08d" % n,) if n < 10 else (), addresses=here))
+        self.rows = self.world.read()
+        result = self.judge(self.RIGHT)
+        self.assertEqual((result["confident_judged"], result["problems"]), (9, []))
+        self.assertEqual(result["verdict"], "too few to decide: the city's data has fewer than 10 confident matches")
+
+    def test_what_the_matcher_said_of_a_known_match_is_looked_up(self):
+        """Nobody types it: every named pair is in the third file."""
+        folder = self.pilot()
+        kinds = {tuple(row[1:3]): row[3] for row in sa._table(os.path.join(folder, sa.LABELS))}
+        named = [r for r in sa._table(os.path.join(folder, sa.NAMED)) if r[0] and r[1]]
+        self.assertEqual({r[2] for r in named}, {"same_location", "possible"})
+        self.assertEqual(len(named), 30, "every pair it named, not only the sampled ones")
+        left = next(r for r in named if tuple(r[:2]) not in kinds)
+        known = [("", left[0].lower(), left[1], "yes", "", "")] + [("", s, p, "yes", "", "") for s, p in (
+            ("LNDUSE-2099-00001", "BLDNRC-2099-00005"), ("LNDUSE-2099-90000", "BLDNRC-2099-00005"), ("LNDUSE-2099-00001", "BLDNRC-2099-90000"))]
+        result = self.judged_again(self.RIGHT, known)
+        self.assertEqual(result["known_matches"], {left[2]: 1, "missed": 1, "site_plan_not_read": 1, "permit_not_approved_or_not_read": 1})
+        self.assertEqual((result["missed"], result["problems"]), (1, []), "one never read was not missed")
+        pair = next(iter(kinds))
+        for extra in ([("", *pair, "yes", "", "")], [known[1], known[1]], [("", "LNDUSE-2099-00001", "", "yes", "", "")],
+                      [("", "LNDUSE-2099-00001", "BLDNRC-2099-00005", "", "", "")]):
+            self.assertEqual(len(self.judged_again(self.RIGHT, extra)["problems"]), 1, extra)
 
     def test_an_unfinished_or_changed_sheet_is_not_a_result(self):
-        self.assertEqual(self.judge(lambda kind: ("", ""))["verdict"], "not finished")
+        self.assertTrue(self.judge(lambda kind: ("", ""))["verdict"].startswith("not finished"))
         few = self.judged_again(lambda kind: ("yes", "yes") if kind == "same_location" else ("", ""))
-        self.assertEqual((few["verdict"], few["judged"], few["problems"]), ("not finished", 12, []), "30 pairs are needed")
+        self.assertEqual((few["verdict"][:12], few["judged_yes_or_no"], few["problems"]), ("not finished", 16, []), "30 pairs are needed")
         folder = os.path.join(self.tmp.name, "trial")
         path = os.path.join(folder, sa.PAIRS)
         lines = text_of(path).splitlines()
@@ -406,6 +541,19 @@ class WhereItLives(unittest.TestCase):
         for options in ((), ("range_end",), ("record_parcel",), BOTH):
             self.assertEqual(sql_dev.sql_problems(sa.draft_sql(options)), [])
             self.assertEqual(tuple(sql_dev.projection(sa.draft_sql(options))), sa.COLUMNS)
+
+    def test_no_branch_holds_a_null_without_a_type(self):
+        """SQL Server makes a column int when the first branches hold a bare NULL
+        there, then refuses the text of a later branch. SQLite does not, so this
+        reads the text: every NULL has its type, the same one in every branch."""
+        for options in ((), ("range_end",), ("record_parcel",), BOTH):
+            sql = sa.draft_sql(options)
+            self.assertEqual(re.findall(r"(?<!CAST\()\bNULL\b", sql), [])
+            types = {}
+            for kind, column in re.findall(r"CAST\(NULL AS (varchar\([0-9]+\))\) AS (\w+)", sql):
+                types.setdefault(column, set()).add(kind)
+            self.assertGreaterEqual(set(types), {"Parcel", "Task", "Active", "Complete", "RecordID", "HouseEnd"})
+            self.assertEqual({c: k for c, k in types.items() if len(k) != 1}, {})
 
     def test_it_is_in_the_developer_kit_and_in_nothing_staff_get(self):
         for name in ("tools/site_approvals.py", "tools/location_match.py", "docs/SITE_PLAN_APPROVAL_TRIAL.md"):

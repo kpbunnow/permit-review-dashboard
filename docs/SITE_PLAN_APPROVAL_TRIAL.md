@@ -13,9 +13,14 @@ The rules of the match and the maintainer's six decisions are in the
 | 1. Do the fields exist? | `python tools/site_approvals.py fields --live` | a minute | all of it: table and column names only |
 | 2. How often does it match? | `python tools/site_approvals.py counts --live` | up to 5 minutes | all of it: counts, forms and status names only |
 | 3. Does it read a record as Accela shows it? | `python tools/site_approvals.py lookup --live` | five times | yes or no for each question below, never the screen |
-| 4. Make the two files to judge | `python tools/site_approvals.py pilot C:\Trial\Approvals --live` | up to 5 minutes | nothing: they hold real record numbers |
+| 4. Make the files to judge | `python tools/site_approvals.py pilot C:\Trial\Approvals --live` | up to 5 minutes | nothing: they hold real record numbers |
 | 5. Judge the pairs | by hand, in Excel | an hour or two | nothing |
 | 6. Score | `python tools/site_approvals.py score C:\Trial\Approvals` | seconds | all of it: counts only |
+
+The folder in step 4 must be on the PC itself: a network drive or a Git checkout is
+refused. Do not use a folder that OneDrive copies either; the tool cannot see that.
+When a step says that the answer holds no permits or no review tasks, stop there and
+send that message back: an empty list would look like "nothing found".
 
 Step 1 replaces the seven metadata commands in the worksheet. When a field is
 missing it says which one, and no other step reads anything.
@@ -37,25 +42,27 @@ Useful picks: a building on several parcels, several buildings on one parcel, a 
 with units, a corner lot with two addresses, and a permit already issued. For each, open
 the record in Accela and answer yes or no:
 
-1. Are the parcels the same as in Accela, and all of them?
+1. Are the parcels the same as in Accela, and all of them? `Parcels (address)` and
+   `Parcels (record)` are two ways to read them: answer for each.
 2. Are the addresses the same, and all of them?
 3. Is "Filed" the date that staff would call the filing date?
 
-If the parcels differ, say whether they were right under `address` or `record` in step 2,
-and add `--parcels address` or `--parcels record` to step 4.
+If only one of the two is right, add `--parcels address` or `--parcels record` to step 4.
 
 ## Step 5: judge before you look
 
-1. Open `PAIRS_TO_JUDGE.csv` only. Do not open `DO_NOT_OPEN_UNTIL_JUDGED.csv`.
+1. Open `PAIRS_TO_JUDGE.csv` only. Do not open the other two files.
 2. For each pair, open both records in Accela. Write yes, no or cannot tell:
    *Same place?* and *Same project?* Do not change the first three columns.
 3. Add a line for each match you already knew that is not in the list: leave **Pair**
-   empty, write yes in *Same place?*. After judging, open the other file and write
-   `named` or `missed` in **Note**.
+   empty, write both record numbers and yes in *Same place?*. The score looks up
+   whether the matcher named it.
 4. Save as CSV and close Excel.
 
-At least 30 pairs have to be judged. The list has up to 44, chosen across confident,
-possible and contradicted matches, older approvals, and neighbours the matcher did not name.
+At least 30 pairs need a yes or no, among them at least 10 confident matches;
+"cannot tell" counts for neither. The list has up to 50, chosen across confident,
+possible and contradicted matches, older approvals, and approved permits on the same
+street, or on the same or a neighbouring parcel, that the matcher did not name.
 
 ## What the result decides
 
@@ -63,15 +70,19 @@ possible and contradicted matches, older approvals, and neighbours the matcher d
 |---|---|
 | no wrong confident match in this sample | The query is reviewed and registered as a source, then the filter in Site Plan Review (TRIAL-96-G) |
 | blocked: a confident match was wrong | That rule is corrected with a made-up copy of the case, and the trial is repeated |
+| too few to decide | There are not enough confident matches, or too many could not be told. Send the counts; the match stays off for now |
 | not finished | The lines under `problems` say what is missing |
 
 `missed` counts pairs at the same place that the matcher did not name or called
-contradicted. Misses do not block. They say how often staff still have to search.
+contradicted, with the matches you added. One whose Site Plan or approved permit was
+never read is counted apart (`site_plan_not_read`, `permit_not_approved_or_not_read`). Misses do not block. They say how often staff still have to search.
 
 ## Limits
 
 - The query is a **draft**. It was tested only on made-up tables. SQL Server may refuse it;
   the message then gives an error number and a line to send back.
+- A neighbouring parcel is one that differs in the last three digits only. That these
+  are the lot is assumed; it decides only which neighbours are offered for judging.
 - `B3PARCEL` (parcels entered on a record) and `B1_HSE_NBR_END` (the end of an address
   range) are assumed names. Without them the trial still runs and says so.
 - It reads every BLDNRC and BLDNCC permit in the city, not only those near a Site Plan,
