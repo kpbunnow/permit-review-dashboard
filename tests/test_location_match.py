@@ -2,7 +2,7 @@
 plans, tools/location_match.py. Synthetic data only.
 
 1. Cases written by hand from the rules (the SL1 worksheet's list and the table in
-   docs/reviews/SWARM_PRIORITIES_2026-12-23.md), before the function.
+   docs/reviews/SWARM_PRIORITIES_2026-12-23.md), not from the function.
 2. A made-up city where the true building of every record is known. Whatever the
    records leave out or garble, "same_location" must never join two buildings.
 3. A second, plain model that compares every record with every permit and shares
