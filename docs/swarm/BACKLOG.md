@@ -3,7 +3,7 @@
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
 status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.55
-(`0afc8b6`).
+(`5afd788`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -50,9 +50,7 @@ Finished with #388.
 
 ### P3, with nearby work
 
-| ID | Owner / reviewer | What | Depends on | Done when |
-|---|---|---|---|---|
-| TRIAL-116-P | P / O | My work, Changes: when Issuance answers before Active workflow, a permit still ready for handoff reads "No longer reported" until the next refresh (V on #392; the same in 7.52). The tests also pass without `historic` in the #392 condition, and with the score policy set back to v3 | none | Handoffs compared only when each report they read has settled; a test for each of the three |
+Finished with #392 and #397.
 
 ## Waiting for the maintainer
 

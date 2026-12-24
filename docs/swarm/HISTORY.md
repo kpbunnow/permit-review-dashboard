@@ -292,6 +292,7 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-113-L the Site Plan approval city trial: draft query, adapter, blind judging and score | [#393](https://github.com/kpbunnow/permit-review-dashboard/pull/393) |
 | TRIAL-99-P eight counts for the two date gaps, each with its next step | [#394](https://github.com/kpbunnow/permit-review-dashboard/pull/394) |
 | TRIAL-114-I how the arrival windows staff saw compare with entered results | [#395](https://github.com/kpbunnow/permit-review-dashboard/pull/395) |
+| TRIAL-116-P My work, Changes: a late report no longer ends a handoff that is still open | [#397](https://github.com/kpbunnow/permit-review-dashboard/pull/397) |
 
 Dropped by D-77: TRIAL-25-S and TRIAL-60-S, faster checks.
 
@@ -335,6 +336,7 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 
 | Decided | Where |
 |---|---|
+| Handoff changes are decided per permit: reported at once when issuance alone proves the end; held back only while the person's own task is not read yet. Labelled 7.56, so that the 7.55 package stays one thing | #397 |
 | City trial of the Site Plan match: at least 30 pairs judged yes or no, at least 10 of them confident matches; otherwise too few to decide | #393 |
 | Arrival windows: one side is called better only when error (2 minutes), share inside (5 points) and width (15 minutes) are none of them clearly worse; at least 3 inspectors | #395 |
 | The update is labelled 7.54 | #361 |
