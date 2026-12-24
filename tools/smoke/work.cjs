@@ -102,6 +102,33 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await none('all failed');
     });
 
+    // V, 7.54: these three list what this computer saved, with or without a report.
+    await scenario("My work: Reset filters brings back saved changes and tracked records that a search hides, also with no report loaded", async p=>{
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#workCenterBtn').click();await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
+      const backup={format:'permit-dashboard-personal',version:1,person:'Pat Reviewer',personal:{'TEST-2099-0777':{watch:true,doing:false,followup:'2020-01-01',note:'Synthetic note'}}};
+      await p.locator('#workImport').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+      await p.locator('#workImportApply').click();await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('backup restored'));
+      for (const [u,body] of [['**/ssrs.xml',xml],['**/db/tasks.xml',tasksXml]]) await p.route(u,r=>r.fulfill({contentType:'application/xml',body:body.replaceAll('Pat Reviewer','Sam Test')}));
+      await p.waitForTimeout(1100);await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const records=p.locator('#workBody [data-work-record]'),empty=p.locator('#workBody .empty-state');
+      const open=q=>p.locator('[data-work-bucket='+q+']').first().evaluate(e=>e.click());
+      await open('changes');const changes=await records.count();assert.ok(changes>0,'the reassigned tasks are saved changes');
+      await p.waitForTimeout(500);
+      for (const u of ['**/*.xml','**/*.xml?*']) await p.route(u,r=>r.fulfill({status:503,body:'offline'}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const search=v=>p.locator('#workSearch').evaluate((e,x)=>{e.value=x;e.dispatchEvent(new Event('input',{bubbles:true}));},v);
+      if (!await p.locator('#workBody').isVisible()) await p.evaluate(()=>document.getElementById('workCenterBtn').click());
+      for (const [q,n] of [['changes',changes],['watch',1],['followup',1]]) {
+        await open(q);assert.equal(await records.count(),n,q);
+        await search('no such words');await empty.waitFor();
+        await empty.locator('button').evaluate(e=>e.click());
+        assert.deepEqual([await records.count(),await p.locator('#workSearch').inputValue()],[n,''],q);
+      }
+      // A queue that lists report records only has nothing to bring back.
+      await open('all');await search('no such words');await empty.waitFor();assert.equal(await empty.locator('button').count(),0);
+    });
+
     await scenario("workload counts drill into exact tasks, compact rows and record return", async p=>{
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
       assert.match(await p.locator('#workFreshness').innerText(),/incomplete/);

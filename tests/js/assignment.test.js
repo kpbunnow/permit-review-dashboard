@@ -289,6 +289,28 @@ for (const track of Object.keys(SINCE)) test('TRIAL-102-G: Full details says sin
   assert.doesNotMatch(JSON.stringify([assignedCell(track, {AssignedDate: who.AssignedDate}).cell]), /since/);
   assert.equal(assignedCell(track, {AssignedDate: who.AssignedDate, ActionBy: 'Sam Test'}).t.assignedDate, null);
 });
+// V, 7.54: the task above has no status, so its age never asked for a status
+// date. These do, and have none: "since <date>" is said beside the name and
+// changes nothing else, not the task's date, its age, its place or a word.
+for (const [track, tasks] of Object.entries({iss: [{Status: 'Under Review'}, {Status: 'Hold'}],
+  itk: [{IntakeStatus: 'Additional Info Required'}, {IntakeStatus: 'Under Review'}, {RecordStatus: 'Additional Info Required'}],
+  lu: [{TaskStatus: 'In Review'}, {TaskStatus: 'Additional Info Required'}]}))
+  test('TRIAL-109: an assignment date never stands in for a missing status date: ' + track, () => {
+    for (const task of tasks) {
+      const see = date => {
+        const D = domain(), permits = new Map(); SINCE[track](D, permits, Object.assign({AssignedTo: 'Pat Example'}, task, date));
+        const p = permits.get('BLD-2099-00001'), t = Object.assign({}, D.reviewTasks(p, track)[0]), assigned = t.assignedDate; D.STATE.permits = [p];
+        t.assignedDate = null;
+        return {assigned, date: t.date, all: JSON.stringify([t, D.recordClock(p, VIEW[track])]), html: D.drawerHtml(p, VIEW[track]).replaceAll(' <span class="kv-dept">since 12/04/2026</span>', '')};
+      };
+      const got = see({AssignedDate: '2026-12-04T09:30:00'}), none = see({}), where = JSON.stringify(task);
+      assert.ok(got.assigned && !none.assigned, where);
+      assert.ok(!got.date, where + ': the task has no status date');
+      assert.equal(got.all, none.all, where);
+      assert.equal(got.html, none.html, where);
+      assert.doesNotMatch(got.html, /12\/04\/2026/, where);
+    }
+  });
 test('TRIAL-102-G: a completed Site Plan task is no longer with its assignee, and two that disagree give no date', () => {
   const D = domain(), permits = new Map(), row = o => Object.assign({RecordId: 'LNDSPR-2099-00001', Task: 'Fire Review', TaskStatus: 'Approved',
     IsActive: 'N', IsComplete: 'Y', AssignedTo: 'Pat Example', DateAssigned: '2026-12-01T00:00:00', DateStatus: '2026-12-04T00:00:00'}, o);

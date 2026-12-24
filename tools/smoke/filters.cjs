@@ -603,8 +603,8 @@ module.exports = async function (scenario, origin) {
       await press('Still loading');
       assert.equal(await p.evaluate(()=>window.__clip.length),0);
       release();await p.waitForFunction(()=>/^[1-9]/.test(document.getElementById('countbar').textContent));
-      const n=Number(/^\d+/.exec(await p.locator('#countbar').textContent())[0]);
-      await press('Copied '+n+' records');
+      const n=Number(/^\d+/.exec(await p.locator('#countbar').textContent())[0]);assert.equal(n,1);
+      await press('Copied 1 record');
       assert.equal((await p.evaluate(()=>window.__clip[0])).split('\r\n').length,n+1);
       await p.locator('#q').fill('no such words');await count(p,0);
       await press('Nothing to copy');
@@ -612,7 +612,7 @@ module.exports = async function (scenario, origin) {
       gate=hold();await p.locator('#refreshBtn').click();
       await press('Nothing to copy');
       await p.locator('#q').fill('');await count(p,n);
-      await press('Copied '+n+' records');
+      await press('Copied 1 record');
       release();await ready();
       // Failed, then really empty (also while the empty one is refreshed).
       answer='';gate=Promise.resolve();await open();
@@ -649,7 +649,7 @@ module.exports = async function (scenario, origin) {
       const open=async(n=1)=>{hold();await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
         await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,n);};
       await open();
-      await press('Copied 1 permits');                     // the whole list needs no summary
+      await press('Copied 1 permit');                     // the whole list needs no summary
       for(const v of ['needinsp','nextinsp','failinsp']){await queue(v);await count(p,0);await press('Still loading');}
       // Picked by the issue date alone: really empty, whatever still loads.
       await queue('expiring');await count(p,0);await press('Nothing to copy');
@@ -667,7 +667,7 @@ module.exports = async function (scenario, origin) {
       const failed=p.waitForResponse(r=>/\/db\/issued\.xml/.test(r.url())&&r.status()===503);
       await p.locator('#refreshBtn').click();await failed;await p.waitForTimeout(500);await count(p,0);
       await press('Still loading');
-      release();await count(p,1);await press('Copied 1 permits');
+      release();await count(p,1);await press('Copied 1 permit');
       down=false;summary='';await open();
       // The summary fails; the contacts are still on their way.
       await queue('needinsp');release();
@@ -675,7 +675,7 @@ module.exports = async function (scenario, origin) {
       await press('Nothing to copy');
       summary='<Details RecordID="ISD-2099-0001" InspectionsDone="0" InspectionsPending="0" />';
       await open();await queue('needinsp');await press('Still loading');
-      release();await count(p,1);await press('Copied 1 permits');
+      release();await count(p,1);await press('Copied 1 permit');
       await queue('failinsp');await count(p,0);await press('Nothing to copy');
       // Sign/Letter with no sign in the report: its letters come from the tasks.
       let answer;const tasks=new Promise(r=>{answer=r;});
