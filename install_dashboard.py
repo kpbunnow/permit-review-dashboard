@@ -183,6 +183,9 @@ def write_settings(root, update_source):
     """Set the update folder in this computer's settings.ini, keeping any
     other choice already made there (active_workflow_source, ...).
 
+    None means repair only. If a previously locked file is now readable,
+    leave it untouched, including its existing update folder.
+
     Only update_source is ever written. Until 5.64 a package that named a
     folder had its whole launcher_settings.ini copied here, which froze that
     release's defaults on this computer: a settings.ini value beats the
@@ -195,15 +198,27 @@ def write_settings(root, update_source):
         parser = configparser.ConfigParser(interpolation=None)
         with open(path, encoding="utf-8-sig") as fh:
             parser.read_file(fh)
+        if update_source is None:
+            return
         if parser.has_section("launcher"):
             kept = [(k, v) for k, v in parser.items("launcher") if k != "update_source"]
     except (configparser.Error, UnicodeDecodeError):
         # Its choices cannot be told apart. Kept beside it, for whoever wants
         # to copy them back; the app needs a file that it can read.
-        shutil.copyfile(path, path + ".unreadable")
+        backup = path + ".unreadable"
+        suffix = 0
+        with open(path, "rb") as original:
+            while True:
+                try:
+                    target = open(backup if not suffix else backup + "." + str(suffix), "xb")
+                    break
+                except FileExistsError:
+                    suffix += 1
+            with target:
+                shutil.copyfileobj(original, target)
     except FileNotFoundError:
         pass                    # any other failure stops here: its choices must not be lost
-    lines = ["[launcher]", "update_source = %s" % update_source]
+    lines = ["[launcher]", "update_source = %s" % (update_source or "")]
     lines += ["%s = %s" % (k, v) for k, v in kept]
     with open(path, "w", encoding="utf-8", newline="") as fh:
         fh.write("\r\n".join(lines) + "\r\n")
@@ -248,10 +263,10 @@ def install(source_dir, root, shortcuts=True, update_source=None,
         template = os.path.join(source_dir, launch_app.DEFAULT_SETTINGS_NAME)
         if update_source is not None:
             write_settings(root, update_source)
-        elif template_update_source(template):
-            write_settings(root, template_update_source(template))
+        elif (folder := template_update_source(template)):
+            write_settings(root, folder)
         elif not os.path.exists(settings) or launch_app.read_settings(root, source_dir)["unreadable"]:
-            write_settings(root, "")
+            write_settings(root, None)
         launch_app.set_current(root, version)
         launch_app.prune_versions(root)
     except (OSError, ValueError) as exc:
