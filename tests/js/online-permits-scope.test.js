@@ -528,3 +528,44 @@ test('TRIAL-43: only the view changes: the reviews, Full details and search text
   assert.match(D.drawerHtml(permit(other), 'plan'), /Zoning Review[\s\S]*Not Required/);
   assert.match(D.drawerHtml(permit(id), 'noreview'), /every Plan Review and Zoning Review task on this permit is Not Required/);
 });
+
+// TRIAL-103: Issued permits' list takes Zoning records too, and is read before
+// the task list. The letter stays in Sign/Letter while its Zoning Review is
+// open, whichever lists of records also name it, and beside their own views.
+test('a Zoning letter that is also an issued permit stays in Sign/Letter while its review is open, in any order', () => {
+  const letter = 'ZONZL-2099-00802', other = 'ZONOTH-2099-00803', key = {AccelaID1: '99ZLT', AccelaID2: '00000', AccelaID3: '00802'};
+  const task = extra => attrs(Object.assign({RecordID: letter, ProcessId: '1', StepId: '1', Task: 'Zoning Review', Status: 'In Review',
+    Active: 'Y', Complete: 'N', StatusDate: '2099-03-16T00:00:00'}, key, extra));
+  const make = D => ({
+    issued: id => D.parseIssuedXml(REPORT('DashboardIssuedPermits', 'Issued', [attrs(Object.assign({RecordID: id, RecordGroup: 'Permitting', RecordType: 'Zoning',
+      Status: 'Issued', IssuedDate: '2099-03-10T00:00:00', Balance: '0'}, key))])),
+    issuance: id => D.parseIssuanceXml(REPORT('DashboardPermitIssuance', 'Issuance', [issuanceRow(id)])),
+    intake: id => D.parseIntakeXml(REPORT('DashboardOnlineIntake', 'Intake', [intakeRow(id, 'In Process', '')])),
+    tasks: (id, extra) => D.parseTasksXml(REPORT('DashboardWorkflowTasks', 'Tasks', [task(Object.assign({RecordID: id}, extra))]))});
+  const page = () => { const {D} = pageWith(null); D.REPORT_SOURCES.intake.snapshot = D.REPORT_SOURCES.issuance.snapshot = null; return D; };
+  const views = (D, id) => { D.STATE.permits = Array.from(D.combineReports().permits.values());
+    assert.ok(D.STATE.permits.filter(p => p.record_id === id).length <= 1, 'one record');
+    return Array.from(D.REVIEW_TYPES).filter(t => D.STATE.permits.some(p => p.record_id === id && D.permitInReviewType(p, t.id))).map(t => t.id); };
+  for (const order of [['issued', 'tasks'], ['tasks', 'issued'], ['issued', 'issuance', 'tasks'], ['tasks', 'issuance', 'issued'], ['issuance', 'tasks', 'issued'],
+    ['intake', 'issued', 'tasks'], ['issued', 'tasks', 'intake'], ['issued', 'intake', 'issuance', 'tasks'], ['tasks', 'intake', 'issuance', 'issued']]) {
+    const D = page(), sources = make(D);
+    order.forEach((source, i) => {
+      const so = order.slice(0, i + 1);
+      D.REPORT_SOURCES[source].snapshot = sources[source](letter);
+      const got = views(D, letter), say = so.join(', then ');
+      assert.equal(got.includes('sign'), so.includes('tasks'), say);
+      assert.equal(got.includes('issued'), so.includes('issued'), say + ': its own list');
+      // Only Issued permits' own queues beside those two.
+      assert.deepEqual(got.filter(v => v !== 'sign' && D.reviewTypeDef(v).track !== 'isd'), [], say);
+    });
+    const p = D.STATE.permits.find(x => x.record_id === letter);
+    assert.deepEqual([p.zon_status, p.isd_item.status, p.wf_tasks.length], ['In Review', 'Issued', 1], order.join());
+  }
+  // Finished, not active, another review, or another kind of record: as before.
+  for (const [id, extra] of [[letter, {Active: 'N', Complete: 'Y'}], [letter, {Active: 'N'}], [letter, {Task: 'Plan Review'}], [other, {}]]) {
+    const D = page(), sources = make(D);
+    D.REPORT_SOURCES.issued.snapshot = sources.issued(id); const before = views(D, id);
+    D.REPORT_SOURCES.tasks.snapshot = sources.tasks(id, extra);
+    assert.deepEqual(views(D, id), before, id + ' ' + JSON.stringify(extra)); assert.ok(!before.includes('sign'));
+  }
+});
