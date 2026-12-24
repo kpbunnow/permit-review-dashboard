@@ -73,23 +73,31 @@ def concurrency(ci):
 
 
 def lint_step(ci):
-    """The lines of the lint step, or None when it is not one plain step that
-    fails its job: a condition, a shell of its own or continue-on-error."""
+    """The two commands of the lint step, or None when it is not one plain step
+    that runs and can fail its job: a condition on it or on its job, a shell set
+    for the step, the job or the workflow, continue-on-error, or anything but
+    the two commands themselves, which could hide their result."""
     steps = [s for s in re.split(r"(?m)^(?=      - )", ci) if s.startswith("      - name: Lint (pyflakes)\n")]
-    if len(steps) != 1 or "continue-on-error" in ci:
+    if len(steps) != 1 or "continue-on-error" in ci or re.search(r"""(?m)^[ {]*["']?defaults["']?[ \t]*:""", ci):
+        return None
+    # The whole job the step is in: no condition of its own may skip it.
+    job = [j for j in re.split(r"(?m)^(?=  [\w\"'-]+[ \t]*:)", ci) if "      - name: Lint (pyflakes)\n" in j]
+    if len(job) != 1 or re.search(r"""(?m)^    ["']?if["']?[ \t]*:""", job[0]):
         return None
     lines = [line for line in steps[0].splitlines() if line.strip() and not line.strip().startswith("#")]
     keys = [line.strip().split(":")[0] for line in lines[1:] if re.match(r"        \S", line)]
-    return [line.strip() for line in lines[2:]] if keys == ["run"] and lines[1] == "        run: |" else None
+    commands = [line.strip() for line in lines[2:]]
+    plain = (r"python -m pip install --require-hashes --only-binary=:all: -r tools/requirements-dev\.txt",
+             r"python -m pyflakes [\w. ]+ tests tools")
+    return commands if (keys == ["run"] and lines[1] == "        run: |" and len(commands) == 2 and
+                        all(re.fullmatch(p, c) for p, c in zip(plain, commands))) else None
 
 
 class LintStepTests(unittest.TestCase):
     """TRIAL-51: the lint step runs, and a fault it finds fails the job."""
 
     def test_the_lint_step_runs_and_can_fail(self):
-        install, lint = lint_step(_read(".github", "workflows", "ci.yml"))
-        self.assertTrue(install.startswith("python -m pip install --require-hashes "))
-        self.assertRegex(lint, r"^python -m pyflakes [\w. ]+ tests tools$", "nothing after it that could hide its result")
+        self.assertIsNotNone(lint_step(_read(".github", "workflows", "ci.yml")))
 
     def test_a_step_that_is_switched_off_is_seen(self):
         ci = _read(".github", "workflows", "ci.yml")
@@ -99,6 +107,22 @@ class LintStepTests(unittest.TestCase):
             self.assertIsNone(lint_step(ci.replace(name, name + change)), change)
         self.assertIsNone(lint_step(ci.replace("    steps:\n", "    continue-on-error: true\n    steps:\n", 1)))
         self.assertIsNone(lint_step(ci.replace(name, "")))
+
+    def test_a_job_or_workflow_that_hides_the_result_is_seen(self):
+        ci = _read(".github", "workflows", "ci.yml")
+        shell = "defaults:\n%s  run:\n%s    shell: bash {0}\n"
+        install = "-r tools/requirements-dev.txt\n          python -m pyflakes"
+        for old, new in (("  test:\n", "  test:\n    if: false\n"),
+                         ("  test:\n", "  test:\n    " + shell % ("    ", "    ")),
+                         ("\njobs:\n", "\n" + shell % ("", "") + "jobs:\n"),
+                         (install, install.replace("\n", " && exit 0\n")),
+                         (install, install.replace("\n", "\n          exit 0\n")),
+                         (" tests tools\n\n      - name: Inline", " tests tools || true\n\n      - name: Inline")):
+            self.assertEqual(ci.count(old), 1, old)
+            self.assertIsNone(lint_step(ci.replace(old, new)), new)
+        # `if` after the steps belongs to the job too.
+        self.assertEqual(ci.count("\n  browser:\n"), 1)
+        self.assertIsNone(lint_step(ci.replace("\n  browser:\n", "    if: false\n\n  browser:\n")))
 
 
 class ObsoleteRunTests(unittest.TestCase):
