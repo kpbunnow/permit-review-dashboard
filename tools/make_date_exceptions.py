@@ -69,14 +69,21 @@ def certificate_cases():
          [("Issued", "2026-11-30")]),
         (base(5, "E5", "completed, and the history does not say so").task(CO_TASK, "Issued", "N", "Y", "2026-11-30"), []),
         (base(6, "E6", "completed without a status").task(CO_TASK, None, "N", "Y", "2026-11-30"), [(None, "2026-11-30")]),
-    ]
+        (base(7, "E7", "as E4, but Accela kept the start date of the first run").task(CO_TASK, None, "Y", "N", "2026-12-14", start="2026-11-02"),
+         [("Issued", "2026-11-30")]),
+        (base(8, "E8", "its own start date, never completed").task(CO_TASK, None, "Y", "N", "2026-12-14", start="2026-11-02"),
+         [("In Review", "2026-11-20")]),
+        (base(9, "E9", "as E7, completed on the day it started; the entry has a time").task(CO_TASK, None, "Y", "N", "2026-12-14", start="2026-11-02T15:00:00"),
+         [("Issued", "2026-11-02T08:00:00")]),
+        (base(10, "E10", "as E7, but the entry has no date").task(CO_TASK, None, "Y", "N", "2026-12-14", start="2026-11-02"), [("Issued", None)]),    ]
 
 
 # By hand, from the cases above.
 EXPECTED = {"only_undated": {"permits": 1}, "undated_failure_beside_a_date": {"permits": 4}, "undated_failure_hidden": {"permits": 3},
             "undated_failure_hidden_and_numbered_later": {"permits": 2},
             "completing_statuses": {"(blank)": 1, "Issued": 2}, "completions_in_history": {"in history": 2, "not in history": 1},
-            "history_of_open_tasks": {"(blank)": 1, "In Review": 1, "Issued": 1}}
+            "history_of_open_tasks": {"(blank)": 1, "In Review": 1, "Issued": 1},
+            "history_after_own_start": {"In Review": 1, "Issued": 3}}
 
 
 def tables():

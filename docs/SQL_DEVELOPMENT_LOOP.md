@@ -97,7 +97,7 @@ Automated checks use synthetic fixtures and mocked GitHub/SQL only.
 python tools/date_exceptions.py --live
 ```
 
-Seven read-only counts. Each is named as it starts and is ended after 330 seconds at
+Eight read-only counts. Each is named as it starts and is ended after 330 seconds at
 most, usually far sooner. The output is counts and status names, never a permit, so all
 of it can be sent back. Under them it says what each
 number means:
@@ -105,9 +105,9 @@ number means:
 | Question | Zero | More than zero |
 |---|---|---|
 | Is a failed inspection without a date hidden by a dated result? | Drop it | A line that asks staff to verify the order in Accela; first decide the queue |
-| Is a certificate task reopened in place? | Drop it, but only when the history is shown to record completions and holds no unexplained status; otherwise "Not proven" and what to look up | Look up one permit for each status named; only a task that really was completed and opened again leads to a change |
+| Is a certificate task reopened in place? | Drop it, but only when the history is shown to record completions and holds no unexplained status, also after a start date that Accela itself gives; otherwise "Not proven" and what to look up | Look up one permit for each status named; only a task that really was completed and opened again leads to a change |
 
-Without `--live` it prints the same seven queries for SSMS (paste all of it) and reads nothing. Made-up
+Without `--live` it prints the same eight queries for SSMS (paste all of it) and reads nothing. Made-up
 copies of both cases, with what the dashboard shows for them today, are in
 `tools/make_date_exceptions.py` and `tests/js/date-exceptions.test.js`.
 

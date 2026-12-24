@@ -2,6 +2,7 @@
 next step each answer leads to. Synthetic only; the city PC runs them for real."""
 import no_city; no_city.on()  # no test may reach a city server
 import copy
+import itertools
 import os
 import re
 import sys
@@ -46,35 +47,47 @@ class NextSteps(unittest.TestCase):
         return [(answer, step.split(":")[0]) for _question, answer, step in de.next_steps(found)]
 
     def test_zero_drops_the_work_and_more_than_zero_names_it(self):
-        self.assertEqual(self.steps()[1:], [(3, "Build it"), (1, "Look up one record first")])
+        self.assertEqual(self.steps()[1:], [(3, "Build it"), (3, "Look up one record first")])
         none = {"permits": 0}
-        self.assertEqual(self.steps(undated_failure_hidden=none, history_of_open_tasks={}, completions_in_history=self.PROVEN)[1:],
+        self.assertEqual(self.steps(undated_failure_hidden=none, history_of_open_tasks={}, history_after_own_start={}, completions_in_history=self.PROVEN)[1:],
                          [(0, "Drop this part of TRIAL-99"), (0, "Drop this part of TRIAL-99")])
 
     PROVEN = {"in history": 19, "not in history": 1}
 
     def test_never_is_said_only_when_the_history_records_completions(self):
         for control in ({}, {"not in history": 40}, {"in history": 19}, {"in history": 37, "not in history": 3}):
-            self.assertEqual(self.steps(history_of_open_tasks={}, completions_in_history=control)[2], (0, "Not proven"), control)
+            self.assertEqual(self.steps(history_of_open_tasks={}, history_after_own_start={}, completions_in_history=control)[2], (0, "Not proven"), control)
 
-    def test_a_status_no_completed_task_has_is_named_and_looked_up(self):
-        found = dict(copy.deepcopy(made.EXPECTED), history_of_open_tasks={"Temporary Issued": 7}, completions_in_history=self.PROVEN)
-        _question, answer, step = de.next_steps(found)[2]
-        self.assertEqual((answer, step.split(":")[0]), (0, "Not proven"))
-        self.assertIn("Temporary Issued (7)", step)
+    def test_every_combination_names_every_finding(self):
+        """The rule, by hand: a completing status (also after an own start date) is looked up
+        first; anything else left open is "not proven"; "Drop" only when nothing is left."""
+        no = {"not in history": 900}
+        for proven, matched, unmatched, stale in itertools.product((True, False), repeat=4):
+            with self.subTest(proven=proven, matched=matched, unmatched=unmatched, stale=stale):
+                found = dict(copy.deepcopy(made.EXPECTED), completing_statuses={"Issued": 900, "In Review": 1},
+                             completions_in_history=self.PROVEN if proven else no,
+                             history_of_open_tasks=dict({"In Review": 30} if matched else {}, **({"Temporary Issued": 7} if unmatched else {})),
+                             history_after_own_start={"Issued": 4} if stale else {})
+                _question, answer, step = de.next_steps(found)[2]
+                self.assertEqual(answer, 30 if matched else 4 if stale else 0)
+                self.assertEqual(step.split(":")[0], "Look up one record first" if matched or stale else
+                                 "Not proven" if unmatched or not proven else "Drop this part of TRIAL-99")
+                for there, words in ((matched, "In Review (30)"), (unmatched, "Temporary Issued (7)"), (stale, "Issued (4)"),
+                                     (not proven, "only 0 of 900")):
+                    self.assertEqual(words in step, there, words)
+                self.assertEqual("drop" in step.lower(), proven and not (matched or unmatched or stale))
+                self.assertNotIn("Build it", step)
 
-    def test_a_status_used_while_open_is_looked_up_before_anything_is_built(self):
-        """One task was completed as "In Review"; that says nothing of the open ones."""
-        found = dict(copy.deepcopy(made.EXPECTED), completing_statuses={"Issued": 50, "In Review": 1},
-                     history_of_open_tasks={"In Review": 30, "Issued": 2}, completions_in_history=self.PROVEN)
+    def test_an_unknown_status_after_an_own_start_is_named_too(self):
+        found = dict(copy.deepcopy(made.EXPECTED), history_of_open_tasks={}, history_after_own_start={"Temporary Issued": 2},
+                     completions_in_history=self.PROVEN)
         step = de.next_steps(found)[2][2]
-        self.assertIn("In Review (30), Issued (2)", step)
-        self.assertTrue(step.startswith("Look up one record first"))
-        self.assertNotIn("Build it", step)
+        self.assertTrue(step.startswith("Not proven"))
+        self.assertIn("own start date holds statuses that no completed task has now: Temporary Issued (2)", step)
 
     def test_a_history_without_a_status_proves_nothing(self):
-        self.assertEqual(self.steps(history_of_open_tasks={"(blank)": 4}, completions_in_history=self.PROVEN)[2], (0, "Not proven"))
-        self.assertEqual(self.steps(completing_statuses={"(blank)": 4})[2][0], "unknown")
+        self.assertEqual(self.steps(history_of_open_tasks={"(blank)": 4}, history_after_own_start={}, completions_in_history=self.PROVEN)[2], (0, "Not proven"))
+        self.assertEqual(self.steps(completing_statuses={"(blank)": 4})[2], (0, "Not proven"))
 
     def test_statuses_are_compared_as_the_database_does(self):
         self.assertEqual(self.steps(history_of_open_tasks={"ISSUED ": 5})[2], (5, "Look up one record first"))
@@ -115,7 +128,7 @@ class OnTheCityPc(unittest.TestCase):
     def test_it_says_which_count_is_running_and_for_how_long_at_most(self):
         _code, said, _ran = self.run_tool("--live")
         for n, name in enumerate(de.COUNTS, 1):
-            self.assertIn("Count %d of 7: %s (at most 330 seconds)" % (n, name), said)
+            self.assertIn("Count %d of 8: %s (at most 330 seconds)" % (n, name), said)
 
     def test_every_count_and_its_next_step(self):
         code, said, ran = self.run_tool("--live")
