@@ -181,6 +181,36 @@ whether it reproduces that hash. Compare runs from the same tool version. A diff
 (a day corrected in Accela, a new map or pack). Record the decision, the hash
 and the agreed thresholds with the release notes.
 
+## Check the windows staff saw (TRIAL-114)
+
+`calibrate` rebuilds predictions; this reads the ones a computer really showed
+and compares them with the entered results of the approved days. It is in the
+SQL Developer Kit, changes nothing, and trains, publishes and activates nothing.
+
+```powershell
+python tools/arrival_windows.py --history "INSTALL_FOLDER\arrival_history" --folder "MODEL_FOLDER" --live --out windows.json
+```
+
+1. Use a computer on which the dashboard was open most of the day; histories are
+   kept per computer. Approve the days first (`arrival_admin.py approve`).
+2. Read `plan_and_progress_on_the_same_stops`: for the same stops, the last
+   morning-plan window and the last live-progress window saved before the
+   result. The basis is the saved one, not "first" and "last".
+3. Read `inside` together with `median_width`: a wider window holds more results
+   without being better.
+4. `entered_together` counts results entered within three minutes of the same
+   inspector's result at another place. They were not all entered on site, so
+   the main numbers leave them out and a second table includes them.
+5. A group marked `small` has under 30 stops. With fewer than 5 days or 200 stops
+   that have both windows the report says "Not enough evidence" and no more.
+6. The time before the result and the size of an error are both measured from the
+   result, so read that table as where windows were weak, not why.
+
+The histories do not hold trade, route position, stops that never got a window,
+or arrival itself (only entry); the report lists this. To judge those, run
+`calibrate`, or have someone note real arrival times for a few routes. Never change
+a model on this report alone: it says where to look, `calibrate` decides.
+
 ## Activate and verify
 
 Once you have reviewed the run, use the exact basename printed by export:
