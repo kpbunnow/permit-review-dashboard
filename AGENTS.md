@@ -207,7 +207,9 @@ no city network and no SSRS access. Therefore:
    `tools/make_release.py` (`VERSION_FILES` are what installs and updates copy;
    `STAGING_FILES` are the installer and launcher): a new runtime file that is
    not added there will neither ship nor update, and `tests/test_release.py`
-   must be updated with it.
+   must be updated with it. Each release also carries `RELEASE_CHECKS.txt`
+   (sizes and SHA-256, made by `make_release.lists`); `launch_app.release_problem`
+   refuses a copy that does not match before `current.txt` is switched.
 
 ## Code style
 

@@ -140,7 +140,7 @@ folder the way staff computers will use it and must list the new version as
 "Ready". Only then change `latest.txt`, and run the check once more ("OK:
 latest.txt names ..."). The check catches the mistake that stalled 5.19 (a
 release copied without its `RELEASE_FILES.txt`, so every computer silently
-kept the old version). `--target` names are in `TARGETS` in the tool;
+kept the old version), and a file that was cut short or changed on the way. `--target` names are in `TARGETS` in the tool;
 `--update-source PATH --name NAME` builds for any other folder.
 
 **When you can write to the update folder** from a checkout of `main` (after CI is green and the release is accepted; see
@@ -150,7 +150,7 @@ kept the old version). `--target` names are in `TARGETS` in the tool;
 python tools/publish_release.py "\\fileserver\apps\PermitDashboard"
 ```
 
-It writes `<folder>\<version>\` (the program files and `RELEASE_FILES.txt`)
+It writes `<folder>\<version>\` (the program files, `RELEASE_FILES.txt` and `RELEASE_CHECKS.txt`)
 **first**, and switches `<folder>\latest.txt` to that version **last**, in one
 atomic rename. A computer that looks mid-publish still sees the previous
 version. Older version folders stay, which is what makes rollback instant.
@@ -167,6 +167,31 @@ the user's own `versions\<number>` folder, then restarts on it. It does this
 in a few seconds and shows nothing. If the folder can't be reached within
 5 seconds (you're off the network, the share is down) it just opens the
 installed version.
+
+**A damaged copy is refused.** `RELEASE_CHECKS.txt` holds the size and SHA-256 of
+every file. The updater and the installer check their copies against it before
+anything is switched. When one does not match:
+
+- An update keeps the installed version, writes the reason in the log and tries
+  again at the next start, so a release that is still being copied is taken once
+  it is complete.
+- The installer says which file it is and changes nothing.
+- `launcher_settings.ini` may be edited. It is refused only when it cannot be read
+  as settings or its last line, `; end of settings`, is missing: add the line, or
+  copy the file again. A setting that is removed has its built-in default:
+  updates off, a 1366x900 window, the database first, no address for problem
+  reports, and for the two `arrival_` choices **off**, not the shipped `live` and `on`.
+- A release without the list, made before there was one, installs as before.
+- An updater from before the list still takes a damaged release. When it starts,
+  it notices the damage. A whole copy in the update folder replaces it at once.
+  Without one, the version used before runs again and the next start tries again.
+  With no other version either, the person is told to run the installer.
+- One click repairs at most once. If files are missing again right after that (an
+  antivirus program can remove them), the version used before runs.
+- Only a damaged `launch_app.py` can keep it from noticing. Then the person sees an
+  error message, and `Install_Dashboard.bat` repairs it.
+- A file that is there but cannot be read, for example while it is being scanned,
+  is not treated as damaged: an installed version runs, and an update waits.
 
 New installs (`Install_Dashboard.bat` from the zip) always work too; updates
 are only for computers already installed.
