@@ -321,12 +321,20 @@ def match(sites, permits, coverage):
         if not site.usable():
             result["reasons"] = ["no_usable_location"]
             continue
-        lists = [index[at] for at in site.looked_up_by() if at in index]
-        if sum(len(found) for found in lists) > CANDIDATE_LIMIT:
+        # A permit may be indexed by both address and parcel, or by several
+        # addresses. Bound the number of distinct permits before comparing.
+        nearby = {}
+        for at in site.looked_up_by():
+            for permit in index.get(at, ()):
+                nearby[permit["key"]] = permit
+                if len(nearby) > CANDIDATE_LIMIT:
+                    break
+            if len(nearby) > CANDIDATE_LIMIT:
+                break
+        if len(nearby) > CANDIDATE_LIMIT:
             result["reasons"] = ["too_many_candidates"]
             continue
         filed = _only(_date(r.get("filed")) for r in rows)
-        nearby = {permit["key"]: permit for found in lists for permit in found}
         for permit in nearby.values():
             pairs += 1
             location, reasons = _compare(site, permit["place"])
@@ -341,7 +349,7 @@ def match(sites, permits, coverage):
                          "approved_on": on, "conditions": permit["conditions"], "timing": timing,
                          "location": location, "reasons": sorted(reasons)}
             result["older" if timing == "older" else "candidates"].append(candidate)
-            if location == SAME and timing == "after":
+            if location != NO_ALERT and timing != "older":
                 claimed[permit["key"]] = claimed.get(permit["key"], 0) + 1
         for name in ("candidates", "older"):
             result[name].sort(key=lambda c: c["key"])

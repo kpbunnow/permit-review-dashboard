@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import location_match as lm  # noqa: E402
 
-SEEDS = [1, 2, 3, 4] + ([int(os.environ["LOCATION_SEED"])] if os.environ.get("LOCATION_SEED") else [])
+SEEDS = [1, 2, 3, 4, 95] + ([int(os.environ["LOCATION_SEED"])] if os.environ.get("LOCATION_SEED") else [])
 FULL = {"sites": "complete", "permits": "complete"}
 P1, P2, P3 = "070900000101", "070900000202", "070900000303"
 FILED = datetime.date(2099, 3, 10)
@@ -196,6 +196,12 @@ class HandCases(unittest.TestCase):
         out = lm.match([site(1), site(2, filed=datetime.date(2099, 6, 1))], [permit()], FULL)["results"]
         self.assertEqual([r["result"] for r in out], ["same_location", "none_found"])
 
+    def test_second_plausible_site_also_prevents_certainty(self):
+        for second in (site(2, addresses=[]), site(2, filed=None)):
+            out = lm.match([site(1), second], [permit()], FULL)["results"]
+            self.assertEqual([r["result"] for r in out], ["possible", "possible"])
+            self.assertEqual(out[0]["reasons"], ["several_site_plans"])
+
     def test_records_are_paired_by_both_full_keys(self):
         # The same three ID parts at another agency are another record.
         other = dict(permit(), key=("ELSEWHERE",) + permit()["key"][1:])
@@ -301,15 +307,14 @@ def model(sites, permits):
                (best == 1 and here["addresses_fine"] and there["addresses_fine"]):
                 conflicts += 1
             elif both or best:
-                exact = here["parcels"] == there["parcels"] and here["parcels_fine"] and there["parcels_fine"] and \
+                exact = bool(both) and here["parcels"] == there["parcels"] and here["parcels_fine"] and there["parcels_fine"] and \
                     here["addresses_fine"] and there["addresses_fine"] and best == 3 and \
                     {v for row in grid for v in row} <= {0, 3} and all(3 in row for row in grid) and all(3 in col for col in zip(*grid))
                 # A second address that differs only by its direction is still another address.
                 seen.append((exact and sure and bool(on) and bool(s["filed"]), p["key"]))
         usable = here["parcels"] or here["addresses"]
-        for good, key in seen if usable else ():
-            if good:
-                matched[key] = matched.get(key, 0) + 1
+        for _, key in seen if usable else ():
+            matched[key] = matched.get(key, 0) + 1
         out[s["key"]] = ("unable" if not usable else "possible" if seen else
                          "unable" if not (here["parcels_fine"] and here["addresses_fine"]) else "no_alert" if conflicts else "none_found")
         if usable and len(seen) == 1 and seen[0][0]:
@@ -430,6 +435,12 @@ class SizeAndPlace(unittest.TestCase):
         got = lm.match([site(i, *place(i * 12)) for i in range(2000)], permits, FULL)
         self.assertEqual(got["pairs_compared"], 4000, "two permits at each place, nothing else looked at")
         self.assertEqual({r["result"] for r in got["results"]}, {"possible"})
+
+    def test_limit_counts_distinct_permits_not_parcel_and_address_hits(self):
+        permits = [permit(i) for i in range(lm.CANDIDATE_LIMIT)]
+        got = lm.match([site()], permits, FULL)
+        self.assertEqual(got["pairs_compared"], len(permits))
+        self.assertEqual(got["results"][0]["result"], "possible")
 
     def test_a_place_with_too_many_permits_is_not_worked_through(self):
         got = lm.match([site(i) for i in range(50)], [permit(i) for i in range(lm.CANDIDATE_LIMIT + 1)], FULL)

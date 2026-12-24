@@ -167,6 +167,8 @@ permits it gives one result per Site Plan record:
 | Unable to verify | A source that is not complete, no usable location, a location that is partly unreadable with nothing found, or more than 500 approved permits at the place |
 | None found | Both sources complete, a usable location, no approval since filing; older ones are listed apart |
 
+The limit counts distinct permit keys, even when a permit matches both the parcel and address. A second plausible Site Plan record makes the match uncertain even if only one record has an exact address and parcel. A known older approval or a conflicting unit does not compete.
+
 **Assumed until the city answers:**
 
 - A parcel is twelve digits without dashes. Any other form is "possible" at most.
