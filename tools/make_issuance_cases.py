@@ -248,7 +248,7 @@ def hand_cases():
         .fee().expects(views=("issue", "noreview"), basis="not_required"))
     add(Case(65, "N06", "a review with no status: not no-review").reviews(None, None)
         .task("Plan Review", None, "N", "N").issuance().detail().fee()
-        .expects(VERIFY, ["Open prerequisite"], other="Plan Review (not finished)"))
+        .expects(VERIFY, ["Open prerequisite"], other="Plan Review (not marked complete)"))
     add(Case(66, "N07", "a status that only starts with Not Required").reviews("Not Required - Exempt", None)
         .issuance().detail().fee().expects())
     add(Case(67, "N08", "review task names in other case count as reviews").task("plan review", "Approved")
@@ -279,7 +279,7 @@ def hand_cases():
     def left(n, cid, title, task="Zoning Review", status=None, active="N", done="N"):
         x = Case(n, cid, title).task("Plan Review" if task != "Plan Review" else "Zoning Review", "Approved")
         return x.task(task, status, active, done).issuance().detail().fee()
-    names = "%s (not finished)"
+    names = "%s (not marked complete)"
     add(left(100, "V01", "Zoning Review never started").expects(VERIFY, ["Open prerequisite"], other=names % "Zoning Review"))
     add(left(101, "V02", "Plan Review never started", "Plan Review").expects(VERIFY, ["Open prerequisite"], other=names % "Plan Review"))
     add(left(102, "V03", "Plan Review left in review, no longer active", "Plan Review", "In Review")
@@ -290,7 +290,7 @@ def hand_cases():
         .expects(VERIFY, ["Open prerequisite"], other=names % "Zoning Review"))
     add(left(106, "V07", "a finished review with no status", done="Y").expects())
     add(left(107, "V08", "one review active, the other never started").task("Fire Review", None, "Y", "N")
-        .expects(VERIFY, ["Open prerequisite"], other="Fire Review, Zoning Review (not finished)"))
+        .expects(VERIFY, ["Open prerequisite"], other="Fire Review, Zoning Review (not marked complete)"))
     add(base(108, "V09", "another task that never started is not a review").task("Water Utility Review", None, "N", "N").expects())
     add(left(109, "V10", "balance due and an unfinished review").detail(20)
         .expects(VERIFY, ["Collect balance", "Open prerequisite"], other=names % "Zoning Review"))
@@ -299,6 +299,13 @@ def hand_cases():
     add(left(111, "V12", "Withdrawn, not marked complete", status="Withdrawn").expects())
     add(left(112, "V13", "Closed, not marked complete", status="CLOSED").expects())
     add(left(113, "V14", "completion not reported", done=None).expects(VERIFY, ["Open prerequisite"], other=names % "Zoning Review"))
+    # One order for two runs of a review, so two Permit Issuance rows never disagree on it.
+    x = Case(114, "V15", "one run of Plan Review active, another not marked complete, two issuance tasks")
+    x.task("Plan Review", "In Review", "N", "N", process=2).task("Plan Review", "In Review", "Y", "N", process=1)
+    add(x.issuance().issuance(process=2).detail().fee()
+        .expects(VERIFY, ["Open prerequisite"], rows=2, other="Plan Review, Plan Review (not marked complete)"))
+    add(left(115, "V16", "Approved in other case and spacing, not marked complete", "Plan Review", " APPROVED ")
+        .expects(VERIFY, ["Open prerequisite"], other=names % "Plan Review"))
     # Two permits under one record number (an identity conflict): the query
     # keeps both by full key; the page holds the merged record.
     a = base(84, "U05", "one record number, first Accela key").expects(VERIFY, ["Record identity"])

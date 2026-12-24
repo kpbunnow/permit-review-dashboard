@@ -181,10 +181,14 @@ class IssuanceSqlStage(unittest.TestCase):
         no_review = sorted(tuple(c["key"]) for c in self.cases if c["expect"]["basis"])
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_no_review"]), no_review,
                          "stage probe: db_issuance_no_review")
-        unfinished = sorted(tuple(c["key"]) for c in self.cases if "(not finished)" in (c["expect"].get("other") or ""))
+        unfinished = sorted(tuple(c["key"]) for c in self.cases if "(not marked complete)" in (c["expect"].get("other") or ""))
         self.assertGreater(len(unfinished), 5)
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_unfinished_review"]), unfinished,
                          "stage probe: db_issuance_unfinished_review")
+        # Of those, by hand, the ones that only lack the flag on an Approved review.
+        approved = sorted(tuple(c["key"]) for c in self.cases if c["id"] in ("V06", "V16"))
+        self.assertEqual(sql_emulate.members(db, probes["db_issuance_approved_unmarked"]), approved,
+                         "stage probe: db_issuance_approved_unmarked")
         # Active NEW fee lines on listed permits, counted from the inputs.
         new = sum(1 for c in self.cases if c["expect"]["rows"] for f in c["rows"]["F4FEEITEM"]
                   if f[4] == "A" and f[5].upper() == "NEW")

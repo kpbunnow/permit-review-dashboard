@@ -687,7 +687,7 @@ DROP TABLE #tk;
 #   - OtherOpen / OtherOpenCount: other active tasks on the permit (reviews
 #     still open), inspection and closing stages left out as in TASKS_SQL;
 #     and any Plan or Zoning Review that never finished though it is not
-#     active, named "(not finished)" (maintainer, December 24, 2026). Finished
+#     active, named "(not marked complete)" (maintainer, December 24, 2026). Finished
 #     is the page's taskFinished (31-work-states.js): the completion flag
 #     decides, and a blank one is not finished. A review that is Not Required,
 #     Withdrawn or Closed (STATUS_INACTIVE in the page) decides nothing here.
@@ -863,12 +863,12 @@ OUTER APPLY (   -- other open tasks and unfinished reviews: how many
 ) AS oo
 OUTER APPLY (   -- and which (names, comma separated)
     SELECT STUFF((
-        SELECT ', ' + g.SD_PRO_DES + CASE WHEN g.SD_CHK_LV1 = 'Y' THEN '' ELSE ' (not finished)' END
+        SELECT ', ' + g.SD_PRO_DES + CASE WHEN g.SD_CHK_LV1 = 'Y' THEN '' ELSE ' (not marked complete)' END
         FROM dbo.GPROCESS AS g
         WHERE g.SERV_PROV_CODE = t.SERV_PROV_CODE AND g.B1_PER_ID1 = t.B1_PER_ID1
           AND g.B1_PER_ID2 = t.B1_PER_ID2 AND g.B1_PER_ID3 = t.B1_PER_ID3
           AND /* OPEN_TASK */
-        ORDER BY g.SD_PRO_DES
+        ORDER BY g.SD_PRO_DES, CASE WHEN g.SD_CHK_LV1 = 'Y' THEN 0 ELSE 1 END
         FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '') AS NAMES
 ) AS op
 OUTER APPLY (   -- street line, primary address first (as TASKS_SQL)
@@ -2107,6 +2107,16 @@ CO_PROBES = (
 #                       through the ERDBPROD linked server, the route the
 #                       Historic query takes (EXEC ... AT runs it remotely;
 #                       OPENQUERY's 8,000-character limit does not apply).
+def _issuance_reviews(*tests):
+    """The count of permits at Permit Issuance with (EXISTS) or without (NOT
+    EXISTS) a workflow task `g` that meets each condition."""
+    return remote_count(
+        "FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL + "".join(
+            " AND " + exists + " (SELECT 1 FROM dbo.GPROCESS AS g WHERE g.SERV_PROV_CODE = A.SERV_PROV_CODE AND g.B1_PER_ID1 = A.B1_PER_ID1 "
+            "AND g.B1_PER_ID2 = A.B1_PER_ID2 AND g.B1_PER_ID3 = A.B1_PER_ID3 AND " + condition + ")"
+            for exists, condition in zip(tests[::2], tests[1::2])) + ") AS permits")
+
+
 DB_PROBES = (
     ("db_active_workflow",
      "SELECT COUNT_BIG(*) FROM dbo.BI_PERMIT_ACTIVE_WORKFLOW"),
@@ -2149,11 +2159,12 @@ DB_PROBES = (
     # Permits there whose Plan or Zoning Review never finished though it is not
     # active: Needs verification since December 24, 2026. A number near
     # db_issuance_live means that Madison leaves such tasks open as a rule.
-    ("db_issuance_unfinished_review",
-     remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
-     "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +
-     " AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS g WHERE g.SERV_PROV_CODE = A.SERV_PROV_CODE AND g.B1_PER_ID1 = A.B1_PER_ID1 "
-     "AND g.B1_PER_ID2 = A.B1_PER_ID2 AND g.B1_PER_ID3 = A.B1_PER_ID3 AND " + ISSUANCE_UNFINISHED_REVIEW_SQL + ")) AS permits")),
+    ("db_issuance_unfinished_review", _issuance_reviews("EXISTS", ISSUANCE_UNFINISHED_REVIEW_SQL)),
+    # Those among them whose every such review reads Approved. Many: the city
+    # does not set the flag, and the rule needs another look before release.
+    ("db_issuance_approved_unmarked",
+     _issuance_reviews("EXISTS", ISSUANCE_UNFINISHED_REVIEW_SQL, "NOT EXISTS",
+                       ISSUANCE_UNFINISHED_REVIEW_SQL + " AND UPPER(LTRIM(RTRIM(ISNULL(g.SD_APP_DES,'')))) <> 'APPROVED'")),
     # 7.53: ISSUANCE_SQL also reads the applicant, the professional and the
     # Intake history. An account refused one of these tables would lose the whole
     # queue, so this one count reads all three.
