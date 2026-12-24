@@ -188,21 +188,26 @@ and compares them with the entered results of the approved days. It is in the
 SQL Developer Kit, changes nothing, and trains, publishes and activates nothing.
 
 ```powershell
-python tools/arrival_windows.py --history "INSTALL_FOLDER\arrival_history" --folder "MODEL_FOLDER" --live --out windows.json
+python tools/arrival_windows.py --history "$env:LOCALAPPDATA\PermitDashboard\arrival_history" --folder "MODEL_FOLDER" --live --out windows.json
 ```
 
 1. Use a computer on which the dashboard was open most of the day; histories are
-   kept per computer. Approve the days first (`arrival_admin.py approve`).
+   kept per computer. Read each computer's report by itself: added up, the same
+   days and visits would count twice. Approve the days first (`arrival_admin.py approve`).
 2. Read `plan_and_progress_on_the_same_stops`: for the same stops, the last
    morning-plan window and the last live-progress window saved before the
    result. The basis is the saved one, not "first" and "last".
 3. Read `inside` together with `median_width`: a wider window holds more results
-   without being better.
-4. `entered_together` counts results entered within three minutes of the same
-   inspector's result at another place. They were not all entered on site, so
-   the main numbers leave them out and a second table includes them.
-5. A group marked `small` has under 30 stops. With fewer than 5 days or 200 stops
-   that have both windows the report says "Not enough evidence" and no more.
+   without being better. The report calls plan or progress better only when none of
+   error, share inside and width is clearly worse (by 2 minutes, 5 points, 15
+   minutes); otherwise it says "Mixed" and gives all three.
+4. The numbers count visits: several inspections at one place, one after the other,
+   are one. `entered_together` counts results entered within three minutes of each
+   other at different places. They were not all entered on site, so the main
+   numbers leave them out and a second table includes them.
+5. A group marked `small` has under 30 visits. With fewer than 5 days, 200 visits
+   that have both windows, or 3 inspectors, the report says "Not enough evidence"
+   and no more. It gives the number of inspectors, never who.
 6. The time before the result and the size of an error are both measured from the
    result, so read that table as where windows were weak, not why.
 

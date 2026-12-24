@@ -93,38 +93,59 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual(aw.forecasts(saved(UPDATE), 640), {"progress": list(UPDATE)})
 
 
+def together(rows):
+    return {k for k, r in aw.day_results(rows).items() if r["together"]}
+
+
 class TogetherTests(unittest.TestCase):
+    def test_the_whole_batch_also_the_part_of_one_minute(self):
+        self.assertEqual(together([row(1, 960), row(2, 960), row(3, 962), row(4, 990)]), {key(1), key(2), key(3)})
+        self.assertEqual(together([row(1, 960), row(2, 960)]), {key(1), key(2)})
+        same = {"Address": "101 EXAMPLE ST", "X": row(1, 960)["X"]}
+        self.assertEqual(together([row(1, 960), row(2, 961, **same), row(3, 962)]), {key(1), key(2), key(3)}, "the other place comes third")
+
+    def test_a_visit_is_one_place_until_the_inspector_moves_on(self):
+        same = {"Address": "101 EXAMPLE ST", "X": row(1, 600)["X"]}
+        found = aw.day_results([row(1, 600), row(2, 640, **same), row(3, 700), row(4, 760, **same), row(5, 640, "STEST", **same)])
+        visits = [found[key(n)]["visit"] for n in range(1, 6)]
+        self.assertEqual(visits[0], visits[1])
+        self.assertEqual(len(set(visits)), 4)
+
     def test_another_place_within_three_minutes(self):
-        self.assertEqual(aw.entered_together([row(1, 600), row(2, 603)]), {key(1), key(2)})
-        self.assertEqual(aw.entered_together([row(1, 600), row(2, 604)]), set())
+        self.assertEqual(together([row(1, 600), row(2, 603)]), {key(1), key(2)})
+        self.assertEqual(together([row(1, 600), row(2, 604)]), set())
 
     def test_one_place_or_two_inspectors_is_not_a_batch(self):
         same = {"Address": "101 EXAMPLE ST", "X": row(1, 600)["X"]}
-        self.assertEqual(aw.entered_together([row(1, 600), row(2, 601, **same)]), set())
-        self.assertEqual(aw.entered_together([row(1, 600), row(2, 601, "STEST")]), set())
+        self.assertEqual(together([row(1, 600), row(2, 601, **same)]), set())
+        self.assertEqual(together([row(1, 600), row(2, 601, "STEST")]), set())
 
     def test_a_cancelled_stop_makes_no_batch(self):
-        self.assertEqual(aw.entered_together([row(1, 600), row(2, 601, Status="Cancelled")]), set())
+        self.assertEqual(together([row(1, 600), row(2, 601, Status="Cancelled")]), set())
 
 
 class EvaluateTests(unittest.TestCase):
     def test_every_saved_stop_is_counted_once(self):
-        stops = {n: saved(PLAN, UPDATE) for n in range(1, 7)}
+        stops = {n: saved(PLAN, UPDATE) for n in range(1, 13)}
         stops[5] = saved((700, 690, 710, 690, "plan"))                    # saved after its result
-        stops[7] = stops[8] = saved(PLAN, UPDATE)
+        del stops[9]
+        place = {"Address": "106 EXAMPLE ST", "X": row(6, 700)["X"]}
         rows = [row(1, 640), row(2, 660, Status="Cancelled"), row(3, 680, CompletedClock="soon"), row(5, 660),
-                row(6, 700), row(7, 800), row(8, 801), row(9, 850)]       # 4 has no row, 9 was never saved
+                row(6, 700), row(10, 701, **place), row(11, 720, **place),           # one visit of three inspections
+                row(7, 800), row(8, 800), row(12, 802), row(9, 850)]                 # a batch; 4 has no row, 9 was never saved
         report = aw.evaluate([(DAY, history(stops), rows)])
-        self.assertEqual(report["counts"], {"saved_stops": 8, "called_off": 1, "result_set_aside": 1, "no_result": 1,
-                                            "only_saved_after_the_result": 1, "measured": 4, "entered_together": 2,
-                                            "results_without_a_saved_forecast": 1})
+        counts = report["counts"]
+        self.assertEqual(counts, {"saved_stops": 11, "called_off": 1, "result_set_aside": 1, "no_result": 1,
+                                  "only_saved_after_the_result": 1, "measured_visits": 2, "same_visit_as_another": 2,
+                                  "entered_together": 3, "results_without_a_saved_forecast": 1})
+        self.assertEqual(sum(counts.values()) - counts["saved_stops"] - counts["results_without_a_saved_forecast"], counts["saved_stops"])
         self.assertEqual(report["plan_and_progress_on_the_same_stops"]["plan"]["n"], 2)
-        self.assertEqual(report["the_same_with_results_entered_together"]["plan"]["n"], 4)
+        self.assertEqual(report["the_same_with_results_entered_together"]["plan"]["n"], 5)
         self.assertEqual(report["last_window_shown"]["all"]["n"], 2)
 
     def test_a_day_with_only_results_entered_together_is_not_compared(self):
         report = aw.evaluate([(DAY, history({1: saved(PLAN, UPDATE), 2: saved(PLAN, UPDATE)}), [row(1, 640), row(2, 641)])])
-        self.assertEqual((report["counts"]["measured"], report["days_compared"], report["days_progress_was_closer"]), (2, 0, 0))
+        self.assertEqual((report["counts"]["entered_together"], report["days_compared"], report["inspectors_compared"]), (2, 0, 0))
 
     def test_plan_and_progress_are_compared_on_the_same_stops(self):
         stops = {1: saved(PLAN, UPDATE), 2: saved(PLAN), 3: saved(UPDATE)}
@@ -161,21 +182,46 @@ class ReadingTests(unittest.TestCase):
             self.assertEqual(len(got), 1)
             self.assertTrue(got[0].startswith("Not enough evidence"), got)
 
-    def test_enough_and_clearly_closer(self):
+    def test_few_inspectors_are_too_few(self):
+        for people, enough in ((2, False), (3, True)):
+            days = many(5, 40, 5)
+            for _day, saved_day, rows in days:
+                for n, r in enumerate(rows):
+                    r["InspectorId"] = "INSP%d" % (n % people)
+                    hour, minute = divmod(480 + 10 * n, 60)                 # ten minutes apart: no batch
+                    r.update(CompletedClock="%d:%02d" % ((hour - 1) % 12 + 1, minute), CompletedAmPm="PM" if hour >= 12 else "AM")
+                    saved_day["stops"][key(n + 1)] = saved((480 + 10 * n, 470, 900, 420, "plan"), (480 + 10 * n, 470, 900, 421, "progress"))
+            report = aw.evaluate(days)
+            self.assertEqual((report["inspectors_compared"], report["plan_and_progress_on_the_same_stops"]["plan"]["n"]), (people, 200))
+            self.assertEqual(not report["reading"][0].startswith("Not enough evidence"), enough)
+
+    @staticmethod
+    def verdict(plan, progress, closer=5):
+        """Each (median error, share inside, median width)."""
+        names = ("median_absolute_error", "inside", "median_width")
+        return aw._verdict(dict(zip(names, plan)), dict(zip(names, progress)), closer, 5)
+
+    def test_better_only_when_nothing_is_clearly_worse(self):
+        base = (20, .75, 60)
+        for progress, want in (((20, .75, 60), "No clear"), ((10, .75, 60), "Progress windows"), ((30, .75, 60), "Plan windows"),
+                               ((10, .75, 180), "Mixed"), ((10, .70, 60), "Mixed"), ((20, .45, 60), "Plan windows"), ((30, .95, 60), "Mixed"),
+                               ((20, .95, 60), "Progress windows"), ((20, .75, 45), "Progress windows"), ((20, .95, 75), "Mixed"),
+                               ((18.1, .799, 74), "No clear"), ((18, .701, 74), "Progress windows"), ((22, .75, 60), "Plan windows")):
+            self.assertTrue(self.verdict(base, progress).startswith(want), (progress, self.verdict(base, progress)))
+
+    def test_the_three_numbers_and_the_margins_are_always_given(self):
+        self.assertIn("median error 20.0 and 10.0 minutes, inside the window 75.0% and 80.0%, median width 60 and 180 minutes",
+                      self.verdict((20, .75, 60), (10, .8, 180)))
+        self.assertEqual(aw.evaluate([])["clear_difference"], {"error_minutes": 2, "share_inside": .05, "width_minutes": 15})
+
+    def test_a_smaller_error_on_few_days_is_no_clear_difference(self):
+        self.assertTrue(self.verdict((20, .75, 60), (10, .75, 60), closer=2).startswith("No clear"))
+
+    def test_the_whole_way_from_days_to_words(self):
         got = aw.evaluate(many(5, 40, 5))["reading"]
-        self.assertIn("closer than the plan by 15.0 minutes (median), on 5 of 5 days", got[0])
+        self.assertTrue(got[0].startswith("Progress windows were better. Plan, then progress: median error 20.0 and 5.0"), got)
+        self.assertIn("closer on 5 of 5 days", got[0])
         self.assertIn("calibrate", got[-1])
-
-    def test_further_off_and_no_difference(self):
-        self.assertIn("further off than the plan by 20.0", aw.evaluate(many(5, 40, 40))["reading"][0])
-        self.assertIn("No clear difference", aw.evaluate(many(5, 40, 19))["reading"][0])
-
-    def test_wider_windows_are_named(self):
-        days = many(5, 40, 19, 60)
-        for _day, saved_day, _rows in days:                       # the plan misses, by the same 20 minutes
-            for record in saved_day["stops"].values():
-                record["first"][2] = record["first"][0] + 5
-        self.assertIn("also 85 minutes wider", " ".join(aw.evaluate(days)["reading"]))
 
 
 class CommandTests(unittest.TestCase):
@@ -207,8 +253,8 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.run_tool("--live", "--out", path), 0)
         with open(path, encoding="utf-8") as fh:
             report = json.load(fh)
-        self.assertEqual((report["days"], report["counts"]["measured"]), (2, 4))
-        self.assertEqual(report["days_left_out"], {"not saved here": 1, "changed since approval": 1, "could not be read": 0})
+        self.assertEqual((report["days"], report["counts"]["measured_visits"]), (2, 4))
+        self.assertEqual(report["days_left_out"], {"not saved here": 1, "saved file unreadable": 0, "changed since approval": 1, "could not be read": 0})
 
     def test_an_excluded_day_is_not_read(self):
         self.approvals["excluded"][self.days[0][0]] = ""
@@ -224,10 +270,23 @@ class CommandTests(unittest.TestCase):
         self.assertIn('"could not be read": 3', self.said[-1])
         self.assertNotIn("secret-host", " ".join(self.said))
 
-    def test_no_history_folder_reads_nothing(self):
-        self.assertEqual(aw.main(["--history", os.path.join(self.folder, "none"), "--folder", self.folder, "--live"],
-                                 reader=self.rows.__getitem__, out=self.said.append), 1)
-        self.assertIn("No approved day has saved forecasts here", self.said[-1])
+    def test_a_damaged_saved_day_is_named_as_that(self):
+        with open(os.path.join(self.folder, "history", self.days[0][0] + ".json"), "w", encoding="utf-8") as fh:
+            fh.write("{")
+        self.assertEqual(self.run_tool("--live"), 0)
+        self.assertIn('"saved file unreadable": 1', " ".join(self.said))
+        self.assertIn('"not saved here": 1', " ".join(self.said))
+
+    def test_a_mistyped_folder_is_named_and_nothing_is_read(self):
+        there, wrong = os.path.join(self.folder, "history"), os.path.join(self.folder, "none")
+        for history_folder, folder, name in ((wrong, self.folder, "--history"), (there, wrong, "--folder")):
+            self.assertEqual(aw.main(["--history", history_folder, "--folder", folder, "--live"], reader=None, out=self.said.append), 1)
+            self.assertIn("given with %s does not exist" % name, self.said[-1])
+
+    def test_a_file_that_cannot_be_written_is_a_message(self):
+        self.assertEqual(self.run_tool("--live", "--out", os.path.join(self.folder, "none", "report.json")), 1)
+        self.assertIn("could not be written", self.said[-1])
+        self.assertIn('"measured_visits"', " ".join(self.said), "the report is on the screen all the same")
 
 
 if __name__ == "__main__":
