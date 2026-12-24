@@ -183,11 +183,14 @@ test('A general workflow snapshot does not need Assignments until a person is se
 // person has a task, so it reads the issuance report and the three that hold tasks.
 const READS = ['issuance', 'main', 'historic', 'tasks'];
 const READY = {RecordID: 'BLDNRC-2099-1', ProcessId: '1', StepId: '2', Task: 'Permit Issuance', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0'};
-// `mine`: whether the reports loaded so far show the task Pat approved; `ready`: the issuance answer.
-function records(D, mine, ready) {
+// `mine`: whether the reports loaded so far show Pat's task; `ready`: the issuance answer;
+// `holder`: the report that shows it (an approval in main or Historic, or an assignment).
+function records(D, mine, ready, holder) {
   const permits = new Map(); D.mergeIssuanceRows(permits, [Object.assign({}, READY, ready ? {} : {FeeNew: '1'})]);
   const p = permits.get('BLDNRC-2099-1');
-  if (mine) { p.has_plan = true; p.plan_status = 'Approved'; p.plan_reviewer = 'Pat Example'; }
+  if (mine && holder === 'historic') { p.has_hist = p.has_hld = true; p.hist_status = 'Approved'; p.hist_reviewer = 'Pat Example'; }
+  else if (mine && holder === 'tasks') { p.has_plan = true; p.plan_status = 'Assigned for Review'; assign(D, p, 'Pat Example'); }
+  else if (mine) { p.has_plan = true; p.plan_status = 'Approved'; p.plan_reviewer = 'Pat Example'; }
   D.STATE.permits = [p];
 }
 function reports(D, minute, states) {
@@ -202,51 +205,121 @@ function reports(D, minute, states) {
 const handoffs = D => texts(D).filter(t => /Permit issuance/.test(t));
 const pat = () => { const D = load(); D.WORK.person = 'Pat Example'; return D; };
 
-test('a handoff is no change while a report it reads is loading, failed, old or not loaded yet', () => {
-  for (const late of ['main', 'historic', 'tasks'])
-    for (const state of ['loading', 'failed', 'stale', 'absent']) {
-      const D = pat(); records(D, true, true); reports(D, 0);
-      assert.deepEqual(handoffs(D), [], 'the first list');
-      records(D, false, true); reports(D, 1, {[late]: state});
-      assert.deepEqual(handoffs(D), [], late + ' ' + state);
-      records(D, true, true); reports(D, 2);
-      assert.deepEqual(handoffs(D), [], late + ' settled: nothing had changed');
+// The table (TRIAL-116-P, decided in the review of #397), worked out by hand. One late
+// report of the four; its rows are not there. Steps: a known person's full list; the late
+// report missing; the change while it is missing; everything read again.
+function expected(late, known, change, visible) {
+  const ended = 'No longer', started = 'Newly';
+  if (late === 'issuance')                                  // it alone says what is ready, so all waits for it
+    return !known || change === 'kept' ? ['', '', ''] : ['', '', change === 'ended' ? ended : started];
+  if (change === 'kept') return ['', '', ''];
+  // Never in a new person's list, since nothing tied it to them: its end is no news.
+  if (change === 'ended') return ['', known || visible ? ended : '', ''];
+  return visible ? ['', started, ''] : ['', '', started];
+}
+// What 7.55 reported: each issuance answer's visible handoffs beside the last one's.
+function before(late, known, change, visible) {
+  const out = []; let last = known ? change !== 'started' : null;
+  [[change !== 'started', late], [change !== 'ended', late], [change !== 'ended', '']].forEach(([ready, missing]) => {
+    if (missing === 'issuance') return;
+    const seen = ready && (visible || !missing);
+    if (last !== null && last !== seen) out.push(seen ? 'Newly' : 'No longer');
+    last = seen;
+  });
+  return out;
+}
+test('every report late, person known or new, handoff kept, started or ended, watched or not', () => {
+  let cells = 0;
+  const D = pat();                                          // one page, emptied for each case
+  for (const late of READS) for (const state of ['loading', 'failed', 'stale', 'absent']) for (const known of [true, false])
+    for (const change of ['kept', 'started', 'ended']) for (const watched of [true, false]) for (const holder of ['main', 'historic', 'tasks']) {
+      const name = [late, state, 'task in', holder, known ? 'known' : 'new', change, watched ? 'watched' : ''].join(' ');
+      const visible = watched || late !== holder; cells++;
+      D.WORK.sources = Object.create(null); D.WORK.events = []; D.WORK.personal = Object.create(null);
+      if (watched) D.WORK.personal['BLDNRC-2099-1'] = {watch: true, doing: false, followup: '', note: ''};
+      if (known) { records(D, true, change !== 'started', holder); reports(D, 0); }
+      const got = [];
+      const step = (mine, ready, minute, states) => {
+        const n = handoffs(D).length; records(D, mine, ready, holder); reports(D, minute, states);
+        got.push(handoffs(D).slice(n).map(t => /No longer|Newly|Reported change/.exec(t)[0]).join('+'));
+      };
+      step(late !== holder, change !== 'started', 1, {[late]: state});
+      step(late !== holder, change !== 'ended', 2, {[late]: state});
+      step(true, change !== 'ended', 3);
+      assert.deepEqual(got, expected(late, known, change, visible), name);
+      // Never less than 7.55, except its false entries: a handoff that never ended.
+      if (change !== 'kept') before(late, known, change, visible).filter(t => t === (change === 'ended' ? 'No longer' : 'Newly'))
+        .forEach(t => assert.ok(got.includes(t), name + ': 7.55 said ' + t));
+      reports(D, 4); assert.equal(handoffs(D).length, got.filter(Boolean).length, name + ': once');
     }
+  assert.equal(cells, 576);
 });
 
-test('a change waits for the report that failed and is then reported once', () => {
-  for (const [before, after, words] of [[true, false, /No longer reported: Permit issuance/], [false, true, /Newly reported: Permit issuance/]])
-    for (const state of ['loading', 'failed', 'stale', 'absent']) {
-      const D = pat(); records(D, true, before); reports(D, 0);
-      records(D, true, after);
-      for (let minute = 1; minute < 4; minute++) { reports(D, minute, {main: state}); assert.deepEqual(handoffs(D), [], state); }
-      reports(D, 5); assert.equal(handoffs(D).length, 1, state); assert.match(handoffs(D)[0], words);
-      reports(D, 6); assert.equal(handoffs(D).length, 1, 'once');
-    }
+test('two that end while only Historic fails are both reported, for a name just chosen', () => {
+  const D = pat(), both = (a, b) => { const list = []; [a, b].forEach((ready, i) => { records(D, true, ready); const p = D.STATE.permits[0];
+    p.record_id = 'BLDNRC-2099-' + (i + 1); list.push(p); }); D.STATE.permits = list; };
+  both(true, true); reports(D, 0, {historic: 'failed'}); both(false, true); reports(D, 1, {historic: 'failed'});
+  assert.equal(handoffs(D).length, 1);
+  both(false, false); reports(D, 2, {historic: 'failed'}); assert.equal(handoffs(D).length, 2);
+  // One that starts and ends in the outage is reported both times.
+  both(true, false); reports(D, 3, {historic: 'failed'}); both(false, false); reports(D, 4, {historic: 'failed'});
+  assert.deepEqual(handoffs(D).map(t => t.slice(0, 27)), ['BLDNRC-2099-1: No longer re', 'BLDNRC-2099-2: No longer re', 'BLDNRC-2099-1: Newly report', 'BLDNRC-2099-1: No longer re']);
+});
+
+test('a first list waits through several issuance answers, and only for what was ready then', () => {
+  const D = pat(); records(D, false, true);
+  for (let minute = 0; minute < 3; minute++) reports(D, minute, {main: 'absent'});
+  records(D, true, true); reports(D, 3); assert.deepEqual(handoffs(D), []);
+  assert.deepEqual(kept(D, 'issuance'), ['BLDNRC-2099-1']);
+  const E = pat(); records(E, false, true); reports(E, 0, {main: 'absent'});
+  records(E, false, false); reports(E, 1, {main: 'absent'});       // it ended, unknown whose
+  records(E, false, true); reports(E, 2, {main: 'absent'});        // and began again
+  records(E, true, true); reports(E, 3); assert.equal(handoffs(E).length, 1); assert.match(handoffs(E)[0], /Newly reported/);
+});
+
+test('with every report read, a permit no longer the person\'s leaves the list, and one newly theirs is news', () => {
+  const D = pat(); records(D, true, true); reports(D, 0);
+  records(D, false, true); reports(D, 1); assert.match(handoffs(D)[0], /No longer reported/); assert.equal(handoffs(D).length, 1);
+  // Also when the first list had waited: the wait ends with the last report.
+  const E = pat(); records(E, false, true); reports(E, 0, {main: 'absent'}); reports(E, 1);
+  records(E, true, true); reports(E, 2); assert.equal(handoffs(E).length, 1); assert.match(handoffs(E)[0], /Newly reported/);
+});
+
+test('switching the name and back with the main report down reports what ends afterwards', () => {
+  const D = pat(), down = {main: 'stale'}; records(D, true, true); reports(D, 0);
+  D.WORK.person = 'Sam Test'; reports(D, 1, down); D.WORK.person = 'Pat Example'; reports(D, 2, down);
+  records(D, true, false); reports(D, 3, down);
+  assert.equal(handoffs(D).length, 1); assert.match(handoffs(D)[0], /No longer reported/);
+});
+
+test('a permit that is the person\'s by its issuance task needs no other report', () => {
+  const D = pat(), all = {main: 'failed', historic: 'failed', tasks: 'failed'};
+  const own = ready => { const m = new Map(); D.mergeIssuanceRows(m, [Object.assign({}, READY, {AssignedTo: 'Pat Example'}, ready ? {} : {FeeNew: '1'})]); D.STATE.permits = [...m.values()]; };
+  own(true); reports(D, 0, all); own(false); reports(D, 1, all); own(true); reports(D, 2, all);
+  assert.deepEqual(handoffs(D).map(t => /No longer|Newly/.exec(t)[0]), ['No longer', 'Newly']);
 });
 
 test('a change survives closing the dashboard while a report still fails', async () => {
   const pc = () => { const saved = {}; return {getItem: k => k in saved ? saved[k] : null, setItem: (k, v) => { saved[k] = String(v); }, removeItem: k => { delete saved[k]; }}; };
   let storage = pc(); const open = () => { const D = load({localStorage: storage}); D.workLoad(); D.WORK.person = 'Pat Example'; return D; };
   let D = open(); records(D, true, true); reports(D, 0); await D.workPersist();
-  D = open(); records(D, true, false); reports(D, 1, {main: 'failed'}); await D.workPersist();
+  D = open(); records(D, false, true); reports(D, 1, {main: 'failed'}); await D.workPersist();
   assert.deepEqual(handoffs(D), []);
   D = open(); records(D, true, false); reports(D, 2);
   assert.equal(handoffs(D).length, 1); assert.match(handoffs(D)[0], /No longer reported/);
   // A first list that never could be compared stays a first list, also after a restart.
   storage = pc();
-  D = open(); records(D, true, true); reports(D, 0, {main: 'failed'}); await D.workPersist();
+  D = open(); records(D, false, true); reports(D, 0, {main: 'failed'}); await D.workPersist();
   D = open(); records(D, true, true); reports(D, 1);
   assert.deepEqual(handoffs(D), []); assert.equal(kept(D, 'issuance').length, 1);
   records(D, true, false); reports(D, 2); assert.equal(handoffs(D).length, 1);
 });
 
-test('the wait ends when the last report arrives, though the issuance answer is the same one', () => {
-  const D = pat(); records(D, true, true); reports(D, 0);
-  records(D, true, false);
-  reports(D, 1, {main: 'loading'}); assert.deepEqual(handoffs(D), []);
-  reports(D, 2, {issuance: '1'});                          // read at minute 1, as before
-  assert.equal(handoffs(D).length, 1);
+test('a handoff that started is reported when the last report arrives, though the issuance answer is the same one', () => {
+  const D = pat(); records(D, true, false); reports(D, 0);
+  records(D, false, true); reports(D, 1, {main: 'loading'}); assert.deepEqual(handoffs(D), []);
+  records(D, true, true); reports(D, 2, {issuance: '1'});  // read at minute 1, as before
+  assert.equal(handoffs(D).length, 1); assert.match(handoffs(D)[0], /Newly reported/);
 });
 
 test('another person\'s handoffs are never carried over while reports load', () => {

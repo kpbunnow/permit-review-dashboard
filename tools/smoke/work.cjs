@@ -46,7 +46,7 @@ module.exports = async function (scenario, origin) {
 
     // TRIAL-116-P: the handoff is followed because Pat approved the permit, which only
     // the main report says; the issuance answer comes well before it.
-    await scenario("My work, Changes: a handoff is no change while the main report is still loading or has failed, and a real change shows once", async p=>{
+    await scenario("My work, Changes: a handoff still ready is no change while the main report is loading or has failed, and one that ended shows once", async p=>{
       const id='BLDNRC-2099-0116';let main='ok',ready=true,release=()=>{};
       await p.addInitScript(()=>{if(!localStorage.getItem('permit-dash-work-v1'))localStorage.setItem('permit-dash-work-v1',JSON.stringify({version:1,person:'Pat Example',open:true,personal:{}}));});
       const body='<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection><Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" PlanReview_ACTION_BY_NAME_FML="Pat Example" ACTIVE_WORKFLOW="Permit Issuance"/></Details_Collection></Tablix1></Report>';
@@ -69,12 +69,12 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(await saved(),{events:[],handoffs:1});
       main='ok';release();await idle();await p.waitForTimeout(100);
       assert.deepEqual((await saved()).events,[]);
-      // It really ends while the main report fails: nothing yet, then once.
-      ready=false;main='failed';await p.reload();await idle();await p.waitForTimeout(100);
+      main='failed';await p.reload();await idle();await p.waitForTimeout(100);
       assert.deepEqual(await saved(),{events:[],handoffs:1});
-      main='ok';await p.locator('#refreshBtn').click();await idle();
+      // It really ends while the main report fails: the issuance report proves it, once.
+      ready=false;await p.locator('#refreshBtn').click();await idle();
       await p.waitForFunction(()=>/No longer reported: Permit issuance/.test(localStorage.getItem('permit-dash-history-v1')));
-      await p.locator('#refreshBtn').click();await idle();await p.waitForTimeout(100);
+      main='ok';await p.locator('#refreshBtn').click();await idle();await p.waitForTimeout(100);
       assert.equal((await saved()).events.length,1);
       await p.locator('#workTabChanges').click();
       assert.match(await p.locator('#workBody').innerText(),/No longer reported: Permit issuance ready for handoff/);

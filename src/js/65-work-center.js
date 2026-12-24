@@ -162,7 +162,8 @@ function workLoadSources(sources){
       WORK.sources[id] = { at: s.at, items: items, contract: s.contract ? workClone(s.contract) : null,
         revision: typeof s.revision === "string" ? s.revision : "", provenance: s.provenance ? workClone(s.provenance) : null,
         person: typeof s.person === "string" ? s.person : null,
-        observed: typeof s.observed === "string" ? s.observed : "", handoffsWaiting: s.handoffsWaiting === true };
+        observed: typeof s.observed === "string" ? s.observed : "",
+        unsure: Array.isArray(s.unsure) ? s.unsure.filter(function(key){ return typeof key === "string"; }).slice(0, CONFIG.WORK.MAX_SNAPSHOT_TASKS) : [] };
     });
 }
 
@@ -434,18 +435,14 @@ function migrateObservationAliases(previous, items){
   });
   return {previous: Object.assign({}, previous, {items: old}), ignored: ignored};
 }
-// The handoff that a report's changes include, and every report it is read from:
-// Permit issuance is followed on records where the chosen person has a task, so
-// it also reads the reports that hold those tasks. Compared while one of them is
-// still loading, an open handoff read as "No longer reported" (TRIAL-116-P).
+// The handoff that a report's changes include, and every report it is read from.
+// The issuance report alone says whether a permit is ready, but it is followed
+// where the chosen person has a task, which another report may hold. With that
+// one not read yet, an open handoff read as "No longer reported" (TRIAL-116-P).
 var WORK_HANDOFF_READS = {
   landuse: {type: "LM verification", reads: ["landuse"]},
   issuance: {type: "Permit issuance", reads: ["issuance", "main", "historic", "tasks"]}
 };
-function workHandoffKey(key, type){
-  try { var parts = JSON.parse(key); return Array.isArray(parts) && parts[1] === "handoff" && parts[2] === type; }
-  catch (err) { return false; }
-}
 function observationProvenance(source, items){
   var ids = new Set([source]);
   // An empty list of my reviews also depends on Assignments. During a
@@ -499,7 +496,8 @@ function observeWork(){
     // person's: it becomes a new baseline without alerts, keeping first-seen
     // dates of the tasks both share.
     var samePerson = !previous || staffName(previous.person) === WORK.person;
-    var items = Object.create(null), legacy = Object.create(null), elsewhere = Object.create(null), handoff = WORK_HANDOFF_READS[source];
+    var items = Object.create(null), legacy = Object.create(null), elsewhere = Object.create(null);
+    var handoff = WORK_HANDOFF_READS[source], ready = Object.create(null);
     // What every source's pass reads of a record, worked out once: only a
     // record with a task or on the watch list can add anything below.
     // (TRIAL-93-L: 50,000 Issued permits were walked again for each source.)
@@ -519,7 +517,8 @@ function observeWork(){
       tasks.forEach(function(t){
         if (t.source === source && observed.indexOf(t) < 0) elsewhere[t.key] = workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported");
       });
-      if (!observed.length && !w.watched) return;
+      var followed = observed.length > 0 || w.watched;
+      if (!followed && !handoff) return;
       observed.filter(function(t){ return t.source === source; }).forEach(function(t){
         if (t.legacyKey) legacy[t.key] = t.legacyKey;
         var fields = {status: source, assigned: t.assignment === "known" && !(REVIEW_TRACKS[t.track] || {}).taskList ? "tasks" : source, flags: source};
@@ -531,9 +530,11 @@ function observeWork(){
       workHandoffs(p, tasks).filter(function(h){
         return !!handoff && h.type === handoff.type;
       }).forEach(function(h){
-        items[JSON.stringify([p.record_id, "handoff", h.type])] = {record: p.record_id, label: h.type + " ready for handoff",
+        var key = JSON.stringify([p.record_id, "handoff", h.type]);
+        ready[key] = {record: p.record_id, label: h.type + " ready for handoff",
           summary: h.reason, signature: h.reason,
           evidence: Object.assign(observationEvidence(p, {rule: source}, true), {ruleVersion: h.type === "Permit issuance" ? ELIGIBILITY_RULES.issuance.version : "strict-completion-1"})};
+        if (followed) items[key] = ready[key];
       });
     });
     if (Object.keys(items).length > CONFIG.WORK.MAX_SNAPSHOT_TASKS) {
@@ -541,27 +542,20 @@ function observeWork(){
     }
     var provenance = observationProvenance(source, items);
     if (!provenance.usable) return;
-    var compatible = previous && subjectSignature(previous.contract) === subjectSignature(contract), handoffsWaiting = false;
+    var compatible = previous && subjectSignature(previous.contract) === subjectSignature(contract), unsure = [];
     if (handoff) {
-      // Until all of its reports have settled, the handoffs saved before stay as
-      // they are: nothing is reported and nothing forgotten, so a change shows
-      // as soon as they have, also after a failure or a restart.
       var read = observationSources(new Set(handoff.reads)), before = compatible && samePerson ? previous.items : null;
-      var known = !!before && !previous.handoffsWaiting;
-      if (read.usable) {
-        Object.assign(provenance.sources, read.sources);
-        if (before && !known) {
-          // Never compared for this person yet: a first list, not news.
-          previous = Object.assign({}, previous, {items: Object.assign({}, before)});
-          Object.keys(items).forEach(function(key){
-            if (workHandoffKey(key, handoff.type) && !before[key]) previous.items[key] = Object.assign({}, items[key], {first: ""});
-          });
-        }
-      } else {
-        handoffsWaiting = !known;
-        Object.keys(items).forEach(function(key){ if (workHandoffKey(key, handoff.type)) delete items[key]; });
-        Object.keys(before || {}).forEach(function(key){ if (workHandoffKey(key, handoff.type)) items[key] = before[key]; });
+      Object.assign(provenance.sources, read.sources);
+      // Still ready, and only the person's task is missing while a report that
+      // may hold it is not read: not ended.
+      if (before && !read.usable) Object.keys(before).forEach(function(key){ if (ready[key] && !items[key]) items[key] = before[key]; });
+      // What was ready when this person's first list was made, but could not be
+      // tied to them then, belongs to that list when a late report ties it.
+      if (before) {
+        previous = Object.assign({}, previous, {items: Object.assign({}, before)});
+        (previous.unsure || []).forEach(function(key){ if (items[key] && !before[key]) previous.items[key] = Object.assign({}, items[key], {first: ""}); });
       }
+      if (!read.usable) unsure = (before ? previous.unsure || [] : Object.keys(ready)).filter(function(key){ return ready[key] && !items[key]; });
     }
     var revision = subjectSignature(provenance);
     if (previous && previous.revision === revision && compatible && samePerson) return;
@@ -578,7 +572,7 @@ function observeWork(){
     differences.forEach(function(e, i){ WORK.events.push({id: JSON.stringify([source, at, revision, WORK.person, i]), person: WORK.person, record: e.record, text: e.text, at: at, seen: false}); });
     WORK.events = WORK.events.slice(-CONFIG.WORK.MAX_EVENTS);
     WORK.sources[source] = {at: at, items: items, contract: contract, revision: revision, provenance: provenance, person: WORK.person, observed: new Date().toISOString(),
-      handoffsWaiting: handoffsWaiting};
+      unsure: unsure};
     changed = true;
   });
   if (changed) workPersist();
