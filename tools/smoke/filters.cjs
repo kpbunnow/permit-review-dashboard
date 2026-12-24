@@ -515,6 +515,8 @@ module.exports = async function (scenario, origin) {
       const check=async(name,btn,want,said)=>{
         await btn.evaluate(b=>{b.style.transition='none';});
         const label=(await btn.textContent()).toUpperCase(),before=await around(btn);
+        const named=name==='balance'?'Balance '+await btn.textContent():null;
+        if(named)assert.equal(await btn.and(p.getByRole('button',{name:named,exact:true})).count(),1,'the balance button says what the amount is');
         await reset(false);await btn.click();
         await p.waitForFunction(()=>window.__clip!=='earlier text');
         assert.equal(await btn.textContent(),said,name);
@@ -531,7 +533,8 @@ module.exports = async function (scenario, origin) {
           return b.scrollWidth>b.clientWidth+1||!!(q&&q.width&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top);}),false,name+' is whole and leaves the date readable');
         return async()=>{await becomes(btn,false,6000);
           assert.equal((await btn.textContent()).toUpperCase(),label,name+' has its label back');
-          assert.equal(await btn.evaluate(b=>b.style.margin),'',name);};
+          assert.equal(await btn.evaluate(b=>b.style.margin),'',name);
+          if(named)assert.equal(await btn.and(p.getByRole('button',{name:named,exact:true})).count(),1,name+' has its name back');};
       };
       const rec=p.locator('.rec[data-record-id="TEST-2026-0001"]'),done=[];
       const addr=rec.locator('.addr'),bal=rec.locator('.balance:visible');
