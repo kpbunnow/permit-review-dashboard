@@ -970,6 +970,8 @@ list covers it as of the read before, if that one could say so.) The contacts qu
 so an answer read after its list may miss a permit that has left the list. Then the
 other view's people stay until an answer that covers the permit arrives, and every view and Create Email
 say that the contacts cannot be confirmed (coordinator, 23 December 2026, from V's finding on #362).
+A list and contacts asked for together count as read together, though the contacts may start seconds later
+(the browser sends six requests at a time). They stay so when the server hands the same two reads out again.
 
 **The people of Permit Issuance and Online intake (D-71, maintainer, 23 December 2026; TRIAL-100).** The issuance answer names a
 permit's applicant and primary professional (7.53). They are offered only for a permit the active

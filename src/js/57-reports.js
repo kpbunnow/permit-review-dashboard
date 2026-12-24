@@ -564,7 +564,10 @@ function paintAvailableReports(){
       var answers = contactAnswers();
       if (_paintedContacts.some(function(old, i){
         var now = answers[i];
-        return !now || old.id !== now.id || ["listed", "together", "before", "said"].some(function(k){ return old[k] !== now[k]; });
+        // An answer that covers a permit as of an earlier read (said) can change
+        // places with the other one without changing the order of the two.
+        return !now || old.id !== now.id || ["listed", "together", "before", "said"].concat(answers.some(function(x){ return x.said; }) ? ["readAt", "readSeq"] : [])
+          .some(function(k){ return old[k] !== now[k]; });
       })) {
         changed = sharedContactsDiffer(_lastGoodData.permits, _paintedContacts, answers);
         // What is drawn is now also what these answers say, so the next
@@ -585,6 +588,8 @@ function paintAvailableReports(){
       _paintedOnlineReplaced = onlineReplacedNow();
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
     } else {
+      // Nobody differs, but who is newest may: the screen now stands for these reads.
+      if (_paintedSnapshots) noteDrawnContacts();
       updateReportMetadata();
       // A confirmed identical body can have a newer fetch time. Keep
       // provenance, recovery and the header in step without rebuilding rows.

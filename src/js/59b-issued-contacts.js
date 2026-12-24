@@ -159,7 +159,7 @@ function contactAnswerList(source, list){
     var together = own(source.askedAt), then = source.askedAt ? source.askedList : list.snapshot;
     // said: the last answer before this one that was read with the list on hand
     // now (contactCover).
-    var said = !mine ? null : !list.snapshot || !listReadWith(mine, mine.settled, list) ? mine.said :
+    var said = !mine ? null : !list.snapshot || !listReadWith(mine, list) ? mine.said :
       {answer: mine.answer, knew: mine.before || mine.rows, list: list.snapshot, readAt: mine.readAt, readSeq: mine.readSeq};
     mine = source.covers = {answer: source.snapshot, readAt: source.readAt, readSeq: source.readSeq, askedAt: source.askedAt,
       rows: together || then === undefined ? list.snapshot : then, settled: together, before: before, said: said};
@@ -187,7 +187,10 @@ function answerNumbers(rows){
 function noteContactCoverage(){
   _contactAnswers = null;
   CONTACT_ANSWERS.forEach(function(a){
-    if (REPORT_SOURCES[a.id].snapshot) contactAnswerList(REPORT_SOURCES[a.id], REPORT_SOURCES[a.list]);
+    var source = REPORT_SOURCES[a.id], list = REPORT_SOURCES[a.list];
+    if (!source.snapshot) return;
+    contactAnswerList(source, list);
+    if (source.readAt && list.readAt && listReadWith(source.covers, list)) list.contactsWith = {list: list.readAt, contacts: source.readAt};
   });
 }
 // The loaded contact answers, newest first. has: the permits with a row in
@@ -201,7 +204,7 @@ function contactAnswers(){
     if (!source.snapshot) return null;
     var list = REPORT_SOURCES[a.list], listed = answerNumbers(contactAnswerList(source, list)), mine = source.covers;
     return {id: a.id, flag: a.flag, readAt: source.readAt || 0, readSeq: source.readSeq || 0, has: answerNumbers(source.snapshot), listed: listed,
-      together: listReadWith(source, mine.settled, list), before: mine.before, said: mine.said && mine.said.list === list.snapshot ? mine.said : null};
+      together: listReadWith(mine, list), before: mine.before, said: mine.said && mine.said.list === list.snapshot ? mine.said : null};
   }).filter(function(a){ return !!a; }).sort(newerContactAnswer);
   return _contactAnswers;
 }
@@ -239,18 +242,23 @@ function contactAnswerUsed(p, id){
   return !newest || newest.id === id;
 }
 
-// Was the list read with this answer (read: its readAt and askedAt) or later? The
+// Was the list read with this answer (read: its source.covers, which keeps when
+// it was first asked for) or later? The
 // query names only permits of its own list at that moment, so beside an older
 // list a permit without a row may have left the list, not lost its contacts
 // (V on #362). One load asks for both at one time, and a request may have to
 // wait its turn in the browser; but the server can hand out a copy of a list
 // it read before that (fromCopy). Contacts read again alone, or beside a list
 // that failed, are newer than it. settled: the answer when a read time is not
-// known (a downloaded file).
+// known (a downloaded file). Two reads that counted as together stay so
+// (contactsWith): a Refresh within 20 seconds is handed copies of both, which
+// say nothing new, though the contacts had waited their turn after the list.
 var CONTACT_READS_TOGETHER_MS = 1000;
-function listReadWith(read, settled, list){
-  if (!read.askedAt || !list.askedAt) return settled;
+function listReadWith(read, list){
+  if (!read.askedAt || !list.askedAt) return read.settled;
   if (list.askedAt === read.askedAt && !list.fromCopy) return true;
+  var pair = list.contactsWith;
+  if (pair && read.readAt && pair.contacts === read.readAt && pair.list === list.readAt) return true;
   return read.readAt && list.readAt ? list.readAt >= read.readAt - CONTACT_READS_TOGETHER_MS : list.askedAt >= read.askedAt;
 }
 // D-71 (maintainer, 2026-12-23): the same rule for the people Permit Issuance
@@ -335,13 +343,15 @@ function noteDrawnContacts(){
   _drawnContacts.answers = contactAnswers();
 }
 // Is a person on screen in doubt by the answers the screen was drawn from (doubt,
-// contactState): named by one, while a newer one did not cover the permit?
+// contactState): named by the answer shown, while a newer one was read that did
+// not cover the permit, or only as of a read before the one shown?
 // Returns the answer that names them.
 function drawnInDoubt(p, key){
   var read = _drawnContacts.answers.filter(function(x){ return p[x.flag]; });
   // An applicant only a newer issuance answer names (TRIAL-100) is in doubt beside any of them.
+  var cover = newestCovering(read, key), shown = cover && read.filter(function(x){ return x.id === cover.id; })[0];
   var names = p.iss_unmatched ? read.filter(function(x){ return x.has.has(key); })[0] :
-    read.length > 1 && !contactCover(read[0], key) && read[1].has.has(key) ? read[1] : null;
+    shown && shown.has.has(key) && newerContactAnswer(read[0], shown) < 0 ? shown : null;
   return names ? contactAnswerOf(names.id) : null;
 }
 function contactState(p, now){

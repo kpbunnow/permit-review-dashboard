@@ -162,12 +162,14 @@ test('DV8: an earlier request that ' + end + ' after a later one succeeded leave
 // small: a read is one for everybody who asks while it runs, its copy is handed
 // out for 20 seconds more and its failure for 5, and each answer says when its
 // read started. skew: how far the computer's clock was set back meanwhile.
+// gap: how long a request waits in the browser (six at a time to one server)
+// before it reaches the server, so two reads asked for together start apart.
 const KEEPS = 20000, KEEPS_ERROR = 5000;
 const SOURCE = Object.assign({issuance: 'issuance', main: 'main', intake: 'intake'}, NAMES);
 function desk(more = []) {
-  const clock = {now: TODAY.getTime(), skew: 0}, held = [], timers = [], server = {};
+  const clock = {now: TODAY.getTime(), skew: 0}, held = [], timers = [], server = {}, self = {gap: () => 0};
   const readFor = name => {
-    const mine = server[name] = server[name] || {}, now = clock.now;
+    const mine = server[name] = server[name] || {}, now = clock.now + self.gap(name);
     if (mine.copy && now - mine.copy.done < KEEPS) return mine.copy;
     if (mine.error && now - mine.error.done < KEEPS_ERROR) return mine.error;
     return mine.run = mine.run || {name, started: now};
@@ -206,7 +208,7 @@ function desk(more = []) {
     'updateDataHealth = apply = updateSupportSummary = function(){}; rerenderIfEvidenceChanged = function(){ return false; };' +
     'readSavedFilters = function(){ return null; }; reviewType = function(){ return STATE.view; };');
   D.STATE.today = new Date(TODAY);
-  const self = {D, clock, held, own,
+  Object.assign(self, {D, clock, held, own,
     // Moves the clock, running what falls due, in order.
     wait: async ms => {
       const until = clock.now + ms;
@@ -222,6 +224,7 @@ function desk(more = []) {
     // has ended before: then everybody gets what it brought. "Unchanged" when
     // the page named that very copy.
     answer: async (request, body) => {
+      if (clock.now < request.read.started) await self.wait(request.read.started - clock.now);
       held.splice(held.indexOf(request), 1);
       if (!request.read.done) finish(request.read, body);
       body = request.read.body;
@@ -233,7 +236,7 @@ function desk(more = []) {
     had: request => snapshots[request.had],
     asked: (name, nth = 0) => held.filter(r => r.name === name)[nth],
     refresh: async () => { D.STATE.refresh(); await settle(); },
-    open: async view => { D.STATE.open(view); await settle(); }};
+    open: async view => { D.STATE.open(view); await settle(); }});
   return self;
 }
 const people2 = (p, id) => { const r = p.D.STATE.painted.permits.get(id); return r ? section(r.contacts).concat(section(r.designers)) : null; };
@@ -628,7 +631,9 @@ function ruleOfD48(oneRead, clock) {
   // the list was read with it or later. One load reads both together, unless
   // the server hands out a list it had begun to read before (seen by its
   // answer coming sooner than the read took).
-  const together = (a, l) => !a.at || !l.at ? a.mine : (l.at === a.at && !l.copy) || l.started >= a.started - 1000;
+  // Two reads that counted as together stay so when the server hands both out again.
+  const pairs = new Set(), pair = (a, l) => [l.view, a.started, l.started].join();
+  const together = (a, l) => !a.at || !l.at ? a.mine : (l.at === a.asked && !l.copy) || l.started >= a.started - 1000 || pairs.has(pair(a, l));
   // The read that shows it: this answer, or the one before it read with this list.
   const shows = (a, l, id) => together(a, l) ? a : a.said && a.said.snap === l.snap && (a.said.knew || []).includes(id) && !(a.said.rows[id] || []).length ? a.said : null;
   const plain = {}, read = {};
@@ -664,10 +669,11 @@ function ruleOfD48(oneRead, clock) {
         list: own || !r ? lists[v] && lists[v].ids : r.then, mine: own};
       else {
         const same = lists[v] && lists[v].ids.join() === value.join(), took = r && (r.read.done || clock.now) - started;
-        lists[v] = {ids: value, load, at: r && r.at, started, copy: !!r && clock.now - r.at < took, snap: same ? lists[v].snap : {}};
+        lists[v] = {view: v, ids: value, load, at: r && r.at, started, copy: !!r && clock.now - r.at < took, snap: same ? lists[v].snap : {}};
         const a = answers[v];
         if (a && r && a.load === load && !a.mine && r.at <= a.asked) { a.list = value; a.mine = true; }
       }
+      if (r && lists[v] && lists[v].at && answers[v] && answers[v].at && together(answers[v], lists[v])) pairs.add(pair(answers[v], lists[v]));
     },
     shows: id => {
       const on = ['issued', 'co'].filter(v => lists[v] && lists[v].ids.includes(id));
@@ -750,7 +756,11 @@ async function randomDesk(seed, events, said = {}, more = []) {
       : IDS.filter(() => random(4)); const body = bodyOf(name, value); values.set(body, value); return body; };
   const where = () => 'seed ' + seed + ': ' + log.join(' | ');
   const noteAsked = () => p.held.forEach(r => { if (!known.has(r)) { known.add(r); rule.ask(r); } });
+  // Each request reaches the server up to five seconds after it was asked for.
+  p.gap = () => [0, 0, 900, 1500, 5000][random(5)];
   const answer = async r => {
+    if (p.clock.now < r.read.started) await p.wait(r.read.started - p.clock.now);
+    if (!p.held.includes(r)) return;
     const again = !!r.read.done, had = p.had(r), now = p.D.STATE.probe();
     const body = again ? r.read.body : !random(6) ? 'fail' : had && random(2) ? had : make(r.name);
     if (again) met.again++;
@@ -1115,6 +1125,44 @@ test('D-48: a newer answer that cannot speak for a permit leaves the other view\
       const p = await start(); await again(p, A.contacts, bodyOf(A.contacts, R.people([R.MAX], [KAY])));
       assert.deepEqual([people2(p, R.K), people2(p, R.M), words(p, R.K), words(p, R.M)], [lines([R.MAX]), lines([KAY]), fine, fine], way.A + ', exchanged');
     }
+  }
+});
+
+// Findings on #378, by hand. A Refresh within 20 seconds hands out the same two
+// reads again; the contacts' one had started later than the list's.
+test('D-48: a removed person stays removed when the server hands the same two reads out again', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], had = R.people([KAY], [R.MAX]), gone = R.people([], [R.MAX]);
+  for (const way of R.DIRECTIONS) for (const gap of [0, 900, 1500, 5000]) for (const order of [['list', 'contacts'], ['contacts', 'list']]) {
+    const p = desk(), A = R.VIEWS[way.A], B = R.VIEWS[way.B], where = way.A + ', ' + gap + ' ms apart, ' + order[0] + ' first';
+    const at = what => { const r = p.D.STATE.painted.permits.get(R.K);
+      assert.deepEqual([people2(p, R.K), p.D.contactNote(r, new Date(p.clock.now)), people2(p, R.M)], [[], 'No contact on file', lines([R.MAX])], where + ', ' + what); };
+    p.D.STATE.view = way.B; await p.refresh(); await answerView(p, way.B, had); await p.wait(60000);
+    p.gap = name => /contacts/.test(name) ? gap : 0;
+    await p.open(way.A); await p.wait(6000); await answerView(p, way.A, gone); at('read');
+    for (let i = 0; i < 2; i++) {
+      await p.wait(3000); await p.refresh();
+      const both = {list: p.asked(A.list), contacts: p.asked(A.contacts)};
+      assert.ok(both.list.read.done && both.contacts.read.done, where + ': the same two reads');
+      for (const n of order) await p.answer(both[n]);
+      await p.wait(300); at('handed out again');
+    }
+  }
+});
+// This view (A) had nobody for K, then the other one (B) names Kay, then A's
+// contacts alone are read again; a Refresh of A has brought only the contacts.
+test('TRIAL-85: a person in doubt is not shown without a remark while a Refresh waits for the list', async () => {
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], had = R.people([KAY], [R.MAX]), gone = R.people([], [R.MAX]);
+  for (const way of R.DIRECTIONS) {
+    const p = desk(), A = R.VIEWS[way.A];
+    const words = () => { const v = p.D.STATE.view, out = [way.A, way.B, 'plan'].map(x => { p.D.STATE.view = x; return p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)); }); p.D.STATE.view = v; return out; };
+    p.D.STATE.view = way.A; await p.refresh(); await answerView(p, way.A, gone); await p.wait(60000);
+    await p.open(way.B); await answerView(p, way.B, had); await p.wait(60000);
+    p.D.STATE.view = way.A; p.D.STATE.again(NAMES[A.contacts]); await settle(); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, gone)); await p.wait(300);
+    assert.ok(words().every(text => /^Contacts cannot be confirmed\. /.test(text)), way.A + ': ' + words().join(' | '));
+    await p.wait(60000); await p.refresh(); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([R.SAM], [R.MAX]))); await p.wait(300);
+    assert.deepEqual([people2(p, R.K), words()], [lines([KAY]), Array(3).fill('Contacts are still loading.')], way.A + ', the list is slow');
+    await p.answer(p.asked(A.list), bodyOf(A.list, PLAIN_LIST)); await p.wait(300);
+    assert.deepEqual([people2(p, R.K), words()], [lines([R.SAM]), ['', '', '']], way.A + ', drawn');
   }
 });
 
