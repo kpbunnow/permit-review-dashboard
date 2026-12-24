@@ -225,8 +225,8 @@ CASES = [
     ("W typed into the name, no parcels", site(parcels=()), [permit(parcels=(), addresses=[addr(street="W EXAMPLE", direction="")])], "none_found", None),
     ("E West Hill St is not W Hill St", site(parcels=(), addresses=[addr(street="WEST HILL")]),
      [permit(parcels=(), addresses=[addr(street="HILL", direction="W")])], "none_found", None),
-    ("a permit that nobody could place", site(), [permit(parcels=(), addresses=[])], "none_found", "permits_without_location"),
-    ("a permit with one address that cannot be read", site(), [permit(parcels=(P2,), addresses=[addr("900"), addr("LOT 4")])], "none_found", "permits_without_location"),
+    ("a permit that nobody could place", site(), [permit(parcels=(), addresses=[])], "none_found", "permits_not_compared"),
+    ("a permit with one address that cannot be read", site(), [permit(parcels=(P2,), addresses=[addr("900"), addr("LOT 4")])], "none_found", "permits_not_compared"),
     ("a row without its key that is no approved building plan", site(), [dict(permit(status="Void"), key=None), dict(permit(kind="BLDNRE"), key=None),
      dict(permit(reviews=[review("Denied")]), key=None)], "none_found", None),
     # Unable to verify
@@ -321,23 +321,37 @@ class HandCases(unittest.TestCase):
     def test_nothing_found_says_how_many_permits_nobody_could_place(self):
         lost = [permit(5, parcels=(), addresses=[]), permit(6, parcels=("N/A",), addresses=[addr("LOT 4")])]
         got = one(site(), lost)
-        self.assertEqual((got["result"], got["reasons"], got["approved_permits_without_location"]), ("none_found", ["permits_without_location"], 2))
+        self.assertEqual((got["result"], got["reasons"], got["approved_permits_not_compared"]), ("none_found", ["permits_not_compared"], 2))
         got = one(site(), lost + [permit(reviews=[review(date=BEFORE)])])
-        self.assertEqual((got["reasons"], got["approved_permits_without_location"]), (["only_older", "permits_without_location"], 2))
+        self.assertEqual((got["reasons"], got["approved_permits_not_compared"]), (["only_older", "permits_not_compared"], 2))
         got = one(site(), lost + [permit(parcels=(P2,))])
-        self.assertEqual((got["result"], got["reasons"], got["approved_permits_without_location"]), ("no_alert", ["different_parcels", "permits_without_location"], 2))
-        self.assertEqual(one(site(), [])["approved_permits_without_location"], 0)
+        self.assertEqual((got["result"], got["reasons"], got["approved_permits_not_compared"]), ("no_alert", ["different_parcels", "permits_not_compared"], 2))
+        self.assertEqual(one(site(), [])["approved_permits_not_compared"], 0)
 
     def test_a_permit_is_placed_by_an_address_or_a_comparable_parcel_only(self):
         for parcel in ("LOT 47", "0709-000", "07090000010", "0709000001015", "251/0709-000-0010-1", "0709/000/0020/2", "999999999999",
                        {"number": P2, "changed": True}):
             got = one(site(), [permit(parcels=(parcel,), addresses=[])])
-            self.assertEqual((got["result"], got["reasons"], got["approved_permits_without_location"]), ("none_found", ["permits_without_location"], 1), parcel)
+            self.assertEqual((got["result"], got["reasons"], got["approved_permits_not_compared"]), ("none_found", ["permits_not_compared"], 1), parcel)
             got = one(site(), [permit(parcels=(parcel,), addresses=[addr("900")])])
-            self.assertEqual((got["result"], got["approved_permits_without_location"]), ("none_found", 0), "placed by its address")
-        self.assertEqual(one(site(), [permit(parcels=(P2, "N/A"), addresses=[])])["approved_permits_without_location"], 1)
+            self.assertEqual((got["result"], got["approved_permits_not_compared"]), ("none_found", 0), "placed by its address")
+        self.assertEqual(one(site(), [permit(parcels=(P2, "N/A"), addresses=[])])["approved_permits_not_compared"], 1)
         for parcel in (P2, "0709-000-0020-2", "0709 000 0020 2", "70900000202", {"number": P2, "changed": False}):
-            self.assertEqual(one(site(), [permit(parcels=(parcel,), addresses=[])])["approved_permits_without_location"], 0, parcel)
+            self.assertEqual(one(site(), [permit(parcels=(parcel,), addresses=[])])["approved_permits_not_compared"], 0, parcel)
+
+    def test_records_with_different_kinds_of_location_were_never_compared(self):
+        address, parcel = dict(parcels=()), dict(addresses=[])
+        for mine, other, want in ((address, parcel, 1), (parcel, address, 1), (parcel, dict(parcels=("999999999999",)), 1),
+                                  (parcel, dict(parcels=("LOT 47",)), 1), (address, dict(parcels=(P2,), addresses=[addr("900")]), 0),
+                                  (parcel, dict(parcels=(P2,)), 0), ({}, dict(parcels=(P2,), addresses=[]), 0), ({}, dict(address, addresses=[addr("900")]), 0)):
+            got = one(site(**mine), [permit(**other)])
+            self.assertEqual((got["result"], got["reasons"], got["approved_permits_not_compared"]),
+                             ("none_found", ["permits_not_compared"] * want, want), (mine, other))
+        # Counted for the record it could not be compared with, and for no other; also beside "no alert".
+        out = lm.match([site(1, **address), site(2, parcels=(P2,), addresses=[])], [permit(**parcel)], FULL)["results"]
+        self.assertEqual([r["approved_permits_not_compared"] for r in out], [1, 0])
+        got = one(site(parcels=(), addresses=[addr(unit_type="APT", unit="3")]), [permit(addresses=[addr(unit_type="APT", unit="4")]), permit(2, **parcel)])
+        self.assertEqual((got["result"], got["reasons"], got["approved_permits_not_compared"]), ("no_alert", ["different_units", "permits_not_compared"], 1))
 
     def test_a_parcel_on_two_different_streets_is_weak_evidence(self):
         # Fillers that no rule about digits knows, and a real parcel just as well.
@@ -359,7 +373,7 @@ class HandCases(unittest.TestCase):
             got = one(site(parcels=(parcel,)), [there("SAMPLE")])
             self.assertEqual((got["result"], got["reasons"]), ("unable", ["parcel_on_several_streets"]))
             got = one(site(parcels=(P2,), addresses=[addr("900")]), [there("SAMPLE"), there("EXAMPLE", 8), permit(parcels=(parcel,), addresses=[])])
-            self.assertEqual((got["result"], got["approved_permits_without_location"]), ("none_found", 1))
+            self.assertEqual((got["result"], got["approved_permits_not_compared"]), ("none_found", 1))
         # The other street may stand on a Site Plan record too, and a corner lot is one place.
         out = lm.match([site(1), site(2, addresses=[addr("500", "SAMPLE")])], [permit()], FULL)["results"]
         self.assertEqual([r["result"] for r in out], ["possible", "possible"])
@@ -526,7 +540,6 @@ def model(sites, permits, limit):
         if one_.get("weak"):
             one_["parcels_fine"] = one_["findable"] = False
     approved = [(p, there) + m_approval(p)[1:] for p, there in zip(permits, everyone[len(sites):]) if m_approval(p)[0]]
-    lost = sum(not there["all_read"] or not (there["addresses"] or there["findable"]) for _, there, _, _ in approved)
     for s, here in zip(sites, everyone):
         seen, conflicts, around = [], 0, 0
         for p, there, sure, on in approved:
@@ -546,6 +559,9 @@ def model(sites, permits, limit):
                     all(any(row) for row in grid) and all(any(col) for col in zip(*grid))
                 seen.append((exact and sure and bool(on) and bool(s["filed"]), p["key"]))
         usable = here["parcels"] or here["addresses"]
+        # Side by side on paper: neither two addresses nor two parcels to lay together.
+        lost = sum(not (there["all_read"] and (here["addresses"] and there["addresses"] or here["parcels"] and there["findable"]))
+                   for _, there, _, _ in approved)
         for _, key in seen if usable else ():
             matched[key] = matched.get(key, 0) + 1
         out.append("unable" if not usable or around > limit else ("maybe", seen[0][1]) if len(seen) == 1 and seen[0][0] else
@@ -682,7 +698,7 @@ class RandomSequences(unittest.TestCase):
                             permits[i]["number"] = ""
         # The sequences reach every answer, or the agreement says little.
         for result in ("same_location", "possible", "no_alert", "unable", "none_found", "too_many_candidates", "permit_without_key",
-                       "several_site_plans", "permits_without_location", "permit_status_not_recognised", "parcel_written_differently", "parcel_on_several_streets"):
+                       "several_site_plans", "permits_not_compared", "permit_status_not_recognised", "parcel_written_differently", "parcel_on_several_streets"):
             self.assertGreater(totals.get(result, 0), 50, totals)
         self.assertGreater(totals.get("left out by both", 0), 5, "the known limit is met, and is the only way to join two buildings")
 
@@ -695,7 +711,7 @@ class RandomSequences(unittest.TestCase):
         for r in got["results"]:
             for name in {r["result"]} | set(r["reasons"]):
                 totals[name] = totals.get(name, 0) + 1
-            answer = (r["result"], r["approved_permits_without_location"]) if r["result"] in ("none_found", "no_alert") else r["result"]
+            answer = (r["result"], r["approved_permits_not_compared"]) if r["result"] in ("none_found", "no_alert") else r["result"]
             self.assertEqual(answer, want[r["key"]], "%s, %s: %s" % (where, r["key"], r))
             if r["result"] == "same_location":
                 [c] = [c for c in r["candidates"] if c["location"] == "same_location"]

@@ -177,7 +177,7 @@ permits it gives one result per Site Plan record:
 | Possible, verify | Parcel only, address only, a part or a unit left out on one side, a range, a parcel of unknown form, a split one or one written differently (dashes, no leading zeros), further parcels or addresses, an unknown date, an unclear review, a permit status that is unclear or not recognised, several permits, or several Site Plan records for one permit |
 | No alert, kept for diagnosis | Only permits with an explicitly different unit of the same kind, or the same address on different known parcels |
 | Unable to verify | A source that is not complete, an approved permit row without its full key anywhere in the source (also beside a good match), no usable location, a location that is partly unreadable with nothing found, or more than 500 approved permits at the place |
-| None found | Both sources complete, a usable location, no approval since filing; older ones are listed apart. The result carries the number of approved permits whose own location could not be read: above 0 it is no clean answer |
+| None found | Both sources complete, a usable location, no approval since filing; older ones are listed apart. The result carries the number of approved permits it could not be compared with: above 0 it is no clean answer |
 
 The limit counts distinct permit keys, even when a permit matches both the parcel and address. A second plausible Site Plan record makes the match uncertain even if only one record has an exact address and parcel. A known older approval or a conflicting unit does not compete. A Site Plan record that is over the limit, or whose row has no full key, still competes for its permits.
 
@@ -192,9 +192,12 @@ name, direction or street type), it may be a filler nobody listed. It is "possib
 most, never a conflict, and a Site Plan record on it with nothing found is "unable to
 verify". A large real parcel, such as a campus, is treated the same.
 
-An approved permit is **located** by its addresses, all readable, or without an address
-by unchanged parcels in a comparable form: twelve digits, with or without dashes and the
-one leading zero. Every other one is in the count.
+Two records were **compared** when both have an address, or both have a parcel. The
+permit's parcels must be unchanged, not on different streets, and in a comparable form:
+twelve digits, with or without dashes and the one leading zero. A permit with an
+unreadable address was compared with nothing. "None found" and "no alert" count, for
+each Site Plan record, the approved permits it was not compared with: an address
+alone says nothing about a permit that has only a parcel.
 
 **Assumed until the city answers:**
 

@@ -13,7 +13,7 @@ result for each Site Plan record:
   no_alert       only contradicted candidates, kept for diagnosis
   unable         no complete source, or no usable location: says nothing
   none_found     both sources complete, a usable location, nothing found; with the
-                 number of approved permits whose own location nobody could read
+                 number of approved permits it could not be compared with
 
 A false same_location is worse than a missed one, so whatever is missing,
 unreadable, contradictory or shared by several projects ends as "possible" or
@@ -174,8 +174,9 @@ class _Place:
     """Every parcel and address of one record. parcels_sure and addresses_sure
     are False when any of them cannot be read exactly: the record can then
     support a "possible" at most, and that side of it can contradict nothing.
-    located: a Site Plan record at this place would have found it. Every address
-    was readable or, without one, every parcel is unchanged and comparable.
+    kinds: what it can be compared by: "address" and "parcel", the parcel only when
+    every one is unchanged and comparable; nothing when an address is unreadable.
+    Two records with no kind in common were never compared.
     shared: one of its parcels stands on different streets (_mark_shared)."""
 
     def __init__(self, rows):
@@ -214,7 +215,8 @@ class _Place:
             for reading in _readings(parts):
                 for number in numbers:
                     self.at.setdefault((number, reading["street"]), []).append((parts, reading))
-        self.located = not unread and bool(self.addresses or (self.parcels and comparable))
+        self.kinds = frozenset() if unread else frozenset(
+            (["address"] if self.addresses else []) + (["parcel"] if self.parcels and comparable else []))
 
     @property
     def sure(self):
@@ -227,9 +229,9 @@ class _Place:
 
     def mark_shared(self):
         """Weak evidence: it may be a filler nobody listed, so this record's parcels
-        are not sure, and without an address nobody knows where it is."""
+        are not sure, and nobody can say by them where it is not."""
         self.shared, self.parcels_sure = True, False
-        self.located = self.located and bool(self.addresses)
+        self.kinds -= {"parcel"}
 
     def usable(self):
         return bool(self.parcels or self.addresses)
@@ -418,7 +420,7 @@ def match(sites, permits, coverage):
     complete = all((coverage or {}).get(side) == "complete" for side in ("sites", "permits"))
     stop = "source_not_complete" if not complete else \
         "permit_without_key" if any(_permit(None, [row], None) for row in permits_without_key) else None
-    index, unlocated = {}, 0
+    index, approved = {}, {}                             # approved: {kinds: how many permits}
     # A Site Plan row without a full key gets no result, but its project is real:
     # it competes for its permits like any other.
     asked = [(key, site_rows[key]) for key in sorted(site_rows)] + [(None, [row]) for row in sites_without_key]
@@ -431,7 +433,7 @@ def match(sites, permits, coverage):
             permit = _permit(key, rows, permit_places[key])
             if permit is None:
                 continue
-            unlocated += not permit["place"].located
+            approved[permit["place"].kinds] = approved.get(permit["place"].kinds, 0) + 1
             for at in permit["place"].looked_up_by():
                 index.setdefault(at, []).append(permit)
     out, pairs, claimed, crowded = [], 0, {}, {}
@@ -481,7 +483,7 @@ def match(sites, permits, coverage):
                     result["permit"] = permit
         for name in ("candidates", "older"):
             result[name].sort(key=lambda c: c["key"])
-        _decide(result, site, unlocated)
+        _decide(result, site, sum(n for kinds, n in approved.items() if not kinds & site.kinds))
     # One permit can belong to one project: matched to several Site Plan records,
     # it is certain for none of them. A record with too many permits around it was
     # not worked through, so it is asked here about this one permit.
@@ -501,7 +503,7 @@ def match(sites, permits, coverage):
         if rivals:
             result["result"], result["reasons"] = POSSIBLE, ["several_site_plans"]
     return {"results": out, "pairs_compared": pairs, "sites_without_key": len(sites_without_key),
-            "permits_without_key": len(permits_without_key), "approved_permits_without_location": unlocated}
+            "permits_without_key": len(permits_without_key), "approved_permits_without_location": approved.get(frozenset(), 0)}
 
 
 def _timing(filed, permit):
@@ -509,7 +511,7 @@ def _timing(filed, permit):
     return "unknown" if filed is None or on is None else "after" if on >= filed else "older"
 
 
-def _decide(result, site, unlocated):
+def _decide(result, site, not_compared):
     plausible = [c for c in result["candidates"] if c["location"] != NO_ALERT]
     if len(plausible) == 1 and plausible[0]["location"] == SAME:
         result["result"] = SAME
@@ -524,6 +526,6 @@ def _decide(result, site, unlocated):
         result["reasons"] = sorted({r for c in result["candidates"] for r in c["reasons"]}) or \
             (["only_older"] if result["older"] else [])
         # Any of these may be the permit that is missing here.
-        result["approved_permits_without_location"] = unlocated
-        if unlocated:
-            result["reasons"] = result["reasons"] + ["permits_without_location"]
+        result["approved_permits_not_compared"] = not_compared
+        if not_compared:
+            result["reasons"] = result["reasons"] + ["permits_not_compared"]
