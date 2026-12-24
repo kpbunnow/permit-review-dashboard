@@ -49,6 +49,7 @@ def inspection_cases():
         .insp(sched=ago(3), rec="I", **FAILED).insp(sched=ago(2), done=None, status="Rescheduled", result="DENIED"),
         case(7, "D7", "as D1, but the permit is closed", closed=ago(1)).insp(done=ago(10)).insp(sched=ago(3), **FAILED),
         case(8, "D8", "approved 10 days ago, then Not Ready with no date").insp(done=ago(10)).insp(sched=ago(3), done=None, status="Not Ready", result="DENIED"),
+        case(9, "D9", "a result 10 days ago whose status is empty, then a failure with no date").insp(done=ago(10), status=None).insp(sched=ago(3), **FAILED),
     ]
 
 
@@ -64,12 +65,17 @@ def certificate_cases():
         (base(2, "E2", "never completed").task(CO_TASK, None, "Y", "N", "2026-12-14"), [("In Review", "2026-12-14")]),
         (base(3, "E3", "reopened as a new row: the page already sees it").task(CO_TASK, "Issued", "N", "Y", "2026-11-30")
          .task(CO_TASK, None, "Y", "N", "2026-12-14"), [("Issued", "2026-11-30")]),
+        (base(4, "E4", "as E1, but Accela gives its own start date: right already").task(CO_TASK, None, "Y", "N", "2026-12-14", start="2026-12-14"),
+         [("Issued", "2026-11-30")]),
+        (base(5, "E5", "completed, and the history does not say so").task(CO_TASK, "Issued", "N", "Y", "2026-11-30"), []),
+        (base(6, "E6", "completed without a status").task(CO_TASK, None, "N", "Y", "2026-11-30"), [(None, "2026-11-30")]),
     ]
 
 
 # By hand, from the cases above.
-EXPECTED = {"only_undated": {"permits": 1}, "undated_failure_beside_a_date": {"permits": 3}, "undated_failure_hidden": {"permits": 2},
-            "undated_failure_hidden_and_numbered_later": {"permits": 1}, "completing_statuses": {"Issued": 1},
+EXPECTED = {"only_undated": {"permits": 1}, "undated_failure_beside_a_date": {"permits": 4}, "undated_failure_hidden": {"permits": 3},
+            "undated_failure_hidden_and_numbered_later": {"permits": 2},
+            "completing_statuses": {"(blank)": 1, "Issued": 2}, "completions_in_history": {"in history": 2, "not in history": 1},
             "history_of_open_tasks": {"(blank)": 1, "In Review": 1, "Issued": 1}}
 
 
@@ -89,8 +95,7 @@ def tables():
 def counted():
     first, second = tables()
     try:
-        return {name: {r["Name"]: int(r["N"]) for r in sql_emulate.rows(second if name in ("completing_statuses", "history_of_open_tasks")
-                                                                       else first, sql, issued.NOW)}
+        return {name: {r["Name"]: int(r["N"]) for r in sql_emulate.rows(second if name not in de.ONE_NUMBER else first, sql, issued.NOW)}
                 for name, sql in de.COUNTS.items()}
     finally:
         first.close()

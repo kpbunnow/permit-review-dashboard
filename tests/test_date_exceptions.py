@@ -3,6 +3,7 @@ next step each answer leads to. Synthetic only; the city PC runs them for real."
 import no_city; no_city.on()  # no test may reach a city server
 import copy
 import os
+import re
 import sys
 import unittest
 from unittest import mock
@@ -34,6 +35,7 @@ class Counts(unittest.TestCase):
         for name, sql in de.COUNTS.items():
             self.assertEqual(sql_dev.sql_problems(sql), [], name)
             self.assertEqual(sql_dev.projection(sql), ["Name", "N"], name)
+        self.assertEqual(set(de.ONE_NUMBER), {n for n, found in made.EXPECTED.items() if set(found) == {"permits"}})
 
 
 class NextSteps(unittest.TestCase):
@@ -44,22 +46,43 @@ class NextSteps(unittest.TestCase):
         return [(answer, step.split(":")[0]) for _question, answer, step in de.next_steps(found)]
 
     def test_zero_drops_the_work_and_more_than_zero_names_it(self):
-        self.assertEqual(self.steps()[1:], [(2, "Build it"), (1, "Build it")])
+        self.assertEqual(self.steps()[1:], [(3, "Build it"), (1, "Look up one record first")])
         none = {"permits": 0}
-        self.assertEqual(self.steps(undated_failure_hidden=none, history_of_open_tasks={"In Review": 9})[1:],
+        self.assertEqual(self.steps(undated_failure_hidden=none, history_of_open_tasks={}, completions_in_history=self.PROVEN)[1:],
                          [(0, "Drop this part of TRIAL-99"), (0, "Drop this part of TRIAL-99")])
 
+    PROVEN = {"in history": 19, "not in history": 1}
+
+    def test_never_is_said_only_when_the_history_records_completions(self):
+        for control in ({}, {"not in history": 40}, {"in history": 19}, {"in history": 37, "not in history": 3}):
+            self.assertEqual(self.steps(history_of_open_tasks={}, completions_in_history=control)[2], (0, "Not proven"), control)
+
+    def test_a_status_no_completed_task_has_is_named_and_looked_up(self):
+        found = dict(copy.deepcopy(made.EXPECTED), history_of_open_tasks={"Temporary Issued": 7}, completions_in_history=self.PROVEN)
+        _question, answer, step = de.next_steps(found)[2]
+        self.assertEqual((answer, step.split(":")[0]), (0, "Not proven"))
+        self.assertIn("Temporary Issued (7)", step)
+
+    def test_a_status_used_while_open_is_looked_up_before_anything_is_built(self):
+        """One task was completed as "In Review"; that says nothing of the open ones."""
+        found = dict(copy.deepcopy(made.EXPECTED), completing_statuses={"Issued": 50, "In Review": 1},
+                     history_of_open_tasks={"In Review": 30, "Issued": 2}, completions_in_history=self.PROVEN)
+        step = de.next_steps(found)[2][2]
+        self.assertIn("In Review (30), Issued (2)", step)
+        self.assertTrue(step.startswith("Look up one record first"))
+        self.assertNotIn("Build it", step)
+
     def test_a_history_without_a_status_proves_nothing(self):
-        self.assertEqual(self.steps(history_of_open_tasks={"(blank)": 4})[2], (0, "Not proven"))
+        self.assertEqual(self.steps(history_of_open_tasks={"(blank)": 4}, completions_in_history=self.PROVEN)[2], (0, "Not proven"))
         self.assertEqual(self.steps(completing_statuses={"(blank)": 4})[2][0], "unknown")
 
     def test_statuses_are_compared_as_the_database_does(self):
-        self.assertEqual(self.steps(history_of_open_tasks={"ISSUED ": 5})[2], (5, "Build it"))
+        self.assertEqual(self.steps(history_of_open_tasks={"ISSUED ": 5})[2], (5, "Look up one record first"))
 
 
 class OnTheCityPc(unittest.TestCase):
 
-    def run_tool(self, *argv, fail=()):
+    def run_tool(self, *argv, fail=(), answers=None):
         said, ran = [], []
 
         def report(name, budget):
@@ -67,7 +90,7 @@ class OnTheCityPc(unittest.TestCase):
             ran.append(which)
             if which in fail:
                 raise de.sd.SSRSError(504, "secret-host")
-            return xml(made.EXPECTED[which])
+            return xml(dict(made.EXPECTED, **(answers or {}))[which])
         with mock.patch.object(de.sd, "_run_sql_report", side_effect=report):
             code = de.main(list(argv), out=said.append)
         self.assertNotIn("date_exceptions", de.sd._SQL_REPORTS)
@@ -77,11 +100,27 @@ class OnTheCityPc(unittest.TestCase):
         code, said, ran = self.run_tool()
         self.assertEqual((code, ran), (0, []))
         self.assertEqual(said.count("-- "), len(de.COUNTS))
+        # Pasted whole into SSMS, each part declares its own @q.
+        parts = [part for part in re.split(r"(?m)^GO$", said) if part.strip()]
+        self.assertEqual([part.count("DECLARE @q") for part in parts], [1] * len(de.COUNTS))
+
+    def test_a_valid_answer_without_its_number_is_not_a_zero(self):
+        for name in de.ONE_NUMBER:
+            for answer in ({}, {"other": 4}, {"permits": 0, "more": 1}):
+                code, said, _ran = self.run_tool("--live", answers={name: answer})
+                self.assertEqual(code, 1)
+                self.assertIn("could not be read", said)
+                self.assertNotIn("Drop", said)
+
+    def test_it_says_which_count_is_running_and_for_how_long_at_most(self):
+        _code, said, _ran = self.run_tool("--live")
+        for n, name in enumerate(de.COUNTS, 1):
+            self.assertIn("Count %d of 7: %s (at most 330 seconds)" % (n, name), said)
 
     def test_every_count_and_its_next_step(self):
         code, said, ran = self.run_tool("--live")
         self.assertEqual((code, sorted(ran)), (0, sorted(de.COUNTS)))
-        self.assertEqual(said.count("Build it"), 2)
+        self.assertEqual((said.count("Build it"), said.count("Look up one record first")), (1, 1))
         self.assertNotIn("2099", said)
 
     def test_a_count_that_failed_gives_no_next_step(self):
