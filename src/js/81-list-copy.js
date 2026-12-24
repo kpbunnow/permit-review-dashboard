@@ -56,17 +56,21 @@ function listCopyRow(r, rt){
 
 // A source that decides which rows the view lists has not arrived yet and none
 // of its records are here: "Nothing to copy" read as an empty queue. Those
-// are its own list, the one its count needs (the inspection summary of three
-// Issued permits queues) and, for Sign/Letter, the task list that adds
-// letters; never one that only adds details, such as contacts. A list that is
-// empty, failed or filtered to nothing is not loading, nor is one being
-// refreshed.
+// are the reports its count needs (the inspection summary of three Issued
+// permits queues) and, for Sign/Letter, the task list that adds letters; never
+// one that only adds details, such as contacts. Once a needed one failed with
+// no copy, nothing can be listed whatever else is loading. One that failed but
+// kept its earlier copy can still list rows, so it does not end the wait, though
+// the count is then "not available" (viewWait). Rows that are here and only
+// filtered away are not loading, nor is a list being refreshed.
 function listStillLoading(rt){
-  var reports = STATE.reports || {};
-  return viewListSources(rt).some(function(id){
-    var meta = reports[id];
-    return !!meta && !!meta.loading && !meta.at;
-  }) && !listRows().some(function(r){ return inReviewType(r, rt); });
+  var reports = STATE.reports || {}, def = reviewTypeDef(rt), needed = queueCountSources(def);
+  function without(loading){                     // no copy yet: still loading, or failed
+    return function(id){ var meta = reports[id]; return !!meta && !meta.at && !!meta.loading === loading; };
+  }
+  var coming = needed.some(without(true)) && !needed.some(without(false));
+  return (coming || [].concat(def.letterSource || []).some(without(true))) &&
+    !listRows().some(function(r){ return inReviewType(r, rt); });
 }
 
 function copyList(btn){

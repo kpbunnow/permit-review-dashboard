@@ -31,7 +31,9 @@ tasks or the LM readiness.
 
 ## Decisions for the maintainer
 
-Each has a recommendation. **A** is what I would build.
+**Decided:** the maintainer approved **A** for all six (D-76). For decision 1 the
+types are `BLDNRC` and `BLDNCC`, in one list, so that more can be added. An
+approval on the filing date counts.
 
 | # | Question | Example | Options |
 |---|---|---|---|
@@ -120,6 +122,18 @@ Useful picks: one building on several parcels, several buildings on one parcel, 
 building with units, a corner lot with two addresses, and a permit that has
 already been issued.
 
+The match also needs these answers about parcel numbers, from anyone who knows them
+(forms only, never a real number):
+
+- **Fillers:** what is typed when the parcel is not known? The match knows zeros,
+  one digit repeated, digits in order and a prefix filled up with zeros or nines.
+- **Length and prefixes:** is a parcel always twelve digits? Do some carry a county
+  number in front, or a shorter or older form? May a real one end in five zeros or nines?
+- **Split, merged and retired parcels:** how is one marked, and does the old number
+  stay on old permits?
+- **One parcel on several streets:** how common is it apart from corner lots and
+  campuses? The match calls such a parcel weak evidence.
+
 ## Planned source (only after the answers)
 
 - **Its own fixed, read-only query**, loaded with Site Plan Review only, one
@@ -151,6 +165,60 @@ parcel on one side; approved, reopened and approved again; approved with
 conditions; Not Required; void after approval; two permits with one public number;
 rows in another order; and a read that is cut off or fails.
 
+## The match (SL2, shown to nobody)
+
+`tools/location_match.py` is written and tested on synthetic data only. No release
+contains it and nothing calls it. From the Site Plan records and the building
+permits it gives one result per Site Plan record:
+
+| Result | When |
+|---|---|
+| Same location | One approved permit with the same parcels and exactly the same addresses, unit included, approved on or after filing |
+| Possible, verify | Parcel only, address only, a part or a unit left out on one side, a range, a parcel of unknown form, a split one or one written differently (dashes, no leading zeros), further parcels or addresses, an unknown date, an unclear review, a permit status that is unclear or not recognised, several permits, or several Site Plan records for one permit |
+| No alert, kept for diagnosis | Only permits with an explicitly different unit of the same kind, or the same address on different known parcels |
+| Unable to verify | A source that is not complete, an approved permit row without its full key anywhere in the source (also beside a good match), no usable location, a location that is partly unreadable with nothing found, or more than 500 approved permits at the place |
+| None found | Both sources complete, a usable location, no approval since filing; older ones are listed apart. The result carries the number of approved permits it could not be compared with: above 0 it is no clean answer |
+
+The limit counts distinct permit keys, even when a permit matches both the parcel and address. A second plausible Site Plan record makes the match uncertain even if only one record has an exact address and parcel. A known older approval or a conflicting unit does not compete. A Site Plan record that is over the limit, or whose row has no full key, still competes for its permits.
+
+A **placeholder** is no parcel: no digit 1 to 9 (`N/A`, zeros), one digit repeated,
+the digits in order (`123456789012`), or a prefix filled up with zeros or nines
+(`070000000000`). It never matches and never contradicts, and its side is "possible"
+at most.
+
+A **parcel on different streets** is weak evidence. When two records in either source,
+whatever their type or status, put one parcel on streets that cannot be the same (another
+name, direction or street type), it may be a filler nobody listed. It is "possible" at
+most, never a conflict, and a Site Plan record on it with nothing found is "unable to
+verify". A large real parcel, such as a campus, is treated the same.
+
+Two records were **compared** when both have an address, or both have a parcel. The
+permit's parcels must be unchanged, not on different streets, and in a comparable form:
+twelve digits, with or without dashes and the one leading zero. A permit with an
+unreadable address was compared with nothing. "None found" and "no alert" count, for
+each Site Plan record, the approved permits it was not compared with: an address
+alone says nothing about a permit that has only a parcel.
+
+**Assumed until the city answers:**
+
+- A parcel is twelve digits without dashes. Any other form is "possible" at most.
+- Issued, Closed and In Process are the live permit statuses. Void, Voided,
+  Withdrawn, Expired, Permit Expired, Cancelled and Canceled never count. Any other
+  status is "possible" at most.
+- No real parcel ends in five zeros or five nines. A filler that no rule names
+  (`121212121212`) and that stands on one street only is taken for a real parcel.
+- An approved permit row without a record number is "possible" at most.
+- Equal spellings are the abbreviations of USPS Publication 28 in the file, no others.
+- A part that **both** sides leave out, such as the direction, cannot be noticed:
+  two buildings on one real parcel can then be called the same location.
+- An approved permit without any location is counted, and does not turn every
+  "none found" into "unable". The count goes with the answer.
+
+**Known limits, all on the side of a missed match without a shared parcel:** another
+spelling of the street name itself or of the city, a fraction typed into the house
+number (counted as unreadable), "100A" beside 100 unit A, a direction or unit that
+says one thing in its field and another in the street name.
+
 ## What can go wrong
 
 - **A false match is worse than a missed one.** Staff could take an approval for
@@ -167,6 +235,7 @@ rows in another order; and a read that is cut off or fails.
 |---|---|
 | Worksheet | This document |
 | Fields confirmed on a city PC | **Open** |
-| Decisions 1 to 6 | **Open** |
+| Decisions 1 to 6 | Approved as recommended (D-76) |
+| Match on synthetic data (SL2) | Written; staff still have to judge at least 30 real pairs |
 | Hand lookup of five records | **Open** |
-| Query, contract, cases, probe | Not started; waits for the three rows above |
+| Query, contract, cases, probe | Not started; waits for the open rows above |

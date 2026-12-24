@@ -11,8 +11,10 @@ A name of a form this test does not know fails too, so it is seen. Teach
 `Checker.find` the form, or add it to EXEMPT with the reason. What is not
 checked: names outside backticks (except file paths), scenario titles, version
 numbers, function arguments, which registry an id is in (a view, track,
-selector or source of that id will do), the place of a name mentioned in any
-other wording, and whether the sentence around a name is true.
+selector or source of that id will do), which query a column is in when its
+line names none, which data a plain key such as `reason` is in, which class a
+method is in, the place of a name mentioned in any other wording, and whether
+the sentence around a name is true.
 """
 
 import no_city; no_city.on()  # no test may reach a city server
@@ -359,7 +361,10 @@ class Checker:
         the text says a column is in."""
         code = self.code
         if before and name.startswith("_"):
-            return True, self.dotted(before.rsplit("_", 1)[0] + name) or self.word(name)
+            # After a private name it is the next one of a list. After any other
+            # it must continue that name: an unrelated `_name` does not do.
+            alone = self.word(name) if before.startswith("_") else None
+            return True, self.dotted(before.rsplit("_", 1)[0] + name) or alone
         if re.fullmatch(r"\d\d", name):
             return True, "script prefix" if code.matching("src/js/%s-*.js" % name) else None
         if re.match(r"(python|node) ", name) or name.startswith("--") or re.match(r"\S+\.py --", name):
@@ -586,7 +591,11 @@ class DocsNamesTests(unittest.TestCase):
                 self.assertNames(self.broken(path, old, new), r"^AGENTS\.md:\d+: `%s` is not defined in the code$" % name)
 
     def test_a_continued_name_or_a_list_s_field_is_looked_up(self):
-        for name, missing in (("`taskCompleted` / `_outstanding`", "_outstanding"), ("`REVIEW_TYPES[..].nothing`", r"REVIEW_TYPES\[\.\.\]\.nothing"),
+        for name, missing in (("`taskCompleted` / `_outstanding`", "_outstanding"),
+                              # _hint_for_code exists, but continues neither of these.
+                              ("`taskCompleted` / `_hint_for_code`", "_hint_for_code"),
+                              ("`arrival_actuals.inspection_completed` / `_hint_for_code`", "_hint_for_code"),
+                              ("`REVIEW_TYPES[..].nothing`", r"REVIEW_TYPES\[\.\.\]\.nothing"),
                               ("`CONFIG[..].id`", r"CONFIG\[\.\.\]\.id")):
             self.assertNames(self.broken(ADDING, "`viewDeclaration(view)`", name),
                              r"^docs/ADDING_A_VIEW\.md:\d+: `%s` is not defined in the code$" % missing)

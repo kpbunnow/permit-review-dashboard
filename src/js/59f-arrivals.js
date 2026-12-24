@@ -753,6 +753,9 @@ function arrivalReasonText(stop){
   return stop.reasons.map(function(r){ return ARRIVAL_REASON_TEXT[r] || r; }).join("; ");
 }
 
+// Nothing to show on either Inspections view, in the box every list uses.
+function arrivalEmptyHtml(text, reset){ return '<div class="arr-empty">' + emptyStateHtml(text, reset) + '</div>'; }
+
 function arrivalStopHtml(stop, trust, attention){
   var p = stop.prediction, when, e = stop.entered || null, off = arrivalStopCalledOff(stop);
   // 6.84 (maintainer): the projected time stays beside the entered one, so
@@ -788,7 +791,7 @@ function arrivalStopHtml(stop, trust, attention){
     '" data-record-id="' + esc(stop.parent.record_id) + '"' +
     (stop.position ? ' title="Stop ' + esc(String(stop.position)) + ' on the route"' : "") + '>' +
     '<span class="arr-permit">' + permit +
-      '<button type="button" class="arr-details" data-arr-details="' + esc(stop.key) + '" title="Full details for this permit">Details</button></span>' +
+      '<button type="button" class="arr-details" data-arr-details="' + esc(stop.key) + '" aria-label="Full details for ' + esc(stop.parent.record_id) + '">Full details</button></span>' +
     '<span class="arr-addr">' + esc(stop.address || "No address") + '</span>' +
     '<span class="arr-type">' + esc(stop.inspection_type || "Type not given") + '</span>' +
     '<span class="arr-cat">' + esc(stop.category) + '</span>' +
@@ -872,13 +875,13 @@ function arrivalBoardHtml(board, trust, collapsed){
   });
   if (board.unassigned.total) section(board.unassigned, "Unassigned inspections");
   if (!board.counts.inspections) {
-    out.push('<p class="arr-empty">No inspections are on today\'s routes. Routes may not be entered yet.</p>');
+    out.push(arrivalEmptyHtml("No inspections are on today's routes. Routes may not be entered yet."));
   } else if (!board.counts.shown && info) {
-    out.push('<p class="arr-empty">' + esc(info.results === "read"
+    out.push(arrivalEmptyHtml(info.results === "read"
       ? "Nothing needs attention within these filters: no unassigned inspection and no stop waiting for a result before a later one."
-      : "No unassigned inspection within these filters. Stops waiting for a result could not be checked.") + '</p>');
+      : "No unassigned inspection within these filters. Stops waiting for a result could not be checked.", "today"));
   } else if (!board.counts.shown) {
-    out.push('<p class="arr-empty">No inspection matches these filters.</p>');
+    out.push(arrivalEmptyHtml("No inspection matches these filters.", "today"));
   }
   out.push('</div>');
   return out.join("");

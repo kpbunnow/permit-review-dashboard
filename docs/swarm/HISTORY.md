@@ -276,7 +276,12 @@ verifications named here were reported in agent sessions and left no trace on Gi
 | TRIAL-80-P one redraw per Refresh, and contacts read alone never say "No contact on file" (7.54) | [#378](https://github.com/kpbunnow/permit-review-dashboard/pull/378) |
 | TRIAL-81-O one order for rows of the same age; TRIAL-88-S, 51-S, 82-S and 14-S, tests and tools (7.54) | [#379](https://github.com/kpbunnow/permit-review-dashboard/pull/379) |
 | TRIAL-103-P a Zoning letter that is also issued stays in Sign/Letter (7.54) | [#381](https://github.com/kpbunnow/permit-review-dashboard/pull/381) |
-| The four together, with the correction of the Site Plan agency count by the maintainer with Codex (7.54) | [#382](https://github.com/kpbunnow/permit-review-dashboard/pull/382) |
+| TRIAL-105-C the four together, with the correction of the Site Plan agency count by the maintainer with Codex (7.54) | [#382](https://github.com/kpbunnow/permit-review-dashboard/pull/382) |
+| TRIAL-95-L (SL2) location matching on synthetic data, developers only; with two corrections by the maintainer with Codex (#383) | [#385](https://github.com/kpbunnow/permit-review-dashboard/pull/385) |
+| TRIAL-104-S the updater and the installer refuse a damaged release and repair a damaged installed one (7.54) | [#384](https://github.com/kpbunnow/permit-review-dashboard/pull/384) |
+| TRIAL-44-S, 41-S and 71-P a comment, the names test and ADDING_A_VIEW | [#386](https://github.com/kpbunnow/permit-review-dashboard/pull/386) |
+| TRIAL-106-P and 83-O contact answers of one moment, Copy list and copy buttons (7.54) | [#387](https://github.com/kpbunnow/permit-review-dashboard/pull/387) |
+| TRIAL-102-G, 16-G, 86-G and 31-G since when a task is assigned, queue buttons for screen readers, one wording and one empty box (7.54); TRIAL-46-G was already repaired by #377, its test is stronger | the batch of TRIAL-108-C |
 
 Dropped by D-77: TRIAL-25-S and TRIAL-60-S, faster checks.
 
@@ -338,3 +343,8 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 | Earlier day's results also lists a cancelled or rescheduled inspection with no inspector | #379 |
 | People found by another view stay listed, with "Contacts cannot be confirmed", until contacts that cover the permit are read | #378 |
 | A Zoning letter with an open Zoning Review is in Sign/Letter whichever other list names it | #381 |
+| An updater or installer refuses a release with a missing, cut-off or changed file; a damaged installed version is replaced from the update folder, once per click, otherwise the version used before runs. `launcher_settings.ini` may be edited; only one that is cut off is refused | #384 |
+| Copy list says "Nothing to copy" when a list has no copy at all because its report failed | #387 |
+| Full details says "since" and the assignment date beside the person for issuance, Intake and Site Plan tasks; no age reads it | TRIAL-102-G |
+| Reset filters in the empty boxes of Inspections and My work & team keeps the sort, the day, the chosen name and the queue; "Create email" and "Copy permit number" in sentence case | TRIAL-31-G |
+| Site Plan matching: an unknown permit status, a parcel on two different streets, or several candidates give "possible" at most | #385 |

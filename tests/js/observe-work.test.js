@@ -125,3 +125,20 @@ test('a watched record\'s handoff is followed though nobody chosen holds its tas
   D.WORK.person = ''; D.WORK.sources = Object.create(null); D.observeWork();
   assert.deepEqual(kept(D, 'issuance'), [], 'watching needs a name');
 });
+
+// Another window's saved copy is merged as it stands (workMergeHistory), so a
+// damaged, empty entry can get here past the check at start.
+test('an empty saved entry drops out alone and the refresh is still compared', () => {
+  for (const damaged of ['TEST-A', 'TEST-GONE']) {
+    const D = load(); D.WORK.person = 'Alex';
+    const a = permit(D, 'TEST-A', 'Alex'), b = permit(D, 'TEST-B', 'Alex'); D.STATE.permits = [a, b];
+    refresh(D, 0, BOTH);
+    const saved = D.WORK.sources.main.items, k = Object.keys(saved).find(x => saved[x].record === 'TEST-A');
+    saved[damaged === 'TEST-A' ? k : k.replace('TEST-A', 'TEST-GONE')] = null;
+    b.plan_status = 'Additional Info Required'; refresh(D, 1, BOTH);
+    assert.deepEqual(kept(D, 'main'), ['TEST-A', 'TEST-B'], damaged);
+    // As after a restart, which drops the entry too: a task not remembered reads as new.
+    assert.deepEqual(texts(D).map(x => x.split(': ').slice(0, 2).join(': ')).sort(),
+      (damaged === 'TEST-A' ? ['TEST-A: Newly reported'] : []).concat('TEST-B: Reported change'), damaged);
+  }
+});

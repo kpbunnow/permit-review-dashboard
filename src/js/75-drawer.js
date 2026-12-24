@@ -26,7 +26,7 @@
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
 // link opens the one shared Accela window (and copies nothing), copy
-// buttons flash "Copied!", and "Create Email" offers only the selected
+// buttons flash "Copied!", and "Create email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null, temp: null};
 
@@ -39,14 +39,14 @@ function drawerRecord(id){
 
 function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 
-// Open in Accela, Copy Permit Number and Copy address: the buttons at the top
+// Open in Accela, Copy permit number and Copy address: the buttons at the top
 // of every Full details window, beside its title. On a small or zoomed window they scroll away and the number
 // and Close stay (styles.css).
 function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
       ' title="Open this record in Accela">Open in Accela</a>' : '') +
-    '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+    '<button type="button" class="pid-copy dr-btn">Copy permit number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
     '</div>';
 }
@@ -154,13 +154,18 @@ function drawerAge(p, t, days, cat, sub, track){
   return {u: ageUrgency(days, {warn: null, alert: null, track: track}), limit: reviewTaskOpen(p, t) ? "No limit applies: the review has its final status, but its task is still open in Accela." : thresholdText(th)};
 }
 
+// The assignment's own date, beside the name. The age counts from the date
+// named under Age, never from this one.
+function assignedSinceHtml(t){ return t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : ''; }
+
 // Who has the task. Site Plan and the live task list (assignment "known") say
 // who it is assigned to; otherwise the report only knows the last person who
 // acted, and the table says so instead of calling them the owner (roadmap A3).
 // Other active instances of the same review (roadmap R10) are listed, never
 // dropped, and the last actor is shown when that is not the assignee.
 function reviewPersonHtml(t){
-  if ((REVIEW_TRACKS[t.track] || {}).kind === "record") return '<span class="kv-none">Not applicable</span>';
+  // Intake is a record track (REVIEW_TRACKS.itk), but its task has an assignee.
+  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return '<span class="kv-none">Not applicable</span>';
   var html;
   if (t.assignment === "unknown") {
     html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
@@ -172,7 +177,7 @@ function reviewPersonHtml(t){
         '; not yet assigned' + (t.assignedDate ? ' since ' + esc(fmtDate(t.assignedDate)) : '') + '</span>';
     } else {
       html = (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>') +
-        (t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : '');
+        assignedSinceHtml(t);
     }
     if (t.rev && t.actionBy && t.actionBy !== t.rev) {
       html += '<span class="rd-sub">Last action by ' + esc(t.actionBy) + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') + '</span>';
@@ -397,7 +402,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
       // Their names stand in the table right below, unless one has no row there.
       cell("Agencies remaining", '<strong>' + left.all.length + ' of ' + left.total + '</strong>' +
         (lead || left.rows.length < left.all.length ? drawerSub(left.all.map(landUseRemainingName).join(", ")) : '') + mine);
-    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
+    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
   }
   var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(age.limit) + '">' + esc(u.text) + '</strong>' +
@@ -526,7 +531,7 @@ function drawerHtml(p, rt){
         '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
-          '<button class="emailsel" type="button">Create Email</button></div>' +
+          '<button class="emailsel" type="button">Create email</button></div>' +
       '</section>' +
       '<div class="dr-below">' +
         sections.filter(function(s){ return !s.fold; }).map(function(s){ return detailSectionHtml(s, p, "dr-extra"); }).join("") +
@@ -688,7 +693,7 @@ function trapTab(ev, container, selector){
   // The browser also stops on things not in this list: a table too wide for
   // the window scrolls, and Chrome and Edge let Tab focus it. From there the
   // next control is the browser's to find; going back to the first one put
-  // the contacts and Create Email out of Tab's reach.
+  // the contacts and Create email out of Tab's reach.
   if (index < 0 && container.contains(active) && nodes.some(function(el){
     return !!(active.compareDocumentPosition(el) &
       (ev.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING));

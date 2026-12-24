@@ -320,11 +320,11 @@
   .health-list li { margin:2px 0; }
   summary { cursor:pointer; padding:6px 0; }
   /* Buttons in the page body that have no class of their own. */
-  .empty-state button, #supportDetails button, #loadFailure button {
+  .empty-state button, .work-center .empty-state button, #supportDetails button, #loadFailure button {
     font:inherit; font-size:13px; font-weight:600; min-height:34px; padding:6px 14px; margin-top:8px;
     border:1px solid var(--line); border-radius:var(--radius-xs); background:var(--panel); color:var(--accent); cursor:pointer;
   }
-  .empty-state button:hover, #supportDetails button:hover, #loadFailure button:hover { border-color:var(--accent); }
+  .empty-state button:hover, .work-center .empty-state button:hover, #supportDetails button:hover, #loadFailure button:hover { border-color:var(--accent); }
   .empty-state { padding:24px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
   .status-card .actions {
     margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;
@@ -1795,7 +1795,6 @@
 .arr-type { color: var(--body); }
 .arr-status { color: var(--muted); font-size: 12.5px; }
 .arr-flag { background: var(--alert-chip-bg); color: var(--alert-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
-.arr-empty { color: var(--muted); }
 /* 6.78: an entered result and a stop passed without one; the accuracy-table
    styles (.arr-acc) are the earlier day's summary table's (6.84: the
    accuracy panel itself is gone). */
@@ -1808,11 +1807,20 @@
 /* 7.23 (INSP2): a permit's way to its stop and back. */
 .arr-back { margin: 6px 0; }
 .arr-stop.arr-focus { outline: 3px solid var(--focus); outline-offset: -3px; }
-.arr-details { margin-left: 6px; font-size: 11px; padding: 0 6px; border: 1px solid var(--line, #ccc); border-radius: 4px;
-  background: transparent; color: inherit; cursor: pointer; }
+.arr-details { margin-left: 8px; }
+/* D-07: Full details is one button wherever it stands; its look is the permit
+   row's (.rec .details-btn). */
+.arr-details, .work-center button[data-work-act="details"] {
+  font:inherit; font-size:calc(var(--fs-row) * .86); font-weight:500; color:var(--body); background:transparent;
+  border:1px solid var(--line); border-radius:6px; padding:3px 9px; min-height:0; white-space:nowrap; cursor:pointer;
+}
+.arr-details:hover, .work-center button[data-work-act="details"]:hover { border-color:var(--accent); color:var(--accent); background:transparent; }
+@media (pointer:coarse), (max-width:640px) {
+  .arr-details, .work-center button[data-work-act="details"] { min-height:36px; }
+}
 .arr-detail { border-collapse: collapse; font-size: 13px; margin: 4px 0; }
 .arr-detail th, .arr-detail td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line, #ddd); }
-@media print { .arr-details, .arr-back { display: none; } }
+@media print { .arr-details, .arr-back, .empty-state button { display: none; } }
 .arr-acc-wrap { overflow-x: auto; }
 .arr-acc { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .arr-acc th, .arr-acc td { border: 1px solid var(--line); padding: 3px 8px; text-align: right; color: var(--body); }
@@ -3652,8 +3660,9 @@ function intakeCardBlurbs(){
 //   readyQueue  offers the "LM ready to advance" Queue choice (Site Plan)
 //   listsWithoutTask(p, preset)  true: this Queue choice lists the record
 //              although it has no task to show (Site Plan's Check LM
-//              workflow: landUseListedWithoutTask, D-44). Default: a record
-//              needs a task that passes the filters
+//              workflow: landUseListedWithoutTask, D-44). recordOpen is not
+//              asked for such a record, so the function itself must refuse a
+//              closed one. Default: a record needs a task that passes the filters
 //   hideOverdue  this view and its queues do not offer the Overdue Queue
 //              choice: nothing there is ever overdue (Ready To Issue, D-29;
 //              Issued permits and Certificate of Occupancy, D-46)
@@ -5940,12 +5949,16 @@ function reviewTasks(p, track){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
       var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
+      // assignedDate: since when the assignee has the task. Only for a person the
+      // source names, and only while it is theirs (not once it is completed).
+      // No age, group or limit reads it.
       return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
         cat: tr[0], sub: tr[1] || "",
         recordStatus: t.recordStatus || "", blockers: t.blockers || "", nextAction: t.nextAction || "", comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
+        assignedDate: t.reviewer && !taskCompleted(t) && t.assignedDate || null,
         days: def.calendarAge && t.date ? Math.max(0, calendarDaysBetween(t.date, STATE.today)) :
           taskAge(t.status, t.date || null, def.startDate ? def.startDate(p, t) : p.intake_date) };
     }).filter(function(t){ return t !== null; });
@@ -6069,7 +6082,7 @@ function copyListTask(t){
     status: t.status, date: t.date, startDate: t.startDate, cat: t.cat, sub: t.sub,
     recordStatus: t.recordStatus, blockers: t.blockers, nextAction: t.nextAction, comments: t.comments, dept: t.dept, taskType: t.taskType, parent: t.parent,
     active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
-    actionBy: t.actionBy, actionDept: t.actionDept, days: t.days };
+    actionBy: t.actionBy, actionDept: t.actionDept, assignedDate: t.assignedDate, days: t.days };
 }
 
 // Only reuse normalized tasks for the exact immutable snapshot and age day.
@@ -6715,7 +6728,7 @@ function accelaCustomUrl(p){
 // The classic CapTabSummary link is session-sensitive: it works when the
 // user has an active Accela session, and intermittently returns "Access
 // is denied ... (capTabSummary 8395R)" when they don't. Then copy the number
-// (select it, or Copy Permit Number in Full details) and paste it into
+// (select it, or Copy permit number in Full details) and paste it into
 // Accela's own search. The link itself copies nothing (D-51).
 function accelaLinkFor(p){
   var A = CONFIG.ACCELA;
@@ -7639,7 +7652,9 @@ function mergeLandUseRow(p, row, groups){
     reviewer: reviewerName(luVal(row, "AssignedTo")),
     dept: luVal(row, "AssignedDept"),
     actionBy: reviewerName(luVal(row, "ActionBy")), actionDept: luVal(row, "ActionByDept"),
-    date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
+    date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments"),
+    // Since when the assignee has it: said beside the name, never an age's start.
+    assignedDate: parseDate(luVal(row, "DateAssigned")) };
   var key = JSON.stringify([collapse(parent), collapse(task), instance]);
   if (!groups.has(key)) groups.set(key, []);
   groups.get(key).push(t);
@@ -7663,6 +7678,7 @@ function landUseLatestTask(rows){
   if (disputed) {
     latest.active = latest.activityKnown = latest.complete = latest.completionKnown = false;
     latest.reviewer = latest.actionBy = latest.dept = latest.actionDept = "";
+    latest.assignedDate = null;
     latest.status = "Check workflow flags";
   }
   return latest;
@@ -9988,7 +10004,9 @@ function issuedInspectionText(insp, now){
   if (!insp || !insp.known) return "";
   var parts = [];
   if (!insp.done) parts.push("No completed inspections");
-  else if (insp.lastDate || insp.lastResult) parts.push("Last inspection " + (insp.lastDate ? fmtDate(insp.lastDate) : "date not reported") +
+  // One whose date and result are both missing is said too: the row says so, and
+  // a search for "date not reported" reads this text.
+  else parts.push("Last inspection " + (insp.lastDate ? fmtDate(insp.lastDate) : "date not reported") +
     (insp.lastResult ? " (" + insp.lastResult + (insp.lastType ? ", " + insp.lastType : "") + ")" : ""));
   return parts.concat(issuedScheduleParts(issuedSchedule(insp, now)).map(function(text){
     return text === "Scheduled, no date reported" ? "Inspection scheduled" : text;
@@ -10673,11 +10691,13 @@ function contactState(p, now){
     var by = contactAnswerOf(cover.id), ownList = REPORT_SOURCES[by.list];
     // Contacts that were slow are asked for once more when they are drawn
     // (reloadOnOpen): then the read before may say it, for one read's time,
-    // but not of a person an issuance or Intake answer named between the two.
+    // but not of a person an issuance or Intake answer named between the two,
+    // or in the very moment of the first (V, #377): that person is offered too
+    // (onlineContactsReplaced).
     found = {of: by, sure: !cover.earlier || (source(by).readSeq === ownList.readSeq && !ownList.error &&
       source(by).askedAt - ownList.askedAt <= source(by).timeoutMs && !(contactCount(p) && ONLINE_PEOPLE.some(function(id){
         var online = REPORT_SOURCES[id];
-        return online.snapshot && newerContactAnswer(online, cover) < 0 && newerContactAnswer(source(by), online) < 0 && answerNumbers(online.snapshot).has(key);
+        return online.snapshot && newerContactAnswer(online, cover) <= 0 && newerContactAnswer(source(by), online) < 0 && answerNumbers(online.snapshot).has(key);
       })))};
   } else {
     // No answer covers p. The newest that lists it cannot be confirmed, unless
@@ -11131,7 +11151,7 @@ function intakeItemFromRow(row){
     needsInfo: intakeNeedsInfo(taskStatus, recordStatus),
     type: issuedTypeText(row), balance: balance, intakeComment: clean(row.IntakeComment),
     active: true, activityKnown: true, complete: false, completionKnown: true,
-    reviewer: clean(row.AssignedTo), assigned: parseDate(clean(row.AssignedDate)), dept: ""
+    reviewer: clean(row.AssignedTo), assignedDate: parseDate(clean(row.AssignedDate)), dept: ""
   };
   item.comments = intakeItemComments(item);
   return item;
@@ -12096,6 +12116,9 @@ function arrivalReasonText(stop){
   return stop.reasons.map(function(r){ return ARRIVAL_REASON_TEXT[r] || r; }).join("; ");
 }
 
+// Nothing to show on either Inspections view, in the box every list uses.
+function arrivalEmptyHtml(text, reset){ return '<div class="arr-empty">' + emptyStateHtml(text, reset) + '</div>'; }
+
 function arrivalStopHtml(stop, trust, attention){
   var p = stop.prediction, when, e = stop.entered || null, off = arrivalStopCalledOff(stop);
   // 6.84 (maintainer): the projected time stays beside the entered one, so
@@ -12131,7 +12154,7 @@ function arrivalStopHtml(stop, trust, attention){
     '" data-record-id="' + esc(stop.parent.record_id) + '"' +
     (stop.position ? ' title="Stop ' + esc(String(stop.position)) + ' on the route"' : "") + '>' +
     '<span class="arr-permit">' + permit +
-      '<button type="button" class="arr-details" data-arr-details="' + esc(stop.key) + '" title="Full details for this permit">Details</button></span>' +
+      '<button type="button" class="arr-details" data-arr-details="' + esc(stop.key) + '" aria-label="Full details for ' + esc(stop.parent.record_id) + '">Full details</button></span>' +
     '<span class="arr-addr">' + esc(stop.address || "No address") + '</span>' +
     '<span class="arr-type">' + esc(stop.inspection_type || "Type not given") + '</span>' +
     '<span class="arr-cat">' + esc(stop.category) + '</span>' +
@@ -12215,13 +12238,13 @@ function arrivalBoardHtml(board, trust, collapsed){
   });
   if (board.unassigned.total) section(board.unassigned, "Unassigned inspections");
   if (!board.counts.inspections) {
-    out.push('<p class="arr-empty">No inspections are on today\'s routes. Routes may not be entered yet.</p>');
+    out.push(arrivalEmptyHtml("No inspections are on today's routes. Routes may not be entered yet."));
   } else if (!board.counts.shown && info) {
-    out.push('<p class="arr-empty">' + esc(info.results === "read"
+    out.push(arrivalEmptyHtml(info.results === "read"
       ? "Nothing needs attention within these filters: no unassigned inspection and no stop waiting for a result before a later one."
-      : "No unassigned inspection within these filters. Stops waiting for a result could not be checked.") + '</p>');
+      : "No unassigned inspection within these filters. Stops waiting for a result could not be checked.", "today"));
   } else if (!board.counts.shown) {
-    out.push('<p class="arr-empty">No inspection matches these filters.</p>');
+    out.push(arrivalEmptyHtml("No inspection matches these filters.", "today"));
   }
   out.push('</div>');
   return out.join("");
@@ -12710,9 +12733,9 @@ function arrivalReviewHtml(review, opts){
   if (!review.rows.length && !review.unentered.length && !review.calledOff.length) {
     var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "
       : "No routed or completed inspections were found for ";
-    out.push('<p class="arr-empty">' + empty + esc(review.date) + '.</p>');
+    out.push(arrivalEmptyHtml(empty + review.date + "."));
   } else if (!groups && !nobody.length && !ampm.length && !unentered.length && !off.length) {
-    out.push('<p class="arr-empty">No inspection matches these choices.</p>');
+    out.push(arrivalEmptyHtml("No inspection matches these choices.", "review"));
   }
   out.push('</div>');
   return out.join("");
@@ -12877,6 +12900,13 @@ function arrivalReviewWire(){
   var copyBtn = document.getElementById("arrReviewCopy");
   if (copyBtn) copyBtn.addEventListener("click", function(){ arrivalReviewCopy(copyBtn); });
   on("arrReviewBody", "click", function(ev){
+    // The day stays: it is what is being looked at, not a filter on it.
+    if (ev.target.closest("[data-empty-reset]")) {
+      ["arrReviewInspector", "arrReviewShow", "arrSearch"].forEach(function(id){ document.getElementById(id).value = ""; });
+      renderArrivalReview();
+      document.getElementById("arrSearch").focus();
+      return;
+    }
     var tile = ev.target.closest("button.arr-rv-filter");
     var show = document.getElementById("arrReviewShow");
     if (tile && show) {
@@ -13301,6 +13331,12 @@ function arrivalsControlsApply(c){
   arrivalsInspectorCount();
 }
 
+// No filter on today's board; the sort is not one.
+function arrivalsResetControls(){
+  arrivalsControlsApply({search: "", inspectors: [], categories: [], statuses: [], hideDone: false, attention: false,
+    sort: readArrivalControls().sort});
+}
+
 function arrivalsBoardShows(board, key){
   var groups = board.groups.concat([board.unassigned]);
   return groups.some(function(g){ return g.stops.some(function(s){ return s.key === key; }); });
@@ -13322,8 +13358,7 @@ function arrivalsGoto(key){
   if (ARV.mode === "review") arrivalsSetMode("today");
   // Filters that would hide the stop are cleared; Back puts them back.
   if (!arrivalsBoardShows(arrivalBoard(env, readArrivalControls()), key)) {
-    arrivalsControlsApply({search: "", inspectors: [], categories: [], statuses: [], hideDone: false, attention: false,
-      sort: readArrivalControls().sort});
+    arrivalsResetControls();
     if (ARR.back) ARR.back.cleared = true;
   }
   var stop = env.byKey[key];
@@ -13674,6 +13709,12 @@ function arrivalsWire(){
   });
   var board = document.getElementById("arrivalsBoard");
   if (board) board.addEventListener("click", function(ev){
+    if (ev.target.closest("[data-empty-reset]")) {
+      arrivalsResetControls();
+      renderArrivals();
+      document.getElementById("arrSearch").focus();
+      return;
+    }
     var details = ev.target.closest(".arr-details");
     if (details) { arrivalsOpenDetails(details.getAttribute("data-arr-details"), details); return; }
     var toggle = ev.target.closest(".arr-toggle");
@@ -14986,7 +15027,9 @@ function migrateObservationAliases(previous, items){
     Object.keys(items).forEach(function(key){ var e = items[key].evidence || {}; if (e.conflict || e.keyVerified === false) unverified.add(key); });
     return {previous: previous, ignored: unverified};
   }
-  var old = Object.assign(Object.create(null), previous.items), ignored = new Set();
+  var old = Object.create(null), ignored = new Set();
+  // An empty entry says nothing about its task (reading the saved ones back drops it too).
+  Object.keys(previous.items).forEach(function(key){ if (previous.items[key]) old[key] = previous.items[key]; });
   function groups(map){
     var out = Object.create(null);
     Object.keys(map).forEach(function(key){
@@ -15297,7 +15340,7 @@ function workCompactRow(g){
         })
         .join("; ")
     ) +
-    '</p></div><div><button type="button" data-work-act="details">Open record</button> <button type="button" data-work-act="copy-summary">Copy coordination summary</button></div></article>'
+    '</p></div><div><button type="button" data-work-act="details" aria-label="Full details for ' + esc(g.p.record_id) + '">Full details</button> <button type="button" data-work-act="copy-summary">Copy coordination summary</button></div></article>'
   );
 }
 // Counts only cover what is loaded; say so when any report is not current.
@@ -15851,7 +15894,7 @@ function renderWorkQuality(groups, search){
           esc(r.g.p.record_id) +
           " " +
           esc((r.g.p.address || "").toUpperCase()) +
-          '</h3><button type="button" data-work-act="details">Open record / Accela</button></div><ul>' +
+          '</h3><button type="button" data-work-act="details" aria-label="Full details for ' + esc(r.g.p.record_id) + '">Full details</button></div><ul>' +
           r.issues
             .map(function(i){
               var meta = (STATE.reports || {})[i.source];
@@ -15882,7 +15925,7 @@ function renderWorkQuality(groups, search){
       ? '<button type="button" data-work-act="more">Show more records</button>'
       : "") +
     (!records.length
-      ? "<p>No matching checks in the loaded reports. Missing or unavailable reports cannot be evaluated.</p>"
+      ? workEmptyHtml("No matching checks in the loaded reports. Missing or unavailable reports cannot be evaluated.")
       : "")
   );
 }
@@ -15976,7 +16019,7 @@ function workCardHtml(g){
     " <span>" +
     esc((g.p.address || "").toUpperCase()) +
     "</span></h3>" +
-    '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details">Open full details / Accela</button></div></div><p>' +
+    '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details" aria-label="Full details for ' + esc(id) + '">Full details</button></div></div><p>' +
     esc(workNext(g.p, g.tasks, WORK.person)) +
     "</p>" +
     // Personal markers are labelled as personal, so nobody mistakes them for
@@ -16335,8 +16378,26 @@ function workChangesHtml(search){
     '</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>' +
     events.slice(0, shown).map(workChangeHtml).join("") +
     (events.length > shown ? '<button type="button" data-work-act="more">Show more changes</button>' : "") +
-    (!events.length ? "<p>No observed changes yet.</p>" : "")
+    (!events.length ? workEmptyHtml(search ? "No observed change matches your search." : "No observed changes yet.") : "")
   );
+}
+
+// Nothing to list here (D-06). A queue is a place, like a view of the permit
+// lists, not a filter: Reset filters clears the search, the count opened from
+// Team workload and the check type, and stays in the queue. As in the permit
+// lists, no button while no record is loaded: resetting could show nothing.
+function workEmptyHtml(text){
+  var filtered = collapse(WORK.search) || WORK.drill || (WORK.bucket === "quality" && (WORK.qualityType || "all") !== "all");
+  return emptyStateHtml(text, filtered && (STATE.permits || []).length ? "work" : "");
+}
+function resetWorkFilters(){
+  WORK.search = "";
+  document.getElementById("workSearch").value = "";
+  WORK.drill = null;
+  if (WORK.bucket === "quality") WORK.qualityType = "all";
+  WORK.page = 1;
+  renderWorkCenter();
+  document.getElementById("workSearch").focus();
 }
 
 function workChangeHtml(e){
@@ -16347,7 +16408,7 @@ function workChangeHtml(e){
     esc(e.record) +
     "</strong>" +
     (STATE.byId && STATE.byId.has(e.record)
-      ? '<button type="button" data-work-act="details">Open record</button>'
+      ? '<button type="button" data-work-act="details" aria-label="Full details for ' + esc(e.record) + '">Full details</button>'
       : "<span> — Record not in loaded reports</span>") +
     "<p>" +
     esc(e.text) +
@@ -16381,7 +16442,7 @@ function workQueueHtml(matches, untrackedIds){
       .join("") +
     (matches.length > shown ? '<button type="button" data-work-act="more">Show more records</button>' : "") +
     untrackedIds.map(workUntrackedHtml).join("") +
-    (!matches.length && !untrackedIds.length ? "<p>No matching work in the loaded reports.</p>" : "")
+    (!matches.length && !untrackedIds.length ? workEmptyHtml("No matching work in the loaded reports.") : "")
   );
 }
 
@@ -16446,7 +16507,8 @@ function workCenterClick(ev){
     ack = btn.getAttribute("data-work-ack"),
     act = btn.getAttribute("data-work-act"),
     action = act && Object.prototype.hasOwnProperty.call(WORK_ACTIONS, act) ? WORK_ACTIONS[act] : null;
-  if (bucket) openWorkBucket(bucket);
+  if (btn.hasAttribute("data-empty-reset")) resetWorkFilters();
+  else if (bucket) openWorkBucket(bucket);
   else if (btn.hasAttribute("data-work-count")) drillWorkCount(btn);
   else if (ack) acknowledgeWorkChange(ack);
   else if (action) action(btn, btn.closest("[data-work-record]"));
@@ -17525,14 +17587,14 @@ function trackCommentsHtml(comments){
     : '<div class="trk-c">' + esc(comments) + '</div>';
 }
 
-// No aria-label: it would hide "Copied!" and "Could not copy" from a screen
-// reader. The title says what the button is.
+// The name says what the amount is; "Copied!" and "Could not copy" replace it
+// while they show (flashLabel).
 function renderBalancePill(balRaw){
   var formatted = formatBalance(balRaw);
   if (!formatted) return "";
   return (
     '<button class="balance copyable" type="button" title="Click to copy balance"' +
-    ' data-copy="' + esc(formatted) + '">' + esc(formatted) + '</button>'
+    ' aria-label="Balance ' + esc(formatted) + '" data-copy="' + esc(formatted) + '">' + esc(formatted) + '</button>'
   );
 }
 
@@ -17782,7 +17844,7 @@ function updateSaveFiltersBtn(){
 // CONTACTS — the Contact bubble on each row and its panel (also used in Full
 // details): contact rows, phone and email controls, and the email template
 // choices. Addresses are validated here (splitEmails / mailtoHref) for every
-// mail path; Create Email opens the editor in A1-email-dialog.js.
+// mail path; Create email opens the editor in A1-email-dialog.js.
 // ============================================================================
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
@@ -17858,7 +17920,7 @@ function hydrateContactPanel(panel){
   if (!p) return;
   if (panel.getAttribute("data-hydrated") === "1") { syncContactNote(panel, p); return; }
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
-    '<button class="emailsel" type="button">Create Email</button>';
+    '<button class="emailsel" type="button">Create email</button>';
   panel.setAttribute("data-hydrated", "1");
   noteTemplateRoot(panel);
   syncTemplateChoices(reviewType(), true, panel);
@@ -18228,7 +18290,7 @@ function emailUnresolved(s){
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
 // link opens the one shared Accela window (and copies nothing), copy
-// buttons flash "Copied!", and "Create Email" offers only the selected
+// buttons flash "Copied!", and "Create email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null, temp: null};
 
@@ -18241,14 +18303,14 @@ function drawerRecord(id){
 
 function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 
-// Open in Accela, Copy Permit Number and Copy address: the buttons at the top
+// Open in Accela, Copy permit number and Copy address: the buttons at the top
 // of every Full details window, beside its title. On a small or zoomed window they scroll away and the number
 // and Close stay (styles.css).
 function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
       ' title="Open this record in Accela">Open in Accela</a>' : '') +
-    '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+    '<button type="button" class="pid-copy dr-btn">Copy permit number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
     '</div>';
 }
@@ -18356,13 +18418,18 @@ function drawerAge(p, t, days, cat, sub, track){
   return {u: ageUrgency(days, {warn: null, alert: null, track: track}), limit: reviewTaskOpen(p, t) ? "No limit applies: the review has its final status, but its task is still open in Accela." : thresholdText(th)};
 }
 
+// The assignment's own date, beside the name. The age counts from the date
+// named under Age, never from this one.
+function assignedSinceHtml(t){ return t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : ''; }
+
 // Who has the task. Site Plan and the live task list (assignment "known") say
 // who it is assigned to; otherwise the report only knows the last person who
 // acted, and the table says so instead of calling them the owner (roadmap A3).
 // Other active instances of the same review (roadmap R10) are listed, never
 // dropped, and the last actor is shown when that is not the assignee.
 function reviewPersonHtml(t){
-  if ((REVIEW_TRACKS[t.track] || {}).kind === "record") return '<span class="kv-none">Not applicable</span>';
+  // Intake is a record track (REVIEW_TRACKS.itk), but its task has an assignee.
+  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && t.track !== "itk") return '<span class="kv-none">Not applicable</span>';
   var html;
   if (t.assignment === "unknown") {
     html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
@@ -18374,7 +18441,7 @@ function reviewPersonHtml(t){
         '; not yet assigned' + (t.assignedDate ? ' since ' + esc(fmtDate(t.assignedDate)) : '') + '</span>';
     } else {
       html = (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>') +
-        (t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : '');
+        assignedSinceHtml(t);
     }
     if (t.rev && t.actionBy && t.actionBy !== t.rev) {
       html += '<span class="rd-sub">Last action by ' + esc(t.actionBy) + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') + '</span>';
@@ -18599,7 +18666,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
       // Their names stand in the table right below, unless one has no row there.
       cell("Agencies remaining", '<strong>' + left.all.length + ' of ' + left.total + '</strong>' +
         (lead || left.rows.length < left.all.length ? drawerSub(left.all.map(landUseRemainingName).join(", ")) : '') + mine);
-    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
+    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
   }
   var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(age.limit) + '">' + esc(u.text) + '</strong>' +
@@ -18728,7 +18795,7 @@ function drawerHtml(p, rt){
         '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
-          '<button class="emailsel" type="button">Create Email</button></div>' +
+          '<button class="emailsel" type="button">Create email</button></div>' +
       '</section>' +
       '<div class="dr-below">' +
         sections.filter(function(s){ return !s.fold; }).map(function(s){ return detailSectionHtml(s, p, "dr-extra"); }).join("") +
@@ -18890,7 +18957,7 @@ function trapTab(ev, container, selector){
   // The browser also stops on things not in this list: a table too wide for
   // the window scrolls, and Chrome and Edge let Tab focus it. From there the
   // next control is the browser's to find; going back to the first one put
-  // the contacts and Create Email out of Tab's reach.
+  // the contacts and Create email out of Tab's reach.
   if (index < 0 && container.contains(active) && nodes.some(function(el){
     return !!(active.compareDocumentPosition(el) &
       (ev.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING));
@@ -18932,7 +18999,7 @@ function reviewType(){
 // Each Review Type offers its own email templates (see EMAIL_TEMPLATES
 // `scope` and REVIEW_TYPES templateScope). This hides the other views'
 // options and makes sure a visible one is the ticked one, so what the user
-// sees selected is what Create Email opens. Runs when the Review Type
+// sees selected is what Create email opens. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
 // The template choices live only in contact panels that have been opened
@@ -19475,6 +19542,14 @@ function countChips(tasks, out){
   });
 }
 
+// "Nothing matches", the same box in every view (D-06): why, and Reset filters
+// while there is something to reset. `reset` names what the button resets for
+// the panel's own click handler. The permit lists' box is #emptyState.
+function emptyStateHtml(text, reset){
+  return '<div class="empty-state"><p>' + esc(text) + '</p>' +
+    (reset ? '<button type="button" data-empty-reset="' + esc(reset) + '">Reset filters</button>' : '') + '</div>';
+}
+
 // Why nothing is shown, most specific reason first. `inType` is how many
 // records the view holds before the filters.
 function emptyStateText(f, inType){
@@ -19695,7 +19770,10 @@ function syncQueueChips(rt){
     var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
     return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
-      '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
+      '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span>' +
+      // Read as "3 Needs Inspection", not "3Needs Inspection", as on the status
+      // cards. The small queue buttons are laid out apart, which does the same.
+      (asCards ? '<span class="card-gap"> </span>' : '') + '<span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
   }
   // Counting again must not drop the keyboard focus of the chip in use.
   var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-queue-view") : "";
@@ -19806,13 +19884,23 @@ function thresholdsFor(cat, sub, track){
     return { warn: r.warn, alert: r.alert,
              none: (r.warn === null && r.alert === null),
              track: track,
-             label: r.sub ? (r.cat + " \u2014 " + r.sub) : r.cat };
+             label: stageCardName(cat, track) + (r.sub ? " \u2014 " + r.sub : "") };
   }
   // A track may set its own default; {warn: null, alert: null} means a stage
   // with no limit yet (Site Plan): its age is shown and never flagged.
   var d = (REVIEW_TRACKS[track] || {}).ageDefault || CONFIG.AGE_DEFAULT || { warn: 15, alert: 30 };
   return { warn: d.warn, alert: d.alert, unlimited: d.warn === null && d.alert === null,
-           track: track, label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
+           track: track, label: (sub ? stageCardName(cat, track) + " \u2014 " + sub : stageCardName(cat, track)) || "this stage" };
+}
+
+// A stage by the name of its status card, for the words about its age limit.
+// The rules keep the stored value ("Permit Ready To Issue"), and the hover text
+// repeated it beside a card that says "At Permit Issuance". By track, not by
+// the open view: views that share a track share these words (updateHeaderDates).
+function stageCardName(cat, track){
+  for (var i = 0; i < REVIEW_TYPES.length; i++)
+    if (REVIEW_TYPES[i].track === track) return (REVIEW_TYPES[i].categoryNames || {})[cat] || cat;
+  return cat;
 }
 
 // A row's clock in view `rt`: the record's (recordClock, 36-record-facts.js),
@@ -20139,17 +20227,21 @@ function listCopyRow(r, rt){
 
 // A source that decides which rows the view lists has not arrived yet and none
 // of its records are here: "Nothing to copy" read as an empty queue. Those
-// are its own list, the one its count needs (the inspection summary of three
-// Issued permits queues) and, for Sign/Letter, the task list that adds
-// letters; never one that only adds details, such as contacts. A list that is
-// empty, failed or filtered to nothing is not loading, nor is one being
-// refreshed.
+// are the reports its count needs (the inspection summary of three Issued
+// permits queues) and, for Sign/Letter, the task list that adds letters; never
+// one that only adds details, such as contacts. Once a needed one failed with
+// no copy, nothing can be listed whatever else is loading. One that failed but
+// kept its earlier copy can still list rows, so it does not end the wait, though
+// the count is then "not available" (viewWait). Rows that are here and only
+// filtered away are not loading, nor is a list being refreshed.
 function listStillLoading(rt){
-  var reports = STATE.reports || {};
-  return viewListSources(rt).some(function(id){
-    var meta = reports[id];
-    return !!meta && !!meta.loading && !meta.at;
-  }) && !listRows().some(function(r){ return inReviewType(r, rt); });
+  var reports = STATE.reports || {}, def = reviewTypeDef(rt), needed = queueCountSources(def);
+  function without(loading){                     // no copy yet: still loading, or failed
+    return function(id){ var meta = reports[id]; return !!meta && !meta.at && !!meta.loading === loading; };
+  }
+  var coming = needed.some(without(true)) && !needed.some(without(false));
+  return (coming || [].concat(def.letterSource || []).some(without(true))) &&
+    !listRows().some(function(r){ return inReviewType(r, rt); });
 }
 
 function copyList(btn){
@@ -21821,16 +21913,26 @@ function legacyCopy(text){
 //   cls      a class held while the message shows
 //   color    a text colour held while it shows
 //   after    run once the label is back
+// A button named by aria-label is named by its message meanwhile, or a screen
+// reader would never hear it. The label waits while the button is held down:
+// it can be narrower than the message, and a press near the edge then ended
+// beside the button and did nothing (V, #344).
 function flashLabel(btn, text, ms, opts){
   opts = opts || {};
-  if (!btn._flashTimer) btn._flashRestore = opts.restore !== undefined ? opts.restore : esc(btn.textContent);
+  if (!btn._flashTimer) {
+    btn._flashRestore = opts.restore !== undefined ? opts.restore : esc(btn.textContent);
+    btn._flashName = btn.getAttribute("aria-label");
+  }
+  btn.removeAttribute("aria-label");
   btn.textContent = text;
   if (opts.cls) btn.classList.add(opts.cls);
   if (opts.color) btn.style.color = opts.color;
   clearTimeout(btn._flashTimer);
-  btn._flashTimer = setTimeout(function(){
+  btn._flashTimer = setTimeout(function restore(){
+    if (btn.matches(":active")) { btn._flashTimer = setTimeout(restore, 100); return; }
     btn._flashTimer = null;
     btn.innerHTML = btn._flashRestore;
+    if (btn._flashName !== null) btn.setAttribute("aria-label", btn._flashName);
     if (opts.cls) btn.classList.remove(opts.cls);
     if (opts.color) btn.style.color = "";
     if (opts.after) opts.after();
@@ -21901,7 +22003,7 @@ var RECORD_ACTIONS = [
   ["button.cp", copyPhone],
   [".cbtn", toggleContactPanel],
   [".tmpl-toggle", toggleTemplateList],
-  [".emailsel", sendSelectedEmails]        // "Create Email"
+  [".emailsel", sendSelectedEmails]        // "Create email"
 ];
 
 // Permit ID link: opens the record in Accela, and nothing else.
@@ -21920,7 +22022,7 @@ function openPermitLink(link, ev){
   openAccela(link.getAttribute("href"));
 }
 
-// The "Copy Permit Number" button at the top of Full details.
+// The "Copy permit number" button at the top of Full details.
 function copyPermitNumber(btn, ev){
   ev.preventDefault();
   var rec = btn.closest("[data-record-id]");
@@ -23268,7 +23370,9 @@ var PROBLEM_USAGE_MAX_KEYS = 80;
 var PROBLEM_TRAIL = { items: [], where: "" };
 
 // Controls named by what they do, by class (their own text can hold a
-// permit number, an address or a person's name, so it is never read).
+// permit number, an address or a person's name, so it is never read). A name
+// is also what its use is counted under on this computer, so it stays when a
+// button is reworded ("Create Email").
 var PROBLEM_ROW_CONTROLS = { "pid": "permit link", "pid-copy": "copy permit number", "addr": "copy address",
   "balance": "copy balance", "age": "age sort", "cp": "copy phone", "cbtn": "contact panel",
   "tmpl-toggle": "template list", "emailsel": "Create Email", "details-btn": "Full details",

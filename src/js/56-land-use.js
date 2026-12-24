@@ -217,7 +217,9 @@ function mergeLandUseRow(p, row, groups){
     reviewer: reviewerName(luVal(row, "AssignedTo")),
     dept: luVal(row, "AssignedDept"),
     actionBy: reviewerName(luVal(row, "ActionBy")), actionDept: luVal(row, "ActionByDept"),
-    date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
+    date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments"),
+    // Since when the assignee has it: said beside the name, never an age's start.
+    assignedDate: parseDate(luVal(row, "DateAssigned")) };
   var key = JSON.stringify([collapse(parent), collapse(task), instance]);
   if (!groups.has(key)) groups.set(key, []);
   groups.get(key).push(t);
@@ -241,6 +243,7 @@ function landUseLatestTask(rows){
   if (disputed) {
     latest.active = latest.activityKnown = latest.complete = latest.completionKnown = false;
     latest.reviewer = latest.actionBy = latest.dept = latest.actionDept = "";
+    latest.assignedDate = null;
     latest.status = "Check workflow flags";
   }
   return latest;

@@ -76,7 +76,7 @@ Add one `REVIEW_TYPES` entry. Every field belongs to one aspect in
 | eligibility | `track`, `selector`, `requires`, `excludes`, `recordPrefixes`, `recordOpen` |
 | sources | `report`, `loadOnOpen`, `countsNeed`, `loadedText` |
 | fields | `noun`, `startLabel`, `statusDateLabel`, `approvedLabel`, `detailLead`, `detailSkip` |
-| filters | `groupFilter`, `taskTypeFilter`, `readyQueue`, `keepSavedChoices`, `keepGroupsWhileWaiting` |
+| filters | `groupFilter`, `taskTypeFilter`, `readyQueue`, `keepSavedChoices`, `keepGroupsWhileWaiting`, `hideOverdue`, `listsWithoutTask` (it must itself refuse a closed record: `recordOpen` is not asked) |
 | categories | `categoryNames`, `categoryBlurbs`, `hideCategories`, `regroup` |
 | sort | `sortGroup` (default: by age) |
 | warnings | from the track's `ageThresholds` / `ageDefault` |

@@ -44,6 +44,64 @@ module.exports = async function (scenario, origin) {
       await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     });
 
+    // D-06, D-07: the permit lists' own box and button.
+    await scenario("My work: when nothing matches, Reset filters clears the search, count or check type and keeps the queue and the name, and Full details looks as in the lists", async p=>{
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const look=sel=>p.locator(sel).first().evaluate(e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect();return [e.innerText,Math.round(r.width),Math.round(r.height),c.fontSize,c.fontWeight,c.borderRadius,c.color];});
+      const inList=await look('.rec:not(.hidden) .details-btn'),records=p.locator('#workBody [data-work-record]'),empty=p.locator('#workBody .empty-state');
+      await p.locator('#workCenterBtn').click();await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
+      await p.locator('[data-work-bucket=all]').click();const all=await records.count();assert.ok(all>1);
+      assert.deepEqual(await look('#workBody [data-work-act=details]'),inList);
+      assert.match(await p.locator('#workBody [data-work-act=details]').first().getAttribute('aria-label'),/^Full details for TEST-/);
+      const queue=()=>p.locator('#workCenter [data-work-bucket][aria-pressed=true]').getAttribute('data-work-bucket');
+      // A search in a queue: its records are back, in the same queue.
+      await p.locator('[data-work-bucket=action][aria-pressed]').click();const mine=await records.count();assert.ok(mine&&mine<all);
+      await p.locator('#workSearch').fill('no such words');
+      await empty.locator('button').focus();await p.keyboard.press('Enter');
+      assert.equal(await records.count(),mine);assert.equal(await queue(),'action');assert.equal(await p.locator('#workSearch').inputValue(),'');
+      // An empty queue is a place, not a filter: a button only for a search.
+      await p.locator('[data-work-bucket=watch]').click();
+      assert.match(await empty.innerText(),/No matching work/);assert.equal(await empty.locator('button').count(),0);
+      await p.locator('#workSearch').fill('no such words');await empty.locator('button').click();
+      assert.equal(await queue(),'watch');assert.equal(await empty.locator('button').count(),0);
+      assert.equal(await p.locator('#workPerson').inputValue(),'Pat Reviewer');
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'workSearch');
+      // Data checks stay data checks.
+      await p.locator('[data-work-bucket=quality]').click();const checks=await records.count();
+      await p.locator('#workSearch').fill('no such words');await empty.locator('button').click();
+      assert.equal(await records.count(),checks);assert.equal(await p.locator('#workQualityType').inputValue(),'all');
+      const none=await p.locator('#workQualityType').evaluate(async s=>{for (const v of [...s.options].map(o=>o.value)) {s=document.getElementById('workQualityType');s.value=v;s.dispatchEvent(new Event('change',{bubbles:true}));if (document.querySelector('#workBody .empty-state')) return v;} return '';});
+      assert.ok(none,'a check type without a finding');await empty.locator('button').click();
+      assert.equal(await p.locator('#workQualityType').inputValue(),'all');assert.equal(await records.count(),checks);assert.equal(await queue(),'quality');
+      // Nothing to reset, no button; a search that hides the changes is named.
+      await p.locator('[data-work-bucket=changes]').click();
+      assert.match(await empty.innerText(),/No observed changes yet/);assert.equal(await empty.locator('button').count(),0);
+      await p.locator('#workSearch').fill('no such words');assert.match(await empty.innerText(),/No observed change matches your search/);
+      assert.equal(await empty.locator('button').innerText(),'Reset filters');
+      await empty.locator('button').click();
+      // A count whose tasks are gone after a refresh.
+      await p.locator('#workTabTeam').click();await p.locator('[data-work-staff="Pat Reviewer"] [data-work-count=action]').first().click();
+      for (const [u,body] of [['**/ssrs.xml',xml],['**/db/tasks.xml',tasksXml]]) await p.route(u,r=>r.fulfill({contentType:'application/xml',body:body.replaceAll('Pat Reviewer','Sam Test')}));
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await empty.locator('button').click();assert.equal(await records.count(),all);
+    });
+
+    await scenario("My work: no Reset filters while no report has loaded, or when all failed", async p=>{
+      let release;const held=new Promise(r=>{release=r;});
+      for (const u of ['**/*.xml','**/*.xml?*']) await p.route(u,async r=>{await held;await r.fulfill({status:503,body:'offline'});});
+      await p.goto(origin);
+      const empty=p.locator('#workBody .empty-state');
+      const none=async when=>{for (const q of ['all','watch','quality']) {
+        // The loading or failure dialog lies over the page: work the panel itself.
+        await p.locator('[data-work-bucket='+q+']').evaluate(e=>e.click());
+        await p.locator('#workSearch').evaluate(e=>{e.value='no such words';e.dispatchEvent(new Event('input',{bubbles:true}));});
+        await p.waitForTimeout(300);
+        assert.equal(await empty.count(),1,when+': '+q);assert.equal(await empty.locator('button').count(),0,when+': '+q);}};
+      await p.evaluate(()=>document.getElementById('workCenterBtn').click());
+      await none('loading');release();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await none('all failed');
+    });
+
     await scenario("workload counts drill into exact tasks, compact rows and record return", async p=>{
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
       assert.match(await p.locator('#workFreshness').innerText(),/incomplete/);

@@ -68,7 +68,7 @@ function workCardHtml(g){
     " <span>" +
     esc((g.p.address || "").toUpperCase()) +
     "</span></h3>" +
-    '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details">Open full details / Accela</button></div></div><p>' +
+    '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details" aria-label="Full details for ' + esc(id) + '">Full details</button></div></div><p>' +
     esc(workNext(g.p, g.tasks, WORK.person)) +
     "</p>" +
     // Personal markers are labelled as personal, so nobody mistakes them for
@@ -427,8 +427,26 @@ function workChangesHtml(search){
     '</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>' +
     events.slice(0, shown).map(workChangeHtml).join("") +
     (events.length > shown ? '<button type="button" data-work-act="more">Show more changes</button>' : "") +
-    (!events.length ? "<p>No observed changes yet.</p>" : "")
+    (!events.length ? workEmptyHtml(search ? "No observed change matches your search." : "No observed changes yet.") : "")
   );
+}
+
+// Nothing to list here (D-06). A queue is a place, like a view of the permit
+// lists, not a filter: Reset filters clears the search, the count opened from
+// Team workload and the check type, and stays in the queue. As in the permit
+// lists, no button while no record is loaded: resetting could show nothing.
+function workEmptyHtml(text){
+  var filtered = collapse(WORK.search) || WORK.drill || (WORK.bucket === "quality" && (WORK.qualityType || "all") !== "all");
+  return emptyStateHtml(text, filtered && (STATE.permits || []).length ? "work" : "");
+}
+function resetWorkFilters(){
+  WORK.search = "";
+  document.getElementById("workSearch").value = "";
+  WORK.drill = null;
+  if (WORK.bucket === "quality") WORK.qualityType = "all";
+  WORK.page = 1;
+  renderWorkCenter();
+  document.getElementById("workSearch").focus();
 }
 
 function workChangeHtml(e){
@@ -439,7 +457,7 @@ function workChangeHtml(e){
     esc(e.record) +
     "</strong>" +
     (STATE.byId && STATE.byId.has(e.record)
-      ? '<button type="button" data-work-act="details">Open record</button>'
+      ? '<button type="button" data-work-act="details" aria-label="Full details for ' + esc(e.record) + '">Full details</button>'
       : "<span> — Record not in loaded reports</span>") +
     "<p>" +
     esc(e.text) +
@@ -473,7 +491,7 @@ function workQueueHtml(matches, untrackedIds){
       .join("") +
     (matches.length > shown ? '<button type="button" data-work-act="more">Show more records</button>' : "") +
     untrackedIds.map(workUntrackedHtml).join("") +
-    (!matches.length && !untrackedIds.length ? "<p>No matching work in the loaded reports.</p>" : "")
+    (!matches.length && !untrackedIds.length ? workEmptyHtml("No matching work in the loaded reports.") : "")
   );
 }
 
@@ -538,7 +556,8 @@ function workCenterClick(ev){
     ack = btn.getAttribute("data-work-ack"),
     act = btn.getAttribute("data-work-act"),
     action = act && Object.prototype.hasOwnProperty.call(WORK_ACTIONS, act) ? WORK_ACTIONS[act] : null;
-  if (bucket) openWorkBucket(bucket);
+  if (btn.hasAttribute("data-empty-reset")) resetWorkFilters();
+  else if (bucket) openWorkBucket(bucket);
   else if (btn.hasAttribute("data-work-count")) drillWorkCount(btn);
   else if (ack) acknowledgeWorkChange(ack);
   else if (action) action(btn, btn.closest("[data-work-record]"));

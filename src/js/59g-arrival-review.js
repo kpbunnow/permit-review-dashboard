@@ -482,9 +482,9 @@ function arrivalReviewHtml(review, opts){
   if (!review.rows.length && !review.unentered.length && !review.calledOff.length) {
     var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "
       : "No routed or completed inspections were found for ";
-    out.push('<p class="arr-empty">' + empty + esc(review.date) + '.</p>');
+    out.push(arrivalEmptyHtml(empty + review.date + "."));
   } else if (!groups && !nobody.length && !ampm.length && !unentered.length && !off.length) {
-    out.push('<p class="arr-empty">No inspection matches these choices.</p>');
+    out.push(arrivalEmptyHtml("No inspection matches these choices.", "review"));
   }
   out.push('</div>');
   return out.join("");
@@ -649,6 +649,13 @@ function arrivalReviewWire(){
   var copyBtn = document.getElementById("arrReviewCopy");
   if (copyBtn) copyBtn.addEventListener("click", function(){ arrivalReviewCopy(copyBtn); });
   on("arrReviewBody", "click", function(ev){
+    // The day stays: it is what is being looked at, not a filter on it.
+    if (ev.target.closest("[data-empty-reset]")) {
+      ["arrReviewInspector", "arrReviewShow", "arrSearch"].forEach(function(id){ document.getElementById(id).value = ""; });
+      renderArrivalReview();
+      document.getElementById("arrSearch").focus();
+      return;
+    }
     var tile = ev.target.closest("button.arr-rv-filter");
     var show = document.getElementById("arrReviewShow");
     if (tile && show) {

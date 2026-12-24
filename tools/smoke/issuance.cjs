@@ -336,6 +336,34 @@ module.exports = async function (scenario, origin) {
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,0);
     });
 
+    await scenario("a screen reader hears the number and the name of every queue button and status card as two words", async p=>{
+      // TRIAL-16-G: the Issued permits queue buttons read "0Needs Inspection".
+      // Read from the browser's own accessibility tree, not from the markup.
+      await p.setViewportSize({width:1920,height:1080});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const cdp=await p.context().newCDPSession(p);
+      const names=async(role,sel)=>{
+        const labels=await p.locator(sel).evaluateAll(els=>els.filter(e=>e.getClientRects().length).map(e=>e.textContent));
+        const all=(await cdp.send('Accessibility.getFullAXTree')).nodes.filter(n=>n.role&&n.role.value===role&&n.name).map(n=>n.name.value.trim());
+        return labels.map(l=>all.find(x=>x.endsWith(l)&&/^(\d+|loading|not available)\b/.test(x))||'nothing ends with '+l);};
+      const each=(got,least,where)=>{assert.ok(got.length>=least,where+': '+got);
+        assert.deepEqual(got.filter(x=>!/^(\d+|loading|not available) \S/.test(x)),[],where);};
+      const view=async id=>{await p.locator('input[name=rt][value='+id+']').locator('..').click();
+        await p.waitForFunction(()=>document.querySelectorAll('#queueChips [data-queue-view]').length>0);};
+      each(await names('checkbox','.card-l'),4,'status cards');
+      await p.locator('.f-cat[value="Needs Review"]').locator('..').click();
+      each(await names('checkbox','.subchip-l'),2,'inside Needs Review');
+      await p.locator('.f-cat[value="Needs Review"]').locator('..').click();
+      await view('issue');each(await names('button','#queueChips .subchip-l'),5,'Online Permits queue buttons');
+      await view('issued');each(await names('button','#queueChips .card-l'),6,'Issued permits queue buttons');
+      // The space between them has no width: nothing moves on the screen.
+      const gaps=await p.locator('#queueChips .card-gap').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().width));
+      assert.deepEqual(gaps,[0,0,0,0,0,0]);
+      await p.locator('[data-queue-view=needinsp]').click();
+      await p.waitForFunction(()=>document.querySelectorAll('#queueChips .subchip-l').length===6);
+      each(await names('button','#queueChips .subchip-l'),6,'the queue buttons inside a queue');
+    });
+
     await scenario("latency review: queue counts invalidate after the summary fails without new rows", async p=>{
       const day=new Date().toISOString().slice(0,10);let fail=false;
       const root=(name,rows)=>'<Report xmlns="'+name+'" Name="'+name+'" DashboardSource="database"><Details_Collection>'+rows+'</Details_Collection></Report>';
@@ -480,8 +508,8 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issued]').locator('..').click();
       const inPage=()=>p.evaluate(()=>document.querySelectorAll('#list > .rec').length);
-      const drawn=k=>p.waitForFunction(k=>document.querySelectorAll('#list > .rec:not(.hidden):not(.rec-capped)').length===k&&
-        document.querySelectorAll('#list > .rec').length===k,k);
+      const drawn=(k,timeout)=>p.waitForFunction(k=>document.querySelectorAll('#list > .rec:not(.hidden):not(.rec-capped)').length===k&&
+        document.querySelectorAll('#list > .rec').length===k,k,{timeout});
       await drawn(1000);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.match(await p.locator('#countbar').innerText(),/^6000 of 6000 /);
@@ -531,8 +559,11 @@ module.exports = async function (scenario, origin) {
       await p.waitForSelector('#list .pid mark');
       await p.emulateMedia({media:'print'});
       await p.waitForFunction(n=>Array.from(document.querySelectorAll('#list > .rec')).filter(r=>getComputedStyle(r).display!=='none').length===n,n);
+      // The page hears of the screen only once the browser has painted all
+      // 6,000 rows for paper: 8 s on a quiet computer, 16 s on a busy one, and
+      // over the usual 30 s on a slow GitHub machine (#388).
       await p.emulateMedia({media:'screen'});
-      await drawn(1000);
+      await drawn(1000,120000);
       // Rows drawn for print are discarded. Showing them again with the
       // same search must also redraw the highlights.
       await p.locator('#listMoreBtn').click();await drawn(2000);

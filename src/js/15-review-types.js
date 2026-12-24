@@ -355,8 +355,9 @@ function intakeCardBlurbs(){
 //   readyQueue  offers the "LM ready to advance" Queue choice (Site Plan)
 //   listsWithoutTask(p, preset)  true: this Queue choice lists the record
 //              although it has no task to show (Site Plan's Check LM
-//              workflow: landUseListedWithoutTask, D-44). Default: a record
-//              needs a task that passes the filters
+//              workflow: landUseListedWithoutTask, D-44). recordOpen is not
+//              asked for such a record, so the function itself must refuse a
+//              closed one. Default: a record needs a task that passes the filters
 //   hideOverdue  this view and its queues do not offer the Overdue Queue
 //              choice: nothing there is ever overdue (Ready To Issue, D-29;
 //              Issued permits and Certificate of Occupancy, D-46)

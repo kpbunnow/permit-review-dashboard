@@ -27,7 +27,7 @@ class ReleaseTests(unittest.TestCase):
             "Permit_Dashboard_User_Manual.html",
             "launcher_settings.ini", "Install_Dashboard.bat", "Uninstall_Dashboard.bat", "Check_Update_Folder.bat",
             "install_dashboard.py",
-            "Permit_Dashboard.pyw", "PermitDashboard.ico", "RELEASE_FILES.txt",
+            "Permit_Dashboard.pyw", "PermitDashboard.ico", "RELEASE_FILES.txt", "RELEASE_CHECKS.txt",
         }
         with zipfile.ZipFile(artifact) as archive:
             self.assertEqual(set(archive.namelist()),
@@ -46,7 +46,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(set(listed), {"Start_Dashboard.bat", "Start_Dashboard.ps1",
                 "Run_Service.bat", "Run_Service.ps1", "serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "arrival_calibration.py", "diagnostics.py", "source_fallback.py", "source_registry.py", "email_drafts.py", "project_email_links.py", "arrival_engine.py", "arrival_model.py", "arrival_service.py", "arrival_actuals.py", "arrival_admin.py", "arrival_streets.py", "arrival_train.py", "arrival_street_model.py", "arrival_progress.py", "arrival_accuracy.py", "arrival_review.py", "launch_app.py",
                 "Permit_Review_Dashboard.html", "INSTALL_SERVICE.md", "launcher_settings.ini",
-                "Permit_Dashboard_User_Manual.html"})
+                "Permit_Dashboard_User_Manual.html", "RELEASE_CHECKS.txt"})
             # 6.87: the user manual is built into the release (not stored in
             # the repository), self-contained, and names the release version.
             manual = archive.read("PermitDashboard/Permit_Dashboard_User_Manual.html").decode("utf-8")

@@ -250,3 +250,50 @@ test('6.33/6.34: the reviewer filter matches the name the Staff column shows, an
   assert.equal(D.taskMatchesQueue(plan(D, shown), 'mine', 'Terry Example'), false);
   assert.equal(D.taskMatchesQueue(plan(D, assignedShort), 'mine', 'Terry'), false);   // Approved is not ours
 });
+
+// TRIAL-102-G: the assignment date of a Permit Issuance, Intake or Site Plan
+// task was read and never shown.
+const SINCE = {
+  iss: (D, permits, o) => D.mergeIssuanceRows(permits, D.parseIssuanceXml(tasksXml([Object.assign({RecordGroup: 'Permitting', RecordType: 'Building',
+    RecordID: 'BLD-2099-00001', ProcessId: '1', StepId: '9', Task: 'Permit Issuance', Active: 'Y', Complete: 'N', Status: '',
+    IntakeDate: '2026-11-30T00:00:00'}, o)]).replace(/DashboardWorkflowTasks/g, 'DashboardPermitIssuance'))),
+  itk: (D, permits, o) => D.mergeIntakeRows(permits, [Object.assign({RecordID: 'BLD-2099-00001', RecordStatus: 'Online Submittal', FiledDate: '2026-11-30T00:00:00'}, o)]),
+  lu: (D, permits, o) => { const row = Object.assign({RecordId: 'BLD-2099-00001', Task: 'Fire Review', TaskStatus: '', IsActive: 'Y', IsComplete: 'N',
+    RecordOpenDate: '2026-11-30T00:00:00'}, o, {DateAssigned: o.AssignedDate}); if (row.Complete) row.IsComplete = row.Complete; D.mergeLandUseRows(permits, [row]); }
+};
+const VIEW = {iss: 'issue', itk: 'intake', lu: 'lu'};
+function assignedCell(track, o) {
+  const D = domain(), permits = new Map();
+  SINCE[track](D, permits, o);
+  const p = permits.get('BLD-2099-00001');
+  D.STATE.permits = [p];
+  const t = Array.from(D.reviewTasks(p, track))[0], html = D.drawerHtml(p, VIEW[track]);
+  return {t, clock: D.recordClock(p, VIEW[track]), cell: (/<dt>Assigned to<\/dt><dd>(.*?)<\/dd>/.exec(html) || [])[1],
+    row: (/<td data-label="Assigned to">(.*?)<\/td>/.exec(D.reviewsTableHtml(p, 'plan')) || [])[1]};
+}
+for (const track of Object.keys(SINCE)) test('TRIAL-102-G: Full details says since when the assignee has a task: ' + track, () => {
+  const who = {AssignedTo: 'Pat Example', AssignedDate: '2026-12-04T09:30:00'};
+  const since = 'Pat Example <span class="kv-dept">since 12/04/2026</span>';
+  const with_ = assignedCell(track, who), without = assignedCell(track, {AssignedTo: 'Pat Example'});
+  assert.equal(with_.cell, since);
+  assert.equal(with_.row, since);
+  // No date, no words.
+  assert.equal(without.cell, 'Pat Example');
+  assert.equal(assignedCell(track, {...who, AssignedDate: 'soon'}).cell, 'Pat Example');
+  // It is the assignment's date, never the age's: no clock starts or changes,
+  // not even here, where the task has no status date to count from.
+  assert.equal(JSON.stringify(with_.clock), JSON.stringify(without.clock));
+  assert.equal(with_.t.days, without.t.days);
+  assert.equal(with_.clock.days, 6);
+  // Nobody is named: a date on its own says nothing about an assignee.
+  assert.doesNotMatch(JSON.stringify([assignedCell(track, {AssignedDate: who.AssignedDate}).cell]), /since/);
+  assert.equal(assignedCell(track, {AssignedDate: who.AssignedDate, ActionBy: 'Sam Test'}).t.assignedDate, null);
+});
+test('TRIAL-102-G: a completed Site Plan task is no longer with its assignee, and two that disagree give no date', () => {
+  const D = domain(), permits = new Map(), row = o => Object.assign({RecordId: 'LNDSPR-2099-00001', Task: 'Fire Review', TaskStatus: 'Approved',
+    IsActive: 'N', IsComplete: 'Y', AssignedTo: 'Pat Example', DateAssigned: '2026-12-01T00:00:00', DateStatus: '2026-12-04T00:00:00'}, o);
+  D.mergeLandUseRows(permits, [row({}), row({Task: 'Parks Review', TaskStatus: 'In Review'}), row({Task: 'Parks Review', TaskStatus: 'In Review', IsActive: 'Y', IsComplete: 'N'})]);
+  const p = permits.get('LNDSPR-2099-00001');
+  assert.equal(D.reviewTasks(p, 'lu').length, 2);
+  assert.doesNotMatch(D.reviewsTableHtml(p, 'lu'), /since/);
+});
