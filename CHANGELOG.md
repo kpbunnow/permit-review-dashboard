@@ -2,7 +2,7 @@
 
 ## 7.55
 
-- **Inspection arrivals.** A cancelled or rescheduled stop at another address no longer hides a real visit recorded in the same minute.
+- **Inspection arrivals.** A cancelled or rescheduled stop at another address no longer hides a real visit recorded in the same minute, including when scoring earlier forecasts.
 - **My work.** Review changes wait for Assignments, so a refresh no longer says work left and returned while the reports were loading.
 - **Installation.** A temporary settings lock no longer clears the update folder. Each unreadable settings file has its own backup.
 

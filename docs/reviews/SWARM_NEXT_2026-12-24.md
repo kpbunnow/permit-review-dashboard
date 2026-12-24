@@ -57,10 +57,13 @@ The [worksheet](../SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md) and
 
 **P1 · I with P · Check the reliability of arrival windows.** Use existing
 saved predictions made before the result. Start with synthetic days, then
-ask the city for aggregate results from authorized days. Compare morning and
-updated windows on the same stops. Report sample size, median absolute error,
+ask the city for aggregate results from authorized days. Compare plan and progress windows on the same stops using their recorded
+basis. The first saved forecast can already be a progress update. Exclude
+mixed-model days from model comparisons. Report sample size, median absolute error,
 share inside the window, median width and withheld projections by trade and
-route position. Exclude cancelled visits and separate delayed result entry
+route position only where recorded. Existing histories lack trade, position
+and stops with no projection. Use a separate prospective sample for those
+breakdowns and the withheld count. Exclude cancelled visits and separate delayed result entry
 from observed arrival where possible. A result timestamp alone cannot prove
 arrival accuracy. Recommend a model change only on independent days with a
 measurable gain and no hidden widening of windows or loss of coverage.

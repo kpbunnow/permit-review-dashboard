@@ -64,6 +64,9 @@ def results_today(actual_rows):
     """({route stop key: recorded minutes}, {inspector: [visit, ...]}) from
     today's completed rows, using the trainer's checks (unreadable times,
     AM/PM slips, results dated off their scheduled day, cancelled)."""
+    # Neither live progress nor retrospective scoring can use a called-off
+    # stop as a visit. Remove it before testing for simultaneous visits.
+    actual_rows = [r for r in actual_rows if not arrival_actuals.inspection_called_off(r.get("Status"))]
     kept, _skipped = arrival_actuals.training_stops(actual_rows)
     times = {}
     for stop in kept:

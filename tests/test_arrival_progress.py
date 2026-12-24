@@ -311,6 +311,16 @@ class AccuracyTests(unittest.TestCase):
         self.assertEqual(score["last"]["mae"], 0)
         self.assertEqual(score["last"]["inside"], 1)
 
+    def test_score_keeps_real_visit_beside_called_off_result(self):
+        prediction, _ = entry(590, 0)
+        history = acc.record(None, self.env([{"key": self.key(i), "prediction": prediction}
+                                             for i in ("1", "2")]), 480)
+        for status in ("Cancelled", "Rescheduled"):
+            off = dict(self.actual("2", "9:50"), Status=status, Address="9 OTHER ST")
+            score = acc.score(history, [off, self.actual("1", "9:50")])
+            self.assertEqual(score["scored"], 1)
+            self.assertEqual(acc.score(history, [off])["scored"], 0)
+
     def test_score_counts_only_forecasts(self):
         h = None
         for ins, pred in (("1", 540), ("2", 600)):
