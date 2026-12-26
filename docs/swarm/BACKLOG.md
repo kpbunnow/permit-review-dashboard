@@ -2,8 +2,8 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.56
-(`261e3cb`).
+status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.57
+(`ca72e5b`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -50,7 +50,10 @@ Finished with #388.
 
 ### P3, with nearby work
 
-Finished with #392 and #397.
+| ID | Owner / reviewer | What | Depends on | Done when |
+|---|---|---|---|---|
+| TRIAL-121-C | S / one reviewer | Certificate of Occupancy: one approved Fire Inspection task satisfies Fire, even beside one that is not approved (D-83). First after the rollout of 7.58 | the maintainer restarts work | Page, readiness count, cases, manual and messages agree |
+| TRIAL-122-L | S / one reviewer | V on 7.57: a Site Plan record whose only open task is unnamed also says "No open review tasks"; the issuance rule in `32-records.js` keeps its old number and text | with TRIAL-121-C | One message; the rule text is true |
 
 ## Waiting for the maintainer
 
@@ -60,7 +63,7 @@ Finished with #392 and #397.
 ## City PC checks
 
 - 7.54: `python tools/sql_dev.py compare-site-plan --live --against copy` on 7.52 and on 7.54 (#373). Any new difference blocks the release; no difference does not prove the repair, because 6.18 showed none either.
-- 7.57, before staff get it: `python tools/sql_dev.py check issuance --live` again (the query changed), and `python serve_dashboard.py --diagnose --database` for `db_issuance_unfinished_review` and `db_issuance_approved_unmarked` beside `db_issuance_live` (#399). Many of either: the rule goes back to the maintainer.
+- 7.58, before staff get it: `python tools/sql_dev.py check issuance --live` (the query changed again), and `python serve_dashboard.py --diagnose --database`: `db_issuance_unfinished_review` should be about 1 and `db_issuance_never_started` about 109 (D-84). The other 7.57 checks passed on December 26: the three queries, and the Site Plan comparison (3,997 of 3,997 tasks; 88 contact values differ from the daily copy, with the same live query as 7.52: look into which is right).
 - Site Plan location alerts: the [city trial](../SITE_PLAN_APPROVAL_TRIAL.md) (#393), six steps. TRIAL-96-G waits for it. Not needed for a release.
 - The two date gaps: `python tools/date_exceptions.py --live` (#394), all of its output.
 - 7.54, on one PC with a **test** update folder (steps in #384): a normal update from 7.53 without a flash; a page cut short in the folder is refused; an installed file damaged by hand is repaired at the next start.

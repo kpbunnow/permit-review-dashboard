@@ -17,7 +17,8 @@ module.exports = async function (scenario, origin) {
       // 6.46 (staff request): a ready permit's row carries no readiness sentence.
       assert.doesNotMatch(await text('BLDISS-2026-0001'),/every fee invoiced|Confirm in Accela before issuing/);
       assert.match(await text('BLDISS-2026-0002'),/1 fee assessed but not invoiced \(\$80\.00\)/);
-      assert.match(await text('BLDISS-2026-0003'),/Balance due \$40\.00/);
+      assert.match(await text('BLDISS-2026-0003'),/Balance due\s+\$40\s/);   // 7.58: the amount beside the status, said once
+      assert.doesNotMatch(await text('BLDISS-2026-0003'),/\$40\.00/);
       // 6.21: held only by a balance, the status says so (not Accela's "Ready").
       assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0003"] .track.on-line .st-pill').innerText(),'Balance due');
       assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0001"] .track.on-line .st-pill').innerText(),'Ready to issue');
@@ -67,7 +68,7 @@ module.exports = async function (scenario, origin) {
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids,['BLDNRI-2026-0001','BLDNRI-2026-0002']);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="BLDNRI-2026-0001"]').innerText(),/every fee invoiced/);
-      assert.match(await p.locator('.rec[data-record-id="BLDNRI-2026-0002"]').innerText(),/Balance due \$15\.00/);
+      assert.match(await p.locator('.rec[data-record-id="BLDNRI-2026-0002"]').innerText(),/Balance due\s+\$15\s/);
       await (await openDetails(p.locator('.rec[data-record-id="BLDNRI-2026-0001"]'))).click();
       assert.match(await p.locator('#drawer').innerText(),/No plan review needed/);
       await p.locator('#drawerClose').click();
@@ -1162,16 +1163,25 @@ module.exports = async function (scenario, origin) {
     await scenario("R1: other views say Ready to issue only with the Issuance evidence, and lose it with the clock", async p=>{
       await p.clock.install({time:new Date('2026-12-08T14:00:00Z')});
       const main=(id)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved" />';
-      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main('BLDRES-2026-0901')+main('BLDRES-2026-0902')+'</Details_Collection>')}));
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main('BLDRES-2026-0901')+main('BLDRES-2026-0902')+main('BLDRES-2026-0903')+'</Details_Collection>')}));
       const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="2" '+(extra||'FeeNew="0" FeeNewAmount="0"')+' Holds="0" OtherOpenCount="0" />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
-        row('BLDRES-2026-0901')+row('BLDRES-2026-0902','FeeNew="1" FeeNewAmount="80.00"')+'</Details_Collection></Issuance></Report>';
+        row('BLDRES-2026-0901')+row('BLDRES-2026-0902','FeeNew="1" FeeNewAmount="80.00"')+row('BLDRES-2026-0903').replace('Balance="0.00"','Balance="355.00"')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await p.waitForSelector('.rec[data-record-id="BLDRES-2026-0901"]',{state:'attached'});
       // Building Code asks for the issuance queue too, so its verdict is the same one.
       await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0901"]').getAttribute('data-plan-sub')==='Ready to issue');
       const sub=id=>p.locator('.rec[data-record-id="'+id+'"]').getAttribute('data-plan-sub');
       assert.equal(await sub('BLDRES-2026-0902'),'Needs verification');
+      // 7.58: the row says it in Online Permits' words, with no stage tag, and Copy list gives the same.
+      const cell=async id=>(await p.locator('.rec[data-record-id="'+id+'"] .track.on-line .trk-st').innerText()).replace(/\s+/g,' ');
+      assert.equal(await cell('BLDRES-2026-0901'),'Ready to issue');
+      assert.equal(await cell('BLDRES-2026-0902'),'Needs verification Check uninvoiced fee');
+      assert.equal(await cell('BLDRES-2026-0903'),'Balance due $355');
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async items=>{window.copied=await (await items[0].getType('text/plain')).text();}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.copied);
+      const copied=(await p.evaluate(()=>window.copied)).split('\r\n').map(l=>l.split('\t')).filter(c=>/090[123]$/.test(c[0])).map(c=>[c[0].slice(-4),c[4]]).sort();
+      assert.deepEqual(copied,[['0901','Ready to issue'],['0902','Needs verification \u2014 Uninvoiced fee'],['0903','Balance due $355']]);
       await (await openDetails(p.locator('.rec[data-record-id="BLDRES-2026-0902"]'))).click();
       const drawer=await p.locator('#drawer').innerText();
       assert.doesNotMatch(drawer,/Ready to issue/);assert.match(drawer,/not invoiced/);

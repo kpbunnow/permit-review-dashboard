@@ -102,6 +102,7 @@ DB_PROBE_LABELS = {
     "db_issuance_live": "live Accela data for the issuance queue",
     "db_issuance_fees_new": "the issuance queue's fee status",
     "db_issuance_unfinished_review": "the unfinished reviews at Permit Issuance",
+    "db_issuance_never_started": "the reviews never started at Permit Issuance",
     "db_issuance_approved_unmarked": "the approved reviews not marked complete at Permit Issuance",
     "db_issuance_no_review": "the no-review permits at Permit Issuance",
     "db_issuance_people": "the contacts and Intake history the issuance queue reads",
@@ -129,7 +130,7 @@ DB_PROBE_LABELS.update((name, text[0]) for name, text in CO_PROBE_TEXT.items())
 # linked server: a "not found" there means the connection, not the view.
 LIVE_PROBES = frozenset((
     "db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new",
-    "db_issuance_no_review", "db_issuance_unfinished_review", "db_issuance_approved_unmarked", "db_issuance_people", "db_issued_live", "db_history_live", "db_site_plan_live",
+    "db_issuance_no_review", "db_issuance_unfinished_review", "db_issuance_never_started", "db_issuance_approved_unmarked", "db_issuance_people", "db_issued_live", "db_history_live", "db_site_plan_live",
     "db_issued_contacts_live", "db_inspections_live",
     "db_issued_assigned", "db_issued_assigned_named",
     "db_issued_one_year", "db_issued_two_years", "db_issued_five_years",
@@ -144,7 +145,8 @@ DB_PROBE_COUNTS = {
     "db_tasks_live": "%d active tasks",
     "db_issuance_live": "%d permits at Permit Issuance",
     "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
-    "db_issuance_approved_unmarked": "%d of those only because an Approved review is not marked complete",
+    "db_issuance_never_started": "%d whose Plan and Zoning Review were both never started (not held for that)",
+    "db_issuance_approved_unmarked": "%d with an unfinished review only because an Approved review is not marked complete",
     "db_issuance_unfinished_review": "%d with a Plan or Zoning Review that is neither active nor finished (Needs verification)",
     "db_issuance_no_review": "%d with no Plan/Zoning Review tasks or every reported review Not Required",
     "db_issuance_people": "%d of them have an applicant, a professional or an Intake date",

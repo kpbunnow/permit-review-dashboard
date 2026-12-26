@@ -12,7 +12,8 @@
 // So "Ready to issue" needs ALL of: a reported balance of exactly $0, no fee
 // item still marked NEW (assessed, not invoiced), no applied hold or lock, no
 // other open review task, no Plan or Zoning Review left unfinished (even one
-// that is not active; decided December 24, 2026), and current data. Anything missing, unknown or
+// that is not active; two never started do not count, decided December 26,
+// 2026), and current data. Anything missing, unknown or
 // out of date makes it "Needs verification", with the reasons listed; a
 // positive balance and nothing else is "Balance due" (the applicant's move).
 // Accela stays the place to issue: the view never claims more than the
@@ -276,7 +277,43 @@ function issuanceVerdict(p, ctx){
   var copy = Object.assign({}, t);
   var c = issuanceCategory(copy, ctx, p);
   if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue" + (copy.comments ? ": " + copy.comments : ".")};
-  return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments};
+  return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments, action: copy.nextAction, blockers: copy.blockers};
+}
+
+// The amount owed as a row shows it beside "Balance due": the current issuance
+// answer's own balance, which the status was decided on, else the report's.
+// Never both: a paid permit read "Ready to issue" beside an old amount. Where
+// the sources disagree on the record's Accela key, the answer's amount may be
+// another permit's, so the report's stays.
+function issuanceAmount(p){
+  var t = p.has_iss && p.iss_tasks && p.iss_tasks[0];
+  if (t && !p.iss_conflict && !identityConflict(p) && t.evidence.balance !== null && issuanceDataCurrent()) return String(t.evidence.balance);
+  return p.balance_due;
+}
+
+// A review the reports still have open on a permit at Permit Issuance, in the
+// row's words ("Review: Revisions Needed"); "" once it is finished, blank or
+// Not Required. The issuance status replaces only a finished review's.
+function issuanceOpenReview(task, track){
+  var cat = task && clean(task.status) ? taskCategory(task.status, track)[0] : null;
+  return cat === null || cat === CAT_REV_DONE ? "" : "Review: " + taskStatusText(track, task.status, "", task.recordStatus);
+}
+
+// How a permit at Permit Issuance reads in the status column of a review view
+// (7.58, staff request): the words Online Permits uses, not the finished
+// review's "Approved" beside a stage tag. {text, cat, sub, why}: `why` is what
+// to check, where something is in the way. Without issuance evidence the row
+// says only what is known: an amount due, or the stage. Null elsewhere.
+function issuanceRowStatus(p){
+  var v = p.ready ? issuanceVerdict(p) : null;
+  if (!v) return null;
+  var sub = v.sub, text = v.sub;
+  if (sub === SUB_ISS_UNVERIFIED) {
+    if (formatBalance(p.balance_due)) text = sub = SUB_ISS_BALANCE; else text = "At Permit Issuance";
+  }
+  return {text: text, sub: sub, title: v.text,
+    cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : CAT_NEEDS_REV,
+    why: sub === SUB_ISS_VERIFY ? v.action || "" : "", blockers: sub === SUB_ISS_VERIFY ? v.blockers || "" : ""};
 }
 
 var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB_ISS_BALANCE = "Balance due",

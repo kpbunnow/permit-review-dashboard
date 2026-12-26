@@ -186,6 +186,8 @@ test('every Issued view names its clock and every queue has a row reason; other 
   for (const v of D.REVIEW_TYPES) {
     // 7.41: the Certificate of Occupancy tab counts from its task start.
     if (v.track === 'cof') { assert.deepEqual([v.dateHeading, v.daysHeading], ['Task active', 'Days active']); assert.equal(v.rowReason, undefined); continue; }
+    // 7.58: where nearly every row counts from the status date, the heading says so.
+    if (v.track === 'iss') { assert.deepEqual([v.dateHeading, v.daysHeading], ['Status date', undefined], v.id); continue; }
     if (v.track !== 'isd') { assert.equal(v.dateHeading, undefined, v.id); assert.equal(v.rowReason, undefined, v.id); continue; }
     assert.equal(v.dateHeading, 'Issued', v.id);
     assert.equal(v.daysHeading, 'Days since issue', v.id);

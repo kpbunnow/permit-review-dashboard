@@ -256,6 +256,12 @@ The cards show who needs to act next:
 | Approved – Zoning Review Due / Approved – Building Review Due | This review is done; another review or payment may still be needed. |
 | At Permit Issuance | The permit is at issuance. This card appears in Building Code, not Zoning. |
 
+A permit at issuance shows the same status here as in Online Permits, in place
+of its finished review: **Ready to issue**, **Balance due** with the amount, or
+**Needs verification** with what to check. A review that is still open is named
+beside it. Until the issuance data is loaded it says only **At Permit
+Issuance**, or the balance due.
+
 ![The Needs Review breakdown](images/needs-review-chips.png "With Needs Review selected, two chips (1) split it in two.")
 
 When **Needs Review** is selected, two chips appear under the cards:
@@ -345,8 +351,8 @@ statuses, select **Filters** → **Record status**. A missing status appears
 as **Status unknown**. The line under a record gives its Intake status, if it
 has one. Days in the Online Permits queues are business days.
 
-In **At Permit Issuance** and **No review needed**, the date above the age
-shows which clock is running. If there is no usable status date, the count
+In **At Permit Issuance** and **No review needed**, the date is the status
+date. A row counted from another date names it. If there is no usable status date, the count
 starts at Intake, then falls back to **Filed**. **No date** means none was
 available. This is not a deadline. For a permit that the active workflow report
 does not list, **Contact** can include the applicant and the primary licensed
@@ -358,7 +364,7 @@ In **At Permit Issuance**, select a card to narrow the list.
 |---|---|
 | Needs verification | Fees, holds, open tasks or missing data need a check. Read the reason on the row. |
 | Balance due | Money is due and no other blocker is reported. |
-| Ready to issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks and no Plan or Zoning Review left unfinished. |
+| Ready to issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks and no Plan or Zoning Review left unfinished (two that were never started do not count). |
 
 **Full details** shows the original workflow status. The list and
 [Copy list](#copy-list) use the dashboard's decision. A copied **Needs

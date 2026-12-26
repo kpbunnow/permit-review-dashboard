@@ -691,6 +691,10 @@ DROP TABLE #tk;
 #     is the page's taskFinished (31-work-states.js): the completion flag
 #     decides, and a blank one is not finished. A review that is Not Required,
 #     Withdrawn or Closed (STATUS_INACTIVE in the page) decides nothing here.
+#     Nor do a Plan and a Zoning Review that were both never started (no
+#     status, not active, not complete): on December 26, 2026 the city count
+#     found 109 of 496 permits like that, simple permits sent from Intake
+#     straight to issuance (7.58; 7.57 held them and never reached staff).
 #   - NoReview: 'Y' when no Plan/Zoning Review tasks exist, or every reported
 #     task of those types is Not Required. NoReviewReason distinguishes
 #     'no_tasks' from 'not_required'. Unknown/blank/other review statuses do
@@ -731,9 +735,23 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND B.SD_CHK_LV1 = 'Y' AND B.SD_CHK_LV2 = 'N'
   AND B.SD_PRO_DES = 'Permit Issuance'""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL)
 
-ISSUANCE_UNFINISHED_REVIEW_SQL = r"""(g.SD_PRO_DES IN ('Plan Review','Zoning Review')
+# One review row `g` that is neither active nor finished, and whether anybody
+# started a review on its permit: some Plan or Zoning Review has a status, is
+# active or is complete, or the other of the two is not there at all.
+_REVIEW_OPEN_SQL = r"""g.SD_PRO_DES IN ('Plan Review','Zoning Review')
        AND ISNULL(g.SD_CHK_LV1,'N') <> 'Y' AND ISNULL(g.SD_CHK_LV2,'N') <> 'Y'
-       AND UPPER(LTRIM(RTRIM(ISNULL(g.SD_APP_DES,'')))) NOT IN ('NOT REQUIRED','WITHDRAWN','CLOSED'))"""
+       AND UPPER(LTRIM(RTRIM(ISNULL(g.SD_APP_DES,'')))) NOT IN ('NOT REQUIRED','WITHDRAWN','CLOSED')"""
+_REVIEWS_STARTED_SQL = r"""(EXISTS (SELECT 1 FROM dbo.GPROCESS AS q
+           WHERE q.SERV_PROV_CODE = g.SERV_PROV_CODE AND q.B1_PER_ID1 = g.B1_PER_ID1
+             AND q.B1_PER_ID2 = g.B1_PER_ID2 AND q.B1_PER_ID3 = g.B1_PER_ID3
+             AND q.SD_PRO_DES IN ('Plan Review','Zoning Review')
+             AND (q.SD_CHK_LV1 = 'Y' OR q.SD_CHK_LV2 = 'Y' OR LTRIM(RTRIM(ISNULL(q.SD_APP_DES,''))) <> ''))
+         OR NOT EXISTS (SELECT 1 FROM dbo.GPROCESS AS q
+           WHERE q.SERV_PROV_CODE = g.SERV_PROV_CODE AND q.B1_PER_ID1 = g.B1_PER_ID1
+             AND q.B1_PER_ID2 = g.B1_PER_ID2 AND q.B1_PER_ID3 = g.B1_PER_ID3
+             AND q.SD_PRO_DES IN ('Plan Review','Zoning Review') AND q.SD_PRO_DES <> g.SD_PRO_DES))"""
+ISSUANCE_UNFINISHED_REVIEW_SQL = "(" + _REVIEW_OPEN_SQL + "\n       AND " + _REVIEWS_STARTED_SQL + ")"
+ISSUANCE_NEVER_STARTED_SQL = "(" + _REVIEW_OPEN_SQL + "\n       AND NOT " + _REVIEWS_STARTED_SQL + ")"
 ISSUANCE_OPEN_TASK_SQL = r"""((g.SD_CHK_LV1 = 'Y' AND g.SD_PRO_DES <> 'Permit Issuance'
        AND g.SD_PRO_DES NOT LIKE '%Inspect%' AND g.SD_PRO_DES NOT LIKE '%Clos%')
        OR """ + ISSUANCE_UNFINISHED_REVIEW_SQL + ")"
@@ -2160,7 +2178,10 @@ DB_PROBES = (
     # active: Needs verification since December 24, 2026. A number near
     # db_issuance_live means that Madison leaves such tasks open as a rule.
     ("db_issuance_unfinished_review", _issuance_reviews("EXISTS", ISSUANCE_UNFINISHED_REVIEW_SQL)),
-    # Those among them whose every such review reads Approved. Many: the city
+    # Permits whose Plan and Zoning Review were both never started: not held
+    # (7.58). 109 on December 26, 2026.
+    ("db_issuance_never_started", _issuance_reviews("EXISTS", ISSUANCE_NEVER_STARTED_SQL)),
+    # Those with an unfinished review whose every such review reads Approved. Many: the city
     # does not set the flag, and the rule needs another look before release.
     ("db_issuance_approved_unmarked",
      _issuance_reviews("EXISTS", ISSUANCE_UNFINISHED_REVIEW_SQL, "NOT EXISTS",
