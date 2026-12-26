@@ -1790,8 +1790,8 @@ _CO_PAID = _co_fee(
 _CO_FIRE = _co_task("'Fire Inspection'")
 _CO_FIRE_APPROVED = _co_task("'Fire Inspection' AND G.SD_APP_DES = 'Approved'")
 # CO2 (7.29): an Approved Fire Inspection task beside another that is not
-# approved. Which one counts is the owner's decision (roadmap CO2), so the
-# row says "C" and the page holds the permit for a check, never Ready.
+# approved. The approved one counts (D-83, maintainer, December 24, 2026); the
+# row says "C" so the page can still name the other as a flag.
 _CO_FIRE_CONFLICT = _co_task("'Fire Inspection' AND ISNULL(G.SD_APP_DES,'') <> 'Approved'")
 
 
@@ -1814,8 +1814,7 @@ _CO_ISSUE_DATE = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G
                   " AND G.G6_STAT_DD IS NOT NULL)")
 _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OPEN + ")"
                  " AND " + _CO_ISSUE_DATE + " AND " + _co_final_approved("A") +
-                 " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR NOT " + _CO_FIRE + " OR (" + _CO_FIRE_APPROVED +
-                 " AND NOT " + _CO_FIRE_CONFLICT + "))"
+                 " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR NOT " + _CO_FIRE + " OR " + _CO_FIRE_APPROVED + ")"
                  " AND NOT " + _CO_BLOCKING_LINK)
 
 # The Certificate of Occupancy list (CO1/CO2, 7.26; DATABASE_VIEWS
@@ -1837,7 +1836,7 @@ _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OP
 #                  makes the server refuse the whole list.)
 #   Fire*          the Fire Inspection task (BLDNCC only matters): any, and
 #                  whether one is Approved (C: an Approved one and another
-#                  that is not; CO2, 7.29)
+#                  that is not: approved, with a flag; D-83)
 #   CoTaskStart    7.41: when the open certificate task became active (the
 #                  Days column counts from it): GPROCESS's track start date
 #                  (read so that a table without that column answers NULL
@@ -1846,8 +1845,8 @@ _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OP
 #                  NULL of the same name on A), or (7.43; Madison's answered
 #                  none) the latest completed task earlier in the workflow.
 #                  CoTaskStartFrom says which: T, P, or empty.
-#   Fire{Status,Date,Inspector}  7.43: the latest Fire Inspection task, for
-#                  Full details
+#   Fire{Status,Date,Inspector}  7.43: the Fire Inspection task that counts
+#                  (an Approved one, else the latest), for Full details
 #   Final*         the building permit own most recent resulted Final, and
 #                  (7.41) the inspector who resulted it
 #   Links          its related records (XAPP2REF, the permit as the parent),
@@ -1926,13 +1925,11 @@ OUTER APPLY (SELECT MAX(G.G6_STAT_DD) AS PreviousDone FROM dbo.GPROCESS AS G
                AND G.SD_PRO_DES <> 'Certificate of Occupancy' AND G.SD_STP_NUM < ct.SD_STP_NUM) AS pv
 -- 7.43: the Fire Inspection task as staff read it in Full details: its
 -- status, status date and who set it (GPROCESS's action-by names, as
--- TASKS_SQL). The latest status first; the Fire rules still use FireTask and
--- FireApproved.
+-- TASKS_SQL). The task that counts: an Approved one first (D-83), then the
+-- latest status; the Fire rules still use FireTask and FireApproved.
 OUTER APPLY (SELECT TOP 1 G.SD_APP_DES, G.G6_STAT_DD, G.GA_FNAME, G.GA_LNAME FROM dbo.GPROCESS AS G
              WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Fire Inspection'
-             -- Same date: a not-approved task first (the cautious answer;
-             -- FireApproved "C" already says the two disagree), then a fixed order.
-             ORDER BY G.G6_STAT_DD DESC, CASE WHEN G.SD_APP_DES = 'Approved' THEN 1 ELSE 0 END,
+             ORDER BY CASE WHEN G.SD_APP_DES = 'Approved' THEN 0 ELSE 1 END, G.G6_STAT_DD DESC,
                       G.SD_APP_DES, G.GA_LNAME, G.GA_FNAME) AS fi
 OUTER APPLY (SELECT TOP 1 I.G6_STATUS, I.G6_COMPL_DD, I.GA_FNAME, I.GA_LNAME FROM dbo.G6ACTION AS I
              WHERE /* FINAL_KEY */ AND I.REC_STATUS = 'A' AND I.G6_ACT_TYP = 'Final'
@@ -2073,7 +2070,7 @@ CO_PROBES = (
     # CO2 (7.29): cases whose handling the owner has not decided yet. Each
     # is a count only; a non-zero number is a question for the owner.
     # Commercial candidates with Approved and not-approved Fire Inspection
-    # tasks (the tab holds them for a check).
+    # tasks (the approved one counts, D-83; the row carries a flag).
     ("db_co_fire_conflict",
      remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND A.B1_ALT_ID LIKE 'BLDNCC%' AND " + _CO_FIRE_APPROVED +
                   " AND " + _CO_FIRE_CONFLICT)),

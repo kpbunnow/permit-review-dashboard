@@ -115,14 +115,13 @@ function reviewsTableHtml(p, rt, only, short){
       '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
-  var none = rows ? null : landUseNoTaskWords(p);   // D-68
   return rows
     // This view's row is highlighted (rd-this); the words that said so
     // were removed in 6.21 (staff request) and remain for screen readers.
     ? '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
       '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
       '<th scope="col">Age</th><th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    : '<p class="rd-note">' + esc(none ? none.note : "No open review tasks.") + '</p>';
+    : '<p class="rd-note">' + esc(noOpenTasksText(p)) + '</p>';   // D-68
 }
 
 // Who the stage is waiting on. "With the City" is left out: it is the normal
@@ -492,10 +491,7 @@ function drawerWorkHtml(p, rt, t, tasks){
     // The heading counts the rows; the first line has every remaining agency.
     return table("Open agencies under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) + table(left.all.length ? "Other open tasks" : "Open tasks", rest);
   }
-  if (!t) {
-    var none = landUseNoTaskWords(p);   // D-68
-    return '<p class="rd-note">' + esc(none ? none.note : "No open review tasks.") + '</p>';
-  }
+  if (!t) return '<p class="rd-note">' + esc(noOpenTasksText(p)) + '</p>';   // D-68
   // Online Permits' comment is the list of what holds it up, said above.
   if (t.track !== "iss") html += '<section aria-label="Latest comment"><h3 class="dr-sec">Latest comment <span class="dr-sec-of">' + esc(t.label) +
     (t.date ? ", status date " + esc(fmtDate(t.date)) : "") + '</span></h3>' +

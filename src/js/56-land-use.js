@@ -404,6 +404,15 @@ function landUseNoTaskWords(p){
   };
 }
 
+// What Full details says where a record has no task to show. A task without a
+// name cannot be shown, so "no open tasks" may be untrue: the record's flag
+// says to check it in Accela.
+function noOpenTasksText(p){
+  var none = landUseNoTaskWords(p);
+  return none ? none.note : p.has_lu && p.lu_missing_task && landReadinessFor(p).flag === "unnamed" ?
+    "Accela gives a task without a name, which cannot be shown here." : "No open review tasks.";
+}
+
 function landUseReadyHtml(p, detail){
   if (!p.has_lu) return "";
   var result = landReadinessFor(p);

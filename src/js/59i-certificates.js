@@ -16,11 +16,12 @@
 //   - Ready to issue: the building permit's own most recent Final and that of
 //     every linked electrical, HVAC and plumbing permit is Approved, CO
 //     Approved Open or CO Approved Closed, and on BLDNCC the Fire Inspection
-//     task is Approved. Otherwise Waiting, with what is still open named.
+//     task is Approved (one is enough, D-83). Otherwise Waiting, with what is still open named.
 //   - Flags for a check by hand, never ignored: a trade with no linked permit
 //     (staff check when they issue), a linked trade permit voided, withdrawn
 //     or expired (it cannot finish, so the permit stays Waiting), and a BLDNCC
-//     permit with no Fire Inspection task.
+//     permit with no Fire Inspection task, or with another that is not
+//     approved beside the approved one (which counts).
 //   - Every listed permit is shown, however old (889 issued more than three
 //     years ago, to clean up by hand).
 // Ages are calendar days since the certificate task became active (7.41,
@@ -125,10 +126,10 @@ function certificateVerdict(t, current, conflict){
   if (!t.fee.paid) open.push("COO1 fee not paid");
   if (!certificateFinalApproved(t.final.result)) open.push("Building: " + certificateFinalText(t.final.result));
   if (t.commercial) {
-    // CO2 (7.29): "C" is an Approved Fire Inspection task beside one that is
-    // not; which counts is the owner's decision, so it is never Ready.
-    if (t.fire.conflict) open.push("Fire Inspection tasks disagree: verify in Accela");
-    else if (!t.fire.known) open.push("Verify Fire Inspection task and approval");
+    // "C" is an Approved Fire Inspection task beside one that is not. The
+    // approved one counts (D-83); the other is a flag, never a hold.
+    if (t.fire.known && t.fire.other) flags.push("Another Fire Inspection task is not approved");
+    if (!t.fire.known) open.push("Verify Fire Inspection task and approval");
     else if (!t.fire.task) flags.push("No Fire Inspection task");
     else if (!t.fire.approved) open.push("Fire Inspection not approved" + (t.fire.taskStatus ? " (" + t.fire.taskStatus + ")" : ""));
   }
@@ -167,10 +168,11 @@ function certificateItemFromRow(row){
   var before = reopened === "Y" || reopened === "U", previous = clean(row.CoTaskStartFrom) === "P";
   var start = taskActive && !(before && previous) ? parseDate(clean(row.CoTaskStart)) : null;
   var fire = clean(row.FireTask), approved = clean(row.FireApproved);
+  var fireApproved = approved === "Y" || approved === "C";
   // Older answers can omit the display status. When supplied, it must
   // agree with the task and approval flags before staff can rely on them.
   var fireStatus = clean(row.FireStatus);
-  var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === (approved === "Y"));
+  var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === fireApproved);
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate of Occupancy",
     date: start || (before ? null : issued), rawDate: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
@@ -182,8 +184,8 @@ function certificateItemFromRow(row){
       startFrom: start ? (previous ? "previous" : "track") : "", completedBefore: before,
       reopened: reopened === "Y" && taskActive,
       uncertain: reopened === "Y" ? !taskActive : !!reopened && reopened !== "N"},
-    fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
-      known: consistent && ((fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N")),
+    fire: {task: fire === "Y", approved: fireApproved, other: approved === "C",
+      known: consistent && ((fire === "Y" && (fireApproved || approved === "N")) || (fire === "N" && approved === "N")),
       taskStatus: fireStatus, date: parseDate(clean(row.FireDate)), inspector: clean(row.FireInspector)},
     final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate)), inspector: clean(row.FinalInspector)},
     links: links.links, linksUnreadable: links.unreadable,
@@ -273,7 +275,7 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
     });
   });
   if (t.commercial || t.fire.task || t.fire.taskStatus) {
-    var fire = t.fire, status = fire.conflict ? "Approved and not approved tasks" : fire.taskStatus ||
+    var fire = t.fire, status = fire.taskStatus ||
       (!fire.known ? "Unknown" : !fire.task ? "No Fire Inspection task" : fire.approved ? "Approved" : "Not approved");
     rows.push(row("Fire", muted("Workflow task"), "",
       esc(status) + (fire.date ? ' <span class="dr-muted">' + esc(fmtDate(fire.date)) + '</span>' : ''),
