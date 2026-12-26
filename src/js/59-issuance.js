@@ -282,10 +282,12 @@ function issuanceVerdict(p, ctx){
 
 // The amount owed as a row shows it beside "Balance due": the current issuance
 // answer's own balance, which the status was decided on, else the report's.
-// Never both: a paid permit read "Ready to issue" beside an old amount.
+// Never both: a paid permit read "Ready to issue" beside an old amount. Where
+// the sources disagree on the record's Accela key, the answer's amount may be
+// another permit's, so the report's stays.
 function issuanceAmount(p){
   var t = p.has_iss && p.iss_tasks && p.iss_tasks[0];
-  if (t && !p.iss_conflict && t.evidence.balance !== null && issuanceDataCurrent()) return String(t.evidence.balance);
+  if (t && !p.iss_conflict && !identityConflict(p) && t.evidence.balance !== null && issuanceDataCurrent()) return String(t.evidence.balance);
   return p.balance_due;
 }
 

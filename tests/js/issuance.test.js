@@ -437,13 +437,19 @@ test('D-85: at Permit Issuance a review row reads as Online Permits does, with t
 });
 
 test('D-85: an email from a review view names the amount on the row, never an older one', () => {
-  const amount = (balance, current) => {
+  const amount = (balance, current, scope) => {
     const D = domain(current), permits = new Map();
     D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([Object.assign({}, READY, {Balance: balance})])));
     const p = permits.get(READY.RecordID);
     D.mergeRow(p, {RECORD_ID: READY.RecordID, ACTIVE_WORKFLOW: 'Permit Issuance', PlanReview_STATUS: 'Approved', BALANCE_DUE: '355'});
-    return D.emailFields(p, 'main').amount;
+    if (scope === 'other key') p.identity_conflicts = [{keptFrom: 'main', source: 'issuance'}];
+    // The built-in review emails pass no scope at all.
+    assert.equal(D.emailFields(p, 'main').amount, D.emailFields(p).amount);
+    return D.emailFields(p, scope === 'other key' ? undefined : scope).amount;
   };
+  assert.equal(amount('40.5', true, 'hist'), '$355');      // its row shows the report's amount
+  assert.equal(amount('40.5', true, 'lu'), '$355');
+  assert.equal(amount('40.5', true, 'other key'), '$355'); // it may be another permit's amount
   assert.equal(amount('40.5', true), '$40.50');
   assert.equal(amount('0', true), '$0.00');
   assert.equal(amount('40.5', false), '$355');     // the issuance answer is old: the report's
