@@ -824,7 +824,7 @@ function renderTrackBlock(p, b){
   var owed = b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
   var iss = owed ? '<span class="rec-iss">' + owed + '</span>'
-    : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at) : recordIssHtml(p);
+    : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
     // "Balance due $355." under a row whose status already says it.
     (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments)) + '</div>';
@@ -836,8 +836,10 @@ function issuancePillHtml(b, at){
   return statusPillHtml(at.text, at.cat, at.sub, "iss",
     (b && clean(b.status) ? "Review status: " + taskStatusText(b.track, b.status, b.sub, b.recordStatus) + ". " : "") + at.title);
 }
-function issuanceAsideHtml(p, at){
-  var html = renderBalancePill(issuanceAmount(p)) + (at.why ? '<span class="iss-why">' + esc(at.why) + '</span>' : "");
+function issuanceAsideHtml(p, at, b){
+  var html = renderBalancePill(issuanceAmount(p)) + [at.why, b ? issuanceOpenReview(b, b.track) : ""].filter(Boolean).map(function(t){
+    return '<span class="iss-why">' + esc(t) + '</span>';
+  }).join("");
   return html ? '<span class="rec-iss">' + html + '</span>' : "";
 }
 

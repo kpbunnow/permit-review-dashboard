@@ -9879,6 +9879,14 @@ function issuanceAmount(p){
   return p.balance_due;
 }
 
+// A review the reports still have open on a permit at Permit Issuance, in the
+// row's words ("Review: Revisions Needed"); "" once it is finished, blank or
+// Not Required. The issuance status replaces only a finished review's.
+function issuanceOpenReview(task, track){
+  var cat = task && clean(task.status) ? taskCategory(task.status, track)[0] : null;
+  return cat === null || cat === CAT_REV_DONE ? "" : "Review: " + taskStatusText(track, task.status, "", task.recordStatus);
+}
+
 // How a permit at Permit Issuance reads in the status column of a review view
 // (7.58, staff request): the words Online Permits uses, not the finished
 // review's "Approved" beside a stage tag. {text, cat, sub, why}: `why` is what
@@ -17585,7 +17593,7 @@ function renderTrackBlock(p, b){
   var owed = b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
   var iss = owed ? '<span class="rec-iss">' + owed + '</span>'
-    : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at) : recordIssHtml(p);
+    : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
     // "Balance due $355." under a row whose status already says it.
     (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments)) + '</div>';
@@ -17597,8 +17605,10 @@ function issuancePillHtml(b, at){
   return statusPillHtml(at.text, at.cat, at.sub, "iss",
     (b && clean(b.status) ? "Review status: " + taskStatusText(b.track, b.status, b.sub, b.recordStatus) + ". " : "") + at.title);
 }
-function issuanceAsideHtml(p, at){
-  var html = renderBalancePill(issuanceAmount(p)) + (at.why ? '<span class="iss-why">' + esc(at.why) + '</span>' : "");
+function issuanceAsideHtml(p, at, b){
+  var html = renderBalancePill(issuanceAmount(p)) + [at.why, b ? issuanceOpenReview(b, b.track) : ""].filter(Boolean).map(function(t){
+    return '<span class="iss-why">' + esc(t) + '</span>';
+  }).join("");
   return html ? '<span class="rec-iss">' + html + '</span>' : "";
 }
 
@@ -18252,7 +18262,8 @@ function emailFields(p, scope){
   var issued = p.isd_item, inspections = issued && issued.insp;
   var record = sd.record ? p[sd.record] : issued || p.itk_item;
   var evidence = !p.iss_conflict && p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
-  var raw = p.balance_due;
+  // At Permit Issuance, the amount on the row (7.58): never an older one.
+  var raw = p.ready ? issuanceAmount(p) : p.balance_due;
   if (sd.record) raw = record && record.balance;
   else if (sd.balance === "evidence") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
   var amount = formatBalance(raw);
@@ -20363,6 +20374,7 @@ function listCopyRow(r, rt){
   var at = task && (REVIEW_TRACKS[trk] || {}).readyOverride ? issuanceRowStatus(p) : null;
   if (at) status = at.text + (at.blockers ? " \u2014 " + at.blockers : "");
   if ((at && at.sub === SUB_ISS_BALANCE) || (trk === "iss" && task && task.sub === SUB_ISS_BALANCE)) status = clean(status + " " + formatBalance(issuanceAmount(p)));
+  if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && task.sub === SUB_ISS_VERIFY && task.blockers) status += " — " + task.blockers;
   if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";

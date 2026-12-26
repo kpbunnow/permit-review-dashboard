@@ -424,10 +424,27 @@ test('D-85: at Permit Issuance a review row reads as Online Permits does, with t
   assert.deepEqual(row({Holds: '1'}), ['Needs verification|Check hold or lock', 'st-city']);
   assert.deepEqual(row({OtherOpenCount: '1', OtherOpen: 'Zoning Review'}, {ZoningReview_STATUS: 'In Review'}),
     ['Needs verification|Check open tasks', 'st-city']);
+  // A review still open is named; the status replaces only a finished one.
+  assert.deepEqual(row({OtherOpenCount: '1', OtherOpen: 'Plan Review'}, {PlanReview_STATUS: 'Additional Info Required'}),
+    ['Needs verification|Check open tasks|Review: Revisions Needed', 'st-city']);
+  assert.deepEqual(row(null, {PlanReview_STATUS: 'Revision Received', BALANCE_DUE: '355'}), ['Balance due|$355|Review: Revision Received', 'st-warn']);
   // An old answer never says ready, and its amount is not trusted over the report's.
   assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}, false), ['Needs verification|$355|Check all blockers', 'st-city']);
   assert.deepEqual(row({}, {}, false), ['Needs verification|Refresh issuance', 'st-city']);
   // No issuance answer for the permit: only what the report says.
   assert.deepEqual(row(null, {BALANCE_DUE: '355'}), ['Balance due|$355', 'st-warn']);
   assert.deepEqual(row(null), ['At Permit Issuance', 'st-city']);
+});
+
+test('D-85: an email from a review view names the amount on the row, never an older one', () => {
+  const amount = (balance, current) => {
+    const D = domain(current), permits = new Map();
+    D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([Object.assign({}, READY, {Balance: balance})])));
+    const p = permits.get(READY.RecordID);
+    D.mergeRow(p, {RECORD_ID: READY.RecordID, ACTIVE_WORKFLOW: 'Permit Issuance', PlanReview_STATUS: 'Approved', BALANCE_DUE: '355'});
+    return D.emailFields(p, 'main').amount;
+  };
+  assert.equal(amount('40.5', true), '$40.50');
+  assert.equal(amount('0', true), '$0.00');
+  assert.equal(amount('40.5', false), '$355');     // the issuance answer is old: the report's
 });

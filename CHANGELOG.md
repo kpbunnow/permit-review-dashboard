@@ -3,7 +3,7 @@
 ## 7.58
 
 - **Ready To Issue.** A permit whose Plan Review and Zoning Review were both never started is no longer held for them. One started review, or one that is missing beside a blank one, still gives Needs verification. 7.57 held all of them; it was never published to staff.
-- **Building Code, Zoning and Sign/Letter.** A permit at issuance shows the status Online Permits gives it, in place of "Approved" and the Permit Issuance tag: Ready to issue, Balance due with the amount, or Needs verification with what to check. Copy list says the same. The amount is the one the status was decided on, so a paid permit no longer shows an old balance.
+- **Building Code, Zoning and Sign/Letter.** A permit at issuance shows the status Online Permits gives it, in place of "Approved" and the Permit Issuance tag: Ready to issue, Balance due with the amount, or Needs verification with what to check. Copy list says the same. The amount is the one the status was decided on, so a paid permit no longer shows an old balance, also in Create Email. A review that is still open is named beside the status.
 - **Online Permits.** Balance due shows its amount beside the status. The column heading says Status date, so rows are shorter; a row counted from another date still names it.
 
 ## 7.57

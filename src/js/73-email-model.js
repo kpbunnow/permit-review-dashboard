@@ -60,7 +60,8 @@ function emailFields(p, scope){
   var issued = p.isd_item, inspections = issued && issued.insp;
   var record = sd.record ? p[sd.record] : issued || p.itk_item;
   var evidence = !p.iss_conflict && p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
-  var raw = p.balance_due;
+  // At Permit Issuance, the amount on the row (7.58): never an older one.
+  var raw = p.ready ? issuanceAmount(p) : p.balance_due;
   if (sd.record) raw = record && record.balance;
   else if (sd.balance === "evidence") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
   var amount = formatBalance(raw);

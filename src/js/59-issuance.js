@@ -289,6 +289,14 @@ function issuanceAmount(p){
   return p.balance_due;
 }
 
+// A review the reports still have open on a permit at Permit Issuance, in the
+// row's words ("Review: Revisions Needed"); "" once it is finished, blank or
+// Not Required. The issuance status replaces only a finished review's.
+function issuanceOpenReview(task, track){
+  var cat = task && clean(task.status) ? taskCategory(task.status, track)[0] : null;
+  return cat === null || cat === CAT_REV_DONE ? "" : "Review: " + taskStatusText(track, task.status, "", task.recordStatus);
+}
+
 // How a permit at Permit Issuance reads in the status column of a review view
 // (7.58, staff request): the words Online Permits uses, not the finished
 // review's "Approved" beside a stage tag. {text, cat, sub, why}: `why` is what

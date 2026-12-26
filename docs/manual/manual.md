@@ -258,8 +258,8 @@ The cards show who needs to act next:
 
 A permit at issuance shows the same status here as in Online Permits, in place
 of its finished review: **Ready to issue**, **Balance due** with the amount, or
-**Needs verification** with what to check. Point to the status for the review's
-own status. Until the issuance data is loaded it says only **At Permit
+**Needs verification** with what to check. A review that is still open is named
+beside it. Until the issuance data is loaded it says only **At Permit
 Issuance**, or the balance due.
 
 ![The Needs Review breakdown](images/needs-review-chips.png "With Needs Review selected, two chips (1) split it in two.")
