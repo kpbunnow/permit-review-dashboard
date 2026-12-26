@@ -185,7 +185,10 @@ class IssuanceSqlStage(unittest.TestCase):
         self.assertGreater(len(unfinished), 5)
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_unfinished_review"]), unfinished,
                          "stage probe: db_issuance_unfinished_review")
-        # Of those, by hand, the ones that only lack the flag on an Approved review.
+        never = sorted(tuple(c["key"]) for c in self.cases if c["id"] in ("Y01", "Y02", "Y03", "Y08", "Y09"))
+        self.assertEqual(sql_emulate.members(db, probes["db_issuance_never_started"]), never,
+                         "stage probe: db_issuance_never_started")
+        # Of those unfinished, by hand, the ones that only lack the flag on an Approved review.
         approved = sorted(tuple(c["key"]) for c in self.cases if c["id"] in ("V06", "V16"))
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_approved_unmarked"]), approved,
                          "stage probe: db_issuance_approved_unmarked")

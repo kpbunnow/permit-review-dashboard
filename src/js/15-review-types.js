@@ -467,7 +467,7 @@ var REVIEW_TYPES = [
       var b = {};
       b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Read the reason on each row.";
       b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
-      b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks and no Plan or Zoning Review left unfinished in current data. Confirm in Accela before issuing.";
+      b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks and no Plan or Zoning Review left unfinished (two that were never started do not count) in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() }),

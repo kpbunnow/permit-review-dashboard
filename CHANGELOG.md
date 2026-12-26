@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.58
+
+- **Ready To Issue.** A permit whose Plan Review and Zoning Review were both never started is no longer held for them. One started review, or one that is missing beside a blank one, still gives Needs verification. 7.57 held all of them; it was never published to staff.
+
 ## 7.57
 
 - **Ready To Issue.** A permit whose Plan or Zoning Review was never finished is listed as Needs verification, also when that review is not active in Accela. The row names the review. Reviews marked Not Required, Withdrawn or Closed do not count.

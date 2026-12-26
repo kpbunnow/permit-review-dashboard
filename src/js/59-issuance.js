@@ -12,7 +12,8 @@
 // So "Ready to issue" needs ALL of: a reported balance of exactly $0, no fee
 // item still marked NEW (assessed, not invoiced), no applied hold or lock, no
 // other open review task, no Plan or Zoning Review left unfinished (even one
-// that is not active; decided December 24, 2026), and current data. Anything missing, unknown or
+// that is not active; two never started do not count, decided December 26,
+// 2026), and current data. Anything missing, unknown or
 // out of date makes it "Needs verification", with the reasons listed; a
 // positive balance and nothing else is "Balance due" (the applicant's move).
 // Accela stays the place to issue: the view never claims more than the

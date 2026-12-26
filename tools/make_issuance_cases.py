@@ -306,6 +306,33 @@ def hand_cases():
         .expects(VERIFY, ["Open prerequisite"], rows=2, other="Plan Review, Plan Review (not marked complete)"))
     add(left(115, "V16", "Approved in other case and spacing, not marked complete", "Plan Review", " APPROVED ")
         .expects(VERIFY, ["Open prerequisite"], other=names % "Plan Review"))
+    # Both reviews never started: nobody needed them, so they hold nothing
+    # (maintainer, December 26, 2026). One started, or only one there, still does.
+    def pair(n, cid, title, plan, zoning):
+        x = Case(n, cid, title)
+        for name, (status, active, done) in (("Plan Review", plan), ("Zoning Review", zoning)):
+            x.task(name, status, active, done)
+        return x.issuance().detail().fee()
+    blank = (None, "N", "N")
+    add(pair(120, "Y01", "both reviews never started", blank, blank).expects())
+    add(pair(121, "Y02", "both never started: one status empty, one of spaces", ("", "N", "N"), ("  ", "N", "N")).expects())
+    add(pair(122, "Y03", "both never started, flags not reported", (None, None, None), (None, None, None)).expects())
+    add(pair(123, "Y04", "one never started, the other left at Additional Info", ("Additional Info Required", "N", "N"), blank)
+        .expects(VERIFY, ["Open prerequisite"],
+                 other="Plan Review (not marked complete), Zoning Review (not marked complete)"))
+    add(pair(124, "Y05", "one Not Required, the other never started", ("Not Required", "N", "N"), blank)
+        .expects(VERIFY, ["Open prerequisite"], other=names % "Zoning Review"))
+    add(pair(125, "Y06", "one complete without a status, the other never started", (None, "N", "Y"), blank)
+        .expects(VERIFY, ["Open prerequisite"], other=names % "Zoning Review"))
+    add(pair(126, "Y07", "one active without a status, the other never started", (None, "Y", "N"), blank)
+        .expects(VERIFY, ["Open prerequisite"], other="Plan Review, Zoning Review (not marked complete)"))
+    add(pair(127, "Y08", "both never started, another task open", blank, blank).task("Fire Review", None, "Y", "N")
+        .expects(VERIFY, ["Open prerequisite"], other="Fire Review"))
+    add(pair(128, "Y09", "both never started, balance due", blank, blank).detail(20).expects(BALANCE, ["Collect balance"]))
+    add(pair(129, "Y10", "both never started, and a second run of one left in review", blank, blank)
+        .task("Plan Review", "In Review", "N", "N", process=2)
+        .expects(VERIFY, ["Open prerequisite"], other="Plan Review (not marked complete), Plan Review (not marked complete), "
+                 "Zoning Review (not marked complete)"))
     # Two permits under one record number (an identity conflict): the query
     # keeps both by full key; the page holds the merged record.
     a = base(84, "U05", "one record number, first Accela key").expects(VERIFY, ["Record identity"])
