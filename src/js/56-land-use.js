@@ -388,7 +388,7 @@ function landUseListedWithoutTask(p, preset){
 // summed up. `note` is Full details' sentence under Reviews, `clock` the age's
 // hover text. Plain text.
 function landUseNoTaskWords(p){
-  if (!landUseListedWithoutTask(p, "lmcheck") || tasksFor(p, "lu").length) return null;
+  if (landUseUnnamedTask(p) || !landUseListedWithoutTask(p, "lmcheck") || tasksFor(p, "lu").length) return null;
   var left = (p.lu_tasks || []).filter(function(t){ return !taskCompleted(t); });
   if (left.some(function(t){ return !t.activityKnown || !t.completionKnown; })) return null;
   var open = left.filter(taskOutstanding), one = open.length === 1, statuses = [];
@@ -407,9 +407,10 @@ function landUseNoTaskWords(p){
 // What Full details says where a record has no task to show. A task without a
 // name cannot be shown, so "no open tasks" may be untrue: the record's flag
 // says to check it in Accela.
+function landUseUnnamedTask(p){ return !!(p.has_lu && p.lu_missing_task && landReadinessFor(p).flag === "unnamed"); }
 function noOpenTasksText(p){
   var none = landUseNoTaskWords(p);
-  return none ? none.note : p.has_lu && p.lu_missing_task && landReadinessFor(p).flag === "unnamed" ?
+  return none ? none.note : landUseUnnamedTask(p) ?
     "Accela gives a task without a name, which cannot be shown here." : "No open review tasks.";
 }
 

@@ -374,7 +374,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
   function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
   if (t) cell(t.label, decisionStatusHtml(p, t, view.track === t.track && t.track !== "lu" &&
     tasks.filter(function(x){ return x.track === t.track; }).length > 1));
-  else cell("Status", '<strong>No open review</strong>' + drawerBalances(p, null).map(drawerSub).join(""));
+  else cell("Status", '<strong>' + (landUseUnnamedTask(p) ? "Incomplete" : "No open review") + '</strong>' + drawerBalances(p, null).map(drawerSub).join(""));
   if (v) {
     if (v.group === "waiting") cell("Still open (" + v.open.length + ")", certificateListHtml("cof-open", v.open), "dd-next");
     else cell("Next step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
