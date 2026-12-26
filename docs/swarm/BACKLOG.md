@@ -13,7 +13,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 ## Now
 
 Nothing is being written. 7.58 is with staff since December 26, 2026. 7.59 (D-83 and a small correction in Full
-details) comes after it and is not published.
+details) is on `main`. No package is built for it: next week's changes are added on top, and the maintainer says when
+to package (D-86).
 
 ## Then
 
