@@ -399,3 +399,35 @@ test('D-74: a permit the active workflow report lists has only that report\'s pe
   add(D, 'main', {RECORD_ID: 'BLDRES-2099-00902', PlanReview_STATUS: 'Approved'});
   assert.deepEqual(people(permitOf(D, ID)), ['kay@example.com'], 'main no longer lists it');
 });
+
+// 7.58 (maintainer, December 26, 2026): a review view gives a permit at Permit
+// Issuance the words Online Permits uses, never "Approved" and a stage tag.
+test('D-85: at Permit Issuance a review row reads as Online Permits does, with the current amount', () => {
+  const row = (issuance, main, current) => {
+    const D = domain(current !== false), permits = new Map();
+    D.STATE.permits = [];
+    if (issuance) D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([Object.assign({}, READY, issuance)])));
+    const q = permits.get(READY.RecordID) || D.makePermit(READY.RecordID);
+    D.mergeRow(q, Object.assign({RECORD_ID: READY.RecordID, ACTIVE_WORKFLOW: 'Permit Issuance', PlanReview_STATUS: 'Approved',
+      ZoningReview_STATUS: 'Approved', BALANCE_DUE: '0'}, main || {}));
+    const html = D.renderOneRecord(q);
+    const cell = /data-trk="plan"[\s\S]*?<span class="trk-st">([\s\S]*?)<span class="trk-who"/.exec(html)[1];
+    assert.doesNotMatch(html.replace(/ (title|data-[a-z-]+)="[^"]*"/g, ''), />Permit Issuance</);
+    assert.match(cell, /title="Review status: /);
+    return [cell.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|').replace(/^\||\|$/g, ''), /st-pill (st-\w+)/.exec(cell)[1]];
+  };
+  assert.deepEqual(row({}), ['Ready to issue', 'st-ok']);
+  assert.deepEqual(row({Balance: '355'}, {BALANCE_DUE: '355'}), ['Balance due|$355', 'st-warn']);
+  // The daily report still says $355; the live answer the status rests on says paid.
+  assert.deepEqual(row({}, {BALANCE_DUE: '355'}), ['Ready to issue', 'st-ok']);
+  assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}), ['Balance due|$40', 'st-warn']);
+  assert.deepEqual(row({Holds: '1'}), ['Needs verification|Check hold or lock', 'st-city']);
+  assert.deepEqual(row({OtherOpenCount: '1', OtherOpen: 'Zoning Review'}, {ZoningReview_STATUS: 'In Review'}),
+    ['Needs verification|Check open tasks', 'st-city']);
+  // An old answer never says ready, and its amount is not trusted over the report's.
+  assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}, false), ['Needs verification|$355|Check all blockers', 'st-city']);
+  assert.deepEqual(row({}, {}, false), ['Needs verification|Refresh issuance', 'st-city']);
+  // No issuance answer for the permit: only what the report says.
+  assert.deepEqual(row(null, {BALANCE_DUE: '355'}), ['Balance due|$355', 'st-warn']);
+  assert.deepEqual(row(null), ['At Permit Issuance', 'st-city']);
+});

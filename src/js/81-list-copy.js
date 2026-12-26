@@ -45,6 +45,10 @@ function listCopyRow(r, rt){
   var task = p.record_id ? selectedTask(p, trk) : null;
   var clock = rowClock(r, rt);
   var status = task ? taskStatusText(trk, task.status, task.sub, task.recordStatus) : "";
+  // At Permit Issuance, the words and the amount on the row (issuanceRowStatus).
+  var at = task && (REVIEW_TRACKS[trk] || {}).readyOverride ? issuanceRowStatus(p) : null;
+  if (at) status = at.text + (at.blockers ? " \u2014 " + at.blockers : "");
+  if ((at && at.sub === SUB_ISS_BALANCE) || (trk === "iss" && task && task.sub === SUB_ISS_BALANCE)) status = clean(status + " " + formatBalance(issuanceAmount(p)));
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && task.sub === SUB_ISS_VERIFY && task.blockers) status += " — " + task.blockers;
   if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";

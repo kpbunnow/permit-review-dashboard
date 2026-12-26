@@ -277,7 +277,33 @@ function issuanceVerdict(p, ctx){
   var copy = Object.assign({}, t);
   var c = issuanceCategory(copy, ctx, p);
   if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue" + (copy.comments ? ": " + copy.comments : ".")};
-  return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments};
+  return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments, action: copy.nextAction, blockers: copy.blockers};
+}
+
+// The amount owed as a row shows it beside "Balance due": the current issuance
+// answer's own balance, which the status was decided on, else the report's.
+// Never both: a paid permit read "Ready to issue" beside an old amount.
+function issuanceAmount(p){
+  var t = p.has_iss && p.iss_tasks && p.iss_tasks[0];
+  if (t && !p.iss_conflict && t.evidence.balance !== null && issuanceDataCurrent()) return String(t.evidence.balance);
+  return p.balance_due;
+}
+
+// How a permit at Permit Issuance reads in the status column of a review view
+// (7.58, staff request): the words Online Permits uses, not the finished
+// review's "Approved" beside a stage tag. {text, cat, sub, why}: `why` is what
+// to check, where something is in the way. Without issuance evidence the row
+// says only what is known: an amount due, or the stage. Null elsewhere.
+function issuanceRowStatus(p){
+  var v = p.ready ? issuanceVerdict(p) : null;
+  if (!v) return null;
+  var sub = v.sub, text = v.sub;
+  if (sub === SUB_ISS_UNVERIFIED) {
+    if (formatBalance(p.balance_due)) text = sub = SUB_ISS_BALANCE; else text = "At Permit Issuance";
+  }
+  return {text: text, sub: sub, title: v.text,
+    cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : CAT_NEEDS_REV,
+    why: sub === SUB_ISS_VERIFY ? v.action || "" : "", blockers: sub === SUB_ISS_VERIFY ? v.blockers || "" : ""};
 }
 
 var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB_ISS_BALANCE = "Balance due",

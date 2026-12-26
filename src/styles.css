@@ -1599,6 +1599,7 @@
     padding:3px 10px; border-radius:6px; line-height:1.35; white-space:nowrap;
   }
   .rec-iss .badge, .rec-iss .balance { display:inline-block; }
+  .rec-iss .iss-why { color:var(--muted); font-size:.9em; }
   .rec-iss { display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:wrap; }
   .rec .rec-date, .rec .trk-date { font-size:inherit; font-weight:400; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
   .rec .age, .rec .trk-days {
@@ -2019,6 +2020,11 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   .online-list .track.on-line .online-action { grid-area:1 / 8; }
   .online-list .rec .rec-date { grid-area:1 / 9; }
   .online-list .rec .age { grid-area:1 / 10; }
+}
+/* Where the columns have headings, one says "Status date"; only another basis
+   (Filed, Intake) is named on its row. */
+@container (min-width:1100.02px) {
+  .online-list .rec .rec-date[data-basis="Status date"]::before { content:none; }
 }
 @container (max-width:1100px) {
   .online-list .track.on-line .online-action { grid-column:1 / -1; }
