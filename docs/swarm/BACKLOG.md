@@ -12,11 +12,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 ## Now
 
-One package for staff before Monday, December 28 (D-72). Until then finished items go to
-`main` one by one. Staff do not get 7.53 (V: hold; repairs in #362, merged).
-
-Nothing is being written. The maintainer's rules of December 24 (D-80) are done (#399 to #401, #403). 7.57
-is the package for Monday (D-82).
+Nothing is being written. 7.58 is with staff since December 26, 2026. 7.59 (D-83 and a small correction in Full
+details) comes after it and is not published.
 
 ## Then
 
@@ -48,13 +45,6 @@ Finished with #388.
 |---|---|---|---|---|
 | TRIAL-56-S | S / G | PowerShell once stalled for 40.8 s, against a median of 1.4 s in 30 Windows runs (`test_query_parameters`, `PowerShellBindingSelfTest`, "did not finish within 40 seconds") | seen again | The cause reported before any change; no limit raised |
 
-### P3, with nearby work
-
-| ID | Owner / reviewer | What | Depends on | Done when |
-|---|---|---|---|---|
-| TRIAL-121-C | S / one reviewer | Certificate of Occupancy: one approved Fire Inspection task satisfies Fire, even beside one that is not approved (D-83). First after the rollout of 7.58 | the maintainer restarts work | Page, readiness count, cases, manual and messages agree |
-| TRIAL-122-L | S / one reviewer | V on 7.57: a Site Plan record whose only open task is unnamed also says "No open review tasks"; the issuance rule in `32-records.js` keeps its old number and text | with TRIAL-121-C | One message; the rule text is true |
-
 ## Waiting for the maintainer
 
 - **City acceptance of 7.48 to 7.53** and their installation: the maintainer's, not inferred from any check here.
@@ -62,8 +52,8 @@ Finished with #388.
 
 ## City PC checks
 
-- 7.54: `python tools/sql_dev.py compare-site-plan --live --against copy` on 7.52 and on 7.54 (#373). Any new difference blocks the release; no difference does not prove the repair, because 6.18 showed none either.
-- 7.58, before staff get it: `python tools/sql_dev.py check issuance --live` (the query changed again), and `python serve_dashboard.py --diagnose --database`: `db_issuance_unfinished_review` should be about 1 and `db_issuance_never_started` about 109 (D-84). The other 7.57 checks passed on December 26: the three queries, and the Site Plan comparison (3,997 of 3,997 tasks; 88 contact values differ from the daily copy, with the same live query as 7.52: look into which is right).
+- **7.58 is with staff** since December 26, 2026: the maintainer verified it on one PC and published it. The city checks passed first: the issuance query (496 rows), every database probe, `db_issuance_unfinished_review` 1 and `db_issuance_never_started` 109. To go back: `latest.txt` to 7.52.
+- Site Plan comparison of December 26: 3,997 of 3,997 tasks equal; 88 contact values differ on 21 applicant and 23 responsible-party rows, both sides read from the daily copy. Likely one or a few records with two contacts of one type, where `PL_LNDUSE` takes another than ours (the lowest number). The maintainer runs a counts-only query to see which; then decide.
 - Site Plan location alerts: the [city trial](../SITE_PLAN_APPROVAL_TRIAL.md) (#393), six steps. TRIAL-96-G waits for it. Not needed for a release.
 - The two date gaps: `python tools/date_exceptions.py --live` (#394), all of its output.
 - 7.54, on one PC with a **test** update folder (steps in #384): a normal update from 7.53 without a flash; a page cut short in the folder is refused; an installed file damaged by hand is repaired at the next start.

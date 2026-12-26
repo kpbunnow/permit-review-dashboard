@@ -123,7 +123,7 @@ class COCaseSqlStage(unittest.TestCase):
             return out
         self.assertEqual(broken(rs.CO_SQL), set())
         by_date, by_number = "I.G6_COMPL_DD DESC", "I.G6_ACT_NUM DESC"
-        fire = "CASE WHEN G.SD_APP_DES = ''Approved'' THEN 1 ELSE 0 END"
+        fire = "CASE WHEN G.SD_APP_DES = ''Approved'' THEN 0 ELSE 1 END"
         for name, end, old, new, want in (
                 ("permit Final by number", ") AS fn", by_date + ", ", "", {"W01", "W02"}),
                 ("permit Final, earliest", ") AS fn", by_date, "I.G6_COMPL_DD", {"W01", "W02"}),
@@ -131,9 +131,9 @@ class COCaseSqlStage(unittest.TestCase):
                 ("trade Final by number", ") AS cf", by_date + ", ", "", {"W03", "W04"}),
                 ("trade Final, earliest", ") AS cf", by_date, "I.G6_COMPL_DD", {"W03", "W04"}),
                 ("trade Final, lower number", ") AS cf", by_number, "I.G6_ACT_NUM", {"W06"}),
-                ("Fire, earliest", ") AS fi", "G.G6_STAT_DD DESC", "G.G6_STAT_DD", {"W07"}),
-                ("Fire, not approved before the date", ") AS fi", "G.G6_STAT_DD DESC, " + fire, fire + ", G.G6_STAT_DD DESC", {"W07"}),
-                ("Fire, approved first", ") AS fi", "THEN 1 ELSE 0", "THEN 0 ELSE 1", {"W08"}),
+                ("Fire, earliest", ") AS fi", "G.G6_STAT_DD DESC", "G.G6_STAT_DD", {"W15"}),
+                ("Fire, date before the approval", ") AS fi", fire + ", G.G6_STAT_DD DESC", "G.G6_STAT_DD DESC, " + fire, {"W14"}),
+                ("Fire, not approved first", ") AS fi", "THEN 0 ELSE 1", "THEN 1 ELSE 0", {"W07", "W08", "W14"}),
                 ("Fire, status backwards", ") AS fi", "G.SD_APP_DES, G.GA_LNAME", "G.SD_APP_DES DESC, G.GA_LNAME", {"W09"}),
                 ("Fire, no status", ") AS fi", "G.SD_APP_DES, G.GA_LNAME", "G.GA_LNAME", {"W09"}),
                 ("Fire, no last name", ") AS fi", "G.GA_LNAME, ", "", {"W10"}),
@@ -211,7 +211,7 @@ class COCaseSqlStage(unittest.TestCase):
         probes = dict(rs.DB_PROBES)
         conflict = set(co_sqlite.members(db, probes["db_co_fire_conflict"]))
         want = {tuple(c["key"]) for c in self.cases
-                if c["expect"]["listed"] and "Fire Inspection tasks disagree: verify in Accela" in c["expect"].get("open", [])}
+                if c["expect"]["listed"] and "Another Fire Inspection task is not approved" in c["expect"].get("flags", [])}
         self.assertTrue(want)
         self.assertEqual(conflict, want)
         def keys(*ids):

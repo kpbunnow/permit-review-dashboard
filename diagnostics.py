@@ -69,7 +69,7 @@ CO_PROBE_TEXT = {
     "db_certificates_live": ("live Accela data for the Certificate of Occupancy list",
                         "%d permits in the Certificate of Occupancy tab"),
     "db_co_fire_conflict": ("commercial candidates whose Fire Inspection tasks disagree",
-                            "%d have an Approved and a not-approved Fire Inspection task (held for a check; ask the owner which counts)"),
+                            "%d have an Approved and a not-approved Fire Inspection task (the approved one counts; the row says so)"),
     "db_co_task_reopened": ("permits whose completed Certificate of Occupancy task was reopened",
                             "%d have an active open task dated after completion (listed again, flagged for a check)"),
     "db_co_task_uncertain": ("permits with an unconfirmed reopening",

@@ -5393,9 +5393,10 @@ function childSubjects(p, kind, parentId){
 // other id is "unsupported" (F4: an unimplemented policy is never a guess).
 var ELIGIBILITY_RULES = {
   // The Issuance rule (59-issuance.js, C1/R1): a permit at Permit
-  // Issuance with current live evidence of $0, every fee invoiced, no holds
-  // and no other open tasks.
-  issuance: {version: "5.88", owner: "Building Inspection (accepted in staff testing, 2026-12-08)", sources: ["issuance"],
+  // Issuance with current live evidence of $0, every fee invoiced, no holds,
+  // no other open tasks and no Plan or Zoning Review started and left
+  // unfinished (D-84; the query names those among the open tasks).
+  issuance: {version: "7.58", owner: "Building Inspection (accepted in staff testing, 2026-12-08; unfinished reviews, the maintainer, 2026-12-26)", sources: ["issuance"],
     evaluate: function(p, ctx){
       var v = issuanceVerdict(p, ctx);
       if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};
@@ -7837,7 +7838,7 @@ function landUseListedWithoutTask(p, preset){
 // summed up. `note` is Full details' sentence under Reviews, `clock` the age's
 // hover text. Plain text.
 function landUseNoTaskWords(p){
-  if (!landUseListedWithoutTask(p, "lmcheck") || tasksFor(p, "lu").length) return null;
+  if (landUseUnnamedTask(p) || !landUseListedWithoutTask(p, "lmcheck") || tasksFor(p, "lu").length) return null;
   var left = (p.lu_tasks || []).filter(function(t){ return !taskCompleted(t); });
   if (left.some(function(t){ return !t.activityKnown || !t.completionKnown; })) return null;
   var open = left.filter(taskOutstanding), one = open.length === 1, statuses = [];
@@ -7851,6 +7852,16 @@ function landUseNoTaskWords(p){
     clock: "the open " + (one ? "task is" : "tasks are") + " marked " +
       (statuses.length < 2 ? statuses[0] : statuses.slice(0, -1).join(", ") + " or " + statuses[statuses.length - 1])
   };
+}
+
+// What Full details says where a record has no task to show. A task without a
+// name cannot be shown, so "no open tasks" may be untrue: the record's flag
+// says to check it in Accela.
+function landUseUnnamedTask(p){ return !!(p.has_lu && p.lu_missing_task && landReadinessFor(p).flag === "unnamed"); }
+function noOpenTasksText(p){
+  var none = landUseNoTaskWords(p);
+  return none ? none.note : landUseUnnamedTask(p) ?
+    "Accela gives a task without a name, which cannot be shown here." : "No open review tasks.";
 }
 
 function landUseReadyHtml(p, detail){
@@ -13826,11 +13837,12 @@ function arrivalsWire(){
 //   - Ready to issue: the building permit's own most recent Final and that of
 //     every linked electrical, HVAC and plumbing permit is Approved, CO
 //     Approved Open or CO Approved Closed, and on BLDNCC the Fire Inspection
-//     task is Approved. Otherwise Waiting, with what is still open named.
+//     task is Approved (one is enough, D-83). Otherwise Waiting, with what is still open named.
 //   - Flags for a check by hand, never ignored: a trade with no linked permit
 //     (staff check when they issue), a linked trade permit voided, withdrawn
 //     or expired (it cannot finish, so the permit stays Waiting), and a BLDNCC
-//     permit with no Fire Inspection task.
+//     permit with no Fire Inspection task, or with another that is not
+//     approved beside the approved one (which counts).
 //   - Every listed permit is shown, however old (889 issued more than three
 //     years ago, to clean up by hand).
 // Ages are calendar days since the certificate task became active (7.41,
@@ -13935,10 +13947,10 @@ function certificateVerdict(t, current, conflict){
   if (!t.fee.paid) open.push("COO1 fee not paid");
   if (!certificateFinalApproved(t.final.result)) open.push("Building: " + certificateFinalText(t.final.result));
   if (t.commercial) {
-    // CO2 (7.29): "C" is an Approved Fire Inspection task beside one that is
-    // not; which counts is the owner's decision, so it is never Ready.
-    if (t.fire.conflict) open.push("Fire Inspection tasks disagree: verify in Accela");
-    else if (!t.fire.known) open.push("Verify Fire Inspection task and approval");
+    // "C" is an Approved Fire Inspection task beside one that is not. The
+    // approved one counts (D-83); the other is a flag, never a hold.
+    if (t.fire.known && t.fire.other) flags.push("Another Fire Inspection task is not approved");
+    if (!t.fire.known) open.push("Verify Fire Inspection task and approval");
     else if (!t.fire.task) flags.push("No Fire Inspection task");
     else if (!t.fire.approved) open.push("Fire Inspection not approved" + (t.fire.taskStatus ? " (" + t.fire.taskStatus + ")" : ""));
   }
@@ -13977,10 +13989,11 @@ function certificateItemFromRow(row){
   var before = reopened === "Y" || reopened === "U", previous = clean(row.CoTaskStartFrom) === "P";
   var start = taskActive && !(before && previous) ? parseDate(clean(row.CoTaskStart)) : null;
   var fire = clean(row.FireTask), approved = clean(row.FireApproved);
+  var fireApproved = approved === "Y" || approved === "C";
   // Older answers can omit the display status. When supplied, it must
   // agree with the task and approval flags before staff can rely on them.
   var fireStatus = clean(row.FireStatus);
-  var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === (approved === "Y"));
+  var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === fireApproved);
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate of Occupancy",
     date: start || (before ? null : issued), rawDate: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
@@ -13992,8 +14005,8 @@ function certificateItemFromRow(row){
       startFrom: start ? (previous ? "previous" : "track") : "", completedBefore: before,
       reopened: reopened === "Y" && taskActive,
       uncertain: reopened === "Y" ? !taskActive : !!reopened && reopened !== "N"},
-    fire: {task: fire === "Y", approved: approved === "Y", conflict: fire === "Y" && approved === "C",
-      known: consistent && ((fire === "Y" && (approved === "Y" || approved === "N")) || (fire === "N" && approved === "N")),
+    fire: {task: fire === "Y", approved: fireApproved, other: approved === "C",
+      known: consistent && ((fire === "Y" && (fireApproved || approved === "N")) || (fire === "N" && approved === "N")),
       taskStatus: fireStatus, date: parseDate(clean(row.FireDate)), inspector: clean(row.FireInspector)},
     final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate)), inspector: clean(row.FinalInspector)},
     links: links.links, linksUnreadable: links.unreadable,
@@ -14083,7 +14096,7 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
     });
   });
   if (t.commercial || t.fire.task || t.fire.taskStatus) {
-    var fire = t.fire, status = fire.conflict ? "Approved and not approved tasks" : fire.taskStatus ||
+    var fire = t.fire, status = fire.taskStatus ||
       (!fire.known ? "Unknown" : !fire.task ? "No Fire Inspection task" : fire.approved ? "Approved" : "Not approved");
     rows.push(row("Fire", muted("Workflow task"), "",
       esc(status) + (fire.date ? ' <span class="dr-muted">' + esc(fmtDate(fire.date)) + '</span>' : ''),
@@ -18535,14 +18548,13 @@ function reviewsTableHtml(p, rt, only, short){
       '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
-  var none = rows ? null : landUseNoTaskWords(p);   // D-68
   return rows
     // This view's row is highlighted (rd-this); the words that said so
     // were removed in 6.21 (staff request) and remain for screen readers.
     ? '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
       '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
       '<th scope="col">Age</th><th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    : '<p class="rd-note">' + esc(none ? none.note : "No open review tasks.") + '</p>';
+    : '<p class="rd-note">' + esc(noOpenTasksText(p)) + '</p>';   // D-68
 }
 
 // Who the stage is waiting on. "With the City" is left out: it is the normal
@@ -18795,7 +18807,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
   function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
   if (t) cell(t.label, decisionStatusHtml(p, t, view.track === t.track && t.track !== "lu" &&
     tasks.filter(function(x){ return x.track === t.track; }).length > 1));
-  else cell("Status", '<strong>No open review</strong>' + drawerBalances(p, null).map(drawerSub).join(""));
+  else cell("Status", '<strong>' + (landUseUnnamedTask(p) ? "Incomplete" : "No open review") + '</strong>' + drawerBalances(p, null).map(drawerSub).join(""));
   if (v) {
     if (v.group === "waiting") cell("Still open (" + v.open.length + ")", certificateListHtml("cof-open", v.open), "dd-next");
     else cell("Next step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
@@ -18912,10 +18924,7 @@ function drawerWorkHtml(p, rt, t, tasks){
     // The heading counts the rows; the first line has every remaining agency.
     return table("Open agencies under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) + table(left.all.length ? "Other open tasks" : "Open tasks", rest);
   }
-  if (!t) {
-    var none = landUseNoTaskWords(p);   // D-68
-    return '<p class="rd-note">' + esc(none ? none.note : "No open review tasks.") + '</p>';
-  }
+  if (!t) return '<p class="rd-note">' + esc(noOpenTasksText(p)) + '</p>';   // D-68
   // Online Permits' comment is the list of what holds it up, said above.
   if (t.track !== "iss") html += '<section aria-label="Latest comment"><h3 class="dr-sec">Latest comment <span class="dr-sec-of">' + esc(t.label) +
     (t.date ? ", status date " + esc(fmtDate(t.date)) : "") + '</span></h3>' +

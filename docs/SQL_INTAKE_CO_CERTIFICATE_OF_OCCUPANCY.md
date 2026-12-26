@@ -44,8 +44,8 @@ kept in the repository.
 | Not a trade permit | Any other related record, such as an Early Start permit (BLDCES). It is shown in Full details but never decides readiness. |
 | Finished | The most recent **Final** inspection (the same inspection type on every permit) has the result **Approved**, **CO Approved Open** or **CO Approved Closed**. If there is more than one Final, the most recent one decides. |
 | Building permit | Needs its own finished Final as well. |
-| Fire | On **BLDNCC** permits with a **Fire Inspection** task, an approval is required. An unreadable task flag keeps the permit Waiting. Residential permits never need Fire approval. Since 7.29, an Approved task beside a second Fire Inspection task that is not Approved holds the permit Waiting ("Fire Inspection tasks disagree"; owner question below). |
-| Ties | Read from the query and held by cases W01 to W13: the latest Final by completed date, then the higher number, also when an earlier Final has the higher number. Fire: the latest status date; on one date, the row that is not approved first, then status, last name and first name. Issued twice: the later issue date. |
+| Fire | On **BLDNCC** permits with a **Fire Inspection** task, an approval is required. An unreadable task flag keeps the permit Waiting. Residential permits never need Fire approval. One Approved task is enough, whatever the dates (D-83, December 24, 2026); another that is not Approved is only a flag. |
+| Ties | Read from the query and held by cases W01 to W15: the latest Final by completed date, then the higher number, also when an earlier Final has the higher number. Fire: an Approved task first, then the latest status date, then status, last name and first name. Issued twice: the later issue date. |
 | Missing trade | If a permit has no linked electrical, HVAC or plumbing permit, the row says so, for example "No plumbing permit linked". Staff check it by hand when they issue. |
 | Closed-out trade | A linked trade permit that is voided, withdrawn or expired is **flagged** for a manual check, never ignored. It cannot be finished, so the permit stays Waiting. |
 
@@ -202,7 +202,7 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
    now, so expect `db_certificates_live` and the clean-up group to fall.
 3. In 7.27 the readiness count shares payment and Fire tests with the list.
    At least one active invoiced COO1 line must be covered by its own allocations.
-   Test mixed paid and unpaid lines. Confirm conflicting Fire decisions with the owner.
+   Test mixed paid and unpaid lines.
    A missing commercial Fire task flags a manual check. An unreadable Fire
    flag, broken trade link or closed-out trade keeps an invoiced permit Waiting.
 4. Pending: run `--diagnose --database` on a city PC (`db_certificates_live`),
@@ -249,7 +249,8 @@ absent Fire, no task, conflicting IDs and a reopened task.
 The audit found and fixed three faults:
 
 1. Two Fire Inspection tasks, one Approved and one not, gave Ready. The
-   query now returns `FireApproved="C"` and the page holds the permit.
+   query returned `FireApproved="C"` and the page held the permit, until the
+   maintainer decided that the approved one counts (D-83): now a flag.
 2. A permit with no issue date refused the whole list (the date was a
    required column). It is now optional; that permit says "Verify the issue
    date".
@@ -261,7 +262,7 @@ New counts-only probes for the owner questions:
 
 | Probe | Counts |
 |---|---|
-| `db_co_fire_conflict` | Listed commercial permits with an Approved and a not-approved Fire Inspection task (held) |
+| `db_co_fire_conflict` | Listed commercial permits with an Approved and a not-approved Fire Inspection task (flagged since D-83, not held) |
 | `db_co_task_reopened` | Active, explicitly open task dated after every completion (flagged) |
 | `db_co_task_uncertain` | Active and completed tasks without a confirmed reopening (Waiting) |
 | `db_co_task_stale` | Issued permits with a completed task and an open task that is not active (7.30: not listed) |
@@ -283,8 +284,6 @@ New counts-only probes for the owner questions:
 
 **Owner questions (open):**
 
-- **Conflicting Fire decisions.** Which Fire Inspection task counts when one
-  is Approved and another is not? Until answered, the permit is held.
 - **Reopened certificate tasks.** Confirm that `G6_STAT_DD` establishes
   the sequence in Accela. Compare later, uncertain and inactive cases
   using the three task counts above. Include missing dates and ties.

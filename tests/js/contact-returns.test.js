@@ -836,9 +836,12 @@ async function randomDesk(seed, events, said = {}, more = []) {
 }
 test('TRIAL-77: after any sequence of views, Refreshes, late answers and files the page shows the newest answers (D-48)', async () => {
   const met = {late: 0, held: 0, again: 0, joined: 0}, said = {}, runs = Number(process.env.CONTACT_RUNS || 100), first = Number(process.env.CONTACT_CASE_SEED || 0) * 100000;
-  for (let i = 0; i < runs; i++) { const m = await randomDesk(first + i, 40, said); Object.keys(met).forEach(k => { met[k] += m[k]; }); }
+  const each = () => Object.keys(WORDS).every(s => said[s] > runs / 10);
+  // "idle" is rare (8 times in seed 7592's 100 sequences), so a seed that has
+  // not met every state goes on, at most three times as long. Every sequence is checked in full.
+  for (let i = 0; i < runs || (i < runs * 3 && !each()); i++) { const m = await randomDesk(first + i, 40, said); Object.keys(met).forEach(k => { met[k] += m[k]; }); }
   assert.ok(Object.values(met).every(n => n > runs / 5), 'late, held, repeated and joined answers were met: ' + JSON.stringify(met));
-  assert.ok(Object.keys(WORDS).every(s => said[s] > runs / 10), 'every state of the contacts was met: ' + JSON.stringify(said));
+  assert.ok(each(), 'every state of the contacts was met: ' + JSON.stringify(said));
 });
 
 // D-71 (maintainer, December 23, 2026): "the newest contact list wins" for the

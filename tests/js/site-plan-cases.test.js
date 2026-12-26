@@ -175,6 +175,24 @@ test('D-68: a record with no task to show names the open task and its status; ev
   assert.equal(CASES.filter(c => c.expect.none).length, CASES.filter(c => c.expect.bare).length);
 });
 
+test('a record whose only open task has no name never says that it has no open tasks', () => {
+  if (ONLY) return;
+  const D = domain(), g = byRecord(run(D, ANSWER), CASES.find(c => c.id === 'P21'));
+  const says = () => [D.reviewsTableHtml(g.p, 'lu'), D.drawerHtml(g.p, 'landuse')];
+  g.p.lu_tasks = []; g.p.lu_missing_task = true; D.STATE.rowAges = null;
+  assert.equal(D.landUseReadiness(g.p).flag, 'unnamed');
+  says().forEach(h => { assert.match(h, /a task without a name, which cannot be shown here/); assert.doesNotMatch(h, /No open review/); });
+  assert.match(says()[1], /<dt>Status<\/dt><dd><strong>Incomplete</);
+  // Beside an open task marked Withdrawn: that one alone does not sum it up.
+  const q = byRecord(run(D, ANSWER), CASES.find(c => c.id === 'P21')).p;
+  assert.ok(D.landUseNoTaskWords(q));
+  q.lu_missing_task = true;
+  assert.equal(D.landUseNoTaskWords(q), null);
+  assert.doesNotMatch(D.reviewsTableHtml(q, 'lu') + D.drawerHtml(q, 'landuse'), /No review in progress|No open review/);
+  g.p.lu_missing_task = false;
+  says().forEach(h => assert.match(h, /No open review tasks/));
+});
+
 test('D-68: the sentence is escaped, and a finished task, a closed record or an unknown flag claims nothing', () => {
   if (ONLY) return;
   const D = domain(), g = byRecord(run(D, ANSWER), CASES.find(c => c.id === 'P21')), t = g.p.lu_tasks[0];

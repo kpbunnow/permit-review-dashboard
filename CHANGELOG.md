@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.59
+
+- **Certificate of Occupancy.** One approved Fire Inspection task is enough, also when the permit has another that is not approved. Before, such a permit stayed Waiting. The row now says "Another Fire Inspection task is not approved", and Full details shows the approved one.
+- **Site Plan Review.** Full details of a record whose only open task has no name in Accela no longer says that there are no open tasks.
+
 ## 7.58
 
 - **Ready To Issue.** A permit whose Plan Review and Zoning Review were both never started is no longer held for them. One started review, or one that is missing beside a blank one, still gives Needs verification. 7.57 held all of them; it was never published to staff.

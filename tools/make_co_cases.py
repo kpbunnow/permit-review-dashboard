@@ -369,7 +369,7 @@ def hand_cases():
     c.expects("ready", flags=["No Fire Inspection task"], row={"FireTask": "N"})
     c = new("X04", "commercial: an approved and a pending Fire task", "BLDNCC")
     c.fire("Pending", "Y", "N").trades()
-    c.expects("waiting", ["Fire Inspection tasks disagree: verify in Accela"], row={"FireApproved": "C"})
+    c.expects("ready", flags=["Another Fire Inspection task is not approved"], row={"FireApproved": "C", "FireStatus": "Approved"})
     c = new("X05", "commercial: the approved Fire task entered twice", "BLDNCC")
     c.fire("Approved").trades()
     c.expects("ready", row={"FireApproved": "Y"})
@@ -522,7 +522,7 @@ FIRES = {
     "approved": (lambda c: c.fire("Approved"), [], []),
     "pending": (lambda c: c.fire("Pending", "Y", "N"), ["Fire Inspection not approved (Pending)"], []),
     "none": (lambda c: c, [], ["No Fire Inspection task"]),
-    "conflict": (lambda c: c.fire("Approved").fire(None, "Y", "N"), ["Fire Inspection tasks disagree: verify in Accela"], []),
+    "conflict": (lambda c: c.fire("Approved").fire(None, "Y", "N"), [], ["Another Fire Inspection task is not approved"]),
 }
 
 
@@ -768,7 +768,7 @@ def order_cases():
     c, e = trade(1052, "W06", "two Finals on one date: the higher number, a trade permit", ("Failed", new, 900), ("Approved", new, 800))
     yield c.expects("waiting", ["Electric %s: latest Final Failed" % e])
 
-    # Fire: the latest status date; on one date a not approved task first, then
+    # Fire: an approved task first, then the latest status date, then
     # by status, last name and first name.
     def fire(n, cid, title, *tasks):
         c = base(n, cid, title, "BLDNCC").co_task()
@@ -776,12 +776,12 @@ def order_cases():
             c.task("Fire Inspection", status, "N", "Y", day, by=by)
         c.trades()
         return c
-    disagree = ["Fire Inspection tasks disagree: verify in Accela"]
+    another = ["Another Fire Inspection task is not approved"]   # D-83: the approved one counts, whatever the dates
     pat, sam = ("Pat", "Example"), ("Sam", "Test")
     c = fire(1053, "W07", "Fire approved after a correction", ("Correction Notice", old, pat), ("Approved", new, sam))
-    yield c.expects("waiting", disagree, row={"FireStatus": "Approved", "FireDate": new, "FireInspector": "Sam Test"})
+    yield c.expects("ready", flags=another, row={"FireStatus": "Approved", "FireDate": new, "FireInspector": "Sam Test"})
     c = fire(1054, "W08", "Fire approved and not approved on one date", ("Approved", new, pat), ("Correction Notice", new, sam))
-    yield c.expects("waiting", disagree, row={"FireStatus": "Correction Notice", "FireInspector": "Sam Test"})
+    yield c.expects("ready", flags=another, row={"FireStatus": "Approved", "FireInspector": "Pat Example"})
     c = fire(1055, "W09", "two Fire tasks not approved on one date: by status", ("Pending", new, pat), ("Correction Notice", new, sam))
     yield c.expects("waiting", ["Fire Inspection not approved (Correction Notice)"],
                     row={"FireStatus": "Correction Notice", "FireInspector": "Sam Test"})
@@ -797,6 +797,10 @@ def order_cases():
     c = base(1059, "W13", "two active certificate tasks alike: by status text").co_task("Pending").co_task("Assigned")
     c.trades()
     yield c.expects("ready", row={"CoTaskStatus": "Assigned"})
+    c = fire(1060, "W14", "Fire not approved after an approval: the approval counts", ("Approved", old, pat), ("Correction Notice", new, sam))
+    yield c.expects("ready", flags=another, row={"FireStatus": "Approved", "FireDate": old, "FireInspector": "Pat Example"})
+    c = fire(1061, "W15", "two Fire tasks not approved: the later one", ("Correction Notice", old, pat), ("Pending", new, sam))
+    yield c.expects("waiting", ["Fire Inspection not approved (Pending)"], row={"FireDate": new, "FireInspector": "Sam Test"})
 
 
 def all_cases():

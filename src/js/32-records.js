@@ -359,9 +359,10 @@ function childSubjects(p, kind, parentId){
 // other id is "unsupported" (F4: an unimplemented policy is never a guess).
 var ELIGIBILITY_RULES = {
   // The Issuance rule (59-issuance.js, C1/R1): a permit at Permit
-  // Issuance with current live evidence of $0, every fee invoiced, no holds
-  // and no other open tasks.
-  issuance: {version: "5.88", owner: "Building Inspection (accepted in staff testing, 2026-12-08)", sources: ["issuance"],
+  // Issuance with current live evidence of $0, every fee invoiced, no holds,
+  // no other open tasks and no Plan or Zoning Review started and left
+  // unfinished (D-84; the query names those among the open tasks).
+  issuance: {version: "7.58", owner: "Building Inspection (accepted in staff testing, 2026-12-08; unfinished reviews, the maintainer, 2026-12-26)", sources: ["issuance"],
     evaluate: function(p, ctx){
       var v = issuanceVerdict(p, ctx);
       if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};
