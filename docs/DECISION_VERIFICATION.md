@@ -113,7 +113,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 
 ## DV1 · Ready to Issue and no-review issuance
 
-**Cases.** 78 hand-written cases in
+**Cases.** 88 hand-written cases in
 [`tools/make_issuance_cases.py`](../tools/make_issuance_cases.py)
 (fixtures `tests/fixtures/issuance_cases.json` and
 `issuance_cases_answer.xml`; never edit them by hand). They cover:
@@ -179,7 +179,10 @@ CI job, not by these cases).
    does not count (D-60 to D-65). Other tasks still count only while active.
    `db_issuance_unfinished_review` counts these permits in the city, and
    `db_issuance_approved_unmarked` those that only lack the flag on an Approved
-   review.
+   review. **Decided December 26, 2026 (7.58):** a Plan and a Zoning Review that
+   were both never started (no status, not active, not complete) hold nothing
+   (Y01 to Y10); one started, or only one of the two present (N06), still
+   does. `db_issuance_never_started` counts them: 109 of 496 that day.
 2. The balance is the payment authority. TotalFee and TotalPaid are shown but
    not compared. A zero balance with less paid than assessed stays Ready.
 3. Only applied Lock and Hold conditions block. Notice and other severities
@@ -932,7 +935,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 819 cases, including 286 certificate
+main case lists of the eight suites hold 829 cases, including 286 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written

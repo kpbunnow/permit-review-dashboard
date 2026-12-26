@@ -757,7 +757,8 @@ function renderOneRecord(p){
   // The record's own stage and balance, in the status column when the view
   // has no task line for this record. Otherwise each task carries a copy
   // beside its status and the stylesheet shows the one on the line (6.23).
-  var issHtml = recordIssHtml(p);
+  var at = issuanceRowStatus(p);
+  var issHtml = at ? '<span class="rec-iss">' + issuancePillHtml(null, at) + issuanceAsideHtml(p, at).replace(/^<span class="rec-iss">|<\/span>$/g, "") + '</span>' : recordIssHtml(p);
   // Small tags that belong with the description (district, Sign, LM ready).
   var tags = groupBadges + signBadge + landUseReadyHtml(p, false);
 
@@ -820,11 +821,31 @@ function renderTrackBlock(p, b){
   // A track may draw its own line in place of the plain comment (lineHtml;
   // Issued permits, 7.35). The comment itself stays the task's: search,
   // Copy list and drafts read it, not the screen.
-  return trackOpenTag(p, b) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk" || b.track === "cof") ? "" : recordIssHtml(p)) +
-    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(b.comments)) + '</div>';
+  var owed = b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
+  var at = def.readyOverride ? issuanceRowStatus(p) : null;
+  var iss = owed ? '<span class="rec-iss">' + owed + '</span>'
+    : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
+  return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
+    // "Balance due $355." under a row whose status already says it.
+    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments)) + '</div>';
+}
+
+// At Permit Issuance in a review view: the status Online Permits gives the
+// permit (issuanceRowStatus), and beside it the amount due and what to check.
+function issuancePillHtml(b, at){
+  return statusPillHtml(at.text, at.cat, at.sub, "iss",
+    (b && clean(b.status) ? "Review status: " + taskStatusText(b.track, b.status, b.sub, b.recordStatus) + ". " : "") + at.title);
+}
+function issuanceAsideHtml(p, at, b){
+  var html = renderBalancePill(issuanceAmount(p)) + [at.why, b ? issuanceOpenReview(b, b.track) : ""].filter(Boolean).map(function(t){
+    return '<span class="iss-why">' + esc(t) + '</span>';
+  }).join("");
+  return html ? '<span class="rec-iss">' + html + '</span>' : "";
 }
 
 // The record's stage ("Permit Issuance") and balance due, or "" for neither.
+// Views of an independent task (Historic, Site Plan) keep the stage tag: their
+// status is that task's own.
 // Staff asked for the balance on the same line as the status (6.23): it was
 // on a second line under it. Which task is on the line is decided after
 // rendering (markLineTask), so every task gets the pair and the stylesheet
@@ -873,7 +894,7 @@ function onlineAction(b){
   return b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
 }
 
-function trackRowHtml(b, def, iss){
+function trackRowHtml(b, def, iss, at){
   var who = trackWho(b, def);
   var stTxt = taskStatusText(b.track, b.status, b.sub, b.recordStatus);
   if ((b.track === "iss" || b.track === "itk") && !b.reviewer) {
@@ -886,7 +907,7 @@ function trackRowHtml(b, def, iss){
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
-    '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + (iss || '') + '</span>' +
+    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track)) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(who.title) + '">' +
       '<span class="visually-hidden">' + esc(who.label) + ': </span>' +
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
@@ -931,12 +952,12 @@ function trackNamesTasks(def, several){
 
 // A status as a coloured pill, toned by whose move it is (stageOwner): with
 // the applicant amber, done or ready green, with the City the accent colour.
-function statusPillHtml(text, cat, sub, track){
+function statusPillHtml(text, cat, sub, track, title){
   var owner = stageOwner(cat, sub || "", track);
   var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : "st-city";
   if (track === "itk") tone = cat === CAT_ON_APPL ? "st-warn" : "st-city";
   if (REVIEW_TRACKS[track] && REVIEW_TRACKS[track].statusTone) tone = REVIEW_TRACKS[track].statusTone;
-  return '<span class="st-pill ' + tone + '">' + esc(text) + '</span>';
+  return '<span class="st-pill ' + tone + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) + '</span>';
 }
 
 // Comments go on a quiet line under the task, with no label (6.15): just
