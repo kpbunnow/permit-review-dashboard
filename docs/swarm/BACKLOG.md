@@ -12,11 +12,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 ## Now
 
-One package for staff before Monday, December 28 (D-72). Until then finished items go to
-`main` one by one. Staff do not get 7.53 (V: hold; repairs in #362, merged).
-
-Nothing is being written. 7.58 is with staff since December 26. 7.59 (D-83 and two small corrections) is on `main`, not published.
-is the package for Monday (D-82).
+Nothing is being written. 7.58 is with staff since December 26, 2026. 7.59 (D-83 and a small correction in Full
+details) comes after it and is not published.
 
 ## Then
 
