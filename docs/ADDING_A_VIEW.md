@@ -127,7 +127,7 @@ Some track-level wording and rules still check a track id in shared code:
 - `65-work-center.js`: closed Site Plan records are left out
   (`calculateWorkTasks`), and an LM verification's owner is its Site Plan
   parent task's;
-- `70-rendering.js`: the issuance and intake next action (`onlineAction`),
+- `70-rendering.js`: the issuance and intake next step in Full details (`onlineAction`),
   "Unassigned" on issuance, intake and Site Plan rows (`trackRowHtml`), the
   stage and balance left off issuance, intake and certificate rows, the
   intake status colour (`statusPillHtml`), the issuance and intake words a

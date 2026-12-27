@@ -328,8 +328,8 @@ start with the oldest; the other queues start with the newest. An order you
 choose stays in every view until you reopen the dashboard.
 In every view, records of the same age are listed by date in the order you chose, then by
 record number. A weekend or a holiday adds no days, so records filed on either side of one can show the same age.
-**Next action** suggests what to check.
-Look above each date to see when the count starts.
+The columns are the same as in the review views. Point at a date to see when the
+count starts; **Full details** gives the next step.
 
 If **Queue unverified** appears, select **Refresh Active workflow**. Without
 a current workflow report, the dashboard cannot tell which records belong

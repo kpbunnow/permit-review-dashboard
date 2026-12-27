@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.62
+
+- **Online Permits has the same columns as the review views.** The **Next action** column is gone, so every fact sits in the same place as in Building Code, Zoning, Sign/Letter and Historic. A blocked permit still gives its reason under the row, and **Full details** still gives the next step. The date column is headed Date and no longer has a small label such as Filed above it: point at the date to see what it counts from.
+
 ## 7.61
 
 - **Newest first.** Records with the same number of days now run from the newest date to the oldest. Before, the older date came first: on December 27, permits filed on December 23 stood above those of December 24, because the holiday gave both 0 days. Oldest first is unchanged.

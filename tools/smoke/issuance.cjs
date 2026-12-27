@@ -33,12 +33,18 @@ module.exports = async function (scenario, origin) {
         assert.equal((table.match(/Ready to issue/g)||[]).length,1);
       }
       assert.match(await p.locator('#cardsArea').innerText(),/Needs verification/);
-      assert.match(await text('BLDISS-2026-0002'),/Check uninvoiced fee/);
-      assert.equal(await p.locator('.online-list .list-head .online-action').textContent(),'Next action');
+      assert.doesNotMatch(await text('BLDISS-2026-0002'),/Check uninvoiced fee/);   // 7.62: Full details says it
+      // 7.62 (maintainer): the same columns, in the same places, as Building Code.
+      const columns=()=>p.locator('.list-head').evaluate(h=>[...h.children].filter(x=>x.textContent).map(x=>x.textContent+' '+Math.round(x.getBoundingClientRect().left)));
+      const online=await columns();assert.equal(online.length,7);
+      const pieces=()=>p.locator('.rec:not(.hidden)').first().evaluate(r=>['.addr','.trk-who','.details-btn','.trk-st','.rec-date'].map(s=>Math.round(r.querySelector(s).getBoundingClientRect().left)));
+      const placed=await pieces();
+      await p.locator('input[name=rt][value=plan]').locator('..').click();assert.deepEqual(await columns(),online);assert.deepEqual(await pieces(),placed);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
       await p.locator('#onlineFree').click();await count(p,0);
       await p.locator('#onlineFree').click();await count(p,3);
       const due = p.locator('.rec[data-record-id="BLDISS-2026-0003"]');
-      assert.equal(await due.locator('.rec-date').getAttribute('data-basis'), 'Filed');
+      assert.match(await due.locator('.rec-date').getAttribute('aria-label'), /^Filed 12\/03\/2026$/);
       assert.match(await due.locator('.age').innerText(), /[0-9]/);
       await (await openDetails(due)).click();
       assert.match(await p.locator('#drawer').innerText(), /Example Trade/);
@@ -51,6 +57,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#drawerClose').click();
       await (await openDetails(p.locator('.rec[data-record-id="BLDISS-2026-0002"]'))).click();
       assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+Needs verification\s+Workflow status: /);
+      assert.match(await p.locator('#drawer .dr-record').innerText(),/Next step\s+Check uninvoiced fee/);
       await p.locator('#drawerClose').click();
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLDISS-2026-0001');
@@ -1889,7 +1896,7 @@ module.exports = async function (scenario, origin) {
       // A failed refresh keeps the row and withdraws Ready until a current read.
       step=-1;await dvRefresh(p);
       assert.equal(await dvPill(p,id).innerText(),'Needs verification');assert.equal(await p.locator('[data-card-count="Permit Ready To Issue"]').textContent(),'–');
-      assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/Refresh/);
+      assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/not current; refresh or check Accela/);
       step=2;await dvRefresh(p);
       assert.equal(await dvPill(p,id).innerText(),'Needs verification');
       assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/hold or lock applied/);
