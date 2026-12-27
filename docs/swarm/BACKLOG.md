@@ -38,10 +38,6 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 
 ## Waiting for the maintainer
 
-- **Why Intake shows 232 and Accela 222** (December 27, 2026): the result of
-  [Intake_counts.sql](../sql/Intake_counts.sql) with Accela's total at the same moment.
-- **Branch protection**: GitHub lets a change merge into `main` with failing checks. Only the maintainer can require them.
-- **Finished branches** to delete: listed for the maintainer on December 27, 2026.
 - **To look over, when there is time**: what was decided on the night of December 22 (D-59, #343, #344, #347, #348) and the list in [HISTORY](HISTORY.md). All of it has been with staff since 7.58 or is in 7.60.
 - **Site Plan**: the answers from the review with staff.
 
