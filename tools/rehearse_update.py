@@ -27,11 +27,15 @@ if action == "install":
     launch_app.install_version(share + "/" + version, root, version)
     launch_app.set_current(root, version)
 elif action == "starts":
-    # Every module compiles, and the server and the launcher import.
+    # Every module loads. The one .pyw starts the app when run, so it only compiles.
     import glob
-    for name in glob.glob(folder + "/*.py") + glob.glob(folder + "/*.pyw"):
+    import importlib
+    import os
+    for name in glob.glob(folder + "/*.pyw"):
         with open(name, "rb") as handle:
             compile(handle.read(), name, "exec")
+    for name in sorted(glob.glob(folder + "/*.py")):
+        importlib.import_module(os.path.basename(name)[:-3])
     import serve_dashboard
     print(serve_dashboard.VERSION)
     sys.exit()

@@ -180,7 +180,8 @@ maintainer. They are not a sign-off by V and allow nothing later.
 - One V at a time. A second may run only for a candidate that shares no files with
   the first, when waiting for V is the longest delay.
 - V's result goes on the pull request in one short comment, whose first line is
-  ``Independent review at `<commit>`: PASS`` (or HOLD), which `merge_ready.py` reads: post it once and never edit it. A hold stands until the
+  ``Independent review at `<commit>`: PASS`` (or HOLD), which `merge_ready.py` reads: nothing else on
+  that line, never edited, and no comment after it from the maintainer's account. A hold stands until the
   next V finds each finding behind it fixed, or disproved by a run it made itself;
   nobody else can clear one. Asking a new V is never a way around one.
 - Findings go to the author unchanged. A dispute is settled by running the case. A

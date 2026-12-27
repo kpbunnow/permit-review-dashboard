@@ -23,7 +23,7 @@ def comment(text, when=1, who="OWNER", edited=0):
 
 
 def said(result, head=HEAD, **more):
-    return comment("Independent review at `%s`: %s, no defect." % (head[:7], result), **more)
+    return comment("Independent review at `%s`: %s\r\n\r\nNo HOLD remains." % (head[:7], result), **more)
 
 
 class MergeReady(unittest.TestCase):
@@ -60,6 +60,8 @@ class MergeReady(unittest.TestCase):
             "a quoted stranger": [comment("> " + said("PASS")["body"] + "\n\nThanks, looking.")],
             "an old pass quoted after a hold": [said("PASS"), said("HOLD", when=2),
                                                 comment("> " + said("PASS")["body"], when=3)],
+            "a pass with a condition": [said("PASS, once the fault is fixed")],
+            "two at one second": [said("PASS"), comment("wait")],
             "an example": [comment("```\n" + said("PASS")["body"] + "\n```")],
             "a pass taken back": [said("PASS"), comment("PASS withdrawn: a case fails.", when=2)],
             "a pass no longer meant": [said("PASS withdrawn")],
@@ -73,6 +75,12 @@ class MergeReady(unittest.TestCase):
             code, done, lines = self.attempt(comments)
             self.assertEqual((code, done), (1, []), name)
             self.assertIn("HELD", lines, name)
+
+    def test_any_later_word_blocks(self):
+        for words in ("__HOLD__", "## Hold", "hold: wrong count", "I withdraw the PASS", "FAIL", "Thanks!"):
+            self.assertEqual(self.attempt([said("PASS"), comment(words, when=2)])[:2], (1, []), words)
+        # A stranger cannot block it either.
+        self.assertEqual(self.attempt([said("PASS"), comment("HOLD", when=2, who="NONE")])[0], 0)
 
     def test_a_pass_after_a_hold(self):
         self.assertEqual(self.attempt([said("PASS", when=2), said("HOLD", when=1)])[0], 0)
@@ -88,7 +96,7 @@ class MergeReady(unittest.TestCase):
         self.assertIn("refused", lines)
 
     def test_later_comment_pages_are_read(self):
-        pages = {1: [comment("x")] * 100, 2: [said("PASS")]}
+        pages = {1: [comment("x")] * 100, 2: [said("PASS", when=2)]}
         got = merge_ready.pages(lambda path: pages[int(path.rsplit("=", 1)[1])], "issues/7/comments")
         self.assertEqual(merge_ready.review(got, HEAD), "PASS")
 
@@ -105,7 +113,7 @@ class RehearseUpdate(unittest.TestCase):
             self.assertEqual(server.count(real), 1)
             program["serve_dashboard.py"] = server.replace(real, 'VERSION = "%s"' % version).encode("utf-8")
             if unreadable and version == "1.02":
-                program["arrival_engine.py"] += b"def broken(:\n"
+                program["arrival_calibration.py"] += b"import no_such_module\n"
             files = {**program, **staging, **make_release.lists(program, staging, manifest)}
             if broken and version == "1.02":
                 files["report_cache.py"] += b"# changed after the list was made\n"
