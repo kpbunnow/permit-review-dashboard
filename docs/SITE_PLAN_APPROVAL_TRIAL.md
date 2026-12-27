@@ -25,14 +25,29 @@ send that message back: an empty list would look like "nothing found".
 Step 1 replaces the seven metadata commands in the worksheet. When a field is
 missing it says which one, and no other step reads anything.
 
+## Results so far (December 27, 2026)
+
+Step 1 passed: every field exists, the two optional ones included. Step 2, for 347 Site Plan
+records and 33,725 building permits, parcels read both ways:
+
+| Same location | Possible, verify | Contradicted | None found | Cannot tell |
+|---|---|---|---|---|
+| 14 | 59 | 1 | 247 | 26 |
+
+- 346 records have a parcel and an address, and every parcel is twelve digits. No permit has two Plan Reviews.
+- 214 records also have a permit approved before the Site Plan was filed. These are kept apart (decision 2).
+- The read and the match took 46 seconds: too slow for each refresh. The daily query must be narrower and give the same results.
+- Four more live permit statuses were added to the matcher after these counts. Steps 3 to 6 are next.
+- The maintainer confirmed: only permits whose Building Code plan review is approved, never ones still in review (D-88).
+
 ## Step 2: what the counts mean
 
 - **`match`** has three answers: parcels read through the address (`address`), parcels
   entered on the record (`record`), and both together (`both`).
 - **`parcel_forms`** shows how parcels are written: `999999999999` is twelve digits.
   Any other form there needs a rule before it can count as the same.
-- **`permit_statuses`** needs a look: only Issued, Closed and In Process are known to be
-  live. A name that belongs to them, or that ends a permit, has to be added.
+- **`permit_statuses`** needs a look: Issued, Closed, In Process, Inspections Complete, Ready
+  for CoO, Reviews in Process and Pending Payment are taken as live. A name that belongs to them, or that ends a permit, has to be added.
 - **`records_where_none_found_is_not_clean`** counts records with nothing found while some
   approved permits could not be compared with them.
 

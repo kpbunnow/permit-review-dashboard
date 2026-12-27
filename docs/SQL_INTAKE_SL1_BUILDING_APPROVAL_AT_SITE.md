@@ -194,7 +194,7 @@ alone says nothing about a permit that has only a parcel.
 **Assumed until the city answers:**
 
 - A parcel is twelve digits without dashes. Any other form is "possible" at most.
-- Issued, Closed and In Process are the live permit statuses. Void, Voided,
+- Issued, Closed, In Process, Inspections Complete, Ready for CoO, Reviews in Process and Pending Payment are the live permit statuses. Void, Voided,
   Withdrawn, Expired, Permit Expired, Cancelled and Canceled never count. Any other
   status is "possible" at most.
 - No real parcel ends in five zeros or five nines. A filler that no rule names

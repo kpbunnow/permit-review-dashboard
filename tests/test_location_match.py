@@ -286,8 +286,12 @@ class HandCases(unittest.TestCase):
             self.assertEqual([r["result"] for r in out], ["possible", "possible"])
             self.assertEqual(out[0]["reasons"], ["several_site_plans"])
 
+    def test_live_statuses_in_the_city_counts(self):
+        for status in ("Issued", "Closed", "In Process", "Inspections Complete", "Ready for CoO", "Reviews in Process", "Pending Payment"):
+            self.assertEqual(one(site(), [permit(status=status)])["result"], "same_location", status)
+
     def test_statuses_nobody_listed_are_never_certain(self):
-        for status in ("Revoked", "Denied", "Abandoned", "Inactive", "Refunded", "?"):
+        for status in ("Rejected", "Incomplete", "Revoked", "Denied", "Abandoned", "Inactive", "Refunded", "?"):
             got = one(site(), [permit(status=status)])
             self.assertEqual((got["result"], got["reasons"]), ("possible", ["permit_status_not_recognised"]), status)
 
