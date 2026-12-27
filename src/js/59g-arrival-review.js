@@ -316,7 +316,7 @@ function arrivalReviewRowHtml(row, flagMinutes, who){
     '<td>' + esc(row.category) + '</td>' +
     '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(row.projected) + '</td>' +
     '<td class="arr-rv-t">' + (actual ? esc(actual) : '<span class="arr-none">–</span>') +
-      (row.same_minute ? '<span class="arr-window" title="Another site has a result entered in the same minute; this one is still compared with its projection">Same minute as another site</span>' : "") + '</td>' +
+      (actual && row.same_minute ? '<span class="arr-window" title="Another site has a result entered in the same minute; this one is still compared with its projection">Same minute as another site</span>' : "") + '</td>' +
     '<td class="arr-rv-t">' + (arrivalReviewNumber(row.diff) ? esc(arrivalSignedMinutes(row.diff)) : "") + '</td>' +
     '<td class="arr-status">' + esc(row.status || "") + '</td>' +
     '<td>' + arrivalReviewWindowHtml(row, flagMinutes) + '</td></tr>';

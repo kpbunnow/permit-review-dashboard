@@ -593,9 +593,15 @@ opens that permit in Accela; **+1** means that there is one more. Choose
 **Building plan approved here** in Queue to list these records.
 
 The same place is not always the same project. **Full details** shows this
-record's description above each permit's, so compare them. It also names
-permits approved before the Site Plan was opened, and a permit on the same
-parcel with another address, marked to check.
+record's description above each permit's, so compare them, and says for each
+permit what to confirm. Permits approved before the Site Plan was opened, and
+less certain ones such as a permit on the same parcel with another address,
+are folded below; select the line to open it.
+
+A **+** after the queue's number, such as *12+*, means at least that many:
+some records could not be checked. Choose **Building plan not checked** in
+Queue to list them. **Full details** gives the reason for each, for example
+no usable address or parcel. Look for a building permit in Accela yourself.
 
 Only BLDNRC and BLDNCC permits are looked for, and only those opened within a
 year of the Site Plan. A permit entered under another address and parcel is
@@ -688,13 +694,14 @@ one card; adding the card counts may not equal the record total.
 | Queue | Use it to find |
 |---|---|
 | All permits | All records in the current view. Other filters still apply. Called **All records** in Site Plan and **All at Permit Issuance** in Online Permits. |
-| My review queue | Open work assigned to the name you choose. Not offered in the Online Permits intake queues; use the reviewer list under **Filters** there. |
+| My review queue | Open work assigned to the name you choose. Not offered in the queues inside Online Permits; use the reviewer list under **Filters** there. |
 | Unassigned | Open work with no assignee reported. |
 | Overdue | Work with a red age warning. Not offered in Online Permits, Issued permits, Certificate of Occupancy or Site Plan Review. |
 | Waiting on Applicant | Work waiting for the applicant's response. In Online Permits, open **Needs Information**. |
 | LM ready to advance | Site Plan records with all reported verification subtasks complete. |
 | One agency remaining | Site Plan records with exactly one LM verification subtask still open. |
 | Building plan approved here | Site Plan records with a building plan approved at their address or parcel. |
+| Building plan not checked | Open Site Plan records whose location could not be compared with the building permits, or not fully. |
 
 Online Permits and Issued permits also offer queue chips or cards. The available
 choices depend on the view. See [Online Permits](#online-permits),
@@ -755,7 +762,7 @@ show a first batch for speed. Use **Show more** or **Show all** below the list.
 [Copy list](#copy-list) and printing include all matching records, not just
 that first batch. In Site Plan, Copy list also has a column for the LM workflow
 and one for the permits of **Building plan approved here**; *Not checked* there
-means the record could not be compared. Check Accela for these records and
+means the record could not be compared, with the reason. Check Accela for these records and
 for any copied results marked out of date. A dash in the building plan queue
 means the count is unavailable. If the list is empty, check filters and load warnings before
 concluding there is no work.

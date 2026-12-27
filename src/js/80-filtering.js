@@ -198,6 +198,9 @@ function filterInputs(f){
   return {key: JSON.stringify([f.rt, f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups,
       f.landTaskType, f.openTasksOnly, f.narrowsTasks]),
     permits: STATE.permits, tasks: STATE.tasks, rows: _rowsBuilt, count: listRows().length, membership: STATE.viewMembership,
+    // Whether there is an answer about building plans decides this queue, and a
+    // failed first load changes no record.
+    sites: f.preset === "bpunchecked" ? siteApprovalState() : "",
     day: STATE.today ? STATE.today.getTime() : 0, blocked: !!STATE.onlineBlocked, limit: _rowLimit,
     view: _appliedView};
 }
@@ -351,7 +354,7 @@ function readFilters(){
     f.preset === "mine" || f.preset === "unassigned" || f.preset === "ready");
   // Any filter that narrows tasks (not just records) shows the matching tasks.
   // A building plan at the location is a fact of the record, not of one task.
-  f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || (f.preset !== "all" && f.preset !== "bpapproved"));
+  f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || (f.preset !== "all" && f.preset !== "bpapproved" && f.preset !== "bpunchecked"));
   return f;
 }
 
@@ -371,6 +374,7 @@ function syncFilterControls(f, opts){
   document.querySelector('#queuePreset option[value="lmcheck"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmone"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="bpapproved"]').hidden = !f.view.readyQueue;
+  document.querySelector('#queuePreset option[value="bpunchecked"]').hidden = !f.view.readyQueue;
   // A queue view's Overdue choice would open its parent view, so the parent decides.
   document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
     !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
@@ -419,6 +423,7 @@ function filteredTasks(f, permit, allTasks){
   if (f.view.readyQueue && f.preset === "lmcheck" && (!ready || !ready.check)) return [];
   if (f.view.readyQueue && f.preset === "lmone" && (!ready || !ready.remainingId)) return [];
   if (f.view.readyQueue && f.preset === "bpapproved" && !siteApprovedPermits(permit).length) return [];
+  if (f.view.readyQueue && f.preset === "bpunchecked" && !siteUnchecked(permit)) return [];
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
@@ -583,7 +588,10 @@ function emptyStateText(f, inType){
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
   if (f.view.readyQueue && f.preset === "bpapproved" && (STATE.reports || {}).siteApprovals && STATE.reports.siteApprovals.uncheckedSites)
-    return "No matches in the checked records. Some locations could not be checked. Verify them in Accela.";
+    return "No matches in the checked records. Some records could not be checked: choose Building plan not checked under Queue to see them.";
+  if (f.view.readyQueue && f.preset === "bpunchecked") return siteApprovalState() === "loading" ?
+    "The building plans approved at Site Plan locations are still loading, so it is not known yet which records could not be checked." :
+    "Every open record within the current filters was checked for building plans at its location.";
   if (f.view.readyQueue && f.preset === "bpapproved") return sourceWait((STATE.reports || {}).siteApprovals) ?
     "The building plans approved at Site Plan locations are still loading or could not be loaded, so this queue may be incomplete." :
     "No records within the current filters have a building plan approved at their location.";

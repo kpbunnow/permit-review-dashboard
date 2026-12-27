@@ -11,14 +11,25 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 
 ## Now
 
-**Next: the maintainer's review of Site Plan Review with staff**, in the week of December 28, 2026
+**Next: the maintainer's review of Site Plan Review with staff**, on January 5, 2027
 ([sheet, with the city counts of December 27](../SITE_PLAN_STAFF_REVIEW.md)). Its answers come before any other change to what
 Site Plan counts as ready, waiting or listed. Accela links no Site Plan record to a building permit, so building plans are found by location (TRIAL-96-G, in 7.59). Every permit
 number shown is a link (D-87).
 
 7.58 is with staff since December 26, 2026. **7.60** was packaged on December 27 and works on
 the maintainer's PC; whether it is published has not been said. 7.61 (the order of rows of
-the same age), 7.62 (Online Permits' columns) and 7.63 (the outside review of 7.62) are on `main`, not packaged. The 7.64 corrections are in [the changelog](../../CHANGELOG.md#764). The next package is due when the maintainer asks.
+the same age), 7.62 (Online Permits' columns) and 7.63 (the outside review of 7.62) are on `main`, not packaged. 7.64 and 7.65 are in [the changelog](../../CHANGELOG.md#765). The
+maintainer asked on December 27 for a staff package once the list below is done.
+
+### The two priorities of December 27, 2026
+
+Site Plan first ([TRIAL-130-L](HISTORY.md#765-site-plan-continuity)), then the merge checks. Inspection improvements, model work and training wait (the maintainer).
+
+| ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
+|---|---|---|---|---|
+| TRIAL-131-C | coordinator / V | Merging stops waiting when a pull request closes, its head changes or its base moves, and proves the merge on `main`. Benefit: no stale review is merged and V is not kept waiting | the maintainer's approval of the rule text | The approved mocked cases pass |
+| TRIAL-132-C | coordinator | Where ten merged pull requests spent their time | none | CI, waiting for V, repeats, holds and escaped defects, overlaps apart |
+| TRIAL-133-L | maintainer, then L / P | A new sample of Site Plan and permit pairs, judged without seeing the match. Benefit: the first test of the rules on pairs they were not made from | a city PC; [steps](../SITE_PLAN_APPROVAL_TRIAL.md#a-new-independent-sample) | Wrong, missed and uncertain matches by kind of evidence, counts only; no rule changes before |
 
 ## Then
 

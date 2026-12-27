@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.65
+
+- **Site Plan Review: Building plan not checked.** A new Queue choice lists the open records whose location could not be compared with the building permits, with their number. Full details and Copy list say why for each one: for example, no usable address or parcel, or no complete Accela key. The yellow notice names this queue, and one notice now covers everything about that report.
+- **Site Plan Review: counts.** When some records were not checked, "Building plan approved here (12+)" means at least 12. A 0 is shown only when every open record was checked.
+- **Site Plan Review: Full details.** Each building permit says what to confirm before you take it for the same project. Less certain permits, and approvals older than the Site Plan, are folded under the approved ones, or shown first when nothing better was found.
+- **Out-of-date building plans stay marked during a retry.** While a failed refresh was being tried again, Full details and Copy list showed the earlier answer without its warning.
+- **Inspections, Earlier day's results.** A cancelled stop without a time no longer says "Same minute as another site".
+
 ## 7.64
 
 - **Inspections.** Cancelled and rescheduled stops no longer show result times as actual arrivals. Filters hide empty Unassigned headings. Changes in status capitalization no longer break saved choices or the Back button. Copy list marks old route data and failed refreshes.

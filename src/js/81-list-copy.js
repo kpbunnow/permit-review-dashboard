@@ -62,10 +62,7 @@ function listCopyRow(r, rt, approvalGap){
   // Site Plan (7.63): the row's tag, and the permits its queue is about. An
   // empty cell means none found, so a record not compared says so.
   if (trk !== "lu") return cells;
-  var plans = siteApprovedPermits(p).map(function(a){ return a.id; });
-  if (!p.site_approvals || p.site_approvals.unable) plans.push(plans.length ? "Partial check" : "Not checked");
-  if (p.site_approvals && approvalGap) plans.push("May be out of date. Check Accela.");
-  return cells.concat([landUseTagText(p), plans.join(", ")]);
+  return cells.concat([landUseTagText(p), siteApprovalCopyText(p, approvalGap)]);
 }
 
 // A source that decides which rows the view lists has not arrived yet and none

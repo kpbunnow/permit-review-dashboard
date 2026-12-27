@@ -57,6 +57,22 @@ of that kind were not one project, so such a permit gets no notice, but Full det
 39.7. Its `match_narrow` of 10 seconds was wrong: it also timed the comparison itself. The match takes about 0.3 seconds on
 made-up data of that size. The registered query is this narrower one, with the descriptions added.
 
+By kind of evidence, as far as the sheets say it (32 pairs; a small sample, not a rate):
+
+| | Announced | Not announced |
+|---|---|---|
+| Same project | 14 right | 2 missed, both "same parcel, another address" |
+| Another project | 3 wrong; the place was right, the work was not | 13 right, 7 of them "same parcel, another address" |
+| Cannot tell | none | none |
+
+## A new, independent sample
+
+No matching rule changes before this is done. The rules were made from the first 20 pairs, so only 12 pairs have tested them.
+On a city PC, from a newer version of the kit: run steps 4 to 6 into a **new** folder, judge without opening the key, and leave out
+pairs judged before. At least 30 pairs, 10 of them announced. Send back the `score` output (counts only). It answers three
+things: how many announced pairs are another project, how many pairs of one project are not announced, and how many nobody can tell,
+each by "parcel and address", "address only", "same parcel, another address" and "unclear". **Pending: city validation.**
+
 ## The first 20 judged pairs, and the two rules made from them (D-89)
 
 All 20 pairs were at the same place: the location match itself made no mistake. 10 were the
