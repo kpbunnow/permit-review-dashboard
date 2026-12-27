@@ -9,7 +9,7 @@ the [backlog](../BACKLOG.md). Branch: `claude/lane-g`.
 - Test shared behaviour in a **second** view and window as well as the one that
   prompted the change.
 - An edit in another lane's file needs that lane's named review.
-- Everything visible waits for the maintainer, with screenshots.
+- Everything visible is declared, with screenshots, for the coordinator to decide.
 - You review what the browser checks cover whenever S changes how they run: every
   area and scenario still runs, in Chromium and in Edge.
 - Never send or open a real email: capture the draft with the test helpers.

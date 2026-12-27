@@ -12,19 +12,18 @@ the result more correct, reliable, fast or maintainable.
 
 ## Rules
 
-- **Business rules are the maintainer's**: what counts as ready, waiting or
+- **Business rules are not yours to change**: what counts as ready, waiting or
   overdue, which records a view lists, how records are matched, email wording,
   templates and recipients policy. Write a proposal and wait. The coordinator may
   assign a **prototype** of a proposal, marked so in the backlog, so that the
-  maintainer can see it; it never merges before the decision. If a case shows a
+  maintainer can see it; it never merges before the decision, which the coordinator
+  makes and lists for the maintainer. If a case shows a
   defect in a rule, stop and report the input, the result and what you expected;
   never record the wrong result as correct.
-- **Anything staff would see differently** needs the maintainer's approval before
-  merging: layout, colours, wording, order, a new control. Say so at the top of
+- **Anything staff would see differently** is the coordinator's to decide before
+  merging ([who decides](README.md)): layout, colours, wording, order, a new control. Say so at the top of
   the pull request, with before and after screenshots (synthetic data, 1920x1080
-  at 100% and 125%). The coordinator
-  tells you the answer; the record of it is the maintainer's own words (see
-  [Approvals](COORDINATOR.md#approvals)).
+  at 100% and 125%).
 - **Never weaken a test to make it pass**: no skipping, loosening, deleting,
   raised limits or retries that hide a failure. Expected results come from the
   documented rule, not from what the code returns.
@@ -58,7 +57,8 @@ can add a reviewer, never replace or remove one.
 
 ### Shared files
 
-A change here needs the reviewer's pass before merging, whoever makes it.
+A change here needs the reviewer's pass before merging, whoever makes it. When no lanes
+are working, V is that reviewer.
 
 | File | Owner | Reviewer |
 |---|---|---|

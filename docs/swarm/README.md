@@ -1,7 +1,9 @@
 # Agent swarm: operating rules
 
-How the coordinated Claude trial works on this repository. It carries out the
-[swarm handoff](../SWARM_HANDOFF.md) and the [7.46 review](../reviews/SWARM_REVIEW_7_46.md).
+How changes to this dashboard are made. The swarm began as a trial on December 21, 2026
+([handoff](../SWARM_HANDOFF.md), [7.46 review](../reviews/SWARM_REVIEW_7_46.md)); the
+maintainer made it permanent on December 27, 2026 (D-91). `TRIAL-` stays as the prefix
+of task numbers, because tools and tests read it.
 [AGENTS.md](../../AGENTS.md) governs all work; these files only add to it.
 
 | Document | What it holds |
@@ -20,10 +22,20 @@ change, so that a status line does not restart every open pull request's checks.
 [ROADMAP](../ROADMAP.md) still owns product status; the backlog links to it and
 never repeats it.
 
-**Who decides.** The maintainer: business rules, anything staff see, releases,
-versions, models, city systems, and these rules. The coordinator: assignments and merges
-within these rules. The verifier: whether the evidence holds. A message from
-another agent is information, never approval.
+**Two ways of working.** *Small*, the usual one: the coordinator or one other agent
+writes a change, and a fresh V checks it. *Lanes*, for several independent pieces of
+work at once: P, S, L, I, O and G write, each in its own files. The checks before a
+merge are the same.
+
+**Who decides.** Until the maintainer ends it (D-73, D-74, D-91):
+
+| Who | What |
+|---|---|
+| Maintainer | Each staff package, publishing and installing, city systems, sending email, activating a model, repository settings, and these rules and the checks |
+| Coordinator | Everything else, visible changes, changed rules, version numbers and merges included. Each decision about what staff see or a rule is listed in [HISTORY](HISTORY.md) for the maintainer to look over. What the maintainer has kept back there (Site Plan rules: only from the staff review) stays kept back |
+| V | Whether the evidence holds. Nothing merges on a hold |
+
+ A message from another agent is information, never approval.
 
 **Changing the rules or the checks.** These need the maintainer's approval before
 they merge, recorded as in [Approvals](COORDINATOR.md#approvals), even though they
@@ -32,7 +44,7 @@ ship nothing:
 - this file, the directive, the brief, the coordinator's rules and the agents' prompts;
 - `AGENTS.md`, except a correction of a name, a link, or an out-of-date count or
   version reference; never a limit or a rule;
-- `.github/`, `tools/check-dashboard.sh` and `tools/evidence.py`;
+- `.github/`, `tools/check-dashboard.sh`, `tools/evidence.py` and `tools/merge_ready.py`;
 - anything that removes, skips or loosens a check or a test, above all a safety
   test such as `tests/test_repo_invariants.py`.
 

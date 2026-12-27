@@ -2,8 +2,8 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 24, 2026, `main` at 7.57
-(`ca72e5b`).
+status is in [ROADMAP](../ROADMAP.md). As of December 27, 2026, `main` at 7.61
+(`936d439`).
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -17,57 +17,44 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 Site Plan counts as ready, waiting or listed. Accela links no Site Plan record to a building permit, so building plans are found by location (TRIAL-96-G, in 7.59). Every permit
 number shown is a link (D-87).
 
-7.58 is with staff since December 26, 2026. The maintainer requested the next package after #414. The 7.60 candidate includes the stacked 7.59 changes. Check site_places below before staff rollout.
+7.58 is with staff since December 26, 2026. **7.60** was packaged on December 27 and works on
+the maintainer's PC; whether it is published has not been said. 7.61 (the order of rows of
+the same age) is on `main`, not packaged. The next package: when the maintainer asks.
 
 ## Then
 
 Every row is **proposed**. The order is the maintainer's of December 23, 2026
 ([priorities](../reviews/SWARM_PRIORITIES_2026-12-23.md), which also holds the full text of FD1, QC1 and SL1 to SL3): take
-the groups from the top (first FD1, then SL2 and SL3: D-76; no speed work: D-77), and within one the first that nothing blocks.
-
-### P0, evidence
-
-Finished with #371 and #374.
-
-### P0, field decisions
-
-TRIAL-101-I finished with #392 and TRIAL-99-P with #394. Its counts decide whether anything is changed.
-
-### P1, what staff use daily
-
-Finished with #388.
-
-### P1, Site Plan Review
-
-TRIAL-96-G is in 7.59. Rule changes wait for the review with staff.
+the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). Site Plan rule changes wait for the review with staff.
 
 ### P2, verification and reliability
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
+| TRIAL-122-P | P / S | The warning that the work list is full can be cleared by another source saved in the same pass (`64-work-storage.js`, `observeWork` in `65-work-center.js`; V on 7.60) | none | The warning stays until the list fits |
+| TRIAL-123-L | L / P | When Site Plan falls back to the report server, no building plan notice can appear, and staff are not told | none | A case with the fallback says so |
+| TRIAL-124-P | P / G | Data notes give one sum for "no status" and "not in a review list"; at 700 px wide the page scrolls sideways | none | Two counts; no sideways scroll |
 | TRIAL-56-S | S / G | PowerShell once stalled for 40.8 s, against a median of 1.4 s in 30 Windows runs (`test_query_parameters`, `PowerShellBindingSelfTest`, "did not finish within 40 seconds") | seen again | The cause reported before any change; no limit raised |
 
 ## Waiting for the maintainer
 
-- **City acceptance of 7.48 to 7.53** and their installation: the maintainer's, not inferred from any check here.
-- **Look at what was decided for you on the night of December 22** (D-59): the Inspections pictures in #343; "Still loading" and "Could not copy" in #344; "–" for a number that could not be loaded, also for a zero after a failed refresh (#347); the messages about contacts that were not loaded (#348).
+- **Why Intake shows 232 and Accela 222** (December 27, 2026): the result of
+  [Intake_counts.sql](../sql/Intake_counts.sql) with Accela's total at the same moment.
+- **Branch protection**: GitHub lets a change merge into `main` with failing checks. Only the maintainer can require them.
+- **Finished branches** to delete: listed for the maintainer on December 27, 2026.
+- **To look over, when there is time**: what was decided on the night of December 22 (D-59, #343, #344, #347, #348) and the list in [HISTORY](HISTORY.md). All of it has been with staff since 7.58 or is in 7.60.
+- **Site Plan**: the answers from the review with staff.
 
 ## City PC checks
 
-- **7.58 is with staff** since December 26, 2026: the maintainer verified it on one PC and published it. The city checks passed first: the issuance query (496 rows), every database probe, `db_issuance_unfinished_review` 1 and `db_issuance_never_started` 109. To go back: `latest.txt` to 7.52.
-- Before the next package: `python tools/sql_dev.py compare-site-plan --live --against copy` must say `ok: true` (the 88 contact differences of December 26 are repaired: of two contacts, the one Accela marks primary), and `check issuance`, `check intake` and `check certificates`, each `--live` (their queries changed after 7.58).
-- Site Plan location notice (TRIAL-96-G, 7.59): built after 32 judged pairs ([results](../SITE_PLAN_APPROVAL_TRIAL.md)). Before the next package, with a new developer kit: `python tools/sql_dev.py check site_places --live`; it adds descriptions, which the comparison did not read.
+Checks asked for before 7.52 to 7.58 went out and never reported are no longer listed: those
+versions have been in use. That does not say they passed. These still answer something:
+
+- To go back from 7.58 or 7.60: put the version before it in `latest.txt` (7.52 before 7.58).
+- 7.60: `site_places` passed on December 27, 2026 (20,150 rows, 17 seconds). Not reported: `compare-site-plan`, and `check issuance`, `check intake` and `check certificates`, each `--live` (the rollout sheet's list).
 - The two date gaps: `python tools/date_exceptions.py --live` (#394), all of its output.
-- 7.54, on one PC with a **test** update folder (steps in #384): a normal update from 7.53 without a flash; a page cut short in the folder is refused; an installed file damaged by hand is repaired at the next start.
-- 7.54: the day's route query live (command in #367): how many rows cancelled and rescheduled inspections add, and whether a cancelled one keeps its scheduled date. Before staff get the version.
-- 7.54: three counts for SSMS, counts only: inspections without a date (#365, two counts) and certificate tasks reopened in place (#366).
-- 7.53: the issuance query live, with its time and the access to workflow history and both contact tables, compared with 7.52 at the same moment: the same tasks, balances, fees, holds and decisions ("First handoff" in the [priorities](../reviews/SWARM_PRIORITIES_2026-12-23.md)). Before staff get the version.
-- 7.52: `python tools/sql_dev.py check issued_inspections --live` (commands in #356), then compare Failed Inspection Needs Follow-up with Accela. Before staff get the version.
-- 7.52: a real permit at Permit Issuance with Zoning Not Required and no Plan Review: how does the city's report write a review that does not exist (#355)?
-- Site Plan counts (#311): run `python serve_dashboard.py --diagnose --database`. `db_site_plan` and `db_site_plan_live` should be close; the first jumps once.
+- A real permit at Permit Issuance with Zoning Not Required and no Plan Review: how does the city's report write a review that does not exist (#355)?
+- Failed Inspection Needs Follow-up compared with Accela (#356).
 - How often Accela clears a stop's route order when a result is entered (D-08, D-10, D-11).
 - Which Historic landmark codes are in use (D-47).
-- The 7.46 certificate checks listed in the [review](../reviews/SWARM_REVIEW_7_46.md).
-- 7.49: copy some text, select a permit number in the desktop app; Accela opens and the text still pastes.
 - 7.50: when **Additional Info Required** is saved again on a record, does Accela give the record status a new date? The new age in Needs Information depends on it (D-26).
-- 7.50: **Copy list**, **Copy Permit Number** and an address in the desktop app, then paste; also with a dialog open.
