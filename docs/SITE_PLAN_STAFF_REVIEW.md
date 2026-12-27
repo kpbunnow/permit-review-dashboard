@@ -1,53 +1,71 @@
 # Site Plan Review: preparing the review with staff
 
 For the maintainer's review with staff in the week of December 28, 2026. The
-[counts](sql/Site_Plan_counts.sql) were run on December 27; what they say is below. Write no record
-numbers, names or addresses on this sheet.
+[counts](sql/Site_Plan_counts.sql) were run on December 27; they count open tasks, and a record normally has one of
+each. The same day the view of 7.60 was rehearsed with ten
+made-up records in the states those counts show. Write no record numbers, names or addresses on this sheet.
 
-## What Accela holds
+## What Accela holds, and what the dashboard says of it
 
-349 records are listed (opened in the past year), with 1,390 open tasks. Every record has an address
-and an applicant or responsible party.
+349 records are listed (opened in the past year), with 1,390 open tasks.
 
-- **Waiting on the applicant was hidden.** 324 open tasks say "Add'l Info Req'd". Staff's version (7.58) counts
-  them as Needs Review. Corrected in 7.59: Revisions Needed.
-- **135 records are at Issuance**, blank and unassigned. They are counted as "In Line For Initial Review",
-  although their reviews are over. So are 22 at Plan Resubmittal.
-- **Electrical Review and Signing and Marking** under Traffic Engineering are open, blank and unassigned
-  121 times each. They also count as in line. The ready check does not look at them.
-- **There are two agency rounds:** LM Agency Verification (157 open) and LM Agency Review (20 open).
-  Ready to advance and One agency remaining cover only the first.
-- **Most open tasks have no person:** agencies are given the work, not people. **501 have no status date.**
-- **1,529 older records are still open and not listed.** Most (1,154) are approved or granted. 98 are in agency or plan
-  review and 152 in final review.
-- **No record is linked to a building permit in Accela.** The corresponding permit can only be found by location.
+- **"Ready to Review" may say too much.** LM Agency Verification is open with that status 149 times, and
+  the row shows it, unassigned, even when every agency is waiting on the applicant (324 agency and other tasks
+  say "Add'l Info Req'd"). The record is found under **Waiting on Applicant** and **Revisions Needed**, but its
+  row in the full list looks like work for the City.
+- **"LM ready" does not look at the Traffic Engineering steps.** Electrical Review and Signing and Marking are
+  still open 142 times each, although Traffic Engineering Review itself is open only 41 times. So on about 100
+  records (an estimate from those counts) the steps seem to stay open after their parent, and a record can say **LM ready** with both open.
+- **Issuance is open 135 times**, blank and unassigned, and counts as "In Line For Initial Review" although
+  their reviews are over. So does Plan Resubmittal, 22 times.
+- **There are two agency rounds:** LM Agency Verification (157 open) and LM Agency Review (20 open). LM ready and
+  One agency remaining cover only the first; the second shows no progress on its row.
+- **501 open tasks have no status date**, so their age counts from the day the record was opened.
+- **1,529 older records are still open and not listed.** Most (1,154) are approved or granted; 98 are in agency
+  or plan review and 152 in final review.
 
 ## Before the meeting
 
-Pick five to eight records that staff know well: one ready to advance, one with one agency left, one
-waiting on the applicant, one at Issuance, one with a building permit, and one of each record type (LNDUSE, LNDMAP,
-LNDMAC, LNDSPR). Have Accela open beside the dashboard.
+1. Use a PC with **7.60 or later**. To tell: choose **Waiting on Applicant** in Site Plan. If "Add'l Info Req'd"
+   work is listed there, it is.
+2. Open Site Plan a minute early, until no yellow notice says that the building plans are still loading.
+3. Write down the counts of LM ready, One agency remaining, Check LM workflow and Building plan approved here.
+4. Pick six records staff know: one **LM ready**, one with one agency left, one waiting on the applicant, one at
+   Issuance, one in final review (LM Agency Review) and one with **Plan approved here**. Have Accela open beside them.
 
 ## In the meeting
 
-Let one person do their normal morning's work and watch, before asking anything. Then:
+First let one person do their normal morning's work and watch, for ten minutes, without helping. Note where they
+stop, and when they go to Accela. Then ask.
+
+### Must be answered
 
 | # | Question | Suggestion |
 |---|---|---|
-| 1 | A record at **Issuance** with no status: whose work is it, and what is left to do? | Its own card or queue, not "In Line" |
-| 2 | **Plan Resubmittal** with no status: is the City waiting for new plans? | Count it as waiting on the applicant |
-| 3 | Does anybody work the open **Electrical Review** and **Signing and Marking** steps, or does Accela leave them open? Must they be done before a record advances? | If they are left over, take them out of the open work; if not, the ready check must wait for them |
-| 4 | Should **LM Agency Review** also have Ready to advance and One agency remaining? | Yes, if it is advanced the same way |
-| 5 | **Waiting for Fees**, **Reject-Redraft**, **Reset and Notify Reviewers**: whose turn is it? | Fees and redraft: the applicant. Reset: the City |
-| 6 | **Which older records** do they still work on? | List those in agency, plan or final review whatever their age; leave approved ones out |
-| 7 | Is **LNDCSM** (certified survey maps) missing? It is not listed today | Ask |
-| 8 | What should be on top each morning, and is there a **target number of days**? | Ready first, then their own agency's open tasks |
-| 9 | Work goes to agencies, not people: do they want to open on **their department**? | Yes, remembered on their computer |
-| 10 | **The corresponding building permit:** it will show once its Building Code review is approved (decided). What do they do with it? | A notice on the record and a filter, after the [city trial](SITE_PLAN_APPROVAL_TRIAL.md) |
+| 1 | Every agency that is left waits for the applicant. What should the row say: "Ready to Review" as today, or "Waiting on applicant", with how many agencies? | Waiting on applicant, when nobody at the City has open work |
+| 2 | Are **Electrical Review** and **Signing and Marking** really worked, or does Accela leave them open? May a record be advanced while they are open? | If they are left over, hide them from the open work. If not, LM ready must wait for them |
+| 3 | A record at **Issuance**: is anything left to do, and by whom? If not, should it be in the list at all? | Its own card, not "In Line"; or out of the list |
+| 4 | Is **LM Agency Review** advanced the same way, when every agency is done? | Then give it the same ready notice and count |
+| 5 | Whose turn is it at each of these: **Plan Resubmittal** (blank), **Waiting for Fees**, **Calculate Fees**, **Reject-Redraft**, **Reset and Notify Reviewers**, and a task that says **Approved** or **Completed** but is still open? | Applicant: resubmittal, waiting for fees, redraft. City: the others |
+| 6 | Which **older records** do they still work on? | List those in agency, plan or final review whatever their age; leave approved ones out |
+
+### If there is time
+
+| # | Question | Suggestion |
+|---|---|---|
+| 7 | What should be on top each morning? Is there a **target number of days**, and from which date when a task has no status date? | Ready first; from the day it was assigned |
+| 8 | Work goes to agencies, not people. Do they want to open on **their department**, remembered on their PC? | Yes |
+| 9 | **Plan approved here:** is the notice right on the record you picked, and what do they do next when they see it? | Keep it, or say what is missing |
+| 10 | Is **LNDCSM** (certified survey maps) missing? | Ask |
 | 11 | Which **emails** do they write over and over? | Bring the wording of the two or three most common; today there is only a blank email |
 | 12 | What do they still open Accela or a spreadsheet for? | The best source of the next improvement |
 
-## After the meeting
+## Information to bring back
 
-Send back the answers by number, in a few words each. Changes to what counts as ready, waiting or late are made only
-from those answers.
+- The answers by number, in a few words each, and who may decide when two agencies differ.
+- For the six records: does the dashboard agree with Accela, yes or no, and if no, in which words.
+- The four counts from before the meeting.
+- The three places where the person you watched stopped or went to Accela.
+- The wording of the common emails, without names.
+
+Changes to what counts as ready, waiting or late are made only from these answers.

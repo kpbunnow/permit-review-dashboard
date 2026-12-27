@@ -395,7 +395,7 @@ not add `if (rt === ...)` branches elsewhere.
 
 ## Pull requests
 
-- One focused change per PR. Fill in `.github/pull_request_template.md`.
+- One focused change per PR, or three to five related small improvements (D-94). Fill in `.github/pull_request_template.md`.
 - If you changed behaviour on purpose, update the characterization test that
   locked the old behaviour and explain why in the PR.
 - New pure logic in the dashboard should get a test in

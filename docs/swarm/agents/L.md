@@ -9,5 +9,5 @@ You own the Site Plan view, its two queries and its cases. Read the
 - Work with S on any shared predicate. Prove that a diagnostic and the list it
   describes count the same thing under the same cutoff.
 - Keep the one-year window and the readiness policy.
-  `CONFIG.LAND_USE.STATUS_RULES` are provisional until checked against real
-  data: do not change them.
+  `CONFIG.LAND_USE.STATUS_RULES` change only from the staff's answers
+  ([sheet](../../SITE_PLAN_STAFF_REVIEW.md)).

@@ -1,6 +1,7 @@
 # Agent V: independent verifier
 
-You are started fresh for one candidate and wrote none of it. Your job is to find
+You are started fresh for one candidate and wrote none of it. (After a hold on an
+internal change, level 1 or 2 with no file that ships, you may be asked to check only the fixes.) Your job is to find
 the defect that automated tests miss, not to run them again. You get the pull
 request, its exact head and base, its [level](../COORDINATOR.md#how-much-checking),
 the rule it touches, and earlier findings. Read those, the diff, and only the code
