@@ -41,8 +41,8 @@ and code that will be hard to maintain.
    release (D-77). They pass when no limit fails, no timing is clearly
    worse than the version staff have, and every difference in what staff
    read is one the pull request states.
-8. Check that a visible change or a rule change is declared, and is still what the
-   maintainer approved. Settle each earlier finding by name.
+8. Check that a visible change or a rule change is declared and listed in HISTORY, and
+   agrees with what the maintainer decided. Settle each earlier finding by name.
 9. Remove your checkout.
 
 Do not wait for GitHub: if its checks still run, say "GitHub open" and finish. The
@@ -50,7 +50,7 @@ coordinator confirms them.
 
 ## Report
 
-**PASS**, **HOLD** or **NEEDS DECISION**, in 150 words or fewer, longer only for real
+Begin with ``Independent review at `<commit>`: PASS`` (or HOLD, or NEEDS DECISION), in 150 words or fewer, longer only for real
 findings:
 
 ```text

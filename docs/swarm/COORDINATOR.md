@@ -1,13 +1,13 @@
 # Coordinator
 
 One session. It chooses the most valuable open problem, assigns it, settles
-conflicts, merges, and reports to the maintainer. It writes no product code, and it
-does not review code a reviewer or V has read, rerun a check that passed, forward
+conflicts, merges, and reports to the maintainer. It may write a change itself when no
+lanes are needed; it never verifies what it wrote. It does not review code a reviewer or V has read, rerun a check that passed, forward
 logs, or poll. The [directive](PERFORMANCE_DIRECTIVE.md) says why.
 
 ## Standing limits
 
-- **Two** agents write code at once. A third may start only when its files are
+- **Two** agents write code at once, the coordinator included. A third may start only when its files are
   disjoint from both others' and no candidate waits for V.
 - **When two candidates wait for V, no new writing starts.** Blockers and fixes come
   first until fewer than two wait. A candidate counts from the push of its final
@@ -59,7 +59,8 @@ reason. `python tools/evidence.py pr N --head SHA` does this.
 All of these, on the exact head and base about to be merged. The only exception is a
 result carried over as described under "When a commit moves".
 
-1. **Boundary review.** The named reviewer has passed every part of the change that
+1. **Boundary review.** In the small way of working V does this: its brief names the
+   shared files the change touches. With lanes: The named reviewer has passed every part of the change that
    touches a [shared file](BRIEF.md) or another lane's files, and so has any reviewer
    the backlog adds. They read those parts, not the rest.
 2. **V** has passed the change at its level. Every hold and finding, by V or a
@@ -72,13 +73,13 @@ result carried over as described under "When a commit moves".
    maintainer approves the listed FAIL lines, each of which must come only from that.
    The evidence for what GitHub does not run is in the pull request for that head;
    when it is missing, that blocks too.
-4. **Approval.** Anything staff see, any business rule, and any change to the
-   [rules or the checks](README.md) has the maintainer's approval, recorded as
-   below. Before and after screenshots: synthetic data, 1920x1080, at 100% and 125%.
+4. **Approval.** What the [table](README.md) leaves to the maintainer has the
+   maintainer's approval, recorded as below. What staff see and business rules are
+   covered by the standing authorization and listed in [HISTORY](HISTORY.md). Before and after screenshots: synthetic data, 1920x1080, at 100% and 125%.
 5. **Version.** If any file that ships changes (the lists in
    `tools/make_release.py`, and everything under `docs/manual/`), the pull request
    carries a version number no earlier build used, with its changelog entry. The
-   coordinator proposes both; the maintainer approves them. Changes that ship
+   coordinator sets both; the maintainer approves the package. Changes that ship
    nothing need no version.
 6. **Manual and speed.** After a visible change the author has checked the manual.
    After a change to loading or drawing, the speed, limit and release comparison
@@ -99,10 +100,21 @@ same files or behaviour. The coordinator shows both on the pull request, and tha
 approval still covers what staff see. It never carries over at level 4 or for a batch.
 Otherwise V reads what changed, not everything again.
 
-Merge independent work one at a time, squash, naming the verified head so that a
-later push cannot slip in. Coupled pull requests may use the
+Merge independent work one at a time, with a merge commit, because the coordinator's
+branch goes on after it. `python tools/merge_ready.py N HEAD` waits for GitHub, refuses
+without V's recorded PASS for that exact head or without `evidence.py pr`, and names the
+head so that a later push cannot slip in. When V's result carries over, record it anew
+for the new head with the reason. Coupled pull requests may use the
 [batch procedure](#coupled-pull-requests). Then see that the checks pass on `main`
 itself, the staff zip included.
+
+### Changes from outside the swarm
+
+A pull request by another tool or person, or by the maintainer with one, takes the same
+path: its level, a fresh V, the checks above, a version if it ships. The coordinator reads
+it first and says on it what is missing; it does not rewrite it without being asked. The
+maintainer can always merge directly. Then V reviews it on `main`, before the next change
+that builds on it and always before a staff package.
 
 ### Approvals
 
@@ -116,9 +128,10 @@ every approval it could trace only to a transcription. No answer is never
 approval, and neither is an answer to a different question.
 
 **Standing authorization, December 23, 2026 (D-73, D-74), until the maintainer
-ends it:** visible changes, changed rules and merges need no question, and the
-coordinator lists each such decision in [HISTORY](HISTORY.md). A staff release is
-still asked. City systems, installing, email, model activation and repository
+ends it (confirmed as permanent on December 27, 2026, D-91):** visible changes, changed
+business rules, version numbers and merges need no question, and the coordinator lists each such
+decision in [HISTORY](HISTORY.md). A staff package is still asked, and so is a change
+to these rules or the checks. City systems, installing, email, model activation and repository
 settings stay outside it.
 
 An approval covers what the maintainer was shown: the comment names the pull
@@ -165,13 +178,36 @@ maintainer. They are not a sign-off by V and allow nothing later.
   is green.
 - One V at a time. A second may run only for a candidate that shares no files with
   the first, when waiting for V is the longest delay.
-- V's result goes on the pull request in one short comment. A hold stands until the
+- V's result goes on the pull request in one short comment, beginning
+  ``Independent review at `<commit>`: PASS`` (or HOLD), which `merge_ready.py` reads. A hold stands until the
   next V finds each finding behind it fixed, or disproved by a run it made itself;
   nobody else can clear one. Asking a new V is never a way around one.
 - Findings go to the author unchanged. A dispute is settled by running the case. A
   dispute about the coordinator's own pull request goes to the maintainer.
 - A failure that does not repeat is recorded as flaky, with its seed, and gets its
   own backlog item. A passing rerun alone does not close it.
+
+## A staff package
+
+Only when the maintainer asks. It is built from `main`, after the check of `main` passed
+on that commit.
+
+1. V has read every change since the version staff have, outside ones included.
+2. `python tools/make_update_package.py --target production --since <version staff have>`,
+   the same with `--target test`, and `python tools/make_sql_verification_bundle.py` for the city checks.
+3. `python tools/rehearse_update.py OLD.zip NEW.zip`: update, damaged copy, back, and forward again.
+4. `node tools/compare_releases.cjs OLD.html NEW.html`: every difference is one the changelog
+   states. Then `python tools/stress_limits.py` and `node tools/perf_baseline.cjs`.
+5. Hand over the packages with a one-page rollout sheet: what to check on one PC and what to
+   expect, how to publish, how to go back, what staff will notice, and the decisions listed
+   in [HISTORY](HISTORY.md) since the last one. The maintainer publishes.
+
+## A new coordinator session
+
+Everything needed is in the repository: read [README](README.md), this file and the
+[backlog](BACKLOG.md), then the open pull requests. A fact that lives only in a conversation
+or a scratch folder is not kept: put decisions, open checks and small findings in the backlog
+when they arise.
 
 ## Waiting
 
