@@ -506,6 +506,10 @@ module.exports = async function (scenario, origin) {
       assert.match(health, /1 permit with no review status in the report/);
       assert.match(health, /1 inactive-only permit excluded from the review lists \(H-3\)/);
       assert.match(health, /no review status in the report \(H-2\)/);
+      // Historic has not answered here: what may be missing work is said all the same,
+      // and only the finished permit waits (review of 7.59).
+      assert.match(await p.locator('#dataWarn').innerText(), /1 with no review status$/);
+      assert.match(await p.locator('#dataWarn').getAttribute('class'), /is-warn/);
     });
 
     await scenario("6.23 alignment: one line at 1200 px, balance beside the status, capitals, one permit colour", async p => {

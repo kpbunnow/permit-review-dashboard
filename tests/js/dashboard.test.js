@@ -505,7 +505,10 @@ test("data notes: a short summary, with the permit numbers only in the full note
   // 6.21: only rows that may be unseen work are said on the main screen.
   assert.equal(none.warn, "");
   // What no review list holds is counted beside the list; a row is no permit (7.59).
-  assert.deepEqual([none.unlisted, none.skipped, n.unlisted, n.skipped], [0, "", 3, "1 row skipped"]);
+  assert.deepEqual([none.unlisted, none.urgent, n.unlisted, n.urgent], [0, "", 3, "1 row skipped"]);
+  const blank = D.healthNotes({ unknown: 0, noStatus: 2, noStatusIds: ["X-4", "X-5"], inactive: 1, inactiveIds: ["X-6"], suppressed: 0, suppressedIds: [] }, 0);
+  assert.deepEqual([blank.unlisted, blank.urgent], [1, "2 with no review status"]);
+  assert.match(blank.warn, /\(2\)/);
   assert.match(n.warn, /^Some report rows could not be listed \(1\)\. See Data notes in Support details\.$/);
   assert.equal(D.healthNotes({ unknown: 3, unknownIds: [], noStatus: 0, noStatusIds: [], inactive: 4, inactiveIds: [], suppressed: 0, suppressedIds: [] }, 0).warn, "");
 });

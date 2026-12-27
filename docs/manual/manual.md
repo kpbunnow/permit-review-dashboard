@@ -740,8 +740,10 @@ concluding there is no work.
 the loaded reports hold 12 permits with no review to list, for example because
 their reviews are finished or not required. Another view, such as Issued
 permits, may list them. *1 row skipped* means that a report row had no permit
-number. The note turns yellow when a permit may be missing by mistake. Select it
-to see which.
+number, and *2 with no review status* that the report does not say whether those
+permits are under review. For either, the note turns yellow, because work may be
+missing from the lists. Select the note for the first five permit numbers of
+each kind.
 
 **Incomplete information:** a yellow note beside the count names any data this
 view reads that is still loading, failed, out of date or limited, and what it

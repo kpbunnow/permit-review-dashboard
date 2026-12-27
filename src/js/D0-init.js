@@ -581,8 +581,11 @@ function healthNotes(counts, skipped){
   // are listed under Other.
   var hidden = (skipped || 0) + counts.noStatus;
   var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support details." : "";
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: excluded,
-    skipped: skipped ? skipped + (skipped === 1 ? " row" : " rows") + " skipped" : ""};
+  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed,
+    // Either may be work nobody sees, so these are said at once, whichever
+    // report is still missing.
+    urgent: [skipped ? skipped + (skipped === 1 ? " row" : " rows") + " skipped" : "",
+      counts.noStatus ? counts.noStatus + " with no review status" : ""].filter(Boolean).join(" \u00b7 ")};
 }
 
 // IPERF (7.33): the counts read only the permits and their tasks, yet were
@@ -628,7 +631,7 @@ function updateDataHealth(data){
   box.classList.toggle("hidden", !notes.items.length);
   var warn = document.getElementById("dataWarn"), open = document.getElementById("dataWarnBtn");
   var known = !data.reports || reviewListsKnown(section, STATE.reports || data.reports, new Date());
-  var said = [notes.skipped, notes.unlisted && known ? notes.unlisted + " not in a review list" : ""].filter(Boolean).join(" \u00b7 ");
+  var said = [notes.urgent, notes.unlisted && known ? notes.unlisted + " not in a review list" : ""].filter(Boolean).join(" \u00b7 ");
   if (open.textContent !== said) open.textContent = said;
   open.title = !said ? "" : notes.warn || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
   warn.classList.toggle("is-warn", !!notes.warn);
