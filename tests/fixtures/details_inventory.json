@@ -69,6 +69,7 @@
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -137,6 +138,7 @@
    "opens Workflow values from Accela (1)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -177,6 +179,8 @@
    "Create email"
   ],
   "below": [
+   "Building plans at this location",
+   "This record could not be checked for building plans. Look in Accela.",
    "Completed reviews",
    "(2)",
    "Parks Review, Zoning Review",
@@ -222,6 +226,7 @@
    "opens Workflow values from Accela (6)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -239,9 +244,9 @@
   ],
   "hover, fold done": [
    "Task active: No · complete: Yes",
-   "Review done · 9 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment).",
+   "Review done · 9 business days No time limit applies to this task.",
    "Task active: No · complete: Yes",
-   "Review done · 7 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
+   "Review done · 7 business days No time limit applies to this task."
   ]
  },
  "issued with inspections": {
@@ -316,6 +321,7 @@
    "opens Issued permit facts Issue date, status, type, balance, inspection summary"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -390,11 +396,11 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 500 SAMPLE AVE Copy address",
    "button Close permit details",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
    "button 96085550107 (608) 555-0107",
    "checkbox pat@example.com",
    "link mailto:pat@example.com pat@example.com",
@@ -408,10 +414,14 @@
    "opens Other related records, not counted (1)EAR-2099-00513"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
    "No time limit is set for Certificate of Occupancy tasks yet, so this age is never flagged."
+  ],
+  "hover, work": [
+   "Open this record in Accela"
   ],
   "hover, side": [
    "Click to copy 96085550107 for dialing",
@@ -466,21 +476,25 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm BLDNCC-2099-00007",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm BLDNCC-2099-00007",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 700 SAMPLE AVE Copy address",
    "button Close permit details",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm BLDNCC-2099-00007",
    "button Email templates ▾",
    "radio certificates_blank",
    "button Create email",
    "opens Certificate facts (6)Issued, Task active since, Record status, Type, COO1 fee, Certificate task"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
    "No time limit is set for Certificate of Occupancy tasks yet, so this age is never flagged."
+  ],
+  "hover, work": [
+   "Open this record in Accela"
   ]
  },
  "long comment, no contacts": {
@@ -547,6 +561,7 @@
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -634,6 +649,7 @@
    "opens Workflow values from Accela (3)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -706,6 +722,7 @@
    "opens Workflow values from Accela (1)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -774,6 +791,7 @@
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -886,21 +904,25 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm BLDNCC-2099-00010",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm BLDNCC-2099-00010",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 1000 SAMPLE AVE Copy address",
    "button Close permit details",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm BLDNCC-2099-00010",
    "button Email templates ▾",
    "radio certificates_blank",
    "button Create email",
    "opens Certificate facts (6)Issued, Task active since, Record status, Type, COO1 fee, Certificate task"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
    "No time limit is set for Certificate of Occupancy tasks yet, so this age is never flagged."
+  ],
+  "hover, work": [
+   "Open this record in Accela"
   ]
  },
  "inspections without a date": {
@@ -958,6 +980,7 @@
    "opens Issued permit facts Issue date, status, type, balance, inspection summary"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1034,6 +1057,7 @@
    "opens Issued permit facts Issue date, status, type, balance, inspection summary"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1108,6 +1132,7 @@
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1178,6 +1203,7 @@
    "opens Issued permit facts Issue date, status, type, balance, inspection summary"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1240,6 +1266,7 @@
    "opens Issued permit facts Issue date, status, type, balance, inspection summary"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1324,6 +1351,7 @@
    "opens Inspections (0)Completed inspections"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1387,21 +1415,25 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm BLDNCC-2099-00023",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm BLDNCC-2099-00023",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 2300 MIXED ST Copy address",
    "button Close permit details",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm BLDNCC-2099-00023",
    "button Email templates ▾",
    "radio certificates_blank",
    "button Create email",
    "opens Certificate facts (6)Issued, Task active since, Record status, Type, COO1 fee, Certificate task"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
    "No time limit is set for Certificate of Occupancy tasks yet, so this age is never flagged."
+  ],
+  "hover, work": [
+   "Open this record in Accela"
   ]
  },
  "Site Plan, completion not reported": {
@@ -1433,6 +1465,8 @@
    "Create email"
   ],
   "below": [
+   "Building plans at this location",
+   "This record could not be checked for building plans. Look in Accela.",
    "Completed reviews",
    "(1)",
    "Parks Review",
@@ -1474,6 +1508,7 @@
    "opens Workflow values from Accela (3)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1486,7 +1521,7 @@
   ],
   "hover, fold done": [
    "Task active: No · complete: Yes",
-   "Review done · 12 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
+   "Review done · 12 business days No time limit applies to this task."
   ]
  },
  "Site Plan, an agency set aside beside an open one": {
@@ -1518,6 +1553,8 @@
    "Create email"
   ],
   "below": [
+   "Building plans at this location",
+   "This record could not be checked for building plans. Look in Accela.",
    "Workflow values from Accela",
    "(3)",
    "Status, active and complete, as reported",
@@ -1552,6 +1589,7 @@
    "opens Workflow values from Accela (3)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1591,6 +1629,8 @@
    "Create email"
   ],
   "below": [
+   "Building plans at this location",
+   "This record could not be checked for building plans. Look in Accela.",
    "Completed reviews",
    "(1)",
    "Zoning Review",
@@ -1633,6 +1673,7 @@
    "opens Workflow values from Accela (4)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1644,7 +1685,7 @@
   ],
   "hover, fold done": [
    "Task active: No · complete: Yes",
-   "Review done · 12 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
+   "Review done · 12 business days No time limit applies to this task."
   ]
  },
  "Permit Issuance without a status, filed": {
@@ -1692,6 +1733,7 @@
    "opens Workflow values from Accela (1)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1822,6 +1864,7 @@
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1890,6 +1933,7 @@
    "opens Workflow values from Accela (1)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -1958,6 +2002,7 @@
    "opens Workflow values from Accela (2)Status, active and complete, as reported"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [
@@ -2052,6 +2097,7 @@
    "button Try again"
   ],
   "hover, head": [
+   "Open this record in Accela",
    "Open this record in Accela"
   ],
   "hover, first line": [

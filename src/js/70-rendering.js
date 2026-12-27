@@ -901,6 +901,7 @@ function trackOpenTag(p, b){
 // Accela listed the reviewer who set "Assigned for Initial Review"). Only the
 // text changes: queues, filters and Metrics still treat the task as
 // unassigned, and the hover text says it is the last action.
+
 // What to do next at Permit Issuance or Intake, for Full details. The rows had
 // it as a column until 7.62: staff know it from the queue they opened.
 function onlineAction(b){
@@ -914,15 +915,20 @@ function onlineAction(b){
   return b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
 }
 
+// The Staff column's words when no one is assigned, or "" where it says
+// something else. The row, the search and Copy list read this one answer.
+function noStaffText(track, rev, status, cat){
+  if (rev) return "";
+  if (track === "iss" || track === "itk") return "Unassigned";
+  if (track !== "lu" || cat === CAT_REV_DONE) return "";
+  return status === "Check workflow flags" ? "Verify in Accela" : "Unassigned";
+}
+
 function trackRowHtml(b, def, iss, at){
   var who = trackWho(b, def);
   var stTxt = taskStatusText(b.track, b.status, b.sub, b.recordStatus);
-  if ((b.track === "iss" || b.track === "itk") && !b.reviewer) {
-    who = {name: true, text: "Unassigned", label: "Staff", title: "No assigned staff reported"};
-  }
-  if (b.track === "lu" && !b.reviewer && b.cat !== CAT_REV_DONE) {
-    who = {name: true, label: "Staff", title: who.title, text: b.status === "Check workflow flags" ? "Verify in Accela" : "Unassigned"};
-  }
+  var nobody = noStaffText(b.track, b.reviewer, b.status, b.cat);
+  if (nobody) who = {name: true, text: nobody, label: "Staff", title: b.track === "lu" ? who.title : "No assigned staff reported"};
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
@@ -1017,6 +1023,9 @@ function buildSearchBlob(p, contacts, designers){
       if (!def.searchInRecord) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
+      // Not for the Permit Issuance task of a permit under review: "unassigned"
+      // in Building Code would then list those permits alone.
+      if (track !== "iss" || !(p.has_plan || p.has_zon || p.has_hist)) parts.push(noStaffText(track, task.rev, task.status, task.cat));
       if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);
       if (track === "iss" || track === "itk") {
         parts.push(taskStatusText(track, task.status, task.sub, task.recordStatus), onlineAction(task));
@@ -1024,6 +1033,9 @@ function buildSearchBlob(p, contacts, designers){
       if (task.comments) parts.push(task.comments);
     });
   });
+  // Site Plan: the row's own words and the building permit it names (7.63).
+  if (p.has_lu) parts.push(landUseTagText(p));
+  siteApprovedPermits(p).forEach(function(a){ parts.push("Plan approved here: " + a.id); });
   // Live task list (A3; Plan, Zoning and Historic tasks since 6.26):
   // assignees and task names find a permit too.
   (p.wf_tasks || []).forEach(function(t){

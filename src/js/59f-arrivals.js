@@ -489,7 +489,7 @@ function arrivalBoard(env, opts){
     if (opts.hideDone && arrivalStopDone(stop)) return false;
     if (!listed(opts.inspectors, stop.inspector_id || "")) return false;
     if (!listed(opts.categories, stop.category || "")) return false;
-    if (!listed(opts.statuses, arrivalStopStatus(stop))) return false;
+    if (!listed((opts.statuses || []).map(collapse), collapse(arrivalStopStatus(stop)))) return false;
     return arrivalSearchMatch([stop.parent.record_id, stop.address, stop.inspector_id, stop.inspector_name,
       routeNames[stop.inspector_id], stop.inspection_type, stop.category, arrivalStopStatus(stop),
       stop.entered && stop.entered.note], opts.search);

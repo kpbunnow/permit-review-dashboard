@@ -415,6 +415,16 @@ function noOpenTasksText(p){
     "Accela gives a task without a name, which cannot be shown here." : "No open review tasks.";
 }
 
+// The row's tag in words, for the search and Copy list; "" for none.
+function landUseTagText(p){
+  var result = landReadinessFor(p);
+  if (result.ready) return "LM ready";
+  if (!result.parentId && !result.check) return "";
+  var flagged = landUseFlagText(p, result, "");
+  if (flagged) return flagged.tag;
+  return result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete" + (result.remainingId ? " \u00b7 1 left" : "");
+}
+
 function landUseReadyHtml(p, detail){
   if (!p.has_lu) return "";
   var result = landReadinessFor(p);
@@ -432,10 +442,8 @@ function landUseReadyHtml(p, detail){
         : '<span class="land-progress is-check" title="' + esc(said) + '">' + esc(flagged.tag) + '</span>';
     }
     if (!detail) {
-      var label = result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete" +
-        (left ? " \u00b7 1 left" : "");
       return '<span class="land-progress' + (result.check ? ' is-check' : '') + '" title="' +
-        esc([progress].concat(reasons).join(" ")) + '">' + esc(label) + '</span>';
+        esc([progress].concat(reasons).join(" ")) + '">' + esc(landUseTagText(p)) + '</span>';
     }
     return '<div class="land-ready-detail is-pending"><strong>LM Agency Verification not ready to advance</strong><p>' +
       esc([progress].concat(reasons).join(" ")) + '</p></div>';

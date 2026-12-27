@@ -685,11 +685,11 @@ one card; adding the card counts may not equal the record total.
 
 | Queue | Use it to find |
 |---|---|
-| All permits | All records in the current view. Other filters still apply. |
-| My review queue | Open work assigned to the name you choose. |
+| All permits | All records in the current view. Other filters still apply. Called **All records** in Site Plan and **All at Permit Issuance** in Online Permits. |
+| My review queue | Open work assigned to the name you choose. Not offered in the Online Permits intake queues; use the reviewer list under **Filters** there. |
 | Unassigned | Open work with no assignee reported. |
 | Overdue | Work with a red age warning. Not offered in Online Permits, Issued permits, Certificate of Occupancy or Site Plan Review. |
-| Waiting on Applicant | Work waiting for the applicant's response. |
+| Waiting on Applicant | Work waiting for the applicant's response. In Online Permits, open **Needs Information**. |
 | LM ready to advance | Site Plan records with all reported verification subtasks complete. |
 | One agency remaining | Site Plan records with exactly one LM verification subtask still open. |
 | Building plan approved here | Site Plan records with a building plan approved at their address or parcel. |
@@ -751,7 +751,9 @@ See [Saved filters](#save-my-filters) to remove a saved starting view.
 The count line shows matches, such as *3 of 18 permits shown*. Long lists may
 show a first batch for speed. Use **Show more** or **Show all** below the list.
 [Copy list](#copy-list) and printing include all matching records, not just
-that first batch. If the list is empty, check filters and load warnings before
+that first batch. In Site Plan, Copy list also has a column for the LM workflow
+and one for the permits of **Building plan approved here**; *Not checked* there
+means the record could not be compared. If the list is empty, check filters and load warnings before
 concluding there is no work.
 
 **Not in a review list:** *12 not in a review list* beside the count means that
@@ -761,7 +763,8 @@ permits, may list them. *1 row skipped* means that a report row had no permit
 number, and *2 with no review status* that the report does not say whether those
 permits are under review. For either, the note turns yellow, because work may be
 missing from the lists. Select the note for the first five permit numbers of
-each kind.
+each kind. In Site Plan Review, *2 with no open task: see Check LM workflow*
+counts the records that only that queue lists.
 
 **Incomplete information:** a yellow note beside the count names any data this
 view reads that is still loading, failed, out of date or limited, and what it

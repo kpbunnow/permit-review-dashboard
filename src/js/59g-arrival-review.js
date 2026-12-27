@@ -349,7 +349,7 @@ function arrivalReviewTilesHtml(s, flagMinutes, show, calledOff){
       '" aria-pressed="' + (on ? "true" : "false") + '" title="' + esc(on ? "Show every inspection" : "Show only these") + '">' + inner + '</button>';
   }
   return '<div class="m-tiles arr-rv-tiles">' +
-    tile(s.completed, "completed inspections") + tile(s.matched, "matched to a projection") +
+    tile(s.completed, "results entered") + tile(s.matched, "matched to a projection") +
     tile(arrivalShare(s.within_share), s.within + " within the window", "m-done") +
     tile(s.outside, "outside the window", s.outside ? "m-unassigned" : "m-muted") +
     tile(s.mean_diff === null || s.mean_diff === undefined ? "–" : arrivalSignedMinutes(s.mean_diff), "average difference", "m-muted") +
@@ -369,7 +369,7 @@ function arrivalReviewSummaryHtml(byName, total, flagMinutes){
       '<td>' + x.flagged + '</td><td>' + x.unentered + '</td>';
   }
   return '<div class="arr-acc-wrap"><table class="arr-acc arr-rv-sum"><thead><tr><th scope="col">Inspector</th>' +
-    ["Completed", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
+    ["Results entered", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
      "More than " + flagMinutes + " min", "Projected, no result"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
     '</tr></thead><tbody>' + byName.map(function(ins){
       return '<tr><th scope="row">' + esc(arrivalReviewWho(ins.inspector_id, ins.inspector_name)) + '</th>' + sumCells(ins) + '</tr>';

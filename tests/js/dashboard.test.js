@@ -379,6 +379,26 @@ test("healthCounts: a view opened later never changes what is not in a review li
   assert.deepEqual(count({record_id: "BLD-2099-0002", has_isd: true}), [0, 0]);
 });
 
+test("7.63: a Site Plan record listed only in Check LM workflow is not called excluded", () => {
+  const D = load(), n = D.healthNotes({noStatus: 0, inactive: 1, unknown: 0, suppressed: 0, lmOnly: 2, inactiveIds: ["LNDUSE-2099-00003"],
+    lmOnlyIds: ["LNDUSE-2099-00001", "LNDUSE-2099-00002"]}, 0);
+  assert.equal(n.unlisted, 1); assert.equal(n.lmOnly, 2);
+  assert.match(n.items.join("|"), /2 records with no open task to show; the Check LM workflow queue lists them \(LNDUSE-2099-00001, LNDUSE-2099-00002\)/);
+  // Counted for real: an LM parent still active but marked Withdrawn, and a record with nothing open.
+  const permits = new Map();
+  D.mergeLandUseRows(permits, [{RecordId: "LNDUSE-2099-00004", TID1: "99AAA", TID2: "00000", TID3: "00004", Task: "LM Agency Verification", IsActive: "Y", IsComplete: "N", TaskStatus: "Withdrawn"},
+    {RecordId: "LNDUSE-2099-00005", TID1: "99AAA", TID2: "00000", TID3: "00005", Task: "Planning Review", IsActive: "Y", IsComplete: "N", TaskStatus: "Withdrawn"}]);
+  D.STATE.permits = [...permits.values()];
+  const c = D.healthCounts(permits.values());
+  assert.deepEqual([Array.from(c.lmOnlyIds), Array.from(c.inactiveIds)], [["LNDUSE-2099-00004"], ["LNDUSE-2099-00005"]]);
+});
+
+test("7.63: a task that is not a review is not said to be a finished one", () => {
+  const D = load();
+  assert.match(D.thresholdText({none: true, track: "plan"}), /the review is done/);
+  for (const track of ["lu", "itk"]) assert.equal(D.thresholdText({none: true, track}), "No time limit applies to this task.");
+});
+
 test("nothing is said to be in no review list while a review report has not answered", () => {
   const now = new Date(), good = {ok: true, at: now, requested: true, source: "server"}, bad = {ok: false, at: null, requested: true};
   const known = (section, reports) => D.reviewListsKnown(section, reports, now);

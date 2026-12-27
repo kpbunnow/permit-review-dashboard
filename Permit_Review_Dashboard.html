@@ -2186,7 +2186,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
     <div class="fb-search">
       <label for="q" class="visually-hidden">Search permits</label>
       <input id="q" class="search" type="search"
-        placeholder="Search permit, address, description, reviewer, contact…"
+        placeholder="Search number, address, description, staff, contact…"
         aria-label="Search permits by number, address, or name">
     </div>
     <!-- IWF-D (7.39): opt-in search of every view (82-search-all.js). Off
@@ -7885,6 +7885,16 @@ function noOpenTasksText(p){
     "Accela gives a task without a name, which cannot be shown here." : "No open review tasks.";
 }
 
+// The row's tag in words, for the search and Copy list; "" for none.
+function landUseTagText(p){
+  var result = landReadinessFor(p);
+  if (result.ready) return "LM ready";
+  if (!result.parentId && !result.check) return "";
+  var flagged = landUseFlagText(p, result, "");
+  if (flagged) return flagged.tag;
+  return result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete" + (result.remainingId ? " \u00b7 1 left" : "");
+}
+
 function landUseReadyHtml(p, detail){
   if (!p.has_lu) return "";
   var result = landReadinessFor(p);
@@ -7902,10 +7912,8 @@ function landUseReadyHtml(p, detail){
         : '<span class="land-progress is-check" title="' + esc(said) + '">' + esc(flagged.tag) + '</span>';
     }
     if (!detail) {
-      var label = result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete" +
-        (left ? " \u00b7 1 left" : "");
       return '<span class="land-progress' + (result.check ? ' is-check' : '') + '" title="' +
-        esc([progress].concat(reasons).join(" ")) + '">' + esc(label) + '</span>';
+        esc([progress].concat(reasons).join(" ")) + '">' + esc(landUseTagText(p)) + '</span>';
     }
     return '<div class="land-ready-detail is-pending"><strong>LM Agency Verification not ready to advance</strong><p>' +
       esc([progress].concat(reasons).join(" ")) + '</p></div>';
@@ -8148,7 +8156,8 @@ function siteApprovalsHtml(p){
   function note(text){ return '<p class="dr-note">' + esc(text) + '</p>'; }
   if (!found) return note(wait === "loading" ? "Looking for building plans approved at this location\u2026"
     : wait ? "Not checked: the building plans at Site Plan locations could not be loaded. Look in Accela."
-    : "Not checked yet. Refresh later, or look in Accela.");
+    // The report is here and says nothing of this record: its Accela keys differ, or it is newer than the report.
+    : "This record could not be checked for building plans. Look in Accela.");
   var rows = found.approved.map(function(a){ return siteApprovalRowHtml(a, ""); })
     .concat(found.check.map(function(a){
       return siteApprovalRowHtml(a, a.reason === "other_address" ? "Check: often another project" : "Check in Accela: its approval or status is not certain");
@@ -12139,7 +12148,7 @@ function arrivalBoard(env, opts){
     if (opts.hideDone && arrivalStopDone(stop)) return false;
     if (!listed(opts.inspectors, stop.inspector_id || "")) return false;
     if (!listed(opts.categories, stop.category || "")) return false;
-    if (!listed(opts.statuses, arrivalStopStatus(stop))) return false;
+    if (!listed((opts.statuses || []).map(collapse), collapse(arrivalStopStatus(stop)))) return false;
     return arrivalSearchMatch([stop.parent.record_id, stop.address, stop.inspector_id, stop.inspector_name,
       routeNames[stop.inspector_id], stop.inspection_type, stop.category, arrivalStopStatus(stop),
       stop.entered && stop.entered.note], opts.search);
@@ -12887,7 +12896,7 @@ function arrivalReviewTilesHtml(s, flagMinutes, show, calledOff){
       '" aria-pressed="' + (on ? "true" : "false") + '" title="' + esc(on ? "Show every inspection" : "Show only these") + '">' + inner + '</button>';
   }
   return '<div class="m-tiles arr-rv-tiles">' +
-    tile(s.completed, "completed inspections") + tile(s.matched, "matched to a projection") +
+    tile(s.completed, "results entered") + tile(s.matched, "matched to a projection") +
     tile(arrivalShare(s.within_share), s.within + " within the window", "m-done") +
     tile(s.outside, "outside the window", s.outside ? "m-unassigned" : "m-muted") +
     tile(s.mean_diff === null || s.mean_diff === undefined ? "–" : arrivalSignedMinutes(s.mean_diff), "average difference", "m-muted") +
@@ -12907,7 +12916,7 @@ function arrivalReviewSummaryHtml(byName, total, flagMinutes){
       '<td>' + x.flagged + '</td><td>' + x.unentered + '</td>';
   }
   return '<div class="arr-acc-wrap"><table class="arr-acc arr-rv-sum"><thead><tr><th scope="col">Inspector</th>' +
-    ["Completed", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
+    ["Results entered", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
      "More than " + flagMinutes + " min", "Projected, no result"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
     '</tr></thead><tbody>' + byName.map(function(ins){
       return '<tr><th scope="row">' + esc(arrivalReviewWho(ins.inspector_id, ins.inspector_name)) + '</th>' + sumCells(ins) + '</tr>';
@@ -13441,6 +13450,7 @@ function arrivalsSyncSelect(id, values, anyLabel, restore){
   // Do not widen a same-day filter when its last matching stop disappears.
   var keep = el.getAttribute("data-day") === ARR.date ? el.value : "";
   if (restore !== undefined) keep = restore;
+  keep = values.filter(function(v){ return collapse(v) === collapse(keep); })[0] || keep;
   var missing = keep && values.indexOf(keep) < 0 ? keep : "";
   var key = JSON.stringify([ARR.date, values, missing]);
   if (el.getAttribute("data-values") === key) return;
@@ -13496,7 +13506,11 @@ function arrivalsDistinct(env, field){
     var value = field === "status" ? arrivalStopStatus(s) : s[field];
     if (value) seen[value] = true;
   });
-  return Object.keys(seen).sort();
+  // Accela writes one status in two cases ("CANCELLED", "Cancelled"): one
+  // choice, in the mixed-case spelling when there is one (7.63).
+  var byText = Object.create(null);
+  Object.keys(seen).sort().forEach(function(v){ byText[collapse(v)] = v; });
+  return Object.keys(byText).map(function(k){ return byText[k]; }).sort();
 }
 
 // What the current read may claim, for the board and every other view
@@ -17888,6 +17902,7 @@ function trackOpenTag(p, b){
 // Accela listed the reviewer who set "Assigned for Initial Review"). Only the
 // text changes: queues, filters and Metrics still treat the task as
 // unassigned, and the hover text says it is the last action.
+
 // What to do next at Permit Issuance or Intake, for Full details. The rows had
 // it as a column until 7.62: staff know it from the queue they opened.
 function onlineAction(b){
@@ -17901,15 +17916,20 @@ function onlineAction(b){
   return b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
 }
 
+// The Staff column's words when no one is assigned, or "" where it says
+// something else. The row, the search and Copy list read this one answer.
+function noStaffText(track, rev, status, cat){
+  if (rev) return "";
+  if (track === "iss" || track === "itk") return "Unassigned";
+  if (track !== "lu" || cat === CAT_REV_DONE) return "";
+  return status === "Check workflow flags" ? "Verify in Accela" : "Unassigned";
+}
+
 function trackRowHtml(b, def, iss, at){
   var who = trackWho(b, def);
   var stTxt = taskStatusText(b.track, b.status, b.sub, b.recordStatus);
-  if ((b.track === "iss" || b.track === "itk") && !b.reviewer) {
-    who = {name: true, text: "Unassigned", label: "Staff", title: "No assigned staff reported"};
-  }
-  if (b.track === "lu" && !b.reviewer && b.cat !== CAT_REV_DONE) {
-    who = {name: true, label: "Staff", title: who.title, text: b.status === "Check workflow flags" ? "Verify in Accela" : "Unassigned"};
-  }
+  var nobody = noStaffText(b.track, b.reviewer, b.status, b.cat);
+  if (nobody) who = {name: true, text: nobody, label: "Staff", title: b.track === "lu" ? who.title : "No assigned staff reported"};
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
@@ -18004,6 +18024,9 @@ function buildSearchBlob(p, contacts, designers){
       if (!def.searchInRecord) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
+      // Not for the Permit Issuance task of a permit under review: "unassigned"
+      // in Building Code would then list those permits alone.
+      if (track !== "iss" || !(p.has_plan || p.has_zon || p.has_hist)) parts.push(noStaffText(track, task.rev, task.status, task.cat));
       if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);
       if (track === "iss" || track === "itk") {
         parts.push(taskStatusText(track, task.status, task.sub, task.recordStatus), onlineAction(task));
@@ -18011,6 +18034,9 @@ function buildSearchBlob(p, contacts, designers){
       if (task.comments) parts.push(task.comments);
     });
   });
+  // Site Plan: the row's own words and the building permit it names (7.63).
+  if (p.has_lu) parts.push(landUseTagText(p));
+  siteApprovedPermits(p).forEach(function(a){ parts.push("Plan approved here: " + a.id); });
   // Live task list (A3; Plan, Zoning and Historic tasks since 6.26):
   // assignees and task names find a permit too.
   (p.wf_tasks || []).forEach(function(t){
@@ -19009,9 +19035,9 @@ function landRemaining(p, tasks){
 // status date"; the records that are not reviews name their own.
 function drawerClockBasis(p, t, clock){
   // The intake section below has the filing date.
-  if (t && t.track === "itk" && !p.itk_item.requestFrom) return "the date it was filed";
+  if (t && t.track === "itk" && !p.itk_item.requestFrom && clock.label.indexOf("Since filed") === 0) return "the date it was filed";
   var own = !t ? "" : t.track === "isd" ? "the issue date" : t.track === "iss" ? "the Permit Issuance status date" :
-    t.track === "itk" && p.itk_item.requestFrom ? "the " + p.itk_item.requestFrom : "";
+    t.track === "itk" ? "the " + (p.itk_item.requestFrom || "Intake status date") : "";
   var from = clock.from.replace(/,\s+\(/, " (");
   return own ? from.replace("the review's status date", own) : from;
 }
@@ -19753,7 +19779,8 @@ function syncFilterControls(f, opts){
   // A queue view's Overdue choice would open its parent view, so the parent decides.
   document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
     !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
-  document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" : "All permits";
+  document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" :
+    f.view.online ? "All at Permit Issuance" : "All permits";
   syncQueueViews(f.rt);
   syncOnlineTools(f);
   if (!opts || !opts.textOnly) renderWorkCenter();
@@ -19950,7 +19977,7 @@ function emptyStateText(f, inType){
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
-  if (!viewReport || !viewReport.at) return "This view has no permits until the " +
+  if (!viewReport || !viewReport.at) return "This view has no " + (f.view.noun || (f.track === "lu" ? "records" : "permits")) + " until the " +
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
   // Its own report has a copy here, but one that decides its rows cannot vouch
   // for an empty list (sourceWait): the inspection summary of an Issued
@@ -19965,8 +19992,10 @@ function emptyStateText(f, inType){
     "No records within the current filters have a building plan approved at their location.";
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
-  if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";
-  return "No " + (f.view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
+  var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
+  if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh data to check again later.";
+  return "No " + noun + " match this view and your filters. Reset filters or open another view." +
+    (f.term ? " To look through every loaded record, tick All views beside the search." : "");
 }
 
 function renderEmptyState(f, shown, inType, wait){
@@ -20107,6 +20136,10 @@ function syncQueueViews(rt){
   var child = !!(view.online && view.queueOf);
   queue.querySelector('option[value="online-unassigned"]').hidden = !child;
   queue.querySelector('option[value="unassigned"]').hidden = child;
+  // An Online Permits queue is itself the choice; these two would leave it for
+  // At Permit Issuance without a word (7.63).
+  queue.querySelector('option[value="mine"]').hidden = child;
+  queue.querySelector('option[value="applicant"]').hidden = child;
   // Typing a letter in the closed list still picks a choice that is only
   // hidden ("o": Overdue in Ready To Issue, D-29). A disabled one is skipped.
   queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; });
@@ -20161,7 +20194,7 @@ function syncQueueChips(rt){
     var n = queueChipCount(k, parent, reports);
     var on = k.id === rt;
     var title = isSelf ? (on ? "" : "Back to ") + (k.queueSelfLabel || k.label) :
-      on ? "Back to all " + (parentDef.noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
+      on ? "Back to " + (self || "all " + (parentDef.noun || "permits")) : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
     var cls = asCards ? "card queue-card" : "subchip queue-chip" + (on ? " is-on" : "");
     var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
     return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
@@ -20473,6 +20506,8 @@ function ageUrgency(days, th){
 // Which limit applies, in a sentence.
 function thresholdText(th){
   if (th && th.unlimited) return "No time limit is set for " + ((REVIEW_TRACKS[th.track] || {}).name || "these") + " tasks yet, so this age is never flagged.";
+  // Not a review: no review to be done, and no payment to wait on.
+  if ((!th || th.none) && th && (th.track === "lu" || th.track === "itk")) return "No time limit applies to this task.";
   if (!th || th.none) return "This stage never becomes overdue (the review is done; the permit waits on another review or on payment).";
   var unit = trackUsesBusinessDays(th.track) ? " business days" : " days";
   return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";
@@ -20578,6 +20613,7 @@ function recountCards(counts, wait){
 // unless the person pastes it somewhere.
 
 var LIST_COPY_COLUMNS = ["Record", "Address", "Description", "Staff", "Status", "Date", "Days"];
+var SITE_PLAN_COPY_COLUMNS = LIST_COPY_COLUMNS.concat(["LM workflow", "Building plan approved here"]);
 
 // One cell as plain text: one line, no tabs (they would split the cell).
 // A value starting with = + - or @ would be read by Excel as a formula, so
@@ -20621,10 +20657,14 @@ function listCopyRow(r, rt){
   if (trk === "iss" && task && task.sub === SUB_ISS_VERIFY && task.blockers) status += " — " + task.blockers;
   if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
-  if (trk === "lu" && p.lu_missing_task) status += (status ? " — " : "") + LAND_USE_UNNAMED_TAG;
-  return [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
-    task ? taskStaff(task) : "", status,
+  if (trk === "lu" && p.lu_missing_task) status += (status ? " \u2014 " : "") + LAND_USE_UNNAMED_TAG;
+  var cells = [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
+    task ? taskStaff(task) || noStaffText(trk, task.rev, task.status, task.cat) : "", status,
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
+  // Site Plan (7.63): the row's tag, and the permits its queue is about. An
+  // empty cell means none found, so a record not compared says so.
+  return trk !== "lu" ? cells : cells.concat([landUseTagText(p), !p.site_approvals || p.site_approvals.unable && !siteApprovedPermits(p).length ?
+    "Not checked" : siteApprovedPermits(p).map(function(a){ return a.id; }).join(", ")]);
 }
 
 // A source that decides which rows the view lists has not arrived yet and none
@@ -20655,7 +20695,7 @@ function copyList(btn){
   if (rows.length === 1) noun = noun.replace(/s$/, "");
   function say(text){ flashLabel(btn, text, 4000); }
   if (!rows.length) { say(listStillLoading(rt) ? "Still loading" : "Nothing to copy"); return; }
-  copyTable(listCopyTable(rows), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
+  copyTable(listCopyTable(rows, trackFor(rt) === "lu" ? SITE_PLAN_COPY_COLUMNS : null), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
 }
 
 // Put a listCopyTable result on the clipboard; done(ok).
@@ -20918,7 +20958,7 @@ var UNASSIGNED_LABEL = "Unassigned / not reported";
 
 function collectMetrics(activeTrack){
   var m = { wait: viewWait(reviewType(), STATE.reports), total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
-    unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {}, categories: {} };
+    unassigned: 0, oursRed: 0, oursYellow: 0, noLimits: ((REVIEW_TRACKS[activeTrack] || {}).ageDefault || {}).warn === null, doneBlockedBy: {}, byReviewer: {}, categories: {} };
   var rt = reviewType();
   STATE.permits.forEach(function(p){
     // The same membership test the list uses (15-review-types.js).
@@ -20994,8 +21034,9 @@ function metricsTilesHtml(m, doneLabel, pickup){
     (m.unassigned
       ? '<div class="m-tile m-unassigned"><span class="m-n">' + m.unassigned + '</span>' +
         '<span class="m-l">unassigned</span></div>' : '') +
-    '<div class="m-tile m-alert"><span class="m-n">' + countHtml(m.oursRed, m.wait) + '</span>' +
-      '<span class="m-l">overdue</span></div>' +
+    // No tile where no limit is set (Site Plan): "0 overdue" would say all is on time.
+    (m.noLimits ? '' : '<div class="m-tile m-alert"><span class="m-n">' + countHtml(m.oursRed, m.wait) + '</span>' +
+      '<span class="m-l">overdue</span></div>') +
     '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.applicant, m.wait) + '</span>' +
       '<span class="m-l">revisions needed</span></div>' +
     (m.done
@@ -21022,7 +21063,7 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
   if (revs.length) {
     bits.push('<h3 class="m-h">Who is working on what</h3><table class="m-table">' +
       '<thead><tr><th>Reviewer</th><th class="m-num">Needs review</th>' +
-      '<th class="m-num">Overdue</th>' +
+      (m.noLimits ? '' : '<th class="m-num">Overdue</th>') +
       '<th class="m-num">Revisions needed</th>' +
       '<th class="m-num">' + esc(doneLabel) + '</th>' +
       (pickup ? '<th class="m-num">Ready to issue</th>' : '') + '</tr></thead><tbody>');
@@ -21040,7 +21081,7 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
       bits.push('<tr' + (name === UNASSIGNED_KEY ? ' class="m-unassigned-row"' : '') + '>' +
         '<td>' + esc(name === UNASSIGNED_KEY ? UNASSIGNED_LABEL : name) + '</td>' +
         cell(d.ours, "ours") +
-        cell(d.red, "red", " m-flag") +
+        (m.noLimits ? '' : cell(d.red, "red", " m-flag")) +
         cell(d.applicant, "applicant") +
         cell(d.done, "done") +
         (pickup ? cell(d.pickup, "pickup") : '') +
@@ -24608,7 +24649,7 @@ function finishSuccessfulLoad(data){
 // The *Ids lists carry the permit numbers so staff can find the permits
 // instead of hunting through the report (the health line shows them).
 function healthCounts(permits){
-  var out = { noStatus: 0, inactive: 0, unknown: 0, suppressed: 0,
+  var out = { noStatus: 0, inactive: 0, lmOnly: 0, lmOnlyIds: [], unknown: 0, suppressed: 0,
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   var tracks = Object.keys(REVIEW_TRACKS);
   var reviews = tracks.filter(function(track){ return REVIEW_TRACKS[track].kind !== "record"; });
@@ -24619,7 +24660,9 @@ function healthCounts(permits){
                !reviews.some(function(track){ return tasksFor(p, track).length; })) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
-      if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
+      // Listed after all, in one queue only (D-44): said so, not "excluded".
+      if (landUseListedWithoutTask(p, "lmcheck")) { out.lmOnly++; out.lmOnlyIds.push(p.record_id); }
+      else if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
       else { out.inactive++; out.inactiveIds.push(p.record_id); }
     }
     var unknown = tracks.some(function(track){
@@ -24657,6 +24700,10 @@ function healthNotes(counts, skipped){
   }
   if (counts.noStatus) items.push(permits(counts.noStatus) + " with no review status in the report" + healthIdList(counts.noStatusIds));
   if (counts.inactive) items.push(counts.inactive + " inactive-only " + (counts.inactive === 1 ? "permit" : "permits") + " excluded from the review lists" + healthIdList(counts.inactiveIds));
+  if (counts.lmOnly) {
+    items.push(counts.lmOnly + (counts.lmOnly === 1 ? " record" : " records") + " with no open task to show; the Check LM workflow queue lists " + (counts.lmOnly === 1 ? "it" : "them") + healthIdList(counts.lmOnlyIds));
+    parts.push(counts.lmOnly + " with no open task");
+  }
   if (counts.suppressed) items.push(counts.suppressed + " zoning-type " + (counts.suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from the review lists" + healthIdList(counts.suppressedIds));
   var excluded = counts.noStatus + counts.inactive + counts.suppressed;
   if (excluded) parts.push(excluded + " not in a review list");
@@ -24668,7 +24715,7 @@ function healthNotes(counts, skipped){
   // are listed under Other.
   var hidden = (skipped || 0) + counts.noStatus;
   var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support details." : "";
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed,
+  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed, lmOnly: counts.lmOnly || 0,
     // Either may be work nobody sees, so these are said at once, whichever
     // report is still missing.
     urgent: [skipped ? skipped + (skipped === 1 ? " row" : " rows") + " skipped" : "",
@@ -24718,7 +24765,8 @@ function updateDataHealth(data){
   box.classList.toggle("hidden", !notes.items.length);
   var warn = document.getElementById("dataWarn"), open = document.getElementById("dataWarnBtn");
   var known = !data.reports || reviewListsKnown(section, STATE.reports || data.reports, new Date());
-  var said = [notes.urgent, notes.unlisted && known ? notes.unlisted + " not in a review list" : ""].filter(Boolean).join(" \u00b7 ");
+  var said = [notes.urgent, notes.unlisted && known ? notes.unlisted + " not in a review list" : "",
+    notes.lmOnly ? notes.lmOnly + " with no open task: see Check LM workflow" : ""].filter(Boolean).join(" \u00b7 ");
   if (open.textContent !== said) open.textContent = said;
   open.title = !said ? "" : notes.warn || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
   warn.classList.toggle("is-warn", !!notes.warn);

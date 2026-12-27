@@ -229,6 +229,7 @@ function arrivalsSyncSelect(id, values, anyLabel, restore){
   // Do not widen a same-day filter when its last matching stop disappears.
   var keep = el.getAttribute("data-day") === ARR.date ? el.value : "";
   if (restore !== undefined) keep = restore;
+  keep = values.filter(function(v){ return collapse(v) === collapse(keep); })[0] || keep;
   var missing = keep && values.indexOf(keep) < 0 ? keep : "";
   var key = JSON.stringify([ARR.date, values, missing]);
   if (el.getAttribute("data-values") === key) return;
@@ -284,7 +285,11 @@ function arrivalsDistinct(env, field){
     var value = field === "status" ? arrivalStopStatus(s) : s[field];
     if (value) seen[value] = true;
   });
-  return Object.keys(seen).sort();
+  // Accela writes one status in two cases ("CANCELLED", "Cancelled"): one
+  // choice, in the mixed-case spelling when there is one (7.63).
+  var byText = Object.create(null);
+  Object.keys(seen).sort().forEach(function(v){ byText[collapse(v)] = v; });
+  return Object.keys(byText).map(function(k){ return byText[k]; }).sort();
 }
 
 // What the current read may claim, for the board and every other view

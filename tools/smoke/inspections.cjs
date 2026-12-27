@@ -505,7 +505,7 @@ module.exports = async function (scenario, origin) {
     assert.deepEqual(asked, [null], "the server picks the previous weekday");
     assert.equal(await p.locator("#arrReviewDate").inputValue(), review.date);
     const text = await p.locator("#arrReviewBody").innerText();
-    assert.match(text, /completed inspections/i);
+    assert.match(text, /results entered/i);
     assert.match(text, /Outside by 105 min/);
     assert.match(text, /Projected, no result entered/);
     assert.doesNotMatch(text, /BIZAA|BIZCC/, "inspector names only");

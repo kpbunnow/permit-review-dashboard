@@ -451,7 +451,7 @@ const review = (o) => { const r = D.parseArrivalReview(copy(o || REVIEW)); asser
 test('earlier day: summary tiles, inspector table and grouped rows', () => {
   const r = review();
   const html = D.arrivalReviewHtml(r, {});
-  assert.match(html, /<span class="m-n">9<\/span><span class="m-l">completed inspections/);
+  assert.match(html, /<span class="m-n">9<\/span><span class="m-l">results entered/);
   assert.match(html, /<span class="m-n">17%<\/span><span class="m-l">1 within the window/);
   // 6.83 (maintainer): no explanatory box above the view; the column names explain.
   assert.doesNotMatch(html, /arr-trust|morning projection for|synthetic-street/);

@@ -358,7 +358,8 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 
 | Decided | Where |
 |---|---|
-| Online Permits, with the column removed (D-95): the date heading says Date and the small label above a date (Filed, Waiting since) moved to its hover text, so the rows match the review views | 7.62 |
+| Online Permits, with the column removed (D-95): the date heading says Date and the small label above a date (Filed, Waiting since) is no longer shown: the hover text says "Since filed" or "Since status", and "Waiting since" is only read aloud. The rows match the review views | 7.62 |
+| From the outside review of 7.62: Copy list has two more columns in Site Plan; My review queue and Waiting on Applicant are not offered inside the Online Permits intake queues; Metrics has no Overdue in Site Plan; Earlier day's results says Results entered. No list holds other records than before | 7.63 |
 | "Newest first": rows of the same age run from the newest date to the oldest, in every view (before: always the oldest first) | 7.61, #416 |
 | Site Plan, building plans at the location (TRIAL-96-G): D-90; the words "Plan approved here"; a permit whose approval date or status is unclear is only "check"; the answer is kept ten minutes, because the read takes 19 seconds | 7.59 |
 | Unnamed Site Plan tasks: more than 3 records and more than 1 in 100, or half of the rows, is still refused as a changed layout; a finished unnamed task also marks its record incomplete | #400 |
