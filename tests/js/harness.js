@@ -20,7 +20,7 @@ const TAIL = "})();";
 
 const EXPORTS = [
   'permitNumberHtml', 'linkedTextHtml',
-  "compareSameAge", "tieOrder", "workQueueMatches", "defaultTask", "selectedTask", "noteSelectedTask", "clockTask", "recordClock", "recordFacts", "rowAge", "ageDirection", "recordSearchText", "sourceAgreement", "viewDeclarationProblems", "viewDeclaration", "VIEW_FIELDS", "VIEW_ASPECTS", "TEMPLATE_SCOPES", "templateScopeDef", "landUseLoadedText", "pageSourceExpectations", "sourceLoadPolicy", "viewMembershipIndex", "recordViewMembership", "selectorAllowsRecord", "daysBetweenUncached", "countFromIntake", "landReadinessFor", "landReadyCounts", "landUseRemainingText", "landSourceCurrent",
+  "compareSameAge", "tieOrder", "newestTie", "workQueueMatches", "defaultTask", "selectedTask", "noteSelectedTask", "clockTask", "recordClock", "recordFacts", "rowAge", "ageDirection", "recordSearchText", "sourceAgreement", "viewDeclarationProblems", "viewDeclaration", "VIEW_FIELDS", "VIEW_ASPECTS", "TEMPLATE_SCOPES", "templateScopeDef", "landUseLoadedText", "pageSourceExpectations", "sourceLoadPolicy", "viewMembershipIndex", "recordViewMembership", "selectorAllowsRecord", "daysBetweenUncached", "countFromIntake", "landReadinessFor", "landReadyCounts", "landUseRemainingText", "landSourceCurrent",
   "rowClock", "listCopyRow", "recordDataAttrs", "landUseReadyHtml", "landUseNoTaskWords", "visibleReviewTasks", "fmtDate",
   "viewSourceIds", "viewCompleteness", "reviewListsKnown", "answerReadAt", "arrivalFolded", "normalizeArrivalPrefs",
   "workflowFlag", "taskFlagFields", "taskCompleted", "taskFinished", "taskActive", "taskOutstanding", "taskSetAside", "taskRowOpen",

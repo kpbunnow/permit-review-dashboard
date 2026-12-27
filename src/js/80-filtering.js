@@ -1123,10 +1123,11 @@ function sortByAge(){
   if (_sorted && _sorted.rows === before && _sorted.group === sortGroup && _sorted.direction === direction) return;
   _sorted = null;
   // Each row's sort values, read once by record identity, never off the row.
-  // Rows of one age go by compareSameAge's order, already one number (tieOrder).
+  // Rows of one age go by compareSameAge's order, already one number (tieOrder),
+  // with the dates turned round when the newest come first.
   var items = before.map(function(r){
     var id = r.getAttribute("data-record-id"), sort = rowSort(id);
-    return { r: r, days: sort.days, tie: sort.tie, group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
+    return { r: r, days: sort.days, tie: direction === 1 ? newestTie(sort.tie) : sort.tie, group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
   function tie(a, b){
     return (sortGroup ? a.group.localeCompare(b.group) : 0) || a.tie - b.tie || 0;   // two unknown rows: NaN
