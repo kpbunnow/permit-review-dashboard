@@ -301,7 +301,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
       // Header line names what was set aside.
       const health = await p.locator('#dataHealth').textContent();
-      assert.match(health, /1 inactive-only permit excluded from active views \(BLDRPR-2026-90004\)/);
+      assert.match(health, /1 inactive-only permit excluded from the review lists \(BLDRPR-2026-90004\)/);
       assert.match(health, /unrecognized status/);
     });
 

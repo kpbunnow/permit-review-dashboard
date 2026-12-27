@@ -503,9 +503,9 @@ module.exports = async function (scenario, origin) {
       await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:mixed}));
       await p.goto(origin); await count(p, 1);
       const health = await p.locator('#dataHealth').textContent();
-      assert.match(health, /1 permit with no review status in the report excluded/);
-      assert.match(health, /1 inactive-only permit excluded from active views \(H-3\)/);
-      assert.match(health, /no review status in the report excluded from active views \(H-2\)/);
+      assert.match(health, /1 permit with no review status in the report/);
+      assert.match(health, /1 inactive-only permit excluded from the review lists \(H-3\)/);
+      assert.match(health, /no review status in the report \(H-2\)/);
     });
 
     await scenario("6.23 alignment: one line at 1200 px, balance beside the status, capitals, one permit colour", async p => {

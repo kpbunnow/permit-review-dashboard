@@ -736,9 +736,12 @@ show a first batch for speed. Use **Show more** or **Show all** below the list.
 that first batch. If the list is empty, check filters and load warnings before
 concluding there is no work.
 
-**Not listed:** *12 not listed* beside the count means that the loaded reports
-hold 12 permits that no view lists, for example because no review is open. It
-turns yellow when a permit may be missing by mistake. Select it to see which.
+**Not in a review list:** *12 not in a review list* beside the count means that
+the loaded reports hold 12 permits with no review to list, for example because
+their reviews are finished or not required. Another view, such as Issued
+permits, may list them. *1 row skipped* means that a report row had no permit
+number. The note turns yellow when a permit may be missing by mistake. Select it
+to see which.
 
 **Incomplete information:** a yellow note beside the count names any data this
 view reads that is still loading, failed, out of date or limited, and what it

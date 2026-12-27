@@ -276,7 +276,7 @@ module.exports = async function (scenario, origin) {
       // 6.21: a skipped row may be unseen work, so a short warning stays on
       // screen; the notes themselves are in Support details.
       const unlisted = p.locator('#dataWarnBtn');
-      assert.match(await unlisted.innerText(), /^\d+ not listed$/);
+      assert.match(await unlisted.innerText(), /^1 row skipped( \u00b7 \d+ not in a review list)?$/);
       assert.match(await p.locator('#dataWarn').getAttribute('class'), /is-warn/);
       assert.match(await unlisted.getAttribute('title'), /^Some report rows could not be listed \(1\)/);
       assert.equal(await p.locator('#dataHealthBox').isVisible(), false);
