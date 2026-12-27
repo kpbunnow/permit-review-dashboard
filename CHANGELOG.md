@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.64
+
+- **Inspections.** Cancelled and rescheduled stops no longer show result times as actual arrivals. Filters hide empty Unassigned headings. Changes in status capitalization no longer break saved choices or the Back button. Copy list marks old route data and failed refreshes.
+- **Site Plan Review.** A warning counts open records whose locations could not be checked for building approvals. The queue no longer reports zero as if all locations were checked. Copy list keeps a warning when the building plan data may be out of date.
+- **My work.** A successful save for another report no longer clears a personal history capacity warning. The warning names the affected report.
+
 ## 7.63
 
 - **Site Plan Review: search and Copy list.** The search finds what the row says: "Plan approved here", the building permit's number, the LM progress and "Unassigned". Copy list has two more columns, LM workflow and Building plan approved here, and says Unassigned as the row does. "Not checked" means the record could not be compared.

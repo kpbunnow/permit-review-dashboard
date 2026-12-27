@@ -396,3 +396,11 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 | Site Plan's "Add'l Info Req'd" counts as Revisions Needed, as Intake already reads it (the city counts of December 27: 324 open tasks) | 7.59 |
 | User test of December 27: one notice per outage; no total in the header; "not in a review list" beside the count; no "(trial)" in queue names; My work names only the reports with a problem | 7.59 |
 | A balance under half a cent at Permit Issuance is Needs verification, neither Balance due nor Ready to issue | 7.59 |
+
+## 7.64 review corrections
+
+- TRIAL-122-P keeps the capacity warning per source through other successful saves. See [the multiple-source regression](../../tests/js/observe-work.test.js).
+- TRIAL-123-L counts unchecked locations even on a successful fallback read. The approval column warns when copied from old data. See [the fallback and failed refresh scenarios](../../tools/smoke/landuse.cjs).
+- TRIAL-127-I hides empty Unassigned sections and leaves Actual arrival blank for cancellations and reschedules in both views and exports. Saved choices tolerate status capitalization. See [the route cases](../../tests/js/arrival-days.test.js) and [browser checks](../../tools/smoke/inspections.cjs).
+
+Synthetic coverage only. The Site Plan staff decisions and inspection model acceptance are unchanged.

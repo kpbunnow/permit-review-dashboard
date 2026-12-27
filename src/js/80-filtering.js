@@ -582,6 +582,8 @@ function emptyStateText(f, inType){
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
+  if (f.view.readyQueue && f.preset === "bpapproved" && (STATE.reports || {}).siteApprovals && STATE.reports.siteApprovals.uncheckedSites)
+    return "No matches in the checked records. Some locations could not be checked. Verify them in Accela.";
   if (f.view.readyQueue && f.preset === "bpapproved") return sourceWait((STATE.reports || {}).siteApprovals) ?
     "The building plans approved at Site Plan locations are still loading or could not be loaded, so this queue may be incomplete." :
     "No records within the current filters have a building plan approved at their location.";

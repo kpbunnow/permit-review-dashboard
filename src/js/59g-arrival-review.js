@@ -247,13 +247,17 @@ function arrivalReviewNames(review){
   return names;
 }
 
+function arrivalReviewActualTime(row){
+  return arrivalReviewCalledOff(row) ? "" : row.actual ? row.actual.time : (row.actual_text || "");
+}
+
 // 6.83: the shared Inspections search (arrivalSearchMatch): every word in
 // one of the row's columns or its inspector's name. Pure.
 function arrivalReviewSearched(row, opts, names){
   if (!String(opts.search || "").trim()) return true;
   return arrivalSearchMatch([row.parent.record_id, row.address, row.inspector_id, row.inspector_name,
     names && names[row.inspector_id], row.inspection_type, row.projected_type, row.category, row.status,
-    row.actual ? row.actual.time : row.actual_text], opts.search);
+    arrivalReviewActualTime(row)], opts.search);
 }
 var ARRIVAL_MARK_REVIEW = ".arr-group h3, table.arr-rv tbody td";
 
@@ -296,6 +300,7 @@ function arrivalReviewProjectedHtml(p){
 // Inspection status (Accela's own words), Within / outside. `who` (the AM/PM
 // group, which mixes inspectors) adds an Inspector column first.
 function arrivalReviewRowHtml(row, flagMinutes, who){
+  var actual = arrivalReviewActualTime(row);
   var cls = [];
   if (row.flag) cls.push("arr-rv-flagged");
   if (arrivalReviewAlert(row)) cls.push("arr-rv-alert");
@@ -310,7 +315,7 @@ function arrivalReviewRowHtml(row, flagMinutes, who){
         esc(row.projected_type || "another type") + '</span>' : "") + '</td>' +
     '<td>' + esc(row.category) + '</td>' +
     '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(row.projected) + '</td>' +
-    '<td class="arr-rv-t">' + (row.actual ? esc(row.actual.time) : row.actual_text ? esc(row.actual_text) : '<span class="arr-none">–</span>') +
+    '<td class="arr-rv-t">' + (actual ? esc(actual) : '<span class="arr-none">–</span>') +
       (row.same_minute ? '<span class="arr-window" title="Another site has a result entered in the same minute; this one is still compared with its projection">Same minute as another site</span>' : "") + '</td>' +
     '<td class="arr-rv-t">' + (arrivalReviewNumber(row.diff) ? esc(arrivalSignedMinutes(row.diff)) : "") + '</td>' +
     '<td class="arr-status">' + esc(row.status || "") + '</td>' +
@@ -516,7 +521,7 @@ function arrivalReviewCopyRows(review, opts){
     var compared = r.result === "within" || r.result === "outside";
     return [arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]), r.parent.record_id, r.address || "",
       (r.inspection_type || "") + (r.type_changed ? " (was " + (r.projected_type || "another type") + ")" : ""), r.category]
-      .concat(times(r.projected), [r.actual ? r.actual.time : (r.actual_text || ""), compared ? Math.round(r.diff) : "",
+      .concat(times(r.projected), [arrivalReviewActualTime(r), compared ? Math.round(r.diff) : "",
         r.status || "",
         r.result === "within" ? "Within" : r.result === "outside" ? "Outside" :
           r.result === "not_usable" ? (ARRIVAL_REVIEW_REASON_TEXT[r.reason] || "Not usable") : arrivalReviewNoProjection(r),

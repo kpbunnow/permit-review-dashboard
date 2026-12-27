@@ -789,6 +789,18 @@ module.exports = async function (scenario, origin) {
       await p.setViewportSize({width:390,height:844});await noSidewaysScroll(p,'approved here');
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();await noSidewaysScroll(p,'Full details');
     });
+    await scenario("Site Plan without record keys reports unchecked locations instead of zero approvals",async p=>{
+      const fallback=landUseXml.replace(/Det_TID[123]="[^"]*"/g,'');
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:fallback}));
+      await p.route('**/site_approvals.xml',r=>r.fulfill({contentType:'application/xml',body:approvals}));
+      await p.goto(origin);await p.waitForFunction(()=>document.querySelector('.rec:not(.hidden)'));
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      await settled(p,VIEW_REPORTS.lu);
+      assert.equal(await p.locator('#queuePreset option[value=bpapproved]').textContent(),'Building plan approved here (–)');
+      assert.match(await p.locator('body').innerText(), /Building plans could not be checked for [1-9]/);
+      await p.selectOption('#queuePreset','bpapproved');
+      assert.match(await p.locator('#emptyState').innerText(), /Some locations could not be checked/);
+    });
     await scenario("the building plans at Site Plan locations slow or failed: the list does not wait, the queue has no false zero and Full details says so",async p=>{
       let release;const wait=new Promise(r=>{release=r;});let ok=false;
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
@@ -813,5 +825,9 @@ module.exports = async function (scenario, origin) {
       ok=false;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
       assert.match(await sec.innerText(),/This may be out of date[\s\S]*approved at this location/);
+      await p.keyboard.press('Escape');
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      assert.match(await p.evaluate(()=>window.__clip),/BLDNCC-2099-00011.*May be out of date/);
     });
 };

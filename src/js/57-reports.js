@@ -509,6 +509,7 @@ function combineReports(){
       if (!provider.section && provider.records !== false) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
       if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
+      if (merged.uncheckedSites) meta.uncheckedSites = merged.uncheckedSites;
       if (merged.unnamedRecords) meta.unnamedRecords = merged.unnamedRecords;
     }
   });
@@ -533,6 +534,7 @@ function updateReportMetadata(){
     }
     meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
     if (previous.missingPermits) meta.missingPermits = previous.missingPermits;
+    if (previous.uncheckedSites) meta.uncheckedSites = previous.uncheckedSites;
     if (previous.unnamedRecords) meta.unnamedRecords = previous.unnamedRecords;
     _lastGoodData.reports[id] = meta;
   });
@@ -1081,7 +1083,7 @@ function viewSourceNotice(view, meta, reports){
 // without a summary (that permit might belong in the count). A refresh over
 // such a copy, an old copy and a downloaded file still can. "" when it can.
 function sourceWait(meta){
-  if (meta && meta.at && meta.ok && !meta.missingPermits) return "";
+  if (meta && meta.at && meta.ok && !meta.missingPermits && !meta.uncheckedSites) return "";
   return !meta || meta.loading ? "loading" : "missing";
 }
 // "loading", "missing" or "" for a set of reports. Where each adds records of
@@ -1177,6 +1179,12 @@ function viewCompleteness(rt, reports, now){
     out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
   });
+  var plans = reports.siteApprovals;
+  if (rt === "lu" && plans && plans.ok && plans.uncheckedSites) {
+    var n = plans.uncheckedSites, message = "could not be checked for " + n + (n === 1 ? " open record" : " open records");
+    out.push({id: "siteApprovals", label: "Building plans", state: "incomplete records", text: message,
+      note: "Check the location in Accela.", detail: "Building plans " + message + ". Check the location in Accela."});
+  }
   // Whole and current, but some of its records are not (TRIAL-118).
   var gaps = ((reports[own] || {}).ok && reports[own].unnamedRecords) || 0;
   if (gaps) {

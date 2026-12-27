@@ -8114,12 +8114,14 @@ function mergeSiteApprovalRows(permits, rows){
       status: clean(row.PermitStatus), approved: parseDate(row.ApprovedOn), conditions: row.Conditions === "Y",
       reason: clean(row.Reason), place: SITE_APPROVAL_PLACES[row.Place] || "Location not certain", work: clean(row.Work) });
   });
+  var unchecked = 0;
   permits.forEach(function(p){
+    if (p.has_lu && landUseRecordOpen(p) && (!p.site_approvals || p.site_approvals.unable)) unchecked++;
     if (p.site_approvals) ["approved", "check", "older"].forEach(function(k){
       p.site_approvals[k].sort(function(a, b){ return (b.approved || 0) - (a.approved || 0) || (a.id < b.id ? -1 : 1); });
     });
   });
-  return {rows: rows.length, skipped: skipped};
+  return {rows: rows.length, skipped: skipped, uncheckedSites: unchecked};
 }
 
 // The approved permits staff are told about on the row, newest approval first.
@@ -8151,6 +8153,12 @@ function siteApprovalRowHtml(a, note){
 
 // Full details: this record's description above each permit's, so staff can
 // tell whether they are one project.
+function siteApprovalGap(){
+  return viewCompleteness("lu", STATE.reports || {}, new Date()).filter(function(x){
+    return x.id === "siteApprovals" && x.state !== "loading" && x.state !== "incomplete records";
+  })[0];
+}
+
 function siteApprovalsHtml(p){
   var found = p.site_approvals, wait = sourceWait((STATE.reports || {}).siteApprovals);
   function note(text){ return '<p class="dr-note">' + esc(text) + '</p>'; }
@@ -8170,7 +8178,7 @@ function siteApprovalsHtml(p){
     : found.unable ? "" : "None found. A permit entered under another address and parcel would not be found.";
   // A copy that could not be refreshed, or is old: said here, because the
   // window's warnings leave this report to its own section (saidInSection).
-  var gap = viewCompleteness("lu", STATE.reports || {}, new Date()).filter(function(x){ return x.id === "siteApprovals" && x.state !== "loading"; })[0];
+  var gap = siteApprovalGap();
   return (gap ? note("This may be out of date. " + gap.detail) : "") + (lead ? note(lead) : "") +
     (found.unable ? note("This record\u2019s address or parcel could not be compared fully, so a permit may be missing here. Look in Accela.") : "") +
     (rows.length ? '<div class="rd-wrap"><table class="rd-table site-approvals"><caption class="visually-hidden">Building plans at this location</caption>' +
@@ -8689,6 +8697,7 @@ function combineReports(){
       if (!provider.section && provider.records !== false) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
       if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
+      if (merged.uncheckedSites) meta.uncheckedSites = merged.uncheckedSites;
       if (merged.unnamedRecords) meta.unnamedRecords = merged.unnamedRecords;
     }
   });
@@ -8713,6 +8722,7 @@ function updateReportMetadata(){
     }
     meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
     if (previous.missingPermits) meta.missingPermits = previous.missingPermits;
+    if (previous.uncheckedSites) meta.uncheckedSites = previous.uncheckedSites;
     if (previous.unnamedRecords) meta.unnamedRecords = previous.unnamedRecords;
     _lastGoodData.reports[id] = meta;
   });
@@ -9261,7 +9271,7 @@ function viewSourceNotice(view, meta, reports){
 // without a summary (that permit might belong in the count). A refresh over
 // such a copy, an old copy and a downloaded file still can. "" when it can.
 function sourceWait(meta){
-  if (meta && meta.at && meta.ok && !meta.missingPermits) return "";
+  if (meta && meta.at && meta.ok && !meta.missingPermits && !meta.uncheckedSites) return "";
   return !meta || meta.loading ? "loading" : "missing";
 }
 // "loading", "missing" or "" for a set of reports. Where each adds records of
@@ -9357,6 +9367,12 @@ function viewCompleteness(rt, reports, now){
     out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
   });
+  var plans = reports.siteApprovals;
+  if (rt === "lu" && plans && plans.ok && plans.uncheckedSites) {
+    var n = plans.uncheckedSites, message = "could not be checked for " + n + (n === 1 ? " open record" : " open records");
+    out.push({id: "siteApprovals", label: "Building plans", state: "incomplete records", text: message,
+      note: "Check the location in Accela.", detail: "Building plans " + message + ". Check the location in Accela."});
+  }
   // Whole and current, but some of its records are not (TRIAL-118).
   var gaps = ((reports[own] || {}).ok && reports[own].unnamedRecords) || 0;
   if (gaps) {
@@ -12142,13 +12158,14 @@ function arrivalBoard(env, opts){
   var routeNames = Object.create(null);
   env.routes.forEach(function(r){ routeNames[r.inspector_id] = r.inspector_name; });
   function listed(list, value){ return !list || !list.length || list.indexOf(value) >= 0; }
+  var statuses = (opts.statuses || []).map(collapse);
   var attention = opts.attention ? arrivalAttention(env) : null;
   function shown(stop){
     if (attention && !attention[stop.key]) return false;
     if (opts.hideDone && arrivalStopDone(stop)) return false;
     if (!listed(opts.inspectors, stop.inspector_id || "")) return false;
     if (!listed(opts.categories, stop.category || "")) return false;
-    if (!listed((opts.statuses || []).map(collapse), collapse(arrivalStopStatus(stop)))) return false;
+    if (!listed(statuses, collapse(arrivalStopStatus(stop)))) return false;
     return arrivalSearchMatch([stop.parent.record_id, stop.address, stop.inspector_id, stop.inspector_name,
       routeNames[stop.inspector_id], stop.inspection_type, stop.category, arrivalStopStatus(stop),
       stop.entered && stop.entered.note], opts.search);
@@ -12372,6 +12389,12 @@ var ARRIVAL_CALLED_OFF_TEXT = {cancelled: "Cancelled", rescheduled: "Rescheduled
 
 // The stop's status (6.84): the entered result's, else the route's. A
 // cancelled or rescheduled one shows Accela's status, never its result type.
+// A cancellation timestamp records an administrative action, not a visit.
+function arrivalActualTime(stop){
+  if (arrivalStopCalledOff(stop)) return "";
+  return (stop.entered && stop.entered.time) || (stop.actual && stop.actual.time) || "";
+}
+
 function arrivalStopStatus(stop){
   if (arrivalStopCalledOff(stop)) return stop.status || "";
   return (stop.entered && stop.entered.status) || stop.result || stop.status || "";
@@ -12386,6 +12409,7 @@ function arrivalCopyRows(board, trust){
     g.stops.forEach(function(s){
       var p = trust.showTimes ? s.prediction : null;
       var notes = board.attention && board.attention[s.key] ? ["Needs attention: " + arrivalAttentionText(board.attention[s.key])] : [];
+      if (trust.stale || trust.refreshFailed) notes.push("Earlier route data. Refresh before relying on it.");
       if (s.reasons.length) notes.push(arrivalReasonText(s));
       if (arrivalStopCalledOff(s)) notes.push(ARRIVAL_CALLED_OFF_TEXT[arrivalStopCalledOff(s)] + ": no projected time");
       if (s.actual || s.entered) { /* the entered time has its own column */ }
@@ -12396,7 +12420,7 @@ function arrivalCopyRows(board, trust){
       if (s.flags.indexOf("order_cleared") >= 0) notes.push(ARRIVAL_CLEARED_TEXT);
       var e = s.entered || {};
       rows.push([who, s.position || "", s.parent.record_id, s.address || "", s.inspection_type || "", s.category,
-        p ? p.projected : "", p ? p.earliest + "-" + p.latest : "", e.time || (s.actual ? s.actual.time : ""),
+        p ? p.projected : "", p ? p.earliest + "-" + p.latest : "", arrivalActualTime(s),
         arrivalStopStatus(s), e.note || "", notes.join("; ")]);
     });
   }
@@ -12440,7 +12464,7 @@ function arrivalStopHtml(stop, trust, attention){
     when += '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
   }
   if (attention) when = '<span class="arr-attn">' + esc(arrivalAttentionText(attention)) + '</span>' + when;
-  var actual = e && e.time ? e.time : stop.actual ? stop.actual.time : "";
+  var actual = arrivalActualTime(stop);
   var status = arrivalStopStatus(stop);
   // 6.83 (maintainer): Permit, Site address, Inspection type, Category,
   // Projected arrival; 6.84: then Actual arrival (the time the inspector
@@ -12532,7 +12556,7 @@ function arrivalBoardHtml(board, trust, collapsed){
   board.groups.forEach(function(g){
     section(g, g.label + (g.nameMissing ? " (no name on record)" : "") + " · " + g.category);
   });
-  if (board.unassigned.total) section(board.unassigned, "Unassigned inspections");
+  if (board.unassigned.stops.length) section(board.unassigned, "Unassigned inspections");
   if (!board.counts.inspections) {
     out.push(arrivalEmptyHtml("No inspections are on today's routes. Routes may not be entered yet."));
   } else if (!board.counts.shown && info) {
@@ -12794,13 +12818,17 @@ function arrivalReviewNames(review){
   return names;
 }
 
+function arrivalReviewActualTime(row){
+  return arrivalReviewCalledOff(row) ? "" : row.actual ? row.actual.time : (row.actual_text || "");
+}
+
 // 6.83: the shared Inspections search (arrivalSearchMatch): every word in
 // one of the row's columns or its inspector's name. Pure.
 function arrivalReviewSearched(row, opts, names){
   if (!String(opts.search || "").trim()) return true;
   return arrivalSearchMatch([row.parent.record_id, row.address, row.inspector_id, row.inspector_name,
     names && names[row.inspector_id], row.inspection_type, row.projected_type, row.category, row.status,
-    row.actual ? row.actual.time : row.actual_text], opts.search);
+    arrivalReviewActualTime(row)], opts.search);
 }
 var ARRIVAL_MARK_REVIEW = ".arr-group h3, table.arr-rv tbody td";
 
@@ -12843,6 +12871,7 @@ function arrivalReviewProjectedHtml(p){
 // Inspection status (Accela's own words), Within / outside. `who` (the AM/PM
 // group, which mixes inspectors) adds an Inspector column first.
 function arrivalReviewRowHtml(row, flagMinutes, who){
+  var actual = arrivalReviewActualTime(row);
   var cls = [];
   if (row.flag) cls.push("arr-rv-flagged");
   if (arrivalReviewAlert(row)) cls.push("arr-rv-alert");
@@ -12857,7 +12886,7 @@ function arrivalReviewRowHtml(row, flagMinutes, who){
         esc(row.projected_type || "another type") + '</span>' : "") + '</td>' +
     '<td>' + esc(row.category) + '</td>' +
     '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(row.projected) + '</td>' +
-    '<td class="arr-rv-t">' + (row.actual ? esc(row.actual.time) : row.actual_text ? esc(row.actual_text) : '<span class="arr-none">–</span>') +
+    '<td class="arr-rv-t">' + (actual ? esc(actual) : '<span class="arr-none">–</span>') +
       (row.same_minute ? '<span class="arr-window" title="Another site has a result entered in the same minute; this one is still compared with its projection">Same minute as another site</span>' : "") + '</td>' +
     '<td class="arr-rv-t">' + (arrivalReviewNumber(row.diff) ? esc(arrivalSignedMinutes(row.diff)) : "") + '</td>' +
     '<td class="arr-status">' + esc(row.status || "") + '</td>' +
@@ -13063,7 +13092,7 @@ function arrivalReviewCopyRows(review, opts){
     var compared = r.result === "within" || r.result === "outside";
     return [arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]), r.parent.record_id, r.address || "",
       (r.inspection_type || "") + (r.type_changed ? " (was " + (r.projected_type || "another type") + ")" : ""), r.category]
-      .concat(times(r.projected), [r.actual ? r.actual.time : (r.actual_text || ""), compared ? Math.round(r.diff) : "",
+      .concat(times(r.projected), [arrivalReviewActualTime(r), compared ? Math.round(r.diff) : "",
         r.status || "",
         r.result === "within" ? "Within" : r.result === "outside" ? "Outside" :
           r.result === "not_usable" ? (ARRIVAL_REVIEW_REASON_TEXT[r.reason] || "Not usable") : arrivalReviewNoProjection(r),
@@ -13630,7 +13659,8 @@ function arrivalsControlsApply(c){
   function set(id, v){ var el = document.getElementById(id); if (el) el.value = v; }
   set("arrSearch", c.search || "");
   set("arrCategory", c.categories[0] || "");
-  set("arrStatus", c.statuses[0] || "");
+  var status = document.getElementById("arrStatus");
+  if (status) status.value = arrivalsSpelling(Array.prototype.map.call(status.options, function(o){ return o.value; }), c.statuses[0] || "");
   set("arrSort", c.sort || "route");
   var done = document.getElementById("arrHideDone"), attn = document.getElementById("arrAttention");
   if (done) done.checked = !!c.hideDone;
@@ -13779,7 +13809,10 @@ function arrivalChoicesNow(){
     status: c.statuses[0] || "", sort: c.sort, hideDone: c.hideDone}}).choices;
 }
 
-function arrivalChoicesSame(a, b){ return !!a && !!b && JSON.stringify(a) === JSON.stringify(b); }
+function arrivalChoicesSame(a, b){
+  function key(c){ return JSON.stringify(Object.assign({}, c, {status: collapse(c.status)})); }
+  return !!a && !!b && key(a) === key(b);
+}
 
 function arrivalsApplyPrefs(prefs){
   var start = document.getElementById("arrStartHere");
@@ -13950,7 +13983,8 @@ function arrivalsCopy(btn){
   function say(text){ flashLabel(btn, text, 4000); }
   // No board yet: say so while it is being read, as the permit lists do.
   if (!env || env.failed || env.date !== today) { say(ARR.loading ? "Still loading" : "Nothing to copy"); return; }
-  var trust = arrivalTrust(env, Date.now(), today);
+  var trust = arrivalsTrustNow(env, today);
+  trust.refreshFailed = !!ARR.problem;
   var rows = arrivalCopyRows(arrivalBoard(env, readArrivalControls()), trust);
   if (!rows.length) { say("Nothing to copy"); return; }
   copyTable(listCopyTable(rows, ARRIVAL_COPY_COLUMNS), function(ok){
@@ -14960,13 +14994,22 @@ var WORK = {
   sources: Object.create(null),
   events: [],
   observationNotice: "",
+  fullSources: new Map(),
   storageError: ""
 };
 // Personal notes/backups stay version 1. Only replaceable observations use
 // envelope 2, so older releases refuse to overwrite their newer history.
 var WORK_HISTORY_VERSION = 2;
 var WORK_OBSERVATION_VERSION = 1;
-function workStorageMessage(){ return WORK.storageError || WORK.observationNotice || ""; }
+function workStorageMessage(){
+  // A successful note write cannot restore a report skipped by observeWork.
+  var full = [];
+  WORK.fullSources.forEach(function(person, source){
+    if (person === WORK.person) full.push(REPORT_SOURCES[source].label);
+  });
+  var capacity = full.length ? "Personal history capacity reached. Changes were not tracked for " + full.join(", ") + "." : "";
+  return [WORK.storageError || WORK.observationNotice, capacity].filter(Boolean).join(" ");
+}
 function workObservationContract(source, meta){
   return {version: WORK_OBSERVATION_VERSION, identity: 2, signature: 3, schema: (meta && meta.schema) || null};
 }
@@ -15506,8 +15549,9 @@ function observeWork(){
     }
     // Include carried tasks and handoffs so workLoadSources can read the saved list.
     if (Object.keys(items).length > CONFIG.WORK.MAX_SNAPSHOT_TASKS || unsure.length > CONFIG.WORK.MAX_SNAPSHOT_TASKS) {
-      WORK.storageError = "Report exceeds personal history capacity; change tracking was not updated."; return;
+      WORK.fullSources.set(source, WORK.person); return;
     }
+    WORK.fullSources.delete(source);
     var revision = subjectSignature(provenance);
     if (previous && previous.revision === revision && compatible && samePerson) return;
     var alias = migrateObservationAliases(migrateWorkKeys(previous, items, legacy), items);
@@ -19995,6 +20039,8 @@ function emptyStateText(f, inType){
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
+  if (f.view.readyQueue && f.preset === "bpapproved" && (STATE.reports || {}).siteApprovals && STATE.reports.siteApprovals.uncheckedSites)
+    return "No matches in the checked records. Some locations could not be checked. Verify them in Accela.";
   if (f.view.readyQueue && f.preset === "bpapproved") return sourceWait((STATE.reports || {}).siteApprovals) ?
     "The building plans approved at Site Plan locations are still loading or could not be loaded, so this queue may be incomplete." :
     "No records within the current filters have a building plan approved at their location.";
@@ -20649,7 +20695,7 @@ function listCopyTable(rows, columns){
 // data attributes (present on rows not drawn yet too). The task is the one
 // on the row's own line: the filters' choice, else the one that decides the
 // record's status (36-record-facts.js).
-function listCopyRow(r, rt){
+function listCopyRow(r, rt, approvalGap){
   var id = r.getAttribute("data-record-id") || "";
   var p = (STATE.byId && STATE.byId.get(id)) || {};
   var trk = trackFor(rt);
@@ -20671,8 +20717,11 @@ function listCopyRow(r, rt){
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
   // Site Plan (7.63): the row's tag, and the permits its queue is about. An
   // empty cell means none found, so a record not compared says so.
-  return trk !== "lu" ? cells : cells.concat([landUseTagText(p), !p.site_approvals || p.site_approvals.unable && !siteApprovedPermits(p).length ?
-    "Not checked" : siteApprovedPermits(p).map(function(a){ return a.id; }).join(", ")]);
+  if (trk !== "lu") return cells;
+  var plans = siteApprovedPermits(p).map(function(a){ return a.id; });
+  if (!p.site_approvals || p.site_approvals.unable) plans.push(plans.length ? "Partial check" : "Not checked");
+  if (p.site_approvals && approvalGap) plans.push("May be out of date. Check Accela.");
+  return cells.concat([landUseTagText(p), plans.join(", ")]);
 }
 
 // A source that decides which rows the view lists has not arrived yet and none
@@ -20697,8 +20746,9 @@ function listStillLoading(rt){
 function copyList(btn){
   var rt = reviewType();
   if (onlineUnavailable(reviewTypeDef(rt))) return;
+  var approvalGap = trackFor(rt) === "lu" && siteApprovalGap();
   var rows = listRows().filter(function(r){ return !r.classList.contains("hidden"); })
-    .map(function(r){ return listCopyRow(r, rt); });
+    .map(function(r){ return listCopyRow(r, rt, approvalGap); });
   var noun = reviewTypeDef(rt).noun || "permits";
   if (rows.length === 1) noun = noun.replace(/s$/, "");
   function say(text){ flashLabel(btn, text, 4000); }

@@ -65,12 +65,14 @@ function mergeSiteApprovalRows(permits, rows){
       status: clean(row.PermitStatus), approved: parseDate(row.ApprovedOn), conditions: row.Conditions === "Y",
       reason: clean(row.Reason), place: SITE_APPROVAL_PLACES[row.Place] || "Location not certain", work: clean(row.Work) });
   });
+  var unchecked = 0;
   permits.forEach(function(p){
+    if (p.has_lu && landUseRecordOpen(p) && (!p.site_approvals || p.site_approvals.unable)) unchecked++;
     if (p.site_approvals) ["approved", "check", "older"].forEach(function(k){
       p.site_approvals[k].sort(function(a, b){ return (b.approved || 0) - (a.approved || 0) || (a.id < b.id ? -1 : 1); });
     });
   });
-  return {rows: rows.length, skipped: skipped};
+  return {rows: rows.length, skipped: skipped, uncheckedSites: unchecked};
 }
 
 // The approved permits staff are told about on the row, newest approval first.
@@ -102,6 +104,12 @@ function siteApprovalRowHtml(a, note){
 
 // Full details: this record's description above each permit's, so staff can
 // tell whether they are one project.
+function siteApprovalGap(){
+  return viewCompleteness("lu", STATE.reports || {}, new Date()).filter(function(x){
+    return x.id === "siteApprovals" && x.state !== "loading" && x.state !== "incomplete records";
+  })[0];
+}
+
 function siteApprovalsHtml(p){
   var found = p.site_approvals, wait = sourceWait((STATE.reports || {}).siteApprovals);
   function note(text){ return '<p class="dr-note">' + esc(text) + '</p>'; }
@@ -121,7 +129,7 @@ function siteApprovalsHtml(p){
     : found.unable ? "" : "None found. A permit entered under another address and parcel would not be found.";
   // A copy that could not be refreshed, or is old: said here, because the
   // window's warnings leave this report to its own section (saidInSection).
-  var gap = viewCompleteness("lu", STATE.reports || {}, new Date()).filter(function(x){ return x.id === "siteApprovals" && x.state !== "loading"; })[0];
+  var gap = siteApprovalGap();
   return (gap ? note("This may be out of date. " + gap.detail) : "") + (lead ? note(lead) : "") +
     (found.unable ? note("This record\u2019s address or parcel could not be compared fully, so a permit may be missing here. Look in Accela.") : "") +
     (rows.length ? '<div class="rd-wrap"><table class="rd-table site-approvals"><caption class="visually-hidden">Building plans at this location</caption>' +
