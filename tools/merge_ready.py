@@ -9,12 +9,14 @@ then merges only if
   - the newest review line for that commit on the pull request says PASS, and
   - `tools/evidence.py pr` exits 0 for it.
 
-The review line, in a comment of its own or with more text around it:
+A PASS counts only as the first line of a comment nobody edited, just so:
 
     Independent review at `<commit, 7 to 40 digits>`: PASS
 
-HOLD in its place blocks until a later line for the same commit says PASS. A
-comment is a record, not proof: every agent posts from the maintainer's account.
+Anything that reads like a hold counts wherever it stands: after the last PASS no
+comment, new or edited, may say HOLD, NEEDS DECISION or "withdrawn" outside a
+quotation. When in doubt it does not merge, and V records a new PASS.
+A comment is a record, not proof: every agent posts from the maintainer's account.
 """
 
 import argparse
@@ -25,16 +27,27 @@ import time
 
 import evidence
 
-REVIEW = re.compile(r"(?mi)^[ >*]*independent review at `?([0-9a-f]{7,40})`?:?[ *]*(PASS|HOLD|NEEDS DECISION)\b")
+PASSED = re.compile(r"Independent review at `([0-9a-f]{7,40})`: (?:PASS|\*\*PASS\*\*)(?=$|[.,;])")
+HELD = re.compile(r"\b(HOLD|NEEDS DECISION|(?i:withdrawn))\b")
 LAST_CHECK = "Browser regressions"      # GitHub starts it last; without it the list is not whole
 
 
 def review(comments, head):
-    """The newest recorded result for this commit, or "" when there is none.
-    The repository is public, so only the maintainer's account counts."""
-    found = [m for c in sorted(comments, key=lambda c: c["created_at"]) for m in REVIEW.finditer(c["body"] or "")
-             if c["author_association"] == "OWNER" and head.startswith(m[1].lower())]
-    return found[-1][2].upper() if found else ""
+    """"PASS" when this commit has one and nothing after it holds, "HOLD" when
+    something does, "" when there is none. The repository is public, so only the
+    maintainer's account counts."""
+    passed = held = ""
+    for comment in comments:
+        if comment["author_association"] != "OWNER":
+            continue
+        lines = (comment["body"] or "").splitlines() or [""]
+        if any(HELD.search(line) for line in lines if not line.lstrip().startswith(">")):
+            held = max(held, comment["updated_at"])
+            continue
+        found = PASSED.match(lines[0])
+        if found and head.startswith(found[1]) and comment["updated_at"] == comment["created_at"]:
+            passed = max(passed, comment["created_at"])
+    return "PASS" if passed > held else "HOLD" if held else ""
 
 
 def pages(ask, path):

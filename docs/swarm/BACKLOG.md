@@ -42,6 +42,7 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
   [Intake_counts.sql](../sql/Intake_counts.sql) with Accela's total at the same moment.
 - **Branch protection**: GitHub lets a change merge into `main` with failing checks. Only the maintainer can require them.
 - **Finished branches** to delete: listed for the maintainer on December 27, 2026.
+- **To look over, when there is time**: what was decided on the night of December 22 (D-59, #343, #344, #347, #348) and the list in [HISTORY](HISTORY.md). All of it has been with staff since 7.58 or is in 7.60.
 - **Site Plan**: the answers from the review with staff.
 
 ## City PC checks
@@ -49,6 +50,7 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 Checks asked for before 7.52 to 7.58 went out and never reported are no longer listed: those
 versions have been in use. That does not say they passed. These still answer something:
 
+- To go back from 7.58 or 7.60: put the version before it in `latest.txt` (7.52 before 7.58).
 - 7.60: `site_places` passed on December 27, 2026 (20,150 rows, 17 seconds). Not reported: `compare-site-plan`, and `check issuance`, `check intake` and `check certificates`, each `--live` (the rollout sheet's list).
 - The two date gaps: `python tools/date_exceptions.py --live` (#394), all of its output.
 - A real permit at Permit Issuance with Zoning Not Required and no Plan Review: how does the city's report write a review that does not exist (#355)?

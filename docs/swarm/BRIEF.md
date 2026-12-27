@@ -57,7 +57,8 @@ can add a reviewer, never replace or remove one.
 
 ### Shared files
 
-A change here needs the reviewer's pass before merging, whoever makes it.
+A change here needs the reviewer's pass before merging, whoever makes it. When no lanes
+are working, V is that reviewer.
 
 | File | Owner | Reviewer |
 |---|---|---|

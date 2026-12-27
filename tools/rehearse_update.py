@@ -6,7 +6,7 @@ Both are zips made here (tools/make_update_package.py or tools/make_release.py).
 In a temporary folder it plays the update folder and one computer: the old
 version is installed, takes the new one, goes back, and takes it again. Each step
 runs the launcher of the version that is installed then, as on a real computer.
-A copy with one damaged file must be refused. Nothing outside that folder is
+A copy with one damaged file must be refused, and each version's programs must load. Nothing outside that folder is
 read or changed. Exit code 0 only when every step did what it should.
 """
 
@@ -26,6 +26,15 @@ if action == "install":
     version = sys.argv[5]
     launch_app.install_version(share + "/" + version, root, version)
     launch_app.set_current(root, version)
+elif action == "starts":
+    # Every module compiles, and the server and the launcher import.
+    import glob
+    for name in glob.glob(folder + "/*.py") + glob.glob(folder + "/*.pyw"):
+        with open(name, "rb") as handle:
+            compile(handle.read(), name, "exec")
+    import serve_dashboard
+    print(serve_dashboard.VERSION)
+    sys.exit()
 elif action == "problem":
     print(launch_app.release_problem(share) or "")
     sys.exit()
@@ -84,6 +93,7 @@ def rehearse(old_zip, new_zip, say=print):
         installed = lambda version: os.path.join(root, "versions", version)
         for version in (old, new):
             expect("%s is whole" % version, step(new_from, root, os.path.join(share, version), "problem"), "")
+            expect("%s starts" % version, step(os.path.join(share, version), root, share, "starts"), version)
         expect("%s installed" % old, step(old_from, root, share, "install", old), old)
         # A cut copy first: the computer must stay on what it has.
         page = os.path.join(share, new, "Permit_Review_Dashboard.html")

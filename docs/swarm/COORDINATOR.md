@@ -1,8 +1,8 @@
 # Coordinator
 
 One session. It chooses the most valuable open problem, assigns it, settles
-conflicts, merges, and reports to the maintainer. It may write a change itself when no
-lanes are needed; it never verifies what it wrote. It does not review code a reviewer or V has read, rerun a check that passed, forward
+conflicts, merges, and reports to the maintainer. It may write a small change itself, one
+with a single purpose that needs no lanes; it never verifies what it wrote. It does not review code a reviewer or V has read, rerun a check that passed, forward
 logs, or poll. The [directive](PERFORMANCE_DIRECTIVE.md) says why.
 
 ## Standing limits
@@ -136,8 +136,9 @@ settings stay outside it.
 
 An approval covers what the maintainer was shown: the comment names the pull
 request, the head and any pictures. Approving a rule or a proposal ("D-49: yes")
-allows it to be built; the finished change still needs its pictures and version
-approved. If a later push changes what staff see, or a rule, ask again. A merge
+allows it to be built. This part is for what still needs the maintainer; a rule or
+visible change under the standing authorization needs only its pictures and its
+line in HISTORY. If a later push changes what was approved, ask again. A merge
 of `main` that changes neither does not need a new answer; V confirms it, or the
 coordinator shows it when V's result carries over.
 
@@ -178,8 +179,8 @@ maintainer. They are not a sign-off by V and allow nothing later.
   is green.
 - One V at a time. A second may run only for a candidate that shares no files with
   the first, when waiting for V is the longest delay.
-- V's result goes on the pull request in one short comment, beginning
-  ``Independent review at `<commit>`: PASS`` (or HOLD), which `merge_ready.py` reads. A hold stands until the
+- V's result goes on the pull request in one short comment, whose first line is
+  ``Independent review at `<commit>`: PASS`` (or HOLD), which `merge_ready.py` reads: post it once and never edit it. A hold stands until the
   next V finds each finding behind it fixed, or disproved by a run it made itself;
   nobody else can clear one. Asking a new V is never a way around one.
 - Findings go to the author unchanged. A dispute is settled by running the case. A

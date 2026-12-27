@@ -17,8 +17,9 @@ import rehearse_update  # noqa: E402
 HEAD, OLD = "a" * 40, "b" * 40
 
 
-def comment(text, when=1, who="OWNER"):
-    return {"body": text, "created_at": "2099-01-01T00:00:%02dZ" % when, "author_association": who}
+def comment(text, when=1, who="OWNER", edited=0):
+    at = "2099-01-01T00:00:%02dZ"
+    return {"body": text, "created_at": at % when, "updated_at": at % (edited or when), "author_association": who}
 
 
 def said(result, head=HEAD, **more):
@@ -44,7 +45,7 @@ class MergeReady(unittest.TestCase):
         return code, done, " ".join(lines)
 
     def test_a_recorded_pass_merges_that_head(self):
-        for text in (said("PASS"), said("**PASS**"), comment("Level 3.\n**Independent review at %s: PASS**" % HEAD)):
+        for text in (said("PASS"), said("**PASS**"), comment("Independent review at `%s`: PASS\n\nLevel 3." % HEAD)):
             code, done, _ = self.attempt([text])
             self.assertEqual((code, done), (0, [(7, HEAD)]), text)
 
@@ -56,6 +57,16 @@ class MergeReady(unittest.TestCase):
             "a decision": [said("NEEDS DECISION")],
             "a hold after a pass": [said("HOLD", when=2), said("PASS", when=1)],
             "a stranger": [said("PASS", who="NONE")],
+            "a quoted stranger": [comment("> " + said("PASS")["body"] + "\n\nThanks, looking.")],
+            "an old pass quoted after a hold": [said("PASS"), said("HOLD", when=2),
+                                                comment("> " + said("PASS")["body"], when=3)],
+            "an example": [comment("```\n" + said("PASS")["body"] + "\n```")],
+            "a pass taken back": [said("PASS"), comment("PASS withdrawn: a case fails.", when=2)],
+            "a pass no longer meant": [said("PASS withdrawn")],
+            "a hold as a heading": [said("PASS"), comment("## Review: HOLD", when=2)],
+            "a hold in a list": [said("PASS"), comment("Found:\n- HOLD - wrong count", when=2)],
+            "an older comment edited to a hold": [comment("HOLD", when=1, edited=3), said("PASS", when=2)],
+            "a pass that was edited": [said("PASS", edited=4)],
             "a loose word": [comment("I think %s can PASS" % HEAD[:7])],
         }
         for name, comments in cases.items():
@@ -83,7 +94,7 @@ class MergeReady(unittest.TestCase):
 
 
 class RehearseUpdate(unittest.TestCase):
-    def packages(self, folder, broken=False):
+    def packages(self, folder, broken=False, unreadable=False):
         """This tree as an invented 1.01 and 1.02."""
         out = []
         for version in ("1.01", "1.02"):
@@ -93,6 +104,8 @@ class RehearseUpdate(unittest.TestCase):
             real = 'VERSION = "%s"' % make_release.read_version()
             self.assertEqual(server.count(real), 1)
             program["serve_dashboard.py"] = server.replace(real, 'VERSION = "%s"' % version).encode("utf-8")
+            if unreadable and version == "1.02":
+                program["arrival_engine.py"] += b"def broken(:\n"
             files = {**program, **staging, **make_release.lists(program, staging, manifest)}
             if broken and version == "1.02":
                 files["report_cache.py"] += b"# changed after the list was made\n"
@@ -118,6 +131,11 @@ class RehearseUpdate(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(any(x.startswith("FAIL 1.02 is whole") for x in lines), lines)
         self.assertTrue(any(x.startswith("FAIL 1.01 to 1.02") for x in lines), lines)
+
+    def test_a_program_that_cannot_load_fails(self):
+        code, lines = self.rehearse(unreadable=True)
+        self.assertEqual(code, 1)
+        self.assertTrue(any(x.startswith("FAIL 1.02 starts") for x in lines), lines)
 
     def test_a_release_against_itself_proves_nothing(self):
         with tempfile.TemporaryDirectory() as folder:
