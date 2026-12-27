@@ -262,6 +262,19 @@ test('text that is not a date is no date: it sorts among the undated rows, by re
   assert.deepEqual(ids(want, (a, b) => D.tieOrder(a.date, a.id) - D.tieOrder(b.date, b.id)), want.map(x => x.id));
 });
 
+test('newest first turns the dates of one age round, not the record numbers, and keeps no date last', () => {
+  const D = load();
+  // On December 27, 2026 the 23rd and the 24th are both 0 business days old (a holiday and a weekend).
+  const want = [{date: '12/24/2026', id: 'BLD-3'}, {date: '12/24/2026', id: 'BLD-4'}, {date: '12/23/2026', id: 'BLD-1'},
+    {date: '12/23/2026', id: 'BLD-2'}, {date: '12/31/2025', id: 'BLD-0'}, {date: '', id: 'BLD-5'}, {date: 'Not reported', id: 'BLD-6'}];
+  D.STATE.byId = new Map(want.map(x => [x.id, {}]));
+  D.STATE.recordRanks = null;
+  const place = x => D.newestTie(D.tieOrder(x.date, x.id));
+  assert.deepEqual(want.slice().reverse().sort((a, b) => place(a) - place(b)).map(x => x.id), want.map(x => x.id));
+  assert.ok(want.every(x => Number.isSafeInteger(place(x))));
+  assert.equal(D.newestTie(Infinity), Infinity);
+});
+
 test('My work orders records of one age as the list does', () => {
   const D = load();
   D.STATE.today = new Date(2026, 2, 16);

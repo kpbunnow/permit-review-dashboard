@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.61
+
+- **Newest first.** Records with the same number of days now run from the newest date to the oldest. Before, the older date came first: on December 27, permits filed on December 23 stood above those of December 24, because the holiday gave both 0 days. Oldest first is unchanged.
+
 ## 7.60
 
 - **Accela links.** A related permit number stays plain text if its Accela key conflicts with a loaded record in Site Plan or Certificate of Occupancy.

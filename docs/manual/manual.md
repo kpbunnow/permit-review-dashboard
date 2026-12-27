@@ -326,8 +326,8 @@ a staff name or **Filters** → **Staff** to see one person's work. Use **Sort
 by age** for oldest or newest first. **Intake** and **Needs Information**
 start with the oldest; the other queues start with the newest. An order you
 choose stays in every view until you reopen the dashboard.
-In every view, records of the same age are listed by date, the older first, then by
-record number.
+In every view, records of the same age are listed by date in the order you chose, then by
+record number. A weekend or a holiday adds no days, so records filed on either side of one can show the same age.
 **Next action** suggests what to check.
 Look above each date to see when the count starts.
 

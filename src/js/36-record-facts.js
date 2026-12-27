@@ -187,9 +187,9 @@ function rowAge(id){ return rowSort(id).days; }
 
 // TRIAL-81: rows of the same age keep one stated order in every redraw and
 // view, whatever order the reports named them in: the older date first (several
-// dates share an age: a weekend, a holiday), then the record number. It is the
-// same whichever way the ages run. No date comes last. The list (so Copy list
-// too) and My work both use it. a, b: {date: as shown, "MM/DD/YYYY", id}.
+// dates share an age: a weekend, a holiday), then the record number. No
+// date comes last. The list (so Copy list too) and My work both use it; a list
+// that runs newest first turns the dates round (newestTie). a, b: {date: as shown, "MM/DD/YYYY", id}.
 function compareSameAge(a, b){
   var x = dateOrder(a.date), y = dateOrder(b.date);
   return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -214,6 +214,14 @@ function tieOrder(date, id){
   var rank = STATE.recordRanks.get(id), day = STATE.dateOrders.get(date);
   if (day === undefined) { day = dateOrder(date); STATE.dateOrders.set(date, day); }
   return day * 10000000 + (rank === undefined ? 9999999 : rank);
+}
+
+// The same place for a list that runs newest first: the newer date first, then
+// the record number; no date still last. 7.61: Intake sorted newest first
+// showed December 23 above December 24, because a holiday gave both 0 days.
+function newestTie(tie){
+  var day = Math.floor(tie / 10000000);
+  return day >= NO_DATE_ORDER ? tie : tie - 2 * day * 10000000;
 }
 
 // Site Plan LM readiness for this snapshot: the value renderAll calculated,

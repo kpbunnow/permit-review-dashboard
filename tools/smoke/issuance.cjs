@@ -988,6 +988,20 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.locator('#onlineHint').innerText(),/Sorted by age/);
     });
 
+    await scenario("Online Permits: newest first puts December 24 above December 23, though a holiday gives both 0 days", async p=>{
+      await p.clock.setFixedTime(new Date(2026,11,27,11,42,0));
+      const item=(id,filed)=>'<Details RecordID="BLD-DEMO-'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="Online Submittal" FiledDate="'+filed+'" />';
+      const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8').replace(/<Details [^>]*\/>/g,'').replace('</Details_Collection>',
+        item('A','2026-12-23')+item('B','2026-12-23')+item('C','2026-12-24')+item('D','2026-12-24')+item('E','2026-12-22')+'</Details_Collection>');
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      await p.locator('#queueChips [data-queue-view="intake"]').click();await count(p,5);
+      const shown=()=>p.locator('.rec:not(.hidden)').evaluateAll(rows=>rows.map(r=>r.dataset.recordId.slice(-1)+r.dataset.age).join(' '));
+      await p.locator('#onlineOrder').selectOption('1');assert.equal(await shown(),'C0 D0 A0 B0 E1');
+      await p.locator('#onlineOrder').selectOption('-1');assert.equal(await shown(),'E1 A0 B0 C0 D0');
+    });
+
     await scenario("Online Permits: cleanup status groups, unassigned staff, saved filters and copied rows agree", async p=>{
       const item=(id,status,assigned)=>'<Details RecordID="BLD-DEMO-'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="'+status+'" AssignedTo="'+assigned+'" FiledDate="2026-10-01" />';
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8').replace('</Details_Collection>',
