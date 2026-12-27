@@ -8160,7 +8160,8 @@ function siteApprovalGap(){
 }
 
 function siteApprovalsHtml(p){
-  var found = p.site_approvals, wait = sourceWait((STATE.reports || {}).siteApprovals);
+  var found = p.site_approvals, meta = (STATE.reports || {}).siteApprovals;
+  var wait = meta && meta.ok && meta.at ? "" : sourceWait(meta);
   function note(text){ return '<p class="dr-note">' + esc(text) + '</p>'; }
   if (!found) return note(wait === "loading" ? "Looking for building plans approved at this location\u2026"
     : wait ? "Not checked: the building plans at Site Plan locations could not be loaded. Look in Accela."

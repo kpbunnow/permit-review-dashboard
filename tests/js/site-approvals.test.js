@@ -127,6 +127,8 @@ test('a display number alone cannot attach an approval to an unidentified Site P
     assert.equal(D.siteApprovalCount([p]), 0);
     assert.equal(info.skipped, 1);
     assert.equal(D.siteApprovalTagHtml(p), '');
+    assert.equal(info.uncheckedSites, 1);
+    D.STATE.reports = {siteApprovals: {ok:true, at:new Date(), uncheckedSites:info.uncheckedSites}};
     assert.match(words(D.siteApprovalsHtml(p)), /could not be checked/);
   }
 });
