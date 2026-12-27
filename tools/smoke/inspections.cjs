@@ -1307,7 +1307,9 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrModeReview").click();
     await p.waitForFunction(() => !!document.querySelector("#arrReviewBody .arr-rv-sum"));
     await hidden("Earlier day's results");
-    await go("lu"); await shown("Site Plan Review", /Loaded|unavailable/);
+    await go("lu");
+    await line.waitFor({state: "visible"});  // empty until the section's own report has answered
+    await shown("Site Plan Review", /Loaded|unavailable/);
     await go("insp"); await hidden("back from Site Plan Review");
     await go("bcr"); await shown("Building Code Review", /^Loaded .* CT$/);
     await go("insp"); await hidden("back from Building Code Review");
