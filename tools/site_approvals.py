@@ -9,12 +9,13 @@ changes nothing. It answers, on a city PC, what synthetic data cannot:
     python tools/site_approvals.py lookup --live     one Site Plan record as the query reads it, on this screen only
     python tools/site_approvals.py pilot  --live     the files for the blind trial, kept on this PC
     python tools/site_approvals.py score FOLDER      the trial's result (counts only)
+    python tools/site_approvals.py replay FOLDER --live   what today's rules say of the pairs judged so far (counts only)
 
 DRAFT_SQL IS NOT VERIFIED and is not a registered source. The other live
 commands run `fields` first and stop when a table or column is missing. Only
 after the trial does the query become a registered source, reviewed as one.
 
-`fields`, `counts`, `compare` and `score` print metadata and counts: never a record
+`fields`, `counts`, `compare`, `score` and `replay` print metadata, counts and pair numbers: never a record
 number, an address or a parcel. `lookup` and `pilot` do hold them, for the
 person at this PC: do not send those on. Docs: docs/SITE_PLAN_APPROVAL_TRIAL.md.
 Standard library only.
@@ -56,7 +57,11 @@ REQUIRED = {
 # Used when present. B3PARCEL (the parcels entered on a record) is the usual
 # Accela name, ASSUMED here: `fields` says whether Madison has it.
 OPTIONAL = {"range_end": ("B3ADDRES", ("B1_HSE_NBR_END",)),
-            "record_parcel": ("B3PARCEL", KEY + ("B1_PARCEL_NBR", "REC_STATUS"))}
+            "record_parcel": ("B3PARCEL", KEY + ("B1_PARCEL_NBR", "REC_STATUS")),
+            "work": ("BWORKDES", KEY + ("B1_WORK_DESC",))}      # the description; only `replay` reads it
+# The first day a permit can have been opened and still be a candidate (D-89): the
+# list holds Site Plan records of one year. One day more, for a read over midnight.
+OLDEST = "DATEADD(day, -%d, CAST(GETDATE() AS date))" % (366 + lm.OPENED_WITHIN_DAYS + 1)
 PARCEL_SOURCE = 155             # XPARADDR.SOURCE_SEQ_NBR, as the Historic query joins it; meaning unconfirmed
 MAX_ROWS = 400000
 MAX_BYTES = 96 * 1024 * 1024
@@ -67,7 +72,7 @@ TYPES = dict({c: "varchar(100)" for c in ("Kind", "K1", "K2", "K3", "K4", "Recor
              Task="varchar(100)", Active="varchar(10)", Complete="varchar(10)", Parcel="varchar(100)",
              HouseNo="varchar(20)", HouseEnd="varchar(20)", Fraction="varchar(20)", Dir="varchar(20)", Street="varchar(200)",
              Suffix="varchar(50)", SuffixDir="varchar(20)", UnitType="varchar(50)", Unit="varchar(50)",
-             City="varchar(100)", State="varchar(50)", Zip="varchar(20)")
+             City="varchar(100)", State="varchar(50)", Zip="varchar(20)", Work="varchar(200)")
 COLUMNS = tuple(TYPES)
 COMPLETE = {"sites": "complete", "permits": "complete"}
 
@@ -105,10 +110,11 @@ def _bare(expression):
 def _narrow_sql(options):
     """#n: the permits of #p that can change a result. A permit is near when it has
     a parcel or a house number (any street: spelling is the matcher's work) of a
-    Site Plan record. Also kept: every permit on a parcel of a near one, because the
+    Site Plan record. Also kept: every permit on a parcel of a near one or of a Site Plan record, because the
     streets it stands on say whether that parcel is a filler. An address range covers
     numbers that are not written: a permit with one is always near, and one on a Site
-    Plan record keeps every permit."""
+    Plan record keeps every permit. A permit opened too long ago to be a candidate is
+    near nothing; it stays only for what it says of a parcel."""
     def keys(alias):
         return ", ".join("%s.K%d" % (alias, n) for n in (1, 2, 3, 4))
     facts = []
@@ -128,17 +134,20 @@ def _narrow_sql(options):
             fact("parcel", _bare("CONVERT(varchar(100), r.B1_PARCEL_NBR)"),
                  "FROM %s AS t JOIN dbo.B3PARCEL AS r ON %s WHERE r.REC_STATUS = 'A'" % (table, _same("r", "t")))
     permit = "\nWHERE b.Side = 'permit'"
+    recent = ("\n  AND EXISTS (SELECT 1 FROM #p AS t WHERE " + " AND ".join("t.%s = b.K%d" % (c, n) for n, c in enumerate(KEY, 1)) +
+              "\n    AND (t.B1_FILE_DD IS NULL OR t.B1_FILE_DD >= " + OLDEST + "))")
     # UNION, not OR: each branch is one plain join for SQL Server to plan.
     return (
         "SELECT DISTINCT " + keys("w") + ", w.Side, w.What, w.Place\nINTO #v\nFROM (" + "\nUNION ALL\n".join(facts) +
         ") AS w\nWHERE w.Place <> '';\n\n"
         "SELECT " + keys("w") + "\nINTO #near\nFROM ("
-        "SELECT " + keys("b") + "\nFROM #v AS b JOIN #v AS a ON a.What = b.What AND a.Place = b.Place" + permit + " AND a.Side = 'site'"
-        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b" + permit + " AND b.What = 'range'"
-        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b" + permit +
+        "SELECT " + keys("b") + "\nFROM #v AS b JOIN #v AS a ON a.What = b.What AND a.Place = b.Place" + permit + " AND a.Side = 'site'" + recent +
+        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b" + permit + " AND b.What = 'range'" + recent +
+        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b" + permit + recent +
         "\n  AND EXISTS (SELECT 1 FROM #v AS a WHERE a.Side = 'site' AND a.What = 'range')) AS w;\n\n"
-        "SELECT DISTINCT b.Place\nINTO #q\nFROM #v AS b JOIN #near AS m ON " +
-        " AND ".join("b.K%d = m.K%d" % (n, n) for n in (1, 2, 3, 4)) + permit + " AND b.What = 'parcel';\n\n"
+        "SELECT w.Place\nINTO #q\nFROM (SELECT a.Place\nFROM #v AS a\nWHERE a.Side = 'site' AND a.What = 'parcel'"
+        "\nUNION\nSELECT b.Place\nFROM #v AS b JOIN #near AS m ON " +
+        " AND ".join("b.K%d = m.K%d" % (n, n) for n in (1, 2, 3, 4)) + permit + " AND b.What = 'parcel') AS w;\n\n"
         "SELECT " + keys("w") + "\nINTO #keep\nFROM ("
         "SELECT " + keys("m") + "\nFROM #near AS m"
         "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b JOIN #q AS q ON q.Place = b.Place" + permit + " AND b.What = 'parcel') AS w;\n\n"
@@ -179,6 +188,10 @@ def draft_sql(options=(), narrow=False):
         if "record_parcel" in options:
             branches.append(_select(kind + "_parcel_on_record", "FROM %s AS t JOIN dbo.B3PARCEL AS r ON %s WHERE r.REC_STATUS = 'A'"
                                     % (table, _same("r", "t")), **_keys("t"), Parcel="CONVERT(varchar(100), r.B1_PARCEL_NBR)"))
+        if "work" in options:                            # only of permits that can be candidates
+            branches.append(_select(kind + "_work", "FROM %s AS t JOIN dbo.BWORKDES AS d ON %s%s" % (
+                table, _same("d", "t"), " WHERE t.B1_FILE_DD >= " + OLDEST if kind == "permit" else ""),
+                **_keys("t"), Work="CONVERT(varchar(200), d.B1_WORK_DESC)"))
     branches.append(_select(
         "permit_review", "FROM " + permits + " AS t JOIN dbo.GPROCESS AS G ON " + _same("G", "t") + " WHERE G.SD_PRO_DES = 'Plan Review'",
         **_keys("t"), Task="G.SD_PRO_DES", Status="G.SD_APP_DES", Active="G.SD_CHK_LV1", Complete="G.SD_CHK_LV2",
@@ -203,7 +216,7 @@ _PARTS = {"number": "HouseNo", "number_end": "HouseEnd", "fraction": "Fraction",
           "suffix": "Suffix", "suffix_direction": "SuffixDir", "unit_type": "UnitType", "unit": "Unit",
           "city": "City", "state": "State", "zip": "Zip"}
 _KINDS = {"site", "site_address", "site_parcel_by_address", "site_parcel_on_record", "permit", "permit_address",
-          "permit_parcel_by_address", "permit_parcel_on_record", "permit_review"}
+          "permit_parcel_by_address", "permit_parcel_on_record", "permit_review", "site_work", "permit_work"}
 PARCELS = {"both": ("by_address", "on_record"), "address": ("by_address",), "record": ("on_record",)}
 
 
@@ -228,8 +241,10 @@ def adapt(rows, parcels="both"):
         if not all(key):
             raise TrialError("The answer holds a row without its full record key.")
         if kind in lists:
-            record = {"key": key, "number": row.get("RecordID"), "status": row.get("Status"), "parcels": [], "addresses": []}
-            record.update({"filed": _day(row.get("OnDate"))} if kind == "site" else {"reviews": []})
+            record = {"key": key, "number": row.get("RecordID"), "status": row.get("Status"), "parcels": [], "addresses": [],
+                      "filed": _day(row.get("OnDate"))}
+            if kind == "permit":
+                record["reviews"] = []
             if key in lists[kind]:
                 raise TrialError("The answer names one record twice; the grain of the query is wrong.")
             lists[kind][key] = record
@@ -242,6 +257,8 @@ def adapt(rows, parcels="both"):
             raise TrialError("The answer holds facts of a record that it does not list; it is not whole.")
         if what == "address":
             record["addresses"].append({part: row.get(column) for part, column in _PARTS.items()})
+        elif what == "work":
+            record["work"] = (record.get("work", "") + " " + (row.get("Work") or "")).strip()
         elif what == "review":
             record["reviews"].append({"task": row.get("Task"), "status": row.get("Status"), "date": _day(row.get("OnDate")),
                                       "active": _FLAG.get((row.get("Active") or "").strip().upper()),
@@ -573,11 +590,92 @@ def score(folder):
 
 
 # ---------------------------------------------------------------------------
+# The judged pairs again, under today's rules
+# ---------------------------------------------------------------------------
+
+# Words that nearly every description has say nothing about the project.
+COMMON_WORDS = frozenset("""about addition alteration alterations approval approved area being build building city construct
+construction existing floor from include includes including install into location madison minor more north other permit plan plans
+project proposed request review site south space square staff street that this unit west will with within work""".split())
+
+
+def _words(text):
+    return {w for w in re.findall(r"[a-z]{4,}", (text or "").lower())} - COMMON_WORDS
+
+
+def _apart(a, b):
+    if a is None or b is None:
+        return "not known"
+    days = abs((a - b).days)
+    return "within 3 months" if days <= 92 else "within a year" if days <= lm.OPENED_WITHIN_DAYS else "more than a year"
+
+
+def replay(folder, rows):
+    """Counts and pair numbers only. For each pair judged so far: is it one project,
+    what do the two records have in common, and would today's rules show it? The
+    pairs not judged yet are the ones these rules were not made from, so those that
+    the rules would show are the next to judge."""
+    sites, permits = adapt(rows)
+    whole(sites, permits)
+    by_number = [collections.defaultdict(list) for _ in range(2)]
+    for found, side in zip(by_number, (sites, permits)):
+        for record in side:
+            found[lm._text(record["number"])].append(record)
+    shown = {(r["key"], c["key"]): ("sure" if r["result"] == lm.SAME and c["location"] == lm.SAME else "possible")
+             for r in lm.match(sites, permits, COMPLETE)["results"] for c in r["candidates"] if c["location"] != lm.NO_ALERT}
+    counts, by = collections.Counter(), collections.defaultdict(lambda: collections.defaultdict(collections.Counter))
+    out = {"judged": 0, "same_project_but_not_shown": [], "another_project_but_shown": [], "judge_next": [], "not_read": [], "problems": []}
+    for n, row in enumerate(_table(os.path.join(folder, PAIRS)), 2):
+        row = [cell.strip() for cell in row] + [""] * (6 - len(row))
+        if not any(row):
+            continue
+        name = row[0] or "line %d" % n
+        if row[0] and not row[0].isdigit():              # a number in the wrong column must not be printed
+            out["problems"].append("line %d: its first column is not a pair number" % n)
+            continue
+        project = " ".join(row[4].lower().split())
+        if project and project not in ANSWERS:
+            out["problems"].append("line %d: answer yes, no or cannot tell" % n)
+            continue
+        found = [side.get(lm._text(number), []) for side, number in zip(by_number, row[1:3])]
+        if [len(f) for f in found] != [1, 1]:
+            out["not_read"].append(name)
+            continue
+        site, permit = found[0][0], found[1][0]
+        now = shown.get((site["key"], permit["key"]))
+        if not project:
+            if now:
+                out["judge_next"].append(name)
+            continue
+        out["judged"] += 1
+        counts[("shown, " + now if now else "not shown") + ", " + project] += 1
+        if project == "yes" and not now or project == "no" and now:
+            out["same_project_but_not_shown" if project == "yes" else "another_project_but_shown"].append(name)
+        approval = lm._approval([permit]) or {"on": None}
+        same = len(_words(site.get("work")) & _words(permit.get("work")))
+        for what, value in (
+                ("place", lm.evidence([site], [permit])), ("opened", _apart(site["filed"], permit["filed"])),
+                ("approved", {"after": "after the Site Plan was opened", "older": "before the Site Plan was opened"}.get(
+                    lm._timing(site["filed"], {"approved_on": approval["on"]}), "not known")),
+                ("site_plan_type", _type(site)), ("permit_type", _type(permit)),
+                ("words_in_common", "no description" if not (site.get("work") and permit.get("work")) else "3 or more" if same > 2 else str(same))):
+            by[what][value][project] += 1
+    out["result"] = dict(sorted(counts.items()))
+    out["same_project_by"] = {what: {value: dict(c) for value, c in sorted(values.items())} for what, values in by.items()}
+    return out
+
+
+def _type(record):
+    kind = lm._text(record["number"]).split("-")[0]
+    return kind if kind in lm.BUILDING_PLAN_TYPES + ("LNDUSE", "LNDMAP", "LNDMAC", "LNDSPR") else "another"
+
+
+# ---------------------------------------------------------------------------
 
 def main(argv=None, out=print, ask=input):
     parser = argparse.ArgumentParser(description="City-PC trial of the building plan approval match.")
-    parser.add_argument("command", choices=("fields", "counts", "compare", "lookup", "pilot", "score"))
-    parser.add_argument("folder", nargs="?", help="pilot: a new folder to write; score: that folder")
+    parser.add_argument("command", choices=("fields", "counts", "compare", "lookup", "pilot", "score", "replay"))
+    parser.add_argument("folder", nargs="?", help="pilot: a new folder to write; score and replay: that folder")
     parser.add_argument("--live", action="store_true", help="read the city's database with your Windows sign-in")
     parser.add_argument("--parcels", choices=sorted(PARCELS), default="both", help="which parcels to compare (pilot)")
     args = parser.parse_args(argv)
@@ -590,6 +688,10 @@ def main(argv=None, out=print, ask=input):
             return 0 if not result["problems"] else 1
         if args.command == "pilot" and not args.folder:
             raise TrialError("Name a new folder on this PC for the files.")
+        if args.command == "replay":
+            if not args.folder:
+                raise TrialError("Name the folder that pilot wrote.")
+            _table(os.path.join(args.folder, PAIRS))     # open in Excel? Say so before the long read
         if not args.live:
             raise TrialError("Nothing was run. Add --live on an authorized city PC.")
         fields = live_fields()
@@ -598,11 +700,13 @@ def main(argv=None, out=print, ask=input):
             if not fields["ok"]:
                 out("Stopped: the fields above are missing, or this account may not see them. Nothing else was read.")
             return 0 if fields["ok"] else 1
-        rows, ms = read_live(fields["options"])
+        # The descriptions make the answer larger, and only replay reads them.
+        options = [o for o in fields["options"] if o != "work" or args.command == "replay"]
+        rows, ms = read_live(options)
         if args.command == "counts":
-            out(json.dumps(dict(summary(rows), options=fields["options"], milliseconds=ms), indent=2))
+            out(json.dumps(dict(summary(rows), options=options, milliseconds=ms), indent=2))
         elif args.command == "compare":
-            small, small_ms = read_live(fields["options"], narrow=True)
+            small, small_ms = read_live(options, narrow=True)
             for answer in (rows, small):
                 whole(*adapt(answer))
             started = time.monotonic()
@@ -612,6 +716,8 @@ def main(argv=None, out=print, ask=input):
                           milliseconds={"whole": ms, "narrow": small_ms, "match_narrow": int((time.monotonic() - started) * 1000)})
             out(json.dumps(result, indent=2))
             return 0 if result["same"] else 1
+        elif args.command == "replay":
+            out(json.dumps(replay(args.folder, rows), indent=2))
         elif args.command == "pilot":
             made = write_pilot(args.folder, *trial(rows, args.parcels))
             out(json.dumps({"written": made, "wanted": dict(SAMPLE), "parcels": args.parcels}, indent=2))

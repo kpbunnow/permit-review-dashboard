@@ -15,6 +15,7 @@ The rules of the match and the maintainer's six decisions are in the
 | 3. Does it read a record as Accela shows it? | `python tools/site_approvals.py lookup --live` | five times | yes or no for each question below, never the screen |
 | 4. Make the files to judge | `python tools/site_approvals.py pilot C:\Trial\Approvals --live` | up to 5 minutes | nothing: they hold real record numbers |
 | 5. Judge the pairs | by hand, in Excel | an hour or two | nothing |
+| 5a. Check the rules on the pairs judged so far | `python tools/site_approvals.py replay C:\Trial\Approvals --live` | up to 5 minutes | all of it: counts and pair numbers only |
 | 6. Score | `python tools/site_approvals.py score C:\Trial\Approvals` | seconds | all of it: counts only |
 
 The folder in step 4 must be on the PC itself: a network drive or a Git checkout is
@@ -41,12 +42,43 @@ records and 33,725 building permits, parcels read both ways:
 - Four more live permit statuses were added to the matcher after these counts. Step 4 wrote 43 pairs to judge; steps 5 and 6 are next.
 - The maintainer confirmed: only permits whose Building Code plan review is approved, never ones still in review (D-88).
 
+## The first 20 judged pairs, and the two rules made from them (D-89)
+
+All 20 pairs were at the same place: the location match itself made no mistake. 10 were the
+same project and 10 were not, so a location alone does not say that two records belong
+together. The maintainer's notes on the other 10:
+
+| Why it was another project | Pairs |
+|---|---|
+| Same parcel, different addresses | 5 |
+| The permit is years older (two of the five above are also of this kind) | 3 |
+| Same place, about the same time, other work (a fence and solar panels, a mural and an alteration) | 4 |
+
+1. **Opened within a year of each other.** A permit opened more than a year (366 days) before or
+   after the Site Plan is no candidate.
+2. **One parcel, two different addresses: not shown.** Only when both records have an address that can
+   be read; without one, the pair stays "possible".
+
+By the notes, these rules leave out 6 of the 10 wrong pairs. The other 4 have the right place
+and the right time. No rule about location can tell them apart: staff need both descriptions side
+by side. So the notice may say "a building plan is approved at this location", never "this is its
+building permit".
+
+**`replay`** checks this on the city's data, without judging anything again:
+
+- `same_project_but_not_shown` must be empty. A pair there means that a rule is too strict.
+- `another_project_but_shown` should be about four.
+- `same_project_by` shows, for each fact, how often it was the same project: the place, the time between the two,
+  the Site Plan type, and the words that the two descriptions share.
+- `judge_next` names the pairs still to judge that the new rules would show. The rules were not made
+  from these, so they are the fair test. The other open pairs can be skipped.
+
 ## The narrower query: one check
 
     python tools/site_approvals.py compare --live
 
 It reads the whole list and the narrower one, matches both and prints counts only. Send back all of it. `same` must be
-`true`; `milliseconds` says what the narrower one saves. It needs the developer kit made after December 27, and does not
+`true`; `milliseconds` says what the narrower one saves. It needs the newest developer kit (an earlier `compare` tested the rules before D-89), and does not
 touch the files being judged. The warning that some approved permits could not be compared is left out: the narrower list
 does not hold those permits, so "none found" must never be shown as proof that there is none. A tab or another
 unusual character inside a parcel or house number would hide that permit. A permit entered in Accela between the two reads can show as a difference: run it once more.

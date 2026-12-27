@@ -25,7 +25,7 @@ A record is a dict, on both sides:
   parcels    parcel numbers, or {"number": ..., "changed": True} for a parcel that
              was split, merged or retired
   addresses  dicts of the PARTS below
-A Site Plan record adds `filed` (a date). A building permit adds `status` and
+Both add `filed`, the date the record was opened. A building permit adds `status` and
 `reviews`: every workflow task as it is now, {"task", "status", "active",
 "complete", "date"}. Rows that repeat a full key are one record.
 """
@@ -52,6 +52,9 @@ LIVE = ("issued", "closed", "in process", "inspections complete", "ready for coo
 PARCEL_FORMAT = re.compile(r"[0-9]{12}")
 # The same number without its dashes or its one leading zero can still be compared.
 PARCEL_COMPARABLE = re.compile(r"[0-9]{12}|[1-9][0-9]{10}")
+# D-89, from the maintainer's first 20 judged pairs: records of one project were
+# opened within a year of each other. A permit opened further away is no candidate.
+OPENED_WITHIN_DAYS = 366
 RANGE_LIMIT = 200          # house numbers one address range may span
 CANDIDATE_LIMIT = 500      # approved permits looked at for one Site Plan record
 
@@ -293,9 +296,9 @@ def _compare_address(a, b):
     return "unclear" if unclear else "same"
 
 
-def _compare(site, permit):
-    """(same_location / possible / no_alert / None, reasons) for two places."""
-    shared, alike = site.parcels & permit.parcels, site.bare & permit.bare
+def _address_pairs(site, permit):
+    """What the addresses of two places say of each other: the answers of
+    _compare_address, and the addresses of each side that the other has exactly."""
     pairs, same_site, same_permit = set(), set(), set()
     small, large = (site, permit) if len(site.at) <= len(permit.at) else (permit, site)
     for base in small.at:
@@ -306,6 +309,24 @@ def _compare(site, permit):
                 if found == "same":
                     same_site.add(tuple(a[0][p] for p in PARTS))
                     same_permit.add(tuple(b[0][p] for p in PARTS))
+    return pairs, same_site, same_permit
+
+
+def evidence(site_rows, permit_rows):
+    """In words, what two records' locations have in common. For the trial's
+    counts; match() decides by _compare."""
+    site, permit = _Place(site_rows), _Place(permit_rows)
+    alike, near = site.bare & permit.bare, _address_pairs(site, permit)[0] & {"same", "unclear"}
+    known = site.addresses and permit.addresses and site.addresses_sure and permit.addresses_sure
+    if alike:
+        return "parcel and address" if near else "parcel, another address" if known else "parcel, address not readable"
+    return ("address, another parcel" if site.bare and permit.bare else "address, no parcel to compare") if near else "neither"
+
+
+def _compare(site, permit):
+    """(same_location / possible / no_alert / None, reasons) for two places."""
+    shared, alike = site.parcels & permit.parcels, site.bare & permit.bare
+    pairs, same_site, same_permit = _address_pairs(site, permit)
     near = pairs & {"same", "unclear"}
     # Conflicts first.
     if site.parcels and permit.parcels and not alike and near and site.parcels_sure and permit.parcels_sure:
@@ -314,6 +335,10 @@ def _compare(site, permit):
         return NO_ALERT, ["different_units"]
     if not alike and not near and "unit" not in pairs:
         return None, []                                  # nothing in common
+    # D-89: one parcel, two readable and different addresses. In the judged pairs
+    # this was always another building, or another project on a large lot.
+    if not near and "unit" not in pairs and site.addresses and permit.addresses and site.addresses_sure and permit.addresses_sure:
+        return NO_ALERT, ["same_parcel_other_address"]
     reasons = []
     if not site.sure or not permit.sure:
         reasons.append("location_not_exact")
@@ -382,7 +407,9 @@ def _permit(key, rows, place):
     approval = _approval(rows)
     if approval is None:
         return None
-    reasons = approval["reasons"]
+    reasons, opened = approval["reasons"], _only(_date(row.get("filed")) for row in rows)
+    if opened is None:
+        reasons = reasons + ["opened_unknown"]
     if len(types) > 1 or len(states) > 1:
         reasons = reasons + ["rows_disagree"]
     if "" in types:
@@ -392,7 +419,7 @@ def _permit(key, rows, place):
                              else "permit_status_not_recognised"]
     return {"key": key, "number": _only(_text(row.get("number")) for row in rows),
             "status": _only(" ".join(str(row.get("status") or "").split()) for row in rows),
-            "approved_on": approval["on"], "conditions": approval["conditions"],
+            "approved_on": approval["on"], "conditions": approval["conditions"], "opened": opened,
             "reasons": reasons, "place": place}
 
 
@@ -457,6 +484,8 @@ def match(sites, permits, coverage):
         nearby = {}
         for at in site.looked_up_by():
             for permit in index.get(at, ()):
+                if _opened_apart(filed, permit["opened"]):
+                    continue                             # another project, whatever the place (D-89)
                 nearby[permit["key"]] = permit
                 if len(nearby) > CANDIDATE_LIMIT:
                     break
@@ -477,7 +506,7 @@ def match(sites, permits, coverage):
             if location == SAME and reasons:
                 location = POSSIBLE
             candidate = {"key": permit["key"], "number": permit["number"], "status": permit["status"],
-                         "approved_on": permit["approved_on"], "conditions": permit["conditions"], "timing": timing,
+                         "approved_on": permit["approved_on"], "opened": permit["opened"], "conditions": permit["conditions"], "timing": timing,
                          "location": location, "reasons": sorted(set(reasons))}
             result["older" if timing == "older" else "candidates"].append(candidate)
             if location != NO_ALERT and timing != "older":
@@ -498,7 +527,7 @@ def match(sites, permits, coverage):
         for at in permit["place"].looked_up_by() if not rivals else ():
             for site, filed in crowded.get(at, ()):
                 pairs += 1
-                if _compare(site, permit["place"])[0] in (SAME, POSSIBLE) and _timing(filed, permit) != "older":
+                if not _opened_apart(filed, permit["opened"]) and _compare(site, permit["place"])[0] in (SAME, POSSIBLE) and _timing(filed, permit) != "older":
                     rivals = 1
                     break
             if rivals:
@@ -507,6 +536,11 @@ def match(sites, permits, coverage):
             result["result"], result["reasons"] = POSSIBLE, ["several_site_plans"]
     return {"results": out, "pairs_compared": pairs, "sites_without_key": len(sites_without_key),
             "permits_without_key": len(permits_without_key), "approved_permits_without_location": approved.get(frozenset(), 0)}
+
+
+def _opened_apart(filed, opened):
+    """Opened more than a year from each other. An unknown date excludes nothing."""
+    return filed is not None and opened is not None and abs((filed - opened).days) > OPENED_WITHIN_DAYS
 
 
 def _timing(filed, permit):
