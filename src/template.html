@@ -220,15 +220,15 @@
     </details>
     <span id="sourceProgress" class="source-progress"></span>
     <div id="reportBadges" class="src-badges" role="group" aria-label="Report status"></div>
-    <!-- 6.21 (staff request): the data notes live in Support details; only
-         a note that may hide work from staff is said here. -->
-    <p id="dataWarn" class="data-warn hidden" role="status"></p>
     <!-- 6.92 (staff request): says when the open view may be missing
          information, and which source (renderViewIncomplete). -->
     <p id="viewIncomplete" class="view-incomplete hidden"><span id="viewIncompleteText" role="status" aria-live="polite"></span>
       <span id="viewIncompleteTime" class="vi-time"></span></p>
     <div class="searchrow">
       <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
+      <!-- 6.21 (staff request): the data notes live in Support details. Here:
+           how many permits no view lists, and the way to them. -->
+      <p id="dataWarn" class="data-warn hidden" role="status"><button id="dataWarnBtn" type="button"></button></p>
       <!-- 6.58: every matching permit as a table for Excel or an email
            (81-list-copy.js); no contact details. -->
       <button id="copyListBtn" class="fb-link copy-list" type="button"
@@ -261,7 +261,7 @@
   <section id="workCenter" class="work-center hidden" aria-labelledby="workTitle">
     <h2 id="workTitle" tabindex="-1">My work &amp; team</h2>
     <div class="work-controls"><label>Your name <select id="workPerson"></select></label><label>Search work <input id="workSearch" type="search" placeholder="Record, address, task or staff"></label></div>
-    <p id="workSummary"></p><p id="workFreshness" class="work-coverage"></p>
+    <p id="workSummary"></p><div id="workFreshness" class="work-coverage"></div>
     <p id="workStorage" role="alert"></p><p id="workMessage" role="status" aria-live="polite"></p>
     <div id="workTabs" class="work-buckets" role="tablist" aria-label="Work areas">
       <button id="workTabPersonal" role="tab" type="button" data-work-bucket="action" aria-controls="workPanel">My work</button>

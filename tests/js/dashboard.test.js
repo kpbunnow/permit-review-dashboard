@@ -330,6 +330,10 @@ test("formatBalance: a number is shown, anything that is not a number is not", (
   // Zero and negative are still not shown (balance DUE).
   assert.equal(D.formatBalance("-50.25"), "");
   assert.equal(D.formatBalance("0.00"), "");
+  // Under half a cent is a remainder: never a "$0.00" pill (user test, 7.59).
+  for (const tiny of ["0.004", "0.0000001", "1E-7", "$0.0049"]) assert.equal(D.formatBalance(tiny), "", tiny);
+  assert.equal(D.formatBalance("0.005"), "$0.01");
+  assert.equal(D.formatBalance("0.01"), "$0.01");
 });
 
 test("phoneDialDigits / phoneExtension: the extension is not part of the dial string", () => {
@@ -363,6 +367,28 @@ test("healthCounts: no-status, inactive-only and unrecognised are counted separa
   assert.deepEqual(Array.from(c.inactiveIds), ["BLDRES-3", "BLDRES-6"]);
   assert.deepEqual(Array.from(c.noStatusIds), ["BLDRES-4"]);
   assert.deepEqual(Array.from(c.unknownIds), ["BLDRES-5"]);
+});
+
+test("healthCounts: a view opened later never changes what is not in a review list", () => {
+  // User test follow-up, 7.59: opening Issued permits cut "10 not listed" to 3.
+  const count = p => { const c = load().healthCounts([p]); return [c.inactive, c.noStatus]; };
+  const closed = {record_id: "BLD-2099-0001", has_plan: true, plan_status: "Not Required", has_zon: true, zon_status: "Not Required"};
+  assert.deepEqual(count(closed), [1, 0]);
+  assert.deepEqual(count(Object.assign({}, closed, {has_isd: true})), [1, 0]);
+  // A record only Issued permits reports was never meant for a review list.
+  assert.deepEqual(count({record_id: "BLD-2099-0002", has_isd: true}), [0, 0]);
+});
+
+test("nothing is said to be in no review list while a review report has not answered", () => {
+  const now = new Date(), good = {ok: true, at: now, requested: true, source: "server"}, bad = {ok: false, at: null, requested: true};
+  const known = (section, reports) => D.reviewListsKnown(section, reports, now);
+  assert.equal(known("bcr", {main: good, issuance: good, historic: good}), true);
+  assert.equal(known("bcr", {main: good, issuance: good, historic: good, issued: bad, certificates: bad}), true, "not a review list");
+  assert.equal(known("bcr", {main: good, issuance: good, historic: bad}), false);
+  assert.equal(known("bcr", {main: good, issuance: good, historic: {loading: true, requested: true}}), false);
+  assert.equal(known("bcr", {main: good, issuance: good, historic: Object.assign({}, bad, {stale: true, at: now})}), true, "the kept copy answers");
+  assert.equal(known("bcr", {main: good, issuance: bad, historic: good}), false);
+  assert.equal(known("lu", {main: bad, landuse: good}), true);
 });
 
 test("healthCounts: an open Building Code review on a ZON permit is 'suppressed', not inactive", () => {
@@ -470,14 +496,19 @@ test("data notes: a short summary, with the permit numbers only in the full note
   assert.equal(none.items.length, 0);
   const n = D.healthNotes({ unknown: 1, unknownIds: ["X-1"], noStatus: 0, noStatusIds: [],
     inactive: 2, inactiveIds: ["X-2", "X-3"], suppressed: 1, suppressedIds: ["ZON-1"] }, 1);
-  assert.equal(n.summary, "Data notes: 1 row skipped \u00b7 1 unrecognized status \u00b7 3 not shown in any view");
+  assert.equal(n.summary, "Data notes: 1 row skipped \u00b7 1 unrecognized status \u00b7 3 not in a review list");
   assert.doesNotMatch(n.summary, /X-1/);
   assert.equal(n.items.length, 4);
   assert.match(n.items[1], /1 permit with an unrecognized status \(Other\) \(X-1\)/);
-  assert.match(n.items[2], /2 inactive-only permits excluded from active views \(X-2, X-3\)/);
+  assert.match(n.items[2], /2 inactive-only permits excluded from the review lists \(X-2, X-3\)/);
 
   // 6.21: only rows that may be unseen work are said on the main screen.
   assert.equal(none.warn, "");
+  // What no review list holds is counted beside the list; a row is no permit (7.59).
+  assert.deepEqual([none.unlisted, none.urgent, n.unlisted, n.urgent], [0, "", 3, "1 row skipped"]);
+  const blank = D.healthNotes({ unknown: 0, noStatus: 2, noStatusIds: ["X-4", "X-5"], inactive: 1, inactiveIds: ["X-6"], suppressed: 0, suppressedIds: [] }, 0);
+  assert.deepEqual([blank.unlisted, blank.urgent], [1, "2 with no review status"]);
+  assert.match(blank.warn, /\(2\)/);
   assert.match(n.warn, /^Some report rows could not be listed \(1\)\. See Data notes in Support details\.$/);
   assert.equal(D.healthNotes({ unknown: 3, unknownIds: [], noStatus: 0, noStatusIds: [], inactive: 4, inactiveIds: [], suppressed: 0, suppressedIds: [] }, 0).warn, "");
 });

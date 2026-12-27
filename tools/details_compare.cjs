@@ -162,7 +162,9 @@ function compareDetails(a, b) {
   }
   const heads = new Set(line.cells.map(c => c.k)), decision = [].concat(...line.cells.map(c => c.v));
   for (const x of a.texts) {
-    const same = b.texts.filter(y => y.t === (RELABELLED.get(x.t) || x.t));
+    // 7.59: the footers no longer call the view a trial; every other word stays.
+    const wanted = (RELABELLED.get(x.t) || x.t).replace(/ \(trial\)(?=\. Source: )/, "");
+    const same = b.texts.filter(y => y.t === wanted);
     if (same.some(y => !y.fold)) continue;
     if (same.length) add("moved", "text", x.t, "the fold " + same[0].fold);
     else if (decision.includes(x.t)) add("moved", "text", x.t, "the first line");

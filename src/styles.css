@@ -87,6 +87,8 @@
     border-radius:0 0 var(--radius-xs) 0; font-size:14px;
   }
   .skip-link:focus { left:0; top:0; width:auto; height:auto; overflow:visible; }
+  /* Never "transition:all" on a control: it animates the ring too, so it
+     starts at 0px on Tab (user test, December 2026). */
   :focus-visible {
     outline:3px solid var(--focus); outline-offset:2px;
     border-radius:var(--radius-xs);
@@ -297,7 +299,9 @@
   .view-incomplete { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
   .view-incomplete .vi-ic { margin-right:4px; }
   .vi-time { font-variant-numeric:tabular-nums; }
-  .data-warn { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
+  .data-warn { margin:0; }
+  .data-warn button { font:inherit; font-size:13px; padding:3px 0; border:0; background:none; color:var(--muted); text-decoration:underline; cursor:pointer; }
+  .data-warn.is-warn button { padding:3px 10px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); text-decoration:none; }
   #supportDetails .health { margin:8px 0; }
   /* Data-quality notes: one summary line; the full notes open beneath it. */
   .health { margin:0 0 10px; font-size:13px; color:var(--muted); }
@@ -516,7 +520,7 @@
     display:block; padding:5px 12px; font-size:12px; font-weight:600;
     border:1px solid var(--line); border-radius:100px;
     color:var(--body); background:var(--panel); cursor:pointer;
-    white-space:nowrap; transition:all .15s;
+    white-space:nowrap; transition:background .15s, border-color .15s, color .15s;
   }
   .revpill span:hover { border-color:var(--accent); color:var(--accent); }
   .revpill input:checked + span {
@@ -531,7 +535,7 @@
     border:1px solid var(--line); background:var(--panel);
     border-radius:var(--radius-xs); padding:7px 15px;
     font:inherit; font-size:12px; font-weight:600; color:var(--muted);
-    cursor:pointer; transition:all .15s;
+    cursor:pointer; transition:background .15s, border-color .15s, color .15s;
   }
   .fb-clear:hover {
     border-color:var(--accent); color:var(--accent); background:var(--accent-bg);
@@ -919,7 +923,7 @@
     color:var(--accent); background:var(--panel);
     border:1px solid var(--line); border-radius:100px;
     padding:4px 14px; cursor:pointer; white-space:nowrap;
-    transition:all .15s;
+    transition:background .15s, border-color .15s, color .15s;
   }
   .cbtn:hover, .cbtn[aria-expanded="true"] {
     border-color:var(--accent); background:var(--accent);
@@ -1003,7 +1007,7 @@
     margin-top:10px; padding:7px 14px; font-size:12px; font-weight:600;
     border:1px solid var(--accent); color:var(--accent); background:var(--panel);
     border-radius:var(--radius-xs); cursor:pointer;
-    transition:all .15s;
+    transition:background .15s, border-color .15s, color .15s;
   }
   .emailsel:hover { background:var(--accent); color:var(--on-accent); }
 
@@ -1401,7 +1405,7 @@
 
   #landTaskTypeLabel { min-width:0; max-width:100%; }
   #landTaskType { min-width:0; max-width:100%; width:clamp(220px,24vw,370px); flex:1 1 180px; }
-  @media (pointer:coarse), (max-width:640px) { #landTaskType { min-height:36px; } }
+  @media (pointer:coarse), (max-width:640px) { #landTaskType, .data-warn button { min-height:36px; } }
 
   .land-ready-detail.is-pending { color:var(--body); background:var(--track-bg); border-color:var(--line); }
 
@@ -1444,6 +1448,8 @@
   }
   .work-compact { display:grid; grid-template-columns:minmax(150px,1fr) minmax(250px,3fr) minmax(120px,1fr); gap:16px; align-items:center; }
   .work-compact p { margin:5px 0; }
+  #workFreshness details { margin-top:2px; }
+  #workFreshness summary { cursor:pointer; }
   #workFreshness[data-incomplete="true"] { border-left:3px solid var(--warn-bd); padding-left:10px; }
   #workImportPreview { border:1px solid var(--line); border-radius:8px; padding:12px; margin:12px 0; }
   #workTabs [aria-selected="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent-text); font-weight:700; }

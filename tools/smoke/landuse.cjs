@@ -9,7 +9,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('#q').fill('Revisions Needed');await count(p,1);await p.locator('#q').fill('Waiting To Be Assigned');assert.ok(await p.locator('.rec:not(.hidden)').count()>0);
       await p.locator('#q').fill('');await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,1);
-      assert.match(await p.locator('#genTimeMeta').innerText(),/1 record/);assert.doesNotMatch(await p.locator('#landTaskType').innerText(),/Closed Type/);
+      assert.equal(await p.locator('#countbar').innerText(),'1 of 1 records shown');assert.doesNotMatch(await p.locator('#landTaskType').innerText(),/Closed Type/);
       await p.locator('#metricsBtn').click();assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/Closed Planner/);
       await openSupport(p);await p.locator('#manualLoadBtn').click();assert.match(await p.locator('#openLandUseReportLink').getAttribute('href'),/Land/);
     });
@@ -45,9 +45,9 @@ module.exports = async function (scenario, origin) {
       await count(p, 4);
       assert.equal(await p.locator('#reviewTypes').isVisible(), false);
       assert.equal(await p.locator('#countbar').innerText(), "4 of 4 records shown");
-      // The header counts this section's records, and the building report's
+      // The header has no total of its own (7.59), and the building report's
       // data notes (its skipped row) are not Land Use's.
-      assert.match(await p.locator('#genTimeMeta').innerText(), /\u00b7 4 records$/);
+      assert.doesNotMatch(await p.locator('#genTimeMeta').innerText(), /\d records?\b/);
       assert.equal(await p.locator('#dataHealthBox').isVisible(), false);
       assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["landuse"]);
       assert.equal(await p.locator('.src-badge[data-report=landuse]').getAttribute('data-state'), 'current');

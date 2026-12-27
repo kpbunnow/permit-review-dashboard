@@ -515,16 +515,21 @@ function finishSuccessfulLoad(data){
 //              (CONFIG.PLAN_SUPPRESS_PREFIXES). It is NOT inactive, and it was
 //              once lumped in with "inactive-only", which sent staff looking
 //              for Withdrawn/Closed reviews that were not there.
+// "Active" means a review: the lists that load at the start. Whether Issued
+// permits, Online Permits or Certificate of Occupancy lists one as well is not
+// known until that view is opened, so nothing here says it (7.59).
 // The *Ids lists carry the permit numbers so staff can find the permits
 // instead of hunting through the report (the health line shows them).
 function healthCounts(permits){
   var out = { noStatus: 0, inactive: 0, unknown: 0, suppressed: 0,
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
+  var tracks = Object.keys(REVIEW_TRACKS);
+  var reviews = tracks.filter(function(track){ return REVIEW_TRACKS[track].kind !== "record"; });
   permits.forEach(function(p){
-    var tracks = Object.keys(REVIEW_TRACKS);
     if (!tracks.some(function(track){ return trackPresent(p, track); })) {
       out.noStatus++; out.noStatusIds.push(p.record_id);
-    } else if (!tracks.some(function(track){ return tasksFor(p, track).length; })) {
+    } else if (reviews.some(function(track){ return trackPresent(p, track); }) &&
+               !reviews.some(function(track){ return tasksFor(p, track).length; })) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
       if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
@@ -563,18 +568,24 @@ function healthNotes(counts, skipped){
     items.push(permits(counts.unknown) + " with " + (counts.unknown === 1 ? "an unrecognized status" : "unrecognized statuses") + " (Other)" + healthIdList(counts.unknownIds));
     parts.push(counts.unknown + (counts.unknown === 1 ? " unrecognized status" : " unrecognized statuses"));
   }
-  if (counts.noStatus) items.push(permits(counts.noStatus) + " with no review status in the report excluded from active views" + healthIdList(counts.noStatusIds));
-  if (counts.inactive) items.push(counts.inactive + " inactive-only " + (counts.inactive === 1 ? "permit" : "permits") + " excluded from active views" + healthIdList(counts.inactiveIds));
-  if (counts.suppressed) items.push(counts.suppressed + " zoning-type " + (counts.suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
+  if (counts.noStatus) items.push(permits(counts.noStatus) + " with no review status in the report" + healthIdList(counts.noStatusIds));
+  if (counts.inactive) items.push(counts.inactive + " inactive-only " + (counts.inactive === 1 ? "permit" : "permits") + " excluded from the review lists" + healthIdList(counts.inactiveIds));
+  if (counts.suppressed) items.push(counts.suppressed + " zoning-type " + (counts.suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from the review lists" + healthIdList(counts.suppressedIds));
   var excluded = counts.noStatus + counts.inactive + counts.suppressed;
-  if (excluded) parts.push(excluded + " not shown in any view");
+  if (excluded) parts.push(excluded + " not in a review list");
+  // What no review list holds is counted beside the list (user test, December
+  // 2026); a skipped row is not a permit, so it is said apart.
   // Rows dropped for a missing permit number, and permits whose report row
-  // has no review status, may be work nobody sees: said on the main screen.
-  // The rest (unrecognized statuses are listed under Other; inactive and
-  // zoning-type exclusions are by design) stay in Support details.
+  // has no review status, may be work nobody sees: these make it a warning.
+  // Inactive and zoning-type exclusions are by design; unrecognized statuses
+  // are listed under Other.
   var hidden = (skipped || 0) + counts.noStatus;
   var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support details." : "";
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn};
+  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed,
+    // Either may be work nobody sees, so these are said at once, whichever
+    // report is still missing.
+    urgent: [skipped ? skipped + (skipped === 1 ? " row" : " rows") + " skipped" : "",
+      counts.noStatus ? counts.noStatus + " with no review status" : ""].filter(Boolean).join(" \u00b7 ")};
 }
 
 // IPERF (7.33): the counts read only the permits and their tasks, yet were
@@ -596,6 +607,15 @@ function sectionHealthCounts(data, section){
   return counts;
 }
 
+// Whether every report the section's review lists read has given its answer.
+// Without the Historic report, a permit may be in its list all the same.
+function reviewListsKnown(section, reports, now){
+  return viewsInSection(section).every(function(t){
+    if ((REVIEW_TRACKS[t.track] || {}).kind === "record") return true;
+    return ["idle", "loading", "unavailable"].indexOf(freshnessState((reports || {})[t.report || "main"], now)) < 0;
+  });
+}
+
 var HEALTH_OPEN_KEY = "permit-dash-health-open";
 function updateDataHealth(data){
   // When and where each report came from is on its badge (renderReportStatus);
@@ -609,9 +629,13 @@ function updateDataHealth(data){
   var notes = healthNotes(sectionHealthCounts(data, section), skipped);
   var box = document.getElementById("dataHealthBox");
   box.classList.toggle("hidden", !notes.items.length);
-  var warn = document.getElementById("dataWarn");
-  warn.textContent = notes.warn;
-  warn.classList.toggle("hidden", !notes.warn);
+  var warn = document.getElementById("dataWarn"), open = document.getElementById("dataWarnBtn");
+  var known = !data.reports || reviewListsKnown(section, STATE.reports || data.reports, new Date());
+  var said = [notes.urgent, notes.unlisted && known ? notes.unlisted + " not in a review list" : ""].filter(Boolean).join(" \u00b7 ");
+  if (open.textContent !== said) open.textContent = said;
+  open.title = !said ? "" : notes.warn || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
+  warn.classList.toggle("is-warn", !!notes.warn);
+  warn.classList.toggle("hidden", !said);
   document.getElementById("dataHealthSummary").textContent = notes.summary;
   var list = document.getElementById("dataHealth");
   list.textContent = "";
@@ -626,6 +650,11 @@ function updateDataHealth(data){
 function wireDataHealth(){
   var box = document.getElementById("dataHealthBox");
   try { box.open = localStorage.getItem(HEALTH_OPEN_KEY) === "1"; } catch (e) { /* storage blocked: start closed */ }
+  document.getElementById("dataWarnBtn").addEventListener("click", function(){
+    document.getElementById("supportDetails").open = true;
+    box.open = true;
+    box.querySelector("summary").focus();
+  });
   box.addEventListener("toggle", function(){
     try { localStorage.setItem(HEALTH_OPEN_KEY, box.open ? "1" : "0"); } catch (e) { /* not remembered */ }
   });

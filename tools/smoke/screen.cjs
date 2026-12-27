@@ -503,9 +503,13 @@ module.exports = async function (scenario, origin) {
       await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:mixed}));
       await p.goto(origin); await count(p, 1);
       const health = await p.locator('#dataHealth').textContent();
-      assert.match(health, /1 permit with no review status in the report excluded/);
-      assert.match(health, /1 inactive-only permit excluded from active views \(H-3\)/);
-      assert.match(health, /no review status in the report excluded from active views \(H-2\)/);
+      assert.match(health, /1 permit with no review status in the report/);
+      assert.match(health, /1 inactive-only permit excluded from the review lists \(H-3\)/);
+      assert.match(health, /no review status in the report \(H-2\)/);
+      // Historic has not answered here: what may be missing work is said all the same,
+      // and only the finished permit waits (review of 7.59).
+      assert.match(await p.locator('#dataWarn').innerText(), /1 with no review status$/);
+      assert.match(await p.locator('#dataWarn').getAttribute('class'), /is-warn/);
     });
 
     await scenario("6.23 alignment: one line at 1200 px, balance beside the status, capitals, one permit colour", async p => {
@@ -536,6 +540,53 @@ module.exports = async function (scenario, origin) {
       await rec.locator('.details-btn').click();
       const sec = p.locator('#drawer .dr-sec').first();
       assert.equal(await sec.evaluate(el => getComputedStyle(el).textTransform), 'none');
+    });
+
+    // User test, December 2026: "transition:all" animated the ring in from 0px,
+    // a third of a second after Tab reached the button.
+    await scenario("the focus ring is there at once on every control Tab reaches", async p => {
+      await p.goto(origin); await count(p, 4); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('#moreFilters').click();
+      const seen = new Set();
+      for (let i = 0; i < 90 && !seen.has('cbtn'); i++) {
+        await p.keyboard.press('Tab');
+        const at = await p.evaluate(() => { const e = document.activeElement, on = e.matches('input[type=radio], input[type=checkbox]') && e.nextElementSibling || e;
+          const c = getComputedStyle(on), moving = /[1-9]/.test(c.transitionDuration) ? c.transitionProperty : '', o = getComputedStyle(e);
+          return {what: e.className || e.id, moving, ring: parseFloat(o.outlineWidth), own: on === e}; });
+        assert.doesNotMatch(at.moving, /\ball\b|outline/, JSON.stringify(at));
+        if (at.own && /cbtn|fb-clear/.test(at.what)) assert.ok(at.ring >= 3, JSON.stringify(at));
+        at.what.split(' ').forEach(c => seen.add(c));
+      }
+      assert.ok(seen.has('cbtn') && seen.has('fb-clear'), [...seen].join());
+    });
+
+    // User test, December 2026: one failed refresh was said three times.
+    await scenario("one outage is one notice, which names what else failed", async p => {
+      const live = body => r => r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body});
+      const down = r => r.fulfill({status: 503, body: 'synthetic outage'});
+      await p.route('**/ssrs.xml', live(xml)); await p.route('**/db/tasks.xml', live(tasksXml));
+      await p.goto(origin); await count(p, 4); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.route('**/ssrs.xml', down); await p.route('**/db/tasks.xml', down);
+      await p.locator('#refreshBtn').click(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      const banner = p.locator('#sourceBanner .src-msg');
+      assert.match(await banner.innerText(), /Active workflow report could not be refreshed.*Also failed, used by other views: .*Assignments/s);
+      assert.equal(await p.locator('#viewIncomplete').isVisible(), false);
+      assert.equal(await p.locator('.src-badge:visible').count(), 0);
+      // Sign/Letter reads both: each is still named once.
+      await p.locator('input[name=rt][value=sign]').locator('..').click();
+      const text = await banner.innerText();
+      assert.equal(text.split('Assignments').length - 1, 1, text); assert.equal(text.split('Active workflow').length - 1, 1, text);
+      assert.match(text, /Check zoning letters in Accela/);
+      // My work names the failed reports; the rest is one click away.
+      await p.locator('#workCenterBtn').click();
+      const work = p.locator('#workFreshness');
+      assert.match(await work.innerText(), /Refresh failed: Active workflow, Assignments\..*Missing data is not evidence of completion/s);
+      assert.doesNotMatch(await work.innerText(), /Not loaded yet/);
+      await work.locator('summary').click(); assert.match(await work.innerText(), /Not loaded yet/);
+      // The way back to one good list.
+      await p.route('**/ssrs.xml', live(xml)); await p.route('**/db/tasks.xml', live(tasksXml));
+      await p.locator('#sourceBanner [data-act=retry]').click(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
     });
 
     await scenario("6.21 simpler screen: quiet source chips, display menu, no empty contact button", async p => {
@@ -974,7 +1025,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(asked, 0);
       await p.keyboard.press('Escape');
       await p.locator('input[name=rt][value=hist]').locator('..').click();
-      await p.waitForFunction(() => /Incomplete information/.test(document.getElementById('viewIncomplete').textContent));
+      await p.waitForFunction(() => /Historic report could not be loaded/.test(document.getElementById('sourceBanner').textContent));
       await p.locator('#problemBtn').click();
       await p.waitForFunction(() => /Checks finished/.test(document.getElementById('problemStatus').textContent));
       assert.equal(asked, 1);

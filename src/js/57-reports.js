@@ -1179,12 +1179,22 @@ function viewCompleteness(rt, reports, now){
   return out;
 }
 
+// One notice per cause (user test, December 2026): one failed refresh was said by
+// the banner, the yellow flag and a badge. While the banner shows, it also says
+// what else this view is missing and which other reports failed; the flag keeps
+// only what is still loading, and a badge shows only for a source neither of
+// them names. Pure; text only.
+function bannerAlso(banner, list){
+  return list.filter(function(x){
+    return x.state !== "loading" && (x.state === "incomplete records" || banner.indexOf(x.label) < 0);
+  }).map(function(x){ return x.state === "incomplete records" ? x.detail : x.label + " " + x.text + "."; }).join(" ");
+}
+
 // The flag beside the count: says which source is incomplete and why, and
 // only touches the DOM when its words change.
-function renderViewIncomplete(reports, now){
+function renderViewIncomplete(list){
   var el = document.getElementById("viewIncomplete");
   if (!el) return;
-  var list = viewCompleteness(reviewType(), reports, now);
   var text = list.length ? [list.map(function(x){ return x.label + " " + x.text; }).join("; ") + "."]
     .concat(list.map(function(x){ return x.note; }).filter(Boolean)).join(" ") : "";
   if (el.getAttribute("data-text") === text) return;
@@ -1207,6 +1217,18 @@ function sourceIsQuiet(f, meta){
   return (f.state === "current" || f.state === "refreshing") && !f.error && !!meta && meta.freshness === "live";
 }
 
+// What the banner says of the open view's own report ("" when nothing).
+function viewBanner(id, reports, now){
+  var f = reportFreshness(id, reports[id], now), view = reviewTypeDef(reviewType());
+  // TRIAL-30: nothing to do about a report on its first load, so the yellow
+  // flag says it alone. The banner is for what staff can act on.
+  if (f.state === "loading") f = Object.assign({}, f, {banner: ""});
+  var notice = view.letterSource && freshnessState(reports[view.letterSource], now) === "loading" ? "" :
+    viewSourceNotice(view, reports[id], reports);
+  if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
+  return f;
+}
+
 function renderReportStatus(viewReport){
   syncSourceRefresh();
   updateLoadedMeta(reviewType());
@@ -1215,6 +1237,14 @@ function renderReportStatus(viewReport){
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
+  var id = viewReport || "main", f = viewBanner(id, reports, now), missing = viewCompleteness(reviewType(), reports, now);
+  var flagged = f.banner ? missing.filter(function(x){ return x.state === "loading"; }) : missing;
+  var named = missing.map(function(x){ return x.id; }).concat(f.banner ? [id] : []);
+  // The banner also names the reports of other views that failed with it.
+  var others = !f.banner ? [] : shown.filter(function(x){
+    return named.indexOf(x) < 0 && ["stale", "unavailable"].indexOf(freshnessState(reports[x], now)) >= 0;
+  });
+  named = named.concat(others);
   var badges = Object.keys(REPORT_SOURCES).filter(function(id){ return shown.indexOf(id) >= 0; }).map(function(id){
     var f = reportFreshness(id, reports[id], now);
     // 6.21 (staff request): a chip shows only when its source needs
@@ -1222,7 +1252,7 @@ function renderReportStatus(viewReport){
     // "Loaded" time says it all. Quiet chips stay in the page (hidden) so
     // Support details and tests read the same facts.
     return '<span class="src-badge src-' + f.state + (id === viewReport ? ' is-view' : '') +
-      (sourceIsQuiet(f, reports[id]) ? ' src-quiet' : '') + '" data-report="' + esc(id) +
+      (sourceIsQuiet(f, reports[id]) || named.indexOf(id) >= 0 ? ' src-quiet' : '') + '" data-report="' + esc(id) +
       '" data-state="' + f.state + '" title="' + esc(f.detail) + '" aria-label="' + esc(f.detail) + '">' +
       '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
       '<span class="src-name">' + esc(REPORT_SOURCES[id].label) + '</span> ' +
@@ -1259,17 +1289,11 @@ function renderReportStatus(viewReport){
     label.title = bad.map(function(fr){ return fr.detail; }).join(" ");
   });
 
-  renderViewIncomplete(reports, now);
-  var id = viewReport || "main";
-  var f = reportFreshness(id, reports[id], now), view = reviewTypeDef(reviewType());
-  // TRIAL-30: nothing to do about a report on its first load, so the yellow
-  // flag says it alone. The banner is for what staff can act on.
-  if (f.state === "loading") f = Object.assign({}, f, {banner: ""});
-  var notice = view.letterSource && freshnessState(reports[view.letterSource], now) === "loading" ? "" :
-    viewSourceNotice(view, reports[id], reports);
-  if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
+  renderViewIncomplete(flagged);
+  var also = !f.banner ? "" : bannerAlso(f.banner, missing) +
+    (others.length ? " Also failed, used by other views: " + others.map(function(x){ return REPORT_SOURCES[x].label; }).join(", ") + "." : "");
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
-    '<span class="src-msg">' + esc(f.banner) + '</span>' +
+    '<span class="src-msg">' + esc(f.banner + (also ? " " + also.trim() : "")) + '</span>' +
     '<span class="src-actions">' +
     (f.state !== "loading" ? '<button type="button" class="src-act" data-act="retry"' + (_loadInFlight ? ' disabled' : '') + '>Refresh data</button>' : '') +
     (f.state !== "loading" && f.state !== "old" ? '<button type="button" class="src-act" data-act="file">Load downloaded XML\u2026</button>' : '') +

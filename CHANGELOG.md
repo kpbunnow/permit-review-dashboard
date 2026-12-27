@@ -7,6 +7,12 @@
 - **Site Plan Review.** A task with the status "Add'l Info Req'd" counts as Revisions Needed (waiting on the applicant). Before, only "Additional Info" written in full did, so these tasks were counted as Needs Review.
 - **Contacts.** Where a record has two applicants or two responsible parties, Site Plan Review, Intake and Permit Issuance name the one Accela marks as primary (in Site Plan Review, as Accela's own report does). Before, they named the one entered first.
 - **Permit numbers.** A permit number opens its record in Accela wherever one is shown: the trade permits and other related records in a certificate's Full details, the title of Full details, My work & team and its data checks, Search all views and the email window. In Full details, a number that staff typed in a description or a comment is a link too when that record is loaded. A related permit without Accela's own key stays plain text.
+- **Fewer notices.** When reports cannot be loaded or refreshed, one notice says so and names every report that failed. Before, a banner, a yellow note and a badge for each report said the same.
+- **Counts.** The header no longer shows a total beside the load time; it counted the whole section in one view and only the view in another. Beside the list's own count, "not in a review list" says how many permits in the loaded reports have no review to list, and opens the notes that name them.
+- **Balances.** A balance under half a cent no longer shows as $0.00 or as Balance due. At Permit Issuance such a permit reads Needs verification: "Balance under $0.01; check the fees".
+- **Online Permits.** The queue names no longer say "(trial)".
+- **My work & team.** The notice about missing data names only the reports with a problem; the state of every report opens beneath it.
+- **Keyboard.** The focus ring appears at once on Contact, Reset and similar buttons, no longer a third of a second late.
 
 ## 7.58
 

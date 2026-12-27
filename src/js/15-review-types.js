@@ -479,8 +479,8 @@ var REVIEW_TYPES = [
   // the id "noreview": saved filters store it.
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
-  onlinePermitView({ id: "noreview", label: "No-review issuance (trial)", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No review needed (trial)", dateHeading: "Status date",
+  onlinePermitView({ id: "noreview", label: "No-review issuance", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
+    queueOf: "issue", queueLabel: "No review needed", dateHeading: "Status date",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: issuanceCategoryNames(),
@@ -502,7 +502,7 @@ var REVIEW_TYPES = [
   // waiting on the applicant; Records left at Intake: every other record
   // with an open Intake task (In Process, Issued, Withdrawn, ...), the
   // Intake tasks to close in Accela.
-  onlinePermitView({ id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
+  onlinePermitView({ id: "intake", label: "Intake", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
     selector: "intake", reportSchema: 1, requires: ["hasitk"], oldestFirst: true,
@@ -513,7 +513,7 @@ var REVIEW_TYPES = [
     hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
     categoryNames: intakeCardNames(),
     categoryBlurbs: intakeCardBlurbs() }),
-  onlinePermitView({ id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
+  onlinePermitView({ id: "needinfo", label: "Needs Information", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
     selector: "needinfo", reportSchema: 1, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting since",
@@ -524,7 +524,7 @@ var REVIEW_TYPES = [
     hideCategories: [CAT_NEEDS_REV, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
     categoryNames: intakeCardNames(),
     categoryBlurbs: intakeCardBlurbs() }),
-  onlinePermitView({ id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
+  onlinePermitView({ id: "intakeother", label: "Records left at Intake", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Left at Intake",
     why: "Check the record in Accela before closing an open Intake task",
     groupLabel: "Record status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },

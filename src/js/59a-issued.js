@@ -56,7 +56,7 @@ function issuedItemFromRow(row){
     reviewer: clean(row.AssignedStaff), dept: "",
     insp: insp,
     // A balance left on an issued permit is worth seeing on the card.
-    balanceNote: balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : ""
+    balanceNote: balance !== null && balance > 0 && !underOneCent(balance) ? "Balance due " + issuanceMoney(balance) : ""
   };
   item.comments = issuedItemComments(item, STATE.today);
   return item;
@@ -471,6 +471,6 @@ function issuedDetailHtml(p){
     '<dt>Balance</dt><dd>' + (t.balance === null ? '<span class="dr-muted">Not reported</span>' :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
     issuedDetailInspectionsHtml(t, STATE.today) +
-    '</dl><p class="dr-muted">Issued within the source\'s ' + CONFIG.ISSUED.WINDOW_DAYS + '-day window and not closed (trial). Source: ' +
+    '</dl><p class="dr-muted">Issued within the source\'s ' + CONFIG.ISSUED.WINDOW_DAYS + '-day window and not closed. Source: ' +
       esc(reportFreshness("issued", (STATE.reports || {}).issued, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }

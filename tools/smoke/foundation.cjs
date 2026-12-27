@@ -76,13 +76,13 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       // Building Code Review is unchanged, and the profile's source is not loaded until its section opens.
       assert.equal(lifecycleHits,0);
-      assert.match(await p.locator('#genTimeMeta').innerText(),/5 permits/);
+      assert.doesNotMatch(await p.locator('#genTimeMeta').innerText(),/permits/);
       await p.locator('input[name=section][value=lct]').locator('..').click();
       await count(p,1);
       const rec=p.locator('.rec:not(.hidden)');
       assert.equal(await rec.getAttribute('data-record-id'),'TEST-2026-9101');
       assert.equal(lifecycleHits,1);
-      assert.match(await p.locator('#genTimeMeta').innerText(),/1 record/);
+      assert.match(await p.locator('#countbar').innerText(),/^1 of 1 record/);
       const text=await rec.innerText();
       assert.match(text,/1 ISSUED WAY/);assert.match(text,/Ivy Inspector/);
       // Search and status cards are the shared ones.
@@ -233,10 +233,10 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,4);
       await p.locator('input[name=section][value=lct]').locator('..').click();await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'TEST-2026-9201');
-      assert.match(await p.locator('#genTimeMeta').innerText(),/1 record/);
+      assert.match(await p.locator('#countbar').innerText(),/^1 of 1 record/);
       await p.locator('input[name=section][value=lcu]').locator('..').click();await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'TEST-2026-9202');
-      assert.match(await p.locator('#genTimeMeta').innerText(),/1 record/);
+      assert.match(await p.locator('#countbar').innerText(),/^1 of 1 record/);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
       assert.match(await p.locator('#drawer').innerText(),/TEST-2026-9202/);
       await p.locator('#drawerClose').click();

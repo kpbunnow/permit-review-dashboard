@@ -121,7 +121,7 @@ Inspections has a route board and appears when its source is enabled.
 | Historic | Unfinished Landmarks / Historic Preservation reviews. |
 | Online Permits | Intake and issuance work. Use its queue chips to choose a list. |
 | Issued permits | Inspection and age-based follow-up on permits issued within 1,097 days and not closed. |
-| Certificate of Occupancy | Issued new residential and commercial permits waiting for their certificate (trial). |
+| Certificate of Occupancy | Issued new residential and commercial permits waiting for their certificate. |
 | Site Plan | Land use records and workflow tasks in the Site Plan Review section. |
 
 ### Inspection routes
@@ -340,7 +340,7 @@ in other views. Check Accela if the problem continues.
 | Intake | Building records at an open Intake task with record status Online Submittal. |
 | Needs Information | Building records at Intake waiting on the applicant. The task says Add'l Info Req'd or Application Incomplete, or the record says Additional Info Required. |
 | At Permit Issuance | All permits at this stage, including those with blockers. |
-| No review needed (trial) | A subset of At Permit Issuance with no Plan/Zoning tasks, or all such tasks marked Not Required. |
+| No review needed | A subset of At Permit Issuance with no Plan/Zoning tasks, or all such tasks marked Not Required. |
 | Left at Intake | Records that have moved on but still have an open Intake task. Verify the record before closing that task in Accela. |
 
 ![The Intake queue](images/view-online-intake.png "Intake lists submissions that need an initial response.")
@@ -371,7 +371,7 @@ In **At Permit Issuance**, select a card to narrow the list.
 verification** status includes the reason without private comments.
 
 > **Important** — Confirm fees, holds and workflow in Accela before issuing.
-> Report any records that do not belong in a trial queue.
+> Report any records that do not belong in one of these queues.
 
 For intake warnings, see [Age colours](#age-colours-how-long-a-permit-has-waited).
 For applicant messages, see [Email templates](#sending-an-email-from-a-template).
@@ -422,7 +422,7 @@ completed count, how current the summary is, and contacts.
 
 ### Certificate of Occupancy
 
-This view (a trial) lists issued new residential (BLDNRC) and new commercial
+This view lists issued new residential (BLDNRC) and new commercial
 (BLDNCC) permits from the day they are issued until their Certificate of
 Occupancy task is completed. It loads when you open it. Every listed permit
 is shown, however old.
@@ -736,12 +736,23 @@ show a first batch for speed. Use **Show more** or **Show all** below the list.
 that first batch. If the list is empty, check filters and load warnings before
 concluding there is no work.
 
+**Not in a review list:** *12 not in a review list* beside the count means that
+the loaded reports hold 12 permits with no review to list, for example because
+their reviews are finished or not required. Another view, such as Issued
+permits, may list them. *1 row skipped* means that a report row had no permit
+number, and *2 with no review status* that the report does not say whether those
+permits are under review. For either, the note turns yellow, because work may be
+missing from the lists. Select the note for the first five permit numbers of
+each kind.
+
 **Incomplete information:** a yellow note beside the count names any data this
 view reads that is still loading, failed, out of date or limited, and what it
 is used for. For example, in Issued permits: *Issued permit inspections could
 not be loaded*. The view tab is marked too. The list you see is then missing
 something: select **Refresh data**, and check Accela before relying on a
 count. If inspection summaries are missing, the note tells you how many.
+When the view's own report failed, a red notice above the list says so instead,
+once, together with any other report that failed at the same time.
 
 ![A view still loading](images/still-loading.png "The Historic report is still loading, so its numbers show … and the yellow note says why.")
 

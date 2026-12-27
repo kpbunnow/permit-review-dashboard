@@ -375,6 +375,9 @@ function categorizeStatus(statusText){
   return [CAT_OTHER, null];
 }
 
+// Less than half a cent is a rounding remainder, not an amount anyone can pay:
+// it read "$0.00" beside "Balance due" (user test, December 2026).
+function underOneCent(n){ return n !== 0 && Math.abs(n) < 0.005; }
 function formatBalance(bal){
   bal = clean(bal);
   if (!bal) return "";
@@ -387,7 +390,7 @@ function formatBalance(bal){
   var s = bal.replace(/[$,\s]/g, "");
   if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s)) return "";
   var n = Number(s);
-  if (!isFinite(n) || n <= 0) return "";
+  if (!isFinite(n) || n <= 0 || underOneCent(n)) return "";
   if (n === Math.floor(n)) {
     return "$" + n.toLocaleString("en-US", {maximumFractionDigits:0});
   }

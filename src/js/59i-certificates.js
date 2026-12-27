@@ -356,7 +356,7 @@ function certificateListHtml(cls, items){
 }
 var CERTIFICATE_CLEANUP_TEXT = "The Certificate of Occupancy task is open without an invoiced COO1 fee: close the task or correct the fee in Accela.";
 function certificateSourceHtml(){
-  return '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed (trial). Source: ' +
+  return '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed. Source: ' +
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
 }
 function certificateDetailHtml(p){

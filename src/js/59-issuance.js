@@ -50,6 +50,7 @@ function issuanceNumber(v){
 }
 
 function issuanceMoney(n){
+  if (underOneCent(n)) return "under $0.01";
   return "$" + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
@@ -64,6 +65,9 @@ function issuanceReasons(e){
     out.push({kind: "verify", label: "Inconsistent data", text: "Inconsistent fee, hold or task data. Verify in Accela"});
   }
   if (e.balance === null) out.push({kind: "verify", label: "Missing balance", text: "Balance not reported"});
+  // Not "Balance due": there is nothing to collect. Not ready either: that
+  // needs a reported balance of exactly $0.
+  else if (underOneCent(e.balance)) out.push({kind: "verify", label: "Balance under 1 cent", action: "Check fees", text: "Balance under $0.01; check the fees"});
   else if (e.balance > 0) out.push({kind: "applicant", label: "Collect balance", action: "Check payment", text: "Balance due " + issuanceMoney(e.balance)});
   else if (e.balance < 0) out.push({kind: "verify", label: "Credit balance", action: "Check credit balance", text: "Credit balance " + issuanceMoney(e.balance) + "; check the fees"});
   if (e.feeNew === null) out.push({kind: "verify", label: "Missing fee data", text: "Fee invoicing not reported"});

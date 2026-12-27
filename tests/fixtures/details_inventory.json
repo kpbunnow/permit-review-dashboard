@@ -281,7 +281,7 @@
    "Issue date, status, type, balance, inspection summary"
   ],
   "fold issued": [
-   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 1097-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -340,7 +340,7 @@
   "work": [
    "Sign-offs",
    "{Sign-offs for this certificate}",
-   "Listed from issue until the Certificate of Occupancy task is completed (trial). Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
+   "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
    "Inspection: Building | Record: BLDNCC-2099-00005 | Record status: Issued | Latest result: Not Approved 12/01/2026 | Inspector: Sam Test",
    "Inspection: Electric | Record: ELE-2099-00511 | Record status: Issued | Latest result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record status: (blank) | Latest result: (blank) | Inspector: (blank)",
@@ -431,7 +431,7 @@
   "work": [
    "Sign-offs",
    "{Sign-offs for this certificate}",
-   "Listed from issue until the Certificate of Occupancy task is completed (trial). Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
+   "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
    "Inspection: Building | Record: BLDNCC-2099-00007 | Record status: Issued | Latest result: Approved 12/01/2026 | Inspector: Sam Test",
    "Inspection: Electric | Record: ELE-2099-00711 | Record status: Issued | Latest result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record status: (blank) | Latest result: (blank) | Inspector: (blank)",
@@ -792,7 +792,7 @@
   ],
   "work": [
    "Intake",
-   "Listed because its Intake task is open in Accela (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Listed because its Intake task is open in Accela. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Filed: 11/20/2026",
    "Waiting since: 12/02/2026 from the Intake status",
    "Intake status: Add'l Info Req'd since 12/02/2026",
@@ -851,7 +851,7 @@
   "work": [
    "Sign-offs",
    "{Sign-offs for this certificate}",
-   "Listed from issue until the Certificate of Occupancy task is completed (trial). Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
+   "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
    "Inspection: Building | Record: BLDNCC-2099-00010 | Record status: Issued | Latest result: Not Approved 12/01/2026 | Inspector: Sam Test",
    "Inspection: Electric | Record: ELE-2099-00711 | Record status: Issued | Latest result: Approved 11/20/2026 | Inspector: Pat Example",
    "Inspection: Plumbing | Record: No plumbing permit linked | Record status: (blank) | Latest result: (blank) | Inspector: (blank)",
@@ -930,7 +930,7 @@
    "Issue date, status, type, balance, inspection summary"
   ],
   "fold issued": [
-   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 1097-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -1000,7 +1000,7 @@
    "Issue date, status, type, balance, inspection summary"
   ],
   "fold issued": [
-   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 1097-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -1150,7 +1150,7 @@
    "Issue date, status, type, balance, inspection summary"
   ],
   "fold issued": [
-   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 1097-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -1212,7 +1212,7 @@
    "Intake: 11/02/2026"
   ],
   "fold issued": [
-   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 1097-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -1286,7 +1286,7 @@
    "Intake: 11/02/2026"
   ],
   "fold issued": [
-   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 1097-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -1350,7 +1350,7 @@
   "work": [
    "Sign-offs",
    "{Sign-offs for this certificate}",
-   "Listed from issue until the Certificate of Occupancy task is completed (trial). Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
+   "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
    "Open work: Permit Issuance",
    "At Permit Issuance; needs verification: 1 hold or lock applied.",
    "Inspection: Building | Record: BLDNCC-2099-00023 | Record status: Issued | Latest result: Approved 12/01/2026 | Inspector: Sam Test",
@@ -2011,7 +2011,7 @@
    "Intake: 11/02/2026"
   ],
   "fold issued": [
-   "Issued within the source's 1097-day window and not closed (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 1097-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -2076,7 +2076,7 @@
   ],
   "work": [
    "Intake",
-   "Listed because its Intake task is open in Accela (trial). Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Listed because its Intake task is open in Accela. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Filed: 10/01/2026",
    "Waiting since: 11/30/2026 from the record status",
    "Intake status: None set",
