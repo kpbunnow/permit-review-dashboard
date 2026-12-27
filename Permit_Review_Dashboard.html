@@ -1404,7 +1404,8 @@
   .land-progress { padding:3px 7px; border-radius:6px; font-size:var(--fs-meta); font-weight:600; color:var(--accent-text); background:var(--accent-bg); }
   .land-progress.is-check { color:var(--warn-ink); background:var(--warn-bg); }
   .site-approved { padding:3px 7px; border-radius:6px; font-size:var(--fs-meta); font-weight:600; color:var(--success); background:var(--success-bg); max-width:100%; box-sizing:border-box; }
-  .site-approved .pid { font:inherit; color:inherit; text-decoration:underline; }
+  .rec .site-approved .pid-wrap { display:inline; }
+  .rec .site-approved .pid { display:inline; font:inherit; color:inherit; text-decoration:underline; white-space:normal; overflow-wrap:anywhere; }
   .site-approvals .site-this > * { background:var(--accent-bg); }
   .site-approvals td:nth-child(2) { min-width:16em; white-space:normal; }
   #list:not([data-rt="lu"]) :is(.site-approved,.land-progress,.land-ready-badge) { display:none; }
@@ -1558,6 +1559,8 @@
   /* Hidden district tags leave no gap before the description. */
   .rec-tags:not(:has(> :not(.hist-grp))) { display:none; }
   #list[data-groups="1"] .rec-tags:has(> .hist-grp) { display:flex; }
+  /* Site Plan's building plan notice: the task name's line, before Staff. */
+  .rec .site-approved { grid-area:2 / 1 / 3 / 4; justify-self:start; align-self:start; min-width:0; }
   .track.on-line .trk-who { grid-area:1 / 4; }
   .rec .cbubble { grid-area:1 / 5; justify-self:start; }
   .rec .details-btn { grid-area:1 / 6; justify-self:start; }
@@ -1678,6 +1681,7 @@
     .rec .pid-wrap { grid-area:1 / 1 / 2 / 3; }
     .rec .addr { grid-area:1 / 3 / 2 / -1; }
     .rec-dcell { grid-area:2 / 1 / 3 / -1; }
+    .rec .site-approved { grid-area:auto / 1 / auto / -1; }
     .track.on-line .trk-who { grid-area:3 / 1; }
     .rec .cbubble { grid-area:3 / 2; }
     .rec .details-btn { grid-area:3 / 3; }
@@ -8133,7 +8137,7 @@ function siteApprovalLinkHtml(a){
 }
 
 // On the row: the newest one's number, which opens it in Accela, and how many
-// more. Short, so that it fits the description column at 125% zoom.
+// more. Its line under the record number and address is otherwise empty.
 function siteApprovalTagHtml(p){
   var found = siteApprovedPermits(p);
   if (!found.length) return "";
@@ -8170,7 +8174,10 @@ function siteApprovalsHtml(p){
       " approved at this location. The same place is not always the same project, so compare the descriptions."
     : rows.length ? "No building plan is known to be approved here for this Site Plan. These are close, so compare the descriptions."
     : found.unable ? "" : "None found. A permit entered under another address and parcel would not be found.";
-  return (lead ? note(lead) : "") +
+  // A copy that could not be refreshed, or is old: said here, because the
+  // window's warnings leave this report to its own section (saidInSection).
+  var gap = viewCompleteness("lu", STATE.reports || {}, new Date()).filter(function(x){ return x.id === "siteApprovals" && x.state !== "loading"; })[0];
+  return (gap ? note("This may be out of date. " + gap.detail) : "") + (lead ? note(lead) : "") +
     (found.unable ? note("This record\u2019s address or parcel could not be compared fully, so a permit may be missing here. Look in Accela.") : "") +
     (rows.length ? '<div class="rd-wrap"><table class="rd-table site-approvals"><caption class="visually-hidden">Building plans at this location</caption>' +
       '<thead><tr><th scope="col">Record</th><th scope="col">Description</th><th scope="col">Plan review</th><th scope="col">Permit status</th><th scope="col">Location</th></tr></thead>' +
@@ -17770,7 +17777,7 @@ function renderOneRecord(p){
   var at = issuanceRowStatus(p);
   var issHtml = at ? '<span class="rec-iss">' + issuancePillHtml(null, at) + issuanceAsideHtml(p, at).replace(/^<span class="rec-iss">|<\/span>$/g, "") + '</span>' : recordIssHtml(p);
   // Small tags that belong with the description (district, Sign, LM ready).
-  var tags = groupBadges + signBadge + landUseReadyHtml(p, false) + siteApprovalTagHtml(p);
+  var tags = groupBadges + signBadge + landUseReadyHtml(p, false);
 
   // Addresses read in capitals everywhere (6.23, staff request), as Accela
   // and the city's maps write them; the copied text is left as reported.
@@ -17795,6 +17802,8 @@ function renderOneRecord(p){
           // before the description (6.16, staff request), on the same line.
           '<div class="rec-dcell">' + (tags ? '<span class="rec-tags">' + tags + '</span>' : '') +
             '<span class="rec-desc">' + descHtml + '</span></div>' +
+          // Under the record number and address, where the line is free.
+          siteApprovalTagHtml(p) +
         '</div>' +
         '<div class="rec-right">' +
           issHtml + renderContactBubble(p, contacts, designers) +

@@ -744,9 +744,11 @@ module.exports = async function (scenario, origin) {
       assert.equal(await tag.count(),1);
       assert.equal((await tag.innerText()).replace(/\s+/g,' '),'Plan approved here: BLDNCC-2099-00011 +1');
       await usePermitLink(p,tag.locator('a'),opened,'the building permit on the row');
-      // It stays in its own column (it once ran under the Contact button).
-      for(const width of [1920,1536,1280]){await p.setViewportSize({width,height:900});
-        assert.ok(await tag.evaluate(e=>e.getBoundingClientRect().right<=e.closest('.rec-dcell').getBoundingClientRect().right+1),'inside its column at '+width);}
+      // It covers nothing (it once ran under the Contact button).
+      for(const width of [1920,1536,1280,1000,600]){await p.setViewportSize({width,height:900});
+        assert.deepEqual(await tag.evaluate(e=>{const mine=[e,...e.querySelectorAll('a')].flatMap(x=>[...x.getClientRects()]);
+          return [...e.closest('.rec').querySelectorAll('.rec-desc,.addr,.land-progress,.track.on-line .trk-who,.track.on-line .trk-h,.cbtn,.details-btn,.track.on-line .st-pill,.rec-date,.age')].filter(o=>[...o.getClientRects()].some(b=>
+            mine.some(r=>r.left<b.right-1&&b.left<r.right-1&&r.top<b.bottom-1&&b.top<r.bottom-1))).map(o=>o.className);}),[],'covers nothing at '+width);}
       assert.match(await tag.locator('a').getAttribute('href'),/ID1=99BLD&ID2=00000&ID3=00011/);
       assert.equal(await p.locator('#drawer').isVisible(),false);
       // The queue lists what its number says, and nothing about tasks changes.
@@ -795,5 +797,9 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.locator('#emptyState').innerText(),/may be incomplete/);
       ok=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await count(p,1);assert.equal(await option.textContent(),'Building plan approved here (1)');
+      // A refresh that fails keeps the copy, and Full details says that it did.
+      ok=false;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
+      assert.match(await sec.innerText(),/This may be out of date[\s\S]*approved at this location/);
     });
 };

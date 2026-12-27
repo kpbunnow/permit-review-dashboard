@@ -78,6 +78,20 @@ test('none, not comparable, not in the answer, loading and failed each say so, a
   assert.doesNotMatch(D.siteApprovalsHtml(p), /None found/);
 });
 
+test('a copy that could not be refreshed, or is old, says so beside what it found and beside "None found"', () => {
+  for (const r of [row(), row(NONE)]) {
+    const {D, p} = merged([r]), good = {ok: true, loading: false, requested: true, at: new Date(), source: 'server', freshness: 'live', schema: 1};
+    D.STATE.reports = {siteApprovals: good};
+    assert.doesNotMatch(D.siteApprovalsHtml(p), /out of date/);
+    for (const bad of [{ok: false, stale: true, error: 'HTTP 502'}, {at: new Date(Date.now() - 5 * 3600e3)}]) {
+      D.STATE.reports = {siteApprovals: Object.assign({}, good, bad)};
+      assert.match(words(D.siteApprovalsHtml(p)), /^This may be out of date\. Building plans at Site Plan locations /);
+    }
+    D.STATE.reports = {siteApprovals: Object.assign({}, good, {loading: true})};
+    assert.doesNotMatch(D.siteApprovalsHtml(p), /out of date/, 'a refresh over a good copy is no gap');
+  }
+});
+
 test('a permit is given only to the record it was matched to: not to another key, an unlisted record or a Building Code permit', () => {
   const other = merged([row({SiteID3: '00009'})]);
   assert.equal(other.p.site_approvals, undefined);

@@ -80,7 +80,7 @@ function siteApprovalLinkHtml(a){
 }
 
 // On the row: the newest one's number, which opens it in Accela, and how many
-// more. Short, so that it fits the description column at 125% zoom.
+// more. Its line under the record number and address is otherwise empty.
 function siteApprovalTagHtml(p){
   var found = siteApprovedPermits(p);
   if (!found.length) return "";
@@ -117,7 +117,10 @@ function siteApprovalsHtml(p){
       " approved at this location. The same place is not always the same project, so compare the descriptions."
     : rows.length ? "No building plan is known to be approved here for this Site Plan. These are close, so compare the descriptions."
     : found.unable ? "" : "None found. A permit entered under another address and parcel would not be found.";
-  return (lead ? note(lead) : "") +
+  // A copy that could not be refreshed, or is old: said here, because the
+  // window's warnings leave this report to its own section (saidInSection).
+  var gap = viewCompleteness("lu", STATE.reports || {}, new Date()).filter(function(x){ return x.id === "siteApprovals" && x.state !== "loading"; })[0];
+  return (gap ? note("This may be out of date. " + gap.detail) : "") + (lead ? note(lead) : "") +
     (found.unable ? note("This record\u2019s address or parcel could not be compared fully, so a permit may be missing here. Look in Accela.") : "") +
     (rows.length ? '<div class="rd-wrap"><table class="rd-table site-approvals"><caption class="visually-hidden">Building plans at this location</caption>' +
       '<thead><tr><th scope="col">Record</th><th scope="col">Description</th><th scope="col">Plan review</th><th scope="col">Permit status</th><th scope="col">Location</th></tr></thead>' +
