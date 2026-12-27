@@ -1167,6 +1167,11 @@ function viewCompleteness(rt, reports, now){
     // not missing, unless this view cannot be complete without it.
     if (id !== own && id !== def.letterSource && meta && meta.requested === false && !meta.loading && !meta.at) return;
     if (meta && meta.loading && meta.ok && meta.at) meta = Object.assign({}, meta, {loading: false});
+    if (meta && meta.ok && meta.uncheckedSites) {
+      var n = meta.uncheckedSites, message = "could not be checked for " + n + (n === 1 ? " open record" : " open records");
+      out.push({id: id, label: "Building plans", state: "incomplete records", text: message,
+        note: "Check the location in Accela.", detail: "Building plans " + message + ". Check the location in Accela."});
+    }
     var c = sourceCoverage(id, meta, now, reports), state = c.state;
     if (!INCOMPLETE_TEXT[state]) return;
     var label = (REPORT_SOURCES[id] || {}).label || id, usedBy = (REPORT_SOURCES[id] || {}).usedBy;
@@ -1179,12 +1184,6 @@ function viewCompleteness(rt, reports, now){
     out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
   });
-  var plans = reports.siteApprovals;
-  if (rt === "lu" && plans && plans.ok && plans.uncheckedSites) {
-    var n = plans.uncheckedSites, message = "could not be checked for " + n + (n === 1 ? " open record" : " open records");
-    out.push({id: "siteApprovals", label: "Building plans", state: "incomplete records", text: message,
-      note: "Check the location in Accela.", detail: "Building plans " + message + ". Check the location in Accela."});
-  }
   // Whole and current, but some of its records are not (TRIAL-118).
   var gaps = ((reports[own] || {}).ok && reports[own].unnamedRecords) || 0;
   if (gaps) {
