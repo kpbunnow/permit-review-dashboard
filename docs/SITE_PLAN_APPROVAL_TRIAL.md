@@ -1,7 +1,7 @@
 # Site Plan and approved building plans: the city trial
 
-Everything that can be done without the city's data is done. These steps decide
-whether the match may be shown to staff. Run them on an authorized city PC, in the
+**Done: 32 pairs are judged and the match is in Site Plan Review (7.59, not yet with staff).** The
+result is [below](#the-result-32-judged-pairs). These were the steps; run them on an authorized city PC, in the
 developer kit's folder ([how to get it](SQL_DEVELOPMENT_LOOP.md)), with your normal
 Windows sign-in. Nothing is installed, and nothing in Accela or the dashboard changes.
 
@@ -41,6 +41,21 @@ records and 33,725 building permits, parcels read both ways:
   for its check on the city PC: `compare` below.
 - Four more live permit statuses were added to the matcher after these counts. Step 4 wrote 43 pairs to judge; steps 5 and 6 are next.
 - The maintainer confirmed: only permits whose Building Code plan review is approved, never ones still in review (D-88).
+
+## The result: 32 judged pairs
+
+| What the rules do with the pair | Same project | Another project |
+|---|---|---|
+| Announced on the row | 14 | 3 |
+| Not announced | 2 | 13 |
+
+Every pair was at the same place. The rules were made from the first 20 pairs; of the 12 judged after that, 5 of the 7
+announced were the same project. The two missed pairs, 4 and 29, are both the same parcel with another address. 7 other pairs
+of that kind were not one project, so such a permit gets no notice, but Full details names it as one to check (D-90).
+
+`compare` on the same day: the same result for all 347 records, 19,110 rows in place of 171,588, read in 18.7 seconds in place of
+39.7. Its `match_narrow` of 10 seconds was wrong: it also timed the comparison itself. The match takes about 0.3 seconds on
+made-up data of that size. The registered query is this narrower one, with the descriptions added.
 
 ## The first 20 judged pairs, and the two rules made from them (D-89)
 
@@ -83,7 +98,7 @@ building permit".
     python tools/site_approvals.py compare --live
 
 It reads the whole list and the narrower one, matches both and prints counts only. Send back all of it. `same` must be
-`true`; `milliseconds` says what the narrower one saves. It needs the newest developer kit (an earlier `compare` tested the rules before D-89), and does not
+`true`; `milliseconds` says what the narrower one saves. It passed on December 27, 2026. It does not
 touch the files being judged. The warning that some approved permits could not be compared is left out: the narrower list
 does not hold those permits, so "none found" must never be shown as proof that there is none. A tab or another
 unusual character inside a parcel or house number would hide that permit. A permit entered in Accela between the two reads can show as a difference: run it once more.

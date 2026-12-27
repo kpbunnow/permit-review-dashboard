@@ -84,6 +84,8 @@ _THIS = sys.modules[__name__]
 import arrival_accuracy
 import arrival_model
 import arrival_service
+# And (TRIAL-96-G) the building plans approved where a Site Plan record is.
+import site_plan_approvals
 
 
 # ----------------------------------------------------------------------------
@@ -324,6 +326,17 @@ ROUTE_DAY_PAYLOAD_BUDGET = {"max_rows": 2000, "max_bytes": 2 * 1024 * 1024, "max
 INSPECTION_ACTUALS_SQL_TIMEOUT = 120
 INSPECTION_ACTUALS_SQL = report_scripts.INSPECTION_ACTUALS_SQL
 INSPECTION_ACTUALS_PAYLOAD_BUDGET = {"max_rows": 3000, "max_bytes": 3 * 1024 * 1024, "max_value_chars": 400}
+
+# The places of the Site Plan records and of the building plan permits near
+# them (site_plan_approvals.PLACES_SQL, TRIAL-96-G), read by the server only:
+# the page gets the matches, not the places. 19,110 rows in 19 seconds on the
+# city's data of December 27, 2026 (3,449 permits); an answer over the limit is
+# refused whole. The matches are kept for ten minutes, not the usual seconds:
+# the read is slow, an approval is not urgent, and the page says when it was read.
+SITE_PLACES_SQL_TIMEOUT = 120
+SITE_PLACES_SQL = site_plan_approvals.PLACES_SQL
+SITE_PLACES_PAYLOAD_BUDGET = {"max_rows": 100000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 1000}
+SITE_APPROVALS_TTL_SECONDS = 600
 
 # Review history for the Metrics panel (report_scripts.HISTORY_SQL, roadmap
 # D1): fetched only when someone opens Metrics. Up to 180 days of statuses,
@@ -799,6 +812,15 @@ DATABASE_VIEWS = {
                     "scope": "inspections with a recorded result (approved or denied) on the requested permit, newest first; leaves out cancelled, rescheduled and not yet resulted inspections",
                     "params": ({"name": "record", "type": "record", "required": True, "max_len": 30},),
                     "payload": INSPECTIONS_PAYLOAD_BUDGET},
+    "site_places": {"report": "site_places", "freshness": "live", "need_rows": True, "schema": 1,
+                    "role": "enrichment", "load": "with section", "probe": "db_site_places_live",
+                    "acceptance": "none yet (TRIAL-96-G: location trial judged December 27, 2026; query with descriptions to be checked on a city PC)",
+                    "required": ("Kind", "K1", "K2", "K3", "K4"),
+                    "columns": tuple(c for c in site_plan_approvals.COLUMNS if c not in ("Kind", "K1", "K2", "K3", "K4")),
+                    "grain": "one row per fact (the record, an address, a parcel, a Plan Review or a description) of one Site Plan record or building plan permit",
+                    "scope": "the Site Plan records of the live Site Plan query, and the BLDNRC and BLDNCC permits near them; says nothing about other permits, and a permit is near by its address or parcel only",
+                    "reader": "server",
+                    "payload": SITE_PLACES_PAYLOAD_BUDGET},
     "route_day": {"report": "route_day", "freshness": "live", "need_rows": False, "schema": 1,
                   "role": "records", "load": "on demand", "probe": "db_route_day_live",
                   "acceptance": "none yet (IA1 6.70: 20-stop comparison with Accela's Inspections screen pending, Q-7)",
@@ -842,6 +864,19 @@ DATABASE_VIEWS = {
                 "payload": HISTORY_PAYLOAD_BUDGET},
 }
 DATABASE_VIEW_PREFIX = "/db/"
+# Answers the server works out from a view it reads itself (its "from"), in the
+# plain form of a database answer: the page reads them like one, and never the
+# rows behind them. source_definition() describes each beside the views.
+SITE_APPROVALS_PATH = "/site_approvals.xml"
+DERIVED_ANSWERS = {
+    SITE_APPROVALS_PATH: {
+        "from": "site_places", "schema": 1, "load": "with section", "cache": "_site_approvals_cache",
+        "namespace": site_plan_approvals.NAMESPACE, "key": site_plan_approvals.ANSWER_KEY,
+        "fields": site_plan_approvals.FIELDS,
+        "grain": "one row per building plan permit shown beside a Site Plan record, or one row for a record that has none",
+        "scope": "BLDNRC and BLDNCC permits with an approved Building Code review at the address or parcel of a listed Site Plan record, opened within a year of it; the same place is not proof of the same project, and a permit entered under another address and parcel is not found"},
+}
+
 DATABASE_VIEW_PATHS = {DATABASE_VIEW_PREFIX + view_id + ".xml": view_id for view_id in DATABASE_VIEWS}
 
 # -- Source contracts, typed request parameters and page cursors ------------
@@ -1390,6 +1425,11 @@ _SQL_REPORTS = {
         "INSPECTIONS_SQL", "DashboardInspections", "Inspections", "inspections", ("RecordID", "InspectionId"),
         "live Accela data for inspections",
         _live_only("A permit's inspections", "are")),
+    # A record's facts have no identity of their own, so every column is the key.
+    "site_places": _live_report(
+        "SITE_PLACES_SQL", "DashboardSitePlaces", "Places", "building plans at Site Plan locations", site_plan_approvals.COLUMNS,
+        "live Accela data for the building plans at Site Plan locations",
+        _live_only("The building plans approved at Site Plan locations", "are")),
     # The two Inspections answers write an empty attribute for a NULL
     # (omit_null False; docs/SQL_INTAKE_IA_ROUTE_DAY.md).
     "route_day": _live_report(
@@ -2090,6 +2130,32 @@ def fetch_database_view_with_cache(view_id, request=None):
     return data, cache
 
 
+def _fetch_site_approvals():
+    """Which building plans are approved where each Site Plan record is: the
+    site_places view, matched (site_plan_approvals). Raise SSRSError."""
+    data = fetch_database_view_with_cache("site_places")[0]
+    try:
+        return site_plan_approvals.answer_xml(answer_details_rows(data))
+    except (ET.ParseError, site_plan_approvals.PlacesError) as exc:
+        # Fixed words of ours, but written for the maintainer: they go to the log.
+        log.warning("Site Plan locations not used: %s", exc if isinstance(exc, site_plan_approvals.PlacesError) else "not readable")
+        raise SSRSError(502, "The building plans at Site Plan locations came back incomplete, so none are shown. "
+                             "Click Refresh to try again. If it continues, tell the dashboard maintainer; everything "
+                             "else in Site Plan Review is not affected.") from None
+
+
+_site_approvals_cache = _SSRSCache(SITE_APPROVALS_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
+                                   source_registry.answer_budget_seconds(_THIS, "site_places"),
+                                   func=lambda: _fetch_site_approvals())
+
+
+def fetch_site_approvals_xml():
+    """The matches, cached and shared like every report. Raise SSRSError."""
+    data, from_cache = _site_approvals_cache.get()
+    log.info("Site Plan locations -> %d bytes (%s)", len(data), "cache" if from_cache else "live")
+    return data
+
+
 def fetch_ssrs_xml():
     """Return SSRS XML bytes (cached/de-duplicated). Raise SSRSError on failure."""
     data, from_cache = _cache.get()
@@ -2160,6 +2226,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self._serve_proxy(globals()[REPORT_ENDPOINTS[path]], path)
         elif path in DATABASE_VIEW_PATHS:
             self._serve_database_view(DATABASE_VIEW_PATHS[path], path)
+        elif path == SITE_APPROVALS_PATH:
+            self._serve_proxy(fetch_site_approvals_xml, path)
         elif path in ("/", "", "/" + DASHBOARD_FILENAME):
             self._serve_dashboard()
         elif path == MANUAL_PATH:
@@ -2326,7 +2394,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if not self._host_allowed():
             return
         path = self.path.split("?", 1)[0]
-        if path in REPORT_ENDPOINTS or path in DATABASE_VIEW_PATHS or path in ("/", "", "/" + DASHBOARD_FILENAME,
+        if path in REPORT_ENDPOINTS or path in DATABASE_VIEW_PATHS or path in DERIVED_ANSWERS or path in ("/", "", "/" + DASHBOARD_FILENAME,
                                                 "/health", "/version", "/ping"):
             self.send_response(200)
             self.end_headers()
@@ -2469,6 +2537,10 @@ def _provenance_headers(path, body, cache=None, request=None):
             cursor = answer_next_cursor(body)
             if cursor:
                 extra.append(("X-Dashboard-Next-Cursor", cursor))
+    elif path in DERIVED_ANSWERS:
+        derived = DERIVED_ANSWERS[path]
+        freshness, schema = DATABASE_VIEWS[derived["from"]]["freshness"], derived["schema"]
+        cache = globals()[derived["cache"]]
     else:
         cache_name, freshness = REPORT_PROVENANCE.get(path, (None, "unknown"))
         cache = globals().get(cache_name) if cache_name else None

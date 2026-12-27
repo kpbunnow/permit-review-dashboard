@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic: the server's /site_approvals.xml for the records of land_use_report.xml. -->
+<Report xmlns="DashboardSiteApprovals" Name="DashboardSiteApprovals" DashboardSource="database"><Approvals><Details_Collection>
+<Details RecordID="LNDUSE-2026-90001" SiteID1="26LUP" SiteID2="00000" SiteID3="90001" Result="approved" PermitID="BLDNCC-2099-00011" PermitID1="99BLD" PermitID2="00000" PermitID3="00011" PermitStatus="Issued" PermitOpened="2026-01-12" ApprovedOn="2026-02-20" Conditions="Y" Place="parcel and address" Work="Interior alteration: retail space to restaurant, new kitchen"/>
+<Details RecordID="LNDUSE-2026-90001" SiteID1="26LUP" SiteID2="00000" SiteID3="90001" Result="approved" PermitID="BLDNCC-2099-00012" PermitID1="99BLD" PermitID2="00000" PermitID3="00012" PermitStatus="In Process" PermitOpened="2026-01-15" ApprovedOn="2026-02-11" Place="address, no parcel to compare" Work="Replace roof covering"/>
+<Details RecordID="LNDUSE-2026-90001" SiteID1="26LUP" SiteID2="00000" SiteID3="90001" Result="older" PermitID="BLDNCC-2099-00013" PermitID1="99BLD" PermitID2="00000" PermitID3="00013" PermitStatus="Closed" PermitOpened="2025-09-02" ApprovedOn="2025-10-14" Place="parcel and address" Work="Demolish interior partitions"/>
+<Details RecordID="LNDMAP-2026-90002" SiteID1="26LUP" SiteID2="00000" SiteID3="90002" Result="none"/>
+<Details RecordID="LNDSPR-2026-90003" SiteID1="26LUP" SiteID2="00000" SiteID3="90003" Result="check" Reason="other_address" PermitID="BLDNRC-2099-00014" PermitID1="99BLD" PermitID2="00000" PermitID3="00014" PermitStatus="Issued" PermitOpened="2026-01-20" ApprovedOn="2026-02-25" Place="parcel, another address" Work="New storage building"/>
+<Details RecordID="LNDMAC-2026-90004" SiteID1="26LUP" SiteID2="00000" SiteID3="90004" Result="unable" Reason="location_missing"/>
+</Details_Collection></Approvals></Report>

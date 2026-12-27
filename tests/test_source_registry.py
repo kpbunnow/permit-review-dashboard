@@ -39,7 +39,7 @@ VIEW = {"report": "fake", "schema": 1, "freshness": "live", "role": "records", "
 
 def fake_server():
     s = types.SimpleNamespace(
-        DATABASE_VIEWS={}, _SQL_REPORTS={}, DATABASE_VIEW_PATHS={}, _database_view_caches={},
+        DATABASE_VIEWS={}, DERIVED_ANSWERS={}, _SQL_REPORTS={}, DATABASE_VIEW_PATHS={}, _database_view_caches={},
         DATABASE_VIEW_PREFIX="/db/", CACHE_TTL_SECONDS=20, ERROR_CACHE_TTL_SECONDS=5,
         FAKE_SQL="SELECT 1", FAKE_TIMEOUT=60, SSRS_TIMEOUT=120,
         REPORT_ENDPOINTS={"/fake.xml": None}, REPORT_SCHEMA={"/fake.xml": 1},

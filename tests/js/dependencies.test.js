@@ -19,7 +19,7 @@ test('required closure is transitive, optional enrichment is not loaded, and inv
   assert.match(plan.errors.cyclea.message, /cycle/);
   assert.match(plan.errors.missing.message, /not registered/);
   assert.deepEqual(Array.from(D.reportsInSection('bcr')), ['main', 'historic', 'issuance', 'tasks']);
-  assert.deepEqual(Array.from(D.reportsInSection('lu')), ['landuse']);
+  assert.deepEqual(Array.from(D.reportsInSection('lu')), ['landuse', 'siteApprovals']);
 });
 test('shared dependencies reuse one in-flight request and loaded dependencies are not reloaded on a lazy root', async () => {
   let release; const delayed = new Promise(r => { release = r; }), hits = {};

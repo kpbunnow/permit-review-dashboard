@@ -127,6 +127,7 @@ function seen(text, value) {
 const written = (value, like) => like[10] === 'T' ? value.replace(' ', 'T') : value;
 const FIELDS = {}, ARRIVAL = {};
 for (const [source, entry] of Object.entries(TABLE)) {
+  if (source === 'site_places') continue;        // read by the server, which answers with the matches: tests/test_field_trace.py
   const into = ['route_day', 'inspection_actuals'].includes(source) ? ARRIVAL : FIELDS;    // the server reads these two
   into[source] = (entry.rows ? Object.entries(entry.rows) : [[null, entry.columns]]).flatMap(([kind, columns], i) =>
     Object.entries(columns).map(([column, [, shows]]) => ({column, kind, name: source + (kind ? ' ' + kind : '') + '.' + column,

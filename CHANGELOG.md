@@ -2,6 +2,7 @@
 
 ## 7.59
 
+- **Site Plan Review: building plans approved at the same location.** A record says "Plan approved here", with the permit number that opens in Accela, when a new-construction or alteration permit (BLDNRC, BLDNCC) at its address or parcel has an approved Building Code plan review. Only approved ones are announced, and only when both were opened within a year of each other. The Queue choice **Building plan approved here** lists these records. Full details shows both descriptions together, because the same place is not always the same project; it also names a permit on the same parcel with another address, marked to check. The list does not wait for this information. It is read again at most every ten minutes.
 - **Certificate of Occupancy.** One approved Fire Inspection task is enough, also when the permit has another that is not approved. Before, such a permit stayed Waiting. The row now says "Another Fire Inspection task is not approved", and Full details shows the approved one.
 - **Site Plan Review.** Full details of a record whose only open task has no name in Accela no longer says that there are no open tasks; its status reads Incomplete.
 - **Site Plan Review.** A task with the status "Add'l Info Req'd" counts as Revisions Needed (waiting on the applicant). Before, only "Additional Info" written in full did, so these tasks were counted as Needs Review.

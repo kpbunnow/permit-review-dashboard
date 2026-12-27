@@ -16,6 +16,7 @@ from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
+import site_plan_approvals  # noqa: E402
 import report_scripts  # noqa: E402
 import serve_dashboard as sd  # noqa: E402
 
@@ -44,7 +45,9 @@ class RegistryTests(unittest.TestCase):
         for view_id, spec in sd.DATABASE_VIEWS.items():
             self.assertRegex(view_id, r"^[a-z][a-z0-9_]*$")
             report = sd._SQL_REPORTS[spec["report"]]
-            self.assertIs(getattr(sd, report["sql"]), getattr(report_scripts, report["sql"]))
+            # TRIAL-96-G: the location query lives with the match that reads it.
+            fixed = site_plan_approvals.PLACES_SQL if view_id == "site_places" else getattr(report_scripts, report["sql"])
+            self.assertIs(getattr(sd, report["sql"]), fixed)
             self.assertIn(spec["freshness"], ("live", "daily copy", "unknown"))
             self.assertTrue(spec["required"])
             self.assertIn("/db/%s.xml" % view_id, sd.DATABASE_VIEW_PATHS)
@@ -136,7 +139,7 @@ class RegistryTests(unittest.TestCase):
         # parser (parseContactRowsXml), so its row checks live in 59b.
         # 6.70: a server-read view (the Inspections routes) has no page URL.
         server_read = set(v for v, s in sd.DATABASE_VIEWS.items() if s.get("reader") == "server")
-        self.assertEqual(server_read, {"route_day", "inspection_actuals"})
+        self.assertEqual(server_read, {"route_day", "inspection_actuals", "site_places"})
         self.assertEqual(set(pages), set(sd.DATABASE_VIEWS) - server_read)
         for view_id, spec in sd.DATABASE_VIEWS.items():
             self.assertIn("db_%s_live" % view_id, probes)
@@ -555,6 +558,7 @@ class FoundationContractTests(unittest.TestCase):
                   "intake": sd.DATABASE_VIEWS["intake"]["schema"],
                   "certificates": sd.DATABASE_VIEWS["certificates"]["schema"],
                   "certificateContacts": sd.DATABASE_VIEWS["certificate_contacts"]["schema"],
+                  "siteApprovals": sd.DERIVED_ANSWERS[sd.SITE_APPROVALS_PATH]["schema"],
                   "tasks": sd.DATABASE_VIEWS["tasks"]["schema"]}
         self.assertEqual(set(blocks), set(server))
         for name, version in server.items():

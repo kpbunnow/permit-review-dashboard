@@ -110,6 +110,9 @@ async function main() {
       // The Land Use report is not published yet, so by default it answers 404
       // too; the Land Use scenarios replace this route.
       await page.route("**/landuse.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not published"}));
+      // No building plan found at any Site Plan location (TRIAL-96-G).
+      await page.route("**/site_approvals.xml", route => route.fulfill({contentType:"application/xml",
+        body:'<Report xmlns="DashboardSiteApprovals" Name="DashboardSiteApprovals" DashboardSource="database"><Approvals><Details_Collection></Details_Collection></Approvals></Report>'}));
       await page.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:tasksXml}));
       // The issuance queue (5.72) is unavailable unless a scenario provides it.
       await page.route("**/db/issuance.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));

@@ -780,15 +780,15 @@ class SizeAndPlace(unittest.TestCase):
         self.assertEqual(got["pairs_compared"], 0)
         self.assertEqual({(r["result"], r["reasons"][0]) for r in got["results"]}, {("unable", "too_many_candidates")})
 
-    def test_nothing_that_ships_uses_it(self):
+    def test_it_ships_and_only_the_site_plan_answer_uses_it(self):
         import make_release
-        shipped = list(make_release.VERSION_FILES) + list(make_release.STAGING_FILES)
-        self.assertFalse([name for name in shipped if "location_match" in name])
-        for name in shipped:
-            path = os.path.join(ROOT, name)
-            if os.path.isfile(path):
-                with open(path, "rb") as fh:
-                    self.assertNotIn(b"location_match", fh.read(), name)
+        self.assertIn("location_match.py", make_release.VERSION_FILES)
+        uses = []
+        for name in make_release.VERSION_FILES:
+            with open(os.path.join(ROOT, name), "rb") as fh:
+                if re.search(rb"(?m)^\s*(import|from) location_match", fh.read()):
+                    uses.append(name)
+        self.assertEqual(uses, ["site_plan_approvals.py"])
 
 
 if __name__ == "__main__":

@@ -48,6 +48,9 @@ class GeneratorTests(unittest.TestCase):
         self.assertTrue(linked)
         for name in linked:
             # 7.41: record_contacts_sql is remote_batch over one shared body.
+            if name == "SITE_PLACES_SQL":                # built by site_plan_approvals.places_sql (TRIAL-96-G)
+                self.assertIn("    return rs.remote_batch(\n", (ROOT / "site_plan_approvals.py").read_text(encoding="utf-8"))
+                continue
             self.assertRegex(SOURCE, r"\n" + name + r" = (remote_batch|record_contacts_sql)\(", name)
         self.assertIn("    return remote_batch(_RECORD_CONTACTS_SQL.replace(", SOURCE)
 

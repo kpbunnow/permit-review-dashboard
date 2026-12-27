@@ -793,6 +793,8 @@ function renderOneRecord(p){
           // before the description (6.16, staff request), on the same line.
           '<div class="rec-dcell">' + (tags ? '<span class="rec-tags">' + tags + '</span>' : '') +
             '<span class="rec-desc">' + descHtml + '</span></div>' +
+          // Under the record number and address, where the line is free.
+          siteApprovalTagHtml(p) +
         '</div>' +
         '<div class="rec-right">' +
           issHtml + renderContactBubble(p, contacts, designers) +

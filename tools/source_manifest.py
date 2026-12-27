@@ -95,6 +95,7 @@ def manifest(sd=None):
             "queries": [{"id": q["id"], "query": q["query"], "key": _plain(q["key"]),
                          "namespace": q["namespace"], "name": q["name"]} for q in definition["queries"]],
         }
+    derived = {path: {k: _plain(v) for k, v in sd.source_definition(path).items() if k != "kind"} for path in sorted(sd.DERIVED_ANSWERS)}
     queries = {}
     for report_id, report in sorted(sd._SQL_REPORTS.items()):
         if any(v["report"] == report_id and v.get("test_only") for v in sd.DATABASE_VIEWS.values()):
@@ -107,6 +108,7 @@ def manifest(sd=None):
         "sql_reports": queries,
         "parameter_types": sorted(sd.QUERY_PARAMETER_TYPES),
         "database_views": views,
+        "derived_answers": derived,
         "reports": reports,
     }
 

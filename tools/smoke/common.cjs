@@ -153,7 +153,7 @@ async function settled(p, ids){
   }), ids);
 }
 const VIEW_REPORTS = {
-  plan: ["main", "tasks"], zon: ["main", "tasks"], sign: ["main", "tasks"], hist: ["historic"], lu: ["landuse"],
+  plan: ["main", "tasks"], zon: ["main", "tasks"], sign: ["main", "tasks"], hist: ["historic"], lu: ["landuse", "siteApprovals"],
   issue: ["main", "issuance", "intake"], issued: ["issued", "issuedContacts", "issuedInspections"],
   co: ["certificates", "certificateContacts"]};
 for (const queue of ["noreview", "intake", "needinfo", "intakeother"]) VIEW_REPORTS[queue] = VIEW_REPORTS.issue;

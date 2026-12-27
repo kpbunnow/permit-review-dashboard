@@ -106,6 +106,8 @@ test('R5: every source the page reads agrees with its one server definition', ()
   const byPath = {};
   for (const [id, v] of Object.entries(manifest.database_views)) byPath[v.path] = Object.assign({id}, v);
   for (const [p, r] of Object.entries(manifest.reports)) byPath[p] = Object.assign({id: p, load: 'with section'}, r);
+  // An answer the server works out from a view it reads itself (TRIAL-96-G).
+  for (const [p, d] of Object.entries(manifest.derived_answers)) byPath[p] = Object.assign({id: p}, d);
   const seen = new Set(), problems = [];
   for (const page of D.pageSourceExpectations()) {
     const server = byPath[page.url.split('?')[0]];
@@ -133,4 +135,17 @@ test('R5: the agreement check names each kind of disagreement', () => {
     assert.match(said, words);
   }
   assert.match(D.sourceAgreement(Object.assign({}, good, {matches: () => false}), server).join(), /does not accept the answer of X_SQL/);
+});
+
+test('TRIAL-96-G: a derived answer says the same of its rows on both sides, and the page never asks for the view behind it', () => {
+  const D = load();
+  const page = Object.values(D.REPORT_SOURCES);
+  assert.ok(Object.keys(manifest.derived_answers).length >= 1);
+  for (const [p, d] of Object.entries(manifest.derived_answers)) {
+    const c = page.find(s => s.url === p).contract;
+    assert.equal(c.grain, d.grain); assert.equal(c.scope, d.scope); assert.equal(c.schema, d.schema);
+    for (const name of c.nullable.concat(c.keys)) assert.ok(d.fields.includes(name), name);
+    assert.equal(manifest.database_views[d.from].reader, 'server');
+    assert.ok(!page.some(s => s.url === manifest.database_views[d.from].path));
+  }
 });

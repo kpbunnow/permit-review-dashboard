@@ -532,6 +532,10 @@ var DETAIL_SECTIONS = [
   { id: "issued", title: "Issued", foldTitle: "Issued permit facts", fold: true, hint: "Issue date, status, type, balance, inspection summary",
     applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
     html: function(p){ return issuedDetailHtml(p); } },
+  // Site Plan (TRIAL-96-G): building plans approved at the same location.
+  { id: "site_approvals", title: "Building plans at this location",
+    applies: function(p){ return !!(p && p.has_lu); },
+    html: function(p){ return siteApprovalsHtml(p); } },
   // Online intake (6.50, trial): what the source reported about the intake.
   { id: "intake", title: "Intake", fold: true, hint: "Filed, intake status, record status, type, balance",
     applies: function(p){ return !!(p && p.has_itk && p.itk_item); },

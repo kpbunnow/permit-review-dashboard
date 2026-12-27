@@ -157,10 +157,10 @@ parcel on one side; approved, reopened and approved again; approved with
 conditions; Not Required; void after approval; two permits with one public number;
 rows in another order; and a read that is cut off or fails.
 
-## The match (SL2, shown to nobody)
+## The match (SL2)
 
-`tools/location_match.py` is written and tested on synthetic data only. No release
-contains it and nothing calls it. From the Site Plan records and the building
+`location_match.py` ships from 7.59; `site_plan_approvals.py` reads the places for it and writes what
+Site Plan Review shows. From the Site Plan records and the building
 permits it gives one result per Site Plan record:
 
 | Result | When |
@@ -231,9 +231,9 @@ says one thing in its field and another in the street name.
 | Step | State |
 |---|---|
 | Worksheet | This document |
-| Fields confirmed on a city PC | **Open** |
+| Fields confirmed on a city PC | Done, December 27, 2026 |
 | Decisions 1 to 6 | Approved as recommended (D-76) |
-| Match on synthetic data (SL2) | Written; staff still have to judge at least 30 real pairs |
+| Match (SL2) | Written; 32 real pairs judged ([result](SITE_PLAN_APPROVAL_TRIAL.md#the-result-32-judged-pairs)) |
 | Hand lookup of five records | **Open** |
-| Draft query, adapter, trial tool | Written and tested on made-up tables ([city trial](SITE_PLAN_APPROVAL_TRIAL.md)). Not a registered source |
-| Registered query, contract, probe | After the trial: 30 judged pairs with no wrong confident match |
+| Draft query, adapter, trial tool | Written; run on a city PC ([city trial](SITE_PLAN_APPROVAL_TRIAL.md)) |
+| Registered query, contract, probe | `site_places` and `/site_approvals.xml` (7.59). 3 of 17 announced pairs were another project, so the words say "at this location", never "this record's permit". Its live check is still to be run |

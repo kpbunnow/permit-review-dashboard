@@ -49,6 +49,8 @@ VERSION_FILES = [
     "source_registry.py",      # imported by serve_dashboard.py (7.13)
     "source_fallback.py",      # imported by serve_dashboard.py (7.14)
     "diagnostics.py",          # imported by serve_dashboard.py (7.15)
+    "site_plan_approvals.py",  # building plans approved at a Site Plan location, imported by serve_dashboard.py
+    "location_match.py",       # its location match, imported by site_plan_approvals.py
     "arrival_engine.py",       # imported by arrival_model.py and arrival_service.py (6.65)
     "arrival_model.py",        # imported by serve_dashboard.py (6.65)
     "arrival_service.py",      # imported by serve_dashboard.py (6.65)

@@ -121,6 +121,7 @@ DB_PROBE_LABELS = {
     "db_intake_queue_intake": "the Intake queue",
     "db_intake_queue_needinfo": "the Needs Information queue",
     "db_intake_queue_other": "the Left at Intake queue",
+    "db_site_places_live": "live Accela data for the Site Plan records' parcels",
     "db_route_day_live": "live Accela data for today's inspection routes",
     "db_inspection_actuals_live": "live Accela data for yesterday's completed inspections",
 }
@@ -136,7 +137,7 @@ LIVE_PROBES = frozenset((
     "db_issued_one_year", "db_issued_two_years", "db_issued_five_years",
     "db_issued_inspections_live", "db_issued_old_form", "db_intake_live",
     "db_intake_queue_intake", "db_intake_queue_needinfo", "db_intake_queue_other",
-    "db_route_day_live", "db_inspection_actuals_live")) | frozenset(CO_PROBE_TEXT)
+    "db_site_places_live", "db_route_day_live", "db_inspection_actuals_live")) | frozenset(CO_PROBE_TEXT)
 
 # What a passing count means, per probe.
 DB_PROBE_COUNTS = {
@@ -166,6 +167,7 @@ DB_PROBE_COUNTS = {
     "db_intake_queue_needinfo": "%d waiting on the applicant",
     "db_intake_queue_other": "%d records that moved on with Intake still open",
     "db_site_plan_live": "%d Site Plan tasks",
+    "db_site_places_live": "%d parcels on Site Plan records",
     "db_route_day_live": "%d inspections on today's routes",
     "db_inspection_actuals_live": "%d inspections completed yesterday"}
 DB_PROBE_COUNTS.update((name, text[1]) for name, text in CO_PROBE_TEXT.items())

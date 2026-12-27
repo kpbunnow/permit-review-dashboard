@@ -467,6 +467,7 @@ module.exports = async function (scenario, origin) {
       const none = name => '<Report xmlns="'+name+'" Name="'+name+'" DashboardSource="database"><Details_Collection></Details_Collection></Report>';
       const empty = {'/ssrs.xml': xml.replace(/<Details\b[^>]*\/>/g, ''), '/historic.xml': historicXml.replace(/<Details\b[^>]*\/>/g, ''),
         '/landuse.xml': landUseXml.replace(/<Details\b[^>]*\/>/g, ''), '/db/tasks.xml': none('DashboardWorkflowTasks'), '/db/issuance.xml': none('DashboardPermitIssuance'),
+        '/site_approvals.xml': none('DashboardSiteApprovals'),
         '/db/issued.xml': none('DashboardIssuedPermits'), '/db/issued_contacts.xml': none('DashboardIssuedContacts'), '/db/issued_inspections.xml': none('DashboardIssuedInspections'),
         '/db/intake.xml': none('DashboardOnlineIntake'), '/db/certificates.xml': none('DashboardCertificates'), '/db/certificate_contacts.xml': none('DashboardCertificateContacts')};
       // Every answer waits, except the one that lets the page open.
@@ -517,8 +518,8 @@ module.exports = async function (scenario, origin) {
         assert.match(slow.yellow, new RegExp('Incomplete information: .*' + label + ' is still loading.*(permits|records) appear here when they arrive\\.'), at);
         assert.equal(slow.others.includes(label), false, at);
         if (view === 'sign') assert.match(slow.yellow, /Assignments is still loading.*Zoning letters may be missing\./);
-        if (view === 'lu') assert.deepEqual(await p.locator('#queuePreset option[value=lmcheck], #queuePreset option[value=lmone]').evaluateAll(els => els.map(e => [e.textContent, e.getAttribute('aria-label')])),
-          [['One agency remaining (\u2026)', 'One agency remaining, count loading'], ['Check LM workflow (\u2026)', 'Check LM workflow, count loading']]);
+        if (view === 'lu') assert.deepEqual(await p.locator('#queuePreset option[value=lmcheck], #queuePreset option[value=lmone], #queuePreset option[value=bpapproved]').evaluateAll(els => els.map(e => [e.textContent, e.getAttribute('aria-label')])),
+          [['One agency remaining (\u2026)', 'One agency remaining, count loading'], ['Check LM workflow (\u2026)', 'Check LM workflow, count loading'], ['Building plan approved here (\u2026)', 'Building plan approved here, count loading']]);
         await settle(how);
         const end = await read(), was = view + ' ' + how + ' ' + JSON.stringify(end);
         const want = how === 'failed' ? ['\u2013', 'not available'] : ['0', null];

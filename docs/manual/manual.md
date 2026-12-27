@@ -583,6 +583,23 @@ next refresh. There is no deadline for this queue.
 No alert does not prove that no record is ready; check the load state and
 date range. See [Data freshness](#refreshing-data-and-report-status).
 
+### Building plan approved here
+
+**Plan approved here** on a Site Plan row means that a building permit at the
+same address or parcel has an approved Building Code plan review. The number
+opens that permit in Accela; **+1** means that there is one more. Choose
+**Building plan approved here** in Queue to list these records.
+
+The same place is not always the same project. **Full details** shows this
+record's description above each permit's, so compare them. It also names
+permits approved before the Site Plan was opened, and a permit on the same
+parcel with another address, marked to check.
+
+Only BLDNRC and BLDNCC permits are looked for, and only those opened within a
+year of the Site Plan. A permit entered under another address and parcel is
+not found, so no notice does not prove that no plan is approved. The
+information is read at most every ten minutes.
+
 ## Reading a permit row
 
 ![Parts of a permit row](images/row-anatomy.png "The numbers match the parts below.")
@@ -675,6 +692,7 @@ one card; adding the card counts may not equal the record total.
 | Waiting on Applicant | Work waiting for the applicant's response. |
 | LM ready to advance | Site Plan records with all reported verification subtasks complete. |
 | One agency remaining | Site Plan records with exactly one LM verification subtask still open. |
+| Building plan approved here | Site Plan records with a building plan approved at their address or parcel. |
 
 Online Permits and Issued permits also offer queue chips or cards. The available
 choices depend on the view. See [Online Permits](#online-permits),
@@ -1257,6 +1275,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 - [Backup of personal tracking](#personal-tracking-watch-follow-up-notes)
 - [Badges (report status)](#refreshing-data-and-report-status)
 - [Building Code view](#building-code-and-zoning)
+- [Building plan approved here](#building-plan-approved-here)
 - [Business days](#age-colours-how-long-a-permit-has-waited)
 
 **C**
