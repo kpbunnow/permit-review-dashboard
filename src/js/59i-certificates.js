@@ -251,14 +251,6 @@ function mergeCertificateRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "cof", "certificates", certificateItemFromRow);
 }
 
-// A related permit's number, opening it in Accela, unless the permit is loaded
-// too and a source gives it another key: never open what may be the wrong one.
-function certificateLinkHtml(l){
-  var p = STATE.byId && STATE.byId.get(l.id);
-  if (p && (identityConflict(p) || p.accela_id1 && [p.accela_id1, p.accela_id2, p.accela_id3].join("-") !== l.key.join("-"))) return esc(l.id);
-  return permitNumberHtml(l.id, {record_id: l.id, accela_id1: l.key[0], accela_id2: l.key[1], accela_id3: l.key[2]});
-}
-
 // The sign-off table (7.43): Building, Electric, Plumbing, HVAC, Fire.
 function certificateSignoffHtml(p, t, finalText, inspectorText){
   var muted = function(s){ return '<span class="dr-muted">' + esc(s) + '</span>'; };
@@ -279,7 +271,7 @@ function certificateSignoffHtml(p, t, finalText, inspectorText){
       return;
     }
     mine.forEach(function(l){
-      rows.push(row(trade.label, certificateLinkHtml(l), esc(l.status || "Not reported"), finalText(l.final, l.finalDate),
+      rows.push(row(trade.label, relatedPermitLinkHtml(l), esc(l.status || "Not reported"), finalText(l.final, l.finalDate),
         inspectorText(l.final, l.inspector), l.closedOut ? "cof-closed" : ""));
     });
   });
@@ -344,7 +336,7 @@ function certificateOthersHtml(p){
     '<caption class="visually-hidden">Other related records, not counted</caption>' +
     '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
     certificateOthers(p).map(function(l){
-      return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + certificateLinkHtml(l) + '</th><td data-label="Category">' + esc(l.category || "Other") +
+      return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + relatedPermitLinkHtml(l) + '</th><td data-label="Category">' + esc(l.category || "Other") +
         '</td><td data-label="Status">' + esc(l.status || "Not reported") + '</td></tr>';
     }).join("") + '</tbody></table></div>';
 }

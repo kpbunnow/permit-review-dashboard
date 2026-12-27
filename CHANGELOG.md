@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.60
+
+- **Accela links.** A related permit number stays plain text if its Accela key conflicts with a loaded record in Site Plan or Certificate of Occupancy.
+- **Site Plan Review.** A building plan approval now needs the full Accela key from the Site Plan record. A matching display number alone cannot trigger the alert. An incomplete key or missing approval date in the approval feed triggers a report warning.
+- **My work, Changes.** If carrying tasks forward during a partial refresh would exceed the history limit, the dashboard keeps the previous list and warns you.
+
 ## 7.59
 
 - **Site Plan Review: building plans approved at the same location.** A record says "Plan approved here", with the permit number that opens in Accela, when a new-construction or alteration permit (BLDNRC, BLDNCC) at its address or parcel has an approved Building Code plan review. Only approved ones are announced, and only when both were opened within a year of each other. The Queue choice **Building plan approved here** lists these records. Full details shows both descriptions together, because the same place is not always the same project; it also names a permit on the same parcel with another address, marked to check. The list does not wait for this information. It is read again at most every ten minutes.

@@ -53,6 +53,7 @@ const issuanceXml = '<Report xmlns="DashboardPermitIssuance" Name="DashboardPerm
 
 const ANSWERS = {'/db/certificates.xml': certificatesXml, '/ssrs.xml': xml, '/historic.xml': historicXml, '/landuse.xml': landUseXml, '/db/tasks.xml': tasksXml,
   '/db/issuance.xml': issuanceXml, '/db/issued.xml': issuedXml, '/db/issued_contacts.xml': contactsXml,
+  '/site_approvals.xml': fixture('site_approvals.xml'),
   '/db/certificate_contacts.xml': fixture('certificate_contacts.xml'),
   '/db/issued_inspections.xml': inspectionsXml, '/db/intake.xml': intakeXml};
 const FRESHNESS = {'/landuse.xml': 'unknown'};
@@ -74,14 +75,14 @@ const reopenedLand = landUseXml.replace(/(Det_Task="Traffic Engineering"[^>]*?)D
 const SCENARIOS = {
   normal: [{}],
   empty: [{'/db/certificates.xml': noRows(certificatesXml), '/db/issued.xml': noRows(issuedXml), '/db/issued_contacts.xml': noRows(contactsXml), '/db/issued_inspections.xml': noRows(inspectionsXml),
-    '/landuse.xml': noRows(landUseXml), '/db/intake.xml': noRows(intakeXml), '/db/issuance.xml': noRows(issuanceXml), '/historic.xml': noRows(historicXml)}],
+    '/site_approvals.xml': noRows(ANSWERS['/site_approvals.xml']), '/landuse.xml': noRows(landUseXml), '/db/intake.xml': noRows(intakeXml), '/db/issuance.xml': noRows(issuanceXml), '/historic.xml': noRows(historicXml)}],
   stale: [{'/db/certificates.xml': {headers: {'X-Dashboard-Fetched-At': ago(26)}, body: certificatesXml},
     '/ssrs.xml': {headers: {'X-Dashboard-Fetched-At': ago(72), 'X-Dashboard-Freshness': 'daily copy'}, body: xml},
     '/landuse.xml': {headers: {'X-Dashboard-Fetched-At': ago(30)}, body: landUseXml},
     '/db/issued.xml': {headers: {'X-Dashboard-Fetched-At': ago(26)}, body: issuedXml}}],
-  failed: [{'/db/certificates.xml': fail(503), '/historic.xml': fail(500, 'Report server: the report could not run.'), '/landuse.xml': fail(503),
+  failed: [{'/db/certificates.xml': fail(503), '/historic.xml': fail(500, 'Report server: the report could not run.'), '/landuse.xml': fail(503), '/site_approvals.xml': fail(503),
     '/db/issued.xml': fail(502, 'Database: timed out.'), '/db/intake.xml': fail(504)}],
-  failed_refresh: [{}, {'/db/certificates.xml': fail(503), '/ssrs.xml': fail(503), '/landuse.xml': fail(503), '/db/issued.xml': fail(502)}],
+  failed_refresh: [{}, {'/db/certificates.xml': fail(503), '/ssrs.xml': fail(503), '/landuse.xml': fail(503), '/site_approvals.xml': fail(503), '/db/issued.xml': fail(502)}],
   partly_loaded: [{'/db/tasks.xml': fail(502, 'database unavailable'), '/db/issued_contacts.xml': fail(500), '/db/issued_inspections.xml': fail(504)}],
   duplicated: [{'/db/certificates.xml': twice(certificatesXml, 'BLDNRC-2099-00301'), '/ssrs.xml': twice(xml, 'TEST-2026-0002'), '/db/issued.xml': twice(issuedXml, 'BLD-2099-00102'),
     '/landuse.xml': twice(landUseXml, 'LNDMAP-2026-90002'), '/db/intake.xml': twice(intakeXml, 'BLDRES-2099-00202')}],

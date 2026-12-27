@@ -17,8 +17,7 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 Site Plan counts as ready, waiting or listed. Accela links no Site Plan record to a building permit, so building plans are found by location (TRIAL-96-G, in 7.59). Every permit
 number shown is a link (D-87).
 
-7.58 is with staff since December 26, 2026. 7.59 is on `main`. No package is built for it: next week's changes are added on top, and the maintainer says when
-to package (D-86).
+7.58 is with staff since December 26, 2026. The maintainer requested the next package after #414. The 7.60 candidate includes the stacked 7.59 changes. Check site_places below before staff rollout.
 
 ## Then
 

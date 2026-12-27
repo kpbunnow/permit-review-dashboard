@@ -120,3 +120,32 @@ test('the queue counts open records with an approved permit, and lists exactly t
   assert.equal(D.siteApprovalCount(all), 1);
   assert.deepEqual(plain(all.filter(p => D.landUseListedWithoutTask(p, 'bpapproved')).map(p => p.record_id)), [SITE]);
 });
+
+test('a display number alone cannot attach an approval to an unidentified Site Plan', () => {
+  for (const ids of [{TID1:'', TID2:'', TID3:''}, {TID1:'', TID2:'00000', TID3:'00001'}]) {
+    const {D, p, info} = merged([row()], [task(ids)]);
+    assert.equal(D.siteApprovalCount([p]), 0);
+    assert.equal(info.skipped, 1);
+    assert.equal(D.siteApprovalTagHtml(p), '');
+    assert.match(words(D.siteApprovalsHtml(p)), /Not checked/);
+  }
+});
+
+test('a damaged approval must not announce a permit without its key or approval date', () => {
+  const D = load();
+  for (const bad of [{PermitID2:''}, {ApprovedOn:''}, {ApprovedOn:'unavailable'}, {SiteID1:''}]) {
+    assert.throws(() => D.parseSiteApprovalsXml(xml([row(bad)])), /key|date/);
+  }
+});
+
+test('a location match cannot link to a different loaded permit with the same number', () => {
+  const {D, p} = merged([row()]);
+  const other = {record_id: row().PermitID, accela_id1:'99BBB', accela_id2:'00000', accela_id3:'00999'};
+  D.STATE.byId = new Map([[other.record_id, other]]);
+  for (const html of [D.siteApprovalTagHtml(p), D.siteApprovalsHtml(p)]) {
+    assert.match(html, /BLDNRC-2099-00001/);
+    assert.doesNotMatch(html, /href=/);
+  }
+  other.accela_id3 = '00001';
+  assert.match(D.siteApprovalTagHtml(p), /href=/);
+});

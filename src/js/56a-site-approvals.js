@@ -33,6 +33,9 @@ function parseSiteApprovalsXml(text, sourceLabel){
       if (SITE_APPROVAL_RESULTS.indexOf(row.Result) < 0) return "a row has an unknown result.";
       var permit = row.Result !== "none" && row.Result !== "unable";
       if (permit !== !!clean(row.PermitID)) return "a row does not say which permit it is about.";
+      if (!clean(row.SiteID1) || !clean(row.SiteID2) || !clean(row.SiteID3)) return "a row lacks the Site Plan key.";
+      if (permit && (!clean(row.PermitID1) || !clean(row.PermitID2) || !clean(row.PermitID3))) return "a row lacks the building permit key.";
+      if (row.Result === "approved" && !parseDate(row.ApprovedOn)) return "an approval lacks a valid date.";
       var key = CONFIG.LAND_USE.APPROVALS_KEY.map(function(f){ return row[f] || ""; }).join("|");
       if (seen.has(key)) return "a permit is listed twice for one record.";
       seen.add(key);
@@ -51,8 +54,10 @@ function mergeSiteApprovalRows(permits, rows){
   rows.forEach(function(row){
     var rid = clean(row.RecordID), p = permits.has(rid) ? permits.get(rid) : null;
     // Another record that carries the same number must not lend its permits.
-    var other = p && p.accela_id1 && [p.accela_id1, p.accela_id2, p.accela_id3].join("|") !== [row.SiteID1, row.SiteID2, row.SiteID3].join("|");
-    if (!p || !p.has_lu || other || identityConflict(p)) { skipped++; return; }
+    var sameSite = p && (p.identity_evidence || []).some(function(e){
+      return e.source === "landuse" && e.parts[0] === row.SiteID1 && e.parts[1] === row.SiteID2 && e.parts[2] === row.SiteID3;
+    });
+    if (!p || !p.has_lu || !sameSite || identityConflict(p)) { skipped++; return; }
     var mine = p.site_approvals || (p.site_approvals = {approved: [], check: [], older: [], unable: false});
     if (row.Result === "unable") { mine.unable = true; return; }
     if (row.Result === "none") return;
@@ -75,10 +80,6 @@ function siteApprovalCount(permits){
   return permits.filter(function(p){ return p.has_lu && landUseRecordOpen(p) && siteApprovedPermits(p).length > 0; }).length;
 }
 
-function siteApprovalLinkHtml(a){
-  return permitNumberHtml(a.id, {record_id: a.id, accela_id1: a.key[0], accela_id2: a.key[1], accela_id3: a.key[2]});
-}
-
 // On the row: the newest one's number, which opens it in Accela, and how many
 // more. Its line under the record number and address is otherwise empty.
 function siteApprovalTagHtml(p){
@@ -87,12 +88,12 @@ function siteApprovalTagHtml(p){
   var first = found[0], more = found.length - 1;
   var why = (more ? found.length + " building plans are" : "A building plan is") + " approved at this location. " +
     "It may be another project: compare the descriptions in Full details.";
-  return '<span class="site-approved" title="' + esc(why) + '">Plan approved here: ' + siteApprovalLinkHtml(first) +
+  return '<span class="site-approved" title="' + esc(why) + '">Plan approved here: ' + relatedPermitLinkHtml(first) +
     (more ? ' +' + more : '') + '</span>';
 }
 
 function siteApprovalRowHtml(a, note){
-  return '<tr><th scope="row">' + siteApprovalLinkHtml(a) + '</th><td data-label="Description">' +
+  return '<tr><th scope="row">' + relatedPermitLinkHtml(a) + '</th><td data-label="Description">' +
     (a.work ? esc(a.work) : '<span class="dr-muted">No description</span>') +
     '</td><td data-label="Plan review">' + (a.approved ? "Approved " + esc(fmtDate(a.approved)) : "Approved, date not known") +
     (a.conditions ? " with conditions" : "") + '</td><td data-label="Permit status">' + esc(a.status || "Not reported") +
