@@ -13,7 +13,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 ## Now
 
 Nothing is being written. 7.58 is with staff since December 26, 2026. 7.59 (D-83 and a small correction in Full
-details) comes after it and is not published.
+details) is on `main`. No package is built for it: next week's changes are added on top, and the maintainer says when
+to package (D-86).
 
 ## Then
 
@@ -53,7 +54,7 @@ Finished with #388.
 ## City PC checks
 
 - **7.58 is with staff** since December 26, 2026: the maintainer verified it on one PC and published it. The city checks passed first: the issuance query (496 rows), every database probe, `db_issuance_unfinished_review` 1 and `db_issuance_never_started` 109. To go back: `latest.txt` to 7.52.
-- Site Plan comparison of December 26: 3,997 of 3,997 tasks equal; 88 contact values differ on 21 applicant and 23 responsible-party rows, both sides read from the daily copy. Likely one or a few records with two contacts of one type, where `PL_LNDUSE` takes another than ours (the lowest number). The maintainer runs a counts-only query to see which; then decide.
+- Before the next package: `python tools/sql_dev.py compare-site-plan --live --against copy` must say `ok: true` (the 88 contact differences of December 26 are repaired: of two contacts, the one Accela marks primary), and `check issuance`, `check intake` and `check certificates`, each `--live` (their queries changed after 7.58).
 - Site Plan location alerts: the [city trial](../SITE_PLAN_APPROVAL_TRIAL.md) (#393), six steps. TRIAL-96-G waits for it. Not needed for a release.
 - The two date gaps: `python tools/date_exceptions.py --live` (#394), all of its output.
 - 7.54, on one PC with a **test** update folder (steps in #384): a normal update from 7.53 without a flash; a page cut short in the folder is refused; an installed file damaged by hand is repaired at the next start.

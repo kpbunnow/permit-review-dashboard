@@ -163,6 +163,28 @@ class SitePlanSqlStage(unittest.TestCase):
         spr = [r for rows in (self.rows, got) for r in rows if r["RecordId"].startswith("LNDSPR")]
         self.assertEqual([r["ApplicantName"].strip() for r in spr], ["Pat Example", ""])
 
+    def test_of_two_contacts_the_one_accela_marks_primary_is_named(self):
+        # A city count on December 27, 2026: the report view named the primary
+        # contact, this query the one entered first.
+        def named(kind, column, *people):
+            c = copy.deepcopy(next(x for x in self.cases if x["expect"]["listed"]))
+            at, first = mk.COLUMNS["B3CONTACT"].index, list(c["rows"]["B3CONTACT"][0])
+            c["rows"]["B3CONTACT"] = rows = []
+            for number, (who, flag, status) in enumerate(people, 1):
+                row = list(first)
+                for name, value in (("B1_CONTACT_NBR", number), ("B1_CONTACT_TYPE", kind), ("B1_FNAME", who),
+                                    ("B1_FLAG", flag), ("REC_STATUS", status), ("B1_EMAIL", who.lower() + "@example.com")):
+                    row[at(name)] = value
+                rows.append(row)
+            got = {(r[column + "Name"].split()[0], r[column + "Email"].split("@")[0]) for r in mk.answer_rows([c])}
+            self.assertEqual(len(got), 1)
+            return got.pop()
+        for kind, column in (("Applicant", "Applicant"), ("Responsible Party", "RespParty")):
+            with self.subTest(kind=kind):
+                self.assertEqual(named(kind, column, ("Pat", "N", "A"), ("Sam", "Y", "A")), ("Sam", "sam"))
+                self.assertEqual(named(kind, column, ("Pat", None, "A"), ("Sam", None, "A")), ("Pat", "pat"))
+                self.assertEqual(named(kind, column, ("Pat", "N", "A"), ("Sam", "Y", "I")), ("Pat", "pat"))
+
     def test_the_daily_copy_orders_tasks_as_the_live_query_does(self):
         # D-20 (maintainer, 2026-12-22): workflow order in both.
         order = ["Planning Review", mk.LM, mk.lm_child("Fire Prevention"), mk.lm_child("Traffic Engineering"), "Final Review"]

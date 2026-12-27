@@ -115,6 +115,23 @@ class IssuanceSqlStage(unittest.TestCase):
             row, = mk.answer_rows([x.data()], seed)
             self.assertEqual((row["ApplicantEmail"], row["ProfEmail"]), ("amy@example.com", "pro.amy@example.com"), seed)
 
+    def test_accelas_primary_applicant_is_named_before_the_first_entered(self):
+        def named(*people):
+            x = mk.Case(95, "primary", "two applicants").issuance().detail()
+            for number, (who, flag, status, ended) in enumerate(people, 1):
+                x.add("B3CONTACT", B1_CONTACT_NBR=number, B1_FLAG=flag, B1_CONTACT_TYPE="Applicant", REC_STATUS=status,
+                      B1_END_DATE=ended, B1_FNAME=who, B1_LNAME="Example", B1_EMAIL=who.lower() + "@example.com")
+            (first,), (second,) = mk.answer_rows([x.data()], 0), mk.answer_rows([x.data()], 7)
+            self.assertEqual(first["ApplicantEmail"], second["ApplicantEmail"])
+            return first["ApplicantEmail"].split("@")[0]
+        self.assertEqual(named(("Pat", "N", "A", None), ("Sam", "Y", "A", None)), "sam")
+        self.assertEqual(named(("Pat", None, "A", None), ("Sam", None, "A", None)), "pat")   # none marked: the first
+        self.assertEqual(named(("Pat", "Y", "A", None), ("Sam", "Y", "A", None)), "pat")     # both marked: the first
+        self.assertEqual(named(("Pat", "N", "A", None), ("Sam", "Y", "I", None)), "pat")     # an inactive primary
+        self.assertEqual(named(("Pat", "N", "A", None), ("Sam", "Y", "A", "2000-01-01")), "pat")   # an ended primary
+        # Intake reads the same text.
+        self.assertIn(rs.ONLINE_CONTACTS_SQL.replace("'", "''"), rs.INTAKE_SQL)
+
     def test_the_people_probe_reads_every_table_the_queue_reads_for_them(self):
         probe = dict(rs.DB_PROBES)["db_issuance_people"]
         for table in ("B3CONTACT", "B3CONTRA", "GPROCESS_HISTORY"):

@@ -3,7 +3,8 @@
 ## 7.59
 
 - **Certificate of Occupancy.** One approved Fire Inspection task is enough, also when the permit has another that is not approved. Before, such a permit stayed Waiting. The row now says "Another Fire Inspection task is not approved", and Full details shows the approved one.
-- **Site Plan Review.** Full details of a record whose only open task has no name in Accela no longer says that there are no open tasks.
+- **Site Plan Review.** Full details of a record whose only open task has no name in Accela no longer says that there are no open tasks; its status reads Incomplete.
+- **Contacts.** Where a record has two applicants or two responsible parties, Site Plan Review, Intake and Permit Issuance name the one Accela marks as primary, as Accela's own report does. Before, they named the one entered first.
 
 ## 7.58
 
