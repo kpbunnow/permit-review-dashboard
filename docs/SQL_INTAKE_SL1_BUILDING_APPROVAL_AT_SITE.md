@@ -191,12 +191,15 @@ unreadable address was compared with nothing. "None found" and "no alert" count,
 each Site Plan record, the approved permits it was not compared with: an address
 alone says nothing about a permit that has only a parcel.
 
-**Assumed until the city answers:**
+**Answered by the city's counts of December 27, 2026:**
 
 - A parcel is twelve digits without dashes. Any other form is "possible" at most.
 - Issued, Closed, In Process, Inspections Complete, Ready for CoO, Reviews in Process and Pending Payment are the live permit statuses. Void, Voided,
   Withdrawn, Expired, Permit Expired, Cancelled and Canceled never count. Any other
   status is "possible" at most.
+
+**Assumed until the city answers:**
+
 - No real parcel ends in five zeros or five nines. A filler that no rule names
   (`121212121212`) and that stands on one street only is taken for a real parcel.
 - An approved permit row without a record number is "possible" at most.

@@ -36,9 +36,18 @@ records and 33,725 building permits, parcels read both ways:
 
 - 346 records have a parcel and an address, and every parcel is twelve digits. No permit has two Plan Reviews.
 - 214 records also have a permit approved before the Site Plan was filed. These are kept apart (decision 2).
-- The read and the match took 46 seconds: too slow for each refresh. The daily query must be narrower and give the same results.
-- Four more live permit statuses were added to the matcher after these counts. Steps 3 to 6 are next.
+- The read and the match took 46 seconds: too slow for each refresh. A narrower query is ready
+  for its check on the city PC: `compare` below.
+- Four more live permit statuses were added to the matcher after these counts. Step 4 wrote 43 pairs to judge; steps 5 and 6 are next.
 - The maintainer confirmed: only permits whose Building Code plan review is approved, never ones still in review (D-88).
+
+## The narrower query: one check
+
+    python tools/site_approvals.py compare --live
+
+It reads the whole list and the narrower one, matches both and prints counts only. Send back all of it. `same` must be
+`true`; `milliseconds` says what the narrower one saves. It needs the developer kit made after December 27, and does not
+touch the files being judged. A permit entered in Accela between the two reads can show as a difference: run it once more.
 
 ## Step 2: what the counts mean
 
@@ -102,5 +111,5 @@ never read is counted apart (`site_plan_not_read`, `permit_not_approved_or_not_r
   range) are assumed names. Without them the trial still runs and says so.
 - It reads every BLDNRC and BLDNCC permit in the city, not only those near a Site Plan,
   because the match needs the whole list. If that is too slow for daily use, a
-  narrower query has to give the same results first.
+  narrower query has to give the same results first (`compare`).
 - A permit without a record number, and a Site Plan without a filing date, are not read.

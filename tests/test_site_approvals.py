@@ -83,14 +83,14 @@ class World:
                      SD_CHK_LV1=flag[r["active"]], SD_CHK_LV2=flag[r["complete"]],
                      G6_STAT_DD=r["date"].isoformat() + " 15:30:00" if r["date"] else None)
 
-    def read(self, options=BOTH):
+    def read(self, options=BOTH, narrow=False):
         db = sql_emulate.connect({t: ", ".join(c) for t, c in TABLES.items()}, {"SOURCE_SEQ_NBR", "L1_ADDRESS_NBR", "RELATION_SEQ_ID"})
         rows = list(self.rows)
         random.Random(self.seed).shuffle(rows)
         for table, row in rows:
             sql_emulate.insert(db, table, [row.get(c) for c in TABLES[table]])
         try:
-            return sql_emulate.rows(db, sa.draft_sql(options), now=NOW)
+            return sql_emulate.rows(db, sa.draft_sql(options, narrow), now=NOW)
         finally:
             db.close()
 
@@ -159,6 +159,72 @@ class SameAnswerAsTheMatcher(unittest.TestCase):
             direct = lm.match(sites, read, cases.FULL)["results"]
             self.assertEqual([(r["key"], r["result"]) for r in sa.matched(w.read())["results"]],
                              [(r["key"], r["result"]) for r in direct], "round %d" % round_)
+
+
+class TheNarrowerQuery(unittest.TestCase):
+    """It may leave permits out, never change what a result says."""
+
+    def same(self, w, options=BOTH):
+        wide, narrow = w.read(options), w.read(options, narrow=True)
+        found = sa.compared(wide, narrow)
+        self.assertTrue(found["same"], found)
+        return tuple(sum(1 for r in rows if r["Kind"] == "permit") for rows in (wide, narrow))
+
+    def test_every_hand_case(self):
+        for name, site, permits, _want, _reason in cases.CASES:
+            if storable(site, permits):
+                for through in ("record", "address"):
+                    with self.subTest(name, through=through):
+                        self.same(world(site, permits, through))
+
+    def test_random_cities_with_far_away_permits(self):
+        rng, left_out = random.Random(11), 0
+        for round_ in range(60):
+            buildings, w = cases.city(rng, 12), World(round_)
+            for n in range(3):
+                parcels, addresses = cases.written(rng, buildings[rng.randrange(12)], .7, False)
+                w.site(cases.site(n, [p for p in parcels if isinstance(p, str)], addresses))
+            for n in range(12):
+                p = cases.random_permit(rng, n, buildings[rng.randrange(12)], .7, {})
+                w.permit(dict(p, parcels=[x for x in p["parcels"] if isinstance(x, str)]), rng.choice(("record", "address")))
+            wide, narrow = self.same(w, rng.choice((BOTH, ("range_end",), ("record_parcel",))))
+            left_out += wide - narrow
+        self.assertGreater(left_out, 40, "the narrower query must leave something out")
+
+    def test_a_permit_elsewhere_that_shows_a_filler_parcel_is_kept(self):
+        """The near permit's second parcel stands on another street too, far from the
+        Site Plan. Without that far permit the match would look certain."""
+        near = cases.permit(1, parcels=(cases.P1, cases.P2))
+        far = cases.permit(2, parcels=(cases.P2,), addresses=[cases.addr("900", "ELSEWHERE")])
+        other = cases.permit(3, parcels=(cases.P3,), addresses=[cases.addr("77", "NOWHERE")])
+        w = world(cases.site(parcels=(cases.P1, cases.P2)), [near, far, other])
+        self.assertEqual(self.same(w), (3, 2))
+        w = world(cases.site(), [near, far, other])
+        self.assertEqual(self.same(w), (3, 2))
+        self.assertIn("parcel_on_several_streets", sa.matched(w.read(narrow=True))["results"][0]["reasons"])
+
+    def test_leading_zeros_dashes_and_ranges(self):
+        far = cases.permit(9, parcels=(cases.P3,), addresses=[cases.addr("77", "NOWHERE")])
+        bare = cases.P1.lstrip("0")
+        for parcel in (bare, "0" + bare, "-".join((cases.P1[:4], cases.P1[4:7], cases.P1[7:])), " ".join((cases.P1[:4], cases.P1[4:]))):
+            w = world(cases.site(addresses=[]), [cases.permit(1, parcels=(parcel,), addresses=[]), far])
+            self.assertEqual(self.same(w), (2, 1), parcel)
+        ranged = [dict(cases.addr("90"), number_end="130")]
+        self.assertEqual(self.same(world(cases.site(), [cases.permit(1, parcels=(), addresses=ranged), far])), (2, 1))
+        self.assertEqual(self.same(world(cases.site(addresses=ranged), [cases.permit(1, parcels=()), far])), (2, 2))
+
+    def test_a_difference_is_told_in_counts_only(self):
+        w = world(cases.site(), [cases.permit()])
+        rows = w.read()
+        found = sa.compared(rows, [r for r in rows if r["Kind"] != "permit_review"])
+        self.assertEqual((found["same"], found["both"]), (False, {"records": 1, "different": 1, "only_in_one": 0}))
+        self.assertNotIn("2099", json.dumps(found))
+        with mock.patch.object(sa, "live_fields", lambda: {"ok": True, "options": list(BOTH)}), \
+             mock.patch.object(sa, "read_live", lambda options, narrow=False: (w.read(options, narrow), 5)):
+            said = []
+            self.assertEqual(sa.main(["compare", "--live"], out=said.append), 0)
+        self.assertTrue(json.loads(said[0])["same"])
+        self.assertNotIn("2099", said[0])
 
 
 class WhatTheQueryKeeps(unittest.TestCase):
@@ -540,8 +606,9 @@ class WhereItLives(unittest.TestCase):
 
     def test_the_draft_passes_the_checks_every_shipped_query_passes(self):
         for options in ((), ("range_end",), ("record_parcel",), BOTH):
-            self.assertEqual(sql_dev.sql_problems(sa.draft_sql(options)), [])
-            self.assertEqual(tuple(sql_dev.projection(sa.draft_sql(options))), sa.COLUMNS)
+            for narrow in (False, True):
+                self.assertEqual(sql_dev.sql_problems(sa.draft_sql(options, narrow)), [])
+                self.assertEqual(tuple(sql_dev.projection(sa.draft_sql(options, narrow))), sa.COLUMNS)
 
     def test_no_branch_holds_a_null_without_a_type(self):
         """SQL Server makes a column int when the first branches hold a bare NULL
