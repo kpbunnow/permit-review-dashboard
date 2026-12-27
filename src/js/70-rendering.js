@@ -729,7 +729,8 @@ function permitNumberHtml(id, p){
 // Text staff typed in Accela (a comment, a description), escaped, with each
 // record number of a loaded record as its link. A number that is not loaded
 // stays text: Accela opens a record by its key, which only a source reports.
-var RECORD_NUMBER_PATTERN = /\b[A-Z]{3,8}-\d{4}-\d{3,7}\b/gi;
+// A longer number ("...-00007-A") is another record's.
+var RECORD_NUMBER_PATTERN = /\b[A-Z]{3,8}-\d{4}-\d{3,7}(?!-?\w)/gi;
 function linkedTextHtml(text, ownId){
   text = String(text == null ? "" : text);
   var out = "", at = 0;

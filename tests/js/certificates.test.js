@@ -339,6 +339,13 @@ test('7.59: a record number typed in a comment links to that record when it is l
   const html = D.linkedTextHtml('See <b>bldncc-2099-00007</b>, BLDNRC-2099-00005, BLDNRC-2099-00006 & LNDUSE-2099-00001', 'LNDUSE-2099-00001');
   assert.deepEqual(links(html), ['00007 BLDNCC-2099-00007']);
   assert.equal(html.replace(/<\/?(?:a|span)[^>]*>/g, ''), 'See &lt;b&gt;BLDNCC-2099-00007&lt;/b&gt;, BLDNRC-2099-00005, BLDNRC-2099-00006 &amp; LNDUSE-2099-00001');
+  for (const other of ['BLDNCC-2099-00007-A', 'BLDNCC-2099-000071234', 'XBLDNCC-2099-00007B', 'BLDNCC-2099-00007_2'])
+    assert.equal(D.linkedTextHtml(other), other);
+  assert.deepEqual(links(D.linkedTextHtml('BLDNCC-2099-00007 - see plans, BLDNCC-2099-00007.')), ['00007 BLDNCC-2099-00007', '00007 BLDNCC-2099-00007']);
+  // A related permit that is loaded with another key: no link to either.
+  const t = item(D, {Links: 'BLDNCC-2099-00007~Commercial~Issued~~~~99BLD~00000~00008'});
+  const other = D.certificateDetailHtml({record_id: 'BLDNRC-2099-00001', cof_item: t});
+  assert.match(other, />BLDNCC-2099-00007</); assert.deepEqual(links(other), []);
   assert.equal(D.linkedTextHtml(null), '');
   assert.equal(D.permitNumberHtml('<x>'), '&lt;x&gt;');
 });

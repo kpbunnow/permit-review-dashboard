@@ -251,8 +251,11 @@ function mergeCertificateRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "cof", "certificates", certificateItemFromRow);
 }
 
-// A related permit's number, opening it in Accela.
+// A related permit's number, opening it in Accela, unless the permit is loaded
+// too and a source gives it another key: never open what may be the wrong one.
 function certificateLinkHtml(l){
+  var p = STATE.byId && STATE.byId.get(l.id);
+  if (p && (identityConflict(p) || p.accela_id1 && [p.accela_id1, p.accela_id2, p.accela_id3].join("-") !== l.key.join("-"))) return esc(l.id);
   return permitNumberHtml(l.id, {record_id: l.id, accela_id1: l.key[0], accela_id2: l.key[1], accela_id3: l.key[2]});
 }
 

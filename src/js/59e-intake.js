@@ -292,7 +292,7 @@ function intakeDetailHtml(p){
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>Balance</dt><dd>' + (t.balance === null ? none :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
-    (t.intakeComment ? '<dt>Intake comment</dt><dd>' + esc(t.intakeComment) + '</dd>' : '') +
+    (t.intakeComment ? '<dt>Intake comment</dt><dd>' + linkedTextHtml(t.intakeComment, p.record_id) + '</dd>' : '') +
     '</dl><p class="dr-muted">Listed because its Intake task is open in Accela (trial). Source: ' +
       esc(reportFreshness("intake", (STATE.reports || {}).intake, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }

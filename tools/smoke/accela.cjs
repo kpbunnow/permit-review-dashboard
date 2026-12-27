@@ -219,7 +219,7 @@ module.exports = async function (scenario, origin) {
 
     await scenario("7.59: in My work, data checks, the email window and a comment a permit number opens Accela", async p => {
       const opened = await watchPermitLinks(p, true);
-      const body = xml.replace('DESCRIPTION="Deck addition"', 'DESCRIPTION="Deck addition, see TEST-2026-0002" PlanReview_COMMENTS="Same site as TEST-2026-0002."')
+      const body = xml.replace('DESCRIPTION="Deck addition"', 'T_ID1="99TST" T_ID2="00000" T_ID3="00001" DESCRIPTION="Deck addition, see TEST-2026-0002" PlanReview_COMMENTS="Same site as TEST-2026-0002."')
         .replace('PlanReview_STATUS="NULL"', 'PlanReview_STATUS="Revisions Required"')
         .replace('DESCRIPTION="Garage &amp; shed"', '$& Prof_Business_Name="Example Co" Prof_Email="shed@example.com"');
       await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml', body:historicXml}));   // it has the keys
@@ -230,7 +230,16 @@ module.exports = async function (scenario, origin) {
       await p.locator('.rec[data-record-id="TEST-2026-0001"] .details-btn').click();
       await good(p.locator('#drawerIdent a.pid'), 'a description');
       await good(p.locator('#drawerBody a.pid', {hasText:'TEST-2026-0002'}).first(), 'a comment');
+      // A refresh keeps the focus on each kind of link, and Escape still closes.
+      for (const sel of ['#drawerActions a.pid', '#drawerIdent a.pid', '#drawerBody a.pid']) {
+        const link = p.locator(sel).first(), was = await link.getAttribute('href');
+        await link.focus(); await p.evaluate(() => { window.__old = document.activeElement; document.getElementById('refreshBtn').click(); });
+        await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled && !window.__old.isConnected);
+        assert.deepEqual(await p.evaluate(() => [document.activeElement.getAttribute('href'), document.activeElement.classList.contains('dr-btn')]),
+          [was, sel.includes('Actions')], sel);
+      }
       await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#drawer').isVisible(), false);
       const row = p.locator('.rec[data-record-id="TEST-2026-0002"]');
       await row.locator('.cbtn').click(); await row.locator('.pick').first().check(); await row.locator('.emailsel').click(); await p.locator('#emailDialog').waitFor();
       await good(p.locator('#emContext a.pid'), 'the email window');

@@ -11098,7 +11098,7 @@ function inspectionsHtml(p, view){
       '<th scope="row" data-label="Inspection">' + (clean(r.InspectionType) ? esc(clean(r.InspectionType)) : none) + '</th>' +
       '<td data-label="Inspector">' + (clean(r.Inspector) ? esc(clean(r.Inspector)) : none) + '</td>' +
       '<td data-label="Result">' + (result ? '<span class="st-pill' + (tone ? " " + tone : "") + '">' + esc(result) + '</span>' : none) + '</td>' +
-      '<td class="rd-cmt" data-label="Result comment">' + (clean(r.ResultComment) ? esc(r.ResultComment.trim()) : none) + '</td>' +
+      '<td class="rd-cmt" data-label="Result comment">' + (clean(r.ResultComment) ? linkedTextHtml(r.ResultComment.trim(), p.record_id) : none) + '</td>' +
     '</tr>';
   }).join("");
   return '<div class="rd-wrap"><table class="rd-table insp-table"><thead><tr><th scope="col">Date</th>' +
@@ -11456,7 +11456,7 @@ function intakeDetailHtml(p){
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>Balance</dt><dd>' + (t.balance === null ? none :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
-    (t.intakeComment ? '<dt>Intake comment</dt><dd>' + esc(t.intakeComment) + '</dd>' : '') +
+    (t.intakeComment ? '<dt>Intake comment</dt><dd>' + linkedTextHtml(t.intakeComment, p.record_id) + '</dd>' : '') +
     '</dl><p class="dr-muted">Listed because its Intake task is open in Accela (trial). Source: ' +
       esc(reportFreshness("intake", (STATE.reports || {}).intake, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }
@@ -14075,8 +14075,11 @@ function mergeCertificateRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "cof", "certificates", certificateItemFromRow);
 }
 
-// A related permit's number, opening it in Accela.
+// A related permit's number, opening it in Accela, unless the permit is loaded
+// too and a source gives it another key: never open what may be the wrong one.
 function certificateLinkHtml(l){
+  var p = STATE.byId && STATE.byId.get(l.id);
+  if (p && (identityConflict(p) || p.accela_id1 && [p.accela_id1, p.accela_id2, p.accela_id3].join("-") !== l.key.join("-"))) return esc(l.id);
   return permitNumberHtml(l.id, {record_id: l.id, accela_id1: l.key[0], accela_id2: l.key[1], accela_id3: l.key[2]});
 }
 
@@ -14314,6 +14317,10 @@ function recordControlSelector(active){
   // it dials, the address it ticks, the template it picks) over position.
   var selector = null;
   if (active.id) selector = "#" + cssEscape(active.id);
+  // Full details has several permit numbers beside Open in Accela (7.59).
+  else if (active.matches(".pid.dr-btn")) selector = "a.pid.dr-btn";
+  else if (active.matches("a.pid") && active.closest("#drawer"))
+    selector = 'a.pid:not(.dr-btn)[href="' + cssEscape(active.getAttribute("href")) + '"]';
   else if (active.hasAttribute("data-dial"))
     selector = '[data-dial="' + cssEscape(active.getAttribute("data-dial")) + '"]';
   else if (active.matches(".pick"))
@@ -17522,7 +17529,8 @@ function permitNumberHtml(id, p){
 // Text staff typed in Accela (a comment, a description), escaped, with each
 // record number of a loaded record as its link. A number that is not loaded
 // stays text: Accela opens a record by its key, which only a source reports.
-var RECORD_NUMBER_PATTERN = /\b[A-Z]{3,8}-\d{4}-\d{3,7}\b/gi;
+// A longer number ("...-00007-A") is another record's.
+var RECORD_NUMBER_PATTERN = /\b[A-Z]{3,8}-\d{4}-\d{3,7}(?!-?\w)/gi;
 function linkedTextHtml(text, ownId){
   text = String(text == null ? "" : text);
   var out = "", at = 0;
@@ -19066,7 +19074,8 @@ function fillDrawer(){
   var oldPanel = same && same.querySelector(".cpanel");
   var choices = oldPanel && contactChoices(oldPanel), scroll = same ? drawer.scrollTop || body.scrollTop : 0;
   var actions = document.getElementById("drawerActions");
-  var hadFocus = body.contains(document.activeElement) || actions.contains(document.activeElement);
+  var hadFocus = [body, actions, document.getElementById("drawerTitle"), document.getElementById("drawerIdent")].some(function(e){
+    return e !== document.activeElement && e.contains(document.activeElement); });
   var opened = same ? Array.from(body.querySelectorAll(".dr-fold[open]")).map(function(d){ return d.getAttribute("data-fold"); }) : [];
   var selector = same && hadFocus && recordControlSelector(document.activeElement);
   // A land use record, or one opened from a view of "records" (the intake

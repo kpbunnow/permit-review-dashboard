@@ -597,7 +597,8 @@ function fillDrawer(){
   var oldPanel = same && same.querySelector(".cpanel");
   var choices = oldPanel && contactChoices(oldPanel), scroll = same ? drawer.scrollTop || body.scrollTop : 0;
   var actions = document.getElementById("drawerActions");
-  var hadFocus = body.contains(document.activeElement) || actions.contains(document.activeElement);
+  var hadFocus = [body, actions, document.getElementById("drawerTitle"), document.getElementById("drawerIdent")].some(function(e){
+    return e !== document.activeElement && e.contains(document.activeElement); });
   var opened = same ? Array.from(body.querySelectorAll(".dr-fold[open]")).map(function(d){ return d.getAttribute("data-fold"); }) : [];
   var selector = same && hadFocus && recordControlSelector(document.activeElement);
   // A land use record, or one opened from a view of "records" (the intake

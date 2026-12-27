@@ -17,6 +17,10 @@ function recordControlSelector(active){
   // it dials, the address it ticks, the template it picks) over position.
   var selector = null;
   if (active.id) selector = "#" + cssEscape(active.id);
+  // Full details has several permit numbers beside Open in Accela (7.59).
+  else if (active.matches(".pid.dr-btn")) selector = "a.pid.dr-btn";
+  else if (active.matches("a.pid") && active.closest("#drawer"))
+    selector = 'a.pid:not(.dr-btn)[href="' + cssEscape(active.getAttribute("href")) + '"]';
   else if (active.hasAttribute("data-dial"))
     selector = '[data-dial="' + cssEscape(active.getAttribute("data-dial")) + '"]';
   else if (active.matches(".pick"))

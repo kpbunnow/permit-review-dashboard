@@ -8,7 +8,7 @@ addresses on this sheet.
 
 1. **Run [Site_Plan_counts.sql](sql/Site_Plan_counts.sql)** in SSMS on `AccelaReporting` (read-only,
    counts only) and send back the whole result. It answers what staff should not have to remember: every
-   task and status in use, how long tasks sit, older records that the dashboard leaves out, and how many
+   open task and its status, how long tasks sit, older records that the dashboard leaves out, and how many
    Site Plan records Accela already links to a building permit.
 2. **Pick five to eight records** that staff know well: one ready to advance, one with one agency left,
    one waiting on the applicant, one on hold, one with a building permit, and one of each record type in use
