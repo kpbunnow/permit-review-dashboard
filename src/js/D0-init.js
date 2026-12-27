@@ -640,7 +640,7 @@ function updateDataHealth(data){
   var said = [notes.urgent, notes.unlisted && known ? notes.unlisted + " not in a review list" : "",
     notes.lmOnly ? notes.lmOnly + " with no open task: see Check LM workflow" : ""].filter(Boolean).join(" \u00b7 ");
   if (open.textContent !== said) open.textContent = said;
-  open.title = !said ? "" : notes.warn || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
+  open.title = !said ? "" : notes.warn || (notes.lmOnly && !(notes.unlisted && known) ? "The Check LM workflow choice in Queue lists them. Select to see which." : "") || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
   warn.classList.toggle("is-warn", !!notes.warn);
   warn.classList.toggle("hidden", !said);
   document.getElementById("dataHealthSummary").textContent = notes.summary;
