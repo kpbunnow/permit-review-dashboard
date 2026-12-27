@@ -52,7 +52,7 @@ class IntakeQueryTextTests(unittest.TestCase):
             allowed = {
                 "C": {"SERV_PROV_CODE", "B1_PER_ID1", "B1_PER_ID2", "B1_PER_ID3", "B1_FNAME", "B1_LNAME",
                       "B1_BUSINESS_NAME", "B1_PHONE1", "B1_EMAIL", "REC_STATUS", "B1_CONTACT_TYPE",
-                      "B1_END_DATE", "B1_CONTACT_NBR"},
+                      "B1_END_DATE", "B1_CONTACT_NBR", "B1_FLAG"},
                 "L": {"SERV_PROV_CODE", "B1_PER_ID1", "B1_PER_ID2", "B1_PER_ID3", "B1_LICENSE_TYPE",
                       "B1_CAE_FNAME", "B1_CAE_LNAME", "B1_BUS_NAME", "B1_PHONE1", "B1_EMAIL",
                       "REC_STATUS", "B1_PRINT_FLAG"},

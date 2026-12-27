@@ -198,7 +198,10 @@ OUTER APPLY (
 #   record id, status, opened  B1PERMIT.B1_ALT_ID, B1_APPL_STATUS, B1_FILE_DD
 #   record type                B1PERMIT.B1_APP_TYPE_ALIAS (the display name)
 #   applicant / resp. party    B3CONTACT by B1_CONTACT_TYPE ''Applicant'' /
-#                              ''Responsible Party'' (none had two)
+#                              ''Responsible Party''; of two, the one Accela
+#                              marks primary (B1_FLAG Y), as PL_LNDUSE shows
+#                              (7.59: a count on December 27, 2026 found one
+#                              record of each kind where we took the first)
 # Differences from LAND_USE_SQL, to be seen in acceptance:
 #   - Contacts come for every Site Plan record. PL_LNDUSE covers only some
 #     record types, so the daily-copy query showed no contact for the others.
@@ -302,13 +305,13 @@ OUTER APPLY (SELECT TOP 1 c.B1_FNAME, c.B1_LNAME, c.B1_BUSINESS_NAME, c.B1_EMAIL
     WHERE c.SERV_PROV_CODE = T.SERV_PROV_CODE AND c.B1_PER_ID1 = T.B1_PER_ID1
       AND c.B1_PER_ID2 = T.B1_PER_ID2 AND c.B1_PER_ID3 = T.B1_PER_ID3
       AND c.B1_CONTACT_TYPE = 'Applicant' AND c.REC_STATUS = 'A'
-    ORDER BY c.B1_CONTACT_NBR) AS ap
+    ORDER BY CASE WHEN c.B1_FLAG = 'Y' THEN 0 ELSE 1 END, c.B1_CONTACT_NBR) AS ap
 OUTER APPLY (SELECT TOP 1 c.B1_FNAME, c.B1_LNAME, c.B1_BUSINESS_NAME, c.B1_EMAIL
     FROM dbo.B3CONTACT AS c
     WHERE c.SERV_PROV_CODE = T.SERV_PROV_CODE AND c.B1_PER_ID1 = T.B1_PER_ID1
       AND c.B1_PER_ID2 = T.B1_PER_ID2 AND c.B1_PER_ID3 = T.B1_PER_ID3
       AND c.B1_CONTACT_TYPE = 'Responsible Party' AND c.REC_STATUS = 'A'
-    ORDER BY c.B1_CONTACT_NBR) AS rp
+    ORDER BY CASE WHEN c.B1_FLAG = 'Y' THEN 0 ELSE 1 END, c.B1_CONTACT_NBR) AS rp
 ORDER BY T.B1_ALT_ID, T.SD_PRO_ORD, T.PARENT, T.SD_PRO_DES;
 """.replace("/* LAND_USE_LIVE_CANDIDATES */", LAND_USE_LIVE_CANDIDATE_FROM_SQL))
 
@@ -760,7 +763,7 @@ ISSUANCE_OPEN_TASK_SQL = r"""((g.SD_CHK_LV1 = 'Y' AND g.SD_PRO_DES <> 'Permit Is
 # Choose the same active applicant and primary professional without
 # multiplying the fee or task rows. The columns after the first in each ORDER BY
 # only settle a tie, so every read names the same person.
-ONLINE_CONTACTS_SQL = r"""OUTER APPLY (   -- the record Applicant, active and not ended
+ONLINE_CONTACTS_SQL = r"""OUTER APPLY (   -- the record Applicant, active and not ended, primary first (7.59)
     SELECT TOP 1
            NULLIF(LTRIM(RTRIM(ISNULL(C.B1_FNAME,'') + ' ' + ISNULL(C.B1_LNAME,''))),'') AS Name,
            NULLIF(LTRIM(RTRIM(C.B1_BUSINESS_NAME)),'') AS Business,
@@ -771,7 +774,8 @@ ONLINE_CONTACTS_SQL = r"""OUTER APPLY (   -- the record Applicant, active and no
       AND C.B1_PER_ID2 = A.B1_PER_ID2 AND C.B1_PER_ID3 = A.B1_PER_ID3
       AND C.REC_STATUS = 'A' AND C.B1_CONTACT_TYPE = 'Applicant'
       AND (C.B1_END_DATE IS NULL OR C.B1_END_DATE >= CAST(GETDATE() AS date))
-    ORDER BY C.B1_CONTACT_NBR, C.B1_LNAME, C.B1_FNAME, C.B1_BUSINESS_NAME, C.B1_EMAIL, C.B1_PHONE1
+    ORDER BY CASE WHEN C.B1_FLAG = 'Y' THEN 0 ELSE 1 END, C.B1_CONTACT_NBR,
+             C.B1_LNAME, C.B1_FNAME, C.B1_BUSINESS_NAME, C.B1_EMAIL, C.B1_PHONE1
 ) AS ap
 OUTER APPLY (   -- the licensed professional, primary first
     SELECT TOP 1
