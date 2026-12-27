@@ -706,6 +706,14 @@ function permitNumberHtml(id, p){
   return p && accelaLinkFor(p).url ? renderPermitIdLink(p) : esc(id);
 }
 
+// A related permit's number, opening it in Accela, unless the permit is loaded
+// too and a source gives it another key: never open what may be the wrong one.
+function relatedPermitLinkHtml(l){
+  var p = STATE.byId && STATE.byId.get(l.id);
+  if (p && (identityConflict(p) || [p.accela_id1, p.accela_id2, p.accela_id3].some(function(part, i){ return part && part !== l.key[i]; }))) return esc(l.id);
+  return permitNumberHtml(l.id, {record_id: l.id, accela_id1: l.key[0], accela_id2: l.key[1], accela_id3: l.key[2]});
+}
+
 // Text staff typed in Accela (a comment, a description), escaped, with each
 // record number of a loaded record as its link. A number that is not loaded
 // stays text: Accela opens a record by its key, which only a source reports.
