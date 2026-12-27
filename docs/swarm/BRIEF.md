@@ -116,12 +116,13 @@ Playwright and Chromium are already installed; do not install them again.
 
 ## Pull requests
 
-- One small change per pull request, following
+- One small change per pull request, or three to five related small improvements
+  ([what is worth doing](COORDINATOR.md#what-is-worth-doing)), following
   `.github/pull_request_template.md`, on your lane's branch or a second branch
   named after it. Do not open drafts. A second may be open while an earlier one
   waits, if they do not change the same source or test files. The built HTML does
   not count: it is rebuilt when either merges. The only
-  exception is an approved [batch](COORDINATOR.md#coupled-pull-requests).
+  other exception is an approved [batch](COORDINATOR.md#coupled-pull-requests).
 - Before opening one, merge current `main`. After the final push only the
   coordinator, or the integration owner it names, brings `main` in again. Commit the
   rebuilt HTML with any `src/` change. If it conflicts, take either side and rebuild.

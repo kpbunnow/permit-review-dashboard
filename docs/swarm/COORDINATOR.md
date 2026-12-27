@@ -44,7 +44,7 @@ The swarm's job is a dashboard that is more useful, clearer and more accurate fo
 
 GitHub runs the full suites once on every head. These levels say what is needed
 **besides** every named GitHub check. When in doubt, take the higher level. Every
-candidate gets a fresh V.
+candidate gets a fresh V; only a corrected internal change may go back to the same one.
 
 | Level | Changes | V also does | Full local suite or replay |
 |---|---|---|---|
@@ -66,7 +66,8 @@ the coordinator compares the numbers of Python tests, skips, JavaScript tests an
 browser scenarios with `main`'s, and records them; fewer tests or more skips needs a
 reason. `python tools/evidence.py pr N --head SHA` does this.
 
-**Internal changes** (levels 1 and 2: nothing ships) get one full review. After a hold the
+**Internal changes** (level 1 or 2, and no file that ships: the manual and the service
+guide do) get one full review. After a hold the
 same V, or a new one, checks the fixes and what they touch, not the whole change again. The
 findings still have to be settled before the merge. Anything staff use keeps a new V and
 the full review of its level.
@@ -220,9 +221,8 @@ on that commit.
 1. V has read every change since the version staff have, outside ones included.
    **Staff walkthrough:** one agent that wrote none of it does five everyday staff tasks on
    the built page, with a realistic mix, only through what the screen shows, and reports
-   the three biggest obstacles, with pictures. A wrong or misleading statement is fixed
-   first; the rest goes to the backlog. One run for each package, also before a meeting
-   with staff about a view.
+   the three biggest obstacles, with pictures. One run for each package; the coordinator
+   decides what is fixed first and what goes to the backlog.
 2. `python tools/make_update_package.py --target production --since <version staff have>`,
    the same with `--target test`, and `python tools/make_sql_verification_bundle.py` for the city checks.
 3. `python tools/rehearse_update.py OLD.zip NEW.zip`: update, damaged copy, back, and forward again.

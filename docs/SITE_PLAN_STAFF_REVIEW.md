@@ -1,22 +1,23 @@
 # Site Plan Review: preparing the review with staff
 
 For the maintainer's review with staff in the week of December 28, 2026. The
-[counts](sql/Site_Plan_counts.sql) were run on December 27. The same day the view of 7.60 was rehearsed with ten
+[counts](sql/Site_Plan_counts.sql) were run on December 27; they count open tasks, and a record normally has one of
+each. The same day the view of 7.60 was rehearsed with ten
 made-up records in the states those counts show. Write no record numbers, names or addresses on this sheet.
 
 ## What Accela holds, and what the dashboard says of it
 
 349 records are listed (opened in the past year), with 1,390 open tasks.
 
-- **"Ready to Review" may say too much.** 149 records have LM Agency Verification open with that status, and
-  their row shows it, unassigned, even when every agency is waiting on the applicant (324 agency and other tasks
+- **"Ready to Review" may say too much.** LM Agency Verification is open with that status 149 times, and
+  the row shows it, unassigned, even when every agency is waiting on the applicant (324 agency and other tasks
   say "Add'l Info Req'd"). The record is found under **Waiting on Applicant** and **Revisions Needed**, but its
   row in the full list looks like work for the City.
 - **"LM ready" does not look at the Traffic Engineering steps.** Electrical Review and Signing and Marking are
-  still open in 142 records each, although Traffic Engineering Review itself is open in only 41. So in about 100
-  records the steps stay open after their parent, and a record can say **LM ready** with both open.
-- **135 records are at Issuance**, blank and unassigned, and count as "In Line For Initial Review" although
-  their reviews are over. So do 22 at Plan Resubmittal.
+  still open 142 times each, although Traffic Engineering Review itself is open only 41 times. So on about 100
+  records (an estimate from those counts) the steps seem to stay open after their parent, and a record can say **LM ready** with both open.
+- **Issuance is open 135 times**, blank and unassigned, and counts as "In Line For Initial Review" although
+  their reviews are over. So does Plan Resubmittal, 22 times.
 - **There are two agency rounds:** LM Agency Verification (157 open) and LM Agency Review (20 open). LM ready and
   One agency remaining cover only the first; the second shows no progress on its row.
 - **501 open tasks have no status date**, so their age counts from the day the record was opened.
