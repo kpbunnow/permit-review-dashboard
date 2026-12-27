@@ -112,7 +112,7 @@ function reviewsTableHtml(p, rt, only, short){
       '<td data-label="Age"><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + age.limit) + '">' +
         (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
         '<span class="visually-hidden"> (' + esc(u.text) + ')</span></span></td>' +
-      '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? linkedTextHtml(t.comments, p.record_id) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
   return rows
@@ -242,7 +242,7 @@ function workflowValuesHtml(list){
 // description (one line with the number, wrapping when long). Pure.
 function drawerIdentHtml(p){
   return '<span class="dr-addr">' + (p.address ? esc(p.address.toUpperCase()) : '<span class="dr-muted">No address</span>') + '</span>' +
-    (p.description ? '<span class="dr-desc">' + esc(p.description) + '</span>' : '');
+    (p.description ? '<span class="dr-desc">' + linkedTextHtml(p.description, p.record_id) + '</span>' : '');
 }
 
 // Is task t reported as finished (31-work-states.js)? Only such work is folded
@@ -495,7 +495,7 @@ function drawerWorkHtml(p, rt, t, tasks){
   // Online Permits' comment is the list of what holds it up, said above.
   if (t.track !== "iss") html += '<section aria-label="Latest comment"><h3 class="dr-sec">Latest comment <span class="dr-sec-of">' + esc(t.label) +
     (t.date ? ", status date " + esc(fmtDate(t.date)) : "") + '</span></h3>' +
-    (t.comments ? '<p class="dr-comment">' + esc(t.comments) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
+    (t.comments ? '<p class="dr-comment">' + linkedTextHtml(t.comments, p.record_id) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
   var others = open.filter(function(x){ return !sameTask(x, t); });
   // Its own row says it where Permit Issuance is a task here.
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && !tasksFor(p, "iss").length) html += drawerIssuanceHtml(p);
@@ -597,7 +597,8 @@ function fillDrawer(){
   var oldPanel = same && same.querySelector(".cpanel");
   var choices = oldPanel && contactChoices(oldPanel), scroll = same ? drawer.scrollTop || body.scrollTop : 0;
   var actions = document.getElementById("drawerActions");
-  var hadFocus = body.contains(document.activeElement) || actions.contains(document.activeElement);
+  var hadFocus = [body, actions, document.getElementById("drawerTitle"), document.getElementById("drawerIdent")].some(function(e){
+    return e !== document.activeElement && e.contains(document.activeElement); });
   var opened = same ? Array.from(body.querySelectorAll(".dr-fold[open]")).map(function(d){ return d.getAttribute("data-fold"); }) : [];
   var selector = same && hadFocus && recordControlSelector(document.activeElement);
   // A land use record, or one opened from a view of "records" (the intake
@@ -606,7 +607,8 @@ function fillDrawer(){
   var asRecord = luOnly || reviewTypeDef(reviewType()).noun === "records";
   // The number reads on its own; "Permit" / "Record" is there for screen readers.
   document.getElementById("drawerTitle").innerHTML = '<span class="visually-hidden">' + (asRecord ? "Record " : "Permit ") +
-    '</span>' + esc(_drawer.id);
+    // Not a Tab stop: Open in Accela, the next control, does the same.
+    '</span>' + permitNumberHtml(_drawer.id, p).replace('<a class="pid"', '<a class="pid" tabindex="-1"');
   document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
   actions.innerHTML = p ? drawerActionsHtml(p, accelaLinkFor(p)) : "";
   body.innerHTML = p ? (p.route_only ? routeOnlyDrawerHtml(p) : drawerHtml(p, reviewType()))
@@ -674,7 +676,7 @@ function drawerKeydown(ev){
     // window: there is nothing nested here that Escape should close first.
     ev.preventDefault(); closeDrawer(); return;
   }
-  if (ev.key === "Tab") trapTab(ev, document.getElementById("drawer"), 'button:not(:disabled), a[href], input:not(:disabled), summary, .rd-wrap, [tabindex="0"]');
+  if (ev.key === "Tab") trapTab(ev, document.getElementById("drawer"), 'button:not(:disabled), a[href]:not([tabindex="-1"]), input:not(:disabled), summary, .rd-wrap, [tabindex="0"]');
 }
 
 // Keep Tab and Shift+Tab inside a modal window: past the last visible

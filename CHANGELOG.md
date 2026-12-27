@@ -4,7 +4,8 @@
 
 - **Certificate of Occupancy.** One approved Fire Inspection task is enough, also when the permit has another that is not approved. Before, such a permit stayed Waiting. The row now says "Another Fire Inspection task is not approved", and Full details shows the approved one.
 - **Site Plan Review.** Full details of a record whose only open task has no name in Accela no longer says that there are no open tasks; its status reads Incomplete.
-- **Contacts.** Where a record has two applicants or two responsible parties, Site Plan Review, Intake and Permit Issuance name the one Accela marks as primary, as Accela's own report does. Before, they named the one entered first.
+- **Contacts.** Where a record has two applicants or two responsible parties, Site Plan Review, Intake and Permit Issuance name the one Accela marks as primary (in Site Plan Review, as Accela's own report does). Before, they named the one entered first.
+- **Permit numbers.** A permit number opens its record in Accela wherever one is shown: the trade permits and other related records in a certificate's Full details, the title of Full details, My work & team and its data checks, Search all views and the email window. In Full details, a number that staff typed in a description or a comment is a link too when that record is loaded. A related permit without Accela's own key stays plain text.
 
 ## 7.58
 

@@ -706,6 +706,9 @@
   }
   .pid:hover { color:var(--accent-h); text-decoration:underline; }
   .pid:visited { color:var(--accent); }
+  /* In a table, a comment or a heading the number keeps the size around it. */
+  :is(#drawer, #workBody, #searchAll, #emContext) .pid:not(.dr-btn) { font-size:inherit; }
+  :is(td, .dr-comment, .dr-desc) .pid { font-weight:600; }
   /* Every permit number is the same colour (6.23, staff request: two
      colours read as two kinds of record). 6.32: no link arrow either; staff
      know a permit number opens the case in Accela. */
@@ -8125,7 +8128,7 @@ var REPORT_SOURCES = {
     parse: parseCertificatesXml, merge: mergeCertificateRows, matches: certificatesRootMatches,
     contract: {grain: "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed", keys: ["RecordID"], home: null,
       scope: "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed", complete: true,
-      schema: 3, nullable: ["IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address", "Description", "AccelaID1", "AccelaID2", "AccelaID3",
+      schema: 4, nullable: ["IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address", "Description", "AccelaID1", "AccelaID2", "AccelaID3",
         "FeePaid", "CoTaskStatus", "CoTaskActive", "CoTaskReopened", "CoTaskStart", "CoTaskStartFrom", "FireTask", "FireApproved",
         "FireStatus", "FireDate", "FireInspector", "FinalResult", "FinalDate", "FinalInspector", "Links"],
       depends: [], enriches: [], bounds: {window: null, limit: 20000, paging: false}},
@@ -11095,7 +11098,7 @@ function inspectionsHtml(p, view){
       '<th scope="row" data-label="Inspection">' + (clean(r.InspectionType) ? esc(clean(r.InspectionType)) : none) + '</th>' +
       '<td data-label="Inspector">' + (clean(r.Inspector) ? esc(clean(r.Inspector)) : none) + '</td>' +
       '<td data-label="Result">' + (result ? '<span class="st-pill' + (tone ? " " + tone : "") + '">' + esc(result) + '</span>' : none) + '</td>' +
-      '<td class="rd-cmt" data-label="Result comment">' + (clean(r.ResultComment) ? esc(r.ResultComment.trim()) : none) + '</td>' +
+      '<td class="rd-cmt" data-label="Result comment">' + (clean(r.ResultComment) ? linkedTextHtml(r.ResultComment.trim(), p.record_id) : none) + '</td>' +
     '</tr>';
   }).join("");
   return '<div class="rd-wrap"><table class="rd-table insp-table"><thead><tr><th scope="col">Date</th>' +
@@ -11453,7 +11456,7 @@ function intakeDetailHtml(p){
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>Balance</dt><dd>' + (t.balance === null ? none :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
-    (t.intakeComment ? '<dt>Intake comment</dt><dd>' + esc(t.intakeComment) + '</dd>' : '') +
+    (t.intakeComment ? '<dt>Intake comment</dt><dd>' + linkedTextHtml(t.intakeComment, p.record_id) + '</dd>' : '') +
     '</dl><p class="dr-muted">Listed because its Intake task is open in Accela (trial). Source: ' +
       esc(reportFreshness("intake", (STATE.reports || {}).intake, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }
@@ -13898,9 +13901,9 @@ function certificateTrade(category){
 
 // The Links column: entries joined by "|", each number ~ category ~ status ~
 // latest Final result ~ its date (yyyy-mm-dd) ~ (7.41) the inspector who
-// resulted it. A malformed entry is dropped and counted, so Full details can
+// resulted it ~ (7.59) its three-part Accela key, which its link needs. A malformed entry is dropped and counted, so Full details can
 // say the list is incomplete; a five-field entry (before 7.41) has no
-// inspector.
+// inspector, and one of five or six has no link.
 function parseCertificateLinks(text){
   var out = {links: [], unreadable: 0};
   var seen = new Set();
@@ -13911,12 +13914,13 @@ function parseCertificateLinks(text){
     if (seen.has(same)) return;
     seen.add(same);
     var f = entry.split("~");
-    if ((f.length !== 5 && f.length !== 6) || !clean(f[0]) || !clean(f[1])) { out.unreadable++; return; }
+    if ((f.length !== 5 && f.length !== 6 && f.length !== 9) || !clean(f[0]) || !clean(f[1])) { out.unreadable++; return; }
     var trade = certificateTrade(f[1]);
     out.links.push({
       id: clean(f[0]), category: clean(f[1]), trade: trade ? trade.key : null,
       status: clean(f[2]), closedOut: certificateListed(CONFIG.CO.CLOSED_OUT, f[2]),
-      final: clean(f[3]), finalDate: parseDate(clean(f[4])), inspector: clean(f[5])
+      final: clean(f[3]), finalDate: parseDate(clean(f[4])), inspector: clean(f[5]),
+      key: [clean(f[6]), clean(f[7]), clean(f[8])]
     });
   });
   return out;
@@ -14071,15 +14075,23 @@ function mergeCertificateRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "cof", "certificates", certificateItemFromRow);
 }
 
+// A related permit's number, opening it in Accela, unless the permit is loaded
+// too and a source gives it another key: never open what may be the wrong one.
+function certificateLinkHtml(l){
+  var p = STATE.byId && STATE.byId.get(l.id);
+  if (p && (identityConflict(p) || p.accela_id1 && [p.accela_id1, p.accela_id2, p.accela_id3].join("-") !== l.key.join("-"))) return esc(l.id);
+  return permitNumberHtml(l.id, {record_id: l.id, accela_id1: l.key[0], accela_id2: l.key[1], accela_id3: l.key[2]});
+}
+
 // The sign-off table (7.43): Building, Electric, Plumbing, HVAC, Fire.
-function certificateSignoffHtml(recordId, t, finalText, inspectorText){
+function certificateSignoffHtml(p, t, finalText, inspectorText){
   var muted = function(s){ return '<span class="dr-muted">' + esc(s) + '</span>'; };
   function row(label, record, status, result, inspector, cls){
     return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + esc(label) + '</th><td data-label="Record">' + record +
       '</td><td data-label="Record status">' + status + '</td><td data-label="Latest result">' + result +
       '</td><td data-label="Inspector">' + inspector + '</td></tr>';
   }
-  var rows = [row("Building", esc(recordId || ""), t.recordStatus ? esc(t.recordStatus) : muted("Not reported"),
+  var rows = [row("Building", permitNumberHtml(p.record_id || "", p), t.recordStatus ? esc(t.recordStatus) : muted("Not reported"),
     finalText(t.final.result, t.final.date), inspectorText(t.final.result, t.final.inspector))];
   ["electrical", "plumbing", "hvac"].forEach(function(key){
     var trade = CONFIG.CO.TRADES.filter(function(x){ return x.key === key; })[0];
@@ -14091,7 +14103,7 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
       return;
     }
     mine.forEach(function(l){
-      rows.push(row(trade.label, esc(l.id), esc(l.status || "Not reported"), finalText(l.final, l.finalDate),
+      rows.push(row(trade.label, certificateLinkHtml(l), esc(l.status || "Not reported"), finalText(l.final, l.finalDate),
         inspectorText(l.final, l.inspector), l.closedOut ? "cof-closed" : ""));
     });
   });
@@ -14146,7 +14158,7 @@ function certificateSignoffs(p){
   function inspectorText(result, name){
     return !clean(result) ? '' : name ? esc(name) : '<span class="dr-muted">Not reported</span>';
   }
-  return certificateSignoffHtml(p.record_id, p.cof_item, finalText, inspectorText);
+  return certificateSignoffHtml(p, p.cof_item, finalText, inspectorText);
 }
 function certificateOthers(p){
   return p.cof_item.links.filter(function(l){ return !certificateTrade(l.category); });
@@ -14156,7 +14168,7 @@ function certificateOthersHtml(p){
     '<caption class="visually-hidden">Other related records, not counted</caption>' +
     '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
     certificateOthers(p).map(function(l){
-      return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td data-label="Category">' + esc(l.category || "Other") +
+      return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + certificateLinkHtml(l) + '</th><td data-label="Category">' + esc(l.category || "Other") +
         '</td><td data-label="Status">' + esc(l.status || "Not reported") + '</td></tr>';
     }).join("") + '</tbody></table></div>';
 }
@@ -14305,6 +14317,10 @@ function recordControlSelector(active){
   // it dials, the address it ticks, the template it picks) over position.
   var selector = null;
   if (active.id) selector = "#" + cssEscape(active.id);
+  // Full details has several permit numbers beside Open in Accela (7.59).
+  else if (active.matches(".pid.dr-btn")) selector = "a.pid.dr-btn";
+  else if (active.matches("a.pid") && active.closest("#drawer"))
+    selector = 'a.pid:not(.dr-btn)[href="' + cssEscape(active.getAttribute("href")) + '"]';
   else if (active.hasAttribute("data-dial"))
     selector = '[data-dial="' + cssEscape(active.getAttribute("data-dial")) + '"]';
   else if (active.matches(".pick"))
@@ -15468,7 +15484,7 @@ function workCompactRow(g){
     '<article class="work-record work-compact" data-work-record="' +
     esc(g.p.record_id) +
     '"><div><h3>' +
-    esc(g.p.record_id) +
+    permitNumberHtml(g.p.record_id, g.p) +
     "</h3><p>" +
     esc(g.p.address ? g.p.address.toUpperCase() : "No address reported") +
     "</p></div><div><p>" +
@@ -16034,7 +16050,7 @@ function renderWorkQuality(groups, search){
           '<article class="work-record" data-work-record="' +
           esc(r.g.p.record_id) +
           '"><div class="work-record-head"><h3>' +
-          esc(r.g.p.record_id) +
+          permitNumberHtml(r.g.p.record_id, r.g.p) +
           " " +
           esc((r.g.p.address || "").toUpperCase()) +
           '</h3><button type="button" data-work-act="details" aria-label="Full details for ' + esc(r.g.p.record_id) + '">Full details</button></div><ul>' +
@@ -16158,7 +16174,7 @@ function workCardHtml(g){
     '<article class="work-record" data-work-record="' +
     esc(id) +
     '"><div class="work-record-head"><h3>' +
-    esc(id) +
+    permitNumberHtml(id, g.p) +
     " <span>" +
     esc((g.p.address || "").toUpperCase()) +
     "</span></h3>" +
@@ -16551,7 +16567,7 @@ function workChangeHtml(e){
     '<article class="work-record" data-work-record="' +
     esc(e.record) +
     '"><strong>' +
-    esc(e.record) +
+    permitNumberHtml(e.record) +
     "</strong>" +
     (STATE.byId && STATE.byId.has(e.record)
       ? '<button type="button" data-work-act="details" aria-label="Full details for ' + esc(e.record) + '">Full details</button>'
@@ -17498,6 +17514,34 @@ function renderPermitIdLink(p){
       : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
   '</span>';
+}
+
+// A permit number wherever else one is shown (My work & team, Search all
+// views, a certificate's related permits, ...): the same Accela link, or the
+// plain number when Accela's key for it is not known (maintainer, December 27,
+// 2026: every permit number should open its record). `p` is the record, or
+// just its number and key; without it, the loaded record of that number.
+function permitNumberHtml(id, p){
+  p = p || (STATE.byId && STATE.byId.get(id));
+  return p && accelaLinkFor(p).url ? renderPermitIdLink(p) : esc(id);
+}
+
+// Text staff typed in Accela (a comment, a description), escaped, with each
+// record number of a loaded record as its link. A number that is not loaded
+// stays text: Accela opens a record by its key, which only a source reports.
+// A longer number ("...-00007-A") is another record's.
+var RECORD_NUMBER_PATTERN = /\b[A-Z]{3,8}-\d{4}-\d{3,7}(?!-?\w)/gi;
+function linkedTextHtml(text, ownId){
+  text = String(text == null ? "" : text);
+  var out = "", at = 0;
+  text.replace(RECORD_NUMBER_PATTERN, function(found, offset){
+    var p = STATE.byId && STATE.byId.get(found.toUpperCase());
+    if (!p || p.record_id === ownId || !accelaLinkFor(p).url) return found;
+    out += esc(text.slice(at, offset)) + renderPermitIdLink(p);
+    at = offset + found.length;
+    return found;
+  });
+  return out + esc(text.slice(at));
 }
 
 // The data-* attributes on a row, which the filters and the stylesheet read.
@@ -18545,7 +18589,7 @@ function reviewsTableHtml(p, rt, only, short){
       '<td data-label="Age"><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + age.limit) + '">' +
         (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
         '<span class="visually-hidden"> (' + esc(u.text) + ')</span></span></td>' +
-      '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? linkedTextHtml(t.comments, p.record_id) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
   return rows
@@ -18675,7 +18719,7 @@ function workflowValuesHtml(list){
 // description (one line with the number, wrapping when long). Pure.
 function drawerIdentHtml(p){
   return '<span class="dr-addr">' + (p.address ? esc(p.address.toUpperCase()) : '<span class="dr-muted">No address</span>') + '</span>' +
-    (p.description ? '<span class="dr-desc">' + esc(p.description) + '</span>' : '');
+    (p.description ? '<span class="dr-desc">' + linkedTextHtml(p.description, p.record_id) + '</span>' : '');
 }
 
 // Is task t reported as finished (31-work-states.js)? Only such work is folded
@@ -18928,7 +18972,7 @@ function drawerWorkHtml(p, rt, t, tasks){
   // Online Permits' comment is the list of what holds it up, said above.
   if (t.track !== "iss") html += '<section aria-label="Latest comment"><h3 class="dr-sec">Latest comment <span class="dr-sec-of">' + esc(t.label) +
     (t.date ? ", status date " + esc(fmtDate(t.date)) : "") + '</span></h3>' +
-    (t.comments ? '<p class="dr-comment">' + esc(t.comments) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
+    (t.comments ? '<p class="dr-comment">' + linkedTextHtml(t.comments, p.record_id) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
   var others = open.filter(function(x){ return !sameTask(x, t); });
   // Its own row says it where Permit Issuance is a task here.
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && !tasksFor(p, "iss").length) html += drawerIssuanceHtml(p);
@@ -19030,7 +19074,8 @@ function fillDrawer(){
   var oldPanel = same && same.querySelector(".cpanel");
   var choices = oldPanel && contactChoices(oldPanel), scroll = same ? drawer.scrollTop || body.scrollTop : 0;
   var actions = document.getElementById("drawerActions");
-  var hadFocus = body.contains(document.activeElement) || actions.contains(document.activeElement);
+  var hadFocus = [body, actions, document.getElementById("drawerTitle"), document.getElementById("drawerIdent")].some(function(e){
+    return e !== document.activeElement && e.contains(document.activeElement); });
   var opened = same ? Array.from(body.querySelectorAll(".dr-fold[open]")).map(function(d){ return d.getAttribute("data-fold"); }) : [];
   var selector = same && hadFocus && recordControlSelector(document.activeElement);
   // A land use record, or one opened from a view of "records" (the intake
@@ -19039,7 +19084,8 @@ function fillDrawer(){
   var asRecord = luOnly || reviewTypeDef(reviewType()).noun === "records";
   // The number reads on its own; "Permit" / "Record" is there for screen readers.
   document.getElementById("drawerTitle").innerHTML = '<span class="visually-hidden">' + (asRecord ? "Record " : "Permit ") +
-    '</span>' + esc(_drawer.id);
+    // Not a Tab stop: Open in Accela, the next control, does the same.
+    '</span>' + permitNumberHtml(_drawer.id, p).replace('<a class="pid"', '<a class="pid" tabindex="-1"');
   document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
   actions.innerHTML = p ? drawerActionsHtml(p, accelaLinkFor(p)) : "";
   body.innerHTML = p ? (p.route_only ? routeOnlyDrawerHtml(p) : drawerHtml(p, reviewType()))
@@ -19107,7 +19153,7 @@ function drawerKeydown(ev){
     // window: there is nothing nested here that Escape should close first.
     ev.preventDefault(); closeDrawer(); return;
   }
-  if (ev.key === "Tab") trapTab(ev, document.getElementById("drawer"), 'button:not(:disabled), a[href], input:not(:disabled), summary, .rd-wrap, [tabindex="0"]');
+  if (ev.key === "Tab") trapTab(ev, document.getElementById("drawer"), 'button:not(:disabled), a[href]:not([tabindex="-1"]), input:not(:disabled), summary, .rd-wrap, [tabindex="0"]');
 }
 
 // Keep Tab and Shift+Tab inside a modal window: past the last visible
@@ -20546,7 +20592,7 @@ function searchAllHtml(term, result, scope){
       '<th scope="col">Description</th><th scope="col">Found in</th></tr></thead><tbody>');
     result.listed.forEach(function(m){
       var id = m.permit.record_id;
-      parts.push('<tr data-record-id="' + esc(id) + '"><th scope="row">' + esc(id) + '</th>' +
+      parts.push('<tr data-record-id="' + esc(id) + '"><th scope="row">' + permitNumberHtml(id, m.permit) + '</th>' +
         '<td data-label="Address">' + esc(m.permit.address || "") + '</td>' +
         '<td data-label="Description">' + esc(m.permit.description || "") + '</td><td data-label="Found in">' +
         m.views.map(function(v){
@@ -22217,6 +22263,13 @@ function permitNumberClick(ev){
   if (link) openPermitLink(link, ev);
 }
 
+// A permit number anywhere else (My work & team, Search all views, the email
+// window): the page's last word, for a click no handler of its own area took.
+function wirePermitNumbers(){
+  document.addEventListener("click", function(ev){ if (!ev.defaultPrevented) permitNumberClick(ev); });
+  document.addEventListener("auxclick", function(ev){ if (!ev.defaultPrevented) permitLinkAuxClick(ev); });
+}
+
 // A middle-click on a permit number in the desktop window takes the same
 // handoff as a click (openPermitLink).
 function permitLinkAuxClick(ev){
@@ -22525,7 +22578,7 @@ function sendSelectedEmails(btn){
   var chosen = emailChoices(rt, p).filter(function(t){ return radio && radio.value === t.id && !t.unavailable; })[0];
   if (!chosen) { alert("This template is unavailable. Reopen Contacts and choose another template."); return; }
   _emailDraft = {permit: p, rt: rt, template: chosen, picks: picks, busy: false};
-  em("Context").textContent = p.record_id + " · " + chosen.label;
+  em("Context").innerHTML = permitNumberHtml(p.record_id, p) + " · " + esc(chosen.label);
   em("People").innerHTML = picks.map(function(address){
     return '<label><select aria-label="Recipient type for ' + esc(address) + '">' +
       '<option value="to">To</option><option value="cc">Cc</option><option value="bcc">Bcc</option>' +
@@ -23909,6 +23962,7 @@ function init(){
   // Wire all delegated record/reviewer handlers exactly once.
   wireRecordHandlers();
   wireDrawer();
+  wirePermitNumbers();
   wireDataHealth();
   wireWorkCenter();
 

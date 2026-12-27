@@ -99,7 +99,7 @@ module.exports = async function (scenario, origin) {
       await link().click();await p.waitForFunction(()=>/handoff accepted/.test(document.getElementById('supportSummary').textContent));
       assert.match(posts[0].url,/module=Permitting&/);
       await p.locator('.rec[data-record-id="TEST-2026-0002"] .details-btn').click();
-      const detailLink=p.locator('#drawer a.pid');assert.equal(await detailLink.getAttribute('href'),posts[0].url);
+      const detailLink=p.locator('#drawer a.pid.dr-btn');assert.equal(await detailLink.getAttribute('href'),posts[0].url);
       await detailLink.click({button:'middle'});
       await p.waitForFunction(()=>/handoff accepted/.test(document.getElementById('supportSummary').textContent));
       assert.equal(posts.length,2);assert.equal(posts[1].url,posts[0].url);
@@ -152,7 +152,7 @@ module.exports = async function (scenario, origin) {
     // window and in a browser tab. Inspections has its own in inspections.cjs.
     const caseAnswers = {'ssrs.xml':['review_cases_main.xml'], 'historic.xml':['review_cases_historic.xml'], 'landuse.xml':['site_plan_cases_answer.xml'],
       'db/tasks.xml':['review_cases_tasks.xml'], 'db/issuance.xml':['issuance_cases_answer.xml','3'], 'db/issued.xml':['issued_cases_answer.xml','3'],
-      'db/issued_inspections.xml':['issued_inspections_cases_answer.xml','1'], 'db/intake.xml':['intake_cases_answer.xml','1'], 'db/certificates.xml':['co_cases_answer.xml','3']};
+      'db/issued_inspections.xml':['issued_inspections_cases_answer.xml','1'], 'db/intake.xml':['intake_cases_answer.xml','1'], 'db/certificates.xml':['co_cases_answer.xml','4']};
     const everyView = async (p, url) => {
       for (const [name, [file, schema]] of Object.entries(caseAnswers)) {
         const body = fs.readFileSync(path.join(root, 'tests/fixtures', file), 'utf8');
@@ -176,9 +176,79 @@ module.exports = async function (scenario, origin) {
         const row = p.locator('.rec:not(.hidden)', {has:p.locator('a.pid')}).first();
         await usePermitLink(p, row.locator('a.pid'), opened, rt);
         await row.locator('.details-btn').click();
-        await usePermitLink(p, p.locator('#drawer a.pid'), opened, rt + ' Full details');
+        await usePermitLink(p, p.locator('#drawer a.pid.dr-btn'), opened, rt + ' Full details');
+        await usePermitLink(p, p.locator('#drawerTitle a.pid'), opened, rt + ' Full details title');
         await p.keyboard.press('Escape');
       }
+    });
+
+    for (const app of [true, false]) await scenario("7.59: in " + (app ? "the desktop window" : "a browser tab") + " a permit number opens Accela of a related permit, in the title of Full details and in the matches of all views", async p => {
+      const opened = await watchPermitLinks(p, app);
+      await everyView(p, origin + (app ? '/?window=app' : '/'));
+      const good = async (area, where, own) => {
+        const links = p.locator(area + ' a.pid:not(.dr-btn)');
+        assert.ok(await links.count(), where + ' shows no link');
+        assert.deepEqual(await links.evaluateAll(all => all.filter(a => !/ID1=[^&]+&ID2=[^&]+&ID3=[^&]+/.test(a.href)).map(a => a.textContent)), [], where);
+        if (own) assert.equal(await links.first().textContent(), own, where);
+        await usePermitLink(p, links.first(), opened, where);
+      };
+      await openView(p, 'co');
+      const co = await p.evaluate(() => [...document.querySelectorAll('.rec:not(.hidden)')].map(r => r.dataset.recordId).filter(id => /^BLDN/.test(id)));
+      let table = false;
+      for (const id of co) {
+        await p.locator('.rec[data-record-id="' + id + '"] .details-btn').click();
+        if (await p.locator('#drawer .cof-signoff a.pid').count() > 1) {
+          table = true;
+          const all = p.locator('#drawer .cof-signoff a.pid');
+          assert.equal(await all.first().textContent(), id);
+          await usePermitLink(p, all.nth(1), opened, 'a trade permit');
+          assert.equal(await all.nth(1).evaluate(a => getComputedStyle(a).fontSize === getComputedStyle(a.closest('td')).fontSize), true);
+        }
+        await p.keyboard.press('Escape');
+        if (table) break;
+      }
+      assert.ok(table, 'no certificate with a linked trade permit');
+      const named = co[0], lu = await openView(p, 'lu').then(() => p.locator('.rec:not(.hidden)').first().getAttribute('data-record-id'));
+      await p.locator('.rec:not(.hidden) .details-btn').first().click();
+      await good('#drawerTitle', 'Site Plan title', lu);
+      await p.keyboard.press('Escape');
+      await p.locator('#q').fill(named); await p.locator('#qAll').check(); await p.locator('#searchAll .sa-table').waitFor();
+      await good('#searchAll', 'all views', named);
+      await p.locator('#qAll').uncheck(); await p.locator('#q').fill('');
+    });
+
+    await scenario("7.59: in My work, data checks, the email window and a comment a permit number opens Accela", async p => {
+      const opened = await watchPermitLinks(p, true);
+      const body = xml.replace('DESCRIPTION="Deck addition"', 'T_ID1="99TST" T_ID2="00000" T_ID3="00001" DESCRIPTION="Deck addition, see TEST-2026-0002" PlanReview_COMMENTS="Same site as TEST-2026-0002."')
+        .replace('PlanReview_STATUS="NULL"', 'PlanReview_STATUS="Revisions Required"')
+        .replace('DESCRIPTION="Garage &amp; shed"', '$& Prof_Business_Name="Example Co" Prof_Email="shed@example.com"');
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml', body:historicXml}));   // it has the keys
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml', body}));
+      await p.goto(origin + '/?window=app'); await count(p, 4);
+      const href = await p.locator('.rec[data-record-id="TEST-2026-0002"] a.pid').getAttribute('href');
+      const good = async (link, where) => { assert.equal(await link.getAttribute('href'), href, where); await usePermitLink(p, link, opened, where); };
+      await p.locator('.rec[data-record-id="TEST-2026-0001"] .details-btn').click();
+      await good(p.locator('#drawerIdent a.pid'), 'a description');
+      await good(p.locator('#drawerBody a.pid', {hasText:'TEST-2026-0002'}).first(), 'a comment');
+      // A refresh keeps the focus on each kind of link, and Escape still closes.
+      for (const sel of ['#drawerActions a.pid', '#drawerIdent a.pid', '#drawerBody a.pid']) {
+        const link = p.locator(sel).first(), was = await link.getAttribute('href');
+        await link.focus(); await p.evaluate(() => { window.__old = document.activeElement; document.getElementById('refreshBtn').click(); });
+        await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled && !window.__old.isConnected);
+        assert.deepEqual(await p.evaluate(() => [document.activeElement.getAttribute('href'), document.activeElement.classList.contains('dr-btn')]),
+          [was, sel.includes('Actions')], sel);
+      }
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#drawer').isVisible(), false);
+      const row = p.locator('.rec[data-record-id="TEST-2026-0002"]');
+      await row.locator('.cbtn').click(); await row.locator('.pick').first().check(); await row.locator('.emailsel').click(); await p.locator('#emailDialog').waitFor();
+      await good(p.locator('#emContext a.pid'), 'the email window');
+      await p.keyboard.press('Escape');
+      await p.locator('#workCenterBtn').click(); await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
+      await p.locator('[data-work-bucket=all]').click();
+      await good(p.locator('#workBody [data-work-record="TEST-2026-0002"] h3 a.pid'), 'My work');
+      await p.locator('[data-work-bucket=quality]').click();
+      await usePermitLink(p, p.locator('#workBody h3 a.pid').first(), opened, 'data checks');
     });
 
     await scenario("D-51: no permit number has a copy menu or a second Tab stop, linked or not, and its text can still be selected and copied", async p => {
@@ -211,7 +281,7 @@ module.exports = async function (scenario, origin) {
         await p.mouse.move(b.x + b.width / 2, y, {steps:5}); await p.mouse.move(b.x - 3, y, {steps:5}); await p.mouse.up();
         assert.equal((await p.evaluate(() => getSelection().toString())).trim(), id, kind + ' selected with the mouse');
       }
-      // Full details has it as plain text, and its own Copy Permit Number button.
+      // Full details has it in its title, and its own Copy Permit Number button.
       const row = p.locator('.rec:not(.hidden)', {has:p.locator('a.pid')}).first(), id = await row.getAttribute('data-record-id');
       await row.locator('.details-btn').click();
       assert.ok((await p.locator('#drawerTitle').innerText()).includes(id));

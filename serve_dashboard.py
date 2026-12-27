@@ -293,7 +293,7 @@ INTAKE_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 32 * 1024 * 1024, "max_
 # broken query flood the page; a permit's linked list is one value.
 CO_SQL_TIMEOUT = 150
 CO_SQL = report_scripts.CO_SQL
-CO_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 8192}
+CO_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 16384}
 
 # The contacts on those permits (report_scripts.CO_CONTACTS_SQL, 7.41):
 # loaded with the tab, as the Issued permits view loads its contacts. Usually
@@ -765,8 +765,8 @@ DATABASE_VIEWS = {
                "scope": "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake",
                "payload": INTAKE_PAYLOAD_BUDGET},
     # 7.41 (schema 2): CoTaskStart, FinalInspector, and an inspector as each
-    # Links entry's sixth field.
-    "certificates": {"report": "certificates", "freshness": "live", "need_rows": False, "schema": 3,
+    # Links entry's sixth field. 7.59 (schema 4): its Accela key as three more.
+    "certificates": {"report": "certificates", "freshness": "live", "need_rows": False, "schema": 4,
                      "role": "records", "load": "on demand", "probe": "db_certificates_live",
                      "acceptance": "none yet (7.26 trial: rules and tables confirmed by the maintainer's counts on 2026-12-19; list spot-check against Accela pending)",
                      # CO2 (7.29): IssuedDate is not required. A missing one

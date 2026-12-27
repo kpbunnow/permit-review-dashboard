@@ -1570,9 +1570,10 @@ module.exports = async function (scenario, origin) {
           assert.ok(s.ring,'no focus ring on '+s.what);seen.push(s.what);if (s.what===last) break;}
         return seen;};
       const last='drFold-certificate-others',forward=await walk('Tab',last);
-      // The actions, Close, the wide sign-off table, each contact control,
+      // The actions, Close, the wide sign-off table (by the permit number in it: a
+      // browser adds no stop of its own to a table with links), each contact control,
       // Create Email, then the folds; and the same stops backwards.
-      const order=['pid dr-btn','pid-copy dr-btn','addr dr-btn','drawerClose','rd-wrap'];
+      const order=['pid dr-btn','pid-copy dr-btn','addr dr-btn','drawerClose','pid'];
       assert.deepEqual(forward.slice(0,5),order,'Tab: '+forward);
       assert.equal(await p.locator('#drawer .rd-wrap').first().locator('.cof-signoff').count(),1);
       assert.ok(forward.includes('cp'),'Tab reaches the contact phone: '+forward);

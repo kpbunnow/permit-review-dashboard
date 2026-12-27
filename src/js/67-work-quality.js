@@ -233,7 +233,7 @@ function renderWorkQuality(groups, search){
           '<article class="work-record" data-work-record="' +
           esc(r.g.p.record_id) +
           '"><div class="work-record-head"><h3>' +
-          esc(r.g.p.record_id) +
+          permitNumberHtml(r.g.p.record_id, r.g.p) +
           " " +
           esc((r.g.p.address || "").toUpperCase()) +
           '</h3><button type="button" data-work-act="details" aria-label="Full details for ' + esc(r.g.p.record_id) + '">Full details</button></div><ul>' +

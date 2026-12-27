@@ -315,3 +315,37 @@ test('the certificate age explains which date staff are reading, even on fallbac
   assert.match(clocks[2].from, /issue date/);
   for (const clock of clocks) assert.doesNotMatch(clock.label, /Since status/);
 });
+
+test('7.59: each related permit, and the permit itself, opens its own record in Accela', () => {
+  const D = domain();
+  const links = 'ELE-2099-1~New Electrical~Closed~Approved~2099-02-20~Sam Test~99BLD~00000~00011|' +
+    'HVA-2099-2~New HVAC~Issued~~~~99BLD~00000~00022|PLU-2099-3~New Plumbing~Closed~Approved~2099-02-22~|' +
+    'EAR-2099-9~Early Start~Closed~~~~99BLD~00000~00099';
+  const t = item(D, {Links: links});
+  assert.equal(D.parseCertificateLinks(links).unreadable, 0);
+  const html = D.certificateDetailHtml({record_id: 'BLDNRC-2099-00001', accela_id1: '99BLD', accela_id2: '00000', accela_id3: '00001', cof_item: t});
+  const seen = Array.from(html.matchAll(/<a class="pid" href="([^"]*)"[^>]*>([^<]*)<\/a>/g),
+    m => [m[2], /ID1=([^&]*)&amp;ID2=([^&]*)&amp;ID3=([^&]*)/.exec(m[1]).slice(1).join('-')]);
+  assert.deepEqual(seen, [['BLDNRC-2099-00001', '99BLD-00000-00001'], ['ELE-2099-1', '99BLD-00000-00011'],
+    ['HVA-2099-2', '99BLD-00000-00022'], ['EAR-2099-9', '99BLD-00000-00099']]);
+  assert.match(html, /<td data-label="Record">PLU-2099-3<\/td>/);   // no key: its number, never a guessed link
+});
+
+test('7.59: a record number typed in a comment links to that record when it is loaded', () => {
+  const D = domain(), key = n => ({accela_id1: '99BLD', accela_id2: '00000', accela_id3: n});
+  D.STATE.byId = new Map([['BLDNCC-2099-00007', Object.assign({record_id: 'BLDNCC-2099-00007'}, key('00007'))],
+    ['LNDUSE-2099-00001', Object.assign({record_id: 'LNDUSE-2099-00001'}, key('00001'))], ['BLDNRC-2099-00005', {record_id: 'BLDNRC-2099-00005'}]]);
+  const links = html => Array.from(html.matchAll(/<a class="pid" href="[^"]*ID3=(\d+)[^"]*"[^>]*>([^<]*)<\/a>/g), m => m[1] + ' ' + m[2]);
+  const html = D.linkedTextHtml('See <b>bldncc-2099-00007</b>, BLDNRC-2099-00005, BLDNRC-2099-00006 & LNDUSE-2099-00001', 'LNDUSE-2099-00001');
+  assert.deepEqual(links(html), ['00007 BLDNCC-2099-00007']);
+  assert.equal(html.replace(/<\/?(?:a|span)[^>]*>/g, ''), 'See &lt;b&gt;BLDNCC-2099-00007&lt;/b&gt;, BLDNRC-2099-00005, BLDNRC-2099-00006 &amp; LNDUSE-2099-00001');
+  for (const other of ['BLDNCC-2099-00007-A', 'BLDNCC-2099-000071234', 'XBLDNCC-2099-00007B', 'BLDNCC-2099-00007_2'])
+    assert.equal(D.linkedTextHtml(other), other);
+  assert.deepEqual(links(D.linkedTextHtml('BLDNCC-2099-00007 - see plans, BLDNCC-2099-00007.')), ['00007 BLDNCC-2099-00007', '00007 BLDNCC-2099-00007']);
+  // A related permit that is loaded with another key: no link to either.
+  const t = item(D, {Links: 'BLDNCC-2099-00007~Commercial~Issued~~~~99BLD~00000~00008'});
+  const other = D.certificateDetailHtml({record_id: 'BLDNRC-2099-00001', cof_item: t});
+  assert.match(other, />BLDNCC-2099-00007</); assert.deepEqual(links(other), []);
+  assert.equal(D.linkedTextHtml(null), '');
+  assert.equal(D.permitNumberHtml('<x>'), '&lt;x&gt;');
+});

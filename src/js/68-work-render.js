@@ -64,7 +64,7 @@ function workCardHtml(g){
     '<article class="work-record" data-work-record="' +
     esc(id) +
     '"><div class="work-record-head"><h3>' +
-    esc(id) +
+    permitNumberHtml(id, g.p) +
     " <span>" +
     esc((g.p.address || "").toUpperCase()) +
     "</span></h3>" +
@@ -457,7 +457,7 @@ function workChangeHtml(e){
     '<article class="work-record" data-work-record="' +
     esc(e.record) +
     '"><strong>' +
-    esc(e.record) +
+    permitNumberHtml(e.record) +
     "</strong>" +
     (STATE.byId && STATE.byId.has(e.record)
       ? '<button type="button" data-work-act="details" aria-label="Full details for ' + esc(e.record) + '">Full details</button>'

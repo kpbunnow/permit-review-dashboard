@@ -295,7 +295,7 @@
     "FinalResult": ["{final.G6_STATUS}", "~row ~details ~search"],
     "FinalDate": ["{final.G6_COMPL_DD}", "details"],
     "FinalInspector": ["{final.GA_FNAME} {final.GA_LNAME}", "details"],
-    "Links": ["{child.B1_ALT_ID}~{child.B1_PER_CATEGORY}~{child.B1_APPL_STATUS}~{child_final.G6_STATUS}~{child_final.G6_COMPL_DD|day}~{child_final.GA_FNAME} {child_final.GA_LNAME}", "~row ~details ~search"]}},
+    "Links": ["{child.B1_ALT_ID}~{child.B1_PER_CATEGORY}~{child.B1_APPL_STATUS}~{child_final.G6_STATUS}~{child_final.G6_COMPL_DD|day}~{child_final.GA_FNAME} {child_final.GA_LNAME}~{child.B1_PER_ID1}~{child.B1_PER_ID2}~{child.B1_PER_ID3}", "~row ~details ~search"]}},
   "land_use": {
    "record": "RecordId",
    "clock": {"lu": ["DateStatus", "RecordOpenDate"]},

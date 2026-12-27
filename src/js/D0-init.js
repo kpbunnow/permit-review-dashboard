@@ -59,6 +59,7 @@ function init(){
   // Wire all delegated record/reviewer handlers exactly once.
   wireRecordHandlers();
   wireDrawer();
+  wirePermitNumbers();
   wireDataHealth();
   wireWorkCenter();
 

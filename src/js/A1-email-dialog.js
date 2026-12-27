@@ -31,7 +31,7 @@ function sendSelectedEmails(btn){
   var chosen = emailChoices(rt, p).filter(function(t){ return radio && radio.value === t.id && !t.unavailable; })[0];
   if (!chosen) { alert("This template is unavailable. Reopen Contacts and choose another template."); return; }
   _emailDraft = {permit: p, rt: rt, template: chosen, picks: picks, busy: false};
-  em("Context").textContent = p.record_id + " · " + chosen.label;
+  em("Context").innerHTML = permitNumberHtml(p.record_id, p) + " · " + esc(chosen.label);
   em("People").innerHTML = picks.map(function(address){
     return '<label><select aria-label="Recipient type for ' + esc(address) + '">' +
       '<option value="to">To</option><option value="cc">Cc</option><option value="bcc">Bcc</option>' +

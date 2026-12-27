@@ -95,7 +95,7 @@ def with_links(data, chars):
     row = DETAILS.search(data).group(0)
     entries, i = [], 0
     while len("|".join(entries)) < chars:
-        entries.append("BLDNRE-2099-%07d~New Electrical~Issued~Approved~2026-10-10" % i)
+        entries.append("BLDNRE-2099-%07d~New Electrical~Issued~Approved~2026-10-10~Sam Test~99BLD~00000~%05d" % (i, i))
         i += 1
     value = "|".join(entries)[:chars]
     if b' Links="' in row:

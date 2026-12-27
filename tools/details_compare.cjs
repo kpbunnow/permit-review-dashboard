@@ -178,7 +178,11 @@ function compareDetails(a, b) {
   for (const [what, was, now] of [["contacts", a.side, b.side], ["buttons and links", a.controls, b.controls]]) {
     const left = now.slice();
     for (const x of was) { const i = left.indexOf(RELABELLED.get(x) || x); if (i < 0) add("lost", what, x); else left.splice(i, 1); }
-    if (what !== "contacts") left.forEach(x => add("lost", "not expected: " + what, x));
+    // 7.59 (D-87): a permit number is a link: to the address Open in Accela
+    // already had, or, for another record, one that details_inventory.json lists.
+    const own = x => was.some(y => y.endsWith(" Open in Accela") && x.startsWith(y.slice(0, -"Open in Accela".length)) &&
+      /^[A-Z]+-\d{4}-\d+$/.test(x.split(" ").pop()));
+    if (what !== "contacts") left.filter(x => !own(x)).forEach(x => add("lost", "not expected: " + what, x));
   }
   return out;
 }

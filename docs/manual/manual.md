@@ -452,6 +452,7 @@ on the row and in Full details:
 A permit with no issue date stays Waiting with
 **Verify the issue date**.
 
+In **Full details**, select a trade permit's number to open it in Accela.
 Search by a linked permit number to find its building permit. If a link
 cannot be read or two sources disagree on the record, check Accela.
 
@@ -602,6 +603,11 @@ labels such as **last action by** explain where a name came from.
 
 A grey line can show a comment, hold or inspection summary. Check
 [Full details](#full-details) before treating a short row as the whole record.
+
+A permit number opens its record wherever it is shown, for example in **My work
+& team**, in **All views**, and for the trade permits of a certificate. In **Full
+details**, a number typed in a comment or description is a link when that
+record is loaded. In **Metrics**, a number goes to its row in the list.
 
 ### Copying the permit number
 

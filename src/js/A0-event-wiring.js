@@ -300,6 +300,13 @@ function permitNumberClick(ev){
   if (link) openPermitLink(link, ev);
 }
 
+// A permit number anywhere else (My work & team, Search all views, the email
+// window): the page's last word, for a click no handler of its own area took.
+function wirePermitNumbers(){
+  document.addEventListener("click", function(ev){ if (!ev.defaultPrevented) permitNumberClick(ev); });
+  document.addEventListener("auxclick", function(ev){ if (!ev.defaultPrevented) permitLinkAuxClick(ev); });
+}
+
 // A middle-click on a permit number in the desktop window takes the same
 // handoff as a click (openPermitLink).
 function permitLinkAuxClick(ev){

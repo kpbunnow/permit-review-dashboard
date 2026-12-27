@@ -57,7 +57,7 @@ function workCompactRow(g){
     '<article class="work-record work-compact" data-work-record="' +
     esc(g.p.record_id) +
     '"><div><h3>' +
-    esc(g.p.record_id) +
+    permitNumberHtml(g.p.record_id, g.p) +
     "</h3><p>" +
     esc(g.p.address ? g.p.address.toUpperCase() : "No address reported") +
     "</p></div><div><p>" +
