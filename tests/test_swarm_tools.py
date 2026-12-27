@@ -27,7 +27,7 @@ def said(result, head=HEAD, **more):
 
 
 class MergeReady(unittest.TestCase):
-    def attempt(self, comments, checks=None, proof=0, merged=True):
+    def attempt(self, comments, checks=None, proof=0, merged=True, reviews=(), on_lines=(), late=()):
         if checks is None:
             checks = [("Python", "completed"), (merge_ready.LAST_CHECK, "completed")]
         done, lines = [], []
@@ -35,13 +35,20 @@ class MergeReady(unittest.TestCase):
         def ask(path):
             if "check-runs" in path:
                 return {"check_runs": [{"name": n, "status": s} for n, s in checks]}
-            return comments if path.endswith("page=1") else []
+            if not path.endswith("page=1"):
+                return []
+            return list({"pulls/7/reviews": reviews, "pulls/7/comments": on_lines,
+                         "issues/7/comments": comments}[path.split("?")[0]])
 
         def merge(number, head):
             done.append((number, head))
             return merged, "answer"
 
-        code = merge_ready.run(7, HEAD, 1, ask, lambda args: proof, merge=merge, sleep=lambda s: None, say=lines.append)
+        def prove(args):
+            comments.extend(late)
+            return proof
+
+        code = merge_ready.run(7, HEAD, 1, ask, prove, merge=merge, sleep=lambda s: None, say=lines.append)
         return code, done, " ".join(lines)
 
     def test_a_recorded_pass_merges_that_head(self):
@@ -81,6 +88,15 @@ class MergeReady(unittest.TestCase):
             self.assertEqual(self.attempt([said("PASS"), comment(words, when=2)])[:2], (1, []), words)
         # A stranger cannot block it either.
         self.assertEqual(self.attempt([said("PASS"), comment("HOLD", when=2, who="NONE")])[0], 0)
+
+    def test_a_word_elsewhere_or_later_blocks_too(self):
+        def sent(when, who="OWNER"):
+            return {"body": "", "submitted_at": when and "2099-01-01T00:00:%02dZ" % when, "author_association": who}
+        for more in ({"reviews": [sent(2)]}, {"reviews": [sent(None)]}, {"on_lines": [comment("Hold", when=2)]},
+                     {"late": [comment("Hold", when=2)]}):
+            self.assertEqual(self.attempt([said("PASS")], **more)[:2], (1, []), more)
+        for more in ({"reviews": [sent(1)]}, {"reviews": [sent(3, who="NONE")]}):
+            self.assertEqual(self.attempt([said("PASS", when=2)], **more)[0], 0, more)
 
     def test_a_pass_after_a_hold(self):
         self.assertEqual(self.attempt([said("PASS", when=2), said("HOLD", when=1)])[0], 0)

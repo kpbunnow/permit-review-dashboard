@@ -14,7 +14,8 @@ The result counts only as the whole first line of a comment, just so:
     Independent review at `<commit, 7 to 40 digits>`: PASS
 
 and only while that comment is the last thing the maintainer's account said on the pull
-request. Any later comment, or a later edit of any comment, blocks the merge whatever
+request: in the conversation, in a review or on a line of the change. Any later one,
+or a later edit, blocks the merge whatever
 it says, so no wording of a hold can be missed. V then records its PASS anew.
 A comment is a record, not proof: every agent posts from the maintainer's account.
 """
@@ -56,6 +57,16 @@ def pages(ask, path):
         page += 1
 
 
+def words(ask, number):
+    """Everything said on the pull request, wherever GitHub keeps it. A review has only
+    the time it was sent, and none while it is unsent: that one counts as the newest."""
+    said = pages(ask, "issues/%d/comments" % number) + pages(ask, "pulls/%d/comments" % number)
+    for one in pages(ask, "pulls/%d/reviews" % number):
+        at = one.get("submitted_at") or "9999"
+        said.append({**one, "created_at": at, "updated_at": at})
+    return said
+
+
 def finished(runs):
     """Every check has ended, the summary of the browser jobs included."""
     return any(r["name"] == LAST_CHECK for r in runs) and all(r["status"] == "completed" for r in runs)
@@ -76,13 +87,14 @@ def run(number, head, minutes, ask, prove, merge=merge, sleep=time.sleep, say=pr
     else:
         say("HELD: GitHub's checks did not finish in %d minutes" % minutes)
         return 1
-    result = review(pages(ask, "issues/%d/comments" % number), head)
-    if result != "PASS":
-        say("HELD: the review of %s is %s" % (head[:7], result))
-        return 1
-    if prove(["pr", str(number), "--head", head]) != 0:
-        say("HELD: the evidence does not pass")
-        return 1
+    for proven in (False, True):        # read again: a hold may arrive while the evidence is read
+        result = review(words(ask, number), head)
+        if result != "PASS":
+            say("HELD: the review of %s is %s" % (head[:7], result))
+            return 1
+        if not proven and prove(["pr", str(number), "--head", head]) != 0:
+            say("HELD: the evidence does not pass")
+            return 1
     ok, answer = merge(number, head)
     say(("MERGED: " if ok else "HELD: GitHub refused the merge: ") + answer)
     return 0 if ok else 1
