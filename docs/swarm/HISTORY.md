@@ -381,3 +381,4 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 | Site Plan matching: an unknown permit status, a parcel on two different streets, or several candidates give "possible" at most | #385 |
 | With an unreadable `settings.ini` the dashboard opens with its standard settings, and one message at each start names the file, says that this computer gets no updates, and what to do; the installer repairs it and keeps the old file. One click goes back to another version at most once | #389 |
 | Of two applicants or responsible parties, the one Accela marks primary is named, else the first entered (Site Plan Review, Intake, Permit Issuance). The city count of December 27 showed that Accela's report view does so | 7.59 |
+| Site Plan's "Add'l Info Req'd" counts as Revisions Needed, as Intake already reads it (the city counts of December 27: 324 open tasks) | 7.59 |

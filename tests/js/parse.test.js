@@ -613,6 +613,11 @@ test("land use: incomplete and negative statuses never match completion substrin
     assert.equal(D.landUseCategory({status,complete:false})[0],"Needs Review",status);
   }
   assert.equal(D.landUseCategory({status:"Incomplete",complete:true})[0],"Approved – Awaiting Other Review");
+  // As Accela writes it (city counts, December 27, 2026; 324 open tasks).
+  for (const status of ["Add'l Info Req'd","ADD\u2019L INFO REQ\u2019D","Addl. Info Required","Additional Information Needed"])
+    assert.equal(D.landUseCategory({status,active:true,activityKnown:true})[0],"Revisions Needed",status);
+  assert.equal(D.landUseCategory({status:"Add'l Info Req'd",complete:true})[0],"Approved – Awaiting Other Review");
+  assert.equal(D.landUseCategory({status:"Add'l Info Received"})[0],"Needs Review");
 });
 
 test("land use: same-day duplicate tasks keep the latest full timestamp in either order", () => {
