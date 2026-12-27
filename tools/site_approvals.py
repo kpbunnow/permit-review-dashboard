@@ -97,9 +97,9 @@ def _same(a, b):
 def _bare(expression):
     """A number as the matcher looks it up: no separators, no leading zeros. The
     zeros become spaces, LTRIM takes the leading ones, the rest become zeros again."""
-    for mark in "- ./":
+    for mark in "- ./_#":
         expression = "REPLACE(%s, '%s', '')" % (expression, mark)
-    return "REPLACE(LTRIM(REPLACE(%s, '0', ' ')), ' ', '0')" % expression
+    return "CAST(UPPER(REPLACE(LTRIM(REPLACE(%s, '0', ' ')), ' ', '0')) AS varchar(100))" % expression
 
 
 def _narrow_sql(options):
@@ -109,7 +109,8 @@ def _narrow_sql(options):
     streets it stands on say whether that parcel is a filler. An address range covers
     numbers that are not written: a permit with one is always near, and one on a Site
     Plan record keeps every permit."""
-    k = ", ".join("W.K%d" % n for n in (1, 2, 3, 4))
+    def keys(alias):
+        return ", ".join("%s.K%d" % (alias, n) for n in (1, 2, 3, 4))
     facts = []
     for side, table in (("site", "#s"), ("permit", "#p")):
         def fact(what, place, frm):
@@ -126,21 +127,21 @@ def _narrow_sql(options):
         if "record_parcel" in options:
             fact("parcel", _bare("CONVERT(varchar(100), r.B1_PARCEL_NBR)"),
                  "FROM %s AS t JOIN dbo.B3PARCEL AS r ON %s WHERE r.REC_STATUS = 'A'" % (table, _same("r", "t")))
-    key = " AND ".join("%%s.K%d = %%s.K%d" % (n, n) for n in (1, 2, 3, 4))
-
-    def same(a, b):
-        return key % ((a, b) * 4)
+    permit = "\nWHERE b.Side = 'permit'"
+    # UNION, not OR: each branch is one plain join for SQL Server to plan.
     return (
-        "SELECT DISTINCT W.Side, " + k + ", W.What, W.Place\nINTO #v\nFROM (" + "\nUNION ALL\n".join(facts) +
-        ") AS W\nWHERE W.Place <> '';\n\n"
-        "SELECT DISTINCT " + k + "\nINTO #near\nFROM #v AS W\nWHERE W.Side = 'permit'\n  AND (W.What = 'range'"
-        "\n   OR EXISTS (SELECT 1 FROM #v AS a WHERE a.Side = 'site' AND a.What = W.What AND a.Place = W.Place)"
-        "\n   OR EXISTS (SELECT 1 FROM #v AS a WHERE a.Side = 'site' AND a.What = 'range'));\n\n"
-        "SELECT DISTINCT b.Place\nINTO #q\nFROM #v AS b JOIN #near AS m ON " + same("b", "m") +
-        "\nWHERE b.Side = 'permit' AND b.What = 'parcel';\n\n"
-        "SELECT DISTINCT " + k + "\nINTO #keep\nFROM #v AS W\nWHERE W.Side = 'permit'"
-        "\n  AND (EXISTS (SELECT 1 FROM #near AS m WHERE " + same("m", "W") + ")"
-        "\n   OR (W.What = 'parcel' AND EXISTS (SELECT 1 FROM #q AS b WHERE b.Place = W.Place)));\n\n"
+        "SELECT DISTINCT " + keys("w") + ", w.Side, w.What, w.Place\nINTO #v\nFROM (" + "\nUNION ALL\n".join(facts) +
+        ") AS w\nWHERE w.Place <> '';\n\n"
+        "SELECT " + keys("w") + "\nINTO #near\nFROM ("
+        "SELECT " + keys("b") + "\nFROM #v AS b JOIN #v AS a ON a.What = b.What AND a.Place = b.Place" + permit + " AND a.Side = 'site'"
+        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b" + permit + " AND b.What = 'range'"
+        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b" + permit +
+        "\n  AND EXISTS (SELECT 1 FROM #v AS a WHERE a.Side = 'site' AND a.What = 'range')) AS w;\n\n"
+        "SELECT DISTINCT b.Place\nINTO #q\nFROM #v AS b JOIN #near AS m ON " +
+        " AND ".join("b.K%d = m.K%d" % (n, n) for n in (1, 2, 3, 4)) + permit + " AND b.What = 'parcel';\n\n"
+        "SELECT " + keys("w") + "\nINTO #keep\nFROM ("
+        "SELECT " + keys("m") + "\nFROM #near AS m"
+        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b JOIN #q AS q ON q.Place = b.Place" + permit + " AND b.What = 'parcel') AS w;\n\n"
         "SELECT " + ", ".join("t." + c for c in KEY + ("B1_ALT_ID", "B1_APPL_STATUS", "B1_FILE_DD")) +
         "\nINTO #n\nFROM #p AS t JOIN #keep AS w ON " +
         " AND ".join("w.K%d = t.%s" % (n, c) for n, c in enumerate(KEY, 1)) + ";\n\n")
@@ -300,7 +301,9 @@ def summary(rows):
 
 def _said(result):
     """What staff would read of one result. The number of permits that could not be
-    compared is left out: it counts permits anywhere in the city."""
+    compared is left out: it counts permits anywhere in the city, and the narrower
+    list does not hold them. So nothing shown from that list may call "none found"
+    a clean answer."""
     def of(c):
         return (c["key"], c["number"], c["status"], c["approved_on"], c["conditions"], c["timing"], c["location"], tuple(c["reasons"]))
     return (result["number"], result["result"], tuple(r for r in result["reasons"] if r != "permits_not_compared"),

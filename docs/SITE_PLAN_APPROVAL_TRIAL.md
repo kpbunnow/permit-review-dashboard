@@ -47,7 +47,9 @@ records and 33,725 building permits, parcels read both ways:
 
 It reads the whole list and the narrower one, matches both and prints counts only. Send back all of it. `same` must be
 `true`; `milliseconds` says what the narrower one saves. It needs the developer kit made after December 27, and does not
-touch the files being judged. A permit entered in Accela between the two reads can show as a difference: run it once more.
+touch the files being judged. The warning that some approved permits could not be compared is left out: the narrower list
+does not hold those permits, so "none found" must never be shown as proof that there is none. A tab or another
+unusual character inside a parcel or house number would hide that permit. A permit entered in Accela between the two reads can show as a difference: run it once more.
 
 ## Step 2: what the counts mean
 
