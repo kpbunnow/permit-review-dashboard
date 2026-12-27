@@ -42,7 +42,8 @@ test('each read of a changing day shows the hand-written board', () => {
       const want = e.stops[k], row = rows[i], where = e.id + ' ' + k;
       assert.equal(row[COL['Permit Number']], e.records[k], where);
       assert.equal(row[COL['Projected Arrival']], want.projected || '', where);
-      assert.equal(row[COL['Actual Arrival']], want.entered || '', where);
+      // OFF1 includes cancellation timestamps in the raw feed. Neither is an arrival.
+      assert.equal(row[COL['Actual Arrival']], OFF_IDS[k] ? '' : want.entered || '', where);
       const note = row[COL['Projection Note']];
       assert.equal(/Projected from the latest entered result/.test(note), want.progress === 'updated', where);
       assert.equal(/No result entered yet/.test(note), want.progress === 'passed', where);
@@ -236,7 +237,9 @@ test('a cancelled or rescheduled stop is not completed work and needs no attenti
   const by = (opts) => view(READS.OFF1, opts).board.counts.shown;
   assert.equal(by({search: 'cancelled'}), 6);
   assert.equal(by({search: 'rescheduled'}), 3);
-  assert.equal(by({statuses: ['Cancelled']}), 5);
+  // One of the six is "CANCELLED" in Accela: one choice finds both spellings.
+  assert.equal(by({statuses: ['Cancelled']}), 6);
+  assert.equal(by({statuses: ['CANCELLED']}), 6);
   // By time, they come after every projected stop of their inspector.
   const seven = view(READS.OFF1, {sort: 'time'}).board.groups.find((g) => g.id === 'BIF7').stops;
   assert.deepEqual(seven.map((s) => s.inspection_id), ['61071', '61072', '61074', '61073']);
@@ -331,4 +334,33 @@ test('a refresh that finds a stop cancelled says the route changed, and the late
   before.source.snapshot_hash = 'earlier';
   const was = D.parseArrivalEnvelope(before, READS.OFF1.expected.day).env;
   assert.equal(D.arrivalChangeNotice(was, after.env, after.now), 'Route change observed at 1:00 PM CT.');
+});
+
+test('7.63: one status in two spellings is one choice, in the mixed-case spelling', () => {
+  const {env} = view(READS.OFF1), all = new Set(env.stops.map(D.arrivalStopStatus));
+  assert.ok(all.has('CANCELLED') && all.has('Cancelled'), 'the case holds both spellings');
+  const choices = copy(D.arrivalsDistinct(env, 'status'));
+  assert.deepEqual(choices.filter(s => /cancelled/i.test(s)), ['Cancelled']);
+  assert.equal(new Set(choices.map(s => s.toLowerCase())).size, choices.length);
+  // Every stop is under exactly one choice.
+  const shown = choices.map(s => view(READS.OFF1, {statuses: [s]}).board.counts.shown);
+  assert.equal(shown.reduce((a, b) => a + b, 0), env.stops.filter(D.arrivalStopStatus).length);
+});
+
+test('called-off result timestamps never become actual visits in either list or copy', () => {
+  const {board, trust} = view(READS.OFF1);
+  for (const stop of board.groups.flatMap(g => g.stops).filter(s => s.entered && s.flags.includes('cancelled'))) {
+    assert.doesNotMatch(D.arrivalStopHtml(stop, trust), /10:15 AM/);
+  }
+  const review = D.parseArrivalReview(copy(READS.OFF1.review), '').review;
+  const rows = D.arrivalReviewCopyRows(review, {}).filter(r => r[REVIEW_COL['Inspection Status']] === 'Cancelled');
+  assert.ok(rows.length >= 3);
+  assert.ok(rows.every(r => !r[REVIEW_COL['Actual Arrival']]));
+  assert.doesNotMatch(D.arrivalReviewHtml(review, {}), /2:15 AM/);
+});
+
+test('a filtered route does not show an empty Unassigned heading', () => {
+  const {board, trust} = view(READS.OFF1, {inspectors:['BIF3']});
+  assert.ok(board.unassigned.total && !board.unassigned.stops.length);
+  assert.doesNotMatch(D.arrivalBoardHtml(board, trust, {}), /Unassigned inspections/);
 });

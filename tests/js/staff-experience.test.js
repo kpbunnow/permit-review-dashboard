@@ -87,7 +87,7 @@ test('the earlier day folds like today: real buttons, matching ids, hidden lists
   const folded = D.arrivalReviewHtml(r.review, {collapsed: {'*': true}});
   assert.equal((folded.match(/aria-expanded="false"/g) || []).length, ids.length);
   assert.equal((folded.match(/<div class="arr-acc-wrap" id="arv-rows-\d+" hidden>/g) || []).length, ids.length);
-  assert.match(folded, /completed inspections/);
+  assert.match(folded, /results entered/);
 });
 
 test('saved Inspections choices are read as untrusted input', () => {

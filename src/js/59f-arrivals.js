@@ -483,13 +483,14 @@ function arrivalBoard(env, opts){
   var routeNames = Object.create(null);
   env.routes.forEach(function(r){ routeNames[r.inspector_id] = r.inspector_name; });
   function listed(list, value){ return !list || !list.length || list.indexOf(value) >= 0; }
+  var statuses = (opts.statuses || []).map(collapse);
   var attention = opts.attention ? arrivalAttention(env) : null;
   function shown(stop){
     if (attention && !attention[stop.key]) return false;
     if (opts.hideDone && arrivalStopDone(stop)) return false;
     if (!listed(opts.inspectors, stop.inspector_id || "")) return false;
     if (!listed(opts.categories, stop.category || "")) return false;
-    if (!listed(opts.statuses, arrivalStopStatus(stop))) return false;
+    if (!listed(statuses, collapse(arrivalStopStatus(stop)))) return false;
     return arrivalSearchMatch([stop.parent.record_id, stop.address, stop.inspector_id, stop.inspector_name,
       routeNames[stop.inspector_id], stop.inspection_type, stop.category, arrivalStopStatus(stop),
       stop.entered && stop.entered.note], opts.search);
@@ -713,6 +714,12 @@ var ARRIVAL_CALLED_OFF_TEXT = {cancelled: "Cancelled", rescheduled: "Rescheduled
 
 // The stop's status (6.84): the entered result's, else the route's. A
 // cancelled or rescheduled one shows Accela's status, never its result type.
+// A cancellation timestamp records an administrative action, not a visit.
+function arrivalActualTime(stop){
+  if (arrivalStopCalledOff(stop)) return "";
+  return (stop.entered && stop.entered.time) || (stop.actual && stop.actual.time) || "";
+}
+
 function arrivalStopStatus(stop){
   if (arrivalStopCalledOff(stop)) return stop.status || "";
   return (stop.entered && stop.entered.status) || stop.result || stop.status || "";
@@ -727,6 +734,7 @@ function arrivalCopyRows(board, trust){
     g.stops.forEach(function(s){
       var p = trust.showTimes ? s.prediction : null;
       var notes = board.attention && board.attention[s.key] ? ["Needs attention: " + arrivalAttentionText(board.attention[s.key])] : [];
+      if (trust.stale || trust.refreshFailed) notes.push("Earlier route data. Refresh before relying on it.");
       if (s.reasons.length) notes.push(arrivalReasonText(s));
       if (arrivalStopCalledOff(s)) notes.push(ARRIVAL_CALLED_OFF_TEXT[arrivalStopCalledOff(s)] + ": no projected time");
       if (s.actual || s.entered) { /* the entered time has its own column */ }
@@ -737,7 +745,7 @@ function arrivalCopyRows(board, trust){
       if (s.flags.indexOf("order_cleared") >= 0) notes.push(ARRIVAL_CLEARED_TEXT);
       var e = s.entered || {};
       rows.push([who, s.position || "", s.parent.record_id, s.address || "", s.inspection_type || "", s.category,
-        p ? p.projected : "", p ? p.earliest + "-" + p.latest : "", e.time || (s.actual ? s.actual.time : ""),
+        p ? p.projected : "", p ? p.earliest + "-" + p.latest : "", arrivalActualTime(s),
         arrivalStopStatus(s), e.note || "", notes.join("; ")]);
     });
   }
@@ -781,7 +789,7 @@ function arrivalStopHtml(stop, trust, attention){
     when += '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
   }
   if (attention) when = '<span class="arr-attn">' + esc(arrivalAttentionText(attention)) + '</span>' + when;
-  var actual = e && e.time ? e.time : stop.actual ? stop.actual.time : "";
+  var actual = arrivalActualTime(stop);
   var status = arrivalStopStatus(stop);
   // 6.83 (maintainer): Permit, Site address, Inspection type, Category,
   // Projected arrival; 6.84: then Actual arrival (the time the inspector
@@ -873,7 +881,7 @@ function arrivalBoardHtml(board, trust, collapsed){
   board.groups.forEach(function(g){
     section(g, g.label + (g.nameMissing ? " (no name on record)" : "") + " · " + g.category);
   });
-  if (board.unassigned.total) section(board.unassigned, "Unassigned inspections");
+  if (board.unassigned.stops.length) section(board.unassigned, "Unassigned inspections");
   if (!board.counts.inspections) {
     out.push(arrivalEmptyHtml("No inspections are on today's routes. Routes may not be entered yet."));
   } else if (!board.counts.shown && info) {

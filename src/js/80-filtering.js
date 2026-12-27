@@ -374,7 +374,8 @@ function syncFilterControls(f, opts){
   // A queue view's Overdue choice would open its parent view, so the parent decides.
   document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
     !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
-  document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" : "All permits";
+  document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" :
+    f.view.online ? "All at Permit Issuance" : "All permits";
   syncQueueViews(f.rt);
   syncOnlineTools(f);
   if (!opts || !opts.textOnly) renderWorkCenter();
@@ -571,7 +572,7 @@ function emptyStateText(f, inType){
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
-  if (!viewReport || !viewReport.at) return "This view has no permits until the " +
+  if (!viewReport || !viewReport.at) return "This view has no " + (f.view.noun || (f.track === "lu" ? "records" : "permits")) + " until the " +
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
   // Its own report has a copy here, but one that decides its rows cannot vouch
   // for an empty list (sourceWait): the inspection summary of an Issued
@@ -581,13 +582,17 @@ function emptyStateText(f, inType){
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
+  if (f.view.readyQueue && f.preset === "bpapproved" && (STATE.reports || {}).siteApprovals && STATE.reports.siteApprovals.uncheckedSites)
+    return "No matches in the checked records. Some locations could not be checked. Verify them in Accela.";
   if (f.view.readyQueue && f.preset === "bpapproved") return sourceWait((STATE.reports || {}).siteApprovals) ?
     "The building plans approved at Site Plan locations are still loading or could not be loaded, so this queue may be incomplete." :
     "No records within the current filters have a building plan approved at their location.";
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
-  if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";
-  return "No " + (f.view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
+  var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
+  if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh data to check again later.";
+  return "No " + noun + " match this view and your filters. Reset filters or open another view." +
+    (f.term ? " To look through every loaded record, tick All views beside the search." : "");
 }
 
 function renderEmptyState(f, shown, inType, wait){
@@ -728,6 +733,10 @@ function syncQueueViews(rt){
   var child = !!(view.online && view.queueOf);
   queue.querySelector('option[value="online-unassigned"]').hidden = !child;
   queue.querySelector('option[value="unassigned"]').hidden = child;
+  // An Online Permits queue is itself the choice; these two would leave it for
+  // At Permit Issuance without a word (7.63).
+  queue.querySelector('option[value="mine"]').hidden = child;
+  queue.querySelector('option[value="applicant"]').hidden = child;
   // Typing a letter in the closed list still picks a choice that is only
   // hidden ("o": Overdue in Ready To Issue, D-29). A disabled one is skipped.
   queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; });
@@ -782,7 +791,7 @@ function syncQueueChips(rt){
     var n = queueChipCount(k, parent, reports);
     var on = k.id === rt;
     var title = isSelf ? (on ? "" : "Back to ") + (k.queueSelfLabel || k.label) :
-      on ? "Back to all " + (parentDef.noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
+      on ? "Back to " + (self || "all " + (parentDef.noun || "permits")) : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
     var cls = asCards ? "card queue-card" : "subchip queue-chip" + (on ? " is-on" : "");
     var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
     return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
@@ -1094,6 +1103,8 @@ function ageUrgency(days, th){
 // Which limit applies, in a sentence.
 function thresholdText(th){
   if (th && th.unlimited) return "No time limit is set for " + ((REVIEW_TRACKS[th.track] || {}).name || "these") + " tasks yet, so this age is never flagged.";
+  // Not a review: no review to be done, and no payment to wait on.
+  if ((!th || th.none) && th && (th.track === "lu" || th.track === "itk")) return "No time limit applies to this task.";
   if (!th || th.none) return "This stage never becomes overdue (the review is done; the permit waits on another review or on payment).";
   var unit = trackUsesBusinessDays(th.track) ? " business days" : " days";
   return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";

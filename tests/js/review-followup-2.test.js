@@ -70,7 +70,11 @@ test('the empty-state reason is the most specific one', () => {
   assert.match(d.emptyStateText(f({ preset: 'mine' })), /Choose your reviewer name/);
   assert.match(d.emptyStateText(f()), /No permits in this report/);
   d.STATE.permits = [{}];
-  assert.match(d.emptyStateText(f()), /match this review type and your filters/);
+  assert.match(d.emptyStateText(f()), /No permits match this view and your filters/);
+  assert.doesNotMatch(d.emptyStateText(f()), /All views/);
+  assert.match(d.emptyStateText(f({ term: 'x' })), /tick All views/);
+  d.STATE.reports.landuse = { at: new Date() };
+  assert.match(d.emptyStateText(f({ taskGroups: [], view: d.reviewTypeDef('lu'), rt: 'lu', track: 'lu' })), /^No records match/);
 });
 
 test('missing Land Use flags are each reported once', () => {

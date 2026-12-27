@@ -358,7 +358,8 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 
 | Decided | Where |
 |---|---|
-| Online Permits, with the column removed (D-95): the date heading says Date and the small label above a date (Filed, Waiting since) moved to its hover text, so the rows match the review views | 7.62 |
+| Online Permits, with the column removed (D-95): the date heading says Date and the small label above a date (Filed, Waiting since) is no longer shown: the hover text says "Since filed" or "Since status", and "Waiting since" is only read aloud. The rows match the review views | 7.62 |
+| From the outside review of 7.62: Copy list has two more columns in Site Plan; My review queue and Waiting on Applicant are not offered inside the Online Permits intake queues; Metrics has no Overdue in views without time limits; Earlier day's results says Results entered. No list holds other records than before | 7.63 |
 | "Newest first": rows of the same age run from the newest date to the oldest, in every view (before: always the oldest first) | 7.61, #416 |
 | Site Plan, building plans at the location (TRIAL-96-G): D-90; the words "Plan approved here"; a permit whose approval date or status is unclear is only "check"; the answer is kept ten minutes, because the read takes 19 seconds | 7.59 |
 | Unnamed Site Plan tasks: more than 3 records and more than 1 in 100, or half of the rows, is still refused as a changed layout; a finished unnamed task also marks its record incomplete | #400 |
@@ -395,3 +396,11 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 | Site Plan's "Add'l Info Req'd" counts as Revisions Needed, as Intake already reads it (the city counts of December 27: 324 open tasks) | 7.59 |
 | User test of December 27: one notice per outage; no total in the header; "not in a review list" beside the count; no "(trial)" in queue names; My work names only the reports with a problem | 7.59 |
 | A balance under half a cent at Permit Issuance is Needs verification, neither Balance due nor Ready to issue | 7.59 |
+
+## 7.64 review corrections
+
+- TRIAL-122-P keeps the capacity warning per source through other successful saves. See [the multiple-source regression](../../tests/js/observe-work.test.js).
+- TRIAL-123-L counts unchecked locations even on a successful fallback read. The approval column warns when copied from old data. See [the fallback and failed refresh scenarios](../../tools/smoke/landuse.cjs).
+- TRIAL-127-I hides empty Unassigned sections and leaves Actual arrival blank for cancellations and reschedules in both views and exports. Saved choices tolerate status capitalization. See [the route cases](../../tests/js/arrival-days.test.js) and [browser checks](../../tools/smoke/inspections.cjs).
+
+Synthetic coverage only. The Site Plan staff decisions and inspection model acceptance are unchanged.

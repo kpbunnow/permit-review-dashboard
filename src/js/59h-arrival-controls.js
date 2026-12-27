@@ -229,6 +229,7 @@ function arrivalsSyncSelect(id, values, anyLabel, restore){
   // Do not widen a same-day filter when its last matching stop disappears.
   var keep = el.getAttribute("data-day") === ARR.date ? el.value : "";
   if (restore !== undefined) keep = restore;
+  keep = arrivalsSpelling(values, keep) || keep;
   var missing = keep && values.indexOf(keep) < 0 ? keep : "";
   var key = JSON.stringify([ARR.date, values, missing]);
   if (el.getAttribute("data-values") === key) return;
@@ -284,7 +285,16 @@ function arrivalsDistinct(env, field){
     var value = field === "status" ? arrivalStopStatus(s) : s[field];
     if (value) seen[value] = true;
   });
-  return Object.keys(seen).sort();
+  // Accela writes one status in two cases ("CANCELLED", "Cancelled"): one
+  // choice, in the mixed-case spelling when there is one (7.63).
+  var byText = Object.create(null);
+  Object.keys(seen).sort().forEach(function(v){ byText[collapse(v)] = v; });
+  return Object.keys(byText).map(function(k){ return byText[k]; }).sort();
+}
+
+// The listed choice that is this one in any spelling, or "".
+function arrivalsSpelling(values, wanted){
+  return values.filter(function(v){ return collapse(v) === collapse(wanted); })[0] || "";
 }
 
 // What the current read may claim, for the board and every other view
@@ -324,7 +334,9 @@ function renderArrivals(){
   if (ARR.pending && env && !env.failed && env.stops.length) {
     [["arrCategory", ARR.pending.category], ["arrStatus", ARR.pending.status]].forEach(function(pair){
       var el = document.getElementById(pair[0]);
-      if (el && pair[1] && el.querySelector('option[value="' + cssEscape(pair[1]) + '"]')) el.value = pair[1];
+      // A choice saved before 7.63 may be in the other spelling ("CANCELLED").
+      var saved = el && pair[1] ? arrivalsSpelling(Array.prototype.map.call(el.options, function(o){ return o.value; }), pair[1]) : "";
+      if (saved) el.value = saved;
     });
     ARR.pending = null;
     arrivalsInspectorCount();
@@ -397,7 +409,8 @@ function arrivalsControlsApply(c){
   function set(id, v){ var el = document.getElementById(id); if (el) el.value = v; }
   set("arrSearch", c.search || "");
   set("arrCategory", c.categories[0] || "");
-  set("arrStatus", c.statuses[0] || "");
+  var status = document.getElementById("arrStatus");
+  if (status) status.value = arrivalsSpelling(Array.prototype.map.call(status.options, function(o){ return o.value; }), c.statuses[0] || "");
   set("arrSort", c.sort || "route");
   var done = document.getElementById("arrHideDone"), attn = document.getElementById("arrAttention");
   if (done) done.checked = !!c.hideDone;
@@ -546,7 +559,10 @@ function arrivalChoicesNow(){
     status: c.statuses[0] || "", sort: c.sort, hideDone: c.hideDone}}).choices;
 }
 
-function arrivalChoicesSame(a, b){ return !!a && !!b && JSON.stringify(a) === JSON.stringify(b); }
+function arrivalChoicesSame(a, b){
+  function key(c){ return JSON.stringify(Object.assign({}, c, {status: collapse(c.status)})); }
+  return !!a && !!b && key(a) === key(b);
+}
 
 function arrivalsApplyPrefs(prefs){
   var start = document.getElementById("arrStartHere");
@@ -717,7 +733,8 @@ function arrivalsCopy(btn){
   function say(text){ flashLabel(btn, text, 4000); }
   // No board yet: say so while it is being read, as the permit lists do.
   if (!env || env.failed || env.date !== today) { say(ARR.loading ? "Still loading" : "Nothing to copy"); return; }
-  var trust = arrivalTrust(env, Date.now(), today);
+  var trust = arrivalsTrustNow(env, today);
+  trust.refreshFailed = !!ARR.problem;
   var rows = arrivalCopyRows(arrivalBoard(env, readArrivalControls()), trust);
   if (!rows.length) { say("Nothing to copy"); return; }
   copyTable(listCopyTable(rows, ARRIVAL_COPY_COLUMNS), function(ok){

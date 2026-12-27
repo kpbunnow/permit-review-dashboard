@@ -11,6 +11,7 @@
 // unless the person pastes it somewhere.
 
 var LIST_COPY_COLUMNS = ["Record", "Address", "Description", "Staff", "Status", "Date", "Days"];
+var SITE_PLAN_COPY_COLUMNS = LIST_COPY_COLUMNS.concat(["LM workflow", "Building plan approved here"]);
 
 // One cell as plain text: one line, no tabs (they would split the cell).
 // A value starting with = + - or @ would be read by Excel as a formula, so
@@ -38,7 +39,7 @@ function listCopyTable(rows, columns){
 // data attributes (present on rows not drawn yet too). The task is the one
 // on the row's own line: the filters' choice, else the one that decides the
 // record's status (36-record-facts.js).
-function listCopyRow(r, rt){
+function listCopyRow(r, rt, approvalGap){
   var id = r.getAttribute("data-record-id") || "";
   var p = (STATE.byId && STATE.byId.get(id)) || {};
   var trk = trackFor(rt);
@@ -54,10 +55,17 @@ function listCopyRow(r, rt){
   if (trk === "iss" && task && task.sub === SUB_ISS_VERIFY && task.blockers) status += " — " + task.blockers;
   if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
-  if (trk === "lu" && p.lu_missing_task) status += (status ? " — " : "") + LAND_USE_UNNAMED_TAG;
-  return [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
-    task ? taskStaff(task) : "", status,
+  if (trk === "lu" && p.lu_missing_task) status += (status ? " \u2014 " : "") + LAND_USE_UNNAMED_TAG;
+  var cells = [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
+    task ? taskStaff(task) || noStaffText(trk, task.rev, task.status, task.cat) : "", status,
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
+  // Site Plan (7.63): the row's tag, and the permits its queue is about. An
+  // empty cell means none found, so a record not compared says so.
+  if (trk !== "lu") return cells;
+  var plans = siteApprovedPermits(p).map(function(a){ return a.id; });
+  if (!p.site_approvals || p.site_approvals.unable) plans.push(plans.length ? "Partial check" : "Not checked");
+  if (p.site_approvals && approvalGap) plans.push("May be out of date. Check Accela.");
+  return cells.concat([landUseTagText(p), plans.join(", ")]);
 }
 
 // A source that decides which rows the view lists has not arrived yet and none
@@ -82,13 +90,14 @@ function listStillLoading(rt){
 function copyList(btn){
   var rt = reviewType();
   if (onlineUnavailable(reviewTypeDef(rt))) return;
+  var approvalGap = trackFor(rt) === "lu" && siteApprovalGap();
   var rows = listRows().filter(function(r){ return !r.classList.contains("hidden"); })
-    .map(function(r){ return listCopyRow(r, rt); });
+    .map(function(r){ return listCopyRow(r, rt, approvalGap); });
   var noun = reviewTypeDef(rt).noun || "permits";
   if (rows.length === 1) noun = noun.replace(/s$/, "");
   function say(text){ flashLabel(btn, text, 4000); }
   if (!rows.length) { say(listStillLoading(rt) ? "Still loading" : "Nothing to copy"); return; }
-  copyTable(listCopyTable(rows), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
+  copyTable(listCopyTable(rows, trackFor(rt) === "lu" ? SITE_PLAN_COPY_COLUMNS : null), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
 }
 
 // Put a listCopyTable result on the clipboard; done(ok).

@@ -380,9 +380,26 @@ test('the history limit includes Site Plan tasks retained across a missing name'
   const baseline = D.WORK.sources.landuse;
   assert.equal(Object.keys(baseline.items).length, 2);
   step(1, ['', 'Planning Review', 'Zoning Review']);
-  assert.match(D.WORK.storageError, /capacity/);
+  assert.match(D.workStorageMessage(), /capacity.*Site Plan/);
   assert.equal(D.WORK.sources.landuse, baseline);
   assert.deepEqual(texts(D), []);
   step(2, ['Fire Review', 'Planning Review']);
   assert.deepEqual(texts(D), []);
+});
+
+test('a successful save for another source cannot clear a capacity warning', () => {
+  const values = {};
+  const D = load({localStorage: {getItem: k => values[k] || null, setItem: (k, v) => {values[k] = v;}, removeItem: k => {delete values[k];}}});
+  D.WORK.person = 'Alex';
+  D.CONFIG.WORK.MAX_SNAPSHOT_TASKS = 1;
+  D.STATE.permits = [sitePlan(D, 'SITE-A', 'Alex'), sitePlan(D, 'SITE-B', 'Alex')];
+  refresh(D, 0, ALL);
+  assert.equal(D.workCommit(), true);
+  assert.match(D.workStorageMessage(), /capacity/);
+  refresh(D, 1, BOTH);
+  assert.equal(D.workCommit(), true);
+  assert.match(D.workStorageMessage(), /capacity/);
+  D.STATE.permits.pop();
+  refresh(D, 2, ALL);
+  assert.doesNotMatch(D.workStorageMessage(), /capacity/);
 });

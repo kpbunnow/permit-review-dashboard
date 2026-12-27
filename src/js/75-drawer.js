@@ -355,9 +355,9 @@ function landRemaining(p, tasks){
 // status date"; the records that are not reviews name their own.
 function drawerClockBasis(p, t, clock){
   // The intake section below has the filing date.
-  if (t && t.track === "itk" && !p.itk_item.requestFrom) return "the date it was filed";
+  if (t && t.track === "itk" && !p.itk_item.requestFrom && clock.label.indexOf("Since filed") === 0) return "the date it was filed";
   var own = !t ? "" : t.track === "isd" ? "the issue date" : t.track === "iss" ? "the Permit Issuance status date" :
-    t.track === "itk" && p.itk_item.requestFrom ? "the " + p.itk_item.requestFrom : "";
+    t.track === "itk" ? "the " + (p.itk_item.requestFrom || "Intake status date") : "";
   var from = clock.from.replace(/,\s+\(/, " (");
   return own ? from.replace("the review's status date", own) : from;
 }

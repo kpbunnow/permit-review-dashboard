@@ -17,13 +17,22 @@ var WORK = {
   sources: Object.create(null),
   events: [],
   observationNotice: "",
+  fullSources: new Map(),
   storageError: ""
 };
 // Personal notes/backups stay version 1. Only replaceable observations use
 // envelope 2, so older releases refuse to overwrite their newer history.
 var WORK_HISTORY_VERSION = 2;
 var WORK_OBSERVATION_VERSION = 1;
-function workStorageMessage(){ return WORK.storageError || WORK.observationNotice || ""; }
+function workStorageMessage(){
+  // A successful note write cannot restore a report skipped by observeWork.
+  var full = [];
+  WORK.fullSources.forEach(function(person, source){
+    if (person === WORK.person) full.push(REPORT_SOURCES[source].label);
+  });
+  var capacity = full.length ? "Personal history capacity reached. Changes were not tracked for " + full.join(", ") + "." : "";
+  return [WORK.storageError || WORK.observationNotice, capacity].filter(Boolean).join(" ");
+}
 function workObservationContract(source, meta){
   return {version: WORK_OBSERVATION_VERSION, identity: 2, signature: 3, schema: (meta && meta.schema) || null};
 }
@@ -563,8 +572,9 @@ function observeWork(){
     }
     // Include carried tasks and handoffs so workLoadSources can read the saved list.
     if (Object.keys(items).length > CONFIG.WORK.MAX_SNAPSHOT_TASKS || unsure.length > CONFIG.WORK.MAX_SNAPSHOT_TASKS) {
-      WORK.storageError = "Report exceeds personal history capacity; change tracking was not updated."; return;
+      WORK.fullSources.set(source, WORK.person); return;
     }
+    WORK.fullSources.delete(source);
     var revision = subjectSignature(provenance);
     if (previous && previous.revision === revision && compatible && samePerson) return;
     var alias = migrateObservationAliases(migrateWorkKeys(previous, items, legacy), items);

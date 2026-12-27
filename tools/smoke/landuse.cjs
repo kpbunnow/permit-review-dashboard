@@ -674,7 +674,8 @@ module.exports = async function (scenario, origin) {
       const lines=(await p.evaluate(()=>window.__clip)).split(/\r?\n/).filter(l=>/LND[A-Z]+-2099/.test(l));
       assert.equal(lines.length,nCheck);
       const p21=lines.find(l=>l.includes(doc.cases.find(c=>c.id==='P21').record)).split('\t');
-      assert.deepEqual(p21.slice(-4),['','','03/02/2099','12'],'no staff or status; opened date and days');
+      assert.deepEqual(p21.slice(3,7),['','','03/02/2099','12'],'no staff or status; opened date and days');
+      assert.match(p21[7],/^LM agency open|^LM finished|^Check LM workflow$/,'7.63: the row\'s tag has its own column');
       // TRIAL-118: the mark is copied too, on its record only.
       const marked=lines.filter(l=>/Incomplete: task without a name/.test(l)).map(l=>l.split('\t')[0]).sort();
       assert.deepEqual(marked,listed.filter(c=>c.expect.unnamed).map(c=>c.record).sort());
@@ -756,6 +757,17 @@ module.exports = async function (scenario, origin) {
       const tracks=await p.locator('.rec[data-record-id="LNDUSE-2026-90001"] .track:visible').count();
       await p.selectOption('#queuePreset','bpapproved');await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden) .track:visible').count(),tracks);
+      // 7.63: what the row says can be searched for (the report came after the
+      // first search text was built), and Copy list has the permit's number.
+      await p.selectOption('#queuePreset','all');
+      for(const words of ['Plan approved here','BLDNCC-2099-00011','bldncc-2099-00012']){
+        await p.locator('#q').fill(words);await count(p,1);
+      }
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      const sheet=(await p.evaluate(()=>window.__clip)).split(/\r?\n/).map(l=>l.split('\t'));
+      assert.equal(sheet[0][8],'Building plan approved here');assert.equal(sheet[1][8],'BLDNCC-2099-00011, BLDNCC-2099-00012');
+      await p.locator('#q').fill('');await p.selectOption('#queuePreset','bpapproved');await count(p,1);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
       const sec=p.locator('#drawerBody [data-section=site_approvals]');
       assert.match(await sec.innerText(),/2 building plans are approved at this location\. The same place is not always the same project/);
@@ -776,6 +788,18 @@ module.exports = async function (scenario, origin) {
       await p.selectOption('#queuePreset','bpapproved');
       await p.setViewportSize({width:390,height:844});await noSidewaysScroll(p,'approved here');
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();await noSidewaysScroll(p,'Full details');
+    });
+    await scenario("Site Plan without record keys reports unchecked locations instead of zero approvals",async p=>{
+      const fallback=landUseXml.replace(/Det_TID[123]="[^"]*"/g,'');
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:fallback}));
+      await p.route('**/site_approvals.xml',r=>r.fulfill({contentType:'application/xml',body:approvals}));
+      await p.goto(origin);await p.waitForFunction(()=>document.querySelector('.rec:not(.hidden)'));
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      await settled(p,VIEW_REPORTS.lu);
+      assert.equal(await p.locator('#queuePreset option[value=bpapproved]').textContent(),'Building plan approved here (–)');
+      assert.match(await p.locator('body').innerText(), /Building plans could not be checked for [1-9]/);
+      await p.selectOption('#queuePreset','bpapproved');
+      assert.match(await p.locator('#emptyState').innerText(), /Some locations could not be checked/);
     });
     await scenario("the building plans at Site Plan locations slow or failed: the list does not wait, the queue has no false zero and Full details says so",async p=>{
       let release;const wait=new Promise(r=>{release=r;});let ok=false;
@@ -801,5 +825,9 @@ module.exports = async function (scenario, origin) {
       ok=false;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
       assert.match(await sec.innerText(),/This may be out of date[\s\S]*approved at this location/);
+      await p.keyboard.press('Escape');
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      assert.match(await p.evaluate(()=>window.__clip),/BLDNCC-2099-00011.*May be out of date/);
     });
 };
