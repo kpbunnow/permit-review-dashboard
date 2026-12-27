@@ -1,47 +1,51 @@
 # Site Plan Review: preparing the review with staff
 
-For the maintainer's review with staff in the week of December 28, 2026. Do the two steps
-before the meeting; the questions are for the meeting itself. Write no record numbers, names or
-addresses on this sheet.
+For the maintainer's review with staff in the week of December 28, 2026. The
+[counts](sql/Site_Plan_counts.sql) were run on December 27; what they say is below. Write no record
+numbers, names or addresses on this sheet.
+
+## What Accela holds
+
+349 records are listed (opened in the past year), with 1,390 open tasks. Every record has an address
+and an applicant or responsible party.
+
+- **Waiting on the applicant was hidden.** 324 open tasks say "Add'l Info Req'd". Staff's version (7.58) counts
+  them as Needs Review. Corrected in 7.59: Revisions Needed.
+- **135 records are at Issuance**, blank and unassigned. They are counted as "In Line For Initial Review",
+  although their reviews are over. So are 22 at Plan Resubmittal.
+- **Electrical Review and Signing and Marking** under Traffic Engineering are open, blank and unassigned
+  121 times each. They also count as in line. The ready check does not look at them.
+- **There are two agency rounds:** LM Agency Verification (157 open) and LM Agency Review (20 open).
+  Ready to advance and One agency remaining cover only the first.
+- **Most open tasks have no person:** agencies are given the work, not people. **501 have no status date.**
+- **1,529 older records are still open and not listed.** Most (1,154) are approved or granted. 98 are in agency or plan
+  review and 152 in final review.
+- **No record is linked to a building permit in Accela.** The corresponding permit can only be found by location.
 
 ## Before the meeting
 
-1. **Run [Site_Plan_counts.sql](sql/Site_Plan_counts.sql)** in SSMS on `AccelaReporting` (read-only,
-   counts only) and send back the whole result. It answers what staff should not have to remember: every
-   open task and its status, how long tasks sit, older records that the dashboard leaves out, and how many
-   Site Plan records Accela already links to a building permit.
-2. **Pick five to eight records** that staff know well: one ready to advance, one with one agency left,
-   one waiting on the applicant, one on hold, one with a building permit, and one of each record type in use
-   (LNDUSE, LNDMAP, LNDMAC, LNDSPR). Have Accela open beside the dashboard.
+Pick five to eight records that staff know well: one ready to advance, one with one agency left, one
+waiting on the applicant, one at Issuance, one with a building permit, and one of each record type (LNDUSE, LNDMAP,
+LNDMAC, LNDSPR). Have Accela open beside the dashboard.
 
 ## In the meeting
 
 Let one person do their normal morning's work and watch, before asking anything. Then:
 
-| # | Question | What the dashboard does now | Suggestion |
-|---|---|---|---|
-| 1 | Is each status on the right card? | A guess from the usual wording: "revision", "resubmit" and "on hold" are Revisions Needed; "received" is Needs Review; "approved" and "complete" are done; **any unknown status counts as with the City** | Go through part 1 of the counts, status by status |
-| 2 | Whose turn is it when a task is on hold? | Waiting on the applicant | Ask; it may be the City's |
-| 3 | Which records are missing or not wanted? | Four record types, opened in the past year, not Closed. **Older open records are left out** | Decide from parts 3 and 4 of the counts |
-| 4 | What should be on top each morning? | All records, by age; the ready ones have a green notice | Start on what a person can act on: ready, then their own open tasks |
-| 5 | Is there a target number of days? | Age is shown without a limit or colour | Give a limit per task, or keep none |
-| 6 | Is the task on the row the right one? | One task per record; the others are in Full details | Check with the five records |
-| 7 | Do "ready to advance" and "one agency left" match Accela? | Ready only when Accela marks every agency task complete | Check one record of each; note any flag that staff find wrong |
-| 8 | What does "the corresponding building permit" mean to staff? | Nothing is shown yet | See below |
-| 9 | Which emails do they write over and over? | Only a blank email | Bring the wording of the two or three most common |
-| 10 | What do they still open Accela or a spreadsheet for? | | The best source of the next improvement |
-
-## The corresponding building permit
-
-There are two ways to find it, and staff should say which one they trust:
-
-- **Linked in Accela:** a related record. Exact and simple to show, but only where someone made the link.
-  Parts 5 and 6 of the counts say how often that is.
-- **Same location:** by parcel and address. Finds permits nobody linked, but can name the wrong project. It is
-  built and waits for the [city trial](SITE_PLAN_APPROVAL_TRIAL.md).
-
-Suggestion: if the counts show that links are common, show linked permits first, each opening in Accela, and add the
-location match later, marked as possible.
+| # | Question | Suggestion |
+|---|---|---|
+| 1 | A record at **Issuance** with no status: whose work is it, and what is left to do? | Its own card or queue, not "In Line" |
+| 2 | **Plan Resubmittal** with no status: is the City waiting for new plans? | Count it as waiting on the applicant |
+| 3 | Does anybody work the open **Electrical Review** and **Signing and Marking** steps, or does Accela leave them open? Must they be done before a record advances? | If they are left over, take them out of the open work; if not, the ready check must wait for them |
+| 4 | Should **LM Agency Review** also have Ready to advance and One agency remaining? | Yes, if it is advanced the same way |
+| 5 | **Waiting for Fees**, **Reject-Redraft**, **Reset and Notify Reviewers**: whose turn is it? | Fees and redraft: the applicant. Reset: the City |
+| 6 | **Which older records** do they still work on? | List those in agency, plan or final review whatever their age; leave approved ones out |
+| 7 | Is **LNDCSM** (certified survey maps) missing? It is not listed today | Ask |
+| 8 | What should be on top each morning, and is there a **target number of days**? | Ready first, then their own agency's open tasks |
+| 9 | Work goes to agencies, not people: do they want to open on **their department**? | Yes, remembered on their computer |
+| 10 | **The corresponding building permit:** only once its plans are approved, or also while they are in review? What do they do with it? | Show it as possible, by location, after the [city trial](SITE_PLAN_APPROVAL_TRIAL.md) |
+| 11 | Which **emails** do they write over and over? | Bring the wording of the two or three most common; today there is only a blank email |
+| 12 | What do they still open Accela or a spreadsheet for? | The best source of the next improvement |
 
 ## After the meeting
 

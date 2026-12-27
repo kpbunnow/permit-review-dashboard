@@ -2958,7 +2958,10 @@ var CONFIG = {
     UNNAMED_RECORDS: 3, UNNAMED_SHARE: 0.01,
     // How a land use task's status becomes a card category. PROVISIONAL:
     // written before a real export was available, from the usual Accela
-    // workflow wording; check it against the report and adjust. The first
+    // workflow wording; check it against the report and adjust. The city's
+    // counts of December 27, 2026 confirmed one: "Add'l Info Req'd" (324 open
+    // tasks) waits on the applicant, as in Intake. The rest is for staff
+    // (docs/SITE_PLAN_STAFF_REVIEW.md). The first
     // rule whose pattern matches the (lowercased) status wins. A task the
     // report marks complete is always "done". A blank status is "Needs
     // Review" once someone is assigned, "In Line" before that; any other
@@ -2975,7 +2978,7 @@ var CONFIG = {
       { match: /\bnot (approved|accepted|verified|recommended|complete[d]?)\b/, cat: "needs" },
       { match: /\bincomplete\b/, cat: "applicant" },
       { match: /\b(approved|complete[d]?|no comments?|comments? (provided|sent|submitted)|recommended|accepted|verified|signed off|denied|issued|done)\b/, cat: "done" },
-      { match: /resubmit|revision|revise|additional info|more info|incomplete|on hold|hold for|waiting on applicant|applicant/, cat: "applicant" }
+      { match: /resubmit|revision|revise|add(?:itional|['\u2019]?l)\.? info|more info|incomplete|on hold|hold for|waiting on applicant|applicant/, cat: "applicant" }
     ]
   },
 

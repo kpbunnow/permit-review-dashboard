@@ -13,7 +13,8 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 ## Now
 
 **Next: the maintainer's review of Site Plan Review with staff**, in the week of December 28, 2026
-([sheet and counts](../SITE_PLAN_STAFF_REVIEW.md)). Its answers come before any change to Site Plan. A building permit
+([sheet, with the city counts of December 27](../SITE_PLAN_STAFF_REVIEW.md)). Its answers come before any other change to what
+Site Plan counts as ready, waiting or listed. Accela links no Site Plan record to a building permit, so TRIAL-96-G's match by location is the only way. A building permit
 shown there must be a link (D-87).
 
 7.58 is with staff since December 26, 2026. 7.59 is on `main`. No package is built for it: next week's changes are added on top, and the maintainer says when
