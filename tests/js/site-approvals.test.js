@@ -70,7 +70,7 @@ test('none, not comparable, not in the answer, loading and failed each say so, a
   assert.match(words(unable.D.siteApprovalsHtml(unable.p)), /could not be compared fully/);
   assert.doesNotMatch(words(unable.D.siteApprovalsHtml(unable.p)), /None found/);
   const {D, p} = merged([]);
-  assert.match(D.siteApprovalsHtml(p), /Not checked yet/);
+  assert.match(D.siteApprovalsHtml(p), /could not be checked for building plans/);
   D.STATE.reports.siteApprovals = {loading: true, requested: true};
   assert.match(D.siteApprovalsHtml(p), /Looking for building plans/);
   D.STATE.reports.siteApprovals = {ok: false, error: 'HTTP 502', requested: true};
@@ -127,7 +127,7 @@ test('a display number alone cannot attach an approval to an unidentified Site P
     assert.equal(D.siteApprovalCount([p]), 0);
     assert.equal(info.skipped, 1);
     assert.equal(D.siteApprovalTagHtml(p), '');
-    assert.match(words(D.siteApprovalsHtml(p)), /Not checked/);
+    assert.match(words(D.siteApprovalsHtml(p)), /could not be checked/);
   }
 });
 
@@ -148,4 +148,33 @@ test('a location match cannot link to a different loaded permit with the same nu
   }
   other.accela_id3 = '00001';
   assert.match(D.siteApprovalTagHtml(p), /href=/);
+});
+
+test('7.63: the search finds what the row says, and Copy list carries it in its own columns', () => {
+  const el = p => ({getAttribute: k => (k === 'data-record-id' ? p.record_id : null)});
+  const copied = r => { const {D, p, permits} = merged(r); D.STATE.permits = [p]; D.STATE.byId = permits; return plain(D.listCopyRow(el(p), 'lu')); };
+  const {D, p} = merged([row(), row({PermitID: 'BLDNCC-2099-00002', PermitID3: '00002', ApprovedOn: '2099-05-01'})]);
+  const text = D.buildSearchBlob(p, [], []).toLowerCase();
+  for (const word of ['plan approved here', 'bldnrc-2099-00001', 'bldncc-2099-00002', 'unassigned']) assert.ok(text.includes(word), word);
+  // A permit the row does not announce does not make the record a match.
+  const close = merged([row({Result: 'check', Reason: 'other_address', Place: 'parcel, another address'})]);
+  assert.ok(!close.D.buildSearchBlob(close.p, [], []).toLowerCase().includes('bldnrc-2099-00001'));
+  const two = copied([row(), row({PermitID: 'BLDNCC-2099-00002', PermitID3: '00002', ApprovedOn: '2099-05-01'})]);
+  assert.equal(two.length, D.SITE_PLAN_COPY_COLUMNS.length);
+  assert.equal(two[3], 'Unassigned');
+  assert.equal(two[8], 'BLDNCC-2099-00002, BLDNRC-2099-00001');
+  assert.equal(copied([row(NONE)])[8], '', 'looked, and none found');
+  assert.equal(copied([row(Object.assign({}, NONE, {Result: 'unable', Reason: 'location_missing'}))])[8], 'Not checked');
+  assert.equal(copied([])[8], 'Not checked');
+});
+
+test('7.63: the words for nobody assigned are the row\'s, and only a Site Plan record is found by them', () => {
+  const D = load();
+  assert.deepEqual(['iss', 'itk', 'lu', 'plan', 'zon', 'hist', 'isd'].map(t => D.noStaffText(t, '', 'In Review', 'Needs Review')),
+    ['Unassigned', 'Unassigned', 'Unassigned', '', '', '', '']);
+  const p = D.makePermit('BLD-2099-00001');
+  Object.assign(p, {iss_item: {}, has_iss: true, ready: true});
+  assert.ok(!/\bunassigned\b/.test(D.buildSearchBlob(p, [], []).toLowerCase()));
+  assert.equal(D.noStaffText('lu', 'Pat Example', 'In Review', 'Needs Review'), '');
+  assert.equal(D.noStaffText('lu', '', 'Check workflow flags', 'Needs Review'), 'Verify in Accela');
 });

@@ -25,7 +25,7 @@ const EXPORTS = [
   "viewSourceIds", "viewCompleteness", "reviewListsKnown", "answerReadAt", "arrivalFolded", "normalizeArrivalPrefs",
   "workflowFlag", "taskFlagFields", "taskCompleted", "taskFinished", "taskActive", "taskOutstanding", "taskSetAside", "taskRowOpen",
   "inspectionOutcome", "inspectionSummaryState", "inspectionTone", "issuedInspectionCategory", "taskAddsRecord",
-  "listCopyCell", "listCopyTable", "LIST_COPY_COLUMNS",
+  "listCopyCell", "listCopyTable", "LIST_COPY_COLUMNS", "SITE_PLAN_COPY_COLUMNS", "arrivalsDistinct", "arrivalStopStatus", "noStaffText", "landUseTagText",
   "browserLine", "diagnosticsLines", "validDiagnostics", "validWorkerStats", "workerStatsLine", "problemCheckSummary", "problemAgeText", "problemReportText", "problemSubject", "notePageError", "PROBLEM", "PROBLEM_KINDS", "problemKind", "problemRecordId", "validSupportLog", "problemServerLogLines", "problemSelectionLines", "problemIncompleteLines", "problemSourceErrorLines", "problemErrorCode", "problemSetupLines", "problemTrailLines", "noteProblemAction", "PROBLEM_TRAIL", "problemUsageTop", "problemUsageLines", "problemLocalStamp", "problemClock", "problemControlName", "problemControlValue",
   "openAccela", "openAccelaWindow", "inAppWindow", "accelaSupportLine", "applyModuleOverride",
   "scheduleReportPaint",

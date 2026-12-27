@@ -521,7 +521,7 @@ function finishSuccessfulLoad(data){
 // The *Ids lists carry the permit numbers so staff can find the permits
 // instead of hunting through the report (the health line shows them).
 function healthCounts(permits){
-  var out = { noStatus: 0, inactive: 0, unknown: 0, suppressed: 0,
+  var out = { noStatus: 0, inactive: 0, lmOnly: 0, lmOnlyIds: [], unknown: 0, suppressed: 0,
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   var tracks = Object.keys(REVIEW_TRACKS);
   var reviews = tracks.filter(function(track){ return REVIEW_TRACKS[track].kind !== "record"; });
@@ -532,7 +532,9 @@ function healthCounts(permits){
                !reviews.some(function(track){ return tasksFor(p, track).length; })) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
-      if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
+      // Listed after all, in one queue only (D-44): said so, not "excluded".
+      if (landUseListedWithoutTask(p, "lmcheck")) { out.lmOnly++; out.lmOnlyIds.push(p.record_id); }
+      else if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
       else { out.inactive++; out.inactiveIds.push(p.record_id); }
     }
     var unknown = tracks.some(function(track){
@@ -570,6 +572,10 @@ function healthNotes(counts, skipped){
   }
   if (counts.noStatus) items.push(permits(counts.noStatus) + " with no review status in the report" + healthIdList(counts.noStatusIds));
   if (counts.inactive) items.push(counts.inactive + " inactive-only " + (counts.inactive === 1 ? "permit" : "permits") + " excluded from the review lists" + healthIdList(counts.inactiveIds));
+  if (counts.lmOnly) {
+    items.push(counts.lmOnly + (counts.lmOnly === 1 ? " record" : " records") + " with no open task to show; the Check LM workflow queue lists " + (counts.lmOnly === 1 ? "it" : "them") + healthIdList(counts.lmOnlyIds));
+    parts.push(counts.lmOnly + " with no open task");
+  }
   if (counts.suppressed) items.push(counts.suppressed + " zoning-type " + (counts.suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from the review lists" + healthIdList(counts.suppressedIds));
   var excluded = counts.noStatus + counts.inactive + counts.suppressed;
   if (excluded) parts.push(excluded + " not in a review list");
@@ -581,7 +587,7 @@ function healthNotes(counts, skipped){
   // are listed under Other.
   var hidden = (skipped || 0) + counts.noStatus;
   var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support details." : "";
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed,
+  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed, lmOnly: counts.lmOnly || 0,
     // Either may be work nobody sees, so these are said at once, whichever
     // report is still missing.
     urgent: [skipped ? skipped + (skipped === 1 ? " row" : " rows") + " skipped" : "",
@@ -631,9 +637,10 @@ function updateDataHealth(data){
   box.classList.toggle("hidden", !notes.items.length);
   var warn = document.getElementById("dataWarn"), open = document.getElementById("dataWarnBtn");
   var known = !data.reports || reviewListsKnown(section, STATE.reports || data.reports, new Date());
-  var said = [notes.urgent, notes.unlisted && known ? notes.unlisted + " not in a review list" : ""].filter(Boolean).join(" \u00b7 ");
+  var said = [notes.urgent, notes.unlisted && known ? notes.unlisted + " not in a review list" : "",
+    notes.lmOnly ? notes.lmOnly + " with no open task: see Check LM workflow" : ""].filter(Boolean).join(" \u00b7 ");
   if (open.textContent !== said) open.textContent = said;
-  open.title = !said ? "" : notes.warn || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
+  open.title = !said ? "" : notes.warn || (notes.lmOnly && !(notes.unlisted && known) ? "The Check LM workflow choice in Queue lists them. Select to see which." : "") || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
   warn.classList.toggle("is-warn", !!notes.warn);
   warn.classList.toggle("hidden", !said);
   document.getElementById("dataHealthSummary").textContent = notes.summary;

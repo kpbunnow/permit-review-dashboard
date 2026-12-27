@@ -11,6 +11,9 @@ module.exports = async function (scenario, origin) {
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await openNoReview(p);await count(p,2);
+      // 7.63: Mine is not offered here (it left for At Permit Issuance), so it is chosen there.
+      assert.deepEqual(await p.locator('#queuePreset option[value=mine]').evaluate(o=>[o.hidden,o.disabled]),[true,true]);
+      await p.locator('#queuePreset').selectOption('all');
       await p.locator('#queuePreset').selectOption('mine');
       await p.locator('#myReviewer').selectOption('Example Counter');await count(p,1);
       await p.locator('#queuePreset').selectOption('view:noreview');

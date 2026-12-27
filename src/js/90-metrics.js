@@ -34,7 +34,7 @@ var UNASSIGNED_LABEL = "Unassigned / not reported";
 
 function collectMetrics(activeTrack){
   var m = { wait: viewWait(reviewType(), STATE.reports), total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
-    unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {}, categories: {} };
+    unassigned: 0, oursRed: 0, oursYellow: 0, noLimits: ((REVIEW_TRACKS[activeTrack] || {}).ageDefault || {}).warn === null, doneBlockedBy: {}, byReviewer: {}, categories: {} };
   var rt = reviewType();
   STATE.permits.forEach(function(p){
     // The same membership test the list uses (15-review-types.js).
@@ -110,8 +110,9 @@ function metricsTilesHtml(m, doneLabel, pickup){
     (m.unassigned
       ? '<div class="m-tile m-unassigned"><span class="m-n">' + m.unassigned + '</span>' +
         '<span class="m-l">unassigned</span></div>' : '') +
-    '<div class="m-tile m-alert"><span class="m-n">' + countHtml(m.oursRed, m.wait) + '</span>' +
-      '<span class="m-l">overdue</span></div>' +
+    // No tile where no limit is set (Site Plan): "0 overdue" would say all is on time.
+    (m.noLimits ? '' : '<div class="m-tile m-alert"><span class="m-n">' + countHtml(m.oursRed, m.wait) + '</span>' +
+      '<span class="m-l">overdue</span></div>') +
     '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.applicant, m.wait) + '</span>' +
       '<span class="m-l">revisions needed</span></div>' +
     (m.done
@@ -138,7 +139,7 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
   if (revs.length) {
     bits.push('<h3 class="m-h">Who is working on what</h3><table class="m-table">' +
       '<thead><tr><th>Reviewer</th><th class="m-num">Needs review</th>' +
-      '<th class="m-num">Overdue</th>' +
+      (m.noLimits ? '' : '<th class="m-num">Overdue</th>') +
       '<th class="m-num">Revisions needed</th>' +
       '<th class="m-num">' + esc(doneLabel) + '</th>' +
       (pickup ? '<th class="m-num">Ready to issue</th>' : '') + '</tr></thead><tbody>');
@@ -156,7 +157,7 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
       bits.push('<tr' + (name === UNASSIGNED_KEY ? ' class="m-unassigned-row"' : '') + '>' +
         '<td>' + esc(name === UNASSIGNED_KEY ? UNASSIGNED_LABEL : name) + '</td>' +
         cell(d.ours, "ours") +
-        cell(d.red, "red", " m-flag") +
+        (m.noLimits ? '' : cell(d.red, "red", " m-flag")) +
         cell(d.applicant, "applicant") +
         cell(d.done, "done") +
         (pickup ? cell(d.pickup, "pickup") : '') +

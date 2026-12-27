@@ -505,7 +505,7 @@ module.exports = async function (scenario, origin) {
     assert.deepEqual(asked, [null], "the server picks the previous weekday");
     assert.equal(await p.locator("#arrReviewDate").inputValue(), review.date);
     const text = await p.locator("#arrReviewBody").innerText();
-    assert.match(text, /completed inspections/i);
+    assert.match(text, /results entered/i);
     assert.match(text, /Outside by 105 min/);
     assert.match(text, /Projected, no result entered/);
     assert.doesNotMatch(text, /BIZAA|BIZCC/, "inspector names only");
@@ -1005,6 +1005,16 @@ module.exports = async function (scenario, origin) {
     assert.match(await p.locator("#arrPrefsNotice").innerText(), /could not save/i);
     await save.click();
     assert.equal(await save.innerText(), "Choices saved");
+  });
+
+  await scenario("7.63: a Status choice saved in Accela's other spelling still filters", async p => {
+    await serveArrivals(p);
+    await p.addInitScript(() => localStorage.setItem("permit-dash-inspections-defaults",
+      JSON.stringify({open:true, choices:{status:"SCHEDULED"}})));
+    await p.goto(origin);
+    await stops(p).first().waitFor();
+    assert.equal(await p.locator("#arrStatus").inputValue(), "Scheduled");
+    assert.ok(await p.locator("#arrStatus option").count() > 1);
   });
 
   await scenario("Inspections: saved choices and Open the dashboard here return after a reload; clearing forgets them", async p => {

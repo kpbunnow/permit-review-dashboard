@@ -107,7 +107,8 @@ function siteApprovalsHtml(p){
   function note(text){ return '<p class="dr-note">' + esc(text) + '</p>'; }
   if (!found) return note(wait === "loading" ? "Looking for building plans approved at this location\u2026"
     : wait ? "Not checked: the building plans at Site Plan locations could not be loaded. Look in Accela."
-    : "Not checked yet. Refresh later, or look in Accela.");
+    // The report is here and says nothing of this record: its Accela keys differ, or it is newer than the report.
+    : "This record could not be checked for building plans. Look in Accela.");
   var rows = found.approved.map(function(a){ return siteApprovalRowHtml(a, ""); })
     .concat(found.check.map(function(a){
       return siteApprovalRowHtml(a, a.reason === "other_address" ? "Check: often another project" : "Check in Accela: its approval or status is not certain");

@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.63
+
+- **Site Plan Review: search and Copy list.** The search finds what the row says: "Plan approved here", the building permit's number, the LM progress and "Unassigned". Copy list has two more columns, LM workflow and Building plan approved here, and says Unassigned as the row does. "Not checked" means the record could not be compared.
+- **Site Plan Review: clearer notes.** Records with no open task to show are no longer counted as excluded when Check LM workflow lists them: the note beside the count points to that queue. Full details says when a record could not be checked for building plans, instead of asking you to refresh later.
+- **Metrics.** Views without time limits, such as Site Plan, no longer show an Overdue count: 0 there read as "all on time".
+- **Inspections.** The Status filter has one choice for a status Accela writes in two ways ("CANCELLED" and "Cancelled"), and it finds both. In Earlier day's results, the count that includes cancelled and failed inspections is called Results entered, no longer Completed inspections.
+- **Online Permits.** The queues inside it no longer offer My review queue and Waiting on Applicant, which left the queue for At Permit Issuance without saying so. The first choice is called All at Permit Issuance.
+- **Wording.** An empty list and an age's hover text speak of the view you are in. A finished Site Plan task no longer says that it waits on payment.
+
 ## 7.62
 
 - **Online Permits has the same columns as the review views.** The **Next action** column is gone, so every fact sits in the same place as in Building Code, Zoning, Sign/Letter and Historic. A blocked permit still gives its reason under the row, and **Full details** still gives the next step. The date column is headed Date and no longer has a small label such as Filed above it: point at the date to see what it counts from.
