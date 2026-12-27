@@ -2,8 +2,7 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 27, 2026, `main` at 7.61
-(`936d439`).
+status is in [ROADMAP](../ROADMAP.md). As of December 27, 2026, `main` at 7.62.
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -19,7 +18,7 @@ number shown is a link (D-87).
 
 7.58 is with staff since December 26, 2026. **7.60** was packaged on December 27 and works on
 the maintainer's PC; whether it is published has not been said. 7.61 (the order of rows of
-the same age) is on `main`, not packaged. The next package: when the maintainer asks.
+the same age) and 7.62 (Online Permits' columns) are on `main`, not packaged. The next package: when the maintainer asks.
 
 ## Then
 

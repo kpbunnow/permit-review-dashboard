@@ -988,10 +988,9 @@ function updateHeaderDates(rt, rows){
       var basis = clock.label.indexOf("Since filed") === 0 ? "Filed" : clock.label.indexOf("Since status") === 0
         ? (view.statusDateLabel || "Status date")
         : (view.startLabel ? view.startLabel.charAt(0).toUpperCase() + view.startLabel.slice(1) : "Intake");
-      dateSpan.setAttribute("data-basis", shownDate ? basis : "No date");
+      // Read aloud and in the hover text only (7.62), as in the review views.
       dateSpan.setAttribute("aria-label", shownDate ? basis + " " + shownDate : "No date");
     } else {
-      dateSpan.removeAttribute("data-basis");
       dateSpan.removeAttribute("aria-label");
     }
     if (shownDate) dateSpan.title = dateLabel; else dateSpan.removeAttribute("title");

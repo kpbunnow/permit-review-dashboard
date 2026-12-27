@@ -901,6 +901,8 @@ function trackOpenTag(p, b){
 // Accela listed the reviewer who set "Assigned for Initial Review"). Only the
 // text changes: queues, filters and Metrics still treat the task as
 // unassigned, and the hover text says it is the last action.
+// What to do next at Permit Issuance or Intake, for Full details. The rows had
+// it as a column until 7.62: staff know it from the queue they opened.
 function onlineAction(b){
   if (b.track === "iss") {
     if (b.sub === SUB_ISS_READY) return "Confirm in Accela";
@@ -921,7 +923,6 @@ function trackRowHtml(b, def, iss, at){
   if (b.track === "lu" && !b.reviewer && b.cat !== CAT_REV_DONE) {
     who = {name: true, label: "Staff", title: who.title, text: b.status === "Check workflow flags" ? "Verify in Accela" : "Unassigned"};
   }
-  var action = onlineAction(b);
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
@@ -931,7 +932,6 @@ function trackRowHtml(b, def, iss, at){
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
                 : '<span class="kv-none" aria-hidden="true">\u2014</span><span class="visually-hidden">' + esc(who.text) + '</span>') +
       '</span>' +
-    (action ? '<span class="online-action">' + esc(action) + '</span>' : '') +
     (b.dateText ? '<span class="trk-date">' + esc(b.dateText) + '</span>' : '') +
     trackDaysHtml(b) +
   '</div>';

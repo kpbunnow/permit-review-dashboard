@@ -2020,7 +2020,8 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 }
 @media print { #emailDialog[open] { display:none; } }
 
-/* Online Permits uses the same rows and age clock at every width. */
+/* Online Permits uses the review views' rows and columns at every width: a
+   person moving between views finds each fact in the same place (7.62). */
 .online-tools {
   display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px;
   font-size:13px; color:var(--muted);
@@ -2028,32 +2029,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .online-tools select { font:inherit; background:var(--panel); color:var(--body);
   padding:4px 6px; border:1px solid var(--line); border-radius:var(--radius-xs); }
 #onlineFree[aria-pressed="true"] { color:var(--accent-text); background:var(--accent-bg); border-color:var(--accent); }
-.online-action { display:none; }
-.online-list .track.on-line .online-action {
-  display:block; grid-column:3 / -1; color:var(--body); font-size:.9em; overflow-wrap:anywhere;
-}
-.online-list .rec .rec-date::before {
-  display:block; content:attr(data-basis); font-size:.8em; font-weight:600;
-}
 .online-list .rec .st-pill { white-space:normal; overflow-wrap:anywhere; }
-@container (min-width:1340px) {
-  .online-list .list-head, .online-list .rec {
-    grid-template-columns:10.8em minmax(9em,12em) minmax(6em,1fr) minmax(7em,9em) 6.6em 5.8em minmax(10em,12em) minmax(9em,12em) 6em 2.6em;
-    column-gap:9px;
-  }
-  .online-list .list-head .online-action { display:block; }
-  .online-list .track.on-line .online-action { grid-area:1 / 8; }
-  .online-list .rec .rec-date { grid-area:1 / 9; }
-  .online-list .rec .age { grid-area:1 / 10; }
-}
-/* Where the columns have headings, one says "Status date"; only another basis
-   (Filed, Intake) is named on its row. */
-@container (min-width:1100.02px) {
-  .online-list .rec .rec-date[data-basis="Status date"]::before { content:none; }
-}
-@container (max-width:1100px) {
-  .online-list .track.on-line .online-action { grid-column:1 / -1; }
-}
 </style>
 </head>
 <body>
@@ -2398,7 +2374,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   </section>
   <section id="searchAll" class="search-all hidden" aria-label="Matches in all views"></section>
   <div class="list-wrap">
-    <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span class="online-action">Next action</span><span id="lhDate">Date</span><span id="lhDays" class="lh-r">Days</span></div>
+    <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span id="lhDate">Date</span><span id="lhDays" class="lh-r">Days</span></div>
     <div id="list" aria-label="Permit list"></div>
     <!-- 6.46: shown when more rows match than are drawn (capRows). -->
     <div id="listMore" class="list-more hidden" role="status">
@@ -3802,7 +3778,7 @@ var REVIEW_TYPES = [
   // Intake, Needs Information and At Permit Issuance (this view itself, at
   // Permit Issuance). Never rename the id "issue": saved filters store it.
   onlinePermitView({ id: "issue", label: "Online Permits", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
-    queueSelfLabel: "At Permit Issuance", hideOverdue: true, dateHeading: "Status date",
+    queueSelfLabel: "At Permit Issuance", hideOverdue: true,
     // 6.45 (staff request): a permit listed under Building Code is worked
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
     // That flag comes from the main report, so its chip waits for it too
@@ -3827,7 +3803,7 @@ var REVIEW_TYPES = [
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
   onlinePermitView({ id: "noreview", label: "No-review issuance", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No review needed", dateHeading: "Status date",
+    queueOf: "issue", queueLabel: "No review needed",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: issuanceCategoryNames(),
@@ -17912,6 +17888,8 @@ function trackOpenTag(p, b){
 // Accela listed the reviewer who set "Assigned for Initial Review"). Only the
 // text changes: queues, filters and Metrics still treat the task as
 // unassigned, and the hover text says it is the last action.
+// What to do next at Permit Issuance or Intake, for Full details. The rows had
+// it as a column until 7.62: staff know it from the queue they opened.
 function onlineAction(b){
   if (b.track === "iss") {
     if (b.sub === SUB_ISS_READY) return "Confirm in Accela";
@@ -17932,7 +17910,6 @@ function trackRowHtml(b, def, iss, at){
   if (b.track === "lu" && !b.reviewer && b.cat !== CAT_REV_DONE) {
     who = {name: true, label: "Staff", title: who.title, text: b.status === "Check workflow flags" ? "Verify in Accela" : "Unassigned"};
   }
-  var action = onlineAction(b);
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
@@ -17942,7 +17919,6 @@ function trackRowHtml(b, def, iss, at){
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
                 : '<span class="kv-none" aria-hidden="true">\u2014</span><span class="visually-hidden">' + esc(who.text) + '</span>') +
       '</span>' +
-    (action ? '<span class="online-action">' + esc(action) + '</span>' : '') +
     (b.dateText ? '<span class="trk-date">' + esc(b.dateText) + '</span>' : '') +
     trackDaysHtml(b) +
   '</div>';
@@ -20391,10 +20367,9 @@ function updateHeaderDates(rt, rows){
       var basis = clock.label.indexOf("Since filed") === 0 ? "Filed" : clock.label.indexOf("Since status") === 0
         ? (view.statusDateLabel || "Status date")
         : (view.startLabel ? view.startLabel.charAt(0).toUpperCase() + view.startLabel.slice(1) : "Intake");
-      dateSpan.setAttribute("data-basis", shownDate ? basis : "No date");
+      // Read aloud and in the hover text only (7.62), as in the review views.
       dateSpan.setAttribute("aria-label", shownDate ? basis + " " + shownDate : "No date");
     } else {
-      dateSpan.removeAttribute("data-basis");
       dateSpan.removeAttribute("aria-label");
     }
     if (shownDate) dateSpan.title = dateLabel; else dateSpan.removeAttribute("title");
