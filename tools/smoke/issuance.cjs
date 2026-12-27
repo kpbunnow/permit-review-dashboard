@@ -1982,6 +1982,8 @@ module.exports = async function (scenario, origin) {
       for(const rt of ['issue','issued','co'])assert.deepEqual(shown[rt].filter(v=>!v.startsWith('view:')),['all','mine','unassigned','applicant'],rt);
       // D-46: nor in the Issued permits queues, where it would open Issued permits.
       for(const rt of ['needinsp','nextinsp','failinsp','expiring','renewal','expired'])assert.ok(!shown[rt].includes('overdue'),rt);
+      // 7.63: an Online Permits queue offers no choice that would silently leave it.
+      for(const rt of ['needinfo','intake','intakeother'])assert.deepEqual(shown[rt].filter(v=>['mine','applicant','unassigned','overdue'].includes(v)),[],rt);
       for(const rt of ['plan','zon','sign','hist'])assert.ok(shown[rt].includes('overdue'),rt);
       for(const rt of ['plan','lu','issue','issued','co'])for(const value of shown[rt]){
         await open(rt);await queue.selectOption(value);
