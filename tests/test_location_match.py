@@ -47,9 +47,9 @@ def site(n=1, parcels=(P1,), addresses=None, filed=FILED):
             "filed": filed, "parcels": list(parcels), "addresses": [addr()] if addresses is None else addresses}
 
 
-def permit(n=1, parcels=(P1,), addresses=None, status="Issued", reviews=None, kind="BLDNRC", number=None):
+def permit(n=1, parcels=(P1,), addresses=None, status="Issued", reviews=None, kind="BLDNRC", number=None, filed=FILED):
     return {"key": ("MADISON", "99BLD", "00000", "%05d" % n), "number": number or "%s-2099-%05d" % (kind, n),
-            "status": status, "parcels": list(parcels), "addresses": [addr()] if addresses is None else addresses,
+            "status": status, "filed": filed, "parcels": list(parcels), "addresses": [addr()] if addresses is None else addresses,
             "reviews": [review()] if reviews is None else reviews}
 
 
@@ -83,8 +83,18 @@ CASES = [
      [permit(addresses=[addr(unit_type="APT", unit="3")]), permit(2, addresses=[addr(unit_type="APT", unit="4")])], "same_location", None),
     # Possible
     ("same parcel, no address on the permit", site(), [permit(addresses=[])], "possible", "parcel_only"),
-    ("two buildings on one parcel", site(), [permit(addresses=[addr("120")])], "possible", "parcel_only"),
+    ("two buildings on one parcel", site(), [permit(addresses=[addr("120")])], "no_alert", "same_parcel_other_address"),
+    ("the same, and one address of the two cannot be read", site(), [permit(addresses=[addr("120"), addr("LOT 4")])], "possible", "parcel_only"),
+    ("two buildings on one parcel, and the right permit", site(), [permit(), permit(2, addresses=[addr("120")])], "same_location", None),
+    ("opened a year before the Site Plan", site(), [permit(filed=FILED - datetime.timedelta(366))], "same_location", None),
+    ("opened a year after it", site(), [permit(filed=FILED + datetime.timedelta(366))], "same_location", None),
+    ("opened more than a year before it, approved after", site(), [permit(filed=FILED - datetime.timedelta(367))], "none_found", None),
+    ("opened more than a year after it", site(), [permit(filed=FILED + datetime.timedelta(367))], "none_found", None),
+    ("a permit of another year does not disturb the match", site(), [permit(), permit(2, filed=BEFORE)], "same_location", None),
+    ("nobody knows when the permit was opened", site(), [permit(filed=None)], "possible", "opened_unknown"),
     ("100 E beside 100 W, one parcel", site(), [permit(addresses=[addr(direction="W")])], "possible", "parcel_only"),
+    ("a misspelled street, one parcel", site(), [permit(addresses=[addr(street="EXAMPEL")])], "possible", "parcel_only"),
+    ("100A beside 100 unit A, one parcel", site(addresses=[addr("100A")]), [permit(addresses=[addr(unit_type="APT", unit="A")])], "possible", "parcel_only"),
     ("same address, no parcel on the permit", site(), [permit(parcels=())], "possible", "address_only"),
     ("same address, no parcel on the Site Plan", site(parcels=()), [permit()], "possible", "address_only"),
     ("unit on one side only", site(), [permit(addresses=[addr(unit_type="APT", unit="3")])], "possible", "address_incomplete"),
@@ -131,7 +141,8 @@ CASES = [
     ("no number says what the permit is", site(), [dict(permit(), number=None)], "possible", "permit_type_unknown"),
     ("a second review, Not Required and still open", site(), [permit(reviews=[review(), review("Not Required", None, True, False)])], "possible", "review_state_unclear"),
     ("the same parcel with dashes, no address", site(), [permit(parcels=("0709-000-0010-1",), addresses=[])], "possible", "parcel_written_differently"),
-    ("the same parcel without its zero, another address", site(), [permit(parcels=("70900000101",), addresses=[addr("900")])], "possible", "parcel_written_differently"),
+    ("the same parcel without its zero, another address", site(), [permit(parcels=("70900000101",), addresses=[addr("900")])], "no_alert", "same_parcel_other_address"),
+    ("the same parcel without its zero", site(), [permit(parcels=("70900000101",))], "possible", "parcel_written_differently"),
     ("dashes on the Site Plan", site(parcels=("0709 000 0010 1",)), [permit(addresses=[])], "possible", "parcel_written_differently"),
     ("a status nobody listed, issued in other words", site(), [permit(status="Issued - Phase 1")], "possible", "permit_status_not_recognised"),
     # A placeholder is no parcel: it neither matches nor contradicts
@@ -304,7 +315,8 @@ class HandCases(unittest.TestCase):
     def test_a_record_that_was_not_worked_through_still_competes(self):
         # P2 has more permits than the limit. The second record is there too.
         crowd = [permit(i, parcels=(P2,), addresses=[addr("900")]) for i in range(100, 101 + lm.CANDIDATE_LIMIT)]
-        rivals = {"by its address": (site(2, parcels=(P2, "N/A")), "possible"), "by its parcel": (site(2, parcels=(P1, P2), addresses=[addr("900")]), "possible"),
+        rivals = {"by its address": (site(2, parcels=(P2, "N/A")), "possible"), "by its parcel": (site(2, parcels=(P1, P2), addresses=[addr("900"), addr("LOT 4")]), "possible"),
+                  "its parcel, another address": (site(2, parcels=(P1, P2), addresses=[addr("900")]), "same_location"),
                   "filed later": (site(2, parcels=(P1, P2), filed=datetime.date(2099, 6, 1)), "same_location"),
                   "another unit": (site(2, parcels=(P2,), addresses=[addr(unit_type="APT", unit="4")]), "same_location"),
                   "elsewhere": (site(2, parcels=(P2,), addresses=[addr("900")]), "same_location")}
@@ -379,8 +391,9 @@ class HandCases(unittest.TestCase):
             got = one(site(parcels=(P2,), addresses=[addr("900")]), [there("SAMPLE"), there("EXAMPLE", 8), permit(parcels=(parcel,), addresses=[])])
             self.assertEqual((got["result"], got["approved_permits_not_compared"]), ("none_found", 1))
         # The other street may stand on a Site Plan record too, and a corner lot is one place.
+        # The permit at another address is no candidate of the second record (D-89).
         out = lm.match([site(1), site(2, addresses=[addr("500", "SAMPLE")])], [permit()], FULL)["results"]
-        self.assertEqual([r["result"] for r in out], ["possible", "possible"])
+        self.assertEqual([r["result"] for r in out], ["possible", "unable"])
         corner = [addr(), addr("500", "SAMPLE")]
         self.assertEqual(one(site(addresses=corner), [permit(addresses=corner), permit(9, addresses=[addr()], status="Void")])["result"], "same_location")
 
@@ -529,6 +542,11 @@ def m_approval(p):
     return True, sure and bool(kind) and state in ("issued", "closed", "in process"), on
 
 
+def m_no_number_in_common(one, two):
+    digits = [{n.rstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ") for a in side for n in m_numbers(a)} for side in (one, two)]
+    return all(digits) and digits[0].isdisjoint(digits[1])
+
+
 def model(sites, permits, limit):
     """[result of each site], by comparing everything with everything."""
     if any(p["key"] is None and m_approval(p)[0] for p in permits):
@@ -547,6 +565,8 @@ def model(sites, permits, limit):
     for s, here in zip(sites, everyone):
         seen, conflicts, around = [], 0, 0
         for p, there, sure, on in approved:
+            if p["filed"] and s["filed"] and not -366 <= (p["filed"] - s["filed"]).days <= 366:
+                continue
             grid = [[m_pair(a, b) for b in there["addresses"]] for a in here["addresses"]]
             flat = [v for row in grid for cell in row for v in cell]
             both = here["ids"] & there["ids"]
@@ -555,13 +575,14 @@ def model(sites, permits, limit):
                 continue
             best = max(flat, default=0)
             if (best >= 2 and here["parcels"] and there["parcels"] and not both and here["parcels_fine"] and there["parcels_fine"]) or \
-               (best == 1 and here["addresses_fine"] and there["addresses_fine"]):
+               (best < 2 and (best or both and m_no_number_in_common(here["addresses"], there["addresses"])) and
+                    here["addresses_fine"] and there["addresses_fine"]):
                 conflicts += 1
             elif both or best:
                 exact = bool(both) and here["parcels"] == there["parcels"] and here["parcels_fine"] and there["parcels_fine"] and \
                     here["addresses_fine"] and there["addresses_fine"] and best == 3 and set(flat) == {3} and \
                     all(any(row) for row in grid) and all(any(col) for col in zip(*grid))
-                seen.append((exact and sure and bool(on) and bool(s["filed"]), p["key"]))
+                seen.append((exact and sure and bool(p["filed"]) and bool(on) and bool(s["filed"]), p["key"]))
         usable = here["parcels"] or here["addresses"]
         # Side by side on paper: neither two addresses nor two parcels to lay together.
         lost = sum(not (there["all_read"] and (here["addresses"] and there["addresses"] or here["parcels"] and there["findable"]))
@@ -650,6 +671,13 @@ def left_out_by_both(site_row, permit_row, one_building, other):
 
 
 def random_permit(rng, n, building, care, habit):
+    p = undated_permit(rng, n, building, care, habit)
+    # Mostly opened near the Site Plan; else on or beyond the edge of a year, or not known.
+    p["filed"] = rng.choice((FILED,) * 8 + (AFTER, None, BEFORE) + tuple(FILED + datetime.timedelta(d) for d in (-367, -366, 366, 367)))
+    return p
+
+
+def undated_permit(rng, n, building, care, habit):
     parcels, addresses = written(rng, building, care, habit)
     day = lambda: rng.choice((None, BEFORE, FILED, AFTER, AFTER))  # noqa: E731
     if rng.random() < care:

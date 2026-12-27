@@ -18,6 +18,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
+from xml.sax.saxutils import quoteattr
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "tests")]
@@ -38,6 +39,7 @@ TABLES = {
     "B3ADDRES": list(sa.REQUIRED["B3ADDRES"]) + ["B1_HSE_NBR_END"],
     "XPARADDR": list(sa.REQUIRED["XPARADDR"]),
     "B3PARCEL": KEY + ["B1_PARCEL_NBR", "REC_STATUS"],
+    "BWORKDES": KEY + ["B1_WORK_DESC"],
 }
 COLUMN = {"number": "B1_HSE_NBR_START", "number_end": "B1_HSE_NBR_END", "fraction": "B1_HSE_FRAC_NBR_START", "direction": "B1_STR_DIR",
           "street": "B1_STR_NAME", "suffix": "B1_STR_SUFFIX", "suffix_direction": "B1_STR_SUFFIX_DIR", "unit_type": "B1_UNIT_TYPE",
@@ -76,7 +78,7 @@ class World:
                  SD_CHK_LV1="Y" if active else "N", SD_CHK_LV2="N")
 
     def permit(self, p, through="record"):
-        self.record(p, None, through)
+        self.record(p, p["filed"], through)
         flag = {True: "Y", False: "N", None: None}
         for n, r in enumerate(p["reviews"], 1):
             self.add("GPROCESS", p["key"], RELATION_SEQ_ID=n, SD_PRO_DES=r["task"], SD_APP_DES=r["status"],
@@ -190,6 +192,17 @@ class TheNarrowerQuery(unittest.TestCase):
             wide, narrow = self.same(w, rng.choice((BOTH, ("range_end",), ("record_parcel",))))
             left_out += wide - narrow
         self.assertGreater(left_out, 40, "the narrower query must leave something out")
+
+    def test_permits_of_another_year_are_left_out_unless_they_show_a_filler(self):
+        old = datetime.date(2090, 1, 1)
+        crowd = [cases.permit(n, filed=old) for n in range(2, 9)]
+        w = world(cases.site(), [cases.permit(1)] + crowd)
+        self.assertEqual(self.same(w), (8, 8), "on the parcel of a near one: they may show a filler")
+        self.assertEqual(sa.matched(w.read())["results"][0]["result"], "same_location")
+        w = world(cases.site(), [cases.permit(1, parcels=(cases.P2,), addresses=[cases.addr("77", "NOWHERE")])] + crowd)
+        self.assertEqual(self.same(w), (8, 7), "still on the Site Plan's own parcel")
+        w = world(cases.site(parcels=()), [dict(p, parcels=[]) for p in crowd] + [cases.permit(1)])
+        self.assertEqual(self.same(w), (8, 1), "at its address only: another project")
 
     def test_a_permit_elsewhere_that_shows_a_filler_parcel_is_kept(self):
         """The near permit's second parcel stands on another street too, far from the
@@ -305,7 +318,7 @@ FIELDS = {t: set(c) for t, c in TABLES.items()}
 def xml(rows):
     out = ['<Report xmlns="DashboardSiteApprovals" Name="DashboardSiteApprovals"><Rows><Details_Collection>']
     for row in rows:
-        out.append("<Details %s/>" % " ".join('%s="%s"' % (k, v) for k, v in row.items() if v is not None))
+        out.append("<Details %s/>" % " ".join("%s=%s" % (k, quoteattr(str(v))) for k, v in row.items() if v is not None))
     return ("".join(out) + "</Details_Collection></Rows></Report>").encode("utf-8")
 
 
@@ -450,6 +463,63 @@ class OnTheCityPc(unittest.TestCase):
     def test_a_parcel_this_reading_does_not_see_still_makes_a_neighbour(self):
         w = world(cases.site(), [cases.permit(addresses=[cases.addr("7", "RENAMED")])])          # one parcel, entered on both records
         self.assertEqual([i[0] for i in sa.trial(w.read(), "address")[0]], ["near_by_parcel"])
+
+    def test_replay_counts_the_judged_pairs_under_todays_rules(self):
+        year = datetime.timedelta(400)
+        s, w = cases.site(), World()
+        w.site(s)
+        people = {1: cases.permit(1), 2: cases.permit(2, filed=cases.FILED - year), 3: cases.permit(3, addresses=[cases.addr("900")]),
+                  4: cases.permit(4), 5: cases.permit(5), 6: cases.permit(6, filed=cases.FILED + year), 8: cases.permit(8, addresses=[cases.addr("902")])}
+        for p in people.values():
+            w.permit(p)
+        w.add("BWORKDES", s["key"], B1_WORK_DESC="Proposed six-unit townhouse building")
+        w.add("BWORKDES", people[1]["key"], B1_WORK_DESC="Townhouse with six units & garage")
+        w.add("BWORKDES", people[4]["key"], B1_WORK_DESC="Solar panels on the building")
+        w.add("BWORKDES", people[6]["key"], B1_WORK_DESC="Never read: too far away")
+        self.rows = w.read(BOTH + ("work",))
+        folder = os.path.join(self.tmp.name, "judged")
+        os.makedirs(folder)
+        answers = {1: "Yes", 2: "no", 3: "no", 4: "no", 5: "", 6: "", 8: ""}
+        sheet = [sa.FIELDS] + [(n, s["number"], people[n]["number"], "yes" if a else "", a, "a note") for n, a in answers.items()]
+        sheet.append((7, s["number"], "BLDNRC-2099-99999", "yes", "no", ""))
+        sa._write(os.path.join(folder, sa.PAIRS), sheet)
+        sa._write(os.path.join(folder, sa.LABELS), [("Pair", "", "", "Matcher")] + [row[:3] + ("possible",) for row in sheet[1:]])
+        code, said = self.run_tool("replay", folder, "--live")
+        self.assertEqual(code, 0, said)
+        self.assertIn("BWORKDES", self.queries[0])
+        for private in ("2099", "EXAMPLE", "ownhouse", "0709", "a note"):
+            self.assertNotIn(private, said)
+        got = json.loads(said)
+        self.assertEqual((got["judged"], got["same_project_but_not_shown"], got["another_project_but_shown"], got["judge_next"], got["judge_also"], got["not_read"]),
+                         (4, [], ["4"], ["5"], ["8"], ["7"]))
+        self.assertEqual((got["opened_too_far_apart_to_judge"], got["problems"]), (1, []))
+        self.assertEqual(got["result"], {"not shown, no": 2, "shown, possible, no": 1, "shown, possible, yes": 1})
+        by = got["same_project_by"]
+        self.assertEqual(by["place"], {"parcel and address": {"yes": 1, "no": 2}, "parcel, another address": {"no": 1}})
+        self.assertEqual(by["opened"], {"more than a year": {"no": 1}, "within 3 months": {"yes": 1, "no": 2}})
+        self.assertEqual(by["words_in_common"], {"0": {"no": 1}, "1": {"yes": 1}, "no description": {"no": 2}})
+        # Anything else in the first column (a parcel, a phone number) is not echoed,
+        # a repeated line counts once, and lines that cannot be read are said.
+        for wrong, judged in (((s["number"],) + sheet[1][1:], 0), (("070900000101",) + sheet[1][1:], 0), (("6085550101", "", "", "", "no", ""), 0),
+                              (("6085550101",) + sheet[1][1:], 0), (sheet[1], 1)):
+            sa._write(os.path.join(folder, sa.PAIRS), sheet[:1] + [wrong] * 2)
+            said = self.run_tool("replay", folder, "--live")[1]
+            for private in ("2099", "0709", "608555"):
+                self.assertNotIn(private, said)
+            got = json.loads(said)
+            self.assertEqual((got["judged"], got["not_read"]), (judged, []))
+            self.assertEqual(len(got["problems"]), 3 - judged)
+        with open(os.path.join(folder, sa.PAIRS), "wb") as fh:       # an open quotation mark, and a byte Excel's code page has no letter for
+            fh.write(b"\r\n".join(",".join(map(str, row[:5])).encode() + (b',"caf\xe9 \x81' if n == 1 else b",") for n, row in enumerate(sheet)))
+        got = json.loads(self.run_tool("replay", folder, "--live")[1])
+        self.assertEqual((got["judged"], got["problems"]), (1, ["%d pairs are missing from the file or could not be read" % (len(sheet) - 2)]))
+
+    def test_only_replay_reads_descriptions(self):
+        for command in (["counts"], ["lookup"], ["pilot", os.path.join(self.tmp.name, "p")]):
+            self.run_tool(*command, "--live")
+            self.assertNotIn("BWORKDES", self.queries[0])
+        self.assertIn("Name the folder", self.run_tool("replay", "--live")[1])
+        self.assertIn("cannot be read", self.run_tool("replay", os.path.join(self.tmp.name, "gone"), "--live")[1])
 
     def test_a_folder_on_the_network_or_in_a_worktree_is_refused(self):
         for folder in ("//server/share/trial", "\\\\server\\share\\trial"):
@@ -605,7 +675,7 @@ class OnTheCityPc(unittest.TestCase):
 class WhereItLives(unittest.TestCase):
 
     def test_the_draft_passes_the_checks_every_shipped_query_passes(self):
-        for options in ((), ("range_end",), ("record_parcel",), BOTH):
+        for options in ((), ("range_end",), ("record_parcel",), BOTH, BOTH + ("work",)):
             for narrow in (False, True):
                 self.assertEqual(sql_dev.sql_problems(sa.draft_sql(options, narrow)), [])
                 self.assertEqual(tuple(sql_dev.projection(sa.draft_sql(options, narrow))), sa.COLUMNS)
@@ -614,7 +684,7 @@ class WhereItLives(unittest.TestCase):
         """SQL Server makes a column int when the first branches hold a bare NULL
         there, then refuses the text of a later branch. SQLite does not, so this
         reads the text: every NULL has its type, the same one in every branch."""
-        for options in ((), ("range_end",), ("record_parcel",), BOTH):
+        for options in ((), ("range_end",), ("record_parcel",), BOTH, BOTH + ("work",)):
             sql = sa.draft_sql(options)
             self.assertEqual(re.findall(r"(?<!CAST\()\bNULL\b", sql), [])
             types = {}

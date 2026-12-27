@@ -59,7 +59,7 @@ Finished with #388.
 
 - **7.58 is with staff** since December 26, 2026: the maintainer verified it on one PC and published it. The city checks passed first: the issuance query (496 rows), every database probe, `db_issuance_unfinished_review` 1 and `db_issuance_never_started` 109. To go back: `latest.txt` to 7.52.
 - Before the next package: `python tools/sql_dev.py compare-site-plan --live --against copy` must say `ok: true` (the 88 contact differences of December 26 are repaired: of two contacts, the one Accela marks primary), and `check issuance`, `check intake` and `check certificates`, each `--live` (their queries changed after 7.58).
-- Site Plan location alerts: the [city trial](../SITE_PLAN_APPROVAL_TRIAL.md) (#393), six steps; 1, 2 and 4 are done (December 27); the pairs are being judged. Its `compare` checks the narrower query. TRIAL-96-G waits for it. Not needed for a release.
+- Site Plan location alerts: the [city trial](../SITE_PLAN_APPROVAL_TRIAL.md) (#393), six steps; 1, 2 and 4 are done (December 27); 20 pairs are judged: every place right, half another project, so two rules were added (D-89). Next on a city PC: `replay`, then the pairs it names, and `compare` for the narrower query. TRIAL-96-G waits for it. Not needed for a release.
 - The two date gaps: `python tools/date_exceptions.py --live` (#394), all of its output.
 - 7.54, on one PC with a **test** update folder (steps in #384): a normal update from 7.53 without a flash; a page cut short in the folder is refused; an installed file damaged by hand is repaired at the next start.
 - 7.54: the day's route query live (command in #367): how many rows cancelled and rescheduled inspections add, and whether a cancelled one keeps its scheduled date. Before staff get the version.
