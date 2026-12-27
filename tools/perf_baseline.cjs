@@ -187,6 +187,18 @@ function pageHtml(file){
     html.slice(end);
 }
 
+// One companion result per synthetic Site Plan. A missing route would
+// benchmark the error banner even in a successful load.
+function siteApprovalXml(records){
+  if (!records) return fixture('site_approvals.xml');
+  const rows = Array.from({length: records}, (_, i) => {
+    const n = String(i).padStart(6, '0');
+    return '<Details RecordID="LNDUSE-2099-' + n + '" SiteID1="99LUP" SiteID2="00000" SiteID3="' + n + '" Result="none"/>';
+  });
+  return '<Report xmlns="DashboardSiteApprovals" Name="DashboardSiteApprovals" DashboardSource="database"><Approvals><Details_Collection>' +
+    rows.join('') + '</Details_Collection></Approvals></Report>';
+}
+
 function bodiesFor(workload, html){
   if (workload === 'certificates' || workload === 'certificates20k') {
     const n = workload === 'certificates' ? SIZES.certificates : SIZES.certificatesMax, xml = 'application/xml';
@@ -204,6 +216,7 @@ function bodiesFor(workload, html){
     '/': [html, 'text/html'], '/version': ['perf-baseline', 'text/plain'], '/ping': ['ok', 'text/plain'],
     '/ssrs.xml': [scale.mainXml(mainN), xml], '/db/tasks.xml': [scale.tasksXml(mainN), xml],
     '/historic.xml': [fixture('historic_report.xml'), xml],
+    '/site_approvals.xml': [siteApprovalXml(siteN), xml],
     '/landuse.xml': [siteN ? landUseXml(siteN, SIZES.siteSubtasks) : fixture('land_use_report.xml'), xml],
     '/db/issued.xml': [issuedN ? scale.issuedXml(issuedN) : fixture('issued_report.xml'), xml],
   };
@@ -461,7 +474,8 @@ async function runOnce(browser, origin, workload, sizes){
       }
     }
     if (workload === 'siteplan' || workload === 'combined') {
-      await lap('siteplan_open', async () => { await section('lu'); await ok(['landuse']); });
+      await lap('siteplan_open', async () => { await section('lu'); await ok(['landuse']);
+        if (await p.evaluate(() => 'siteApprovals' in window.__b.STATE.reports)) await ok(['siteApprovals']); });
       await expect('Site Plan', sizes.sitePlanRecords);
       await lap('siteplan_search', () => search('Lee Placeholder 3'));
       await lap('siteplan_search_clear', () => search(''));
