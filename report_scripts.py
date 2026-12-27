@@ -1855,8 +1855,8 @@ _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OP
 #                  (7.41) the inspector who resulted it
 #   Links          its related records (XAPP2REF, the permit as the parent),
 #                  one per entry: number ~ category ~ status ~ latest Final
-#                  result ~ its date ~ (7.41) its inspector, entries joined
-#                  by a vertical bar. The inspector's name has any | or ~
+#                  result ~ its date ~ (7.41) its inspector ~ (7.59) its
+#                  Accela key as three parts, for its link; entries joined by a vertical bar. The inspector's name has any | or ~
 #                  replaced by a space, so a name cannot break the list.
 # Read-only, live through ERDBPROD. The contacts come beside it
 # (CO_CONTACTS_SQL, 7.41).
@@ -1896,7 +1896,8 @@ SELECT A.B1_ALT_ID AS RecordID,
        STUFF((SELECT '|' + CASE WHEN /* BROKEN_LINK */ THEN '~~~~'
                      ELSE ISNULL(C.B1_ALT_ID, '') + '~' + ISNULL(C.B1_PER_CATEGORY, '') + '~' + ISNULL(C.B1_APPL_STATUS, '')
                      + '~' + ISNULL(cf.G6_STATUS, '') + '~' + ISNULL(CONVERT(varchar(10), cf.G6_COMPL_DD, 23), '')
-                     + '~' + REPLACE(REPLACE(LTRIM(RTRIM(ISNULL(cf.GA_FNAME,'') + ' ' + ISNULL(cf.GA_LNAME,''))), '|', ' '), '~', ' ') END
+                     + '~' + REPLACE(REPLACE(LTRIM(RTRIM(ISNULL(cf.GA_FNAME,'') + ' ' + ISNULL(cf.GA_LNAME,''))), '|', ' '), '~', ' ')
+                     + '~' + C.B1_PER_ID1 + '~' + C.B1_PER_ID2 + '~' + C.B1_PER_ID3 END
               FROM dbo.XAPP2REF AS R
               JOIN dbo.B1PERMIT AS C ON /* CHILD_KEY */
               OUTER APPLY (SELECT TOP 1 I.G6_STATUS, I.G6_COMPL_DD, I.GA_FNAME, I.GA_LNAME FROM dbo.G6ACTION AS I
@@ -2092,7 +2093,7 @@ CO_PROBES = (
     ("db_co_fee_negative",
      remote_count(CO_LIST_FROM_SQL + "\n  AND " + _co_fee("F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND F.GF_FEE < 0"))),
     # Listed permits with more than 100 live related records: their Links
-    # text nears the 8,192-character field limit, which refuses the whole list.
+    # text nears the 16,384-character field limit, which refuses the whole list.
     ("db_co_many_links",
      remote_count(CO_LIST_FROM_SQL + "\n  AND (SELECT COUNT(*) FROM dbo.XAPP2REF AS R JOIN dbo.B1PERMIT AS C ON " +
                   _co_same("C", "R") + " WHERE R.REC_STATUS = 'A' AND C.REC_STATUS = 'A' AND " +

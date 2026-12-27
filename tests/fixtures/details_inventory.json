@@ -50,6 +50,7 @@
    "Age: Overdue · 10 business days Counted from the review's status date, 11/24/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00001&clearForm=clearForm BLD-2099-00001",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00001&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 100 Example St Copy address",
@@ -122,6 +123,7 @@
    "Age: 6 business days Counted from the Permit Issuance status date, 12/02/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00002&clearForm=clearForm BLD-2099-00002",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00002&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 200 Example St Copy address",
@@ -204,6 +206,7 @@
    "Age: 20 business days Counted from the review's status date, 11/10/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00003&clearForm=clearForm LNDSPR-2099-00003",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00003&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 300 EXAMPLE AVE Copy address",
@@ -295,6 +298,7 @@
    "Age: 60 days Counted from the issue date, 10/11/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00004&clearForm=clearForm BLD-2099-00004",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00004&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 400 SAMPLE AVE Copy address",
@@ -385,6 +389,8 @@
    "Certificate task: Active Pending"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 500 SAMPLE AVE Copy address",
@@ -459,6 +465,8 @@
    "Certificate task: Active Pending"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm BLDNCC-2099-00007",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm BLDNCC-2099-00007",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 700 SAMPLE AVE Copy address",
@@ -525,6 +533,7 @@
    "Age: 9 business days Counted from the review's status date, 11/28/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00006&clearForm=clearForm BLD-2099-00006",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00006&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 600 Placeholder Ln Copy address",
@@ -607,6 +616,7 @@
    "Age: 6 business days Counted from the review's status date, 12/02/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00008&clearForm=clearForm BLD-2099-00008",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00008&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 800 Example St Copy address",
@@ -682,6 +692,7 @@
    "Age: Overdue · 198 business days Counted from intake, 03/02/2026 (no review action recorded yet)"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90001&clearForm=clearForm BLDRPR-2026-90001",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90001&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 10 1 EXAMPLE ST Copy address",
@@ -751,6 +762,7 @@
    "Age: Overdue · 194 business days Counted from the review's status date, 03/06/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90008&clearForm=clearForm BLDRPR-2026-90008",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90008&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 80 8 SAMPLE AVE Copy address",
@@ -873,6 +885,8 @@
    "Certificate task: Active, reopened after completion Pending"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm BLDNCC-2099-00010",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm BLDNCC-2099-00010",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 1000 SAMPLE AVE Copy address",
@@ -933,6 +947,7 @@
    "Age: 60 days Counted from the issue date, 10/11/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00009&clearForm=clearForm BLD-2099-00009",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00009&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 900 SAMPLE AVE Copy address",
@@ -1002,6 +1017,7 @@
    "Age: 60 days Counted from the issue date, 10/11/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00011&clearForm=clearForm BLD-2099-00011",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00011&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 1100 SAMPLE AVE Copy address",
@@ -1078,6 +1094,7 @@
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00020&clearForm=clearForm BLD-2099-00020",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00020&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 2000 MIXED ST Copy address",
@@ -1150,6 +1167,7 @@
    "Age: 60 days Counted from the issue date, 10/11/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00021&clearForm=clearForm BLD-2099-00021",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00021&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 2100 MIXED ST Copy address",
@@ -1211,6 +1229,7 @@
    "Age: 60 days Counted from the issue date, 10/11/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm BLD-2099-00022",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 2200 MIXED ST Copy address",
@@ -1290,6 +1309,7 @@
    "Age: Overdue · 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm BLD-2099-00022",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 2200 MIXED ST Copy address",
@@ -1366,6 +1386,8 @@
    "Certificate task: Active Pending"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm BLDNCC-2099-00023",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm BLDNCC-2099-00023",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 2300 MIXED ST Copy address",
@@ -1436,6 +1458,7 @@
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00024&clearForm=clearForm LNDSPR-2099-00024",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00024&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 2400 MIXED AVE Copy address",
@@ -1514,6 +1537,7 @@
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00031&clearForm=clearForm LNDSPR-2099-00031",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00031&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 3100 MIXED AVE Copy address",
@@ -1593,6 +1617,7 @@
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00032&clearForm=clearForm LNDSPR-2099-00032",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00032&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 3200 MIXED AVE Copy address",
@@ -1656,6 +1681,7 @@
    "Age: 20 business days Counted from the date it was filed, 11/10/2026 (no review action recorded yet)"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00025&clearForm=clearForm BLD-2099-00025",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00025&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 2500 MIXED ST Copy address",
@@ -1783,6 +1809,7 @@
    "Age: Overdue · 26 business days Counted from intake, 11/02/2026 (no review action recorded yet)"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00027&clearForm=clearForm BLD-2099-00027",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00027&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 2700 MIXED ST Copy address",
@@ -1850,6 +1877,7 @@
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00029&clearForm=clearForm BLD-2099-00029",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00029&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 2900 MIXED ST Copy address",
@@ -1917,6 +1945,7 @@
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00030&clearForm=clearForm BLD-2099-00030",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00030&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 3000 MIXED ST Copy address",
@@ -2005,6 +2034,7 @@
    "Age: Overdue · 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00033&clearForm=clearForm BLD-2099-00033",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00033&clearForm=clearForm Open in Accela",
    "button Copy permit number",
    "button 3300 MIXED ST Copy address",

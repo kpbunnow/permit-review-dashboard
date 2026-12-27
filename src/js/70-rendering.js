@@ -716,6 +716,33 @@ function renderPermitIdLink(p){
   '</span>';
 }
 
+// A permit number wherever else one is shown (My work & team, Search all
+// views, a certificate's related permits, ...): the same Accela link, or the
+// plain number when Accela's key for it is not known (maintainer, December 27,
+// 2026: every permit number should open its record). `p` is the record, or
+// just its number and key; without it, the loaded record of that number.
+function permitNumberHtml(id, p){
+  p = p || (STATE.byId && STATE.byId.get(id));
+  return p && accelaLinkFor(p).url ? renderPermitIdLink(p) : esc(id);
+}
+
+// Text staff typed in Accela (a comment, a description), escaped, with each
+// record number of a loaded record as its link. A number that is not loaded
+// stays text: Accela opens a record by its key, which only a source reports.
+var RECORD_NUMBER_PATTERN = /\b[A-Z]{3,8}-\d{4}-\d{3,7}\b/gi;
+function linkedTextHtml(text, ownId){
+  text = String(text == null ? "" : text);
+  var out = "", at = 0;
+  text.replace(RECORD_NUMBER_PATTERN, function(found, offset){
+    var p = STATE.byId && STATE.byId.get(found.toUpperCase());
+    if (!p || p.record_id === ownId || !accelaLinkFor(p).url) return found;
+    out += esc(text.slice(at, offset)) + renderPermitIdLink(p);
+    at = offset + found.length;
+    return found;
+  });
+  return out + esc(text.slice(at));
+}
+
 // The data-* attributes on a row, which the filters and the stylesheet read.
 // `f` is recordFilterState(p), `a` is recordAgeState(p). The search text is
 // not among them (7.11): it is the record's (recordSearchText).

@@ -77,9 +77,9 @@ function certificateTrade(category){
 
 // The Links column: entries joined by "|", each number ~ category ~ status ~
 // latest Final result ~ its date (yyyy-mm-dd) ~ (7.41) the inspector who
-// resulted it. A malformed entry is dropped and counted, so Full details can
+// resulted it ~ (7.59) its three-part Accela key, which its link needs. A malformed entry is dropped and counted, so Full details can
 // say the list is incomplete; a five-field entry (before 7.41) has no
-// inspector.
+// inspector, and one of five or six has no link.
 function parseCertificateLinks(text){
   var out = {links: [], unreadable: 0};
   var seen = new Set();
@@ -90,12 +90,13 @@ function parseCertificateLinks(text){
     if (seen.has(same)) return;
     seen.add(same);
     var f = entry.split("~");
-    if ((f.length !== 5 && f.length !== 6) || !clean(f[0]) || !clean(f[1])) { out.unreadable++; return; }
+    if ((f.length !== 5 && f.length !== 6 && f.length !== 9) || !clean(f[0]) || !clean(f[1])) { out.unreadable++; return; }
     var trade = certificateTrade(f[1]);
     out.links.push({
       id: clean(f[0]), category: clean(f[1]), trade: trade ? trade.key : null,
       status: clean(f[2]), closedOut: certificateListed(CONFIG.CO.CLOSED_OUT, f[2]),
-      final: clean(f[3]), finalDate: parseDate(clean(f[4])), inspector: clean(f[5])
+      final: clean(f[3]), finalDate: parseDate(clean(f[4])), inspector: clean(f[5]),
+      key: [clean(f[6]), clean(f[7]), clean(f[8])]
     });
   });
   return out;
@@ -250,15 +251,20 @@ function mergeCertificateRows(permits, rows){
   return mergeRecordItemRows(permits, rows, "cof", "certificates", certificateItemFromRow);
 }
 
+// A related permit's number, opening it in Accela.
+function certificateLinkHtml(l){
+  return permitNumberHtml(l.id, {record_id: l.id, accela_id1: l.key[0], accela_id2: l.key[1], accela_id3: l.key[2]});
+}
+
 // The sign-off table (7.43): Building, Electric, Plumbing, HVAC, Fire.
-function certificateSignoffHtml(recordId, t, finalText, inspectorText){
+function certificateSignoffHtml(p, t, finalText, inspectorText){
   var muted = function(s){ return '<span class="dr-muted">' + esc(s) + '</span>'; };
   function row(label, record, status, result, inspector, cls){
     return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + esc(label) + '</th><td data-label="Record">' + record +
       '</td><td data-label="Record status">' + status + '</td><td data-label="Latest result">' + result +
       '</td><td data-label="Inspector">' + inspector + '</td></tr>';
   }
-  var rows = [row("Building", esc(recordId || ""), t.recordStatus ? esc(t.recordStatus) : muted("Not reported"),
+  var rows = [row("Building", permitNumberHtml(p.record_id || "", p), t.recordStatus ? esc(t.recordStatus) : muted("Not reported"),
     finalText(t.final.result, t.final.date), inspectorText(t.final.result, t.final.inspector))];
   ["electrical", "plumbing", "hvac"].forEach(function(key){
     var trade = CONFIG.CO.TRADES.filter(function(x){ return x.key === key; })[0];
@@ -270,7 +276,7 @@ function certificateSignoffHtml(recordId, t, finalText, inspectorText){
       return;
     }
     mine.forEach(function(l){
-      rows.push(row(trade.label, esc(l.id), esc(l.status || "Not reported"), finalText(l.final, l.finalDate),
+      rows.push(row(trade.label, certificateLinkHtml(l), esc(l.status || "Not reported"), finalText(l.final, l.finalDate),
         inspectorText(l.final, l.inspector), l.closedOut ? "cof-closed" : ""));
     });
   });
@@ -325,7 +331,7 @@ function certificateSignoffs(p){
   function inspectorText(result, name){
     return !clean(result) ? '' : name ? esc(name) : '<span class="dr-muted">Not reported</span>';
   }
-  return certificateSignoffHtml(p.record_id, p.cof_item, finalText, inspectorText);
+  return certificateSignoffHtml(p, p.cof_item, finalText, inspectorText);
 }
 function certificateOthers(p){
   return p.cof_item.links.filter(function(l){ return !certificateTrade(l.category); });
@@ -335,7 +341,7 @@ function certificateOthersHtml(p){
     '<caption class="visually-hidden">Other related records, not counted</caption>' +
     '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
     certificateOthers(p).map(function(l){
-      return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + esc(l.id) + '</th><td data-label="Category">' + esc(l.category || "Other") +
+      return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + certificateLinkHtml(l) + '</th><td data-label="Category">' + esc(l.category || "Other") +
         '</td><td data-label="Status">' + esc(l.status || "Not reported") + '</td></tr>';
     }).join("") + '</tbody></table></div>';
 }

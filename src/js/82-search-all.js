@@ -101,7 +101,7 @@ function searchAllHtml(term, result, scope){
       '<th scope="col">Description</th><th scope="col">Found in</th></tr></thead><tbody>');
     result.listed.forEach(function(m){
       var id = m.permit.record_id;
-      parts.push('<tr data-record-id="' + esc(id) + '"><th scope="row">' + esc(id) + '</th>' +
+      parts.push('<tr data-record-id="' + esc(id) + '"><th scope="row">' + permitNumberHtml(id, m.permit) + '</th>' +
         '<td data-label="Address">' + esc(m.permit.address || "") + '</td>' +
         '<td data-label="Description">' + esc(m.permit.description || "") + '</td><td data-label="Found in">' +
         m.views.map(function(v){

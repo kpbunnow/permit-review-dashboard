@@ -267,7 +267,7 @@ New counts-only probes for the owner questions:
 | `db_co_task_uncertain` | Active and completed tasks without a confirmed reopening (Waiting) |
 | `db_co_task_stale` | Issued permits with a completed task and an open task that is not active (7.30: not listed) |
 | `db_co_fee_negative` | Listed permits with a negative invoiced COO1 line (7.30: a credit; never the fee, never paid) |
-| `db_co_many_links` | Listed permits with more than 100 live related records (near the 8,192-character limit on `Links`, which refuses the whole list) |
+| `db_co_many_links` | Listed permits with more than 100 live related records (near the 16,384-character limit on `Links`, which refuses the whole list) |
 
 **Review fixes (7.30).** A review of the 7.29 audit raised four more:
 
