@@ -57,7 +57,7 @@ together. The maintainer's notes on the other 10:
 1. **Opened within a year of each other.** A permit opened more than a year (366 days) before or
    after the Site Plan is no candidate.
 2. **One parcel, two different addresses: not shown.** Only when both records have an address that can
-   be read; without one, the pair stays "possible".
+   be read and have no house number in common. One number on two streets may be one place, misspelled.
 
 By the notes, these rules leave out 6 of the 10 wrong pairs. The other 4 have the right place
 and the right time. No rule about location can tell them apart: staff need both descriptions side
@@ -70,8 +70,13 @@ building permit".
 - `another_project_but_shown` should be about four.
 - `same_project_by` shows, for each fact, how often it was the same project: the place, the time between the two,
   the Site Plan type, and the words that the two descriptions share.
-- `judge_next` names the pairs still to judge that the new rules would show. The rules were not made
-  from these, so they are the fair test. The other open pairs can be skipped.
+- `judge_next` names the open pairs that the new rules would show. The rules were not made
+  from these, so they are the fair test for wrong matches.
+- `judge_also` names open pairs that the rules hide although the two were opened within a year. They are the only
+  test for lost matches: judge a few.
+- `opened_too_far_apart_to_judge` counts the rest: by the first rule they need no judging.
+
+`score` (step 6) measures the list as it was made, before these rules, and wants every sure pair judged. It is not needed now.
 
 ## The narrower query: one check
 

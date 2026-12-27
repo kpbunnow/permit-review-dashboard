@@ -92,7 +92,9 @@ CASES = [
     ("opened more than a year after it", site(), [permit(filed=FILED + datetime.timedelta(367))], "none_found", None),
     ("a permit of another year does not disturb the match", site(), [permit(), permit(2, filed=BEFORE)], "same_location", None),
     ("nobody knows when the permit was opened", site(), [permit(filed=None)], "possible", "opened_unknown"),
-    ("100 E beside 100 W, one parcel", site(), [permit(addresses=[addr(direction="W")])], "unable", "parcel_on_several_streets"),
+    ("100 E beside 100 W, one parcel", site(), [permit(addresses=[addr(direction="W")])], "possible", "parcel_only"),
+    ("a misspelled street, one parcel", site(), [permit(addresses=[addr(street="EXAMPEL")])], "possible", "parcel_only"),
+    ("100A beside 100 unit A, one parcel", site(addresses=[addr("100A")]), [permit(addresses=[addr(unit_type="APT", unit="A")])], "possible", "parcel_only"),
     ("same address, no parcel on the permit", site(), [permit(parcels=())], "possible", "address_only"),
     ("same address, no parcel on the Site Plan", site(parcels=()), [permit()], "possible", "address_only"),
     ("unit on one side only", site(), [permit(addresses=[addr(unit_type="APT", unit="3")])], "possible", "address_incomplete"),
@@ -540,6 +542,11 @@ def m_approval(p):
     return True, sure and bool(kind) and state in ("issued", "closed", "in process"), on
 
 
+def m_no_number_in_common(one, two):
+    digits = [{n.rstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ") for a in side for n in m_numbers(a)} for side in (one, two)]
+    return all(digits) and digits[0].isdisjoint(digits[1])
+
+
 def model(sites, permits, limit):
     """[result of each site], by comparing everything with everything."""
     if any(p["key"] is None and m_approval(p)[0] for p in permits):
@@ -568,7 +575,8 @@ def model(sites, permits, limit):
                 continue
             best = max(flat, default=0)
             if (best >= 2 and here["parcels"] and there["parcels"] and not both and here["parcels_fine"] and there["parcels_fine"]) or \
-               (best < 2 and (best or both and here["addresses"] and there["addresses"]) and here["addresses_fine"] and there["addresses_fine"]):
+               (best < 2 and (best or both and m_no_number_in_common(here["addresses"], there["addresses"])) and
+                    here["addresses_fine"] and there["addresses_fine"]):
                 conflicts += 1
             elif both or best:
                 exact = bool(both) and here["parcels"] == there["parcels"] and here["parcels_fine"] and there["parcels_fine"] and \

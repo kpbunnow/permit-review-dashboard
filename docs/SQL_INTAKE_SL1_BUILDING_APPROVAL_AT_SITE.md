@@ -167,7 +167,7 @@ permits it gives one result per Site Plan record:
 |---|---|
 | Same location | One approved permit with the same parcels and exactly the same addresses, unit included, approved on or after filing |
 | Possible, verify | Parcel only when an address is missing or cannot be read, address only, a part or a unit left out on one side, a range, a parcel of unknown form, a split one or one written differently (dashes, no leading zeros), further parcels or addresses, an unknown date, an unclear review, a permit status that is unclear or not recognised, several permits, or several Site Plan records for one permit |
-| No alert, kept for diagnosis | Only permits with an explicitly different unit of the same kind, the same address on different known parcels, or the same parcel with different readable addresses (D-89) |
+| No alert, kept for diagnosis | Only permits with an explicitly different unit of the same kind, the same address on different known parcels, or the same parcel with readable addresses that have no house number in common (D-89) |
 | Unable to verify | A source that is not complete, an approved permit row without its full key anywhere in the source (also beside a good match), no usable location, a location that is partly unreadable with nothing found, or more than 500 approved permits at the place |
 | None found | Both sources complete, a usable location, no approval since filing; older ones are listed apart. The result carries the number of approved permits it could not be compared with: above 0 it is no clean answer |
 

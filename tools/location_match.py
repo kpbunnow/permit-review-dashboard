@@ -312,14 +312,22 @@ def _address_pairs(site, permit):
     return pairs, same_site, same_permit
 
 
+def _other_address(site, permit):
+    """Do both give addresses that can be read, with no house number in common? One
+    number on two streets may be one place, misspelled; 100A may be 100 unit A."""
+    def numbers(place):
+        return {re.match("[0-9]*", number)[0] for number, _street in place.at}
+    return bool(site.addresses and permit.addresses and site.addresses_sure and permit.addresses_sure and
+                not numbers(site) & numbers(permit))
+
+
 def evidence(site_rows, permit_rows):
     """In words, what two records' locations have in common. For the trial's
     counts; match() decides by _compare."""
     site, permit = _Place(site_rows), _Place(permit_rows)
     alike, near = site.bare & permit.bare, _address_pairs(site, permit)[0] & {"same", "unclear"}
-    known = site.addresses and permit.addresses and site.addresses_sure and permit.addresses_sure
     if alike:
-        return "parcel and address" if near else "parcel, another address" if known else "parcel, address not readable"
+        return "parcel and address" if near else "parcel, another address" if _other_address(site, permit) else "parcel, address unclear"
     return ("address, another parcel" if site.bare and permit.bare else "address, no parcel to compare") if near else "neither"
 
 
@@ -335,9 +343,9 @@ def _compare(site, permit):
         return NO_ALERT, ["different_units"]
     if not alike and not near and "unit" not in pairs:
         return None, []                                  # nothing in common
-    # D-89: one parcel, two readable and different addresses. In the judged pairs
+    # D-89: one parcel, two readable addresses with other house numbers. In the judged pairs
     # this was always another building, or another project on a large lot.
-    if not near and "unit" not in pairs and site.addresses and permit.addresses and site.addresses_sure and permit.addresses_sure:
+    if not near and "unit" not in pairs and _other_address(site, permit):
         return NO_ALERT, ["same_parcel_other_address"]
     reasons = []
     if not site.sure or not permit.sure:

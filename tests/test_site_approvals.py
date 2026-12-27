@@ -469,7 +469,7 @@ class OnTheCityPc(unittest.TestCase):
         s, w = cases.site(), World()
         w.site(s)
         people = {1: cases.permit(1), 2: cases.permit(2, filed=cases.FILED - year), 3: cases.permit(3, addresses=[cases.addr("900")]),
-                  4: cases.permit(4), 5: cases.permit(5), 6: cases.permit(6, filed=cases.FILED + year)}
+                  4: cases.permit(4), 5: cases.permit(5), 6: cases.permit(6, filed=cases.FILED + year), 8: cases.permit(8, addresses=[cases.addr("902")])}
         for p in people.values():
             w.permit(p)
         w.add("BWORKDES", s["key"], B1_WORK_DESC="Proposed six-unit townhouse building")
@@ -479,27 +479,40 @@ class OnTheCityPc(unittest.TestCase):
         self.rows = w.read(BOTH + ("work",))
         folder = os.path.join(self.tmp.name, "judged")
         os.makedirs(folder)
-        answers = {1: "Yes", 2: "no", 3: "no", 4: "no", 5: "", 6: ""}
+        answers = {1: "Yes", 2: "no", 3: "no", 4: "no", 5: "", 6: "", 8: ""}
         sheet = [sa.FIELDS] + [(n, s["number"], people[n]["number"], "yes" if a else "", a, "a note") for n, a in answers.items()]
-        sa._write(os.path.join(folder, sa.PAIRS), sheet + [(7, s["number"], "BLDNRC-2099-99999", "yes", "no", "")])
+        sheet.append((7, s["number"], "BLDNRC-2099-99999", "yes", "no", ""))
+        sa._write(os.path.join(folder, sa.PAIRS), sheet)
+        sa._write(os.path.join(folder, sa.LABELS), [("Pair", "", "", "Matcher")] + [row[:3] + ("possible",) for row in sheet[1:]])
         code, said = self.run_tool("replay", folder, "--live")
         self.assertEqual(code, 0, said)
         self.assertIn("BWORKDES", self.queries[0])
         for private in ("2099", "EXAMPLE", "ownhouse", "0709", "a note"):
             self.assertNotIn(private, said)
         got = json.loads(said)
-        self.assertEqual((got["judged"], got["same_project_but_not_shown"], got["another_project_but_shown"], got["judge_next"], got["not_read"]),
-                         (4, [], ["4"], ["5"], ["7"]))
+        self.assertEqual((got["judged"], got["same_project_but_not_shown"], got["another_project_but_shown"], got["judge_next"], got["judge_also"], got["not_read"]),
+                         (4, [], ["4"], ["5"], ["8"], ["7"]))
+        self.assertEqual((got["opened_too_far_apart_to_judge"], got["problems"]), (1, []))
         self.assertEqual(got["result"], {"not shown, no": 2, "shown, possible, no": 1, "shown, possible, yes": 1})
         by = got["same_project_by"]
         self.assertEqual(by["place"], {"parcel and address": {"yes": 1, "no": 2}, "parcel, another address": {"no": 1}})
         self.assertEqual(by["opened"], {"more than a year": {"no": 1}, "within 3 months": {"yes": 1, "no": 2}})
         self.assertEqual(by["words_in_common"], {"0": {"no": 1}, "1": {"yes": 1}, "no description": {"no": 2}})
-        # A sheet with a record number where the pair number belongs is not echoed.
-        sa._write(os.path.join(folder, sa.PAIRS), sheet[:1] + [(s["number"], s["number"], people[1]["number"], "yes", "maybe", "")])
-        code, said = self.run_tool("replay", folder, "--live")
-        self.assertNotIn("2099", said)
-        self.assertEqual(json.loads(said)["judged"], 0)
+        # Anything else in the first column (a parcel, a phone number) is not echoed,
+        # a repeated line counts once, and lines that cannot be read are said.
+        for wrong, judged in (((s["number"],) + sheet[1][1:], 0), (("070900000101",) + sheet[1][1:], 0), (("6085550101", "", "", "", "no", ""), 0),
+                              (("6085550101",) + sheet[1][1:], 0), (sheet[1], 1)):
+            sa._write(os.path.join(folder, sa.PAIRS), sheet[:1] + [wrong] * 2)
+            said = self.run_tool("replay", folder, "--live")[1]
+            for private in ("2099", "0709", "608555"):
+                self.assertNotIn(private, said)
+            got = json.loads(said)
+            self.assertEqual((got["judged"], got["not_read"]), (judged, []))
+            self.assertEqual(len(got["problems"]), 3 - judged)
+        with open(os.path.join(folder, sa.PAIRS), "wb") as fh:       # an open quotation mark, and a byte Excel's code page has no letter for
+            fh.write(b"\r\n".join(",".join(map(str, row[:5])).encode() + (b',"caf\xe9 \x81' if n == 1 else b",") for n, row in enumerate(sheet)))
+        got = json.loads(self.run_tool("replay", folder, "--live")[1])
+        self.assertEqual((got["judged"], got["problems"]), (1, ["%d pairs are missing from the file or could not be read" % (len(sheet) - 2)]))
 
     def test_only_replay_reads_descriptions(self):
         for command in (["counts"], ["lookup"], ["pilot", os.path.join(self.tmp.name, "p")]):

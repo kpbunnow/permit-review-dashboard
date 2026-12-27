@@ -519,7 +519,7 @@ def _table(path):
         with open(path, encoding="utf-8-sig", newline="") as fh:
             text = fh.read()
     except UnicodeDecodeError:                            # Excel saved it as ANSI
-        with open(path, encoding="cp1252", newline="") as fh:
+        with open(path, encoding="cp1252", errors="replace", newline="") as fh:
             text = fh.read()
     except OSError:
         raise TrialError("%s cannot be read. Close it in Excel and try again." % os.path.basename(path)) from None
@@ -610,12 +610,13 @@ def _apart(a, b):
     return "within 3 months" if days <= 92 else "within a year" if days <= lm.OPENED_WITHIN_DAYS else "more than a year"
 
 
-def replay(folder, rows):
+def replay(folder, rows, parcels="both"):
     """Counts and pair numbers only. For each pair judged so far: is it one project,
     what do the two records have in common, and would today's rules show it? The
-    pairs not judged yet are the ones these rules were not made from, so those that
-    the rules would show are the next to judge."""
-    sites, permits = adapt(rows)
+    rules were not made from the pairs still open. judge_next: those they would show,
+    the test for wrong ones. judge_also: hidden though opened within a year, the test
+    for lost ones. Only a pair number of the labels file is ever printed."""
+    sites, permits = adapt(rows, parcels)
     whole(sites, permits)
     by_number = [collections.defaultdict(list) for _ in range(2)]
     for found, side in zip(by_number, (sites, permits)):
@@ -624,15 +625,21 @@ def replay(folder, rows):
     shown = {(r["key"], c["key"]): ("sure" if r["result"] == lm.SAME and c["location"] == lm.SAME else "possible")
              for r in lm.match(sites, permits, COMPLETE)["results"] for c in r["candidates"] if c["location"] != lm.NO_ALERT}
     counts, by = collections.Counter(), collections.defaultdict(lambda: collections.defaultdict(collections.Counter))
-    out = {"judged": 0, "same_project_but_not_shown": [], "another_project_but_shown": [], "judge_next": [], "not_read": [], "problems": []}
+    out = {"judged": 0, "same_project_but_not_shown": [], "another_project_but_shown": [], "judge_next": [], "judge_also": [],
+           "opened_too_far_apart_to_judge": 0, "not_read": [], "problems": []}
+    labels, seen = {row[0]: [c.strip() for c in row[1:3]] for row in _table(os.path.join(folder, LABELS)) if row}, set()
     for n, row in enumerate(_table(os.path.join(folder, PAIRS)), 2):
         row = [cell.strip() for cell in row] + [""] * (6 - len(row))
         if not any(row):
             continue
-        name = row[0] or "line %d" % n
-        if row[0] and not row[0].isdigit():              # a number in the wrong column must not be printed
-            out["problems"].append("line %d: its first column is not a pair number" % n)
+        name, pair = row[0] or "line %d" % n, tuple(map(lm._text, row[1:3]))
+        if row[0] and labels.get(row[0]) != row[1:3]:    # a number in the wrong column must not be printed
+            out["problems"].append("line %d: its pair does not agree with the labels; do not change the first three columns" % n)
             continue
+        if pair in seen:
+            out["problems"].append("line %d: this pair is already in the file; remove the line" % n)
+            continue
+        seen.add(pair)
         project = " ".join(row[4].lower().split())
         if project and project not in ANSWERS:
             out["problems"].append("line %d: answer yes, no or cannot tell" % n)
@@ -644,8 +651,10 @@ def replay(folder, rows):
         site, permit = found[0][0], found[1][0]
         now = shown.get((site["key"], permit["key"]))
         if not project:
-            if now:
-                out["judge_next"].append(name)
+            if now or _apart(site["filed"], permit["filed"]) != "more than a year":
+                out["judge_next" if now else "judge_also"].append(name)
+            else:
+                out["opened_too_far_apart_to_judge"] += 1
             continue
         out["judged"] += 1
         counts[("shown, " + now if now else "not shown") + ", " + project] += 1
@@ -660,6 +669,9 @@ def replay(folder, rows):
                 ("site_plan_type", _type(site)), ("permit_type", _type(permit)),
                 ("words_in_common", "no description" if not (site.get("work") and permit.get("work")) else "3 or more" if same > 2 else str(same))):
             by[what][value][project] += 1
+    missing = [name for name, pair in labels.items() if tuple(map(lm._text, pair)) not in seen]
+    if missing:                                          # also when an open quotation mark swallowed lines
+        out["problems"].append("%d pairs are missing from the file or could not be read" % len(missing))
     out["result"] = dict(sorted(counts.items()))
     out["same_project_by"] = {what: {value: dict(c) for value, c in sorted(values.items())} for what, values in by.items()}
     return out
@@ -677,7 +689,7 @@ def main(argv=None, out=print, ask=input):
     parser.add_argument("command", choices=("fields", "counts", "compare", "lookup", "pilot", "score", "replay"))
     parser.add_argument("folder", nargs="?", help="pilot: a new folder to write; score and replay: that folder")
     parser.add_argument("--live", action="store_true", help="read the city's database with your Windows sign-in")
-    parser.add_argument("--parcels", choices=sorted(PARCELS), default="both", help="which parcels to compare (pilot)")
+    parser.add_argument("--parcels", choices=sorted(PARCELS), default="both", help="which parcels to compare (pilot, replay)")
     args = parser.parse_args(argv)
     try:
         if args.command == "score":
@@ -717,7 +729,7 @@ def main(argv=None, out=print, ask=input):
             out(json.dumps(result, indent=2))
             return 0 if result["same"] else 1
         elif args.command == "replay":
-            out(json.dumps(replay(args.folder, rows), indent=2))
+            out(json.dumps(replay(args.folder, rows, args.parcels), indent=2))
         elif args.command == "pilot":
             made = write_pilot(args.folder, *trial(rows, args.parcels))
             out(json.dumps({"written": made, "wanted": dict(SAMPLE), "parcels": args.parcels}, indent=2))
