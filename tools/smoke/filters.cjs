@@ -100,7 +100,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await row.innerText(),/Letter[\s\S]*Pat Example/);
     });
 
-    await scenario("TRIAL-81: rows of one age keep one order: older date, then record number, in the list and Copy list, after every redraw", async p=>{
+    await scenario("TRIAL-81: rows of one age keep one order: date in the chosen order (7.61), then record number, in the list and Copy list, after every redraw", async p=>{
       // A Saturday, a Sunday and the Friday before; two records on the Saturday.
       const rows=[['BLD-2026-0903','2026-03-08'],['BLD-2026-0902','2026-03-07'],['BLD-2026-0901','2026-03-07'],['BLD-2026-0904','2026-03-02'],['BLD-2026-0905','2026-03-10']];
       const xml=list=>'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'+list.map(([id,day])=>
@@ -113,15 +113,15 @@ module.exports = async function (scenario, origin) {
       const ids=()=>p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.dataset.recordId.slice(-1)).join(''));
       const ages=await p.locator('.rec:not(.hidden)').evaluateAll(els=>Object.fromEntries(els.map(e=>[e.dataset.recordId.slice(-1),e.dataset.age])));
       assert.ok(ages[1]===ages[2]&&ages[2]===ages[3]&&+ages[4]>+ages[1]&&+ages[1]>+ages[5],JSON.stringify(ages));
-      assert.equal(await ids(),'51234');
+      assert.equal(await ids(),'53124');
       const view=async v=>p.locator('input[name=rt][value='+v+']').locator('..').click();
-      await view('issue');await view('plan');await count(p,5);assert.equal(await ids(),'51234','back from another view');
+      await view('issue');await view('plan');await count(p,5);assert.equal(await ids(),'53124','back from another view');
       for(const next of [rows.slice().reverse(),[rows[1],rows[3],rows[0],rows[4],rows[2]]]){
         list=next;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-        await count(p,5);assert.equal(await ids(),'51234','after a refresh in another order');
+        await count(p,5);assert.equal(await ids(),'53124','after a refresh in another order');
       }
       await p.locator('.rec:not(.hidden) .age').first().click();
-      assert.equal(await ids(),'41235','oldest first: only the ages turn round');
+      assert.equal(await ids(),'41235','oldest first: ages and dates turn round, record numbers do not');
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.__clip.length>0);
       const copied=await p.evaluate(()=>window.__clip.at(-1).split(/\r?\n/).map(l=>/^BLD-2026-090(\d)/.exec(l)).filter(Boolean).map(m=>m[1]).join(''));
       assert.equal(copied,'41235');
