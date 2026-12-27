@@ -5,6 +5,7 @@ changes nothing. It answers, on a city PC, what synthetic data cannot:
 
     python tools/site_approvals.py fields --live     do the location fields exist as expected?
     python tools/site_approvals.py counts --live     how many records match, and why (counts only)
+    python tools/site_approvals.py compare --live    does the narrower query give the same results, and how fast?
     python tools/site_approvals.py lookup --live     one Site Plan record as the query reads it, on this screen only
     python tools/site_approvals.py pilot  --live     the files for the blind trial, kept on this PC
     python tools/site_approvals.py score FOLDER      the trial's result (counts only)
@@ -13,7 +14,7 @@ DRAFT_SQL IS NOT VERIFIED and is not a registered source. The other live
 commands run `fields` first and stop when a table or column is missing. Only
 after the trial does the query become a registered source, reviewed as one.
 
-`fields`, `counts` and `score` print metadata and counts: never a record
+`fields`, `counts`, `compare` and `score` print metadata and counts: never a record
 number, an address or a parcel. `lookup` and `pilot` do hold them, for the
 person at this PC: do not send those on. Docs: docs/SITE_PLAN_APPROVAL_TRIAL.md.
 Standard library only.
@@ -93,7 +94,60 @@ def _same(a, b):
     return " AND ".join("%s.%s = %s.%s" % (a, k, b, k) for k in KEY)
 
 
-def draft_sql(options=()):
+def _bare(expression):
+    """A number as the matcher looks it up: no separators, no leading zeros. The
+    zeros become spaces, LTRIM takes the leading ones, the rest become zeros again."""
+    for mark in "- ./_#":
+        expression = "REPLACE(%s, '%s', '')" % (expression, mark)
+    return "CAST(UPPER(REPLACE(LTRIM(REPLACE(%s, '0', ' ')), ' ', '0')) AS varchar(100))" % expression
+
+
+def _narrow_sql(options):
+    """#n: the permits of #p that can change a result. A permit is near when it has
+    a parcel or a house number (any street: spelling is the matcher's work) of a
+    Site Plan record. Also kept: every permit on a parcel of a near one, because the
+    streets it stands on say whether that parcel is a filler. An address range covers
+    numbers that are not written: a permit with one is always near, and one on a Site
+    Plan record keeps every permit."""
+    def keys(alias):
+        return ", ".join("%s.K%d" % (alias, n) for n in (1, 2, 3, 4))
+    facts = []
+    for side, table in (("site", "#s"), ("permit", "#p")):
+        def fact(what, place, frm):
+            facts.append("SELECT '%s' AS Side, %s, '%s' AS What, %s AS Place\n%s" % (
+                side, ", ".join("%s AS %s" % (v, n) for n, v in _keys("t").items()), what, place, frm))
+        addresses = "FROM %s AS t JOIN dbo.B3ADDRES AS y ON %s" % (table, _same("y", "t"))
+        start, end = "CONVERT(varchar(20), y.B1_HSE_NBR_START)", "CONVERT(varchar(20), y.B1_HSE_NBR_END)"
+        fact("number", _bare(start), addresses + " WHERE y.REC_STATUS = 'A'")
+        if "range_end" in options:
+            fact("range", "'any'", addresses + " WHERE y.REC_STATUS = 'A' AND ISNULL(%s, '') <> '' AND %s <> ISNULL(%s, '')" % (end, end, start))
+        fact("parcel", _bare("CONVERT(varchar(100), x.L1_PARCEL_NBR)"), addresses +
+             " JOIN dbo.XPARADDR AS x ON x.L1_ADDRESS_NBR = y.L1_ADDRESS_NBR AND x.SOURCE_SEQ_NBR = %d" % PARCEL_SOURCE +
+             " WHERE y.REC_STATUS = 'A' AND x.REC_STATUS = 'A'")
+        if "record_parcel" in options:
+            fact("parcel", _bare("CONVERT(varchar(100), r.B1_PARCEL_NBR)"),
+                 "FROM %s AS t JOIN dbo.B3PARCEL AS r ON %s WHERE r.REC_STATUS = 'A'" % (table, _same("r", "t")))
+    permit = "\nWHERE b.Side = 'permit'"
+    # UNION, not OR: each branch is one plain join for SQL Server to plan.
+    return (
+        "SELECT DISTINCT " + keys("w") + ", w.Side, w.What, w.Place\nINTO #v\nFROM (" + "\nUNION ALL\n".join(facts) +
+        ") AS w\nWHERE w.Place <> '';\n\n"
+        "SELECT " + keys("w") + "\nINTO #near\nFROM ("
+        "SELECT " + keys("b") + "\nFROM #v AS b JOIN #v AS a ON a.What = b.What AND a.Place = b.Place" + permit + " AND a.Side = 'site'"
+        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b" + permit + " AND b.What = 'range'"
+        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b" + permit +
+        "\n  AND EXISTS (SELECT 1 FROM #v AS a WHERE a.Side = 'site' AND a.What = 'range')) AS w;\n\n"
+        "SELECT DISTINCT b.Place\nINTO #q\nFROM #v AS b JOIN #near AS m ON " +
+        " AND ".join("b.K%d = m.K%d" % (n, n) for n in (1, 2, 3, 4)) + permit + " AND b.What = 'parcel';\n\n"
+        "SELECT " + keys("w") + "\nINTO #keep\nFROM ("
+        "SELECT " + keys("m") + "\nFROM #near AS m"
+        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b JOIN #q AS q ON q.Place = b.Place" + permit + " AND b.What = 'parcel') AS w;\n\n"
+        "SELECT " + ", ".join("t." + c for c in KEY + ("B1_ALT_ID", "B1_APPL_STATUS", "B1_FILE_DD")) +
+        "\nINTO #n\nFROM #p AS t JOIN #keep AS w ON " +
+        " AND ".join("w.K%d = t.%s" % (n, c) for n, c in enumerate(KEY, 1)) + ";\n\n")
+
+
+def draft_sql(options=(), narrow=False):
     """The fixed query for the optional fields this database has.
 
     Both sides are returned whole, not as matched pairs: every active address
@@ -101,8 +155,8 @@ def draft_sql(options=()):
     city, near a Site Plan or not. The matcher needs them: a parcel that stands
     on several streets, and a permit without a place, show only in the whole
     list, and a street or parcel filter here would lose what it can still find
-    under another spelling. A narrower query for daily use has to give the same
-    results as this one first."""
+    under another spelling. narrow leaves out the permits that cannot change a
+    result (_narrow_sql); `compare` checks that on the city's data."""
     options = frozenset(options)
     if not options <= set(OPTIONAL):
         raise ValueError("unknown option")
@@ -112,8 +166,8 @@ def draft_sql(options=()):
                    Fraction="y.B1_HSE_FRAC_NBR_START", Dir="y.B1_STR_DIR", Street="y.B1_STR_NAME",
                    Suffix="y.B1_STR_SUFFIX", SuffixDir="y.B1_STR_SUFFIX_DIR", UnitType="y.B1_UNIT_TYPE",
                    Unit="y.B1_UNIT_START", City="y.B1_SITUS_CITY", State="y.B1_SITUS_STATE", Zip="y.B1_SITUS_ZIP")
-    branches = []
-    for kind, table in (("site", "#s"), ("permit", "#p")):
+    branches, permits = [], "#n" if narrow else "#p"
+    for kind, table in (("site", "#s"), ("permit", permits)):
         addresses = "FROM %s AS t JOIN dbo.B3ADDRES AS y ON %s" % (table, _same("y", "t"))
         branches += [
             _select(kind, "FROM %s AS t" % table, **_keys("t"), RecordID="t.B1_ALT_ID", Status="t.B1_APPL_STATUS",
@@ -126,7 +180,7 @@ def draft_sql(options=()):
             branches.append(_select(kind + "_parcel_on_record", "FROM %s AS t JOIN dbo.B3PARCEL AS r ON %s WHERE r.REC_STATUS = 'A'"
                                     % (table, _same("r", "t")), **_keys("t"), Parcel="CONVERT(varchar(100), r.B1_PARCEL_NBR)"))
     branches.append(_select(
-        "permit_review", "FROM #p AS t JOIN dbo.GPROCESS AS G ON " + _same("G", "t") + " WHERE G.SD_PRO_DES = 'Plan Review'",
+        "permit_review", "FROM " + permits + " AS t JOIN dbo.GPROCESS AS G ON " + _same("G", "t") + " WHERE G.SD_PRO_DES = 'Plan Review'",
         **_keys("t"), Task="G.SD_PRO_DES", Status="G.SD_APP_DES", Active="G.SD_CHK_LV1", Complete="G.SD_CHK_LV2",
         OnDate="CONVERT(varchar(10), G.G6_STAT_DD, 23)"))
     return rs.remote_batch(
@@ -135,7 +189,9 @@ def draft_sql(options=()):
         "SELECT " + record + "\nINTO #p\nFROM dbo.B1PERMIT AS A\n"
         "WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'\n  AND (" +
         " OR ".join("A.B1_ALT_ID LIKE '%s%%'" % t for t in lm.BUILDING_PLAN_TYPES) + ");\n\n" +
-        "\nUNION ALL\n".join(branches) + ";\n\nDROP TABLE #s;\nDROP TABLE #p;\n")
+        (_narrow_sql(options) if narrow else "") +
+        "\nUNION ALL\n".join(branches) + ";\n\n" +
+        "".join("DROP TABLE #%s;\n" % t for t in ("s", "p") + (("v", "near", "q", "keep", "n") if narrow else ())))
 
 
 # ---------------------------------------------------------------------------
@@ -243,6 +299,29 @@ def summary(rows):
     return out
 
 
+def _said(result):
+    """What staff would read of one result. The number of permits that could not be
+    compared is left out: it counts permits anywhere in the city, and the narrower
+    list does not hold them. So nothing shown from that list may call "none found"
+    a clean answer."""
+    def of(c):
+        return (c["key"], c["number"], c["status"], c["approved_on"], c["conditions"], c["timing"], c["location"], tuple(c["reasons"]))
+    return (result["number"], result["result"], tuple(r for r in result["reasons"] if r != "permits_not_compared"),
+            tuple(map(of, result["candidates"])), tuple(map(of, result["older"])))
+
+
+def compared(wide, narrow):
+    """Counts only: do the narrower answer's rows give the same results?"""
+    out = {"same": True}
+    for how in PARCELS:
+        a, b = ({r["key"]: _said(r) for r in matched(rows, how)["results"]} for rows in (wide, narrow))
+        found = {"records": len(a), "different": sum(1 for k in a if k in b and a[k] != b[k]),
+                 "only_in_one": len(set(a) ^ set(b))}
+        out[how] = found
+        out["same"] = out["same"] and bool(a) and not found["different"] and not found["only_in_one"]
+    return out
+
+
 def matched(rows, parcels="both"):
     sites, permits = adapt(rows, parcels)
     return lm.match(sites, permits, COMPLETE)
@@ -273,14 +352,14 @@ def live_fields():
     return report
 
 
-def read_live(options):
+def read_live(options, narrow=False):
     """(rows, milliseconds). Raises when the answer is refused, over a limit or
     not in the expected form: a partial answer is never used."""
     spec = {"sql": "SITE_APPROVALS_SQL", "timeout": "SITE_APPROVALS_TIMEOUT", "ns": "DashboardSiteApprovals",
             "name": "DashboardSiteApprovals", "tablix": "Rows", "prefix": "", "omit_null": True, "label": "approval trial",
             "query_name": "tools/site_approvals.py", "why": "", "where": "the permit tables"}
     sd._SQL_REPORTS["site_approvals"] = spec
-    sd.SITE_APPROVALS_SQL, sd.SITE_APPROVALS_TIMEOUT = draft_sql(options), TIMEOUT
+    sd.SITE_APPROVALS_SQL, sd.SITE_APPROVALS_TIMEOUT = draft_sql(options, narrow), TIMEOUT
     started = time.monotonic()
     try:
         data = sd._run_sql_report("site_approvals", budget={"max_rows": MAX_ROWS, "max_bytes": MAX_BYTES, "max_value_chars": 512})
@@ -497,7 +576,7 @@ def score(folder):
 
 def main(argv=None, out=print, ask=input):
     parser = argparse.ArgumentParser(description="City-PC trial of the building plan approval match.")
-    parser.add_argument("command", choices=("fields", "counts", "lookup", "pilot", "score"))
+    parser.add_argument("command", choices=("fields", "counts", "compare", "lookup", "pilot", "score"))
     parser.add_argument("folder", nargs="?", help="pilot: a new folder to write; score: that folder")
     parser.add_argument("--live", action="store_true", help="read the city's database with your Windows sign-in")
     parser.add_argument("--parcels", choices=sorted(PARCELS), default="both", help="which parcels to compare (pilot)")
@@ -522,6 +601,17 @@ def main(argv=None, out=print, ask=input):
         rows, ms = read_live(fields["options"])
         if args.command == "counts":
             out(json.dumps(dict(summary(rows), options=fields["options"], milliseconds=ms), indent=2))
+        elif args.command == "compare":
+            small, small_ms = read_live(fields["options"], narrow=True)
+            for answer in (rows, small):
+                whole(*adapt(answer))
+            started = time.monotonic()
+            matched(small)
+            result = dict(compared(rows, small), rows={"whole": len(rows), "narrow": len(small)},
+                          permits={name: sum(1 for r in found if r["Kind"] == "permit") for name, found in (("whole", rows), ("narrow", small))},
+                          milliseconds={"whole": ms, "narrow": small_ms, "match_narrow": int((time.monotonic() - started) * 1000)})
+            out(json.dumps(result, indent=2))
+            return 0 if result["same"] else 1
         elif args.command == "pilot":
             made = write_pilot(args.folder, *trial(rows, args.parcels))
             out(json.dumps({"written": made, "wanted": dict(SAMPLE), "parcels": args.parcels}, indent=2))
