@@ -168,10 +168,13 @@ test('7.63: the search finds what the row says, and Copy list carries it in its 
   assert.equal(copied([])[8], 'Not checked');
 });
 
-test('7.63: "unassigned" does not list a permit under review for its Permit Issuance task alone', () => {
+test('7.63: the words for nobody assigned are the row\'s, and only a Site Plan record is found by them', () => {
   const D = load();
   assert.deepEqual(['iss', 'itk', 'lu', 'plan', 'zon', 'hist', 'isd'].map(t => D.noStaffText(t, '', 'In Review', 'Needs Review')),
     ['Unassigned', 'Unassigned', 'Unassigned', '', '', '', '']);
+  const p = D.makePermit('BLD-2099-00001');
+  Object.assign(p, {iss_item: {}, has_iss: true, ready: true});
+  assert.ok(!/\bunassigned\b/.test(D.buildSearchBlob(p, [], []).toLowerCase()));
   assert.equal(D.noStaffText('lu', 'Pat Example', 'In Review', 'Needs Review'), '');
   assert.equal(D.noStaffText('lu', '', 'Check workflow flags', 'Needs Review'), 'Verify in Accela');
 });

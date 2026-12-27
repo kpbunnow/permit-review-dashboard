@@ -764,7 +764,7 @@ number, and *2 with no review status* that the report does not say whether those
 permits are under review. For either, the note turns yellow, because work may be
 missing from the lists. Select the note for the first five permit numbers of
 each kind. In Site Plan Review, *2 with no open task: see Check LM workflow*
-counts the records that only that queue lists.
+counts records that have no task to show here; that queue lists them.
 
 **Incomplete information:** a yellow note beside the count names any data this
 view reads that is still loading, failed, out of date or limited, and what it
