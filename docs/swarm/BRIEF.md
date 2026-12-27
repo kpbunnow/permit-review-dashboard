@@ -38,6 +38,9 @@ the result more correct, reliable, fast or maintainable.
   (`tools/make_*_cases.py`), arrival vectors, the source manifest, the golden
   render, the built HTML. Review the generator's diff.
 
+- **Name the benefit.** The first line of a pull request says what gets better for staff, or
+  which defect it fixes ([what is worth doing](COORDINATOR.md#what-is-worth-doing)).
+
 ## Ownership
 
 Edit only what you own or what your assignment reserves in the backlog. For anything else, ask

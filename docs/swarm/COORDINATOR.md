@@ -5,6 +5,18 @@ conflicts, merges, and reports to the maintainer. It may write a small change it
 with a single purpose that needs no lanes; it never verifies what it wrote. It does not review code a reviewer or V has read, rerun a check that passed, forward
 logs, or poll. The [directive](PERFORMANCE_DIRECTIVE.md) says why.
 
+## What is worth doing
+
+The swarm's job is a dashboard that is more useful, clearer and more accurate for staff.
+
+- **Every task names its benefit**: what gets better for staff, or which defect it
+  fixes. The backlog record says it in one sentence. Internal work (rules, tools, tests of
+  its own) waits, unless it prevents a problem that has happened more than once. When no
+  task has a benefit worth its cost, nothing is started.
+- **Small improvements go together**: three to five related ones in one pull request,
+  with one version, one V and one round of checks. A defect that harms staff now, and any
+  level 4 change, goes alone.
+
 ## Standing limits
 
 - **Two** agents write code at once, the coordinator included. A third may start only when its files are
@@ -54,6 +66,16 @@ the coordinator compares the numbers of Python tests, skips, JavaScript tests an
 browser scenarios with `main`'s, and records them; fewer tests or more skips needs a
 reason. `python tools/evidence.py pr N --head SHA` does this.
 
+**Internal changes** (levels 1 and 2: nothing ships) get one full review. After a hold the
+same V, or a new one, checks the fixes and what they touch, not the whole change again. The
+findings still have to be settled before the merge. Anything staff use keeps a new V and
+the full review of its level.
+
+**Realistic mixes.** For a view whose real counts are known, its cases also hold a mix in
+those proportions: the states, blanks and parent and child tasks as the city has them, with
+invented records. A list of special cases, each right by itself, does not show what the
+whole list says to staff.
+
 ## Before a merge
 
 All of these, on the exact head and base about to be merged. The only exception is a
@@ -86,7 +108,8 @@ result carried over as described under "When a commit moves".
    runs in [AGENTS.md](../../AGENTS.md) are done before it is proposed as a release:
    the speed run once, for the whole release (D-77).
 
-The checks, by name, because GitHub enforces none of them here: Python 3.14 on
+GitHub itself refuses a merge into `main` unless both Python checks and Browser
+regressions passed on a branch that contains current `main` (D-93). The checks, by name: Python 3.14 on
 ubuntu-24.04 and on windows-latest; Browser foundation sources filters, landuse
 historic inspections, issuance accela, and screen work; Browser in Edge on Windows;
 and Browser regressions, which sums up the browser jobs. "Build staff zip" runs only
@@ -182,7 +205,7 @@ maintainer. They are not a sign-off by V and allow nothing later.
 - V's result goes on the pull request in one short comment, whose first line is
   ``Independent review at `<commit>`: PASS`` (or HOLD), which `merge_ready.py` reads: nothing else on
   that line, never edited, and no comment after it from the maintainer's account. A hold stands until the
-  next V finds each finding behind it fixed, or disproved by a run it made itself;
+  next V (or, for an [internal change](#how-much-checking), the same one) finds each finding behind it fixed, or disproved by a run it made itself;
   nobody else can clear one. Asking a new V is never a way around one.
 - Findings go to the author unchanged. A dispute is settled by running the case. A
   dispute about the coordinator's own pull request goes to the maintainer.
@@ -195,6 +218,11 @@ Only when the maintainer asks. It is built from `main`, after the check of `main
 on that commit.
 
 1. V has read every change since the version staff have, outside ones included.
+   **Staff walkthrough:** one agent that wrote none of it does five everyday staff tasks on
+   the built page, with a realistic mix, only through what the screen shows, and reports
+   the three biggest obstacles, with pictures. A wrong or misleading statement is fixed
+   first; the rest goes to the backlog. One run for each package, also before a meeting
+   with staff about a view.
 2. `python tools/make_update_package.py --target production --since <version staff have>`,
    the same with `--target test`, and `python tools/make_sql_verification_bundle.py` for the city checks.
 3. `python tools/rehearse_update.py OLD.zip NEW.zip`: update, damaged copy, back, and forward again.
@@ -230,25 +258,11 @@ Full suites run outside GitHub, by whom and why
 Approval: link      Merged:
 ```
 
-**Engineering productivity per token** stands beside quality as the main measure.
-For each ten merged pull requests report:
-
-- **results**: requested improvements delivered and reproduced defects fixed, each
-  merged; and real defects found before a merge;
-- **tokens**: from each session's own usage counters, read once at the start and at
-  the end of the ten: read again from context, newly written, and output. V's come
-  with its result. Then tokens for each result;
-- **quality, always beside it**: defects that escaped, reverted changes, flaky runs,
-  and test and scenario counts, which may not fall;
-- **times**: V, GitHub (finished to last green), and waiting, apart, with median and
-  95th percentile.
-
-When comparing ten similar pull requests, count the V and reviews of a combined
-version once, not once for each part.
-
-A gain is **pending** until ten comparable pull requests exist on each side. Tokens
-are never saved by leaving out a required check. The numbers are kept in
-[HISTORY](HISTORY.md#measures).
+For **each staff package**, one short table in [HISTORY](HISTORY.md#measures): improvements
+staff can see, defects fixed, defects that escaped to staff, reviews run and holds that
+found a real defect, and V's tokens. Test and scenario counts may not fall. This replaces
+the comparison of ten pull requests, which was never finished; no gain was claimed from it.
+Tokens are never saved by leaving out a required check.
 
 ## After each round
 

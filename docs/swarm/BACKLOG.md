@@ -31,6 +31,7 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 
 | ID | Owner / reviewer | What | Depends on | Done when |
 |---|---|---|---|---|
+| TRIAL-125-L | L / P | A realistic mix of Site Plan records (the states in the [staff sheet](../SITE_PLAN_STAFF_REVIEW.md)) in its cases. Benefit: the row no longer says something misleading unnoticed | the staff's answers; same pull request as the rule changes | The mix is in the cases and each row's words are checked |
 | TRIAL-122-P | P / S | The warning that the work list is full can be cleared by another source saved in the same pass (`64-work-storage.js`, `observeWork` in `65-work-center.js`; V on 7.60) | none | The warning stays until the list fits |
 | TRIAL-123-L | L / P | When Site Plan falls back to the report server, no building plan notice can appear, and staff are not told | none | A case with the fallback says so |
 | TRIAL-124-P | P / G | Data notes give one sum for "no status" and "not in a review list"; at 700 px wide the page scrolls sideways | none | Two counts; no sideways scroll |

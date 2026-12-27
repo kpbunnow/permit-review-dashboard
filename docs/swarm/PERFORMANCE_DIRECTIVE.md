@@ -38,6 +38,9 @@ existing safety rule is stricter, the stricter one applies.
 - **Primary measure:** "Make engineering productivity per token a primary swarm
   performance measurement alongside development quality."
 
+The last two were changed on December 27, 2026 (D-94): one short summary for each staff
+package replaces the comparison over ten pull requests.
+
 If a false green or a loss of coverage appears, the previous procedure returns at
 once.
 

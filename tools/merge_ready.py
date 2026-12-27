@@ -14,9 +14,10 @@ The result counts only as the whole first line of a comment, just so:
     Independent review at `<commit, 7 to 40 digits>`: PASS
 
 and only while that comment is the last thing the maintainer's account said on the pull
-request: in the conversation, in a review or on a line of the change. Any later one,
-or a later edit, blocks the merge whatever
-it says, so no wording of a hold can be missed. V then records its PASS anew.
+request: in the conversation, in a review or on a line of the change. Any later one
+blocks the merge whatever it says, so no wording of a hold can be missed. A later edit of
+a comment blocks too; one of a review already sent does not, because GitHub gives only
+the time it was sent. V then records its PASS anew.
 A comment is a record, not proof: every agent posts from the maintainer's account.
 """
 
