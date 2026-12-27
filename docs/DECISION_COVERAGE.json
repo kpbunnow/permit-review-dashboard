@@ -659,7 +659,8 @@
   "not_covered": {
     "views": {},
     "sources": {
-      "history": "Review history in Metrics (HISTORY_SQL); its bounds and refusals are checked by history-payload tests, not by hand-written decision cases."
+      "history": "Review history in Metrics (HISTORY_SQL); its bounds and refusals are checked by history-payload tests, not by hand-written decision cases.",
+      "site_places": "Building plans approved at a Site Plan location: no own case generator. Its hand-written cases (CASES in tests/test_location_match.py) run through the real query and the adapter in tests/test_site_approvals.py, the answer in tests/test_site_plan_approvals.py and the page in tests/js/site-approvals.test.js."
     },
     "stages": [
       "SSRS reports themselves (the report server fallback): only their database copies are emulated.",

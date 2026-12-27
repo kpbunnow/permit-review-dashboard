@@ -451,6 +451,7 @@ function drawerWarningsHtml(p){
   var reads = [own, reviewTypeDef(reviewType()).letterSource].concat(reportCompanions(own), ((REPORT_SOURCES[own] || {}).contract || {}).depends || []);
   if (STATE.reports) viewCompleteness(reviewType(), STATE.reports, new Date()).forEach(function(x){
     if (x.state === "incomplete records") return;     // said on those records themselves
+    if ((REPORT_SOURCES[x.id] || {}).saidInSection) return;   // its own section below says so
     if (reads.indexOf(x.id) >= 0 && !CONTACT_ANSWERS.some(function(a){ return a.id === x.id; })) out.push(x.detail);
   });
   return out.map(function(text){ return '<p>' + esc(text) + '</p>'; }).join("");

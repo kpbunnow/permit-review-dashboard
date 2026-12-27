@@ -2204,6 +2204,12 @@ DB_PROBES = (
     # same tasks in the daily copy, so the difference is a day of change.
     ("db_site_plan_live",
      remote_count(LAND_USE_LIVE_CANDIDATE_FROM_SQL)),
+    # TRIAL-96-G: the parcels entered on those records (B3PARCEL), which with
+    # the addresses find the building plans approved at the same place.
+    ("db_site_places_live",
+     remote_count("FROM dbo.B3PARCEL AS r WHERE r.REC_STATUS = 'A' AND EXISTS (SELECT 1 " + LAND_USE_LIVE_CANDIDATE_FROM_SQL +
+                  " AND A.SERV_PROV_CODE = r.SERV_PROV_CODE AND A.B1_PER_ID1 = r.B1_PER_ID1"
+                  " AND A.B1_PER_ID2 = r.B1_PER_ID2 AND A.B1_PER_ID3 = r.B1_PER_ID3)")),
     # Issued-permit summary (S1, 6.10): the same population ISSUED_SQL lists.
     ("db_issued_live",
      remote_count(ISSUED_CANDIDATE_FROM_SQL)),

@@ -113,6 +113,10 @@ var CONFIG = {
   // this report second; an exported XML file can still be loaded with "Load
   // XML reports".
   LAND_USE_PROXY_URL: "/landuse.xml",
+  // The building plans approved where a Site Plan record is, worked out by the
+  // server (DERIVED_ANSWERS, TRIAL-96-G). Longer than its 155 s budget.
+  SITE_APPROVALS_PROXY_URL: "/site_approvals.xml",
+  SITE_APPROVALS_TIMEOUT_MS: 170000,
   LAND_USE_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/Land+Use+Active+Workflow+Tasks&rs:Format=XML&rs:Command=Render",
   HISTORIC_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/ActiveLandmarkHistoricReviewPermits&rs:Format=XML&rs:Command=Render",
 
@@ -429,6 +433,10 @@ var CONFIG = {
   // --- Site Plan Review (56-land-use.js) ---------------------------------
   LAND_USE: {
     AGENCY_PARENT_TASK: "LM Agency Verification",
+    // The building plans approved at the same place (56a-site-approvals.js):
+    // the answer's name and the columns that tell its rows apart.
+    APPROVALS_NAMESPACE: "DashboardSiteApprovals",
+    APPROVALS_KEY: ["RecordID", "SiteID1", "SiteID2", "SiteID3", "Result", "PermitID", "PermitID1", "PermitID2", "PermitID3"],
     // SSRS names the XML after the published report (spaces encoded as
     // _x0020_). Any of these is accepted; add a name here if the report is
     // published under another one.

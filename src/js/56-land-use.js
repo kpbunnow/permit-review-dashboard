@@ -378,6 +378,7 @@ function landUseReadiness(p){
 // marked Withdrawn or Not Required has no task to show. That queue lists it
 // all the same, so its list equals its count (the view's listsWithoutTask).
 function landUseListedWithoutTask(p, preset){
+  if (preset === "bpapproved") return !!p.has_lu && landUseRecordOpen(p) && siteApprovedPermits(p).length > 0;
   return preset === "lmcheck" && !!p.has_lu && landReadinessFor(p).check;
 }
 
@@ -503,11 +504,12 @@ function landUseRemainingName(t){
 function renderLandUseAdvanceAlert(){
   var counts = landReadyCounts(STATE.landReadiness), ready = counts.ready, checks = counts.check;
   // TRIAL-30: a 0 is said only once the report is here (countText).
-  var wait = reportsWait(["landuse"], STATE.reports);
-  [["lmcheck", "Check LM workflow", checks], ["lmone", "One agency remaining", counts.one]].forEach(function(q){
+  var wait = reportsWait(["landuse"], STATE.reports), found = reportsWait(["landuse", "siteApprovals"], STATE.reports);
+  [["lmcheck", "Check LM workflow", checks], ["lmone", "One agency remaining", counts.one],
+   ["bpapproved", "Building plan approved here", siteApprovalCount(STATE.permits), found]].forEach(function(q){
     var option = document.querySelector('#queuePreset option[value="' + q[0] + '"]');
     if (!option) return;
-    var text = countText(q[2], wait), say = countSay(text);
+    var text = countText(q[2], q.length > 3 ? q[3] : wait), say = countSay(text);
     option.textContent = q[1] + " (" + text + ")";
     if (say) option.setAttribute("aria-label", q[1] + ", count " + say); else option.removeAttribute("aria-label");
   });

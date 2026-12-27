@@ -156,14 +156,21 @@ def query_definition(server, report_id):
 
 
 def definition(server, source):
-    """One source's definition: a DATABASE_VIEWS id or a REPORT_ENDPOINTS
-    path. Raise KeyError for anything else."""
+    """One source's definition: a DATABASE_VIEWS id, or a REPORT_ENDPOINTS or
+    DERIVED_ANSWERS path. Raise KeyError for anything else."""
     if source in server.REPORT_ENDPOINTS:
         return {"kind": "report", "path": source, "schema": server.REPORT_SCHEMA[source],
                 "freshness": server.REPORT_PROVENANCE[source][1], "load": "with section",
                 "queries": tuple(query_definition(server, q) for q in server.REPORT_QUERIES[source]),
                 "report_server_timeout_s": server.SSRS_TIMEOUT,
                 "answer_budget_s": server.REPORT_FETCH_BUDGETS[source]}
+    if source in server.DERIVED_ANSWERS:
+        d = server.DERIVED_ANSWERS[source]
+        view = definition(server, d["from"])
+        return {"kind": "derived answer", "path": source, "from": d["from"], "schema": d["schema"], "freshness": view["freshness"],
+                "load": d["load"], "grain": d["grain"], "scope": d["scope"], "namespace": d["namespace"], "name": d["namespace"],
+                "query": view["queries"][0]["query"], "key": tuple(d["key"]), "fields": tuple(d["fields"]),
+                "answer_budget_s": view["answer_budget_s"]}
     spec = server.DATABASE_VIEWS[source]
     query = query_definition(server, spec["report"])
     return {"kind": "database view", "id": source, "path": view_path(server, source),

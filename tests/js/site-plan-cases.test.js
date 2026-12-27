@@ -345,7 +345,7 @@ test('TRIAL-118: a closed record is not counted, and a repeated row is one gap',
 
 test('TRIAL-118: the flag beside the count says how many records, for Site Plan only', () => {
   const D = domain(), now = new Date(), live = more => Object.assign({ok: true, loading: false, requested: true, at: now, source: 'server', freshness: 'live', schema: 1}, more);
-  const say = more => plain(D.viewCompleteness('lu', {landuse: live(more)}, now)).map(x => x.text);
+  const say = more => plain(D.viewCompleteness('lu', {landuse: live(more), siteApprovals: live()}, now)).map(x => x.text);
   assert.deepEqual(say({}), []);
   assert.deepEqual(say({unnamedRecords: 1}), ['has a task without a name on 1 record']);
   assert.deepEqual(say({unnamedRecords: 2}), ['has a task without a name on 2 records']);

@@ -11,9 +11,8 @@ changes nothing. It answers, on a city PC, what synthetic data cannot:
     python tools/site_approvals.py score FOLDER      the trial's result (counts only)
     python tools/site_approvals.py replay FOLDER --live   what today's rules say of the pairs judged so far (counts only)
 
-DRAFT_SQL IS NOT VERIFIED and is not a registered source. The other live
-commands run `fields` first and stop when a table or column is missing. Only
-after the trial does the query become a registered source, reviewed as one.
+The query and its reading are the dashboard's own (site_plan_approvals.py). The
+other live commands run `fields` first and stop when a table or column is missing.
 
 `fields`, `counts`, `compare`, `score` and `replay` print metadata, counts and pair numbers: never a record
 number, an address or a parcel. `lookup` and `pilot` do hold them, for the
@@ -24,7 +23,6 @@ Standard library only.
 import argparse
 import collections
 import csv
-import datetime
 import hashlib
 import json
 import ntpath
@@ -38,12 +36,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools")]
 
 import location_match as lm  # noqa: E402
-import report_scripts as rs  # noqa: E402
 import sql_discovery as discovery  # noqa: E402
+from site_plan_approvals import (COMPLETE, KEY, OPTIONAL, PARCELS, PlacesError as TrialError,  # noqa: E402
+                                 adapt, places_sql, whole)
 
 sd = discovery.sd
 
-KEY = ("SERV_PROV_CODE", "B1_PER_ID1", "B1_PER_ID2", "B1_PER_ID3")
 # Without one of these there is no trial. All but XPARADDR's and the address
 # range's end are read by queries that ship today.
 REQUIRED = {
@@ -54,228 +52,9 @@ REQUIRED = {
                        "B1_SITUS_CITY", "B1_SITUS_STATE", "B1_SITUS_ZIP"),
     "XPARADDR": ("SOURCE_SEQ_NBR", "L1_ADDRESS_NBR", "L1_PARCEL_NBR", "REC_STATUS"),
 }
-# Used when present. B3PARCEL (the parcels entered on a record) is the usual
-# Accela name, ASSUMED here: `fields` says whether Madison has it.
-OPTIONAL = {"range_end": ("B3ADDRES", ("B1_HSE_NBR_END",)),
-            "record_parcel": ("B3PARCEL", KEY + ("B1_PARCEL_NBR", "REC_STATUS")),
-            "work": ("BWORKDES", KEY + ("B1_WORK_DESC",))}      # the description; only `replay` reads it
-# The first day a permit can have been opened and still be a candidate (D-89): the
-# list holds Site Plan records of one year. One day more, for a read over midnight.
-OLDEST = "DATEADD(day, -%d, CAST(GETDATE() AS date))" % (366 + lm.OPENED_WITHIN_DAYS + 1)
-PARCEL_SOURCE = 155             # XPARADDR.SOURCE_SEQ_NBR, as the Historic query joins it; meaning unconfirmed
 MAX_ROWS = 400000
 MAX_BYTES = 96 * 1024 * 1024
 TIMEOUT = 300
-# Every column with its type. SQL Server makes a column int when the first branches
-# of a UNION hold a bare NULL there, and then refuses the text of a later branch.
-TYPES = dict({c: "varchar(100)" for c in ("Kind", "K1", "K2", "K3", "K4", "RecordID", "Status")}, OnDate="varchar(10)",
-             Task="varchar(100)", Active="varchar(10)", Complete="varchar(10)", Parcel="varchar(100)",
-             HouseNo="varchar(20)", HouseEnd="varchar(20)", Fraction="varchar(20)", Dir="varchar(20)", Street="varchar(200)",
-             Suffix="varchar(50)", SuffixDir="varchar(20)", UnitType="varchar(50)", Unit="varchar(50)",
-             City="varchar(100)", State="varchar(50)", Zip="varchar(20)", Work="varchar(200)")
-COLUMNS = tuple(TYPES)
-COMPLETE = {"sites": "complete", "permits": "complete"}
-
-
-class TrialError(Exception):
-    """Something the person at the PC can act on; never upstream text."""
-
-
-# ---------------------------------------------------------------------------
-# The draft query: one result, one row per fact
-# ---------------------------------------------------------------------------
-
-def _select(kind, frm, **columns):
-    """One branch of the result: every column, a typed NULL where it has none."""
-    names = {"Kind": "'%s'" % kind, **columns}
-    return "SELECT " + ", ".join("%s AS %s" % (names.get(c) or "CAST(NULL AS %s)" % TYPES[c], c) for c in COLUMNS) + "\n" + frm
-
-
-def _keys(alias):
-    return {"K%d" % (i + 1): "%s.%s" % (alias, k) for i, k in enumerate(KEY)}
-
-
-def _same(a, b):
-    return " AND ".join("%s.%s = %s.%s" % (a, k, b, k) for k in KEY)
-
-
-def _bare(expression):
-    """A number as the matcher looks it up: no separators, no leading zeros. The
-    zeros become spaces, LTRIM takes the leading ones, the rest become zeros again."""
-    for mark in "- ./_#":
-        expression = "REPLACE(%s, '%s', '')" % (expression, mark)
-    return "CAST(UPPER(REPLACE(LTRIM(REPLACE(%s, '0', ' ')), ' ', '0')) AS varchar(100))" % expression
-
-
-def _narrow_sql(options):
-    """#n: the permits of #p that can change a result. A permit is near when it has
-    a parcel or a house number (any street: spelling is the matcher's work) of a
-    Site Plan record. Also kept: every permit on a parcel of a near one or of a Site Plan record, because the
-    streets it stands on say whether that parcel is a filler. An address range covers
-    numbers that are not written: a permit with one is always near, and one on a Site
-    Plan record keeps every permit. A permit opened too long ago to be a candidate is
-    near nothing; it stays only for what it says of a parcel."""
-    def keys(alias):
-        return ", ".join("%s.K%d" % (alias, n) for n in (1, 2, 3, 4))
-    facts = []
-    for side, table in (("site", "#s"), ("permit", "#p")):
-        def fact(what, place, frm):
-            facts.append("SELECT '%s' AS Side, %s, '%s' AS What, %s AS Place\n%s" % (
-                side, ", ".join("%s AS %s" % (v, n) for n, v in _keys("t").items()), what, place, frm))
-        addresses = "FROM %s AS t JOIN dbo.B3ADDRES AS y ON %s" % (table, _same("y", "t"))
-        start, end = "CONVERT(varchar(20), y.B1_HSE_NBR_START)", "CONVERT(varchar(20), y.B1_HSE_NBR_END)"
-        fact("number", _bare(start), addresses + " WHERE y.REC_STATUS = 'A'")
-        if "range_end" in options:
-            fact("range", "'any'", addresses + " WHERE y.REC_STATUS = 'A' AND ISNULL(%s, '') <> '' AND %s <> ISNULL(%s, '')" % (end, end, start))
-        fact("parcel", _bare("CONVERT(varchar(100), x.L1_PARCEL_NBR)"), addresses +
-             " JOIN dbo.XPARADDR AS x ON x.L1_ADDRESS_NBR = y.L1_ADDRESS_NBR AND x.SOURCE_SEQ_NBR = %d" % PARCEL_SOURCE +
-             " WHERE y.REC_STATUS = 'A' AND x.REC_STATUS = 'A'")
-        if "record_parcel" in options:
-            fact("parcel", _bare("CONVERT(varchar(100), r.B1_PARCEL_NBR)"),
-                 "FROM %s AS t JOIN dbo.B3PARCEL AS r ON %s WHERE r.REC_STATUS = 'A'" % (table, _same("r", "t")))
-    permit = "\nWHERE b.Side = 'permit'"
-    recent = ("\n  AND EXISTS (SELECT 1 FROM #p AS t WHERE " + " AND ".join("t.%s = b.K%d" % (c, n) for n, c in enumerate(KEY, 1)) +
-              "\n    AND (t.B1_FILE_DD IS NULL OR t.B1_FILE_DD >= " + OLDEST + "))")
-    # UNION, not OR: each branch is one plain join for SQL Server to plan.
-    return (
-        "SELECT DISTINCT " + keys("w") + ", w.Side, w.What, w.Place\nINTO #v\nFROM (" + "\nUNION ALL\n".join(facts) +
-        ") AS w\nWHERE w.Place <> '';\n\n"
-        "SELECT " + keys("w") + "\nINTO #near\nFROM ("
-        "SELECT " + keys("b") + "\nFROM #v AS b JOIN #v AS a ON a.What = b.What AND a.Place = b.Place" + permit + " AND a.Side = 'site'" + recent +
-        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b" + permit + " AND b.What = 'range'" + recent +
-        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b" + permit + recent +
-        "\n  AND EXISTS (SELECT 1 FROM #v AS a WHERE a.Side = 'site' AND a.What = 'range')) AS w;\n\n"
-        "SELECT w.Place\nINTO #q\nFROM (SELECT a.Place\nFROM #v AS a\nWHERE a.Side = 'site' AND a.What = 'parcel'"
-        "\nUNION\nSELECT b.Place\nFROM #v AS b JOIN #near AS m ON " +
-        " AND ".join("b.K%d = m.K%d" % (n, n) for n in (1, 2, 3, 4)) + permit + " AND b.What = 'parcel') AS w;\n\n"
-        "SELECT " + keys("w") + "\nINTO #keep\nFROM ("
-        "SELECT " + keys("m") + "\nFROM #near AS m"
-        "\nUNION\nSELECT " + keys("b") + "\nFROM #v AS b JOIN #q AS q ON q.Place = b.Place" + permit + " AND b.What = 'parcel') AS w;\n\n"
-        "SELECT " + ", ".join("t." + c for c in KEY + ("B1_ALT_ID", "B1_APPL_STATUS", "B1_FILE_DD")) +
-        "\nINTO #n\nFROM #p AS t JOIN #keep AS w ON " +
-        " AND ".join("w.K%d = t.%s" % (n, c) for n, c in enumerate(KEY, 1)) + ";\n\n")
-
-
-def draft_sql(options=(), narrow=False):
-    """The fixed query for the optional fields this database has.
-
-    Both sides are returned whole, not as matched pairs: every active address
-    and parcel, every Plan Review task, and every building plan permit in the
-    city, near a Site Plan or not. The matcher needs them: a parcel that stands
-    on several streets, and a permit without a place, show only in the whole
-    list, and a street or parcel filter here would lose what it can still find
-    under another spelling. narrow leaves out the permits that cannot change a
-    result (_narrow_sql); `compare` checks that on the city's data."""
-    options = frozenset(options)
-    if not options <= set(OPTIONAL):
-        raise ValueError("unknown option")
-    record = ", ".join("A." + k for k in KEY + ("B1_ALT_ID", "B1_APPL_STATUS", "B1_FILE_DD"))
-    house_end = "CONVERT(varchar(20), y.B1_HSE_NBR_END)" if "range_end" in options else None
-    address = dict(_keys("t"), HouseNo="CONVERT(varchar(20), y.B1_HSE_NBR_START)", HouseEnd=house_end,
-                   Fraction="y.B1_HSE_FRAC_NBR_START", Dir="y.B1_STR_DIR", Street="y.B1_STR_NAME",
-                   Suffix="y.B1_STR_SUFFIX", SuffixDir="y.B1_STR_SUFFIX_DIR", UnitType="y.B1_UNIT_TYPE",
-                   Unit="y.B1_UNIT_START", City="y.B1_SITUS_CITY", State="y.B1_SITUS_STATE", Zip="y.B1_SITUS_ZIP")
-    branches, permits = [], "#n" if narrow else "#p"
-    for kind, table in (("site", "#s"), ("permit", permits)):
-        addresses = "FROM %s AS t JOIN dbo.B3ADDRES AS y ON %s" % (table, _same("y", "t"))
-        branches += [
-            _select(kind, "FROM %s AS t" % table, **_keys("t"), RecordID="t.B1_ALT_ID", Status="t.B1_APPL_STATUS",
-                    OnDate="CONVERT(varchar(10), t.B1_FILE_DD, 23)"),
-            _select(kind + "_address", addresses + " WHERE y.REC_STATUS = 'A'", **address),
-            _select(kind + "_parcel_by_address", addresses +
-                    " JOIN dbo.XPARADDR AS x ON x.L1_ADDRESS_NBR = y.L1_ADDRESS_NBR AND x.SOURCE_SEQ_NBR = %d" % PARCEL_SOURCE +
-                    " WHERE y.REC_STATUS = 'A' AND x.REC_STATUS = 'A'", **_keys("t"), Parcel="CONVERT(varchar(100), x.L1_PARCEL_NBR)")]
-        if "record_parcel" in options:
-            branches.append(_select(kind + "_parcel_on_record", "FROM %s AS t JOIN dbo.B3PARCEL AS r ON %s WHERE r.REC_STATUS = 'A'"
-                                    % (table, _same("r", "t")), **_keys("t"), Parcel="CONVERT(varchar(100), r.B1_PARCEL_NBR)"))
-        if "work" in options:                            # only of permits that can be candidates
-            branches.append(_select(kind + "_work", "FROM %s AS t JOIN dbo.BWORKDES AS d ON %s%s" % (
-                table, _same("d", "t"), " WHERE t.B1_FILE_DD >= " + OLDEST if kind == "permit" else ""),
-                **_keys("t"), Work="CONVERT(varchar(200), d.B1_WORK_DESC)"))
-    branches.append(_select(
-        "permit_review", "FROM " + permits + " AS t JOIN dbo.GPROCESS AS G ON " + _same("G", "t") + " WHERE G.SD_PRO_DES = 'Plan Review'",
-        **_keys("t"), Task="G.SD_PRO_DES", Status="G.SD_APP_DES", Active="G.SD_CHK_LV1", Complete="G.SD_CHK_LV2",
-        OnDate="CONVERT(varchar(10), G.G6_STAT_DD, 23)"))
-    return rs.remote_batch(
-        "\nSET NOCOUNT ON;\n\n"
-        "SELECT DISTINCT " + record + "\nINTO #s\n" + rs.LAND_USE_LIVE_CANDIDATE_FROM_SQL + ";\n\n"
-        "SELECT " + record + "\nINTO #p\nFROM dbo.B1PERMIT AS A\n"
-        "WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'\n  AND (" +
-        " OR ".join("A.B1_ALT_ID LIKE '%s%%'" % t for t in lm.BUILDING_PLAN_TYPES) + ");\n\n" +
-        (_narrow_sql(options) if narrow else "") +
-        "\nUNION ALL\n".join(branches) + ";\n\n" +
-        "".join("DROP TABLE #%s;\n" % t for t in ("s", "p") + (("v", "near", "q", "keep", "n") if narrow else ())))
-
-
-# ---------------------------------------------------------------------------
-# From the answer's rows to the two lists location_match reads
-# ---------------------------------------------------------------------------
-
-_FLAG = {"Y": True, "N": False}
-_PARTS = {"number": "HouseNo", "number_end": "HouseEnd", "fraction": "Fraction", "direction": "Dir", "street": "Street",
-          "suffix": "Suffix", "suffix_direction": "SuffixDir", "unit_type": "UnitType", "unit": "Unit",
-          "city": "City", "state": "State", "zip": "Zip"}
-_KINDS = {"site", "site_address", "site_parcel_by_address", "site_parcel_on_record", "permit", "permit_address",
-          "permit_parcel_by_address", "permit_parcel_on_record", "permit_review", "site_work", "permit_work"}
-PARCELS = {"both": ("by_address", "on_record"), "address": ("by_address",), "record": ("on_record",)}
-
-
-def _day(text):
-    try:
-        return datetime.date.fromisoformat((text or "").strip()[:10])
-    except ValueError:
-        return None
-
-
-def adapt(rows, parcels="both"):
-    """(sites, permits) from the answer's rows. Everything is held by
-    the full key: a display number never joins two rows. Any row that belongs
-    to no listed record means that the answer is not whole, and raises."""
-    lists = {"site": {}, "permit": {}}
-    parts = []
-    for row in rows:
-        kind = row.get("Kind")
-        if kind not in _KINDS:
-            raise TrialError("The answer holds a row of an unknown kind; use the kit this tool came with.")
-        key = tuple((row.get("K%d" % n) or "").strip() for n in (1, 2, 3, 4))
-        if not all(key):
-            raise TrialError("The answer holds a row without its full record key.")
-        if kind in lists:
-            record = {"key": key, "number": row.get("RecordID"), "status": row.get("Status"), "parcels": [], "addresses": [],
-                      "filed": _day(row.get("OnDate"))}
-            if kind == "permit":
-                record["reviews"] = []
-            if key in lists[kind]:
-                raise TrialError("The answer names one record twice; the grain of the query is wrong.")
-            lists[kind][key] = record
-        else:
-            parts.append((kind, key, row))
-    for kind, key, row in parts:
-        side, _, what = kind.partition("_")
-        record = lists[side].get(key)
-        if record is None:
-            raise TrialError("The answer holds facts of a record that it does not list; it is not whole.")
-        if what == "address":
-            record["addresses"].append({part: row.get(column) for part, column in _PARTS.items()})
-        elif what == "work":
-            record["work"] = (record.get("work", "") + " " + (row.get("Work") or "")).strip()
-        elif what == "review":
-            record["reviews"].append({"task": row.get("Task"), "status": row.get("Status"), "date": _day(row.get("OnDate")),
-                                      "active": _FLAG.get((row.get("Active") or "").strip().upper()),
-                                      "complete": _FLAG.get((row.get("Complete") or "").strip().upper())})
-        elif what[len("parcel_"):] in PARCELS[parcels]:
-            record["parcels"].append(row.get("Parcel"))
-    return list(lists["site"].values()), list(lists["permit"].values())
-
-
-def whole(sites, permits):
-    """A list that is empty is a failed read, not a city without permits: it would
-    look like "nothing found" for every record."""
-    for found, what in ((sites, "Site Plan records"), (permits, "building plan permits (%s)" % ", ".join(lm.BUILDING_PLAN_TYPES)),
-                        (any(p["reviews"] for p in permits), "Plan Review tasks")):
-        if not found:
-            raise TrialError("Stopped: the answer holds no %s, so no count would mean anything. This account may not see them, "
-                             "or their name differs here. Send this message back." % what)
 
 
 def shape(value):
@@ -376,7 +155,7 @@ def read_live(options, narrow=False):
             "name": "DashboardSiteApprovals", "tablix": "Rows", "prefix": "", "omit_null": True, "label": "approval trial",
             "query_name": "tools/site_approvals.py", "why": "", "where": "the permit tables"}
     sd._SQL_REPORTS["site_approvals"] = spec
-    sd.SITE_APPROVALS_SQL, sd.SITE_APPROVALS_TIMEOUT = draft_sql(options, narrow), TIMEOUT
+    sd.SITE_APPROVALS_SQL, sd.SITE_APPROVALS_TIMEOUT = places_sql(options, narrow), TIMEOUT
     started = time.monotonic()
     try:
         data = sd._run_sql_report("site_approvals", budget={"max_rows": MAX_ROWS, "max_bytes": MAX_BYTES, "max_value_chars": 512})
@@ -723,9 +502,10 @@ def main(argv=None, out=print, ask=input):
                 whole(*adapt(answer))
             started = time.monotonic()
             matched(small)
+            match_ms = int((time.monotonic() - started) * 1000)
             result = dict(compared(rows, small), rows={"whole": len(rows), "narrow": len(small)},
                           permits={name: sum(1 for r in found if r["Kind"] == "permit") for name, found in (("whole", rows), ("narrow", small))},
-                          milliseconds={"whole": ms, "narrow": small_ms, "match_narrow": int((time.monotonic() - started) * 1000)})
+                          milliseconds={"whole": ms, "narrow": small_ms, "match_narrow": match_ms})
             out(json.dumps(result, indent=2))
             return 0 if result["same"] else 1
         elif args.command == "replay":

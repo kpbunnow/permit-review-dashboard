@@ -350,7 +350,8 @@ function readFilters(){
   f.openTasksOnly = !!f.view.taskTypeFilter && !!(f.landTaskType || f.revs.length || f.taskGroups.length ||
     f.preset === "mine" || f.preset === "unassigned" || f.preset === "ready");
   // Any filter that narrows tasks (not just records) shows the matching tasks.
-  f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || f.preset !== "all");
+  // A building plan at the location is a fact of the record, not of one task.
+  f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || (f.preset !== "all" && f.preset !== "bpapproved"));
   return f;
 }
 
@@ -369,6 +370,7 @@ function syncFilterControls(f, opts){
   document.querySelector('#queuePreset option[value="ready"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmcheck"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmone"]').hidden = !f.view.readyQueue;
+  document.querySelector('#queuePreset option[value="bpapproved"]').hidden = !f.view.readyQueue;
   // A queue view's Overdue choice would open its parent view, so the parent decides.
   document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
     !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
@@ -415,6 +417,7 @@ function filteredTasks(f, permit, allTasks){
   var ready = f.preset === "ready" || f.preset === "lmcheck" || f.preset === "lmone" ? landReadinessFor(permit) : null;
   if (f.view.readyQueue && f.preset === "lmcheck" && (!ready || !ready.check)) return [];
   if (f.view.readyQueue && f.preset === "lmone" && (!ready || !ready.remainingId)) return [];
+  if (f.view.readyQueue && f.preset === "bpapproved" && !siteApprovedPermits(permit).length) return [];
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
@@ -578,6 +581,9 @@ function emptyStateText(f, inType){
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
+  if (f.view.readyQueue && f.preset === "bpapproved") return sourceWait((STATE.reports || {}).siteApprovals) ?
+    "The building plans approved at Site Plan locations are still loading or could not be loaded, so this queue may be incomplete." :
+    "No records within the current filters have a building plan approved at their location.";
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";

@@ -27,7 +27,7 @@ candidate through #391. City acceptance and authorization to distribute remain s
 reviewer should see that a building plan was approved at the same location
 and know which record to verify. This can replace repeated manual searches.
 The [worksheet](../SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md) and
-[matcher](../../tools/location_match.py) already exist. Do not rewrite them.
+[matcher](../../location_match.py) already exist. Do not rewrite them.
 
 1. **Start offline now.** Build a synthetic adapter test for the proposed SQL
    result. Preserve each side's full key, all addresses, parcels, filing date

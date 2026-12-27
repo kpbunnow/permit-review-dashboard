@@ -1395,7 +1395,11 @@
   }
   .land-progress { padding:3px 7px; border-radius:6px; font-size:var(--fs-meta); font-weight:600; color:var(--accent-text); background:var(--accent-bg); }
   .land-progress.is-check { color:var(--warn-ink); background:var(--warn-bg); }
-  #list:not([data-rt="lu"]) :is(.land-progress,.land-ready-badge) { display:none; }
+  .site-approved { padding:3px 7px; border-radius:6px; font-size:var(--fs-meta); font-weight:600; color:var(--success); background:var(--success-bg); max-width:100%; box-sizing:border-box; }
+  .site-approved .pid { font:inherit; color:inherit; text-decoration:underline; }
+  .site-approvals .site-this > * { background:var(--accent-bg); }
+  .site-approvals td:nth-child(2) { min-width:16em; white-space:normal; }
+  #list:not([data-rt="lu"]) :is(.site-approved,.land-progress,.land-ready-badge) { display:none; }
   .land-ready-badge { display:inline-block; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
   .land-advance-alert, .land-ready-detail { padding:12px 14px; margin:0 0 12px; border:1px solid var(--success); border-radius:var(--radius-sm); color:var(--success); background:var(--success-bg); }
   .land-advance-alert { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; }

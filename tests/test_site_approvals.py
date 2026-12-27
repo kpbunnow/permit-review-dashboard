@@ -21,11 +21,12 @@ from unittest import mock
 from xml.sax.saxutils import quoteattr
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "tests")]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tools"), os.path.join(ROOT, "tests")]
 import location_match as lm  # noqa: E402
 import make_release  # noqa: E402
 import make_sql_verification_bundle as kit  # noqa: E402
 import site_approvals as sa  # noqa: E402
+import site_plan_approvals as spa  # noqa: E402
 import sql_dev  # noqa: E402
 import sql_emulate  # noqa: E402
 import test_location_match as cases  # noqa: E402
@@ -92,7 +93,7 @@ class World:
         for table, row in rows:
             sql_emulate.insert(db, table, [row.get(c) for c in TABLES[table]])
         try:
-            return sql_emulate.rows(db, sa.draft_sql(options, narrow), now=NOW)
+            return sql_emulate.rows(db, sa.places_sql(options, narrow), now=NOW)
         finally:
             db.close()
 
@@ -677,15 +678,15 @@ class WhereItLives(unittest.TestCase):
     def test_the_draft_passes_the_checks_every_shipped_query_passes(self):
         for options in ((), ("range_end",), ("record_parcel",), BOTH, BOTH + ("work",)):
             for narrow in (False, True):
-                self.assertEqual(sql_dev.sql_problems(sa.draft_sql(options, narrow)), [])
-                self.assertEqual(tuple(sql_dev.projection(sa.draft_sql(options, narrow))), sa.COLUMNS)
+                self.assertEqual(sql_dev.sql_problems(sa.places_sql(options, narrow)), [])
+                self.assertEqual(tuple(sql_dev.projection(sa.places_sql(options, narrow))), spa.COLUMNS)
 
     def test_no_branch_holds_a_null_without_a_type(self):
         """SQL Server makes a column int when the first branches hold a bare NULL
         there, then refuses the text of a later branch. SQLite does not, so this
         reads the text: every NULL has its type, the same one in every branch."""
         for options in ((), ("range_end",), ("record_parcel",), BOTH, BOTH + ("work",)):
-            sql = sa.draft_sql(options)
+            sql = sa.places_sql(options)
             self.assertEqual(re.findall(r"(?<!CAST\()\bNULL\b", sql), [])
             types = {}
             for kind, column in re.findall(r"CAST\(NULL AS (varchar\([0-9]+\))\) AS (\w+)", sql):
@@ -695,13 +696,17 @@ class WhereItLives(unittest.TestCase):
             # The parcel columns' own types are not confirmed: a number would win over text.
             self.assertEqual(re.findall(r"(?<!varchar\(100\), )\b[xr]\.\w+_PARCEL_NBR", sql), [])
 
-    def test_it_is_in_the_developer_kit_and_in_nothing_staff_get(self):
-        for name in ("tools/site_approvals.py", "tools/location_match.py", "docs/SITE_PLAN_APPROVAL_TRIAL.md"):
+    def test_the_trial_tool_is_in_the_developer_kit_and_in_nothing_staff_get(self):
+        for name in ("tools/site_approvals.py", "site_plan_approvals.py", "location_match.py", "docs/SITE_PLAN_APPROVAL_TRIAL.md"):
             self.assertIn(name, kit.FILES)
         for name in list(make_release.VERSION_FILES) + list(make_release.STAGING_FILES):
             with open(os.path.join(ROOT, name), "rb") as fh:
-                self.assertNotIn(b"site_approvals", fh.read(), name)
-        self.assertNotIn("site_approvals", sa.sd._SQL_REPORTS)
+                self.assertIsNone(re.search(rb"(?m)^\s*(import|from) (tools\.)?site_approvals", fh.read()), name)
+
+    def test_staff_run_the_query_the_city_compared(self):
+        """`compare` of December 27, 2026 showed the narrower query to give the whole one's results."""
+        self.assertEqual(spa.PLACES_SQL, sa.places_sql(tuple(sa.OPTIONAL), True))
+        self.assertIs(sa.sd.SITE_PLACES_SQL, spa.PLACES_SQL)
 
 
 if __name__ == "__main__":

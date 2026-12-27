@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [p for p in (ROOT, os.path.join(ROOT, "tools")) if p not in sys.path]
 
 import make_field_trace as ft  # noqa: E402
+import site_plan_approvals  # noqa: E402
 
 TABLE, WORLDS = ft.trace(), ft.worlds()
 
@@ -163,6 +164,55 @@ class TheArrivalViews(unittest.TestCase):
                 if cut[mine["b"]] != base[mine["b"]]:
                     wrong.append("%s of permit A changed permit B" % name)
         self.assertEqual(wrong, [])
+
+
+class TheSitePlaces(unittest.TestCase):
+    """site_places: from the rows to the building plan the server's answer shows
+    beside a Site Plan record (site_plan_approvals)."""
+
+    # Where a value of the rows is given to the page as it is.
+    TOLD = {("site", "RecordID"): "RecordID", ("permit", "RecordID"): "PermitID", ("permit", "Status"): "PermitStatus",
+            ("permit", "OnDate"): "PermitOpened", ("permit_review", "OnDate"): "ApprovedOn", ("permit_work", "Work"): "Work",
+            ("permit", "K2"): "PermitID1", ("permit", "K3"): "PermitID2", ("permit", "K4"): "PermitID3",
+            ("site", "K2"): "SiteID1", ("site", "K3"): "SiteID2", ("site", "K4"): "SiteID3"}
+
+    @staticmethod
+    def told(rows):
+        out = {}
+        for r in site_plan_approvals.answer(rows):
+            out.setdefault(r["SiteID3"], []).append(r)
+        return out
+
+    def test_each_value_is_on_its_own_record_and_only_what_it_feeds_follows_it(self):
+        cells, rows = queried("site_places")
+        base, seen = self.told(rows), set()
+        mine = {w: ft.expected("{permit.B1_PER_ID3}", cells[w]) for w in ft.PERMITS}
+        plan = ft.expected("{plan.B1_PER_ID3}", cells["a"])
+        for who in ft.PERMITS:
+            self.assertEqual([r["Result"] for r in base[mine[who]]], ["approved"])
+        for kind, column, entry in fields("site_places"):
+            name = "%s.%s" % (kind, column)
+            if (kind, column) in self.TOLD:
+                seen.add((kind, column))
+                for who in ft.PERMITS:
+                    self.assertEqual(base[mine[who]][0][self.TOLD[kind, column]], ft.expected(entry[0], cells[who]), name)
+            cut = [dict(r, **({column: None} if r["Kind"] == kind and r["K4"] in (mine["a"], plan) else {})) for r in rows]
+            if entry[1] == "required":
+                with self.assertRaises(site_plan_approvals.PlacesError, msg=name):
+                    self.told(cut)
+                continue
+            got = self.told(cut)
+            self.assertEqual(got[mine["b"]], base[mine["b"]], name + " of record A changed record B")
+            if entry[1] == "gone":
+                self.assertNotIn(mine["a"], got, name)
+                continue
+            (now, *_), (was,) = got[mine["a"]], base[mine["a"]]
+            changed = {f for f in site_plan_approvals.FIELDS if now.get(f, "") != was.get(f, "")}
+            if entry[1] == "unlisted":
+                self.assertNotEqual(now["Result"], "approved", name)
+            else:
+                self.assertEqual(changed, set(entry[1].split()) - {"unused", "compared"}, name)
+        self.assertEqual(seen, set(self.TOLD))
 
 
 if __name__ == "__main__":

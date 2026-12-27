@@ -1,7 +1,7 @@
 // Browser scenarios: Site Plan Review (Land Use report).
 // Run just these with: node tools/browser_smoke.cjs landuse
 "use strict";
-const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, settled, VIEW_REPORTS} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("displayed search phrases and closed Land Use counts agree with visible work",async p=>{
@@ -49,7 +49,7 @@ module.exports = async function (scenario, origin) {
       // data notes (its skipped row) are not Land Use's.
       assert.doesNotMatch(await p.locator('#genTimeMeta').innerText(), /\d records?\b/);
       assert.equal(await p.locator('#dataHealthBox').isVisible(), false);
-      assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["landuse"]);
+      assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["landuse", "siteApprovals"]);
       assert.equal(await p.locator('.src-badge[data-report=landuse]').getAttribute('data-state'), 'current');
       // One row per record with each open task: who has it, its department, its status.
       const cu = p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');
@@ -724,5 +724,76 @@ module.exports = async function (scenario, origin) {
         else assert.deepEqual(g.page,g.doc,c.name+': the two readers');
         if(c.rows)assert.deepEqual(g.page,{rows:JSON.parse(JSON.stringify(c.rows)),via:c.via||''},c.name);
       });
+    });
+
+    // TRIAL-96-G: from the server's answer to the row, the queue, Full details
+    // and Accela. Only an approved permit is announced (D-88, D-90).
+    const approvals=fs.readFileSync(path.join(root,'tests/fixtures/site_approvals.xml'),'utf8');
+    await scenario("a building plan approved at a Site Plan location: the row, its Accela link, the queue and Full details",async p=>{
+      const opened=await watchPermitLinks(p,true);
+      await p.clock.setFixedTime(new Date(2026,2,10,9,0,0));
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
+      await p.route('**/site_approvals.xml',r=>r.fulfill({contentType:'application/xml',body:approvals}));
+      await p.goto(origin+'/?window=app');await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // Nothing of it in Building Code Review.
+      assert.equal(await p.locator('.site-approved:visible').count(),0);
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      await p.locator('.site-approved:visible').waitFor();
+      const total=await p.locator('.rec:not(.hidden)').count();
+      const tag=p.locator('.rec:not(.hidden) .site-approved');
+      assert.equal(await tag.count(),1);
+      assert.equal((await tag.innerText()).replace(/\s+/g,' '),'Plan approved here: BLDNCC-2099-00011 +1');
+      await usePermitLink(p,tag.locator('a'),opened,'the building permit on the row');
+      // It stays in its own column (it once ran under the Contact button).
+      for(const width of [1920,1536,1280]){await p.setViewportSize({width,height:900});
+        assert.ok(await tag.evaluate(e=>e.getBoundingClientRect().right<=e.closest('.rec-dcell').getBoundingClientRect().right+1),'inside its column at '+width);}
+      assert.match(await tag.locator('a').getAttribute('href'),/ID1=99BLD&ID2=00000&ID3=00011/);
+      assert.equal(await p.locator('#drawer').isVisible(),false);
+      // The queue lists what its number says, and nothing about tasks changes.
+      assert.equal(await p.locator('#queuePreset option[value=bpapproved]').textContent(),'Building plan approved here (1)');
+      const tracks=await p.locator('.rec[data-record-id="LNDUSE-2026-90001"] .track:visible').count();
+      await p.selectOption('#queuePreset','bpapproved');await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden) .track:visible').count(),tracks);
+      await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
+      const sec=p.locator('#drawerBody [data-section=site_approvals]');
+      assert.match(await sec.innerText(),/2 building plans are approved at this location\. The same place is not always the same project/);
+      assert.deepEqual(await sec.locator('tbody th').allInnerTexts(),['This Site Plan','BLDNCC-2099-00011','BLDNCC-2099-00012','BLDNCC-2099-00013']);
+      assert.match(await sec.locator('tr.site-this').innerText(),/Convert retail to restaurant with outdoor seating/);
+      assert.match(await sec.locator('tbody tr').nth(1).innerText(),/retail space to restaurant[\s\S]*Approved 0?2\/20\/2026 with conditions[\s\S]*Issued[\s\S]*Same parcel and address/);
+      assert.match(await sec.locator('tbody tr').nth(3).innerText(),/Approved before this Site Plan was opened/);
+      await usePermitLink(p,sec.locator('tbody th a').nth(1),opened,'a building permit in Full details');
+      await p.keyboard.press('Escape');
+      await p.selectOption('#queuePreset','all');await count(p,total);
+      // Another address on the parcel: no notice, but in Full details to check.
+      const details=async id=>{await (await openDetails(p.locator('.rec[data-record-id="'+id+'"]'))).click();
+        const text=await sec.innerText();await p.keyboard.press('Escape');return text;};
+      assert.match(await details('LNDSPR-2026-90003'),/BLDNRC-2099-00014[\s\S]*different address[\s\S]*often another project/);
+      assert.match(await details('LNDMAP-2026-90002'),/None found/);
+      assert.match(await details('LNDMAC-2026-90004'),/could not be compared fully/);
+      // A saved filter keeps the queue; a phone is not pushed sideways.
+      await p.selectOption('#queuePreset','bpapproved');
+      await p.setViewportSize({width:390,height:844});await noSidewaysScroll(p,'approved here');
+      await (await openDetails(p.locator('.rec:not(.hidden)'))).click();await noSidewaysScroll(p,'Full details');
+    });
+    await scenario("the building plans at Site Plan locations slow or failed: the list does not wait, the queue has no false zero and Full details says so",async p=>{
+      let release;const wait=new Promise(r=>{release=r;});let ok=false;
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
+      await p.route('**/site_approvals.xml',async r=>{if(ok)return r.fulfill({contentType:'application/xml',body:approvals});await wait;
+        return r.fulfill({status:502,contentType:'text/plain',body:'Synthetic outage. Click Refresh to try again.'});});
+      await p.goto(origin);await p.waitForFunction(()=>document.querySelector('.rec:not(.hidden)'));
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      const rec=p.locator('.rec[data-record-id="LNDUSE-2026-90001"]:not(.hidden)');await rec.waitFor();
+      const option=p.locator('#queuePreset option[value=bpapproved]'),sec=p.locator('#drawerBody [data-section=site_approvals]');
+      assert.equal(await option.textContent(),'Building plan approved here (\u2026)');
+      await (await openDetails(rec)).click();assert.match(await sec.innerText(),/Looking for building plans/);
+      assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/still loading/);
+      await p.keyboard.press('Escape');
+      release();await settled(p,VIEW_REPORTS.lu);
+      assert.equal(await option.textContent(),'Building plan approved here (\u2013)');
+      await (await openDetails(rec)).click();assert.match(await sec.innerText(),/could not be loaded/);await p.keyboard.press('Escape');
+      await p.selectOption('#queuePreset','bpapproved');
+      assert.match(await p.locator('#emptyState').innerText(),/may be incomplete/);
+      ok=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await count(p,1);assert.equal(await option.textContent(),'Building plan approved here (1)');
     });
 };

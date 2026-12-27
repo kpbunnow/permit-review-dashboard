@@ -21,6 +21,7 @@
 const {readDetails, compareDetails} = require("./details_compare.cjs");
 const {assert, fs, path, root, historicXml} = require("./smoke/common.cjs");
 const FILE = path.join(root, "tests/fixtures/details_inventory.json");
+const siteApprovalsXml = fs.readFileSync(path.join(root, "tests/fixtures/site_approvals.xml"), "utf8");
 const BEFORE = path.join(root, "tests/fixtures/details_before.json");
 const NOW = new Date("2026-12-10T15:20:00Z");
 const day=n=>{const d=new Date(NOW);d.setUTCDate(d.getUTCDate()-n);return d.toISOString().slice(0,10)+"T09:00:00";};
@@ -216,6 +217,7 @@ async function start(p, origin, opt) {
     main.map(r => "<Details " + attr(r) + " />").join("") + "</Details_Collection></Tablix1></Report>");
   await answer("**/historic.xml", historicXml);
   await answer("**/landuse.xml", landXml());
+  await answer("**/site_approvals.xml", siteApprovalsXml, 1);
   await answer("**/db/tasks.xml", wrap("DashboardWorkflowTasks", tasks), 2);
   await answer("**/db/issuance.xml", wrap("DashboardPermitIssuance", issuance), 3);
   await answer("**/db/issued.xml", wrap("DashboardIssuedPermits", issued), 3);

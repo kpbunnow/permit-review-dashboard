@@ -1,0 +1,108 @@
+// TRIAL-96-G: building plans approved at a Site Plan record's location, as the
+// page reads and says them. Synthetic answers only.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { load } = require('./harness.js');
+const plain = v => JSON.parse(JSON.stringify(v));
+
+const SITE = 'LNDSPR-2099-00001';
+const row = o => Object.assign({RecordID: SITE, SiteID1: '99AAA', SiteID2: '00000', SiteID3: '00001', Result: 'approved', PermitID: 'BLDNRC-2099-00001',
+  PermitID1: '99BBB', PermitID2: '00000', PermitID3: '00001', PermitStatus: 'Issued', PermitOpened: '2099-02-01', ApprovedOn: '2099-04-02',
+  Place: 'parcel and address', Work: 'New storage building'}, o);
+const NONE = {Result: 'none', PermitID: '', PermitID1: '', PermitID2: '', PermitID3: '', Work: '', Place: '', ApprovedOn: '', PermitStatus: '', PermitOpened: ''};
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const xml = (rows, ns) => '<Report xmlns="' + (ns || 'DashboardSiteApprovals') + '" Name="x" DashboardSource="database"><Approvals><Details_Collection>' +
+  rows.map(r => '<Details ' + Object.entries(r).filter(e => e[1]).map(([k, v]) => k + '="' + esc(v) + '"').join(' ') + '/>').join('') +
+  '</Details_Collection></Approvals></Report>';
+const task = o => Object.assign({RecordId: SITE, TID1: '99AAA', TID2: '00000', TID3: '00001', Task: 'Planning Review', IsActive: 'Y', IsComplete: 'N',
+  TaskStatus: 'In Review', DateStatus: '2099-03-02', Description: 'Storage building behind the shop'}, o);
+
+function merged(rows, tasks){
+  const D = load(), permits = new Map();
+  D.mergeLandUseRows(permits, tasks || [task()]);
+  const info = D.mergeSiteApprovalRows(permits, D.parseSiteApprovalsXml(xml(rows)));
+  D.STATE.reports = {siteApprovals: {ok: true, at: new Date(), requested: true}};
+  return {D, p: permits.get(SITE), permits, info};
+}
+const words = html => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+
+test('an approved permit is named on the row with its own Accela link, and never called this record\'s permit', () => {
+  const {D, p} = merged([row()]);
+  const html = D.siteApprovalTagHtml(p);
+  assert.match(words(html), /^Plan approved here: BLDNRC-2099-00001$/);
+  assert.match(html, /&amp;ID1=99BBB&amp;ID2=00000&amp;ID3=00001&amp;/);
+  assert.match(html, /may be another project/);
+});
+
+test('several: the newest approval is named and the rest are counted', () => {
+  const {D, p} = merged([row(), row({PermitID: 'BLDNCC-2099-00002', PermitID3: '00002', ApprovedOn: '2099-05-01'})]);
+  assert.equal(words(D.siteApprovalTagHtml(p)), 'Plan approved here: BLDNCC-2099-00002 +1');
+});
+
+test('only an approved permit puts a notice on the row; the others are in Full details, each saying why', () => {
+  const {D, p} = merged([row({Result: 'check', Reason: 'other_address', Place: 'parcel, another address'}),
+    row({Result: 'check', Reason: 'permit_unclear', PermitID: 'BLDNRC-2099-00002', PermitID3: '00002'}),
+    row({Result: 'older', PermitID: 'BLDNRC-2099-00003', PermitID3: '00003', Conditions: 'Y'})]);
+  assert.equal(D.siteApprovalTagHtml(p), '');
+  assert.equal(D.siteApprovalCount([p]), 0);
+  const rows = D.siteApprovalsHtml(p).split('<tr').map(r => words('<tr' + r));
+  const of = id => rows.find(r => r.includes(id));
+  assert.match(of('00001'), /Same parcel, different address Check: often another project/);
+  assert.match(of('00002'), /Check in Accela: its approval or status is not certain/);
+  assert.match(of('00003'), /Approved 4\/0?2\/2099 with conditions|Approved 04\/02\/2099 with conditions/);
+  assert.match(of('00003'), /Approved before this Site Plan was opened/);
+  assert.match(words(D.siteApprovalsHtml(p)), /No building plan is known to be approved here/);
+});
+
+test('Full details puts this record\'s description above the permit\'s, both escaped', () => {
+  const {D, p} = merged([row({Work: '<img src=x onerror=alert(1)>'})]);
+  const html = D.siteApprovalsHtml(p);
+  assert.ok(html.indexOf('Storage building behind the shop') < html.indexOf('&lt;img src=x'));
+  assert.doesNotMatch(html, /<img/);
+  assert.match(words(html), /A building plan is approved at this location\. The same place is not always the same project/);
+});
+
+test('none, not comparable, not in the answer, loading and failed each say so, and never "none found" wrongly', () => {
+  const none = merged([row(NONE)]);
+  assert.match(words(none.D.siteApprovalsHtml(none.p)), /^None found\. A permit entered under another address and parcel would not be found\.$/);
+  const unable = merged([row(Object.assign({}, NONE, {Result: 'unable', Reason: 'location_missing'}))]);
+  assert.match(words(unable.D.siteApprovalsHtml(unable.p)), /could not be compared fully/);
+  assert.doesNotMatch(words(unable.D.siteApprovalsHtml(unable.p)), /None found/);
+  const {D, p} = merged([]);
+  assert.match(D.siteApprovalsHtml(p), /Not checked yet/);
+  D.STATE.reports.siteApprovals = {loading: true, requested: true};
+  assert.match(D.siteApprovalsHtml(p), /Looking for building plans/);
+  D.STATE.reports.siteApprovals = {ok: false, error: 'HTTP 502', requested: true};
+  assert.match(D.siteApprovalsHtml(p), /could not be loaded/);
+  assert.doesNotMatch(D.siteApprovalsHtml(p), /None found/);
+});
+
+test('a permit is given only to the record it was matched to: not to another key, an unlisted record or a Building Code permit', () => {
+  const other = merged([row({SiteID3: '00009'})]);
+  assert.equal(other.p.site_approvals, undefined);
+  assert.equal(other.info.skipped, 1);
+  const unlisted = merged([row({RecordID: 'LNDSPR-2099-00404'})]);
+  assert.equal(unlisted.permits.size, 1, 'a companion adds no record');
+  const {D} = other, permits = new Map([[SITE, {record_id: SITE, has_plan: true}]]);
+  assert.equal(D.mergeSiteApprovalRows(permits, [row()]).skipped, 1);
+});
+
+test('an answer that cannot be trusted is refused whole', () => {
+  const D = load(), read = (rows, ns) => () => D.parseSiteApprovalsXml(xml(rows, ns));
+  assert.throws(read([row()], 'DashboardSomethingElse'));
+  assert.throws(read([row({Result: 'match'})]), /unknown result/);
+  assert.throws(read([row({PermitID: ''})]), /which permit/);
+  assert.throws(read([row({Result: 'none'})]), /which permit/);
+  assert.throws(read([row(), row()]), /listed twice/);
+  assert.throws(read([row({RecordID: ''})]), /RecordID/);
+});
+
+test('the queue counts open records with an approved permit, and lists exactly those', () => {
+  const two = [task(), task({RecordId: 'LNDUSE-2099-00002', TID3: '00002'}), task({RecordId: 'LNDUSE-2099-00003', TID3: '00003', RecordStatus: 'Closed'})];
+  const {D, permits} = merged([row(), row(Object.assign({}, NONE, {RecordID: 'LNDUSE-2099-00002', SiteID3: '00002'})),
+    row({RecordID: 'LNDUSE-2099-00003', SiteID3: '00003'})], two);
+  const all = Array.from(permits.values());
+  assert.equal(D.siteApprovalCount(all), 1);
+  assert.deepEqual(plain(all.filter(p => D.landUseListedWithoutTask(p, 'bpapproved')).map(p => p.record_id)), [SITE]);
+});

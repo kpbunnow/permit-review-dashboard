@@ -38,6 +38,7 @@ import make_issued_cases          # noqa: E402
 import make_review_cases          # noqa: E402
 import make_site_plan_cases as sp  # noqa: E402
 import report_scripts as rs       # noqa: E402
+import site_plan_approvals        # noqa: E402
 import sql_emulate                # noqa: E402
 
 FIX = os.path.join(ROOT, "tests", "fixtures")
@@ -50,8 +51,9 @@ PERMITS = ("a", "b")
 # Every table any query reads, with the columns the case generators know plus
 # the few only this script needs (the whole street address, the history rows).
 EXTRA = {
-    "B3ADDRES": "B1_UNIT_TYPE, B1_SITUS_CITY, B1_SITUS_STATE, B1_SITUS_ZIP",
+    "B3ADDRES": "B1_HSE_NBR_END, B1_UNIT_TYPE, B1_SITUS_CITY, B1_SITUS_STATE, B1_SITUS_ZIP",
     "GPROCESS_HISTORY": "RELATION_SEQ_ID, SD_STP_NUM, SD_APP_DES, REC_DATE, G6_ISS_FNAME, G6_ISS_LNAME",
+    "B3PARCEL": ", ".join(site_plan_approvals.KEY) + ", B1_PARCEL_NBR, REC_STATUS",
 }
 
 
@@ -66,7 +68,8 @@ def _tables():
             known.extend(c for c in columns.split(", ") if c not in known)
         numeric |= set(m.NUMERIC)
     for table, columns in EXTRA.items():
-        out[table].extend(c for c in columns.split(", ") if c not in out[table])
+        known = out.setdefault(table, [])
+        known.extend(c for c in columns.split(", ") if c not in known)
     for table, columns in sp.COPY_TABLES.items():
         out.setdefault(table, columns.split(", "))
     return out, numeric
@@ -117,6 +120,26 @@ def world(prefix, sql, rows, record=None, **more):
                  "detail": ("BPERMIT_DETAIL", dict(B1_CLOSED_DATE=None)), "work": ("BWORKDES", {}),
                  "addr": ("B3ADDRES", dict(B1_PRIMARY_ADDR_FLG="Y"))}, **rows)
     return dict({"sql": sql, "rows": rows}, **more)
+
+
+def places_rows():
+    """A Site Plan record and the building plan permit at its place: the same
+    address and parcels, written the same, under a key of the permit's own."""
+    key = dict(B1_PER_ID2="3000{n}", B1_PER_ID3="4000{n}")
+    parts = ("B1_HSE_NBR_START", "B1_HSE_NBR_END", "B1_HSE_FRAC_NBR_START", "B1_STR_DIR", "B1_STR_NAME", "B1_STR_SUFFIX",
+             "B1_STR_SUFFIX_DIR", "B1_UNIT_TYPE", "B1_UNIT_START", "B1_SITUS_CITY", "B1_SITUS_STATE", "B1_SITUS_ZIP")
+    owned = {t: ("XPARADDR", dict(SOURCE_SEQ_NBR=155, L1_ADDRESS_NBR="{%s.L1_ADDRESS_NBR}" % a)) for t, a in (("lot", "addr"), ("plan_lot", "plan_addr"))}
+    owned["lot"][1]["L1_PARCEL_NBR"] = "0709123401{n}2"
+    owned["plan_lot"][1]["L1_PARCEL_NBR"] = "{lot.L1_PARCEL_NBR}"
+    return dict({
+        "task": ("GPROCESS", dict(ACTIVE, SD_PRO_DES="Plan Commission", SD_APP_DES="In Review")),
+        "addr": ("B3ADDRES", dict(B1_HSE_NBR_START="41{n}", B1_HSE_NBR_END="43{n}", B1_HSE_FRAC_NBR_START="1/{n}", B1_SITUS_ZIP="5370{n}")),
+        "parcel": ("B3PARCEL", dict(B1_PARCEL_NBR="0709123402{n}2")),
+        "plan": ("B1PERMIT", dict(RECORD, B1_ALT_ID="BLDNRC-2099-0000{n}", B1_APPL_STATUS="Issued", **key)),
+        "plan_addr": ("B3ADDRES", dict(key, **{c: "{addr.%s}" % c for c in parts})),
+        "plan_parcel": ("B3PARCEL", dict(key, B1_PARCEL_NBR="{parcel.B1_PARCEL_NBR}")),
+        "review": ("GPROCESS", dict(DONE, **dict(key, SD_PRO_DES="Plan Review", SD_APP_DES="Approved", G6_STAT_DD="-1"))),
+        "plan_work": ("BWORKDES", key)}, **owned)
 
 
 def worlds():
@@ -215,6 +238,7 @@ def worlds():
         "certificate_contacts": world("BLDNCC", rs.CO_CONTACTS_SQL, dict({"issue": ISSUED, "task": CO_TASK}, **CONTACT_ROWS)),
         "land_use_live": world("LNDUSE", rs.LAND_USE_LIVE_SQL, land, record=dict(B1_APPL_STATUS="In Review")),
         "land_use": {"sql": sp.copy_sql(), "local": True, "rows": copy_rows},
+        "site_places": world("LNDUSE", site_plan_approvals.PLACES_SQL, places_rows()),
         "route_day": world("BLDNRC", rs.ROUTE_DAY_SQL, {
             "visit": ("G6ACTION", dict(G6_ACT_DD=DAY + " 08:00:00", G6_STATUS="Approved", INSP_RESULT_TYPE="Pass",
                                        G6_REC_TYP="{n}"))}, params=(DAY,)),
@@ -315,6 +339,11 @@ def trace():
         if "like" in entry:
             base = table[entry["like"]]
             table[source] = dict(base, **dict(entry, columns=dict(base["columns"], **entry["columns"])))
+        # A query whose kinds of row each fill in a few of many columns: the
+        # columns a kind does not name must be empty on it.
+        if "order" in entry:
+            blank = [None, "unused", "not a fact of this kind of row; it must be empty"]
+            entry["rows"] = {kind: {c: columns.get(c, blank) for c in entry["order"]} for kind, columns in entry["rows"].items()}
     return table
 
 

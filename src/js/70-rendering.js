@@ -768,7 +768,7 @@ function renderOneRecord(p){
   var at = issuanceRowStatus(p);
   var issHtml = at ? '<span class="rec-iss">' + issuancePillHtml(null, at) + issuanceAsideHtml(p, at).replace(/^<span class="rec-iss">|<\/span>$/g, "") + '</span>' : recordIssHtml(p);
   // Small tags that belong with the description (district, Sign, LM ready).
-  var tags = groupBadges + signBadge + landUseReadyHtml(p, false);
+  var tags = groupBadges + signBadge + landUseReadyHtml(p, false) + siteApprovalTagHtml(p);
 
   // Addresses read in capitals everywhere (6.23, staff request), as Accela
   // and the city's maps write them; the copied text is left as reported.

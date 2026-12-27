@@ -1,9 +1,8 @@
 """Has a building plan been approved where a Site Plan record is? (SL2, TRIAL-95)
 
-A development tool: nothing staff run calls it and no release contains it. It is
-tried on synthetic data only, until the location fields are confirmed on a city PC
-(docs/SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md, which also has the rules and
-the maintainer's six decisions).
+Called by site_plan_approvals.py for Site Plan Review, and by the city-PC trial
+(tools/site_approvals.py). The rules and the maintainer's decisions are in
+docs/SQL_INTAKE_SL1_BUILDING_APPROVAL_AT_SITE.md.
 
 match(sites, permits, coverage) is pure: no clock, file or network. It gives one
 result for each Site Plan record:

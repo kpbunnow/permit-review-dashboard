@@ -67,6 +67,17 @@ var REPORT_SOURCES = {
       schema: 1, nullable: ["TID4", "TID5", "AssignedTo", "TaskStatus", "ParentTask", "contacts"],
       depends: [], enriches: [], bounds: {window: "records opened in the last year through today (SQL only)", limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Worked out by the server from live Accela data (56a-site-approvals.js;
+  // TRIAL-96-G): which building plans are approved where each Site Plan record
+  // is. A companion: the list never waits for it.
+  siteApprovals: { label: "Building plans at Site Plan locations", url: CONFIG.SITE_APPROVALS_PROXY_URL, timeoutMs: CONFIG.SITE_APPROVALS_TIMEOUT_MS,
+    parse: parseSiteApprovalsXml, merge: mergeSiteApprovalRows, matches: siteApprovalsRootMatches,
+    records: false, companionOf: "landuse", saidInSection: true, usedBy: "the building plans approved at a Site Plan location",
+    contract: {grain: "one row per building plan permit shown beside a Site Plan record, or one row for a record that has none", keys: CONFIG.LAND_USE.APPROVALS_KEY, home: null,
+      scope: "BLDNRC and BLDNCC permits with an approved Building Code review at the address or parcel of a listed Site Plan record, opened within a year of it; the same place is not proof of the same project, and a permit entered under another address and parcel is not found", complete: true,
+      schema: 1, nullable: ["Reason", "PermitID", "PermitStatus", "PermitOpened", "ApprovedOn", "Conditions", "Place", "Work"],
+      depends: [], enriches: ["landuse"], bounds: {window: "permits opened within a year of the Site Plan record", limit: null, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59-issuance.js): the Online Permits tab's Ready To Issue
   // and No-review queues' own report. Before
   // the task list, so that list can attach to the permits it adds.
