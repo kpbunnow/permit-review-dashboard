@@ -95,6 +95,8 @@
     border-radius:0 0 var(--radius-xs) 0; font-size:14px;
   }
   .skip-link:focus { left:0; top:0; width:auto; height:auto; overflow:visible; }
+  /* Never "transition:all" on a control: it animates the ring too, so it
+     starts at 0px on Tab (user test, December 2026). */
   :focus-visible {
     outline:3px solid var(--focus); outline-offset:2px;
     border-radius:var(--radius-xs);
@@ -305,7 +307,9 @@
   .view-incomplete { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
   .view-incomplete .vi-ic { margin-right:4px; }
   .vi-time { font-variant-numeric:tabular-nums; }
-  .data-warn { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
+  .data-warn { margin:0; }
+  .data-warn button { font:inherit; font-size:13px; padding:3px 0; border:0; background:none; color:var(--muted); text-decoration:underline; cursor:pointer; }
+  .data-warn.is-warn button { padding:3px 10px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); text-decoration:none; }
   #supportDetails .health { margin:8px 0; }
   /* Data-quality notes: one summary line; the full notes open beneath it. */
   .health { margin:0 0 10px; font-size:13px; color:var(--muted); }
@@ -524,7 +528,7 @@
     display:block; padding:5px 12px; font-size:12px; font-weight:600;
     border:1px solid var(--line); border-radius:100px;
     color:var(--body); background:var(--panel); cursor:pointer;
-    white-space:nowrap; transition:all .15s;
+    white-space:nowrap; transition:background .15s, border-color .15s, color .15s;
   }
   .revpill span:hover { border-color:var(--accent); color:var(--accent); }
   .revpill input:checked + span {
@@ -539,7 +543,7 @@
     border:1px solid var(--line); background:var(--panel);
     border-radius:var(--radius-xs); padding:7px 15px;
     font:inherit; font-size:12px; font-weight:600; color:var(--muted);
-    cursor:pointer; transition:all .15s;
+    cursor:pointer; transition:background .15s, border-color .15s, color .15s;
   }
   .fb-clear:hover {
     border-color:var(--accent); color:var(--accent); background:var(--accent-bg);
@@ -927,7 +931,7 @@
     color:var(--accent); background:var(--panel);
     border:1px solid var(--line); border-radius:100px;
     padding:4px 14px; cursor:pointer; white-space:nowrap;
-    transition:all .15s;
+    transition:background .15s, border-color .15s, color .15s;
   }
   .cbtn:hover, .cbtn[aria-expanded="true"] {
     border-color:var(--accent); background:var(--accent);
@@ -1011,7 +1015,7 @@
     margin-top:10px; padding:7px 14px; font-size:12px; font-weight:600;
     border:1px solid var(--accent); color:var(--accent); background:var(--panel);
     border-radius:var(--radius-xs); cursor:pointer;
-    transition:all .15s;
+    transition:background .15s, border-color .15s, color .15s;
   }
   .emailsel:hover { background:var(--accent); color:var(--on-accent); }
 
@@ -1409,7 +1413,7 @@
 
   #landTaskTypeLabel { min-width:0; max-width:100%; }
   #landTaskType { min-width:0; max-width:100%; width:clamp(220px,24vw,370px); flex:1 1 180px; }
-  @media (pointer:coarse), (max-width:640px) { #landTaskType { min-height:36px; } }
+  @media (pointer:coarse), (max-width:640px) { #landTaskType, .data-warn button { min-height:36px; } }
 
   .land-ready-detail.is-pending { color:var(--body); background:var(--track-bg); border-color:var(--line); }
 
@@ -1452,6 +1456,8 @@
   }
   .work-compact { display:grid; grid-template-columns:minmax(150px,1fr) minmax(250px,3fr) minmax(120px,1fr); gap:16px; align-items:center; }
   .work-compact p { margin:5px 0; }
+  #workFreshness details { margin-top:2px; }
+  #workFreshness summary { cursor:pointer; }
   #workFreshness[data-incomplete="true"] { border-left:3px solid var(--warn-bd); padding-left:10px; }
   #workImportPreview { border:1px solid var(--line); border-radius:8px; padding:12px; margin:12px 0; }
   #workTabs [aria-selected="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent-text); font-weight:700; }
@@ -2253,15 +2259,15 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
     </details>
     <span id="sourceProgress" class="source-progress"></span>
     <div id="reportBadges" class="src-badges" role="group" aria-label="Report status"></div>
-    <!-- 6.21 (staff request): the data notes live in Support details; only
-         a note that may hide work from staff is said here. -->
-    <p id="dataWarn" class="data-warn hidden" role="status"></p>
     <!-- 6.92 (staff request): says when the open view may be missing
          information, and which source (renderViewIncomplete). -->
     <p id="viewIncomplete" class="view-incomplete hidden"><span id="viewIncompleteText" role="status" aria-live="polite"></span>
       <span id="viewIncompleteTime" class="vi-time"></span></p>
     <div class="searchrow">
       <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
+      <!-- 6.21 (staff request): the data notes live in Support details. Here:
+           how many permits no view lists, and the way to them. -->
+      <p id="dataWarn" class="data-warn hidden" role="status"><button id="dataWarnBtn" type="button"></button></p>
       <!-- 6.58: every matching permit as a table for Excel or an email
            (81-list-copy.js); no contact details. -->
       <button id="copyListBtn" class="fb-link copy-list" type="button"
@@ -2294,7 +2300,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   <section id="workCenter" class="work-center hidden" aria-labelledby="workTitle">
     <h2 id="workTitle" tabindex="-1">My work &amp; team</h2>
     <div class="work-controls"><label>Your name <select id="workPerson"></select></label><label>Search work <input id="workSearch" type="search" placeholder="Record, address, task or staff"></label></div>
-    <p id="workSummary"></p><p id="workFreshness" class="work-coverage"></p>
+    <p id="workSummary"></p><div id="workFreshness" class="work-coverage"></div>
     <p id="workStorage" role="alert"></p><p id="workMessage" role="status" aria-live="polite"></p>
     <div id="workTabs" class="work-buckets" role="tablist" aria-label="Work areas">
       <button id="workTabPersonal" role="tab" type="button" data-work-bucket="action" aria-controls="workPanel">My work</button>
@@ -3803,8 +3809,8 @@ var REVIEW_TYPES = [
   // the id "noreview": saved filters store it.
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
-  onlinePermitView({ id: "noreview", label: "No-review issuance (trial)", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No review needed (trial)", dateHeading: "Status date",
+  onlinePermitView({ id: "noreview", label: "No-review issuance", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
+    queueOf: "issue", queueLabel: "No review needed", dateHeading: "Status date",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: issuanceCategoryNames(),
@@ -3826,7 +3832,7 @@ var REVIEW_TYPES = [
   // waiting on the applicant; Records left at Intake: every other record
   // with an open Intake task (In Process, Issued, Withdrawn, ...), the
   // Intake tasks to close in Accela.
-  onlinePermitView({ id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
+  onlinePermitView({ id: "intake", label: "Intake", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
     selector: "intake", reportSchema: 1, requires: ["hasitk"], oldestFirst: true,
@@ -3837,7 +3843,7 @@ var REVIEW_TYPES = [
     hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
     categoryNames: intakeCardNames(),
     categoryBlurbs: intakeCardBlurbs() }),
-  onlinePermitView({ id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
+  onlinePermitView({ id: "needinfo", label: "Needs Information", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
     selector: "needinfo", reportSchema: 1, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting since",
@@ -3848,7 +3854,7 @@ var REVIEW_TYPES = [
     hideCategories: [CAT_NEEDS_REV, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
     categoryNames: intakeCardNames(),
     categoryBlurbs: intakeCardBlurbs() }),
-  onlinePermitView({ id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
+  onlinePermitView({ id: "intakeother", label: "Records left at Intake", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Left at Intake",
     why: "Check the record in Accela before closing an open Intake task",
     groupLabel: "Record status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
@@ -4585,6 +4591,9 @@ function categorizeStatus(statusText){
   return [CAT_OTHER, null];
 }
 
+// Less than half a cent is a rounding remainder, not an amount anyone can pay:
+// it read "$0.00" beside "Balance due" (user test, December 2026).
+function underOneCent(n){ return n !== 0 && Math.abs(n) < 0.005; }
 function formatBalance(bal){
   bal = clean(bal);
   if (!bal) return "";
@@ -4597,7 +4606,7 @@ function formatBalance(bal){
   var s = bal.replace(/[$,\s]/g, "");
   if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s)) return "";
   var n = Number(s);
-  if (!isFinite(n) || n <= 0) return "";
+  if (!isFinite(n) || n <= 0 || underOneCent(n)) return "";
   if (n === Math.floor(n)) {
     return "$" + n.toLocaleString("en-US", {maximumFractionDigits:0});
   }
@@ -9204,12 +9213,22 @@ function viewCompleteness(rt, reports, now){
   return out;
 }
 
+// One notice per cause (user test, December 2026): one failed refresh was said by
+// the banner, the yellow flag and a badge. While the banner shows, it also says
+// what else this view is missing and which other reports failed; the flag keeps
+// only what is still loading, and a badge shows only for a source neither of
+// them names. Pure; text only.
+function bannerAlso(banner, list){
+  return list.filter(function(x){
+    return x.state !== "loading" && (x.state === "incomplete records" || banner.indexOf(x.label) < 0);
+  }).map(function(x){ return x.state === "incomplete records" ? x.detail : x.label + " " + x.text + "."; }).join(" ");
+}
+
 // The flag beside the count: says which source is incomplete and why, and
 // only touches the DOM when its words change.
-function renderViewIncomplete(reports, now){
+function renderViewIncomplete(list){
   var el = document.getElementById("viewIncomplete");
   if (!el) return;
-  var list = viewCompleteness(reviewType(), reports, now);
   var text = list.length ? [list.map(function(x){ return x.label + " " + x.text; }).join("; ") + "."]
     .concat(list.map(function(x){ return x.note; }).filter(Boolean)).join(" ") : "";
   if (el.getAttribute("data-text") === text) return;
@@ -9232,6 +9251,18 @@ function sourceIsQuiet(f, meta){
   return (f.state === "current" || f.state === "refreshing") && !f.error && !!meta && meta.freshness === "live";
 }
 
+// What the banner says of the open view's own report ("" when nothing).
+function viewBanner(id, reports, now){
+  var f = reportFreshness(id, reports[id], now), view = reviewTypeDef(reviewType());
+  // TRIAL-30: nothing to do about a report on its first load, so the yellow
+  // flag says it alone. The banner is for what staff can act on.
+  if (f.state === "loading") f = Object.assign({}, f, {banner: ""});
+  var notice = view.letterSource && freshnessState(reports[view.letterSource], now) === "loading" ? "" :
+    viewSourceNotice(view, reports[id], reports);
+  if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
+  return f;
+}
+
 function renderReportStatus(viewReport){
   syncSourceRefresh();
   updateLoadedMeta(reviewType());
@@ -9240,6 +9271,14 @@ function renderReportStatus(viewReport){
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
+  var id = viewReport || "main", f = viewBanner(id, reports, now), missing = viewCompleteness(reviewType(), reports, now);
+  var flagged = f.banner ? missing.filter(function(x){ return x.state === "loading"; }) : missing;
+  var named = missing.map(function(x){ return x.id; }).concat(f.banner ? [id] : []);
+  // The banner also names the reports of other views that failed with it.
+  var others = !f.banner ? [] : shown.filter(function(x){
+    return named.indexOf(x) < 0 && ["stale", "unavailable"].indexOf(freshnessState(reports[x], now)) >= 0;
+  });
+  named = named.concat(others);
   var badges = Object.keys(REPORT_SOURCES).filter(function(id){ return shown.indexOf(id) >= 0; }).map(function(id){
     var f = reportFreshness(id, reports[id], now);
     // 6.21 (staff request): a chip shows only when its source needs
@@ -9247,7 +9286,7 @@ function renderReportStatus(viewReport){
     // "Loaded" time says it all. Quiet chips stay in the page (hidden) so
     // Support details and tests read the same facts.
     return '<span class="src-badge src-' + f.state + (id === viewReport ? ' is-view' : '') +
-      (sourceIsQuiet(f, reports[id]) ? ' src-quiet' : '') + '" data-report="' + esc(id) +
+      (sourceIsQuiet(f, reports[id]) || named.indexOf(id) >= 0 ? ' src-quiet' : '') + '" data-report="' + esc(id) +
       '" data-state="' + f.state + '" title="' + esc(f.detail) + '" aria-label="' + esc(f.detail) + '">' +
       '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
       '<span class="src-name">' + esc(REPORT_SOURCES[id].label) + '</span> ' +
@@ -9284,17 +9323,11 @@ function renderReportStatus(viewReport){
     label.title = bad.map(function(fr){ return fr.detail; }).join(" ");
   });
 
-  renderViewIncomplete(reports, now);
-  var id = viewReport || "main";
-  var f = reportFreshness(id, reports[id], now), view = reviewTypeDef(reviewType());
-  // TRIAL-30: nothing to do about a report on its first load, so the yellow
-  // flag says it alone. The banner is for what staff can act on.
-  if (f.state === "loading") f = Object.assign({}, f, {banner: ""});
-  var notice = view.letterSource && freshnessState(reports[view.letterSource], now) === "loading" ? "" :
-    viewSourceNotice(view, reports[id], reports);
-  if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
+  renderViewIncomplete(flagged);
+  var also = !f.banner ? "" : bannerAlso(f.banner, missing) +
+    (others.length ? " Also failed, used by other views: " + others.map(function(x){ return REPORT_SOURCES[x].label; }).join(", ") + "." : "");
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
-    '<span class="src-msg">' + esc(f.banner) + '</span>' +
+    '<span class="src-msg">' + esc(f.banner + (also ? " " + also.trim() : "")) + '</span>' +
     '<span class="src-actions">' +
     (f.state !== "loading" ? '<button type="button" class="src-act" data-act="retry"' + (_loadInFlight ? ' disabled' : '') + '>Refresh data</button>' : '') +
     (f.state !== "loading" && f.state !== "old" ? '<button type="button" class="src-act" data-act="file">Load downloaded XML\u2026</button>' : '') +
@@ -9657,6 +9690,7 @@ function issuanceNumber(v){
 }
 
 function issuanceMoney(n){
+  if (underOneCent(n)) return "under $0.01";
   return "$" + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
@@ -9671,6 +9705,9 @@ function issuanceReasons(e){
     out.push({kind: "verify", label: "Inconsistent data", text: "Inconsistent fee, hold or task data. Verify in Accela"});
   }
   if (e.balance === null) out.push({kind: "verify", label: "Missing balance", text: "Balance not reported"});
+  // Not "Balance due": there is nothing to collect. Not ready either: that
+  // needs a reported balance of exactly $0.
+  else if (underOneCent(e.balance)) out.push({kind: "verify", label: "Balance under 1 cent", action: "Check fees", text: "Balance under $0.01; check the fees"});
   else if (e.balance > 0) out.push({kind: "applicant", label: "Collect balance", action: "Check payment", text: "Balance due " + issuanceMoney(e.balance)});
   else if (e.balance < 0) out.push({kind: "verify", label: "Credit balance", action: "Check credit balance", text: "Credit balance " + issuanceMoney(e.balance) + "; check the fees"});
   if (e.feeNew === null) out.push({kind: "verify", label: "Missing fee data", text: "Fee invoicing not reported"});
@@ -10001,7 +10038,7 @@ function issuedItemFromRow(row){
     reviewer: clean(row.AssignedStaff), dept: "",
     insp: insp,
     // A balance left on an issued permit is worth seeing on the card.
-    balanceNote: balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : ""
+    balanceNote: balance !== null && balance > 0 && !underOneCent(balance) ? "Balance due " + issuanceMoney(balance) : ""
   };
   item.comments = issuedItemComments(item, STATE.today);
   return item;
@@ -10416,7 +10453,7 @@ function issuedDetailHtml(p){
     '<dt>Balance</dt><dd>' + (t.balance === null ? '<span class="dr-muted">Not reported</span>' :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
     issuedDetailInspectionsHtml(t, STATE.today) +
-    '</dl><p class="dr-muted">Issued within the source\'s ' + CONFIG.ISSUED.WINDOW_DAYS + '-day window and not closed (trial). Source: ' +
+    '</dl><p class="dr-muted">Issued within the source\'s ' + CONFIG.ISSUED.WINDOW_DAYS + '-day window and not closed. Source: ' +
       esc(reportFreshness("issued", (STATE.reports || {}).issued, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }
 // ============================================================================
@@ -11268,7 +11305,7 @@ function intakeItemComments(t){
   if (t.taskStatus && (left || collapse(t.taskStatus) !== collapse(t.status))) parts.push("Intake status " + t.taskStatus);
   if (!left && t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
       collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
-  if (t.balance !== null && t.balance > 0) parts.push("Balance due " + issuanceMoney(t.balance));
+  if (t.balance !== null && t.balance > 0 && !underOneCent(t.balance)) parts.push("Balance due " + issuanceMoney(t.balance));
   if (t.intakeComment) parts.push(t.intakeComment);
   return parts.join("; ");
 }
@@ -11460,7 +11497,7 @@ function intakeDetailHtml(p){
     '<dt>Balance</dt><dd>' + (t.balance === null ? none :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
     (t.intakeComment ? '<dt>Intake comment</dt><dd>' + linkedTextHtml(t.intakeComment, p.record_id) + '</dd>' : '') +
-    '</dl><p class="dr-muted">Listed because its Intake task is open in Accela (trial). Source: ' +
+    '</dl><p class="dr-muted">Listed because its Intake task is open in Accela. Source: ' +
       esc(reportFreshness("intake", (STATE.reports || {}).intake, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }
 // ============================================================================
@@ -14183,7 +14220,7 @@ function certificateListHtml(cls, items){
 }
 var CERTIFICATE_CLEANUP_TEXT = "The Certificate of Occupancy task is open without an invoiced COO1 fee: close the task or correct the fee in Accela.";
 function certificateSourceHtml(){
-  return '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed (trial). Source: ' +
+  return '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed. Source: ' +
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
 }
 function certificateDetailHtml(p){
@@ -16415,22 +16452,14 @@ function renderWorkHeader(groups){
   // Coverage is stated when a report is missing or not current: that is not
   // evidence that its work is finished. While every report is current the
   // explanation is left out (6.21, staff request).
-  var incomplete = workCoverage().indexOf("incomplete") >= 0;
-  document.getElementById("workFreshness").textContent = !incomplete ? "" :
-    Object.keys(REPORT_SOURCES)
-      .map(function(id){
-        return (
-          REPORT_SOURCES[id].label +
-          ": " +
-          FRESHNESS[freshnessState((STATE.reports || {})[id], new Date())].word
-        );
-      })
-      .join(" · ") +
-    ". " +
-    workCoverage() +
-    " " +
-    landUseWindowNote() +
-    " Missing data is not evidence of completion.";
+  var html = workCoverage().indexOf("incomplete") < 0 ? "" : workFreshnessHtml(STATE.reports || {}, new Date());
+  var box = document.getElementById("workFreshness"), old = box.querySelector("details");
+  if (box.getAttribute("data-html") !== html) {
+    var wasOpen = !!old && old.open;
+    box.innerHTML = html;
+    box.setAttribute("data-html", html);
+    if (wasOpen && box.querySelector("details")) box.querySelector("details").open = true;
+  }
   // Changes, Team and Follow-ups due have their own tabs/buttons; the rest
   // are personal queue buttons with live counts.
   document.getElementById("workBuckets").innerHTML = Object.keys(WORK_BUCKETS)
@@ -16801,6 +16830,20 @@ function saveWorkPersonal(ev){
   // Keep the form and its focus in place after saving.
   document.getElementById("workStorage").textContent = workStorageMessage();
 }
+
+// Which reports the workload lacks: those with a problem by name, grouped by
+// what is wrong; every report's state is one click away (user test, December
+// 2026: all eleven in one paragraph was a wall of text). Pure.
+function workFreshnessHtml(reports, now){
+  var bad = {}, all = Object.keys(REPORT_SOURCES).map(function(id){
+    var state = freshnessState(reports[id], now), word = FRESHNESS[state].word;
+    if (["stale", "unavailable", "old", "file"].indexOf(state) >= 0) (bad[word] = bad[word] || []).push(REPORT_SOURCES[id].label);
+    return REPORT_SOURCES[id].label + ": " + word;
+  });
+  var words = Object.keys(bad).map(function(w){ return "<strong>" + esc(w) + ":</strong> " + esc(bad[w].join(", ")) + "."; });
+  return words.concat(esc(workCoverage() + " Missing data is not evidence of completion.")).join(" ") +
+    "<details><summary>All reports</summary>" + esc(all.join(" \u00b7 ") + ". " + landUseWindowNote()) + "</details>";
+}
 // ============================================================================
 // RENDERING
 // ============================================================================
@@ -16913,8 +16956,10 @@ function permitInSection(p, section){
   return any.some(function(t){ return views.some(function(v){ return v.track === t && selectorAllowsRecord(p, v); }); });
 }
 
-// "Loaded <time> CT · N permits": N counts the section on screen.
-var _loadedMetaRecords = null, _loadedMetaDay = null, _loadedMetaCounts = {}, _loadedMetaHtml = null;
+// "Loaded <time> CT". It carried a total too, of the section in one view and of
+// the view in another (86, then 138), beside the list's own count: dropped
+// after the user test of December 2026.
+var _loadedMetaHtml = null;
 function refreshLoadedTime(data){
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
   var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
@@ -16931,39 +16976,17 @@ function reportLoadedText(loadedAt){
   return "Loaded " + genTime + " CT";
 }
 
-// The section's total counts the records of its views that load with it.
-function sectionWait(section, reports){
-  var ids = [];
-  viewsInSection(section).forEach(function(t){
-    if (!t.loadOnOpen && (REVIEW_TRACKS[t.track] || {}).kind !== "record") ids = ids.concat(viewListSources(t.id));
-  });
-  return reportsWait(ids, reports);
-}
-
 function updateLoadedMeta(rt){
   var metaEl = document.getElementById("genTimeMeta");
   if (!metaEl || !STATE.loadedText) return;
-  var section = sectionOf(rt), view = reviewTypeDef(rt);
-  var day = STATE.today && STATE.today.getTime();
-  if (_loadedMetaRecords !== STATE.permits || _loadedMetaDay !== day) {
-    _loadedMetaRecords = STATE.permits; _loadedMetaDay = day; _loadedMetaCounts = {};
-  }
-  var recordView = (REVIEW_TRACKS[view.track] || {}).kind === "record";
-  var key = recordView ? "view:" + rt : "section:" + section;
-  if (_loadedMetaCounts[key] === undefined) {
-    _loadedMetaCounts[key] = (STATE.permits || []).filter(function(p){ return recordView ? permitInReviewType(p, rt) : permitInSection(p, section); }).length;
-  }
-  var n = _loadedMetaCounts[key];
+  var view = reviewTypeDef(rt);
   var moduleNote = metaEl.getAttribute("data-module-note");
   var loaded = STATE.loadedText;
   // A view whose report says more about itself (Site Plan: its scope).
   if (view.loadedText) loaded = view.loadedText((STATE.reports || {})[view.report || "main"]);
-  // TRIAL-30: a total of 0 is said only when its reports have arrived.
-  var wait = n ? "" : recordView ? viewWait(rt, STATE.reports) : sectionWait(section, STATE.reports);
   // On its first load the yellow flag says that the report is coming.
   if (view.loadedText && freshnessState((STATE.reports || {})[view.report || "main"], new Date()) === "loading") loaded = "";
-  var parts = [esc(loaded), countHtml(n, wait) + " " +
-    esc(n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")), esc(moduleNote || "")];
+  var parts = [esc(loaded), esc(moduleNote || "")];
   var html = parts.filter(Boolean).join(" \u00b7 ");
   if (html !== _loadedMetaHtml) { metaEl.innerHTML = html; _loadedMetaHtml = html; }
 }
@@ -18785,13 +18808,13 @@ function drawerBalances(p, t){
   // A record's own balance alone is in its section, or on its row.
   if (p.has_isd && p.isd_item && (all.length || track === "isd")) add("issued", p.isd_item.balance);
   if (p.has_itk && p.itk_item && all.length) add("intake", p.itk_item.balance);
-  function words(n){ return n > 0 ? "Balance due " + formatBalance(String(n)) : n < 0 ? "Credit balance " + issuanceMoney(n) : "Balance $0"; }
+  function words(n){ return underOneCent(n) ? "Balance under $0.01" : n > 0 ? "Balance due " + formatBalance(String(n)) : n < 0 ? "Credit balance " + issuanceMoney(n) : "Balance $0"; }
   if (all.some(function(x){ return x.n !== all[0].n; }))
     return all.map(function(x){ return words(x.n) + " (" + drawerSourceName(x.from) + ")"; });
   // As formatBalance reads it: an amount written another way is still shown.
   if (!all.length) return formatBalance(p.balance_due) ? ["Balance due " + formatBalance(p.balance_due)] : [];
   var verdict = issuanceVerdict(p);
-  return all[0].n > 0 && !(verdict && verdict.text.indexOf("Balance due " + issuanceMoney(all[0].n)) >= 0) ? [words(all[0].n)] : [];
+  return all[0].n > 0 && !underOneCent(all[0].n) && !(verdict && verdict.text.indexOf("Balance due " + issuanceMoney(all[0].n)) >= 0) ? [words(all[0].n)] : [];
 }
 
 // {label, html}: the next step in the words the page already uses and what holds
@@ -24474,13 +24497,14 @@ function healthNotes(counts, skipped){
   if (counts.suppressed) items.push(counts.suppressed + " zoning-type " + (counts.suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
   var excluded = counts.noStatus + counts.inactive + counts.suppressed;
   if (excluded) parts.push(excluded + " not shown in any view");
+  // What no view lists is counted beside the list (user test, December 2026).
   // Rows dropped for a missing permit number, and permits whose report row
-  // has no review status, may be work nobody sees: said on the main screen.
-  // The rest (unrecognized statuses are listed under Other; inactive and
-  // zoning-type exclusions are by design) stay in Support details.
+  // has no review status, may be work nobody sees: these make it a warning.
+  // Inactive and zoning-type exclusions are by design; unrecognized statuses
+  // are listed under Other.
   var hidden = (skipped || 0) + counts.noStatus;
   var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support details." : "";
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn};
+  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: (skipped || 0) + excluded};
 }
 
 // IPERF (7.33): the counts read only the permits and their tasks, yet were
@@ -24515,9 +24539,12 @@ function updateDataHealth(data){
   var notes = healthNotes(sectionHealthCounts(data, section), skipped);
   var box = document.getElementById("dataHealthBox");
   box.classList.toggle("hidden", !notes.items.length);
-  var warn = document.getElementById("dataWarn");
-  warn.textContent = notes.warn;
-  warn.classList.toggle("hidden", !notes.warn);
+  var warn = document.getElementById("dataWarn"), open = document.getElementById("dataWarnBtn");
+  var said = notes.unlisted ? notes.unlisted + " not listed" : "";
+  if (open.textContent !== said) open.textContent = said;
+  open.title = !said ? "" : notes.warn || "Permits in the loaded reports that no view lists, such as those with no open review. Select to see which.";
+  warn.classList.toggle("is-warn", !!notes.warn);
+  warn.classList.toggle("hidden", !said);
   document.getElementById("dataHealthSummary").textContent = notes.summary;
   var list = document.getElementById("dataHealth");
   list.textContent = "";
@@ -24532,6 +24559,11 @@ function updateDataHealth(data){
 function wireDataHealth(){
   var box = document.getElementById("dataHealthBox");
   try { box.open = localStorage.getItem(HEALTH_OPEN_KEY) === "1"; } catch (e) { /* storage blocked: start closed */ }
+  document.getElementById("dataWarnBtn").addEventListener("click", function(){
+    document.getElementById("supportDetails").open = true;
+    box.open = true;
+    box.querySelector("summary").focus();
+  });
   box.addEventListener("toggle", function(){
     try { localStorage.setItem(HEALTH_OPEN_KEY, box.open ? "1" : "0"); } catch (e) { /* not remembered */ }
   });

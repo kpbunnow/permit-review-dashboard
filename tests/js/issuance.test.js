@@ -46,6 +46,16 @@ test('a $0 balance with fees not yet invoiced needs verification', () => {
   assert.match(t.comments, /2 fees assessed but not invoiced \(\$1,500\.00\)/);
 });
 
+test('a balance under one cent is neither due nor ready, and never reads $0.00', () => {
+  for (const [Balance, sub] of [['0.004', 'Needs verification'], ['-0.004', 'Needs verification'], ['0.0000001', 'Needs verification'],
+                                ['0.01', 'Balance due'], ['0', 'Ready to issue']]) {
+    const t = task(domain(), Object.assign({}, READY, {Balance}));
+    assert.equal(t.sub, sub, Balance);
+    assert.doesNotMatch(t.comments, /\$0\.00/, Balance);
+    if (sub === 'Needs verification') assert.match(t.comments, /Balance under \$0\.01; check the fees/);
+  }
+});
+
 test('a balance due and nothing else is the applicant\'s move', () => {
   const t = task(domain(), Object.assign({}, READY, {Balance: '75.5'}));
   assert.equal(t.cat, 'Revisions Needed');

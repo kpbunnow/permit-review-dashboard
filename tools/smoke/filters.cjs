@@ -616,7 +616,7 @@ module.exports = async function (scenario, origin) {
       release();await ready();
       // Failed, then really empty (also while the empty one is refreshed).
       answer='';gate=Promise.resolve();await open();
-      await p.waitForFunction(()=>/Online intake could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
+      await p.waitForFunction(()=>/Online intake report could not be loaded/.test(document.getElementById('sourceBanner').textContent));
       await press('Nothing to copy');
       answer=none;await open();
       await p.waitForFunction(()=>!/until the Online intake/.test(document.getElementById('emptyStateText').textContent));await ready();
@@ -656,7 +656,7 @@ module.exports = async function (scenario, origin) {
       // The list itself failed: nothing can be listed, whatever its summary brings.
       down=true;await open(0);
       for(const v of ['needinsp','failinsp']){await queue(v);await count(p,0);
-        await p.waitForFunction(()=>/could not be loaded/.test(document.getElementById('viewIncomplete').textContent));await press('Nothing to copy');}
+        await p.waitForFunction(()=>/could not be loaded/.test(document.getElementById('sourceBanner').textContent));await press('Nothing to copy');}
       down=false;release();await open();
       // The list fails with its earlier copy kept, after a summary that failed:
       // that copy and the summary still coming can list the permit.
@@ -689,7 +689,7 @@ module.exports = async function (scenario, origin) {
       await press('Nothing to copy');
       signs=false;await sign();await p.locator('#q').fill('');await count(p,0);
       await press('Still loading');
-      answer();await p.waitForFunction(()=>/Assignments could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
+      answer();await p.waitForFunction(()=>/Assignments report is unavailable/.test(document.getElementById('sourceBanner').textContent));
       await press('Nothing to copy');
     });
 

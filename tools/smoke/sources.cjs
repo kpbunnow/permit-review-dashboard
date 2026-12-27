@@ -275,7 +275,10 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin); await count(p, 4);
       // 6.21: a skipped row may be unseen work, so a short warning stays on
       // screen; the notes themselves are in Support details.
-      assert.match(await p.locator('#dataWarn').innerText(), /^Some report rows could not be listed \(1\)/);
+      const unlisted = p.locator('#dataWarnBtn');
+      assert.match(await unlisted.innerText(), /^\d+ not listed$/);
+      assert.match(await p.locator('#dataWarn').getAttribute('class'), /is-warn/);
+      assert.match(await unlisted.getAttribute('title'), /^Some report rows could not be listed \(1\)/);
       assert.equal(await p.locator('#dataHealthBox').isVisible(), false);
       await openSupport(p);
       const box = p.locator('#dataHealthBox');
@@ -291,6 +294,10 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(() => localStorage.getItem('permit-dash-health-open') === '1');
       await p.reload(); await count(p, 4);
       assert.equal(await p.locator('#dataHealthBox').evaluate(el => el.open), true);   // remembered
+      // 7.59: the count beside the list opens the notes that name them.
+      await p.evaluate(() => { document.getElementById('dataHealthBox').open = false; document.getElementById('supportDetails').open = false; });
+      await unlisted.click();
+      assert.equal(await box.isVisible(), true); assert.equal(await box.evaluate(el => el.open && el.contains(document.activeElement)), true);
     });
 
     await scenario("held Refresh keeps displayed data timestamps until that snapshot is painted", async p => {
@@ -482,6 +489,7 @@ module.exports = async function (scenario, origin) {
           header: text(document.getElementById('genTimeMeta')), notices: []};
         for (const id of ['viewIncomplete', 'sourceBanner', 'emptyState', 'reportBadges']) if (shown(document.getElementById(id)) &&
           (id !== 'reportBadges' || [...document.querySelectorAll('#reportBadges .src-badge')].some(shown))) out.notices.push(id);
+        out.banner = shown(document.getElementById('sourceBanner')) ? text(document.querySelector('#sourceBanner .src-msg')) : '';
         out.yellow = text(document.getElementById('viewIncompleteText')); out.others = text(document.getElementById('sourceProgress'));
         return out;
       });
@@ -520,8 +528,9 @@ module.exports = async function (scenario, origin) {
           assert.equal(end.count, 'Count not available', was);
           assert.ok(end.metrics.length && end.metrics.every(n => n === '\u2013not available'), was);
           assert.ok(end.notices.includes('sourceBanner') && end.notices.includes('emptyState'), was);
-          assert.match(end.yellow, new RegExp(label + ' could not be loaded'), was);
-          assert.doesNotMatch(end.yellow, /still loading|appear here/, was);
+          // 7.59: the banner says it once, for this view and the others.
+          assert.match(end.banner, new RegExp(label + ' report could not be loaded'), was);
+          assert.ok(!end.notices.includes('viewIncomplete') && end.yellow === '', was);
         } else {
           assert.match(end.count, /^0 of 0 (permits|records) shown$/, was);
           assert.ok(end.metrics.every(n => n === '0'), was);
@@ -606,13 +615,12 @@ module.exports = async function (scenario, origin) {
         out.cards = [...new Set([...document.querySelectorAll('#cardsArea .card-n')].filter(shown).map(e => first(e.textContent)))].join('');
         out.metrics = [...new Set([...document.querySelectorAll('#metricsPanel .m-n')].map(e => first(e.textContent)))].join('') ||
           (/Nothing matches/.test(document.getElementById('metricsPanel').textContent) ? '0' : '?');
-        out.header = first((/([0-9\u2026\u2013])[^\u00b7]*(permits|records)$/.exec(document.getElementById('genTimeMeta').textContent) || ['', '?'])[1]);
         if (document.querySelector('input[name=section]:checked').value === 'lu')
           out.options = [...new Set([...document.querySelectorAll('#queuePreset option[value=lmcheck], #queuePreset option[value=lmone]')].map(e => /\((.)\)/.exec(e.textContent)[1]))].join('');
         return out;
       });
       const agree = async (what, sign) => { const seen = await signs();
-        assert.ok(Object.keys(seen).length >= 5, JSON.stringify(seen));
+        assert.ok(Object.keys(seen).length >= 4, JSON.stringify(seen));
         for (const [place, s] of Object.entries(seen)) assert.equal(s, sign, what + ', ' + place + ': ' + JSON.stringify(seen)); };
       const refresh = async (next, during, end) => {
         answer = next; hold(); await p.locator('#refreshBtn').click();
@@ -705,7 +713,7 @@ module.exports = async function (scenario, origin) {
       const first = await read(); assert.equal(first.chip, first.count); assert.equal(first.card, first.count);
       status = 503; await p.locator('#refreshBtn').click(); await idle();
       assert.deepEqual(await read(), first, 'after a failed refresh');
-      assert.match(await p.locator('#viewIncomplete').innerText(), /Online intake could not be refreshed; the copy shown is from/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /Online intake report could not be refreshed.*Showing the copy loaded/s);
       status = 200; gate = new Promise(r => { release = r; });
       await p.locator('#sourceRefresh summary').click();
       await p.evaluate(() => { document.querySelector('#sourceChoices [data-source=intake]').click(); document.querySelector('[data-queue-view=intake]').focus(); });

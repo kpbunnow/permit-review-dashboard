@@ -302,22 +302,14 @@ function renderWorkHeader(groups){
   // Coverage is stated when a report is missing or not current: that is not
   // evidence that its work is finished. While every report is current the
   // explanation is left out (6.21, staff request).
-  var incomplete = workCoverage().indexOf("incomplete") >= 0;
-  document.getElementById("workFreshness").textContent = !incomplete ? "" :
-    Object.keys(REPORT_SOURCES)
-      .map(function(id){
-        return (
-          REPORT_SOURCES[id].label +
-          ": " +
-          FRESHNESS[freshnessState((STATE.reports || {})[id], new Date())].word
-        );
-      })
-      .join(" · ") +
-    ". " +
-    workCoverage() +
-    " " +
-    landUseWindowNote() +
-    " Missing data is not evidence of completion.";
+  var html = workCoverage().indexOf("incomplete") < 0 ? "" : workFreshnessHtml(STATE.reports || {}, new Date());
+  var box = document.getElementById("workFreshness"), old = box.querySelector("details");
+  if (box.getAttribute("data-html") !== html) {
+    var wasOpen = !!old && old.open;
+    box.innerHTML = html;
+    box.setAttribute("data-html", html);
+    if (wasOpen && box.querySelector("details")) box.querySelector("details").open = true;
+  }
   // Changes, Team and Follow-ups due have their own tabs/buttons; the rest
   // are personal queue buttons with live counts.
   document.getElementById("workBuckets").innerHTML = Object.keys(WORK_BUCKETS)
@@ -687,4 +679,18 @@ function saveWorkPersonal(ev){
   });
   // Keep the form and its focus in place after saving.
   document.getElementById("workStorage").textContent = workStorageMessage();
+}
+
+// Which reports the workload lacks: those with a problem by name, grouped by
+// what is wrong; every report's state is one click away (user test, December
+// 2026: all eleven in one paragraph was a wall of text). Pure.
+function workFreshnessHtml(reports, now){
+  var bad = {}, all = Object.keys(REPORT_SOURCES).map(function(id){
+    var state = freshnessState(reports[id], now), word = FRESHNESS[state].word;
+    if (["stale", "unavailable", "old", "file"].indexOf(state) >= 0) (bad[word] = bad[word] || []).push(REPORT_SOURCES[id].label);
+    return REPORT_SOURCES[id].label + ": " + word;
+  });
+  var words = Object.keys(bad).map(function(w){ return "<strong>" + esc(w) + ":</strong> " + esc(bad[w].join(", ")) + "."; });
+  return words.concat(esc(workCoverage() + " Missing data is not evidence of completion.")).join(" ") +
+    "<details><summary>All reports</summary>" + esc(all.join(" \u00b7 ") + ". " + landUseWindowNote()) + "</details>";
 }

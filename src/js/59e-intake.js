@@ -101,7 +101,7 @@ function intakeItemComments(t){
   if (t.taskStatus && (left || collapse(t.taskStatus) !== collapse(t.status))) parts.push("Intake status " + t.taskStatus);
   if (!left && t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
       collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
-  if (t.balance !== null && t.balance > 0) parts.push("Balance due " + issuanceMoney(t.balance));
+  if (t.balance !== null && t.balance > 0 && !underOneCent(t.balance)) parts.push("Balance due " + issuanceMoney(t.balance));
   if (t.intakeComment) parts.push(t.intakeComment);
   return parts.join("; ");
 }
@@ -293,6 +293,6 @@ function intakeDetailHtml(p){
     '<dt>Balance</dt><dd>' + (t.balance === null ? none :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
     (t.intakeComment ? '<dt>Intake comment</dt><dd>' + linkedTextHtml(t.intakeComment, p.record_id) + '</dd>' : '') +
-    '</dl><p class="dr-muted">Listed because its Intake task is open in Accela (trial). Source: ' +
+    '</dl><p class="dr-muted">Listed because its Intake task is open in Accela. Source: ' +
       esc(reportFreshness("intake", (STATE.reports || {}).intake, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }

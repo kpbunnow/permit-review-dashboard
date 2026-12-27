@@ -330,6 +330,10 @@ test("formatBalance: a number is shown, anything that is not a number is not", (
   // Zero and negative are still not shown (balance DUE).
   assert.equal(D.formatBalance("-50.25"), "");
   assert.equal(D.formatBalance("0.00"), "");
+  // Under half a cent is a remainder: never a "$0.00" pill (user test, 7.59).
+  for (const tiny of ["0.004", "0.0000001", "1E-7", "$0.0049"]) assert.equal(D.formatBalance(tiny), "", tiny);
+  assert.equal(D.formatBalance("0.005"), "$0.01");
+  assert.equal(D.formatBalance("0.01"), "$0.01");
 });
 
 test("phoneDialDigits / phoneExtension: the extension is not part of the dial string", () => {
@@ -478,6 +482,8 @@ test("data notes: a short summary, with the permit numbers only in the full note
 
   // 6.21: only rows that may be unseen work are said on the main screen.
   assert.equal(none.warn, "");
+  // Everything no view lists is counted beside the list (7.59).
+  assert.deepEqual([none.unlisted, n.unlisted], [0, 4]);
   assert.match(n.warn, /^Some report rows could not be listed \(1\)\. See Data notes in Support details\.$/);
   assert.equal(D.healthNotes({ unknown: 3, unknownIds: [], noStatus: 0, noStatusIds: [], inactive: 4, inactiveIds: [], suppressed: 0, suppressedIds: [] }, 0).warn, "");
 });

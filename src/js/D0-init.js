@@ -568,13 +568,14 @@ function healthNotes(counts, skipped){
   if (counts.suppressed) items.push(counts.suppressed + " zoning-type " + (counts.suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
   var excluded = counts.noStatus + counts.inactive + counts.suppressed;
   if (excluded) parts.push(excluded + " not shown in any view");
+  // What no view lists is counted beside the list (user test, December 2026).
   // Rows dropped for a missing permit number, and permits whose report row
-  // has no review status, may be work nobody sees: said on the main screen.
-  // The rest (unrecognized statuses are listed under Other; inactive and
-  // zoning-type exclusions are by design) stay in Support details.
+  // has no review status, may be work nobody sees: these make it a warning.
+  // Inactive and zoning-type exclusions are by design; unrecognized statuses
+  // are listed under Other.
   var hidden = (skipped || 0) + counts.noStatus;
   var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support details." : "";
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn};
+  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: (skipped || 0) + excluded};
 }
 
 // IPERF (7.33): the counts read only the permits and their tasks, yet were
@@ -609,9 +610,12 @@ function updateDataHealth(data){
   var notes = healthNotes(sectionHealthCounts(data, section), skipped);
   var box = document.getElementById("dataHealthBox");
   box.classList.toggle("hidden", !notes.items.length);
-  var warn = document.getElementById("dataWarn");
-  warn.textContent = notes.warn;
-  warn.classList.toggle("hidden", !notes.warn);
+  var warn = document.getElementById("dataWarn"), open = document.getElementById("dataWarnBtn");
+  var said = notes.unlisted ? notes.unlisted + " not listed" : "";
+  if (open.textContent !== said) open.textContent = said;
+  open.title = !said ? "" : notes.warn || "Permits in the loaded reports that no view lists, such as those with no open review. Select to see which.";
+  warn.classList.toggle("is-warn", !!notes.warn);
+  warn.classList.toggle("hidden", !said);
   document.getElementById("dataHealthSummary").textContent = notes.summary;
   var list = document.getElementById("dataHealth");
   list.textContent = "";
@@ -626,6 +630,11 @@ function updateDataHealth(data){
 function wireDataHealth(){
   var box = document.getElementById("dataHealthBox");
   try { box.open = localStorage.getItem(HEALTH_OPEN_KEY) === "1"; } catch (e) { /* storage blocked: start closed */ }
+  document.getElementById("dataWarnBtn").addEventListener("click", function(){
+    document.getElementById("supportDetails").open = true;
+    box.open = true;
+    box.querySelector("summary").focus();
+  });
   box.addEventListener("toggle", function(){
     try { localStorage.setItem(HEALTH_OPEN_KEY, box.open ? "1" : "0"); } catch (e) { /* not remembered */ }
   });

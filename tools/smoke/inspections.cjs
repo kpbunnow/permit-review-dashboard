@@ -1285,7 +1285,7 @@ module.exports = async function (scenario, origin) {
     await press("#arrCopy", /^Nothing to copy$/);
   });
 
-  // D-05: "Loaded ... 5 permits" describes the permit reports, not the routes.
+  // D-05: "Loaded ..." describes the permit reports, not the routes.
   await scenario("D-05: the header's permit load line is hidden in Inspections, also after switching and refreshing, and shown in the other sections", async p => {
     await serveArrivals(p);
     await p.route("**/arrival_review.json*", r => r.fulfill({json: JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"))}));
@@ -1297,7 +1297,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await line.isVisible(), false, where);
       assert.doesNotMatch(await p.locator("header").innerText(), /Loaded|\d+ (permit|record)/, where);
     };
-    await shown("at the start", /^Loaded .* 5 permits$/);
+    await shown("at the start", /^Loaded .* CT$/);
     await openInspections(p); await hidden("Inspections");
     for (const button of ["#arrRefresh", "#refreshBtn"]) {
       await p.locator(button).click();
@@ -1307,11 +1307,11 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrModeReview").click();
     await p.waitForFunction(() => !!document.querySelector("#arrReviewBody .arr-rv-sum"));
     await hidden("Earlier day's results");
-    await go("lu"); await shown("Site Plan Review", /records?/);
+    await go("lu"); await shown("Site Plan Review", /Loaded|unavailable/);
     await go("insp"); await hidden("back from Site Plan Review");
-    await go("bcr"); await shown("Building Code Review", /^Loaded .* 5 permits$/);
+    await go("bcr"); await shown("Building Code Review", /^Loaded .* CT$/);
     await go("insp"); await hidden("back from Building Code Review");
-    await go("bcr"); await shown("Building Code Review again", /^Loaded .* 5 permits$/);
+    await go("bcr"); await shown("Building Code Review again", /^Loaded .* CT$/);
   });
 
   await scenario("TRIAL-72-I: a refresh keeps focus on a stop's Details button, on its permit number and on its inspector's heading", async p => {

@@ -383,3 +383,5 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 | With an unreadable `settings.ini` the dashboard opens with its standard settings, and one message at each start names the file, says that this computer gets no updates, and what to do; the installer repairs it and keeps the old file. One click goes back to another version at most once | #389 |
 | Of two applicants or responsible parties, the one Accela marks primary is named, else the first entered (Site Plan Review, Intake, Permit Issuance). The city count of December 27 showed that Accela's report view does so | 7.59 |
 | Site Plan's "Add'l Info Req'd" counts as Revisions Needed, as Intake already reads it (the city counts of December 27: 324 open tasks) | 7.59 |
+| User test of December 27: one notice per outage; no total in the header; "not listed" beside the count; no "(trial)" in queue names; My work names only the reports with a problem | 7.59 |
+| A balance under half a cent at Permit Issuance is Needs verification, neither Balance due nor Ready to issue | 7.59 |

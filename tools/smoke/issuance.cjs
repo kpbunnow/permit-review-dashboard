@@ -249,7 +249,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,1);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(tasks,0);assert.equal(main,0);
       assert.match(await p.locator('#statusCountScope').innerText(),/each permit appears in one group/);
-      assert.match(await p.locator('#genTimeMeta').innerText(),/1 permit\b/);
+      assert.match(await p.locator('#countbar').innerText(),/^1 of 1 permits/);
       await p.locator('#metricsBtn').click();assert.match(await p.locator('#metricsPanel').innerText(),/Each record appears once/);
       assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/needs review|review done|holding these/i);assert.equal(history,0);
       await p.locator('#metricsBtn').click();await p.locator('.details-btn').click();
@@ -901,7 +901,7 @@ module.exports = async function (scenario, origin) {
       const chip=id=>p.locator('#queueChips [data-queue-view="'+id+'"]');
       await p.waitForFunction(()=>/^1\s*Intake/.test((document.querySelector('#queueChips [data-queue-view=intake]')||{}).innerText||''));
       assert.deepEqual((await p.locator('#queueChips [data-queue-view]').allInnerTexts()).map(t=>t.replace(/^[\d\u2026\u2013]+\s*/,'')),
-        ['Intake','Needs Information','At Permit Issuance','No review needed (trial)','Left at Intake']);
+        ['Intake','Needs Information','At Permit Issuance','No review needed','Left at Intake']);
       assert.match(await chip('needinfo').innerText(),/^3/);
       assert.equal(await chip('issue').getAttribute('aria-pressed'),'true');
       assert.equal(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]:not(.hidden)').count(),0);
@@ -1407,7 +1407,7 @@ module.exports = async function (scenario, origin) {
       assert.doesNotMatch(await banner(),/HTTP 413/);
       assert.equal(await p.locator('.rec:not(.hidden)').count(),0);
       assert.equal(await p.locator('.src-badge[data-report=issued]').getAttribute('data-state'),'unavailable');
-      assert.match(await p.locator('#viewIncomplete').innerText(),/Issued permits could not be loaded/);
+      assert.equal(await p.locator('#viewIncomplete').isVisible(),false,'the banner says it once');
       // A good answer, then an over-limit refresh: the earlier copy stays, with its age.
       over=false;
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -1417,7 +1417,7 @@ module.exports = async function (scenario, origin) {
       await count(p,2);
       assert.match(await banner(),/could not be refreshed \(The Issued permits data exceeds the dashboard's safe load limit.*Showing the copy loaded/s);
       assert.equal(await p.locator('.src-badge[data-report=issued]').getAttribute('data-state'),'stale');
-      assert.match(await p.locator('#viewIncomplete').innerText(),/Issued permits could not be refreshed; the copy shown is from/);
+      assert.equal(await p.locator('#viewIncomplete').isVisible(),false,'the banner says it once');
     });
     await scenario("certificates: a failed read revokes ready status and a current read restores it", async p=>{
       const body=fs.readFileSync(path.join(root,'tests','fixtures/certificates_report.xml'),'utf8');

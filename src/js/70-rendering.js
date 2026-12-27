@@ -110,8 +110,10 @@ function permitInSection(p, section){
   return any.some(function(t){ return views.some(function(v){ return v.track === t && selectorAllowsRecord(p, v); }); });
 }
 
-// "Loaded <time> CT · N permits": N counts the section on screen.
-var _loadedMetaRecords = null, _loadedMetaDay = null, _loadedMetaCounts = {}, _loadedMetaHtml = null;
+// "Loaded <time> CT". It carried a total too, of the section in one view and of
+// the view in another (86, then 138), beside the list's own count: dropped
+// after the user test of December 2026.
+var _loadedMetaHtml = null;
 function refreshLoadedTime(data){
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
   var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
@@ -128,39 +130,17 @@ function reportLoadedText(loadedAt){
   return "Loaded " + genTime + " CT";
 }
 
-// The section's total counts the records of its views that load with it.
-function sectionWait(section, reports){
-  var ids = [];
-  viewsInSection(section).forEach(function(t){
-    if (!t.loadOnOpen && (REVIEW_TRACKS[t.track] || {}).kind !== "record") ids = ids.concat(viewListSources(t.id));
-  });
-  return reportsWait(ids, reports);
-}
-
 function updateLoadedMeta(rt){
   var metaEl = document.getElementById("genTimeMeta");
   if (!metaEl || !STATE.loadedText) return;
-  var section = sectionOf(rt), view = reviewTypeDef(rt);
-  var day = STATE.today && STATE.today.getTime();
-  if (_loadedMetaRecords !== STATE.permits || _loadedMetaDay !== day) {
-    _loadedMetaRecords = STATE.permits; _loadedMetaDay = day; _loadedMetaCounts = {};
-  }
-  var recordView = (REVIEW_TRACKS[view.track] || {}).kind === "record";
-  var key = recordView ? "view:" + rt : "section:" + section;
-  if (_loadedMetaCounts[key] === undefined) {
-    _loadedMetaCounts[key] = (STATE.permits || []).filter(function(p){ return recordView ? permitInReviewType(p, rt) : permitInSection(p, section); }).length;
-  }
-  var n = _loadedMetaCounts[key];
+  var view = reviewTypeDef(rt);
   var moduleNote = metaEl.getAttribute("data-module-note");
   var loaded = STATE.loadedText;
   // A view whose report says more about itself (Site Plan: its scope).
   if (view.loadedText) loaded = view.loadedText((STATE.reports || {})[view.report || "main"]);
-  // TRIAL-30: a total of 0 is said only when its reports have arrived.
-  var wait = n ? "" : recordView ? viewWait(rt, STATE.reports) : sectionWait(section, STATE.reports);
   // On its first load the yellow flag says that the report is coming.
   if (view.loadedText && freshnessState((STATE.reports || {})[view.report || "main"], new Date()) === "loading") loaded = "";
-  var parts = [esc(loaded), countHtml(n, wait) + " " +
-    esc(n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")), esc(moduleNote || "")];
+  var parts = [esc(loaded), esc(moduleNote || "")];
   var html = parts.filter(Boolean).join(" \u00b7 ");
   if (html !== _loadedMetaHtml) { metaEl.innerHTML = html; _loadedMetaHtml = html; }
 }

@@ -305,13 +305,13 @@ function drawerBalances(p, t){
   // A record's own balance alone is in its section, or on its row.
   if (p.has_isd && p.isd_item && (all.length || track === "isd")) add("issued", p.isd_item.balance);
   if (p.has_itk && p.itk_item && all.length) add("intake", p.itk_item.balance);
-  function words(n){ return n > 0 ? "Balance due " + formatBalance(String(n)) : n < 0 ? "Credit balance " + issuanceMoney(n) : "Balance $0"; }
+  function words(n){ return underOneCent(n) ? "Balance under $0.01" : n > 0 ? "Balance due " + formatBalance(String(n)) : n < 0 ? "Credit balance " + issuanceMoney(n) : "Balance $0"; }
   if (all.some(function(x){ return x.n !== all[0].n; }))
     return all.map(function(x){ return words(x.n) + " (" + drawerSourceName(x.from) + ")"; });
   // As formatBalance reads it: an amount written another way is still shown.
   if (!all.length) return formatBalance(p.balance_due) ? ["Balance due " + formatBalance(p.balance_due)] : [];
   var verdict = issuanceVerdict(p);
-  return all[0].n > 0 && !(verdict && verdict.text.indexOf("Balance due " + issuanceMoney(all[0].n)) >= 0) ? [words(all[0].n)] : [];
+  return all[0].n > 0 && !underOneCent(all[0].n) && !(verdict && verdict.text.indexOf("Balance due " + issuanceMoney(all[0].n)) >= 0) ? [words(all[0].n)] : [];
 }
 
 // {label, html}: the next step in the words the page already uses and what holds
