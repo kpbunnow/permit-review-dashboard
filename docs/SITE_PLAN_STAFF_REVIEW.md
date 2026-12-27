@@ -43,7 +43,7 @@ Let one person do their normal morning's work and watch, before asking anything.
 | 7 | Is **LNDCSM** (certified survey maps) missing? It is not listed today | Ask |
 | 8 | What should be on top each morning, and is there a **target number of days**? | Ready first, then their own agency's open tasks |
 | 9 | Work goes to agencies, not people: do they want to open on **their department**? | Yes, remembered on their computer |
-| 10 | **The corresponding building permit:** only once its plans are approved, or also while they are in review? What do they do with it? | Show it as possible, by location, after the [city trial](SITE_PLAN_APPROVAL_TRIAL.md) |
+| 10 | **The corresponding building permit:** it will show once its Building Code review is approved (decided). What do they do with it? | A notice on the record and a filter, after the [city trial](SITE_PLAN_APPROVAL_TRIAL.md) |
 | 11 | Which **emails** do they write over and over? | Bring the wording of the two or three most common; today there is only a blank email |
 | 12 | What do they still open Accela or a spreadsheet for? | The best source of the next improvement |
 

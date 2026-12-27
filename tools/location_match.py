@@ -43,8 +43,11 @@ NOT_REQUIRED = "not required"
 ENDED = ("void", "voided", "withdrawn", "expired", "permit expired", "cancelled", "canceled")
 # Decision 4: these count. Any other status is not known here: it may have ended
 # the permit under a name nobody listed, so it is never enough for a match.
-LIVE = ("issued", "closed", "in process")
-# ASSUMED, not confirmed (SL1 leaves the format open): twelve digits, no dashes.
+# The last four are in the city's counts of December 27, 2026: further along than
+# In Process, or beside it. Rejected, Revoked, Incomplete and Inactive stay uncertain.
+LIVE = ("issued", "closed", "in process", "inspections complete", "ready for coo", "reviews in process",
+        "pending payment")
+# Twelve digits, no dashes: every parcel in the city's counts of December 27, 2026.
 # Any other form is compared as it is written and is never enough for a match.
 PARCEL_FORMAT = re.compile(r"[0-9]{12}")
 # The same number without its dashes or its one leading zero can still be compared.
