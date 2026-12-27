@@ -135,7 +135,8 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   what the inspector entered in Accela as results come in during the day:
   **Actual arrival** (the result time entered), **Status** (Scheduled until a
   result is entered) and **Notes** (the inspector's result comments, up to 300
-  characters).
+  characters). A cancellation or reschedule time is never an arrival.
+  Copy list flags earlier data if a refresh fails or the routes are old.
 - Use the bar at the top (inspector, category, status, sort and
   **Hide completed**) to choose what you see. These choices do not change the
   full route calculation.
@@ -182,6 +183,7 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   Accela**, the copy buttons and today's inspections.
 - **Projected arrival** is an estimate. It appears when times are enabled and
   a model is available. **Actual arrival** shows the time entered in Accela.
+  It stays blank for cancelled or rescheduled inspections.
   You can still see results when projections are off. If results fail to load,
   select **Refresh inspections** and check Accela before relying on the list.
 - A result marks the stop complete: its projected time changes from bold to
@@ -753,7 +755,9 @@ show a first batch for speed. Use **Show more** or **Show all** below the list.
 [Copy list](#copy-list) and printing include all matching records, not just
 that first batch. In Site Plan, Copy list also has a column for the LM workflow
 and one for the permits of **Building plan approved here**; *Not checked* there
-means the record could not be compared. If the list is empty, check filters and load warnings before
+means the record could not be compared. Check Accela for these records and
+for any copied results marked out of date. A dash in the building plan queue
+means the count is unavailable. If the list is empty, check filters and load warnings before
 concluding there is no work.
 
 **Not in a review list:** *12 not in a review list* beside the count means that

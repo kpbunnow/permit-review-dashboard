@@ -39,7 +39,7 @@ function listCopyTable(rows, columns){
 // data attributes (present on rows not drawn yet too). The task is the one
 // on the row's own line: the filters' choice, else the one that decides the
 // record's status (36-record-facts.js).
-function listCopyRow(r, rt){
+function listCopyRow(r, rt, approvalGap){
   var id = r.getAttribute("data-record-id") || "";
   var p = (STATE.byId && STATE.byId.get(id)) || {};
   var trk = trackFor(rt);
@@ -61,8 +61,11 @@ function listCopyRow(r, rt){
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
   // Site Plan (7.63): the row's tag, and the permits its queue is about. An
   // empty cell means none found, so a record not compared says so.
-  return trk !== "lu" ? cells : cells.concat([landUseTagText(p), !p.site_approvals || p.site_approvals.unable && !siteApprovedPermits(p).length ?
-    "Not checked" : siteApprovedPermits(p).map(function(a){ return a.id; }).join(", ")]);
+  if (trk !== "lu") return cells;
+  var plans = siteApprovedPermits(p).map(function(a){ return a.id; });
+  if (!p.site_approvals || p.site_approvals.unable) plans.push(plans.length ? "Partial check" : "Not checked");
+  if (p.site_approvals && approvalGap) plans.push("May be out of date. Check Accela.");
+  return cells.concat([landUseTagText(p), plans.join(", ")]);
 }
 
 // A source that decides which rows the view lists has not arrived yet and none
@@ -87,8 +90,9 @@ function listStillLoading(rt){
 function copyList(btn){
   var rt = reviewType();
   if (onlineUnavailable(reviewTypeDef(rt))) return;
+  var approvalGap = trackFor(rt) === "lu" && siteApprovalGap();
   var rows = listRows().filter(function(r){ return !r.classList.contains("hidden"); })
-    .map(function(r){ return listCopyRow(r, rt); });
+    .map(function(r){ return listCopyRow(r, rt, approvalGap); });
   var noun = reviewTypeDef(rt).noun || "permits";
   if (rows.length === 1) noun = noun.replace(/s$/, "");
   function say(text){ flashLabel(btn, text, 4000); }

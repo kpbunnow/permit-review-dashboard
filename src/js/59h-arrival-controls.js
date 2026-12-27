@@ -409,7 +409,8 @@ function arrivalsControlsApply(c){
   function set(id, v){ var el = document.getElementById(id); if (el) el.value = v; }
   set("arrSearch", c.search || "");
   set("arrCategory", c.categories[0] || "");
-  set("arrStatus", c.statuses[0] || "");
+  var status = document.getElementById("arrStatus");
+  if (status) status.value = arrivalsSpelling(Array.prototype.map.call(status.options, function(o){ return o.value; }), c.statuses[0] || "");
   set("arrSort", c.sort || "route");
   var done = document.getElementById("arrHideDone"), attn = document.getElementById("arrAttention");
   if (done) done.checked = !!c.hideDone;
@@ -558,7 +559,10 @@ function arrivalChoicesNow(){
     status: c.statuses[0] || "", sort: c.sort, hideDone: c.hideDone}}).choices;
 }
 
-function arrivalChoicesSame(a, b){ return !!a && !!b && JSON.stringify(a) === JSON.stringify(b); }
+function arrivalChoicesSame(a, b){
+  function key(c){ return JSON.stringify(Object.assign({}, c, {status: collapse(c.status)})); }
+  return !!a && !!b && key(a) === key(b);
+}
 
 function arrivalsApplyPrefs(prefs){
   var start = document.getElementById("arrStartHere");
@@ -729,7 +733,8 @@ function arrivalsCopy(btn){
   function say(text){ flashLabel(btn, text, 4000); }
   // No board yet: say so while it is being read, as the permit lists do.
   if (!env || env.failed || env.date !== today) { say(ARR.loading ? "Still loading" : "Nothing to copy"); return; }
-  var trust = arrivalTrust(env, Date.now(), today);
+  var trust = arrivalsTrustNow(env, today);
+  trust.refreshFailed = !!ARR.problem;
   var rows = arrivalCopyRows(arrivalBoard(env, readArrivalControls()), trust);
   if (!rows.length) { say("Nothing to copy"); return; }
   copyTable(listCopyTable(rows, ARRIVAL_COPY_COLUMNS), function(ok){

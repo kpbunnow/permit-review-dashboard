@@ -362,6 +362,10 @@ test('Copy list rows: the shown stops in board order, times only where allowed',
   assert.deepEqual(Array.from(filtered, (r) => r[2]), ['SYN-2026-01003', 'SYN-2026-01003']);   // one row per inspection
   const noTimes = D.arrivalCopyRows(D.arrivalBoard(e, {}), Object.assign({}, trust, {showTimes: false}));
   assert.ok(noTimes.every((r) => r[6] === '' && r[7] === ''));
+  for (const warning of [{stale:true}, {refreshFailed:true}]) {
+    const copy = D.arrivalCopyRows(D.arrivalBoard(e, {}), Object.assign({}, trust, warning));
+    assert.ok(copy.every(r => r[11].includes('Earlier route data')));
+  }
   const table = D.listCopyTable(rows, D.ARRIVAL_COPY_COLUMNS);
   assert.equal(table.text.split('\r\n')[0], D.ARRIVAL_COPY_COLUMNS.join('\t'));
 });

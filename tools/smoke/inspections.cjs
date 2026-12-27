@@ -1015,6 +1015,9 @@ module.exports = async function (scenario, origin) {
     await stops(p).first().waitFor();
     assert.equal(await p.locator("#arrStatus").inputValue(), "Scheduled");
     assert.ok(await p.locator("#arrStatus option").count() > 1);
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Choices saved");
+    await p.locator("#arrSaveChoices").click();
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save my choices");
   });
 
   await scenario("Inspections: saved choices and Open the dashboard here return after a reload; clearing forgets them", async p => {
