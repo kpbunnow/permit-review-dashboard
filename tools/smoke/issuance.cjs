@@ -866,7 +866,7 @@ module.exports = async function (scenario, origin) {
       // 6.96: a main-report row with no review (a Building Code, Zoning or Sign/Letter one would leave every Online Permits queue).
       const joined=xml.replace('</Details_Collection>','<Details RECORD_ID="BLDRES-2099-00201" Intake_STATUS_DATE="2026-12-08T00:00:00" /></Details_Collection>');
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:joined}));
-      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -881,7 +881,7 @@ module.exports = async function (scenario, origin) {
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
       let fail=false;
       await p.route('**/db/intake.xml',r=>r.fulfill(fail?{status:503,body:'synthetic outage'}:
-        {contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+        {contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('#fileInput').setInputFiles({name:'synthetic-intake.xml',mimeType:'application/xml',buffer:Buffer.from(body)});
       await p.waitForFunction(()=>/Online Intake: ready[^\n]*source downloaded file/.test(document.getElementById('supportSummary').textContent));
@@ -890,7 +890,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const history=await p.evaluate(()=>localStorage.getItem('permit-dash-intake-trend'));
-      assert.deepEqual(Object.values(JSON.parse(history)),[[1,3,1]]);
+      assert.deepEqual(Object.values(JSON.parse(history)),[[1,3,1,0]]);
       fail=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-intake-trend')),history);
       await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
@@ -905,7 +905,7 @@ module.exports = async function (scenario, origin) {
     await scenario("6.51: Online Permits shows Intake, Needs Information and Ready To Issue chips; intake has its own source, the record status and one entry per contact", async p=>{
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
       let hits=0;
-      await p.route('**/db/intake.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body});});
+      await p.route('**/db/intake.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body});});
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(hits,0,'not loaded with Building Code');
       const tab=p.locator('input[name=rt][value=issue]').locator('..');
@@ -923,9 +923,8 @@ module.exports = async function (scenario, origin) {
       await chip('intake').click();await count(p,1);
       assert.equal(await p.locator('input[name=rt][value=intake]').isChecked(),true);
       assert.match(await tab.getAttribute('class'),/is-current/);
-      // D-99: every record of an Intake queue falls in one group, so no card repeats the chip.
+      // D-99: every record of Needs Information falls in one group, so no card repeats the chip.
       const noCards=async()=>assert.equal(await p.locator('#cardsArea').isVisible(),false);
-      await noCards();
       const r1=p.locator('.rec[data-record-id="BLDRES-2099-00201"]');
       assert.match(await r1.innerText(),/New Submission/);
       assert.match(await r1.innerText(),/Contact/);
@@ -935,7 +934,7 @@ module.exports = async function (scenario, origin) {
       await r1.locator('.cbtn').click();
       await p.locator('#metricsBtn').click();
       assert.match(await p.locator('#metricsPanel').innerText(),/Daily Counts On This Computer[\s\S]*Intake Task Still Open: 1/);
-      assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[1,3,1]]);
+      assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[1,3,1,0]]);
       await p.locator('#metricsBtn').click();
       await chip('needinfo').click();await count(p,3);
       await noCards();
@@ -982,6 +981,46 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id^="BLD"][data-record-id$="-00201"]').count(),0);
     });
 
+    await scenario("D-101: trade permits waiting for a building permit are in Intake on a card of their own; Copy List pastes links", async p=>{
+      const link=(n,state,status)=>'BLDNCC-2099-'+n+'~'+state+'~'+status+'~99BLD~00000~'+n;
+      const row=(id,status,more)=>'<Details RecordID="'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="'+status+'" FiledDate="2026-12-01T00:00:00" Address="1 EXAMPLE ST" OtherOpenCount="0" AccelaID1="99XX1" AccelaID2="00000" AccelaID3="'+id.slice(-5)+'" '+more+'/>';
+      const one=(n,state,status)=>'BuildingCount="1" BuildingPermits="'+link(n,state,status)+'"', none='BuildingCount="0" BuildingPermits=""';
+      let issued=false;
+      const body=()=>'<Report xmlns="DashboardOnlineIntake" Name="DashboardOnlineIntake"><Intake><Details_Collection>'+
+        row('BLDRES-2099-00301','Online Submittal',none)+
+        row('BLDNCH-2099-00302','In Process',issued?one('00310','I','Issued'):one('00310','W','In Process'))+
+        row('BLDNCE-2099-00303','In Process',one('00311','I','Issued'))+
+        row('BLDNCP-2099-00304','In Process',none)+'</Details_Collection></Intake></Report>';
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body:body()}));
+      await p.addInitScript(()=>{window.__html=[];
+        Object.defineProperty(navigator,'clipboard',{value:{write:async items=>{for(const t of ['text/html','text/plain'])window.__html.push(await (await items[0].getType(t)).text());}}});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      await p.locator('#queueChips [data-queue-view=intake]').click();await count(p,3);
+      const cards=async()=>(await p.locator('.card:visible').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
+      assert.deepEqual(await cards(),['1 Waiting On Building Permit','1 New Submissions','1 Building Permit Issued']);
+      const waits=p.locator('.rec[data-record-id="BLDNCH-2099-00302"]');
+      assert.match(await waits.innerText(),/Waiting On Building Permit[\s\S]*Building permit not issued: BLDNCC-2099-00310 \(In Process\)/);
+      assert.match(await waits.locator('.trk-c a.pid').getAttribute('href'),/ID1=99BLD&ID2=00000&ID3=00310/);
+      assert.equal(await waits.locator('.age.is-alert, .age-alert').count(),0);
+      await p.locator('.f-cat[value="In Line For Initial Review"]').locator('..').click();await count(p,1);
+      assert.equal(await waits.isVisible(),true);
+      // The pasted table: the number is the same link as in the list; the text has none.
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.__html.length===2);
+      const [html,text]=await p.evaluate(()=>window.__html);
+      assert.equal(await p.evaluate(h=>new DOMParser().parseFromString(h,'text/html').querySelector('td a').href,html),await waits.locator('a.pid').first().evaluate(a=>a.href));
+      assert.match(text,/BLDNCH-2099-00302\t1 EXAMPLE ST\t.*Waiting On Building Permit — BLDNCC-2099-00310/);assert.doesNotMatch(text,/https?:/);
+      await (await openDetails(waits)).click();
+      assert.match(await p.locator('#drawerBody').innerText(),/Building Permit\s+BLDNCC-2099-00310: not issued \(In Process\)/);
+      await p.locator('#drawerClose').click();
+      await p.locator('.f-cat[value="In Line For Initial Review"]').locator('..').click();await count(p,3);
+      // The building permit is issued: still in Intake, on the card that says so.
+      issued=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,3);
+      assert.deepEqual(await cards(),['0 Waiting On Building Permit','1 New Submissions','2 Building Permit Issued']);
+      await p.locator('#queueChips [data-queue-view=intakeother]').click();await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLDNCP-2099-00304');
+    });
+
     await scenario("Online Permits: Records with the Intake Task Still Open follow the Days column, whatever their record status", async p=>{
       // 7.42: staff saw 45, 449, 449, 449, 0 under "Newest First": the rows
       // were sorted by record status first, with nothing marking a group.
@@ -989,7 +1028,7 @@ module.exports = async function (scenario, origin) {
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8').replace('</Details_Collection>',
         item('A','Closed','2026-11-02')+item('B','Expired','2025-03-10')+item('C','Expired','2025-03-11')+
         item('D','In Process','2026-12-07')+item('E','Closed','2024-06-03')+'</Details_Collection>');
-      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
       await p.locator('#queueChips [data-queue-view="intakeother"]').click();await count(p,6);
@@ -1009,7 +1048,7 @@ module.exports = async function (scenario, origin) {
       const item=(id,filed)=>'<Details RecordID="BLD-DEMO-'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="Online Submittal" FiledDate="'+filed+'" />';
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8').replace(/<Details [^>]*\/>/g,'').replace('</Details_Collection>',
         item('A','2026-12-23')+item('B','2026-12-23')+item('C','2026-12-24')+item('D','2026-12-24')+item('E','2026-12-22')+'</Details_Collection>');
-      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
       await p.locator('#queueChips [data-queue-view="intake"]').click();await count(p,5);
@@ -1022,7 +1061,7 @@ module.exports = async function (scenario, origin) {
       const item=(id,status,assigned)=>'<Details RecordID="BLD-DEMO-'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="'+status+'" AssignedTo="'+assigned+'" FiledDate="2026-10-01" />';
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8').replace('</Details_Collection>',
         item('A','Issued','Sample Clerk')+item('B','Issued','')+item('C','Closed','')+'</Details_Collection>');
-      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body}));
       await p.addInitScript(()=>{
         localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'intakeother',groups:['Issued'],preset:'online-unassigned'}));
         Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
@@ -1048,7 +1087,7 @@ module.exports = async function (scenario, origin) {
     await scenario("Online Permits: Active workflow failure blocks rows and exports until retry, including after a retained refresh", async p=>{
       let fail=true;
       await p.route('**/ssrs.xml',r=>r.fulfill(fail?{status:503,body:'Synthetic outage'}:{contentType:'application/xml',body:xml}));
-      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},
         body:fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8')}));
       await p.addInitScript(()=>localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'intake'})));
       const retry=p.locator('#onlineRetry');
@@ -1077,7 +1116,7 @@ module.exports = async function (scenario, origin) {
         body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+row('BLDRES-2026-0951')+row('BLDRES-2026-0952')+row('ZONRES-2026-0953')+'</Details_Collection></Issuance></Report>'}));
       // 6.95: the zoning permit (ZONRES) is never counted either: Online Permits lists BLD permits only.
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
-      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body}));
       await p.addInitScript(()=>{
         localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'intake'}));
         // Every number the Ready To Issue chip ever shows.
@@ -2046,7 +2085,7 @@ module.exports = async function (scenario, origin) {
     const itAnswer=fs.readFileSync(path.join(root,'tests','fixtures','intake_cases_answer.xml'),'utf8');
     const itEmpty=itDoc.sequence[0].issuance_answer;
     const itRoute=async(p,intake,issuance)=>{
-      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:intake()}));
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body:intake()}));
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:issuance()}));
     };
     const itOpen=async p=>{
@@ -2072,7 +2111,7 @@ module.exports = async function (scenario, origin) {
         }
       }
       for(const c of itDoc.cases.filter(x=>!x.expect.listed))assert.equal(await p.locator('.rec[data-record-id="'+c.record+'"]').count(),0,c.id);
-      assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[n('intake'),n('needinfo'),n('other')]]);
+      assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[n('intake'),n('needinfo'),n('other'),listed.filter(c=>/^B(01|02|03|06|12|14)$/.test(c.id)).length]]);
     });
 
     await scenario("Online Permits: Intake and Needs Information start with the oldest; a chosen order holds, also after Reset; Intake Task Still Open names the Intake status",async p=>{
@@ -2107,11 +2146,11 @@ module.exports = async function (scenario, origin) {
       await p.locator('#onlineFree').click();await count(p,inQueue('needinfo').length);
       await expectOrder('needinfo',inQueue('needinfo'),-1);
       await show('intake','intake');await expectOrder('intake',inQueue('intake'),-1);
-      // Intake Task Still Open keeps the newest first; its one row with an Intake status names it, blank ones add no line.
+      // Intake Task Still Open keeps the newest first; a row says its Intake status or its building permit, and the others add no line.
       await show('intakeother','other');await expectOrder('left',inQueue('other'),1);
       for(const c of inQueue('other')){
         const rec=p.locator('.rec[data-record-id="'+c.record+'"]');
-        assert.deepEqual(await rec.locator('.track.on-line .trk-c').allInnerTexts(),c.id==='O04'?['Intake status Resubmitted']:[],c.id);
+        assert.deepEqual(await rec.locator('.track.on-line .trk-c').allInnerTexts(),c.expect.comments?[c.expect.comments]:[],c.id);
         assert.doesNotMatch(await rec.innerText(),/Record Status/,c.id);
       }
       // Selecting an age reverses the order in use; the choice then holds in every view and across a refresh.

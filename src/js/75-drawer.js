@@ -112,7 +112,7 @@ function reviewsTableHtml(p, rt, only, short){
       '<td data-label="Age"><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + age.limit) + '">' +
         (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
         '<span class="visually-hidden"> (' + esc(u.text) + ')</span></span></td>' +
-      '<td class="rd-cmt" data-label="Latest Comment">' + (t.comments ? (t.track === "iss" ? issuanceTextHtml(p, t.comments) : linkedTextHtml(t.comments, p.record_id)) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td class="rd-cmt" data-label="Latest Comment">' + (t.comments ? (t.track === "iss" || t.track === "itk" ? issuanceTextHtml(p, t.comments) : linkedTextHtml(t.comments, p.record_id)) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
   return rows
@@ -501,7 +501,7 @@ function drawerWorkHtml(p, rt, t, tasks){
   // Online Permits' comment is the list of what holds it up, said above.
   if (t.track !== "iss") html += '<section aria-label="Latest Comment"><h3 class="dr-sec">Latest Comment <span class="dr-sec-of">' + esc(t.label) +
     (t.date ? ", status date " + esc(fmtDate(t.date)) : "") + '</span></h3>' +
-    (t.comments ? '<p class="dr-comment">' + linkedTextHtml(t.comments, p.record_id) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
+    (t.comments ? '<p class="dr-comment">' + (t.track === "itk" ? issuanceTextHtml(p, t.comments) : linkedTextHtml(t.comments, p.record_id)) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
   var others = open.filter(function(x){ return !sameTask(x, t); });
   // Its own row says it where Permit Issuance is a task here.
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && !tasksFor(p, "iss").length) html += drawerIssuanceHtml(p);

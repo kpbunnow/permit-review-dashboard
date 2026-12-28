@@ -141,4 +141,15 @@ function history() {
     out.map(r => "<Details " + attr(r) + " />").join("") + "</Details_Collection></History></Report>";
 }
 
-module.exports = {TODAY, mainReport, issuance, issued, history, fixture};
+// The intake fixture with trade permits and the building permits they are
+// linked to: two wait, one can go on (7.68).
+function intake(){
+  const trade = (prefix, n, kind, where, what, building, state, status) => '<Details RecordID="' + prefix + "-2026-0" + n + '" FiledDate="2026-12-0' + (n % 7 + 1) +
+    'T09:00:00" RecordStatus="In Process" RecordGroup="Permitting" RecordType="Building" RecordCategory="New ' + kind + '" Address="' + where + '" Description="' + what +
+    '" Balance="0" OtherOpenCount="0" BuildingCount="1" BuildingPermits="BLDNCC-2026-0' + building + "~" + state + "~" + status + "~99XX3~00000~0" + building + '" AccelaID1="99XX2" AccelaID2="00000" AccelaID3="0' + n + '"/>';
+  return fixture("intake_report.xml").replace(/<Details RecordID="ZON-2099-00206"[^>]*\/>/, trade("BLDNCE", 1410, "Electrical", "4100 EXAMPLE RD", "New maintenance building", 1409, "W", "In Process") +
+    trade("BLDNCH", 1411, "HVAC", "4100 EXAMPLE RD", "New maintenance building", 1409, "W", "In Process") +
+    trade("BLDNCP", 1398, "Plumbing", "4212 EXAMPLE RD", "New shop", 1397, "I", "Issued"));
+}
+
+module.exports = {intake, TODAY, mainReport, issuance, issued, history, fixture};

@@ -307,7 +307,7 @@ class DatabaseDiagnosticTests(unittest.TestCase):
                "db_issued_one_year": 21000, "db_issued_two_years": 40000, "db_issued_five_years": 90000,
                "db_issued_inspections_live": 25000, "db_issued_old_form": 300,
                "db_intake_live": 1582, "db_intake_queue_intake": 900,
-               "db_intake_queue_needinfo": 400, "db_intake_queue_other": 282,
+               "db_intake_queue_needinfo": 400, "db_intake_queue_other": 282, "db_intake_building_waits": 150, "db_intake_building_none": 12,
                "db_route_day_live": 31, "db_site_places_live": 410, "db_inspection_actuals_live": 118}
     # CO1 (7.25): the Certificate of Occupancy probes, any counts.
     ANSWERS.update((name, 7) for name, _sql in report_scripts.CO_PROBES)

@@ -2736,6 +2736,10 @@ var CONFIG = {
     // status is shown on the row: an Issued or Withdrawn record still at
     // Intake is a task to close in Accela (the clean-up staff asked for).
     ONLINE_STATUS: "Online Submittal",
+    // A trade permit staff made with its building permit carries this status
+    // from the start (7.68, D-101): with only its Intake task open it has not
+    // moved on, it waits for the building permit it is linked to.
+    TRADE_STATUS: "In Process",
     // Age limits in business days (6.53, maintainer, December 11, 2026):
     // the row turns yellow at `warn` and red at `alert`. Intake: an online
     // submittal not yet accepted. Needs Information: waiting on the
@@ -3257,6 +3261,8 @@ var CAT_OTHER     = "Other";
 // The sub-status of a record left at Intake after its status moved on
 // (6.53): a clean-up item, never flagged as late (59e-intake.js).
 var INTAKE_LEFT_SUB = "Intake Task Still Open";
+// A trade permit at Intake whose building permit was issued since (7.68).
+var INTAKE_BUILT_SUB = "Building Permit Issued";
 var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL,
                       CAT_REV_DONE, CAT_READY, CAT_OTHER];
 
@@ -3487,6 +3493,7 @@ var REVIEW_TRACKS = {
   // Intake (sub INTAKE_LEFT_SUB) is never flagged.
   itk: { kind: "record", name: "Online Intake", otherName: "", others: [], present: "has_itk", pickup: false,
          startDate: function(p, t){ return t.filed; },
+         statusFromSub: ["Waiting On Building Permit", "Building Permit Issued"],
          namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not Assigned", emptyStatus: "New Submission",
          taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
          categorize: function(t){ return intakeCategory(t); },
@@ -3501,6 +3508,10 @@ var REVIEW_TRACKS = {
          })(),
          ageThresholds: [
            { cat: CAT_NEEDS_REV, sub: INTAKE_LEFT_SUB, warn: null, alert: null },
+           // 7.68: waiting for a building permit is nobody's delay at Intake;
+           // once it is issued the age still counts from long before that.
+           { cat: CAT_IN_LINE, warn: null, alert: null },
+           { cat: CAT_READY, warn: null, alert: null },
            { cat: CAT_NEEDS_REV, warn: CONFIG.INTAKE.AGE_LIMITS.INTAKE.warn, alert: CONFIG.INTAKE.AGE_LIMITS.INTAKE.alert },
            { cat: CAT_ON_APPL, warn: CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO.warn, alert: CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO.alert }
          ],
@@ -3627,12 +3638,16 @@ function issuedFailedCards(){
 // The Intake and Needs Information queues' cards (6.51).
 function intakeCardNames(){
   var n = {};
+  n[CAT_IN_LINE] = "Waiting On Building Permit";
   n[CAT_NEEDS_REV] = "New Submissions";
+  n[CAT_READY] = "Building Permit Issued";
   n[CAT_ON_APPL] = "Needs Information";
   return n;
 }
 function intakeCardBlurbs(){
   var b = {};
+  b[CAT_IN_LINE] = "A trade permit (electrical, plumbing or HVAC) at Intake, linked to a building permit that has not been issued. Never marked late.";
+  b[CAT_READY] = "A trade permit still at Intake whose building permit has been issued: continue its intake. New online submittals stay under New Submissions.";
   b[CAT_NEEDS_REV] = "Online Submittal at Intake with no request for more information: accept it, or ask for more.";
   b[CAT_ON_APPL] = "At Intake, waiting on the applicant: the Intake status is Add'l Info Req'd or Application Incomplete, or the record status is Additional Info Required.";
   return b;
@@ -3816,23 +3831,26 @@ var REVIEW_TYPES = [
   // waiting on the applicant; Records left at Intake: every other record
   // with an open Intake task (In Process, Issued, Withdrawn, ...), the
   // Intake tasks to close in Accela.
-  // The three Intake queues have no status cards (D-99, 7.66): every record of
-  // one falls in the same group, so the only card repeated the queue's chip.
+  // Needs Information and Intake Task Still Open have no status cards (D-99,
+  // 7.66): every record of one falls in the same group, so the only card
+  // repeated the queue's chip. Intake has three since 7.68 (D-101): new
+  // submissions, and the trade permits whose building permit is not issued
+  // yet, or is by now.
   onlinePermitView({ id: "intake", label: "Intake", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
-    why: "Record status Online Submittal, at an open Intake task",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"], oldestFirst: true,
+    why: "At an open Intake task: online submittals, and trade permits linked to a building permit",
+    selector: "intake", reportSchema: 2, requires: ["hasitk"], oldestFirst: true,
     loadOnOpen: true,
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review Done",
     detailLead: "intake",
-    hideCategories: CATEGORY_ORDER,
+    hideCategories: [CAT_ON_APPL, CAT_REV_DONE, CAT_OTHER],
     categoryNames: intakeCardNames(),
     categoryBlurbs: intakeCardBlurbs() }),
   onlinePermitView({ id: "needinfo", label: "Needs Information", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting Since",
+    selector: "needinfo", reportSchema: 2, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting Since",
     loadOnOpen: true,
     templateScope: "request", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review Done",
@@ -3844,7 +3862,7 @@ var REVIEW_TYPES = [
     queueOf: "issue", queueLabel: "Intake Task Still Open",
     why: "Check the record in Accela before closing an open Intake task",
     groupLabel: "Record Status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
-    selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
+    selector: "intakeother", reportSchema: 2, requires: ["hasitk"],
     // Sorted by age, then record status (7.42); a saved status stays while the
     // report (or the Online Permits evidence) is not in yet.
     sortGroup: function(p){ return p && p.itk_item && p.itk_item.recordStatus || "Status unknown"; },
@@ -8371,7 +8389,7 @@ var REPORT_SOURCES = {
     parse: parseIntakeXml, merge: mergeIntakeRows, matches: intakeRootMatches,
     contract: {grain: "one row per BLD record with an open Intake task", keys: ["RecordID"], home: null,
       scope: "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake", complete: true,
-      schema: 1, nullable: ["RecordStatus", "RecordStatusDate", "RecordGroup", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "IntakeStatus", "IntakeStatusDate", "IntakeComment", "AccelaID1", "AccelaID2", "AccelaID3",
+      schema: 2, nullable: ["RecordStatus", "RecordStatusDate", "RecordGroup", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "IntakeStatus", "IntakeStatusDate", "IntakeComment", "OtherOpenCount", "BuildingCount", "BuildingPermits", "AccelaID1", "AccelaID2", "AccelaID3",
         "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail", "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "AppContactName", "AppContactPhone", "AppContactEmail"],
       depends: [], enriches: [], bounds: {window: null, limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
@@ -9962,11 +9980,12 @@ function issuanceMoney(n){
 // BuildingNotIssued: the linked building permits not issued, each "number ~
 // state ~ record status ~ Accela key" (ISSUANCE_BUILDING_STATE_SQL in
 // report_scripts.py). Null when it cannot be read.
-function issuanceBuildings(text){
+// Online intake's BuildingPermits lists the issued ones as well (state I).
+function issuanceBuildings(text, withIssued){
   if (!clean(text)) return [];
   var out = clean(text).split("|").map(function(entry){
     var f = entry.split("~").map(clean);
-    return f.length === 6 && f[0] && ["W", "C", "U"].indexOf(f[1]) >= 0 ? {id: f[0], state: f[1], status: f[2], key: f.slice(3)} : null;
+    return f.length === 6 && f[0] && ["W", "C", "U"].concat(withIssued ? "I" : []).indexOf(f[1]) >= 0 ? {id: f[0], state: f[1], status: f[2], key: f.slice(3)} : null;
   });
   return out.indexOf(null) >= 0 ? null : out;
 }
@@ -9999,6 +10018,7 @@ function issuanceTextHtml(p, text){
   (p.iss_tasks || []).forEach(function(t){
     (issuanceBuildings(t.evidence.buildings) || []).forEach(function(b){ known[b.id.toUpperCase()] = b; });
   });
+  if (p.itk_item) p.itk_item.buildings.forEach(function(b){ known[b.id.toUpperCase()] = b; });
   return linkedTextHtml(text, p.record_id, known);
 }
 
@@ -11541,6 +11561,11 @@ function mergeIssuedInspectionRows(permits, rows){
 //     (6.98, maintainer: a record assigned in Accela showed nobody; 6.50 had
 //     assumed nobody is assigned on Intake). Still a record track (F6):
 //     these are not reviews, and no review queue or My work counts them.
+//   - 7.68 (D-101, maintainer, December 28, 2026): a trade permit whose only
+//     open task is Intake and which waits for its building permit is in
+//     Intake, whatever its record status, with a card of its own. Staff make
+//     it In Process together with the building permit, so it never moved on
+//     (intakeBuilding, intakeItemQueue).
 // Ages are business days, like the review views: from the date filed while
 // nothing has been set, else from the date the status was set. In Needs
 // Information they count from the newest request (intakeRequest, 7.50).
@@ -11601,10 +11626,35 @@ function intakeItemFromRow(row){
     needsInfo: intakeNeedsInfo(taskStatus, recordStatus),
     type: issuedTypeText(row), balance: balance, intakeComment: clean(row.IntakeComment),
     active: true, activityKnown: true, complete: false, completionKnown: true,
-    reviewer: clean(row.AssignedTo), assignedDate: parseDate(clean(row.AssignedDate)), dept: ""
+    reviewer: clean(row.AssignedTo), assignedDate: parseDate(clean(row.AssignedDate)), dept: "",
+    otherOpenCount: issuanceNumber(row.OtherOpenCount)
   };
+  // The building permits a trade permit is linked to. An answer that cannot be
+  // read, or does not add up, says nothing: the record stays where it was.
+  var linked = issuanceBuildings(row.BuildingPermits, true);
+  item.buildings = linked && linked.length === issuanceNumber(row.BuildingCount) ? linked : [];
+  item.building = intakeBuilding(item.buildings);
   item.comments = intakeItemComments(item);
   return item;
+}
+
+// Where the linked building permits stand: "waits" while one is still to be
+// issued, "issued" when one is and none is unclear, "check" when nothing
+// linked was or will be issued as far as Accela says, "" without a link.
+function intakeBuilding(buildings){
+  function some(state){ return buildings.some(function(b){ return b.state === state; }); }
+  return !buildings.length ? "" : some("W") ? "waits" : some("I") && !some("U") ? "issued" : "check";
+}
+// Those permits as a sentence for the row; one closed out says nothing beside
+// another that is issued or awaited.
+function intakeBuildingText(t){
+  function named(states){
+    return t.buildings.filter(function(b){ return states.indexOf(b.state) >= 0; }).map(function(b){
+      return b.id + (b.status ? " (" + b.status + ")" : ""); }).join(", ");
+  }
+  return t.building === "waits" ? "Building permit not issued: " + named("W") :
+    t.building === "issued" ? "Building permit issued: " + named("I") :
+    t.building === "check" ? "Check building permit " + named("UC") + " in Accela" : "";
 }
 
 // The row's comment: whichever of the two statuses the row does not already
@@ -11614,7 +11664,9 @@ function intakeItemFromRow(row){
 function intakeItemComments(t){
   var parts = [], left = intakeItemQueue(t) === "other";
   if (t.taskStatus && (left || collapse(t.taskStatus) !== collapse(t.status))) parts.push("Intake status " + t.taskStatus);
-  if (!left && t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
+  // What it waits for says why a record In Process is still at Intake.
+  if (t.building) parts.push(intakeBuildingText(t));
+  if (!left && (t.needsInfo || !intakeStays(t)) && t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
       collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
   if (t.balance !== null && t.balance > 0 && !underOneCent(t.balance)) parts.push("Balance due " + issuanceMoney(t.balance));
   if (t.intakeComment) parts.push(t.intakeComment);
@@ -11627,7 +11679,11 @@ function intakeCategory(t){
   if (t.needsInfo) return [CAT_ON_APPL, null];
   // 6.53: a record whose status moved on is marked, so its (often years
   // old) age is not flagged as a late acceptance (REVIEW_TRACKS.itk).
-  return [CAT_NEEDS_REV, intakeItemQueue(t) === "other" ? INTAKE_LEFT_SUB : null];
+  if (intakeItemQueue(t) === "other") return [CAT_NEEDS_REV, INTAKE_LEFT_SUB];
+  // 7.68: nor is one that waits for its building permit.
+  if (t.building === "waits") return [CAT_IN_LINE, SUB_ISS_BUILDING];
+  if (intakeStays(t)) return [CAT_READY, INTAKE_BUILT_SUB];
+  return [CAT_NEEDS_REV, null];
 }
 
 function intakeContactName(business, name, type){
@@ -11655,13 +11711,23 @@ function addOnlineContacts(p, row){
 
 // Which Online Permits queue a record at Intake belongs to (6.51): waiting
 // on the applicant is "needinfo"; otherwise record status Online Submittal
-// is "intake" and anything else "other"; "" when it is not at Intake.
+// is "intake" and anything else "other"; "" when it is not at Intake. 7.68:
+// "intake" too is a trade permit that waits, or waited, for its building
+// permit there (intakeStays).
 function intakeQueue(p){
   return p && p.has_itk && p.itk_item ? intakeItemQueue(p.itk_item) : "";
 }
 function intakeItemQueue(t){
   if (t.needsInfo) return "needinfo";
-  return clean(t.recordStatus).toLowerCase() === CONFIG.INTAKE.ONLINE_STATUS.toLowerCase() ? "intake" : "other";
+  return intakeOnline(t) || intakeStays(t) ? "intake" : "other";
+}
+function intakeOnline(t){ return clean(t.recordStatus).toLowerCase() === CONFIG.INTAKE.ONLINE_STATUS.toLowerCase(); }
+// Not an online submittal, yet it never left Intake: a trade permit made with
+// its building permit, with no other task open. Once that one is issued it
+// is work for Intake, so it does not drop back into the clean-up list then.
+function intakeStays(t){
+  return !intakeOnline(t) && intakeListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0 &&
+    (t.building === "waits" || t.building === "issued");
 }
 
 // Adds the records to the record map. One row per record (the source's key);
@@ -11714,8 +11780,10 @@ function readIntakeTrend(){
     return v && typeof v === "object" && !Array.isArray(v) ? v : {};
   } catch (e) { return {}; }
 }
+// Three numbers until 7.67; since 7.68 a fourth, the trade permits that count
+// in Intake for their building permit and counted as left there before.
 function intakeTrendCounts(value){
-  return Array.isArray(value) && value.length === 3 && value.every(function(n){
+  return Array.isArray(value) && (value.length === 3 || value.length === 4) && value.every(function(n){
     return typeof n === "number" && isFinite(n) && n >= 0 && Math.floor(n) === n && n <= 9007199254740991;
   }) ? value.slice() : null;
 }
@@ -11733,8 +11801,12 @@ function intakeTrendObservation(permits, meta, now){
   if (!meta || !meta.ok || meta.loading || meta.source !== "server" || meta.freshness !== "live" ||
       !(meta.at instanceof Date) || isNaN(meta.at.getTime()) || meta.at > now ||
       freshnessState(meta, now) !== "current") return null;
-  var counts = {intake: 0, needinfo: 0, other: 0};
-  permits.forEach(function(p){ var q = intakeQueue(p); if (q) counts[q]++; });
+  var counts = {intake: 0, needinfo: 0, other: 0, trades: 0};
+  permits.forEach(function(p){
+    var q = intakeQueue(p);
+    if (q) counts[q]++;
+    if (q === "intake" && intakeStays(p.itk_item)) counts.trades++;
+  });
   return {at: meta.at, counts: counts};
 }
 function observeIntakeTrend(data, now){
@@ -11744,7 +11816,7 @@ function observeIntakeTrend(data, now){
 // Pure: the history with today's counts set, and only the latest `keep` days.
 function intakeTrendWith(history, day, counts, keep){
   var out = validIntakeTrend(history);
-  var sample = intakeTrendCounts([counts.intake || 0, counts.needinfo || 0, counts.other || 0]);
+  var sample = intakeTrendCounts([counts.intake || 0, counts.needinfo || 0, counts.other || 0, counts.trades || 0]);
   if (/^\d{4}-\d{2}-\d{2}$/.test(day) && sample) out[day] = sample;
   var days = Object.keys(out).sort();
   days.slice(0, Math.max(0, days.length - keep)).forEach(function(k){ delete out[k]; });
@@ -11769,10 +11841,13 @@ function intakeTrendHtml(history, rows){
   var days = Object.keys(history).sort();
   var head = '<section class="m-intake-trend"><h3>Daily Counts On This Computer</h3><p>All open Intake records before Building Code, Zoning and Sign/Letter exclusions. Queue totals may be lower.</p>';
   if (!days.length) return head + '<p class="m-empty">No counts yet: they are noted each time the intake list loads.</p></section>';
-  var first = history[days[0]], last = history[days[days.length - 1]];
+  // Changes only between days counted the same way: 7.68 moved the trade
+  // permits into Intake, which is no clean-up staff did.
+  var last = history[days[days.length - 1]], old = days.filter(function(k){ return history[k].length < last.length; });
+  var same = days.filter(function(k){ return history[k].length === last.length; }), first = history[same[0]];
   function change(i){
     var d = last[i] - first[i];
-    return days.length < 2 ? "" : " (" + (d > 0 ? "+" : d < 0 ? "\u2212" : "\u00b1") + Math.abs(d) + " since " + fmtTrendDay(days[0]) + ")";
+    return same.length < 2 ? "" : " (" + (d > 0 ? "+" : d < 0 ? "\u2212" : "\u00b1") + Math.abs(d) + " since " + fmtTrendDay(same[0]) + ")";
   }
   var shown = days.slice(-rows).reverse();
   return head +
@@ -11784,7 +11859,9 @@ function intakeTrendHtml(history, rows){
     shown.map(function(k){
       var c = history[k];
       return '<tr><th scope="row">' + esc(fmtTrendDay(k)) + '</th><td>' + (+c[0] || 0) + '</td><td>' + (+c[1] || 0) + '</td><td>' + (+c[2] || 0) + '</td></tr>';
-    }).join("") + '</tbody></table></section>';
+    }).join("") + '</tbody></table>' +
+    (old.length ? '<p>Until ' + esc(fmtTrendDay(old[old.length - 1])) + ', trade permits waiting for their building permit counted in Intake Task Still Open. They count in Intake now.</p>' : '') +
+    '</section>';
 }
 function fmtTrendDay(k){ var p = k.split("-"); return p[1] + "/" + p[2] + "/" + p[0]; }
 // The view field metricsExtra (REVIEW_TYPES intake queues).
@@ -11804,6 +11881,10 @@ function intakeDetailHtml(p){
       (t.taskDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.taskDate)) + '</span>' : '') + '</dd>' +
     '<dt>Record Status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) +
       (t.recordStatusDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.recordStatusDate)) + '</span>' : '') + '</dd>' +
+    (t.building ? '<dt>Building Permit</dt><dd>' + issuanceTextHtml(p, t.buildings.map(function(b){
+      return b.id + ": " + {W: "not issued", I: "issued", C: "closed out without being issued", U: "no issuance reported"}[b.state] +
+        (b.status ? " (" + b.status + ")" : "");
+    }).join("; ")) + '</dd>' : '') +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>Balance</dt><dd>' + (t.balance === null ? none :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
@@ -12541,6 +12622,12 @@ function arrivalStopStatus(stop){
 // The stops the board shows, in its order, as Copy list rows (R-UI-10:
 // filtered stops, not one row per permit). Times only where the board may
 // show them; a stop without one says why. Pure.
+// A stop's permit as a record: its number and Accela key, for its link.
+function arrivalRecord(stop){
+  var p = stop.parent;
+  return {record_id: p.record_id, accela_id1: p.id1, accela_id2: p.id2, accela_id3: p.id3};
+}
+
 function arrivalCopyRows(board, trust){
   var rows = [];
   function add(g, who){
@@ -12557,9 +12644,9 @@ function arrivalCopyRows(board, trust){
       if (s.flags.indexOf("duplicate_order") >= 0) notes.push("Same route order as a stop elsewhere; times may swap");
       if (s.flags.indexOf("order_cleared") >= 0) notes.push(ARRIVAL_CLEARED_TEXT);
       var e = s.entered || {};
-      rows.push([who, s.position || "", s.parent.record_id, s.address || "", s.inspection_type || "", s.category,
+      rows.push(copyRowLinked([who, s.position || "", s.parent.record_id, s.address || "", s.inspection_type || "", s.category,
         p ? p.projected : "", p ? p.earliest + "-" + p.latest : "", arrivalActualTime(s),
-        arrivalStopStatus(s), e.note || "", notes.join("; ")]);
+        arrivalStopStatus(s), e.note || "", notes.join("; ")], 2, arrivalRecord(s)));
     });
   }
   board.groups.forEach(function(g){ add(g, g.label); });
@@ -12596,8 +12683,7 @@ function arrivalStopHtml(stop, trust, attention){
   if (stop.progress === "passed" && trust.showTimes) {
     when += '<span class="arr-passed" title="A later stop on this route has a result; this one has none yet">No result yet</span>';
   }
-  var permit = renderPermitIdLink({record_id: stop.parent.record_id, accela_id1: stop.parent.id1,
-    accela_id2: stop.parent.id2, accela_id3: stop.parent.id3});
+  var permit = renderPermitIdLink(arrivalRecord(stop));
   if (stop.flags.indexOf("duplicate_order") >= 0) {
     when += '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
   }
@@ -12995,8 +13081,7 @@ function arrivalReviewNoProjection(row){
 }
 
 function arrivalReviewPermitHtml(row){
-  return renderPermitIdLink({record_id: row.parent.record_id, accela_id1: row.parent.id1,
-    accela_id2: row.parent.id2, accela_id3: row.parent.id3});
+  return renderPermitIdLink(arrivalRecord(row));
 }
 
 function arrivalReviewProjectedHtml(p){
@@ -13228,21 +13313,21 @@ function arrivalReviewCopyRows(review, opts){
   var shown = review.rows.filter(function(r){ return arrivalReviewShown(r, opts, names); });
   var rows = inOrder(shown.filter(arrivalReviewAmPm)).concat(inOrder(shown.filter(function(r){ return !arrivalReviewAmPm(r); }))).map(function(r){
     var compared = r.result === "within" || r.result === "outside";
-    return [arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]), r.parent.record_id, r.address || "",
+    return copyRowLinked([arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]), r.parent.record_id, r.address || "",
       (r.inspection_type || "") + (r.type_changed ? " (was " + (r.projected_type || "another type") + ")" : ""), r.category]
       .concat(times(r.projected), [arrivalReviewActualTime(r), compared ? Math.round(r.diff) : "",
         r.status || "",
         r.result === "within" ? "Within" : r.result === "outside" ? "Outside" :
           r.result === "not_usable" ? (ARRIVAL_REVIEW_REASON_TEXT[r.reason] || "Not usable") : arrivalReviewNoProjection(r),
-        compared ? r.outside_by : ""]);
+        compared ? r.outside_by : ""]), 1, arrivalRecord(r));
   });
   return rows.concat(inOrder(arrivalReviewUnenteredShown(review, opts)).map(function(u){
-    return [arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]), u.parent.record_id, u.address || "",
+    return copyRowLinked([arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]), u.parent.record_id, u.address || "",
       u.inspection_type || "", u.category].concat(times(u.projected), ["", "", u.status || "",
-      "No result entered" + (u.projected ? "" : "; " + arrivalReviewNoProjection(u)), ""]);
+      "No result entered" + (u.projected ? "" : "; " + arrivalReviewNoProjection(u)), ""]), 1, arrivalRecord(u));
   })).concat(inOrder(arrivalReviewUnenteredShown(review, opts, "called_off")).map(function(c){
-    return [arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]) || "No inspector", c.parent.record_id, c.address || "",
-      c.inspection_type || "", c.category].concat(times(null), ["", "", c.status || "", arrivalReviewNoProjection(c), ""]);
+    return copyRowLinked([arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]) || "No inspector", c.parent.record_id, c.address || "",
+      c.inspection_type || "", c.category].concat(times(null), ["", "", c.status || "", arrivalReviewNoProjection(c), ""]), 1, arrivalRecord(c));
   }));
 }
 
@@ -18049,7 +18134,7 @@ function renderTrackBlock(p, b){
     : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
     // "Balance due $355." under a row whose status already says it.
-    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments, b.track === "iss" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
+    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
 }
 
 // At Permit Issuance in a review view: the status Online Permits gives the
@@ -18116,6 +18201,8 @@ function onlineAction(b){
   }
   if (b.track !== "itk") return "";
   if (b.sub === INTAKE_LEFT_SUB) return "Verify open Intake task";
+  if (b.sub === SUB_ISS_BUILDING) return "Wait for the building permit";
+  if (b.sub === INTAKE_BUILT_SUB) return "Continue the intake";
   return b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
 }
 
@@ -18841,7 +18928,7 @@ function templateOfferedFor(t, p){
   if (!p) return false;
   if (t.view && identityConflict(p)) return false;
   if (t.rule && (p.has_isd || identityConflict(p))) return false;
-  if (t.rule === "intake") return intakeQueue(p) === "intake" && !p.has_iss && !p.ready;
+  if (t.rule === "intake") return intakeQueue(p) === "intake" && intakeOnline(p.itk_item) && !p.has_iss && !p.ready;
   if (t.rule === "waiting") return !p.ready && !p.has_iss;
   if (t.rule === "issue") {
     var verdict = issuanceVerdict(p);
@@ -19007,7 +19094,7 @@ function reviewsTableHtml(p, rt, only, short){
       '<td data-label="Age"><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + age.limit) + '">' +
         (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
         '<span class="visually-hidden"> (' + esc(u.text) + ')</span></span></td>' +
-      '<td class="rd-cmt" data-label="Latest Comment">' + (t.comments ? (t.track === "iss" ? issuanceTextHtml(p, t.comments) : linkedTextHtml(t.comments, p.record_id)) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td class="rd-cmt" data-label="Latest Comment">' + (t.comments ? (t.track === "iss" || t.track === "itk" ? issuanceTextHtml(p, t.comments) : linkedTextHtml(t.comments, p.record_id)) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
   return rows
@@ -19396,7 +19483,7 @@ function drawerWorkHtml(p, rt, t, tasks){
   // Online Permits' comment is the list of what holds it up, said above.
   if (t.track !== "iss") html += '<section aria-label="Latest Comment"><h3 class="dr-sec">Latest Comment <span class="dr-sec-of">' + esc(t.label) +
     (t.date ? ", status date " + esc(fmtDate(t.date)) : "") + '</span></h3>' +
-    (t.comments ? '<p class="dr-comment">' + linkedTextHtml(t.comments, p.record_id) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
+    (t.comments ? '<p class="dr-comment">' + (t.track === "itk" ? issuanceTextHtml(p, t.comments) : linkedTextHtml(t.comments, p.record_id)) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
   var others = open.filter(function(x){ return !sameTask(x, t); });
   // Its own row says it where Permit Issuance is a task here.
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && !tasksFor(p, "iss").length) html += drawerIssuanceHtml(p);
@@ -20413,7 +20500,7 @@ function syncQueueChips(rt){
   box.classList.remove("hidden");
   box.classList.toggle("queue-chips-cards", asCards);
   if (cardsBox) cardsBox.classList.toggle("hidden", asCards ? !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)")
-    // Intake, Needs Information, Intake Task Still Open: one group only, so no cards (D-99).
+    // Needs Information, Intake Task Still Open: one group only, so no cards (D-99).
     : CATEGORY_ORDER.every(function(c){ return (view.hideCategories || []).indexOf(c) >= 0; }));
   key += (asCards ? "|cards" : "") + (onlineUnavailable(view) ? "|blocked" : "");
   if (key === _queueChipsKey && STATE.permits === _queueChipsPermits) return;
@@ -20843,7 +20930,8 @@ function recountCards(counts, wait){
 // into Excel as columns and into an Outlook message as a table. It copies
 // what the list itself shows: permit number, address, description, staff,
 // status, date and days. Contact names, phone numbers and emails are never
-// included. Rows not yet drawn on screen (6.46 "Show more") are copied too,
+// included. The record number is a link to Accela where the list has one
+// (7.68). Rows not yet drawn on screen (6.46 "Show more") are copied too,
 // from the same data the row is drawn from. Nothing leaves the computer
 // unless the person pastes it somewhere.
 
@@ -20858,6 +20946,20 @@ function listCopyCell(v){
   return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 
+// One row whose record number, cell `at`, opens its Accela record from the
+// pasted table, as it does in the list (7.68, staff request). The cells stay
+// text; the address goes beside them. `p`: the record, or a route stop's own
+// number and key. No link where the list has none.
+function copyRowLinked(cells, at, p){
+  var url = p && p.record_id ? accelaLinkFor(p).url : "";
+  if (/^https:\/\//i.test(url)) cells.recordLink = {at: at, url: url};
+  return cells;
+}
+function listCopyCellHtml(r, v, i){
+  var text = esc(listCopyCell(v)), link = r.recordLink;
+  return "<td>" + (link && link.at === i ? '<a href="' + esc(link.url) + '">' + text + "</a>" : text) + "</td>";
+}
+
 // The table as tab-separated text and as HTML. Pure. `columns` defaults to
 // the permit list's (the Inspections board passes its own, 6.66). `note` is a
 // line above the headings, only for a list that may be out of date.
@@ -20869,7 +20971,7 @@ function listCopyTable(rows, columns, note){
     (note ? '<tr><th colspan="' + columns.length + '">' + esc(listCopyCell(note)) + "</th></tr>" : "") + "<tr>" +
     columns.map(function(c){ return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>" +
     rows.map(function(r){
-      return "<tr>" + r.map(function(v){ return "<td>" + esc(listCopyCell(v)) + "</td>"; }).join("") + "</tr>";
+      return "<tr>" + r.map(function(v, i){ return listCopyCellHtml(r, v, i); }).join("") + "</tr>";
     }).join("") + "</tbody></table>";
   return { text: text, html: html };
 }
@@ -20895,13 +20997,16 @@ function listCopyRow(r, rt, approvalGap){
   if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   if (trk === "lu" && p.lu_missing_task) status += (status ? " \u2014 " : "") + LAND_USE_UNNAMED_TAG;
+  // What a trade permit at Intake waits for, as on its row.
+  if (trk === "itk" && task && (task.sub === SUB_ISS_BUILDING || task.sub === INTAKE_BUILT_SUB)) status += " — " + p.itk_item.buildings.filter(function(b){
+    return b.state === (task.sub === SUB_ISS_BUILDING ? "W" : "I"); }).map(function(b){ return b.id; }).join(", ");
   var cells = [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
     task ? taskStaff(task) || noStaffText(trk, task.rev, task.status, task.cat) : "", status,
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
   // Site Plan (7.63): the row's tag, and the permits its queue is about. An
   // empty cell means none found, so a record not compared says so.
-  if (trk !== "lu") return cells;
-  return cells.concat([landUseCopyText(p), siteApprovalCopyText(p, approvalGap)]);
+  if (trk === "lu") cells.push(landUseCopyText(p), siteApprovalCopyText(p, approvalGap));
+  return copyRowLinked(cells, 0, p);
 }
 
 // A source that decides which rows the view lists has not arrived yet and none

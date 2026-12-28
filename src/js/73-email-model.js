@@ -162,7 +162,7 @@ function templateOfferedFor(t, p){
   if (!p) return false;
   if (t.view && identityConflict(p)) return false;
   if (t.rule && (p.has_isd || identityConflict(p))) return false;
-  if (t.rule === "intake") return intakeQueue(p) === "intake" && !p.has_iss && !p.ready;
+  if (t.rule === "intake") return intakeQueue(p) === "intake" && intakeOnline(p.itk_item) && !p.has_iss && !p.ready;
   if (t.rule === "waiting") return !p.ready && !p.has_iss;
   if (t.rule === "issue") {
     var verdict = issuanceVerdict(p);

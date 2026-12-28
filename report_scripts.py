@@ -795,16 +795,53 @@ ISSUANCE_BUILDING_STATE_SQL = ("CASE WHEN " + _iss_task("g.SD_APP_DES = 'Issued'
     " WHEN " + _iss_task("1 = 1") + " THEN 'W' ELSE 'U' END")
 
 
-def _iss_waits(trade):
-    """Listed permit A has a linked building permit that waits for issuance;
-    `trade`: whether A is a trade permit (held) or another one (only counted)."""
+def _iss_linked(condition):
+    """Listed permit A has a linked building permit P for which `condition` holds."""
     def linked(own, other):
         ends = " AND ".join("R.%s%d = A.B1_PER_ID%d AND P.B1_PER_ID%d = R.%s%d" % (own, n, n, n, other, n) for n in (1, 2, 3))
         return ("EXISTS (SELECT 1 FROM dbo.XAPP2REF AS R JOIN dbo.B1PERMIT AS P ON P.SERV_PROV_CODE = R.SERV_PROV_CODE"
                 " WHERE R.SERV_PROV_CODE = A.SERV_PROV_CODE AND R.REC_STATUS = 'A' AND " + ends + " AND " + _ISS_BUILDING +
-                " AND " + ISSUANCE_BUILDING_STATE_SQL + " = 'W')")
-    return (" AND " + ("" if trade else "NOT ") + _iss_trade("A") +
-            " AND (" + linked("B1_PER_ID", "B1_MASTER_ID") + " OR " + linked("B1_MASTER_ID", "B1_PER_ID") + ")")
+                " AND " + condition + ")")
+    return "(" + linked("B1_PER_ID", "B1_MASTER_ID") + " OR " + linked("B1_MASTER_ID", "B1_PER_ID") + ")"
+
+
+def _iss_waits(trade):
+    """Listed permit A has a linked building permit that waits for issuance;
+    `trade`: whether A is a trade permit (held) or another one (only counted)."""
+    return " AND " + ("" if trade else "NOT ") + _iss_trade("A") + " AND " + _iss_linked(ISSUANCE_BUILDING_STATE_SQL + " = 'W'")
+
+
+def _linked_buildings_sql(listed):
+    """The statement that fills #bld for the permits of the temporary table
+    `listed` (their Accela keys). Issuance and intake share it."""
+    return r"""-- The building permits each trade permit is linked to, once each, whichever
+-- end of the link it is on (D-97).
+SELECT DISTINCT L.SERV_PROV_CODE, L.B1_PER_ID1, L.B1_PER_ID2, L.B1_PER_ID3,
+       P.B1_PER_ID1 AS P1, P.B1_PER_ID2 AS P2, P.B1_PER_ID3 AS P3,
+       REPLACE(REPLACE(ISNULL(P.B1_ALT_ID,''), '|', ' '), '~', ' ') AS ALT,
+       REPLACE(REPLACE(ISNULL(P.B1_APPL_STATUS,''), '|', ' '), '~', ' ') AS APP_STATUS,
+       /* BUILDING_STATE */ AS STATE
+INTO #bld
+FROM (SELECT i.SERV_PROV_CODE, i.B1_PER_ID1, i.B1_PER_ID2, i.B1_PER_ID3,
+             R.B1_MASTER_ID1 AS M1, R.B1_MASTER_ID2 AS M2, R.B1_MASTER_ID3 AS M3
+      FROM /* LISTED */ AS i JOIN dbo.XAPP2REF AS R
+        ON R.SERV_PROV_CODE = i.SERV_PROV_CODE AND R.B1_PER_ID1 = i.B1_PER_ID1
+       AND R.B1_PER_ID2 = i.B1_PER_ID2 AND R.B1_PER_ID3 = i.B1_PER_ID3
+      WHERE R.REC_STATUS = 'A'
+      UNION ALL
+      SELECT i.SERV_PROV_CODE, i.B1_PER_ID1, i.B1_PER_ID2, i.B1_PER_ID3, R.B1_PER_ID1, R.B1_PER_ID2, R.B1_PER_ID3
+      FROM /* LISTED */ AS i JOIN dbo.XAPP2REF AS R
+        ON R.SERV_PROV_CODE = i.SERV_PROV_CODE AND R.B1_MASTER_ID1 = i.B1_PER_ID1
+       AND R.B1_MASTER_ID2 = i.B1_PER_ID2 AND R.B1_MASTER_ID3 = i.B1_PER_ID3
+      WHERE R.REC_STATUS = 'A') AS L
+JOIN dbo.B1PERMIT AS T
+  ON T.SERV_PROV_CODE = L.SERV_PROV_CODE AND T.B1_PER_ID1 = L.B1_PER_ID1
+ AND T.B1_PER_ID2 = L.B1_PER_ID2 AND T.B1_PER_ID3 = L.B1_PER_ID3
+JOIN dbo.B1PERMIT AS P
+  ON P.SERV_PROV_CODE = L.SERV_PROV_CODE AND P.B1_PER_ID1 = L.M1
+ AND P.B1_PER_ID2 = L.M2 AND P.B1_PER_ID3 = L.M3
+WHERE /* TRADE */ AND /* BUILDING */;""".replace("/* LISTED */", listed).replace("/* BUILDING_STATE */", ISSUANCE_BUILDING_STATE_SQL
+        ).replace("/* TRADE */", _iss_trade("T")).replace("/* BUILDING */", _ISS_BUILDING)
 
 
 # Intake and issuance can each be the only report carrying the permit.
@@ -880,33 +917,7 @@ WHERE c.REC_STATUS = 'A' AND c.B1_CON_STATUS = 'Applied'
               AND i.B1_PER_ID1 = c.B1_PER_ID1 AND i.B1_PER_ID2 = c.B1_PER_ID2 AND i.B1_PER_ID3 = c.B1_PER_ID3)
 GROUP BY c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3;
 
--- The building permits each trade permit is linked to, once each, whichever
--- end of the link it is on (D-97).
-SELECT DISTINCT L.SERV_PROV_CODE, L.B1_PER_ID1, L.B1_PER_ID2, L.B1_PER_ID3,
-       P.B1_PER_ID1 AS P1, P.B1_PER_ID2 AS P2, P.B1_PER_ID3 AS P3,
-       REPLACE(REPLACE(ISNULL(P.B1_ALT_ID,''), '|', ' '), '~', ' ') AS ALT,
-       REPLACE(REPLACE(ISNULL(P.B1_APPL_STATUS,''), '|', ' '), '~', ' ') AS APP_STATUS,
-       /* BUILDING_STATE */ AS STATE
-INTO #bld
-FROM (SELECT i.SERV_PROV_CODE, i.B1_PER_ID1, i.B1_PER_ID2, i.B1_PER_ID3,
-             R.B1_MASTER_ID1 AS M1, R.B1_MASTER_ID2 AS M2, R.B1_MASTER_ID3 AS M3
-      FROM #iss AS i JOIN dbo.XAPP2REF AS R
-        ON R.SERV_PROV_CODE = i.SERV_PROV_CODE AND R.B1_PER_ID1 = i.B1_PER_ID1
-       AND R.B1_PER_ID2 = i.B1_PER_ID2 AND R.B1_PER_ID3 = i.B1_PER_ID3
-      WHERE R.REC_STATUS = 'A'
-      UNION ALL
-      SELECT i.SERV_PROV_CODE, i.B1_PER_ID1, i.B1_PER_ID2, i.B1_PER_ID3, R.B1_PER_ID1, R.B1_PER_ID2, R.B1_PER_ID3
-      FROM #iss AS i JOIN dbo.XAPP2REF AS R
-        ON R.SERV_PROV_CODE = i.SERV_PROV_CODE AND R.B1_MASTER_ID1 = i.B1_PER_ID1
-       AND R.B1_MASTER_ID2 = i.B1_PER_ID2 AND R.B1_MASTER_ID3 = i.B1_PER_ID3
-      WHERE R.REC_STATUS = 'A') AS L
-JOIN dbo.B1PERMIT AS T
-  ON T.SERV_PROV_CODE = L.SERV_PROV_CODE AND T.B1_PER_ID1 = L.B1_PER_ID1
- AND T.B1_PER_ID2 = L.B1_PER_ID2 AND T.B1_PER_ID3 = L.B1_PER_ID3
-JOIN dbo.B1PERMIT AS P
-  ON P.SERV_PROV_CODE = L.SERV_PROV_CODE AND P.B1_PER_ID1 = L.M1
- AND P.B1_PER_ID2 = L.M2 AND P.B1_PER_ID3 = L.M3
-WHERE /* TRADE */ AND /* BUILDING */;
+/* LINKED_BUILDINGS */
 
 SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), t.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), t.SD_STP_NUM) AS StepId,
@@ -1006,8 +1017,7 @@ DROP TABLE #fee;
 DROP TABLE #iss;
 """.replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* ISSUANCE_CANDIDATES */", ISSUANCE_CANDIDATE_FROM_SQL)
    .replace("/* OPEN_TASK */", ISSUANCE_OPEN_TASK_SQL).replace("/* ONLINE_CONTACTS */", ONLINE_CONTACTS_SQL)
-   .replace("/* BUILDING_STATE */", ISSUANCE_BUILDING_STATE_SQL).replace("/* TRADE */", _iss_trade("T"))
-   .replace("/* BUILDING */", _ISS_BUILDING))
+   .replace("/* LINKED_BUILDINGS */", _linked_buildings_sql("#iss")))
 
 
 # Review history for the Metrics panel (roadmap D1, 5.75): every recorded
@@ -1647,6 +1657,12 @@ ORDER BY B.GA_USERID, B.G6_ACT_NUM;
 # contact custom fields (BCHCKBOX, as HISTORIC_SQL reads them). PRIVACY: named
 # columns only, never c.* (tests/test_intake_source.py checks); only type,
 # name, business, phone and email leave the database. Read-only.
+# 7.68 (D-101, maintainer, December 28, 2026): a trade permit whose only open
+# task is Intake has not moved on, although its record status is In Process: it
+# waits for the building permit it is linked to, and belongs in Intake.
+# BuildingCount and BuildingPermits (every linked building permit with its
+# state, as BuildingNotIssued in ISSUANCE_SQL) say where that one stands, and
+# OtherOpenCount how many other tasks are open. The page decides (intakeBuilding).
 INTAKE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND A.B1_ALT_ID LIKE 'BLD%'
@@ -1660,8 +1676,9 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
 # 59e-intake.js): Needs Information when the latest open Intake task's status
 # or the record status asks the applicant for more (CONFIG.INTAKE
 # ADDITIONAL_INFO_*), else Intake when the record status is Online Submittal
-# (CONFIG.INTAKE.ONLINE_STATUS), else Left at Intake. Change both together.
-INTAKE_QUEUE_FROM_SQL = r"""FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3,
+# (CONFIG.INTAKE.ONLINE_STATUS) or it is a trade permit that stays there for its
+# building permit (_INTAKE_STAYS_SQL), else Intake Task Still Open. Change both together.
+INTAKE_QUEUE_FROM_SQL = r"""FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID, A.B1_PER_CATEGORY,
              LTRIM(RTRIM(ISNULL(A.B1_APPL_STATUS, ''))) AS RecordStatus
 """ + INTAKE_CANDIDATE_FROM_SQL + r""") AS A
 CROSS APPLY (SELECT TOP 1 LTRIM(RTRIM(ISNULL(G.SD_APP_DES, ''))) AS TaskStatus
@@ -1675,9 +1692,27 @@ WHERE """
 _INTAKE_NEEDS_INFO_SQL = ("(it.TaskStatus IN ('Add''l Info Req''d', 'Application Incomplete') "
                           "OR A.RecordStatus = 'Additional Info Required')")
 _INTAKE_ONLINE_SQL = "A.RecordStatus = 'Online Submittal'"
+INTAKE_OTHER_OPEN_SQL = ("SELECT COUNT(*) FROM dbo.GPROCESS AS g WHERE g.SERV_PROV_CODE = A.SERV_PROV_CODE AND g.B1_PER_ID1 = A.B1_PER_ID1"
+                         " AND g.B1_PER_ID2 = A.B1_PER_ID2 AND g.B1_PER_ID3 = A.B1_PER_ID3 AND g.SD_PRO_DES <> 'Intake'"
+                         " AND g.SD_CHK_LV1 = 'Y' AND ISNULL(g.SD_CHK_LV2,'N') <> 'Y'")
+# The trade permits that stay in Intake until their building permit is issued,
+# and then until their own intake is done (the page's intakeStays).
+_INTAKE_TRADE_SQL = "(A.RecordStatus = 'In Process' AND " + _iss_trade("A") + " AND (" + INTAKE_OTHER_OPEN_SQL + ") = 0)"
+_INTAKE_WAITS_SQL = _iss_linked(ISSUANCE_BUILDING_STATE_SQL + " = 'W'")
+_INTAKE_STAYS_SQL = ("(" + _INTAKE_TRADE_SQL + " AND (" + _INTAKE_WAITS_SQL + " OR (" +
+                     _iss_linked(ISSUANCE_BUILDING_STATE_SQL + " = 'I'") + " AND NOT " +
+                     _iss_linked(ISSUANCE_BUILDING_STATE_SQL + " = 'U'") + ")))")
 
 INTAKE_SQL = remote_batch(r"""
 SET NOCOUNT ON;
+
+SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3
+INTO #itk
+/* INTAKE_CANDIDATES */;
+
+CREATE CLUSTERED INDEX ix_itk ON #itk (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
+
+/* LINKED_BUILDINGS */
 
 SELECT A.B1_ALT_ID AS RecordID,
        A.B1_FILE_DD AS FiledDate,
@@ -1691,16 +1726,19 @@ SELECT A.B1_ALT_ID AS RecordID,
        NULLIF(LTRIM(RTRIM(ISNULL(it.ASGN_FNAME,'') + ' ' + CASE WHEN NULLIF(it.ASGN_MNAME,'') IS NOT NULL
              THEN it.ASGN_MNAME + ' ' ELSE '' END + ISNULL(it.ASGN_LNAME,''))),'') AS AssignedTo,
        it.G6_ASGN_DD AS AssignedDate,
+       CONVERT(varchar(20), (/* OTHER_OPEN */)) AS OtherOpenCount,
+       CONVERT(varchar(20), ISNULL(bc.N,0)) AS BuildingCount,
+       ISNULL(bl.LIST,'') AS BuildingPermits,
        A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3,
        ap.Name AS ApplicantName, ap.Business AS ApplicantBusiness,
        ap.Phone AS ApplicantPhone, ap.Email AS ApplicantEmail,
        pr.ContactType AS ProfType, pr.Name AS ProfName, pr.Business AS ProfBusiness,
        pr.Phone AS ProfPhone, pr.Email AS ProfEmail,
        ac.Name AS AppContactName, ac.Phone AS AppContactPhone, ac.Email AS AppContactEmail
-FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID,
-             A.B1_FILE_DD, A.B1_APPL_STATUS, A.B1_APPL_STATUS_DATE, A.B1_PER_GROUP,
-             A.B1_PER_TYPE, A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY
-/* INTAKE_CANDIDATES */) AS A
+FROM #itk AS k
+JOIN dbo.B1PERMIT AS A
+  ON A.SERV_PROV_CODE = k.SERV_PROV_CODE AND A.B1_PER_ID1 = k.B1_PER_ID1
+ AND A.B1_PER_ID2 = k.B1_PER_ID2 AND A.B1_PER_ID3 = k.B1_PER_ID3
 CROSS APPLY (   -- the open Intake task, the latest by status date
     SELECT TOP 1 G.SD_APP_DES, G.G6_STAT_DD, G.SD_COMMENT,
            G.ASGN_FNAME, G.ASGN_MNAME, G.ASGN_LNAME, G.G6_ASGN_DD
@@ -1717,6 +1755,21 @@ LEFT JOIN dbo.BPERMIT_DETAIL AS PD
 LEFT JOIN dbo.BWORKDES AS BW
   ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
  AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
+OUTER APPLY (   -- linked building permits: how many
+    SELECT COUNT(*) AS N
+    FROM #bld AS b
+    WHERE b.SERV_PROV_CODE = A.SERV_PROV_CODE AND b.B1_PER_ID1 = A.B1_PER_ID1
+      AND b.B1_PER_ID2 = A.B1_PER_ID2 AND b.B1_PER_ID3 = A.B1_PER_ID3
+) AS bc
+OUTER APPLY (   -- and which: number ~ state ~ record status ~ Accela key
+    SELECT STUFF((
+        SELECT '|' + b.ALT + '~' + b.STATE + '~' + b.APP_STATUS + '~' + b.P1 + '~' + b.P2 + '~' + b.P3
+        FROM #bld AS b
+        WHERE b.SERV_PROV_CODE = A.SERV_PROV_CODE AND b.B1_PER_ID1 = A.B1_PER_ID1
+          AND b.B1_PER_ID2 = A.B1_PER_ID2 AND b.B1_PER_ID3 = A.B1_PER_ID3
+        ORDER BY b.ALT, b.P1, b.P2, b.P3
+        FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, '') AS LIST
+) AS bl
 OUTER APPLY (   -- street line, primary address first (as ISSUANCE_SQL)
 /* ADDRESS_LINE */
 ) AS ad
@@ -1731,8 +1784,12 @@ OUTER APPLY (   -- the application contact custom fields
       AND B.REC_STATUS = 'A' AND B.B1_CHECKBOX_DESC IN ('Contact Person','Telephone Number','Email')
 ) AS ac
 ORDER BY A.B1_FILE_DD, A.B1_ALT_ID;
+
+DROP TABLE #bld;
+DROP TABLE #itk;
 """.replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* INTAKE_CANDIDATES */", INTAKE_CANDIDATE_FROM_SQL)
-   .replace("/* ONLINE_CONTACTS */", ONLINE_CONTACTS_SQL))
+   .replace("/* ONLINE_CONTACTS */", ONLINE_CONTACTS_SQL).replace("/* OTHER_OPEN */", INTAKE_OTHER_OPEN_SQL)
+   .replace("/* LINKED_BUILDINGS */", _linked_buildings_sql("#itk")))
 
 # Certificate of Occupancy (CO1, 7.25): counts-only probes for the planned
 # Certificate of Occupancy tab (docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md).
@@ -2363,10 +2420,17 @@ DB_PROBES = (
     # 6.55: the same records split as the Online Permits chips split them, so
     # one run compares each queue with Accela. They must add up to the total.
     ("db_intake_queue_intake", remote_count(INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
-                                            " AND " + _INTAKE_ONLINE_SQL)),
+                                            " AND (" + _INTAKE_ONLINE_SQL + " OR " + _INTAKE_STAYS_SQL + ")")),
     ("db_intake_queue_needinfo", remote_count(INTAKE_QUEUE_FROM_SQL + _INTAKE_NEEDS_INFO_SQL)),
     ("db_intake_queue_other", remote_count(INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
-                                           " AND NOT " + _INTAKE_ONLINE_SQL)),
+                                           " AND NOT " + _INTAKE_ONLINE_SQL + " AND NOT " + _INTAKE_STAYS_SQL)),
+    # 7.68 (D-101): of the trade permits In Process with only Intake open,
+    # those waiting for a building permit, and those linked to none, which
+    # stay in Intake Task Still Open because nothing says what they wait for.
+    ("db_intake_building_waits", remote_count(INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
+                                              " AND " + _INTAKE_TRADE_SQL + " AND " + _INTAKE_WAITS_SQL)),
+    ("db_intake_building_none", remote_count(INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
+                                             " AND " + _INTAKE_TRADE_SQL + " AND NOT " + _iss_linked("1 = 1"))),
     ("db_issuance_no_review",
      remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +

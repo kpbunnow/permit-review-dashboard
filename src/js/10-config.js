@@ -232,6 +232,10 @@ var CONFIG = {
     // status is shown on the row: an Issued or Withdrawn record still at
     // Intake is a task to close in Accela (the clean-up staff asked for).
     ONLINE_STATUS: "Online Submittal",
+    // A trade permit staff made with its building permit carries this status
+    // from the start (7.68, D-101): with only its Intake task open it has not
+    // moved on, it waits for the building permit it is linked to.
+    TRADE_STATUS: "In Process",
     // Age limits in business days (6.53, maintainer, December 11, 2026):
     // the row turns yellow at `warn` and red at `alert`. Intake: an online
     // submittal not yet accepted. Needs Information: waiting on the
@@ -753,6 +757,8 @@ var CAT_OTHER     = "Other";
 // The sub-status of a record left at Intake after its status moved on
 // (6.53): a clean-up item, never flagged as late (59e-intake.js).
 var INTAKE_LEFT_SUB = "Intake Task Still Open";
+// A trade permit at Intake whose building permit was issued since (7.68).
+var INTAKE_BUILT_SUB = "Building Permit Issued";
 var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL,
                       CAT_REV_DONE, CAT_READY, CAT_OTHER];
 

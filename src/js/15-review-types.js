@@ -162,6 +162,7 @@ var REVIEW_TRACKS = {
   // Intake (sub INTAKE_LEFT_SUB) is never flagged.
   itk: { kind: "record", name: "Online Intake", otherName: "", others: [], present: "has_itk", pickup: false,
          startDate: function(p, t){ return t.filed; },
+         statusFromSub: ["Waiting On Building Permit", "Building Permit Issued"],
          namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not Assigned", emptyStatus: "New Submission",
          taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
          categorize: function(t){ return intakeCategory(t); },
@@ -176,6 +177,10 @@ var REVIEW_TRACKS = {
          })(),
          ageThresholds: [
            { cat: CAT_NEEDS_REV, sub: INTAKE_LEFT_SUB, warn: null, alert: null },
+           // 7.68: waiting for a building permit is nobody's delay at Intake;
+           // once it is issued the age still counts from long before that.
+           { cat: CAT_IN_LINE, warn: null, alert: null },
+           { cat: CAT_READY, warn: null, alert: null },
            { cat: CAT_NEEDS_REV, warn: CONFIG.INTAKE.AGE_LIMITS.INTAKE.warn, alert: CONFIG.INTAKE.AGE_LIMITS.INTAKE.alert },
            { cat: CAT_ON_APPL, warn: CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO.warn, alert: CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO.alert }
          ],
@@ -302,12 +307,16 @@ function issuedFailedCards(){
 // The Intake and Needs Information queues' cards (6.51).
 function intakeCardNames(){
   var n = {};
+  n[CAT_IN_LINE] = "Waiting On Building Permit";
   n[CAT_NEEDS_REV] = "New Submissions";
+  n[CAT_READY] = "Building Permit Issued";
   n[CAT_ON_APPL] = "Needs Information";
   return n;
 }
 function intakeCardBlurbs(){
   var b = {};
+  b[CAT_IN_LINE] = "A trade permit (electrical, plumbing or HVAC) at Intake, linked to a building permit that has not been issued. Never marked late.";
+  b[CAT_READY] = "A trade permit still at Intake whose building permit has been issued: continue its intake. New online submittals stay under New Submissions.";
   b[CAT_NEEDS_REV] = "Online Submittal at Intake with no request for more information: accept it, or ask for more.";
   b[CAT_ON_APPL] = "At Intake, waiting on the applicant: the Intake status is Add'l Info Req'd or Application Incomplete, or the record status is Additional Info Required.";
   return b;
@@ -491,23 +500,26 @@ var REVIEW_TYPES = [
   // waiting on the applicant; Records left at Intake: every other record
   // with an open Intake task (In Process, Issued, Withdrawn, ...), the
   // Intake tasks to close in Accela.
-  // The three Intake queues have no status cards (D-99, 7.66): every record of
-  // one falls in the same group, so the only card repeated the queue's chip.
+  // Needs Information and Intake Task Still Open have no status cards (D-99,
+  // 7.66): every record of one falls in the same group, so the only card
+  // repeated the queue's chip. Intake has three since 7.68 (D-101): new
+  // submissions, and the trade permits whose building permit is not issued
+  // yet, or is by now.
   onlinePermitView({ id: "intake", label: "Intake", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
-    why: "Record status Online Submittal, at an open Intake task",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"], oldestFirst: true,
+    why: "At an open Intake task: online submittals, and trade permits linked to a building permit",
+    selector: "intake", reportSchema: 2, requires: ["hasitk"], oldestFirst: true,
     loadOnOpen: true,
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review Done",
     detailLead: "intake",
-    hideCategories: CATEGORY_ORDER,
+    hideCategories: [CAT_ON_APPL, CAT_REV_DONE, CAT_OTHER],
     categoryNames: intakeCardNames(),
     categoryBlurbs: intakeCardBlurbs() }),
   onlinePermitView({ id: "needinfo", label: "Needs Information", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting Since",
+    selector: "needinfo", reportSchema: 2, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting Since",
     loadOnOpen: true,
     templateScope: "request", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review Done",
@@ -519,7 +531,7 @@ var REVIEW_TYPES = [
     queueOf: "issue", queueLabel: "Intake Task Still Open",
     why: "Check the record in Accela before closing an open Intake task",
     groupLabel: "Record Status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
-    selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
+    selector: "intakeother", reportSchema: 2, requires: ["hasitk"],
     // Sorted by age, then record status (7.42); a saved status stays while the
     // report (or the Online Permits evidence) is not in yet.
     sortGroup: function(p){ return p && p.itk_item && p.itk_item.recordStatus || "Status unknown"; },

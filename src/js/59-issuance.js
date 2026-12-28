@@ -61,11 +61,12 @@ function issuanceMoney(n){
 // BuildingNotIssued: the linked building permits not issued, each "number ~
 // state ~ record status ~ Accela key" (ISSUANCE_BUILDING_STATE_SQL in
 // report_scripts.py). Null when it cannot be read.
-function issuanceBuildings(text){
+// Online intake's BuildingPermits lists the issued ones as well (state I).
+function issuanceBuildings(text, withIssued){
   if (!clean(text)) return [];
   var out = clean(text).split("|").map(function(entry){
     var f = entry.split("~").map(clean);
-    return f.length === 6 && f[0] && ["W", "C", "U"].indexOf(f[1]) >= 0 ? {id: f[0], state: f[1], status: f[2], key: f.slice(3)} : null;
+    return f.length === 6 && f[0] && ["W", "C", "U"].concat(withIssued ? "I" : []).indexOf(f[1]) >= 0 ? {id: f[0], state: f[1], status: f[2], key: f.slice(3)} : null;
   });
   return out.indexOf(null) >= 0 ? null : out;
 }
@@ -98,6 +99,7 @@ function issuanceTextHtml(p, text){
   (p.iss_tasks || []).forEach(function(t){
     (issuanceBuildings(t.evidence.buildings) || []).forEach(function(b){ known[b.id.toUpperCase()] = b; });
   });
+  if (p.itk_item) p.itk_item.buildings.forEach(function(b){ known[b.id.toUpperCase()] = b; });
   return linkedTextHtml(text, p.record_id, known);
 }
 

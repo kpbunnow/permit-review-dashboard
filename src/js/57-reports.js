@@ -106,7 +106,7 @@ var REPORT_SOURCES = {
     parse: parseIntakeXml, merge: mergeIntakeRows, matches: intakeRootMatches,
     contract: {grain: "one row per BLD record with an open Intake task", keys: ["RecordID"], home: null,
       scope: "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake", complete: true,
-      schema: 1, nullable: ["RecordStatus", "RecordStatusDate", "RecordGroup", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "IntakeStatus", "IntakeStatusDate", "IntakeComment", "AccelaID1", "AccelaID2", "AccelaID3",
+      schema: 2, nullable: ["RecordStatus", "RecordStatusDate", "RecordGroup", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "IntakeStatus", "IntakeStatusDate", "IntakeComment", "OtherOpenCount", "BuildingCount", "BuildingPermits", "AccelaID1", "AccelaID2", "AccelaID3",
         "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail", "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "AppContactName", "AppContactPhone", "AppContactEmail"],
       depends: [], enriches: [], bounds: {window: null, limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },

@@ -286,8 +286,7 @@ function arrivalReviewNoProjection(row){
 }
 
 function arrivalReviewPermitHtml(row){
-  return renderPermitIdLink({record_id: row.parent.record_id, accela_id1: row.parent.id1,
-    accela_id2: row.parent.id2, accela_id3: row.parent.id3});
+  return renderPermitIdLink(arrivalRecord(row));
 }
 
 function arrivalReviewProjectedHtml(p){
@@ -519,21 +518,21 @@ function arrivalReviewCopyRows(review, opts){
   var shown = review.rows.filter(function(r){ return arrivalReviewShown(r, opts, names); });
   var rows = inOrder(shown.filter(arrivalReviewAmPm)).concat(inOrder(shown.filter(function(r){ return !arrivalReviewAmPm(r); }))).map(function(r){
     var compared = r.result === "within" || r.result === "outside";
-    return [arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]), r.parent.record_id, r.address || "",
+    return copyRowLinked([arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]), r.parent.record_id, r.address || "",
       (r.inspection_type || "") + (r.type_changed ? " (was " + (r.projected_type || "another type") + ")" : ""), r.category]
       .concat(times(r.projected), [arrivalReviewActualTime(r), compared ? Math.round(r.diff) : "",
         r.status || "",
         r.result === "within" ? "Within" : r.result === "outside" ? "Outside" :
           r.result === "not_usable" ? (ARRIVAL_REVIEW_REASON_TEXT[r.reason] || "Not usable") : arrivalReviewNoProjection(r),
-        compared ? r.outside_by : ""]);
+        compared ? r.outside_by : ""]), 1, arrivalRecord(r));
   });
   return rows.concat(inOrder(arrivalReviewUnenteredShown(review, opts)).map(function(u){
-    return [arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]), u.parent.record_id, u.address || "",
+    return copyRowLinked([arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]), u.parent.record_id, u.address || "",
       u.inspection_type || "", u.category].concat(times(u.projected), ["", "", u.status || "",
-      "No result entered" + (u.projected ? "" : "; " + arrivalReviewNoProjection(u)), ""]);
+      "No result entered" + (u.projected ? "" : "; " + arrivalReviewNoProjection(u)), ""]), 1, arrivalRecord(u));
   })).concat(inOrder(arrivalReviewUnenteredShown(review, opts, "called_off")).map(function(c){
-    return [arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]) || "No inspector", c.parent.record_id, c.address || "",
-      c.inspection_type || "", c.category].concat(times(null), ["", "", c.status || "", arrivalReviewNoProjection(c), ""]);
+    return copyRowLinked([arrivalReviewWho(c.inspector_id, c.inspector_name || names[c.inspector_id]) || "No inspector", c.parent.record_id, c.address || "",
+      c.inspection_type || "", c.category].concat(times(null), ["", "", c.status || "", arrivalReviewNoProjection(c), ""]), 1, arrivalRecord(c));
   }));
 }
 

@@ -10,7 +10,7 @@ module.exports = async function (scenario, origin) {
         row('BLDNRI-2099-0001','Example Counter')+row('BLDNRI-2099-0002','Example Other')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',body}));
       const filed=(id,who)=>'<Details RecordID="'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="Online Submittal" IntakeStatus="" Task="Intake" Active="Y" Complete="N" AssignedTo="'+who+'" FiledDate="2026-12-01T00:00:00"/>';
-      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},
         body:'<Report xmlns="DashboardOnlineIntake" Name="DashboardOnlineIntake"><Intake><Details_Collection>'+filed('BLDRES-2099-0003','Example Counter')+filed('BLDRES-2099-0004','Example Other')+'</Details_Collection></Intake></Report>'}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,2);

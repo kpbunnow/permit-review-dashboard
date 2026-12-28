@@ -859,7 +859,7 @@ function renderTrackBlock(p, b){
     : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
     // "Balance due $355." under a row whose status already says it.
-    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments, b.track === "iss" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
+    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
 }
 
 // At Permit Issuance in a review view: the status Online Permits gives the
@@ -926,6 +926,8 @@ function onlineAction(b){
   }
   if (b.track !== "itk") return "";
   if (b.sub === INTAKE_LEFT_SUB) return "Verify open Intake task";
+  if (b.sub === SUB_ISS_BUILDING) return "Wait for the building permit";
+  if (b.sub === INTAKE_BUILT_SUB) return "Continue the intake";
   return b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
 }
 

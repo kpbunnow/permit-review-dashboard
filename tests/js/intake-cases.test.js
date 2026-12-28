@@ -92,10 +92,13 @@ function compare(D, got, cases) {
     if (staff !== (e.staff || '')) return 'staff: ' + where + ' names ' + JSON.stringify(staff);
     // A respelled status (variant) is quoted in the comment as it came.
     if ((g.t.comments || '').toLowerCase() !== e.comments.toLowerCase()) return 'comments: ' + where + ' ' + JSON.stringify(g.t.comments);
+    if (g.queue === 'intake' && D.reviewTypeDef('intake').categoryNames[D.intakeCategory(g.t)[0]] !== (e.card || 'New Submissions')) return 'card: ' + where + ' is in ' + D.intakeCategory(g.t)[0];
   }
   return null;
 }
-const handCounts = cases => cases.filter(c => c.expect.listed).reduce((n, c) => (n[c.expect.queue]++, n), {intake: 0, needinfo: 0, other: 0});
+const handCounts = cases => cases.filter(c => c.expect.listed).reduce((n, c) => (n[c.expect.queue]++, n),
+  // B01-B03, B06, B12 and B14: trade permits in Intake that are no online submittal.
+  {intake: 0, needinfo: 0, other: 0, trades: cases.filter(c => /^B(01|02|03|06|12|14)$/.test(c.id)).length});
 
 test('DV2: every case shows its hand-written queue, status, age, warning, views and contacts, for every seed', () => {
   for (const seed of SEEDS) {

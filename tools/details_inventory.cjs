@@ -230,7 +230,7 @@ async function start(p, origin, opt) {
       body: wrap("DashboardInspections", insp.concat(inspUndated).filter(x => x.RecordID === id), ' DashboardScope="record=' + id + '" DashboardSchema="1"')}); });
   await answer("**/db/certificates.xml", wrap("DashboardCertificates", cert), 3);
   await answer("**/db/certificate_contacts.xml", wrap("DashboardCertificateContacts", certCon), 1);
-  await answer("**/db/intake.xml", fs.readFileSync(path.join(root, "tests/fixtures/intake_report.xml"), "utf8"), 1);
+  await answer("**/db/intake.xml", fs.readFileSync(path.join(root, "tests/fixtures/intake_report.xml"), "utf8"), 2);
   await p.goto(origin);
   await idle(p);
 }

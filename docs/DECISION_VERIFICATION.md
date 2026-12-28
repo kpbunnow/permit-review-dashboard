@@ -194,7 +194,7 @@ CI job, not by these cases).
 
 ## DV2 · Online intake
 
-**Cases.** 56 hand-written cases in
+**Cases.** 71 hand-written cases in
 [`tools/make_intake_cases.py`](../tools/make_intake_cases.py) on a fixed
 clock, Wednesday 18 March 2099 (a month with no city holiday, so ages are
 counted by hand). They cover:
@@ -209,6 +209,9 @@ counted by hand). They cover:
   the day of the task's, either or both without a date, a newer status that is
   not a request, and a date after today;
 - Intake Task Still Open (In Process, Issued, no record status), never flagged;
+- trade permits and the building permits they are linked to (D-101, B01–B15):
+  waiting, issued since, several, closed out or unclear, linked from either
+  side or not at all, with another task open, and asked for information;
 - not listed: completed or inactive Intake, ZON and PERTEM records, inactive
   records, other agencies, no Intake task; and listed with no completion flag
   or an Intake task named in other case;
@@ -934,7 +937,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 862 cases, including 288 certificate
+main case lists of the eight suites hold 877 cases, including 288 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written
