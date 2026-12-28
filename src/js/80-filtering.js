@@ -303,6 +303,11 @@ function endListPrint(){
 }
 
 // Everything the filter pass needs, read once from the controls.
+// Queue choices of a task-list view that look at open tasks only.
+function filterReadsOpenTasks(view, preset){
+  return !!view.taskTypeFilter && (preset === "mine" || preset === "unassigned" || preset === "ready");
+}
+
 function readFilters(){
   var f = {};
   f.term = document.getElementById("q").value.trim().toLowerCase();
@@ -350,8 +355,8 @@ function readFilters(){
   // Task-list views (Site Plan): filters on staff or task type
   // must match an explicitly open task: a finished task's assignee is
   // history, not current work.
-  f.openTasksOnly = !!f.view.taskTypeFilter && !!(f.landTaskType || f.revs.length || f.taskGroups.length ||
-    f.preset === "mine" || f.preset === "unassigned" || f.preset === "ready");
+  f.openTasksOnly = !!f.view.taskTypeFilter && !!(f.landTaskType || f.revs.length || f.taskGroups.length) ||
+    filterReadsOpenTasks(f.view, f.preset);
   // Any filter that narrows tasks (not just records) shows the matching tasks.
   // A building plan at the location is a fact of the record, not of one task.
   f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || (f.preset !== "all" && f.preset !== "bpapproved" && f.preset !== "bpunchecked"));

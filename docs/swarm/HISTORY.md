@@ -207,6 +207,7 @@ When authors finished was not recorded then.
 | D-101 | A trade permit waiting for its building permit is in Intake, not in Intake Task Still Open, with a filter of its own there. Copied lists keep the links to Accela | the maintainer, December 28, 2026: "I would prefer that those actually go to the intake chip and that there be a sub filter showing things at intake that are waiting for a corresponding building permit" |
 | D-102 | Certificate of Occupancy: a ZNCOO fee is as good as a COO1 fee; either one is enough | the maintainer, December 28, 2026: "if either this fee or COO1 fee has been charged, that is sufficient" |
 | D-103 | Online Permits has no row of its own (Unassigned Only, Sort By Age, hint); it is set up like the review views | the maintainer, December 28, 2026: "bring this view into alignment with the same format and setup as building code, zoning, sign letter, and historic" |
+| D-104 | Email Template Studio offers the two main views, their sub views and each filter, and holds the current messages to change | the maintainer, December 28, 2026: "templates to be created for the two main views", "each of the Filters for the subview", "also load all the current existing templates to be modified or adjusted" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -456,3 +457,8 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 - TRIAL-145-P (D-103): the row is removed. Its two controls exist in every view (the Queue choice, a click on the Days number). Kept as decided before: Intake and Needs Information start with the oldest (#342).
 - TRIAL-144-P: the wording left by the review of 7.69 names both fee codes.
+
+## 7.71 Email templates by view and filter
+
+- TRIAL-147-P (D-104): the Studio's views, filters and messages are written from the dashboard by `tools/make_email_places.cjs`. A template with a filter asks the list's own tests, so both agree; the browser scenario compares every filter with the list. An exported message with an id starting `dash_` replaces the built-in one.
+- Not offered as filters: staff, department, district and task type (their values change with the data), My Review Queue, and the cards for missing data.

@@ -100,6 +100,9 @@ dialog li{margin:8px 0}
 #linkError{color:#9d351d;font-size:13px}
 #fieldTarget{width:auto;margin-left:8px}
 .dialogBody small{display:block;overflow-wrap:anywhere}
+#shipped{width:100%;margin:0 0 12px}
+#where{margin-top:5px}
+.entry .tag{color:var(--green);font-weight:600}
 .pickrow{cursor:pointer;font-size:14px;font-weight:600}
 .pickrow input{width:17px;height:17px;accent-color:var(--green);flex:none}
 code{color:var(--green);font-size:12px}
@@ -119,6 +122,7 @@ footer{margin-top:14px}
 <aside>
 <div class="row between"><h2>My templates</h2><span id="count"></span></div>
 <button class="primary" id="new" data-icon="plus">New template</button>
+<button id="shipped" data-icon="folder">Load dashboard templates</button>
 <div class="search" data-icon="search"><input id="search" type="search" placeholder="Find a template" aria-label="Search by template or view"></div>
 <div id="list" aria-label="Select a template"></div>
 <small id="saveState" role="status"></small>
@@ -127,9 +131,11 @@ footer{margin-top:14px}
 <div class="row between"><h2>Write template</h2><div class="row"><button class="quiet" id="copy" data-icon="copy">Duplicate</button><button class="quiet" id="delete" aria-label="Delete template" title="Delete template" data-icon="trash"></button></div></div>
 <label class="field">Template name<input id="title" maxlength="80" placeholder="Name shown to staff"></label>
 <div class="fields">
-<label class="field">Dashboard view<select id="view"></select></label>
-<label class="field">When to offer it<select id="rule"></select></label>
+<label class="field">Main view<select id="section"></select></label>
+<label class="field">Sub view<select id="view"></select></label>
 </div>
+<label class="field">Filter<select id="rule"></select></label>
+<p id="where" class="hint"></p>
 <label class="field">Subject<input id="subject" maxlength="180" placeholder="Use a short subject"></label>
 <div class="row between field"><label for="body">Message</label> <small id="length"></small></div>
 <div class="edit">
@@ -185,18 +191,33 @@ function icon(k){
   return svg;
 }
 document.querySelectorAll("[data-icon]").forEach(function(n){n.prepend(icon(n.dataset.icon))});
-var views={
-  plan:"Building Code",zon:"Zoning",sign:"Sign/Letter",hist:"Historic",lu:"Site Plan",
-  intake:"Online · Intake",needinfo:"Online · Needs Information",intakeother:"Online · Intake Task Still Open",
-  issue:"Online · At Permit Issuance",issued:"Issued permits",
-  needinsp:"Needs Inspection",nextinsp:"Needs Next Inspection",failinsp:"Failed Inspection Needs Follow-up",
-  expiring:"About To Expire",renewal:"Need Renewal Or Final Inspection",expired:"Expired Close Permit"
-};
-var rules={manual:"Any record in this view",waiting:"In line for review",issue:"Ready to issue or balance due",intake:"New Intake only"};
-function rulesFor(v){
-  if(["plan","zon","sign"].includes(v))return ["manual","waiting","issue"];
-  if(v==="issue")return ["manual","issue"];
-  return v==="intake"?["manual","intake"]:["manual"];
+// Main view, sub view, then its queues with every filter staff can pick:
+// [section, name, [[tab, name, [[view, queue, [[rule, filter]]]]]]]. Written by
+// tools/make_email_places.cjs from the dashboard. Do not edit by hand.
+var places=[["bcr","Building Code Review",[["all_bcr","All Views",[["all_bcr","",[["manual","Any Record In Building Code Review"]]]]],["all_reviews","Building Code, Zoning And Sign/Letter",[["all_reviews","",[["manual","Any Record In These Views"],["waiting","Every review still in line"],["issue","Ready to issue or balance due, checked at issuance"]]]]],["plan","Building Code",[["plan","",[["manual","Any Record"],["card_inline","In Line For Initial Review"],["card_review","Needs Review"],["sub_under","Needs Review: Assigned For Initial Review"],["sub_received","Needs Review: Revision Received"],["card_applicant","Revisions Needed"],["card_done","Approved – Zoning Review Due"],["card_ready","At Permit Issuance"],["queue_unassigned","Unassigned"],["queue_applicant","Waiting On Applicant"],["queue_overdue","Overdue"],["waiting","Every review still in line"],["issue","Ready to issue or balance due, checked at issuance"]]]]],["zon","Zoning",[["zon","",[["manual","Any Record"],["card_inline","In Line For Initial Review"],["card_review","Needs Review"],["sub_under","Needs Review: Assigned For Initial Review"],["sub_received","Needs Review: Revision Received"],["card_applicant","Revisions Needed"],["card_done","Approved – Building Review Due"],["queue_unassigned","Unassigned"],["queue_applicant","Waiting On Applicant"],["queue_overdue","Overdue"],["waiting","Every review still in line"],["issue","Ready to issue or balance due, checked at issuance"]]]]],["sign","Sign/Letter",[["sign","",[["manual","Any Record"],["card_inline","In Line For Initial Review"],["card_review","Needs Review"],["sub_under","Needs Review: Assigned For Initial Review"],["sub_received","Needs Review: Revision Received"],["card_applicant","Revisions Needed"],["card_done","Approved – Building Review Due"],["card_ready","At Permit Issuance"],["queue_unassigned","Unassigned"],["queue_applicant","Waiting On Applicant"],["queue_overdue","Overdue"],["waiting","Every review still in line"],["issue","Ready to issue or balance due, checked at issuance"]]]]],["hist","Historic",[["hist","",[["manual","Any Record"],["card_inline","In Line For Initial Review"],["card_review","Needs Review"],["sub_under","Needs Review: Assigned For Initial Review"],["sub_received","Needs Review: Revision Received"],["card_applicant","Revisions Needed"],["queue_unassigned","Unassigned"],["queue_applicant","Waiting On Applicant"],["queue_overdue","Overdue"]]]]],["issue","Online Permits",[["all_issue","Every queue",[["manual","Any Record In Online Permits"]]],["intake","Intake",[["manual","Any Record"],["card_inline","Waiting On Building Permit"],["card_review","New Submissions"],["card_ready","Building Permit Issued"],["queue_unassigned","Unassigned In This Queue"],["intake","New online submission, with the online payment text"]]],["needinfo","Needs Information",[["manual","Any Record"],["queue_unassigned","Unassigned In This Queue"]]],["issue","At Permit Issuance",[["manual","Any Record"],["card_inline","Waiting On Building Permit"],["card_review","Needs Verification"],["card_applicant","Balance Due"],["card_ready","Ready To Issue"],["queue_unassigned","Unassigned"],["issue","Ready to issue or balance due, checked at issuance"]]],["intakeother","Intake Task Still Open",[["manual","Any Record"],["queue_unassigned","Unassigned In This Queue"]]]]],["issued","Issued Permits",[["all_issued","Every queue",[["manual","Any Record In Issued Permits"]]],["issued","All Issued Permits",[["manual","Any Record"]]],["needinsp","Needs Inspection",[["manual","Any Record"],["card_review","Not Scheduled"],["card_done","Inspection Scheduled"]]],["nextinsp","Needs Next Inspection",[["manual","Any Record"],["card_applicant","Nothing Scheduled"],["card_done","Next Inspection Scheduled"]]],["failinsp","Failed Inspection Needs Follow-Up",[["manual","Any Record"],["card_review","Failed 31–90 Days Ago"],["card_applicant","Failed Over 90 Days Ago"],["card_other","Failed, Date Not Reported"]]],["expiring","About To Expire",[["manual","Any Record"],["card_review","Never Inspected"],["card_applicant","Inspected, Nothing Scheduled"],["card_done","Inspection Scheduled"]]],["renewal","Need Renewal Or Final Inspection",[["manual","Any Record"],["card_review","Never Inspected"],["card_applicant","Inspected, Nothing Scheduled"],["card_done","Inspection Scheduled"]]],["expired","Expired Close Permit",[["manual","Any Record"],["card_review","Never Inspected"],["card_applicant","Inspected, Nothing Scheduled"],["card_done","Inspection Scheduled"]]]]],["co","Certificate Of Occupancy",[["co","",[["manual","Any Record"],["card_review","Waiting"],["card_ready","Ready To Issue"],["card_other","Clean-Up: Task Open, No Certificate Fee"]]]]]]],["lu","Site Plan Review",[["lu","Site Plan",[["lu","",[["manual","Any Record"],["card_inline","In Line For Initial Review"],["card_review","Needs Review"],["sub_under","Needs Review: Assigned For Initial Review"],["sub_received","Needs Review: Revision Received"],["card_applicant","Revisions Needed"],["card_done","Has Completed Tasks"],["queue_unassigned","Unassigned"],["queue_applicant","Waiting On Applicant"],["queue_ready","LM Ready To Advance"],["queue_lmone","One Agency Remaining"],["queue_lmcheck","Check LM Workflow"],["queue_bpapproved","Building Plan Approved Here"]]]]]]]];
+var views={},rules={},homes={};
+places.forEach(function(s){s[2].forEach(function(t){t[2].forEach(function(g){
+  var all=g[0].indexOf("all_")===0;
+  views[g[0]]=all?(g[0]==="all_"+s[0]?s[1]+" (all views)":t[1]+(g[1]?" (every queue)":"")):t[1]+(g[1]?" · "+g[1]:"");
+  homes[g[0]]={section:s[0],sectionName:s[1],tab:t[0],queue:g[1]||t[1]};
+  rules[g[0]]={};
+  g[2].forEach(function(r){rules[g[0]][r[0]]=r[1]});
+})})});
+function rulesFor(v){return Object.keys(rules[v])}
+function ruleName(t){return rules[t.view][t.rule]}
+function placeName(t){return views[t.view]+(t.rule==="manual"?"":" · "+ruleName(t))}
+// Every view a template reaches: all_ places reach several.
+function reach(v){
+  if(v.indexOf("all_"))return [v];
+  if(v==="all_reviews")return ["plan","zon","sign"];
+  return Object.keys(views).filter(function(k){return k.indexOf("all_")&&[homes[k].section,homes[k].tab].includes(v.slice(4))});
+}
+// Every message the dashboard offers now, written by the same tool.
+var shipped={"templates":[{"id":"dash_in_line","view":"all_reviews","name":"In Line For Review","rule":"waiting","subject":"{record} - {address} - In Line For Review","body":"Your plan submittal for {address} has been accepted and is in line for review.\n\nOnce your plan is reviewed, you will receive an email identifying whether the plans have been approved or what additional information is required for approval.  Permit Number {record} has been assigned to your application.\n\nIn addition to the building plan review, the following items/reviews need to be completed before the permit can be issued:\n\n•  Zoning review – Zoning has been given the plans and will contact you directly if they are approved or additional info is needed.\n\n{paymentSection}\n\nOnce all the items above have been approved and completed, your permit will be emailed to you and work can begin."},{"id":"dash_addl_info","view":"all_reviews","name":"Additional Information Needed","rule":"manual","subject":"{record} - {address} - Additional Information Needed","body":""},{"id":"dash_approved","view":"all_reviews","name":"Plans Approved","rule":"manual","subject":"{record} - {address} - Plans Approved","body":""},{"id":"dash_reminder","view":"all_reviews","name":"Issue Permit Reminder","rule":"issue","subject":"{record} - {address} - Issue Permit Reminder","body":"This is a reminder that the permit application for {summary} has been reviewed and approved but the permit has not yet been issued.\n\nPlease arrange to have the contractor book an appointment at our permit counter to pay any outstanding fees and collect the approved plans so the permit can be issued.\n\n{booking}"},{"id":"dash_historic_instructions","view":"hist","name":"Historic or Landmark Application Instructions","rule":"manual","subject":"{record} - {address} - Historic or Landmark Application Instructions","body":"We have received your online application {record} at {address} for:\n\n{work}\n\nThis property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.\n\nPlease review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at {team}.\n\n{coa}\n\nLocal Landmarks:\n{landmark}\n\nLocal Historic Districts:\n{district}\n{design}\n\nYou may contact the Preservation team at {team} or {phone} (email is preferred).\n\nPlease be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.\n\nThank you,"},{"id":"dash_intake_in_line","view":"intake","name":"In Line For Review","rule":"intake","subject":"{record} - {address} - In Line For Review","body":"Your plan submittal for {address} has been accepted and is in line for review.\n\nOnce your plan is reviewed, you will receive an email identifying whether the plans have been approved or what additional information is required for approval.  Permit Number {record} has been assigned to your application.\n\nIn addition to the building plan review, the following items/reviews need to be completed before the permit can be issued:\n\n•  Zoning review – Zoning has been given the plans and will contact you directly if they are approved or additional info is needed.\n\n{paymentSection}\n\nOnce all the items above have been approved and completed, your permit will be emailed to you and work can begin."},{"id":"dash_needinfo_request","view":"needinfo","name":"Additional Information Needed","rule":"manual","subject":"{record} - {address} - Additional Information Needed","body":""},{"id":"t3444419229-1180161514-3449610174","view":"nextinsp","name":"Need Inspection - Follow-up","subject":"{address} - {record} Inspection Needed for Project","body":"Hello!\n\nYour last inspection for {address} ({record}) for {work} was:\n\n{lastInspection}\n\nWhen ready, please call our office to schedule a follow-up inspection. Call 608-266-4551 ext 1 M-F 7am-4:30pm to schedule the required inspection.\n\nHave the following information ready when you call:\n\n• Date for the inspection\n• Contact person's name and phone number\n• Access instructions for property\n\nYou can also schedule through the\n{link_online_portal}\n\nFor instructions, please review our step-by-step video:\n\n{link_online_inspection_scheduling}\n\nThank you,\n\nBuilding Inspection\n","rule":"manual"}],"links":{"link_online_inspection_scheduling":["Online Inspection Scheduling","https://media.cityofmadison.com/Mediasite/Play/07570c77996241d5bf1ff4a65b09734e1d"],"link_online_portal":["online portal","https://aca-prod.accela.com/MADISON/Default.aspx"]}};
+function original(t){return shipped.templates.find(function(s){return s.id===t.id})}
+function changed(t){
+  var s=original(t);
+  return !!s&&["view","rule","name","subject","body"].some(function(k){return s[k]!==t[k]});
 }
 var links={"coa": ["How to Apply for a Certificate of Approval (COA)", "https://www.cityofmadison.com/dpced/planning/historic-preservation"], "landmark": ["Secretary of the Interior's Standards for Rehabilitation (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf"], "district": ["Historic District Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf"], "design": ["Illustrated Design Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"], "payment": ["Pay online", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"], "booking": ["Book Permit Counter Appointment", "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"]};
 var payment="•  Payment – Your permit is already available to pay in your online account:\n{payment}\n    Cost: {amount}";
@@ -213,13 +234,14 @@ var starters=[
   ["needinfo","Missing items","{record} | Missing items","We need the following items to continue processing your application for {address}.\n\n{request}"],
   ["issue","Counter appointment","{record} | Permit appointment","You can book an appointment at the permit counter for {address}.\n\n{booking}","issue"],
   ["needinsp","Inspection reminder","{record} | Inspection reminder","Please contact us about scheduling the next inspection at {address}."],
+  ["co","Certificate of Occupancy update","{record} | Certificate of Occupancy","We are reviewing the Certificate of Occupancy for {address}. Please contact us about the following items.\n\n{request}","card_review"],
   ["expiring","Expiration reminder","{record} | Permit expiration","Please check the expiration date of your permit for {address}. Contact us if you have questions about the remaining work."]
 ];
 function create(view,name,subject,body,rule){
   return {id:"t"+crypto.getRandomValues(new Uint32Array(3)).join("-"),view:view,name:name||"",subject:subject||"",body:body||"",rule:rule||"manual"};
 }
 function examples(){return starters.map(function(s){return create.apply(null,s)})}
-var items=examples(),current=items[0],plain=false,target="body",sample,unsaved=false;
+var items=shipped.templates.map(function(t){return Object.assign({},t)}).concat(examples()),current=items[0],plain=false,target="body",sample,unsaved=false;
 // Every view uses the same catalog. Missing source values become explicit
 // prompts in the dashboard, so authors can use a field before data is loaded.
 var fieldList={
@@ -232,7 +254,7 @@ var fieldList={
   inspectionNotes:"Last inspection notes",
   nextInspection:"Next inspection date"
 };
-var customLinks={};
+var customLinks=Object.assign({},shipped.links);
 function linkPair(k){return own(links,k)?links[k]:own(customLinks,k)?customLinks[k]:null}
 function own(obj,k){return Object.prototype.hasOwnProperty.call(obj,k)}
 function issue(t){
@@ -260,11 +282,11 @@ function convert(t){
   var scenario=el("scenario").value,missing=scenario==="missing";
   var data={record:t.view==="lu"?"SITE-2099-00001":"BLD-2099-00001",address:missing?"[ADDRESS]":"100 Example Street",
     work:missing?"[DESCRIPTION]":"Replace two windows",request:"[REQUEST]",team:"preservation@example.org",phone:"608-555-0101",
-    review:views[t.view].replace(/^Online · /,""),amount:missing?"[BALANCE]":scenario==="zero"?"$0.00":"$125.50",
+    review:homes[reach(t.view)[0]].queue,amount:missing?"[BALANCE]":scenario==="zero"?"$0.00":"$125.50",
     filed:"01/04/2099",issued:"02/01/2099",permitType:"Residential alteration",recordStatus:"Issued",
     historicDistrict:"Example District",designation:"Local landmark",lastInspection:"02/09/2099",
     inspectionType:"Framing",inspectionResult:"Passed",inspectionNotes:"Framing meets the approved plans.",nextInspection:"02/23/2099",
-    paymentSection:scenario==="default"?(t.rule==="intake"?payment.replace("{amount}","$125.50"):"Balance due: $125.50"):""};
+    paymentSection:scenario==="default"?((t.rule==="intake"||t.rule==="waiting"&&t.id==="dash_in_line")?payment.replace("{amount}","$125.50"):"Balance due: $125.50"):""};
   if(missing){
     var prompts={filed:"FILED DATE",issued:"ISSUE DATE",permitType:"PERMIT TYPE",recordStatus:"RECORD STATUS",
       historicDistrict:"DISTRICT",designation:"DESIGNATION",lastInspection:"LAST INSPECTION DATE",
@@ -311,9 +333,10 @@ function showList(){
   var list=el("list"),query=el("search").value.trim().toLowerCase();
   list.replaceChildren();
   items.forEach(function(t){
-    if(!(t.name+" "+views[t.view]).toLowerCase().includes(query))return;
+    if(!(t.name+" "+placeName(t)+" "+homes[t.view].sectionName).toLowerCase().includes(query))return;
     var b=node("button",null,"entry"),title=node("span",t.name||"Untitled template");
-    title.append(node("small",views[t.view]));
+    title.append(node("small",placeName(t)));
+    if(original(t))title.append(node("small",changed(t)?"In the dashboard · you changed it":original(t).body?"In the dashboard now":"In the dashboard, disabled until it has text","tag"));
     b.append(icon("mail"),title);
     b.setAttribute("aria-current",current===t);
     b.onclick=function(){choose(t);el("title").focus()};
@@ -324,33 +347,48 @@ function showList(){
 }
 function saveLocal(){
   var ok=true;
-  try{localStorage.setItem(storageKey,JSON.stringify({format:library,templates:items,active:current.id,links:customLinks}))}catch(e){ok=false}
+  try{localStorage.setItem(storageKey,JSON.stringify({format:library,templates:items,active:current.id,links:customLinks,dashboard:true}))}catch(e){ok=false}
   el("saveState").replaceChildren(icon(ok?"ok":"help"),ok?"Saved in this browser":"Use Save library to keep edits");
   unsaved=!ok;
 }
-function setRules(){
-  el("rule").replaceChildren();
-  rulesFor(current.view).forEach(function(k){el("rule").add(new Option(rules[k],k))});
-  if(!rulesFor(current.view).includes(current.rule))current.rule="manual";
-  el("rule").value=current.rule;
+function options(id,list,value){
+  var box=el(id);
+  box.replaceChildren();
+  list.forEach(function(x){box.add(new Option(x[1],x[0]))});
+  box.value=value;
 }
+function tabsOf(section){return places.find(function(s){return s[0]===section})[2]}
+// The three choices for where the template is offered. The filter's value
+// names the queue's own view and the filter in it.
+function setPlace(){
+  var home=homes[current.view];
+  options("section",places,home.section);
+  options("view",tabsOf(home.section),home.tab);
+  var box=el("rule"),groups=tabsOf(home.section).find(function(t){return t[0]===home.tab})[2];
+  box.replaceChildren();
+  groups.forEach(function(g){
+    var to=box;
+    if(groups.length>1){to=node("optgroup");to.label=g[1];box.append(to)}
+    g[2].forEach(function(r){to.append(new Option(r[1],g[0]+"|"+r[0]))});
+  });
+  box.value=current.view+"|"+current.rule;
+  el("where").textContent="Staff see it in "+(current.view==="all_"+home.section?"":home.sectionName+" › ")+placeName(current)+(current.rule==="manual"?", on any record.":", on records that filter lists.");
+}
+function place(view,rule){current.view=view;current.rule=rule||"manual";setPlace();showList();preview();saveLocal()}
 function choose(t,reset){
   if(reset)el("search").value="";
   current=t;target="body";
   el("title").value=t.name;el("subject").value=t.subject;el("body").value=t.body;
-  el("view").value=t.view;setRules();showList();preview();saveLocal();
+  setPlace();showList();preview();saveLocal();
   el("message").scrollTop=el("body").scrollTop=0;
   var selected=el("list").querySelector('[aria-current="true"]');
   if(selected)selected.scrollIntoView({block:"nearest",inline:"nearest"});
 }
 function edit(){
-  var lastName=current.name,lastView=current.view;
+  var lastName=current.name,wasChanged=changed(current);
   current.name=el("title").value;current.subject=el("subject").value;
-  current.body=el("body").value;current.rule=el("rule").value;
-  if(current.view!==el("view").value){
-    current.view=el("view").value;current.rule="manual";setRules();
-  }
-  if(current.name!==lastName||current.view!==lastView)showList();
+  current.body=el("body").value;
+  if(current.name!==lastName||changed(current)!==wasChanged)showList();
   preview();saveLocal();
 }
 function popup(title,desc,action,fn){
@@ -525,9 +563,11 @@ function projectExport(){
   function updateSelection(){
     var chosen=selected(),names=new Set(),problem="";
     chosen.forEach(function(t){
-      var key=t.view+"|"+t.name.toLowerCase().trim();
-      if(names.has(key))problem="Use unique names within each view.";
-      names.add(key);
+      reach(t.view).forEach(function(v){
+        var key=v+"|"+t.name.toLowerCase().trim();
+        if(names.has(key))problem="Use unique names within each view.";
+        names.add(key);
+      });
     });
     if(new Blob([packText(project,chosen)]).size>2000000)problem="Export fewer templates at a time.";
     el("confirm").disabled=!!problem||!chosen.length;
@@ -536,9 +576,10 @@ function projectExport(){
   items.forEach(function(t){
     var item=node("label",null,"pickrow"),cb=node("input"),desc=node("span",t.name||"Untitled template");
     var problem=issue(t);
-    cb.type="checkbox";cb.disabled=!!problem;cb.checked=!problem&&t===current;
+    cb.type="checkbox";cb.disabled=!!problem;cb.checked=!problem&&(original(t)?changed(t):t===current);
     cb.onchange=updateSelection;
-    desc.append(node("small",views[t.view]+" · "+rules[t.rule]));
+    desc.append(node("small",placeName(t)));
+    if(original(t))desc.append(node("small",changed(t)?"Replaces the dashboard's own":"Same as in the dashboard"));
     if(problem)desc.append(node("small",problem,"error"));
     item.append(cb,desc);el("choices").append(item);
   });
@@ -548,7 +589,7 @@ function projectExport(){
 }
 function readPack(data){
   if(!data||![library,project].includes(data.format)||!Array.isArray(data.templates)||
-      !data.templates.length||data.templates.length>60)throw Error("Choose a Studio library or project export with 1 to 60 templates.");
+      !data.templates.length||data.templates.length>200)throw Error("Choose a Studio library or project export with 1 to 200 templates.");
   var ids=new Set();
   var list=data.templates.map(function(t){
     if(!t||Object.keys(t).sort().join(",")!=="body,id,name,rule,subject,view"||
@@ -561,8 +602,33 @@ function readPack(data){
   return list;
 }
 function add(t){
-  if(items.length>=60){alert("Save your library and remove an item before adding more. Each library holds 60 templates.");return}
+  if(items.length>=200){alert("Save your library and remove an item before adding more. Each library holds 200 templates.");return}
   items.unshift(t);choose(t,true);el("title").select();
+}
+// Put dashboard messages in the list, in place of a changed copy.
+function loadShipped(list){
+  list.forEach(function(s){
+    var copy=Object.assign({},s),i=items.findIndex(function(t){return t.id===s.id});
+    if(i<0&&items.length>=200)return;
+    if(i<0)items.push(copy);else items[i]=copy;
+    Object.keys(shipped.links).forEach(function(k){
+      if(copy.body.includes("{"+k+"}")&&!own(customLinks,k))customLinks[k]=shipped.links[k];
+    });
+  });
+}
+function shippedDialog(){
+  popup("Load dashboard templates","These are the messages staff have now. Change one here and export it. Your version then replaces it in a later dashboard release.","Load checked",function(){
+    var list=shipped.templates.filter(function(s,i){return el("choices").children[i].firstChild.checked});
+    var show=list[0]||current;
+    loadShipped(list);closeDialog();
+    choose(items.find(function(t){return t.id===show.id})||items[0],true);
+  });
+  shipped.templates.forEach(function(s){
+    var mine=items.find(function(t){return t.id===s.id}),row=node("label",null,"pickrow"),cb=node("input"),desc=node("span",s.name);
+    cb.type="checkbox";cb.checked=!mine;cb.disabled=!!mine&&!changed(mine);
+    desc.append(node("small",placeName(s)),node("small",!mine?"Not in your list":cb.disabled?"In your list, unchanged":"You changed it. Check it to go back to the dashboard's text."));
+    row.append(cb,desc);el("choices").append(row);
+  });
 }
 function encoded(text){
   var bytes=new TextEncoder().encode(text),binary="";
@@ -594,8 +660,8 @@ function testMessage(){
 el("help").onclick=function(){
   popup("Using Template Studio","This tool works offline. It does not send email or change the live dashboard.");
   var list=node("ol");
-  ["Start with a sample or choose New template. All examples are drafts for review. Use fictional details only.",
-   "Choose a dashboard view. Staff select your template manually. Pick a narrower rule if the message depends on the review stage.",
+  ["The messages staff have now are in the list, marked In the dashboard. Change one, or choose New template. The examples are drafts for review. Use fictional details only. Load dashboard templates brings back a message you deleted or changed.",
+   "Choose the main view, the sub view and the filter. Filter lists the queues and status cards of that sub view. Staff see your template only on records that the filter would list. Any Record offers it on every record there. Staff always select it themselves.",
    "Choose Insert field, then Subject or Message. All views offer the same fields. Staff replace [REQUEST] and missing values before opening a draft. The payment paragraph goes in the message and only appears for a positive balance.",
    "Choose Last inspection notes in Message. The preview uses a sample. In the dashboard, review the latest result comment before selecting Insert reviewed notes. Remove any private details.",
    "Choose Insert link, then Add a link. Enter the text people will see and the public HTTPS address. Keep each link code on its own line. Only links used in selected templates go into a project export.",
@@ -634,6 +700,7 @@ el("delete").onclick=function(){
     closeDialog();choose(items[Math.min(items.length-1,index)],true);
   });
 };
+el("shipped").onclick=shippedDialog;
 el("search").oninput=showList;
 el("rich").onclick=function(){plain=false;preview()};
 el("plain").onclick=function(){plain=true;preview()};
@@ -646,8 +713,14 @@ el("bullet").onclick=function(){
   insert((field.selectionStart&&field.value[field.selectionStart-1]!=="\n"?"\n":"")+"• "+s.replace(/\n/g,"\n• "));
 };
 ["body","subject"].forEach(function(k){el(k).onfocus=function(){target=k}});
-["body","title","subject","view","rule"].forEach(function(k){el(k).oninput=edit});
-Object.keys(views).forEach(function(k){el("view").add(new Option(views[k],k))});
+["body","title","subject"].forEach(function(k){el(k).oninput=edit});
+// Another main view or sub view starts at its first choice.
+el("section").onchange=function(){place(tabsOf(this.value)[0][2][0][0])};
+el("view").onchange=function(){
+  var tab=this.value;
+  place(tabsOf(el("section").value).find(function(t){return t[0]===tab})[2][0][0]);
+};
+el("rule").onchange=function(){place.apply(null,this.value.split("|"))};
 window.addEventListener("beforeunload",function(event){if(unsaved){event.preventDefault();event.returnValue=true}});
 try{
   var cached=localStorage.getItem(storageKey);
@@ -655,6 +728,8 @@ try{
     var data=JSON.parse(cached);
     var savedLinks=checkedLinks(data.links);
     items=readPack(data);customLinks=savedLinks;
+    // A browser copy from before the Studio had them: add them once.
+    if(!data.dashboard)loadShipped(shipped.templates.filter(function(s){return !items.some(function(t){return t.id===s.id})}));
     current=items.find(function(t){return t.id===data.active})||items[0];
   }
 }catch(e){if(cached)alert("Your browser copy could not be restored. Open your saved library file.")}

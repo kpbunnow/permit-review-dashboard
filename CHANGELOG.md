@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.71
+
+- **Email templates can follow a filter.** A template can be offered in one view, in one queue, or only on the records one status card or Queue choice lists, for example Balance Due at Permit Issuance. Staff see no change until a new template is added.
+- **Email Template Studio** (for the person who writes the templates): choose the main view, the sub view and the filter. The messages the dashboard has now are in the list, ready to change. A changed one takes the place of the original in a later release.
+
 ## 7.70
 
 - **Online Permits looks like the review views.** The row with Unassigned Only, Sort By Age and a hint is gone. Unassigned work is in the **Queue** list, and clicking a number under **Days** reverses the age order, as in Building Code, Zoning, Sign/Letter and Historic. The order each queue starts in is the same as before. The caution for Intake Task Still Open is the hover text of its button.

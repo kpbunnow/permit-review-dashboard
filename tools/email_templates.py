@@ -9,12 +9,28 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-VIEWS = ("plan", "zon", "sign", "hist", "lu", "intake", "needinfo", "intakeother",
-         "issue", "issued", "needinsp", "nextinsp", "failinsp",
-         "expiring", "renewal", "expired")
-RULES = {"manual": VIEWS, "waiting": ("plan", "zon", "sign"),
-         "issue": ("plan", "zon", "sign", "issue"), "intake": ("intake",)}
-LIMITS = {"id": 48, "view": 20, "rule": 10, "name": 80, "subject": 180, "body": 10000}
+STUDIO = ROOT / "tools" / "Email_Template_Studio.html"
+
+
+# Where a message can be offered, as the Studio lists it: main view, sub view,
+# queue, filter (written there by tools/make_email_places.cjs).
+PLACES = json.loads(re.search(r"^var places=(.*);$", STUDIO.read_text(encoding="utf-8"), re.M)[1])
+RULES = {view: tuple(rule for rule, _ in rules)
+         for _, _, tabs in PLACES for _, _, groups in tabs for view, _, rules in groups}
+VIEWS = tuple(RULES)
+
+
+def reach(place):
+    """The dashboard views a place reaches: an all_ place reaches several."""
+    if not place.startswith("all_"):
+        return (place,)
+    if place == "all_reviews":
+        return ("plan", "zon", "sign")
+    return tuple(group[0] for section, _, tabs in PLACES for tab, _, groups in tabs for group in groups
+                 if place[4:] in (section, tab) and not group[0].startswith("all_"))
+
+
+LIMITS = {"id": 48, "view": 20, "rule": 20, "name": 80, "subject": 180, "body": 10000}
 TOKEN = re.compile(r"\{([a-zA-Z][a-zA-Z0-9_]*)\}")
 FIELDS = {"review", "record", "address", "work", "summary", "request", "team", "phone", "amount",
           "filed", "issued", "permitType", "recordStatus", "historicDistrict", "designation",
@@ -56,8 +72,8 @@ def read_project(raw, links):
     pack = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique)
     if (not isinstance(pack, dict) or set(pack) - {"format", "templates", "links"}
             or pack.get("format") != "permit-templates-v1"
-            or not isinstance(pack.get("templates"), list) or len(pack["templates"]) > 60):
-        raise ValueError("Choose Export for project in Template Studio (up to 60 templates)")
+            or not isinstance(pack.get("templates"), list) or len(pack["templates"]) > 200):
+        raise ValueError("Choose Export for project in Template Studio (up to 200 templates)")
     custom = pack.get("links", {})
     check_links(custom, links)
     used = set()
@@ -72,12 +88,12 @@ def read_project(raw, links):
                     or UNSAFE.search(text) or (field != "body" and "\n" in text)):
                 raise ValueError(prefix + "check " + field)
         view, rule, key = item["view"], item["rule"], item["id"]
-        name = view, item["name"].strip().lower()
-        if (not re.fullmatch("[a-z0-9_-]+", key) or key in ids or name in names
-                or view not in RULES.get(rule, ()) or re.search(r"[{}]", item["name"])):
+        label = {(shown, item["name"].strip().lower()) for shown in reach(view)}
+        if (not re.fullmatch("[a-z0-9_-]+", key) or key in ids or label & names
+                or rule not in RULES.get(view, ()) or re.search(r"[{}]", item["name"])):
             raise ValueError(prefix + "check view, rule and unique name or ID")
         ids.add(key)
-        names.add(name)
+        names |= label
         for field in ("subject", "body"):
             for line in item[field].split("\n"):
                 if re.search("[{}]", TOKEN.sub("", line)):

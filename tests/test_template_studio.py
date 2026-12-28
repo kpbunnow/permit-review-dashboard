@@ -12,7 +12,7 @@ import email_drafts
 from tools import build_dashboard
 
 from email_drafts import LINKS
-from tools.email_templates import FIELDS, VIEWS, validate
+from tools.email_templates import FIELDS, VIEWS, reach, validate
 
 
 def pack(**changes):
@@ -27,15 +27,23 @@ class TemplateStudio(unittest.TestCase):
         studio = (root / "tools/Email_Template_Studio.html").read_text(encoding="utf-8")
         catalog = json.loads(re.search(r"var links=(.*);", studio)[1])
         self.assertEqual(catalog, {k: list(v) for k, v in LINKS.items()})
-        views = re.search(r"var views=\{(.*?)\};", studio, re.S)[1]
-        self.assertEqual(set(re.findall(r'(\w+):"', views)), set(VIEWS))
+        ids = re.findall(r'\{ id: "(\w+)"|issuedQueueView\("(\w+)"', (root / "src/js/15-review-types.js").read_text(encoding="utf-8").split("var REVIEW_TYPES = [")[1])
+        self.assertEqual({a or b for a, b in ids},
+                         {view for view in VIEWS if not view.startswith("all_")})
+        self.assertEqual({"all_bcr", "all_reviews", "all_issue", "all_issued"},
+                         {view for view in VIEWS if view.startswith("all_")})
+        self.assertEqual(reach("all_reviews"), ("plan", "zon", "sign"))
+        self.assertEqual(set(reach("all_issue")), {"issue", "intake", "needinfo", "intakeother"})
+        self.assertNotIn("lu", reach("all_bcr"))
+        self.assertIn("expired", reach("all_bcr"))
         source = (root / "src/js/12-email-wording.js").read_text(encoding="utf-8")
         self.assertIn("var payment=" + re.search('  payment: (".*"),', source)[1] + ";", studio)
 
     def test_approved_fields_and_link_placement(self):
         self.assertEqual(validate(pack(), LINKS)[0]["name"], "Check plans")
         validate(pack(view="intake", rule="intake", body="Hello\n{paymentSection}"), LINKS)
-        for change in (dict(view="missing"), dict(view="plan", rule="intake"), dict(rule="approved"),
+        validate(pack(view="issue", rule="card_applicant"), LINKS)
+        for change in (dict(view="needinfo", rule="card_ready"), dict(view="all_bcr", rule="card_ready"), dict(view="missing"), dict(view="plan", rule="intake"), dict(rule="approved"),
                        dict(subject="Review {paymentSection}"), dict(subject="a\nb"), dict(id="../other"),
                        dict(name="Name {work}"), dict(body="Use {coa}"), dict(body="<img>"),
                        dict(body="https://example.org"), dict(body="{paymentSection}"), dict(body="{bad}"),
@@ -83,6 +91,14 @@ class TemplateStudio(unittest.TestCase):
                       {key: ["a", "https://example.org/%0d"]}, {key: ["a", "http://example.org/"]}):
             with self.subTest(links=links), self.assertRaises(ValueError):
                 validate(json.dumps(dict(data, links=links)).encode(), LINKS)
+
+    def test_one_name_per_view_however_it_is_reached(self):
+        data = json.loads(pack(view="all_bcr"))
+        data["templates"].append(dict(data["templates"][0], id="two", view="needinsp"))
+        with self.assertRaises(ValueError):
+            validate(json.dumps(data).encode(), LINKS)
+        data["templates"][1]["view"] = "lu"
+        self.assertEqual(len(validate(json.dumps(data).encode(), LINKS)), 2)
 
     def test_library_and_duplicates_are_not_publishable(self):
         with self.assertRaises(ValueError):
