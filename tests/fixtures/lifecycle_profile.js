@@ -6,7 +6,7 @@
 // It registers, through the extension points only, a record-oriented view of
 // synthetic issued permits that have NO review tasks: a source descriptor, a
 // record-kind item track (inspection-shaped attempts), a selector, a view in
-// its own section and a Full details section. No generic loader, filter,
+// its own section and a Full Details section. No generic loader, filter,
 // count, render or details code knows it exists. Its status words and
 // categories are fixtures, not a business rule; the deferred inspection view
 // is not implemented by this file.
@@ -53,7 +53,7 @@
   };
 
   REVIEW_TRACKS.lct = { kind: "record", name: "Lifecycle", otherName: "", others: [], present: "has_lct", pickup: false,
-    reviewerLabel: "Inspector", emptyStatus: "Not scheduled",
+    reviewerLabel: "Inspector", emptyStatus: "Not Scheduled",
     taskList: function(p){
       return subjectsOf(p, "attempt").map(function(s){
         return { id: s.id, key: s.id, label: "Inspection attempt", task: "Inspection attempt", status: s.evidence.result,

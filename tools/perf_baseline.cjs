@@ -9,7 +9,7 @@
 // Workloads (all by default), each measured in a fresh browser context per
 // run so every run starts cold:
 //   main      Active workflow 2,000 permits (+ its 4,000 Assignments tasks)
-//   issued    Issued permits 50,000, one inspection summary each that
+//   issued    Issued Permits 50,000, one inspection summary each that
 //             together count 100,000 completed inspections, 3 contacts each
 //   siteplan  Site Plan 2,000 records with 25,000 LM subtasks
 //   combined  all of the above in one page
@@ -102,7 +102,7 @@ function landUseXml(records, subtasks){
   return parts.join('');
 }
 
-// IPERF (7.33): what a correct Issued permits answer is, worked out here from
+// IPERF (7.33): what a correct Issued Permits answer is, worked out here from
 // the generator's own inputs (scale_audit.issuedRow and the answers built
 // from it) and the documented rules (10-config.js CONFIG.ISSUED.QUEUES,
 // 59a-issued.js), never read from the page. A timed step only counts when
@@ -267,11 +267,11 @@ function issuedChecks(p, workload, want){
       const drawn = Math.min(ids.length, ISSUED_RULES.pageRows);
       if (got.drawn !== drawn) fail(what, got.drawn + ' rows drawn, expected ' + drawn);
       sameList(what + ' (on the page)', got.pageIds, got.drawnIds);
-      if (got.more !== ids.length > ISSUED_RULES.pageRows) fail(what, 'the "Show more" note is ' + (got.more ? 'shown' : 'missing'));
+      if (got.more !== ids.length > ISSUED_RULES.pageRows) fail(what, 'the "Show More" note is ' + (got.more ? 'shown' : 'missing'));
       if (!got.count.startsWith(ids.length + ' of ')) fail(what, 'the count says "' + got.count + '"');
       for (const v of got.inView) if (!v.seen || !v.text || v.id !== ids[v.at]) fail(what, 'drawn row ' + (v.at + 1) + ' is not readable on screen');
     },
-    // Every queue chip's total on the Issued permits view.
+    // Every queue chip's total on the Issued Permits view.
     async queues(){
       const got = await p.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll('#queueChips [data-queue-view]'))
         .map(b => [b.getAttribute('data-queue-view'), (b.querySelector('.card-n, .subchip-n') || {}).textContent])));
@@ -426,8 +426,8 @@ async function runOnce(browser, origin, workload, sizes){
       const want = issuedExpect(sizes.issued, new Date());
       const check = issuedChecks(p, workload, want);
       await lap('issued_open', async () => { await view('issued'); await ok(['issued', 'issuedContacts', 'issuedInspections']); }, want.all[0]);
-      await expect('Issued permits', sizes.issued);
-      await check.list('Issued permits', want.all);
+      await expect('Issued Permits', sizes.issued);
+      await check.list('Issued Permits', want.all);
       await check.queues();
       await check.companions();
       await lap('issued_filter', async () => { await queue('view:nextinsp');
@@ -435,7 +435,7 @@ async function runOnce(browser, origin, workload, sizes){
       await check.list('Needs Next Inspection', want.queues.nextinsp);
       await lap('issued_view_switch', async () => { await queue('all');
         await p.waitForFunction(() => document.querySelector('input[name=rt][value=issued]').checked); }, want.all[0]);
-      await check.list('Issued permits again', want.all);
+      await check.list('Issued Permits again', want.all);
       await lap('issued_search', () => search('Example Inspector 7'), want.search('Example Inspector 7')[0]);
       await check.list('search "Example Inspector 7"', want.search('Example Inspector 7'));
       await lap('issued_search_clear', () => search(''), want.all[0]);
@@ -451,7 +451,7 @@ async function runOnce(browser, origin, workload, sizes){
       await check.queues();
       await check.companions();
       await lap('issued_refresh_all', () => refreshAll(['issued', 'issuedContacts', 'issuedInspections']), want.all[0], true);
-      await expect('Issued permits after refresh', sizes.issued);
+      await expect('Issued Permits after refresh', sizes.issued);
       await check.list('after refreshing everything', want.all);
       await check.queues();
       await check.companions();

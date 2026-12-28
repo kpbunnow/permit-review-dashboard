@@ -163,12 +163,12 @@ test('the reader accepts a missing time only with its reason', () => {
   assert.equal(ok((o) => { o.rows.find((r) => r.inspection_id === '52021').reason = 'orders_cleared'; }), false);
 });
 
-// D-39 (maintainer): "If an inspection is cancelled or rescheduled I want you
+// D-39 (maintainer): "If an inspection is Cancelled Or Rescheduled I want you
 // to show this information but no longer project an arrival time for the day."
 const OFF_IDS = {61012: 'Cancelled', 61022: 'Cancelled', 61032: 'Rescheduled', 61042: 'Rescheduled', 61073: 'Cancelled',
   61083: 'Cancelled', 61091: 'Cancelled', 61101: 'Cancelled', 61102: 'Rescheduled'};
 
-test('a cancelled or rescheduled stop says so where its time would be, everywhere it is shown', () => {
+test('a Cancelled Or Rescheduled stop says so where its time would be, everywhere it is shown', () => {
   const {env, trust, board, now} = view(READS.OFF1);
   const byId = Object.fromEntries(env.stops.map((s) => [s.inspection_id, s]));
   for (const [k, s] of Object.entries(byId)) {
@@ -177,7 +177,7 @@ test('a cancelled or rescheduled stop says so where its time would be, everywher
     if (!want) continue;
     assert.doesNotMatch(html, /arr-time|arr-done|No projected time|No result yet|No inspector assigned/, k);
     assert.equal(/title="Stop \d on the route"/.test(html), ['61012', '61073', '61083'].includes(k), k);
-    // Full details, and the permit's badge: not coming, never a time.
+    // Full Details, and the permit's badge: not coming, never a time.
     const look = D.arrivalLookup({env}, trust, D.arrivalStopParentKey(s));
     assert.ok(D.arrivalDetailsHtml(look, trust).includes('<td>' + want + '</td>'), k);
     assert.deepEqual(copy(D.arrivalBadge(env, D.arrivalStopParentKey(s), trust)),
@@ -198,7 +198,7 @@ test('a cancelled or rescheduled stop says so where its time would be, everywher
   assert.equal(old.showTimes, false);
 });
 
-test('Needs attention says how many finished stops lost their route order, and only then (D-11)', () => {
+test('Needs Attention says how many finished stops lost their route order, and only then (D-11)', () => {
   const LINE = /Accela cleared the route order of (\d+ finished stops?)\. An earlier stop still waiting for a result may be missing from this list\./;
   const said = (env, trust, opts) => {
     const html = D.arrivalBoardHtml(D.arrivalBoard(env, opts), trust, {});
@@ -212,7 +212,7 @@ test('Needs attention says how many finished stops lost their route order, and o
   for (const [id, n] of Object.entries(want)) {
     const {env, trust} = view(READS[id]);
     assert.equal(said(env, trust, {attention: true}), n, id);
-    assert.equal(said(env, trust, {}), '', id + ' without Needs attention');
+    assert.equal(said(env, trust, {}), '', id + ' without Needs Attention');
     // The whole day, whatever else is chosen, as the other lines.
     assert.equal(said(env, trust, {attention: true, inspectors: ['BIO1'], hideDone: true}), n, id + ' filtered');
   }
@@ -226,12 +226,12 @@ test('Needs attention says how many finished stops lost their route order, and o
   }
 });
 
-test('a cancelled or rescheduled stop is not completed work and needs no attention', () => {
+test('a Cancelled Or Rescheduled stop is not completed work and needs no attention', () => {
   const {env} = view(READS.OFF1);
   assert.deepEqual(copy(D.arrivalAttention(env)), {});
   const left = view(READS.OFF1, {hideDone: true}).board;
   const shown = [].concat(...left.groups.map((g) => g.stops), left.unassigned.stops).map((s) => s.inspection_id);
-  assert.deepEqual(Object.keys(OFF_IDS).filter((k) => !shown.includes(k)), [], 'Hide completed keeps them');
+  assert.deepEqual(Object.keys(OFF_IDS).filter((k) => !shown.includes(k)), [], 'Hide Completed keeps them');
   assert.deepEqual(['61051', '61052', '61061', '61062', '61071'].filter((k) => shown.includes(k)), [], 'results are hidden');
   // The Status filter and the search find them by Accela's own word.
   const by = (opts) => view(READS.OFF1, opts).board.counts.shown;
@@ -283,13 +283,13 @@ test('the reader refuses a time on a cancelled stop and a list out of order, and
   assert.equal(review((u, o) => { delete o.called_off; }), true, 'sent only when there are some');
 });
 
-test('the earlier day lists them apart, with their own card, and leaves Projected, no result alone', () => {
+test('the earlier day lists them apart, with their own card, and leaves Projected, No Result alone', () => {
   const read = (answer) => { const r = D.parseArrivalReview(copy(answer), ''); assert.ok(r.ok, r.problem); return r.review; };
   const r = read(READS.OFF1.review), html = D.arrivalReviewHtml(r, {});
   const group = (text, key) => (text.split('<section ').find((x) => x.includes('data-group="' + key + '"')) || '');
   const ids = (text) => (text.match(/data-stop="[^"]*"/g) || []).map((x) => x.slice(0, -1).split('|').pop());
   const off = group(html, 'called_off'), missing = group(html, 'unentered');
-  assert.match(off, /class="arr-name">Cancelled or rescheduled</);
+  assert.match(off, /class="arr-name">Cancelled Or Rescheduled</);
   assert.match(off, /5 inspections that day, not projected or compared</);
   assert.deepEqual(ids(off), ['62012', '62022', '62032', '62062', '62081']);
   // On the day's board under Unassigned, so here with no inspector named.
@@ -297,13 +297,13 @@ test('the earlier day lists them apart, with their own card, and leaves Projecte
   assert.match(off, /<span class="arr-none">Cancelled<\/span>/);
   assert.match(off, /<span class="arr-none">Rescheduled<\/span>/);
   assert.doesNotMatch(off, /arr-rv-unsched/);
-  assert.match(missing, /class="arr-name">Projected, no result entered</);
+  assert.match(missing, /class="arr-name">Projected, No Result Entered</);
   assert.match(missing, /16 stops on the route sheet with a projected time and no entered result that day/);
-  assert.match(html, /data-show="unentered"[^>]*><span class="m-n">16<\/span><span class="m-l">projected, no result</);
-  assert.match(html, /data-show="called_off"[^>]*><span class="m-n">5<\/span><span class="m-l">cancelled or rescheduled</);
+  assert.match(html, /data-show="unentered"[^>]*><span class="m-n">16<\/span><span class="m-l">Projected, No Result</);
+  assert.match(html, /data-show="called_off"[^>]*><span class="m-n">5<\/span><span class="m-l">Cancelled Or Rescheduled</);
   // Dated in Accela (62042): among the results that were not compared.
   assert.ok(!ids(off).includes('62042') && html.includes('|62042"'));
-  // Show, inspector and search narrow it; Copy list follows.
+  // Show, inspector and search narrow it; Copy List follows.
   const only = (opts) => ids(D.arrivalReviewHtml(r, opts));
   assert.deepEqual(only({show: 'called_off'}), ['62012', '62022', '62032', '62062', '62081']);
   assert.deepEqual(only({show: 'called_off', inspector: 'BIF3'}), ['62032']);
@@ -366,5 +366,5 @@ test('called-off result timestamps never become actual visits in either list or 
 test('a filtered route does not show an empty Unassigned heading', () => {
   const {board, trust} = view(READS.OFF1, {inspectors:['BIF3']});
   assert.ok(board.unassigned.total && !board.unassigned.stops.length);
-  assert.doesNotMatch(D.arrivalBoardHtml(board, trust, {}), /Unassigned inspections/);
+  assert.doesNotMatch(D.arrivalBoardHtml(board, trust, {}), /Unassigned Inspections/);
 });

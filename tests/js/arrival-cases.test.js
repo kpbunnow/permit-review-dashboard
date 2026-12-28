@@ -125,7 +125,7 @@ test('the notes say why a stop has no time, how it was moved and what is cleared
   ['5101', '5103', '6101', '6102', '7101', '7201'].forEach((id) => assert.notEqual(note(id), '', id));
 });
 
-test('Needs attention: unassigned, and a stop before a later finished one', () => {
+test('Needs Attention: unassigned, and a stop before a later finished one', () => {
   const env = envOf(TODAY);
   const attention = D.arrivalAttention(env);
   const got = Object.keys(attention).map((k) => k.split('|').pop() + ':' + attention[k].join(',')).sort();

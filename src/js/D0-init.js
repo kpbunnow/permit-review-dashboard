@@ -573,7 +573,7 @@ function healthNotes(counts, skipped){
   if (counts.noStatus) items.push(permits(counts.noStatus) + " with no review status in the report" + healthIdList(counts.noStatusIds));
   if (counts.inactive) items.push(counts.inactive + " inactive-only " + (counts.inactive === 1 ? "permit" : "permits") + " excluded from the review lists" + healthIdList(counts.inactiveIds));
   if (counts.lmOnly) {
-    items.push(counts.lmOnly + (counts.lmOnly === 1 ? " record" : " records") + " with no open task to show; the Check LM workflow queue lists " + (counts.lmOnly === 1 ? "it" : "them") + healthIdList(counts.lmOnlyIds));
+    items.push(counts.lmOnly + (counts.lmOnly === 1 ? " record" : " records") + " with no open task to show; the Check LM Workflow queue lists " + (counts.lmOnly === 1 ? "it" : "them") + healthIdList(counts.lmOnlyIds));
     parts.push(counts.lmOnly + " with no open task");
   }
   if (counts.suppressed) items.push(counts.suppressed + " zoning-type " + (counts.suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from the review lists" + healthIdList(counts.suppressedIds));
@@ -586,8 +586,8 @@ function healthNotes(counts, skipped){
   // Inactive and zoning-type exclusions are by design; unrecognized statuses
   // are listed under Other.
   var hidden = (skipped || 0) + counts.noStatus;
-  var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support details." : "";
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed, lmOnly: counts.lmOnly || 0,
+  var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data Notes in Support Details." : "";
+  return {summary: parts.length ? "Data Notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed, lmOnly: counts.lmOnly || 0,
     // Either may be work nobody sees, so these are said at once, whichever
     // report is still missing.
     urgent: [skipped ? skipped + (skipped === 1 ? " row" : " rows") + " skipped" : "",
@@ -638,9 +638,9 @@ function updateDataHealth(data){
   var warn = document.getElementById("dataWarn"), open = document.getElementById("dataWarnBtn");
   var known = !data.reports || reviewListsKnown(section, STATE.reports || data.reports, new Date());
   var said = [notes.urgent, notes.unlisted && known ? notes.unlisted + " not in a review list" : "",
-    notes.lmOnly ? notes.lmOnly + " with no open task: see Check LM workflow" : ""].filter(Boolean).join(" \u00b7 ");
+    notes.lmOnly ? notes.lmOnly + " with no open task: see Check LM Workflow" : ""].filter(Boolean).join(" \u00b7 ");
   if (open.textContent !== said) open.textContent = said;
-  open.title = !said ? "" : notes.warn || (notes.lmOnly && !(notes.unlisted && known) ? "The Check LM workflow choice in Queue lists " + (notes.lmOnly === 1 ? "it" : "them") + ". Select to see which." : "") || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
+  open.title = !said ? "" : notes.warn || (notes.lmOnly && !(notes.unlisted && known) ? "The Check LM Workflow choice in Queue lists " + (notes.lmOnly === 1 ? "it" : "them") + ". Select to see which." : "") || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
   warn.classList.toggle("is-warn", !!notes.warn);
   warn.classList.toggle("hidden", !said);
   document.getElementById("dataHealthSummary").textContent = notes.summary;
@@ -680,7 +680,7 @@ function setRefreshBusy(busy){
   }
   btn.setAttribute("aria-busy", busy ? "true" : "false");
   var label = btn.querySelector(".hdr-btn-label");
-  if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh data";
+  if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh Data";
   document.querySelectorAll("#sourceBanner [data-act=retry]").forEach(function(b){ b.disabled = busy; });
   updateSupportSummary();
 }

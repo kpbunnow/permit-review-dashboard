@@ -175,7 +175,7 @@ function certificateItemFromRow(row){
   var fireStatus = clean(row.FireStatus);
   var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === fireApproved);
   var item = {
-    id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate of Occupancy",
+    id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate Of Occupancy",
     date: start || (before ? null : issued), rawDate: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
     recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
@@ -215,7 +215,7 @@ function setCertificateVerdict(item, current, conflict){
 
 function certificateStatusText(v){
   if (v.group === "cleanup") return v.reason;
-  if (v.group === "ready") return "Ready to issue";
+  if (v.group === "ready") return "Ready To Issue";
   return "Waiting: " + v.open.length + " open";
 }
 
@@ -233,8 +233,8 @@ function certificateCategory(t){ return [CERTIFICATE_GROUPS[t.verdict.group] || 
 function certificateCardNames(){
   var n = {};
   n[CAT_NEEDS_REV] = "Waiting";
-  n[CAT_READY] = "Ready to issue";
-  n[CAT_OTHER] = "Clean-up: task open, no COO1 fee";
+  n[CAT_READY] = "Ready To Issue";
+  n[CAT_OTHER] = "Clean-Up: Task Open, No COO1 Fee";
   return n;
 }
 function certificateCardBlurbs(){
@@ -256,7 +256,7 @@ function certificateSignoffHtml(p, t, finalText, inspectorText){
   var muted = function(s){ return '<span class="dr-muted">' + esc(s) + '</span>'; };
   function row(label, record, status, result, inspector, cls){
     return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + esc(label) + '</th><td data-label="Record">' + record +
-      '</td><td data-label="Record status">' + status + '</td><td data-label="Latest result">' + result +
+      '</td><td data-label="Record Status">' + status + '</td><td data-label="Latest Result">' + result +
       '</td><td data-label="Inspector">' + inspector + '</td></tr>';
   }
   var rows = [row("Building", permitNumberHtml(p.record_id || "", p), t.recordStatus ? esc(t.recordStatus) : muted("Not reported"),
@@ -278,12 +278,12 @@ function certificateSignoffHtml(p, t, finalText, inspectorText){
   if (t.commercial || t.fire.task || t.fire.taskStatus) {
     var fire = t.fire, status = fire.taskStatus ||
       (!fire.known ? "Unknown" : !fire.task ? "No Fire Inspection task" : fire.approved ? "Approved" : "Not approved");
-    rows.push(row("Fire", muted("Workflow task"), "",
+    rows.push(row("Fire", muted("Workflow Task"), "",
       esc(status) + (fire.date ? ' <span class="dr-muted">' + esc(fmtDate(fire.date)) + '</span>' : ''),
       fire.taskStatus ? (fire.inspector ? esc(fire.inspector) : muted("Not reported")) : ""));
   }
-  return '<div class="rd-wrap"><table class="rd-table cof-links cof-signoff"><caption class="visually-hidden">Sign-offs for this certificate</caption><thead><tr><th scope="col">Inspection</th>' +
-    '<th scope="col">Record</th><th scope="col">Record status</th><th scope="col">Latest result</th>' +
+  return '<div class="rd-wrap"><table class="rd-table cof-links cof-signoff"><caption class="visually-hidden">Sign-Offs For This Certificate</caption><thead><tr><th scope="col">Inspection</th>' +
+    '<th scope="col">Record</th><th scope="col">Record Status</th><th scope="col">Latest Result</th>' +
     '<th scope="col">Inspector</th></tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
 }
 
@@ -300,11 +300,11 @@ function certificateFacts(p){
       ' <span class="dr-muted">(estimated from the latest completed earlier workflow step)</span>' : '');
   return [
     ["Issued", t.issued ? esc(fmtDate(t.issued)) : none],
-    ["Task active since", startText],
-    ["Record status", t.recordStatus ? esc(t.recordStatus) : none],
+    ["Task Active Since", startText],
+    ["Record Status", t.recordStatus ? esc(t.recordStatus) : none],
     ["Type", t.type ? esc(t.type) : none],
-    ["COO1 fee", esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '')],
-    ["Certificate task", esc((t.coTask.active ? "Active" : "No active task reported") +
+    ["COO1 Fee", esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '')],
+    ["Certificate Task", esc((t.coTask.active ? "Active" : "No active task reported") +
       (t.coTask.uncertain ? ", reopening unconfirmed" : t.coTask.reopened ? ", reopened after completion" : "")) +
       (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '')]
   ];
@@ -333,8 +333,8 @@ function certificateOthers(p){
 }
 function certificateOthersHtml(p){
   return '<div class="rd-wrap"><table class="rd-table cof-links cof-other">' +
-    '<caption class="visually-hidden">Other related records, not counted</caption>' +
-    '<thead><tr><th scope="col">Related record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
+    '<caption class="visually-hidden">Other Related Records, Not Counted</caption>' +
+    '<thead><tr><th scope="col">Related Record</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>' +
     certificateOthers(p).map(function(l){
       return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><th scope="row">' + relatedPermitLinkHtml(l) + '</th><td data-label="Category">' + esc(l.category || "Other") +
         '</td><td data-label="Status">' + esc(l.status || "Not reported") + '</td></tr>';
@@ -358,7 +358,7 @@ function certificateDetailHtml(p){
   if (v.group === "cleanup") {
     html += '<p><strong>' + esc(v.reason) + '.</strong> ' + CERTIFICATE_CLEANUP_TEXT + '</p>';
   } else {
-    html += '<p><strong>' + esc(v.group === "ready" ? "Ready to issue." : "Still open:") + '</strong></p>' +
+    html += '<p><strong>' + esc(v.group === "ready" ? "Ready To Issue." : "Still open:") + '</strong></p>' +
       (v.open.length ? certificateListHtml("cof-open", v.open) : '') +
       (v.flags.length ? '<p><strong>Check by hand:</strong></p>' + certificateListHtml("cof-flags", v.flags) : '');
   }

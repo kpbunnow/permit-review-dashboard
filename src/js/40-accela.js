@@ -114,7 +114,7 @@ function wireAccelaModuleSettings(){
   var choices = ["reset"].concat(ACCELA_KNOWN_MODULES);
   if (saved && /^[A-Za-z]{1,40}$/.test(saved) && choices.indexOf(saved) < 0) choices.push(saved);
   select.innerHTML = choices.map(function(value){
-    var label = value === "reset" ? "Use default (" + (CONFIG.ACCELA._fileModule || CONFIG.ACCELA.DEFAULT_MODULE) + ")" : value;
+    var label = value === "reset" ? "Use Default (" + (CONFIG.ACCELA._fileModule || CONFIG.ACCELA.DEFAULT_MODULE) + ")" : value;
     return '<option value="' + esc(value) + '">' + esc(label) + '</option>';
   }).join("");
   select.value = saved && choices.indexOf(saved) >= 0 ? saved : "reset";

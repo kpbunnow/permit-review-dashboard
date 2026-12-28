@@ -1,4 +1,4 @@
-// Browser scenarios: Full details keeps every fact, link, warning and recipient.
+// Browser scenarios: Full Details keeps every fact, link, warning and recipient.
 // Part of the "screen" area (tools/smoke/screen.cjs). Run just these with:
 //   SMOKE_ONLY="details inventory" node tools/browser_smoke.cjs screen
 //
@@ -43,7 +43,7 @@ const main=[
   PlanReview_STATUS:"Additional Info Required",PlanReview_ACTION_BY_NAME_FML:"Lee Placeholder",PlanReview_STATUS_DATE:day(12),PlanReview_COMMENTS:LONG,ZoningReview_STATUS:"Approved",ZoningReview_ACTION_BY_NAME_FML:"Sam Test",ZoningReview_STATUS_DATE:day(20),T_ID1:"99EXA",T_ID2:"00000",T_ID3:"00006"}];
 const task=(id,n,t,who,extra)=>Object.assign({RecordID:id,ProcessId:"9"+n,StepId:n,Task:t,Active:"Y",Complete:"N",AssignedTo:who,AssignedDate:day(15),AssignedDept:"Example Section",ActionBy:who},extra);
 const tasks=[task("BLD-2099-00001",1,"Plan Review","Pat Example",{ActionBy:"Alex Sample"}),task("BLD-2099-00001",2,"Zoning Review","Sam Test",{AssignedDept:"Zoning"}),task("BLD-2099-00006",3,"Plan Review","Lee Placeholder")];
-const issuance=[{RecordGroup:"Permitting",RecordType:"Building",Active:"Y",Complete:"N",RecordID:"BLD-2099-00002",ProcessId:1,StepId:9,Task:"Permit Issuance",Status:"Ready",StatusDate:day(8),AssignedTo:"Robin Counter",AssignedDept:"Permit Counter",AssignedDate:day(8),Address:"200 EXAMPLE ST",Balance:"40.00",FeeItems:2,FeeNew:0,FeeNewAmount:0,Holds:0,OtherOpenCount:0,IntakeDate:day(21),AccelaID1:"99EXA",AccelaID2:"00000",AccelaID3:"00002"}];
+const issuance=[{RecordGroup:"Permitting",RecordType:"Building",Active:"Y",Complete:"N",RecordID:"BLD-2099-00002",ProcessId:1,StepId:9,Task:"Permit Issuance",Status:"Ready",StatusDate:day(8),AssignedTo:"Robin Counter",AssignedDept:"Permit Counter",AssignedDate:day(8),Address:"200 EXAMPLE ST",Balance:"40.00",FeeItems:2,FeeNew:0,FeeNewAmount:0,Holds:0,OtherOpenCount:0, BuildingCount:0,IntakeDate:day(21),AccelaID1:"99EXA",AccelaID2:"00000",AccelaID3:"00002"}];
 issuance.push(Object.assign({},issuance[0],{RecordID:"BLD-2099-00008",Address:"800 EXAMPLE ST",AccelaID3:"00008"}));
 const lu=(task,o)=>Object.assign({Det_RecordId:"LNDSPR-2099-00003",Det_AgencyId:"MADISON",Det_TID1:"99LUP",Det_TID2:"00000",Det_TID3:"00003",Det_RecordType:"Site Plan Verification",Det_DetailedDescription:"Four-story mixed-use building with underground parking",Det_RecordStatus:"In Review",Det_RecordOpenDate:day(45),Det_SiteAddress:"300 EXAMPLE AVE, MADISON, WI 53703",Det_RespPartyName:"Rory Responsible",Det_RespPartyOrg:"Example Holdings LLC",Det_RespPartyEmail:"rory@example.com",Det_ApplicantName:"Avery Applicant",Det_ApplicantOrg:"Example Design",Det_ApplicantEmail:"avery@example.com",Det_RowSource:"LM Agency Verification Subtask",Det_ParentTask:"LM Agency Verification",Det_Task:task,Det_TaskStatus:"In Review",Det_IsActive:"Y",Det_IsComplete:"N",Det_DateAssigned:day(30),Det_DateStatus:day(20),Det_Comments:""},o);
 const land=[lu("LM Agency Verification",{Det_RowSource:"Other Active Task",Det_ParentTask:"",Det_AssignedTo:"Lee Placeholder",Det_AssignedDept:"Planning",Det_DateStatus:day(30)}),
@@ -72,7 +72,7 @@ issued.push(Object.assign({},issued[0],{RecordID:"BLD-2099-00011",Address:"1100 
 issInsp.push({RecordID:"BLD-2099-00011",InspectionsDone:0,InspectionsPending:0,InspectionsUndated:0});
 issCon.push(con("BLD-2099-00011",1,"contact","Applicant","Dana Example",null,"6085550111","dana@example.com"));
 const newerApplicant=Object.assign({},issuance[0],{RecordID:"BLD-2099-00011",Address:"1100 SAMPLE AVE",AccelaID3:"00011",ApplicantName:"Morgan Sample",ApplicantPhone:"6085550112",ApplicantEmail:"morgan@example.com"});
-const certCon=[con("BLDNCC-2099-00005",1,"professional","Contractor","Pat Example","Example Builders LLC","6085550107","pat@example.com"),con("BLDNCC-2099-00005",3,"contact","Owner","Alex Sample",null,"6085550108",null),con("BLDNCC-2099-00005",4,"application","Application contact","Lee Placeholder",null,null,"lee@example.com")];
+const certCon=[con("BLDNCC-2099-00005",1,"professional","Contractor","Pat Example","Example Builders LLC","6085550107","pat@example.com"),con("BLDNCC-2099-00005",3,"contact","Owner","Alex Sample",null,"6085550108",null),con("BLDNCC-2099-00005",4,"application","Application Contact","Lee Placeholder",null,null,"lee@example.com")];
 
 // ---- Records whose facts come from more than one source --------------------
 const mainRow=(n,o)=>Object.assign({RECORD_ID:"BLD-2099-000"+n,ADDR_LINE:n+"00 MIXED ST",DESCRIPTION:"Synthetic "+n,Intake_STATUS_DATE:day(38),BALANCE_DUE:"0.00",ACTIVE_WORKFLOW:"Plan Review",
@@ -113,7 +113,7 @@ tasks.push(task("BLD-2099-00029",1,"Plan Review","Pat Example"),task("BLD-2099-0
 // Issued, seen from Building Code; its inspections cannot be loaded.
 main.push(mainRow(33,{PlanReview_STATUS:"Revision Received"})); issued.push(issuedRow(33));
 const NO_INSPECTIONS="BLD-2099-00033";
-// The active workflow report's date is not the one Online intake has.
+// The active workflow report's date is not the one Online Intake has.
 main.push(mainRow(28,{RECORD_ID:"BLDCOM-2099-00203",PlanReview_STATUS:null,PlanReview_ACTION_BY_NAME_FML:null,PlanReview_STATUS_DATE:null,ACTIVE_WORKFLOW:null,T_ID3:null,T_ID1:null,T_ID2:null}));
 
 const CASES = [
@@ -292,7 +292,7 @@ module.exports = async function (scenario, origin) {
       await p.setViewportSize({width, height: 864});
       const line = await p.locator("#drawer .dr-decision").evaluate(e => ({names: [...e.querySelectorAll("dt")].map(x => x.textContent),
         first: e.getBoundingClientRect(), cells: [...e.children].map(x => x.getBoundingClientRect().toJSON())}));
-      assert.deepEqual(line.names, ["Building Code Review", "Assigned to", "Age"]);
+      assert.deepEqual(line.names, ["Building Code Review", "Assigned To", "Age"]);
       if (width > 400) {
         assert.equal(new Set(line.cells.map(c => c.top)).size, 1, "one line at " + width);
         line.cells.forEach((c, i) => assert.ok(Math.abs((i < 2 ? line.cells[i + 1].left - 28 : line.first.right) - c.right) < 2, "a gap at " + width + ": " + JSON.stringify(line)));
@@ -340,7 +340,7 @@ module.exports = async function (scenario, origin) {
     assert.equal(await writes(), 0);
     // Four hours on the copy is old: that is new, and it is said.
     await p.clock.runFor(4 * 3600000);
-    assert.match(await box.innerText(), /this record's Accela key[\s\S]*Active workflow was last loaded/);
+    assert.match(await box.innerText(), /this record's Accela key[\s\S]*Active Workflow was last loaded/);
     const said = await writes();
     await p.clock.runFor(2 * 60000);
     assert.ok(said > 0);
@@ -369,15 +369,15 @@ module.exports = async function (scenario, origin) {
       const missed = compareDetails(before[name], await read()).filter(x => x.kind === "lost").map(x => x.what + ": " + x.was).join("\n");
       assert.match(missed, what, name);
     };
-    await fault("two Accela records, open twice", () => document.querySelector("#drawer .dr-warnings p").remove(), /Record identity: Sources disagree/);
-    await fault("two Accela records, open twice", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /^Also active/.test(e.textContent)).forEach(e => e.remove()), /Also active: Lee Placeholder|Also active: Pat Example/);
-    await fault("Permit Issuance without a status, filed", () => { const d = document.querySelector("#drawer .dd-cell:last-child .rd-sub"); d.textContent = d.textContent.replace("the date it was filed", "intake"); }, /^Filed: 11\/10\/2026$/m);
-    await fault("Permit Issuance without a status, filed", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /^Status date/.test(e.textContent)).forEach(e => e.remove()), /Status date/);
-    await fault("issued, Permit Issuance still open", () => document.querySelector("#drawer .dr-open").remove(), /Permit Issuance: At Permit Issuance/);
-    await fault("issued, two balances", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /\$250/.test(e.textContent)).forEach(e => e.remove()), /Balance due: \$250/);
+    await fault("two Accela records, open twice", () => document.querySelector("#drawer .dr-warnings p").remove(), /record identity: sources disagree/i);
+    await fault("two Accela records, open twice", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /^Also active/.test(e.textContent)).forEach(e => e.remove()), /also active: Lee Placeholder|also active: Pat Example/i);
+    await fault("Permit Issuance without a status, filed", () => { const d = document.querySelector("#drawer .dd-cell:last-child .rd-sub"); d.textContent = d.textContent.replace("the date it was filed", "intake"); }, /^Filed: 11\/10\/2026$/im);
+    await fault("Permit Issuance without a status, filed", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /^Status Date/.test(e.textContent)).forEach(e => e.remove()), /Status Date/i);
+    await fault("issued, Permit Issuance still open", () => document.querySelector("#drawer .dr-open").remove(), /Permit Issuance: At Permit Issuance/i);
+    await fault("issued, two balances", () => [...document.querySelectorAll("#drawer .rd-sub")].filter(e => /\$250/.test(e.textContent)).forEach(e => e.remove()), /Balance Due: \$250/i);
     for (const [name, row] of [["approved, Permit Issuance ready and open", "iss"], ["Site Plan, completion not reported", "lu"]])
       await fault(name, new Function("const tr = document.querySelector('#drawer .dr-reviews tr[data-track=" + row + "]'), f = document.createElement('details');" +
-        "f.className = 'dr-fold'; f.dataset.fold = 'done'; f.append(tr.closest('.dr-reviews')); document.querySelector('#drawer .dr-below').append(f);"), /open task folded away/);
+        "f.className = 'dr-fold'; f.dataset.fold = 'done'; f.append(tr.closest('.dr-reviews')); document.querySelector('#drawer .dr-below').append(f);"), /open task folded away/i);
   });
 
   await scenario("details inventory: at 200% zoom the head takes a fifth of the window at most, and the number and Close stay in sight", async p => {
@@ -431,7 +431,7 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator("#drawer").evaluate(e => e.scrollTop), y);
     assert.equal(await p.locator("#drawer .dr-warnings p").count(), 0);
     fail.add("**/db/certificates.xml"); await refresh(p);
-    assert.match(await p.locator("#drawer .dr-warnings").innerText(), /^Certificate of Occupancy could not be refreshed; the copy shown is from /);
+    assert.match(await p.locator("#drawer .dr-warnings").innerText(), /^Certificate Of Occupancy could not be refreshed; the copy shown is from /);
     assert.deepEqual((await state()).folds, kept.folds);
     fail.clear(); await refresh(p);
     assert.equal(await p.locator("#drawer .dr-warnings p").count(), 0);

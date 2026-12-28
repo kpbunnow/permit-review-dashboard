@@ -6,7 +6,7 @@ function domain(values = {}) {
   return load({localStorage: {getItem: k => values[k] || null, setItem: (k, v) => {values[k] = v;}, removeItem: k => {delete values[k];}}});
 }
 // 6.29 (PERF1 E): only the chosen person's tasks are observed, so the
-// fixture task is assigned (live task list) to the person chosen in My work.
+// fixture task is assigned (live task list) to the person chosen in My Work.
 function setup(D, time = new Date(Date.now() - 5 * 60000)) {
   const p = D.makePermit('TEST-OBS'); p.has_plan = true; p.plan_status = 'Assigned for Review'; p.plan_reviewer = 'Pat Reviewer';
   p.wf_tasks = [D.workflowTaskFromRow({RecordID: 'TEST-OBS', ProcessId: '1', StepId: '1', Task: 'Plan Review', Active: 'Y', Complete: 'N', AssignedTo: 'Pat Reviewer'})];
@@ -108,7 +108,7 @@ test('unambiguous personal aliases reuse the stored key; ambiguous/disputed alia
 });
 test('R1 handoffs require verified current issuance evidence and support source-only permits', () => {
   const D = domain(); const permits = new Map();
-  D.mergeIssuanceRows(permits, [{RecordID: 'TEST-ISS', Task: 'Permit Issuance', ProcessId: '1', StepId: '2', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0'}]);
+  D.mergeIssuanceRows(permits, [{RecordID: 'TEST-ISS', Task: 'Permit Issuance', ProcessId: '1', StepId: '2', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0'}]);
   const p = permits.values().next().value;
   assert.equal(D.workHandoffs({ready: true}, []).length, 0);
   D.STATE.reports = {issuance: {ok: true, source: 'server', freshness: 'live', at: new Date()}};

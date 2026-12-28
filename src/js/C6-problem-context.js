@@ -29,7 +29,7 @@ var PROBLEM_TRAIL = { items: [], where: "" };
 // button is reworded ("Create Email").
 var PROBLEM_ROW_CONTROLS = { "pid": "permit link", "pid-copy": "copy permit number", "addr": "copy address",
   "balance": "copy balance", "age": "age sort", "cp": "copy phone", "cbtn": "contact panel",
-  "tmpl-toggle": "template list", "emailsel": "Create Email", "details-btn": "Full details",
+  "tmpl-toggle": "template list", "emailsel": "Create Email", "details-btn": "Full Details",
   "arr-toggle": "fold or unfold a group", "arr-rv-filter": "results tile" };
 // Choices whose value is a fixed word of the dashboard (a view id, a card, a
 // queue, a district, a task type, a sort), safe to name in the trail.
@@ -68,7 +68,7 @@ function problemControlName(el){
   var tag = ctl.tagName.toLowerCase();
   var inRow = ctl.closest("[data-record-id], .cpanel");
   var inDrawer = ctl.closest("#drawer");
-  var where = inDrawer ? "Full details: " : inRow ? "permit row: " : "";
+  var where = inDrawer ? "Full Details: " : inRow ? "permit row: " : "";
   var classes = String(ctl.getAttribute("class") || "").split(/\s+/).filter(Boolean);
   for (var i = 0; i < classes.length; i++) {
     if (Object.prototype.hasOwnProperty.call(PROBLEM_ROW_CONTROLS, classes[i])) return where + PROBLEM_ROW_CONTROLS[classes[i]];
@@ -116,11 +116,19 @@ function problemUsageRead(){
   return { since: new Date().toISOString().slice(0, 10), views: {}, actions: {} };
 }
 
+// A name counted before under other capitals keeps its count (7.66: labels
+// were given capitals, and views are counted under theirs). Pure.
+function problemUsageKey(map, k){
+  if (Object.prototype.hasOwnProperty.call(map, k)) return k;
+  return Object.keys(map).filter(function(old){ return old.toLowerCase() === k.toLowerCase(); })[0] || k;
+}
+
 function problemUsageAdd(group, key){
   var k = problemPlain(key, 80);
   if (!k) return;
   try {
     var u = problemUsageRead(), map = u[group];
+    k = problemUsageKey(map, k);
     if (!Object.prototype.hasOwnProperty.call(map, k) && Object.keys(map).length >= PROBLEM_USAGE_MAX_KEYS) return;
     var n = map[k];
     map[k] = (typeof n === "number" && isFinite(n) && n >= 0 ? Math.floor(n) : 0) + 1;
@@ -177,7 +185,7 @@ function problemSelectionLines(s, includeNames){
     if (s.taskType) lines.push("Task type: " + problemPlain(s.taskType, 60));
   }
   if (s.count) lines.push("Shown: " + problemPlain(s.count, 80) + (s.capped ? "; " + s.capped + " more not drawn yet (Show more)" : ""));
-  lines.push("Full details window: " + (s.drawerOpen ? "open" : "not open"));
+  lines.push("Full Details window: " + (s.drawerOpen ? "open" : "not open"));
   return lines;
 }
 

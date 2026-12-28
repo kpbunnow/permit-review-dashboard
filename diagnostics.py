@@ -105,6 +105,8 @@ DB_PROBE_LABELS = {
     "db_issuance_never_started": "the reviews never started at Permit Issuance",
     "db_issuance_approved_unmarked": "the approved reviews not marked complete at Permit Issuance",
     "db_issuance_no_review": "the no-review permits at Permit Issuance",
+    "db_issuance_building_waits": "the trade permits waiting for a linked building permit",
+    "db_issuance_building_other": "the other permits linked to a building permit not issued",
     "db_issuance_people": "the contacts and Intake history the issuance queue reads",
     "db_issued_live": "live Accela data for the issued-permit summary",
     "db_issued_one_year": "issued permits over 1 year",
@@ -131,7 +133,7 @@ DB_PROBE_LABELS.update((name, text[0]) for name, text in CO_PROBE_TEXT.items())
 # linked server: a "not found" there means the connection, not the view.
 LIVE_PROBES = frozenset((
     "db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new",
-    "db_issuance_no_review", "db_issuance_unfinished_review", "db_issuance_never_started", "db_issuance_approved_unmarked", "db_issuance_people", "db_issued_live", "db_history_live", "db_site_plan_live",
+    "db_issuance_no_review", "db_issuance_unfinished_review", "db_issuance_never_started", "db_issuance_approved_unmarked", "db_issuance_building_waits", "db_issuance_building_other", "db_issuance_people", "db_issued_live", "db_history_live", "db_site_plan_live",
     "db_issued_contacts_live", "db_inspections_live",
     "db_issued_assigned", "db_issued_assigned_named",
     "db_issued_one_year", "db_issued_two_years", "db_issued_five_years",
@@ -150,6 +152,8 @@ DB_PROBE_COUNTS = {
     "db_issuance_approved_unmarked": "%d with an unfinished review only because an Approved review is not marked complete",
     "db_issuance_unfinished_review": "%d with a Plan or Zoning Review that is neither active nor finished (Needs verification)",
     "db_issuance_no_review": "%d with no Plan/Zoning Review tasks or every reported review Not Required",
+    "db_issuance_building_waits": "%d trade permits linked to a building permit that is not issued (Waiting on building permit)",
+    "db_issuance_building_other": "%d other permits linked to a building permit that is not issued (not held for that)",
     "db_issuance_people": "%d of them have an applicant, a professional or an Intake date",
     "db_issued_live": "%d permits issued in the last 1097 days and not closed",
     "db_issued_one_year": "%d issued in the last year and not closed",

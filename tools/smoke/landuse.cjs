@@ -54,7 +54,7 @@ module.exports = async function (scenario, origin) {
       // One row per record with each open task: who has it, its department, its status.
       const cu = p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');
       // 6.21: the row shows the main task only; all four stay in the row's
-      // model (search, filters) and Full details.
+      // model (search, filters) and Full Details.
       assert.equal(await cu.locator('.track:visible').count(), 1);
       // SP1 (7.20): only the lead task is drawn; the other three are drawn
       // when a filter or search first shows them.
@@ -72,11 +72,11 @@ module.exports = async function (scenario, origin) {
       // No time limits yet: ages are shown, never flagged.
       assert.equal(await p.locator('.rec.age-warn:not(.hidden), .rec.age-alert:not(.hidden)').count(), 0);
       const chips = await p.locator('.rec:not(.hidden) .age').allInnerTexts();
-      assert.ok(chips.every(t => !/Overdue|Due soon/.test(t)), chips.join("|"));
+      assert.ok(chips.every(t => !/Overdue|Due Soon/.test(t)), chips.join("|"));
       assert.match(await p.locator('.rec:not(.hidden) .age').first().getAttribute('title'), /No time limit is set for Site Plan tasks yet/);
       // Status cards: no "Permit Ready To Issue"; finished tasks are "Complete".
       assert.equal(await p.locator('.card[data-cat="Permit Ready To Issue"]').isVisible(), false);
-      assert.match(await p.locator('.card[data-cat="Approved \u2013 Awaiting Other Review"]').innerText(), /Has completed tasks/);
+      assert.match(await p.locator('.card[data-cat="Approved \u2013 Awaiting Other Review"]').innerText(), /Has Completed Tasks/);
       // Reviewer list is Land Use's own; the group filter is by department.
       const revs = await p.locator('#reviewerList .revpill:not(.hidden)').allInnerTexts();
       assert.ok(revs.includes("Lee Planner") && revs.includes("Kim Reviewer") && !revs.includes("Pat Reviewer"), revs.join("|"));
@@ -111,7 +111,7 @@ module.exports = async function (scenario, origin) {
       await map.locator('.cbtn').click();
       assert.match(await map.locator('.cpanel').innerText(), /Applicant[\s\S]*Sam Sample/i);
       await map.locator('.tmpl-toggle').click();
-      assert.deepEqual((await map.locator('.tmpl-opt:visible').allInnerTexts()).map(t => t.trim()), ["Blank email"]);
+      assert.deepEqual((await map.locator('.tmpl-opt:visible').allInnerTexts()).map(t => t.trim()), ["Blank Email"]);
       await map.locator('.pick').first().check();
       await map.locator('.emailsel').click();
       await p.selectOption('#emMethod','plain');
@@ -120,11 +120,11 @@ module.exports = async function (scenario, origin) {
       const mail = decodeURIComponent(await p.evaluate(() => window.__mail[0]));
       assert.match(mail, /^mailto:sam@example\.com\?subject=LNDMAP-2026-90002 - 202 SAMPLE AVE, #3/);
       await p.keyboard.press('Escape');
-      // Full details: the record's facts and every task.
+      // Full Details: the record's facts and every task.
       await (await openDetails(cu)).click();
       const details = await p.locator('#drawerBody').innerText();
       assert.match(details, /Opened\s+11\/02\/2026/);
-      assert.match(details, /Record type\s+Conditional Use/);
+      assert.match(details, /Record Type\s+Conditional Use/);
       assert.equal(await p.locator('#drawer tr[data-track]').count(), 4);
       await p.keyboard.press('Escape');
       // Back to Building Code Review: its own list, reviewers and reports.
@@ -220,7 +220,7 @@ module.exports = async function (scenario, origin) {
       const cu=p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');
       assert.match(await p.locator('#statusCountScope').textContent(),/record can appear in multiple statuses/);
       assert.equal(await p.locator('#statusCountScope').evaluate(e=>e.getBoundingClientRect().width<=1),true);   // 6.21: screen readers only
-      assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(),/Has completed tasks/);
+      assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(),/Has Completed Tasks/);
       // 6.21: one line (the main task), no task summary or disclosure.
       assert.equal(await cu.locator('.track:visible').count(),1);
       assert.equal(await cu.locator('.task-summary, .tasks-toggle').count(),0);
@@ -248,12 +248,12 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,4);
       await p.locator('#landTaskType').selectOption('Fire Department');await count(p,1);
       await openFilters(p);
-      assert.equal(await p.locator('#reviewerListLabel').innerText(),'Assigned staff (open tasks)');
+      assert.equal(await p.locator('#reviewerListLabel').innerText(),'Assigned Staff (Open Tasks)');
       await p.locator('.f-rev[value="Lee Planner"]').locator('..').click();await count(p,0);
       await p.locator('.f-rev[value="Lee Planner"]').locator('..').click();
       await p.locator('.f-rev[value="Finn Fire"]').locator('..').click();await count(p,1);
       assert.match(await p.locator('.rec:not(.hidden) .track:visible').innerText(),/Fire Department/);
-      assert.match(await p.locator('#activeFilterChips').innerText(),/Open task: Fire Department[\s\S]*|Assigned staff: Finn Fire/);
+      assert.match(await p.locator('#activeFilterChips').innerText(),/Open Task: Fire Department[\s\S]*|Assigned Staff: Finn Fire/);
       await p.locator('#saveFiltersBtn').click();await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,1);
       assert.equal(await p.locator('input[name=section][value=lu]').isChecked(),true);
       assert.equal(await p.locator('#landTaskType').inputValue(),'Fire Department');
@@ -405,7 +405,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#clearFilters').click();await p.locator('#queuePreset').selectOption('unassigned');await count(p,1);
       assert.match(await p.locator('.track:visible').innerText(),/Planning Review/);
       // 6.32: the unassigned task's Staff shows the last actor, said as such.
-      assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Last action by: Previous Actor[\s\S]*not yet assigned/);
+      assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Last Action By: Previous Actor[\s\S]*not yet assigned/);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
       assert.match(await p.locator('#drawerBody').innerText(),/Previous Actor\s*Last action \(Old Department\); not yet assigned/);
     });
@@ -421,8 +421,8 @@ module.exports = async function (scenario, origin) {
       await openFilters(p); assert.equal(await p.locator('.f-rev[value="Previous Example"]').count(),0);
       await p.locator('.f-rev[value="Avery Example"]').locator('..').click(); await count(p,1);
       // 6.15: the name only on the line. 6.32: no "(from approval)" anywhere.
-      assert.match(await p.locator('.track:visible').innerText(),/Assigned to:\s*Avery Example/);
-      assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Assigned to: Avery Example/);
+      assert.match(await p.locator('.track:visible').innerText(),/Assigned To:\s*Avery Example/);
+      assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Assigned To: Avery Example/);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
       const drawerText = await p.locator('#drawerBody').innerText();
       assert.match(drawerText,/Avery Example/); assert.doesNotMatch(drawerText,/from approval/);
@@ -460,7 +460,7 @@ module.exports = async function (scenario, origin) {
       let reopened=false;
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:report(reopened)}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      // Site Plan's report is fetched when its section (or My work) opens (5.71);
+      // Site Plan's report is fetched when its section (or My Work) opens (5.71);
       // from then on its ready count shows from Building Code Review too.
       assert.equal(await p.locator('.land-ready-count').isVisible(),false);
       await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,2);
@@ -472,7 +472,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.innerText('#genTimeMeta'),/date range unverified/);
       assert.match(await p.locator('.land-ready-badge').innerText(),/in loaded copy/);
       await p.selectOption('#queuePreset','lmcheck'); await count(p,1);
-      assert.match(await p.innerText('.rec:not(.hidden)'),/88002[\s\S]*Check LM workflow/);
+      assert.match(await p.innerText('.rec:not(.hidden)'),/88002[\s\S]*Check LM Workflow/);
       assert.equal(await p.locator('.land-ready-badge').count(),1);
       await p.locator('#q').fill('no such record');await count(p,0);
       assert.equal(await p.locator('#landAdvanceAlert').isVisible(),true);
@@ -558,7 +558,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await row.locator('.track[data-label="LM Agency Verification \u203a Traffic Review"]').isVisible(),true);
       assert.equal(await row.locator('.rec-date').innerText(),'11/02/2026');
     });
-    await scenario("SP2 (7.21): One agency remaining lists the record whose last LM review is open, follows that task, and moves on refresh", async p => {
+    await scenario("SP2 (7.21): One Agency Remaining lists the record whose last LM review is open, follows that task, and moves on refresh", async p => {
       let state='one';
       const child=(task,dept,who,date,open)=>'<Details RecordId="LNDUSE-2026-88041" Task="'+task+'" ParentTask="LM Agency Verification" DateStatus="'+date+'" AssignedTo="'+who+'" AssignedDept="'+dept+'" '+
         (open?'IsActive="Y" IsComplete="N" TaskStatus="In Review"':'IsActive="N" IsComplete="Y" TaskStatus="Approved"')+'/>';
@@ -570,13 +570,13 @@ module.exports = async function (scenario, origin) {
         '<Details RecordId="LNDUSE-2026-88042" Task="LM Agency Verification" DateStatus="2026-10-05" IsActive="Y" IsComplete="N" TaskStatus="In Review"/>'+
         '<Details RecordId="LNDUSE-2026-88042" Task="Fire Review" ParentTask="LM Agency Verification" DateStatus="2026-11-10" AssignedDept="Fire" IsActive="Y" IsComplete="N" TaskStatus="In Review"/>'+
         '<Details RecordId="LNDUSE-2026-88042" Task="Fire Hydrants" ParentTask="LM Agency Verification" DateStatus="2026-11-11" AssignedDept="Fire" IsActive="Y" IsComplete="N" TaskStatus="In Review"/>'+
-        // A missing completion flag: Check LM workflow, never one remaining.
+        // A missing completion flag: Check LM Workflow, never one remaining.
         '<Details RecordId="LNDUSE-2026-88043" Task="LM Agency Verification" DateStatus="2026-10-06" IsActive="Y" IsComplete="N" TaskStatus="In Review"/>'+
         '<Details RecordId="LNDUSE-2026-88043" Task="Fire Review" ParentTask="LM Agency Verification" DateStatus="2026-11-12" IsActive="Y" TaskStatus="In Review"/></Report>';
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:report()}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,3);
-      assert.match(await p.locator('#queuePreset option[value="lmone"]').innerText(),/^One agency remaining \(1\)$/);
+      assert.match(await p.locator('#queuePreset option[value="lmone"]').innerText(),/^One Agency Remaining \(1\)$/);
       await p.selectOption('#queuePreset','lmone');await count(p,1);
       const row=p.locator('.rec:not(.hidden)');
       assert.equal(await row.getAttribute('data-record-id'),'LNDUSE-2026-88041');
@@ -584,7 +584,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await row.locator('.track.on-line').innerText(),/Fire Review[\s\S]*Lee Placeholder/);
       assert.equal(await row.locator('.rec-date').innerText(),'11/18/2026');
       assert.match(await row.locator('.land-progress').innerText(),/^LM 1\/2 complete \u00b7 1 left$/);
-      assert.match(await row.locator('.land-progress').getAttribute('title'),/One agency remaining: Fire Review \(Fire\), assigned to Lee Placeholder\./);
+      assert.match(await row.locator('.land-progress').getAttribute('title'),/One Agency Remaining: Fire Review \(Fire\), assigned to Lee Placeholder\./);
       // Staff and department filters read the same child.
       await openFilters(p);
       await p.locator('.f-rev[value="Parent Planner"]').locator('..').click();await count(p,0);
@@ -597,9 +597,9 @@ module.exports = async function (scenario, origin) {
       assert.match(copied,/LNDUSE-2026-88041.*Lee Placeholder.*11\/18\/2026/);
       assert.doesNotMatch(copied,/88042|88043/);
       await (await openDetails(row)).click();
-      assert.match(await p.locator('#drawerBody').innerText(),/One agency remaining: Fire Review \(Fire\), assigned to Lee Placeholder\./);
+      assert.match(await p.locator('#drawerBody').innerText(),/One Agency Remaining: Fire Review \(Fire\), assigned to Lee Placeholder\./);
       await p.keyboard.press('Escape');
-      // 7.65: the agency is named first on the row, and in Copy list.
+      // 7.65: the agency is named first on the row, and in Copy List.
       assert.match(await p.locator('.rec:not(.hidden) .track.on-line .trk-h').innerText(),/^Fire Review \(LM Agency Verification\)$/);
       await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
@@ -612,7 +612,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.locator('#queuePreset option[value="lmone"]').innerText(),/\(0\)$/);
       assert.match(await p.locator('#landAdvanceTitle').innerText(),/^1 record ready to advance$/);
       await p.selectOption('#queuePreset','ready');await count(p,1);
-      // Reopened: back in One agency remaining, on the reopened child.
+      // Reopened: back in One Agency Remaining, on the reopened child.
       state='reopened';
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await count(p,0);
@@ -642,14 +642,14 @@ module.exports = async function (scenario, origin) {
         await p.selectOption('#queuePreset',preset);await count(p,want.length);
         assert.deepEqual(await shown(),want,'queue '+preset);
         // D-25: the queue's own count agrees with the records it lists.
-        if(preset==='lmcheck')assert.equal(await p.locator('#queuePreset option[value="lmcheck"]').textContent(),'Check LM workflow ('+want.length+')');
+        if(preset==='lmcheck')assert.equal(await p.locator('#queuePreset option[value="lmcheck"]').textContent(),'Check LM Workflow ('+want.length+')');
         for(const c of listed.filter(x=>x.expect.lm===lm&&x.expect.tag)){
           const tag=p.locator('.rec[data-record-id="'+c.record+'"] .rec-tags');
           assert.equal((await tag.innerText()).replace(/\s+/g,' ').trim(),c.expect.tag.replace(' in loaded copy',''),c.id);
         }
       }
       assert.match(await p.locator('#queuePreset option[value="lmone"]').innerText(),new RegExp('\\('+listed.filter(c=>c.expect.lm==='one').length+'\\)$'));
-      // D-42: the date is in Full details, reached with the keyboard, and in the hover text; not on the row.
+      // D-42: the date is in Full Details, reached with the keyboard, and in the hover text; not on the row.
       const ready=p.locator('.rec[data-record-id="'+doc.cases.find(c=>c.id==='P01').record+'"]');
       await p.selectOption('#queuePreset','ready');
       assert.doesNotMatch(await ready.innerText(),/complete since/);
@@ -662,7 +662,7 @@ module.exports = async function (scenario, origin) {
       const bare=p.locator('.rec[data-record-id="'+doc.cases.find(c=>c.id==='P21').record+'"]');
       assert.equal(await bare.locator('.track:visible').count(),0);
       assert.equal(await bare.locator('.rec-date').innerText(),'03/02/2099');
-      // D-68: its age and Full details name the open task and its status.
+      // D-68: its age and Full Details name the open task and its status.
       for(const c of listed.filter(x=>x.expect.none)){
         const rec=p.locator('.rec[data-record-id="'+c.record+'"]');
         assert.ok((await rec.locator('.age').getAttribute('title')).includes('('+c.expect.none[1]+')'),c.id);
@@ -670,7 +670,7 @@ module.exports = async function (scenario, origin) {
         assert.ok((await p.locator('#drawerBody').innerText()).includes(c.expect.none[0]),c.id);
         await p.keyboard.press('Escape');
       }
-      // Search reuses the pass's answers and must keep it; Copy list and Metrics agree.
+      // Search reuses the pass's answers and must keep it; Copy List and Metrics agree.
       const nCheck=listed.filter(c=>c.expect.lm==='check').length;
       await p.locator('#q').fill('P21');await count(p,1);await p.locator('#q').fill('no such record');await count(p,0);
       await p.locator('#q').fill('');await count(p,nCheck);
@@ -680,11 +680,11 @@ module.exports = async function (scenario, origin) {
       assert.equal(lines.length,nCheck);
       const p21=lines.find(l=>l.includes(doc.cases.find(c=>c.id==='P21').record)).split('\t');
       assert.deepEqual(p21.slice(3,7),['','','03/02/2099','12'],'no staff or status; opened date and days');
-      assert.match(p21[7],/^LM agency open|^LM finished|^Check LM workflow$/,'7.63: the row\'s tag has its own column');
+      assert.match(p21[7],/^LM agency open|^LM finished|^Check LM Workflow$/,'7.63: the row\'s tag has its own column');
       // TRIAL-118: the mark is copied too, on its record only.
       const marked=lines.filter(l=>/Incomplete: task without a name/.test(l)).map(l=>l.split('\t')[0]).sort();
       assert.deepEqual(marked,listed.filter(c=>c.expect.unnamed).map(c=>c.record).sort());
-      // All views finds a record that only this queue lists, and opens it there.
+      // All Views finds a record that only this queue lists, and opens it there.
       await p.selectOption('#queuePreset','all');await p.locator('#qAll').check();await p.locator('#q').fill('P21');
       await p.locator('#searchAll .sa-open').click();
       assert.equal(await p.locator('#queuePreset').inputValue(),'lmcheck');assert.equal(await bare.isVisible(),true);
@@ -732,10 +732,10 @@ module.exports = async function (scenario, origin) {
       });
     });
 
-    // TRIAL-96-G: from the server's answer to the row, the queue, Full details
+    // TRIAL-96-G: from the server's answer to the row, the queue, Full Details
     // and Accela. Only an approved permit is announced (D-88, D-90).
     const approvals=fs.readFileSync(path.join(root,'tests/fixtures/site_approvals.xml'),'utf8');
-    await scenario("a building plan approved at a Site Plan location: the row, its Accela link, the queue and Full details",async p=>{
+    await scenario("a building plan approved at a Site Plan location: the row, its Accela link, the queue and Full Details",async p=>{
       const opened=await watchPermitLinks(p,true);
       await p.clock.setFixedTime(new Date(2026,2,10,9,0,0));
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
@@ -758,13 +758,13 @@ module.exports = async function (scenario, origin) {
       assert.match(await tag.locator('a').getAttribute('href'),/ID1=99BLD&ID2=00000&ID3=00011/);
       assert.equal(await p.locator('#drawer').isVisible(),false);
       // The queue lists what its number says, and nothing about tasks changes.
-      assert.equal(await p.locator('#queuePreset option[value=bpapproved]').textContent(),'Building plan approved here (1+)');
-      assert.equal(await p.locator('#queuePreset option[value=bpapproved]').getAttribute('aria-label'),'Building plan approved here, count at least 1');
+      assert.equal(await p.locator('#queuePreset option[value=bpapproved]').textContent(),'Building Plan Approved Here (1+)');
+      assert.equal(await p.locator('#queuePreset option[value=bpapproved]').getAttribute('aria-label'),'Building Plan Approved Here, count at least 1');
       const tracks=await p.locator('.rec[data-record-id="LNDUSE-2026-90001"] .track:visible').count();
       await p.selectOption('#queuePreset','bpapproved');await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden) .track:visible').count(),tracks);
       // 7.63: what the row says can be searched for (the report came after the
-      // first search text was built), and Copy list has the permit's number.
+      // first search text was built), and Copy List has the permit's number.
       await p.selectOption('#queuePreset','all');
       for(const words of ['Plan approved here','BLDNCC-2099-00011','bldncc-2099-00012']){
         await p.locator('#q').fill(words);await count(p,1);
@@ -772,20 +772,20 @@ module.exports = async function (scenario, origin) {
       await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
       const sheet=(await p.evaluate(()=>window.__clip)).split(/\r?\n/).map(l=>l.split('\t'));
-      assert.equal(sheet[0][8],'Building plan approved here');assert.equal(sheet[1][8],'BLDNCC-2099-00011, BLDNCC-2099-00012');
+      assert.equal(sheet[0][8],'Building Plan Approved Here');assert.equal(sheet[1][8],'BLDNCC-2099-00011, BLDNCC-2099-00012');
       await p.locator('#q').fill('');await p.selectOption('#queuePreset','bpapproved');await count(p,1);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
       const sec=p.locator('#drawerBody [data-section=site_approvals]');
       assert.match(await sec.innerText(),/2 building plans are approved at this location\. The same place is not always the same project/);
       assert.deepEqual(await sec.locator(':scope > .rd-wrap tbody th').allInnerTexts(),['This Site Plan','BLDNCC-2099-00011','BLDNCC-2099-00012']);
       await sec.locator('details[data-fold="site-older"] summary').press('Enter');
-      assert.match(await sec.locator('details[data-fold="site-older"]').innerText(),/Approved before this Site Plan was opened \(1\)[\s\S]*BLDNCC-2099-00013/);
+      assert.match(await sec.locator('details[data-fold="site-older"]').innerText(),/Approved Before This Site Plan Was Opened \(1\)[\s\S]*BLDNCC-2099-00013/);
       assert.match(await sec.locator('tr.site-this').innerText(),/Convert retail to restaurant with outdoor seating/);
       assert.match(await sec.locator('tbody tr').nth(1).innerText(),/retail space to restaurant[\s\S]*Approved 0?2\/20\/2026 with conditions[\s\S]*Issued[\s\S]*Same parcel and address/);
-      await usePermitLink(p,sec.locator('tbody th a').nth(1),opened,'a building permit in Full details');
+      await usePermitLink(p,sec.locator('tbody th a').nth(1),opened,'a building permit in Full Details');
       await p.keyboard.press('Escape');
       await p.selectOption('#queuePreset','all');await count(p,total);
-      // Another address on the parcel: no notice, but in Full details to check.
+      // Another address on the parcel: no notice, but in Full Details to check.
       const details=async id=>{await (await openDetails(p.locator('.rec[data-record-id="'+id+'"]'))).click();
         const text=await sec.innerText();await p.keyboard.press('Escape');return text;};
       assert.match(await details('LNDSPR-2026-90003'),/BLDNRC-2099-00014[\s\S]*different address[\s\S]*Often another project/);
@@ -794,7 +794,7 @@ module.exports = async function (scenario, origin) {
       // A saved filter keeps the queue; a phone is not pushed sideways.
       await p.selectOption('#queuePreset','bpapproved');
       await p.setViewportSize({width:390,height:844});await noSidewaysScroll(p,'approved here');
-      await (await openDetails(p.locator('.rec:not(.hidden)'))).click();await noSidewaysScroll(p,'Full details');
+      await (await openDetails(p.locator('.rec:not(.hidden)'))).click();await noSidewaysScroll(p,'Full Details');
     });
     await scenario("Site Plan without record keys reports unchecked locations instead of zero approvals",async p=>{
       const fallback=landUseXml.replace(/Det_TID[123]="[^"]*"/g,'');
@@ -803,15 +803,15 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await p.waitForFunction(()=>document.querySelector('.rec:not(.hidden)'));
       await p.locator('input[name=section][value=lu]').locator('..').click();
       await settled(p,VIEW_REPORTS.lu);
-      assert.equal(await p.locator('#queuePreset option[value=bpapproved]').textContent(),'Building plan approved here (–)');
+      assert.equal(await p.locator('#queuePreset option[value=bpapproved]').textContent(),'Building Plan Approved Here (–)');
       assert.match(await p.locator('body').innerText(), /Building plans could not be checked for [1-9]/);
       await p.selectOption('#queuePreset','bpapproved');
       assert.match(await p.locator('#emptyState').innerText(), /Some records could not be checked/);
       await p.selectOption('#queuePreset','bpunchecked');
       const open=await p.locator('.rec:not(.hidden)').count();assert.ok(open>0);
-      assert.equal(await p.locator('#queuePreset option[value=bpunchecked]').textContent(),'Building plan not checked ('+open+')');
+      assert.equal(await p.locator('#queuePreset option[value=bpunchecked]').textContent(),'Building Plan Not Checked ('+open+')');
     });
-    await scenario("the building plans at Site Plan locations slow or failed: the list does not wait, the queue has no false zero and Full details says so",async p=>{
+    await scenario("the Building Plans At Site Plan Locations slow or failed: the list does not wait, the queue has no false zero and Full Details says so",async p=>{
       let release;const wait=new Promise(r=>{release=r;});let ok=false;
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
       await p.route('**/site_approvals.xml',async r=>{if(ok)return r.fulfill({contentType:'application/xml',body:approvals});await wait;
@@ -820,12 +820,12 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=section][value=lu]').locator('..').click();
       const rec=p.locator('.rec[data-record-id="LNDUSE-2026-90001"]:not(.hidden)');await rec.waitFor();
       const option=p.locator('#queuePreset option[value=bpapproved]'),sec=p.locator('#drawerBody [data-section=site_approvals]');
-      assert.equal(await option.textContent(),'Building plan approved here (\u2026)');
+      assert.equal(await option.textContent(),'Building Plan Approved Here (\u2026)');
       await (await openDetails(rec)).click();assert.match(await sec.innerText(),/Looking for building plans/);
       assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/still loading/);
       await p.keyboard.press('Escape');
       release();await settled(p,VIEW_REPORTS.lu);
-      assert.equal(await option.textContent(),'Building plan approved here (\u2013)');
+      assert.equal(await option.textContent(),'Building Plan Approved Here (\u2013)');
       await (await openDetails(rec)).click();assert.match(await sec.innerText(),/could not be loaded/);await p.keyboard.press('Escape');
       await p.selectOption('#queuePreset','bpapproved');
       assert.match(await p.locator('#emptyState').innerText(),/may be incomplete/);
@@ -833,8 +833,8 @@ module.exports = async function (scenario, origin) {
       await p.selectOption('#queuePreset','bpunchecked');assert.ok(await p.locator('.rec:not(.hidden)').count()>1);
       await p.selectOption('#queuePreset','bpapproved');
       ok=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await count(p,1);assert.equal(await option.textContent(),'Building plan approved here (1+)');
-      // A refresh that fails keeps the copy, and Full details says that it did.
+      await count(p,1);assert.equal(await option.textContent(),'Building Plan Approved Here (1+)');
+      // A refresh that fails keeps the copy, and Full Details says that it did.
       ok=false;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
       assert.match(await sec.innerText(),/This may be out of date[\s\S]*approved at this location/);
@@ -843,7 +843,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
       assert.match(await p.evaluate(()=>window.__clip),/BLDNCC-2099-00011.*May be out of date/);
     });
-    // 7.65: one record from the queue to Full details, Back, refresh and copy.
+    // 7.65: one record from the queue to Full Details, Back, refresh and copy.
     // Each step says what a reviewer must read there; nothing may move to
     // another record or outlive the answer it came from.
     await scenario("one Site Plan record followed through queue, details, Back, a changed answer, a failed one, a retry and copy",async p=>{
@@ -885,7 +885,7 @@ module.exports = async function (scenario, origin) {
       assert.equal((flag.match(/could not be checked for 1 open record/g)||[]).length,1,'said once');
       let free;hold=new Promise(r=>{free=r;});await start();
       await p.waitForFunction(()=>document.getElementById('refreshBtn').disabled);
-      assert.equal(await queue('bpapproved'),'Building plan approved here (1+)');
+      assert.equal(await queue('bpapproved'),'Building Plan Approved Here (1+)');
       assert.equal(await cell(ID),old);assert.equal(await cell('LNDMAP-2026-90002'),'May be out of date. Check Accela.');
       await button.click();assert.match(await sec.innerText(),/^[^\n]*\n+This may be out of date/);
       // The approval is gone from the answer that arrives (reopened or revoked)
@@ -894,10 +894,10 @@ module.exports = async function (scenario, origin) {
       assert.match(await sec.innerText(),/None found/);assert.doesNotMatch(await sec.innerText(),/BLDNCC|out of date/);
       await p.keyboard.press('Escape');assert.equal((await place()).at,before.at);
       assert.equal(await p.locator('.site-approved').count(),0);assert.equal(await cell(ID),'');
-      assert.equal(await queue('bpapproved'),'Building plan approved here (\u2013)');   // one record is not checked: no zero
+      assert.equal(await queue('bpapproved'),'Building Plan Approved Here (\u2013)');   // one record is not checked: no zero
       await p.locator('#q').fill('BLDNCC-2099-00011');await count(p,0);await p.locator('#q').fill('');
       // The queue of what was not checked: that record only, with its reason.
-      assert.equal(await queue('bpunchecked'),'Building plan not checked (1)');
+      assert.equal(await queue('bpunchecked'),'Building Plan Not Checked (1)');
       await p.selectOption('#queuePreset','bpunchecked');await count(p,1);
       assert.equal(await cell('LNDMAC-2026-90004'),'Not checked (its location could not be compared)');
       // The number now belongs to another Accela record: it gets no approval

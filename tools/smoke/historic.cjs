@@ -188,7 +188,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 0);
     });
 
-    await scenario("7.09: a filter that picks a permit's other Historic task moves its age, date, Copy list row and Full details to it", async p => {
+    await scenario("7.09: a filter that picks a permit's other Historic task moves its age, date, Copy List row and Full Details to it", async p => {
       await p.addInitScript(() => { window.__clip = []; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
         write: async items => { window.__clip.push(await (await items[0].getType('text/plain')).text()); },
         writeText: async t => { window.__clip.push(t); }}}); });
@@ -203,7 +203,7 @@ module.exports = async function (scenario, origin) {
         await p.waitForFunction(n => window.__clip.length > n, n);
         const line = (await p.evaluate(() => window.__clip[window.__clip.length - 1])).split('\r\n')
           .find(l => l.startsWith('BLDRPR-2026-90008\t'));
-        await p.waitForFunction(() => document.getElementById('copyListBtn').textContent === 'Copy list', null, {timeout: 6000});
+        await p.waitForFunction(() => document.getElementById('copyListBtn').textContent === 'Copy List', null, {timeout: 6000});
         return line.split('\t');
       };
       // No filter: the task that decides the status (Hannah's resubmit).
@@ -234,7 +234,7 @@ module.exports = async function (scenario, origin) {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign/Letter", "Historic", "Online Permits", "No-review issuance", "Intake", "Needs Information", "Records left at Intake", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Certificate of Occupancy"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign/Letter", "Historic", "Online Permits", "No-Review Issuance", "Intake", "Needs Information", "Records Left At Intake", "Issued Permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-Up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Certificate Of Occupancy"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // Seven unfinished Historic permits; Not Required and approval-only are excluded.
       await count(p, 7);
@@ -267,7 +267,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#clear').click(); await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
       // Status cards work on this view; Approved is labelled plainly.
-      assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(), /^Has approved tasks$/);
+      assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(), /^Has Approved Tasks$/);
       await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 2);      // TEST-2026-0002 and -90008 (its Historic task wants a resubmit)
       // The other views never show a Historic-only permit.
       await p.locator('#clear').click(); await count(p, 4);
@@ -277,8 +277,8 @@ module.exports = async function (scenario, origin) {
       const rec8 = p.locator('.rec', { hasText: 'BLDRPR-2026-90008' });
       // Both tasks are on the record; the row shows the one that decides
       // status, age and queue (Local Historic: Revisions Needed outranks
-      // Landmark's Approved). 6.21: no "Most urgent" tag or "Show all";
-      // Full details lists both.
+      // Landmark's Approved). 6.21: no "Most urgent" tag or "Show All";
+      // Full Details lists both.
       assert.deepEqual((await rec8.locator('.track.t-hist').evaluateAll(es => es.map(e => e.getAttribute('data-label')))).sort(), ["Landmark Review", "Local Historic Review"]);
       // 6.51 (staff request): one line, no task names, no balance in Historic.
       assert.equal(await rec8.locator('.track.t-hist:visible').count(), 1);
@@ -288,7 +288,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await rec8.locator('.track.t-hist-hld.is-lead').count(), 1);
       assert.equal(await rec8.locator('.lead-tag, .tasks-toggle, .task-summary').count(), 0);
       const rec7 = p.locator('.rec', { hasText: 'BLDRPR-2026-90007' });
-      // 5.97: one task on the card, so no name (the view button says Historic); Full details names it.
+      // 5.97: one task on the card, so no name (the view button says Historic); Full Details names it.
       assert.equal(await rec7.locator('.track.t-hist:not(.hidden)').count(), 1);
       assert.equal(await rec7.locator('.track.t-hist:not(.hidden) .trk-h').count(), 0);   // only Landmark has data
       assert.equal(await rec7.locator('.track.t-hist:not(.hidden)').getAttribute('data-label'), "Landmark Review");
@@ -471,7 +471,7 @@ module.exports = async function (scenario, origin) {
       // The main report's failure is not hidden behind the working Historic one.
       assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'unavailable');
       await p.locator('input[name=rt][value=plan]').locator('..').click();
-      assert.match(await p.locator('#sourceBanner').innerText(), /Active workflow report could not be loaded \(HTTP 503\)/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /Active Workflow report could not be loaded \(HTTP 503\)/);
     });
 
     await scenario("Historic from the database: a blank active Landmark task stays beside an approved companion", async p => {

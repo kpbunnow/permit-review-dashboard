@@ -24,7 +24,7 @@ module.exports = async function (scenario, origin) {
       await p.evaluate(()=>{window.original=document.querySelector('#list .rec:not(.hidden)');});
       await btn.click();
       try{
-        await p.waitForFunction(()=>/Active workflow \(\d+ s\)/.test(document.getElementById('sourceProgress').textContent));
+        await p.waitForFunction(()=>/Active Workflow \(\d+ s\)/.test(document.getElementById('sourceProgress').textContent));
         assert.ok(await p.evaluate(()=>window.original.isConnected));
         assert.ok(await p.locator('#refreshBtn').isDisabled());
       }finally{release();}
@@ -79,7 +79,7 @@ module.exports = async function (scenario, origin) {
       await done();await count(p,4);
     });
 
-    await scenario("reports load with the section that uses them, once, and My work loads them all", async p=>{
+    await scenario("reports load with the section that uses them, once, and My Work loads them all", async p=>{
       const hits={landuse:0,tasks:0};let release;const gate=new Promise(r=>{release=r;});
       await p.route('**/landuse.xml',async r=>{hits.landuse++;await gate;await r.fulfill({contentType:'application/xml',body:landUseXml});});
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -112,14 +112,14 @@ module.exports = async function (scenario, origin) {
       assert.doesNotMatch(text,/TEST-|Reviewer|http:|\.xml/);
     });
 
-    await scenario("opening My work fetches the reports its combined counts need", async p=>{
+    await scenario("opening My Work fetches the reports its combined counts need", async p=>{
       let landuse=0;
       await p.route('**/landuse.xml',r=>{landuse++;r.fulfill({contentType:'application/xml',body:landUseXml});});
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(landuse,0);
       const fetched=p.waitForResponse(r=>r.url().endsWith('/landuse.xml'));
       await p.locator('#workCenterBtn').click();await fetched;assert.equal(landuse,1);
-      // My work stays open across a reload, so the next start loads everything at once.
+      // My Work stays open across a reload, so the next start loads everything at once.
       await p.reload();await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(landuse,2);
     });
 
@@ -158,7 +158,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'main_blank');
     });
 
-    await scenario("refresh keeps Full details contact choices and keyboard focus", async p=>{
+    await scenario("refresh keeps Full Details contact choices and keyboard focus", async p=>{
       await p.goto(origin);await count(p,4);
       const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await done();
@@ -241,7 +241,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#refreshBtn').click();
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await count(p, 4);
-      assert.match(await p.locator('#sourceBanner').innerText(), /Active workflow report could not be refreshed \(HTTP 503\)\. Showing the copy loaded/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /Active Workflow report could not be refreshed \(HTTP 503\)\. Showing the copy loaded/);
       assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'stale');
       assert.equal(await p.locator('#loadNotice').isVisible(), false);           // one notice, not two
       assert.equal(await p.locator('#refreshBtn').evaluate(el => el === document.activeElement), true);
@@ -271,10 +271,10 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=sign]').locator('..').click(); await count(p, 0);
     });
 
-    await scenario("data notes live in Support details, one summary line, open on request, and stay as left", async p => {
+    await scenario("data notes live in Support Details, one summary line, open on request, and stay as left", async p => {
       await p.goto(origin); await count(p, 4);
       // 6.21: a skipped row may be unseen work, so a short warning stays on
-      // screen; the notes themselves are in Support details.
+      // screen; the notes themselves are in Support Details.
       const unlisted = p.locator('#dataWarnBtn');
       assert.match(await unlisted.innerText(), /^1 row skipped( \u00b7 \d+ not in a review list)?$/);
       assert.match(await p.locator('#dataWarn').getAttribute('class'), /is-warn/);
@@ -283,7 +283,7 @@ module.exports = async function (scenario, origin) {
       await openSupport(p);
       const box = p.locator('#dataHealthBox');
       assert.equal(await box.evaluate(el => el.open), false);
-      assert.match(await p.locator('#dataHealthSummary').innerText(), /^Data notes: 1 row skipped/);
+      assert.match(await p.locator('#dataHealthSummary').innerText(), /^Data Notes: 1 row skipped/);
       assert.equal(await p.locator('#dataHealth').isVisible(), false);          // the long notes are tucked away
       const height = await box.evaluate(el => el.getBoundingClientRect().height);
       assert.ok(height < 40, "summary is one line: " + height);
@@ -334,7 +334,7 @@ module.exports = async function (scenario, origin) {
       await count(p, 4);
     });
 
-    await scenario("TRIAL-80: Issued permits' slow contacts neither redraw Building Code during its Refresh nor hide the note", async p => {
+    await scenario("TRIAL-80: Issued Permits' slow contacts neither redraw Building Code during its Refresh nor hide the note", async p => {
       const gate=()=>{let open;const wait=new Promise(done=>{open=done;});return {open,wait};},contacts=gate(),main=gate();let hold=false;
       const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s});
       const issued='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection><Details RecordID="BLDRES-2099-00080" IssuedDate="2099-01-05T00:00:00" RecordGroup="Permitting" RecordType="Building" /></Details_Collection></Issued></Report>';
@@ -428,7 +428,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin); await count(p, 4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'current');
-      assert.match(await p.locator('.src-badge[data-report=main]').innerText(), /Active workflow\s+Updated \d+:\d\d [AP]M \u00b7 (live data|source age unknown)/);
+      assert.match(await p.locator('.src-badge[data-report=main]').innerText(), /Active Workflow\s+Updated \d+:\d\d [AP]M \u00b7 (live data|source age unknown)/);
       assert.equal(await p.locator('.src-badge.is-view').getAttribute('data-report'), 'main');
       assert.equal(await p.locator('#sourceBanner').isVisible(), false);
       // Left open all afternoon: both reports say so, and the banner offers Refresh.
@@ -461,7 +461,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#statusOverlay').isVisible(),false);
     });
 
-    // TRIAL-30 (D-03): "0 Ready to issue" while the report was still coming read
+    // TRIAL-30 (D-03): "0 Ready To Issue" while the report was still coming read
     // as no work, and up to five notices said that it was loading.
     await scenario("TRIAL-30: slow, failed and empty reports in every view: no zero until it is known, one notice while loading, a true zero stays 0", async p => {
       const none = name => '<Report xmlns="'+name+'" Name="'+name+'" DashboardSource="database"><Details_Collection></Details_Collection></Report>';
@@ -494,10 +494,10 @@ module.exports = async function (scenario, origin) {
         out.yellow = text(document.getElementById('viewIncompleteText')); out.others = text(document.getElementById('sourceProgress'));
         return out;
       });
-      const views = [['plan', 'Active workflow'], ['zon', 'Active workflow'], ['sign', 'Active workflow'], ['hist', 'Historic'], ['issue', 'Issuance'], ['noreview', 'Issuance'],
-        ['intake', 'Online intake'], ['needinfo', 'Online intake'], ['intakeother', 'Online intake'], ['issued', 'Issued permits'], ['needinsp', 'Issued permits'],
-        ['nextinsp', 'Issued permits'], ['failinsp', 'Issued permits'], ['expiring', 'Issued permits'], ['renewal', 'Issued permits'], ['expired', 'Issued permits'],
-        ['co', 'Certificate of Occupancy'], ['lu', 'Site Plan']];
+      const views = [['plan', 'Active Workflow'], ['zon', 'Active Workflow'], ['sign', 'Active Workflow'], ['hist', 'Historic'], ['issue', 'Issuance'], ['noreview', 'Issuance'],
+        ['intake', 'Online Intake'], ['needinfo', 'Online Intake'], ['intakeother', 'Online Intake'], ['issued', 'Issued Permits'], ['needinsp', 'Issued Permits'],
+        ['nextinsp', 'Issued Permits'], ['failinsp', 'Issued Permits'], ['expiring', 'Issued Permits'], ['renewal', 'Issued Permits'], ['expired', 'Issued Permits'],
+        ['co', 'Certificate Of Occupancy'], ['lu', 'Site Plan']];
       assert.deepEqual((await (await p.goto(origin), p.locator('input[name=rt]').evaluateAll(els => els.map(e => e.value)))).sort(), views.map(v => v[0]).sort(), 'every view');
       const parents = {noreview: 'issue', intake: 'issue', needinfo: 'issue', intakeother: 'issue', needinsp: 'issued', nextinsp: 'issued', failinsp: 'issued', expiring: 'issued', renewal: 'issued', expired: 'issued'};
       for (const how of ['failed', 'empty']) for (const [view, label] of views) {
@@ -519,7 +519,7 @@ module.exports = async function (scenario, origin) {
         assert.equal(slow.others.includes(label), false, at);
         if (view === 'sign') assert.match(slow.yellow, /Assignments is still loading.*Zoning letters may be missing\./);
         if (view === 'lu') assert.deepEqual(await p.locator('#queuePreset option[value=lmcheck], #queuePreset option[value=lmone], #queuePreset option[value=bpapproved], #queuePreset option[value=bpunchecked]').evaluateAll(els => els.map(e => [e.textContent, e.getAttribute('aria-label')])),
-          [['One agency remaining (\u2026)', 'One agency remaining, count loading'], ['Check LM workflow (\u2026)', 'Check LM workflow, count loading'], ['Building plan approved here (\u2026)', 'Building plan approved here, count loading'], ['Building plan not checked (\u2026)', 'Building plan not checked, count loading']]);
+          [['One Agency Remaining (\u2026)', 'One Agency Remaining, count loading'], ['Check LM Workflow (\u2026)', 'Check LM Workflow, count loading'], ['Building Plan Approved Here (\u2026)', 'Building Plan Approved Here, count loading'], ['Building Plan Not Checked (\u2026)', 'Building Plan Not Checked, count loading']]);
         await settle(how);
         const end = await read(), was = view + ' ' + how + ' ' + JSON.stringify(end);
         const want = how === 'failed' ? ['\u2013', 'not available'] : ['0', null];
@@ -644,7 +644,7 @@ module.exports = async function (scenario, origin) {
           // The reviewer's case: one permit has no summary, so it might belong here.
           await refresh('incomplete', '0', '\u2013');
           assert.match(await p.locator('#viewIncomplete').innerText(), /no summary for 1 issued permit/);
-          assert.match(await p.locator('#emptyStateText').innerText(), /Issued permit inspections report is missing, incomplete or out of date/);
+          assert.match(await p.locator('#emptyStateText').innerText(), /Issued Permit Inspections report is missing, incomplete or out of date/);
           await refresh('complete', '\u2026', '0');
         }
       }
@@ -685,12 +685,12 @@ module.exports = async function (scenario, origin) {
           assert.equal(promised, a === 'loading' && want === 'loading', what + ': the promise');
           assert.equal(await p.locator('#emptyState').isVisible(), want !== 'loading', what + ': the reason');
           if (fam.tab === 'issue' && b === 'failed') {
-            assert.match(await p.locator('#emptyStateText').innerText(), /needs current Active workflow data/, what);
+            assert.match(await p.locator('#emptyStateText').innerText(), /needs current Active Workflow data/, what);
             assert.equal(await p.locator('#onlineRetry').isVisible(), true, what);
           }
         }
       }
-      // The way back works while Online intake is still on its way.
+      // The way back works while Online Intake is still on its way.
       body = Object.assign({'/historic.xml': historicXml}, families[0].first, families[0].second);
       how = {'/ssrs.xml': 'failed', '/db/intake.xml': 'loading'};
       await p.goto(origin); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
@@ -711,10 +711,10 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(() => /^[1-9]/.test(document.getElementById('countbar').textContent)); await idle();
       const read = () => p.evaluate(() => ({chip: document.querySelector('[data-queue-view=intake] .subchip-n').textContent, count: /^\S+/.exec(document.getElementById('countbar').textContent)[0],
         card: [...document.querySelectorAll('#cardsArea .card-n')].filter(e => e.getClientRects().length).map(e => e.textContent)[0]}));
-      const first = await read(); assert.equal(first.chip, first.count); assert.equal(first.card, first.count);
+      const first = await read(); assert.equal(first.chip, first.count); assert.equal(first.card, undefined, 'Intake has no card (D-99)');
       status = 503; await p.locator('#refreshBtn').click(); await idle();
       assert.deepEqual(await read(), first, 'after a failed refresh');
-      assert.match(await p.locator('#sourceBanner').innerText(), /Online intake report could not be refreshed.*Showing the copy loaded/s);
+      assert.match(await p.locator('#sourceBanner').innerText(), /Online Intake report could not be refreshed.*Showing the copy loaded/s);
       status = 200; gate = new Promise(r => { release = r; });
       await p.locator('#sourceRefresh summary').click();
       await p.evaluate(() => { document.querySelector('#sourceChoices [data-source=intake]').click(); document.querySelector('[data-queue-view=intake]').focus(); });
@@ -725,7 +725,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.evaluate(() => document.activeElement.getAttribute('data-queue-view')), 'intake', 'focus stays on the chip');
     });
 
-    await scenario("TRIAL-30: a report that times out ends the wait, and Report a problem says the count in words", async p => {
+    await scenario("TRIAL-30: a report that times out ends the wait, and Report A Problem says the count in words", async p => {
       const html = fs.readFileSync(path.join(root, 'Permit_Review_Dashboard.html'), 'utf8'), short = html.replace('HISTORIC_REPORT_TIMEOUT_MS: 270000', 'HISTORIC_REPORT_TIMEOUT_MS: 2500');
       assert.notEqual(short, html);
       await p.route(origin + '/', r => r.fulfill({contentType: 'text/html', body: short}));
@@ -743,7 +743,7 @@ module.exports = async function (scenario, origin) {
       assert.doesNotMatch(await p.locator('#cardsArea').innerText() + await p.locator('#viewIncomplete').innerText(), /\u2026|still loading/);
     });
 
-    await scenario("7.11: a refresh with one changed source matches a fresh load of the same data in every view, Copy list and print", async p => {
+    await scenario("7.11: a refresh with one changed source matches a fresh load of the same data in every view, Copy List and print", async p => {
       // Each load samples today. Keep the comparison on one day even if a
       // runner crosses midnight while waiting for the Copy buttons to reset.
       await p.clock.setFixedTime(new Date('2026-11-20T16:00:00Z'));
@@ -783,7 +783,7 @@ module.exports = async function (scenario, origin) {
           await p.locator('#copyListBtn').click();
           await p.waitForFunction(n => window.__clip.length > n, n);
           out[key].copy = await p.evaluate(() => window.__clip[window.__clip.length - 1]);
-          await p.waitForFunction(() => document.getElementById('copyListBtn').textContent === 'Copy list', null, {timeout: 6000});
+          await p.waitForFunction(() => document.getElementById('copyListBtn').textContent === 'Copy List', null, {timeout: 6000});
           await p.emulateMedia({media: 'print'});
           out[key].print = (await p.locator('#list').innerText()).replace(/\s+/g, ' ').trim();
           await p.emulateMedia({media: 'screen'});

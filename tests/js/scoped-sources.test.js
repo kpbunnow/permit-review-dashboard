@@ -219,7 +219,7 @@ test('Q5: loaded detail pages are forgotten with their cache entry, then loaded 
   await D.scopedFetch('sqlsyn_events', {record: P1});
   assert.match(D.detailSectionsHtml(p1), /All 1 row/);
   D.SCOPED_CACHE.entries.clear(); D.SCOPED_CACHE.bytes = 0;
-  assert.match(D.detailSectionsHtml(p1), /Try again/);
+  assert.match(D.detailSectionsHtml(p1), /Try Again/);
   await D.scopedFetch('sqlsyn_events', {record: P1});
   assert.equal(calls.length, 2);
 });

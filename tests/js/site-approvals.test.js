@@ -40,7 +40,7 @@ test('several: the newest approval is named and the rest are counted', () => {
   assert.equal(words(D.siteApprovalTagHtml(p)), 'Plan approved here: BLDNCC-2099-00002 +1');
 });
 
-test('only an approved permit puts a notice on the row; the others are in Full details, each saying why', () => {
+test('only an approved permit puts a notice on the row; the others are in Full Details, each saying why', () => {
   const {D, p} = merged([row({Result: 'check', Reason: 'other_address', Place: 'parcel, another address'}),
     row({Result: 'check', Reason: 'permit_unclear', PermitID: 'BLDNRC-2099-00002', PermitID3: '00002'}),
     row({Result: 'older', PermitID: 'BLDNRC-2099-00003', PermitID3: '00003', Conditions: 'Y'})]);
@@ -55,7 +55,7 @@ test('only an approved permit puts a notice on the row; the others are in Full d
   assert.match(words(D.siteApprovalsHtml(p)), /No building plan is known to be approved here/);
 });
 
-test('Full details puts this record\'s description above the permit\'s, both escaped', () => {
+test('Full Details puts this record\'s description above the permit\'s, both escaped', () => {
   const {D, p} = merged([row({Work: '<img src=x onerror=alert(1)>'})]);
   const html = D.siteApprovalsHtml(p);
   assert.ok(html.indexOf('Storage building behind the shop') < html.indexOf('&lt;img src=x'));
@@ -85,7 +85,7 @@ test('a copy that could not be refreshed, or is old, says so beside what it foun
     assert.doesNotMatch(D.siteApprovalsHtml(p), /out of date/);
     for (const bad of [{ok: false, stale: true, error: 'HTTP 502'}, {at: new Date(Date.now() - 5 * 3600e3)}]) {
       D.STATE.reports = {siteApprovals: Object.assign({}, good, bad)};
-      assert.match(words(D.siteApprovalsHtml(p)), /^This may be out of date\. Building plans at Site Plan locations /);
+      assert.match(words(D.siteApprovalsHtml(p)), /^This may be out of date\. Building Plans At Site Plan Locations /);
     }
     D.STATE.reports = {siteApprovals: Object.assign({}, good, {loading: true})};
     assert.doesNotMatch(D.siteApprovalsHtml(p), /out of date/, 'a refresh over a good copy is no gap');
@@ -152,7 +152,7 @@ test('a location match cannot link to a different loaded permit with the same nu
   assert.match(D.siteApprovalTagHtml(p), /href=/);
 });
 
-test('7.63: the search finds what the row says, and Copy list carries it in its own columns', () => {
+test('7.63: the search finds what the row says, and Copy List carries it in its own columns', () => {
   const el = p => ({getAttribute: k => (k === 'data-record-id' ? p.record_id : null)});
   const copied = r => { const {D, p, permits} = merged(r); D.STATE.permits = [p]; D.STATE.byId = permits; return plain(D.listCopyRow(el(p), 'lu')); };
   const {D, p} = merged([row(), row({PermitID: 'BLDNCC-2099-00002', PermitID3: '00002', ApprovedOn: '2099-05-01'})]);
@@ -187,7 +187,7 @@ const at = n => ({RecordID: 'LNDUSE-2099-0000' + n, SiteID3: '0000' + n});
 const unable = (n, reason) => row(Object.assign({}, NONE, at(n), {Result: 'unable', Reason: reason}));
 const live = o => Object.assign({ok: true, loading: false, requested: true, at: new Date(), source: 'server', freshness: 'live', schema: 1}, o);
 
-test('7.65: "Building plan not checked" lists each open record once, says why, and is never mixed with an LM queue', () => {
+test('7.65: "Building Plan Not Checked" lists each open record once, says why, and is never mixed with an LM queue', () => {
   const tasks = [task(), task({Task: 'Fire Review'}), task(ids(2)), task(ids(3)), task(Object.assign(ids(4), {TID1: ''})),
     task(ids(5)), task(Object.assign(ids(6), {RecordStatus: 'Closed'}))];
   const {D, permits, info} = merged([row(), unable(2, 'no_usable_location'), unable(3, 'a_reason_from_a_newer_server'), unable(6, 'no_usable_location')], tasks);
@@ -237,13 +237,13 @@ test('7.65: one notice for one report: a failed refresh keeps the unchecked reco
   const D = load(), now = new Date(), of = more => plain(D.viewCompleteness('lu', {landuse: live(), siteApprovals: live(more)}, now)).filter(x => x.id === 'siteApprovals');
   assert.equal(of({}).length, 0);
   assert.equal(of({uncheckedSites: 1}).length, 1);
-  assert.match(of({uncheckedSites: 1})[0].detail, /could not be checked for 1 open record\. Choose Building plan not checked under Queue to see which/);
+  assert.match(of({uncheckedSites: 1})[0].detail, /could not be checked for 1 open record\. Choose Building Plan Not Checked under Queue to see which/);
   const failed = of({uncheckedSites: 2, ok: false, stale: true});
   assert.equal(failed.length, 1);
   assert.match(failed[0].text, /could not be refreshed.*, and could not be checked for 2 open records/);
 });
 
-test('7.65: Full details keeps the less certain permits in folds when something better is known, each with what to confirm', () => {
+test('7.65: Full Details keeps the less certain permits in folds when something better is known, each with what to confirm', () => {
   const second = (n, o) => row(Object.assign({PermitID: 'BLDNRC-2099-0000' + n, PermitID3: '0000' + n}, o));
   const older = second(3, {Result: 'older'}), check = second(2, {Result: 'check', Reason: 'other_address', Place: 'parcel, another address'});
   const parts = rows => { const {D, p} = merged(rows), html = D.siteApprovalsHtml(p); return {html, sight: html.replace(/<details[\s\S]*?<\/details>/g, '')}; };

@@ -167,7 +167,7 @@ class Replay(unittest.TestCase):
             "DV3 page: ISSUED_CASE=Q18 ISSUED_CASE_SEED=7 node --test tests/js/issued-cases.test.js",
             # An extra suite runs whole: the seed, never the case filter.
             "DV3 test_active_workflow_database.py: ISSUED_CASE_SEED=7 python -m unittest discover -s tests -p test_active_workflow_database.py",
-            "DV3 browser: SMOKE_ONLY='^(DV3: every Issued permits queue lists exactly)' node tools/browser_smoke.cjs issuance",
+            "DV3 browser: SMOKE_ONLY='^(DV3: every Issued Permits queue lists exactly)' node tools/browser_smoke.cjs issuance",
         ])
 
     def test_a_partial_browser_run_cannot_pass(self):

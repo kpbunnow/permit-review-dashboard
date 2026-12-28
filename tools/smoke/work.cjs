@@ -1,4 +1,4 @@
-// Browser scenarios: My work, data checks and Metrics drill-downs.
+// Browser scenarios: My Work, data checks and Metrics drill-downs.
 // Run just these with: node tools/browser_smoke.cjs work
 "use strict";
 const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
@@ -46,13 +46,13 @@ module.exports = async function (scenario, origin) {
 
     // TRIAL-116-P: the handoff is followed because Pat approved the permit, which only
     // the main report says; the issuance answer comes well before it.
-    await scenario("My work, Changes: a handoff still ready is no change while the main report is loading or has failed, and one that ended shows once", async p=>{
+    await scenario("My Work, Changes: a handoff still ready is no change while the main report is loading or has failed, and one that ended shows once", async p=>{
       const id='BLDNRC-2099-0116';let main='ok',ready=true,release=()=>{};
       await p.addInitScript(()=>{if(!localStorage.getItem('permit-dash-work-v1'))localStorage.setItem('permit-dash-work-v1',JSON.stringify({version:1,person:'Pat Example',open:true,personal:{}}));});
       const body='<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection><Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" PlanReview_ACTION_BY_NAME_FML="Pat Example" ACTIVE_WORKFLOW="Permit Issuance"/></Details_Collection></Tablix1></Report>';
       await p.unroute('**/historic.xml');await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
       await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'},body:tasksXml}));
-      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="'+(ready?'0':'1')+'" Holds="0" OtherOpenCount="0"/></Details_Collection></Report>'}));
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="'+(ready?'0':'1')+'" Holds="0" OtherOpenCount="0" BuildingCount="0"/></Details_Collection></Report>'}));
       await p.route('**/ssrs.xml',async r=>{
         if(main==='held')await new Promise(ok=>{release=ok;});
         return main==='failed'?r.fulfill({status:503,body:'Synthetic outage'}):r.fulfill({contentType:'application/xml',body});
@@ -81,14 +81,14 @@ module.exports = async function (scenario, origin) {
     });
 
     // D-06, D-07: the permit lists' own box and button.
-    await scenario("My work: when nothing matches, Reset filters clears the search, count or check type and keeps the queue and the name, and Full details looks as in the lists", async p=>{
+    await scenario("My Work: when nothing matches, Reset Filters clears the search, count or check type and keeps the queue and the name, and Full Details looks as in the lists", async p=>{
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const look=sel=>p.locator(sel).first().evaluate(e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect();return [e.innerText,Math.round(r.width),Math.round(r.height),c.fontSize,c.fontWeight,c.borderRadius,c.color];});
       const inList=await look('.rec:not(.hidden) .details-btn'),records=p.locator('#workBody [data-work-record]'),empty=p.locator('#workBody .empty-state');
       await p.locator('#workCenterBtn').click();await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
       await p.locator('[data-work-bucket=all]').click();const all=await records.count();assert.ok(all>1);
       assert.deepEqual(await look('#workBody [data-work-act=details]'),inList);
-      assert.match(await p.locator('#workBody [data-work-act=details]').first().getAttribute('aria-label'),/^Full details for TEST-/);
+      assert.match(await p.locator('#workBody [data-work-act=details]').first().getAttribute('aria-label'),/^Full Details for TEST-/);
       const queue=()=>p.locator('#workCenter [data-work-bucket][aria-pressed=true]').getAttribute('data-work-bucket');
       // A search in a queue: its records are back, in the same queue.
       await p.locator('[data-work-bucket=action][aria-pressed]').click();const mine=await records.count();assert.ok(mine&&mine<all);
@@ -102,7 +102,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await queue(),'watch');assert.equal(await empty.locator('button').count(),0);
       assert.equal(await p.locator('#workPerson').inputValue(),'Pat Reviewer');
       assert.equal(await p.evaluate(()=>document.activeElement.id),'workSearch');
-      // Data checks stay data checks.
+      // Data Checks stay data checks.
       await p.locator('[data-work-bucket=quality]').click();const checks=await records.count();
       await p.locator('#workSearch').fill('no such words');await empty.locator('button').click();
       assert.equal(await records.count(),checks);assert.equal(await p.locator('#workQualityType').inputValue(),'all');
@@ -113,7 +113,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('[data-work-bucket=changes]').click();
       assert.match(await empty.innerText(),/No observed changes yet/);assert.equal(await empty.locator('button').count(),0);
       await p.locator('#workSearch').fill('no such words');assert.match(await empty.innerText(),/No observed change matches your search/);
-      assert.equal(await empty.locator('button').innerText(),'Reset filters');
+      assert.equal(await empty.locator('button').innerText(),'Reset Filters');
       await empty.locator('button').click();
       // A count whose tasks are gone after a refresh.
       await p.locator('#workTabTeam').click();await p.locator('[data-work-staff="Pat Reviewer"] [data-work-count=action]').first().click();
@@ -122,7 +122,7 @@ module.exports = async function (scenario, origin) {
       await empty.locator('button').click();assert.equal(await records.count(),all);
     });
 
-    await scenario("My work: no Reset filters while no report has loaded, or when all failed", async p=>{
+    await scenario("My Work: no Reset Filters while no report has loaded, or when all failed", async p=>{
       let release;const held=new Promise(r=>{release=r;});
       for (const u of ['**/*.xml','**/*.xml?*']) await p.route(u,async r=>{await held;await r.fulfill({status:503,body:'offline'});});
       await p.goto(origin);
@@ -139,7 +139,7 @@ module.exports = async function (scenario, origin) {
     });
 
     // V, 7.54: these three list what this computer saved, with or without a report.
-    await scenario("My work: Reset filters brings back saved changes and tracked records that a search hides, also with no report loaded", async p=>{
+    await scenario("My Work: Reset Filters brings back saved changes and tracked records that a search hides, also with no report loaded", async p=>{
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('#workCenterBtn').click();await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
       const backup={format:'permit-dashboard-personal',version:1,person:'Pat Reviewer',personal:{'TEST-2099-0777':{watch:true,doing:false,followup:'2020-01-01',note:'Synthetic note'}}};
@@ -225,8 +225,8 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#workBody [name=note]').inputValue(),'Unsaved draft during refresh');
       await p.locator('#workBody button[type=submit]').click();await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('saved for'));
       await p.locator('[data-work-act=details]').click();assert.match(await p.locator('#drawerBody').innerText(),/Your next action: /);
-      await p.locator('#drFold-team').click();assert.match(await p.locator('#drawerBody').innerText(),/Next action and team/);await p.locator('#drawerClose').click();
-      await p.locator('[data-work-bucket=team]').click();assert.match(await p.locator('#workBody').innerText(),/Staff workload by review task/);
+      await p.locator('#drFold-team').click();assert.match(await p.locator('#drawerBody').innerText(),/Next Action And Team/);await p.locator('#drawerClose').click();
+      await p.locator('[data-work-bucket=team]').click();assert.match(await p.locator('#workBody').innerText(),/Staff Workload By Review Task/);
       await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await p.locator('#workTabPersonal').click();await p.locator('[data-work-bucket=followup]').click();assert.match(await p.locator('#workBody').innerText(),/2026-12-04/);
     });

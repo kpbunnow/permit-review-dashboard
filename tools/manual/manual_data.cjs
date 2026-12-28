@@ -85,8 +85,9 @@ function issuance() {
   const row = (n, extra) => Object.assign({RecordGroup: "Permitting", RecordType: "Building", Active: "Y", Complete: "N",
     RecordID: "BLD-2026-0" + n, ProcessId: 1, StepId: 9, Task: "Permit Issuance", Status: "Ready", StatusDate: day(n % 5),
     AssignedTo: "Counter Staff", Address: (n * 3) + " EXAMPLE AVE", Balance: "0.00", FeeItems: 2, FeeNew: 0, FeeNewAmount: 0,
-    Holds: 0, OtherOpenCount: 0, AccelaID1: "26EXA", AccelaID2: "00000", AccelaID3: "0" + n}, extra || {});
-  const rows = [row(1301), row(1302), row(1303, {Balance: "45.00"}), row(1304, {FeeNew: 1, FeeNewAmount: "80.00"}), row(1305), row(1306, {Holds: 1})];
+    Holds: 0, OtherOpenCount: 0, BuildingCount: 0, AccelaID1: "26EXA", AccelaID2: "00000", AccelaID3: "0" + n}, extra || {});
+  const rows = [row(1301), row(1302), row(1303, {Balance: "45.00"}), row(1304, {FeeNew: 1, FeeNewAmount: "80.00"}), row(1305), row(1306, {Holds: 1}),
+    row(1307, {BuildingCount: 1, BuildingNotIssued: "BLD-2026-01290~W~Under Review~26EXA~00000~01290"})];
   return '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>' +
     rows.map(r => "<Details " + attr(r) + " />").join("") + "</Details_Collection></Issuance></Report>";
 }
@@ -123,7 +124,7 @@ function issued() {
 
 const fixture = name => fs.readFileSync(path.join(root, "tests", "fixtures", name), "utf8");
 
-// Review history for Metrics: Plan Review task events over the last months.
+// Review History for Metrics: Plan Review task events over the last months.
 function history() {
   const out = [];
   const who = ["Pat Reviewer", "Sam Checker", "Jordan Plans", "Casey Codes"];

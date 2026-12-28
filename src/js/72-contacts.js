@@ -16,7 +16,7 @@ function renderContactBubble(p, contacts, designers){
       '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
         'Contact ' + (count ? '(' + count + ') ' : '') + '▾' +
       '</button>' +
-      '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
+      '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact Information">' +
       '</div>' +
     '</div>';
 }
@@ -78,7 +78,7 @@ function hydrateContactPanel(panel){
   if (!p) return;
   if (panel.getAttribute("data-hydrated") === "1") { syncContactNote(panel, p); return; }
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
-    '<button class="emailsel" type="button">Create email</button>';
+    '<button class="emailsel" type="button">Create Email</button>';
   panel.setAttribute("data-hydrated", "1");
   noteTemplateRoot(panel);
   syncTemplateChoices(reviewType(), true, panel);
@@ -103,7 +103,7 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
   // Email template selector
   bits.push(
     '<div class="tmpl-section">' +
-      '<button type="button" class="tmpl-toggle" aria-expanded="false">Email templates \u25BE</button>' +
+      '<button type="button" class="tmpl-toggle" aria-expanded="false">Email Templates \u25BE</button>' +
       '<div class="tmpl-body">'
   );
   var firstUsable = defaultTemplate();

@@ -1,5 +1,5 @@
 "use strict";
-// IWF-A (7.37): does every fact on an Issued permit belong to that permit?
+// IWF-A (7.37): does every fact on an Issued Permit belong to that permit?
 //
 // The scale benchmark (tools/perf_baseline.cjs) and the smoke fixtures check
 // totals: 2 contacts per permit, n summaries. A refresh that gave permit A the

@@ -277,12 +277,12 @@ function scopedView(chain){
 function scopedCoverageHtml(view){
   var n = view.rows.length;
   var parts = [];
-  if (view.error) parts.push('<span class="dr-warn">' + esc(view.error) + '</span> <button type="button" class="dr-btn" data-scoped-retry>Try again</button>');
+  if (view.error) parts.push('<span class="dr-warn">' + esc(view.error) + '</span> <button type="button" class="dr-btn" data-scoped-retry>Try Again</button>');
   if (view.loading) parts.push("Loading…");
   else if (view.pages) {
     parts.push(view.complete ? "All " + n + " " + (n === 1 ? "row" : "rows") + " for this permit."
       : "Showing the first " + n + "; more exist (total not known).");
-    if (view.more && !view.loading) parts.push('<button type="button" class="dr-btn" data-scoped-more>Show more</button>');
+    if (view.more && !view.loading) parts.push('<button type="button" class="dr-btn" data-scoped-more>Show More</button>');
     parts.push(view.source === "file" ? "From a downloaded file." : view.source === "mixed" ? "Includes a downloaded file; freshness is unknown." :
       (view.fetchedAt ? "Fetched " + esc(fmtDate(view.fetchedAt)) + " " + esc(view.fetchedAt.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})) + " · " + esc(view.freshness) + " data." : ""));
   }

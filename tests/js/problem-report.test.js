@@ -1,6 +1,6 @@
 "use strict";
-// 6.57: Report a problem. The email draft holds what the person typed, where
-// they were, the Support details lines, where recent page errors happened and
+// 6.57: Report A Problem. The email draft holds what the person typed, where
+// they were, the Support Details lines, where recent page errors happened and
 // the connection checks, and never record data or raw error text.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -245,7 +245,7 @@ test('selections name staff and searches only with consent', () => {
   assert.match(without, /Staff: 2 names \(names left out\)/);
   assert.match(without, /Queue: mine, reviewer \(name left out\)/);
   assert.match(without, /Shown: 12 of 340 permits shown/);
-  assert.match(without, /Full details window: open/);
+  assert.match(without, /Full Details window: open/);
   const withNames = d.problemSelectionLines(s, true).join('\n');
   assert.match(withNames, /Search: \u201c123 Example St\u201d/);
   assert.match(withNames, /Staff: Pat Example, Sam Test/);
@@ -295,6 +295,12 @@ test('usage counts list the most used first and ignore bad entries', () => {
   const lines = d.problemUsageLines({since: '2026-12-01', views: {'Zoning (zon)': 4}, actions: {'#copyListBtn': 3}});
   assert.deepEqual([...lines], ['Use on this computer since 2026-12-01 (counts only):', '- views opened: Zoning (zon) 4', '- controls used most: #copyListBtn 3']);
   assert.deepEqual([...d.problemUsageLines({since: 'x', views: {}, actions: {}})], ['Use on this computer: nothing counted yet']);
+});
+
+test('7.66: a use counted under the earlier capitals goes on under that name', () => {
+  const d = D();
+  assert.equal(d.problemUsageKey({'permit row: Full details': 40}, 'permit row: Full Details'), 'permit row: Full details');
+  assert.equal(d.problemUsageKey({'a': 1}, 'permit row: Full Details'), 'permit row: Full Details');
 });
 
 test('the browser line also reads Chromium without its brand', () => {

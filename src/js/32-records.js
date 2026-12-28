@@ -360,9 +360,10 @@ function childSubjects(p, kind, parentId){
 var ELIGIBILITY_RULES = {
   // The Issuance rule (59-issuance.js, C1/R1): a permit at Permit
   // Issuance with current live evidence of $0, every fee invoiced, no holds,
-  // no other open tasks and no Plan or Zoning Review started and left
-  // unfinished (D-84; the query names those among the open tasks).
-  issuance: {version: "7.58", owner: "Building Inspection (accepted in staff testing, 2026-12-08; unfinished reviews, the maintainer, 2026-12-26)", sources: ["issuance"],
+  // no other open tasks, no Plan or Zoning Review started and left
+  // unfinished (D-84; the query names those among the open tasks) and no
+  // linked building permit still to be issued (D-97).
+  issuance: {version: "7.66", owner: "Building Inspection (accepted in staff testing, 2026-12-08; unfinished reviews and linked building permits, the maintainer, 2026-12-26 and 2026-12-28)", sources: ["issuance"],
     evaluate: function(p, ctx){
       var v = issuanceVerdict(p, ctx);
       if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};
@@ -529,11 +530,11 @@ var DETAIL_SECTIONS = [
       return '<p class="dr-note">' + esc(issuanceReviewExplanation(p)) + '</p>';
     } },
   // Issued-permit summary (6.10, trial): the issuance facts the source reported.
-  { id: "issued", title: "Issued", foldTitle: "Issued permit facts", fold: true, hint: "Issue date, status, type, balance, inspection summary",
+  { id: "issued", title: "Issued", foldTitle: "Issued Permit Facts", fold: true, hint: "Issue date, status, type, balance, inspection summary",
     applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
     html: function(p){ return issuedDetailHtml(p); } },
   // Site Plan (TRIAL-96-G): building plans approved at the same location.
-  { id: "site_approvals", title: "Building plans at this location",
+  { id: "site_approvals", title: "Building Plans At This Location",
     applies: function(p){ return !!(p && p.has_lu); },
     html: function(p){ return siteApprovalsHtml(p); } },
   // Online intake (6.50, trial): what the source reported about the intake.
@@ -542,7 +543,7 @@ var DETAIL_SECTIONS = [
     html: function(p){ return intakeDetailHtml(p); } },
   // Certificate of Occupancy (7.26, trial): the fee, tasks, Finals and the
   // linked permits the tab's rules read, and what is still open.
-  { id: "certificate", title: "Certificate of Occupancy",
+  { id: "certificate", title: "Certificate Of Occupancy",
     applies: function(p){ return !!(p && p.has_cof && p.cof_item); },
     html: function(p){ return certificateDetailHtml(p); },
     // As the view's lead: the window's first line already lists what is open
@@ -550,9 +551,9 @@ var DETAIL_SECTIONS = [
     leadTitle: "Sign-offs",
     lead: function(p){ return certificateSignoffs(p) + certificateUnreadableHtml(p) + certificateSourceHtml(); },
     folds: function(p){
-      var others = certificateOthers(p), out = [{id: "certificate-facts", title: "Certificate facts", count: certificateFacts(p).length,
+      var others = certificateOthers(p), out = [{id: "certificate-facts", title: "Certificate Facts", count: certificateFacts(p).length,
         hint: certificateFacts(p).map(function(f){ return f[0]; }).join(", "), html: certificateFactsHtml(p)}];
-      if (others.length) out.push({id: "certificate-others", title: "Other related records, not counted", count: others.length,
+      if (others.length) out.push({id: "certificate-others", title: "Other Related Records, Not Counted", count: others.length,
         hint: others.map(function(l){ return l.id; }).join(", "), html: certificateOthersHtml(p)});
       return out;
     } },
@@ -564,7 +565,7 @@ var DETAIL_SECTIONS = [
     html: function(p, view){ return inspectionsHtml(p, view); } },
   // 7.23 (INSP2): the permit's inspections on today's routes, matched by
   // its Accela identity, each with a way to that stop (59h-arrival-controls.js).
-  { id: "today_inspections", title: "Today's inspections",
+  { id: "today_inspections", title: "Today's Inspections",
     applies: function(p){ return !!(p && ARR.registered); },
     html: function(p){ return arrivalsDetailsFor(p); } }
 ];

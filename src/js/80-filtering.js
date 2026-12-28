@@ -378,8 +378,8 @@ function syncFilterControls(f, opts){
   // A queue view's Overdue choice would open its parent view, so the parent decides.
   document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
     !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
-  document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All records" :
-    f.view.online ? "All at Permit Issuance" : "All permits";
+  document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All Records" :
+    f.view.online ? "All At Permit Issuance" : "All Permits";
   syncQueueViews(f.rt);
   syncOnlineTools(f);
   if (!opts || !opts.textOnly) renderWorkCenter();
@@ -567,13 +567,13 @@ function countChips(tasks, out){
 // the panel's own click handler. The permit lists' box is #emptyState.
 function emptyStateHtml(text, reset){
   return '<div class="empty-state"><p>' + esc(text) + '</p>' +
-    (reset ? '<button type="button" data-empty-reset="' + esc(reset) + '">Reset filters</button>' : '') + '</div>';
+    (reset ? '<button type="button" data-empty-reset="' + esc(reset) + '">Reset Filters</button>' : '') + '</div>';
 }
 
 // Why nothing is shown, most specific reason first. `inType` is how many
 // records the view holds before the filters.
 function emptyStateText(f, inType){
-  if (onlineUnavailable(f.view)) return "Online Permits needs current Active workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active workflow to verify this queue.";
+  if (onlineUnavailable(f.view)) return "Online Permits needs current Active Workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active Workflow to verify this queue.";
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
@@ -588,7 +588,7 @@ function emptyStateText(f, inType){
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
   if (f.view.readyQueue && f.preset === "bpapproved" && (STATE.reports || {}).siteApprovals && STATE.reports.siteApprovals.uncheckedSites)
-    return "No matches in the checked records. Some records could not be checked: choose Building plan not checked under Queue to see them.";
+    return "No matches in the checked records. Some records could not be checked: choose Building Plan Not Checked under Queue to see them.";
   if (f.view.readyQueue && f.preset === "bpunchecked") return siteApprovalState() === "loading" ?
     "The building plans approved at Site Plan locations are still loading, so it is not known yet which records could not be checked." :
     "Every open record within the current filters was checked for building plans at its location" +
@@ -599,9 +599,9 @@ function emptyStateText(f, inType){
   if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length || f.taskGroups.length)) return "No records have an active, unfinished task matching the selected filters.";
   var noun = f.view.noun || (f.track === "lu" ? "records" : "permits");
-  if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh data to check again later.";
-  return "No " + noun + " match this view and your filters. Reset filters or open another view." +
-    (f.term ? " To look through every loaded record, tick All views beside the search." : "");
+  if (STATE.permits.length === 0) return "No " + noun + " in this report. Refresh Data to check again later.";
+  return "No " + noun + " match this view and your filters. Reset Filters or open another view." +
+    (f.term ? " To look through every loaded record, tick All Views beside the search." : "");
 }
 
 function renderEmptyState(f, shown, inType, wait){
@@ -724,7 +724,7 @@ function syncOnlineTools(f){
   document.getElementById("onlineFree").setAttribute("aria-pressed",
     String(f.preset === "unassigned" || f.preset === "online-unassigned"));
   var hint = {
-    issue: "Includes blocked permits. Choose Ready to issue for final checks.",
+    issue: "Includes blocked permits. Choose Ready To Issue for final checks.",
     noreview: "Also counted in At Permit Issuance. Confirm fees and holds in Accela.",
     intakeother: "Sorted by age. Use Filters to show one record status.",
     intake: "Ages start at filing until Intake has a status date.",
@@ -785,7 +785,9 @@ function syncQueueChips(rt){
   var asCards = !!view.queueCards;
   box.classList.remove("hidden");
   box.classList.toggle("queue-chips-cards", asCards);
-  if (cardsBox) cardsBox.classList.toggle("hidden", asCards && !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)"));
+  if (cardsBox) cardsBox.classList.toggle("hidden", asCards ? !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)")
+    // Intake, Needs Information, Left At Intake: one group only, so no cards (D-99).
+    : CATEGORY_ORDER.every(function(c){ return (view.hideCategories || []).indexOf(c) >= 0; }));
   key += (asCards ? "|cards" : "") + (onlineUnavailable(view) ? "|blocked" : "");
   if (key === _queueChipsKey && STATE.permits === _queueChipsPermits) return;
   _queueChipsKey = key; _queueChipsPermits = STATE.permits;
@@ -1004,7 +1006,7 @@ function updateHeaderDates(rt, rows){
     dateSpan.textContent = shownDate;
     if (online) {
       var basis = clock.label.indexOf("Since filed") === 0 ? "Filed" : clock.label.indexOf("Since status") === 0
-        ? (view.statusDateLabel || "Status date")
+        ? (view.statusDateLabel || "Status Date")
         : (view.startLabel ? view.startLabel.charAt(0).toUpperCase() + view.startLabel.slice(1) : "Intake");
       // Read aloud and in the hover text only (7.62), as in the review views.
       dateSpan.setAttribute("aria-label", shownDate ? basis + " " + shownDate : "No date");
@@ -1031,10 +1033,10 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
   needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
-  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewTypeDef(reviewType()).taskTypeFilter ? "Assigned staff: " : "Reviewer: ") + r }); });
-  var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/, "");
+  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewTypeDef(reviewType()).taskTypeFilter ? "Assigned Staff: " : "Reviewer: ") + r }); });
+  var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/i, "");
   groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
-  if (taskType) out.push({kind: "tasktype", value: taskType, label: "Open task: " + taskType});
+  if (taskType) out.push({kind: "tasktype", value: taskType, label: "Open Task: " + taskType});
   return out;
 }
 
@@ -1083,10 +1085,10 @@ function setMoreFilters(open){
 // colour is never the only way to tell overdue from due soon from fine.
 var AGE_STATES = {
   alert:  { cls: "age-alert",  icon: "\u26a0", word: "Overdue" },
-  warn:   { cls: "age-warn",   icon: "\u25f7", word: "Due soon" },
-  done:   { cls: "age-done",   icon: "\u2713", word: "Review done" },
+  warn:   { cls: "age-warn",   icon: "\u25f7", word: "Due Soon" },
+  done:   { cls: "age-done",   icon: "\u2713", word: "Review Done" },
   ok:     { cls: "age-ok",     icon: "",        word: "" },
-  nodate: { cls: "age-nodate", icon: "?",       word: "No start date" }
+  nodate: { cls: "age-nodate", icon: "?",       word: "No Start Date" }
 };
 function trackUsesBusinessDays(track){
   return CONFIG.COUNT_BUSINESS_DAYS && !(REVIEW_TRACKS[track] || {}).calendarAge;

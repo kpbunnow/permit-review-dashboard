@@ -95,7 +95,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#q').fill('nobody here');await count(p,0);
       assert.equal(await p.locator('#emptyState').isVisible(),true);
       await p.locator('#q').fill('');await count(p,1);
-      // Full details: the registered section, keyboard close returns focus.
+      // Full Details: the registered section, keyboard close returns focus.
       const btn=(await openDetails(rec));await btn.focus();await p.keyboard.press('Enter');
       await p.waitForSelector('#drawer [data-section="lifecycle"]');
       assert.match(await p.locator('#drawer').innerText(),/2 attempt\(s\)/);
@@ -244,7 +244,7 @@ module.exports = async function (scenario, origin) {
       assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/2 records|2 permits/);
     });
 
-    await scenario("Review history loads only when Metrics opens, once, with definitions and attribution", async p=>{
+    await scenario("Review History loads only when Metrics opens, once, with definitions and attribution", async p=>{
       let hits=0;
       const day=n=>{const d=new Date(Date.now()-n*86400000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T00:00:00';};
       const row=(id,seq,status,n,by)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="3" Task="Plan Review" Status="'+status+'" StatusDate="'+day(n)+'" Seq="'+seq+'" ActionBy="'+(by||'')+'" />';
@@ -294,7 +294,7 @@ module.exports = async function (scenario, origin) {
       await p.route('**/db/history.xml',r=>r.fulfill({contentType:'application/xml',body}));
       await p.goto(origin);await count(p,4);await p.locator('#metricsBtn').click();
       await p.waitForFunction(()=>/No complete review-history period/.test(document.getElementById('mHistory').innerText));
-      assert.doesNotMatch(await p.locator('#mHistory').innerText(),/figures cover the whole period|No Plan Review history|not decided yet/);
+      assert.doesNotMatch(await p.locator('#mHistory').innerText(),/figures cover the whole period|No Plan Review History|not decided yet/);
     });
 
     await scenario("F3: an unsupported history format preserves the earlier copy and retries", async p=>{
@@ -309,7 +309,7 @@ module.exports = async function (scenario, origin) {
       assert.doesNotMatch(await p.locator('#mHistory').innerText(),/latest refresh failed/);
     });
 
-    await scenario("Review history failure is shown in the panel with a retry, and the rest of Metrics works", async p=>{
+    await scenario("Review History failure is shown in the panel with a retry, and the rest of Metrics works", async p=>{
       let fail=true;
       await p.route('**/db/history.xml',r=>fail?r.fulfill({status:502,contentType:'text/plain',body:'database unavailable'}):
         r.fulfill({contentType:'application/xml',body:'<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHistory"><History><Details_Collection></Details_Collection></History></Report>'}));

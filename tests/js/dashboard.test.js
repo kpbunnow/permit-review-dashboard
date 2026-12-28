@@ -307,7 +307,7 @@ test('Permit Issuance always supersedes underlying review categories', () => {
   assert.equal(D.permitCategories(p)[0], f.planCatFilter);
   assert.equal(f.planCatFilter, f.zonCatFilter);
   // 5.79 (R1): the stage is not readiness; without issuance evidence it says so.
-  assert.equal(f.planSubFilter, 'Readiness not verified');
+  assert.equal(f.planSubFilter, 'Readiness Not Verified');
   assert.equal(Object.hasOwn(D.CONFIG, 'READY_OVERRIDES_TRACKS'), false);
 });
 
@@ -370,20 +370,20 @@ test("healthCounts: no-status, inactive-only and unrecognised are counted separa
 });
 
 test("healthCounts: a view opened later never changes what is not in a review list", () => {
-  // User test follow-up, 7.59: opening Issued permits cut "10 not listed" to 3.
+  // User test follow-up, 7.59: opening Issued Permits cut "10 not listed" to 3.
   const count = p => { const c = load().healthCounts([p]); return [c.inactive, c.noStatus]; };
   const closed = {record_id: "BLD-2099-0001", has_plan: true, plan_status: "Not Required", has_zon: true, zon_status: "Not Required"};
   assert.deepEqual(count(closed), [1, 0]);
   assert.deepEqual(count(Object.assign({}, closed, {has_isd: true})), [1, 0]);
-  // A record only Issued permits reports was never meant for a review list.
+  // A record only Issued Permits reports was never meant for a review list.
   assert.deepEqual(count({record_id: "BLD-2099-0002", has_isd: true}), [0, 0]);
 });
 
-test("7.63: a Site Plan record listed only in Check LM workflow is not called excluded", () => {
+test("7.63: a Site Plan record listed only in Check LM Workflow is not called excluded", () => {
   const D = load(), n = D.healthNotes({noStatus: 0, inactive: 1, unknown: 0, suppressed: 0, lmOnly: 2, inactiveIds: ["LNDUSE-2099-00003"],
     lmOnlyIds: ["LNDUSE-2099-00001", "LNDUSE-2099-00002"]}, 0);
   assert.equal(n.unlisted, 1); assert.equal(n.lmOnly, 2);
-  assert.match(n.items.join("|"), /2 records with no open task to show; the Check LM workflow queue lists them \(LNDUSE-2099-00001, LNDUSE-2099-00002\)/);
+  assert.match(n.items.join("|"), /2 records with no open task to show; the Check LM Workflow queue lists them \(LNDUSE-2099-00001, LNDUSE-2099-00002\)/);
   // Counted for real: an LM parent still active but marked Withdrawn, and a record with nothing open.
   const permits = new Map();
   D.mergeLandUseRows(permits, [{RecordId: "LNDUSE-2099-00004", TID1: "99AAA", TID2: "00000", TID3: "00004", Task: "LM Agency Verification", IsActive: "Y", IsComplete: "N", TaskStatus: "Withdrawn"},
@@ -435,11 +435,11 @@ test("age urgency: every state has words, not only a colour", () => {
   const th = { warn: 5, alert: 10, none: false, label: "Needs Review" };
   const u = (d, t) => Object.assign({}, D.ageUrgency(d, t));
   assert.deepEqual([u(12, th).state, u(12, th).cls, u(12, th).text], ["alert", "age-alert", "Overdue \u00b7 12 business days"]);
-  assert.deepEqual([u(6, th).state, u(6, th).text], ["warn", "Due soon \u00b7 6 business days"]);
+  assert.deepEqual([u(6, th).state, u(6, th).text], ["warn", "Due Soon \u00b7 6 business days"]);
   assert.deepEqual([u(2, th).state, u(2, th).text, u(2, th).icon], ["ok", "2 business days", ""]);
   assert.equal(u(1, th).text, "1 business day");
-  assert.deepEqual([u(40, { none: true }).state, u(40, { none: true }).text], ["done", "Review done \u00b7 40 business days"]);
-  assert.deepEqual([u(null, th).state, u(null, th).text], ["nodate", "No start date"]);
+  assert.deepEqual([u(40, { none: true }).state, u(40, { none: true }).text], ["done", "Review Done \u00b7 40 business days"]);
+  assert.deepEqual([u(null, th).state, u(null, th).text], ["nodate", "No Start Date"]);
   for (const s of ["alert", "warn", "done", "nodate"]) {
     const x = D.ageUrgency(s === "nodate" ? null : 50, s === "done" ? { none: true } : th);
     assert.ok(x.icon, s + " has an icon as well as a colour");
@@ -459,13 +459,13 @@ test("an age's limit names its stage as the view's status card does, in every vi
   for (const view of D.REVIEW_TYPES) for (const cat of ["In Line For Initial Review", "Needs Review", "Revisions Needed", "Permit Ready To Issue", "Other"]) {
     if ((view.hideCategories || []).includes(cat)) continue;
     // Every record of this queue has moved on from Intake, which never has a limit.
-    const th = D.thresholdsFor(cat, view.id === "intakeother" ? "Left at Intake" : "", view.track), text = D.thresholdText(th);
+    const th = D.thresholdsFor(cat, view.id === "intakeother" ? "Left At Intake" : "", view.track), text = D.thresholdText(th);
     if (th.none || th.unlimited) continue;
     assert.ok(text.startsWith("Limit for " + D.categoryLabel(cat, view.id) + ": due soon at "), view.id + ": " + text);
     checked++;
   }
   assert.ok(checked >= 15, String(checked));
-  assert.equal(D.thresholdText(D.thresholdsFor("Permit Ready To Issue", "Ready to issue", "plan")),
+  assert.equal(D.thresholdText(D.thresholdsFor("Permit Ready To Issue", "Ready To Issue", "plan")),
     "Limit for At Permit Issuance: due soon at 60, overdue at 120 business days.");
   // The rules themselves still read the stored value.
   assert.equal(D.thresholdsFor("At Permit Issuance", "", "plan").warn, 15);
@@ -491,11 +491,11 @@ test("details window: every open review with its stage and owner; text escaped; 
   assert.doesNotMatch(html, /With the City/);                 // removed at staff request (5.47)
   // Only the applicant or another review is waited on, never the City (FD1):
   // then the first line has no such item, and nothing empty in its place.
-  assert.match(html, /<dt>Waiting on<\/dt><dd><strong>The applicant<\/strong>/);
+  assert.match(html, /<dt>Waiting On<\/dt><dd><strong>The applicant<\/strong>/);
   const ours = D.drawerHtml(p, "plan");
   assert.match(ours, /class="dr-decision is-short"/);
-  assert.equal((ours.match(/<dt>[^<]*<\/dt>/g) || []).slice(0, 3).join(""), "<dt>Building Code Review</dt><dt>Assigned to</dt><dt>Age</dt>");
-  assert.doesNotMatch(ours, /Waiting on|Next step|The City/);
+  assert.equal((ours.match(/<dt>[^<]*<\/dt>/g) || []).slice(0, 3).join(""), "<dt>Building Code Review</dt><dt>Assigned To</dt><dt>Age</dt>");
+  assert.doesNotMatch(ours, /Waiting On|Next Step|The City/);
   // The selected view's review comes first.
   assert.ok(html.indexOf("Zoning Review") < html.indexOf("Building Code Review"), "zoning first");
   assert.doesNotMatch(html, /Clock|Counts from/);           // the Clock line was removed at staff request
@@ -504,7 +504,7 @@ test("details window: every open review with its stage and owner; text escaped; 
   // In the table of other open work the age is a bare count (6.21); its words and the limit are the tooltip.
   assert.match(html, /title="Overdue · \d+ business days\nLimit for [^"]*">\d+<span class="visually-hidden"> \(Overdue/);
   // Where it stands, the other open work (6.20's table) and the contacts column.
-  assert.match(html, /class="dr-decision"[\s\S]*Other open work \(1\)[\s\S]*class="rd-table"[\s\S]*class="dr-side"/);
+  assert.match(html, /class="dr-decision"[\s\S]*Other Open Work \(1\)[\s\S]*class="rd-table"[\s\S]*class="dr-side"/);
   assert.match(html, /Pat Reviewer/);
   assert.match(html, /name="tmpl-BLDRES-2026-90001-drawer"/);   // not the row panel's radio group
   assert.match(html, /class="emailsel"/);
@@ -516,7 +516,7 @@ test("data notes: a short summary, with the permit numbers only in the full note
   assert.equal(none.items.length, 0);
   const n = D.healthNotes({ unknown: 1, unknownIds: ["X-1"], noStatus: 0, noStatusIds: [],
     inactive: 2, inactiveIds: ["X-2", "X-3"], suppressed: 1, suppressedIds: ["ZON-1"] }, 1);
-  assert.equal(n.summary, "Data notes: 1 row skipped \u00b7 1 unrecognized status \u00b7 3 not in a review list");
+  assert.equal(n.summary, "Data Notes: 1 row skipped \u00b7 1 unrecognized status \u00b7 3 not in a review list");
   assert.doesNotMatch(n.summary, /X-1/);
   assert.equal(n.items.length, 4);
   assert.match(n.items[1], /1 permit with an unrecognized status \(Other\) \(X-1\)/);
@@ -529,7 +529,7 @@ test("data notes: a short summary, with the permit numbers only in the full note
   const blank = D.healthNotes({ unknown: 0, noStatus: 2, noStatusIds: ["X-4", "X-5"], inactive: 1, inactiveIds: ["X-6"], suppressed: 0, suppressedIds: [] }, 0);
   assert.deepEqual([blank.unlisted, blank.urgent], [1, "2 with no review status"]);
   assert.match(blank.warn, /\(2\)/);
-  assert.match(n.warn, /^Some report rows could not be listed \(1\)\. See Data notes in Support details\.$/);
+  assert.match(n.warn, /^Some report rows could not be listed \(1\)\. See Data Notes in Support Details\.$/);
   assert.equal(D.healthNotes({ unknown: 3, unknownIds: [], noStatus: 0, noStatusIds: [], inactive: 4, inactiveIds: [], suppressed: 0, suppressedIds: [] }, 0).warn, "");
 });
 
@@ -558,7 +558,7 @@ test("timing lines carry durations and counts only (roadmap D2)", () => {
   assert.equal(D.perfP95([5, 1, 3, 2, 4]), 5);
   assert.equal(D.perfP95([]), null);
   const lines = Array.from(D.perfSummaryLines());
-  assert.equal(lines[0], "Timing Active workflow: server 1200 ms, waited 1500 ms, parse 80 ms, 2048 KB, 800 rows");
+  assert.equal(lines[0], "Timing Active Workflow: server 1200 ms, waited 1500 ms, parse 80 ms, 2048 KB, 800 rows");
   assert.match(lines[lines.length - 1], /filter p95 19 ms over 20 passes/);
 });
 
@@ -632,10 +632,10 @@ test("errorLocation names the error type and functions only (6.19)", () => {
 });
 
 test("Issuance shows the eligibility decision; other tracks keep the reported status", () => {
-  assert.equal(D.taskStatusText("iss", "Ready", "Balance due"), "Balance due");
-  assert.equal(D.taskStatusText("iss", "Ready", "Ready to issue"), "Ready to issue");
-  assert.equal(D.taskStatusText("iss", "Ready", "Needs verification"), "Needs verification");
-  assert.equal(D.taskStatusText("zon", "Approved", "Balance due"), "Approved");
+  assert.equal(D.taskStatusText("iss", "Ready", "Balance Due"), "Balance Due");
+  assert.equal(D.taskStatusText("iss", "Ready", "Ready To Issue"), "Ready To Issue");
+  assert.equal(D.taskStatusText("iss", "Ready", "Needs Verification"), "Needs Verification");
+  assert.equal(D.taskStatusText("zon", "Approved", "Balance Due"), "Approved");
 });
 
 // TRIAL-30: a first load is quiet too; the yellow flag or the "Still loading"
@@ -691,13 +691,13 @@ test("email: only applicable wording, neutral defaults on issued and missing inf
     assert.doesNotMatch(t.body(p),/Payment|Cost:|BALANCE|999/);
   }
   p.itk_item.needsInfo=true;
-  assert.equal(d.defaultTemplate("needinfo",p).label,"Blank email");
-  assert.equal(d.defaultTemplate("intake",p).label,"Blank email");
-  assert.equal(d.defaultTemplate("intakeother",p).label,"Blank email");
+  assert.equal(d.defaultTemplate("needinfo",p).label,"Blank Email");
+  assert.equal(d.defaultTemplate("intake",p).label,"Blank Email");
+  assert.equal(d.defaultTemplate("intakeother",p).label,"Blank Email");
   p.has_isd=true;
   p.has_iss=true;
   for (const view of d.REVIEW_TYPES.filter(v=>v.track==="isd"||v.track==="iss")) {
-    assert.equal(d.defaultTemplate(view.id,p).label,"Blank email",view.id);
+    assert.equal(d.defaultTemplate(view.id,p).label,"Blank Email",view.id);
     assert.ok(!d.emailChoices(view.id,p).some(t=>t.wording));
   }
 });
@@ -716,10 +716,10 @@ test("email: preview escapes record and staff text, resolves only approved links
   assert.ok(D.emailIssue({...data,to:["A@example.com?cc=bad"]},rendered,"open"));
 });
 
-// TRIAL-31-G (D-06): "nothing matches" is one box, with Reset filters while
+// TRIAL-31-G (D-06): "nothing matches" is one box, with Reset Filters while
 // there is something to reset.
-test("the empty box escapes its words and offers Reset filters only when told what it resets", () => {
+test("the empty box escapes its words and offers Reset Filters only when told what it resets", () => {
   assert.equal(D.emptyStateHtml("No <b> & c", "today"),
-    '<div class="empty-state"><p>No &lt;b&gt; &amp; c</p><button type="button" data-empty-reset="today">Reset filters</button></div>');
+    '<div class="empty-state"><p>No &lt;b&gt; &amp; c</p><button type="button" data-empty-reset="today">Reset Filters</button></div>');
   assert.equal(D.emptyStateHtml("Nothing yet."), '<div class="empty-state"><p>Nothing yet.</p></div>');
 });

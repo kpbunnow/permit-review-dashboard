@@ -1,4 +1,4 @@
-"""Issued permits and inspections decision cases (DV3; development only).
+"""Issued Permits and inspections decision cases (DV3; development only).
 
 Writes synthetic fixtures the decision audit reads:
 
@@ -13,11 +13,11 @@ Writes synthetic fixtures the decision audit reads:
                                             59a-issued.js' comments), never
                                             derived from the code under test:
                                             listed or not, the issued date,
-                                            the Issued permits views it is in,
+                                            the Issued Permits views it is in,
                                             where its inspections stand, the
                                             latest completed inspection, the
                                             scheduled dates and, for some,
-                                            the Full details history in order
+                                            the Full Details history in order
   tests/fixtures/issued_cases_answer.xml    the answer the real ISSUED_SQL
                                             returns for the cases
   tests/fixtures/issued_inspections_cases_answer.xml
@@ -78,7 +78,7 @@ TABLES = {
 }
 NUMERIC = {"BALANCE", "SD_STP_NUM", "G6_ACT_NUM"}
 COLUMNS = {t: c.split(", ") for t, c in TABLES.items()}
-# Every view of the Issued permits tab: the list and its six queues.
+# Every view of the Issued Permits tab: the list and its six queues.
 VIEWS = ["issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired"]
 RESULT_COMMENT = "Inspection Result Comment"
 
@@ -136,19 +136,19 @@ class Case(dc.Case):
     def expects(self, views=(), issued=None, state="none", done=0, pending=0, nxt=None, last=None, staff=None,
                 failed=None, history=None, comments=None, age=None, balance=None, upcoming="", latest="",
                 undated=None, says=None, why=None, card=None):
-        """By hand. views: every Issued permits view it is in (empty: not
+        """By hand. views: every Issued Permits view it is in (empty: not
         listed). state: where its inspections stand (none, scheduled,
         completed). last: [id, type, result, date] of the latest completed
-        inspection. failed: for Failed Inspection Needs Follow-up, "recent"
+        inspection. failed: for Failed Inspection Needs Follow-Up, "recent"
         (31-90 days) or "long" (more than 90). history: the inspection numbers
-        Full details lists, newest first; comments: {id: text} there. age: the Issued permits card
+        Full Details lists, newest first; comments: {id: text} there. age: the Issued Permits card
         ("month", "quarter", "year" or "older"), where a case gives it.
         balance: the balance the row names, or None.
         nxt: the earliest scheduled date, past or not. upcoming: the earliest
         from today on, latest: the last one, undated: how many have no date
         (each given where it is not simply nxt's own, TRIAL-34-P). says: the
         row's words for what is scheduled. why: the reason the row gives in
-        Failed Inspection Needs Follow-up. card: where the permit counts in the
+        Failed Inspection Needs Follow-Up. card: where the permit counts in the
         other queues when that is not its state (D-67): none or completed
         when everything marked Scheduled is past."""
         views = list(views)
@@ -236,7 +236,7 @@ def hand_cases():
         .expects(["nextinsp"], ago(200), "scheduled", 1, 2, "2099-03-20", [1, "Framing", "Approved", ago(60)],
                  latest="2099-03-25"))
 
-    # --- Failed Inspection Needs Follow-up: the last one failed more than 30
+    # --- Failed Inspection Needs Follow-Up: the last one failed more than 30
     # days ago and nothing is scheduled.
     add(Case(31, "Q11", "failed exactly 30 days ago", ago(200)).insp(done=ago(30), status="Failed", result="DENIED")
         .expects(["issued"], ago(200), "completed", 1, last=[1, "Framing", "Failed", ago(30)]))
@@ -308,7 +308,7 @@ def hand_cases():
     add(Case(54, "M08", "21 months, never inspected: About To Expire and Needs Inspection", "2097-05-01")
         .expects(["expiring", "needinsp"], "2097-05-01"))
 
-    # --- The history in Full details (INSPECTIONS_SQL) and the summary's
+    # --- The history in Full Details (INSPECTIONS_SQL) and the summary's
     # latest inspection: the same inspection, of the same parent.
     h = Case(55, "H01", "a full history: order, exclusions and comments", ago(300))
     h.insp(num=101, typ="Footing", done=ago(250), comment="Footing ok.")
@@ -505,11 +505,11 @@ def schedule_cases():
 
 def undated_cases():
     """D-22 (the maintainer): a permit whose completed inspections have no date
-    is listed, with "Date not reported": in Failed Inspection Needs Follow-up
+    is listed, with "Date not reported": in Failed Inspection Needs Follow-Up
     when the latest one failed and nothing is scheduled (D-21: for today or
     later, or with no date), otherwise in Needs Next Inspection. Never both,
     and never a count of days. Among undated ones the latest is the highest
-    number, as in Full details. A dated one still decides."""
+    number, as in Full Details. A dated one still decides."""
     out = []
     A = "APPROVED"
     failed, passed = ("Failed", "DENIED"), ("Approved", A)

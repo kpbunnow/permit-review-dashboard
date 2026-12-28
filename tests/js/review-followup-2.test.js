@@ -28,7 +28,7 @@ test('ASCII email folding keeps accented letters as their base letter', () => {
 test('a ready permit files every active track under Permit Ready To Issue', () => {
   const d = load();
   // 5.79 (R1): the issuance verdict is the sub-status, never a bare "ready".
-  assert.deepEqual({ ...d.readyAwareFilter({ ready: true }, true, 'Needs Review', 'Under Review') }, { cat: 'Permit Ready To Issue', sub: 'Readiness not verified' });
+  assert.deepEqual({ ...d.readyAwareFilter({ ready: true }, true, 'Needs Review', 'Under Review') }, { cat: 'Permit Ready To Issue', sub: 'Readiness Not Verified' });
   assert.deepEqual({ ...d.readyAwareFilter({ ready: true }, false, 'Needs Review', 'x') }, { cat: '', sub: '' });
   assert.deepEqual({ ...d.readyAwareFilter({ ready: false }, true, null, null) }, { cat: '', sub: '' });
   assert.deepEqual({ ...d.readyAwareFilter({ ready: false }, true, 'Needs Review', 'Under Review') }, { cat: 'Needs Review', sub: 'Under Review' });
@@ -65,14 +65,14 @@ test('the empty-state reason is the most specific one', () => {
   const view = d.reviewTypeDef('plan');
   const f = (extra) => Object.assign({ view, rt: 'plan', preset: 'all', myReviewer: '', landTaskType: '', revs: [] }, extra);
   d.STATE.reports = {}; d.STATE.permits = [];
-  assert.match(d.emptyStateText(f()), /until the Active workflow report loads/);
+  assert.match(d.emptyStateText(f()), /until the Active Workflow report loads/);
   d.STATE.reports = { main: { at: new Date() } };
   assert.match(d.emptyStateText(f({ preset: 'mine' })), /Choose your reviewer name/);
   assert.match(d.emptyStateText(f()), /No permits in this report/);
   d.STATE.permits = [{}];
   assert.match(d.emptyStateText(f()), /No permits match this view and your filters/);
-  assert.doesNotMatch(d.emptyStateText(f()), /All views/);
-  assert.match(d.emptyStateText(f({ term: 'x' })), /tick All views/);
+  assert.doesNotMatch(d.emptyStateText(f()), /All Views/);
+  assert.match(d.emptyStateText(f({ term: 'x' })), /tick All Views/);
   d.STATE.reports.landuse = { at: new Date() };
   assert.match(d.emptyStateText(f({ taskGroups: [], view: d.reviewTypeDef('lu'), rt: 'lu', track: 'lu' })), /^No records match/);
 });

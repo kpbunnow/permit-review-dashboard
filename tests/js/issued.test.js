@@ -59,10 +59,10 @@ test('cards split the window by calendar days since issued; an unreadable date i
     ['Needs Review', 'Needs Review', 'Revisions Needed', 'Revisions Needed',
      'Approved – Awaiting Other Review', 'Approved – Awaiting Other Review', 'Permit Ready To Issue', 'Permit Ready To Issue']);
   const view = D.reviewTypeDef('issued');
-  assert.equal(view.categoryNames['Needs Review'], 'Issued in the last 30 days');
-  assert.equal(view.categoryNames['Revisions Needed'], 'Issued 31–90 days ago');
-  assert.equal(view.categoryNames['Approved – Awaiting Other Review'], 'Issued 91 days to a year ago');
-  assert.equal(view.categoryNames['Permit Ready To Issue'], 'Issued over a year ago');
+  assert.equal(view.categoryNames['Needs Review'], 'Issued In The Last 30 Days');
+  assert.equal(view.categoryNames['Revisions Needed'], 'Issued 31–90 Days Ago');
+  assert.equal(view.categoryNames['Approved – Awaiting Other Review'], 'Issued 91 Days To A Year Ago');
+  assert.equal(view.categoryNames['Permit Ready To Issue'], 'Issued Over A Year Ago');
   // 6.46 (staff request): the age cards are hidden; the six queues are the
   // view's cards instead (queueCards). Only Other (unreadable date) can show.
   assert.deepEqual(Array.from(view.hideCategories), ['In Line For Initial Review', 'Needs Review',
@@ -76,7 +76,7 @@ test('cards split the window by calendar days since issued; an unreadable date i
   }
 });
 
-test('a balance left on an issued permit shows on the card and in Full details', () => {
+test('a balance left on an issued permit shows on the card and in Full Details', () => {
   const D = domain(), {permits} = merged(D);
   const owing = Array.from(D.reviewTasks(permits.get('BLD-2099-00102'), 'isd'))[0];
   assert.equal(owing.comments, 'Balance due $125.50');
@@ -95,11 +95,11 @@ test('record view metrics and details do not invent review ownership and initial
  assert.deepEqual(Array.from(D.reportsInSection('bcr','issued')),['issued','issuedContacts','issuedInspections']);  // 6.33: its contacts come with it (6.39: and the inspection summary)
  const html=D.drawerHtml(p,'issued');assert.doesNotMatch(html,/Not Yet Assigned/);
  // 6.36: Inspections lead (beside the contacts), Issued facts last; no Reviews or team block.
- assert.doesNotMatch(html,/>Reviews<|Next action and team|Reported team reviews/);
- assert.ok(html.indexOf('data-section="inspections"')>0&&html.indexOf('data-section="inspections"')<html.indexOf('Contacts and email')&&html.indexOf('Contacts and email')<html.indexOf('data-section="issued"'));
+ assert.doesNotMatch(html,/>Reviews<|Next Action And Team|Reported Team Reviews/);
+ assert.ok(html.indexOf('data-section="inspections"')>0&&html.indexOf('data-section="inspections"')<html.indexOf('Contacts And Email')&&html.indexOf('Contacts And Email')<html.indexOf('data-section="issued"'));
  const metrics=D.metricsHtml(D.collectMetrics('isd'),'isd');
  assert.match(metrics,/Each record appears once/);assert.doesNotMatch(metrics,/needs review|review done|holding these|Who is working/i);
- assert.doesNotMatch(D.drawerHtml(p,'issued'),/<dt>Assigned to<\/dt>/);
+ assert.doesNotMatch(D.drawerHtml(p,'issued'),/<dt>Assigned To<\/dt>/);
 });
 
 
@@ -130,9 +130,9 @@ test('6.33: issued permits get their professionals and contacts, once each, with
   assert.deepEqual(Object.values(p.contacts).map(c => c[0]),
     ['Example Builders LLC · Pat Example (Contractor, Applicant)', 'Robin Sample (Owner)']);
   assert.deepEqual(Object.values(p.designers).map(c => [c[0], c[2]]), [['Lee Placeholder', 'lee@example.com']]);
-  assert.equal(p.contact_labels.contacts, 'Professionals and contacts');
+  assert.equal(p.contact_labels.contacts, 'Professionals And Contacts');
   const panel = D.renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers));
-  assert.match(panel, /Professionals and contacts[\s\S]*Example Builders LLC · Pat Example \(Contractor, Applicant\)[\s\S]*Application contact[\s\S]*Lee Placeholder/);
+  assert.match(panel, /Professionals And Contacts[\s\S]*Example Builders LLC · Pat Example \(Contractor, Applicant\)[\s\S]*Application Contact[\s\S]*Lee Placeholder/);
   assert.match(D.renderOneRecord(p, 'issued'), /Contact \(3\)/);
   const q = data.permits.get('BLD-2099-00102');
   assert.deepEqual(Object.values(q.contacts).map(c => c[0]), ['Sample Electric (Electrician)']);
@@ -151,7 +151,7 @@ test('6.33: a permit a review view also lists keeps its Contractor / Designer he
   assert.ok(Object.keys(p.contacts).length);
 });
 
-test('6.33: the contacts load with the Issued permits view only', () => {
+test('6.33: the contacts load with the Issued Permits view only', () => {
   const D = domain();
   assert.deepEqual(Array.from(D.reportCompanions('issued')), ['issuedContacts', 'issuedInspections']);
   assert.equal(D.reportsInSection('bcr').indexOf('issuedContacts'), -1);
@@ -173,7 +173,7 @@ test('6.33: completed inspections show newest first with date, type, inspector, 
   ];
   const html = D.inspectionsHtml(p, {rows});
   assert.deepEqual(Array.from(html.matchAll(/data-inspection="(\d+)"/g), m => m[1]), ['9', '7', '5']);   // another permit's row never shows
-  assert.match(html, /<th scope="col">Date<\/th><th scope="col">Inspection<\/th><th scope="col">Inspector<\/th><th scope="col">Result<\/th><th scope="col">Result comment<\/th>/);
+  assert.match(html, /<th scope="col">Date<\/th><th scope="col">Inspection<\/th><th scope="col">Inspector<\/th><th scope="col">Result<\/th><th scope="col">Result Comment<\/th>/);
   assert.match(html, /10\/22\/2026/);
   assert.match(html, /<span class="st-pill st-ok">Approved<\/span>/);
   assert.match(html, /<span class="st-pill st-ok">Partial Approval<\/span>/);           // the result type decides the tone
@@ -183,7 +183,7 @@ test('6.33: completed inspections show newest first with date, type, inspector, 
   assert.match(D.inspectionsHtml(p, {rows: [insp({Result: '<b>x</b>'})]}), /&lt;b&gt;x&lt;\/b&gt;/);
 });
 
-test('6.33: Inspections is a Full details section of issued permits only, asked for by permit number', () => {
+test('6.33: Inspections is a Full Details section of issued permits only, asked for by permit number', () => {
   const D = domain(), {permits} = merged(D), p = permits.get('BLD-2099-00101');
   const s = D.DETAIL_SECTIONS.find(x => x.id === 'inspections');
   assert.equal(s.source, 'inspections');
@@ -193,7 +193,7 @@ test('6.33: Inspections is a Full details section of issued permits only, asked 
   assert.equal(D.scopedUrl('inspections', s.params(p)), '/db/inspections.xml?record=BLD-2099-00101');
 });
 
-test('6.36: the Assigned to Staff is the Staff name, through the shared name matching', () => {
+test('6.36: the Assigned To Staff is the Staff name, through the shared name matching', () => {
   const D = domain();
   const row = (id, who) => '<Details RecordID="' + id + '" IssuedDate="2026-12-08T00:00:00" RecordGroup="Permitting" RecordType="Building" Status="Issued"' + (who ? ' AssignedStaff="' + who + '"' : '') + '/>';
   const xml = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection>' +
@@ -223,7 +223,7 @@ test('6.36: Days on an issued permit is calendar days since it was issued', () =
   assert.equal(days('ISD-2099-0013'), 14);   // across Thanksgiving: holidays count
 });
 
-// 6.38: the Issued permits queues (staff definitions, December 2026), read
+// 6.38: the Issued Permits queues (staff definitions, December 2026), read
 // from the inspection summary each row carries. Today is 2026-12-09.
 // 6.39: the inspection columns come from their own companion source
 // (DATABASE_VIEWS "issued_inspections"); a row without them has no summary row.
@@ -289,7 +289,7 @@ test('Needs Next Inspection: the last completed inspection is more than 45 days 
   assert.match(list[2].isd_item.comments, /Next scheduled .*2026$/);
 });
 
-test('Failed Inspection Needs Follow-up: last result Failed over 30 days ago, nothing scheduled since', () => {
+test('Failed Inspection Needs Follow-Up: last result Failed over 30 days ago, nothing scheduled since', () => {
   const D = domain();
   const failed = (id, date, extra) => Object.assign({RecordID: id, IssuedDate: '2026-02-01T08:00:00', InspectionsDone: '2',
     InspectionsPending: '0', LastInspectionDate: date, LastInspectionResult: 'Failed'}, extra || {});
@@ -381,7 +381,7 @@ test('TRIAL-120: Not Approved is nowhere read as approved', () => {
   }
   assert.equal(D.approvalAssignee('Approved', '', 'Pat Example'), 'Pat Example');
   assert.equal(D.certificateFinalApproved('Approved'), true);
-  // Full details' history goes by the result type, which Accela gives as DENIED.
+  // Full Details' history goes by the result type, which Accela gives as DENIED.
   assert.equal(D.inspectionTone({Result: 'Not Approved', ResultType: 'DENIED'}), 'st-warn');
 });
 
@@ -401,10 +401,10 @@ test('each queue has its own status cards (6.43), filed from its inspections; th
     return D.viewTasks(v, p, Array.from(D.reviewTasks(p, 'isd'))).map(t => v.categoryNames[t.cat])[0];
   };
   assert.deepEqual(list.map(p => cards('renewal', p)),
-    ['Never inspected', 'Inspected, nothing scheduled', 'Inspection scheduled', 'Inspections not loaded']);
-  assert.equal(cards('needinsp', list[0]), 'Not scheduled');
-  assert.equal(cards('nextinsp', list[2]), 'Next inspection scheduled');
-  // The cached task is not changed: Issued permits keeps its age card.
+    ['Never Inspected', 'Inspected, Nothing Scheduled', 'Inspection Scheduled', 'Inspections Not Loaded']);
+  assert.equal(cards('needinsp', list[0]), 'Not Scheduled');
+  assert.equal(cards('nextinsp', list[2]), 'Next Inspection Scheduled');
+  // The cached task is not changed: Issued Permits keeps its age card.
   assert.equal(Array.from(D.reviewTasks(list[0], 'isd'))[0].cat, 'Permit Ready To Issue');
   assert.equal(D.reviewTypeDef('issued').regroup, undefined);
   // A queue never shows a card it cannot hold.
@@ -417,13 +417,13 @@ test('each queue has its own status cards (6.43), filed from its inspections; th
     {RecordID: 'BLD-2099-00256', IssuedDate: '2026-01-05T08:00:00', InspectionsDone: '1', InspectionsPending: '0',
      LastInspectionDate: '2026-08-01T10:00:00', LastInspectionResult: 'Failed'},   // 130 days
   ]);
-  assert.deepEqual(failed.map(p => cards('failinsp', p)), ['Failed 31–90 days ago', 'Failed over 90 days ago']);
+  assert.deepEqual(failed.map(p => cards('failinsp', p)), ['Failed 31–90 Days Ago', 'Failed Over 90 Days Ago']);
 });
 
-test('the queues are choices in the Issued permits Queue list, each its own view over the same report', () => {
+test('the queues are choices in the Issued Permits Queue list, each its own view over the same report', () => {
   const D = domain();
   for (const [id, label] of [['needinsp', 'Needs Inspection'], ['nextinsp', 'Needs Next Inspection'],
-      ['failinsp', 'Failed Inspection Needs Follow-up'], ['expiring', 'About To Expire'],
+      ['failinsp', 'Failed Inspection Needs Follow-Up'], ['expiring', 'About To Expire'],
       ['renewal', 'Need Renewal Or Final Inspection'], ['expired', 'Expired Close Permit']]) {
     const v = D.reviewTypeDef(id);
     assert.equal(v.id, id);
@@ -436,7 +436,7 @@ test('the queues are choices in the Issued permits Queue list, each its own view
   }
 });
 
-test('Full details shows the inspection counts when the source reports them', () => {
+test('Full Details shows the inspection counts when the source reports them', () => {
   const D = domain();
   const [p] = queueRows(D, [{RecordID: 'BLD-2099-00241', IssuedDate: '2026-02-01T08:00:00', InspectionsDone: '4',
     InspectionsPending: '1', NextInspectionDate: '2026-12-15T09:00:00'}]);
@@ -444,8 +444,8 @@ test('Full details shows the inspection counts when the source reports them', ()
   // the latest result each have a line; nothing completed is said in words.
   const html = D.issuedDetailHtml(p);
   assert.match(html, /<dt>Next<\/dt><dd>Next scheduled 12\/15\/2026<\/dd>/);
-  assert.match(html, /<dt>Completed<\/dt><dd>4<\/dd><dt>Inspection summary<\/dt>/);
-  assert.match(html, /<dt>Latest inspection<\/dt><dd><span class="st-pill isd-result st-stage">Result not reported<\/span>/);
+  assert.match(html, /<dt>Completed<\/dt><dd>4<\/dd><dt>Inspection Summary<\/dt>/);
+  assert.match(html, /<dt>Latest Inspection<\/dt><dd><span class="st-pill isd-result st-stage">Result not reported<\/span>/);
   // A permit the summary has not reported says why, never "nothing scheduled".
   const [old] = queueRows(D, [{RecordID: 'BLD-2099-00242', IssuedDate: '2026-02-01T08:00:00'}]);
   assert.match(D.issuedDetailHtml(old), /<dt>Inspections<\/dt><dd><span class="dr-muted">The inspection summary/);

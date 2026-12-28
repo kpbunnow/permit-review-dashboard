@@ -5,7 +5,7 @@ const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, 
 
 module.exports = async function (scenario, origin) {
     await scenario("queue view transitions do not leak the outgoing queue into the next visit", async p=>{
-      const row=(id,who)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="'+who+'" NoReview="Y" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" />';
+      const row=(id,who)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="'+who+'" NoReview="Y" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'+
         row('BLDNRI-2099-0001','Example Counter')+row('BLDNRI-2099-0002','Example Other')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',body}));
@@ -68,7 +68,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await row.innerText(),/9 EXAMPLE ST/);
       assert.match(await row.innerText(),/Letter Reviewer/);
       assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="ZON-TEST-0005"] .badge.sign').innerText(),'Sign');
-      // Its Full details, Metrics and My work read it like any record (no contacts, no balance).
+      // Its Full Details, Metrics and My Work read it like any record (no contacts, no balance).
       await (await openDetails(row)).click();
       const details=await p.locator('#drawer').innerText();
       assert.match(details,/ZONZL-2026-0009[\s\S]*Zoning Review/);
@@ -86,7 +86,7 @@ module.exports = async function (scenario, origin) {
 
     await scenario("TRIAL-17: a Zoning Letter that the issuance answer also names is listed under Sign/Letter", async p=>{
       const id='ZONZL-2099-0002', extra='<Details RecordID="'+id+'" ProcessId="8" StepId="2" Task="Zoning Review" Status="Assigned for Review" StatusDate="2026-03-05T00:00:00" Active="Y" Complete="N" AssignedTo="Pat Example" Address="9 EXAMPLE ST" />';
-      const issuance='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection><Details RecordID="'+id+'" RecordGroup="Permitting" RecordType="Zoning" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="8" StepId="3" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="1" OtherOpen="Zoning Review" NoReview="N" /></Details_Collection></Issuance></Report>';
+      const issuance='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection><Details RecordID="'+id+'" RecordGroup="Permitting" RecordType="Zoning" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="8" StepId="3" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="1" BuildingCount="0" OtherOpen="Zoning Review" NoReview="N" /></Details_Collection></Issuance></Report>';
       let asked=0;
       await p.route('**/db/issuance.xml',r=>{asked++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:issuance});});
       await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('</Details_Collection>',extra+'</Details_Collection>')}));
@@ -103,7 +103,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await row.innerText(),/Letter[\s\S]*Pat Example/);
     });
 
-    await scenario("TRIAL-81: rows of one age keep one order: date in the chosen order (7.61), then record number, in the list and Copy list, after every redraw", async p=>{
+    await scenario("TRIAL-81: rows of one age keep one order: date in the chosen order (7.61), then record number, in the list and Copy List, after every redraw", async p=>{
       // A Saturday, a Sunday and the Friday before; two records on the Saturday.
       const rows=[['BLD-2026-0903','2026-03-08'],['BLD-2026-0902','2026-03-07'],['BLD-2026-0901','2026-03-07'],['BLD-2026-0904','2026-03-02'],['BLD-2026-0905','2026-03-10']];
       const xml=list=>'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'+list.map(([id,day])=>
@@ -162,16 +162,16 @@ module.exports = async function (scenario, origin) {
       await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('AssignedTo="Pat Reviewer"','AssignedTo="Casey Owner"')}));
       await p.goto(origin);await count(p,4);
       const rec=p.locator('.rec[data-record-id="TEST-2026-0002"]');
-      assert.match(await rec.innerText(),/Assigned to:\s*Casey Owner/);
+      assert.match(await rec.innerText(),/Assigned To:\s*Casey Owner/);
       await p.unroute('**/db/tasks.xml');
       await p.route('**/db/tasks.xml',r=>r.fulfill({status:502,contentType:'text/plain',body:'database unavailable'}));
       await p.reload();await count(p,4);
       const row=p.locator('.rec[data-record-id="TEST-2026-0002"]');
-      // 6.15: the line shows the name only; "Last action by" is the hover text and the label read aloud.
-      assert.match(await row.innerText(),/Last action by:\s*Pat Reviewer/);assert.doesNotMatch(await row.innerText(),/Assigned to:/);
-      assert.match(await row.locator('.track.on-line .trk-who').getAttribute('title'),/^Last action by: Pat Reviewer/);
+      // 6.15: the line shows the name only; "Last Action By" is the hover text and the label read aloud.
+      assert.match(await row.innerText(),/Last Action By:\s*Pat Reviewer/);assert.doesNotMatch(await row.innerText(),/Assigned To:/);
+      assert.match(await row.locator('.track.on-line .trk-who').getAttribute('title'),/^Last Action By: Pat Reviewer/);
       assert.equal(await row.locator('.track.on-line .trk-who .visually-hidden').evaluate(e=>e.getBoundingClientRect().width<=1),true);
-      await row.getByText('Full details').click();
+      await row.getByText('Full Details').click();
       assert.match(await p.locator('#drawer').innerText(),/Not reported\s*\(last action by Pat Reviewer\)/);
     });
 
@@ -328,7 +328,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.f-rev[value="Pat Reviewer"]').isChecked(), false);
       assert.equal(await p.locator('#moreFiltersCount').isVisible(), false);
       assert.ok(await p.evaluate(() => document.activeElement.classList.contains("fchip") || document.activeElement.id === "clearFilters"));
-      // "Clear filters" clears every filter but keeps the department.
+      // "Clear Filters" clears every filter but keeps the department.
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       await openFilters(p);
       await p.locator('.f-hgrp[value="Landmark"]').locator('..').click();
@@ -370,7 +370,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(new Set(await statusX()), before);
     });
 
-    await scenario("6.58: Copy list copies the matching permits in list order as a table, without contacts", async p=>{
+    await scenario("6.58: Copy List copies the matching permits in list order as a table, without contacts", async p=>{
       await p.addInitScript(()=>{window.__clip=[];window.__html=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
         write:async items=>{window.__clip.push(await (await items[0].getType('text/plain')).text());
           window.__html.push(await (await items[0].getType('text/html')).text());},
@@ -396,7 +396,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>window.__clip.length===2);
       const narrowed=(await p.evaluate(()=>window.__clip[1])).split('\r\n');
       assert.equal(narrowed.length,2);assert.equal(narrowed[1].split('\t')[0],ids[1]);
-      await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy list',null,{timeout:6000});
+      await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy List',null,{timeout:6000});
     });
 
     // TRIAL-78-O: when the browser refuses its clipboard, the older copy
@@ -426,7 +426,7 @@ module.exports = async function (scenario, origin) {
       const focused=()=>p.evaluate(()=>document.activeElement.id);
       const boxes=()=>p.evaluate(()=>document.querySelectorAll('textarea[readonly]').length);
       const before=await boxes();
-      // Copy list, then with a dialog opened before the refusal arrives.
+      // Copy List, then with a dialog opened before the refusal arrives.
       await p.locator('#copyListBtn').click();await says('#copyListBtn',/^Copied 4 permits$/);
       assert.equal((await clip()).split('\n').length,5);
       assert.equal(await focused(),'copyListBtn');
@@ -436,7 +436,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>window.__clip!=='earlier text');
       assert.match(await clip(),/^Record\t/);
       assert.equal(await focused(),'problemKind','focus stays in the dialog');
-      // Report a problem: Copy text.
+      // Report A Problem: Copy Text.
       await reset();
       await p.locator('#problemCopyBtn').click();await says('#problemStatus',/^Copied\./);
       assert.equal(await clip(),(await p.locator('#problemPreview').textContent()).replace(/\r\n/g,'\n'));
@@ -445,17 +445,17 @@ module.exports = async function (scenario, origin) {
       await reset(true);
       await p.locator('#problemCopyBtn').click();await says('#problemStatus',/^Could not copy\./);
       await p.locator('#problemCloseBtn').click();
-      await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy list',null,{timeout:6000});
+      await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy List',null,{timeout:6000});
       await p.locator('#copyListBtn').click();await says('#copyListBtn',/^Could not copy$/);
       assert.equal(await clip(),'earlier text');
       // The page cannot take the focus when the refusal arrives: the command
       // still answers true there, with nothing copied.
-      await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy list',null,{timeout:6000});
+      await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy List',null,{timeout:6000});
       await reset(false,300);await p.locator('#copyListBtn').click();
       await p.evaluate(()=>{document.body.inert=true;});await says('#copyListBtn',/^(Could not copy|Copied .*)$/);
       assert.deepEqual([await p.locator('#copyListBtn').textContent(),await clip()],['Could not copy','earlier text']);
       await p.evaluate(()=>{document.body.inert=false;});
-      // Full details: the permit number and the address.
+      // Full Details: the permit number and the address.
       const rec=p.locator('.rec:not(.hidden)',{has:p.locator('.cbtn')}).first(),id=await rec.getAttribute('data-record-id');
       await reset();
       await rec.locator('.details-btn').click();
@@ -480,7 +480,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await clip(),'earlier text');
       assert.equal(await p.evaluate(()=>window.__mail.length),2);
       await p.locator('#emCancel').click();
-      // Inspections has its own Copy list.
+      // Inspections has its own Copy List.
       await reset();
       await p.locator('#sectionSwitch .section-opt',{hasText:'Inspections'}).click();
       await p.locator('#arrivalsBoard .arr-stop').first().waitFor();
@@ -492,7 +492,7 @@ module.exports = async function (scenario, origin) {
     // TRIAL-78-O: these buttons said "Copied!" without waiting for the
     // answer. Every one, with only the browser's clipboard refused (the older
     // copy command works) and with that refused too. The buttons with a
-    // message elsewhere (Copy list, Report a problem, email) are above.
+    // message elsewhere (Copy List, Report A Problem, email) are above.
     await scenario("a refused clipboard: each copy button says Copied only when it was, else Could not copy without moving its neighbours", async p=>{
       await p.addInitScript(()=>{
         window.__clip='earlier text';window.__fail=false;
@@ -551,8 +551,8 @@ module.exports = async function (scenario, origin) {
       await rec.locator('.details-btn').click();
       const d=p.locator('#drawer'),da=d.locator('button.addr'),dp=d.locator('button.cp').first();
       done.push(await check('Copy Permit Number',d.locator('.pid-copy'),'TEST-2026-0001','Copied!'));
-      done.push(await check('Copy address',da,await da.getAttribute('data-copy'),'Copied!'));
-      done.push(await check('phone in Full details',dp,await dp.getAttribute('data-dial'),'Copied '+await dp.getAttribute('data-dial')));
+      done.push(await check('Copy Address',da,await da.getAttribute('data-copy'),'Copied!'));
+      done.push(await check('phone in Full Details',dp,await dp.getAttribute('data-dial'),'Copied '+await dp.getAttribute('data-dial')));
       for(const back of done.splice(0))await back();
       await p.locator('#drawerClose').click();
       // Pressed on the message's edge while it is about to end: the label, which
@@ -581,9 +581,9 @@ module.exports = async function (scenario, origin) {
       assert.equal(await clip(),'earlier text');
     });
 
-    // TRIAL-78-O: Copy list clicked before the queue's rows arrive said
+    // TRIAL-78-O: Copy List clicked before the queue's rows arrive said
     // "Nothing to copy", which reads as an empty queue.
-    await scenario("Copy list says Still loading until the view's own list arrives, and Nothing to copy only for an empty, failed or filtered one", async p=>{
+    await scenario("Copy List says Still loading until the view's own list arrives, and Nothing to copy only for an empty, failed or filtered one", async p=>{
       await p.addInitScript(()=>{window.__clip=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
         write:async items=>{window.__clip.push(await (await items[0].getType('text/plain')).text());}}});});
       const full=fs.readFileSync(path.join(root,'tests/fixtures/intake_report.xml'),'utf8');
@@ -619,10 +619,10 @@ module.exports = async function (scenario, origin) {
       release();await ready();
       // Failed, then really empty (also while the empty one is refreshed).
       answer='';gate=Promise.resolve();await open();
-      await p.waitForFunction(()=>/Online intake report could not be loaded/.test(document.getElementById('sourceBanner').textContent));
+      await p.waitForFunction(()=>/Online Intake report could not be loaded/.test(document.getElementById('sourceBanner').textContent));
       await press('Nothing to copy');
       answer=none;await open();
-      await p.waitForFunction(()=>!/until the Online intake/.test(document.getElementById('emptyStateText').textContent));await ready();
+      await p.waitForFunction(()=>!/until the Online Intake/.test(document.getElementById('emptyStateText').textContent));await ready();
       await press('Nothing to copy');
       gate=hold();await p.locator('#refreshBtn').click();
       await press('Nothing to copy');
@@ -630,9 +630,9 @@ module.exports = async function (scenario, origin) {
     });
 
     // TRIAL-78-O: some lists need a second source to know their rows: the
-    // inspection summary for three Issued permits queues, the task list for
+    // inspection summary for three Issued Permits queues, the task list for
     // the letters in Sign/Letter. Contacts only add details and never count.
-    await scenario("Copy list says Still loading while any source that decides the rows is loading, never for contacts or after a failure", async p=>{
+    await scenario("Copy List says Still loading while any source that decides the rows is loading, never for contacts or after a failure", async p=>{
       await p.addInitScript(()=>{window.__clip=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
         write:async items=>{window.__clip.push(await (await items[0].getType('text/plain')).text());}}});});
       const daysAgo=n=>new Date(Date.now()-n*864e5).toISOString().slice(0,10);
@@ -664,7 +664,7 @@ module.exports = async function (scenario, origin) {
       // The list fails with its earlier copy kept, after a summary that failed:
       // that copy and the summary still coming can list the permit.
       await queue('needinsp');release();
-      await p.waitForFunction(()=>/Issued permit inspections could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
+      await p.waitForFunction(()=>/Issued Permit Inspections could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       down=true;hold();summary='<Details RecordID="ISD-2099-0001" InspectionsDone="0" InspectionsPending="0" />';
       const failed=p.waitForResponse(r=>/\/db\/issued\.xml/.test(r.url())&&r.status()===503);
@@ -674,7 +674,7 @@ module.exports = async function (scenario, origin) {
       down=false;summary='';await open();
       // The summary fails; the contacts are still on their way.
       await queue('needinsp');release();
-      await p.waitForFunction(()=>/Issued permit inspections could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
+      await p.waitForFunction(()=>/Issued Permit Inspections could not be loaded/.test(document.getElementById('viewIncomplete').textContent));
       await press('Nothing to copy');
       summary='<Details RecordID="ISD-2099-0001" InspectionsDone="0" InspectionsPending="0" />';
       await open();await queue('needinsp');await press('Still loading');
@@ -719,9 +719,9 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=plan]').locator('..').click();
       const rec=id=>p.locator('.rec[data-record-id="'+doc.cases.find(c=>c.id===id).record+'"]');
       // A02: reassigned at 14:00; the 08:00 assignee is not the owner.
-      assert.match(await rec('A02').innerText(),/Assigned to:?\s*Sam Test/);
+      assert.match(await rec('A02').innerText(),/Assigned To:?\s*Sam Test/);
       // S02: no live task: the report's last actor, said as such.
-      assert.match(await rec('S02').innerText(),/Last action by:?\s*Pat Example/);
+      assert.match(await rec('S02').innerText(),/Last Action By:?\s*Pat Example/);
       // A05: Building Code approved; the open Zoning and Landmark tasks do
       // not put it back on the Needs Review card.
       await p.locator('.card[data-cat="Needs Review"]').click();
@@ -731,7 +731,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await rec('A05').evaluate(e=>e.classList.contains('hidden')),true);
     });
 
-    // 7.39: "All views" search. Off by default and never saved; lists each
+    // 7.39: "All Views" search. Off by default and never saved; lists each
     // matching record with exactly the views whose own list shows it; opens
     // one; names the views it could not search and loads them only on a click.
     await scenario("all views search: opt-in, honest about each view, opens the record", async p=>{
@@ -787,7 +787,7 @@ module.exports = async function (scenario, origin) {
       assert.ok(asked.includes('/db/issued.xml'),'the Load button asks for the views not loaded');
       // The smoke server has no other database views: those say so, and can be asked for again.
       assert.match(await p.locator('#searchAll .sa-missing').innerText(),/could not be loaded/);
-      assert.doesNotMatch(await p.locator('#searchAll .sa-missing').innerText(),/Issued permits/);
+      assert.doesNotMatch(await p.locator('#searchAll .sa-missing').innerText(),/Issued Permits/);
       await p.locator('#searchAll .sa-open[data-view="issued"][data-record-id="ISD-2099-7390"]').click();
       await p.waitForFunction(()=>{const r=document.activeElement&&document.activeElement.closest('.rec');return r&&r.getAttribute('data-record-id')==='ISD-2099-7390';});
       assert.equal(await p.locator('input[name=rt][value=issued]').isChecked(),true);

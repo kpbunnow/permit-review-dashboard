@@ -85,13 +85,20 @@ function recordMetricsHtml(m, view){
         '<span class="m-l">' + esc(names[cat]) + '</span></div>';
     }).join("") + '</div>';
 }
+// What a review's permits at issuance are called: the stage, for one there can
+// still be blocked (D-97). Online Permits (`pickup`) counts only the ready ones.
+function pickupLabel(track){
+  var said = (REVIEW_TRACKS[track] || {}).pickup;
+  return said === false ? "" : said || "At Permit Issuance";
+}
+
 function metricsHtml(m, activeTrack){
   if ((REVIEW_TRACKS[activeTrack] || {}).kind === "record") return recordMetricsHtml(m, reviewTypeDef(reviewType()));
   // Name the finished bucket after the review being looked at, so "done"
   // is never ambiguous about which of the two it means.
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
-  var pickup = (REVIEW_TRACKS[activeTrack] || {}).pickup !== false;
-  var doneLabel = trackName + " review done";
+  var pickup = pickupLabel(activeTrack);
+  var doneLabel = trackName + " Review Done";
   if (!m.total && m.wait) return metricsTilesHtml(m, doneLabel, pickup);
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
@@ -106,20 +113,20 @@ function metricsTilesHtml(m, doneLabel, pickup){
   // --- Where the work sits -------------------------------------------
   bits.push('<div class="m-tiles">' +
     '<div class="m-tile m-ours"><span class="m-n">' + countHtml(m.ours, m.wait) + '</span>' +
-      '<span class="m-l">needs review</span></div>' +
+      '<span class="m-l">Needs Review</span></div>' +
     (m.unassigned
       ? '<div class="m-tile m-unassigned"><span class="m-n">' + m.unassigned + '</span>' +
-        '<span class="m-l">unassigned</span></div>' : '') +
+        '<span class="m-l">Unassigned</span></div>' : '') +
     // No tile where no limit is set (Site Plan): "0 overdue" would say all is on time.
     (m.noLimits ? '' : '<div class="m-tile m-alert"><span class="m-n">' + countHtml(m.oursRed, m.wait) + '</span>' +
-      '<span class="m-l">overdue</span></div>') +
+      '<span class="m-l">Overdue</span></div>') +
     '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.applicant, m.wait) + '</span>' +
-      '<span class="m-l">revisions needed</span></div>' +
+      '<span class="m-l">Revisions Needed</span></div>' +
     (m.done
       ? '<div class="m-tile m-done"><span class="m-n">' + m.done + '</span>' +
         '<span class="m-l">' + esc(doneLabel) + '</span></div>' : '') +
     (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.pickup, m.wait) + '</span>' +
-      '<span class="m-l">ready to issue</span></div>' : '') +
+      '<span class="m-l">' + esc(pickup) + '</span></div>' : '') +
   '</div>');
   return bits.join("");
 }
@@ -137,12 +144,12 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
     return diff !== 0 ? diff : m.byReviewer[b].red - m.byReviewer[a].red;
   });
   if (revs.length) {
-    bits.push('<h3 class="m-h">Who is working on what</h3><table class="m-table">' +
-      '<thead><tr><th>Reviewer</th><th class="m-num">Needs review</th>' +
+    bits.push('<h3 class="m-h">Who Is Working On What</h3><table class="m-table">' +
+      '<thead><tr><th>Reviewer</th><th class="m-num">Needs Review</th>' +
       (m.noLimits ? '' : '<th class="m-num">Overdue</th>') +
-      '<th class="m-num">Revisions needed</th>' +
+      '<th class="m-num">Revisions Needed</th>' +
       '<th class="m-num">' + esc(doneLabel) + '</th>' +
-      (pickup ? '<th class="m-num">Ready to issue</th>' : '') + '</tr></thead><tbody>');
+      (pickup ? '<th class="m-num">' + esc(pickup) + '</th>' : '') + '</tr></thead><tbody>');
     revs.forEach(function(name){
       var d = m.byReviewer[name];
       // Every count is a button: clicking it lists exactly those permits
@@ -180,7 +187,7 @@ function metricsBlockersHtml(m, activeTrack, trackName){
     bits.push('<h3 class="m-h">' + esc(trackName) + ' review complete on ' + m.done +
       (m.done === 1 ? ' permit: what is still holding it' : ' permits: what is still holding them') + '</h3>');
     bits.push('<table class="m-table"><thead><tr>' +
-      '<th>' + esc(otherName) + ' review status</th>' +
+      '<th>' + esc(otherName) + ' Review Status</th>' +
       '<th class="m-num">Permits</th></tr></thead><tbody>');
     blockKeys.forEach(function(k){
       bits.push('<tr><td>' + esc(k) + '</td>' +
@@ -216,8 +223,7 @@ var DRILL_LABELS = {
   ours:      "needs review",
   red:       "needs review and overdue",
   applicant: "with revisions needed",
-  done:      "this review complete",
-  pickup:    "ready to issue"
+  done:      "this review complete"
 };
 
 function renderDrill(activeTrack, reviewer, bucket){
@@ -240,7 +246,7 @@ function renderDrill(activeTrack, reviewer, bucket){
   var unit = trackUsesBusinessDays(activeTrack) ? "business days" : "days";
   var bits = ['<div class="m-drill-head">' +
     '<strong>' + esc(reviewer === UNASSIGNED_KEY ? UNASSIGNED_LABEL : reviewer) + '</strong> \u00b7 ' + items.length + ' ' +
-    esc(DRILL_LABELS[bucket] || bucket) +
+    esc(DRILL_LABELS[bucket] || pickupLabel(activeTrack).toLowerCase()) +
     '<button type="button" class="m-drill-close" aria-label="Close">\u00d7</button></div>'];
 
   if (!items.length) {

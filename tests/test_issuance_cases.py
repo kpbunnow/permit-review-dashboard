@@ -72,6 +72,10 @@ def compare(cases, rows):
                 return "sql-basis: %s says %r" % (where, r.get("NoReviewReason"))
             if (r.get("OtherOpen") or "") != e["other"]:
                 return "sql-open-tasks: %s says %r" % (where, r.get("OtherOpen"))
+            waits = set(re.findall(r"BLDNRC-2099-\d{5}", " ".join(e["blockers"])))
+            named = {x.split("~")[0] for x in (r.get("BuildingNotIssued") or "").split("|") if x}
+            if not waits <= named or (named and not waits and int(r["BuildingCount"]) <= len(named)):
+                return "sql-building-permits: %s says %r" % (where, r.get("BuildingNotIssued"))
     return None
 
 
@@ -90,7 +94,7 @@ class IssuanceCaseFixtures(unittest.TestCase):
     def test_the_cases_cover_every_decision_and_blocker(self):
         cases = load_doc()["cases"]
         listed = [c["expect"] for c in cases if c["expect"]["rows"]]
-        for d in (mk.READY, mk.BALANCE, mk.VERIFY):
+        for d in (mk.READY, mk.BALANCE, mk.VERIFY, mk.WAITS):
             self.assertGreaterEqual(sum(1 for e in listed if e["decision"] == d), 3, d)
         blockers = {b for e in listed for b in e["blockers"]}
         for b in ("Collect balance", "Credit balance", "Missing balance", "Uninvoiced fee", "Hold or lock",
@@ -209,6 +213,12 @@ class IssuanceSqlStage(unittest.TestCase):
         approved = sorted(tuple(c["key"]) for c in self.cases if c["id"] in ("V06", "V16"))
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_approved_unmarked"]), approved,
                          "stage probe: db_issuance_approved_unmarked")
+        # D-97: trade permits waiting for a linked building permit, and other permits linked to one.
+        waits = sorted(tuple(c["key"]) for c in self.cases if re.search(r"BLDNRC-2099-\d+ not issued", " ".join(c["expect"]["blockers"])))
+        self.assertGreater(len(waits), 12)
+        self.assertEqual(sql_emulate.members(db, probes["db_issuance_building_waits"]), waits, "stage probe: db_issuance_building_waits")
+        other = sorted(tuple(c["key"]) for c in self.cases if c["id"] == "B24")
+        self.assertEqual(sql_emulate.members(db, probes["db_issuance_building_other"]), other, "stage probe: db_issuance_building_other")
         # Active NEW fee lines on listed permits, counted from the inputs.
         new = sum(1 for c in self.cases if c["expect"]["rows"] for f in c["rows"]["F4FEEITEM"]
                   if f[4] == "A" and f[5].upper() == "NEW")

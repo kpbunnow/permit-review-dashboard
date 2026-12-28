@@ -48,7 +48,7 @@ test("every track is complete", () => {
 
 test("the views, their order and labels are what staff see", () => {
   assert.deepEqual(Array.from(D.reviewTypeIds()), ["plan", "zon", "sign", "hist", "issue", "noreview", "intake", "needinfo", "intakeother", "issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired", "co", "lu"]);
-  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign/Letter", "Historic", "Online Permits", "No-review issuance", "Intake", "Needs Information", "Records left at Intake", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Certificate of Occupancy", "Site Plan"]);
+  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign/Letter", "Historic", "Online Permits", "No-Review Issuance", "Intake", "Needs Information", "Records Left At Intake", "Issued Permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-Up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Certificate Of Occupancy", "Site Plan"]);
   assert.equal(D.reviewTypeDef("nonsense").id, "plan");          // unknown: the first view
   assert.equal(D.trackFor("sign"), "zon");
   assert.equal(D.trackFor("lu"), "lu");
@@ -62,10 +62,10 @@ test("sections: Building Code Review holds the building views, Site Plan Review 
   assert.deepEqual(Array.from(D.viewsInSection("lu"), v => v.id), ["lu"]);
   assert.equal(D.sectionOf("hist"), "bcr");
   assert.equal(D.sectionOf("lu"), "lu");
-  assert.deepEqual(Array.from(D.reportsInSection("bcr")), ["main", "historic", "issuance", "tasks"]);  // 6.10: Issued permits loads only while open
+  assert.deepEqual(Array.from(D.reportsInSection("bcr")), ["main", "historic", "issuance", "tasks"]);  // 6.10: Issued Permits loads only while open
   assert.deepEqual(Array.from(D.reportsInSection("bcr", "issued")), ["issued", "issuedContacts", "issuedInspections"]);  // Record-only startup does not load unrelated task lists
   assert.deepEqual(Array.from(D.reportsInSection("bcr", "failinsp")), ["issued", "issuedContacts", "issuedInspections"]);  // 6.38: the queues read the same report
-  assert.deepEqual(Array.from(D.reportsInSection("bcr", "intake")), ["intake", "issuance", "main"]);  // 6.50: Online intake loads its own source (6.51: and the issuance list its tab chip counts; 6.55: and main, which that count reads)
+  assert.deepEqual(Array.from(D.reportsInSection("bcr", "intake")), ["intake", "issuance", "main"]);  // 6.50: Online Intake loads its own source (6.51: and the issuance list its tab chip counts; 6.55: and main, which that count reads)
   assert.deepEqual(Array.from(D.reportsInSection("lu")), ["landuse", "siteApprovals"]);
 });
 
@@ -97,7 +97,7 @@ test("approved card labels distinguish partial task completion", () => {
   assert.equal(D.categoryLabel(done, "plan"), "Approved – Zoning Review Due");
   assert.equal(D.categoryLabel(done, "zon"), "Approved – Building Review Due");
   assert.equal(D.categoryLabel(done, "sign"), "Approved – Building Review Due");
-  assert.equal(D.categoryLabel(done, "hist"), "Has approved tasks");
+  assert.equal(D.categoryLabel(done, "hist"), "Has Approved Tasks");
   assert.equal(D.categoryLabel("Needs Review", "hist"), "Needs Review");   // others unchanged
 });
 
@@ -165,4 +165,14 @@ test("R5: shared code never tests which view is open; views declare what differs
     }
   }
   assert.deepEqual(found, []);
+});
+
+test("D-99: a view draws status cards only when its records can fall in two or more groups", () => {
+  for (const view of D.REVIEW_TYPES) {
+    // "Other" appears only while something is in it, so it is no second group.
+    const cards = Array.from(D.CATEGORY_ORDER).filter(c => c !== "Other" && !(view.hideCategories || []).includes(c));
+    // Issued Permits (queueCards) draws its queues as the cards.
+    if (view.queueCards) assert.equal(cards.length, 0, view.id);
+    else assert.notEqual(cards.length, 1, view.id + " repeats its own chip: " + cards);
+  }
 });

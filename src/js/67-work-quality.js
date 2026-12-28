@@ -8,11 +8,11 @@
 // can legitimately wait to be advanced).
 // ============================================================================
 var WORK_QUALITY_TYPES = {
-  all: "All checks",
-  assignment: "Reviewer / assignment",
-  dates: "Missing dates",
-  status: "Unrecognized / missing status",
-  flags: "Workflow completion flags"
+  all: "All Checks",
+  assignment: "Reviewer / Assignment",
+  dates: "Missing Dates",
+  status: "Unrecognized / Missing Status",
+  flags: "Workflow Completion Flags"
 };
 // Cached per record object until the next renderAll (which replaces both the
 // records and this cache). The checks never depend on today's date.
@@ -236,7 +236,7 @@ function renderWorkQuality(groups, search){
           permitNumberHtml(r.g.p.record_id, r.g.p) +
           " " +
           esc((r.g.p.address || "").toUpperCase()) +
-          '</h3><button type="button" data-work-act="details" aria-label="Full details for ' + esc(r.g.p.record_id) + '">Full details</button></div><ul>' +
+          '</h3><button type="button" data-work-act="details" aria-label="Full Details for ' + esc(r.g.p.record_id) + '">Full Details</button></div><ul>' +
           r.issues
             .map(function(i){
               var meta = (STATE.reports || {})[i.source];
@@ -264,7 +264,7 @@ function renderWorkQuality(groups, search){
       })
       .join("") +
     (records.length > WORK.page * CONFIG.WORK.PAGE_SIZE
-      ? '<button type="button" data-work-act="more">Show more records</button>'
+      ? '<button type="button" data-work-act="more">Show More Records</button>'
       : "") +
     (!records.length
       ? workEmptyHtml("No matching checks in the loaded reports. Missing or unavailable reports cannot be evaluated.")
@@ -274,7 +274,7 @@ function renderWorkQuality(groups, search){
 // The check-type <select>.
 function workQualityFilters(selected){
   return (
-    '<label>Check type <select id="workQualityType">' +
+    '<label>Check Type <select id="workQualityType">' +
     Object.keys(WORK_QUALITY_TYPES)
       .map(function(key){
         return (

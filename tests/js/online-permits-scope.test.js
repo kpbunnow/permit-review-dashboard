@@ -120,7 +120,7 @@ const attrs = o => '<Details ' + Object.entries(o).map(([k, v]) => k + '="' + v 
 const intakeRow = (id, record, task) => attrs({RecordID: id, FiledDate: '2099-03-16T00:00:00', RecordStatus: record, RecordStatusDate: '2099-03-16T00:00:00',
   RecordGroup: 'Permitting', RecordType: 'Building', IntakeStatus: task, IntakeStatusDate: '2099-03-16T00:00:00'});
 const issuanceRow = id => attrs({RecordID: id, RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N', Task: 'Permit Issuance',
-  ProcessId: '1', StepId: '2', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', NoReview: 'Y', NoReviewReason: 'no_tasks'});
+  ProcessId: '1', StepId: '2', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', NoReview: 'Y', NoReviewReason: 'no_tasks'});
 const mainRow = (id, plan, zoning) => attrs(Object.assign({RECORD_ID: id, Intake_STATUS_DATE: '2099-03-16T00:00:00', ACTIVE_WORKFLOW: 'Intake'},
   plan ? {PlanReview_STATUS: plan} : {}, zoning ? {ZoningReview_STATUS: zoning} : {}));
 
@@ -255,7 +255,7 @@ test('a Zoning letter with an open review is in Sign/Letter once, whichever answ
 // ---------------------------------------------------------------------------
 // TRIAL-43-P: permits at Permit Issuance with a review marked Not Required.
 // Expected views are written by hand from the maintainer's answers (HISTORY):
-//   D-32 both Not Required: No review needed and At Permit Issuance, not in
+//   D-32 both Not Required: No Review Needed and At Permit Issuance, not in
 //        Building Code or Zoning; D-33 only one review, Not Required: the same;
 //   D-34 one Not Required, the other approved: the approved review's view only;
 //   D-37 one Not Required, the other open: the open review's view only;
@@ -307,7 +307,7 @@ function atIssuance(id, plan, zon, more) {
   return attrs(row);
 }
 const issuanceOf = (id, basis, more) => attrs(Object.assign({RecordID: id, RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N',
-  Task: 'Permit Issuance', ProcessId: '1', StepId: '2', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0'},
+  Task: 'Permit Issuance', ProcessId: '1', StepId: '2', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0'},
   basis ? {NoReview: 'Y', NoReviewReason: basis} : {}, more || {}));
 const LIVE = (over) => Object.assign({ok: true, loading: false, requested: true, at: new Date(), source: 'server', freshness: 'live'}, over || {});
 const OLD = new Date(Date.now() - 48 * 3600 * 1000);
@@ -459,8 +459,8 @@ test('TRIAL-43: a review the live task list still has open is never taken as Not
 });
 
 test('TRIAL-43: Ready To Issue keeps every safety check on a permit that moves there', () => {
-  const blocked = [['Balance', '25', 'Balance due'], ['Holds', '1', 'Needs verification'], ['FeeNew', '1', 'Needs verification'],
-    ['OtherOpenCount', '1', 'Needs verification'], ['Balance', '', 'Needs verification'], ['Balance', '0', 'Ready to issue']];
+  const blocked = [['Balance', '25', 'Balance Due'], ['Holds', '1', 'Needs Verification'], ['FeeNew', '1', 'Needs Verification'],
+    ['OtherOpenCount', '1', 'Needs Verification'], ['Balance', '', 'Needs Verification'], ['Balance', '0', 'Ready To Issue']];
   const ids = blocked.map((x, i) => 'BLDRES-2099-0850' + i);
   const main = ids.map(id => atIssuance(id, NR, NR));
   const rows = ids.map((id, i) => issuanceOf(id, 'not_required', {[blocked[i][0]]: blocked[i][1]}));
@@ -473,7 +473,7 @@ test('TRIAL-43: Ready To Issue keeps every safety check on a permit that moves t
   page = issuancePage(main, rows, {issuance: LIVE({ok: false, stale: true, message: 'Synthetic outage'})});
   ids.forEach(id => {
     assert.equal(page.viewsOf(id), QUEUES);
-    assert.equal(page.D.reviewTasks(page.permit(id), 'iss')[0].sub, 'Needs verification');
+    assert.equal(page.D.reviewTasks(page.permit(id), 'iss')[0].sub, 'Needs Verification');
   });
 });
 
@@ -487,10 +487,10 @@ test('TRIAL-43: a review reopened as not started stays in the queues, never read
   assert.equal(page.viewsOf(id), QUEUES);
   page.show(blank, iss, kept, null);                        // Assignments unavailable too
   assert.equal(page.viewsOf(id), QUEUES);
-  assert.equal(page.D.reviewTasks(page.permit(id), 'iss')[0].sub, 'Needs verification');
+  assert.equal(page.D.reviewTasks(page.permit(id), 'iss')[0].sub, 'Needs Verification');
   page.show(blank, iss, kept, [attrs({RecordID: id, ProcessId: '1', StepId: '1', Task: 'Plan Review', Active: 'Y', Complete: 'N'})]);
   assert.equal(page.viewsOf(id), 'plan');                   // the live task list knows
-  page.show(blank, [issuanceOf(id, '', {OtherOpenCount: '1'})], {}, null);
+  page.show(blank, [issuanceOf(id, '', {OtherOpenCount: '1', BuildingCount: '0'})], {}, null);
   assert.equal(page.viewsOf(id), 'plan');                   // so does a current issuance answer
 });
 
@@ -509,7 +509,7 @@ test('TRIAL-43: whichever report is late, fails or comes back, the permit has on
     'an issuance refresh fails': [[main, iss, {}, QUEUES], [main, iss, {issuance: LIVE({loading: true})}, QUEUES], [main, iss, {issuance: kept}, QUEUES], [main, iss, {}, QUEUES]],
     'a main refresh fails': [[main, iss, {}, QUEUES], [main, iss, {main: LIVE({loading: true})}, QUEUES], [main, iss, {main: kept}, HOMES], [main, iss, {}, QUEUES]],
     'it is issued before the main report shows it': [[main, iss, {}, QUEUES], [main, [], {}, HOMES], [[], [], {}, '']],
-    'a review becomes required again': [[main, iss, {}, QUEUES], [[atIssuance(id, 'Assigned for Review', NR)], [issuanceOf(id, '', {OtherOpenCount: '1'})], {}, 'plan'],
+    'a review becomes required again': [[main, iss, {}, QUEUES], [[atIssuance(id, 'Assigned for Review', NR)], [issuanceOf(id, '', {OtherOpenCount: '1', BuildingCount: '0'})], {}, 'plan'],
       [[atIssuance(id, 'Approved', NR)], [issuanceOf(id, '')], {}, 'plan'], [main, iss, {}, QUEUES]],
   };
   for (const [name, steps] of Object.entries(orders)) {
@@ -521,7 +521,7 @@ test('TRIAL-43: whichever report is late, fails or comes back, the permit has on
   }
 });
 
-test('TRIAL-43: only the view changes: the reviews, Full details and search text of the permit stay', () => {
+test('TRIAL-43: only the view changes: the reviews, Full Details and search text of the permit stay', () => {
   const id = 'BLDRES-2099-08701', other = 'BLDRES-2099-08702';
   const {D, permit} = issuancePage([atIssuance(id, NR, NR), atIssuance(other, 'Approved', NR)], [issuanceOf(id, 'not_required'), issuanceOf(other, '')]);
   for (const x of [id, other]) assert.deepEqual(['plan', 'zon'].map(t => D.reviewTasks(permit(x), t).length), [1, 1]);
@@ -529,7 +529,7 @@ test('TRIAL-43: only the view changes: the reviews, Full details and search text
   assert.match(D.drawerHtml(permit(id), 'noreview'), /every Plan Review and Zoning Review task on this permit is Not Required/);
 });
 
-// TRIAL-103: Issued permits' list takes Zoning records too, and is read before
+// TRIAL-103: Issued Permits' list takes Zoning records too, and is read before
 // the task list. The letter stays in Sign/Letter while its Zoning Review is
 // open, whichever lists of records also name it, and beside their own views.
 test('a Zoning letter that is also an issued permit stays in Sign/Letter while its review is open, in any order', () => {
@@ -555,7 +555,7 @@ test('a Zoning letter that is also an issued permit stays in Sign/Letter while i
       const got = views(D, letter), say = so.join(', then ');
       assert.equal(got.includes('sign'), so.includes('tasks'), say);
       assert.equal(got.includes('issued'), so.includes('issued'), say + ': its own list');
-      // Only Issued permits' own queues beside those two.
+      // Only Issued Permits' own queues beside those two.
       assert.deepEqual(got.filter(v => v !== 'sign' && D.reviewTypeDef(v).track !== 'isd'), [], say);
     });
     const p = D.STATE.permits.find(x => x.record_id === letter);

@@ -183,11 +183,11 @@ function updateSaveFiltersBtn(){
   var on = saved && sameFilters(saved, currentFilterSnapshot());
   btn.classList.toggle("is-on", !!saved);
   if (on) {
-    if (label) label.textContent = "Filters saved";
+    if (label) label.textContent = "Filters Saved";
     btn.title = "Click to clear the saved filters for this review view.";
     btn.setAttribute("aria-pressed", "true");
   } else {
-    if (label) label.textContent = saved ? "Update saved" : "Save my filters";
+    if (label) label.textContent = saved ? "Update Saved" : "Save My Filters";
     btn.title = saved
       ? "Replace your saved filters with the ones set now."
       : "Remember these filters so the dashboard opens on your own work " +

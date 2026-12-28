@@ -92,18 +92,18 @@ function searchAllHtml(term, result, scope){
     }).map(function(m){ return searchAllViewName(m.view) + " (" + m.why + ")"; });
     var loadable = scope.missing.some(searchAllLoadable);
     parts.push('<p class="sa-missing">Not searched: ' + esc(names.join(", ")) + '.' +
-      (loadable ? ' <button type="button" class="src-act" id="searchAllLoad">Load and search them</button>' : '') + '</p>');
+      (loadable ? ' <button type="button" class="src-act" id="searchAllLoad">Load And Search Them</button>' : '') + '</p>');
     // A report that could not be loaded keeps its own banner and Retry in its
     // view; the button here asks for it again too.
   }
   if (result.listed.length) {
     parts.push('<table class="sa-table"><thead><tr><th scope="col">Record</th><th scope="col">Address</th>' +
-      '<th scope="col">Description</th><th scope="col">Found in</th></tr></thead><tbody>');
+      '<th scope="col">Description</th><th scope="col">Found In</th></tr></thead><tbody>');
     result.listed.forEach(function(m){
       var id = m.permit.record_id;
       parts.push('<tr data-record-id="' + esc(id) + '"><th scope="row">' + permitNumberHtml(id, m.permit) + '</th>' +
         '<td data-label="Address">' + esc(m.permit.address || "") + '</td>' +
-        '<td data-label="Description">' + esc(m.permit.description || "") + '</td><td data-label="Found in">' +
+        '<td data-label="Description">' + esc(m.permit.description || "") + '</td><td data-label="Found In">' +
         m.views.map(function(v){
           return '<button type="button" class="sa-open" data-view="' + esc(v.id) + '" data-record-id="' + esc(id) + '"' +
             ' aria-label="Open ' + esc(id) + ' in ' + esc(searchAllViewName(v)) + '">' + esc(searchAllViewName(v)) + '</button>';
@@ -147,7 +147,7 @@ function renderSearchAll(term){
   });
   var result = searchAllMatches(rows, searchWords(term), CONFIG.SEARCH_ALL_ROWS,
     function(r, p){ return searchAllViewsFor(permitMembershipRow(p), p, scope.ready); });
-  panel.innerHTML = '<h2 class="sa-title">Matches in all views</h2>' + searchAllHtml(term, result, scope);
+  panel.innerHTML = '<h2 class="sa-title">Matches In All Views</h2>' + searchAllHtml(term, result, scope);
   panel.classList.remove("hidden");
 }
 var _searchAllPermits = null;

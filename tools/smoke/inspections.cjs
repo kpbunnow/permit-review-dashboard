@@ -226,14 +226,14 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     const text = await p.locator("#arrivalsBoard").innerText();
     // 6.83 (maintainer): no model or travel details for staff; Permit,
-    // Site address, Inspection type, Category, Projected arrival; 6.84:
-    // then Actual arrival, Status and Notes.
+    // Site Address, Inspection Type, Category, Projected Arrival; 6.84:
+    // then Actual Arrival, Status and Notes.
     assert.doesNotMatch(text, /Street-network travel|estimated drive|Model |not a supported arrival engine/);
     assert.deepEqual(await p.locator("#arrivalsBoard .arr-stops-head").first().locator("span").allInnerTexts(),
-      ["Permit", "Site address", "Inspection type", "Category", "Projected arrival", "Actual arrival", "Status", "Notes"]);
+      ["Permit", "Site Address", "Inspection Type", "Category", "Projected Arrival", "Actual Arrival", "Status", "Notes"]);
     const cats = await p.locator("#arrivalsBoard .arr-stop .arr-cat").allInnerTexts();
     assert.ok(cats.length === 11 && cats.every(c => ["Building", "Plumbing", "Electric", "HVAC"].includes(c)), cats.join());
-    // Report a problem is in the header in this section too.
+    // Report A Problem is in the header in this section too.
     assert.equal(await p.locator("header #problemBtn").isVisible(), true);
     // 6.87: the user manual beside it, opened from this server in a new window.
     assert.equal(await p.locator("header #manualBtn").isVisible(), true);
@@ -254,9 +254,9 @@ module.exports = async function (scenario, origin) {
     assert.match(text, /later stops follow the one entered at 9:50 AM/);
     assert.match(text, /projected from that result/);
     assert.equal(await p.locator('#arrivalsBoard [data-stop$="|810004"] .arr-time').innerText(), "9:50 AM");
-    // 6.84 (maintainer): Actual arrival, Status and Notes after the projection.
+    // 6.84 (maintainer): Actual Arrival, Status and Notes after the projection.
     assert.deepEqual(await p.locator("#arrivalsBoard .arr-stops-head").nth(1).locator("span").allInnerTexts(),
-      ["Permit", "Site address", "Inspection type", "Category", "Projected arrival", "Actual arrival", "Status", "Notes"]);
+      ["Permit", "Site Address", "Inspection Type", "Category", "Projected Arrival", "Actual Arrival", "Status", "Notes"]);
     const done = p.locator('#arrivalsBoard [data-stop$="|810001"]');
     assert.equal(await done.locator(".arr-actual").innerText(), "8:42 AM");
     assert.equal(await done.locator(".arr-status").innerText(), "Approved");
@@ -292,7 +292,7 @@ module.exports = async function (scenario, origin) {
     assert.doesNotMatch(await p.locator("#arrivalsPanel").innerText(), /How close were the projected times/);
     assert.equal(accuracyReads, 0);
   });
-  await scenario("INSP1 (7.22): Needs attention lists unassigned work and stops waiting for a result, and never a clean board from missing evidence", async p => {
+  await scenario("INSP1 (7.22): Needs Attention lists unassigned work and stops waiting for a result, and never a clean board from missing evidence", async p => {
     await captureMail(p, "record");
     const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_progress.json"), "utf8"));
     let stage = "base";
@@ -315,7 +315,7 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 12);
     const label = () => p.locator("#arrAttentionLabel").innerText();
     const refresh = async () => { await p.locator("#arrRefresh").click(); await p.waitForFunction(() => !document.getElementById("arrRefresh").disabled); };
-    assert.equal(await label(), "Needs attention (2)");
+    assert.equal(await label(), "Needs Attention (2)");
     await p.locator("#arrAttention").check();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 2);
     // Each reason on its stop; route order kept; each stop once (by key).
@@ -332,7 +332,7 @@ module.exports = async function (scenario, origin) {
     // The stops with a past projected time and no result after them are not flagged.
     assert.equal(await p.locator('#arrivalsBoard [data-stop$="|810005"]').count(), 0);
     assert.match(await p.locator("#arrivalsScope").innerText(), /needing attention only/);
-    // Copy list: the flagged stops, with their reasons.
+    // Copy List: the flagged stops, with their reasons.
     await p.locator("#arrCopy").click();
     await p.waitForFunction(() => window.__clip.length === 1);
     const lines = (await p.evaluate(() => window.__clip[0])).split("\r\n");
@@ -354,10 +354,10 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrInspectorsLabel").click();
     // A late-entered result removes its flag; a reassignment removes the other.
     stage = "late"; await refresh();
-    assert.equal(await label(), "Needs attention (1)");
+    assert.equal(await label(), "Needs Attention (1)");
     assert.deepEqual((await stops(p).evaluateAll(els => els.map(e => e.getAttribute("data-stop")))).map(k => k.split("|").pop()), ["810011"]);
     stage = "moved"; await refresh();
-    assert.equal(await label(), "Needs attention (0)");
+    assert.equal(await label(), "Needs Attention (0)");
     assert.equal(await stops(p).count(), 0);
     assert.match(await p.locator("#arrivalsBoard").innerText(), /Nothing needs attention within these filters/);
     // Results that could not be read never read as a clean board.
@@ -369,17 +369,17 @@ module.exports = async function (scenario, origin) {
     // An empty day, then a recovered one: the choice stays, counts follow.
     stage = "empty"; await refresh();
     assert.ok(await p.locator("#arrAttention").isChecked());
-    assert.equal(await label(), "Needs attention (0)");
+    assert.equal(await label(), "Needs Attention (0)");
     assert.match(await p.locator("#arrivalsBoard").innerText(), /No inspections are on today's routes/);
     await p.locator("#arrCopy").click();
     assert.match(await p.locator("#arrCopy").innerText(), /Nothing to copy/);
     stage = "base"; await refresh();
     assert.ok(await p.locator("#arrAttention").isChecked());
-    assert.equal(await label(), "Needs attention (2)");
+    assert.equal(await label(), "Needs Attention (2)");
     assert.equal(await stops(p).count(), 2);
     // A failed route read: no count, no stops, nothing that looks clean.
     stage = "failed"; await refresh();
-    assert.equal(await label(), "Needs attention");
+    assert.equal(await label(), "Needs Attention");
     text = await p.locator("#arrivalsBoard").innerText();
     assert.match(text, /could not be read/);
     assert.doesNotMatch(text, /Nothing needs attention|need attention today/);
@@ -447,7 +447,7 @@ module.exports = async function (scenario, origin) {
     assert.ok(await p.locator("#arrBackBar").isVisible());
     assert.equal(await p.locator("#arrBack").innerText(), "Back to TEST-2026-0001");
     assert.match(await p.locator("#arrBackNote").innerText(), /filters were cleared/);
-    // Back: the same list, filters and row, with focus on its Full details.
+    // Back: the same list, filters and row, with focus on its Full Details.
     await p.locator("#arrBack").focus();
     await p.keyboard.press("Enter");
     await p.waitForFunction(() => !document.documentElement.getAttribute("data-layout"));
@@ -475,7 +475,7 @@ module.exports = async function (scenario, origin) {
     // A route-only permit: its Accela link and today's inspection.
     await p.locator('#arrivalsBoard [data-stop$="|810005"] .arr-details').click();
     await p.waitForFunction(() => /SYN-2026-01005/.test(document.getElementById("drawerTitle").textContent));
-    assert.equal(await p.locator("#drawer a.pid").count(), 2);   // its number and Open in Accela
+    assert.equal(await p.locator("#drawer a.pid").count(), 2);   // its number and Open In Accela
     // Show on Today's routes from the board's own window: no Back needed.
     await section.locator(".arr-goto").click();
     assert.match(await p.evaluate(() => document.activeElement.getAttribute("data-stop")), /\|810005$/);
@@ -501,17 +501,17 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrModeReview").click();
     await p.waitForFunction(() => !!document.querySelector("#arrReviewBody .arr-rv-sum"));
     assert.equal(await p.locator("#arrivalsBoard").isVisible(), false);
-    assert.equal(await p.locator("#arrivalsTitle").innerText(), "Earlier day's inspection results");
+    assert.equal(await p.locator("#arrivalsTitle").innerText(), "Earlier Day's Inspection Results");
     assert.deepEqual(asked, [null], "the server picks the previous weekday");
     assert.equal(await p.locator("#arrReviewDate").inputValue(), review.date);
     const text = await p.locator("#arrReviewBody").innerText();
-    assert.match(text, /results entered/i);
+    assert.match(text, /Results Entered/i);
     assert.match(text, /Outside by 105 min/);
-    assert.match(text, /Projected, no result entered/);
+    assert.match(text, /Projected, No Result Entered/);
     assert.doesNotMatch(text, /BIZAA|BIZCC/, "inspector names only");
     assert.equal(await p.locator("#arrReviewBody tr.arr-rv-alert").count(), 1, "a row more than 300 minutes off is red");
-    assert.match(await p.locator("#arrReviewBody .arr-rv-sum tfoot").innerText(), /All inspectors/);
-    assert.deepEqual(await p.locator("#arrReviewInspector option").allInnerTexts(), ["All inspectors", "Jo Sample", "Pat Example", "Sam Test"]);
+    assert.match(await p.locator("#arrReviewBody .arr-rv-sum tfoot").innerText(), /All Inspectors/);
+    assert.deepEqual(await p.locator("#arrReviewInspector option").allInnerTexts(), ["All Inspectors", "Jo Sample", "Pat Example", "Sam Test"]);
     // 6.83: results entered in the same minute at two sites are compared.
     assert.equal(await p.locator("#arrReviewBody td", {hasText: "Same minute as another site"}).count(), 2);
     // 6.82: three tiles are Show filters; a second press shows everything again.
@@ -544,7 +544,7 @@ module.exports = async function (scenario, origin) {
     assert.match(await p.locator("#arrReviewInspector").textContent(), /Sam Updated/);
     await p.locator("#arrModeToday").click();
     assert.equal(await p.locator("#arrivalsBoard").isVisible(), true);
-    assert.equal(await p.locator("#arrivalsTitle").innerText(), "Today's inspections");
+    assert.equal(await p.locator("#arrivalsTitle").innerText(), "Today's Inspections");
   });
   await scenario("Inspections: earlier-day AM/PM slips are their own highlighted group", async p => {
     // 6.89 (maintainer): every entered time that looks like an AM/PM slip.
@@ -605,7 +605,7 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => !!document.querySelector('#arrReviewBody .arr-rv-sum'));
     await p.locator('#arrReviewInspector').selectOption('BIZCC');
     assert.equal(await p.locator('#arrReviewBody tr[data-stop]').count(), 2);
-    assert.match(await p.locator('#arrReviewBody').innerText(), /Projected, no result entered/);
+    assert.match(await p.locator('#arrReviewBody').innerText(), /Projected, No Result Entered/);
   });
   await scenario("Inspections: no section while the route source is the shipped placeholder", async p => {
     await serveArrivals(p, {status: {route_source: "not_verified"}});
@@ -719,7 +719,7 @@ module.exports = async function (scenario, origin) {
     await p.keyboard.press("Tab");
     assert.deepEqual(await at(), [stop, "arr-details"]);
     await p.locator("#arrivalsBoard .arr-details").first().click();
-    await usePermitLink(p, p.locator("#drawer a.pid.dr-btn"), opened, "Inspections Full details");
+    await usePermitLink(p, p.locator("#drawer a.pid.dr-btn"), opened, "Inspections Full Details");
   });
 
   await scenario("7.36 (IWF-C): the Inspections board keeps its layout under the shorter header", async p => {
@@ -745,7 +745,7 @@ module.exports = async function (scenario, origin) {
     }
   });
 
-  await scenario("Inspections: keyboard folding survives a refresh with focus kept; Copy list copies the shown stops", async p => {
+  await scenario("Inspections: keyboard folding survives a refresh with focus kept; Copy List copies the shown stops", async p => {
     await captureMail(p, "record");
     await serveArrivals(p);
     await p.goto(origin); await count(p, 4);
@@ -770,7 +770,7 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.classList.contains("arr-toggle")), true);
     await p.keyboard.press(" ");
     assert.equal(await p.locator("#arrivalsBoard .arr-toggle").first().getAttribute("aria-expanded"), "true");
-    // Copy list: one row per shown inspection, under the board's columns.
+    // Copy List: one row per shown inspection, under the board's columns.
     await p.locator("#arrSearch").fill("SYN-2026-01003");
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 2);
     await p.locator("#arrCopy").click();
@@ -847,7 +847,7 @@ module.exports = async function (scenario, origin) {
   });
 
   // 6.92 (staff request): fold or open every inspector group at once.
-  await scenario("Inspections: Collapse all and Expand all cover every group in both views and survive a refresh", async p => {
+  await scenario("Inspections: Collapse All and Expand All cover every group in both views and survive a refresh", async p => {
     const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
     await serveArrivals(p);
     await p.route("**/arrival_review.json*", r => r.fulfill({json: review}));
@@ -870,7 +870,7 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrOpenAll").click();
     assert.ok((await states("#arrivalsBoard")).every(v => v === "true"));
     assert.equal(await p.locator("#arrivalsBoard .arr-stop:visible").count(), 11);
-    // Earlier day's results: its groups fold the same way.
+    // Earlier Day's results: its groups fold the same way.
     await p.locator("#arrModeReview").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody .arr-group").length > 2);
     await p.locator("#arrReviewFoldAll").click();
@@ -941,7 +941,7 @@ module.exports = async function (scenario, origin) {
   });
 
   // D-06, D-07: the permit lists' own box and button, on both views.
-  await scenario("Inspections: when nothing matches, Reset filters shows every inspection again, and Full details looks as in the lists", async p => {
+  await scenario("Inspections: when nothing matches, Reset Filters shows every inspection again, and Full Details looks as in the lists", async p => {
     await serveArrivals(p);
     const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
     await p.route("**/arrival_review.json*", r => r.fulfill({contentType: "application/json", body: JSON.stringify(review)}));
@@ -953,7 +953,7 @@ module.exports = async function (scenario, origin) {
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await stops(p).first().waitFor();
     assert.deepEqual(await look("#arrivalsBoard .arr-details"), inList);
-    assert.match(await p.locator("#arrivalsBoard .arr-details").first().getAttribute("aria-label"), /^Full details for SYN-/);
+    assert.match(await p.locator("#arrivalsBoard .arr-details").first().getAttribute("aria-label"), /^Full Details for SYN-/);
     const all = await stops(p).count(), focused = () => p.evaluate(() => document.activeElement.id);
     // Every filter at once; the sort is not a filter and stays.
     const sort = await p.locator("#arrSort option").nth(1).getAttribute("value");
@@ -963,7 +963,7 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrInspectors input").first().evaluate(e => { e.checked = true; e.dispatchEvent(new Event("change", {bubbles: true})); });
     await p.locator("#arrSearch").fill("no such words");
     const reset = p.locator("#arrivalsBoard .empty-state button");
-    assert.equal(await reset.innerText(), "Reset filters");
+    assert.equal(await reset.innerText(), "Reset Filters");
     await reset.focus(); await p.keyboard.press("Enter");
     assert.equal(await stops(p).count(), all);
     assert.equal(await focused(), "arrSearch");
@@ -998,13 +998,13 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrRefresh").click();
     await stops(p).first().waitFor();
     assert.ok(await p.locator('#arrInspectors input[value="BIZAA"]').isChecked());
-    assert.equal(await save.innerText(), "Choices saved");
+    assert.equal(await save.innerText(), "Choices Saved");
     await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("denied"); }; });
     await p.locator("#arrStartHere").click();
     assert.ok(await p.locator("#arrStartHere").isChecked());
     assert.match(await p.locator("#arrPrefsNotice").innerText(), /could not save/i);
     await save.click();
-    assert.equal(await save.innerText(), "Choices saved");
+    assert.equal(await save.innerText(), "Choices Saved");
   });
 
   await scenario("7.63: a Status choice saved in Accela's other spelling still filters", async p => {
@@ -1015,12 +1015,12 @@ module.exports = async function (scenario, origin) {
     await stops(p).first().waitFor();
     assert.equal(await p.locator("#arrStatus").inputValue(), "Scheduled");
     assert.ok(await p.locator("#arrStatus option").count() > 1);
-    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Choices saved");
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Choices Saved");
     await p.locator("#arrSaveChoices").click();
-    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save my choices");
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save My Choices");
   });
 
-  await scenario("Inspections: saved choices and Open the dashboard here return after a reload; clearing forgets them", async p => {
+  await scenario("Inspections: saved choices and Open The Dashboard Here return after a reload; clearing forgets them", async p => {
     await serveArrivals(p);
     await p.goto(origin); await count(p, 4);
     await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
@@ -1033,9 +1033,9 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrInspectors").locator("..").locator("summary").click();   // close the picker
     await p.locator("#arrSort").selectOption("street");
     await p.locator("#arrHideDone").check();
-    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save my choices");
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save My Choices");
     await p.locator("#arrSaveChoices").click();
-    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Choices saved");
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Choices Saved");
     await p.locator("#arrStartHere").check();
     const shown = await stops(p).count();
     await p.reload(); await count(p, 4);
@@ -1046,13 +1046,13 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator("#arrSort").inputValue(), "street");
     assert.equal(await p.locator("#arrHideDone").isChecked(), true);
     assert.equal(await p.locator("#arrStartHere").isChecked(), true);
-    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Choices saved");
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Choices Saved");
     // A change offers an update; clicking when they match forgets them.
     await p.locator("#arrSort").selectOption("route");
-    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Update saved choices");
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Update Saved Choices");
     await p.locator("#arrSort").selectOption("street");
     await p.locator("#arrSaveChoices").click();
-    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save my choices");
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save My Choices");
     await p.locator("#arrStartHere").uncheck();
     await p.reload(); await count(p, 4);
     await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
@@ -1078,7 +1078,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(/No result yet/.test(text), want.progress === "passed", id);
       if (want.projected) assert.ok(text.startsWith(want.projected), id + " " + text);
     }
-    assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs attention (6)");
+    assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs Attention (6)");
     // D-11: ticked, it says how many finished stops have no place on the route.
     const cleared = /Accela cleared the route order of 12 finished stops\. An earlier stop still waiting for a result may be missing from this list\./;
     assert.doesNotMatch(await p.locator("#arrivalsBoard").innerText(), cleared);
@@ -1099,7 +1099,7 @@ module.exports = async function (scenario, origin) {
   });
   // D-39, D-50: the called-off day (off_cases). The board is first read before
   // BIF1's second stop is cancelled, then refreshed.
-  await scenario("DV6: a cancelled or rescheduled inspection stays on the board without a time, and later stops skip it", async p => {
+  await scenario("DV6: a Cancelled Or Rescheduled inspection stays on the board without a time, and later stops skip it", async p => {
     const read = JSON.parse(fs.readFileSync(path.join(root, "tests", "fixtures", "arrival_cases_days.json"), "utf8")).reads.find(r => r.expected.id === "OFF1");
     const stopOf = (env, id) => env.stops.find(s => s.inspection_id === id);
     let cancelled = false;
@@ -1133,8 +1133,8 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(keys, ids, who);
     }
     assert.match(await p.locator("#arrivalsBoard .arr-counts").innerText(), /6 cancelled, 3 rescheduled$/);
-    assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs attention (0)");
-    // Not completed: Hide completed keeps them, and Copy list says why there is no time.
+    assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs Attention (0)");
+    // Not completed: Hide Completed keeps them, and Copy List says why there is no time.
     await p.locator("#arrHideDone").check();
     assert.equal(await p.locator('#arrivalsBoard [data-stop$="|61073"]').count(), 1);
     await p.locator("#arrCopy").click();
@@ -1155,17 +1155,17 @@ module.exports = async function (scenario, origin) {
     // Their own card filters them; the Show choice says the same.
     await p.locator('#arrReviewBody [data-show="called_off"]').click();
     await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody [data-stop]").length === 5);
-    assert.equal(await p.locator("#arrReviewShow option:checked").innerText(), "Cancelled or rescheduled");
-    assert.equal(await p.locator("#arrReviewBody .arr-name").innerText(), "Cancelled or rescheduled");
+    assert.equal(await p.locator("#arrReviewShow option:checked").innerText(), "Cancelled Or Rescheduled");
+    assert.equal(await p.locator("#arrReviewBody .arr-name").innerText(), "Cancelled Or Rescheduled");
   });
   // DV6: the arrival decision cases (tools/make_arrival_cases.py) on their
   // fixed clock (10:31 AM in Madison, 18 March 2099): the server's own
   // answers for today and the day before. Each route lists its stops in the
   // hand-written order, results with a cleared route order first; times
   // moved by an entered result, compressed into the day and slowed at midday
-  // are the ones worked out by hand; Needs attention, Copy list and the
+  // are the ones worked out by hand; Needs Attention, Copy List and the
   // earlier day's same-parent match follow.
-  await scenario("DV6: inspection routes, times, Needs attention and the earlier day match the hand-written cases", async p => {
+  await scenario("DV6: inspection routes, times, Needs Attention and the earlier day match the hand-written cases", async p => {
     const fix = n => JSON.parse(fs.readFileSync(path.join(root, "tests", "fixtures", n), "utf8"));
     const doc = fix("arrival_cases.json"), expected = doc.expected[0];
     const today = fix("arrival_cases_today.json"), review = fix("arrival_cases_review.json");
@@ -1187,7 +1187,7 @@ module.exports = async function (scenario, origin) {
     assert.equal(await time("2102"), "12:06 PM");   // a drive in the midday slowdown
     assert.equal(await time("2204"), "3:15 PM");    // compressed into the day
     assert.match(await p.locator('#arrivalsBoard [data-stop$="|2302"]').textContent(), /Resulted; route order cleared in Accela/);
-    assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs attention (4)");
+    assert.equal(await p.locator("#arrAttentionLabel").innerText(), "Needs Attention (4)");
     await p.locator("#arrCopy").click();
     await p.waitForFunction(() => window.__clip.length === 1);
     const lines = (await p.evaluate(() => window.__clip[0])).split("\r\n");
@@ -1234,7 +1234,7 @@ module.exports = async function (scenario, origin) {
     };
     const done = "#arrivalsBoard .arr-done", later = "#arrivalsBoard .arr-stop:not(.arr-done)";
     assert.equal(await p.locator(done).count(), 2);
-    await check(done, ["Low confidence", "Same order as another stop", "Full details", "8:42 AM", "Rebar"]);
+    await check(done, ["Low confidence", "Same order as another stop", "Full Details", "8:42 AM", "Rebar"]);
     // Told apart without colour: regular type instead of bold for the
     // projection, and an entered time beside it.
     const weight = s => p.locator(s + " .arr-time").evaluateAll(all => Array.from(new Set(all.map(e => getComputedStyle(e).fontWeight))));
@@ -1249,7 +1249,7 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrRefresh").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-done").length === 3);
     await check(done, ["Resulted; route order cleared in Accela", "No projected time"]);
-    // The Earlier day's results: every row there is a finished stop.
+    // The Earlier Day's results: every row there is a finished stop.
     await p.locator("#arrModeReview").click();
     await p.waitForFunction(() => !!document.querySelector("#arrReviewBody tr.arr-rv-ampm"));
     assert.equal(await p.locator("#arrReviewBody tr.arr-rv-alert").count(), 1);
@@ -1257,7 +1257,7 @@ module.exports = async function (scenario, origin) {
   });
 
   // TRIAL-79: as in the permit lists (7.50), an unread board is not an empty one.
-  await scenario("Copy list in Inspections says Still loading until the board or the earlier day has been read, then Nothing to copy only for an empty or failed one", async p => {
+  await scenario("Copy List in Inspections says Still loading until the board or the earlier day has been read, then Nothing to copy only for an empty or failed one", async p => {
     let stage = "base", gate, release;
     const hold = () => { gate = new Promise(r => { release = r; }); };
     hold();
@@ -1319,7 +1319,7 @@ module.exports = async function (scenario, origin) {
     }
     await p.locator("#arrModeReview").click();
     await p.waitForFunction(() => !!document.querySelector("#arrReviewBody .arr-rv-sum"));
-    await hidden("Earlier day's results");
+    await hidden("Earlier Day's results");
     await go("lu");
     await line.waitFor({state: "visible"});  // empty until the section's own report has answered
     await shown("Site Plan Review", /Loaded|unavailable/);

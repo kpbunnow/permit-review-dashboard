@@ -115,7 +115,7 @@ test('the first refresh after an upgrade is a baseline without alerts, with or w
 
 test('a watched record\'s handoff is followed though nobody chosen holds its task; an unwatched one is not', () => {
   const D = load(), permits = new Map(); D.WORK.person = 'Alex';
-  D.mergeIssuanceRows(permits, ['TEST-W', 'TEST-U'].map(RecordID => ({RecordID, ProcessId: '1', StepId: '2', Task: 'Permit Issuance', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0'})));
+  D.mergeIssuanceRows(permits, ['TEST-W', 'TEST-U'].map(RecordID => ({RecordID, ProcessId: '1', StepId: '2', Task: 'Permit Issuance', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0'})));
   D.STATE.permits = Array.from(permits.values());
   D.WORK.personal['TEST-W'] = {watch: true, doing: false, followup: '', note: ''};
   D.WORK.personal['TEST-U'] = {watch: false, doing: false, followup: '', note: ''};
@@ -182,7 +182,7 @@ test('A general workflow snapshot does not need Assignments until a person is se
 // TRIAL-116-P. A Permit issuance handoff is followed on records where the chosen
 // person has a task, so it reads the issuance report and the three that hold tasks.
 const READS = ['issuance', 'main', 'historic', 'tasks'];
-const READY = {RecordID: 'BLDNRC-2099-1', ProcessId: '1', StepId: '2', Task: 'Permit Issuance', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0'};
+const READY = {RecordID: 'BLDNRC-2099-1', ProcessId: '1', StepId: '2', Task: 'Permit Issuance', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0'};
 // `mine`: whether the reports loaded so far show Pat's task; `ready`: the issuance answer;
 // `holder`: the report that shows it (an approval in main or Historic, or an assignment).
 function records(D, mine, ready, holder) {

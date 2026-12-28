@@ -128,7 +128,7 @@ test('the panel prints its definitions and escapes names', () => {
   const D = domain();
   const rows = ROWS.concat([ev('BLD-11', P, 'Approved', '2026-03-20', '<b>Lee</b>')]);
   const html = D.historyHtml(D.historyMetrics(rows, 'plan', TODAY));
-  assert.match(html, /How these are counted/);
+  assert.match(html, /How These Are Counted/);
   assert.match(html, /not whoever holds the task today/);
   assert.match(html, /03\/31\/2026/);
   assert.match(html, /&lt;b&gt;Lee&lt;\/b&gt;/);
@@ -359,7 +359,7 @@ test('a cap reached today reports no complete days without an inverted date rang
   assert.ok(m.windowStart <= m.windowEnd);
   assert.equal(m.firstOpen, 0);
   assert.match(D.historyHtml(m), /No complete review-history period/i);
-  assert.doesNotMatch(D.historyHtml(m), /earliest day loaded completely|figures cover the whole period|No Plan Review history/);
+  assert.doesNotMatch(D.historyHtml(m), /earliest day loaded completely|figures cover the whole period|No Plan Review History/);
 });
 
 test('bounded all-truncated or future-dated payloads do not certify complete coverage', () => {

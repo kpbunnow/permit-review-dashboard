@@ -89,7 +89,7 @@ function siteApprovalTagHtml(p){
   if (!found.length) return "";
   var first = found[0], more = found.length - 1;
   var why = (more ? found.length + " building plans are" : "A building plan is") + " approved at this location. " +
-    "It may be another project: compare the descriptions in Full details.";
+    "It may be another project: compare the descriptions in Full Details.";
   return '<span class="site-approved" title="' + esc(why) + '">Plan approved here: ' + relatedPermitLinkHtml(first) +
     (more ? ' +' + more : '') + '</span>';
 }
@@ -112,8 +112,8 @@ function siteApprovalConfirm(a, kind){
 function siteApprovalRowHtml(a, kind){
   return '<tr><th scope="row">' + relatedPermitLinkHtml(a) + '</th><td data-label="Description">' +
     (a.work ? esc(a.work) : '<span class="dr-muted">No description</span>') +
-    '</td><td data-label="Plan review">' + (a.approved ? "Approved " + esc(fmtDate(a.approved)) : "Approved, date not known") +
-    (a.conditions ? " with conditions" : "") + '</td><td data-label="Permit status">' + esc(a.status || "Not reported") +
+    '</td><td data-label="Plan Review">' + (a.approved ? "Approved " + esc(fmtDate(a.approved)) : "Approved, date not known") +
+    (a.conditions ? " with conditions" : "") + '</td><td data-label="Permit Status">' + esc(a.status || "Not reported") +
     '</td><td data-label="Location">' + esc(a.place) + '<br><span class="site-confirm">' + esc(siteApprovalConfirm(a, kind)) + '</span></td></tr>';
 }
 
@@ -179,12 +179,12 @@ function siteApprovalsHtml(p){
   if (!found) return note(why ? "Not checked: " + why + ". Look in Accela." : "Looking for building plans approved at this location\u2026");
   var kinds = [
     {id: "approved", title: ""},
-    {id: "check", title: "Less certain matches"},
-    {id: "older", title: "Approved before this Site Plan was opened"}
+    {id: "check", title: "Less Certain Matches"},
+    {id: "older", title: "Approved Before This Site Plan Was Opened"}
   ].filter(function(k){ return found[k.id].length > 0; });
   function table(kind, title, first){
     return '<div class="rd-wrap"><table class="rd-table site-approvals"><caption class="visually-hidden">' + esc(title) + '</caption>' +
-      '<thead><tr><th scope="col">Record</th><th scope="col">Description</th><th scope="col">Plan review</th><th scope="col">Permit status</th><th scope="col">Location</th></tr></thead><tbody>' +
+      '<thead><tr><th scope="col">Record</th><th scope="col">Description</th><th scope="col">Plan Review</th><th scope="col">Permit Status</th><th scope="col">Location</th></tr></thead><tbody>' +
       (first ? '<tr class="site-this"><th scope="row">This Site Plan</th><td data-label="Description" colspan="4">' +
         (p.description ? esc(p.description) : '<span class="dr-muted">No description</span>') + '</td></tr>' : '') +
       found[kind].map(function(a){ return siteApprovalRowHtml(a, kind); }).join("") + '</tbody></table></div>';
@@ -200,7 +200,7 @@ function siteApprovalsHtml(p){
   return (gap ? note("This may be out of date. " + gap.detail) : "") + (lead ? note(lead) : "") +
     (why ? note("This record could not be compared fully: " + why + ". A permit may be missing here. Look in Accela.") : "") +
     kinds.map(function(k, i){
-      return i === 0 ? table(k.id, "Building plans at this location", true)
+      return i === 0 ? table(k.id, "Building Plans At This Location", true)
         : drawerFoldHtml({id: "site-" + k.id, title: k.title, count: found[k.id].length, html: table(k.id, k.title, false)});
     }).join("");
 }

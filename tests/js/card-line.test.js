@@ -1,8 +1,8 @@
 "use strict";
 // 5.97 card layout (staff choice "E"), made one line per record in 6.15: a
 // card shows the selected view's task (person, status pill) with no
-// "Assigned to:" / "Status:" words; every review on the permit is in the
-// inline Full details table. Synthetic data only.
+// "Assigned To:" / "Status:" words; every review on the permit is in the
+// inline Full Details table. Synthetic data only.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {load} = require('./harness');
@@ -16,7 +16,7 @@ function permit(D, extra) {
   return Object.assign(D.makePermit('BLD-2026-0101'), {has_plan: true, plan_status: 'Under Review',
     plan_reviewer: 'Pat Reviewer', plan_status_date: new Date(2026, 11, 3),
     has_zon: true, zon_status: 'Additional Info Required', zon_reviewer: 'Alex Zoner',
-    zon_status_date: new Date(2026, 11, 1), zon_comments: 'Waiting on revised <site> plan.'}, extra || {});
+    zon_status_date: new Date(2026, 11, 1), zon_comments: 'Waiting On revised <site> plan.'}, extra || {});
 }
 const trackHtml = (row, trk) => row.slice(row.indexOf('data-trk="' + trk + '"'), row.indexOf('</div></div>', row.indexOf('data-trk="' + trk + '"')));
 
@@ -27,7 +27,7 @@ test('the card line has no labels and no status date; the status is a pill', () 
   assert.match(plan, /<span class="st-pill st-city">Under Review<\/span>/);
   assert.match(plan, /<span class="trk-name">Pat Reviewer<\/span>/);
   assert.doesNotMatch(plan, /trk-h/);                     // the view button names the task
-  assert.doesNotMatch(row, /<b>(Assigned to|Status|Reviewer|Status date):<\/b>/);
+  assert.doesNotMatch(row, /<b>(Assigned To|Status|Reviewer|Status Date):<\/b>/);
   // 6.15: each task carries its date and days, drawn only on a further task's
   // short line (the task on the record's line uses the record's date column).
   assert.match(plan, /<span class="trk-date">12\/03\/2026<\/span><span class="trk-days" title="3 business days">3<span class="visually-hidden"> business days<\/span><\/span>/);
@@ -46,7 +46,7 @@ test('an unassigned task says Not Yet Assigned, and both wordings still search',
   D.STATE.permits = [p];
   const row = D.renderOneRecord(p);
   // 6.15: a dash on the line; the words are read aloud and in the hover text.
-  assert.match(trackHtml(row, 'plan'), /title="Assigned to: Not Yet Assigned"[^>]*>.*<span class="kv-none" aria-hidden="true">\u2014<\/span><span class="visually-hidden">Not Yet Assigned<\/span>/);
+  assert.match(trackHtml(row, 'plan'), /title="Assigned To: Not Yet Assigned"[^>]*>.*<span class="kv-none" aria-hidden="true">\u2014<\/span><span class="visually-hidden">Not Yet Assigned<\/span>/);
   assert.doesNotMatch(row, /Waiting To Be Assigned<\/span>/);
   const blob = D.buildSearchBlob(p, [], []);
   assert.match(blob, /not yet assigned/);
@@ -63,7 +63,7 @@ test('task names stay only where a view holds several tasks', () => {
   assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.lu), true);
 });
 
-test('the Full details window lists every review in one table, this view first and marked (6.20)', () => {
+test('the Full Details window lists every review in one table, this view first and marked (6.20)', () => {
   const D = domain();
   const html = D.reviewsTableHtml(permit(D), 'zon');
   assert.doesNotMatch(html, /drawer-btn|Open in window/);   // the window opens directly now
@@ -72,8 +72,8 @@ test('the Full details window lists every review in one table, this view first a
   assert.ok(zon > 0 && plan > zon, 'the selected view’s review comes first');
   assert.match(html, /<tr class="rd-this" data-track="zon"><th scope="row">Zoning Review<span class="visually-hidden"> \(this view\)<\/span>/);
   assert.doesNotMatch(html.slice(plan - 40, plan), /rd-this/);
-  assert.match(html, /<td data-label="Status date">12\/01\/2026<\/td>/);           // dates live here now
-  assert.match(html, /Waiting on revised &lt;site&gt; plan\./);   // comments escaped, in full
+  assert.match(html, /<td data-label="Status Date">12\/01\/2026<\/td>/);           // dates live here now
+  assert.match(html, /Waiting On revised &lt;site&gt; plan\./);   // comments escaped, in full
   // Without the live task list the report only knows who acted last, and says so.
   assert.match(html, /Not reported<\/span> <span class="kv-dept">\(last action by Pat Reviewer\)/);
   assert.match(html, /class="rd-age age [^"]*" title="[^"]+">/);   // the age, its limit in the tooltip
@@ -83,14 +83,14 @@ test('the Full details window lists every review in one table, this view first a
   assert.doesNotMatch(win, /dr-task/);
 });
 
-test('Full details window on a permit with no open reviews says so', () => {
+test('Full Details window on a permit with no open reviews says so', () => {
   const D = domain();
   const p = D.makePermit('BLD-2026-0102');
   assert.match(D.reviewsTableHtml(p, 'plan'), /No open review tasks\./);
   assert.doesNotMatch(D.reviewsTableHtml(p, 'plan'), /<table/);
 });
 
-test('Full details window retains concurrent current owners, dates and escaping', () => {
+test('Full Details window retains concurrent current owners, dates and escaping', () => {
   const D = domain(), p = permit(D), permits = new Map([[p.record_id,p]]);
   D.mergeTaskRows(permits,[
     {RecordID:p.record_id,ProcessId:'1',StepId:'2',Task:'Plan Review',Active:'Y',Complete:'N',AssignedTo:'Earlier <Reviewer>',AssignedDate:'2026-12-01T09:00:00'},

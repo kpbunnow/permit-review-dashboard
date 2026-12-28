@@ -276,12 +276,12 @@ test('QC1 page: the cases staff met offer the right people and count from the ri
 });
 test('QC1 page: people missing from an answer never change readiness', () => {
   // Paid, invoiced, nothing held or open: ready, with or without people.
-  const clear = ANSWERS.issuance.xml.replace(/ (Balance|FeeNew|FeeNewAmount|Holds|OtherOpenCount)="[^"]*"/g, ' $1="0"').replace(/ OtherOpen="[^"]*"/g, '');
+  const clear = ANSWERS.issuance.xml.replace(/ (Balance|FeeNew|FeeNewAmount|Holds|OtherOpenCount|BuildingCount)="[^"]*"/g, ' $1="0"').replace(/ (OtherOpen|BuildingNotIssued)="[^"]*"/g, '');
   const D = page('issue'), verdict = xml => {
     const p = show(D, 'issue', {issuance: xml}).permits.get(PERMIT), task = D.reviewTasks(p, 'iss')[0];
     return [D.issuanceVerdict(p, D.sourceContext(NOW, D.STATE.reports)).text, task.cat, task.sub];
   };
   for (const xml of [ANSWERS.issuance.xml, clear]) assert.deepEqual(verdict(drop(xml, 'Prof\\w+|Applicant\\w+')), verdict(xml));
-  assert.equal(verdict(clear)[0], 'Ready to issue.');
+  assert.equal(verdict(clear)[0], 'Ready To Issue.');
   assert.match(verdict(ANSWERS.issuance.xml)[0], /needs verification/);
 });

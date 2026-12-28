@@ -21,7 +21,7 @@ function showStatusError(err, forceOverlay){
   if (_lastGoodData && !forceOverlay) {
     hideStatusOverlay();
     document.getElementById("loadNotice").textContent =
-      (titles[stage] || "Could not load the report") + ". Showing the last successful load; data may be stale. Retry with Refresh data, or open recovery below to load a file.";
+      (titles[stage] || "Could not load the report") + ". Showing the last successful load; data may be stale. Retry with Refresh Data, or open recovery below to load a file.";
     document.getElementById("loadNotice").classList.remove("hidden");
     document.getElementById("loadFailure").classList.remove("hidden");
     document.getElementById("loadFailureText").textContent = err.message || String(err);
@@ -35,7 +35,7 @@ function showStatusError(err, forceOverlay){
   var provider = err && err.report && REPORT_SOURCES[err.report];
   msg.textContent = stage === "fetch" && provider ? fetchRecoveryText(provider, err.message || "")
     : stage === "render"
-    ? "The report was received, but the page could not display it. Clear saved preferences below and retry. If it continues, report the version and failing step from Support details."
+    ? "The report was received, but the page could not display it. Clear Saved Preferences below and retry. If it continues, report the version and failing step from Support Details."
     : stage === "parse"
       ? "The file or response was not a recognized active workflow report. Download a fresh XML report and load it below."
       : stage === "file"
@@ -131,7 +131,7 @@ function showHelp(){
     return;
   }
   if (stage === "render") {
-    msg.textContent = "The report was received and read, but the dashboard could not display it. Clear saved preferences and retry. If it continues, share the version and failing step from Support details with the dashboard maintainer.";
+    msg.textContent = "The report was received and read, but the dashboard could not display it. Clear Saved Preferences and retry. If it continues, share the version and failing step from Support Details with the dashboard maintainer.";
     return;
   }
   if (stage === "file") {

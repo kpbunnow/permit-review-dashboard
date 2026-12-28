@@ -268,7 +268,7 @@ test('board HTML escapes values, shows reasons and never repeats an id', () => {
   assert.match(html, /No usable address/);
   assert.match(html, /Another stop on this route is missing information/);
   assert.match(html, /Inspector not covered by the projection model/);
-  assert.match(html, /Unassigned inspections/);
+  assert.match(html, /Unassigned Inspections/);
   assert.match(html, /Same order as another stop/);
   assert.match(html, /Low confidence/);
   // Ids come from group positions only (6.66: the fold buttons' targets),
@@ -346,7 +346,7 @@ test('groups fold by inspector key, with a real button and matching ids', () => 
   assert.match(folded, /11 of 11 inspections/);
 });
 
-test('Copy list rows: the shown stops in board order, times only where allowed', () => {
+test('Copy List rows: the shown stops in board order, times only where allowed', () => {
   const e = env();
   const trust = D.arrivalTrust(e, FETCHED + MIN, DAY, null);
   const rows = D.arrivalCopyRows(D.arrivalBoard(e, {}), trust);
@@ -388,7 +388,7 @@ test('entered results: done, passed and re-projected stops are read and shown', 
   assert.match(html, /<span class="arr-actual" title="The result time entered in Accela">8:42 AM<\/span><span class="arr-status arr-status-set">Approved<\/span><span class="arr-note">Footings poured to plan\. Rebar spacing checked\.<\/span>/);
   assert.match(html, /<span class="arr-actual" title="The result time entered in Accela">9:50 AM<\/span>/);
   assert.match(html, /<span class="arr-actual" title=""><\/span><span class="arr-status">Scheduled<\/span><span class="arr-note"><\/span>/);
-  assert.match(html, /<span>Projected arrival<\/span><span>Actual arrival<\/span><span>Status<\/span><span>Notes<\/span>/);
+  assert.match(html, /<span>Projected Arrival<\/span><span>Actual Arrival<\/span><span>Status<\/span><span>Notes<\/span>/);
   assert.match(html, /No result yet/);
   assert.match(html, /3 results entered; later stops follow the one entered at 9:50 AM/);
   // 6.85: a resulted stop whose route order Accela cleared is listed first,
@@ -455,11 +455,11 @@ const review = (o) => { const r = D.parseArrivalReview(copy(o || REVIEW)); asser
 test('earlier day: summary tiles, inspector table and grouped rows', () => {
   const r = review();
   const html = D.arrivalReviewHtml(r, {});
-  assert.match(html, /<span class="m-n">9<\/span><span class="m-l">results entered/);
-  assert.match(html, /<span class="m-n">17%<\/span><span class="m-l">1 within the window/);
+  assert.match(html, /<span class="m-n">9<\/span><span class="m-l">Results Entered/);
+  assert.match(html, /<span class="m-n">17%<\/span><span class="m-l">1 Within The Window/);
   // 6.83 (maintainer): no explanatory box above the view; the column names explain.
   assert.doesNotMatch(html, /arr-trust|morning projection for|synthetic-street/);
-  assert.match(html, /<th scope="col" title="When the result was entered in Accela[^"]*">Actual arrival<\/th>/);
+  assert.match(html, /<th scope="col" title="When the result was entered in Accela[^"]*">Actual Arrival<\/th>/);
   // 6.83: a result sharing its minute with another site is still compared.
   assert.match(html, /Same minute as another site/);
   assert.equal((html.match(/Same minute as another site<\/span>/g) || []).length, 2);
@@ -470,12 +470,12 @@ test('earlier day: summary tiles, inspector table and grouped rows', () => {
   // 6.83: the name comes from the entered result (Jo Sample), sorted by name.
   assert.ok(html.indexOf('<th scope="row">Jo Sample') < html.indexOf('<th scope="row">Pat Example'));
   assert.ok(html.indexOf('<th scope="row">Pat Example') < html.indexOf('<th scope="row">Sam Test'));
-  assert.match(html, /<tfoot><tr class="arr-acc-total"><th scope="row">All inspectors<\/th><td>9<\/td><td>6<\/td><td>1<\/td><td>5<\/td><td>17%<\/td><td>\+120 min<\/td><td>120 min<\/td><td>3<\/td><td>1<\/td>/);
-  // Column order: Permit, Site address, Inspection type, Category, Projected,
-  // Actual, Difference, Inspection status, Within / outside (last).
+  assert.match(html, /<tfoot><tr class="arr-acc-total"><th scope="row">All Inspectors<\/th><td>9<\/td><td>6<\/td><td>1<\/td><td>5<\/td><td>17%<\/td><td>\+120 min<\/td><td>120 min<\/td><td>3<\/td><td>1<\/td>/);
+  // Column order: Permit, Site Address, Inspection Type, Category, Projected,
+  // Actual, Difference, Inspection Status, Within / Outside (last).
   const heads = [...html.matchAll(/<th scope="col"(?: title="[^"]*")?>([^<]*)<\/th>/g)].map((m) => m[1]);
-  assert.deepEqual(heads.slice(heads.indexOf('Permit'), heads.indexOf('Permit') + 9), ['Permit', 'Site address',
-    'Inspection type', 'Category', 'Projected arrival', 'Actual arrival', 'Difference', 'Inspection status', 'Within / outside']);
+  assert.deepEqual(heads.slice(heads.indexOf('Permit'), heads.indexOf('Permit') + 9), ['Permit', 'Site Address',
+    'Inspection Type', 'Category', 'Projected Arrival', 'Actual Arrival', 'Difference', 'Inspection Status', 'Within / Outside']);
   assert.match(html, /Was Final/, 'a type changed on site says what was projected');
   assert.match(html, /<td class="arr-status">Disapproved<\/td><td><span class="arr-flag"[^>]*>Outside by 105 min/, 'Accela status as entered, then the window');
   assert.match(html, /<tr data-stop="[^"]*810009" [^>]*class="arr-rv-flagged arr-rv-alert">/, 'more than 300 minutes off: the whole row is red');
@@ -485,7 +485,7 @@ test('earlier day: summary tiles, inspector table and grouped rows', () => {
   assert.match(html, /data-group="i:ZIZQQ"><h3><button[^>]*><span class="arr-caret" aria-hidden="true"><\/span><span class="arr-name">Jo Sample<\/span>[\s\S]*?<span class="arr-none">No projection<\/span>/);
   assert.doesNotMatch(html, /Entered, no projection/);
   assert.match(html, /data-group="nobody"><h3><button[^>]*><span class="arr-caret" aria-hidden="true"><\/span><span class="arr-name">Entered, no inspector<\/span>/);
-  assert.match(html, /Projected, no result entered/);
+  assert.match(html, /Projected, No Result Entered/);
   assert.match(html, /<td>Building<\/td>/);
   assert.match(html, /<td>Electric<\/td>/, 'Accela spellings fold into four categories');
   assert.equal((html.match(/data-record-id=/g) || []).length, r.rows.length + r.unentered.length);
@@ -500,18 +500,18 @@ test('earlier day: summary tiles, inspector table and grouped rows', () => {
   assert.match(D.arrivalReviewHtml(review(moved), {}), /<tr data-stop="[^"]+" data-record-id="[^"]+" class="arr-rv-unsched">/);
 });
 
-test('earlier day: filters and the spreadsheet-shaped Copy list', () => {
+test('earlier day: filters and the spreadsheet-shaped Copy List', () => {
   const r = review();
   const flagged = D.arrivalReviewHtml(r, {show: 'flag'});
   assert.equal((flagged.match(/<tr data-stop=/g) || []).length, 3);
   assert.match(flagged, /<span class="m-n">9<\/span>/, 'the summary keeps the whole day');
-  assert.doesNotMatch(flagged, /Projected, no result entered/);
+  assert.doesNotMatch(flagged, /Projected, No Result Entered/);
   const notCompared = D.arrivalReviewHtml(r, {show: 'no_projection'});
   assert.equal((notCompared.match(/<tr data-stop=/g) || []).length, 3);
-  assert.doesNotMatch(notCompared, /Projected, no result entered/);
+  assert.doesNotMatch(notCompared, /Projected, No Result Entered/);
   const unentered = D.arrivalReviewHtml(r, {show: 'unentered'});
   assert.equal((unentered.match(/<tr data-stop=/g) || []).length, 1);
-  assert.match(unentered, /<th scope="col">Inspector<\/th><th scope="col">Permit<\/th><th scope="col">Site address<\/th><th scope="col">Inspection type<\/th><th scope="col">Category<\/th><th scope="col">Projected arrival<\/th><th scope="col">Inspection status<\/th>/);
+  assert.match(unentered, /<th scope="col">Inspector<\/th><th scope="col">Permit<\/th><th scope="col">Site Address<\/th><th scope="col">Inspection Type<\/th><th scope="col">Category<\/th><th scope="col">Projected Arrival<\/th><th scope="col">Inspection Status<\/th>/);
   const one = D.arrivalReviewHtml(r, {inspector: 'BIZCC'});
   assert.doesNotMatch(one, /<span class="arr-name">Pat Example<\/span>/);
   assert.match(one, /<span class="arr-name">Sam Test<\/span>/);
@@ -553,7 +553,7 @@ test('earlier day: entered times that look like an AM/PM slip are grouped and hi
   assert.match(group[0], /Entered time looks like an AM\/PM slip/);
   assert.equal((html.match(new RegExp('data-stop="' + slip.key.replace(/\|/g, '\\|') + '"', 'g')) || []).length, 1, 'not repeated in its inspector table');
   assert.equal((html.match(/data-record-id=/g) || []).length, r.rows.length + r.unentered.length);
-  // Filters keep it where they would keep the row; Copy list puts it first.
+  // Filters keep it where they would keep the row; Copy List puts it first.
   assert.match(D.arrivalReviewHtml(r, {show: 'no_projection'}), /data-group="ampm"/);
   assert.doesNotMatch(D.arrivalReviewHtml(r, {show: 'flag'}), /data-group="ampm"/);
   const rows = D.arrivalReviewCopyRows(r, {});
@@ -680,7 +680,7 @@ test('earlier day distinguishes a lost route order from an empty schedule', () =
   assert.equal(D.parseArrivalReview(empty).ok, false);
 });
 
-// 7.22 (INSP1): Needs attention.
+// 7.22 (INSP1): Needs Attention.
 test('needs attention: unassigned work and stops waiting for a result, each once, from evidence only', () => {
   const e = env(PROGRESS);
   assert.equal(e.results, 'read');
@@ -691,7 +691,7 @@ test('needs attention: unassigned work and stops waiting for a result, each once
   const board = D.arrivalBoard(e, {attention: true});
   assert.equal(board.counts.shown, 2);
   assert.equal(board.attentionInfo.total, 2);
-  // Route order kept; only groups with a flagged stop are listed.
+  // Route Order kept; only groups with a flagged stop are listed.
   assert.equal(board.groups.map((g) => g.id).join(), 'BIZAA');
   assert.equal(board.groups[0].stops.map((x) => x.inspection_id).join(), '810002');
   const html = D.arrivalBoardHtml(board, trust);

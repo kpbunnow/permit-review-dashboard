@@ -8,7 +8,7 @@
 // person's rows marked.
 function workTeamHtml(tasks){
   return (
-    '<div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Reported team reviews</caption><thead><tr><th>Review</th><th>Staff / reported reviewer</th><th>State</th><th>Status updated</th></tr></thead><tbody>' +
+    '<div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Reported Team Reviews</caption><thead><tr><th>Review</th><th>Staff / Reported Reviewer</th><th>State</th><th>Status Updated</th></tr></thead><tbody>' +
     tasks
       .slice()
       .sort(function(a, b){
@@ -68,7 +68,7 @@ function workCardHtml(g){
     " <span>" +
     esc((g.p.address || "").toUpperCase()) +
     "</span></h3>" +
-    '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details" aria-label="Full details for ' + esc(id) + '">Full details</button></div></div><p>' +
+    '<div><button type="button" data-work-act="copy-summary">Copy Coordination Summary</button> <button type="button" data-work-act="details" aria-label="Full Details for ' + esc(id) + '">Full Details</button></div></div><p>' +
     esc(workNext(g.p, g.tasks, WORK.person)) +
     "</p>" +
     // Personal markers are labelled as personal, so nobody mistakes them for
@@ -100,7 +100,7 @@ function workCardHtml(g){
       .join("") +
     "<details" +
     (WORK.expanded.has(id) ? " open" : "") +
-    "><summary>Team reviews (" +
+    "><summary>Team Reviews (" +
     g.tasks.length +
     ") and personal tracking</summary>" +
     workTeamHtml(g.tasks) +
@@ -111,19 +111,19 @@ function workCardHtml(g){
     '"><p>Personal to this browser on this computer. Coworkers cannot see these notes or markers.</p>' +
     '<label><input name="watch" type="checkbox"' +
     (personal.watch ? " checked" : "") +
-    "> Watch this record</label> " +
+    "> Watch This Record</label> " +
     '<label><input name="doing" type="checkbox"' +
     (personal.doing ? " checked" : "") +
-    "> My work in progress</label>" +
-    '<label>Follow up <input name="followup" type="date" value="' +
+    "> My Work In Progress</label>" +
+    '<label>Follow Up <input name="followup" type="date" value="' +
     esc(personal.followup || "") +
     '"></label>' +
-    '<label>Personal note <textarea name="note" maxlength="' +
+    '<label>Personal Note <textarea name="note" maxlength="' +
     CONFIG.WORK.NOTE_LENGTH +
     '">' +
     esc(personal.note || "") +
     "</textarea></label>" +
-    '<button type="submit">Save personal tracking</button> <button type="button" data-work-act="clear-personal">Clear this record’s personal tracking</button></form></details></article>'
+    '<button type="submit">Save Personal Tracking</button> <button type="button" data-work-act="clear-personal">Clear This Record’s Personal Tracking</button></form></details></article>'
   );
 }
 // Team workload: open tasks per staff member and task type. Each count is a
@@ -159,7 +159,7 @@ function workWorkloadHtml(groups){
     });
   });
   return (
-    '<p>All loaded reports; independent of department list filters. Counts are tasks, not measures of staff productivity. Site Plan shows age without a formal deadline.</p><div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Staff workload by review task</caption><thead><tr><th>Staff</th><th>Task type</th><th>Records</th><th>Actionable tasks</th><th>Waiting tasks</th><th>Warning tasks</th><th>Oldest stage age (business days)</th></tr></thead><tbody>' +
+    '<p>All loaded reports; independent of department list filters. Counts are tasks, not measures of staff productivity. Site Plan shows age without a formal deadline.</p><div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Staff Workload By Review Task</caption><thead><tr><th>Staff</th><th>Task Type</th><th>Records</th><th>Actionable Tasks</th><th>Waiting Tasks</th><th>Warning Tasks</th><th>Oldest Stage Age (Business Days)</th></tr></thead><tbody>' +
     Object.keys(staff)
       .sort()
       .map(function(key){
@@ -276,7 +276,7 @@ function renderWorkPersonPicker(){
   });
   if (selected) names.add(selected);
   picker.innerHTML =
-    '<option value="">Choose your name</option>' +
+    '<option value="">Choose Your Name</option>' +
     Array.from(names)
       .sort()
       .map(function(n){
@@ -416,9 +416,9 @@ function workChangesHtml(search){
     " between successful server loads on this computer; not a workflow audit log. Initial loads, and choosing a name, establish a baseline. Downloaded files and failed requests do not update it. Most recent " +
     CONFIG.WORK.MAX_EVENTS +
     (WORK.events.some(function(e){ return typeof e.person !== "string"; }) ? " changes across all names. Earlier unscoped history remains saved outside this person's list. " : " changes across all names. ") +
-    '</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>' +
+    '</p><button type="button" data-work-act="ack-all">Acknowledge All Changes</button>' +
     events.slice(0, shown).map(workChangeHtml).join("") +
-    (events.length > shown ? '<button type="button" data-work-act="more">Show more changes</button>' : "") +
+    (events.length > shown ? '<button type="button" data-work-act="more">Show More Changes</button>' : "") +
     (!events.length ? workEmptyHtml(search ? "No observed change matches your search." : "No observed changes yet.") : "")
   );
 }
@@ -452,7 +452,7 @@ function workChangeHtml(e){
     permitNumberHtml(e.record) +
     "</strong>" +
     (STATE.byId && STATE.byId.has(e.record)
-      ? '<button type="button" data-work-act="details" aria-label="Full details for ' + esc(e.record) + '">Full details</button>'
+      ? '<button type="button" data-work-act="details" aria-label="Full Details for ' + esc(e.record) + '">Full Details</button>'
       : "<span> — Record not in loaded reports</span>") +
     "<p>" +
     esc(e.text) +
@@ -484,7 +484,7 @@ function workQueueHtml(matches, untrackedIds){
         return WORK.layout === "table" ? workCompactRow(g) : workCardHtml(g);
       })
       .join("") +
-    (matches.length > shown ? '<button type="button" data-work-act="more">Show more records</button>' : "") +
+    (matches.length > shown ? '<button type="button" data-work-act="more">Show More Records</button>' : "") +
     untrackedIds.map(workUntrackedHtml).join("") +
     (!matches.length && !untrackedIds.length ? workEmptyHtml("No matching work in the loaded reports.") : "")
   );
@@ -500,7 +500,7 @@ function workUntrackedHtml(id){
     esc(WORK.personal[id].followup || "None") +
     "</p><p>" +
     esc(WORK.personal[id].note || "") +
-    '</p><button type="button" data-work-act="clear-personal">Clear personal tracking</button></article>'
+    '</p><button type="button" data-work-act="clear-personal">Clear Personal Tracking</button></article>'
   );
 }
 // One-time event wiring; handlers are delegated so redraws need no rewiring.
@@ -640,7 +640,7 @@ function clearWorkPersonal(btn, card){
   workPersist().then(function(ok){
     document.getElementById("workMessage").textContent = ok
       ? "Personal tracking cleared."
-      : "Clear was not saved. Reload saved tracking to review the current record.";
+      : "Clear was not saved. Reload Saved Tracking to review the current record.";
   });
   renderWorkCenter();
 }
@@ -692,5 +692,5 @@ function workFreshnessHtml(reports, now){
   });
   var words = Object.keys(bad).map(function(w){ return "<strong>" + esc(w) + ":</strong> " + esc(bad[w].join(", ")) + "."; });
   return words.concat(esc(workCoverage() + " Missing data is not evidence of completion.")).join(" ") +
-    "<details><summary>All reports</summary>" + esc(all.join(" \u00b7 ") + ". " + landUseWindowNote()) + "</details>";
+    "<details><summary>All Reports</summary>" + esc(all.join(" \u00b7 ") + ". " + landUseWindowNote()) + "</details>";
 }

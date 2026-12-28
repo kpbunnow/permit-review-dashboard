@@ -51,25 +51,25 @@ windows and open the shortcut again.
 
 Look beside the section switch (Building Code Review, Site Plan Review)
 for the last load time and record count. A review list
-does not update from Accela by itself while you work. Click **Refresh data**
+does not update from Accela by itself while you work. Click **Refresh Data**
 after a change in Accela. See [Data freshness](#refreshing-data-and-report-status).
 
 ## A simple daily routine
 
-1. **Refresh data** and check for a warning above the list.
+1. **Refresh Data** and check for a warning above the list.
 2. Pick your [section and view](#sections-and-views). To find your reviews,
-   choose **My review queue** and your name. See [Queues](#the-queue-list).
+   choose **My Review Queue** and your name. See [Queues](#the-queue-list).
 3. Use a [status card, search or filter](#finding-the-permits-you-need) to narrow
    the work. Check yellow and red ages, where the view uses them.
-4. Open [Full details](#full-details) to check tasks, contacts and other work on
+4. Open [Full Details](#full-details) to check tasks, contacts and other work on
    the same record. Open the permit in Accela to act.
-5. Use a [contact email](#sending-an-email-from-a-template) or [Copy list](#copy-list)
+5. Use a [contact email](#sending-an-email-from-a-template) or [Copy List](#copy-list)
    if you need to share information. Check the draft before sending it.
 6. Refresh after making a change. [Save your filters](#save-my-filters) if this
    is how you want the dashboard to open next time.
 
 For counter work, start with [Online Permits](#online-permits).
-For inspection follow-up, start with [Issued permits](#issued-permits).
+For inspection follow-up, start with [Issued Permits](#issued-permits).
 For land use work, use [Site Plan Review](#site-plan-review).
 
 ## The screen at a glance
@@ -77,29 +77,29 @@ For land use work, use [Site Plan Review](#site-plan-review).
 ![The main screen with numbered callouts](images/overview.png "The numbers match the list below.")
 
 1. **Section switch:** Building Code Review, Site Plan Review, or Inspections when enabled.
-2. **Header buttons:** Refresh data, My work & team, Metrics, Save my filters
+2. **Header buttons:** Refresh Data, My Work & Team, Metrics, Save My Filters
    and Display settings.
 3. **View tabs:** the kind of work you want to see.
 4. **Search:** find a record by number, address, description, staff or contact.
-   Tick **All views** beside it to look in every view at once.
+   Tick **All Views** beside it to look in every view at once.
 5. **Status cards:** counts by stage. Select a card to narrow the list.
-6. **Count and Copy list:** the matching records and a way to copy them.
+6. **Count and Copy List:** the matching records and a way to copy them.
 7. **Permit rows:** the work list. Select an age to reverse the age order.
 
 ## Header buttons
 
 ![The header buttons](images/header.png "The numbers match the buttons below.")
 
-1. **Refresh data:** reload the data needed by your views. Keep your search
+1. **Refresh Data:** reload the data needed by your views. Keep your search
    and filters. See [Refresh](#refreshing-data-and-report-status).
-2. **My work & team:** optional personal tracking and task summaries.
-   See [My work & team](#my-work-and-team).
+2. **My Work & Team:** optional personal tracking and task summaries.
+   See [My Work & Team](#my-work-and-team).
 3. **Metrics:** counts and history for the current view.
    See [Metrics](#metrics).
-4. **Save my filters:** keep your view and filters for next time.
+4. **Save My Filters:** keep your view and filters for next time.
    See [Saved filters](#save-my-filters).
-5. **Report a problem:** email the maintainer what went wrong, with this
-   computer's support details. See [Report a problem](#report-a-problem).
+5. **Report A Problem:** email the maintainer what went wrong, with this
+   computer's support details. See [Report A Problem](#report-a-problem).
 6. **Manual:** open this user manual in its own window. It is the manual for
    the version you are running and needs no network.
 7. **Display settings:** change row spacing and theme.
@@ -120,7 +120,7 @@ Inspections has a route board and appears when its source is enabled.
 | Sign/Letter | Sign permits and zoning letters, which use the Zoning Review task. |
 | Historic | Unfinished Landmarks / Historic Preservation reviews. |
 | Online Permits | Intake and issuance work. Use its queue chips to choose a list. |
-| Issued permits | Inspection and age-based follow-up on permits issued within 1,097 days and not closed. |
+| Issued Permits | Inspection and age-based follow-up on permits issued within 1,097 days and not closed. |
 | Certificate of Occupancy | Issued new residential and commercial permits waiting for their certificate. |
 | Site Plan | Land use records and workflow tasks in the Site Plan Review section. |
 
@@ -128,32 +128,32 @@ Inspections has a route board and appears when its source is enabled.
 
 The **Inspections** section shows today's routed Building inspections. Routes
 are entered by inspectors in the morning; before then a route can be empty.
-This board is separate from the [Issued permits](#issued-permits) follow-up lists.
+This board is separate from the [Issued Permits](#issued-permits) follow-up lists.
 
 - Each inspector's stops show the permit, site address, inspection type,
   category (Building, Plumbing, Electric or HVAC), projected arrival, then
   what the inspector entered in Accela as results come in during the day:
-  **Actual arrival** (the result time entered), **Status** (Scheduled until a
+  **Actual Arrival** (the result time entered), **Status** (Scheduled until a
   result is entered) and **Notes** (the inspector's result comments, up to 300
   characters). A cancellation or reschedule time is never an arrival.
-  Copy list flags earlier data if a refresh fails or the routes are old.
+  Copy List flags earlier data if a refresh fails or the routes are old.
 - Use the bar at the top (inspector, category, status, sort and
-  **Hide completed**) to choose what you see. These choices do not change the
+  **Hide Completed**) to choose what you see. These choices do not change the
   full route calculation.
 - The **search** box at the right of the bar works as it does for permits: each
   word you type must appear somewhere in the inspection (permit, address,
   inspector, type, category, status or notes), and the words are marked where they
-  appear. The same search also applies to **Earlier day's results**.
-- Select an inspector heading to fold or open the group. **Collapse all** and
-  **Expand all** (below the bar) fold or open every group at once, in both
-  Today's routes and Earlier day's results; groups that appear after a refresh
-  follow the same choice. **Copy list** and **Print** use the matching
+  appear. The same search also applies to **Earlier Day's Results**.
+- Select an inspector heading to fold or open the group. **Collapse All** and
+  **Expand All** (below the bar) fold or open every group at once, in both
+  Today's Routes and Earlier Day's Results; groups that appear after a refresh
+  follow the same choice. **Copy List** and **Print** use the matching
   inspections, one row per inspection, folded or not.
 - A refresh keeps your place: the inspection at the top of your screen stays
   where it was, even inside a long inspector list. If a refresh removes the
   last stop for a selected inspector, category or status, the filter stays on
   for that day. Look for **(no stops)**. Clear the filter to see other work.
-- Tick **Needs attention** to list only the inspections that may need a
+- Tick **Needs Attention** to list only the inspections that may need a
   follow-up, still in route order and within the other choices. The number
   beside it counts the whole day. Each listed stop says why:
   - **Not assigned to an inspector**: unfinished work on no inspector's route.
@@ -167,25 +167,25 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   attention. When Accela cleared the route order of finished stops, one line says
   how many: without their place on the route, an earlier stop still waiting for a
   result may be missing from this list. It also says when the route data is old, when a route is missing
-  information and when routes have no projected times. **Copy list** and
+  information and when routes have no projected times. **Copy List** and
   **Print** include the reason for each stop.
-- **Save my choices** remembers the inspectors, category, status, sort and
-  **Hide completed** on this computer. Choices apply when inspections load.
-  Until then, the save button is off. When it reads **Choices saved**, select it
-  to forget them. Tick **Open the dashboard here** to open on Inspections
+- **Save My Choices** remembers the inspectors, category, status, sort and
+  **Hide Completed** on this computer. Choices apply when inspections load.
+  Until then, the save button is off. When it reads **Choices Saved**, select it
+  to forget them. Tick **Open The Dashboard Here** to open on Inspections
   instead of the permit lists. Both are optional and affect only you.
-- Use **Refresh inspections** below the bar or **Refresh data** in the header after a change.
+- Use **Refresh Inspections** below the bar or **Refresh Data** in the header after a change.
   The board also checks about every ten minutes while the page is visible.
   If it misses a check while hidden, it checks when you return.
-- **[Full details](#full-details)** beside a stop's permit number opens that
+- **[Full Details](#full-details)** beside a stop's permit number opens that
   permit's window, found by its full Accela record ID. A permit
   that no list on this computer has opens a short window with **Open in
   Accela**, the copy buttons and today's inspections.
-- **Projected arrival** is an estimate. It appears when times are enabled and
-  a model is available. **Actual arrival** shows the time entered in Accela.
+- **Projected Arrival** is an estimate. It appears when times are enabled and
+  a model is available. **Actual Arrival** shows the time entered in Accela.
   It stays blank for cancelled or rescheduled inspections.
   You can still see results when projections are off. If results fail to load,
-  select **Refresh inspections** and check Accela before relying on the list.
+  select **Refresh Inspections** and check Accela before relying on the list.
 - A result marks the stop complete: its projected time changes from bold to
   regular type, beside any entered time. A reliable result time also updates
   estimates for later stops. A
@@ -206,15 +206,15 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   no time. The times of the stops after it leave out its work and the drive to
   it. A cancelled one that still has its route order keeps its place; the
   others are at the end of their inspector's list. The counts include them and say how
-  many there are. They are not completed, so **Hide completed** keeps them, and they
-  are never in **Needs attention**. An inspection moved to another day shows on both days:
+  many there are. They are not completed, so **Hide Completed** keeps them, and they
+  are never in **Needs Attention**. An inspection moved to another day shows on both days:
   as Rescheduled on the old day, and with its own time on the new one. No Access, Not Ready
   and Failed are results, not cancellations.
-- **Earlier day's results** uses the current model and the route order still
+- **Earlier Day's Results** uses the current model and the route order still
   in Accela. It cannot recreate a cleared order or tell you exactly what staff
   saw that morning. A stop whose time a cleared order made wrong says **No
   projection** with that reason and is left out of the averages. You see summary cards, one row per inspector by name
-  with an **All inspectors** total, then each
+  with an **All Inspectors** total, then each
   inspector's inspections: permit, site address, inspection type, category
   (Building, Plumbing, Electric or HVAC), projected arrival, actual arrival
   (when the result was entered), difference, the inspection status as Accela
@@ -225,17 +225,17 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   in its own highlighted **AM/PM** group with the inspector's name, and not
   again under the inspector; check and correct those times in Accela. A
   result entered in the same minute as one at another site is still
-  compared, and says so under its time. In **Projected, no result entered**, a
+  compared, and says so under its time. In **Projected, No Result Entered**, a
   stop whose status is no longer Scheduled is highlighted. A cancelled or
   rescheduled inspection has no projection and is never compared or averaged. It is
-  under **Cancelled or rescheduled**, which has its own card on a day with any; one
+  under **Cancelled Or Rescheduled**, which has its own card on a day with any; one
   with a completion date in Accela is with the entered results. Inspector names come
   from the inspection result itself. It opens on the previous working day (weekends and city holidays
   skipped); choose another with **Day**. Summary cards cover the full day;
   Inspector and Show narrow the inspection rows, and the **more than 45 min
   outside**, **entered, not compared**, **projected, no result** and **cancelled or
   rescheduled** cards
-  are filters too (press again to show everything). **Copy list** copies the
+  are filters too (press again to show everything). **Copy List** copies the
   rows shown, in the same order (AM/PM rows first). A type-change match must be on the same
   permit and be clear. Work on another permit or an ambiguous match stays
   unpaired.
@@ -259,8 +259,8 @@ The cards show who needs to act next:
 | At Permit Issuance | The permit is at issuance. This card appears in Building Code, not Zoning. |
 
 A permit at issuance shows the same status here as in Online Permits, in place
-of its finished review: **Ready to issue**, **Balance due** with the amount, or
-**Needs verification** with what to check. A review that is still open is named
+of its finished review: **Ready To Issue**, **Balance Due** with the amount, or
+**Needs Verification** with what to check. A review that is still open is named
 beside it. Until the issuance data is loaded it says only **At Permit
 Issuance**, or the balance due.
 
@@ -277,7 +277,7 @@ Building Code.
 At Permit Issuance, a review marked Not Required does not list a permit here:
 
 - **Every review is Not Required, or the permit has none:** look in Online Permits, under
-  **At Permit Issuance** and **No review needed**. If the issuance data has not
+  **At Permit Issuance** and **No Review Needed**. If the issuance data has not
   loaded, or that tab says **Queue unverified**, the permit stays in Building
   Code or Zoning until it can be listed there.
 - **One review is Not Required:** look in the other review's view. If the other
@@ -307,9 +307,9 @@ date, check Accela before you assume there are no letters.
 
 Historic lists unfinished Historic work. A permit with only approved Historic
 tasks is left out. A permit with unfinished work can still show completed tasks
-in [Full details](#full-details).
+in [Full Details](#full-details).
 
-Open **Filters** to choose **District or landmark**. For example, choose
+Open **Filters** to choose **District Or Landmark**. For example, choose
 Mansion Hill or Adjacent to Landmark. The contact panel offers the
 *Historic or Landmark Application Instructions* email template.
 
@@ -323,7 +323,7 @@ Every queue lists building permits (BLD) only, and never a permit that the
 Building Code, Zoning or Sign/Letter view lists: those are worked from that
 view. A Historic permit still appears here when it qualifies.
 
-Choose a queue below the tabs. Use **Unassigned only** to find work without
+Choose a queue below the tabs. Use **Unassigned Only** to find work without
 a staff name or **Filters** → **Staff** to see one person's work. Use **Sort
 by age** for oldest or newest first. **Intake** and **Needs Information**
 start with the oldest; the other queues start with the newest. An order you
@@ -331,9 +331,9 @@ choose stays in every view until you reopen the dashboard.
 In every view, records of the same age are listed by date in the order you chose, then by
 record number. A weekend or a holiday adds no days, so records filed on either side of one can show the same age.
 The columns are the same as in the review views. Point at a date to see when the
-count starts; **Full details** gives the next step.
+count starts; **Full Details** gives the next step.
 
-If **Queue unverified** appears, select **Refresh Active workflow**. Without
+If **Queue unverified** appears, select **Refresh Active Workflow**. Without
 a current workflow report, the dashboard cannot tell which records belong
 in other views. Check Accela if the problem continues.
 
@@ -342,34 +342,36 @@ in other views. Check Accela if the problem continues.
 | Intake | Building records at an open Intake task with record status Online Submittal. |
 | Needs Information | Building records at Intake waiting on the applicant. The task says Add'l Info Req'd or Application Incomplete, or the record says Additional Info Required. |
 | At Permit Issuance | All permits at this stage, including those with blockers. |
-| No review needed | A subset of At Permit Issuance with no Plan/Zoning tasks, or all such tasks marked Not Required. |
-| Left at Intake | Records that have moved on but still have an open Intake task. Verify the record before closing that task in Accela. |
+| No Review Needed | A subset of At Permit Issuance with no Plan/Zoning tasks, or all such tasks marked Not Required. |
+| Left At Intake | Records that have moved on but still have an open Intake task. Verify the record before closing that task in Accela. |
 
 ![The Intake queue](images/view-online-intake.png "Intake lists submissions that need an initial response.")
 
-In **Left at Intake**, records sort by age, like every other queue; records
+In **Left At Intake**, records sort by age, like every other queue; records
 of the same age are ordered by record status first. To focus on one or more
-statuses, select **Filters** → **Record status**. A missing status appears
+statuses, select **Filters** → **Record Status**. A missing status appears
 as **Status unknown**. The line under a record gives its Intake status, if it
 has one. Days in the Online Permits queues are business days.
 
-In **At Permit Issuance** and **No review needed**, the date is the status
+In **At Permit Issuance** and **No Review Needed**, the date is the status
 date. A row counted from another date names it. If there is no usable status date, the count
 starts at Intake, then falls back to **Filed**. **No date** means none was
 available. This is not a deadline. For a permit that the active workflow report
 does not list, **Contact** can include the applicant and the primary licensed
 professional.
 
-In **At Permit Issuance**, select a card to narrow the list.
+In **At Permit Issuance** and **No Review Needed**, select a card to narrow the
+list. The Intake queues have no cards: all their records are in one group.
 
 | Card | Meaning |
 |---|---|
-| Needs verification | Fees, holds, open tasks or missing data need a check. Read the reason on the row. |
-| Balance due | Money is due and no other blocker is reported. |
-| Ready to issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks and no Plan or Zoning Review left unfinished (two that were never started do not count). |
+| Waiting On Building Permit | An electrical, plumbing or HVAC permit linked in Accela to a building permit that is not issued yet. The row names the building permit; select its number to open it. Do not issue the trade permit first. |
+| Needs Verification | Fees, holds, open tasks or missing data need a check. Read the reason on the row. |
+| Balance Due | Money is due and no other blocker is reported. |
+| Ready To Issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks, no linked building permit still waiting to be issued and no Plan or Zoning review left unfinished (two that were never started do not count). |
 
-**Full details** shows the original workflow status. The list and
-[Copy list](#copy-list) use the dashboard's decision. A copied **Needs
+**Full Details** shows the original workflow status. The list and
+[Copy List](#copy-list) use the dashboard's decision. A copied **Needs
 verification** status includes the reason without private comments.
 
 > **Important** — Confirm fees, holds and workflow in Accela before issuing.
@@ -378,9 +380,9 @@ verification** status includes the reason without private comments.
 For intake warnings, see [Age colours](#age-colours-how-long-a-permit-has-waited).
 For applicant messages, see [Email templates](#sending-an-email-from-a-template).
 
-### Issued permits
+### Issued Permits
 
-![The Issued permits view](images/view-issued.png "The main cards lead to six follow-up queues.")
+![The Issued Permits view](images/view-issued.png "The main cards lead to six follow-up queues.")
 
 This view covers permits issued in the last 1,097 days and not closed.
 It loads when you open it; a large list may take longer. A queue may have its
@@ -390,15 +392,15 @@ queue rule.
 | Queue | What it lists |
 |---|---|
 | Needs Inspection | Issued more than 90 calendar days ago with no completed inspection. |
-| Needs Next Inspection | The last completed inspection was more than 45 calendar days ago, or has no date in Accela. It stays listed even if a new inspection is scheduled; check the row. A failed one with no date and nothing scheduled is in Failed Inspection Needs Follow-up instead. |
-| Failed Inspection Needs Follow-up | The last result was Failed, Not Ready, No Access or Not Approved more than 30 calendar days ago, or has no date in Accela, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
+| Needs Next Inspection | The last completed inspection was more than 45 calendar days ago, or has no date in Accela. It stays listed even if a new inspection is scheduled; check the row. A failed one with no date and nothing scheduled is in Failed Inspection Needs Follow-Up instead. |
+| Failed Inspection Needs Follow-Up | The last result was Failed, Not Ready, No Access or Not Approved more than 30 calendar days ago, or has no date in Accela, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
 | About To Expire | Issued 21 through 24 months ago. |
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
 | Expired Close Permit | Issued more than 28 months ago, until the permit leaves the list (after 1,097 days). |
 
 These are follow-up lists based on the issue date. They do not prove that a
 permit is legally expired or may be closed. Check the record and office rules.
-The columns read **Issued** (the issue date) and **Days since issue**, which
+The columns read **Issued** (the issue date) and **Days Since Issue**, which
 counts calendar days, not business days.
 
 Under each permit, one line shows the latest inspection result in words, with
@@ -419,7 +421,7 @@ dashboard counts no days from it. Check the record in Accela.
 In a queue, the line starts with a short reason in bold, such as *Failed 34
 days ago · No inspection scheduled since*. The age queues state only how long
 ago the permit was issued.
-Open [Full details](#full-details) for the latest and next inspections, the
+Open [Full Details](#full-details) for the latest and next inspections, the
 completed count, how current the summary is, and contacts.
 
 ### Certificate of Occupancy
@@ -431,12 +433,12 @@ is shown, however old.
 
 | Group | What it means |
 |---|---|
-| Ready to issue | At least one active invoiced COO1 fee is fully paid. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. If a commercial permit has a Fire Inspection task, it needs approval. |
+| Ready To Issue | At least one active invoiced COO1 fee is fully paid. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. If a commercial permit has a Fire Inspection task, it needs approval. |
 | Waiting | The row explains what to check. A payment or approval may be missing. If the data is old or a refresh failed, refresh again before you act. |
-| Clean-up: task open, no COO1 fee | The Certificate of Occupancy task is active (open) but the permit has no invoiced COO1 fee. Close the task or correct the fee in Accela. A task still waiting under **Up Next** in Accela is not open, so its permit is not listed until a COO1 fee is invoiced or the task becomes active. |
+| Clean-Up: Task Open, No COO1 Fee | The Certificate of Occupancy task is active (open) but the permit has no invoiced COO1 fee. Close the task or correct the fee in Accela. A task still waiting under **Up Next** in Accela is not open, so its permit is not listed until a COO1 fee is invoiced or the task becomes active. |
 
 Some things are flagged for you to **check by hand**, after "Check by hand"
-on the row and in Full details:
+on the row and in Full Details:
 
 - **No electrical (HVAC, plumbing) permit linked.** No related record of
   that trade is linked to the permit. A record of the type "New Electrical"
@@ -446,15 +448,15 @@ on the row and in Full details:
 - **A trade permit is Void, Withdrawn or Expired.** It can never get its
   Final, so the permit stays Waiting until the records are sorted out.
 - **No Fire Inspection task** (commercial permits only). Check whether one
-  is needed before issuing. This flag alone still allows Ready to issue.
+  is needed before issuing. This flag alone still allows Ready To Issue.
 
 - **Another Fire Inspection task is not approved** (commercial permits only).
-  One approved task is enough, so this flag alone still allows Ready to issue.
+  One approved task is enough, so this flag alone still allows Ready To Issue.
 
 A permit with no issue date stays Waiting with
 **Verify the issue date**.
 
-In **Full details**, select a trade permit's number to open it in Accela.
+In **Full Details**, select a trade permit's number to open it in Accela.
 Search by a linked permit number to find its building permit. If a link
 cannot be read or two sources disagree on the record, check Accela.
 
@@ -468,31 +470,31 @@ check the reason in Accela. If the dates or task details are unclear, the
 permit stays in **Waiting**. Check which task came last in Accela before
 you issue a certificate or close a task.
 
-Full details shows the inspections as one table in sign-off order:
+Full Details shows the inspections as one table in sign-off order:
 **Building** (the permit's own Final), **Electric**, **Plumbing**, **HVAC**
 and, when the permit has a Fire Inspection task, **Fire**. Each row gives the
 record, its status, the latest result and its date, and the inspector. A
 trade with no linked permit says so. Related records that are not trade
 permits, such as an Early Start permit, are below the table: open
-**Other related records, not counted**.
+**Other Related Records, Not Counted**.
 
-**Days active** counts calendar days since the Certificate of Occupancy task
-became active, and **Task active** is that date. When Accela does not record
+**Days Active** counts calendar days since the Certificate of Occupancy task
+became active, and **Task Active** is that date. When Accela does not record
 that date, the dashboard uses the date the workflow step before the
 certificate task was completed (Accela makes the task active then), and Full
 details adds "estimated from the latest completed earlier workflow step"
-beside **Task active since**, under **Certificate facts**. Only when neither is known do both use the issue date, and
-Full details says so.
+beside **Task Active Since**, under **Certificate Facts**. Only when neither is known do both use the issue date, and
+Full Details says so.
 
 A certificate task that was completed before and has no start date shows no
 date and **—** for the days, and its row says **Task start date not reported**
 (search for these words to find them all). An earlier step would give the date of its first
-run. Full details says "Not reported; the task was completed before, so no days
+run. Full Details says "Not reported; the task was completed before, so no days
 are counted". These permits come last when you sort by days. The
 dashboard cannot yet recognise a task that was reopened in place, without a
 completed one left in Accela: it still shows the estimate.
 
-Full details also shows the permit's contacts (licensed professionals,
+Full Details also shows the permit's contacts (licensed professionals,
 record contacts and the application contact), so **Contact** and the email
 templates work in this view.
 
@@ -512,39 +514,39 @@ the subtasks in Accela before advancing a record.
 
 To find open work by task and staff:
 
-1. Choose an **Open task type**, or leave **Any task type** selected.
-2. Open **Filters** and choose **Assigned staff (open tasks)**. You can also
+1. Choose an **Open Task Type**, or leave **Any Task Type** selected.
+2. Open **Filters** and choose **Assigned Staff (Open Tasks)**. You can also
    choose a department.
-3. Check the rows. Task type, staff and department must match the **same open
+3. Check the rows. Task Type, staff and department must match the **same open
    task**. A person's completed task does not match an open-work filter.
 4. Choosing **LM Agency Verification** also includes its open subtasks. For
    example, a staff member's open Fire Review subtask can match that parent filter.
 
-Use **Full details** to check other tasks on the record. The date, age and
-**Copy list** follow the task shown on the row. A past action alone does
+Use **Full Details** to check other tasks on the record. The date, age and
+**Copy List** follow the task shown on the row. A past action alone does
 not mean that person owns the task. If a saved filter has no open tasks
 after a refresh, clear that filter to see other work.
 
 The cards count records with matching tasks. One record can be in more than
-one card. **Has completed tasks** does not mean the whole record is complete.
+one card. **Has Completed Tasks** does not mean the whole record is complete.
 Site Plan shows age but has no formal deadline or overdue colours.
 
-### LM ready to advance
+### LM Ready To Advance
 
 This alert appears when **LM Agency Verification is active and unfinished**,
 at least one subtask is reported, and **every reported subtask is explicitly
 marked complete**. Approved-looking text alone is not enough. An agency marked
 Not Required or Withdrawn counts only when Accela marks its task complete.
 
-**Full details** also says **All agencies complete since** and a date: the
+**Full Details** also says **All agencies complete since** and a date: the
 latest status date among the agency subtasks. Pointing at **LM ready** on the
 row shows the same. If one subtask has no date, no date is shown and the
 subtask is named. A later change to a finished subtask in Accela can move the
 date.
 
 The LM count shows how many reported subtasks are complete. Choose
-**Check LM workflow** in Queue to find records with missing or conflicting
-details or inactive, unfinished subtasks. Open **Full details** for the reason.
+**Check LM Workflow** in Queue to find records with missing or conflicting
+details or inactive, unfinished subtasks. Open **Full Details** for the reason.
 The queue also lists records with these flags:
 
 | Flag on the row | What it means |
@@ -555,44 +557,44 @@ The queue also lists records with these flags:
 | Incomplete: task without a name | Accela reports a task without a name on this record, so what is shown is incomplete. Check the record in Accela. The yellow notice beside the count says how many records have one. |
 
 An agency marked Not Required or Withdrawn that Accela still has open is
-flagged too, and **Full details** gives its status. If every open task on a
+flagged too, and **Full Details** gives its status. If every open task on a
 record is marked that way, the record has no task to show: it is listed only in
-**Check LM workflow**, with no staff or status, and its age counts from the day
+**Check LM Workflow**, with no staff or status, and its age counts from the day
 the record was opened. A staff, department, task type or card filter hides it.
 
 After Site Plan data loads, a ready count can appear on its section button,
-even when you are in another section. In Site Plan, use **Show ready records**
-or choose **LM ready to advance** from Queue. **Show ready records** clears
+even when you are in another section. In Site Plan, use **Show Ready Records**
+or choose **LM Ready To Advance** from Queue. **Show Ready Records** clears
 other list filters so a ready record is not hidden.
 
 An asterisk or “ready in the loaded copy” means the data may be old.
 Refresh and verify the current workflow in Accela before advancing it.
 
-### One agency remaining
+### One Agency Remaining
 
-Choose **One agency remaining** in Queue to find records where every LM
+Choose **One Agency Remaining** in Queue to find records where every LM
 Agency Verification subtask but one is explicitly complete, and that one is
 active and unfinished. The row shows that subtask, who has it (or
 **Unassigned**), its date and age. The LM count reads, for example,
-**LM 2/3 complete · 1 left**; its hover text and **Full details** name the
+**LM 2/3 complete · 1 left**; its hover text and **Full Details** name the
 remaining subtask and its department. Staff and department filters match that
 same subtask.
 
 A record with missing or conflicting details, or an inactive unfinished
-subtask, is never listed here; it stays in **Check LM workflow**. When the
-last subtask is completed, the record moves to **LM ready to advance** on the
+subtask, is never listed here; it stays in **Check LM Workflow**. When the
+last subtask is completed, the record moves to **LM Ready To Advance** on the
 next refresh. There is no deadline for this queue.
 No alert does not prove that no record is ready; check the load state and
 date range. See [Data freshness](#refreshing-data-and-report-status).
 
-### Building plan approved here
+### Building Plan Approved Here
 
 **Plan approved here** on a Site Plan row means that a building permit at the
 same address or parcel has an approved Building Code plan review. The number
 opens that permit in Accela; **+1** means that there is one more. Choose
-**Building plan approved here** in Queue to list these records.
+**Building Plan Approved Here** in Queue to list these records.
 
-The same place is not always the same project. **Full details** shows this
+The same place is not always the same project. **Full Details** shows this
 record's description above each permit's, so compare them, and says for each
 permit what to confirm. Permits approved before the Site Plan was opened, and
 less certain ones such as a permit on the same parcel with another address,
@@ -600,8 +602,8 @@ are folded below; select the line to open it. When nothing better was found,
 they are shown first, with a sentence that says so.
 
 A **+** after the queue's number, such as *12+*, means at least that many:
-some records could not be checked. Choose **Building plan not checked** in
-Queue to list them. **Full details** gives the reason for each, for example
+some records could not be checked. Choose **Building Plan Not Checked** in
+Queue to list them. **Full Details** gives the reason for each, for example
 no usable address or parcel. Look for a building permit in Accela yourself.
 
 Only BLDNRC and BLDNCC permits are looked for, and only those opened within a
@@ -616,7 +618,7 @@ information is read at most every ten minutes.
 1. **Permit number:** open the record in Accela, in your normal browser.
 2. **Address:** copy the address.
 3. **Contact (n):** show contacts, phone numbers, email addresses and templates.
-4. **Full details:** open more record facts and tasks.
+4. **Full Details:** open more record facts and tasks.
 5. **Status:** the reported review status, with issuance or balance labels
    where they apply.
 6. **Date and Days:** when the shown stage began and its age. Select the age
@@ -628,21 +630,21 @@ not named an assignee. Some completed tasks use the status actor as a fallback;
 labels such as **last action by** explain where a name came from.
 
 A grey line can show a comment, hold or inspection summary. Check
-[Full details](#full-details) before treating a short row as the whole record.
+[Full Details](#full-details) before treating a short row as the whole record.
 
-A permit number opens its record wherever it is shown, for example in **My work
-& team**, in **All views**, and for the trade permits of a certificate. In **Full
+A permit number opens its record wherever it is shown, for example in **My Work
+& Team**, in **All Views**, and for the trade permits of a certificate. In **Full
 details**, a number typed in a comment or description is a link when that
 record is loaded. In **Metrics**, a number goes to its row in the list.
 
 ### Copying the permit number
 
 Selecting a permit number only opens Accela. What you copied before stays on
-the clipboard. To copy the number, open [Full details](#full-details) and
-select **Copy permit number**. *Copied!* confirms it. You can also drag across
+the clipboard. To copy the number, open [Full Details](#full-details) and
+select **Copy Permit Number**. *Copied!* confirms it. You can also drag across
 the number, starting in the empty space beside it, and press **Ctrl+C**.
-**Earlier day's results** in Inspections has no Full details: drag across the
-number there, or use **Copy list**.
+**Earlier Day's Results** in Inspections has no Full Details: drag across the
+number there, or use **Copy List**.
 
 If Accela opens blank or opens the wrong record, use
 [Accela link help](#accela-opens-blank-or-shows-the-wrong-record).
@@ -652,7 +654,7 @@ If Accela opens blank or opens the wrong record, use
 ![Rows coloured by age](images/age-colors.png "Yellow means due soon; red means overdue for the dashboard's warning rule.")
 
 Review ages count business days: weekends and City holidays are left out.
-Yellow means **Due soon**; red means **Overdue**. These are work-list warnings,
+Yellow means **Due Soon**; red means **Overdue**. These are work-list warnings,
 not legal deadlines. Hover over an age for the rule used on that row.
 
 | Stage | Yellow at | Red at |
@@ -667,17 +669,17 @@ not legal deadlines. Hover over an age for the rule used on that row.
 Intake uses the filed date until a task status and date are available.
 Needs Information counts from the newest request for information, on the
 Intake task or on the record. The row shows the status that made it, and
-Full details names it under **Waiting since**. If you ask again, give the
+Full Details names it under **Waiting Since**. If you ask again, give the
 status its new date in Accela and the age starts again. If no request has a
 date, the row labels the filed date instead.
-In Online Permits, **At Permit Issuance** and **No review needed** show ages
-without colours. Left at Intake, finished reviews, Site Plan, Issued permits and
+In Online Permits, **At Permit Issuance** and **No Review Needed** show ages
+without colours. Left At Intake, finished reviews, Site Plan, Issued Permits and
 Certificate of Occupancy have no overdue colour rule either. Other review stages use 15/30 business days
 unless noted on the row.
-Issued permits use calendar age and separate [queue rules](#issued-permits).
+Issued Permits use calendar age and separate [queue rules](#issued-permits).
 
 Days are counted again at midnight or when you return to the page.
-That changes the age, not the data: use **Refresh data** to read Accela again.
+That changes the age, not the data: use **Refresh Data** to read Accela again.
 
 ## Finding the permits you need
 
@@ -694,19 +696,19 @@ one card; adding the card counts may not equal the record total.
 
 | Queue | Use it to find |
 |---|---|
-| All permits | All records in the current view. Other filters still apply. Called **All records** in Site Plan and **All at Permit Issuance** in Online Permits. |
-| My review queue | Open work assigned to the name you choose. Not offered in the queues inside Online Permits; use the reviewer list under **Filters** there. |
+| All Permits | All records in the current view. Other filters still apply. Called **All Records** in Site Plan and **All At Permit Issuance** in Online Permits. |
+| My Review Queue | Open work assigned to the name you choose. Not offered in the queues inside Online Permits; use the reviewer list under **Filters** there. |
 | Unassigned | Open work with no assignee reported. |
-| Overdue | Work with a red age warning. Not offered in Online Permits, Issued permits, Certificate of Occupancy or Site Plan Review. |
-| Waiting on Applicant | Work waiting for the applicant's response. In Online Permits, open **Needs Information**. |
-| LM ready to advance | Site Plan records with all reported verification subtasks complete. |
-| One agency remaining | Site Plan records with exactly one LM verification subtask still open. |
-| Building plan approved here | Site Plan records with a building plan approved at their address or parcel. |
-| Building plan not checked | Open Site Plan records whose location could not be compared with the building permits, or not fully. |
+| Overdue | Work with a red age warning. Not offered in Online Permits, Issued Permits, Certificate of Occupancy or Site Plan Review. |
+| Waiting On Applicant | Work waiting for the applicant's response. In Online Permits, open **Needs Information**. |
+| LM Ready To Advance | Site Plan records with all reported verification subtasks complete. |
+| One Agency Remaining | Site Plan records with exactly one LM verification subtask still open. |
+| Building Plan Approved Here | Site Plan records with a building plan approved at their address or parcel. |
+| Building Plan Not Checked | Open Site Plan records whose location could not be compared with the building permits, or not fully. |
 
-Online Permits and Issued permits also offer queue chips or cards. The available
+Online Permits and Issued Permits also offer queue chips or cards. The available
 choices depend on the view. See [Online Permits](#online-permits),
-[Issued permits](#issued-permits) or [LM readiness](#lm-ready-to-advance).
+[Issued Permits](#issued-permits) or [LM readiness](#lm-ready-to-advance).
 
 ### Search
 
@@ -719,18 +721,18 @@ Search text is not saved with your filters.
 
 ### Search all views
 
-![All views search for garage](images/search-all.png "The All views panel lists each matching record and the views that show it.")
+![All Views search for garage](images/search-all.png "The All Views panel lists each matching record and the views that show it.")
 
 To find where a permit, address or contact appears anywhere in the dashboard,
-type in the search box and tick **All views**. A panel above the list shows
-every loaded record that has all your words, and **Found in** lists each view
+type in the search box and tick **All Views**. A panel above the list shows
+every loaded record that has all your words, and **Found In** lists each view
 that shows it. Select a view's button to open that view on that record. The
 open view's list is not changed by the box.
 
 The panel only searches data already loaded. It names the views it did not
-search and why. **Load and search them** loads those views; this can take a
-while for large views such as Issued permits. Up to 100 records are listed;
-add words to narrow the search. **All views** is off each time the dashboard
+search and why. **Load And Search Them** loads those views; this can take a
+while for large views such as Issued Permits. Up to 100 records are listed;
+add words to narrow the search. **All Views** is off each time the dashboard
 opens, is not saved with your filters, and **Reset** turns it off.
 
 ### Filters
@@ -738,31 +740,31 @@ opens, is not saved with your filters, and **Reset** turns it off.
 ![Filters with a reviewer chosen](images/filters-open.png "The chip below the cards shows the active reviewer filter.")
 
 Open **Filters** to choose one or more reviewers. Historic also has **District
-or landmark**. Site Plan has **Assigned staff (open tasks)** and **Department**;
+Or Landmark**. Site Plan has **Assigned Staff (Open Tasks)** and **Department**;
 see its [task-matching rules](#site-plan-review).
 
 The button shows a filter count. Active choices appear as chips below the
-cards. Select **×** on a chip to remove that choice. **Clear filters** clears
+cards. Select **×** on a chip to remove that choice. **Clear Filters** clears
 the current filters and search without leaving the view.
 
 ### Reset
 
 **Reset** sits beside **Filters**, at the end of the search box. It clears
-list filters, cards, search and **All views**, then returns to the first view
+list filters, cards, search and **All Views**, then returns to the first view
 of your **current section**. In Building Code Review it returns to Building
 Code. In Site Plan it stays in Site Plan. Saved filters are not erased.
-When nothing matches, a **Reset filters** button stands where the list would be.
-Inspections and My work & team have it too: there it clears that page's own
+When nothing matches, a **Reset Filters** button stands where the list would be.
+Inspections and My Work & Team have it too: there it clears that page's own
 search and choices. The day, the work queue, your name and saved choices stay.
 See [Saved filters](#save-my-filters) to remove a saved starting view.
 
 ### The count line and longer lists
 
 The count line shows matches, such as *3 of 18 permits shown*. Long lists may
-show a first batch for speed. Use **Show more** or **Show all** below the list.
-[Copy list](#copy-list) and printing include all matching records, not just
-that first batch. In Site Plan, Copy list also has a column for the LM workflow
-and one for the permits of **Building plan approved here**; *Not checked* there
+show a first batch for speed. Use **Show More** or **Show All** below the list.
+[Copy List](#copy-list) and printing include all matching records, not just
+that first batch. In Site Plan, Copy List also has a column for the LM Workflow
+and one for the permits of **Building Plan Approved Here**; *Not checked* there
 means the record could not be compared, with the reason. Check Accela for these records and
 for any copied results marked out of date. When a report has not
 arrived, could not be refreshed or is old, the copied list starts with a line that says so. A dash in the building plan queue
@@ -776,14 +778,14 @@ permits, may list them. *1 row skipped* means that a report row had no permit
 number, and *2 with no review status* that the report does not say whether those
 permits are under review. For either, the note turns yellow, because work may be
 missing from the lists. Select the note for the first five permit numbers of
-each kind. In Site Plan Review, *2 with no open task: see Check LM workflow*
+each kind. In Site Plan Review, *2 with no open task: see Check LM Workflow*
 counts records that have no task to show here; that queue lists them.
 
 **Incomplete information:** a yellow note beside the count names any data this
 view reads that is still loading, failed, out of date or limited, and what it
-is used for. For example, in Issued permits: *Issued permit inspections could
+is used for. For example, in Issued Permits: *Issued Permit Inspections could
 not be loaded*. The view tab is marked too. The list you see is then missing
-something: select **Refresh data**, and check Accela before relying on a
+something: select **Refresh Data**, and check Accela before relying on a
 count. If inspection summaries are missing, the note tells you how many.
 When the view's own report failed, a red notice above the list says so instead,
 once, together with any other report that failed at the same time.
@@ -796,15 +798,15 @@ a slow report has taken. Numbers on the page tell you whether to trust a zero:
 | Shown | Meaning |
 |---|---|
 | **…** | The report is still loading. The number appears when it arrives. |
-| **–** or *Count not available* | There may be some, but the page cannot tell: the report failed, its last refresh failed, or part of it is missing. Select **Refresh data**. |
+| **–** or *Count not available* | There may be some, but the page cannot tell: the report failed, its last refresh failed, or part of it is missing. Select **Refresh Data**. |
 | **0** | The report has loaded and there are none. |
 
 During a refresh, the earlier list and its numbers stay until the new data
 arrives. If the refresh fails, the earlier list usually stays with its numbers.
 A zero becomes **–**, because something may have come in since. Two safeguards
 go further. A permit no longer counts as ready to issue: it says **Needs
-verification**, and the **Ready to issue** card shows **–**. If **Active
-workflow** fails, the Online Permits queues say **Queue unverified** and list
+verification**, and the **Ready To Issue** card shows **–**. If **Active
+Workflow** fails, the Online Permits queues say **Queue unverified** and list
 nothing until it loads. A queue button always shows the same number as its
 list. A missing summary does not mean a permit has had zero inspections.
 
@@ -818,16 +820,16 @@ Select **Contact (n)** on a row to see the reported contacts. Check Accela
 if you need a contact not shown here.
 
 A permit at issuance can show its applicant and primary professional (see
-[Online Permits](#online-permits)). Once **Issued permits** or **Certificate of
+[Online Permits](#online-permits)). Once **Issued Permits** or **Certificate of
 Occupancy** has read newer contacts for the permit, those are shown instead, in
 every view.
 
-In **Issued permits** and **Certificate of Occupancy**, one person with several
+In **Issued Permits** and **Certificate of Occupancy**, one person with several
 roles is listed once, with every role. When the contacts of a permit are not
-known, its button says **Contact** without a number. The panel and Full details
+known, its button says **Contact** without a number. The panel and Full Details
 then say why: the contacts are still loading, could not be loaded or refreshed,
 or cannot be confirmed. A person listed under *cannot be confirmed* may have been
-removed in Accela: check before writing to them. They also say what to do: select **Refresh data**, or
+removed in Accela: check before writing to them. They also say what to do: select **Refresh Data**, or
 open the view that reads these contacts and refresh there. *No contact on
 file* means that nobody was on file when the contacts and the list were last read.
 The two reads can be a few minutes apart. A permit that joined or
@@ -835,26 +837,26 @@ left the list in between can still show it.
 
 ### Sending an email from a template
 
-1. In **Contact** or **Full details**, check the addresses you need.
-2. Open **Email templates ▾** and choose a message. Select **Create email**.
+1. In **Contact** or **Full Details**, check the addresses you need.
+2. Open **Email Templates ▾** and choose a message. Select **Create Email**.
 3. Read any note above the recipients: it says when the contacts are old or
    cannot be confirmed. It is not part of the message.
    Check each address. Choose **To**, **Cc**, **Bcc** or **Exclude**. People in
    To and Cc can see each other's addresses.
 4. Edit the subject and text. Fill in missing fields such as **[ADDRESS]**.
-   Use **Insert link** to add a public link. Leave its code on a line by
+   Use **Insert Link** to add a public link. Leave its code on a line by
    itself. Check the link text in Outlook. If the template asks for inspection
-   notes, read the comment first. Select **Insert reviewed notes** or type
+   notes, read the comment first. Select **Insert Reviewed Notes** or type
    your own wording. Remove private details.
-5. Optional. Open **My signature** and enter your closing. Select **Save on
-   this computer** to reuse it in this dashboard profile. Use **Clear saved
+5. Optional. Open **My Signature** and enter your closing. Select **Save On
+   This Computer** to reuse it in this dashboard profile. Use **Clear saved
    signature** to remove it. Check for a second signature in Outlook.
-6. In the desktop app, select **Open Outlook draft**. In a browser, select
-   **Download draft** and open the file in Outlook. Check the sender,
+6. In the desktop app, select **Open Outlook Draft**. In a browser, select
+   **Download Draft** and open the file in Outlook. Check the sender,
    recipients, fees and wording before you send. Delete the downloaded file
    when done. It contains all addresses, including Bcc. Never forward the file.
 
-![Create email](images/email-preview.png "Review the recipients, subject and links before opening Outlook.")
+![Create Email](images/email-preview.png "Review the recipients, subject and links before opening Outlook.")
 
 If the record changes, keep a copy of any edits you need, then close the
 editor and reopen **Contact**. Closing the editor clears the draft here.
@@ -862,54 +864,54 @@ Only Outlook can save it for later.
 
 | Template | When to use it |
 |---|---|
-| In Line For Review | A review waiting to start or a new online Intake. Check the review steps and amount against Accela. |
+| In Line For Review | A review waiting to start or a new online intake. Check the review steps and amount against Accela. |
 | Issue Permit Reminder | A review record at issuance with current evidence for ready to issue or balance due. |
 | Historic or Landmark Application Instructions | Historic. Check the address and work description. |
 | Need Inspection - Follow-up | Needs Next Inspection. Gives the last inspection date, the scheduling phone number, the online portal and the scheduling video. Check the date against Accela. |
-| Blank email | Site Plan, Online Permits, Issued permits or a review without a matching message. Write the text yourself. |
+| Blank Email | Site Plan, Online Permits, Issued Permits or a review without a matching message. Write the text yourself. |
 | Additional Information Needed and Plans Approved | Disabled until the office approves the wording. |
 
 The dashboard does not track whether a draft was sent. Keep the official
 record in Accela. For a blank draft or no response, see [Email help](#an-email-draft-is-blank-or-does-not-open).
 
-## Full details
+## Full Details
 
-![The Full details window](images/full-details.png "Review tasks and contacts without losing your place in the list.")
+![The Full Details window](images/full-details.png "Review tasks and contacts without losing your place in the list.")
 
-Select **Full details** on a row. The window can include:
+Select **Full Details** on a row. The window can include:
 
-- **Open in Accela**, **Copy permit number** and **Copy address**, beside the
+- **Open In Accela**, **Copy Permit Number** and **Copy Address**, beside the
   permit number.
 - A first line that says where the record stands: its status and any balance,
   who it is assigned to (with **since** and the assignment date, when Accela has
   one; the age does not count from it), and its age with the date it counts from.
   It also says
-  the **Next step** when one is known, or **Waiting on** when the applicant or
+  the **Next Step** when one is known, or **Waiting On** when the applicant or
   another review has to act first. When two reports give different balances, or
   different filing dates, both are shown with the name of the report. Read “last
-  action by” labels as reported history. Site Plan shows **Agencies remaining** here, with
+  action by” labels as reported history. Site Plan shows **Agencies Remaining** here, with
   the names and statuses when one is set aside or inactive; an issued permit shows its
-  latest and next inspection, and a certificate what to **Check by hand**.
-- The **Latest comment**, then **Other open work**: each other open review with
+  latest and next inspection, and a certificate what to **Check By Hand**.
+- The **Latest Comment**, then **Other Open Work**: each other open review with
   status, assigned person, department, date, age and comment. Site Plan lists
   the remaining agencies first. A task whose completion is not reported stays
   here and says so. An issued permit, certificate or intake that still has
-  Permit Issuance open says it under **Open work: Permit Issuance**.
-- **Contacts and email**, as in the [contact panel](#the-contact-panel-and-email-templates).
+  Permit Issuance open says it under **Open Work: Permit Issuance**.
+- **Contacts And Email**, as in the [contact panel](#the-contact-panel-and-email-templates).
   A yellow note above it means some of the data is old or did not load.
 - Completed **Inspections** for an issued permit. Check result, date, type,
   inspector and comments. Some detail data loads when you open it.
-- Lines you can open with a click or **Enter**: **Completed reviews** (only
+- Lines you can open with a click or **Enter**: **Completed Reviews** (only
   reviews reported as finished), the facts of an issued permit or certificate,
-  and **Workflow values from Accela** (each task's own status, and whether Accela has it as active and
+  and **Workflow Values From Accela** (each task's own status, and whether Accela has it as active and
   complete). They stay open when the data refreshes.
-- **Today's inspections**, when the Inspections section is available: every
+- **Today's Inspections**, when the Inspections section is available: every
   inspection on today's routes for this permit, with inspector, stop, type,
   projected arrival and status. A permit is matched by its full Accela record
   ID, never by the permit number or address, so a permit that shares a number
   with another record never shows the other record's inspections. The section
   says when inspections have not been checked yet, could not be read, are not
-  read for today yet, or are old. **Show on Today's routes** opens the board on
+  read for today yet, or are old. **Show On Today's Routes** opens the board on
   that exact inspection. If your Inspections filters would hide it, they are
   cleared and the board says so. **Back to** *permit* returns you to the same
   list, filters and row, and puts your Inspections filters back.
@@ -918,76 +920,76 @@ A load error or missing value does not prove that a task, contact or inspection
 does not exist. Check Accela if needed. Close with the close button or **Esc**;
 your list stays where you left it.
 
-## Copy list
+## Copy List
 
-![The Copy list link](images/copy-list.png "After Copy list, the link confirms how many rows were copied.")
+![The Copy List link](images/copy-list.png "After Copy List, the link confirms how many rows were copied.")
 
-Select **Copy list**, then paste into Excel or an email. It includes every
+Select **Copy List**, then paste into Excel or an email. It includes every
 record that matches your filters and search, including later batches.
 A message such as *Copied 18 permits* confirms the copy. It does not send it.
 
 To print the work list, use **Ctrl+P**. Check the preview before printing or
-saving a PDF. For the full record, open [Full details](#full-details) instead.
+saving a PDF. For the full record, open [Full Details](#full-details) instead.
 
-## Save my filters
+## Save My Filters
 
-![Saved filters](images/save-filters.png "Filters saved confirms your starting view is stored.")
+![Saved filters](images/save-filters.png "Filters Saved confirms your starting view is stored.")
 
-Choose your usual view, cards and reviewers, then select **Save my filters**.
+Choose your usual view, cards and reviewers, then select **Save My Filters**.
 Next time, the dashboard opens with those choices in this profile.
 
-- **Update saved** means you changed a choice; select it to save the change.
+- **Update Saved** means you changed a choice; select it to save the change.
 - Search text is not saved. **Reset** clears the screen, not the saved view.
-- To stop using a saved view, open **Support details** and select
-  **Clear saved view**. Your personal notes are not removed.
+- To stop using a saved view, open **Support Details** and select
+  **Clear Saved View**. Your personal notes are not removed.
 - Your desktop dashboard and ordinary Edge may use different profiles.
-- Inspections has its own **Save my choices** and **Open the dashboard here**;
+- Inspections has its own **Save My Choices** and **Open The Dashboard Here**;
   see [Inspection routes](#inspection-routes).
 
-## My work and team
+## My Work And Team
 
 This optional workspace shows review tasks and personal reminders. **Staff
 acceptance of these tools is still deferred.** Follow your office's guidance;
 Accela remains the official record. This is not a shared team chat or a list
 of every issued permit and intake record.
 
-![My work & team](images/my-work.png "Choose Your name before using personal task queues.")
+![My Work & Team](images/my-work.png "Choose Your Name before using personal task queues.")
 
-Select **My work & team** in the header, then choose **Your name**. Check the
+Select **My Work & Team** in the header, then choose **Your Name**. Check the
 source summary: counts cover loaded review data only. “Not loaded yet” means
 those data are missing from the counts. Main-list filters do not narrow this
 workspace.
 
-### My work
+### My Work
 
 | Queue | What it lists |
 |---|---|
-| Data checks | Records with data to verify in Accela. |
-| Needs my action | Open tasks assigned to you that need your action. |
-| Approaching / past warning | Your tasks at a warning age. |
-| Ready for handoff | Reported work ready for the next step. |
-| Other open reviews | Other staff's open reviews on your or watched records. |
-| Waiting on applicant | Your tasks waiting for an applicant. |
-| Follow-ups / Watchlist | Records with your follow-up date or watch flag. |
-| All reported work | All tasks reported for your chosen name. |
+| Data Checks | Records with data to verify in Accela. |
+| Needs My Action | Open tasks assigned to you that need your action. |
+| Approaching / Past Warning | Your tasks at a warning age. |
+| Ready For Handoff | Reported work ready for the next step. |
+| Other Open Reviews | Other staff's open reviews on your or watched records. |
+| Waiting On Applicant | Your tasks waiting for an applicant. |
+| Follow-Ups / Watchlist | Records with your follow-up date or watch flag. |
+| All Reported Work | All tasks reported for your chosen name. |
 
-Use **Search work** to find a task or person. **Record display** changes between
-reading cards and compact rows. **Copy coordination summary** copies text you
-can paste into an email; it does not notify a coworker. **Full details** opens
+Use **Search Work** to find a task or person. **Record Display** changes between
+reading cards and compact rows. **Copy Coordination Summary** copies text you
+can paste into an email; it does not notify a coworker. **Full Details** opens
 the same window as in the permit lists.
 
 ### Personal tracking: watch, follow-up, notes
 
-Use **Watch**, a follow-up date, a personal note or **My work in progress** on
+Use **Watch**, a follow-up date, a personal note or **My Work In Progress** on
 a record. Select **Save** to keep your changes. These do not change Accela or
 another staff member's view.
 
 > **Important:** These items stay in this dashboard profile on this computer.
 > Anyone using the same profile may see them. Keep official notes in Accela.
-> Use **Export personal backup**
-> to save a copy and **Restore personal backup** to recover it. Clearing browser
+> Use **Export Personal Backup**
+> to save a copy and **Restore Personal Backup** to recover it. Clearing browser
 > data or changing profiles can make your notes unavailable. With two dashboard
-> windows open, **Reload saved tracking** picks up what the other one saved.
+> windows open, **Reload Saved Tracking** picks up what the other one saved.
 
 ### Changes
 
@@ -995,17 +997,17 @@ Changes compares successful loads. The first load sets a starting point.
 **Acknowledge** means you have read an entry; it does not finish a task in
 Accela. “No longer reported” does not prove completion. Check Accela.
 
-### Team workload
+### Team Workload
 
-![Team workload](images/team-workload.png "Task counts by staff and task type, from loaded data.")
+![Team Workload](images/team-workload.png "Task counts by staff and task type, from loaded data.")
 
 Select a count to see the tasks behind it. Counts reflect the loaded data,
 not staff productivity or a live record of what someone is doing right now.
 
-### Data checks
+### Data Checks
 
-Its check types are **Reviewer / assignment** (missing staff), **Missing
-dates**, **Unrecognized / missing status** and **Workflow completion flags**
+Its check types are **Reviewer / Assignment** (missing staff), **Missing
+Dates**, **Unrecognized / Missing Status** and **Workflow Completion Flags**
 (Site Plan flags that disagree with the status). These are prompts to check
 Accela, not proof that its data are wrong.
 
@@ -1019,7 +1021,7 @@ by your main-list search or filters. The contents depend on the view:
 - Review counts, overdue work and counts by reviewer. Select a count to see
   the records behind it.
 - Other work still holding a permit after this review is complete.
-- **Review history**, which loads when needed. Read the notes under each
+- **Review History**, which loads when needed. Read the notes under each
   figure for what it counts.
 - Intake history counts all open Intake records before the dashboard removes
   records in other review views. Totals can be higher than the queue counts.
@@ -1027,7 +1029,7 @@ by your main-list search or filters. The contents depend on the view:
 
 Select **Metrics** again to close it. When a count's list is open, **Esc**
 closes that list. For a list matching your
-filters, use [Copy list](#copy-list).
+filters, use [Copy List](#copy-list).
 
 ## Display settings
 
@@ -1060,16 +1062,16 @@ backup or a downloaded file. The app may call these sources “reports.”
 A load time is when the dashboard read the data, not when someone last changed
 the record in Accela.
 
-Select **Refresh data** to update the data needed by your views. Your search
+Select **Refresh Data** to update the data needed by your views. Your search
 and filters stay on. Large or separate views load when you open them. For
-example, Issued permits refreshes while open, or loads again when you return
+example, Issued Permits refreshes while open, or loads again when you return
 to it after a refresh elsewhere.
 
-To check one report, select **Refresh one source** beside the status
+To check one report, select **Refresh One Source** beside the status
 badges. Choose the report. You can keep reading while it loads. After a
 few seconds, the page shows how long the wait has been. A report may
 also need to load a missing report it relies on. Check the other badges
-before acting. Use **Refresh data** to update the reports for your current work.
+before acting. Use **Refresh Data** to update the reports for your current work.
 If you opened an XML file, refreshing its source replaces it with server
 data when the request succeeds.
 
@@ -1080,12 +1082,12 @@ data when the request succeeds.
 | Loading / Refreshing | Wait for the request to finish. Avoid repeated clicks. Numbers not known yet show **…**. |
 | Unavailable | No usable data from that source. Check the network/VPN, then retry. |
 | Refresh failed | The latest refresh failed, so you see the earlier copy. Retry and confirm urgent work in Accela. |
-| Not refreshed recently | The data loaded more than 4 hours ago (for example, the window stayed open overnight). Select **Refresh data**. |
+| Not refreshed recently | The data loaded more than 4 hours ago (for example, the window stayed open overnight). Select **Refresh Data**. |
 | Downloaded file | A saved file, not a live read. Its age may be unknown. |
 | Source age unknown | The app cannot confirm freshness. Check the source and Accela. |
 
 Source notices may be hidden when all needed data loaded normally.
-Hover over a badge or open [Support details](#support-details) for load times.
+Hover over a badge or open [Support Details](#support-details) for load times.
 One failed source does not stop all other views. A number that needs a missing
 source shows **–** instead of zero. That is not proof of no work.
 
@@ -1093,45 +1095,45 @@ source shows **–** instead of zero. That is not proof of no work.
 
 ![The recovery screen](images/load-failure.png "The app explains a failed load and offers recovery choices.")
 
-1. Check the City network or VPN. Select **Try automatic fetch again**, or
-   **Refresh data** if the list is visible.
+1. Check the City network or VPN. Select **Try Automatic Fetch Again**, or
+   **Refresh Data** if the list is visible.
 2. Open **Why is this failing?** for the stated cause.
 3. If other views loaded, use them while the failed source is checked.
-4. Use [Report a problem](#report-a-problem) if you still cannot load the data.
+4. Use [Report A Problem](#report-a-problem) if you still cannot load the data.
 
-If you need a saved report, open **Support details → Load XML reports**, or use
+If you need a saved report, open **Support Details → Load XML Reports**, or use
 the recovery screen's report link. Save the report as XML, then choose or drop
 that file as directed. This fallback covers supported reports only; it cannot
 supply every database-only view. A downloaded file is not current live data.
 
-**Clear saved preferences** clears your saved view and list filters. It does
+**Clear Saved Preferences** clears your saved view and list filters. It does
 not repair a database connection or erase personal notes. If a refresh fails
 after a good load, the earlier data can stay on screen with a warning.
 
-## Report a problem and Support details
+## Report A Problem and Support Details
 
-### Support details
+### Support Details
 
-Open **Support details** at the bottom of the page. It shows the app version,
+Open **Support Details** at the bottom of the page. It shows the app version,
 source states, load times and timing information. It also contains **Load XML
-reports**, **Accela link module** and **Clear saved view**.
+reports**, **Accela Link Module** and **Clear Saved View**.
 
-![Support details](images/support-details.png "Use load states and version details when asking for help.")
+![Support Details](images/support-details.png "Use load states and version details when asking for help.")
 
 For a blank Accela window, see [Accela link help](#accela-opens-blank-or-shows-the-wrong-record).
-For stored filters, see [Save my filters](#save-my-filters).
+For stored filters, see [Save My Filters](#save-my-filters).
 
-### Report a problem
+### Report A Problem
 
-![Report a problem](images/report-problem.png "Choose the kind of report, answer the questions, review the draft, then create an email.")
+![Report A Problem](images/report-problem.png "Choose the kind of report, answer the questions, review the draft, then create an email.")
 
 Use it for problems and for ideas. If something would make your work easier
 (a view, a filter, a column, a total, an email), choose **An idea or a request
 for something new** and say what it is for.
 
-1. Select **Report a problem** at the top of the page, beside **Refresh
+1. Select **Report A Problem** at the top of the page, beside **Refresh
    data** (it is there in every section), or use the recovery screen. Close
-   **Full details** first; the permit you last opened there is filled in for you.
+   **Full Details** first; the permit you last opened there is filled in for you.
 2. Choose **What kind of report is this?** The questions below change to
    match: what you were trying to do, what you expected, and what happened
    (for an idea: what would help, and how you do it today).
@@ -1140,7 +1142,7 @@ for something new** and say what it is for.
 4. Check **Permit or record number**. Clear it if the problem is not about
    one permit. Leave **Include my search text and the staff names I filtered
    by** ticked unless you would rather not send them.
-5. Read **What will be sent**. **Create email** opens a draft; **Copy text**
+5. Read **What Will Be Sent**. **Create Email** opens a draft; **Copy Text**
    copies it. To add a picture, press **Windows+Shift+S**, drag over the area,
    then paste it into the email with **Ctrl+V**.
 6. Check the recipient and send the draft yourself.
@@ -1187,7 +1189,7 @@ See [Email help](#an-email-draft-is-blank-or-does-not-open) if no draft opens.
 
 ### I changed something in Accela. Why doesn't it show?
 
-Select [Refresh data](#refreshing-data-and-report-status). Check the affected
+Select [Refresh Data](#refreshing-data-and-report-status). Check the affected
 source's load time. Some backup reports update on a schedule. If the record
 still differs, report the view and source state to support.
 
@@ -1200,7 +1202,7 @@ refresh again. Your current filters may also hide the record you expect.
 
 Check the view, queue, selected cards, filters and search. Use
 [Reset](#reset) to clear them. Then check source warnings and coverage:
-Site Plan covers one year by opening date in the database; Issued permits has a 1,097-day window;
+Site Plan covers one year by opening date in the database; Issued Permits has a 1,097-day window;
 Historic leaves out finished-only work. Online Permits leaves out permits
 worked from Building Code, Zoning and Sign/Letter. A permit at issuance whose
 reviews are all Not Required, or that has none, is in Online Permits. Search is not a search of all Accela records.
@@ -1208,10 +1210,10 @@ reviews are all Not Required, or that has none, is in Online Permits. Search is 
 ### Accela opens blank or shows the wrong record.
 
 1. Save any work in Accela before closing its tabs.
-2. In the dashboard, open **Support details → Accela link module**.
+2. In the dashboard, open **Support Details → Accela Link Module**.
 3. **Permitting** is the default for these permits. Keep another module if
    your support contact has confirmed it for your account.
-4. Select **Apply and reload**. Test one record, open its Workflow, then try
+4. Select **Apply And Reload**. Test one record, open its Workflow, then try
    a second record and the first again.
 5. Check the permit number in Accela before acting. If the issue remains,
    [report the problem](#report-a-problem) and say whether it followed a
@@ -1223,7 +1225,7 @@ permissions. An ordinary Edge window can have a different setting.
 ### An email draft is blank or does not open.
 
 Check Outlook and Downloads before trying again. If a draft did not open,
-choose **Download email file (.eml)** under **Open with** and open the file
+choose **Download Email File (.eml)** under **Open With** and open the file
 in Outlook. If it opens read-only, ask support to check which app opens
 email files. **Plain text** works with To addresses only and shows full web
 addresses. Use **Ctrl+V** only when the dashboard confirms it copied a long
@@ -1231,7 +1233,7 @@ message. Check the last line before sending. The dashboard never sends mail.
 
 ### Why is a staff name missing or spelled differently?
 
-A missing name means the source did not report one. “Last action by” names
+A missing name means the source did not report one. “Last Action By” names
 are not always the current assignee. The app also joins known name variants.
 If a display name is wrong, tell support; verify ownership in Accela.
 
@@ -1240,7 +1242,7 @@ If a display name is wrong, tell support; verify ownership in Accela.
 Check that you are in the same browser and dashboard profile on the same
 computer. If browser data was cleared, use your exported backup to
 [restore personal tracking](#personal-tracking-watch-follow-up-notes).
-Saved filters can be set again with [Save my filters](#save-my-filters).
+Saved filters can be set again with [Save My Filters](#save-my-filters).
 
 ### Can a coworker see my personal notes?
 
@@ -1267,7 +1269,7 @@ what the message said and whether you are on the City network or VPN.
 | Load time | When the app read the data, not when a record last changed. |
 | Badge | A small label for a source state or record fact. |
 | Assignee / status actor | The person assigned the work / the person who last changed a status. They may differ. |
-| Full details | More facts, tasks and contacts for one record. |
+| Full Details | More facts, tasks and contacts for one record. |
 | Personal tracking | Local watch flags, follow-ups and notes; not shared with the team. |
 | Profile | The saved choices for this app or browser on this computer. |
 | Trial | A feature whose real data or staff use is still being checked. |
@@ -1291,27 +1293,27 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 - [Backup of personal tracking](#personal-tracking-watch-follow-up-notes)
 - [Badges (report status)](#refreshing-data-and-report-status)
 - [Building Code view](#building-code-and-zoning)
-- [Building plan approved here](#building-plan-approved-here)
+- [Building Plan Approved Here](#building-plan-approved-here)
 - [Business days](#age-colours-how-long-a-permit-has-waited)
 
 **C**
 
 - [Changes](#changes)
-- [Clear saved view](#support-details)
+- [Clear Saved View](#support-details)
 - [Closing the dashboard](#opening-and-closing-the-dashboard)
 - [Connection checks](#about-the-connection-checks)
 - [Contact panel](#the-contact-panel-and-email-templates)
-- [Copy list](#copy-list)
-- [Copy permit number](#copying-the-permit-number)
+- [Copy List](#copy-list)
+- [Copy Permit Number](#copying-the-permit-number)
 - [Count line](#the-count-line-and-longer-lists)
 
 **D**
 
 - [Daily routine](#a-simple-daily-routine)
 - [Dark theme](#display-settings)
-- [Data checks](#data-checks)
+- [Data Checks](#data-checks)
 - [Display settings](#display-settings)
-- [District or landmark filter](#historic)
+- [District Or Landmark filter](#historic)
 
 **E**
 
@@ -1323,9 +1325,9 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 
 - [Filter bar](#finding-the-permits-you-need)
 - [Filters](#filters)
-- [Follow-ups](#personal-tracking-watch-follow-up-notes)
+- [Follow-Ups](#personal-tracking-watch-follow-up-notes)
 - [Frequently asked questions](#frequently-asked-questions)
-- [Full details](#full-details)
+- [Full Details](#full-details)
 
 **G**
 
@@ -1339,7 +1341,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 
 **I**
 
-- [Issued permits view](#issued-permits)
+- [Issued Permits view](#issued-permits)
 
 **K**
 
@@ -1347,8 +1349,8 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 
 **L**
 
-- [LM ready to advance](#lm-ready-to-advance)
-- [Load XML reports](#support-details)
+- [LM Ready To Advance](#lm-ready-to-advance)
+- [Load XML Reports](#support-details)
 - [Loaded time](#when-the-data-was-loaded)
 
 **M**
@@ -1356,19 +1358,19 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 - [Manual button](#header-buttons)
 - [Metrics](#metrics)
 - [Missing permit](#a-permit-i-expected-is-missing)
-- [My review queue](#the-queue-list)
-- [My work and team](#my-work-and-team)
-- [My work queues](#my-work)
+- [My Review Queue](#the-queue-list)
+- [My Work And Team](#my-work-and-team)
+- [My Work queues](#my-work)
 
 **N**
 
-- [Needs attention (inspections)](#inspection-routes)
+- [Needs Attention (inspections)](#inspection-routes)
 - [Needs Review breakdown](#building-code-and-zoning)
 - [Notes and saved filters lost](#my-notes-or-saved-filters-are-gone)
 
 **O**
 
-- [One agency remaining](#one-agency-remaining)
+- [One Agency Remaining](#one-agency-remaining)
 - [Online Permits view](#online-permits)
 - [Opening the dashboard](#opening-and-closing-the-dashboard)
 - [Overdue](#age-colours-how-long-a-permit-has-waited)
@@ -1384,32 +1386,32 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 
 **R**
 
-- [Ready to issue](#online-permits)
-- [Refresh data](#refreshing-data-and-report-status)
+- [Ready To Issue](#online-permits)
+- [Refresh Data](#refreshing-data-and-report-status)
 - [Refresh gave the same data](#clicking-refresh-quickly-gave-me-the-same-data)
-- [Report a problem](#report-a-problem)
+- [Report A Problem](#report-a-problem)
 - [Reset](#reset)
-- [Review history](#metrics)
+- [Review History](#metrics)
 
 **S**
 
-- [Save my filters](#save-my-filters)
+- [Save My Filters](#save-my-filters)
 - [Screen at a glance](#the-screen-at-a-glance)
 - [Search](#search)
 - [Sections and views](#sections-and-views)
-- [Show more / Show all](#the-count-line-and-longer-lists)
+- [Show More / Show All](#the-count-line-and-longer-lists)
 - [Sign/Letter view](#sign-letter)
 - [Site Plan Review](#site-plan-review)
 - [Staff names](#why-is-a-staff-name-missing-or-spelled-differently)
 - [Start-up problems](#the-dashboard-window-did-not-open)
 - [Status cards](#status-cards)
 - [Support contact](#who-receives-the-report)
-- [Support details](#support-details)
+- [Support Details](#support-details)
 
 **T**
 
-- [Team workload](#team-workload)
-- [Today's inspections (Full details)](#full-details)
+- [Team Workload](#team-workload)
+- [Today's Inspections (Full Details)](#full-details)
 
 **U**
 

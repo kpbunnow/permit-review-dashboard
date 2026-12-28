@@ -252,7 +252,7 @@ function noteIntakeTrend(counts, now){
 function intakeTrendHtml(history, rows){
   history = validIntakeTrend(history);
   var days = Object.keys(history).sort();
-  var head = '<section class="m-intake-trend"><h3>Daily counts on this computer</h3><p>All open Intake records before Building Code, Zoning and Sign/Letter exclusions. Queue totals may be lower.</p>';
+  var head = '<section class="m-intake-trend"><h3>Daily Counts On This Computer</h3><p>All open Intake records before Building Code, Zoning and Sign/Letter exclusions. Queue totals may be lower.</p>';
   if (!days.length) return head + '<p class="m-empty">No counts yet: they are noted each time the intake list loads.</p></section>';
   var first = history[days[0]], last = history[days[days.length - 1]];
   function change(i){
@@ -261,11 +261,11 @@ function intakeTrendHtml(history, rows){
   }
   var shown = days.slice(-rows).reverse();
   return head +
-    '<p class="m-trend-sum">Left at Intake: <strong>' + last[2] + '</strong>' + esc(change(2)) +
+    '<p class="m-trend-sum">Left At Intake: <strong>' + last[2] + '</strong>' + esc(change(2)) +
       ' \u00b7 Intake: <strong>' + last[0] + '</strong>' + esc(change(0)) +
       ' \u00b7 Needs Information: <strong>' + last[1] + '</strong>' + esc(change(1)) + '</p>' +
     '<table class="m-table m-trend"><thead><tr><th scope="col">Day</th><th scope="col">Intake</th>' +
-      '<th scope="col">Needs Information</th><th scope="col">Left at Intake</th></tr></thead><tbody>' +
+      '<th scope="col">Needs Information</th><th scope="col">Left At Intake</th></tr></thead><tbody>' +
     shown.map(function(k){
       var c = history[k];
       return '<tr><th scope="row">' + esc(fmtTrendDay(k)) + '</th><td>' + (+c[0] || 0) + '</td><td>' + (+c[1] || 0) + '</td><td>' + (+c[2] || 0) + '</td></tr>';
@@ -279,20 +279,20 @@ function intakeTrendPanel(){ return intakeTrendHtml(readIntakeTrend(), 14); }
 function intakeDetailHtml(p){
   var t = p.itk_item, none = '<span class="dr-muted">Not reported</span>';
   // Which request the age counts from, and its date.
-  var waiting = !t.requestFrom ? '' : '<dt>Waiting since</dt><dd>' + (t.date ?
+  var waiting = !t.requestFrom ? '' : '<dt>Waiting Since</dt><dd>' + (t.date ?
     esc(fmtDate(t.date)) + ' <span class="dr-muted">from the ' + esc(t.requestFrom) + '</span>' :
     '<span class="dr-muted">Not reported; the age counts from filing</span>') + '</dd>';
   return '<dl class="dr-kv">' +
     '<dt>Filed</dt><dd>' + (t.filed ? esc(fmtDate(t.filed)) : none) + '</dd>' + waiting +
-    '<dt>Intake status</dt><dd>' + (t.taskStatus ? esc(t.taskStatus) :
+    '<dt>Intake Status</dt><dd>' + (t.taskStatus ? esc(t.taskStatus) :
       '<span class="dr-muted">' + (intakeItemQueue(t) === "intake" ? "None set (new submission)" : "None set") + '</span>') +
       (t.taskDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.taskDate)) + '</span>' : '') + '</dd>' +
-    '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) +
+    '<dt>Record Status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) +
       (t.recordStatusDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.recordStatusDate)) + '</span>' : '') + '</dd>' +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
     '<dt>Balance</dt><dd>' + (t.balance === null ? none :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
-    (t.intakeComment ? '<dt>Intake comment</dt><dd>' + linkedTextHtml(t.intakeComment, p.record_id) + '</dd>' : '') +
+    (t.intakeComment ? '<dt>Intake Comment</dt><dd>' + linkedTextHtml(t.intakeComment, p.record_id) + '</dd>' : '') +
     '</dl><p class="dr-muted">Listed because its Intake task is open in Accela. Source: ' +
       esc(reportFreshness("intake", (STATE.reports || {}).intake, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }

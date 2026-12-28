@@ -91,7 +91,7 @@ function compare(D, run_, extra, cases) {
     if (!g) return 'reader: ' + where + ' is missing';
     if (g.parents !== 1 || g.record !== c.record) return 'parent: ' + where + ' belongs to ' + g.record;
     const blockers = expectedBlockers(e, extra);
-    const decision = extra && extra.length ? 'Needs verification' : e.decision;
+    const decision = extra && extra.length ? 'Needs Verification' : e.decision;
     if (g.t.sub !== decision) return 'decision: ' + where + ' is ' + g.t.sub + ', expected ' + decision + ' [' + g.t.blockers + ']';
     if (JSON.stringify(g.t.blockers ? g.t.blockers.split(', ') : []) !== JSON.stringify(blockers)) return 'blockers: ' + where + ' ' + g.t.blockers;
     const action = blockers.length > 1 ? 'Check all blockers' : blockers.length ? (extra && extra.length ? 'Refresh issuance' : e.action) : '';
@@ -102,7 +102,7 @@ function compare(D, run_, extra, cases) {
     // Details and the drawer say the same decision as the row.
     const verdict = D.issuanceVerdict(g.p);
     if (!verdict || verdict.sub !== decision) return 'details: ' + where + ' verdict ' + (verdict && verdict.sub);
-    if (decision !== 'Ready to issue' && verdict.text.indexOf(g.t.comments) < 0) return 'details: ' + where + ' text';
+    if (decision !== 'Ready To Issue' && verdict.text.indexOf(g.t.comments) < 0) return 'details: ' + where + ' text';
   }
   return null;
 }
@@ -184,11 +184,11 @@ test('DV1: stale, failed, file and future evidence never shows Ready', () => {
   for (const meta of stale) {
     const D = domain(meta), r = run(D, ANSWER);
     assert.equal(compare(D, r, ['Refresh required']), null, 'stage stale ' + JSON.stringify(meta));
-    assert.equal(Array.from(r.out.values()).filter(g => g.t.sub === 'Ready to issue').length, 0);
+    assert.equal(Array.from(r.out.values()).filter(g => g.t.sub === 'Ready To Issue').length, 0);
   }
   // A file copy is never live evidence either.
   const D = domain({source: 'file'});
-  assert.equal(Array.from(run(D, ANSWER).out.values()).filter(g => g.t.sub === 'Ready to issue').length, 0);
+  assert.equal(Array.from(run(D, ANSWER).out.values()).filter(g => g.t.sub === 'Ready To Issue').length, 0);
 });
 
 test('DV1: an absent task is not a failed source', () => {
@@ -214,5 +214,5 @@ test('DV1: the refresh sequence moves one permit through each decision and out',
     assert.equal(compare(D, r, null, [step]), null, 'stage sequence ' + step.id + ' (' + step.title + ')');
     seen.push(r.out.has(key) ? r.out.get(key).t.sub : 'not listed');
   }
-  assert.deepEqual(seen, ['Balance due', 'Ready to issue', 'Needs verification', 'Ready to issue', 'not listed']);
+  assert.deepEqual(seen, ['Balance Due', 'Ready To Issue', 'Needs Verification', 'Ready To Issue', 'not listed']);
 });

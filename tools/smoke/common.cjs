@@ -44,11 +44,11 @@ const tasksXml = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflow
 const openDisplay = async p => {
   if (await p.locator('#displayMenu').evaluate(e => e.classList.contains('hidden'))) await p.locator('#displayBtn').click();
 };
-// Load XML reports is in Support details (6.21).
+// Load XML Reports is in Support Details (6.21).
 const openSupport = async p => {
   if (!(await p.locator('#supportDetails').evaluate(e => e.open))) await p.locator('#supportDetails > summary').click();
 };
-// No-review issuance (6.21) has no tab: it is a Queue choice of Issuance.
+// No-Review Issuance (6.21) has no tab: it is a Queue choice of Issuance.
 const openNoReview = async p => {
   if (!(await p.locator('input[name=rt][value=issue]').isChecked())) await p.locator('input[name=rt][value=issue]').locator('..').click();
   await p.locator('#queuePreset').selectOption('view:noreview');
@@ -61,7 +61,7 @@ const count = async (page, n) => {
   await page.waitForFunction(n => document.querySelectorAll(".rec:not(.hidden)").length === n, n);
   assert.equal(await page.locator(".rec:not(.hidden)").count(), n);
 };
-// 6.20: "Full details" (.details-btn) opens the details window directly.
+// 6.20: "Full Details" (.details-btn) opens the details window directly.
 // Returns that button.
 async function openDetails(rec) {
   return rec.locator('.details-btn');

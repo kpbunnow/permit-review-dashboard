@@ -178,8 +178,8 @@ class Case(dc.Case):
                 groups=None, context=None, hld_rev=None):
         """By hand. views: the review views that list the record. plan, zon,
         land, hld: [category, sub-status] of that review on the record (None:
-        not on it). *_rev: [name, how the row labels it] ('Assigned to' or
-        'Last action by'). others: other open instances' assignees on the
+        not on it). *_rev: [name, how the row labels it] ('Assigned To' or
+        'Last Action By'). others: other open instances' assignees on the
         record's Building Code or Zoning review. tasks: the
         'Task/AssignedTo' rows TASKS_SQL returns. historic: HISTORIC_SQL
         lists it. main: the active-workflow answer lists it.
@@ -188,7 +188,7 @@ class Case(dc.Case):
         ages: {review: [business days, colour]}, counted by hand (AGES).
         waits: {track: what a finished review still waits on}.
         groups: the Historic district and landmark groups, in order.
-        context: [[review, status]] kept for Full details only."""
+        context: [[review, status]] kept for Full Details only."""
         self.expect = {"views": sorted(views), "plan": plan, "zon": zon, "land": land, "hld": hld,
                        "plan_rev": plan_rev, "zon_rev": zon_rev, "land_rev": land_rev, "others": sorted(others),
                        "tasks": sorted(tasks), "historic": historic, "main": main}
@@ -202,7 +202,7 @@ class Case(dc.Case):
 def hand_cases():
     c = []
     add = c.append
-    A, L = "Assigned to", "Last action by"
+    A, L = "Assigned To", "Last Action By"
 
     # --- Building Code and Zoning: status categories (the main report).
     add(Case(1, "S01", "neither review started: both In Line")
@@ -227,7 +227,7 @@ def hand_cases():
     add(Case(9, "S09", "both approved and at Permit Issuance: Ready, whatever each status says")
         .main(plan="Approved", plan_by="Pat Example", plan_day=11, zon="Approved", zon_by="Lee Placeholder",
               zon_day=12, workflow="Permit Issuance")
-        .expects(["plan", "zon"], plan=[READY, "Readiness not verified"], zon=[READY, "Readiness not verified"],
+        .expects(["plan", "zon"], plan=[READY, "Readiness Not Verified"], zon=[READY, "Readiness Not Verified"],
                  plan_rev=["Pat Example", A], zon_rev=["Lee Placeholder", A]))
     for n, cid, status in [(10, "S10", "Not Required"), (11, "S11", "Withdrawn"), (12, "S12", "Closed")]:
         add(Case(n, cid, "Building Code %s: no Building Code review; Zoning still listed" % status)
@@ -419,9 +419,9 @@ def age_cases():
     pair(51, "G08", "Revisions Needed at 44 and 45 business days, across a City holiday", "Resubmit",
          ("2099-01-14", "2099-01-13"), ("yellow", "red"), [REVISIONS, NEEDED])
     pair(52, "G09", "At Permit Issuance for 59 and 60 business days", "Approved", ("2098-12-18", "2098-12-17"),
-         ("green", "yellow"), [READY, "Readiness not verified"], workflow="Permit Issuance")
+         ("green", "yellow"), [READY, "Readiness Not Verified"], workflow="Permit Issuance")
     pair(53, "G10", "At Permit Issuance for 119 and 120 business days", "Approved", ("2098-09-23", "2098-09-22"),
-         ("yellow", "red"), [READY, "Readiness not verified"], workflow="Permit Issuance")
+         ("yellow", "red"), [READY, "Readiness Not Verified"], workflow="Permit Issuance")
     pair(54, "G11", "an unrecognised status at 14 and 15 business days", "On Hold", ("2099-02-26", "2099-02-25"),
          ("green", "yellow"), [OTHER, ""])
     pair(55, "G12", "an unrecognised status at 29 and 30 business days", "On Hold", ("2099-02-05", "2099-02-04"),
@@ -445,7 +445,7 @@ def more_cases():
     cases left out (the decision coverage survey)."""
     c = []
     add = c.append
-    A, L = "Assigned to", "Last action by"
+    A, L = "Assigned To", "Last Action By"
     pat, sam, lee = "Pat Example", "Sam Test", "Lee Placeholder"
     add(Case(60, "S17", "both approved, not yet at Permit Issuance: neither waits on a review")
         .main(plan="Approved", plan_by=pat, plan_day=11, zon="Approved", zon_by=lee, zon_day=12)
@@ -457,7 +457,7 @@ def more_cases():
     add(Case(62, "H04", "two rows, Permit Issuance active on one of them: at Permit Issuance")
         .main(plan="Approved", plan_by=pat, plan_day=11, workflow="Permit Issuance")
         .main(plan="Approved", plan_by=pat, plan_day=11, workflow="Plan Review")
-        .expects(["plan"], plan=[READY, "Readiness not verified"]))
+        .expects(["plan"], plan=[READY, "Readiness Not Verified"]))
     add(Case(111, "H05", "same date: the fuller row wins whatever its status text")
         .main(plan="Revision Received", plan_day=8)
         .main(plan="Assigned for Review", plan_by=pat, plan_day=8, comments="First set.")
@@ -521,7 +521,7 @@ def historic_cases():
     kept as context, its age, and the district and landmark groups."""
     c = []
     add = c.append
-    alex, A = "Alex Sample", "Assigned to"
+    alex, A = "Alex Sample", "Assigned To"
 
     def both(n, cid, title, land, hld, lead, land_cat, hld_cat, **more):
         add(Case(n, cid, title).task(LANDMARK, status=land, who=alex, by=alex, day=12)

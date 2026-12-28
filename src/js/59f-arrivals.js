@@ -307,8 +307,8 @@ function arrivalTrust(env, nowMs, today){
   }
   if (env.progress === "unavailable") {
     lines.push(env.stops.some(function(s){ return s.entered; })
-      ? "Projected times could not be updated from entered results. Refresh inspections to try again."
-      : "Today's entered results could not be read. Times and notes may be missing. Refresh inspections to try again.");
+      ? "Projected times could not be updated from entered results. Refresh Inspections to try again."
+      : "Today's entered results could not be read. Times and notes may be missing. Refresh Inspections to try again.");
   }
   if (showTimes) {
     var id = env.model.identity;
@@ -449,7 +449,7 @@ function arrivalAttentionText(reasons){
 function arrivalAttentionLines(info, trust){
   var lines = [];
   if (info.results === "unavailable") {
-    lines.push("Today's entered results could not be read, so stops still waiting for a result cannot be checked: only unassigned inspections are listed. Refresh inspections to try again.");
+    lines.push("Today's entered results could not be read, so stops still waiting for a result cannot be checked: only unassigned inspections are listed. Refresh Inspections to try again.");
   } else if (info.results !== "read") {
     lines.push("Today's entered results are not read here, so stops still waiting for a result cannot be checked: only unassigned inspections are listed.");
   }
@@ -630,7 +630,7 @@ var ARRIVAL_LOOKUP_TEXT = {
   no_key: "Today's inspections cannot be matched: this record has no full Accela ID.",
   loading: "Reading today's inspections…",
   unchecked: "Today's inspections have not been checked yet.",
-  unavailable: "Today's inspections could not be read. Try Refresh inspections; if it keeps failing, tell the maintainer.",
+  unavailable: "Today's inspections could not be read. Try Refresh Inspections; if it keeps failing, tell the maintainer.",
   other_day: "Today's inspections are not read for today yet.",
   none: "No inspection on today's routes for this permit."
 };
@@ -641,22 +641,22 @@ function arrivalDetailsHtml(look, trust){
   var out = [];
   if (look.state !== "found") out.push('<p class="dr-note">' + esc(ARRIVAL_LOOKUP_TEXT[look.state] || "") + '</p>');
   if (look.state === "unchecked" || look.state === "other_day") {
-    out.push('<button type="button" class="dr-btn arr-check-now">Check today\'s inspections</button>');
+    out.push('<button type="button" class="dr-btn arr-check-now">Check Today\'s Inspections</button>');
   }
   if (look.stale && (look.state === "found" || look.state === "none")) {
-    out.push('<p class="dr-note">Route data is old. Refresh inspections before relying on it.</p>');
+    out.push('<p class="dr-note">Route data is old. Refresh Inspections before relying on it.</p>');
   }
   if (look.state !== "found") return out.join("");
   out.push('<p class="dr-note">' + esc(arrivalCount(look.stops.length, "inspection") + " on today's routes") + '</p>');
-  out.push('<table class="arr-detail"><thead><tr><th>Inspector</th><th>Stop</th><th>Inspection type</th>' +
-    '<th>Projected arrival</th><th>Status</th><th><span class="visually-hidden">Show</span></th></tr></thead><tbody>' +
+  out.push('<table class="arr-detail"><thead><tr><th>Inspector</th><th>Stop</th><th>Inspection Type</th>' +
+    '<th>Projected Arrival</th><th>Status</th><th><span class="visually-hidden">Show</span></th></tr></thead><tbody>' +
     look.stops.map(function(row){
       var s = row.stop, p = trust.showTimes && !arrivalStopDone(s) ? s.prediction : null;
-      var place = s.position ? String(s.position) : s.flags.indexOf("order_cleared") >= 0 ? "Order cleared" : "";
+      var place = s.position ? String(s.position) : s.flags.indexOf("order_cleared") >= 0 ? "Order Cleared" : "";
       return '<tr data-stop="' + esc(s.key) + '"><td>' + esc(row.inspector || "Unassigned") + '</td><td>' + esc(place) + '</td>' +
         '<td>' + esc(s.inspection_type || "Type not given") + '</td><td>' + esc(p ? p.projected + " (" + p.earliest + "–" + p.latest + ")" : ARRIVAL_CALLED_OFF_TEXT[arrivalStopCalledOff(s)] || "") + '</td>' +
         '<td>' + esc(arrivalStopStatus(s)) + '</td>' +
-        '<td><button type="button" class="dr-btn arr-goto" data-arr-goto="' + esc(s.key) + '">Show on Today\'s routes</button></td></tr>';
+        '<td><button type="button" class="dr-btn arr-goto" data-arr-goto="' + esc(s.key) + '">Show On Today\'s Routes</button></td></tr>';
     }).join("") + '</tbody></table>');
   return out.join("");
 }
@@ -799,7 +799,7 @@ function arrivalStopHtml(stop, trust, attention){
     '" data-record-id="' + esc(stop.parent.record_id) + '"' +
     (stop.position ? ' title="Stop ' + esc(String(stop.position)) + ' on the route"' : "") + '>' +
     '<span class="arr-permit">' + permit +
-      '<button type="button" class="arr-details" data-arr-details="' + esc(stop.key) + '" aria-label="Full details for ' + esc(stop.parent.record_id) + '">Full details</button></span>' +
+      '<button type="button" class="arr-details" data-arr-details="' + esc(stop.key) + '" aria-label="Full Details for ' + esc(stop.parent.record_id) + '">Full Details</button></span>' +
     '<span class="arr-addr">' + esc(stop.address || "No address") + '</span>' +
     '<span class="arr-type">' + esc(stop.inspection_type || "Type not given") + '</span>' +
     '<span class="arr-cat">' + esc(stop.category) + '</span>' +
@@ -811,8 +811,8 @@ function arrivalStopHtml(stop, trust, attention){
 }
 
 // The column names over each inspector's stops (the same grid as a row).
-var ARRIVAL_STOPS_HEAD = '<div class="arr-stops-head" aria-hidden="true"><span>Permit</span><span>Site address</span>' +
-  '<span>Inspection type</span><span>Category</span><span>Projected arrival</span><span>Actual arrival</span>' +
+var ARRIVAL_STOPS_HEAD = '<div class="arr-stops-head" aria-hidden="true"><span>Permit</span><span>Site Address</span>' +
+  '<span>Inspection Type</span><span>Category</span><span>Projected Arrival</span><span>Actual Arrival</span>' +
   '<span>Status</span><span>Notes</span></div>';
 
 // Reserve space for the rows that passed the filters, including special
@@ -881,7 +881,7 @@ function arrivalBoardHtml(board, trust, collapsed){
   board.groups.forEach(function(g){
     section(g, g.label + (g.nameMissing ? " (no name on record)" : "") + " · " + g.category);
   });
-  if (board.unassigned.stops.length) section(board.unassigned, "Unassigned inspections");
+  if (board.unassigned.stops.length) section(board.unassigned, "Unassigned Inspections");
   if (!board.counts.inspections) {
     out.push(arrivalEmptyHtml("No inspections are on today's routes. Routes may not be entered yet."));
   } else if (!board.counts.shown && info) {

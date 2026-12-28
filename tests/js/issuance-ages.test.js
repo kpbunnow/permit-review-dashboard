@@ -1,6 +1,6 @@
 "use strict";
 // Maintainer decisions D-13 and D-29 (December 21, 2026): ages in Ready To
-// Issue and No-review issuance show, but nothing is coloured until limits are
+// Issue and No-Review Issuance show, but nothing is coloured until limits are
 // agreed; and Ready To Issue does not offer the Overdue queue, which could
 // only ever be empty. Other views keep their limits. Synthetic data only.
 const test = require('node:test');
@@ -14,9 +14,9 @@ const TODAY = new Date(2099, 2, 18);     // a Wednesday
 const AGES = [['2099-03-18', 0], ['2099-03-12', 4], ['2099-03-11', 5], ['2099-03-05', 9], ['2099-03-04', 10],
   ['2099-02-05', 29], ['2099-02-04', 30], ['2099-01-14', 44], ['2099-01-13', 45], ['2098-12-18', 59],
   ['2098-12-17', 60], ['2098-09-23', 119], ['2098-09-22', 120]];
-const GROUPS = [['Ready to issue', {}], ['Balance due', {Balance: '75.50'}], ['Needs verification', {Holds: '1'}]];
+const GROUPS = [['Ready To Issue', {}], ['Balance Due', {Balance: '75.50'}], ['Needs Verification', {Holds: '1'}]];
 const BASE = {RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N', Task: 'Permit Issuance', ProcessId: '1', StepId: '2',
-  Status: 'In Progress', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', NoReview: 'Y', NoReviewReason: 'no_tasks'};
+  Status: 'In Progress', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', NoReview: 'Y', NoReviewReason: 'no_tasks'};
 const doc = (ns, collection, rows) => '<Report xmlns="' + ns + '" Name="' + ns + '" DashboardSource="database"><' + collection + '><Details_Collection>' +
   rows.map(r => '<Details ' + Object.entries(r).map(([k, v]) => k + '="' + v + '"').join(' ') + ' />').join('') +
   '</Details_Collection></' + collection + '></Report>';
@@ -44,7 +44,7 @@ test('D-13: every group at every age shows its days and no colour, in both issua
     const p = permits.get(id), task = D.reviewTasks(p, 'iss')[0], where = decision + ' at ' + days;
     assert.equal(task.sub, decision, where);
     assert.equal(task.days, days, where);
-    assert.equal(D.taskColour(task), 'green', where);                // My work, the team table and Metrics read this
+    assert.equal(D.taskColour(task), 'green', where);                // My Work, the team table and Metrics read this
     assert.equal(D.taskMatchesQueue(task, 'overdue', ''), false, where);
     for (const view of ['issue', 'noreview']) {
       assert.equal(D.permitInReviewType(p, view, all), true, view + ' ' + where);
@@ -78,7 +78,7 @@ test('D-29: a saved Overdue opens Ready To Issue as All and keeps the other choi
   assert.equal(saved.preset, 'all');
   assert.deepEqual([Array.from(saved.revs), Array.from(saved.cats)], [['Pat Example'], ['Needs Review']]);
   for (const preset of ['mine', 'unassigned', 'applicant']) assert.equal(D.normalizeSavedFilters({rt: 'issue', preset}).preset, preset);
-  // D-46 (December 22, 2026): the same in Issued permits and Certificate of Occupancy.
+  // D-46 (December 22, 2026): the same in Issued Permits and Certificate of Occupancy.
   for (const rt of ['issued', 'co']) {
     assert.equal(D.normalizeSavedFilters({rt, preset: 'overdue'}).preset, 'all', rt);
     for (const preset of ['mine', 'unassigned', 'applicant']) assert.equal(D.normalizeSavedFilters({rt, preset}).preset, preset, rt);
@@ -91,7 +91,7 @@ test('D-46: a view that hides Overdue has nothing that could be overdue, whateve
   assert.deepEqual(Array.from(hiding, v => v.id), ['issue', 'issued', 'co']);
   const stages = ['In Line For Initial Review', 'Needs Review', 'Revisions Needed', 'Approved \u2013 Awaiting Other Review',
     'Permit Ready To Issue', 'Other Status', ''];
-  for (const v of hiding) for (const cat of stages) for (const sub of ['', 'Left at Intake', 'Ready to issue', 'Under Review'])
+  for (const v of hiding) for (const cat of stages) for (const sub of ['', 'Left At Intake', 'Ready To Issue', 'Under Review'])
     for (const days of [null, 0, 1, 1097, 9999]) {
       const task = {track: v.track, cat, sub, days}, where = [v.id, cat, sub, days].join(' / ');
       assert.ok(['green', 'unknown'].includes(D.taskColour(task)), where);

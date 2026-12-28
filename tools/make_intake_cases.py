@@ -131,7 +131,7 @@ class Case(dc.Case):
         """By hand. queue: intake / needinfo / other (None: not listed).
         shown: the status the row shows. days: business days on the clock.
         level: ok, warn, alert or done (never flagged). staff: the Intake
-        task's assignee as the Staff column names it ("": Not assigned). task:
+        task's assignee as the Staff column names it ("": Not Assigned). task:
         the Intake status, when the row shows the record's request instead."""
         self.expect = {"listed": queue is not None, "queue": queue, "views": [QUEUE_VIEW[queue]] if queue else [],
                        "shown": shown, "days": days, "level": level if queue else None,
@@ -184,7 +184,7 @@ def hand_cases():
         .expects("needinfo", "add'l info req'd", days=1))
     add(Case(26, "N07", "requested 9 business days ago: still warn, the last day before alert", filed=2)
         .intake(INFO, day=5).expects("needinfo", INFO, days=9, level="warn"))
-    add(Case(27, "N08", "a request on a record that moved on: waiting on the applicant, not Left at Intake",
+    add(Case(27, "N08", "a request on a record that moved on: waiting on the applicant, not Left At Intake",
              status="In Process", filed=2).intake(INFO, day=17)
         .expects("needinfo", INFO, days=1, comments="Record status In Process"))
     # D-26: the wait counts from a request, and Resubmitted is not one.
@@ -224,7 +224,7 @@ def hand_cases():
     # A date after today is 0 days old, as everywhere (daysBetween).
     request(14, "the record's request dated after today", 25, 9, RECORD_INFO, 0, comments=asked)
     request(15, "the task's request dated after today", 9, 25, INFO, 0, comments=still)
-    # Left at Intake: the record moved on with Intake still open; never flagged.
+    # Left At Intake: the record moved on with Intake still open; never flagged.
     # The status shown is already the record's, so the line under the row
     # gives the Intake status, when there is one (D-16).
     add(Case(30, "O01", "in process with Intake open", status="In Process", filed=2).intake(day=2)
@@ -307,7 +307,7 @@ def holiday_cases():
     add("H18", "the year end: a request on its warning day", "2099-12-18", "2100-01-04", 7, "warn", 11, INFO, "needinfo")
     add("H19", "the year end: a request the day before its alert", "2099-12-18", "2100-01-06", 9, "warn", 13, INFO, "needinfo")
     add("H20", "the year end: a request on its alert day", "2099-12-18", "2100-01-07", 10, "alert", 14, INFO, "needinfo")
-    add("H21", "Left at Intake is never flagged, holidays or not", "2099-12-18", "2100-01-07", 10, "done", 14,
+    add("H21", "Left At Intake is never flagged, holidays or not", "2099-12-18", "2100-01-07", 10, "done", 14,
         queue="other", record="In Process")
     return c
 
@@ -387,7 +387,7 @@ def sequence():
     at("additional information requested", lambda x: x.intake(INFO, day=16), "needinfo", INFO, days=2)
     at("resubmitted", lambda x: x.intake("Resubmitted", day=17), "intake", "Resubmitted", days=1)
     at("accepted and at Permit Issuance", lambda x: x.intake("Package Submitted", 17, "N", "Y"), None,
-       issue="Ready to issue")
+       issue="Ready To Issue")
     return steps
 
 

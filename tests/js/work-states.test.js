@@ -31,7 +31,7 @@ test('a task is completed, outstanding or set aside only on explicit flags', () 
   assert.equal(D.taskSetAside(t('', 'N')), false, 'activity not reported');
   assert.equal(D.taskActive({active: null}), false);
   assert.equal(D.taskCompleted(null), false);
-  // Reported as finished (Full details folds only that): the flag decides where
+  // Reported as finished (Full Details folds only that): the flag decides where
   // there is one, a blank flag is unknown, and only a report without any flag
   // is read by its status.
   assert.equal(D.taskFinished(t('N', 'Y'), false), true);

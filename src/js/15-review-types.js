@@ -57,7 +57,8 @@
 //              the view button on a one-task card). Site Plan keeps the
 //              name: there it IS the task, not the view.
 //              Default: true for a task list or several fixed tasks.
-//   pickup     false: nothing is ever "ready to issue" here, so the metrics
+//   pickup     the metrics' name for its permits at issuance (else "At Permit
+//              Issuance"); false: nothing is ever "ready to issue" here, so the metrics
 //              panel leaves that tile and column out.
 //   kind       "record": the track lists items that are not reviews (a
 //              record-oriented view's, F6); it never makes a record part of a
@@ -103,7 +104,7 @@ var REVIEW_TRACKS = {
   // asked for no warnings until they are agreed): ages are shown, never
   // flagged. A finished task says "Review done", as elsewhere.
   lu: { suppress: function(p){ return !landUseRecordOpen(p); }, name: "Site Plan", otherName: "", others: [], present: "has_lu", pickup: false,
-        reviewerLabel: "Assigned to", emptyStatus: "Not started",
+        reviewerLabel: "Assigned To", emptyStatus: "Not Started",
         taskList: function(p){ return p.lu_tasks || []; },
         categorize: function(t){ return landUseCategory(t); },
         taskOpen: function(t){ return landUseTaskOpen(t); },
@@ -114,14 +115,14 @@ var REVIEW_TRACKS = {
   // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
   // categorized from the reported balance, invoicing, holds and other open
   // tasks. No time limits have been agreed, so ages are never flagged.
-  iss: { name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
-         reviewerLabel: "Assigned to", emptyStatus: "Not started",
+  iss: { pickup: "Ready To Issue", name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
+         reviewerLabel: "Assigned To", emptyStatus: "Not Started",
          startDate: issuanceStart,
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
          // The workflow status is context in Full details. The row and
          // clipboard always show the decision made by issuanceCategory.
-         statusFromSub: ["Balance due", "Needs verification", "Ready to issue"],
+         statusFromSub: ["Balance Due", "Needs Verification", "Ready To Issue", "Waiting On Building Permit"],
          // D-13 (maintainer, December 21, 2026): ages show, and none is
          // flagged until limits are agreed. Without this empty list the
          // review views' limits (CONFIG.AGE_THRESHOLDS) coloured these rows.
@@ -132,8 +133,8 @@ var REVIEW_TRACKS = {
   // and not closed. A record track (F6): nobody is assigned an issued
   // permit, so no queue, My work or review metric counts it as anyone's
   // work; the cards split the window by how recently it was issued.
-  isd: { kind: "record", name: "Issued permits", otherName: "", others: [], present: "has_isd", pickup: false,
-         namesTasks: false, reviewerLabel: "Issued permit", emptyReviewer: "Issued permit", emptyStatus: "Status not reported",
+  isd: { kind: "record", name: "Issued Permits", otherName: "", others: [], present: "has_isd", pickup: false,
+         namesTasks: false, reviewerLabel: "Issued Permit", emptyReviewer: "Issued Permit", emptyStatus: "Status Not Reported",
          taskList: function(p){ return p.isd_item ? [p.isd_item] : []; },
          categorize: function(t){ return issuedCategory(t); },
          taskOpen: function(){ return true; },
@@ -159,9 +160,9 @@ var REVIEW_TRACKS = {
   // metric counts it. Ages are business days (from the date filed until a
   // status is set). 6.53: limits from CONFIG.INTAKE.AGE_LIMITS; Left at
   // Intake (sub INTAKE_LEFT_SUB) is never flagged.
-  itk: { kind: "record", name: "Online intake", otherName: "", others: [], present: "has_itk", pickup: false,
+  itk: { kind: "record", name: "Online Intake", otherName: "", others: [], present: "has_itk", pickup: false,
          startDate: function(p, t){ return t.filed; },
-         namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not assigned", emptyStatus: "New submission",
+         namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not Assigned", emptyStatus: "New Submission",
          taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
          categorize: function(t){ return intakeCategory(t); },
          taskOpen: function(){ return true; },
@@ -185,8 +186,8 @@ var REVIEW_TRACKS = {
   // review metric counts it. Days are calendar days since the certificate
   // task became active (7.41; since issue before, and still when the task
   // start is not reported, which the row then says), never flagged.
-  cof: { kind: "record", name: "Certificate of Occupancy", otherName: "", others: [], present: "has_cof", pickup: false,
-         namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate of Occupancy", emptyStatus: "Not reported",
+  cof: { kind: "record", name: "Certificate Of Occupancy", otherName: "", others: [], present: "has_cof", pickup: false,
+         namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate Of Occupancy", emptyStatus: "Not reported",
          taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
          categorize: function(t){ return certificateCategory(t); },
          taskOpen: function(){ return true; },
@@ -236,11 +237,11 @@ var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issua
 // and their queue views. `why` starts each card's blurb in a queue view.
 function issuedCategoryNames(){
   var n = {};
-  n[CAT_NEEDS_REV] = "Issued in the last 30 days";
-  n[CAT_ON_APPL] = "Issued 31\u201390 days ago";
-  n[CAT_REV_DONE] = "Issued 91 days to a year ago";
-  n[CAT_READY] = "Issued over a year ago";
-  n[CAT_OTHER] = "Issued date unreadable";
+  n[CAT_NEEDS_REV] = "Issued In The Last 30 Days";
+  n[CAT_ON_APPL] = "Issued 31\u201390 Days Ago";
+  n[CAT_REV_DONE] = "Issued 91 Days To A Year Ago";
+  n[CAT_READY] = "Issued Over A Year Ago";
+  n[CAT_OTHER] = "Issued Date Unreadable";
   return n;
 }
 function issuedCategoryBlurbs(why){
@@ -274,7 +275,7 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, re
     regroup: regroup, hideCategories: hide,
     // A queue picked by its inspections counts only once they have loaded.
     countsNeed: byInspections ? "issuedInspections" : "",
-    dateHeading: "Issued", daysHeading: "Days since issue",
+    dateHeading: "Issued", daysHeading: "Days Since Issue",
     rowReason: function(p, now){ return rule(p, now) ? reason(p, now) : ""; },
     categoryNames: names, categoryBlurbs: blurbs };
 }
@@ -285,23 +286,23 @@ function issuedInspectionCards(none, since, booked){
   if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled for today or later."];
   if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled for today or later."];
   if (booked) c[CAT_REV_DONE] = [booked, "An inspection is scheduled. The row says when."];
-  c[CAT_OTHER] = ["Inspections not loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
+  c[CAT_OTHER] = ["Inspections Not Loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
   return c;
 }
 function issuedFailedCards(){
   var c = {};
-  c[CAT_NEEDS_REV] = ["Failed 31\u201390 days ago", "The failed inspection was 31 to 90 days ago."];
-  c[CAT_ON_APPL] = ["Failed over 90 days ago", "The failed inspection was more than 90 days ago."];
+  c[CAT_NEEDS_REV] = ["Failed 31\u201390 Days Ago", "The failed inspection was 31 to 90 days ago."];
+  c[CAT_ON_APPL] = ["Failed Over 90 Days Ago", "The failed inspection was more than 90 days ago."];
   // Shown only while something is in it. Before the summary arrives this
   // queue lists nothing, so it needs no "Inspections not loaded" (D-22).
-  c[CAT_OTHER] = ["Failed, date not reported", "The failed inspection has no date in Accela."];
+  c[CAT_OTHER] = ["Failed, Date Not Reported", "The failed inspection has no date in Accela."];
   return c;
 }
 
 // The Intake and Needs Information queues' cards (6.51).
 function intakeCardNames(){
   var n = {};
-  n[CAT_NEEDS_REV] = "New submissions";
+  n[CAT_NEEDS_REV] = "New Submissions";
   n[CAT_ON_APPL] = "Needs Information";
   return n;
 }
@@ -331,7 +332,7 @@ function intakeCardBlurbs(){
 //   groupLabel the name of its group filter (groupFilter: district/landmark
 //              groups of the permit; taskGroup(task): a value per TASK, e.g.
 //              the department a land use task is assigned to)
-//   hideCategories  status cards that never apply to this view
+//   hideCategories  status cards that never apply to this view (all of them: no cards)
 //   queueOf    the id of the view whose tab this one is a queue of (no
 //              button of its own; a chip and a Queue-list choice there)
 //   queueLabel the queue's chip and Queue-list name (default label)
@@ -392,13 +393,15 @@ function intakeCardBlurbs(){
 // view id (tests/js/review-types.test.js scans for it): give the view a
 // setting here instead. docs/ADDING_A_VIEW.md has the minimum steps.
 
+var ISSUANCE_BUILDING_BLURB = "An electrical, plumbing or HVAC permit linked in Accela to a building permit that is not issued. Issue the building permit first; the row names it.";
 // The category names of Ready To Issue and No-review issuance (one track,
 // one readiness rule; only their blurbs differ).
 function issuanceCategoryNames(){
   var n = {};
-  n[CAT_NEEDS_REV] = "Needs verification";
-  n[CAT_ON_APPL] = "Balance due";
-  n[CAT_READY] = "Ready to issue";
+  n[CAT_IN_LINE] = "Waiting On Building Permit";
+  n[CAT_NEEDS_REV] = "Needs Verification";
+  n[CAT_ON_APPL] = "Balance Due";
+  n[CAT_READY] = "Ready To Issue";
   return n;
 }
 
@@ -432,8 +435,8 @@ var REVIEW_TYPES = [
     selector: "historic",
     requires: ["hashist"], excludes: [],
     // Its own approval, not one of a pair: no "other review due" suffix.
-    approvedLabel: "Has approved tasks",
-    templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
+    approvedLabel: "Has Approved Tasks",
+    templateScope: "hist", groupFilter: true, groupLabel: "District Or Landmark",
     // 6.45 (staff request): no Has approved tasks or Permit Ready To Issue
     // cards; Historic lists unfinished Historic work (6.40).
     hideCategories: [CAT_REV_DONE, CAT_READY],
@@ -461,13 +464,14 @@ var REVIEW_TYPES = [
     // That flag comes from the main report, so its chip waits for it too
     // (6.55: a cold start on an intake queue briefly counted those permits).
     requires: ["hasiss"],
-    approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
+    approvedLabel: "Review Done", hideCategories: [CAT_REV_DONE],
     categoryNames: issuanceCategoryNames(),
     categoryBlurbs: (function(){
       var b = {};
+      b[CAT_IN_LINE] = ISSUANCE_BUILDING_BLURB;
       b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Read the reason on each row.";
       b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
-      b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks and no Plan or Zoning Review left unfinished (two that were never started do not count) in current data. Confirm in Accela before issuing.";
+      b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks, no Plan or Zoning Review left unfinished (two that were never started do not count) and no linked building permit waiting to be issued, in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() }),
@@ -479,16 +483,17 @@ var REVIEW_TYPES = [
   // the id "noreview": saved filters store it.
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
-  onlinePermitView({ id: "noreview", label: "No-review issuance", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No review needed",
+  onlinePermitView({ id: "noreview", label: "No-Review Issuance", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
+    queueOf: "issue", queueLabel: "No Review Needed",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"],
-    approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
+    approvedLabel: "Review Done", hideCategories: [CAT_REV_DONE],
     categoryNames: issuanceCategoryNames(),
     categoryBlurbs: (function(){
       var b = {};
+      b[CAT_IN_LINE] = ISSUANCE_BUILDING_BLURB;
       b[CAT_NEEDS_REV] = "Even without review, check fees, holds, prerequisites and missing information.";
       b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
-      b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
+      b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds, no other open tasks and no linked building permit waiting to be issued, in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() }),
@@ -502,32 +507,34 @@ var REVIEW_TYPES = [
   // waiting on the applicant; Records left at Intake: every other record
   // with an open Intake task (In Process, Issued, Withdrawn, ...), the
   // Intake tasks to close in Accela.
+  // The three Intake queues have no status cards (D-99, 7.66): every record of
+  // one falls in the same group, so the only card repeated the queue's chip.
   onlinePermitView({ id: "intake", label: "Intake", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
     selector: "intake", reportSchema: 1, requires: ["hasitk"], oldestFirst: true,
     loadOnOpen: true,
     templateScope: "intake", metricsExtra: intakeTrendPanel,
-    noun: "records", startLabel: "filed", approvedLabel: "Review done",
+    noun: "records", startLabel: "filed", approvedLabel: "Review Done",
     detailLead: "intake",
-    hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    hideCategories: CATEGORY_ORDER,
     categoryNames: intakeCardNames(),
     categoryBlurbs: intakeCardBlurbs() }),
   onlinePermitView({ id: "needinfo", label: "Needs Information", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting since",
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], oldestFirst: true, statusDateLabel: "Waiting Since",
     loadOnOpen: true,
     templateScope: "request", metricsExtra: intakeTrendPanel,
-    noun: "records", startLabel: "filed", approvedLabel: "Review done",
+    noun: "records", startLabel: "filed", approvedLabel: "Review Done",
     detailLead: "intake",
-    hideCategories: [CAT_NEEDS_REV, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    hideCategories: CATEGORY_ORDER,
     categoryNames: intakeCardNames(),
     categoryBlurbs: intakeCardBlurbs() }),
-  onlinePermitView({ id: "intakeother", label: "Records left at Intake", track: "itk", report: "intake", section: "bcr",
-    queueOf: "issue", queueLabel: "Left at Intake",
+  onlinePermitView({ id: "intakeother", label: "Records Left At Intake", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Left At Intake",
     why: "Check the record in Accela before closing an open Intake task",
-    groupLabel: "Record status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
+    groupLabel: "Record Status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
     // Sorted by age, then record status (7.42); a saved status stays while the
     // report (or the Online Permits evidence) is not in yet.
@@ -535,12 +542,12 @@ var REVIEW_TYPES = [
     keepGroupsWhileWaiting: true,
     loadOnOpen: true,
     templateScope: "other", metricsExtra: intakeTrendPanel,
-    noun: "records", startLabel: "filed", approvedLabel: "Review done",
+    noun: "records", startLabel: "filed", approvedLabel: "Review Done",
     detailLead: "intake",
-    hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    hideCategories: CATEGORY_ORDER,
     categoryNames: (function(){
       var n = {};
-      n[CAT_NEEDS_REV] = "Intake task still open";
+      n[CAT_NEEDS_REV] = "Intake Task Still Open";
       return n;
     })(),
     categoryBlurbs: (function(){
@@ -551,7 +558,7 @@ var REVIEW_TYPES = [
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
   // maintainer 2026-12-09). Never rename the id "issued": saved filters
   // store it.
-  { id: "issued", label: "Issued permits", track: "isd", templateScope: "issued", report: "issued", section: "bcr",
+  { id: "issued", label: "Issued Permits", track: "isd", templateScope: "issued", report: "issued", section: "bcr",
     selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true, hideOverdue: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 6.36 (staff request): Full details leads with Inspections beside the
@@ -564,7 +571,7 @@ var REVIEW_TYPES = [
     hideCategories: [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL, CAT_REV_DONE, CAT_READY],
     queueCards: true,
     // IWF-B (7.35): the columns name the clock they show.
-    dateHeading: "Issued", daysHeading: "Days since issue",
+    dateHeading: "Issued", daysHeading: "Days Since Issue",
     categoryNames: issuedCategoryNames(),
     categoryBlurbs: issuedCategoryBlurbs("") },
   // The Issued permits queues (6.38, staff request December 2026): choices in
@@ -573,37 +580,37 @@ var REVIEW_TYPES = [
   // these ids: saved filters store them.
   issuedQueueView("needinsp", "Needs Inspection",
     "Issued more than 90 days ago with no completed inspection.",
-    issuedInspectionCategory, issuedInspectionCards("Not scheduled", "", "Inspection scheduled"), true,
+    issuedInspectionCategory, issuedInspectionCards("Not Scheduled", "", "Inspection Scheduled"), true,
     issuedNeedsInspection, issuedReasonNeedsInspection),
   issuedQueueView("nextinsp", "Needs Next Inspection",
     "The last completed inspection was more than 45 days ago, or its date is not reported.",
-    issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true,
+    issuedInspectionCategory, issuedInspectionCards("", "Nothing Scheduled", "Next Inspection Scheduled"), true,
     issuedNeedsNextInspection, issuedReasonNextInspection),
-  issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
+  issuedQueueView("failinsp", "Failed Inspection Needs Follow-Up",
     "The last inspection failed (Failed, Not Ready, No Access or Not Approved) more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later.",
     issuedFailedCategory, issuedFailedCards(), true,
     issuedFailedNeedsFollowUp, issuedReasonFailed),
   issuedQueueView("expiring", "About To Expire",
     "Issued 21 to 24 months ago.",
-    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled"), false,
+    issuedInspectionCategory, issuedInspectionCards("Never Inspected", "Inspected, Nothing Scheduled", "Inspection Scheduled"), false,
     issuedAboutToExpire, issuedReasonAge),
   // 6.43 (staff request).
   issuedQueueView("renewal", "Need Renewal Or Final Inspection",
     "Issued more than 24 and up to 28 months ago.",
-    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled"), false,
+    issuedInspectionCategory, issuedInspectionCards("Never Inspected", "Inspected, Nothing Scheduled", "Inspection Scheduled"), false,
     issuedNeedsRenewal, issuedReasonAge),
   issuedQueueView("expired", "Expired Close Permit",
     "Issued more than 28 months ago and still on the list.",
-    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled"), false,
+    issuedInspectionCategory, issuedInspectionCards("Never Inspected", "Inspected, Nothing Scheduled", "Inspection Scheduled"), false,
     issuedExpiredToClose, issuedReasonAge),
   // Certificate of Occupancy (roadmap CO1, 7.26 trial; rules decided by the
   // maintainer 2026-12-19): its own tab for the staff who issue
   // certificates. Never rename the id "co": saved filters store it.
-  { id: "co", label: "Certificate of Occupancy", track: "cof", templateScope: "certificates", report: "certificates", section: "bcr",
+  { id: "co", label: "Certificate Of Occupancy", track: "cof", templateScope: "certificates", report: "certificates", section: "bcr",
     selector: "co", reportSchema: 3, requires: ["hascof"], excludes: [], loadOnOpen: true, hideOverdue: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 7.41: staff asked for the age of the certificate task, not the permit.
-    dateHeading: "Task active", daysHeading: "Days active",
+    dateHeading: "Task Active", daysHeading: "Days Active",
     detailLead: "certificate", detailSkip: ["noreview"],
     hideCategories: [CAT_IN_LINE, CAT_ON_APPL, CAT_REV_DONE],
     categoryNames: certificateCardNames(),
@@ -612,7 +619,7 @@ var REVIEW_TYPES = [
     requires: ["haslu"], excludes: [], taskTypeFilter: true, readyQueue: true,
     recordOpen: function(p){ return landUseRecordOpen(p); }, listsWithoutTask: landUseListedWithoutTask, withoutTaskQueue: "lmcheck",
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
-    approvedLabel: "Has completed tasks", templateScope: "lu",
+    approvedLabel: "Has Completed Tasks", templateScope: "lu",
     // A saved staff or department choice stays, matching nothing, when its
     // last open task closes (7.10); the loaded line names the report's scope.
     keepSavedChoices: true, loadedText: landUseLoadedText,
