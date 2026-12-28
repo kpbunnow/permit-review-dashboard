@@ -159,7 +159,7 @@ class COProbeTests(unittest.TestCase):
             "db_co_building_final": 5, "db_co_building_final_approved": 4,
             "db_co_fire_task": 2, "db_co_fire_approved": 1, "db_co_ready": 3,
             "db_co_fire_conflict": 0, "db_co_task_reopened": 0, "db_co_many_links": 0,
-            "db_co_task_stale": 0, "db_co_task_uncertain": 0, "db_co_fee_negative": 0,
+            "db_co_task_stale": 0, "db_co_task_uncertain": 0, "db_co_fee_negative": 0, "db_co_fee_zoning": 0,
             # 7.26: the tab lists the candidates and the clean-up group.
             # 7.42: permits 6 and 7 have only a certificate task that is not
             # active yet and no fee, so they are no longer listed.
@@ -261,7 +261,7 @@ class COProbeTests(unittest.TestCase):
         self.assertEqual(rs.CO_PREFIXES, ("BLDNRC", "BLDNCC"))
         for prefix in rs.CO_PREFIXES:
             self.assertIn("A.B1_ALT_ID LIKE '%s%%'" % prefix, rs.CO_PARENT_FROM_SQL)
-        self.assertIn("F.GF_COD = 'COO1'", rs.CO_CANDIDATE_FROM_SQL)
+        self.assertIn("F.GF_COD IN ('COO1','ZNCOO')", rs.CO_CANDIDATE_FROM_SQL)
         self.assertIn("F.GF_ITEM_STATUS_FLAG = 'INVOICED'", rs.CO_CANDIDATE_FROM_SQL)
         self.assertEqual(rs.CO_FINAL_APPROVED, ("Approved", "CO Approved Open", "CO Approved Closed"))
         self.assertEqual(rs.CO_FINAL_TYPE, "Final")

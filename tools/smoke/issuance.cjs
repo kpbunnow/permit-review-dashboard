@@ -1574,8 +1574,8 @@ module.exports = async function (scenario, origin) {
       assert.match(await waiting.innerText(),/Fire Inspection not approved \(Pending\)/);
       await waiting.locator(".trk-c-more").click();
       assert.match(await waiting.innerText(),/Withdrawn, cannot be finished; Check by hand: HVAC permit/);
-      assert.match(await p.locator('.rec[data-record-id="BLDNRC-2099-00303"]').innerText(),/No COO1 fee/);
-      assert.match(await p.locator('#cardsArea').innerText(),/Ready To Issue[\s\S]*Clean-Up: Task Open, No COO1 Fee/);
+      assert.match(await p.locator('.rec[data-record-id="BLDNRC-2099-00303"]').innerText(),/No certificate fee/);
+      assert.match(await p.locator('#cardsArea').innerText(),/Ready To Issue[\s\S]*Clean-Up: Task Open, No Certificate Fee/);
       await (await openDetails(waiting)).click();
       const dlg=p.locator('#drawer');
       assert.match(await dlg.innerText(),/Certificate of Occupancy/);
@@ -1626,7 +1626,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       // The cards say their count and name as two words ("1 Waiting").
       const boxes=(await tree()).names('checkbox');
-      for (const card of ['1 Waiting','1 Ready To Issue','1 Clean-Up: Task Open, No COO1 Fee'])
+      for (const card of ['1 Waiting','1 Ready To Issue','1 Clean-Up: Task Open, No Certificate Fee'])
         assert.ok(boxes.includes(card),card+' in '+JSON.stringify(boxes));
       // The row's controls in reading order, each with a visible focus ring.
       const id='BLDNCC-2099-00302', row=p.locator('.rec[data-record-id="'+id+'"]');
@@ -1901,7 +1901,7 @@ module.exports = async function (scenario, origin) {
       state.answer=coAnswer;await refreshUnder(f10);
       const detail=await drawer();
       assert.doesNotMatch(detail,/Refresh Certificate of Occupancy/);
-      assert.match(detail,/COO1 fee assessed, not invoiced/);
+      assert.match(detail,/Certificate fee assessed, not invoiced/);
       await p.keyboard.press('Escape');
       await count(p,waiting);await kept();
       await p.locator('.card[data-cat="Needs Review"]').click();await count(p,coListed.length);

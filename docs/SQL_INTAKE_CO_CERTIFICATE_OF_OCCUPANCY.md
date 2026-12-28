@@ -32,14 +32,14 @@ kept in the repository.
 | Rule | Decision |
 |---|---|
 | Record types | Building permits whose number starts **BLDNRC** (residential) or **BLDNCC** (commercial). No other permit has a certificate of occupancy. |
-| Needs a certificate | The permit has a **COO1** fee line ("First Certificate of Occupancy"), **invoiced and paid**. A voided line never counts. No other fee code matters. |
+| Needs a certificate | The permit has a **COO1** ("First Certificate of Occupancy") or a **ZNCOO** ("Certificate of Occupancy for Zoning Change of Use or Occupancy") fee line, **invoiced and paid**. Either one is enough (D-102, December 28, 2026). A voided line never counts. No other fee code matters. The city runs below are older: they counted COO1 only. |
 | Listed | From the day the permit is **issued** (Permit Issuance completed as Issued). |
 | Removed | A completed certificate task removes the permit unless another task is active and appears open. An inactive row cannot reopen a permit. |
 | Reopened (trial) | A task marked active and explicitly unfinished must have a status date later than **every** completion on the same parent. Flag **Certificate task was reopened** for a manual check. If order is unclear, including an older active task, tied or missing dates or a missing completion flag, keep the permit in Waiting even if it has no fee. |
 | Old permits | **Every** listed permit is shown, however long ago it was issued (Decided after the run: 889 were issued more than three years ago, and staff will clean them up by hand). |
 | No Fire Inspection task | A BLDNCC permit with no Fire Inspection task stays **Ready to issue** if all other requirements pass. Show the **No Fire Inspection task** flag for a manual check. |
-| Task open, no fee | Issued BLDNRC/BLDNCC permits with the Certificate of Occupancy task active and unfinished but no invoiced COO1 fee go in their **own clean-up group** (Decided after the run: 3,921). The maintainer handles them in Accela. |
-| Paid | **One fully paid active invoiced COO1 line is enough**, even if another is unpaid. Sum payments from `X4PAYMENT_FEEITEM` for each line separately. If no invoiced line is fully covered, the invoiced permit stays Waiting. A **negative** invoiced COO1 line is a credit: it never counts as the fee or as paid (7.30). A zero line is a waived fee and needs no payment. A line with no amount is never paid. |
+| Task open, no fee | Issued BLDNRC/BLDNCC permits with the Certificate of Occupancy task active and unfinished but no invoiced fee of either code go in their **own clean-up group** (Decided after the run: 3,921). The maintainer handles them in Accela. |
+| Paid | **One fully paid active invoiced line of either code is enough**, even if another is unpaid. Sum payments from `X4PAYMENT_FEEITEM` for each line separately. If no invoiced line is fully covered, the invoiced permit stays Waiting. A **negative** invoiced line is a credit: it never counts as the fee or as paid (7.30). A zero line is a waived fee and needs no payment. A line with no amount is never paid. |
 | Trade permits | The permit's **related records** in Accela: electrical, HVAC and plumbing permits (for example BLDNRE/BLDNRH/BLDNRP under BLDNRC, BLDNCE/BLDNCH/BLDNCP under BLDNCC). Staff link them when the records are made, and the maintainer considers the links generally reliable. |
 | Not a trade permit | Any other related record, such as an Early Start permit (BLDCES). It is shown in Full details but never decides readiness. |
 | Finished | The most recent **Final** inspection (the same inspection type on every permit) has the result **Approved**, **CO Approved Open** or **CO Approved Closed**. If there is more than one Final, the most recent one decides. |
@@ -54,14 +54,14 @@ kept in the repository.
 - **Ready to issue:** the fee is invoiced and paid, the building permit's own
   Final is finished, every linked trade permit's Final is finished and, on
   BLDNCC, Fire Inspection is Approved or the task is absent and flagged.
-- **Waiting:** everything else with the COO1 fee invoiced. The row names
+- **Waiting:** everything else with a COO1 or ZNCOO fee invoiced. The row names
   what is still open, for example "Electric: latest Final Failed" or "Fire
   Inspection not approved".
-- **Clean-up: task open, no COO1 fee:** issued BLDNRC/BLDNCC permits whose
+- **Clean-up: task open, no certificate fee:** issued BLDNRC/BLDNCC permits whose
   Certificate of Occupancy task is open (active and not completed; 7.42) with
-  no invoiced COO1 line. A task Accela has added but not made active yet
+  no invoiced line of either code. A task Accela has added but not made active yet
   ("Up Next" while inspections are in progress) is not open. The row
-  says which: no COO1 line, COO1 assessed but not invoiced, or COO1 voided or
+  says which: no such line, one assessed but not invoiced, or one voided or
   credited.
 - **Flags:** a missing trade, a closed-out trade, no Fire Inspection task on
   BLDNCC, or a fee that is invoiced but not paid. Flags appear in either group. A permit with no trade linked is
@@ -266,6 +266,7 @@ New counts-only probes for the owner questions:
 | `db_co_task_reopened` | Active, explicitly open task dated after every completion (flagged) |
 | `db_co_task_uncertain` | Active and completed tasks without a confirmed reopening (Waiting) |
 | `db_co_task_stale` | Issued permits with a completed task and an open task that is not active (7.30: not listed) |
+| `db_co_fee_zoning` | Listed for the ZNCOO fee: it is invoiced and no COO1 line is (7.69, D-102) |
 | `db_co_fee_negative` | Listed permits with a negative invoiced COO1 line (7.30: a credit; never the fee, never paid) |
 | `db_co_many_links` | Listed permits with more than 100 live related records (near the 16,384-character limit on `Links`, which refuses the whole list) |
 

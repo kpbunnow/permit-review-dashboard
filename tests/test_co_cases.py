@@ -223,6 +223,8 @@ class COCaseSqlStage(unittest.TestCase):
         linked = co_sqlite.members(db, probes["db_co_linked_electrical"])
         for key in keys("T20", "T23", "T24"):
             self.assertIn(key, linked)
+        # D-102: listed for the ZNCOO fee alone (not Z03 to Z05, which have COO1 too).
+        self.assertEqual(co_sqlite.members(db, probes["db_co_fee_zoning"]), keys("Z01", "Z02", "Z08"))
         self.assertEqual(co_sqlite.members(db, probes["db_co_fee_negative"]), keys("F18", "F19", "F22"))
         self.assertEqual(co_sqlite.members(db, probes["db_co_many_links"]), [])
 

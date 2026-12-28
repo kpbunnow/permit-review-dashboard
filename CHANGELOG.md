@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.69
+
+- **Certificate Of Occupancy: the ZNCOO fee counts too.** A permit charged the fee for a zoning change of use or occupancy (ZNCOO) is treated like one charged COO1: either fee, invoiced and paid, is enough. Before, such a permit was in the clean-up group as "No COO1 fee", or was not listed. The clean-up group is called **Clean-Up: Task Open, No Certificate Fee**, and the rows say "certificate fee" in place of "COO1 fee".
+
 ## 7.68
 
 - **Copy List keeps the links.** Paste a copied list into Excel, Outlook or Word and each record number opens its record in Accela, as it does in the dashboard. This includes both Inspections views.
@@ -10,7 +14,7 @@
 ## 7.67
 
 - **Online Permits: No Review Needed is gone.** It listed part of At Permit Issuance a second time. Every one of its permits is still in **At Permit Issuance**, and Full Details still says when a permit needed no review. If you saved filters in it, the dashboard now opens At Permit Issuance with the same choices.
-- **Online Permits: "Left At Intake" is now "Intake Task Still Open"**, and the word before it is **Clean-Up** instead of More. The records are the same: they have moved on, but their Intake task was never closed in Accela. The line above the list says what to do.
+- **Online Permits: "Left At Intake" is now "Intake Task Still Open"**, and the word before it is **Clean-Up** instead of More. The line above the list says what to do.
 
 ## 7.66
 

@@ -371,7 +371,7 @@
   "below": [
    "Certificate Facts",
    "(6)",
-   "Issued, Task Active Since, Record Status, Type, COO1 Fee, Certificate Task",
+   "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task",
    "Other Related Records, Not Counted",
    "(1)",
    "EAR-2099-00513"
@@ -391,7 +391,7 @@
    "Task Active Since: 11/26/2026 (estimated from the latest completed earlier workflow step)",
    "Record Status: Issued",
    "Type: Building / New Construction / Commercial",
-   "COO1 Fee: Invoiced, paid",
+   "Certificate Fee: Invoiced, paid",
    "Certificate Task: Active Pending"
   ],
   "controls": [
@@ -410,7 +410,7 @@
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
-   "opens Certificate Facts (6)Issued, Task Active Since, Record Status, Type, COO1 Fee, Certificate Task",
+   "opens Certificate Facts (6)Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task",
    "opens Other Related Records, Not Counted (1)EAR-2099-00513"
   ],
   "hover, head": [
@@ -458,7 +458,7 @@
   "below": [
    "Certificate Facts",
    "(6)",
-   "Issued, Task Active Since, Record Status, Type, COO1 Fee, Certificate Task"
+   "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "first line": [
    "Certificate Of Occupancy: Ready To Issue",
@@ -471,7 +471,7 @@
    "Task Active Since: 11/26/2026",
    "Record Status: Issued",
    "Type: Building / New Construction / Commercial",
-   "COO1 Fee: Invoiced, paid",
+   "Certificate Fee: Invoiced, paid",
    "Certificate Task: Active Pending"
   ],
   "controls": [
@@ -484,7 +484,7 @@
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
-   "opens Certificate Facts (6)Issued, Task Active Since, Record Status, Type, COO1 Fee, Certificate Task"
+   "opens Certificate Facts (6)Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "hover, head": [
    "Open this record in Accela",
@@ -886,7 +886,7 @@
   "below": [
    "Certificate Facts",
    "(6)",
-   "Issued, Task Active Since, Record Status, Type, COO1 Fee, Certificate Task"
+   "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "first line": [
    "Certificate Of Occupancy: Waiting: 1 open",
@@ -899,7 +899,7 @@
    "Task Active Since: Not reported; the task was completed before, so no days are counted",
    "Record Status: Issued",
    "Type: Building / New Construction / Commercial",
-   "COO1 Fee: Invoiced, paid",
+   "Certificate Fee: Invoiced, paid",
    "Certificate Task: Active, reopened after completion Pending"
   ],
   "controls": [
@@ -912,7 +912,7 @@
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
-   "opens Certificate Facts (6)Issued, Task Active Since, Record Status, Type, COO1 Fee, Certificate Task"
+   "opens Certificate Facts (6)Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "hover, head": [
    "Open this record in Accela",
@@ -1397,7 +1397,7 @@
   "below": [
    "Certificate Facts",
    "(6)",
-   "Issued, Task Active Since, Record Status, Type, COO1 Fee, Certificate Task"
+   "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "first line": [
    "Certificate Of Occupancy: Ready To Issue",
@@ -1410,7 +1410,7 @@
    "Task Active Since: 11/26/2026",
    "Record Status: Issued",
    "Type: Building / New Construction / Commercial",
-   "COO1 Fee: Invoiced, paid",
+   "Certificate Fee: Invoiced, paid",
    "Certificate Task: Active Pending"
   ],
   "controls": [
@@ -1423,7 +1423,7 @@
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
-   "opens Certificate Facts (6)Issued, Task Active Since, Record Status, Type, COO1 Fee, Certificate Task"
+   "opens Certificate Facts (6)Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "hover, head": [
    "Open this record in Accela",

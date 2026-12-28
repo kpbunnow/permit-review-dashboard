@@ -1796,7 +1796,7 @@ DROP TABLE #itk;
 # Nothing reads these but `--diagnose --database`; there is no list query
 # yet. The maintainer's rules (December 19, 2026):
 #   - only BLDNRC and BLDNCC building permits can need a certificate, and one
-#     is needed when the permit carries the COO1 fee (First Certificate of
+#     is needed when the permit carries the COO1 or the ZNCOO fee (First Certificate of
 #     Occupancy), invoiced and paid; a voided fee line never counts
 #   - a permit is listed from the day it is issued (Permit Issuance Issued)
 #     until its Certificate of Occupancy task is completed
@@ -1828,7 +1828,9 @@ def _co_same(a, b, prefix="B1_PER_ID"):
 
 
 CO_PREFIXES = ("BLDNRC", "BLDNCC")
-CO_FEE_CODE = "COO1"
+# Either fee is enough (D-102, maintainer, December 28, 2026): COO1 is the
+# First Certificate of Occupancy, ZNCOO the one for a zoning change of use.
+CO_FEE_CODES = ("COO1", "ZNCOO")
 # 7.45: a plain "Electrical", "Plumbing" or "HVAC" record counts the same as
 # a "New ..." one (staff treat them alike).
 CO_TRADES = (("electrical", ("New Electrical", "Electrical")), ("hvac", ("New HVAC", "HVAC")),
@@ -1892,12 +1894,12 @@ CO_PARENT_FROM_SQL = (CO_ISSUED_FROM_SQL + "\n  AND (NOT " + _CO_TASK_DONE +
                       "\n       OR " + _CO_TASK_ACTIVE_OPEN + ")")
 
 
-def _co_fee(condition):
+def _co_fee(condition, codes=CO_FEE_CODES):
     return ("EXISTS (SELECT 1 FROM dbo.F4FEEITEM AS F WHERE " + _co_same("F", "A") +
-            " AND F.REC_STATUS = 'A' AND F.GF_COD = '" + CO_FEE_CODE + "' AND " + condition + ")")
+            " AND F.REC_STATUS = 'A' AND F.GF_COD IN (" + ",".join("'%s'" % code for code in codes) + ") AND " + condition + ")")
 
 
-# 7.30 (CO2 review): a negative invoiced COO1 line is a credit, not a
+# 7.30 (CO2 review): a negative invoiced fee line is a credit, not a
 # certificate fee. With no payments its sum (0) was "at least" its amount, so
 # it paid itself and the permit could show Ready beside an unpaid line. It now
 # reads as credited (FeeState OTHER) and never pays; db_co_fee_negative counts
@@ -1978,13 +1980,13 @@ _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OP
 # The Certificate of Occupancy list (CO1/CO2, 7.26; DATABASE_VIEWS
 # "certificates"). One row per issued BLDNRC / BLDNCC permit whose
 # certificate task is unfinished (including potential reopenings), with an
-# invoiced COO1 fee (the permits needing a certificate) or has that task open
+# invoiced COO1 or ZNCOO fee (the permits needing a certificate) or has that task open
 # without one (the clean-up group the maintainer asked for). 5,279 permits on
 # the December 19, 2026 city run. The row carries the facts; the page applies
 # the rules (59i-certificates.js), so they are tested in one place:
 #   FeeState       INVOICED, NEW (assessed only), OTHER (voided, credited) or
-#                  NONE: the best COO1 line on the permit
-#   FeePaid        Y when an invoiced COO1 line is covered by its own payments
+#                  NONE: the best COO1 or ZNCOO line on the permit
+#   FeePaid        Y when an invoiced line is covered by its own payments
 #                  (X4PAYMENT_FEEITEM; maintainer, December 19: 1,353 of 1,358)
 #   CoTaskReopened N without completion, Y for a later open task, U for
 #                  uncertain order (verify before issue or clean-up).
@@ -2014,8 +2016,8 @@ _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OP
 #                  replaced by a space, so a name cannot break the list.
 # Read-only, live through ERDBPROD. The contacts come beside it
 # (CO_CONTACTS_SQL, 7.41).
-# 7.42: without an invoiced COO1 fee, only an ACTIVE, unfinished certificate
-# task lists the permit (clean-up: "task open, no COO1 fee"). Before, any
+# 7.42: without an invoiced fee, only an ACTIVE, unfinished certificate
+# task lists the permit (clean-up: "task open, no fee"). Before, any
 # certificate task row did, including the inactive one Accela shows under
 # "Up Next" while inspections are still in progress, so staff saw thousands
 # of newly issued permits as clean-up that had nothing to clean up.
@@ -2146,6 +2148,9 @@ CO_PROBES = (
     ("db_co_fee_other",
      remote_count(CO_PARENT_FROM_SQL + "\n  AND " +
                   _co_fee("ISNULL(F.GF_ITEM_STATUS_FLAG,'') NOT IN ('NEW','INVOICED')"))),
+    ("db_co_fee_zoning",
+     remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND NOT " +
+                  _co_fee("F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND ISNULL(F.GF_FEE, 0) >= 0", ("COO1",)))),
     ("db_co_candidates_live", remote_count(CO_CANDIDATE_FROM_SQL)),
     # Paid, two ways: the fee line's own payments (X4PAYMENT_FEEITEM; fails
     # alone if that table differs), and the permit's whole balance.
@@ -2242,7 +2247,7 @@ CO_PROBES = (
     ("db_co_task_stale",
      remote_count(CO_ISSUED_FROM_SQL + "\n  AND " + _CO_TASK_DONE + "\n  AND " + _CO_TASK_IDLE_OPEN +
                   "\n  AND NOT " + _CO_TASK_ACTIVE_OPEN)),
-    # 7.30: listed permits with a negative invoiced COO1 line (a credit). It
+    # 7.30: listed permits with a negative invoiced fee line (a credit). It
     # never counts as the fee or as paid.
     ("db_co_fee_negative",
      remote_count(CO_LIST_FROM_SQL + "\n  AND " + _co_fee("F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND F.GF_FEE < 0"))),

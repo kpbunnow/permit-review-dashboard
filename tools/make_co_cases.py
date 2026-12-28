@@ -244,37 +244,37 @@ def hand_cases():
     c.expects("ready", row={"FeePaid": "Y"})
     c = new("F03", "partly paid", base=False)
     c.permit().issued().co_task().fee(payments=(60,)).final("Approved").trades()
-    c.expects("waiting", ["COO1 fee not paid"], row={"FeePaid": "N"})
+    c.expects("waiting", ["Certificate fee not paid"], row={"FeePaid": "N"})
     c = new("F04", "paid, then the payment credited back", base=False)
     c.permit().issued().co_task().fee(payments=(100, -100)).final("Approved").trades()
-    c.expects("waiting", ["COO1 fee not paid"])
+    c.expects("waiting", ["Certificate fee not paid"])
     c = new("F05", "payment voided (inactive)", base=False)
     c.permit().issued().co_task().fee(payments=((100, "I"),)).final("Approved").trades()
-    c.expects("waiting", ["COO1 fee not paid"])
+    c.expects("waiting", ["Certificate fee not paid"])
     c = new("F06", "one paid line is enough beside an unpaid one", base=False)
     c.permit().issued().co_task().fee(payments=(100,)).fee().final("Approved").trades()
     c.expects("ready")
     c = new("F07", "payments cannot cross from one line to another", base=False)
     c.permit().issued().co_task().fee(payments=(60,)).fee(payments=(40,)).final("Approved").trades()
-    c.expects("waiting", ["COO1 fee not paid"])
+    c.expects("waiting", ["Certificate fee not paid"])
     c = new("F08", "overpaid", base=False)
     c.permit().issued().co_task().fee(payments=(150,)).final("Approved").trades()
     c.expects("ready")
     c = new("F09", "the only invoiced line is inactive", base=False)
     c.permit().issued().co_task().fee(rec="I", payments=(100,)).final("Approved").trades()
-    c.expects("cleanup", reason="No COO1 fee", row={"FeeState": "NONE"})
+    c.expects("cleanup", reason="No certificate fee", row={"FeeState": "NONE"})
     c = new("F10", "assessed, not invoiced", base=False)
     c.permit().issued().co_task().fee("NEW").final("Approved").trades()
-    c.expects("cleanup", reason="COO1 fee assessed, not invoiced", row={"FeeState": "NEW"})
+    c.expects("cleanup", reason="Certificate fee assessed, not invoiced", row={"FeeState": "NEW"})
     c = new("F11", "voided line only", base=False)
     c.permit().issued().co_task().fee("VOIDED", payments=(100,)).final("Approved").trades()
-    c.expects("cleanup", reason="COO1 fee voided or credited", row={"FeeState": "OTHER"})
+    c.expects("cleanup", reason="Certificate fee voided or credited", row={"FeeState": "OTHER"})
     c = new("F12", "credited line only", base=False)
     c.permit().issued().co_task().fee("CREDITED").final("Approved").trades()
-    c.expects("cleanup", reason="COO1 fee voided or credited")
+    c.expects("cleanup", reason="Certificate fee voided or credited")
     c = new("F13", "a paid voided line never pays an invoiced one", base=False)
     c.permit().issued().co_task().fee("VOIDED", payments=(100,)).fee().final("Approved").trades()
-    c.expects("waiting", ["COO1 fee not paid"], row={"FeeState": "INVOICED", "FeePaid": "N"})
+    c.expects("waiting", ["Certificate fee not paid"], row={"FeeState": "INVOICED", "FeePaid": "N"})
     c = new("F14", "status flag in lower case", base=False)
     c.permit().issued().co_task().fee("invoiced", payments=(100,)).final("Approved").trades()
     c.expects("ready", row={"FeeState": "INVOICED"})
@@ -311,10 +311,40 @@ def hand_cases():
     c.expects("ready", row={"FireStatus": "Approved", "FireDate": "2026-11-30T10:00:00", "FireInspector": "Alex Sample"})
     c = new("F15", "task open with no fee at all", base=False)
     c.permit().issued().co_task().final("Approved").trades()
-    c.expects("cleanup", reason="No COO1 fee")
+    c.expects("cleanup", reason="No certificate fee")
     c = new("F16", "another fee paid, COO1 not", base=False)
     c.permit().issued().co_task().fee().fee(code="BLDPRMT", payments=(500,)).final("Approved").trades()
-    c.expects("waiting", ["COO1 fee not paid"])
+    c.expects("waiting", ["Certificate fee not paid"])
+    # D-102 (maintainer, December 28, 2026): the fee for a zoning change of
+    # use, ZNCOO, is as good as COO1, by the same rules line by line.
+    zoning = dict(code="ZNCOO")
+    c = new("Z01", "ZNCOO invoiced and paid, no COO1: enough", base=False)
+    c.permit().issued().co_task().fee(payments=(100,), **zoning).final("Approved").trades()
+    c.expects("ready", row={"FeeState": "INVOICED", "FeePaid": "Y"})
+    c = new("Z02", "ZNCOO invoiced, not paid", base=False)
+    c.permit().issued().co_task().fee(**zoning).final("Approved").trades()
+    c.expects("waiting", ["Certificate fee not paid"], row={"FeeState": "INVOICED", "FeePaid": "N"})
+    c = new("Z03", "ZNCOO paid beside an unpaid COO1: one is enough", base=False)
+    c.permit().issued().co_task().fee().fee(payments=(100,), **zoning).final("Approved").trades()
+    c.expects("ready", row={"FeePaid": "Y"})
+    c = new("Z04", "COO1 paid beside an unpaid ZNCOO: one is enough", base=False)
+    c.permit().issued().co_task().paid().fee(**zoning).final("Approved").trades()
+    c.expects("ready", row={"FeePaid": "Y"})
+    c = new("Z05", "half paid on each code: neither line is paid", base=False)
+    c.permit().issued().co_task().fee(payments=(50,)).fee(payments=(50,), **zoning).final("Approved").trades()
+    c.expects("waiting", ["Certificate fee not paid"])
+    c = new("Z06", "ZNCOO assessed, not invoiced", base=False)
+    c.permit().issued().co_task().fee("NEW", **zoning).final("Approved").trades()
+    c.expects("cleanup", reason="Certificate fee assessed, not invoiced", row={"FeeState": "NEW"})
+    c = new("Z07", "ZNCOO voided", base=False)
+    c.permit().issued().co_task().fee("VOIDED", payments=(100,), **zoning).final("Approved").trades()
+    c.expects("cleanup", reason="Certificate fee voided or credited", row={"FeeState": "OTHER"})
+    c = new("Z08", "ZNCOO paid, certificate task not active yet: listed for the fee", base=False)
+    c.permit().issued().co_task(lv1="N").fee(payments=(100,), **zoning).final("Approved").trades()
+    c.expects("ready")
+    c = new("Z09", "ZNCOO paid, certificate task completed: not listed", base=False)
+    c.permit().issued().fee(payments=(100,), **zoning).co_task("Issued", "N", "Y").final("Approved").trades()
+    c.expects(listed=False)
     c = new("F17", "invoiced at zero", base=False)
     c.permit().issued().co_task().fee(amount=0).final("Approved").trades()
     c.expects("ready")
@@ -480,18 +510,18 @@ def hand_cases():
     c = new("R14", "reopened with no COO1 fee: clean-up, still flagged", base=False)
     c.permit().issued().final("Approved").trades()
     c.task("Certificate of Occupancy", "Issued", "N", "Y", "2026-11-30").co_task()
-    c.expects("cleanup", reason="No COO1 fee", flags=["Certificate task was reopened"])
+    c.expects("cleanup", reason="No certificate fee", flags=["Certificate task was reopened"])
     # 7.30 (CO2 review): a negative invoiced line (a credit) is never the fee
     # and never pays; before, its empty payment sum "covered" it.
     c = new("F18", "negative invoiced line beside an unpaid one", base=False)
     c.permit().issued().co_task().fee(amount=-100).fee().final("Approved").trades()
-    c.expects("waiting", ["COO1 fee not paid"], row={"FeeState": "INVOICED", "FeePaid": "N"})
+    c.expects("waiting", ["Certificate fee not paid"], row={"FeeState": "INVOICED", "FeePaid": "N"})
     c = new("F19", "only a negative invoiced line", base=False)
     c.permit().issued().co_task().fee(amount=-100).final("Approved").trades()
-    c.expects("cleanup", reason="COO1 fee voided or credited", row={"FeeState": "OTHER", "FeePaid": "N"})
+    c.expects("cleanup", reason="Certificate fee voided or credited", row={"FeeState": "OTHER", "FeePaid": "N"})
     c = new("F20", "an invoiced line with no amount is the fee, never paid", base=False)
     c.permit().issued().co_task().fee(amount=None, payments=(100,)).final("Approved").trades()
-    c.expects("waiting", ["COO1 fee not paid"], row={"FeeState": "INVOICED", "FeePaid": "N"})
+    c.expects("waiting", ["Certificate fee not paid"], row={"FeeState": "INVOICED", "FeePaid": "N"})
     c = new("F21", "negative invoiced line, no task: not listed", base=False)
     c.permit().issued().fee(amount=-100).final("Approved").trades()
     c.expects(listed=False)
@@ -505,12 +535,12 @@ def hand_cases():
 FEES = {
     "paid": (lambda c: c.paid(), [], None),
     "split": (lambda c: c.fee(payments=(30, 70)), [], None),
-    "unpaid": (lambda c: c.fee(), ["COO1 fee not paid"], None),
-    "partial": (lambda c: c.fee(payments=(99,)), ["COO1 fee not paid"], None),
-    "credited": (lambda c: c.fee(payments=(100, -40)), ["COO1 fee not paid"], None),
-    "none": (lambda c: c, [], "No COO1 fee"),
-    "new": (lambda c: c.fee("NEW"), [], "COO1 fee assessed, not invoiced"),
-    "voided": (lambda c: c.fee("VOIDED", payments=(100,)), [], "COO1 fee voided or credited"),
+    "unpaid": (lambda c: c.fee(), ["Certificate fee not paid"], None),
+    "partial": (lambda c: c.fee(payments=(99,)), ["Certificate fee not paid"], None),
+    "credited": (lambda c: c.fee(payments=(100, -40)), ["Certificate fee not paid"], None),
+    "none": (lambda c: c, [], "No certificate fee"),
+    "new": (lambda c: c.fee("NEW"), [], "Certificate fee assessed, not invoiced"),
+    "voided": (lambda c: c.fee("VOIDED", payments=(100,)), [], "Certificate fee voided or credited"),
 }
 FINALS = {
     "approved": (lambda c: c.final("Approved"), []),
@@ -638,7 +668,7 @@ def survey_cases():
     yield c.expects(listed=False)
     c = base(1022, "R22", "active certificate task with no completion flag, no fee: clean-up")
     c.co_task(lv2=None).final("Approved").trades()
-    yield c.expects("cleanup", reason="No COO1 fee", row={"CoTaskActive": "Y", "CoTaskReopened": "N",
+    yield c.expects("cleanup", reason="No certificate fee", row={"CoTaskActive": "Y", "CoTaskReopened": "N",
                                                           "CoTaskStart": "2026-11-20T08:00:00"}, days=30,
                     start_from="track")
     c = base(1023, "R23", "two open certificate tasks: the active one is shown, not the newer inactive one")
@@ -670,10 +700,10 @@ def survey_cases():
     yield c.expects("ready", row={"FeePaid": "Y"})
     c = base(1025, "F27", "the only assessed line is inactive").co_task().fee("NEW", rec="I").final("Approved")
     c.trades()
-    yield c.expects("cleanup", reason="No COO1 fee", row={"FeeState": "NONE"})
+    yield c.expects("cleanup", reason="No certificate fee", row={"FeeState": "NONE"})
     c = base(1026, "F28", "the only voided line is inactive").co_task().fee("VOIDED", rec="I").final("Approved")
     c.trades()
-    yield c.expects("cleanup", reason="No COO1 fee", row={"FeeState": "NONE"})
+    yield c.expects("cleanup", reason="No certificate fee", row={"FeeState": "NONE"})
     c = base(1027, "F29", "invoiced at zero and no certificate task: listed for the fee").fee(amount=0)
     c.final("Approved").trades()
     yield c.expects("ready", row={"FeeState": "INVOICED", "FeePaid": "Y", "CoTaskActive": "N"}, days=202,
@@ -722,7 +752,7 @@ def reopened_cases():
                     start_from="track")
     c = base(1045, "N05", "reopened with no fee and no start date: clean-up, no estimate")
     c.task(task, "Issued", "N", "Y", "2026-11-30").task(task, None, "Y", "N", "2026-12-14")
-    yield c.expects("cleanup", reason="No COO1 fee", flags=flag, row=before, days="none", start_from="")
+    yield c.expects("cleanup", reason="No certificate fee", flags=flag, row=before, days="none", start_from="")
     # The row's comment is folded after its start: the reason for the missing
     # date must be in the part that shows.
     c = Case(1046, "N06", "reopened with no start date, and three trades with no Final: a long comment")
