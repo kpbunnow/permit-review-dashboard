@@ -297,6 +297,12 @@ test('usage counts list the most used first and ignore bad entries', () => {
   assert.deepEqual([...d.problemUsageLines({since: 'x', views: {}, actions: {}})], ['Use on this computer: nothing counted yet']);
 });
 
+test('7.66: a use counted under the earlier capitals goes on under that name', () => {
+  const d = D();
+  assert.equal(d.problemUsageKey({'permit row: Full details': 40}, 'permit row: Full Details'), 'permit row: Full details');
+  assert.equal(d.problemUsageKey({'a': 1}, 'permit row: Full Details'), 'permit row: Full Details');
+});
+
 test('the browser line also reads Chromium without its brand', () => {
   const d = D();
   assert.equal(d.browserLine('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36'), 'Chrome 140');

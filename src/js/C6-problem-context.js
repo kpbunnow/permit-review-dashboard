@@ -116,11 +116,19 @@ function problemUsageRead(){
   return { since: new Date().toISOString().slice(0, 10), views: {}, actions: {} };
 }
 
+// A name counted before under other capitals keeps its count (7.66: labels
+// were given capitals, and views are counted under theirs). Pure.
+function problemUsageKey(map, k){
+  if (Object.prototype.hasOwnProperty.call(map, k)) return k;
+  return Object.keys(map).filter(function(old){ return old.toLowerCase() === k.toLowerCase(); })[0] || k;
+}
+
 function problemUsageAdd(group, key){
   var k = problemPlain(key, 80);
   if (!k) return;
   try {
     var u = problemUsageRead(), map = u[group];
+    k = problemUsageKey(map, k);
     if (!Object.prototype.hasOwnProperty.call(map, k) && Object.keys(map).length >= PROBLEM_USAGE_MAX_KEYS) return;
     var n = map[k];
     map[k] = (typeof n === "number" && isFinite(n) && n >= 0 ? Math.floor(n) : 0) + 1;
