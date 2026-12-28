@@ -591,7 +591,8 @@ function emptyStateText(f, inType){
     return "No matches in the checked records. Some records could not be checked: choose Building plan not checked under Queue to see them.";
   if (f.view.readyQueue && f.preset === "bpunchecked") return siteApprovalState() === "loading" ?
     "The building plans approved at Site Plan locations are still loading, so it is not known yet which records could not be checked." :
-    "Every open record within the current filters was checked for building plans at its location.";
+    "Every open record within the current filters was checked for building plans at its location" +
+    (siteApprovalGap() ? ", in the copy shown. That copy may be out of date." : ".");
   if (f.view.readyQueue && f.preset === "bpapproved") return sourceWait((STATE.reports || {}).siteApprovals) ?
     "The building plans approved at Site Plan locations are still loading or could not be loaded, so this queue may be incomplete." :
     "No records within the current filters have a building plan approved at their location.";

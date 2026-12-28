@@ -164,8 +164,10 @@ function siteUncheckedCount(permits){ return permits.filter(siteUnchecked).lengt
 // The queue's number for "Building plan approved here". With records not
 // checked it is the least there can be ("12+"), and none is no zero ("\u2013").
 function siteApprovalCountText(permits, wait){
+  // Asked of the records, not of the report's state: it is also true while a
+  // refresh or a retry runs (V's review of 7.65).
   var n = siteApprovalCount(permits), text = countText(n, wait);
-  return n && wait === "missing" ? text + "+" : text;
+  return n && siteUncheckedCount(permits) ? text + "+" : text;
 }
 
 // Full details: this record's description above each permit's, so staff can

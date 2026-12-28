@@ -1400,7 +1400,7 @@
   .rec .site-approved .pid { display:inline; font:inherit; color:inherit; text-decoration:underline; white-space:normal; overflow-wrap:anywhere; }
   .site-approvals .site-this > * { background:var(--accent-bg); }
   .site-approvals .site-confirm { color:var(--muted); }
-  .site-approvals td:nth-child(2) { min-width:16em; white-space:normal; }
+  .site-approvals td:nth-child(2) { min-width:13em; white-space:normal; }
   #list:not([data-rt="lu"]) :is(.site-approved,.land-progress,.land-ready-badge) { display:none; }
   .land-ready-badge { display:inline-block; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
   .land-advance-alert, .land-ready-detail { padding:12px 14px; margin:0 0 12px; border:1px solid var(--success); border-radius:var(--radius-sm); color:var(--success); background:var(--success-bg); }

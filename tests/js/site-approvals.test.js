@@ -208,6 +208,8 @@ test('7.65: a known count survives a partial check, and only a whole check gives
   assert.equal(say([row(), none2], ''), '1');
   assert.equal(say([row(NONE), none2], ''), '0');
   assert.equal(say([row(), unable(2, 'no_usable_location')], 'missing'), '1+');
+  assert.equal(say([row(), unable(2, 'no_usable_location')], 'loading'), '1+', 'a refresh checks nothing yet');
+  assert.equal(say([row(), none2], 'missing'), '1', 'an old whole copy is old, not partial');
   assert.equal(say([row(NONE), unable(2, 'no_usable_location')], 'missing'), '\u2013');
   assert.equal(say([], 'loading'), '\u2026');
 });

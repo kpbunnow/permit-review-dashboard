@@ -1408,7 +1408,7 @@
   .rec .site-approved .pid { display:inline; font:inherit; color:inherit; text-decoration:underline; white-space:normal; overflow-wrap:anywhere; }
   .site-approvals .site-this > * { background:var(--accent-bg); }
   .site-approvals .site-confirm { color:var(--muted); }
-  .site-approvals td:nth-child(2) { min-width:16em; white-space:normal; }
+  .site-approvals td:nth-child(2) { min-width:13em; white-space:normal; }
   #list:not([data-rt="lu"]) :is(.site-approved,.land-progress,.land-ready-badge) { display:none; }
   .land-ready-badge { display:inline-block; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
   .land-advance-alert, .land-ready-detail { padding:12px 14px; margin:0 0 12px; border:1px solid var(--success); border-radius:var(--radius-sm); color:var(--success); background:var(--success-bg); }
@@ -8217,8 +8217,10 @@ function siteUncheckedCount(permits){ return permits.filter(siteUnchecked).lengt
 // The queue's number for "Building plan approved here". With records not
 // checked it is the least there can be ("12+"), and none is no zero ("\u2013").
 function siteApprovalCountText(permits, wait){
+  // Asked of the records, not of the report's state: it is also true while a
+  // refresh or a retry runs (V's review of 7.65).
   var n = siteApprovalCount(permits), text = countText(n, wait);
-  return n && wait === "missing" ? text + "+" : text;
+  return n && siteUncheckedCount(permits) ? text + "+" : text;
 }
 
 // Full details: this record's description above each permit's, so staff can
@@ -20129,7 +20131,8 @@ function emptyStateText(f, inType){
     return "No matches in the checked records. Some records could not be checked: choose Building plan not checked under Queue to see them.";
   if (f.view.readyQueue && f.preset === "bpunchecked") return siteApprovalState() === "loading" ?
     "The building plans approved at Site Plan locations are still loading, so it is not known yet which records could not be checked." :
-    "Every open record within the current filters was checked for building plans at its location.";
+    "Every open record within the current filters was checked for building plans at its location" +
+    (siteApprovalGap() ? ", in the copy shown. That copy may be out of date." : ".");
   if (f.view.readyQueue && f.preset === "bpapproved") return sourceWait((STATE.reports || {}).siteApprovals) ?
     "The building plans approved at Site Plan locations are still loading or could not be loaded, so this queue may be incomplete." :
     "No records within the current filters have a building plan approved at their location.";

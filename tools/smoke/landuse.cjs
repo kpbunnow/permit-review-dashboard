@@ -880,6 +880,7 @@ module.exports = async function (scenario, origin) {
       assert.equal((flag.match(/could not be checked for 1 open record/g)||[]).length,1,'said once');
       let free;hold=new Promise(r=>{free=r;});await start();
       await p.waitForFunction(()=>document.getElementById('refreshBtn').disabled);
+      assert.equal(await queue('bpapproved'),'Building plan approved here (1+)');
       assert.equal(await cell(ID),old);assert.equal(await cell('LNDMAP-2026-90002'),'May be out of date. Check Accela.');
       await button.click();assert.match(await sec.innerText(),/^[^\n]*\n+This may be out of date/);
       // The approval is gone from the answer that arrives (reopened or revoked)
