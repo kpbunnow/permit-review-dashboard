@@ -267,6 +267,7 @@ var RECORD_ACTIONS = [
   ["button.cp", copyPhone],
   [".cbtn", toggleContactPanel],
   [".tmpl-toggle", toggleTemplateList],
+  [".tmpl-opt input", notePickedTemplate],
   [".emailsel", sendSelectedEmails]        // "Create email"
 ];
 

@@ -14761,10 +14761,10 @@ function recordControlSelector(active){
 }
 
 function contactChoices(panel){
-  var template = panel.querySelector("input[type=radio]:checked");
+  var body = panel.querySelector(".tmpl-body");
   return {
     templateOpen: !!panel.querySelector(".tmpl-body.open"),
-    template: template ? template.value : "",
+    picked: body && body.getAttribute("data-picked"),
     selected: Array.from(panel.querySelectorAll(".pick:checked")).map(function(e){
       return e.getAttribute("data-email");
     })
@@ -14778,10 +14778,12 @@ function restoreContactChoices(panel, state){
   panel.querySelectorAll(".pick").forEach(function(e){
     e.checked = state.selected.indexOf(e.getAttribute("data-email")) >= 0;
   });
-  var choice = panel.querySelector('input[type=radio][value="' + cssEscape(state.template) + '"]');
-  // A refresh can change eligibility while leaving the old radio in the DOM.
-  // Keep the new visible default if the previous wording no longer applies.
-  if (choice && !choice.disabled && !choice.closest(".tmpl-off")) choice.checked = true;
+  // Only a person's pick outlives a refresh, and only while it is offered:
+  // the page's own suggestion is made anew from the new record.
+  if (body && state.picked) {
+    body.setAttribute("data-picked", state.picked);
+    syncTemplateChoices(reviewType(), true, panel);
+  }
 }
 
 // Sample the first visible record below the sticky filters. Avoid a layout
@@ -19744,20 +19746,24 @@ function syncTemplateChoices(rt, force, root){
       var permit = record && STATE.byId.get(record.getAttribute("data-record-id"));
       if (!permit) return;
       var choices = emailChoices(rt, permit);
-      var suggested = defaultTemplate(rt, permit), first = null, ok = false;
-      // A template the page chose follows the view; one a person chose stays.
-      var auto = body.getAttribute("data-auto");
+      // A template a person picked (notePickedTemplate) stays while this view
+      // offers it; otherwise the page suggests one, again on every change, so
+      // "approved and not issued" never outlives the evidence for it.
+      var suggested = defaultTemplate(rt, permit), picked = body.getAttribute("data-picked"), chosen = null;
       body.querySelectorAll(".tmpl-opt").forEach(function(opt){
         var radio = opt.querySelector("input");
         var visible = choices.some(function(t){ return t.id === radio.value; });
         opt.classList.toggle("tmpl-off", !visible);
         if (!visible) return;
-        if (suggested && radio.value === suggested.id) first = radio;
-        if (radio.checked && radio.value !== auto) ok = true;
+        if (radio.value === picked || (!chosen && suggested && radio.value === suggested.id)) chosen = radio;
       });
-      if (!ok && first) { first.checked = true; body.setAttribute("data-auto", first.value); }
+      if (chosen) chosen.checked = true;
     });
   });
+}
+// A person's click (or arrow key) on a template, also on the one already chosen.
+function notePickedTemplate(radio){
+  radio.closest(".tmpl-body").setAttribute("data-picked", radio.value);
 }
 
 // The filter controls all sit in the filter bar. Looking for them there,
@@ -22820,6 +22826,7 @@ var RECORD_ACTIONS = [
   ["button.cp", copyPhone],
   [".cbtn", toggleContactPanel],
   [".tmpl-toggle", toggleTemplateList],
+  [".tmpl-opt input", notePickedTemplate],
   [".emailsel", sendSelectedEmails]        // "Create email"
 ];
 

@@ -41,10 +41,10 @@ function recordControlSelector(active){
 }
 
 function contactChoices(panel){
-  var template = panel.querySelector("input[type=radio]:checked");
+  var body = panel.querySelector(".tmpl-body");
   return {
     templateOpen: !!panel.querySelector(".tmpl-body.open"),
-    template: template ? template.value : "",
+    picked: body && body.getAttribute("data-picked"),
     selected: Array.from(panel.querySelectorAll(".pick:checked")).map(function(e){
       return e.getAttribute("data-email");
     })
@@ -58,10 +58,12 @@ function restoreContactChoices(panel, state){
   panel.querySelectorAll(".pick").forEach(function(e){
     e.checked = state.selected.indexOf(e.getAttribute("data-email")) >= 0;
   });
-  var choice = panel.querySelector('input[type=radio][value="' + cssEscape(state.template) + '"]');
-  // A refresh can change eligibility while leaving the old radio in the DOM.
-  // Keep the new visible default if the previous wording no longer applies.
-  if (choice && !choice.disabled && !choice.closest(".tmpl-off")) choice.checked = true;
+  // Only a person's pick outlives a refresh, and only while it is offered:
+  // the page's own suggestion is made anew from the new record.
+  if (body && state.picked) {
+    body.setAttribute("data-picked", state.picked);
+    syncTemplateChoices(reviewType(), true, panel);
+  }
 }
 
 // Sample the first visible record below the sticky filters. Avoid a layout

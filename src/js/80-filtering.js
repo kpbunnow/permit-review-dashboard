@@ -29,20 +29,24 @@ function syncTemplateChoices(rt, force, root){
       var permit = record && STATE.byId.get(record.getAttribute("data-record-id"));
       if (!permit) return;
       var choices = emailChoices(rt, permit);
-      var suggested = defaultTemplate(rt, permit), first = null, ok = false;
-      // A template the page chose follows the view; one a person chose stays.
-      var auto = body.getAttribute("data-auto");
+      // A template a person picked (notePickedTemplate) stays while this view
+      // offers it; otherwise the page suggests one, again on every change, so
+      // "approved and not issued" never outlives the evidence for it.
+      var suggested = defaultTemplate(rt, permit), picked = body.getAttribute("data-picked"), chosen = null;
       body.querySelectorAll(".tmpl-opt").forEach(function(opt){
         var radio = opt.querySelector("input");
         var visible = choices.some(function(t){ return t.id === radio.value; });
         opt.classList.toggle("tmpl-off", !visible);
         if (!visible) return;
-        if (suggested && radio.value === suggested.id) first = radio;
-        if (radio.checked && radio.value !== auto) ok = true;
+        if (radio.value === picked || (!chosen && suggested && radio.value === suggested.id)) chosen = radio;
       });
-      if (!ok && first) { first.checked = true; body.setAttribute("data-auto", first.value); }
+      if (chosen) chosen.checked = true;
     });
   });
+}
+// A person's click (or arrow key) on a template, also on the one already chosen.
+function notePickedTemplate(radio){
+  radio.closest(".tmpl-body").setAttribute("data-picked", radio.value);
 }
 
 // The filter controls all sit in the filter bar. Looking for them there,
