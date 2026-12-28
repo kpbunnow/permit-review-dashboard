@@ -122,7 +122,9 @@ DB_PROBE_LABELS = {
     "db_intake_live": "live Accela data for the online intake queue",
     "db_intake_queue_intake": "the Intake queue",
     "db_intake_queue_needinfo": "the Needs Information queue",
-    "db_intake_queue_other": "the Left at Intake queue",
+    "db_intake_queue_other": "the Intake Task Still Open queue",
+    "db_intake_building_waits": "the trade permits at Intake waiting for a building permit",
+    "db_intake_building_none": "the trade permits at Intake linked to no building permit",
     "db_site_places_live": "live Accela data for the Site Plan records' parcels",
     "db_route_day_live": "live Accela data for today's inspection routes",
     "db_inspection_actuals_live": "live Accela data for yesterday's completed inspections",
@@ -139,6 +141,7 @@ LIVE_PROBES = frozenset((
     "db_issued_one_year", "db_issued_two_years", "db_issued_five_years",
     "db_issued_inspections_live", "db_issued_old_form", "db_intake_live",
     "db_intake_queue_intake", "db_intake_queue_needinfo", "db_intake_queue_other",
+    "db_intake_building_waits", "db_intake_building_none",
     "db_site_places_live", "db_route_day_live", "db_inspection_actuals_live")) | frozenset(CO_PROBE_TEXT)
 
 # What a passing count means, per probe.
@@ -167,9 +170,11 @@ DB_PROBE_COUNTS = {
     "db_issued_old_form": "%d permits, which should equal the issued-permit count",
     "db_history_live": "%d review statuses in the last 180 days",
     "db_intake_live": "%d BLD records at an open Intake task",
-    "db_intake_queue_intake": "%d new online submittals",
+    "db_intake_queue_intake": "%d online submittals and trade permits there for their building permit",
     "db_intake_queue_needinfo": "%d waiting on the applicant",
     "db_intake_queue_other": "%d records that moved on with Intake still open",
+    "db_intake_building_waits": "%d trade permits In Process with only Intake open, linked to a building permit not issued (now in Intake)",
+    "db_intake_building_none": "%d like them linked to no building permit (still in Intake Task Still Open)",
     "db_site_plan_live": "%d Site Plan tasks",
     "db_site_places_live": "%d parcels on Site Plan records",
     "db_route_day_live": "%d inspections on today's routes",

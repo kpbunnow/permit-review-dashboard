@@ -143,6 +143,9 @@ class IntakeSqlStage(unittest.TestCase):
                              ("db_intake_queue_other", "other")):
             got = sql_emulate.count(db, probes[probe], mk.NOW)
             self.assertEqual(got, len(want(queue)), "probe %s" % probe)
+        # In Process trade permits only: B01, B02, B06, B12 wait; B04 has no link.
+        self.assertEqual(sql_emulate.count(db, probes["db_intake_building_waits"], mk.NOW), 4)
+        self.assertEqual(sql_emulate.count(db, probes["db_intake_building_none"], mk.NOW), 1)
 
     def test_the_answer_passes_the_servers_checks(self):
         spec = sd.DATABASE_VIEWS["intake"]

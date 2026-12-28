@@ -159,6 +159,11 @@ def worlds():
             "party": ("B3CONTACT", dict(B1_CONTACT_TYPE="Responsible Party"))}
     intake = dict({"task": ("GPROCESS", dict(ACTIVE, SD_PRO_DES="Intake", SD_APP_DES="Additional Info Required")),
                    "applicant": APPLICANT, "pro": ("B3CONTRA", dict(B1_PRINT_FLAG="Y"))}, **APP_CONTACT)
+    # The building permit a trade permit is linked to, and its issuance.
+    building = {
+        "building": ("B1PERMIT", dict(RECORD, B1_PER_ID2="2000B", B1_ALT_ID="BLDNRC-2099-0010{n}", B1_PER_CATEGORY="New Construction")),
+        "building_task": ("GPROCESS", dict(B1_PER_ID2="2000B", SD_CHK_LV1="N", SD_CHK_LV2="N", SD_PRO_DES="Permit Issuance")),
+        "link": ("XAPP2REF", dict(B1_MASTER_ID1="{permit.B1_PER_ID1}", B1_MASTER_ID2="2000B", B1_MASTER_ID3="{permit.B1_PER_ID3}"))}
     out = {
         "active_workflow": {"sql": rs.ACTIVE_WORKFLOW_SQL, "local": True, "rows": {
             "wf": ("BI_PERMIT_ACTIVE_WORKFLOW", dict(
@@ -178,6 +183,10 @@ def worlds():
             "link": ("XAPP2REF", dict(B1_MASTER_ID1="{permit.B1_PER_ID1}", B1_MASTER_ID2="2000B", B1_MASTER_ID3="{permit.B1_PER_ID3}")),
             "applicant": APPLICANT, "pro": ("B3CONTRA", dict(B1_PRINT_FLAG="Y"))}, record=dict(B1_PER_CATEGORY="New HVAC")),
         "intake": world("BLDRES", rs.INTAKE_SQL, intake),
+        # D-101: In Process and linked, so it waits in Intake.
+        "intake:trade": world("BLDNRH", rs.INTAKE_SQL, dict(intake, task=("GPROCESS", dict(
+            ACTIVE, SD_PRO_DES="Intake", SD_APP_DES="Received")), **building),
+            record=dict(B1_APPL_STATUS="In Process", B1_PER_CATEGORY="New HVAC")),
         "tasks": world("BLDNRC", rs.TASKS_SQL, {
             "task": ("GPROCESS", dict(ACTIVE, SD_PRO_DES="Plan Review", SD_APP_DES="In Review", **STAFFED)),
             "group": ("GPROCESS_GROUP", dict(RELATION_SEQ_ID="{task.RELATION_SEQ_ID}")), "asg": ASSIGNED_DEPT, "act": ACTION_DEPT}),

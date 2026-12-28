@@ -94,7 +94,7 @@ import site_plan_approvals
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.67"
+VERSION = "7.68"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -764,13 +764,14 @@ DATABASE_VIEWS = {
                            "scope": "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits",
                            "covers": {"view": "issued", "every": True},
                            "payload": ISSUED_INSPECTIONS_PAYLOAD_BUDGET},
-    "intake": {"report": "intake", "freshness": "live", "need_rows": False, "schema": 1,
+    # 7.68 (schema 2): the linked building permits and the other open tasks.
+    "intake": {"report": "intake", "freshness": "live", "need_rows": False, "schema": 2,
                "role": "records", "load": "on demand", "probe": "db_intake_live",
                "acceptance": "none yet (6.50 trial: maintainer spot-check against Accela pending)",
                "required": ("RecordID", "FiledDate", "RecordType"),
                "columns": ("RecordStatus", "RecordStatusDate", "RecordGroup", "RecordSubType",
                            "RecordCategory", "Address", "Description", "Balance", "IntakeStatus",
-                           "IntakeStatusDate", "IntakeComment", "AssignedTo", "AssignedDate", "AccelaID1", "AccelaID2", "AccelaID3",
+                           "IntakeStatusDate", "IntakeComment", "AssignedTo", "AssignedDate", "OtherOpenCount", "BuildingCount", "BuildingPermits", "AccelaID1", "AccelaID2", "AccelaID3",
                            "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
                            "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail",
                            "AppContactName", "AppContactPhone", "AppContactEmail"),

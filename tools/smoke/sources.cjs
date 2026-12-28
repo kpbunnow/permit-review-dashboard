@@ -473,7 +473,7 @@ module.exports = async function (scenario, origin) {
       // Every answer waits, except the one that lets the page open.
       let opener = '', held = [], outcome = '';
       const send = (r, url) => outcome === 'failed' ? r.fulfill({status: 503, body: 'synthetic outage'}) :
-        r.fulfill({contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': {'/db/issuance.xml': '3', '/db/issued.xml': '3', '/db/certificates.xml': '3'}[url] || '1'}, body: url === opener && url === '/ssrs.xml' ? xml : url === opener ? historicXml : empty[url]});
+        r.fulfill({contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': {'/db/issuance.xml': '3', '/db/issued.xml': '3', '/db/certificates.xml': '3', '/db/intake.xml': '2'}[url] || '1'}, body: url === opener && url === '/ssrs.xml' ? xml : url === opener ? historicXml : empty[url]});
       await p.route(u => u.pathname in empty, r => {
         const url = new URL(r.request().url()).pathname;
         if (url === opener) { const was = outcome; outcome = ''; const sent = send(r, url); outcome = was; return sent; }
@@ -663,7 +663,7 @@ module.exports = async function (scenario, origin) {
       await p.route(u => u.pathname in body, r => { const url = new URL(r.request().url()).pathname;
         if (how[url] === 'loading') return;
         return how[url] === 'failed' ? r.fulfill({status: 503, body: 'synthetic outage'}) :
-          r.fulfill({contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': /issu(ance|ed)\.xml/.test(url) ? '3' : '1'}, body: body[url]}); });
+          r.fulfill({contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': /issu(ance|ed)\.xml/.test(url) ? '3' : /intake/.test(url) ? '2' : '1'}, body: body[url]}); });
       for (const fam of families) for (const a of ['loaded', 'loading', 'failed']) for (const b of ['loaded', 'loading', 'failed']) {
         // Historic (and the main report where it is not under test) opens the page.
         body = Object.assign({'/historic.xml': historicXml}, fam.first, fam.second); how = {};
@@ -704,14 +704,15 @@ module.exports = async function (scenario, origin) {
     await scenario("TRIAL-30: a chip says what its list says through a failed refresh and its retry, and keeps the keyboard focus", async p => {
       const intake = fs.readFileSync(path.join(root, 'tests/fixtures/intake_report.xml'), 'utf8');
       let status = 200, gate = Promise.resolve(), release = () => {};
-      await p.route('**/db/intake.xml', async r => { await gate; await r.fulfill(status === 200 ? {contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': '1'}, body: intake} : {status, body: 'synthetic outage'}); });
+      await p.route('**/db/intake.xml', async r => { await gate; await r.fulfill(status === 200 ? {contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': '2'}, body: intake} : {status, body: 'synthetic outage'}); });
       const idle = () => p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await p.goto(origin); await count(p, 4); await idle();
       await p.locator('input[name=rt][value=issue]').locator('..').click(); await p.locator('#queuePreset').selectOption('view:intake');
       await p.waitForFunction(() => /^[1-9]/.test(document.getElementById('countbar').textContent)); await idle();
+      // An earlier copy shows its records; its zeros read as loading or not available.
       const read = () => p.evaluate(() => ({chip: document.querySelector('[data-queue-view=intake] .subchip-n').textContent, count: /^\S+/.exec(document.getElementById('countbar').textContent)[0],
-        card: [...document.querySelectorAll('#cardsArea .card-n')].filter(e => e.getClientRects().length).map(e => e.textContent)[0]}));
-      const first = await read(); assert.equal(first.chip, first.count); assert.equal(first.card, undefined, 'Intake has no card (D-99)');
+        card: [...document.querySelectorAll('#cardsArea .card-n')].filter(e => e.getClientRects().length).map(e => e.textContent.replace(/[\u2013\u2026]/, '0'))}));
+      const first = await read(); assert.equal(first.chip, first.count); assert.equal(first.card.length, 3, 'its three cards (D-101)'); assert.equal(String(first.card.reduce((n, c) => n + Number(c), 0)), first.count, 'the cards add up to the list');
       status = 503; await p.locator('#refreshBtn').click(); await idle();
       assert.deepEqual(await read(), first, 'after a failed refresh');
       assert.match(await p.locator('#sourceBanner').innerText(), /Online Intake report could not be refreshed.*Showing the copy loaded/s);

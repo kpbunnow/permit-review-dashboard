@@ -6,7 +6,8 @@
 // into Excel as columns and into an Outlook message as a table. It copies
 // what the list itself shows: permit number, address, description, staff,
 // status, date and days. Contact names, phone numbers and emails are never
-// included. Rows not yet drawn on screen (6.46 "Show more") are copied too,
+// included. The record number is a link to Accela where the list has one
+// (7.68). Rows not yet drawn on screen (6.46 "Show more") are copied too,
 // from the same data the row is drawn from. Nothing leaves the computer
 // unless the person pastes it somewhere.
 
@@ -21,6 +22,20 @@ function listCopyCell(v){
   return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 
+// One row whose record number, cell `at`, opens its Accela record from the
+// pasted table, as it does in the list (7.68, staff request). The cells stay
+// text; the address goes beside them. `p`: the record, or a route stop's own
+// number and key. No link where the list has none.
+function copyRowLinked(cells, at, p){
+  var url = p && p.record_id ? accelaLinkFor(p).url : "";
+  if (/^https:\/\//i.test(url)) cells.recordLink = {at: at, url: url};
+  return cells;
+}
+function listCopyCellHtml(r, v, i){
+  var text = esc(listCopyCell(v)), link = r.recordLink;
+  return "<td>" + (link && link.at === i ? '<a href="' + esc(link.url) + '">' + text + "</a>" : text) + "</td>";
+}
+
 // The table as tab-separated text and as HTML. Pure. `columns` defaults to
 // the permit list's (the Inspections board passes its own, 6.66). `note` is a
 // line above the headings, only for a list that may be out of date.
@@ -32,7 +47,7 @@ function listCopyTable(rows, columns, note){
     (note ? '<tr><th colspan="' + columns.length + '">' + esc(listCopyCell(note)) + "</th></tr>" : "") + "<tr>" +
     columns.map(function(c){ return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>" +
     rows.map(function(r){
-      return "<tr>" + r.map(function(v){ return "<td>" + esc(listCopyCell(v)) + "</td>"; }).join("") + "</tr>";
+      return "<tr>" + r.map(function(v, i){ return listCopyCellHtml(r, v, i); }).join("") + "</tr>";
     }).join("") + "</tbody></table>";
   return { text: text, html: html };
 }
@@ -58,13 +73,16 @@ function listCopyRow(r, rt, approvalGap){
   if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   if (trk === "lu" && p.lu_missing_task) status += (status ? " \u2014 " : "") + LAND_USE_UNNAMED_TAG;
+  // What a trade permit at Intake waits for, as on its row.
+  if (trk === "itk" && task && (task.sub === SUB_ISS_BUILDING || task.sub === INTAKE_BUILT_SUB)) status += " — " + p.itk_item.buildings.filter(function(b){
+    return b.state === (task.sub === SUB_ISS_BUILDING ? "W" : "I"); }).map(function(b){ return b.id; }).join(", ");
   var cells = [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
     task ? taskStaff(task) || noStaffText(trk, task.rev, task.status, task.cat) : "", status,
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
   // Site Plan (7.63): the row's tag, and the permits its queue is about. An
   // empty cell means none found, so a record not compared says so.
-  if (trk !== "lu") return cells;
-  return cells.concat([landUseCopyText(p), siteApprovalCopyText(p, approvalGap)]);
+  if (trk === "lu") cells.push(landUseCopyText(p), siteApprovalCopyText(p, approvalGap));
+  return copyRowLinked(cells, 0, p);
 }
 
 // A source that decides which rows the view lists has not arrived yet and none

@@ -22,8 +22,11 @@ class IntakeQueryTextTests(unittest.TestCase):
         sql = rs.INTAKE_SQL
         self.assertTrue(sql.rstrip().endswith("EXEC (@q) AT ERDBPROD;"))
         self.assertIn(rs.remote_text(rs.INTAKE_CANDIDATE_FROM_SQL), sql)
-        for word in ("INSERT", "UPDATE ", "DELETE", "MERGE", "DROP", "EXEC (@q,", "INTO #"):
+        for word in ("INSERT", "UPDATE ", "DELETE", "MERGE", "EXEC (@q,"):
             self.assertNotIn(word, sql, word)
+        # 7.68: two temporary tables, as the issuance query has, and nothing else.
+        self.assertEqual(sorted(re.findall(r"\bINTO (\S+)", sql)), ["#bld", "#itk"])
+        self.assertEqual(re.findall(r"\bDROP ([^;]+);", sql), ["TABLE #bld", "TABLE #itk"])
         self.assertEqual(sd._SQL_REPORTS["intake"]["linked"], "ERDBPROD")
 
     def test_the_maintainer_population(self):
@@ -47,6 +50,9 @@ class IntakeQueryTextTests(unittest.TestCase):
         self.assertNotIn("SELECT *", sql)
         for field in ("BIRTH", "SSN", "FEIN", "DRIVER", "PASSPORT", "B1_ID_NUMBER", "SALUTATION", "GENDER"):
             self.assertNotIn(field, sql.upper(), field)
+        # L is also the link list of the shared #bld statement: Accela keys only.
+        sql = sql.replace(rs._linked_buildings_sql("#itk").replace("'", "''"), "")
+        self.assertNotIn("INTO #bld", sql)
         for alias in ("C", "L", "B"):
             used = set(re.findall(r"\b%s\.(\w+)" % alias, sql))
             allowed = {
@@ -129,7 +135,10 @@ class IntakeQueueProbeTests(unittest.TestCase):
     def setUp(self):
         db = sqlite3.connect(":memory:")
         db.executescript("""
-            CREATE TABLE B1PERMIT (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, B1_ALT_ID, REC_STATUS, B1_APPL_STATUS);
+            CREATE TABLE B1PERMIT (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, B1_ALT_ID, REC_STATUS, B1_APPL_STATUS, B1_PER_CATEGORY,
+                B1_PER_GROUP, B1_PER_TYPE);
+            CREATE TABLE XAPP2REF (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, B1_MASTER_ID1, B1_MASTER_ID2,
+                B1_MASTER_ID3, REC_STATUS);
             CREATE TABLE GPROCESS (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, SD_PRO_DES, SD_CHK_LV1, SD_CHK_LV2,
                                    SD_APP_DES, G6_STAT_DD, SD_STP_NUM);
         """)
@@ -150,7 +159,7 @@ class IntakeQueueProbeTests(unittest.TestCase):
             ("11", "Withdrawn", [("Received", "2026-12-01", 1)]),                       # Left at Intake
         ]
         for n, status, tasks in rows:
-            db.execute("INSERT INTO B1PERMIT VALUES ('MADISON', ?, 'X', 'Y', ?, 'A', ?)", (n, "BLDRES-2099-" + n, status))
+            db.execute("INSERT INTO B1PERMIT VALUES ('MADISON', ?, 'X', 'Y', ?, 'A', ?, '', 'Permitting', 'Building')", (n, "BLDRES-2099-" + n, status))
             for task_status, day, step in tasks:
                 db.execute("INSERT INTO GPROCESS VALUES ('MADISON', ?, 'X', 'Y', 'Intake', 'Y', 'N', ?, ?, ?)",
                            (n, task_status, day, step))
@@ -194,6 +203,7 @@ class IntakeQueueProbeTests(unittest.TestCase):
                          [s.replace("'", "''") for s in lists["ADDITIONAL_INFO_TASK_STATUSES"]])
         self.assertEqual(re.findall(r"'([^']+)'", sql.split(" OR ")[1]), lists["ADDITIONAL_INFO_RECORD_STATUSES"])
         self.assertEqual(rs._INTAKE_ONLINE_SQL, "A.RecordStatus = '%s'" % online)
+        self.assertIn("A.RecordStatus = '%s'" % re.search(r'TRADE_STATUS: "([^"]+)"', config).group(1), rs._INTAKE_TRADE_SQL)
         self.assertEqual(rs.INTAKE_QUEUE_FROM_SQL.count(rs.INTAKE_CANDIDATE_FROM_SQL), 1)
 
     def test_diagnose_names_each_queue(self):

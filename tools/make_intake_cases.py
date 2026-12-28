@@ -61,6 +61,7 @@ TABLES = {
                 "B1_PER_TYPE, B1_PER_SUB_TYPE, B1_PER_CATEGORY",
     "GPROCESS": KEY + ", SD_PRO_DES, SD_APP_DES, G6_STAT_DD, SD_COMMENT, SD_CHK_LV1, SD_CHK_LV2, SD_STP_NUM, "
                 "ASGN_FNAME, ASGN_MNAME, ASGN_LNAME, G6_ASGN_DD",
+    "XAPP2REF": KEY + ", B1_MASTER_ID1, B1_MASTER_ID2, B1_MASTER_ID3, REC_STATUS",
     "BPERMIT_DETAIL": KEY + ", BALANCE",
     "BWORKDES": KEY + ", B1_WORK_DESC",
     "B3CONTACT": KEY + ", B1_CONTACT_NBR, B1_FLAG, B1_CONTACT_TYPE, B1_FNAME, B1_LNAME, B1_BUSINESS_NAME, B1_PHONE1, "
@@ -92,12 +93,12 @@ def march(day):
 
 class Case(dc.Case):
     def __init__(self, n, cid, title, status=ONLINE, filed=18, prefix="BLDRES", rec="A", agency=dc.AGENCY,
-                 status_date=None, filed_text=None):
+                 status_date=None, filed_text=None, category="Alteration"):
         super().__init__(COLUMNS, n, cid, title, "%s-2099-%05d" % (prefix, n), "99ITK", agency)
         self.step = 0
         self.add("B1PERMIT", B1_ALT_ID=self.alt, REC_STATUS=rec, B1_FILE_DD=filed_text or march(filed),
                  B1_APPL_STATUS=status, B1_APPL_STATUS_DATE=march(status_date or filed), B1_PER_GROUP="Permitting",
-                 B1_PER_TYPE="Building", B1_PER_SUB_TYPE="Residential", B1_PER_CATEGORY="Alteration")
+                 B1_PER_TYPE="Building", B1_PER_SUB_TYPE="Residential", B1_PER_CATEGORY=category)
         self.add("BWORKDES", B1_WORK_DESC="Synthetic case " + cid)
 
     def intake(self, status=None, day=18, active="Y", done="N", step=None, comment=None, staff=None,
@@ -116,6 +117,27 @@ class Case(dc.Case):
                  SD_CHK_LV2=done, SD_STP_NUM=self.step)
         return self
 
+    def linked(self, number, status="In Process", issuance=(None, "N", "N"), child=True):
+        """A building permit linked to this record in Accela. issuance: its
+        Permit Issuance task (status, active, complete), or None for no such
+        task. child: this record is the related one; False: the link was
+        entered from the other side."""
+        key = ("99BLD", "00000", "%05d" % number)
+        me = tuple(self.ids[1:])
+
+        def other(table, ids, **values):
+            row = dict(zip(KEY.split(", "), (dc.AGENCY,) + tuple(ids)), **values)
+            self.rows[table].append([row.get(c) for c in COLUMNS[table]])
+
+        a, b = (me, key) if child else (key, me)
+        other("XAPP2REF", a, B1_MASTER_ID1=b[0], B1_MASTER_ID2=b[1], B1_MASTER_ID3=b[2], REC_STATUS="A")
+        other("B1PERMIT", key, B1_ALT_ID="BLDNCC-2099-%05d" % number, REC_STATUS="A", B1_APPL_STATUS=status,
+              B1_PER_GROUP="Permitting", B1_PER_TYPE="Building", B1_PER_CATEGORY="New Construction")
+        if issuance:
+            other("GPROCESS", key, SD_PRO_DES="Permit Issuance", SD_APP_DES=issuance[0], SD_CHK_LV1=issuance[1],
+                  SD_CHK_LV2=issuance[2], SD_STP_NUM=9)
+        return self
+
     def contacts(self, ended=None):
         self.add("B3CONTACT", B1_CONTACT_NBR=1, B1_CONTACT_TYPE="Applicant", B1_FNAME="Pat", B1_LNAME="Example",
                  B1_PHONE1="608-555-0101", B1_EMAIL="pat@example.com", REC_STATUS="A", B1_END_DATE=ended)
@@ -127,17 +149,20 @@ class Case(dc.Case):
         return self
 
     def expects(self, queue=None, shown="", days=None, level="ok", contacts=0, comments="", staff="",
-                task=None):
+                task=None, card=None):
         """By hand. queue: intake / needinfo / other (None: not listed).
         shown: the status the row shows. days: business days on the clock.
         level: ok, warn, alert or done (never flagged). staff: the Intake
         task's assignee as the Staff column names it ("": Not Assigned). task:
-        the Intake status, when the row shows the record's request instead."""
+        the Intake status, when the row shows the record's request instead. card:
+        the status card in Intake, where it is not New Submissions."""
         self.expect = {"listed": queue is not None, "queue": queue, "views": [QUEUE_VIEW[queue]] if queue else [],
                        "shown": shown, "days": days, "level": level if queue else None,
                        "contacts": contacts, "comments": comments}
         if staff:
             self.expect["staff"] = staff
+        if card:
+            self.expect["card"] = card
         if task is not None:
             self.expect["task"] = task
         return self
@@ -237,6 +262,53 @@ def hand_cases():
                                               comments="Intake status Resubmitted"))
     add(Case(34, "O05", "a record status that only begins with Online Submittal", status="Online Submittal Hold", filed=2)
         .intake(day=2).expects("other", days=12, level="done"))
+    # D-101 (maintainer, December 28, 2026): a trade permit made with its
+    # building permit is In Process from the start. With only Intake open it
+    # waits there for that permit, in Intake and never late; once the building
+    # permit is issued its intake can go on, so it stays in Intake.
+    waits, built = "Waiting On Building Permit", "Building Permit Issued"
+    done = ("Issued", "N", "Y")
+    not_yet = "Building permit not issued: BLDNCC-2099-%05d (%s)"
+
+    def trade(n, title, status="In Process", prefix="BLDNCH", category="New HVAC", day=2):
+        x = Case(200 + n, "B%02d" % n, title, status=status, filed=day, prefix=prefix, category=category).intake(day=day)
+        add(x)
+        return x
+
+    trade(1, "HVAC, its building permit in review").linked(801).expects(
+        "intake", days=12, level="done", comments=not_yet % (801, "In Process"), card=waits)
+    trade(2, "electrical, linked from the building permit's side", prefix="BLDNCE", category="New Electrical").linked(
+        802, "Reviews in Process", child=False).expects(
+        "intake", days=12, level="done", comments=not_yet % (802, "Reviews in Process"), card=waits)
+    trade(3, "its building permit was issued since: its intake can go on", prefix="BLDNCP", category="New Plumbing").linked(
+        803, "Issued", done).expects("intake", days=12, level="done",
+                                     comments="Building permit issued: BLDNCC-2099-00803 (Issued)", card=built)
+    trade(4, "linked to no building permit: nothing says what it waits for").expects("other", days=12, level="done")
+    trade(5, "another task is open as well: it did move on").task("Plan Review", None, "Y", "N").linked(805).expects(
+        "other", days=12, level="done", comments=not_yet % (805, "In Process"))
+    trade(6, "a completed task does not count as open").task("Zoning Review", "Not Required").linked(806).expects(
+        "intake", days=12, level="done", comments=not_yet % (806, "In Process"), card=waits)
+    trade(7, "issued itself with Intake open: clean-up", status="Issued").linked(807).expects(
+        "other", days=12, level="done", comments=not_yet % (807, "In Process"))
+    trade(8, "an online submittal waits as well, and is not late", status=ONLINE).linked(808).expects(
+        "intake", days=12, level="done", comments=not_yet % (808, "In Process"), card=waits)
+    trade(9, "an online submittal for an issued building permit is a new submission", status=ONLINE).linked(
+        809, "Issued", done).expects("intake", days=12, level="alert",
+                                     comments="Building permit issued: BLDNCC-2099-00809 (Issued)")
+    x = Case(210, "B10", "waiting on the applicant comes first", status="In Process", filed=2, prefix="BLDNCH",
+             category="New HVAC").intake(INFO, day=17).linked(810)
+    add(x.expects("needinfo", INFO, days=1, comments=not_yet % (810, "In Process") + "; Record status In Process"))
+    trade(11, "its only building permit was withdrawn").linked(811, "Withdrawn").expects(
+        "other", days=12, level="done", comments="Check building permit BLDNCC-2099-00811 (Withdrawn) in Accela")
+    trade(12, "one building permit issued, another not").linked(812, "Issued", done).linked(813).expects(
+        "intake", days=12, level="done", comments=not_yet % (813, "In Process"), card=waits)
+    trade(13, "one issued, one without a Permit Issuance task").linked(814, "Issued", done).linked(815, "Open", None).expects(
+        "other", days=12, level="done", comments="Check building permit BLDNCC-2099-00815 (Open) in Accela")
+    trade(14, "a withdrawn building permit replaced by an issued one").linked(816, "Withdrawn").linked(
+        817, "Issued", done).expects("intake", days=12, level="done",
+                                     comments="Building permit issued: BLDNCC-2099-00817 (Issued)", card=built)
+    trade(15, "not a trade permit, though linked to a building permit", prefix="BLDVAR", category="Alteration").linked(
+        818).expects("other", days=12, level="done")
     # Not listed.
     add(Case(40, "X01", "Intake completed").intake("Package Submitted", active="N", done="Y").expects())
     add(Case(41, "X02", "Intake not active").intake(active="N", done="N").expects())

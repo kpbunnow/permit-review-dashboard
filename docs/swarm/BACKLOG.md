@@ -2,7 +2,7 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 28, 2026, `main` at 7.67.
+status is in [ROADMAP](../ROADMAP.md). As of December 28, 2026, `main` at 7.68.
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -18,7 +18,7 @@ number shown is a link (D-87).
 
 7.58 is with staff since December 26, 2026. **7.60** was packaged on December 27 and works on
 the maintainer's PC; whether it is published has not been said. **7.65** was packaged on December 28 and handed to the
-maintainer, with everything since 7.58 ([changelog](../../CHANGELOG.md#765)); **7.66** follows it the same day and replaces it: it adds the building permit rule (D-97), which 7.65 does not have. 7.66 runs on the maintainer's PC, with 17 permits of one queue waiting for a building permit (screenshot, December 28); the two counts and publishing are open. **7.67** has no package yet.
+maintainer, with everything since 7.58 ([changelog](../../CHANGELOG.md#765)); **7.66** follows it the same day and replaces it: it adds the building permit rule (D-97), which 7.65 does not have. 7.66 runs on the maintainer's PC, with 17 permits of one queue waiting for a building permit (screenshot, December 28); the two counts and publishing are open. **7.67** and **7.68** have no package yet.
 
 ### The two priorities of December 27, 2026
 
@@ -44,6 +44,7 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 | TRIAL-128-G | G / P | One Intake row without a filing date refuses the whole Online Permits intake answer (never seen in the real data). Benefit: one bad row cannot empty three queues | none | The row is skipped and counted, as in Site Plan; a changed layout is still refused |
 | TRIAL-129-P | P / G | Dates in the future or missing are shown as any other; the staff list under Filters mixes the names of every view in the section. Benefit: a typing error in Accela is seen, and names are faster to find | none | Cases for both; screenshots |
 | TRIAL-136-P | P / G | From the staff walkthrough of 7.66: Reset in Online Permits jumps to Building Code; the queue cards of Issued Permits do not follow the search, those of Online Permits do; the "Issued" and "Days Since Issue" headings run together. Benefit: staff stay where they work and read one count | none | Reset keeps the tab, or the maintainer keeps today's rule; screenshots |
+| TRIAL-140-P | P | Metrics of Needs Information and of Intake Task Still Open show a tile with 0 for every card of Intake, such as "0 Waiting On Building Permit" (V, 7.68; the empty tiles are older). Benefit: no count that looks like another list's | none | a view shows only the tiles its records can have |
 | TRIAL-56-S | S / G | PowerShell once stalled for 40.8 s, against a median of 1.4 s in 30 Windows runs (`test_query_parameters`, `PowerShellBindingSelfTest`, "did not finish within 40 seconds") | seen again | The cause reported before any change; no limit raised |
 
 ## Waiting for the maintainer

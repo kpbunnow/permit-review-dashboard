@@ -728,6 +728,12 @@ function arrivalStopStatus(stop){
 // The stops the board shows, in its order, as Copy list rows (R-UI-10:
 // filtered stops, not one row per permit). Times only where the board may
 // show them; a stop without one says why. Pure.
+// A stop's permit as a record: its number and Accela key, for its link.
+function arrivalRecord(stop){
+  var p = stop.parent;
+  return {record_id: p.record_id, accela_id1: p.id1, accela_id2: p.id2, accela_id3: p.id3};
+}
+
 function arrivalCopyRows(board, trust){
   var rows = [];
   function add(g, who){
@@ -744,9 +750,9 @@ function arrivalCopyRows(board, trust){
       if (s.flags.indexOf("duplicate_order") >= 0) notes.push("Same route order as a stop elsewhere; times may swap");
       if (s.flags.indexOf("order_cleared") >= 0) notes.push(ARRIVAL_CLEARED_TEXT);
       var e = s.entered || {};
-      rows.push([who, s.position || "", s.parent.record_id, s.address || "", s.inspection_type || "", s.category,
+      rows.push(copyRowLinked([who, s.position || "", s.parent.record_id, s.address || "", s.inspection_type || "", s.category,
         p ? p.projected : "", p ? p.earliest + "-" + p.latest : "", arrivalActualTime(s),
-        arrivalStopStatus(s), e.note || "", notes.join("; ")]);
+        arrivalStopStatus(s), e.note || "", notes.join("; ")], 2, arrivalRecord(s)));
     });
   }
   board.groups.forEach(function(g){ add(g, g.label); });
@@ -783,8 +789,7 @@ function arrivalStopHtml(stop, trust, attention){
   if (stop.progress === "passed" && trust.showTimes) {
     when += '<span class="arr-passed" title="A later stop on this route has a result; this one has none yet">No result yet</span>';
   }
-  var permit = renderPermitIdLink({record_id: stop.parent.record_id, accela_id1: stop.parent.id1,
-    accela_id2: stop.parent.id2, accela_id3: stop.parent.id3});
+  var permit = renderPermitIdLink(arrivalRecord(stop));
   if (stop.flags.indexOf("duplicate_order") >= 0) {
     when += '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
   }

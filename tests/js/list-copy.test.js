@@ -61,3 +61,17 @@ test('7.65: a subtask is named first on its row', () => {
   assert.equal(D.rowTaskName('LM Agency Verification \u203a Fire Review'), 'Fire Review (LM Agency Verification)');
   assert.equal(D.rowTaskName('Planning Review'), 'Planning Review');
 });
+
+test('7.68: a pasted record number opens its Accela record; the text form and every other cell are unchanged', () => {
+  const D = load(), record = {record_id: 'TEST-2099-0001', accela_id1: '99&"X', accela_id2: '00000', accela_id3: '00001'};
+  const cells = () => ['TEST-2099-0001', '1 EXAMPLE ST', '', '', 'Assigned', '', ''];
+  const t = D.listCopyTable([D.copyRowLinked(cells(), 0, record)]), plain = D.listCopyTable([cells()]);
+  assert.equal(t.text, plain.text);
+  const link = t.html.match(/<td><a href="([^"]*)">TEST-2099-0001<\/a><\/td>/);
+  assert.equal(link[1].replace(/&amp;/g, '&'), D.accelaLinkFor(record).url, 'the address its number has in the list');
+  assert.equal(t.html.replace(/<a [^>]*>|<\/a>/g, ''), plain.html);
+  // No key, two reports that disagree on it, or an address that is not https: the number alone.
+  for (const p of [{}, {record_id: 'TEST-2099-0001'}, Object.assign({}, record, {identity_conflict: true, accela_keys: ['a', 'b']})])
+    assert.equal(/<a /.test(D.listCopyTable([D.copyRowLinked(cells(), 0, p)]).html), !!D.accelaLinkFor(p).url, JSON.stringify(p));
+  assert.equal(D.listCopyTable([D.copyRowLinked(cells(), 0, {})]).html, plain.html);
+});

@@ -339,12 +339,22 @@ in other views. Check Accela if the problem continues.
 
 | Queue chip | What it lists |
 |---|---|
-| Intake | Building records at an open Intake task with record status Online Submittal. |
+| Intake | Building records at an open Intake task: online submittals, and electrical, plumbing and HVAC permits made with a building permit that they are linked to. |
 | Needs Information | Building records at Intake waiting on the applicant. The task says Add'l Info Req'd or Application Incomplete, or the record says Additional Info Required. |
 | At Permit Issuance | All permits at this stage, including those that needed no review and those with blockers. |
-| Intake Task Still Open (after **Clean-Up**) | Records that have moved on but still have an open Intake task. Verify the record before closing that task in Accela. |
+| Intake Task Still Open (after **Clean-Up**) | Records that have moved on but still have an open Intake task, and trade permits not linked to a building permit in Accela. Verify the record before closing that task in Accela. |
 
-![The Intake queue](images/view-online-intake.png "Intake lists submissions that need an initial response.")
+![The Intake queue](images/view-online-intake.png "Intake lists submissions that need an initial response, and trade permits with their building permit.")
+
+In **Intake**, select a card to see one group:
+
+| Card | Meaning |
+|---|---|
+| Waiting On Building Permit | A trade permit whose linked building permit has not been issued. The row names that permit; select its number to open it in Accela. |
+| New Submissions | An online submittal to accept, or to ask for more. |
+| Building Permit Issued | A trade permit whose building permit has been issued. Its own intake can go on. |
+
+A record that also waits on the applicant is in **Needs Information**.
 
 In **Intake Task Still Open**, records sort by age, like every other queue; records
 of the same age are ordered by record status first. To focus on one or more
@@ -360,7 +370,8 @@ does not list, **Contact** can include the applicant and the primary licensed
 professional.
 
 In **At Permit Issuance**, select a card to narrow the
-list. The Intake queues have no cards: all their records are in one group.
+list. **Needs Information** and **Intake Task Still Open** have no cards: all
+their records are in one group.
 
 | Card | Meaning |
 |---|---|
@@ -672,7 +683,7 @@ Full Details names it under **Waiting Since**. If you ask again, give the
 status its new date in Accela and the age starts again. If no request has a
 date, the row labels the filed date instead.
 In Online Permits, **At Permit Issuance** shows ages
-without colours. Intake Task Still Open, finished reviews, Site Plan, Issued Permits and
+without colours. Trade permits waiting in Intake, Intake Task Still Open, finished reviews, Site Plan, Issued Permits and
 Certificate of Occupancy have no overdue colour rule either. Other review stages use 15/30 business days
 unless noted on the row.
 Issued Permits use calendar age and separate [queue rules](#issued-permits).
@@ -925,6 +936,8 @@ your list stays where you left it.
 
 Select **Copy List**, then paste into Excel or an email. It includes every
 record that matches your filters and search, including later batches.
+In the pasted table, select a record number to open it in Accela, as in the
+dashboard. A program that pastes plain text only shows the numbers without links.
 A message such as *Copied 18 permits* confirms the copy. It does not send it.
 
 To print the work list, use **Ctrl+P**. Check the preview before printing or

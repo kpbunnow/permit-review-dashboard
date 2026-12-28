@@ -226,13 +226,13 @@ test('daily observations require successful live coverage and retain their fetch
   const D=domain(),{permits}=merged(D),at=new Date(2026,11,11,23,59),now=new Date(2026,11,12,0,1);
   const good={ok:true,loading:false,source:'server',freshness:'live',at};
   const observation=D.intakeTrendObservation([...permits.values()],good,now);
-  assert.deepEqual({...observation.counts},{intake:1,needinfo:3,other:1});
+  assert.deepEqual({...observation.counts},{intake:1,needinfo:3,other:1,trades:0});
   assert.equal(D.dateKey(observation.at),'2026-12-11');
   for(const change of [{source:'file'},{freshness:'unknown'},{freshness:'daily'},{ok:false},{loading:true},{at:null},
     {at:new Date(2026,11,1)},{at:new Date(2026,11,13)}]) {
     assert.equal(D.intakeTrendObservation([...permits.values()],{...good,...change},now),null);
   }
-  assert.deepEqual({...D.intakeTrendObservation([],good,now).counts},{intake:0,needinfo:0,other:0});
+  assert.deepEqual({...D.intakeTrendObservation([],good,now).counts},{intake:0,needinfo:0,other:0,trades:0});
 });
 
 test('a cleanup record never inherits New Submission in text, search or details',()=>{
@@ -366,14 +366,35 @@ test('D-15: only Intake and Needs Information start with the oldest, and an orde
   assert.deepEqual(oldest(), ids);
 });
 
-test('D-99: every record of an Intake queue is in one and the same group, so these queues draw no status card', () => {
+test('D-99: every record of Needs Information and of Intake Task Still Open is in one and the same group, so these queues draw no status card', () => {
   const D = domain(), seen = {};
   for (const [status, record] of [['', 'Online Submittal'], ['Awaiting', 'Online Submittal'], ["Add'l Info Req'd", 'Online Submittal'], ['Application Incomplete', 'In Process'],
     ['', 'Additional Info Required'], ['', 'In Process'], ['', 'Issued'], ['Something new', 'Withdrawn'], ['', '']]) {
-    const t = {status, recordStatus: record}; t.needsInfo = D.intakeNeedsInfo(status, record);
+    const t = {status, recordStatus: record, buildings: [], building: '', otherOpenCount: 0}; t.needsInfo = D.intakeNeedsInfo(status, record);
     const q = D.intakeItemQueue(t); (seen[q] = seen[q] || new Set()).add(D.intakeCategory(t)[0]);
   }
   assert.deepEqual(Object.keys(seen).sort(), ['intake', 'needinfo', 'other']);
   for (const q of Object.keys(seen)) assert.equal(seen[q].size, 1, q);
-  for (const id of ['intake', 'needinfo', 'intakeother']) assert.deepEqual(Array.from(D.reviewTypeDef(id).hideCategories), Array.from(D.CATEGORY_ORDER), id);
+  for (const id of ['needinfo', 'intakeother']) assert.deepEqual(Array.from(D.reviewTypeDef(id).hideCategories), Array.from(D.CATEGORY_ORDER), id);
+});
+
+test('7.68: daily counts compare only days counted the same way, and say when trade permits moved into Intake', () => {
+  const D = load();
+  const old = D.intakeTrendHtml({'2026-12-01': [10, 2, 300], '2026-12-28': [11, 2, 290]}, 14);
+  assert.match(old, /Still Open: <strong>290<\/strong> \(\u221210 since 12\/01\/2026\)/); assert.doesNotMatch(old, /count in Intake now/);
+  const first = D.intakeTrendHtml({'2026-12-28': [11, 2, 290], '2026-12-29': [161, 2, 140, 150]}, 14);
+  assert.doesNotMatch(first, /since/, 'moving 150 permits is no clean-up');
+  assert.match(first, /Until 12\/28\/2026, trade permits waiting for their building permit counted in Intake Task Still Open/);
+  assert.match(D.intakeTrendHtml({'2026-12-28': [11, 2, 290], '2026-12-29': [161, 2, 140, 150], '2026-12-30': [160, 2, 135, 150]}, 14),
+    /Still Open: <strong>135<\/strong> \(\u22125 since 12\/29\/2026\)/);
+});
+
+test('D-101: an unreadable or inconsistent building permit answer leaves the record where it was', () => {
+  const D = load(), base = {RecordID: 'BLDNCH-2099-00001', FiledDate: '2026-12-01', RecordType: 'Building', RecordStatus: 'In Process', OtherOpenCount: '0'};
+  const one = 'BLDNCC-2099-00002~W~In Process~99BLD~00000~00002';
+  const queue = o => D.intakeItemQueue(D.intakeItemFromRow(Object.assign({}, base, o)));
+  assert.equal(queue({BuildingCount: '1', BuildingPermits: one}), 'intake');
+  for (const o of [{}, {BuildingCount: '2', BuildingPermits: one}, {BuildingCount: '1', BuildingPermits: 'cut off~W'}, {BuildingPermits: one},
+    {BuildingCount: '1', BuildingPermits: one, OtherOpenCount: ''}, {BuildingCount: '1', BuildingPermits: one, OtherOpenCount: '1'}])
+    assert.equal(queue(o), 'other', JSON.stringify(o));
 });

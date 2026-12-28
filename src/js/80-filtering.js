@@ -785,7 +785,7 @@ function syncQueueChips(rt){
   box.classList.remove("hidden");
   box.classList.toggle("queue-chips-cards", asCards);
   if (cardsBox) cardsBox.classList.toggle("hidden", asCards ? !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)")
-    // Intake, Needs Information, Intake Task Still Open: one group only, so no cards (D-99).
+    // Needs Information, Intake Task Still Open: one group only, so no cards (D-99).
     : CATEGORY_ORDER.every(function(c){ return (view.hideCategories || []).indexOf(c) >= 0; }));
   key += (asCards ? "|cards" : "") + (onlineUnavailable(view) ? "|blocked" : "");
   if (key === _queueChipsKey && STATE.permits === _queueChipsPermits) return;

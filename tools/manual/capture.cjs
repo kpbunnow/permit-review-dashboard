@@ -37,7 +37,7 @@ async function setup(context, opts) {
   await page.route("**/db/issuance.xml", xml(D.issuance(), "live", 3));
   await page.route("**/db/issued.xml", xml(issued.issued, "live", 3));
   await page.route("**/db/issued_inspections.xml", xml(issued.inspections, "live", 1));
-  await page.route("**/db/intake.xml", xml(D.fixture("intake_report.xml").replace(/<Details RecordID="ZON-2099-00206"[^>]*\/>/, ""), "live", 1));
+  await page.route("**/db/intake.xml", xml(D.intake(), "live", 2));
   await page.route("**/db/issued_contacts.xml", xml(issued.contacts, "live", 1));
   await page.route("**/db/history.xml", xml(D.history(), "live", 1));
   await page.route("**/support.json", r => r.fulfill({contentType: "application/json", body: JSON.stringify({version, support_email: "dashboard-support@example.com"})}));
