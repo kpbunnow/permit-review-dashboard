@@ -49,7 +49,6 @@ stop, and when they go to Accela. Then ask.
 | 4 | Is **LM Agency Review** advanced the same way, when every agency is done? | Then give it the same ready notice and count |
 | 5 | Whose turn is it at each of these: **Plan Resubmittal** (blank), **Waiting for Fees**, **Calculate Fees**, **Reject-Redraft**, **Reset and Notify Reviewers**, and a task that says **Approved** or **Completed** but is still open? | Applicant: resubmittal, waiting for fees, redraft. City: the others |
 | 6 | Which **older records** do they still work on? | List those in agency, plan or final review whatever their age; leave approved ones out |
-
 | 7 | A record with **no open task to show** (all marked Withdrawn or Not Required): should it be under **All records** too, or only under Check LM workflow as today? | All records too, so that nobody misses one |
 
 ### If there is time

@@ -426,6 +426,15 @@ function landUseTagText(p){
   return result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete" + (result.remainingId ? " \u00b7 1 left" : "");
 }
 
+// Copy list's cell (7.65): the row's words, with what the row shows beside or
+// behind them: that the copy is not live, and which agency is the last one.
+function landUseCopyText(p){
+  var tag = landUseTagText(p), id = landReadinessFor(p).remainingId;
+  var left = id && (p.lu_tasks || []).filter(function(t){ return t.id === id; })[0];
+  if (tag === "LM ready" && !landSourceCurrent((STATE.reports || {}).landuse, new Date())) return tag + " in loaded copy";
+  return tag + (left ? ": " + left.task : "");
+}
+
 function landUseReadyHtml(p, detail){
   if (!p.has_lu) return "";
   var result = landReadinessFor(p);

@@ -358,7 +358,7 @@ Under D-73 and D-74, all on December 23, 2026 or later. The list goes with the n
 
 | Decided | Where |
 |---|---|
-| Site Plan, building plans (TRIAL-130-L): the queue "Building plan not checked" and its reasons; "12+" for a count that is at least 12; less certain and older permits folded under the approved ones, each with what to confirm. No matching or readiness rule changed | 7.65 |
+| Site Plan, building plans (TRIAL-130-L): the queue "Building plan not checked" and its reasons; "12+" for a count that is at least 12; less certain and older permits folded under the approved ones, each with what to confirm. No matching or readiness rule changed. From the staff walkthrough: a warning line on top of a copied list that is old, the agency first on a Site Plan row | 7.65 |
 | Online Permits, with the column removed (D-95): the date heading says Date and the small label above a date (Filed, Waiting since) is no longer shown: the hover text says "Since filed" or "Since status", and "Waiting since" is only read aloud. The rows match the review views | 7.62 |
 | From the outside review of 7.62: Copy list has two more columns in Site Plan; My review queue and Waiting on Applicant are not offered in the queues inside Online Permits; Metrics has no Overdue in views without time limits; Earlier day's results says Results entered. No list holds other records than before | 7.63 |
 | "Newest first": rows of the same age run from the newest date to the oldest, in every view (before: always the oldest first) | 7.61, #416 |
@@ -410,3 +410,4 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 - TRIAL-130-L: the queue "Building plan not checked" with a reason for each record; a known count kept beside a partial check; one notice per report; less certain permits apart; what to confirm for each. No matching, readiness or list rule changed. See [one record followed from the queue to Copy list](../../tools/smoke/landuse.cjs) and [the cases](../../tests/js/site-approvals.test.js).
 - The maintainer merged #421 and #422 directly; V reviewed them afterwards at `8e33d6d`. #421: no defect. #422: the out-of-date warning disappeared while a failed refresh was tried again (already in 7.63), a failed refresh dropped the unchecked count from the notice, and a cancelled stop without a time said "Same minute as another site". All three are corrected here.
+- Staff walkthrough of 7.65, five everyday tasks: three done, two with trouble. The three obstacles are corrected in 7.65: a copied list did not say that its report was old, Full details said that no other review is open under a line that named two, and the last agency's name was cut off.

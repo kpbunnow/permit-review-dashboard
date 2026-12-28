@@ -90,7 +90,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await cu.locator('.track:visible').allInnerTexts().then(t => t.join("|")), /Fire Department/);
       const fire = cu.locator('.track[data-task-id="lu3"]');
       assert.equal(await fire.isVisible(), true);
-      assert.match(await fire.innerText(), /LM Agency Verification \u203a Fire Department[\s\S]*Additional Info Required/);
+      assert.match(await fire.innerText(), /Fire Department \(LM Agency Verification\)[\s\S]*Additional Info Required/);
       assert.equal(await cu.locator('.track').count(), 2);       // only the match was drawn
       await p.locator('#clearFilters').click(); await count(p, 4);
       // Cleared: the drawn task folds away and the lead is back on the line.
@@ -599,6 +599,11 @@ module.exports = async function (scenario, origin) {
       await (await openDetails(row)).click();
       assert.match(await p.locator('#drawerBody').innerText(),/One agency remaining: Fire Review \(Fire\), assigned to Lee Placeholder\./);
       await p.keyboard.press('Escape');
+      // 7.65: the agency is named first on the row, and in Copy list.
+      assert.match(await p.locator('.rec:not(.hidden) .track.on-line .trk-h').innerText(),/^Fire Review \(LM Agency Verification\)$/);
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      assert.match(await p.evaluate(()=>window.__clip),/1 left: Fire Review\t/);
       await p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="Fire"]').locator('..').click();
       // The last child finished: the record leaves this queue for Ready to advance.
       state='done';
@@ -845,7 +850,7 @@ module.exports = async function (scenario, origin) {
       const ID='LNDUSE-2026-90001',rows=/<Details RecordID="LNDUSE-2026-90001"[^>]*\/>\n/g;
       const none=approvals.replace(rows,'').replace('<Details RecordID="LNDMAP','<Details RecordID="'+ID+'" SiteID1="26LUP" SiteID2="00000" SiteID3="90001" Result="none"/>\n<Details RecordID="LNDMAP');
       let answer=approvals,plans=landUseXml,hold=null;
-      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:plans}));
+      await p.route('**/landuse.xml',r=>plans?r.fulfill({contentType:'application/xml',body:plans}):r.fulfill({status:502,contentType:'text/plain',body:'Synthetic outage.'}));
       await p.route('**/site_approvals.xml',async r=>{if(hold)await hold;
         return answer?r.fulfill({contentType:'application/xml',body:answer}):r.fulfill({status:502,contentType:'text/plain',body:'Synthetic outage.'});});
       await p.clock.setFixedTime(new Date(2026,2,10,9,0,0));
@@ -905,5 +910,10 @@ module.exports = async function (scenario, origin) {
       plans=landUseXml;await start();await done();await count(p,1);
       await p.selectOption('#queuePreset','bpapproved');await count(p,1);
       assert.equal(await cell(ID),'BLDNCC-2099-00011, BLDNCC-2099-00012');
+      // The Site Plan report itself fails: the copied list starts by saying so.
+      assert.match(await p.evaluate(()=>window.__clip),/^Record\t/);
+      plans='';await start();await done();
+      assert.match(await cell(ID),/^BLDNCC-2099-00011, BLDNCC-2099-00012/);
+      assert.match(await p.evaluate(()=>window.__clip),/^This list may be incomplete or out of date\. [^\n]*could not be refreshed; the copy shown is from [^\n]*Check Accela\.\r?\nRecord\t/);
     });
 };

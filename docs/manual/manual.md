@@ -596,7 +596,8 @@ The same place is not always the same project. **Full details** shows this
 record's description above each permit's, so compare them, and says for each
 permit what to confirm. Permits approved before the Site Plan was opened, and
 less certain ones such as a permit on the same parcel with another address,
-are folded below; select the line to open it.
+are folded below; select the line to open it. When nothing better was found,
+they are shown first, with a sentence that says so.
 
 A **+** after the queue's number, such as *12+*, means at least that many:
 some records could not be checked. Choose **Building plan not checked** in
@@ -763,7 +764,8 @@ show a first batch for speed. Use **Show more** or **Show all** below the list.
 that first batch. In Site Plan, Copy list also has a column for the LM workflow
 and one for the permits of **Building plan approved here**; *Not checked* there
 means the record could not be compared, with the reason. Check Accela for these records and
-for any copied results marked out of date. A dash in the building plan queue
+for any copied results marked out of date. When a report could not be
+refreshed or is old, the copied list starts with a line that says so. A dash in the building plan queue
 means the count is unavailable. If the list is empty, check filters and load warnings before
 concluding there is no work.
 

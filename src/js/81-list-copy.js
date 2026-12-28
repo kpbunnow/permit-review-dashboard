@@ -22,12 +22,14 @@ function listCopyCell(v){
 }
 
 // The table as tab-separated text and as HTML. Pure. `columns` defaults to
-// the permit list's (the Inspections board passes its own, 6.66).
-function listCopyTable(rows, columns){
+// the permit list's (the Inspections board passes its own, 6.66). `note` is a
+// line above the headings, only for a list that may be out of date.
+function listCopyTable(rows, columns, note){
   columns = columns || LIST_COPY_COLUMNS;
   var all = [columns].concat(rows);
-  var text = all.map(function(r){ return r.map(listCopyCell).join("\t"); }).join("\r\n");
-  var html = '<table border="1" cellspacing="0" cellpadding="3"><thead><tr>' +
+  var text = (note ? listCopyCell(note) + "\r\n" : "") + all.map(function(r){ return r.map(listCopyCell).join("\t"); }).join("\r\n");
+  var html = '<table border="1" cellspacing="0" cellpadding="3"><thead>' +
+    (note ? '<tr><th colspan="' + columns.length + '">' + esc(listCopyCell(note)) + "</th></tr>" : "") + "<tr>" +
     columns.map(function(c){ return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>" +
     rows.map(function(r){
       return "<tr>" + r.map(function(v){ return "<td>" + esc(listCopyCell(v)) + "</td>"; }).join("") + "</tr>";
@@ -62,7 +64,7 @@ function listCopyRow(r, rt, approvalGap){
   // Site Plan (7.63): the row's tag, and the permits its queue is about. An
   // empty cell means none found, so a record not compared says so.
   if (trk !== "lu") return cells;
-  return cells.concat([landUseTagText(p), siteApprovalCopyText(p, approvalGap)]);
+  return cells.concat([landUseCopyText(p), siteApprovalCopyText(p, approvalGap)]);
 }
 
 // A source that decides which rows the view lists has not arrived yet and none
@@ -84,6 +86,21 @@ function listStillLoading(rt){
     !listRows().some(function(r){ return inReviewType(r, rt); });
 }
 
+// What the banner above the list says of an old copy goes with the copied list
+// (staff walkthrough, 7.65: a colleague could not tell that it was old). Only
+// the reports that decide the rows; a retry still running makes none current.
+function listCopyNote(rt, now){
+  var reports = STATE.reports || {}, said = viewListSources(rt).map(function(id){
+    var meta = reports[id];
+    if (!meta) return "";
+    var state = freshnessState(meta.at ? Object.assign({}, meta, {loading: false}) : meta, now);
+    var text = state === "file" ? "is a downloaded copy, loaded " + freshTime(meta.at, now)
+      : ["stale", "old", "unavailable"].indexOf(state) >= 0 ? INCOMPLETE_TEXT[state](meta, now) : "";
+    return text && (REPORT_SOURCES[id] || {label: id}).label + " " + text;
+  }).filter(function(x, i, all){ return x && all.indexOf(x) === i; });
+  return said.length ? "This list may be incomplete or out of date. " + said.join("; ") + ". Check Accela." : "";
+}
+
 function copyList(btn){
   var rt = reviewType();
   if (onlineUnavailable(reviewTypeDef(rt))) return;
@@ -94,7 +111,7 @@ function copyList(btn){
   if (rows.length === 1) noun = noun.replace(/s$/, "");
   function say(text){ flashLabel(btn, text, 4000); }
   if (!rows.length) { say(listStillLoading(rt) ? "Still loading" : "Nothing to copy"); return; }
-  copyTable(listCopyTable(rows, trackFor(rt) === "lu" ? SITE_PLAN_COPY_COLUMNS : null), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
+  copyTable(listCopyTable(rows, trackFor(rt) === "lu" ? SITE_PLAN_COPY_COLUMNS : null, listCopyNote(rt, new Date())), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
 }
 
 // Put a listCopyTable result on the clipboard; done(ok).
