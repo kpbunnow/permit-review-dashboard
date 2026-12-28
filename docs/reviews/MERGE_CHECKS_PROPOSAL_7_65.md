@@ -1,6 +1,6 @@
 # Merge checks: proposal and measurements (7.65)
 
-For the maintainer's approval (TRIAL-131-C). Nothing here is applied yet: `tools/merge_ready.py`, the rules and
+Approved by the maintainer on December 28, 2026 (D-96) and applied (TRIAL-131-C). "Today" below means before that.
 GitHub's checks are as they were. The measurements (TRIAL-132-C) changed no file.
 
 ## What is wrong today
