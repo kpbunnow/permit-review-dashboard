@@ -37,7 +37,7 @@ class TemplateStudio(unittest.TestCase):
         self.assertNotIn("lu", reach("all_bcr"))
         self.assertIn("expired", reach("all_bcr"))
         source = (root / "src/js/12-email-wording.js").read_text(encoding="utf-8")
-        self.assertIn("var payment=" + re.search('  payment: (".*"),', source)[1] + ";", studio)
+        self.assertIn("var payment=" + re.search('  payment: (".*")', source)[1] + ";", studio)
 
     def test_approved_fields_and_link_placement(self):
         self.assertEqual(validate(pack(), LINKS)[0]["name"], "Check plans")

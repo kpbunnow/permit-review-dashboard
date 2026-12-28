@@ -1,5 +1,15 @@
 # Changelog
 
+## 7.72
+
+- **New email templates.** The list under **Email Templates** is now:
+  - **Building Code**, At Permit Issuance: Issue Permit Reminder.
+  - **Online Permits**, Balance Due: Balance Due.
+  - **Historic**, In Line For Initial Review: Historic or Landmark Application Instructions.
+  - **Issued Permits**: Inspection Reminder (not yet inspected or scheduled), Failed Inspection Follow-Up Reminder, Inspection Follow-Up Reminder and Expiration Reminder.
+- **Removed:** In Line For Review, Additional Information Needed, Plans Approved and Need Inspection - Follow-up.
+- **Blank Email** is in every view, and is chosen first where no template is. Historic has it too.
+
 ## 7.71
 
 - **Email templates can follow a filter.** A template can be offered in one view, in one queue, or only on the records one status card or Queue choice lists, for example Balance Due at Permit Issuance. Staff see no change until a new template is added.

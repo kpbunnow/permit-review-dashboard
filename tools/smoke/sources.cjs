@@ -140,13 +140,19 @@ module.exports = async function (scenario, origin) {
     await scenario("Email refresh: changed review blocks the old draft and resets the hidden choice", async p=>{
       const requests=[];
       await p.route("**/email-draft", r=>{requests.push(r.request().method());return r.fulfill({body:"unexpected"});});
-      await p.goto(origin);await count(p,4);
+      const item={id:"line",view:"plan",rule:"card_inline",name:"In line",subject:"{record}",body:"Your plan is in line for review."};
+      const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8")
+        .replace("ALL_EMAIL_TEMPLATES = projectEmailTemplates([","ALL_EMAIL_TEMPLATES = projectEmailTemplates(["+JSON.stringify(item)+",");
+      await p.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:html}));
+      await p.goto(origin+"/");await count(p,4);
       const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await done();
       const row=p.locator('.rec[data-record-id="TEST-2026-0001"]');
       await row.locator('.cbtn').click();
       await row.locator('.pick').first().check();
-      assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'in_line');
+      assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'main_blank');
+      await row.locator('.tmpl-toggle').click();
+      await row.locator('input[value="studio_line"]').check();
       await row.locator('.emailsel').click();
       assert.match(await p.inputValue('#emBody'),/in line for review/);
       await p.route('**/ssrs.xml',r=>r.fulfill({body:xml.replace('PlanReview_STATUS="NULL"','PlanReview_STATUS="Additional Info Required"'),contentType:'application/xml'}));

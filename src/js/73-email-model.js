@@ -87,41 +87,23 @@ function emailFields(p, scope){
   };
 }
 
-function emailTemplate(id, scope, label, wording, rule){
-  var t = {id: id, label: label || "Blank Email", wording: wording, rule: rule};
+function emailTemplate(id, scope, label, rule){
+  var t = {id: id, label: label || "Blank Email", rule: rule};
   if (scope) t.scope = scope;
-  if (wording === "historic") t.longMessage = true;  // Legacy link transport length check.
-  // An unknown wording key must never produce a blank approval draft.
-  if (wording && !Array.isArray(EMAIL_WORDING[wording])) t.unavailable = "Wording not approved yet";
   t.subjectFn = function(p){
-    return [p.record_id, clean(p.address), label].filter(Boolean).join(" - ").replace(/[\r\n]+/g, " ");
+    return [p.record_id, clean(p.address)].filter(Boolean).join(" - ").replace(/[\r\n]+/g, " ");
   };
-  t.editor = function(p){
-    var fields = emailFields(p, scope);
-    if (t.unavailable) return "";
-    return (EMAIL_WORDING[wording] || []).map(function(line){
-      return line.replace(/\{(\w+)\}/g, function(token, key){
-        return Object.prototype.hasOwnProperty.call(fields, key) ? fields[key] : token;
-      });
-    }).filter(Boolean).join("\n\n");
-  };
+  t.editor = function(){ return ""; };
   t.body = function(p){ return emailRender(t.editor(p)).plain; };
   return t;
 }
 
-// First applicable approved entry is suggested. Keep a neutral option when
-// a queue has no wording or the workflow does not justify a status claim.
+// Every view keeps a Blank Email, for a record no template is meant for.
 var EMAIL_TEMPLATES = [
-  emailTemplate("in_line", "", "In Line For Review", "acceptance", "waiting"),
-  emailTemplate("addl_info", "", "Additional Information Needed", "pending"),
-  emailTemplate("approved", "", "Plans Approved", "pending"),
-  emailTemplate("reminder", "", "Issue Permit Reminder", "reminder", "issue"),
   emailTemplate("main_blank", ""),
-  emailTemplate("historic_instructions", "hist", "Historic or Landmark Application Instructions", "historic"),
+  emailTemplate("hist_blank", "hist"),
   emailTemplate("lu_blank", "lu"),
-  emailTemplate("intake_in_line", "intake", "In Line For Review", "acceptance", "intake"),
   emailTemplate("intake_blank", "intake"),
-  emailTemplate("needinfo_request", "request", "Additional Information Needed", "pending"),
   emailTemplate("request_blank", "request"),
   emailTemplate("other_blank", "other"),
   emailTemplate("issuance_blank", "issuance"),
@@ -129,8 +111,8 @@ var EMAIL_TEMPLATES = [
   emailTemplate("certificates_blank", "certificates")
 ];
 
-// Reviewed Studio exports are additional choices. A template for a single
-// view must never become the default or leak into another view sharing its scope.
+// The templates themselves are the reviewed Studio export. One for a single
+// view must never leak into another view sharing its scope.
 // It can also name one filter of its view (7.71, D-104): `rule` is then a
 // status card, a Needs Review choice or a Queue choice, written as the codes
 // of tools/make_email_places.cjs.
@@ -164,40 +146,19 @@ function templateViews(place){
     .map(function(v){ return v.id; });
 }
 
-function projectEmailTemplates(item){
-  return templateViews(item.view).map(function(view, i, all){
-    return projectEmailTemplate(all.length === 1 ? item : Object.assign({}, item, {view: view, id: item.id + "_" + view}));
-  });
-}
-
-// An edited copy of a message above keeps its id, "dash_" and the message's
-// own, and takes its place. It stays where it was, and so may stay the
-// suggested one, only while it is offered on the same records and had
-// approved wording before; otherwise it follows the others, like a new one.
-var BUILT_IN_PLACES = {main: "all_reviews", hist: "hist", intake: "intake", request: "needinfo"};
-function withProjectTemplates(builtIns, items){
-  var last = items.slice(), out = [];
-  builtIns.forEach(function(t){
-    var own = items.filter(function(item){ return item.id === "dash_" + t.id; })[0];
-    if (!own) { out.push(t); return; }
-    if (!t.unavailable && own.rule === (t.rule || "manual") && own.view === BUILT_IN_PLACES[templateScope(t)]) {
-      last.splice(last.indexOf(own), 1);
-      projectEmailTemplates(own).forEach(function(n){ n.longMessage = t.longMessage; out.push(n); });
-    }
-    // The copy may reach fewer records (a filter, a record two reports
-    // disagree on). Historic has no Blank Email of its own to fall back on.
-    if (!builtIns.some(function(b){ return !b.wording && b.scope === t.scope; }))
-      out.push(emailTemplate(t.scope + "_blank", t.scope));
-  });
-  return out.concat.apply(out, last.map(projectEmailTemplates));
+// One template for each view an item reaches, in the order of the export.
+function projectEmailTemplates(items){
+  return [].concat.apply([], items.map(function(item){
+    return templateViews(item.view).map(function(view, i, all){
+      return projectEmailTemplate(all.length === 1 ? item : Object.assign({}, item, {view: view, id: item.id + "_" + view}));
+    });
+  }));
 }
 
 function projectEmailTemplate(item){
   var scope = templateScopeFor(item.view);
-  var t = emailTemplate("studio_" + item.id, scope, item.name, "", item.rule === "manual" ? "" : item.rule);
+  var t = emailTemplate("studio_" + item.id, scope, item.name, item.rule === "manual" ? "" : item.rule);
   t.view = item.view;
-  // So does the message for a review in line, in the wording it replaces.
-  var payOnline = item.rule === "intake" || (item.rule === "waiting" && /^dash_in_line/.test(item.id));
   t.usesInspectionNotes = item.body.indexOf("{inspectionNotes}") !== -1;
   function fill(text, p){
     var fields = emailFields(p, scope);
@@ -207,7 +168,7 @@ function projectEmailTemplate(item){
     fields.review = view.queueLabel || view.queueSelfLabel || view.label;
     // The Intake wording asserts online payment is available. Other views
     // can state the amount without making that claim.
-    if (!payOnline && fields.paymentSection) fields.paymentSection = "Balance due: " + fields.amount;
+    if (item.rule !== "intake" && fields.paymentSection) fields.paymentSection = "Balance due: " + fields.amount;
     return text.replace(/\{([a-zA-Z]+)\}/g, function(token, key){
       return Object.prototype.hasOwnProperty.call(fields, key) ? fields[key] : token;
     });
@@ -217,7 +178,21 @@ function projectEmailTemplate(item){
   return t;
 }
 
-var ALL_EMAIL_TEMPLATES = withProjectTemplates(EMAIL_TEMPLATES, @@PROJECT_TEMPLATES@@);
+var ALL_EMAIL_TEMPLATES = projectEmailTemplates(@@PROJECT_TEMPLATES@@).concat(EMAIL_TEMPLATES);
+
+// Blank Email is chosen when the contacts open, and staff pick a template.
+// These two came chosen before the maintainer rewrote them, and still do, on
+// the records they did. The reminder says "reviewed and approved", so it
+// needs current evidence of that (the old rule "issue"): its own filter also
+// lists permits at issuance whose balance or open tasks are not verified.
+var SUGGESTED_TEMPLATES = {
+  "studio_dash_historic_instructions": function(){ return true; },
+  "studio_t1981350196-1855480435-1981996322": readyToIssueOrBalance
+};
+function readyToIssueOrBalance(p){
+  var verdict = issuanceVerdict(p);
+  return !!verdict && (verdict.sub === SUB_ISS_READY || verdict.sub === SUB_ISS_BALANCE);
+}
 
 function templateScope(t){ return t.scope || "main"; }
 
@@ -230,10 +205,7 @@ function templateOfferedFor(t, p){
   if (/^(?:waiting|issue|intake)$/.test(t.rule || "") && p.has_isd) return false;
   if (t.rule === "intake") return intakeQueue(p) === "intake" && intakeOnline(p.itk_item) && !p.has_iss && !p.ready;
   if (t.rule === "waiting") return !p.ready && !p.has_iss;
-  if (t.rule === "issue") {
-    var verdict = issuanceVerdict(p);
-    return !!verdict && (verdict.sub === SUB_ISS_READY || verdict.sub === SUB_ISS_BALANCE);
-  }
+  if (t.rule === "issue") return readyToIssueOrBalance(p);
   var present = templateScopeDef(t.scope).present;
   if (present && !p[present]) return false;
   return !t.rule || templateFilterMatches(t.rule, p, t.view);
@@ -260,7 +232,9 @@ function emailChoices(rt, p){
 }
 
 function defaultTemplate(rt, p){
-  return emailChoices(rt || REVIEW_TYPES[0].id, p).filter(function(t){ return !t.unavailable; })[0] || null;
+  var choices = emailChoices(rt || REVIEW_TYPES[0].id, p);
+  return choices.filter(function(t){ return p && SUGGESTED_TEMPLATES[t.id] && SUGGESTED_TEMPLATES[t.id](p); })[0] ||
+    choices.filter(function(t){ return !t.view; })[0] || null;
 }
 
 function emailRender(body){

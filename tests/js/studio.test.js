@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 
 function withStudio(view, rule, body) {
   const item = {view, rule, body, name:"New choice", subject:"Review {record}", id:"fixture"};
-  return load({}, "ALL_EMAIL_TEMPLATES.push.apply(ALL_EMAIL_TEMPLATES,projectEmailTemplates("+JSON.stringify(item)+"));");
+  return load({}, "ALL_EMAIL_TEMPLATES.push.apply(ALL_EMAIL_TEMPLATES,projectEmailTemplates(["+JSON.stringify(item)+"]));");
 }
 
 test("Studio templates use one view, remain optional and require manual request details", () => {
@@ -66,43 +66,72 @@ test("A message for one filter is offered on that filter's records only", () => 
   assert.deepEqual(offered("all_reviews","manual",back),["plan"]);
 });
 
-test("A dashboard message sent back unchanged from the Studio reads the same, and an edited one takes its place", () => {
-  const {shipped}=require("../../tools/make_email_places.cjs"), items=shipped().templates;
-  const d=load(), withItems=list=>d.withProjectTemplates(d.EMAIL_TEMPLATES,list);
-  const p=d.makePermit("BLD-2099-00104");
-  d.mergeRow(p,{RECORD_ID:p.record_id,ADDR_LINE:"10 Example",DESCRIPTION:"Test work",BALANCE_DUE:"18"});
-  p.has_hist=true;p.has_itk=true;p.itk_item={balance:18};
-  const written=[...d.EMAIL_TEMPLATES].filter(t=>t.wording&&!t.unavailable);
-  assert.equal(JSON.stringify(written.map(t=>t.id)),JSON.stringify(["in_line","reminder","historic_instructions","intake_in_line"]));
-  written.forEach(t=>{
-    const item=items.find(x=>x.id==="dash_"+t.id), now=[...withItems([item])];
-    const mine=now.filter(x=>x.id.indexOf("studio_dash_"+t.id)===0);
-    assert.ok(mine.length&&!now.some(x=>x.id===t.id),t.id+" is replaced");
-    mine.forEach(m=>{assert.equal(m.editor(p),t.editor(p),t.id);assert.equal(m.subjectFn(p),t.subjectFn(p),t.id);
-      assert.equal(m.longMessage,t.longMessage);assert.equal(m.rule||"",t.rule||"");});
-    assert.equal(now.indexOf(mine[0]),[...d.EMAIL_TEMPLATES].indexOf(t),t.id+" keeps its place");
-  });
-  // Historic has no Blank Email today; with its message narrowed or its record
-  // in conflict, a person can still write one.
-  assert.ok(![...d.EMAIL_TEMPLATES].some(x=>x.id==="hist_blank"));
-  const hist=items.find(x=>x.id==="dash_historic_instructions");
-  [hist,{...hist,rule:"card_applicant"}].forEach(item=>{
-    const now=[...withItems([item])], blank=now.filter(x=>x.scope==="hist"&&!x.wording&&x.id==="hist_blank");
-    assert.equal(blank.length,1);assert.equal(blank[0].label,"Blank Email");
-  });
-  assert.ok(![...withItems([])].some(x=>x.id==="hist_blank"));
-  // Wording for a disabled message, or a message moved to other records, never becomes the suggested one.
-  const approved=items.find(x=>x.id==="dash_approved");
-  assert.equal(approved.body,"");
-  [{...approved,body:"Your plans are approved."},{...items.find(x=>x.id==="dash_in_line"),rule:"manual"}].forEach(item=>{
-    const now=[...withItems([item])], at=now.findIndex(x=>x.id.indexOf("studio_"+item.id)===0);
-    assert.ok(at>now.findIndex(x=>x.id==="main_blank"),item.id);
-    assert.ok(!now.some(x=>x.id===item.id.slice(5)));
-  });
-  // The online payment sentence belongs to the wording it came with.
-  const other=d.projectEmailTemplates({...items.find(x=>x.id==="dash_in_line"),id:"copy"})[0];
-  assert.match(other.editor(p),/Balance due: \$18/);
-  assert.doesNotMatch(other.editor(p),/online account/);
+// 7.72 (D-105): the maintainer's own list, and nothing else but Blank Email.
+const MINE = {failed:"t1045880718-2407861241-756656747", ready:"t1981350196-1855480435-1981996322",
+  balance:"t1539278124-1947755201-1687790868", none:"t2908644225-200826344-2939056660",
+  expiring:"t731976645-933553606-3365337118", historic:"dash_historic_instructions", next:"t3444419229-1180161514-3449610174"};
+
+test("The dashboard offers the maintainer's seven templates and Blank Email, and no other", () => {
+  const d=load(), all=[...d.ALL_EMAIL_TEMPLATES], mine=all.filter(t=>t.view);
+  assert.deepEqual(mine.map(t=>[t.id.slice(7),t.view,t.rule,t.label]),[
+    [MINE.failed,"failinsp","","Failed Inspection Follow-Up Reminder"],
+    [MINE.ready,"plan","card_ready","Issue Permit Reminder"],
+    [MINE.balance,"issue","card_applicant","Balance Due"],
+    [MINE.none,"needinsp","card_review","Inspection Reminder"],
+    [MINE.expiring,"expiring","","Expiration Reminder"],
+    [MINE.historic,"hist","card_inline","Historic or Landmark Application Instructions"],
+    [MINE.next,"nextinsp","","Inspection Follow-Up Reminder"]]);
+  const rest=all.filter(t=>!t.view);
+  assert.deepEqual([...new Set(rest.map(t=>t.label))],["Blank Email"]);
+  assert.deepEqual(rest.map(t=>d.templateScope(t)).sort(),[...new Set([...d.REVIEW_TYPES].map(v=>d.templateScopeFor(v.id)))].sort(),"one for every scope");
+  for(const t of rest)assert.equal(t.body(d.makePermit("BLD-2099-00001")),"");
+});
+
+test("Issued permits: each inspection template only in its queue, chosen by staff, with every value filled in", () => {
+  const d=load(), p=d.makePermit("BLDRES-2099-00301"), now=new Date(), ago=n=>new Date(now.getTime()-n*86400000);
+  const permit=(issued,done,result)=>Object.assign(p,{has_isd:true,address:"100 Example St",description:"Test work",
+    isd_item:{date:ago(issued),type:"Test permit",status:"Issued",insp:done?{known:true,done,lastDate:ago(60),lastType:"Framing",lastResult:result}:{known:true,done:0}}});
+  const got=()=>[...d.REVIEW_TYPES].flatMap(v=>d.emailChoices(v.id,p).filter(t=>t.view).map(t=>{
+    assert.equal(d.defaultTemplate(v.id,p).label,"Blank Email");return t.id.slice(7);}));
+  const text=id=>[...d.ALL_EMAIL_TEMPLATES].find(t=>t.id==="studio_"+id).editor(p);
+  permit(200,1,"Passed");assert.deepEqual(got(),[MINE.next]);
+  const said=text(MINE.next);
+  assert.match(said,/Address: 100 Example St\nPermit Number: BLDRES-2099-00301\nScope Of Work: Test work\nIssued Date: \d\d\/\d\d\/\d{4}\n/);
+  assert.match(said,/Type: Framing\nDate: \d\d\/\d\d\/\d{4}\nResult: Passed\nNotes: \[ENTER LAST INSPECTION NOTES\]/);
+  // Only the inspector's notes are left, which staff read and insert.
+  assert.ok(d.emailRender(said).invalid);
+  assert.ok(!d.emailRender(said.replace("[ENTER LAST INSPECTION NOTES]","None")).invalid);
+  permit(200,1,"Failed");assert.ok(got().includes(MINE.failed));assert.ok(!got().includes(MINE.none));
+  permit(200,0);assert.deepEqual(got(),[MINE.none]);assert.ok(!d.emailRender(text(MINE.none)).invalid);
+  assert.match(text(MINE.none),/shows no inspections have been completed/);
+  permit(700,1,"Passed");assert.ok(got().includes(MINE.expiring));
+  // Expiring without a completed inspection: the draft cannot open before staff fill in or remove those lines.
+  permit(700,0);assert.ok(got().includes(MINE.expiring));
+  assert.match(text(MINE.expiring),/Type: \[ENTER INSPECTION TYPE\]\nDate: \[ENTER LAST INSPECTION DATE\]/);
+});
+
+test("Issue Permit Reminder is chosen for staff only with current evidence that the permit can be issued", () => {
+  const issuance=(verdict)=>{
+    const d=load({},"issuanceVerdict=function(){return "+JSON.stringify(verdict)+"?{sub:"+verdict+"}:null;};");
+    const p=d.makePermit("BLD-2099-00103");
+    d.mergeRow(p,{RECORD_ID:p.record_id,ADDR_LINE:"10 Example",DESCRIPTION:"Test work",PlanReview_STATUS:"Approved",ACTIVE_WORKFLOW:"Permit Issuance"});
+    return {ready:p.ready,offered:rt=>d.emailChoices(rt,p).some(t=>t.id==="studio_"+MINE.ready),chosen:d.defaultTemplate("plan",p).id,
+      text:()=>[...d.ALL_EMAIL_TEMPLATES].find(t=>t.id==="studio_"+MINE.ready).editor(p),render:d.emailRender};
+  };
+  for(const [verdict,chosen] of [["SUB_ISS_READY",true],["SUB_ISS_BALANCE",true],["SUB_ISS_BUILDING",false],["'Readiness Not Verified'",false]]){
+    const r=issuance(verdict);
+    assert.ok(r.ready);assert.ok(r.offered("plan"),verdict+": its filter lists the record");
+    assert.ok(!r.offered("zon"));assert.equal(r.chosen,chosen?"studio_"+MINE.ready:"main_blank",verdict);
+    assert.ok(!r.render(r.text()).invalid);
+  }
+});
+
+test("The online payment sentence belongs to the filter for a new online submission", () => {
+  const d=load(), p=d.makePermit("BLD-2099-00104");
+  p.has_itk=true;p.itk_item={balance:18};
+  const say=rule=>d.projectEmailTemplates([{id:"x",view:"intake",name:"X",subject:"{record}",body:"Hello\n\n{paymentSection}",rule}])[0].editor(p);
+  assert.match(say("intake"),/online account/);
+  assert.match(say("manual"),/Balance due: \$18/);assert.doesNotMatch(say("manual"),/online account/);
 });
 
 test("Studio payment paragraph uses only the current Intake record", () => {
@@ -156,29 +185,6 @@ test("The filed date of an email is a filing date or the placeholder, never the 
     assert.equal(say({itk_item:{filed:null},iss_filed:filed},scope),none,scope+": keep the intake source");
     assert.equal(say({itk_item:{filed:filed},identity_conflicts:[{}]},scope),none,scope+": conflicting records");
   }
-});
-
-test("Shipped Needs Next Inspection follow-up stays in its queue and renders its reviewed links", () => {
-  let all;
-  const d=load({__keep:a=>{all=a;}},"__keep(ALL_EMAIL_TEMPLATES);");
-  const shipped=all.filter(t=>t.id.indexOf("studio_")===0);
-  assert.equal(JSON.stringify(shipped.map(t=>[t.view,t.label])),JSON.stringify([["nextinsp","Need Inspection - Follow-up"]]));
-  const p=d.makePermit("BLDRES-2099-00301"), now=new Date();
-  const ago=days=>new Date(now.getTime()-days*86400000);
-  Object.assign(p,{has_isd:true,address:"100 Example St",description:"Test work",
-    isd_item:{date:ago(200),type:"Test permit",status:"Issued",
-      insp:{known:true,done:1,lastDate:ago(60),lastType:"Framing",lastResult:"Passed"}}});
-  const offered=rt=>d.emailChoices(rt,p).some(t=>t.id===shipped[0].id);
-  assert.ok(offered("nextinsp"));
-  assert.ok(!offered("issued"));
-  assert.ok(!offered("needinsp"));
-  assert.notEqual(d.defaultTemplate("nextinsp",p).id,shipped[0].id);
-  assert.equal(shipped[0].subjectFn(p),"100 Example St - BLDRES-2099-00301 Inspection Needed for Project");
-  const r=d.emailRender(shipped[0].editor(p));
-  assert.equal(r.invalid,false);
-  assert.match(r.plain,/for Test work was:\n\n\d\d\/\d\d\/\d{4}\n/);
-  assert.match(r.html,/<a href="https:\/\/aca-prod\.accela\.com\/MADISON\/Default\.aspx"[^>]*>online portal<\/a>/);
-  assert.match(r.html,/>Online Inspection Scheduling<\/a>/);
 });
 
 test("Last inspection notes require review and the latest matching live result", () => {

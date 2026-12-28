@@ -12,9 +12,11 @@ test('LM subtask labels follow the configured parent task name, ignoring case', 
   assert.deepEqual(Array.from(labels), ['lm agency verification › Fire Review', 'Traffic']);
 });
 
-test('Historic instructions subject has no dangling separator when the address is blank', () => {
-  const d = load(), t = Array.from(d.EMAIL_TEMPLATES).find(x => x.id === 'historic_instructions');
-  assert.equal(t.subjectFn({ record_id: 'HIST-2026-1', address: '' }), 'HIST-2026-1 - Historic or Landmark Application Instructions');
+test('Historic instructions subject asks for the address when it is blank', () => {
+  const d = load(), t = Array.from(d.ALL_EMAIL_TEMPLATES).find(x => x.id === 'studio_dash_historic_instructions');
+  const blank = Array.from(d.EMAIL_TEMPLATES).find(x => x.id === 'hist_blank');
+  assert.equal(blank.subjectFn({ record_id: 'HIST-2026-1', address: '' }), 'HIST-2026-1');
+  assert.equal(t.subjectFn({ record_id: 'HIST-2026-1', address: '' }), 'HIST-2026-1 - [ADDRESS] - Historic or Landmark Application Instructions');
   assert.equal(t.subjectFn({ record_id: 'HIST-2026-1', address: '1 EXAMPLE ST' }), 'HIST-2026-1 - 1 EXAMPLE ST - Historic or Landmark Application Instructions');
 });
 

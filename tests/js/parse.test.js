@@ -386,12 +386,14 @@ test("district 0 means none: no name, no bubble, no 'District 0'", () => {
 // ---------------------------------------------------------------------------
 // The Historic email template.
 // ---------------------------------------------------------------------------
-test("email: the Historic template is the only one the Historic view offers", () => {
-  const hist = D.EMAIL_TEMPLATES.filter(t => D.templateScope(t) === "hist");
-  assert.equal(hist.length, 1);
-  assert.equal(hist[0].label, "Historic or Landmark Application Instructions");
-  assert.equal(D.defaultTemplate("hist").id, hist[0].id);
-  assert.notEqual(D.defaultTemplate("plan").id, hist[0].id);        // the other views never default to it
+test("email: the Historic view offers its template and Blank Email, and suggests the template in line only", () => {
+  const p = D.makePermit("BLDRPR-2026-12345"), ids = rt => D.emailChoices(rt, p).map(t => t.id).join();
+  D.mergeHistoricRow(p, {cell0: p.record_id, cell10: "2026-03-01T00:00:00"});
+  assert.equal(ids("hist"), "studio_dash_historic_instructions,hist_blank");
+  assert.equal(D.defaultTemplate("hist", p).id, "studio_dash_historic_instructions");
+  assert.equal(D.defaultTemplate("hist").id, "hist_blank");
+  p.identity_conflicts = ["conflict"];
+  assert.equal(ids("hist"), "hist_blank");                          // never without a choice
   assert.equal(D.defaultTemplate("zon").id, D.defaultTemplate("plan").id);
   assert.equal(D.defaultTemplate().id, D.defaultTemplate("sign").id);
   assert.equal(D.templateScopeFor("hist"), "hist");
@@ -399,13 +401,13 @@ test("email: the Historic template is the only one the Historic view offers", ()
 });
 
 test("email: the Historic template fills in the permit and carries the Preservation wording", () => {
-  const t = D.EMAIL_TEMPLATES.find(x => x.id === "historic_instructions");
+  const t = D.ALL_EMAIL_TEMPLATES.find(x => x.id === "studio_dash_historic_instructions");
   const p = D.makePermit("BLDRPR-2026-12345");
   p.address = "100 EXAMPLE ST";
   p.description = "Replace 3 windows";
   assert.equal(t.subjectFn(p), "BLDRPR-2026-12345 - 100 EXAMPLE ST - Historic or Landmark Application Instructions");
   const body = t.body(p);
-  assert.match(body, /^We have received your online application BLDRPR-2026-12345 at 100 EXAMPLE ST for:\n\nReplace 3 windows\n\n/);
+  assert.match(body, /^Applicant,\n\nWe have received your online application\.\n\nAddress: 100 EXAMPLE ST\nPermit Number: BLDRPR-2026-12345\nScope Of Work: Replace 3 windows\n\n/);
   assert.match(body, /may require a Certificate of Approval \(COA\) before the permit application can be approved and issued\./);
   assert.match(body, /landmarkscommission@cityofmadison\.com/);
   assert.match(body, /608-266-6552 \(email is preferred\)/);
@@ -419,11 +421,11 @@ test("email: the Historic template fills in the permit and carries the Preservat
   assert.doesNotMatch(body, /<<|>>/);                              // no template placeholders left
   // Missing fields never leave a hole.
   const bare = D.makePermit("BLDRPR-2026-12346");
-  assert.match(t.body(bare), /at \[ADDRESS\] for:\n\n\[DESCRIPTION\]\n\n/);
+  assert.match(t.body(bare), /Address: \[ADDRESS\]\nPermit Number: BLDRPR-2026-12346\nScope Of Work: \[DESCRIPTION\]\n\n/);
 });
 
 test("email: a message too long for a link is sent by copy-and-paste", () => {
-  const t = D.EMAIL_TEMPLATES.find(x => x.id === "historic_instructions");
+  const t = D.ALL_EMAIL_TEMPLATES.find(x => x.id === "studio_dash_historic_instructions");
   const p = D.makePermit("BLDRPR-2026-12345");
   p.address = "100 EXAMPLE ST"; p.description = "Replace 3 windows";
   const picks = ["builder@example.com"];
@@ -434,7 +436,7 @@ test("email: a message too long for a link is sent by copy-and-paste", () => {
   assert.ok(plan.url.indexOf(encodeURIComponent("Ctrl+V")) > 0);
   assert.ok(plan.url.indexOf("builder@example.com") > 0);
   // A short message is passed through untouched, with nothing to copy.
-  const short = D.EMAIL_TEMPLATES.find(x => x.id === "reminder");
+  const short = D.projectEmailTemplates([{id: "x", view: "plan", name: "X", subject: "{record}", body: "Hello {record}", rule: "manual"}])[0];
   const q = D.planEmail(picks, short.subjectFn(p), short.body(p));
   assert.equal(q.copyText, null);
   assert.equal(q.url, q.longUrl);

@@ -29,13 +29,13 @@ function syncTemplateChoices(rt, force, root){
       var permit = record && STATE.byId.get(record.getAttribute("data-record-id"));
       if (!permit) return;
       var choices = emailChoices(rt, permit);
-      var first = null, ok = false;
+      var suggested = defaultTemplate(rt, permit), first = null, ok = false;
       body.querySelectorAll(".tmpl-opt").forEach(function(opt){
         var radio = opt.querySelector("input");
         var visible = choices.some(function(t){ return t.id === radio.value; });
         opt.classList.toggle("tmpl-off", !visible);
-        if (!visible || radio.disabled) return;
-        if (!first) first = radio;
+        if (!visible) return;
+        if (suggested && radio.value === suggested.id) first = radio;
         if (radio.checked) ok = true;
       });
       if (!ok && first) first.checked = true;

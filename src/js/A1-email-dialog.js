@@ -28,7 +28,7 @@ function sendSelectedEmails(btn){
     return;
   }
   var radio = box.querySelector('input[type=radio]:checked');
-  var chosen = emailChoices(rt, p).filter(function(t){ return radio && radio.value === t.id && !t.unavailable; })[0];
+  var chosen = emailChoices(rt, p).filter(function(t){ return radio && radio.value === t.id; })[0];
   if (!chosen) { alert("This template is unavailable. Reopen Contacts and choose another template."); return; }
   _emailDraft = {permit: p, rt: rt, template: chosen, picks: picks, busy: false};
   em("Context").innerHTML = permitNumberHtml(p.record_id, p) + " · " + esc(chosen.label);

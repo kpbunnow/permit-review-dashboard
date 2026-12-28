@@ -2,22 +2,66 @@
   "format": "permit-templates-v1",
   "templates": [
     {
+      "id": "t1045880718-2407861241-756656747",
+      "view": "failinsp",
+      "name": "Failed Inspection Follow-Up Reminder",
+      "subject": "{address} - {record} Inspection Needed for Project",
+      "body": "Permit Holder,\n\nThis is a notification your open permit shows several weeks have passed since your last requested inspection.  Your last inspection contained items that required correction and need to be completed and inspected before you may proceed.  When corrections are made please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.\n",
+      "rule": "manual"
+    },
+    {
+      "id": "t1981350196-1855480435-1981996322",
+      "view": "plan",
+      "name": "Issue Permit Reminder",
+      "subject": "{record} - {address} - Issue Permit Reminder",
+      "body": "Applicant,\n\nThis is a reminder that your permit application has been reviewed and approved but the permit has not yet been issued.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nPlease arrange to have the contractor book an appointment at our permit counter to pay any outstanding fees and collect the approved plans so the permit can be issued.\n{booking}\n",
+      "rule": "card_ready"
+    },
+    {
+      "id": "t1539278124-1947755201-1687790868",
+      "view": "issue",
+      "name": "Balance Due",
+      "subject": "{record} - {address} - Permit Fee Balance Due",
+      "body": "Applicant,\n\nYour permit application has a balance due that must be paid before the permit can be issued.  The amount due is {amount}.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nPlease log into your online account, find the permit in the search for permits tab, add the fee to cart and complete the payment for your permit to be processed.\n{link_online_account}",
+      "rule": "card_applicant"
+    },
+    {
+      "id": "t2908644225-200826344-2939056660",
+      "view": "needinsp",
+      "name": "Inspection Reminder",
+      "subject": "{record} - {address} - Permit Inspection Reminder",
+      "body": "Permit Holder,\n\nThis is a notification your open permit shows no inspections have been completed.  This is a reminder that when work is ready please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Inspections may be requested when areas needing approval have been completed. Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.",
+      "rule": "card_review"
+    },
+    {
+      "id": "t731976645-933553606-3365337118",
+      "view": "expiring",
+      "name": "Expiration Reminder",
+      "subject": "{record} - {address} - Permit Expiration",
+      "body": "Permit Holder,\n\nYour open permit is nearing expiration.  Permits are valid for a period of 2 years from the date of issuance.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nPlease complete any remaining work and arrange for a final inspection before the expiration date.  You may contact our office at (608)266-4551 x 1 to schedule a final inspection.  Failure to contact our office or complete a final inspection and obtain approval by the expiration date will result in permit closure without project approval.",
+      "rule": "manual"
+    },
+    {
+      "id": "dash_historic_instructions",
+      "view": "hist",
+      "name": "Historic or Landmark Application Instructions",
+      "subject": "{record} - {address} - Historic or Landmark Application Instructions",
+      "body": "Applicant,\n\nWe have received your online application.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nThis property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.\n\nPlease review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at {team}.\n\n{coa}\n\nLocal Landmarks:\n{landmark}\n\nLocal Historic Districts:\n{district}\n{design}\n\nYou may contact the Preservation team at {team} or {phone} (email is preferred).\n\nPlease be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.\n\nThank you,",
+      "rule": "card_inline"
+    },
+    {
       "id": "t3444419229-1180161514-3449610174",
       "view": "nextinsp",
-      "name": "Need Inspection - Follow-up",
+      "name": "Inspection Follow-Up Reminder",
       "subject": "{address} - {record} Inspection Needed for Project",
-      "body": "Hello!\n\nYour last inspection for {address} ({record}) for {work} was:\n\n{lastInspection}\n\nWhen ready, please call our office to schedule a follow-up inspection. Call 608-266-4551 ext 1 M-F 7am-4:30pm to schedule the required inspection.\n\nHave the following information ready when you call:\n\n• Date for the inspection\n• Contact person's name and phone number\n• Access instructions for property\n\nYou can also schedule through the\n{link_online_portal}\n\nFor instructions, please review our step-by-step video:\n\n{link_online_inspection_scheduling}\n\nThank you,\n\nBuilding Inspection\n",
+      "body": "Permit Holder,\n\nThis is a notification your open permit shows several weeks have passed since your last completed inspection.  This is a reminder that when work is ready please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Inspections may be requested when areas needing approval or corrections have been completed. Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.\n",
       "rule": "manual"
     }
   ],
   "links": {
-    "link_online_inspection_scheduling": [
-      "Online Inspection Scheduling",
-      "https://media.cityofmadison.com/Mediasite/Play/07570c77996241d5bf1ff4a65b09734e1d"
-    ],
-    "link_online_portal": [
-      "online portal",
-      "https://aca-prod.accela.com/MADISON/Default.aspx"
+    "link_online_account": [
+      "Online Account Login",
+      "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"
     ]
   }
 }

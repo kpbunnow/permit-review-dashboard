@@ -221,25 +221,26 @@ lives in `localStorage`, always wrapped in `try/catch`.
 
 ## Contact email
 
-Use [Email Template Studio](EMAIL_TEMPLATE_STUDIO.md) for additional, view-specific
-choices. Only reviewed project exports go into the build. Studio custom links
+Use [Email Template Studio](EMAIL_TEMPLATE_STUDIO.md) for every message staff can choose
+(7.72). Only reviewed project exports go into the build. Studio custom links
 are validated together with the templates. The build embeds those links in the
 HTML and generates `project_email_links.py` for the server. Both outputs must
 match the same reviewed source. The steps below cover
-built-in wording and new public links.
+new public links and new scopes.
 
 The desktop app opens an editable message through the Windows file association.
 The browser offers a download. Staff check the draft and send from their own mail
 program. There is no mailbox access or send operation.
 
-1. Put approved paragraphs in [12-email-wording.js](../src/js/12-email-wording.js).
-   Use fields such as `{record}`, `{address}` and `{work}`. Add a public link to
+1. Merge a reviewed export into [email_templates.json](../src/email_templates.json).
+   [12-email-wording.js](../src/js/12-email-wording.js) holds only the online payment
+   paragraph. Add a public link the dashboard owns to
    `LINKS` in [email_drafts.py](../email_drafts.py) and put its key alone on a
    line in braces. Rebuild the dashboard to embed the same names and destinations.
 2. Set `templateScope` in [15-review-types.js](../src/js/15-review-types.js) and
-   register an ID, scope, label, wording and any status rule in
-   [73-email-model.js](../src/js/73-email-model.js). The first eligible approved
-   choice is suggested. Keep a blank option for queues without approved wording.
+   register a Blank Email for a new scope in
+   [73-email-model.js](../src/js/73-email-model.js). Blank Email is chosen first,
+   except on the records of `SUGGESTED_TEMPLATES`.
    Use the Intake item's own balance. Never substitute internal task notes.
 3. The contact panel and Full details use the same editor in
    [A1-email-dialog.js](../src/js/A1-email-dialog.js). It checks the active view,
