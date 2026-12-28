@@ -443,3 +443,5 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 - TRIAL-138-G (D-101): `INTAKE_SQL` reads the linked building permits with the statement the issuance query uses (one definition; that query's text is unchanged). [15 hand-written cases](../../tools/make_intake_cases.py). Not verified on city data: `db_intake_building_waits` and `db_intake_building_none` of `--diagnose --database` say how many moved and how many have no link.
 - TRIAL-139-P: the record number of a copied table is a link; its plain-text form is unchanged.
+- Staff walkthrough of 7.68, five everyday tasks: three done, two with trouble. Corrected before the package: Intake Task Still Open told staff to close the Intake task of records that have not moved on. The other two obstacles are TRIAL-141-P.
+- Staff package 7.68, asked for by the maintainer (December 28, 2026), in place of 7.66: since 7.58, 10 versions.

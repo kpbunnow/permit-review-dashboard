@@ -58,6 +58,9 @@ const ANSWERS = {'/db/certificates.xml': certificatesXml, '/ssrs.xml': xml, '/hi
   '/db/issued_inspections.xml': inspectionsXml, '/db/intake.xml': intakeXml};
 const FRESHNESS = {'/landuse.xml': 'unknown'};
 const SCHEMA = {'/db/issued.xml': '3'};
+// Each version's own server answers the intake schema its page expects (2 since
+// 7.68); an answer older than the page draws a warning no staff member sees.
+const intakeSchema = html => (/open Intake task", keys[\s\S]{0,600}?schema: (\d+)/.exec(html) || [])[1] || '1';
 
 const noRows = text => text.replace(/<Details\b[^>]*\/>/g, '');
 // The first <Details .../> row containing `marker`, written twice.
@@ -154,7 +157,7 @@ async function runScenario(browser, html, steps){
     if (typeof answer === 'object' && answer.status) { r.writeHead(answer.status, {'Content-Type': 'text/plain'}); return r.end(answer.body); }
     const body = typeof answer === 'object' ? answer.body : answer;
     r.writeHead(200, Object.assign({'Content-Type': 'application/xml', 'X-Dashboard-Freshness': FRESHNESS[url] || 'live',
-      'X-Dashboard-Fetched-At': ago(0), 'X-Dashboard-Schema': SCHEMA[url] || '1'}, (typeof answer === 'object' && answer.headers) || {}));
+      'X-Dashboard-Fetched-At': ago(0), 'X-Dashboard-Schema': url === '/db/intake.xml' ? intakeSchema(html) : SCHEMA[url] || '1'}, (typeof answer === 'object' && answer.headers) || {}));
     r.end(body);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));

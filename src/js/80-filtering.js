@@ -725,7 +725,7 @@ function syncOnlineTools(f){
     String(f.preset === "unassigned" || f.preset === "online-unassigned"));
   var hint = {
     issue: "Includes blocked permits. Choose Ready To Issue for final checks.",
-    intakeother: "These records have moved on. Check each in Accela, then close its Intake task.",
+    intakeother: "Check each in Accela. Close its Intake task only if the permit has moved on.",
     intake: "Ages start at filing until Intake has a status date.",
     needinfo: "Waiting on the applicant. Check the date shown before following up."
   };
