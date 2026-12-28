@@ -41,8 +41,11 @@ module.exports = async function (scenario, origin) {
       const placed=await pieces();
       await p.locator('input[name=rt][value=plan]').locator('..').click();assert.deepEqual(await columns(),online);assert.deepEqual(await pieces(),placed);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
-      await p.locator('#onlineFree').click();await count(p,0);
-      await p.locator('#onlineFree').click();await count(p,3);
+      // 7.70 (D-103): no row of its own between the queues and the cards; the Queue choice finds unassigned work.
+      assert.equal(await p.locator('#onlineTools').count(),0);
+      assert.doesNotMatch(await p.locator('body').innerText(),/Unassigned Only|Sort By Age|Includes blocked permits/);
+      await p.locator('#queuePreset').selectOption('unassigned');await count(p,0);
+      await p.locator('#queuePreset').selectOption('all');await count(p,3);
       const due = p.locator('.rec[data-record-id="BLDISS-2026-0003"]');
       assert.match(await due.locator('.rec-date').getAttribute('aria-label'), /^Filed 12\/03\/2026$/);
       assert.match(await due.locator('.age').innerText(), /[0-9]/);
@@ -943,20 +946,19 @@ module.exports = async function (scenario, origin) {
       assert.match(await sec.innerText(),/Add'l Info Req'd[\s\S]*Pending Payment[\s\S]*Need site plan/);
       await p.locator('#drawerClose').click();
       assert.equal(await p.locator('.rec:not(.hidden) .track.on-line .st-warn').count(),3);
-      await p.locator('#onlineOrder').selectOption('-1');
       const ages=()=>p.locator('.rec:not(.hidden)').evaluateAll(rows=>rows.map(r=>Number(r.dataset.age)));
       const descending=await ages();
       assert.deepEqual(descending,descending.slice().sort((a,b)=>b-a));
-      await p.locator('#onlineOrder').selectOption('1');
+      await p.locator('.rec:not(.hidden) .age').first().click();
       assert.deepEqual(await ages(),descending.slice().reverse());
       await chip('intakeother').click();await count(p,1);
       const withdrawn=p.locator('.rec[data-record-id="BLDRES-2099-00204"]');
       assert.equal(await withdrawn.locator('.track.on-line .st-pill').innerText(),'Withdrawn');
       assert.doesNotMatch(await withdrawn.innerText(),/New Submission/);
-      await p.locator('#onlineFree').click();await count(p,1);
+      await p.locator('#queuePreset').selectOption('online-unassigned');await count(p,1);
       assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned');
       assert.equal(await chip('intakeother').getAttribute('aria-pressed'),'true');
-      await p.locator('#onlineFree').click();
+      await p.locator('#queuePreset').selectOption('view:intakeother');
       await openFilters(p);
       await p.locator('#histGroupList label[data-view="intakeother"]').filter({hasText:'Withdrawn'}).click();
       await count(p,1);
@@ -1035,13 +1037,14 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queueChips [data-queue-view="intakeother"]').click();await count(p,6);
       const days=()=>p.locator('.rec:not(.hidden)').evaluateAll(rows=>rows.map(r=>Number(r.dataset.age)));
       for (const dir of ['1','-1']) {
-        await p.locator('#onlineOrder').selectOption(dir);
+        if (dir==='-1') await p.locator('.rec:not(.hidden) .age').first().click();   // the queue opens newest first
         const shown=await days(), sorted=shown.slice().sort((a,b)=>dir==='1'?a-b:b-a);
         assert.deepEqual(shown,sorted,dir);
         const statuses=await p.locator('.rec:not(.hidden) .track.on-line .st-pill').allInnerTexts();
         assert.notDeepEqual(statuses,statuses.slice().sort(),'not grouped by status');
       }
-      assert.match(await p.locator('#onlineHint').innerText(),/Close its Intake task only if the permit has moved on/);
+      await p.locator('#queueChips [data-queue-view="issue"]').click();
+      assert.match(await p.locator('#queueChips [data-queue-view="intakeother"]').getAttribute('title'),/Close its Intake task only if the permit has moved on/);
     });
 
     await scenario("Online Permits: newest first puts December 24 above December 23, though a holiday gives both 0 days", async p=>{
@@ -1054,8 +1057,8 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=issue]').locator('..').click();
       await p.locator('#queueChips [data-queue-view="intake"]').click();await count(p,5);
       const shown=()=>p.locator('.rec:not(.hidden)').evaluateAll(rows=>rows.map(r=>r.dataset.recordId.slice(-1)+r.dataset.age).join(' '));
-      await p.locator('#onlineOrder').selectOption('1');assert.equal(await shown(),'C0 D0 A0 B0 E1');
-      await p.locator('#onlineOrder').selectOption('-1');assert.equal(await shown(),'E1 A0 B0 C0 D0');
+      assert.equal(await shown(),'E1 A0 B0 C0 D0');
+      await p.locator('.rec:not(.hidden) .age').first().click();assert.equal(await shown(),'C0 D0 A0 B0 E1');
     });
 
     await scenario("Online Permits: cleanup status groups, unassigned staff, saved filters and copied rows agree", async p=>{
@@ -1077,7 +1080,7 @@ module.exports = async function (scenario, origin) {
       const copied=await p.evaluate(()=>window.cleanupCopy);
       assert.match(copied,/Issued — Intake still open/);
       assert.doesNotMatch(copied,/BLD-DEMO-A|New Submission|Withdrawn/i);
-      await p.locator('#onlineFree').click();await count(p,2);
+      await p.locator('#queuePreset').selectOption('view:intakeother');await count(p,2);
       await p.locator('#clearFilters').click();await count(p,4);
       assert.deepEqual(await p.locator('.rec:not(.hidden) .track.on-line .st-pill').allInnerTexts(),['Closed','Issued','Issued','Withdrawn']);
       for (const width of [1920,1536,390]) {
@@ -2127,12 +2130,11 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const rows=()=>p.locator('.rec:not(.hidden)').evaluateAll(l=>l.map(r=>[r.dataset.recordId,Number(r.querySelector('.age').innerText)]));
       const inQueue=q=>itDoc.cases.filter(c=>c.expect.queue===q);
-      // The order on screen, in the control and in the copied list, for the hand-written ages.
+      // The order on screen and in the copied list, for the hand-written ages.
       const expectOrder=async(where,want,direction)=>{
         const shown=await rows(),ages=want.map(c=>c.expect.days).sort((a,b)=>direction*(a-b));
         assert.ok(new Set(ages).size>1,where+' can show an order');
         assert.deepEqual(shown.map(r=>r[1]),ages,where);
-        assert.equal(await p.locator('#onlineOrder').inputValue(),String(direction),where+' control');
         await p.evaluate(()=>{window.orderCopy='';});
         await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.orderCopy);
         const copied=(await p.evaluate(()=>window.orderCopy)).split('\r\n').slice(1).map(l=>l.split('\t'));
@@ -2144,7 +2146,7 @@ module.exports = async function (scenario, origin) {
       await count(p,unassigned.length);
       assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned','the saved filter is kept');
       await expectOrder('a saved filter opens oldest first',unassigned,-1);
-      await p.locator('#onlineFree').click();await count(p,inQueue('needinfo').length);
+      await p.locator('#queuePreset').selectOption('view:needinfo');await count(p,inQueue('needinfo').length);
       await expectOrder('needinfo',inQueue('needinfo'),-1);
       await show('intake','intake');await expectOrder('intake',inQueue('intake'),-1);
       // Intake Task Still Open keeps the newest first; a row says its Intake status or its building permit, and the others add no line.
@@ -2160,7 +2162,7 @@ module.exports = async function (scenario, origin) {
       await show('intake','intake');await expectOrder('chosen newest',inQueue('intake'),1);
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await expectOrder('chosen, after a refresh',inQueue('intake'),1);
-      await show('intakeother','other');await p.locator('#onlineOrder').selectOption('-1');
+      await show('intakeother','other');await p.locator('.rec:not(.hidden) .age').first().click();
       await expectOrder('chosen oldest',inQueue('other'),-1);
       // Reset clears filters and leaves the chosen order alone, in Building Code and back in the queue.
       await p.locator('#clear').click();await p.locator('input[name=rt][value=plan]:checked').waitFor({state:'attached'});
@@ -2217,7 +2219,7 @@ module.exports = async function (scenario, origin) {
       // assigned and returns when nobody has it.
       const free=s=>s.cases.filter(c=>c.expect.queue==='intake'&&!c.expect.staff).map(c=>c.record).sort();
       step=0;await dvRefresh(p);await itChip(p,'intake').click();await count(p,free(steps[0]).length);
-      await p.locator('#onlineFree').click();
+      await p.locator('#queuePreset').selectOption('online-unassigned');
       for(step=0;step<steps.length;step++){
         if(step)await dvRefresh(p);
         await count(p,free(steps[step]).length);assert.deepEqual(await shown(),free(steps[step]),'unassigned '+steps[step].id);

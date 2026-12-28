@@ -82,7 +82,7 @@ Use the linked trade number to search for its parent. See the
 | Issued | `GPROCESS` task Permit Issuance, `SD_APP_DES` Issued, `SD_CHK_LV2` Y (as `ISSUED_CANDIDATE_FROM_SQL`) | Verified for the issued list |
 | Certificate task | `GPROCESS` task named **Certificate of Occupancy**; completed = `SD_CHK_LV2` Y | Name seen in Accela; completion flag as other tasks |
 | Fire task | `GPROCESS` task **Fire Inspection**, status `SD_APP_DES` Approved | Verified 2026-12-19: 1,045 BLDNCC candidates have the task, 789 Approved |
-| Fee line | `F4FEEITEM`: `GF_COD` = COO1, `GF_ITEM_STATUS_FLAG` INVOICED, `REC_STATUS` A | Verified 2026-12-19: columns exist; 1,369 permits with a COO1 line, 1,358 invoiced |
+| Fee line | `F4FEEITEM`: `GF_COD` = COO1 or (7.69) ZNCOO, `GF_ITEM_STATUS_FLAG` INVOICED, `REC_STATUS` A | Verified 2026-12-19: columns exist; 1,369 permits with a COO1 line, 1,358 invoiced |
 | Paid | Payments on the line (`X4PAYMENT_FEEITEM.FEE_ALLOCATION` by `FEEITEM_SEQ_NBR`) at least the fee | Verified 2026-12-19 and chosen: 1,353 of 1,358 paid (the permit-balance test found 1,347, since other fees can be owed) |
 | Related records | `XAPP2REF`: parent in `B1_MASTER_ID1..3`, related record in `B1_PER_ID1..3`, `REC_STATUS` A | Verified 2026-12-19: columns exist; 40,178 links under BLDNRC/BLDNCC permits. The parent is the master side: 3,978 links have one of these permits as the related record instead, which the tab does not follow |
 | Trade of a related record | `B1PERMIT.B1_PER_CATEGORY`: New Electrical, New HVAC, New Plumbing (seen in Accela's record type); 7.45: also Electrical, HVAC and Plumbing, which staff treat the same | Verified 2026-12-19: 2,383 trade links on candidates; 417 other related records (Early Start and the like), which never decide readiness |
@@ -106,7 +106,7 @@ python serve_dashboard.py --diagnose --database
 The 28 checks named `db_co_*` come last. Each returns a single number and
 nothing else, with no names, addresses or record numbers. "Candidates" are
 issued BLDNRC/BLDNCC permits with the Certificate of Occupancy task not
-completed and the COO1 fee invoiced; these are the permits the tab would list.
+completed and a COO1 or ZNCOO fee invoiced; these are the permits the tab would list.
 A check that says a table "was not found under the name the dashboard
 expected" is itself an answer: send it as it is.
 
@@ -115,11 +115,11 @@ expected" is itself an answer: send it as it is.
 | `db_co_relations_live` | related-record links under BLDNRC/BLDNCC permits, using only the table and its key columns | whether `XAPP2REF` is the table |
 | `db_co_relations_reverse` | links with a BLDNRC/BLDNCC permit as the related record | the direction of the link |
 | `db_co_issued_open` | issued BLDNRC/BLDNCC permits with the certificate task not completed | the population before the fee |
-| `db_co_fee_any`, `db_co_fee_new`, `db_co_fee_other` | those with a COO1 line at all, one not yet invoiced, one neither new nor invoiced (voided, credited) | the fee code and its statuses |
+| `db_co_fee_any`, `db_co_fee_new`, `db_co_fee_other` | those with a COO1 or ZNCOO line at all, one not yet invoiced, one neither new nor invoiced (voided, credited) | the fee code and its statuses |
 | `db_co_candidates_live` | candidates | the list size |
-| `db_co_fee_paid`, `db_co_balance_zero` | candidates whose COO1 line is fully paid; candidates owing nothing on the permit | which "paid" test to use |
+| `db_co_fee_paid`, `db_co_balance_zero` | candidates with a COO1 or ZNCOO line fully paid; candidates owing nothing on the permit | which "paid" test to use |
 | `db_co_commercial` | candidates that are BLDNCC | the split |
-| `db_co_task_active`, `db_co_no_task`, `db_co_task_no_fee` | certificate task active now; no certificate task at all; a task but no invoiced COO1 line | whether fee and task always agree |
+| `db_co_task_active`, `db_co_no_task`, `db_co_task_no_fee` | certificate task active now; no certificate task at all; a task but no invoiced line of either code | whether fee and task always agree |
 | `db_co_older` | candidates issued more than 3 years ago | whether old records need a cut-off or clean-up |
 | `db_co_linked_electrical`, `_hvac`, `_plumbing`, `db_co_no_trade` | candidates with each trade linked; with none | how often a trade is missing |
 | `db_co_trade_links`, `db_co_other_links` | linked trade permits; other related records | whether other categories occur |
@@ -194,14 +194,14 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
    Final, and its related records in one `Links` column (number, category,
    status, latest Final and date). The rules are applied on the page
    (`certificateVerdict` in `src/js/59i-certificates.js`), so they are tested
-   in one place. Its population is `CO_LIST_FROM_SQL` (an invoiced COO1 fee
+   in one place. Its population is `CO_LIST_FROM_SQL` (an invoiced COO1 or ZNCOO fee
    or the task open), counted by `db_certificates_live`; on the city run that
    was about 1,358 + 3,921 permits. 7.42: the 3,921 counted any certificate
    task row, including tasks not active yet, which staff then saw as
    clean-up (3,166 on 2026-12-21). Only an active, unfinished task counts
    now, so expect `db_certificates_live` and the clean-up group to fall.
 3. In 7.27 the readiness count shares payment and Fire tests with the list.
-   At least one active invoiced COO1 line must be covered by its own allocations.
+   At least one active invoiced COO1 or ZNCOO line must be covered by its own allocations.
    Test mixed paid and unpaid lines.
    A missing commercial Fire task flags a manual check. An unreadable Fire
    flag, broken trade link or closed-out trade keeps an invoiced permit Waiting.
@@ -267,12 +267,12 @@ New counts-only probes for the owner questions:
 | `db_co_task_uncertain` | Active and completed tasks without a confirmed reopening (Waiting) |
 | `db_co_task_stale` | Issued permits with a completed task and an open task that is not active (7.30: not listed) |
 | `db_co_fee_zoning` | Listed for the ZNCOO fee: it is invoiced and no COO1 line is (7.69, D-102) |
-| `db_co_fee_negative` | Listed permits with a negative invoiced COO1 line (7.30: a credit; never the fee, never paid) |
+| `db_co_fee_negative` | Listed permits with a negative invoiced COO1 or ZNCOO line (7.30: a credit; never the fee, never paid) |
 | `db_co_many_links` | Listed permits with more than 100 live related records (near the 16,384-character limit on `Links`, which refuses the whole list) |
 
 **Review fixes (7.30).** A review of the 7.29 audit raised four more:
 
-1. **Negative fees.** A negative invoiced COO1 line had no payments, and its
+1. **Negative fees.** A negative invoiced fee line had no payments, and its
    payment sum of 0 was at least its amount, so it counted as paid. Beside an
    unpaid line it could make the permit Ready. Only a line of zero or more
    now counts (cases F18 to F22).
@@ -288,7 +288,7 @@ New counts-only probes for the owner questions:
 - **Reopened certificate tasks.** Confirm that `G6_STAT_DD` establishes
   the sequence in Accela. Compare later, uncertain and inactive cases
   using the three task counts above. Include missing dates and ties.
-- **Zero invoiced fee.** A zero COO1 line is treated as waived (Ready if the
+- **Zero invoiced fee.** A zero fee line is treated as waived (Ready if the
   rest passes). Confirm this with the owner.
 
 Load and limits are in [PERFORMANCE.md](PERFORMANCE.md#certificate-of-occupancy-at-scale-729-co2).

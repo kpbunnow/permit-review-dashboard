@@ -529,7 +529,7 @@ var REVIEW_TYPES = [
     categoryBlurbs: intakeCardBlurbs() }),
   onlinePermitView({ id: "intakeother", label: "Intake Task Still Open", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake Task Still Open",
-    why: "Check the record in Accela before closing an open Intake task",
+    why: "Check each in Accela. Close its Intake task only if the permit has moved on",
     groupLabel: "Record Status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
     selector: "intakeother", reportSchema: 2, requires: ["hasitk"],
     // Sorted by age, then record status (7.42); a saved status stays while the

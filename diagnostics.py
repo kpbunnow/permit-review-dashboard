@@ -42,7 +42,7 @@ CO_PROBE_TEXT = {
     "db_co_fee_any": ("the certificate fee lines", "%d of them have an active COO1 or ZNCOO fee line"),
     "db_co_fee_new": ("the certificate fee lines not yet invoiced", "%d have such a line not yet invoiced"),
     "db_co_fee_other": ("the certificate fee lines' other statuses", "%d have such a line neither new nor invoiced"),
-    "db_co_fee_zoning": ("the permits listed for the ZNCOO fee", "%d have the ZNCOO fee invoiced and no COO1 fee"),
+    "db_co_fee_zoning": ("the permits listed for the ZNCOO fee", "%d have the ZNCOO fee invoiced and no invoiced COO1 fee"),
     "db_co_candidates_live": ("the Certificate of Occupancy candidates", "%d have a COO1 or ZNCOO fee invoiced"),
     "db_co_fee_paid": ("the certificate fee payments", "%d of those have a line fully paid"),
     "db_co_balance_zero": ("the candidates' balance due", "%d of those owe nothing on the permit"),
