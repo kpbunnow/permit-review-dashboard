@@ -116,6 +116,7 @@ test("Issue Permit Reminder is chosen for staff only with current evidence that 
     const p=d.makePermit("BLD-2099-00103");
     d.mergeRow(p,{RECORD_ID:p.record_id,ADDR_LINE:"10 Example",DESCRIPTION:"Test work",PlanReview_STATUS:"Approved",ACTIVE_WORKFLOW:"Permit Issuance"});
     return {ready:p.ready,offered:rt=>d.emailChoices(rt,p).some(t=>t.id==="studio_"+MINE.ready),chosen:d.defaultTemplate("plan",p).id,
+      issued:()=>{p.has_isd=true;return d.defaultTemplate("plan",p).id;},
       text:()=>[...d.ALL_EMAIL_TEMPLATES].find(t=>t.id==="studio_"+MINE.ready).editor(p),render:d.emailRender};
   };
   for(const [verdict,chosen] of [["SUB_ISS_READY",true],["SUB_ISS_BALANCE",true],["SUB_ISS_BUILDING",false],["'Readiness Not Verified'",false]]){
@@ -123,6 +124,7 @@ test("Issue Permit Reminder is chosen for staff only with current evidence that 
     assert.ok(r.ready);assert.ok(r.offered("plan"),verdict+": its filter lists the record");
     assert.ok(!r.offered("zon"));assert.equal(r.chosen,chosen?"studio_"+MINE.ready:"main_blank",verdict);
     assert.ok(!r.render(r.text()).invalid);
+    assert.equal(r.issued(),"main_blank",verdict+": already issued in another report");
   }
 });
 

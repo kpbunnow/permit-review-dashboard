@@ -164,6 +164,26 @@ module.exports = async function (scenario, origin) {
       assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'main_blank');
     });
 
+    await scenario("Email templates: the page's own choice follows the view, and a person's choice stays", async p=>{
+      const item={id:"line",view:"plan",rule:"card_inline",name:"In line",subject:"{record}",body:"Your plan is in line for review."};
+      const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8")
+        .replace("ALL_EMAIL_TEMPLATES = projectEmailTemplates([","ALL_EMAIL_TEMPLATES = projectEmailTemplates(["+JSON.stringify(item)+",")
+        .replace("var SUGGESTED_TEMPLATES = {","var SUGGESTED_TEMPLATES = {\"studio_line\": function(){ return true; },");
+      await p.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:html}));
+      await p.goto(origin+"/");await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const row=p.locator('.rec[data-record-id="TEST-2026-0001"]');
+      await row.locator('.cbtn').click();
+      const chosen=async view=>{if(view)await p.locator('input[name=rt][value='+view+']').locator('..').click();
+        return row.locator('.tmpl-opt input:checked').inputValue();};
+      assert.equal(await chosen(),'studio_line');
+      assert.equal(await chosen('zon'),'main_blank');
+      assert.equal(await chosen('plan'),'studio_line');
+      await row.locator('.tmpl-opt input[value=main_blank]').evaluate(e=>e.click());
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await chosen(),'main_blank');
+      await chosen('zon');assert.equal(await chosen('plan'),'main_blank');
+    });
+
     await scenario("refresh keeps Full Details contact choices and keyboard focus", async p=>{
       await p.goto(origin);await count(p,4);
       const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);

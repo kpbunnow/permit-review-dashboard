@@ -30,15 +30,17 @@ function syncTemplateChoices(rt, force, root){
       if (!permit) return;
       var choices = emailChoices(rt, permit);
       var suggested = defaultTemplate(rt, permit), first = null, ok = false;
+      // A template the page chose follows the view; one a person chose stays.
+      var auto = body.getAttribute("data-auto");
       body.querySelectorAll(".tmpl-opt").forEach(function(opt){
         var radio = opt.querySelector("input");
         var visible = choices.some(function(t){ return t.id === radio.value; });
         opt.classList.toggle("tmpl-off", !visible);
         if (!visible) return;
         if (suggested && radio.value === suggested.id) first = radio;
-        if (radio.checked) ok = true;
+        if (radio.checked && radio.value !== auto) ok = true;
       });
-      if (!ok && first) first.checked = true;
+      if (!ok && first) { first.checked = true; body.setAttribute("data-auto", first.value); }
     });
   });
 }
