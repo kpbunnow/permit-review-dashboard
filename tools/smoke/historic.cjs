@@ -7,6 +7,52 @@ module.exports = async function (scenario, origin) {
     await scenario("Template Studio: edit, preview, test, export and reopen an offline library", async p => {
       await p.route("**/studio", r=>r.fulfill({path:path.join(root,"tools","Email_Template_Studio.html"),contentType:"text/html"}));
       await p.goto(origin+"/studio");
+      // The messages staff have now come first, with their wording and links.
+      assert.equal(await p.inputValue("#title"),"In Line For Review");
+      assert.match(await p.inputValue("#body"),/accepted and is in line for review/);
+      assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),8);
+      assert.equal(await p.locator("#list .entry",{hasText:"disabled until it has text"}).count(),3);
+      await p.fill("#title","In Line Now");
+      assert.equal(await p.locator("#list .entry",{hasText:"you changed it"}).count(),1);
+      await p.click("#shipped");
+      assert.equal(await p.locator("#choices input:enabled").count(),1);
+      await p.locator("#choices input:enabled").check();await p.click("#confirm");
+      assert.equal(await p.inputValue("#title"),"In Line For Review");
+      await p.locator("#list .entry",{hasText:"Need Inspection - Follow-up"}).click();
+      assert.equal(await p.inputValue("#section"),"bcr");assert.equal(await p.inputValue("#view"),"issued");
+      assert.equal(await p.inputValue("#rule"),"nextinsp|manual");
+      assert.equal(await p.locator("#message a").count(),2);
+      // Another address for its link is a change too, and can be taken back.
+      const inspection=p.locator("#list .entry",{hasText:"Need Inspection - Follow-up"});
+      await p.click("#links");await p.getByRole("button",{name:"Edit online portal"}).click();
+      await p.fill("#linkURL","https://example.org/portal");await p.click("#confirm");
+      assert.match(await inspection.innerText(),/you changed it/);
+      await p.click("#shipped");await p.locator("#choices input:enabled").check();await p.click("#confirm");
+      assert.match(await inspection.innerText(),/In the dashboard now/);
+      // Main view, sub view, filter.
+      await p.selectOption("#section","lu");assert.equal(await p.inputValue("#rule"),"lu|manual");
+      await p.selectOption("#rule",{label:"One Agency Remaining"});
+      assert.match(await p.textContent("#where"),/Site Plan Review › Site Plan · One Agency Remaining/);
+      await p.selectOption("#section","bcr");assert.equal(await p.inputValue("#view"),"all_bcr");
+      await p.selectOption("#view","issue");await p.selectOption("#rule","issue|card_applicant");
+      assert.match(await p.textContent("#where"),/Online Permits · At Permit Issuance · Balance Due/);
+      await p.reload();assert.equal(await p.inputValue("#rule"),"issue|card_applicant");
+      await p.click("#delete");await p.click("#confirm");await p.reload();
+      assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),7,"a deleted one stays away");
+      await p.click("#shipped");assert.equal(await p.locator("#choices input:checked").count(),1);await p.click("#confirm");
+      assert.equal(await p.inputValue("#title"),"Need Inspection - Follow-up");
+      // A browser copy from before 7.71 gets them once.
+      await p.evaluate(()=>{const k="permit-review-email-library-v1",d=JSON.parse(localStorage.getItem(k));
+        delete d.dashboard;d.templates=d.templates.filter(t=>!t.id.startsWith("dash_"));d.active=d.templates[0].id;localStorage.setItem(k,JSON.stringify(d));});
+      await p.reload();assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),8);
+      // With 99 links of its own there is no room for two more: the copy stays readable.
+      const kept=await p.evaluate(()=>{const k="permit-review-email-library-v1",old=localStorage.getItem(k),d=JSON.parse(old);
+        delete d.dashboard;d.templates=d.templates.filter(t=>!/^(dash_|t3444419229)/.test(t.id));d.active=d.templates[0].id;d.links={};
+        for(let i=0;i<99;i++)d.links["link_n"+i]=["N"+i,"https://example.org/"+i];localStorage.setItem(k,JSON.stringify(d));return old;});
+      await p.reload();await p.reload();
+      assert.equal(await p.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem("permit-review-email-library-v1")).links).length),99);
+      await p.evaluate(old=>localStorage.setItem("permit-review-email-library-v1",old),kept);await p.reload();
+      await p.locator("#list .entry",{hasText:"Historic review instructions"}).click();
       const download = async click => {
         const [file] = await Promise.all([p.waitForEvent("download"),p.click(click)]);
         return fs.readFileSync(await file.path());
@@ -61,9 +107,10 @@ module.exports = async function (scenario, origin) {
         await p.fill("#linkName",name);await p.fill("#linkURL",url);
         await p.click("#confirm");
       };
+      await p.locator("#list .entry",{hasText:"Historic review instructions"}).click();
       await add("Other page","https://example.org/other");
       await p.click("#new");
-      await p.fill("#title","New message");await p.selectOption("#view","zon");
+      await p.fill("#title","New message");await p.selectOption("#section","bcr");await p.selectOption("#view","zon");
       await p.fill("#body","Please read");
       await add("My guide","javascript:alert(1)");
       assert.match(await p.textContent("#linkError"),/https/);
@@ -97,7 +144,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.textContent("#message"),/\[ENTER LAST INSPECTION NOTES\]/);
       await p.selectOption("#scenario","default");
       const backup=await download("#save");
-      assert.equal(Object.keys(JSON.parse(backup).links).length,2);
+      assert.equal(Object.keys(JSON.parse(backup).links).length,4);   // two of its own, two of the dashboard's messages
       await p.click("#export");const result=JSON.parse(await download("#confirm"));
       assert.match(result.templates[0].body,/\{inspectionNotes\}/);
       assert.deepEqual(result.links,{link_my_guide:["Plans & fees","https://example.org/guide?a=1&b=2"]});
@@ -108,6 +155,50 @@ module.exports = async function (scenario, origin) {
       await p.setInputFiles("#file",{name:"saved.json",mimeType:"application/json",buffer:backup});
       await p.click("#confirm");await p.click("#links");await p.click('[data-code="link_other_page"]');
       assert.equal(await p.locator("#message a").count(),2);
+    });
+
+    await scenario("Template Studio: a filter's message is offered on exactly the records the list shows with it", async p => {
+      const {places}=require("../make_email_places.cjs"), D=require("../manual/manual_data.cjs"), main=D.mainReport(), iss=D.issued();
+      const all=places().flatMap(s=>s[2].flatMap(t=>t[2].flatMap(g=>g[2].map(r=>[g[0],r[0]])))).filter(x=>/^(card|sub|queue)_/.test(x[1]));
+      const items=all.map((x,i)=>({id:"f"+i,view:x[0],rule:x[1],name:"F"+i,subject:"{record}",body:"Hello"}));
+      const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8")
+        .replace("withProjectTemplates(EMAIL_TEMPLATES, [","withProjectTemplates(EMAIL_TEMPLATES, ["+JSON.stringify(items).slice(1,-1)+",")
+        .replace(/\}\)\(\);\s*<\/script>/,m=>"window.offeredIds=function(rt,id){return STATE.permits.filter(function(p){return emailChoices(rt,p).some(function(t){return t.id===id;});}).map(function(p){return p.record_id;}).sort();};"+m);
+      // Twice: Site Plan's hand-written cases fill its LM queues, and need their own day.
+      let found=0, views=new Set(), seen=new Set();
+      for(const again of [false,true]){
+      await p.unrouteAll();
+      await p.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:html}));
+      await p.clock.setFixedTime(again?new Date(2099,2,18,9,0,0):D.TODAY);
+      const answers={"ssrs":[main.xml],"historic":[D.fixture("historic_report.xml")],"landuse":[D.fixture(again?"site_plan_cases_answer.xml":"land_use_report.xml")],"site_approvals":[D.fixture("site_approvals.xml"),1],"db/tasks":[main.tasksXml,2],
+        "db/issuance":[D.issuance(),3],"db/issued":[iss.issued,3],"db/issued_inspections":[iss.inspections,1],"db/intake":[D.intake(),2],"db/certificates":[D.fixture("co_cases_answer.xml"),3]};
+      for(const [name,[body,schema]] of Object.entries(answers)) await p.route("**/"+name+".xml",r=>r.fulfill({contentType:"application/xml",
+        headers:Object.assign({"X-Dashboard-Freshness":"live"},schema?{"X-Dashboard-Schema":String(schema)}:{}),body}));
+      await p.goto(origin+"/");
+      for(let i=0;i<all.length;i++){
+        if(again&&all[i][0]!=="lu")continue;
+        const [view,rule]=all[i], card={inline:0,review:1,applicant:2,done:3,ready:4,other:5}[rule.slice(5)];
+        const shown=await p.evaluate(async ([view,rule,card])=>{
+          const quiet=async()=>{do{await new Promise(r=>setTimeout(r,30));}while(document.getElementById("refreshBtn").disabled);};
+          const pick=(el)=>{if(!el.checked)el.click();};
+          document.getElementById("clear").click();
+          const section=document.querySelector('input[name=section][value="'+(view==="lu"?"lu":"bcr")+'"]');pick(section);
+          pick(document.querySelector('input[name=rt][value="'+view+'"]'));await quiet();
+          document.querySelectorAll(".f-cat:checked,.f-needsub:checked").forEach(c=>c.click());
+          const queue=document.getElementById("queuePreset"),child=queue.value.startsWith("view:");
+          if(rule.startsWith("queue_")){const v=rule.slice(6);queue.value=v==="unassigned"&&child?"online-unassigned":v;queue.dispatchEvent(new Event("change"));}
+          else{document.querySelectorAll(".f-cat")[rule.startsWith("sub_")?1:card].click();
+            if(rule.startsWith("sub_"))document.querySelectorAll(".f-needsub")[rule==="sub_under"?0:1].click();}
+          if(document.querySelector("input[name=rt]:checked").value!==view)throw Error("left "+view+" for "+rule);
+          return [...document.querySelectorAll("#list .rec:not(.hidden)")].map(r=>r.dataset.recordId).sort();
+        },[view,rule,card]);
+        assert.deepEqual(await p.evaluate(([v,id])=>offeredIds(v,id),[view,"studio_f"+i]),shown,view+" "+rule);
+        found+=shown.length;if(shown.length){views.add(view);seen.add(view+" "+rule);}
+      }
+      }
+      for(const q of ["ready","lmone","lmcheck","unassigned"])assert.ok(seen.has("lu queue_"+q),q+" listed something");
+      assert.ok(seen.size>=60&&found>80,seen.size+" filters listed "+found+" records");
+      for(const v of ["plan","zon","sign","hist","lu","intake","issue","co"])assert.ok(views.has(v),v+" listed something");
     });
 
     await scenario("Email editor: desktop sends one unsent draft request and preserves recipient privacy", async p => {

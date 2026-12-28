@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 
 function withStudio(view, rule, body) {
   const item = {view, rule, body, name:"New choice", subject:"Review {record}", id:"fixture"};
-  return load({}, "ALL_EMAIL_TEMPLATES.push(projectEmailTemplate("+JSON.stringify(item)+"));");
+  return load({}, "ALL_EMAIL_TEMPLATES.push.apply(ALL_EMAIL_TEMPLATES,projectEmailTemplates("+JSON.stringify(item)+"));");
 }
 
 test("Studio templates use one view, remain optional and require manual request details", () => {
@@ -21,6 +21,88 @@ test("Studio templates use one view, remain optional and require manual request 
   assert.ok(d.emailRender(has("plan").editor(p)).invalid);
   p.identity_conflicts=["conflict"];
   assert.ok(!has("plan"));
+});
+
+test("The Studio has the dashboard's views, filters and messages of today", () => {
+  const {written, STUDIO}=require("../../tools/make_email_places.cjs"), html=require("fs").readFileSync(STUDIO,"utf8");
+  assert.ok(written(html)===html,"run node tools/make_email_places.cjs");
+});
+
+// By hand: which permit each filter lists. The browser scenario "Template
+// Studio: a filter's message" compares every filter with the list itself.
+test("A message for one filter is offered on that filter's records only", () => {
+  const offered=(view,rule,make)=>{
+    const d=withStudio(view,rule,"Hello"), records=new Map();
+    const p=make(d,records);
+    return Array.from(d.REVIEW_TYPES).map(v=>v.id).filter(rt=>d.emailChoices(rt,p).some(t=>t.id.indexOf("studio_fixture")===0));
+  };
+  const plan=(status,by)=>d=>{
+    const p=d.makePermit("BLD-2099-00101");
+    d.mergeRow(p,{RECORD_ID:p.record_id,PlanReview_STATUS:status,PlanReview_ACTION_BY_NAME_FML:by||""});
+    return p;
+  };
+  const back=plan("Additional Info Required","Pat Example");
+  assert.deepEqual(offered("plan","card_applicant",back),["plan"]);
+  assert.deepEqual(offered("plan","card_inline",back),[]);
+  assert.deepEqual(offered("plan","card_ready",back),[]);
+  assert.deepEqual(offered("plan","queue_applicant",back),["plan"]);
+  assert.deepEqual(offered("zon","card_applicant",back),[],"its Zoning review is another task");
+  assert.deepEqual(offered("plan","no_such_rule",back),[]);
+  const intake=item=>(d,records)=>{
+    d.mergeIntakeRows(records,[Object.assign({RecordID:"BLD-2099-90001",RecordStatus:"Online Submittal"},item)]);
+    return [...records.values()][0];
+  };
+  assert.deepEqual(offered("intake","card_review",intake({})),["intake"]);
+  assert.deepEqual(offered("intake","card_inline",intake({})),[],"no building permit is linked");
+  assert.deepEqual(offered("intake","queue_unassigned",intake({})),["intake"]);
+  assert.deepEqual(offered("intake","queue_unassigned",intake({AssignedTo:"Sam Test"})),[]);
+  // The Studio and its checker name the same three views.
+  assert.equal([...load().templateViews("all_reviews")].join(),"plan,zon,sign");
+  // A place of several views: only where the record is listed.
+  assert.deepEqual(offered("all_issue","manual",intake({})),["intake"]);
+  assert.deepEqual(offered("all_bcr","manual",intake({})),["intake"]);
+  assert.deepEqual(offered("all_issued","manual",intake({})),[]);
+  assert.deepEqual(offered("all_bcr","manual",back),["plan"]);
+  assert.deepEqual(offered("all_reviews","manual",back),["plan"]);
+});
+
+test("A dashboard message sent back unchanged from the Studio reads the same, and an edited one takes its place", () => {
+  const {shipped}=require("../../tools/make_email_places.cjs"), items=shipped().templates;
+  const d=load(), withItems=list=>d.withProjectTemplates(d.EMAIL_TEMPLATES,list);
+  const p=d.makePermit("BLD-2099-00104");
+  d.mergeRow(p,{RECORD_ID:p.record_id,ADDR_LINE:"10 Example",DESCRIPTION:"Test work",BALANCE_DUE:"18"});
+  p.has_hist=true;p.has_itk=true;p.itk_item={balance:18};
+  const written=[...d.EMAIL_TEMPLATES].filter(t=>t.wording&&!t.unavailable);
+  assert.equal(JSON.stringify(written.map(t=>t.id)),JSON.stringify(["in_line","reminder","historic_instructions","intake_in_line"]));
+  written.forEach(t=>{
+    const item=items.find(x=>x.id==="dash_"+t.id), now=[...withItems([item])];
+    const mine=now.filter(x=>x.id.indexOf("studio_dash_"+t.id)===0);
+    assert.ok(mine.length&&!now.some(x=>x.id===t.id),t.id+" is replaced");
+    mine.forEach(m=>{assert.equal(m.editor(p),t.editor(p),t.id);assert.equal(m.subjectFn(p),t.subjectFn(p),t.id);
+      assert.equal(m.longMessage,t.longMessage);assert.equal(m.rule||"",t.rule||"");});
+    assert.equal(now.indexOf(mine[0]),[...d.EMAIL_TEMPLATES].indexOf(t),t.id+" keeps its place");
+  });
+  // Historic has no Blank Email today; with its message narrowed or its record
+  // in conflict, a person can still write one.
+  assert.ok(![...d.EMAIL_TEMPLATES].some(x=>x.id==="hist_blank"));
+  const hist=items.find(x=>x.id==="dash_historic_instructions");
+  [hist,{...hist,rule:"card_applicant"}].forEach(item=>{
+    const now=[...withItems([item])], blank=now.filter(x=>x.scope==="hist"&&!x.wording&&x.id==="hist_blank");
+    assert.equal(blank.length,1);assert.equal(blank[0].label,"Blank Email");
+  });
+  assert.ok(![...withItems([])].some(x=>x.id==="hist_blank"));
+  // Wording for a disabled message, or a message moved to other records, never becomes the suggested one.
+  const approved=items.find(x=>x.id==="dash_approved");
+  assert.equal(approved.body,"");
+  [{...approved,body:"Your plans are approved."},{...items.find(x=>x.id==="dash_in_line"),rule:"manual"}].forEach(item=>{
+    const now=[...withItems([item])], at=now.findIndex(x=>x.id.indexOf("studio_"+item.id)===0);
+    assert.ok(at>now.findIndex(x=>x.id==="main_blank"),item.id);
+    assert.ok(!now.some(x=>x.id===item.id.slice(5)));
+  });
+  // The online payment sentence belongs to the wording it came with.
+  const other=d.projectEmailTemplates({...items.find(x=>x.id==="dash_in_line"),id:"copy"})[0];
+  assert.match(other.editor(p),/Balance due: \$18/);
+  assert.doesNotMatch(other.editor(p),/online account/);
 });
 
 test("Studio payment paragraph uses only the current Intake record", () => {

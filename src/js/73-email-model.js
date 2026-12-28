@@ -131,10 +131,73 @@ var EMAIL_TEMPLATES = [
 
 // Reviewed Studio exports are additional choices. A template for a single
 // view must never become the default or leak into another view sharing its scope.
+// It can also name one filter of its view (7.71, D-104): `rule` is then a
+// status card, a Needs Review choice or a Queue choice, written as the codes
+// of tools/make_email_places.cjs.
+var TEMPLATE_CARDS = {card_inline: CAT_IN_LINE, card_review: CAT_NEEDS_REV, card_applicant: CAT_ON_APPL,
+  card_done: CAT_REV_DONE, card_ready: CAT_READY, card_other: CAT_OTHER};
+var TEMPLATE_SUBS = {sub_under: SUB_UNDER, sub_received: SUB_REV_RECEIVED};
+
+// Would the list of this view show the record with only this filter chosen?
+// Asked of the list's own tests (filteredTasks, taskCategoryMatches), so a
+// template and the list cannot disagree.
+function templateFilterMatches(rule, p, rt){
+  var view = reviewTypeDef(rt), sub = TEMPLATE_SUBS[rule], card = sub ? CAT_NEEDS_REV : TEMPLATE_CARDS[rule];
+  var preset = rule.indexOf("queue_") === 0 ? rule.slice(6) : "all";
+  if (!card && preset === "all") return false;
+  if (preset === "unassigned" && view.queueOf) preset = "online-unassigned";
+  if (!viewRecordOpen(view, p)) return false;
+  var f = {view: view, rt: rt, track: view.track, preset: preset, myReviewer: "", term: "",
+    cats: card ? [card] : [], needSubs: sub ? [sub] : [], revs: [], taskGroups: [], landTaskType: "",
+    openTasksOnly: filterReadsOpenTasks(view, preset)};
+  var all = viewTasks(view, p, tasksFor(p, view.track));
+  return filteredTasks(f, p, all).some(function(t){ return taskCategoryMatches(f, t); }) || listedWithoutTask(f, p, all);
+}
+
+// The views a template is offered in: one, the review views that share their
+// messages ("all_reviews"), every queue of a tab, or every view of a section
+// ("all_issue", "all_bcr").
+function templateViews(place){
+  if (place.indexOf("all_") !== 0) return [place];
+  var of = place.slice(4);
+  return REVIEW_TYPES.filter(function(v){ return of === "reviews" ? templateScopeFor(v.id) === "main" : v.id === of || v.queueOf === of || sectionOf(v.id) === of; })
+    .map(function(v){ return v.id; });
+}
+
+function projectEmailTemplates(item){
+  return templateViews(item.view).map(function(view, i, all){
+    return projectEmailTemplate(all.length === 1 ? item : Object.assign({}, item, {view: view, id: item.id + "_" + view}));
+  });
+}
+
+// An edited copy of a message above keeps its id, "dash_" and the message's
+// own, and takes its place. It stays where it was, and so may stay the
+// suggested one, only while it is offered on the same records and had
+// approved wording before; otherwise it follows the others, like a new one.
+var BUILT_IN_PLACES = {main: "all_reviews", hist: "hist", intake: "intake", request: "needinfo"};
+function withProjectTemplates(builtIns, items){
+  var last = items.slice(), out = [];
+  builtIns.forEach(function(t){
+    var own = items.filter(function(item){ return item.id === "dash_" + t.id; })[0];
+    if (!own) { out.push(t); return; }
+    if (!t.unavailable && own.rule === (t.rule || "manual") && own.view === BUILT_IN_PLACES[templateScope(t)]) {
+      last.splice(last.indexOf(own), 1);
+      projectEmailTemplates(own).forEach(function(n){ n.longMessage = t.longMessage; out.push(n); });
+    }
+    // The copy may reach fewer records (a filter, a record two reports
+    // disagree on). Historic has no Blank Email of its own to fall back on.
+    if (!builtIns.some(function(b){ return !b.wording && b.scope === t.scope; }))
+      out.push(emailTemplate(t.scope + "_blank", t.scope));
+  });
+  return out.concat.apply(out, last.map(projectEmailTemplates));
+}
+
 function projectEmailTemplate(item){
   var scope = templateScopeFor(item.view);
   var t = emailTemplate("studio_" + item.id, scope, item.name, "", item.rule === "manual" ? "" : item.rule);
   t.view = item.view;
+  // So does the message for a review in line, in the wording it replaces.
+  var payOnline = item.rule === "intake" || (item.rule === "waiting" && /^dash_in_line/.test(item.id));
   t.usesInspectionNotes = item.body.indexOf("{inspectionNotes}") !== -1;
   function fill(text, p){
     var fields = emailFields(p, scope);
@@ -144,7 +207,7 @@ function projectEmailTemplate(item){
     fields.review = view.queueLabel || view.queueSelfLabel || view.label;
     // The Intake wording asserts online payment is available. Other views
     // can state the amount without making that claim.
-    if (item.rule !== "intake" && fields.paymentSection) fields.paymentSection = "Balance due: " + fields.amount;
+    if (!payOnline && fields.paymentSection) fields.paymentSection = "Balance due: " + fields.amount;
     return text.replace(/\{([a-zA-Z]+)\}/g, function(token, key){
       return Object.prototype.hasOwnProperty.call(fields, key) ? fields[key] : token;
     });
@@ -154,14 +217,17 @@ function projectEmailTemplate(item){
   return t;
 }
 
-var ALL_EMAIL_TEMPLATES = EMAIL_TEMPLATES.concat(@@PROJECT_TEMPLATES@@.map(projectEmailTemplate));
+var ALL_EMAIL_TEMPLATES = withProjectTemplates(EMAIL_TEMPLATES, @@PROJECT_TEMPLATES@@);
 
 function templateScope(t){ return t.scope || "main"; }
 
 function templateOfferedFor(t, p){
   if (!p) return false;
   if (t.view && identityConflict(p)) return false;
-  if (t.rule && (p.has_isd || identityConflict(p))) return false;
+  if (t.rule && identityConflict(p)) return false;
+  // These three say how far a review is, which an issued permit is past. A
+  // filter (templateFilterMatches) follows its list, Issued Permits' too.
+  if (/^(?:waiting|issue|intake)$/.test(t.rule || "") && p.has_isd) return false;
   if (t.rule === "intake") return intakeQueue(p) === "intake" && intakeOnline(p.itk_item) && !p.has_iss && !p.ready;
   if (t.rule === "waiting") return !p.ready && !p.has_iss;
   if (t.rule === "issue") {
@@ -169,7 +235,8 @@ function templateOfferedFor(t, p){
     return !!verdict && (verdict.sub === SUB_ISS_READY || verdict.sub === SUB_ISS_BALANCE);
   }
   var present = templateScopeDef(t.scope).present;
-  return present ? !!p[present] : true;
+  if (present && !p[present]) return false;
+  return !t.rule || templateFilterMatches(t.rule, p, t.view);
 }
 
 function emailChoices(rt, p){
@@ -179,7 +246,9 @@ function emailChoices(rt, p){
     if (t.view) {
       if (t.view !== rt) return false;
       if (p && member === undefined) member = permitInReviewType(p, rt);
-      if (p && !member) return false;
+      // Site Plan's queues also list records with no open task, which are no
+      // members of the view (listedWithoutTask): only a filter's own message.
+      if (p && !member && !(t.rule && reviewTypeDef(rt).listsWithoutTask && !tasksFor(p, trackFor(rt)).length)) return false;
     }
     if (templateScope(t) !== templateScopeFor(rt) || (p && !templateOfferedFor(t, p))) return false;
     if (p && t.rule === "waiting") {

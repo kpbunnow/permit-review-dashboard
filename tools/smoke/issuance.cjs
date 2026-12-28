@@ -151,7 +151,7 @@ module.exports = async function (scenario, origin) {
       const item={id:"notes",view:"issued",rule:"manual",name:"Result",subject:"Result for {record}",
         body:"{lastInspection} {inspectionType} {inspectionResult}\n{inspectionNotes}"};
       const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8")
-        .replace("EMAIL_TEMPLATES.concat([","EMAIL_TEMPLATES.concat(["+JSON.stringify(item)+",");
+        .replace("withProjectTemplates(EMAIL_TEMPLATES, [","withProjectTemplates(EMAIL_TEMPLATES, ["+JSON.stringify(item)+",");
       await p.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:html}));
       const id="ISD-2099-0088", day=new Date().toISOString().slice(0,10);
       const answer=(name,attrs,schema,scope="")=>({contentType:"application/xml",
