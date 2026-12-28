@@ -43,6 +43,14 @@ test('7.65: a list from an old, failed or downloaded report starts with a line t
   assert.equal(note({loading: true}), '', 'a refresh over a good copy');
   for (const o of [{ok: false, stale: true}, {ok: false, stale: true, loading: true}, {at: new Date(now - 6 * 3600e3)}, {source: 'file'}])
     for (const rt of ['plan', 'lu']) assert.match(note(o, rt), /^This list may be incomplete or out of date\. .*Check Accela\.$/, JSON.stringify(o) + rt);
+  // One that never arrived: failed, being tried again, or on its first load.
+  for (const o of [{ok: false, at: null}, {ok: false, at: null, loading: true}]) {
+    assert.match(note(o), /(could not be loaded|is still loading)\. Check Accela\.$/, JSON.stringify(o));
+    D.STATE.reports = {main: live(), tasks: live(o)};
+    assert.match(D.listCopyNote('sign', now), /^This list may be incomplete/, 'Zoning letters may be missing');
+    assert.equal(D.listCopyNote('plan', now), '', 'assignments decide no Building Code row');
+  }
+  assert.match(note({missingPermits: 3}), /no summary for 3 issued permits/);
   const t = D.listCopyTable([['TEST-2099-0001', '', '', '', '', '', '']], null, 'Old <copy>');
   assert.deepEqual(t.text.split('\r\n').map(l => l.split('\t')[0]), ['Old <copy>', 'Record', 'TEST-2099-0001']);
   assert.match(t.html, /<th colspan="7">Old &lt;copy&gt;<\/th>/);

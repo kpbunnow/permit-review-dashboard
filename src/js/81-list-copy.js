@@ -88,14 +88,17 @@ function listStillLoading(rt){
 
 // What the banner above the list says of an old copy goes with the copied list
 // (staff walkthrough, 7.65: a colleague could not tell that it was old). Only
-// the reports that decide the rows; a retry still running makes none current.
+// the reports that decide the rows; a retry still running makes none current,
+// and one that has not arrived yet can still bring rows.
 function listCopyNote(rt, now){
   var reports = STATE.reports || {}, said = viewListSources(rt).map(function(id){
     var meta = reports[id];
     if (!meta) return "";
     var state = freshnessState(meta.at ? Object.assign({}, meta, {loading: false}) : meta, now);
     var text = state === "file" ? "is a downloaded copy, loaded " + freshTime(meta.at, now)
-      : ["stale", "old", "unavailable"].indexOf(state) >= 0 ? INCOMPLETE_TEXT[state](meta, now) : "";
+      : ["loading", "stale", "old", "unavailable"].indexOf(state) >= 0 ? INCOMPLETE_TEXT[state](meta, now) : "";
+    // Read whole, but without some of the records the list needs.
+    if (!text && meta.missingPermits) text = INCOMPLETE_TEXT.partial(meta);
     return text && (REPORT_SOURCES[id] || {label: id}).label + " " + text;
   }).filter(function(x, i, all){ return x && all.indexOf(x) === i; });
   return said.length ? "This list may be incomplete or out of date. " + said.join("; ") + ". Check Accela." : "";

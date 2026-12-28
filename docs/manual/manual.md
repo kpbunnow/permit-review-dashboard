@@ -764,8 +764,8 @@ show a first batch for speed. Use **Show more** or **Show all** below the list.
 that first batch. In Site Plan, Copy list also has a column for the LM workflow
 and one for the permits of **Building plan approved here**; *Not checked* there
 means the record could not be compared, with the reason. Check Accela for these records and
-for any copied results marked out of date. When a report could not be
-refreshed or is old, the copied list starts with a line that says so. A dash in the building plan queue
+for any copied results marked out of date. When a report has not
+arrived, could not be refreshed or is old, the copied list starts with a line that says so. A dash in the building plan queue
 means the count is unavailable. If the list is empty, check filters and load warnings before
 concluding there is no work.
 
