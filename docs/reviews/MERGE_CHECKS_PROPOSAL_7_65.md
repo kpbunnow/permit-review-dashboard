@@ -105,7 +105,8 @@ clock and "job minutes" is the sum. Minutes.
 **Slowest Edge areas** (GitHub's job log): Online Permits and issued permits 289 s of about 740 s, then sources 117,
 filters 73, screen 67 and Accela 60. GitHub shows no time for each scenario, so these are from this repository's own
 browser area run in Chromium on Linux, first 55 scenarios of 78: 5,000-row issued permits with failing companions 53 s,
-a long issued list 25 s, hidden choices in every view 15 s, certificates after payment and reopening 11 s. The two take about 78 s. Running that area as its own Edge job would shorten the wait most; it changes GitHub's
+a long issued list 25 s, hidden choices in every view 15 s, certificates after payment and reopening 11 s.
+The first two take about 78 s together. Running that area as its own Edge job would shorten the wait most; it changes GitHub's
 checks, so it is a separate decision and is not proposed here.
 
 **Recommendation:** no new agent. V is not the delay, and the two defects of #422 came from a merge without V, not from
