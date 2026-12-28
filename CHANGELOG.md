@@ -3,7 +3,7 @@
 ## 7.66
 
 - **Online Permits: a trade permit waits for its building permit.** An electrical, plumbing or HVAC permit linked in Accela to a building permit that has not been issued is no longer Ready To Issue. It has its own status and card, **Waiting On Building Permit**, and the row names the building permit with a link to Accela. The same answer shows in every view, Full Details and Copy List. When a linked building permit is void, withdrawn or expired, or its state cannot be read, the trade permit says Needs Verification.
-- **Metrics and Full Details.** Metrics counts permits "At Permit Issuance", no longer "ready to issue": some of them are still blocked. Full Details says "Ready for the applicant" only when the permit is Ready To Issue.
+- **Metrics and Full Details.** In the review views, Metrics counts permits "At Permit Issuance", no longer "ready to issue": some of them are still blocked. Full Details says "Ready for the applicant" only when the permit is Ready To Issue.
 - **Online Permits: no repeated card.** Intake, Needs Information and Left At Intake no longer show a status card under their chips: every record was in that one card, so it said the same as the chip. Every other view was checked; none has a card that repeats its chip.
 - **Capital letters.** Sections, tabs, queues, chips, cards, column headings, buttons and other labels now start every word with a capital letter, for example Issued Permits, No Review Needed and Certificate Of Occupancy. Sentences, hover texts, email wording and values from Accela are unchanged.
 

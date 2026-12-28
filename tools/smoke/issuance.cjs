@@ -1109,7 +1109,7 @@ module.exports = async function (scenario, origin) {
         await open('plan');assert.equal(await shown(),plan,'Building Code');
         assert.equal(await p.locator('.card[data-cat="Permit Ready To Issue"] .card-n').innerText(),String(plan.length),'card');
         await p.locator('#metricsBtn').click();
-        assert.match(await p.locator('#metricsPanel').innerText(),new RegExp('^'+plan.length+'\\nReady to issue','m'));await p.locator('#metricsBtn').click();
+        assert.match(await p.locator('#metricsPanel').innerText(),new RegExp('^'+plan.length+'\\nAt Permit Issuance','m'));await p.locator('#metricsBtn').click();
         await open('zon');assert.equal(await shown(),zon,'Zoning');
         await open('issue');assert.equal(await shown(),issue,'At Permit Issuance');};
       await p.goto(origin);

@@ -57,7 +57,8 @@
 //              the view button on a one-task card). Site Plan keeps the
 //              name: there it IS the task, not the view.
 //              Default: true for a task list or several fixed tasks.
-//   pickup     false: nothing is ever "ready to issue" here, so the metrics
+//   pickup     the metrics' name for its permits at issuance (else "At Permit
+//              Issuance"); false: nothing is ever "ready to issue" here, so the metrics
 //              panel leaves that tile and column out.
 //   kind       "record": the track lists items that are not reviews (a
 //              record-oriented view's, F6); it never makes a record part of a
@@ -114,7 +115,7 @@ var REVIEW_TRACKS = {
   // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
   // categorized from the reported balance, invoicing, holds and other open
   // tasks. No time limits have been agreed, so ages are never flagged.
-  iss: { name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
+  iss: { pickup: "Ready To Issue", name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
          reviewerLabel: "Assigned To", emptyStatus: "Not Started",
          startDate: issuanceStart,
          taskList: function(p){ return p.iss_tasks || []; },

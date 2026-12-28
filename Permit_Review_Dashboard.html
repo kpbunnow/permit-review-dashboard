@@ -3382,7 +3382,8 @@ var EMAIL_WORDING = {
 //              the view button on a one-task card). Site Plan keeps the
 //              name: there it IS the task, not the view.
 //              Default: true for a task list or several fixed tasks.
-//   pickup     false: nothing is ever "ready to issue" here, so the metrics
+//   pickup     the metrics' name for its permits at issuance (else "At Permit
+//              Issuance"); false: nothing is ever "ready to issue" here, so the metrics
 //              panel leaves that tile and column out.
 //   kind       "record": the track lists items that are not reviews (a
 //              record-oriented view's, F6); it never makes a record part of a
@@ -3439,7 +3440,7 @@ var REVIEW_TRACKS = {
   // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
   // categorized from the reported balance, invoicing, holds and other open
   // tasks. No time limits have been agreed, so ages are never flagged.
-  iss: { name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
+  iss: { pickup: "Ready To Issue", name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
          reviewerLabel: "Assigned To", emptyStatus: "Not Started",
          startDate: issuanceStart,
          taskList: function(p){ return p.iss_tasks || []; },
@@ -9492,8 +9493,16 @@ function viewCompleteness(rt, reports, now){
 // only what is still loading, and a badge shows only for a source neither of
 // them names. Pure; text only.
 function bannerAlso(banner, list){
+  // "Issuance" within "No-Review Issuance" is that view's name, not this report's (7.66).
+  var names = Object.keys(REPORT_SOURCES).map(function(id){ return REPORT_SOURCES[id].label; })
+    .concat(REVIEW_TYPES.map(function(v){ return v.label; }));
+  var said = function(label){
+    return names.reduce(function(text, n){
+      return n !== label && n.indexOf(label) >= 0 ? text.split(n).join("") : text;
+    }, banner).indexOf(label) >= 0;
+  };
   return list.filter(function(x){
-    return x.state !== "loading" && (x.state === "incomplete records" || banner.indexOf(x.label) < 0);
+    return x.state !== "loading" && (x.state === "incomplete records" || !said(x.label));
   }).map(function(x){ return x.state === "incomplete records" ? x.detail : x.label + " " + x.text + "."; }).join(" ");
 }
 
@@ -21268,12 +21277,19 @@ function recordMetricsHtml(m, view){
         '<span class="m-l">' + esc(names[cat]) + '</span></div>';
     }).join("") + '</div>';
 }
+// What a review's permits at issuance are called: the stage, for one there can
+// still be blocked (D-97). Online Permits (`pickup`) counts only the ready ones.
+function pickupLabel(track){
+  var said = (REVIEW_TRACKS[track] || {}).pickup;
+  return said === false ? "" : said || "At Permit Issuance";
+}
+
 function metricsHtml(m, activeTrack){
   if ((REVIEW_TRACKS[activeTrack] || {}).kind === "record") return recordMetricsHtml(m, reviewTypeDef(reviewType()));
   // Name the finished bucket after the review being looked at, so "done"
   // is never ambiguous about which of the two it means.
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
-  var pickup = (REVIEW_TRACKS[activeTrack] || {}).pickup !== false;
+  var pickup = pickupLabel(activeTrack);
   var doneLabel = trackName + " Review Done";
   if (!m.total && m.wait) return metricsTilesHtml(m, doneLabel, pickup);
   if (!m.total) {
@@ -21302,7 +21318,7 @@ function metricsTilesHtml(m, doneLabel, pickup){
       ? '<div class="m-tile m-done"><span class="m-n">' + m.done + '</span>' +
         '<span class="m-l">' + esc(doneLabel) + '</span></div>' : '') +
     (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.pickup, m.wait) + '</span>' +
-      '<span class="m-l">At Permit Issuance</span></div>' : '') +
+      '<span class="m-l">' + esc(pickup) + '</span></div>' : '') +
   '</div>');
   return bits.join("");
 }
@@ -21325,7 +21341,7 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
       (m.noLimits ? '' : '<th class="m-num">Overdue</th>') +
       '<th class="m-num">Revisions Needed</th>' +
       '<th class="m-num">' + esc(doneLabel) + '</th>' +
-      (pickup ? '<th class="m-num">At Permit Issuance</th>' : '') + '</tr></thead><tbody>');
+      (pickup ? '<th class="m-num">' + esc(pickup) + '</th>' : '') + '</tr></thead><tbody>');
     revs.forEach(function(name){
       var d = m.byReviewer[name];
       // Every count is a button: clicking it lists exactly those permits
@@ -21399,9 +21415,7 @@ var DRILL_LABELS = {
   ours:      "needs review",
   red:       "needs review and overdue",
   applicant: "with revisions needed",
-  done:      "this review complete",
-  // The stage, not a verdict: one there can still be blocked (D-97).
-  pickup:    "at permit issuance"
+  done:      "this review complete"
 };
 
 function renderDrill(activeTrack, reviewer, bucket){
@@ -21424,7 +21438,7 @@ function renderDrill(activeTrack, reviewer, bucket){
   var unit = trackUsesBusinessDays(activeTrack) ? "business days" : "days";
   var bits = ['<div class="m-drill-head">' +
     '<strong>' + esc(reviewer === UNASSIGNED_KEY ? UNASSIGNED_LABEL : reviewer) + '</strong> \u00b7 ' + items.length + ' ' +
-    esc(DRILL_LABELS[bucket] || bucket) +
+    esc(DRILL_LABELS[bucket] || pickupLabel(activeTrack).toLowerCase()) +
     '<button type="button" class="m-drill-close" aria-label="Close">\u00d7</button></div>'];
 
   if (!items.length) {

@@ -532,4 +532,12 @@ test('D-97: Building Code and Zoning never say it is the applicant\'s turn while
   const m = D.metricsHtml({total: 3, wait: '', ours: 0, applicant: 0, pickup: 3, done: 0, other: 0, unassigned: 0, oursRed: 0, oursYellow: 0,
     doneBlockedBy: {}, byReviewer: {'Pat Reviewer': {ours: 0, applicant: 0, pickup: 3, done: 0, red: 0, items: {}}}, categories: {}}, 'plan');
   assert.match(m, /At Permit Issuance/); assert.doesNotMatch(m, /ready to issue/i);
+  // Online Permits counts only the ready ones there, and says so.
+  assert.equal(D.pickupLabel('iss'), 'Ready To Issue'); assert.equal(D.pickupLabel('zon'), 'At Permit Issuance'); assert.equal(D.pickupLabel('lu'), '');
+});
+
+test('7.66: a banner that names No-Review Issuance still says that the Issuance report has a problem', () => {
+  const D = domain(), x = {state: 'unconfirmed', label: 'Issuance', text: 'cannot confirm full coverage'};
+  assert.equal(D.bannerAlso('Cannot confirm full coverage for No-Review Issuance.', [x]), 'Issuance cannot confirm full coverage.');
+  assert.equal(D.bannerAlso('Issuance could not be loaded.', [x]), '');
 });

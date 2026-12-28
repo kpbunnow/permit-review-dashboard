@@ -1206,8 +1206,16 @@ function viewCompleteness(rt, reports, now){
 // only what is still loading, and a badge shows only for a source neither of
 // them names. Pure; text only.
 function bannerAlso(banner, list){
+  // "Issuance" within "No-Review Issuance" is that view's name, not this report's (7.66).
+  var names = Object.keys(REPORT_SOURCES).map(function(id){ return REPORT_SOURCES[id].label; })
+    .concat(REVIEW_TYPES.map(function(v){ return v.label; }));
+  var said = function(label){
+    return names.reduce(function(text, n){
+      return n !== label && n.indexOf(label) >= 0 ? text.split(n).join("") : text;
+    }, banner).indexOf(label) >= 0;
+  };
   return list.filter(function(x){
-    return x.state !== "loading" && (x.state === "incomplete records" || banner.indexOf(x.label) < 0);
+    return x.state !== "loading" && (x.state === "incomplete records" || !said(x.label));
   }).map(function(x){ return x.state === "incomplete records" ? x.detail : x.label + " " + x.text + "."; }).join(" ");
 }
 
