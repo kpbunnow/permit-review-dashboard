@@ -180,7 +180,7 @@
   ],
   "below": [
    "Building plans at this location",
-   "This record could not be checked for building plans. Look in Accela.",
+   "Not checked: it was not in the last building plan check. Look in Accela.",
    "Completed reviews",
    "(2)",
    "Parks Review, Zoning Review",
@@ -1466,7 +1466,7 @@
   ],
   "below": [
    "Building plans at this location",
-   "This record could not be checked for building plans. Look in Accela.",
+   "Not checked: it was not in the last building plan check. Look in Accela.",
    "Completed reviews",
    "(1)",
    "Parks Review",
@@ -1554,7 +1554,7 @@
   ],
   "below": [
    "Building plans at this location",
-   "This record could not be checked for building plans. Look in Accela.",
+   "Not checked: it was not in the last building plan check. Look in Accela.",
    "Workflow values from Accela",
    "(3)",
    "Status, active and complete, as reported",
@@ -1630,7 +1630,7 @@
   ],
   "below": [
    "Building plans at this location",
-   "This record could not be checked for building plans. Look in Accela.",
+   "Not checked: it was not in the last building plan check. Look in Accela.",
    "Completed reviews",
    "(1)",
    "Zoning Review",

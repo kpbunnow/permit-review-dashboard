@@ -1113,7 +1113,8 @@ function countText(n, wait){ return n || !wait ? String(n || 0) : COUNT_WAIT[wai
 // What a screen reader hears for a number that is not known: an attribute for
 // a number inside a button or label, or a hidden word in running text.
 function countSay(text){
-  return text === COUNT_WAIT.loading.text ? COUNT_WAIT.loading.say : text === COUNT_WAIT.missing.text ? COUNT_WAIT.missing.say : "";
+  return text === COUNT_WAIT.loading.text ? COUNT_WAIT.loading.say : text === COUNT_WAIT.missing.text ? COUNT_WAIT.missing.say :
+    /\+$/.test(text) ? "at least " + text.slice(0, -1) : "";
 }
 function countHtml(n, wait){
   var text = countText(n, wait), say = countSay(text);
@@ -1158,6 +1159,7 @@ var INCOMPLETE_TEXT = {
   "unsupported": function(){ return "cannot be read by this version of the dashboard"; }
 };
 
+var SITE_UNCHECKED_WHERE = "Choose Building plan not checked under Queue to see which.";
 function viewCompleteness(rt, reports, now){
   var def = reviewTypeDef(rt), own = def.report || "main", out = [];
   reports = reports || {};
@@ -1167,15 +1169,16 @@ function viewCompleteness(rt, reports, now){
     // not missing, unless this view cannot be complete without it.
     if (id !== own && id !== def.letterSource && meta && meta.requested === false && !meta.loading && !meta.at) return;
     if (meta && meta.loading && meta.ok && meta.at) meta = Object.assign({}, meta, {loading: false});
-    if (meta && meta.ok && meta.uncheckedSites) {
-      var n = meta.uncheckedSites, message = "could not be checked for " + n + (n === 1 ? " open record" : " open records");
-      out.push({id: id, label: "Building plans", state: "incomplete records", text: message,
-        note: "Check the location in Accela.", detail: "Building plans " + message + ". Check the location in Accela."});
+    var c = sourceCoverage(id, meta, now, reports), state = c.state, n = meta && meta.uncheckedSites || 0;
+    var unchecked = n ? "could not be checked for " + n + (n === 1 ? " open record" : " open records") : "";
+    if (!INCOMPLETE_TEXT[state]) {
+      if (n) out.push({id: id, label: "Building plans", state: "incomplete records", text: unchecked, note: SITE_UNCHECKED_WHERE,
+        detail: "Building plans " + unchecked + ". " + SITE_UNCHECKED_WHERE});
+      return;
     }
-    var c = sourceCoverage(id, meta, now, reports), state = c.state;
-    if (!INCOMPLETE_TEXT[state]) return;
     var label = (REPORT_SOURCES[id] || {}).label || id, usedBy = (REPORT_SOURCES[id] || {}).usedBy;
-    var text = INCOMPLETE_TEXT[state](meta || {}, now);
+    // One notice for one report, whatever is wrong with it (7.65).
+    var text = INCOMPLETE_TEXT[state](meta || {}, now) + (n ? ", and " + unchecked : "");
     // While a report loads this flag is the only notice (TRIAL-30), so it also
     // says what the banner above the list said until then: not while an
     // earlier copy is shown, nor when another report it needs has failed.

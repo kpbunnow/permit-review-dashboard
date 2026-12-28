@@ -321,6 +321,10 @@ test('the earlier day lists them apart, with their own card, and leaves Projecte
   assert.match(group(text, 'called_off'), /<td>Jo Sample<\/td>/);
   assert.doesNotMatch(text, /<th scope="row">Jo Sample/);
   assert.equal(D.arrivalReviewCopyRows(l, {inspector: 'BIZQQ'}).length, 1);
+  // 7.65: no time, so nothing to say about the same minute.
+  const minute = copy(READS.OFF1.review);
+  minute.called_off.forEach(function(row){ row.same_minute = true; });
+  assert.doesNotMatch(group(D.arrivalReviewHtml(read(minute), {}), 'called_off'), /Same minute/);
   // With times off, still listed.
   const bare = copy(READS.OFF1.review);
   Object.assign(bare, {rows: [], unentered: [], inspectors: [], state: 'no_projection', model: {state: 'not_enabled'}});

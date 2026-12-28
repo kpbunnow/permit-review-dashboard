@@ -518,8 +518,8 @@ module.exports = async function (scenario, origin) {
         assert.match(slow.yellow, new RegExp('Incomplete information: .*' + label + ' is still loading.*(permits|records) appear here when they arrive\\.'), at);
         assert.equal(slow.others.includes(label), false, at);
         if (view === 'sign') assert.match(slow.yellow, /Assignments is still loading.*Zoning letters may be missing\./);
-        if (view === 'lu') assert.deepEqual(await p.locator('#queuePreset option[value=lmcheck], #queuePreset option[value=lmone], #queuePreset option[value=bpapproved]').evaluateAll(els => els.map(e => [e.textContent, e.getAttribute('aria-label')])),
-          [['One agency remaining (\u2026)', 'One agency remaining, count loading'], ['Check LM workflow (\u2026)', 'Check LM workflow, count loading'], ['Building plan approved here (\u2026)', 'Building plan approved here, count loading']]);
+        if (view === 'lu') assert.deepEqual(await p.locator('#queuePreset option[value=lmcheck], #queuePreset option[value=lmone], #queuePreset option[value=bpapproved], #queuePreset option[value=bpunchecked]').evaluateAll(els => els.map(e => [e.textContent, e.getAttribute('aria-label')])),
+          [['One agency remaining (\u2026)', 'One agency remaining, count loading'], ['Check LM workflow (\u2026)', 'Check LM workflow, count loading'], ['Building plan approved here (\u2026)', 'Building plan approved here, count loading'], ['Building plan not checked (\u2026)', 'Building plan not checked, count loading']]);
         await settle(how);
         const end = await read(), was = view + ' ' + how + ' ' + JSON.stringify(end);
         const want = how === 'failed' ? ['\u2013', 'not available'] : ['0', null];

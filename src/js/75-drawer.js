@@ -500,7 +500,10 @@ function drawerWorkHtml(p, rt, t, tasks){
   var others = open.filter(function(x){ return !sameTask(x, t); });
   // Its own row says it where Permit Issuance is a task here.
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && !tasksFor(p, "iss").length) html += drawerIssuanceHtml(p);
-  return html + (table("Other open work", others) || '<p class="rd-note">No other open review is reported.</p>');
+  // The issuance answer can name open tasks that no loaded report has a row for,
+  // or say that it does not know: then nothing here may say there are none.
+  var elsewhere = (p.iss_tasks || []).some(function(x){ return x.evidence && x.evidence.otherOpenCount !== 0; });
+  return html + (table("Other open work", others) || (elsewhere ? "" : '<p class="rd-note">No other open review is reported.</p>'));
 }
 
 // The whole window body for permit p (see FD1 at the top of this file).

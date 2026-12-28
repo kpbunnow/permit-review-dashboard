@@ -1407,7 +1407,8 @@
   .rec .site-approved .pid-wrap { display:inline; }
   .rec .site-approved .pid { display:inline; font:inherit; color:inherit; text-decoration:underline; white-space:normal; overflow-wrap:anywhere; }
   .site-approvals .site-this > * { background:var(--accent-bg); }
-  .site-approvals td:nth-child(2) { min-width:16em; white-space:normal; }
+  .site-approvals .site-confirm { color:var(--muted); }
+  .site-approvals td:nth-child(2) { min-width:13em; white-space:normal; }
   #list:not([data-rt="lu"]) :is(.site-approved,.land-progress,.land-ready-badge) { display:none; }
   .land-ready-badge { display:inline-block; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
   .land-advance-alert, .land-ready-detail { padding:12px 14px; margin:0 0 12px; border:1px solid var(--success); border-radius:var(--radius-sm); color:var(--success); background:var(--success-bg); }
@@ -2177,7 +2178,8 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
       <option value="applicant">Waiting on Applicant</option><option value="ready" hidden>LM ready to advance</option>
       <option value="lmone" hidden>One agency remaining</option>
       <option value="lmcheck" hidden>Check LM workflow</option>
-      <option value="bpapproved" hidden>Building plan approved here</option></select></label>
+      <option value="bpapproved" hidden>Building plan approved here</option>
+      <option value="bpunchecked" hidden>Building plan not checked</option></select></label>
     <label id="landTaskTypeLabel" class="fb-field hidden">Open task type <select id="landTaskType" aria-label="Open Site Plan task type"><option value="">Any task type</option></select></label>
     <label id="myReviewerLabel" class="fb-field hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
     <!-- 7.36 (IWF-C): search, Filters and Reset wrap as one group, so Reset
@@ -7849,6 +7851,7 @@ function landUseReadiness(p){
 // all the same, so its list equals its count (the view's listsWithoutTask).
 function landUseListedWithoutTask(p, preset){
   if (preset === "bpapproved") return !!p.has_lu && landUseRecordOpen(p) && siteApprovedPermits(p).length > 0;
+  if (preset === "bpunchecked") return siteUnchecked(p);
   return preset === "lmcheck" && !!p.has_lu && landReadinessFor(p).check;
 }
 
@@ -7893,6 +7896,15 @@ function landUseTagText(p){
   var flagged = landUseFlagText(p, result, "");
   if (flagged) return flagged.tag;
   return result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete" + (result.remainingId ? " \u00b7 1 left" : "");
+}
+
+// Copy list's cell (7.65): the row's words, with what the row shows beside or
+// behind them: that the copy is not live, and which agency is the last one.
+function landUseCopyText(p){
+  var tag = landUseTagText(p), id = landReadinessFor(p).remainingId;
+  var left = id && (p.lu_tasks || []).filter(function(t){ return t.id === id; })[0];
+  if (tag === "LM ready" && !landSourceCurrent((STATE.reports || {}).landuse, new Date())) return tag + " in loaded copy";
+  return tag + (left ? ": " + left.task : "");
 }
 
 function landUseReadyHtml(p, detail){
@@ -7983,11 +7995,12 @@ function renderLandUseAdvanceAlert(){
   var counts = landReadyCounts(STATE.landReadiness), ready = counts.ready, checks = counts.check;
   // TRIAL-30: a 0 is said only once the report is here (countText).
   var wait = reportsWait(["landuse"], STATE.reports), found = reportsWait(["landuse", "siteApprovals"], STATE.reports);
-  [["lmcheck", "Check LM workflow", checks], ["lmone", "One agency remaining", counts.one],
-   ["bpapproved", "Building plan approved here", siteApprovalCount(STATE.permits), found]].forEach(function(q){
+  [["lmcheck", "Check LM workflow", countText(checks, wait)], ["lmone", "One agency remaining", countText(counts.one, wait)],
+   ["bpapproved", "Building plan approved here", siteApprovalCountText(STATE.permits, found)],
+   ["bpunchecked", "Building plan not checked", countText(siteUncheckedCount(STATE.permits), found)]].forEach(function(q){
     var option = document.querySelector('#queuePreset option[value="' + q[0] + '"]');
     if (!option) return;
-    var text = countText(q[2], q.length > 3 ? q[3] : wait), say = countSay(text);
+    var text = q[2], say = countSay(text);
     option.textContent = q[1] + " (" + text + ")";
     if (say) option.setAttribute("aria-label", q[1] + ", count " + say); else option.removeAttribute("aria-label");
   });
@@ -8095,8 +8108,8 @@ function parseSiteApprovalsXml(text, sourceLabel){
 
 function siteApprovalsRootMatches(root){ return reportRootMatches(root, CONFIG.LAND_USE.APPROVALS_NAMESPACE); }
 
-// p.site_approvals: {approved, check, older} lists of permits and `unable`
-// (the server could not compare this record). A record without it was not in
+// p.site_approvals: {approved, check, older} lists of permits, `unable` (the
+// server could not compare this record) and its reason (unableReason). A record without it was not in
 // the answer: it is newer than that answer, or the answer has not arrived.
 function mergeSiteApprovalRows(permits, rows){
   var skipped = 0;
@@ -8108,7 +8121,7 @@ function mergeSiteApprovalRows(permits, rows){
     });
     if (!p || !p.has_lu || !sameSite || identityConflict(p)) { skipped++; return; }
     var mine = p.site_approvals || (p.site_approvals = {approved: [], check: [], older: [], unable: false});
-    if (row.Result === "unable") { mine.unable = true; return; }
+    if (row.Result === "unable") { mine.unable = true; mine.unableReason = clean(row.Reason); return; }
     if (row.Result === "none") return;
     mine[row.Result].push({ id: clean(row.PermitID), key: [clean(row.PermitID1), clean(row.PermitID2), clean(row.PermitID3)],
       status: clean(row.PermitStatus), approved: parseDate(row.ApprovedOn), conditions: row.Conditions === "Y",
@@ -8143,49 +8156,125 @@ function siteApprovalTagHtml(p){
     (more ? ' +' + more : '') + '</span>';
 }
 
-function siteApprovalRowHtml(a, note){
+// What to confirm before a permit is taken for this record's project, from
+// what the two places have in common.
+var SITE_APPROVAL_CONFIRM = {
+  "Same parcel and address": "that the descriptions are the same project.",
+  "Same address": "the parcel (it could not be compared) and the project.",
+  "Same address, different parcel": "which parcel it is on, and the project.",
+  "Same parcel, address incomplete": "the address or unit, and the project."
+};
+function siteApprovalConfirm(a, kind){
+  if (kind === "check") return a.reason === "other_address" ? "Often another project. Confirm the address and the project."
+    : "Confirm its approval and status in Accela: they are not certain.";
+  if (kind === "older") return "Approved before this Site Plan was opened. Confirm whether it covers this project.";
+  return "Confirm " + (SITE_APPROVAL_CONFIRM[a.place] || "the location and the project.");
+}
+
+function siteApprovalRowHtml(a, kind){
   return '<tr><th scope="row">' + relatedPermitLinkHtml(a) + '</th><td data-label="Description">' +
     (a.work ? esc(a.work) : '<span class="dr-muted">No description</span>') +
     '</td><td data-label="Plan review">' + (a.approved ? "Approved " + esc(fmtDate(a.approved)) : "Approved, date not known") +
     (a.conditions ? " with conditions" : "") + '</td><td data-label="Permit status">' + esc(a.status || "Not reported") +
-    '</td><td data-label="Location">' + esc(a.place) + (note ? '<br><span class="dr-muted">' + esc(note) + '</span>' : '') + '</td></tr>';
+    '</td><td data-label="Location">' + esc(a.place) + '<br><span class="site-confirm">' + esc(siteApprovalConfirm(a, kind)) + '</span></td></tr>';
 }
 
-// Full details: this record's description above each permit's, so staff can
-// tell whether they are one project.
+// Why the copy on screen may be out of date, or undefined. A retry that is
+// still running does not make an old copy good, so the copy is judged as it
+// was before the retry began (V's review of 7.64). The records that could not
+// be compared are said on those records.
 function siteApprovalGap(){
-  return viewCompleteness("lu", STATE.reports || {}, new Date()).filter(function(x){
-    return x.id === "siteApprovals" && x.state !== "loading" && x.state !== "incomplete records";
+  var reports = Object.assign({}, STATE.reports || {}), meta = reports.siteApprovals;
+  if (meta && meta.at) reports.siteApprovals = Object.assign({}, meta, {loading: false, uncheckedSites: 0});
+  return viewCompleteness("lu", reports, new Date()).filter(function(x){
+    return x.id === "siteApprovals" && x.state !== "loading";
   })[0];
 }
 
+// Is there an answer to read? "ready" (also an earlier copy), "loading" or
+// "failed": then no record was checked.
+function siteApprovalState(){
+  var meta = (STATE.reports || {}).siteApprovals;
+  return meta && meta.at ? "ready" : sourceWait(meta) === "loading" ? "loading" : "failed";
+}
+
+// Why a record's location was not compared, or not fully, in a few words; ""
+// when it was, and while the answer is still on its way (then nothing is known).
+var SITE_UNCHECKED_REASONS = {
+  no_usable_location: "it has no usable address or parcel",
+  location_not_exact: "its address or parcel is incomplete or unclear",
+  parcel_on_several_streets: "its parcel is listed on several streets",
+  too_many_candidates: "too many permits are at its location",
+  permit_without_key: "a building permit has no complete Accela key",
+  source_not_complete: "the building permit list is incomplete"
+};
+function siteUncheckedReason(p){
+  var found = p.site_approvals, state = siteApprovalState();
+  if (found) return found.unable ? SITE_UNCHECKED_REASONS[found.unableReason] || "its location could not be compared" : "";
+  if (state === "loading") return "";
+  if (state === "failed") return "the building plans could not be loaded";
+  if (identityConflict(p)) return "the reports disagree on its Accela key";
+  // No approval is ever attached by the display number alone.
+  if (!(p.identity_evidence || []).some(function(e){ return e.source === "landuse" && e.parts.every(function(x){ return !!x; }); }))
+    return "the Site Plan report gave no complete Accela key for it";
+  return "it was not in the last building plan check";
+}
+// The queue "Building plan not checked": open records only, like the approved one.
+function siteUnchecked(p){ return !!p && !!p.has_lu && landUseRecordOpen(p) && !!siteUncheckedReason(p); }
+function siteUncheckedCount(permits){ return permits.filter(siteUnchecked).length; }
+
+// The queue's number for "Building plan approved here". With records not
+// checked it is the least there can be ("12+"), and none is no zero ("\u2013").
+function siteApprovalCountText(permits, wait){
+  // Asked of the records, not of the report's state: it is also true while a
+  // refresh or a retry runs (V's review of 7.65).
+  var n = siteApprovalCount(permits), text = countText(n, wait);
+  return n && siteUncheckedCount(permits) ? text + "+" : text;
+}
+
+// Full details: this record's description above each permit's, so staff can
+// tell whether they are one project. The best kind found is in sight; the
+// less certain ones are one click away.
 function siteApprovalsHtml(p){
-  var found = p.site_approvals, meta = (STATE.reports || {}).siteApprovals;
-  var wait = meta && meta.ok && meta.at ? "" : sourceWait(meta);
+  var found = p.site_approvals, why = siteUncheckedReason(p);
   function note(text){ return '<p class="dr-note">' + esc(text) + '</p>'; }
-  if (!found) return note(wait === "loading" ? "Looking for building plans approved at this location\u2026"
-    : wait ? "Not checked: the building plans at Site Plan locations could not be loaded. Look in Accela."
-    // The report is here and says nothing of this record: its Accela keys differ, or it is newer than the report.
-    : "This record could not be checked for building plans. Look in Accela.");
-  var rows = found.approved.map(function(a){ return siteApprovalRowHtml(a, ""); })
-    .concat(found.check.map(function(a){
-      return siteApprovalRowHtml(a, a.reason === "other_address" ? "Check: often another project" : "Check in Accela: its approval or status is not certain");
-    }))
-    .concat(found.older.map(function(a){ return siteApprovalRowHtml(a, "Approved before this Site Plan was opened"); }));
+  if (!found) return note(why ? "Not checked: " + why + ". Look in Accela." : "Looking for building plans approved at this location\u2026");
+  var kinds = [
+    {id: "approved", title: ""},
+    {id: "check", title: "Less certain matches"},
+    {id: "older", title: "Approved before this Site Plan was opened"}
+  ].filter(function(k){ return found[k.id].length > 0; });
+  function table(kind, title, first){
+    return '<div class="rd-wrap"><table class="rd-table site-approvals"><caption class="visually-hidden">' + esc(title) + '</caption>' +
+      '<thead><tr><th scope="col">Record</th><th scope="col">Description</th><th scope="col">Plan review</th><th scope="col">Permit status</th><th scope="col">Location</th></tr></thead><tbody>' +
+      (first ? '<tr class="site-this"><th scope="row">This Site Plan</th><td data-label="Description" colspan="4">' +
+        (p.description ? esc(p.description) : '<span class="dr-muted">No description</span>') + '</td></tr>' : '') +
+      found[kind].map(function(a){ return siteApprovalRowHtml(a, kind); }).join("") + '</tbody></table></div>';
+  }
   var lead = found.approved.length ?
       (found.approved.length === 1 ? "A building plan is" : found.approved.length + " building plans are") +
       " approved at this location. The same place is not always the same project, so compare the descriptions."
-    : rows.length ? "No building plan is known to be approved here for this Site Plan. These are close, so compare the descriptions."
+    : kinds.length ? "No building plan is known to be approved here for this Site Plan. These are close, so compare the descriptions."
     : found.unable ? "" : "None found. A permit entered under another address and parcel would not be found.";
   // A copy that could not be refreshed, or is old: said here, because the
   // window's warnings leave this report to its own section (saidInSection).
   var gap = siteApprovalGap();
   return (gap ? note("This may be out of date. " + gap.detail) : "") + (lead ? note(lead) : "") +
-    (found.unable ? note("This record\u2019s address or parcel could not be compared fully, so a permit may be missing here. Look in Accela.") : "") +
-    (rows.length ? '<div class="rd-wrap"><table class="rd-table site-approvals"><caption class="visually-hidden">Building plans at this location</caption>' +
-      '<thead><tr><th scope="col">Record</th><th scope="col">Description</th><th scope="col">Plan review</th><th scope="col">Permit status</th><th scope="col">Location</th></tr></thead>' +
-      '<tbody><tr class="site-this"><th scope="row">This Site Plan</th><td data-label="Description" colspan="4">' +
-      (p.description ? esc(p.description) : '<span class="dr-muted">No description</span>') + '</td></tr>' + rows.join("") + '</tbody></table></div>' : "");
+    (why ? note("This record could not be compared fully: " + why + ". A permit may be missing here. Look in Accela.") : "") +
+    kinds.map(function(k, i){
+      return i === 0 ? table(k.id, "Building plans at this location", true)
+        : drawerFoldHtml({id: "site-" + k.id, title: k.title, count: found[k.id].length, html: table(k.id, k.title, false)});
+    }).join("");
+}
+
+// Copy list's cell: the permits announced, and what is not known. An empty
+// cell means the location was checked and nothing is approved there.
+function siteApprovalCopyText(p, gap){
+  var out = siteApprovedPermits(p).map(function(a){ return a.id; }), why = siteUncheckedReason(p);
+  if (why) out.push((out.length ? "Partial check (" : "Not checked (") + why + ")");
+  else if (!p.site_approvals) out.push("Not checked (still loading)");
+  if (p.site_approvals && gap) out.push("May be out of date. Check Accela.");
+  return out.join(", ");
 }
 // ============================================================================
 // REPORT SOURCES — loading, provenance, coverage and status of every source
@@ -9302,7 +9391,8 @@ function countText(n, wait){ return n || !wait ? String(n || 0) : COUNT_WAIT[wai
 // What a screen reader hears for a number that is not known: an attribute for
 // a number inside a button or label, or a hidden word in running text.
 function countSay(text){
-  return text === COUNT_WAIT.loading.text ? COUNT_WAIT.loading.say : text === COUNT_WAIT.missing.text ? COUNT_WAIT.missing.say : "";
+  return text === COUNT_WAIT.loading.text ? COUNT_WAIT.loading.say : text === COUNT_WAIT.missing.text ? COUNT_WAIT.missing.say :
+    /\+$/.test(text) ? "at least " + text.slice(0, -1) : "";
 }
 function countHtml(n, wait){
   var text = countText(n, wait), say = countSay(text);
@@ -9347,6 +9437,7 @@ var INCOMPLETE_TEXT = {
   "unsupported": function(){ return "cannot be read by this version of the dashboard"; }
 };
 
+var SITE_UNCHECKED_WHERE = "Choose Building plan not checked under Queue to see which.";
 function viewCompleteness(rt, reports, now){
   var def = reviewTypeDef(rt), own = def.report || "main", out = [];
   reports = reports || {};
@@ -9356,15 +9447,16 @@ function viewCompleteness(rt, reports, now){
     // not missing, unless this view cannot be complete without it.
     if (id !== own && id !== def.letterSource && meta && meta.requested === false && !meta.loading && !meta.at) return;
     if (meta && meta.loading && meta.ok && meta.at) meta = Object.assign({}, meta, {loading: false});
-    if (meta && meta.ok && meta.uncheckedSites) {
-      var n = meta.uncheckedSites, message = "could not be checked for " + n + (n === 1 ? " open record" : " open records");
-      out.push({id: id, label: "Building plans", state: "incomplete records", text: message,
-        note: "Check the location in Accela.", detail: "Building plans " + message + ". Check the location in Accela."});
+    var c = sourceCoverage(id, meta, now, reports), state = c.state, n = meta && meta.uncheckedSites || 0;
+    var unchecked = n ? "could not be checked for " + n + (n === 1 ? " open record" : " open records") : "";
+    if (!INCOMPLETE_TEXT[state]) {
+      if (n) out.push({id: id, label: "Building plans", state: "incomplete records", text: unchecked, note: SITE_UNCHECKED_WHERE,
+        detail: "Building plans " + unchecked + ". " + SITE_UNCHECKED_WHERE});
+      return;
     }
-    var c = sourceCoverage(id, meta, now, reports), state = c.state;
-    if (!INCOMPLETE_TEXT[state]) return;
     var label = (REPORT_SOURCES[id] || {}).label || id, usedBy = (REPORT_SOURCES[id] || {}).usedBy;
-    var text = INCOMPLETE_TEXT[state](meta || {}, now);
+    // One notice for one report, whatever is wrong with it (7.65).
+    var text = INCOMPLETE_TEXT[state](meta || {}, now) + (n ? ", and " + unchecked : "");
     // While a report loads this flag is the only notice (TRIAL-30), so it also
     // says what the banner above the list said until then: not while an
     // earlier copy is shown, nor when another report it needs has failed.
@@ -12887,7 +12979,7 @@ function arrivalReviewRowHtml(row, flagMinutes, who){
     '<td>' + esc(row.category) + '</td>' +
     '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(row.projected) + '</td>' +
     '<td class="arr-rv-t">' + (actual ? esc(actual) : '<span class="arr-none">–</span>') +
-      (row.same_minute ? '<span class="arr-window" title="Another site has a result entered in the same minute; this one is still compared with its projection">Same minute as another site</span>' : "") + '</td>' +
+      (actual && row.same_minute ? '<span class="arr-window" title="Another site has a result entered in the same minute; this one is still compared with its projection">Same minute as another site</span>' : "") + '</td>' +
     '<td class="arr-rv-t">' + (arrivalReviewNumber(row.diff) ? esc(arrivalSignedMinutes(row.diff)) : "") + '</td>' +
     '<td class="arr-status">' + esc(row.status || "") + '</td>' +
     '<td>' + arrivalReviewWindowHtml(row, flagMinutes) + '</td></tr>';
@@ -17875,6 +17967,13 @@ function renderOneRecord(p){
   );
 }
 
+// A subtask's own name first: the line cuts long names off, and every open
+// agency of a Site Plan read "LM Agency Verificatio\u2026" (staff walkthrough, 7.65).
+function rowTaskName(label){
+  var at = String(label || "").indexOf(" \u203a ");
+  return at < 0 ? label : label.slice(at + 3) + " (" + label.slice(0, at) + ")";
+}
+
 // One review task as a row. `b` describes it: {track, label, has, reviewer,
 // status, dateText, comments, cat, variant (task id when a track has
 // several), lead (the task that decides the record's status), dept}.
@@ -17983,7 +18082,7 @@ function trackRowHtml(b, def, iss, at){
   if (nobody) who = {name: true, text: nobody, label: "Staff", title: b.track === "lu" ? who.title : "No assigned staff reported"};
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
-    (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
+    (named ? '<span class="trk-h" title="' + esc(b.label) + '">' + esc(rowTaskName(b.label)) + '</span>' : '') +
     '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track)) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(who.title) + '">' +
       '<span class="visually-hidden">' + esc(who.label) + ': </span>' +
@@ -18160,7 +18259,7 @@ function normalizeSavedFilters(snap){
   }
   var view = reviewTypeDef(snap.rt);
   var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) :
-    ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved"] : view.hideOverdue ? [] : ["overdue"]);
+    ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved", "bpunchecked"] : view.hideOverdue ? [] : ["overdue"]);
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
     revs: values(snap.revs), groups: values(snap.groups),
@@ -19232,7 +19331,10 @@ function drawerWorkHtml(p, rt, t, tasks){
   var others = open.filter(function(x){ return !sameTask(x, t); });
   // Its own row says it where Permit Issuance is a task here.
   if ((REVIEW_TRACKS[t.track] || {}).kind === "record" && !tasksFor(p, "iss").length) html += drawerIssuanceHtml(p);
-  return html + (table("Other open work", others) || '<p class="rd-note">No other open review is reported.</p>');
+  // The issuance answer can name open tasks that no loaded report has a row for,
+  // or say that it does not know: then nothing here may say there are none.
+  var elsewhere = (p.iss_tasks || []).some(function(x){ return x.evidence && x.evidence.otherOpenCount !== 0; });
+  return html + (table("Other open work", others) || (elsewhere ? "" : '<p class="rd-note">No other open review is reported.</p>'));
 }
 
 // The whole window body for permit p (see FD1 at the top of this file).
@@ -19655,6 +19757,9 @@ function filterInputs(f){
   return {key: JSON.stringify([f.rt, f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups,
       f.landTaskType, f.openTasksOnly, f.narrowsTasks]),
     permits: STATE.permits, tasks: STATE.tasks, rows: _rowsBuilt, count: listRows().length, membership: STATE.viewMembership,
+    // Whether there is an answer about building plans decides this queue, and a
+    // failed first load changes no record.
+    sites: f.preset === "bpunchecked" ? siteApprovalState() : "",
     day: STATE.today ? STATE.today.getTime() : 0, blocked: !!STATE.onlineBlocked, limit: _rowLimit,
     view: _appliedView};
 }
@@ -19808,7 +19913,7 @@ function readFilters(){
     f.preset === "mine" || f.preset === "unassigned" || f.preset === "ready");
   // Any filter that narrows tasks (not just records) shows the matching tasks.
   // A building plan at the location is a fact of the record, not of one task.
-  f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || (f.preset !== "all" && f.preset !== "bpapproved"));
+  f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || (f.preset !== "all" && f.preset !== "bpapproved" && f.preset !== "bpunchecked"));
   return f;
 }
 
@@ -19828,6 +19933,7 @@ function syncFilterControls(f, opts){
   document.querySelector('#queuePreset option[value="lmcheck"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="lmone"]').hidden = !f.view.readyQueue;
   document.querySelector('#queuePreset option[value="bpapproved"]').hidden = !f.view.readyQueue;
+  document.querySelector('#queuePreset option[value="bpunchecked"]').hidden = !f.view.readyQueue;
   // A queue view's Overdue choice would open its parent view, so the parent decides.
   document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
     !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
@@ -19876,6 +19982,7 @@ function filteredTasks(f, permit, allTasks){
   if (f.view.readyQueue && f.preset === "lmcheck" && (!ready || !ready.check)) return [];
   if (f.view.readyQueue && f.preset === "lmone" && (!ready || !ready.remainingId)) return [];
   if (f.view.readyQueue && f.preset === "bpapproved" && !siteApprovedPermits(permit).length) return [];
+  if (f.view.readyQueue && f.preset === "bpunchecked" && !siteUnchecked(permit)) return [];
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
@@ -20040,7 +20147,11 @@ function emptyStateText(f, inType){
   if (f.view.readyQueue && f.preset === "lmcheck") return "No records need an LM workflow check within the current filters.";
   if (f.view.readyQueue && f.preset === "lmone") return "No loaded records have exactly one LM agency review left within the current filters: every other subtask must be explicitly complete and the parent active.";
   if (f.view.readyQueue && f.preset === "bpapproved" && (STATE.reports || {}).siteApprovals && STATE.reports.siteApprovals.uncheckedSites)
-    return "No matches in the checked records. Some locations could not be checked. Verify them in Accela.";
+    return "No matches in the checked records. Some records could not be checked: choose Building plan not checked under Queue to see them.";
+  if (f.view.readyQueue && f.preset === "bpunchecked") return siteApprovalState() === "loading" ?
+    "The building plans approved at Site Plan locations are still loading, so it is not known yet which records could not be checked." :
+    "Every open record within the current filters was checked for building plans at its location" +
+    (siteApprovalGap() ? ", in the copy shown. That copy may be out of date." : ".");
   if (f.view.readyQueue && f.preset === "bpapproved") return sourceWait((STATE.reports || {}).siteApprovals) ?
     "The building plans approved at Site Plan locations are still loading or could not be loaded, so this queue may be incomplete." :
     "No records within the current filters have a building plan approved at their location.";
@@ -20678,12 +20789,14 @@ function listCopyCell(v){
 }
 
 // The table as tab-separated text and as HTML. Pure. `columns` defaults to
-// the permit list's (the Inspections board passes its own, 6.66).
-function listCopyTable(rows, columns){
+// the permit list's (the Inspections board passes its own, 6.66). `note` is a
+// line above the headings, only for a list that may be out of date.
+function listCopyTable(rows, columns, note){
   columns = columns || LIST_COPY_COLUMNS;
   var all = [columns].concat(rows);
-  var text = all.map(function(r){ return r.map(listCopyCell).join("\t"); }).join("\r\n");
-  var html = '<table border="1" cellspacing="0" cellpadding="3"><thead><tr>' +
+  var text = (note ? listCopyCell(note) + "\r\n" : "") + all.map(function(r){ return r.map(listCopyCell).join("\t"); }).join("\r\n");
+  var html = '<table border="1" cellspacing="0" cellpadding="3"><thead>' +
+    (note ? '<tr><th colspan="' + columns.length + '">' + esc(listCopyCell(note)) + "</th></tr>" : "") + "<tr>" +
     columns.map(function(c){ return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>" +
     rows.map(function(r){
       return "<tr>" + r.map(function(v){ return "<td>" + esc(listCopyCell(v)) + "</td>"; }).join("") + "</tr>";
@@ -20718,10 +20831,7 @@ function listCopyRow(r, rt, approvalGap){
   // Site Plan (7.63): the row's tag, and the permits its queue is about. An
   // empty cell means none found, so a record not compared says so.
   if (trk !== "lu") return cells;
-  var plans = siteApprovedPermits(p).map(function(a){ return a.id; });
-  if (!p.site_approvals || p.site_approvals.unable) plans.push(plans.length ? "Partial check" : "Not checked");
-  if (p.site_approvals && approvalGap) plans.push("May be out of date. Check Accela.");
-  return cells.concat([landUseTagText(p), plans.join(", ")]);
+  return cells.concat([landUseCopyText(p), siteApprovalCopyText(p, approvalGap)]);
 }
 
 // A source that decides which rows the view lists has not arrived yet and none
@@ -20743,6 +20853,24 @@ function listStillLoading(rt){
     !listRows().some(function(r){ return inReviewType(r, rt); });
 }
 
+// What the banner above the list says of an old copy goes with the copied list
+// (staff walkthrough, 7.65: a colleague could not tell that it was old). Only
+// the reports that decide the rows; a retry still running makes none current,
+// and one that has not arrived yet can still bring rows.
+function listCopyNote(rt, now){
+  var reports = STATE.reports || {}, said = viewListSources(rt).map(function(id){
+    var meta = reports[id];
+    if (!meta) return "";
+    var state = freshnessState(meta.at ? Object.assign({}, meta, {loading: false}) : meta, now);
+    var text = state === "file" ? "is a downloaded copy, loaded " + freshTime(meta.at, now)
+      : ["loading", "stale", "old", "unavailable"].indexOf(state) >= 0 ? INCOMPLETE_TEXT[state](meta, now) : "";
+    // Read whole, but without some of the records the list needs.
+    if (!text && meta.missingPermits) text = INCOMPLETE_TEXT.partial(meta);
+    return text && (REPORT_SOURCES[id] || {label: id}).label + " " + text;
+  }).filter(function(x, i, all){ return x && all.indexOf(x) === i; });
+  return said.length ? "This list may be incomplete or out of date. " + said.join("; ") + ". Check Accela." : "";
+}
+
 function copyList(btn){
   var rt = reviewType();
   if (onlineUnavailable(reviewTypeDef(rt))) return;
@@ -20753,7 +20881,7 @@ function copyList(btn){
   if (rows.length === 1) noun = noun.replace(/s$/, "");
   function say(text){ flashLabel(btn, text, 4000); }
   if (!rows.length) { say(listStillLoading(rt) ? "Still loading" : "Nothing to copy"); return; }
-  copyTable(listCopyTable(rows, trackFor(rt) === "lu" ? SITE_PLAN_COPY_COLUMNS : null), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
+  copyTable(listCopyTable(rows, trackFor(rt) === "lu" ? SITE_PLAN_COPY_COLUMNS : null, listCopyNote(rt, new Date())), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
 }
 
 // Put a listCopyTable result on the clipboard; done(ok).
@@ -24826,7 +24954,7 @@ function updateDataHealth(data){
   var said = [notes.urgent, notes.unlisted && known ? notes.unlisted + " not in a review list" : "",
     notes.lmOnly ? notes.lmOnly + " with no open task: see Check LM workflow" : ""].filter(Boolean).join(" \u00b7 ");
   if (open.textContent !== said) open.textContent = said;
-  open.title = !said ? "" : notes.warn || (notes.lmOnly && !(notes.unlisted && known) ? "The Check LM workflow choice in Queue lists them. Select to see which." : "") || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
+  open.title = !said ? "" : notes.warn || (notes.lmOnly && !(notes.unlisted && known) ? "The Check LM workflow choice in Queue lists " + (notes.lmOnly === 1 ? "it" : "them") + ". Select to see which." : "") || "In the loaded reports, but with no review to list; most are finished or not required. Another view, such as Issued permits, may list them. Select to see which.";
   warn.classList.toggle("is-warn", !!notes.warn);
   warn.classList.toggle("hidden", !said);
   document.getElementById("dataHealthSummary").textContent = notes.summary;

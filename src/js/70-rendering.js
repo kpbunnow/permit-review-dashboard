@@ -823,6 +823,13 @@ function renderOneRecord(p){
   );
 }
 
+// A subtask's own name first: the line cuts long names off, and every open
+// agency of a Site Plan read "LM Agency Verificatio\u2026" (staff walkthrough, 7.65).
+function rowTaskName(label){
+  var at = String(label || "").indexOf(" \u203a ");
+  return at < 0 ? label : label.slice(at + 3) + " (" + label.slice(0, at) + ")";
+}
+
 // One review task as a row. `b` describes it: {track, label, has, reviewer,
 // status, dateText, comments, cat, variant (task id when a track has
 // several), lead (the task that decides the record's status), dept}.
@@ -931,7 +938,7 @@ function trackRowHtml(b, def, iss, at){
   if (nobody) who = {name: true, text: nobody, label: "Staff", title: b.track === "lu" ? who.title : "No assigned staff reported"};
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
-    (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
+    (named ? '<span class="trk-h" title="' + esc(b.label) + '">' + esc(rowTaskName(b.label)) + '</span>' : '') +
     '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track)) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(who.title) + '">' +
       '<span class="visually-hidden">' + esc(who.label) + ': </span>' +

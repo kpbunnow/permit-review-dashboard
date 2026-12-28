@@ -73,6 +73,11 @@ test('unreported evidence is never read as zero', () => {
   const open = task(domain(), Object.assign({}, READY, {OtherOpenCount: '1', OtherOpen: 'Fire Review'}));
   assert.match(open.comments, /Still open: Fire Review/);
   assert.equal(open.sub, 'Needs verification');
+  // 7.65: Full details never says that nothing else is open under a line that names it.
+  const details = o => { const D = domain(); task(D, Object.assign({}, READY, o)); return D.drawerHtml(D.STATE.permits[0], 'issue'); };
+  assert.match(details({}), /No other open review is reported/);
+  assert.doesNotMatch(details({OtherOpenCount: '1', OtherOpen: 'Fire Review'}), /No other open review/);
+  assert.doesNotMatch(details({OtherOpenCount: ''}), /No other open review/);
 });
 
 test('a downloaded or out-of-date copy cannot say ready', () => {

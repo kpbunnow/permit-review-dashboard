@@ -1,6 +1,6 @@
 # Site Plan Review: preparing the review with staff
 
-For the maintainer's review with staff in the week of December 28, 2026. The
+For the maintainer's review with staff on January 5, 2027. The
 [counts](sql/Site_Plan_counts.sql) were run on December 27; they count open tasks, and a record normally has one of
 each. The same day the view of 7.60 was rehearsed with ten
 made-up records in the states those counts show. Write no record numbers, names or addresses on this sheet.
@@ -26,10 +26,11 @@ made-up records in the states those counts show. Write no record numbers, names 
 
 ## Before the meeting
 
-1. Use a PC with **7.60 or later**. To tell: choose **Waiting on Applicant** in Site Plan. If "Add'l Info Req'd"
+1. Use a PC with the newest package (**7.60 or later**). To tell: choose **Waiting on Applicant** in Site Plan. If "Add'l Info Req'd"
    work is listed there, it is.
 2. Open Site Plan a minute early, until no yellow notice says that the building plans are still loading.
-3. Write down the counts of LM ready, One agency remaining, Check LM workflow and Building plan approved here.
+3. Write down the counts of LM ready, One agency remaining, Check LM workflow, Building plan approved here and
+   Building plan not checked.
 4. Pick six records staff know: one **LM ready**, one with one agency left, one waiting on the applicant, one at
    Issuance, one in final review (LM Agency Review) and one with **Plan approved here**. Have Accela open beside them.
 
@@ -48,17 +49,18 @@ stop, and when they go to Accela. Then ask.
 | 4 | Is **LM Agency Review** advanced the same way, when every agency is done? | Then give it the same ready notice and count |
 | 5 | Whose turn is it at each of these: **Plan Resubmittal** (blank), **Waiting for Fees**, **Calculate Fees**, **Reject-Redraft**, **Reset and Notify Reviewers**, and a task that says **Approved** or **Completed** but is still open? | Applicant: resubmittal, waiting for fees, redraft. City: the others |
 | 6 | Which **older records** do they still work on? | List those in agency, plan or final review whatever their age; leave approved ones out |
+| 7 | A record with **no open task to show** (all marked Withdrawn or Not Required): should it be under **All records** too, or only under Check LM workflow as today? | All records too, so that nobody misses one |
 
 ### If there is time
 
 | # | Question | Suggestion |
 |---|---|---|
-| 7 | What should be on top each morning? Is there a **target number of days**, and from which date when a task has no status date? | Ready first; from the day it was assigned |
-| 8 | Work goes to agencies, not people. Do they want to open on **their department**, remembered on their PC? | Yes |
-| 9 | **Plan approved here:** is the notice right on the record you picked, and what do they do next when they see it? | Keep it, or say what is missing |
-| 10 | Is **LNDCSM** (certified survey maps) missing? | Ask |
-| 11 | Which **emails** do they write over and over? | Bring the wording of the two or three most common; today there is only a blank email |
-| 12 | What do they still open Accela or a spreadsheet for? | The best source of the next improvement |
+| 8 | What should be on top each morning? Is there a **target number of days**, and from which date when a task has no status date? | Ready first; from the day it was assigned |
+| 9 | Work goes to agencies, not people. Do they want to open on **their department**, remembered on their PC? | Yes |
+| 10 | **Plan approved here:** is the notice right on the record you picked, and what do they do next when they see it? | Keep it, or say what is missing |
+| 11 | Is **LNDCSM** (certified survey maps) missing? | Ask |
+| 12 | Which **emails** do they write over and over? | Bring the wording of the two or three most common; today there is only a blank email |
+| 13 | What do they still open Accela or a spreadsheet for? | The best source of the next improvement |
 
 ## Information to bring back
 

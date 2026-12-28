@@ -1978,7 +1978,7 @@ module.exports = async function (scenario, origin) {
       }
       // By hand: what three views show.
       assert.deepEqual(shown.plan,['all','mine','unassigned','overdue','applicant']);
-      assert.deepEqual(shown.lu,['all','mine','unassigned','applicant','ready','lmone','lmcheck','bpapproved']);
+      assert.deepEqual(shown.lu,['all','mine','unassigned','applicant','ready','lmone','lmcheck','bpapproved','bpunchecked']);
       for(const rt of ['issue','issued','co'])assert.deepEqual(shown[rt].filter(v=>!v.startsWith('view:')),['all','mine','unassigned','applicant'],rt);
       // D-46: nor in the Issued permits queues, where it would open Issued permits.
       for(const rt of ['needinsp','nextinsp','failinsp','expiring','renewal','expired'])assert.ok(!shown[rt].includes('overdue'),rt);
