@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {load} = require('./harness');
 
-const ONLINE = ['issue', 'noreview', 'intake', 'needinfo', 'intakeother'];
+const ONLINE = ['issue', 'intake', 'needinfo', 'intakeother'];
 
 function domain() {
   const D = load({document:{readyState:'loading',addEventListener(){},querySelector(){return {value:'plan'};}}});
@@ -97,7 +97,6 @@ test('Zoning and Sign/Letter permits stay out; Historic permits qualify', () => 
   D.mergeRow(zoned, {RECORD_ID: 'BLDRES-2099-00005', ZoningReview_STATUS: 'Approved', ACTIVE_WORKFLOW: 'Permit Issuance'});
   assert.equal(D.permitInReviewType(zoned, 'zon'), true);
   assert.equal(D.permitInReviewType(zoned, 'issue'), false);
-  assert.equal(D.permitInReviewType(zoned, 'noreview'), false);
 
   const fs = require('fs'), path = require('path');
   const permits = new Map();
@@ -142,7 +141,7 @@ function pageWith(main) {
   refresh(main);
   return {D, refresh, shown, id};
 }
-const HOME = {intake: 1, needinfo: 2, intakeother: 3, issue: 4, noreview: 4};
+const HOME = {intake: 1, needinfo: 2, intakeother: 3, issue: 4};
 
 test('each queue leaves out a permit exactly while Building Code or Zoning lists it', () => {
   const owners = [
@@ -185,7 +184,7 @@ test('signs and Zoning letters stay in Sign/Letter, never in an Online Permits q
   add('issuance', D.parseIssuanceXml, 'DashboardPermitIssuance', 'Issuance', [issuanceRow(id(4)), issuanceRow(sign)]);
   D.STATE.permits = Array.from(D.combineReports().permits.values());
   assert.equal(shown('sign'), [sign, letter].sort().join());
-  assert.deepEqual(Object.keys(HOME).map(shown), [id(1), '', '', id(4), id(4)]);
+  assert.deepEqual(Object.keys(HOME).map(shown), [id(1), '', '', id(4)]);
 });
 
 // TRIAL-17-P: the issuance answer is read before the task list and may already
@@ -249,13 +248,13 @@ test('a Zoning letter with an open review is in Sign/Letter once, whichever answ
     assert.deepEqual([p.has_zon, p.from_task_list], [false, undefined], rid);
   }
   const online = D.STATE.permits.find(p => p.record_id === 'BLDRES-2099-00704');
-  assert.deepEqual(['issue', 'noreview', 'zon', 'sign'].map(v => D.permitInReviewType(online, v)), [true, true, false, false]);
+  assert.deepEqual(['issue', 'zon', 'sign'].map(v => D.permitInReviewType(online, v)), [true, false, false]);
 });
 
 // ---------------------------------------------------------------------------
 // TRIAL-43-P: permits at Permit Issuance with a review marked Not Required.
 // Expected views are written by hand from the maintainer's answers (HISTORY):
-//   D-32 both Not Required: No Review Needed and At Permit Issuance, not in
+//   D-32 both Not Required: At Permit Issuance, not in
 //        Building Code or Zoning; D-33 only one review, Not Required: the same;
 //   D-34 one Not Required, the other approved: the approved review's view only;
 //   D-37 one Not Required, the other open: the open review's view only;
@@ -263,7 +262,7 @@ test('a Zoning letter with an open review is in Sign/Letter once, whichever answ
 // and from the condition that no permit disappears from every view: until the
 // issuance queues can list a D-32 or D-33 permit it stays where it was.
 // ---------------------------------------------------------------------------
-const NR = 'Not Required', QUEUES = 'issue noreview';
+const NR = 'Not Required', QUEUES = 'issue';
 // [name, Plan Review, Zoning Review (undefined: no such task; '': not started),
 //  the issuance answer's no-review basis, views while the queues list it,
 //  views while they cannot]
@@ -361,7 +360,7 @@ test('TRIAL-43: at Permit Issuance, each Not Required case is in the views the m
         assert.equal(html.includes('data-has' + track + '="1"'), viewsOf(ids[i]).split(' ').includes(track), track + ' row: ' + where);
     });
     // Chips count what the lists show.
-    for (const q of ['issue', 'noreview']) {
+    for (const q of ['issue']) {
       const n = AT_ISSUANCE.filter(c => (listed ? c[4] : c[5]).split(' ').includes(q)).length;
       if (n) assert.equal(D.queueChipCount(D.reviewTypeDef(q), 'issue', D.STATE.reports), String(n), q + ' chip while ' + state);
     }
@@ -526,7 +525,7 @@ test('TRIAL-43: only the view changes: the reviews, Full Details and search text
   const {D, permit} = issuancePage([atIssuance(id, NR, NR), atIssuance(other, 'Approved', NR)], [issuanceOf(id, 'not_required'), issuanceOf(other, '')]);
   for (const x of [id, other]) assert.deepEqual(['plan', 'zon'].map(t => D.reviewTasks(permit(x), t).length), [1, 1]);
   assert.match(D.drawerHtml(permit(other), 'plan'), /Zoning Review[\s\S]*Not Required/);
-  assert.match(D.drawerHtml(permit(id), 'noreview'), /every Plan Review and Zoning Review task on this permit is Not Required/);
+  assert.match(D.drawerHtml(permit(id), 'issue'), /every Plan Review and Zoning Review task on this permit is Not Required/);
 });
 
 // TRIAL-103: Issued Permits' list takes Zoning records too, and is read before

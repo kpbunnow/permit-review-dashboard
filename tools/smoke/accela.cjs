@@ -1,7 +1,7 @@
 // Browser scenarios: Accela links and handoff.
 // Run just these with: node tools/browser_smoke.cjs accela
 "use strict";
-const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText} = require("./common.cjs");
+const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("full Accela numbers and district tags stay in their columns at 1200 px (6.31)", async p => {
@@ -170,7 +170,7 @@ module.exports = async function (scenario, origin) {
     for (const app of [true, false]) await scenario("D-51: in " + (app ? "the desktop window" : "a browser tab") + " a permit number only opens Accela and never touches the clipboard, in every view and Full Details", async p => {
       const opened = await watchPermitLinks(p, app);
       const views = await everyView(p, origin + (app ? '/?window=app' : '/'));
-      assert.deepEqual(views.slice().sort(), ['co','expired','expiring','failinsp','hist','intake','intakeother','issue','issued','lu','needinfo','needinsp','nextinsp','noreview','plan','renewal','sign','zon']);
+      assert.deepEqual(views.slice().sort(), ['co','expired','expiring','failinsp','hist','intake','intakeother','issue','issued','lu','needinfo','needinsp','nextinsp','plan','renewal','sign','zon']);
       for (const rt of views) {
         await openView(p, rt);
         const row = p.locator('.rec:not(.hidden)', {has:p.locator('a.pid')}).first();

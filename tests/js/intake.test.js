@@ -2,7 +2,7 @@
 // 6.50 (trial): the Online Intake queue. BLD records left at an open Intake
 // task, as a queue in the Ready To Issue tab; two groups (New Submissions,
 // Additional information); contacts on the row. 6.51: the tab is Online
-// Permits, with three queues (Intake, Needs Information, Left At Intake) and
+// Permits, with three queues (Intake, Needs Information, Intake Task Still Open) and
 // one entry per contact. Synthetic data only.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -108,7 +108,7 @@ test('rows say the record status when it is not Online Submittal, the balance an
   assert.equal(t('BLDRES-2099-00201').status, '');
   assert.equal(D.taskStatusText('itk', '', ''), 'New Submission');
   assert.equal(t('BLDRES-2099-00202').comments, 'Record status Pending Payment; Balance due $125.50; Need site plan');
-  // Left At Intake: the row's status is the record's, so the comment never repeats it (D-16).
+  // Intake Task Still Open: the row's status is the record's, so the comment never repeats it (D-16).
   assert.equal(t('BLDRES-2099-00204').comments, '');
   // Additional information from the record status shows that status (not repeated in the comment).
   assert.equal(t('BLDCOM-2099-00203').status, 'Additional Info Required');
@@ -163,12 +163,12 @@ test('addContact keeps one entry per person: same email and phone, types combine
     'SAM EXAMPLE (Applicant, Contractor)', 'PAT EXAMPLE (Applicant)', 'SAM EXAMPLE (Owner)']);
 });
 
-test('6.53: age limits: Intake yellow at 3 and red at 5 business days, Needs Information 7 and 10, Left At Intake never', () => {
+test('6.53: age limits: Intake yellow at 3 and red at 5 business days, Needs Information 7 and 10, Intake Task Still Open never', () => {
   const D = domain(), {permits} = merged(D);
   const colour = (id, days) => D.taskColour(Object.assign({}, task(D, permits.get(id)), {days}));
   assert.deepEqual([2, 3, 4, 5].map(d => colour('BLDRES-2099-00201', d)), ['green', 'yellow', 'yellow', 'red']);
   assert.deepEqual([6, 7, 9, 10].map(d => colour('BLDRES-2099-00202', d)), ['green', 'yellow', 'yellow', 'red']);
-  assert.equal(task(D, permits.get('BLDRES-2099-00204')).sub, 'Left At Intake');
+  assert.equal(task(D, permits.get('BLDRES-2099-00204')).sub, 'Intake Task Still Open');
   assert.equal(colour('BLDRES-2099-00204', 1500), 'green');
   assert.deepEqual({...D.CONFIG.INTAKE.AGE_LIMITS.INTAKE}, {warn: 3, alert: 5});
   assert.deepEqual({...D.CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO}, {warn: 7, alert: 10});
@@ -196,7 +196,7 @@ test('6.53: daily counts: one entry per day, the latest kept, shown newest first
   h = D.intakeTrendWith(h, '2026-12-12', {}, 3); h = D.intakeTrendWith(h, '2026-12-13', {other: 900}, 3);
   assert.deepEqual(Object.keys(h).sort(), ['2026-12-11', '2026-12-12', '2026-12-13']);   // oldest dropped
   const html = D.intakeTrendHtml({'2026-12-10': [450, 120, 980], '2026-12-11': [440, 118, 960]}, 14);
-  assert.match(html, /Left At Intake: <strong>960<\/strong> \(−20 since 12\/10\/2026\)/);
+  assert.match(html, /Intake Task Still Open: <strong>960<\/strong> \(−20 since 12\/10\/2026\)/);
   assert.ok(html.indexOf('12/11/2026') < html.lastIndexOf('12/10/2026'));
   assert.match(D.intakeTrendHtml({}, 14), /No counts yet/);
 });
@@ -340,7 +340,7 @@ test('7.51: Full Details of a record nobody asked about has no Waiting Since, an
   assert.match(html, /Intake Status<\/dt><dd><span class="dr-muted">None set</);
 });
 
-test('D-16: Left At Intake gives the Intake status under the row, once each, and both are found by a search', () => {
+test('D-16: Intake Task Still Open gives the Intake status under the row, once each, and both are found by a search', () => {
   const D = domain();
   const [p, blank] = shown(D, [asked(1, 'Assigned for Review', '2026-12-04', 'Issued', '2026-12-08'), asked(2, '', '', 'Issued', '2026-12-08')]);
   const t = task(D, p);

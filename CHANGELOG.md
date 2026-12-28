@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.67
+
+- **Online Permits: No Review Needed is gone.** It listed part of At Permit Issuance a second time. Every one of its permits is still in **At Permit Issuance**, and Full Details still says when a permit needed no review. If you saved filters in it, the dashboard now opens At Permit Issuance with the same choices.
+- **Online Permits: "Left At Intake" is now "Intake Task Still Open"**, and the word before it is **Clean-Up** instead of More. The records are the same: they have moved on, but their Intake task was never closed in Accela. The line above the list says what to do.
+
 ## 7.66
 
 - **Online Permits: a trade permit waits for its building permit.** An electrical, plumbing or HVAC permit linked in Accela to a building permit that has not been issued is no longer Ready To Issue. It has its own status and card, **Waiting On Building Permit**, and the row names the building permit with a link to Accela. The same answer shows in every view, Full Details and Copy List. When a linked building permit is void, withdrawn or expired, or its state cannot be read, the trade permit says Needs Verification.

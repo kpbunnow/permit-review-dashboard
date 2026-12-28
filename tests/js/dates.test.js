@@ -195,7 +195,7 @@ test('issuance-only clock uses status, latest intake, then filed, never the due 
     d.mergeIssuanceRows(permits, [{...row, StatusDate:status, IntakeDate:intake, FiledDate:filed}]);
     const p = permits.get(row.RecordID);
     assert.equal(d.reviewTasks(p,'iss')[0].days, age);
-    for (const view of ['issue','noreview']) {
+    for (const view of ['issue']) {
       const clock = d.recordClock(p, view);
       assert.equal(clock.days, age);
       assert.equal(clock.label.startsWith(label), true, clock.label);

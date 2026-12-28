@@ -18,9 +18,9 @@ test('a view reads its own report, the companions it brings and, for Sign/Letter
   assert.deepEqual(Array.from(D.viewSourceIds('plan')), ['main']);
 });
 
-test('Online Permits warns about the sources its other queue counts need, even on saved no-review startup', () => {
+test('Online Permits warns about the sources its other queue counts need, whichever queue is open', () => {
   const reports = {main:good(), issuance:good(), intake:{ok:false, requested:true}};
-  for (const view of ['issue', 'noreview', 'intake', 'needinfo', 'intakeother']) {
+  for (const view of ['issue', 'intake', 'needinfo', 'intakeother']) {
     const sources = Array.from(D.viewSourceIds(view));
     assert.deepEqual(sources.sort(), ['intake', 'issuance', 'main'], view);
     assert.ok(sources.every(id => D.reportsInSection('bcr',view).includes(id)), view);
@@ -177,7 +177,7 @@ test('a queue chip waits, says when its report failed, and counts again', () => 
 
 test('two reports in every pairing of states, for every view that reads two', () => {
   const two = D.REVIEW_TYPES.map((v) => v.id).filter((id) => D.viewListSources(id).length > 1);
-  assert.deepEqual(Array.from(two).sort(), ['failinsp', 'intake', 'intakeother', 'issue', 'needinfo', 'needinsp', 'nextinsp', 'noreview', 'sign']);
+  assert.deepEqual(Array.from(two).sort(), ['failinsp', 'intake', 'intakeother', 'issue', 'needinfo', 'needinsp', 'nextinsp', 'sign']);
   for (const view of two) for (const [a, first, one] of STATES) for (const [b, second, other] of STATES) {
     const [x, y] = D.viewListSources(view), reports = {[x]: first, [y]: second};
     // Sign/Letter: either can bring records. The rest need both.

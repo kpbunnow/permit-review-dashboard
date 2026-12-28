@@ -27,9 +27,9 @@ function setup() {
 
 test('the product registers its Historic work selector and the issued record views', () => {
   const D = load();
-  assert.deepEqual(Object.keys(D.RECORD_SELECTORS), ['review', 'historic', 'noreview', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired', 'intake', 'needinfo', 'intakeother', 'co']);
+  assert.deepEqual(Object.keys(D.RECORD_SELECTORS), ['review', 'historic', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired', 'intake', 'needinfo', 'intakeother', 'co']);
   assert.deepEqual(Object.keys(D.REVIEW_TRACKS).filter(k => D.REVIEW_TRACKS[k].kind === 'record'), ['isd', 'itk', 'cof']);
-  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => v.selector && v.selector !== 'review'), v => v.id), ['hist', 'noreview', 'intake', 'needinfo', 'intakeother', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired', 'co']);
+  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => v.selector && v.selector !== 'review'), v => v.id), ['hist', 'intake', 'needinfo', 'intakeother', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired', 'co']);
   assert.deepEqual(Array.from(D.DETAIL_SECTIONS, s => s.id), ['noreview', 'issued', 'site_approvals', 'intake', 'certificate', 'inspections', 'today_inspections']);
 });
 

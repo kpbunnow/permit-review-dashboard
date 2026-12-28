@@ -1,7 +1,7 @@
 // Browser scenarios: the Historic view and its report.
 // Run just these with: node tools/browser_smoke.cjs historic
 "use strict";
-const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("Template Studio: edit, preview, test, export and reopen an offline library", async p => {
@@ -234,7 +234,7 @@ module.exports = async function (scenario, origin) {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign/Letter", "Historic", "Online Permits", "No-Review Issuance", "Intake", "Needs Information", "Records Left At Intake", "Issued Permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-Up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Certificate Of Occupancy"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign/Letter", "Historic", "Online Permits", "Intake", "Needs Information", "Intake Task Still Open", "Issued Permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-Up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Certificate Of Occupancy"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // Seven unfinished Historic permits; Not Required and approval-only are excluded.
       await count(p, 7);

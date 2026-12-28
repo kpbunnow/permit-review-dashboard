@@ -18,7 +18,15 @@ var _activeFilterView = null;
 var _activeQueuePreset = "all";
 function savedViewMap(){
   try { var value = JSON.parse(localStorage.getItem(VIEW_FILTERS_KEY) || "{}");
-    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    // Choices saved in a queue that is gone belong to the view that lists its
+    // records now, unless that view has its own.
+    Object.keys(RETIRED_VIEWS).forEach(function(old){
+      var now = RETIRED_VIEWS[old];
+      if (value[old] && !value[now]) value[now] = normalizeSavedFilters(value[old]);
+      delete value[old];
+    });
+    return value;
   } catch (e) { return {}; }
 }
 function switchReviewType(){
@@ -39,6 +47,8 @@ function switchReviewType(){
 // Treat it as input, never as a trusted selector or array of selections.
 function normalizeSavedFilters(snap){
   if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
+  if (Object.prototype.hasOwnProperty.call(RETIRED_VIEWS, snap.rt)) snap = Object.assign({}, snap, {rt: RETIRED_VIEWS[snap.rt],
+    preset: snap.preset === "online-unassigned" ? "unassigned" : "all"});
   if (reviewTypeIds().indexOf(snap.rt) < 0) return null;
   function values(v, allowed){
     if (!Array.isArray(v)) return [];

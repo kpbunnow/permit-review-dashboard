@@ -48,7 +48,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | Record without a review (identity, membership, lifecycle facts) | production aliases, whole-key provenance/conflict guards and owned evidence (v5.88); future key-first/cross-agency path conditional | unknown | unknown | n/a | no |
 | Inspection-shaped subjects (attempts, results, parents) | yes (F2, test-only) | unknown | unknown | unknown | **deferred** |
 | Expiration / extension dates | fact contract only (F2/F4) | unknown | unknown | unknown | **deferred** |
-| No-review issuance (5.99 expanded trial): active Permit Issuance + no Plan/Zoning tasks or all Not Required | yes; shared source/selector/rule, distinct basis, schema 3 type/stage checks and coverage warnings | `NoReview` / `NoReviewReason`; types/access still need SA17 | SA17 pending for expanded scope | Both classes and active stage confirmed; real semantics/examples pending SA17 | yes (trial) |
+| No-review evidence (5.99; its own queue ended with 7.67): active Permit Issuance + no Plan/Zoning tasks or all Not Required | yes; shared source/selector/rule, distinct basis, schema 3 type/stage checks and coverage warnings | `NoReview` / `NoReviewReason`; types/access still need SA17 | SA17 pending for expanded scope | Both classes and active stage confirmed; real semantics/examples pending SA17 | yes (trial) |
 | Inspection-required / expiring eligibility | rule ids answer "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
 | Record-oriented list and extra Full details section | proven through the normal page path with a test-only profile (F6, 5.86) | n/a | n/a | n/a | no |
 | Reusable SQL authoring/request path (Q1–Q6) | reviewed contracts, typed binding, bounded scoped answers/caches and loopback-to-browser issued-list/events proof | new source facts unknown | existing sources accepted; new linked queries/roles need verification | source-specific | infrastructure only; synthetic profile not shipped |
@@ -167,7 +167,7 @@ record in exactly one: `intakeQueue` in `59e-intake.js`, with a test that the
 counts add up), not with branches on the view id. Age limits belong to the
 track (`ageThresholds`, keyed by category and optional sub-status), so a
 queue with no deadline gives its records a sub-status with a
-`warn: null, alert: null` rule (Left at Intake, `INTAKE_LEFT_SUB`).
+`warn: null, alert: null` rule (Intake Task Still Open, `INTAKE_LEFT_SUB`).
 
 ### Dates owned by a record track
 

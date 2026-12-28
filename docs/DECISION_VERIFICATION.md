@@ -100,8 +100,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 | View (id) | Source and key | Eligibility | Decisions and blockers | Freshness | Rule reference | Tests | Phase / gap |
 |---|---|---|---|---|---|---|---|
 | Ready To Issue (`issue`), Online Permits | `issuance` (`ISSUANCE_SQL`), one row per active Permit Issuance task; record by RecordID, parent by AccelaID1–3 | Permitting/Building or Zoning, record active, not void, Permit Issuance active and unfinished; BLD records only; never a Building Code or Zoning permit | Ready to issue / Balance due / Waiting On Building Permit / Needs verification. Blockers: a linked building permit not issued, unclear or closed out (D-97), Collect balance, Credit balance, Missing balance, Uninvoiced fee, Missing fee data, Hold or lock, Missing hold data, Open prerequisite, Missing task data, Inconsistent data, Conflicting evidence, Record identity, Refresh required | Live only; a file copy, an old, failed or future read withdraws Ready | `ISSUANCE_SQL` comment in `report_scripts.py`; [Online Permits review](reviews/ONLINE_PERMITS_REVIEW_7_03.md) | `issuance-cases`, `issuance.test.js`, `online-permits-scope`, smoke `issuance` | **DV1 done** |
-| No-review issuance (`noreview`), queue of Ready To Issue | same source | as above, and no Plan/Zoning Review task, or every one Not Required (both kinds kept apart) | as above; no-review never bypasses a blocker | as above | N1 in the roadmap | same | **DV1 done**; SA17 pending |
-| Intake, Needs Information, Left at Intake (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the newest request) business days; Left at Intake never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
+| Intake, Needs Information, Intake Task Still Open (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the newest request) business days; Intake Task Still Open never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
 | Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued-cases`, `issued.test.js`, `test_issued_source.py`, smoke `issuance` | **DV3 done** |
 | Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
 | Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `site-plan-cases`, `dashboard.test.js`, smoke `landuse` | **DV4 done** |
@@ -138,7 +137,7 @@ payment, a new hold, its release, completion.
 
 **Ages.** `tests/js/issuance-ages.test.js` puts each decision at 13 ages, on
 both sides of every limit the review views use. Ages show and are never
-coloured or overdue in Ready To Issue and No-review issuance (D-13). Building
+coloured or overdue in At Permit Issuance (D-13). Building
 Code and Zoning keep their colours. Ready To Issue does not offer the Overdue
 queue, and a saved one opens as All (D-29). The same holds in Issued permits
 and Certificate of Occupancy, where no stage can be overdue at any age (D-46).
@@ -209,7 +208,7 @@ counted by hand). They cover:
 - the newest request (D-26, R01–R15): the record's request after, on and before
   the day of the task's, either or both without a date, a newer status that is
   not a request, and a date after today;
-- Left at Intake (In Process, Issued, no record status), never flagged;
+- Intake Task Still Open (In Process, Issued, no record status), never flagged;
 - not listed: completed or inactive Intake, ZON and PERTEM records, inactive
   records, other agencies, no Intake task; and listed with no completion flag
   or an Intake task named in other case;
@@ -233,7 +232,7 @@ confirm that every case but the Saturday one spans a closure.
 
 **Refreshes.** Four permits go through five refreshes of one running page. One
 only changes assignee (nobody, Pat Example, Sam Test, nobody), which never
-restarts its age. One moves from Intake to Left at Intake to Needs Information
+restarts its age. One moves from Intake to Intake Task Still Open to Needs Information
 and out. One is asked, resubmits, is asked again, then reaches Permit Issuance,
 where it is reassigned. One never changes. Queues, chips, ages, the Staff
 column and **Unassigned only** are checked at each step.
@@ -251,18 +250,18 @@ left without a view, so three rows depend on whether the queues can list it.
 
 | Reviews in the main report, permit at Permit Issuance | Queues can list it | Queues cannot |
 |---|---|---|
-| Both Not Required (D-32) | At Permit Issuance, No review needed | Building Code, Zoning |
-| Only one review, Not Required (D-33) | At Permit Issuance, No review needed | that review's view; when the other is blank, not absent, the blank one's view (see below) |
+| Both Not Required (D-32) | At Permit Issuance | Building Code, Zoning |
+| Only one review, Not Required (D-33) | At Permit Issuance | that review's view; when the other is blank, not absent, the blank one's view (see below) |
 | One Not Required, the other approved (D-34) | the approved review's view | the same |
 | One Not Required, the other open or not started (D-37) | the open review's view | the same |
 | One Not Required, the other with a status the dashboard does not know (D-61) | the other review's view | the same |
-| No review started, and the issuance answer says there is none (D-63) | At Permit Issuance, No review needed | the views of its reviews |
+| No review started, and the issuance answer says there is none (D-63) | At Permit Issuance | the views of its reviews |
 | One Not Required, the other Withdrawn or Closed (D-60) | Building Code, Zoning: see below | the same |
 | Both Not Required, but the issuance answer reports a review that is not (D-62) | Building Code, Zoning | the same |
 | A sign whose Zoning Review is Not Required (D-64) | Sign/Letter | the same |
 | BLDCRZ or BLDRRZ, Zoning Not Required, Building Code open or approved (D-65) | Zoning | the same |
 | Any other | the views of its reviews, as before | the same |
-| Only in the issuance answer | At Permit Issuance, and No review needed when it says so, as before | nowhere to list it: the queue says why |
+| Only in the issuance answer | At Permit Issuance | nowhere to list it: the queue says why |
 
 The queues can list a BLD permit that an issuance answer lists as needing no
 review, whether that answer is current, being refreshed, old, or kept after a

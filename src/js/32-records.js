@@ -402,12 +402,6 @@ function eligibility(ruleId, p, ctx){
 var RECORD_SELECTORS = {
   review: function(records){ return records.filter(recordListed); },
   historic: function(records){ return records.filter(historicNeedsReview); },
-  // No-review issuance (5.95, trial): permits at Permit Issuance whose Plan
-  // and Zoning Review tasks are absent from the complete workflow query or
-  // all Not Required (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.
-  noreview: function(records){
-    return records.filter(function(p){ return !!(p.has_iss && p.iss_no_review); });
-  },
   // Issued permits (6.10, trial): every record the issued-permit summary
   // reported, whether or not it also has reviews or an issuance task.
   issued: function(records){

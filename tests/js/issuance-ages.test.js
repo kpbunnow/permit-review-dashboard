@@ -1,6 +1,6 @@
 "use strict";
 // Maintainer decisions D-13 and D-29 (December 21, 2026): ages in Ready To
-// Issue and No-Review Issuance show, but nothing is coloured until limits are
+// At Permit Issuance shows, but nothing is coloured until limits are
 // agreed; and Ready To Issue does not offer the Overdue queue, which could
 // only ever be empty. Other views keep their limits. Synthetic data only.
 const test = require('node:test');
@@ -46,7 +46,7 @@ test('D-13: every group at every age shows its days and no colour, in both issua
     assert.equal(task.days, days, where);
     assert.equal(D.taskColour(task), 'green', where);                // My Work, the team table and Metrics read this
     assert.equal(D.taskMatchesQueue(task, 'overdue', ''), false, where);
-    for (const view of ['issue', 'noreview']) {
+    for (const view of ['issue']) {
       assert.equal(D.permitInReviewType(p, view, all), true, view + ' ' + where);
       const clock = D.recordClock(p, view), th = D.thresholdsFor(clock.cat, clock.sub, 'iss'), age = D.ageUrgency(clock.days, th);
       assert.deepEqual([clock.days, age.state, age.text], [days, 'ok', days + (days === 1 ? ' business day' : ' business days')], view + ' ' + where);

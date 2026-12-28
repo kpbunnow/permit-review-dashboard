@@ -277,7 +277,7 @@ Building Code.
 At Permit Issuance, a review marked Not Required does not list a permit here:
 
 - **Every review is Not Required, or the permit has none:** look in Online Permits, under
-  **At Permit Issuance** and **No Review Needed**. If the issuance data has not
+  **At Permit Issuance**. If the issuance data has not
   loaded, or that tab says **Queue unverified**, the permit stays in Building
   Code or Zoning until it can be listed there.
 - **One review is Not Required:** look in the other review's view. If the other
@@ -341,26 +341,25 @@ in other views. Check Accela if the problem continues.
 |---|---|
 | Intake | Building records at an open Intake task with record status Online Submittal. |
 | Needs Information | Building records at Intake waiting on the applicant. The task says Add'l Info Req'd or Application Incomplete, or the record says Additional Info Required. |
-| At Permit Issuance | All permits at this stage, including those with blockers. |
-| No Review Needed | A subset of At Permit Issuance with no Plan/Zoning tasks, or all such tasks marked Not Required. |
-| Left At Intake | Records that have moved on but still have an open Intake task. Verify the record before closing that task in Accela. |
+| At Permit Issuance | All permits at this stage, including those that needed no review and those with blockers. |
+| Intake Task Still Open (after **Clean-Up**) | Records that have moved on but still have an open Intake task. Verify the record before closing that task in Accela. |
 
 ![The Intake queue](images/view-online-intake.png "Intake lists submissions that need an initial response.")
 
-In **Left At Intake**, records sort by age, like every other queue; records
+In **Intake Task Still Open**, records sort by age, like every other queue; records
 of the same age are ordered by record status first. To focus on one or more
 statuses, select **Filters** → **Record Status**. A missing status appears
 as **Status unknown**. The line under a record gives its Intake status, if it
 has one. Days in the Online Permits queues are business days.
 
-In **At Permit Issuance** and **No Review Needed**, the date is the status
+In **At Permit Issuance**, the date is the status
 date. A row counted from another date names it. If there is no usable status date, the count
 starts at Intake, then falls back to **Filed**. **No date** means none was
 available. This is not a deadline. For a permit that the active workflow report
 does not list, **Contact** can include the applicant and the primary licensed
 professional.
 
-In **At Permit Issuance** and **No Review Needed**, select a card to narrow the
+In **At Permit Issuance**, select a card to narrow the
 list. The Intake queues have no cards: all their records are in one group.
 
 | Card | Meaning |
@@ -672,8 +671,8 @@ Intake task or on the record. The row shows the status that made it, and
 Full Details names it under **Waiting Since**. If you ask again, give the
 status its new date in Accela and the age starts again. If no request has a
 date, the row labels the filed date instead.
-In Online Permits, **At Permit Issuance** and **No Review Needed** show ages
-without colours. Left At Intake, finished reviews, Site Plan, Issued Permits and
+In Online Permits, **At Permit Issuance** shows ages
+without colours. Intake Task Still Open, finished reviews, Site Plan, Issued Permits and
 Certificate of Occupancy have no overdue colour rule either. Other review stages use 15/30 business days
 unless noted on the row.
 Issued Permits use calendar age and separate [queue rules](#issued-permits).

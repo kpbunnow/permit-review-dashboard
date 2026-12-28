@@ -263,17 +263,17 @@ def hand_cases():
     add(base(50, "S11", "another agency", agency="OTHERTOWN").expects(rows=0))
     add(base(51, "S12", "group and type in other case and spacing", group="permitting ", ptype="BUILDING")
         .expects())
-    # No-Review Issuance: absent reviews and explicit Not Required.
+    # No review: absent reviews and explicit Not Required.
     add(Case(60, "N01", "no Plan or Zoning Review task").task("Application Acceptance", "Accepted").issuance()
-        .detail().fee().expects(views=("issue", "noreview"), basis="no_tasks"))
+        .detail().fee().expects(basis="no_tasks"))
     add(Case(61, "N02", "both reviews Not Required").reviews("Not Required", "Not Required").issuance().detail()
-        .fee().expects(views=("issue", "noreview"), basis="not_required"))
+        .fee().expects(basis="not_required"))
     add(Case(62, "N03", "Not Required in other case and with spaces").reviews(" not required ", "NOT REQUIRED")
-        .issuance().detail().fee().expects(views=("issue", "noreview"), basis="not_required"))
+        .issuance().detail().fee().expects(basis="not_required"))
     add(Case(63, "N04", "one review Not Required, the other approved").reviews("Not Required", "Approved")
         .issuance().detail().fee().expects())
     add(Case(64, "N05", "only a Zoning Review, Not Required").reviews(None, "Not Required").issuance().detail()
-        .fee().expects(views=("issue", "noreview"), basis="not_required"))
+        .fee().expects(basis="not_required"))
     add(Case(65, "N06", "a review with no status: not no-review").reviews(None, None)
         .task("Plan Review", None, "N", "N").issuance().detail().fee()
         .expects(VERIFY, ["Open prerequisite"], other="Plan Review (not marked complete)"))
@@ -282,25 +282,25 @@ def hand_cases():
     add(Case(67, "N08", "review task names in other case count as reviews").task("plan review", "Approved")
         .issuance().detail().fee().expects())
     add(Case(68, "N09", "no-review still needs the balance paid").task("Application Acceptance", "Accepted")
-        .issuance().detail(60).fee().expects(BALANCE, ["Collect balance"], views=("issue", "noreview"),
+        .issuance().detail(60).fee().expects(BALANCE, ["Collect balance"],
                                              basis="no_tasks"))
     add(Case(69, "N10", "no-review still blocked by a hold").reviews("Not Required", "Not Required").issuance()
-        .detail().fee().condition("Lock").expects(VERIFY, ["Hold or lock"], views=("issue", "noreview"),
+        .detail().fee().condition("Lock").expects(VERIFY, ["Hold or lock"],
                                                    basis="not_required"))
     add(Case(70, "N11", "no-review still blocked by an uninvoiced fee").issuance().detail().fee("NEW", 30)
-        .expects(VERIFY, ["Uninvoiced fee"], views=("issue", "noreview"), basis="no_tasks"))
+        .expects(VERIFY, ["Uninvoiced fee"], basis="no_tasks"))
     add(Case(71, "N12", "no-review with an open prerequisite").issuance().detail().fee()
         .task("Fire Review", None, "Y", "N")
-        .expects(VERIFY, ["Open prerequisite"], views=("issue", "noreview"), basis="no_tasks", other="Fire Review"))
+        .expects(VERIFY, ["Open prerequisite"], basis="no_tasks", other="Fire Review"))
     add(Case(72, "N13", "no-review with two Permit Issuance tasks: still no-review")
         .reviews("Not Required", "Not Required").issuance(process=1).issuance(process=2, step=1).detail().fee()
-        .expects(views=("issue", "noreview"), basis="not_required", rows=2))
+        .expects(basis="not_required", rows=2))
     # Neighbours: unrelated records never lend each other evidence.
     add(base(80, "U01", "first of two permits for one project: ready").expects())
     add(base(81, "U02", "second of two permits for one project: on hold").condition("Hold")
         .expects(VERIFY, ["Hold or lock"]))
     add(Case(82, "U03", "no review tasks of its own, next to a permit in review")
-        .issuance().detail().fee().expects(views=("issue", "noreview"), basis="no_tasks"))
+        .issuance().detail().fee().expects(basis="no_tasks"))
     add(Case(83, "U04", "in review, next to a no-review permit").task("Plan Review", "In Review", "Y", "N")
         .issuance().detail().fee().expects(VERIFY, ["Open prerequisite"], other="Plan Review"))
     # A review that never finished though it is not active (maintainer, December 24, 2026).
@@ -404,7 +404,7 @@ def hand_cases():
     add(waits(trade(164, "B25", "a trade series without a category", category=None).linked(928), 928))
     add(waits(trade(165, "B26", "a trade category in another series", "BLDXXX", "Mechanical").linked(929), 929))
     add(waits(Case(166, "B27", "no review needed, but its building permit is in review", prefix="BLDNRH", category="HVAC")
-              .issuance().detail().fee().linked(930), 930, views=("issue", "noreview"), basis="no_tasks"))
+              .issuance().detail().fee().linked(930), 930, basis="no_tasks"))
     add(waits(trade(167, "B28", "a commercial building permit", "BLDNCH").linked(931, status="", prefix="BLDNRC"), 931))
     add(waits(trade(168, "B29", "two Permit Issuance tasks").issuance(process=2).linked(932), 932, rows=2))
     # The building permit is itself at Permit Issuance: it is ready, the trade permit waits for it.

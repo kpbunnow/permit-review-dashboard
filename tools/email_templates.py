@@ -10,10 +10,10 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEWS = ("plan", "zon", "sign", "hist", "lu", "intake", "needinfo", "intakeother",
-         "issue", "noreview", "issued", "needinsp", "nextinsp", "failinsp",
+         "issue", "issued", "needinsp", "nextinsp", "failinsp",
          "expiring", "renewal", "expired")
 RULES = {"manual": VIEWS, "waiting": ("plan", "zon", "sign"),
-         "issue": ("plan", "zon", "sign", "issue", "noreview"), "intake": ("intake",)}
+         "issue": ("plan", "zon", "sign", "issue"), "intake": ("intake",)}
 LIMITS = {"id": 48, "view": 20, "rule": 10, "name": 80, "subject": 180, "body": 10000}
 TOKEN = re.compile(r"\{([a-zA-Z][a-zA-Z0-9_]*)\}")
 FIELDS = {"review", "record", "address", "work", "summary", "request", "team", "phone", "amount",

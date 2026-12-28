@@ -752,7 +752,7 @@ var CAT_READY     = "Permit Ready To Issue";
 var CAT_OTHER     = "Other";
 // The sub-status of a record left at Intake after its status moved on
 // (6.53): a clean-up item, never flagged as late (59e-intake.js).
-var INTAKE_LEFT_SUB = "Left At Intake";
+var INTAKE_LEFT_SUB = "Intake Task Still Open";
 var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL,
                       CAT_REV_DONE, CAT_READY, CAT_OTHER];
 

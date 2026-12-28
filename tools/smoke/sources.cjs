@@ -1,7 +1,7 @@
 // Browser scenarios: loading reports: lazy sources, refresh, failures, downloaded files and recovery.
 // Run just these with: node tools/browser_smoke.cjs sources
 "use strict";
-const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("single source refresh waits, reuses identical data and rejects a mismatched confirmation", async p=>{
@@ -494,12 +494,12 @@ module.exports = async function (scenario, origin) {
         out.yellow = text(document.getElementById('viewIncompleteText')); out.others = text(document.getElementById('sourceProgress'));
         return out;
       });
-      const views = [['plan', 'Active Workflow'], ['zon', 'Active Workflow'], ['sign', 'Active Workflow'], ['hist', 'Historic'], ['issue', 'Issuance'], ['noreview', 'Issuance'],
+      const views = [['plan', 'Active Workflow'], ['zon', 'Active Workflow'], ['sign', 'Active Workflow'], ['hist', 'Historic'], ['issue', 'Issuance'],
         ['intake', 'Online Intake'], ['needinfo', 'Online Intake'], ['intakeother', 'Online Intake'], ['issued', 'Issued Permits'], ['needinsp', 'Issued Permits'],
         ['nextinsp', 'Issued Permits'], ['failinsp', 'Issued Permits'], ['expiring', 'Issued Permits'], ['renewal', 'Issued Permits'], ['expired', 'Issued Permits'],
         ['co', 'Certificate Of Occupancy'], ['lu', 'Site Plan']];
       assert.deepEqual((await (await p.goto(origin), p.locator('input[name=rt]').evaluateAll(els => els.map(e => e.value)))).sort(), views.map(v => v[0]).sort(), 'every view');
-      const parents = {noreview: 'issue', intake: 'issue', needinfo: 'issue', intakeother: 'issue', needinsp: 'issued', nextinsp: 'issued', failinsp: 'issued', expiring: 'issued', renewal: 'issued', expired: 'issued'};
+      const parents = {intake: 'issue', needinfo: 'issue', intakeother: 'issue', needinsp: 'issued', nextinsp: 'issued', failinsp: 'issued', expiring: 'issued', renewal: 'issued', expired: 'issued'};
       for (const how of ['failed', 'empty']) for (const [view, label] of views) {
         held = []; outcome = ''; opener = ['plan', 'zon', 'sign'].includes(view) ? '/historic.xml' : '/ssrs.xml';
         await p.goto(origin); await p.waitForFunction(() => document.getElementById('statusOverlay').classList.contains('hidden'));
@@ -656,7 +656,7 @@ module.exports = async function (scenario, origin) {
       const none = name => '<Report xmlns="' + name + '" Name="' + name + '" DashboardSource="database"><Details_Collection></Details_Collection></Report>';
       const noMain = xml.replace(/<Details\b[^>]*\/>/g, '');
       const families = [
-        {tab: 'issue', views: ['issue', 'intake', 'needinfo', 'noreview', 'intakeother'], first: {'/db/issuance.xml': none('DashboardPermitIssuance'), '/db/intake.xml': none('DashboardOnlineIntake')}, second: {'/ssrs.xml': noMain}},
+        {tab: 'issue', views: ['issue', 'intake', 'needinfo', 'intakeother'], first: {'/db/issuance.xml': none('DashboardPermitIssuance'), '/db/intake.xml': none('DashboardOnlineIntake')}, second: {'/ssrs.xml': noMain}},
         {tab: 'issued', views: ['needinsp', 'nextinsp', 'failinsp'], first: {'/db/issued.xml': none('DashboardIssuedPermits')}, second: {'/db/issued_inspections.xml': none('DashboardIssuedInspections')}},
         {tab: 'sign', views: ['sign'], first: {'/ssrs.xml': noMain}, second: {'/db/tasks.xml': none('DashboardWorkflowTasks')}}];
       let how = {}, body = {};
