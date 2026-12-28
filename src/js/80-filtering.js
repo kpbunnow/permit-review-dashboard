@@ -381,7 +381,10 @@ function syncFilterControls(f, opts){
   document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All Records" :
     f.view.online ? "All At Permit Issuance" : "All Permits";
   syncQueueViews(f.rt);
-  syncOnlineTools(f);
+  // The row of its own that Online Permits had (Unassigned Only, Sort By Age and
+  // a hint) went with 7.70 (D-103): the Queue choice and the Days number do both
+  // in every view.
+  document.getElementById("list").parentElement.classList.toggle("online-list", !!f.view.online);
   if (!opts || !opts.textOnly) renderWorkCenter();
   renderReportStatus(f.view.report || "main");
   document.getElementById("histGroupWrap").classList.toggle("hidden", !f.hasGroups);
@@ -715,23 +718,6 @@ function ensureTaskBlocks(rec, track, ids){
 
 // Queue views (REVIEW_TYPES queueOf, 6.21): listed in the Queue choice of
 // their parent view and selected there while open.
-function syncOnlineTools(f){
-  var online = !!f.view.online;
-  document.getElementById("list").parentElement.classList.toggle("online-list", online);
-  document.getElementById("onlineTools").classList.toggle("hidden", !online || onlineUnavailable(f.view));
-  if (!online) return;
-  document.getElementById("onlineOrder").value = String(ageDirection(f.rt));
-  document.getElementById("onlineFree").setAttribute("aria-pressed",
-    String(f.preset === "unassigned" || f.preset === "online-unassigned"));
-  var hint = {
-    issue: "Includes blocked permits. Choose Ready To Issue for final checks.",
-    intakeother: "Check each in Accela. Close its Intake task only if the permit has moved on.",
-    intake: "Ages start at filing until Intake has a status date.",
-    needinfo: "Waiting on the applicant. Check the date shown before following up."
-  };
-  document.getElementById("onlineHint").textContent = hint[f.rt];
-}
-
 function syncQueueViews(rt){
   var view = reviewTypeDef(rt), parent = view.queueOf || rt;
   var queue = document.getElementById("queuePreset");
@@ -852,7 +838,9 @@ function onQueueChange(){
     apply(); return;
   }
   var target = value.indexOf("view:") === 0 ? value.slice(5) : current.queueOf;
-  if (!target) { apply(); return; }
+  // The open queue itself, chosen again from its Unassigned: the same view
+  // without that choice (7.70). Opening it anew brought the choice back.
+  if (!target || value === "view:" + current.id) { apply(); return; }
   var radio = barOne('input[name=rt][value="' + cssEscape(target) + '"]');
   if (!radio) { apply(); return; }
   radio.checked = true;

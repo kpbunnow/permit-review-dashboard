@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.70
+
+- **Online Permits looks like the review views.** The row with Unassigned Only, Sort By Age and a hint is gone. Unassigned work is in the **Queue** list, and clicking a number under **Days** reverses the age order, as in Building Code, Zoning, Sign/Letter and Historic. The order each queue starts in is the same as before. The caution for Intake Task Still Open is the hover text of its button.
+- **Unassigned In This Queue can be left from the Queue list.** Choosing the open queue again now shows all of its records; before, it kept showing only the unassigned ones.
+
 ## 7.69
 
 - **Certificate Of Occupancy: the ZNCOO fee counts too.** A permit charged the fee for a zoning change of use or occupancy (ZNCOO) is treated like one charged COO1: either fee, invoiced and paid, is enough. Before, such a permit was in the clean-up group as "No COO1 fee", or was not listed. The clean-up group is called **Clean-Up: Task Open, No Certificate Fee**, and the rows say "certificate fee" in place of "COO1 fee".

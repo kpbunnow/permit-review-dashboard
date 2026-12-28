@@ -206,6 +206,7 @@ When authors finished was not recorded then.
 | D-100 | No Review Needed is removed: its permits are part of At Permit Issuance. Left At Intake is called Intake Task Still Open, after the word Clean-Up | the maintainer, December 28, 2026: "Make both changes" |
 | D-101 | A trade permit waiting for its building permit is in Intake, not in Intake Task Still Open, with a filter of its own there. Copied lists keep the links to Accela | the maintainer, December 28, 2026: "I would prefer that those actually go to the intake chip and that there be a sub filter showing things at intake that are waiting for a corresponding building permit" |
 | D-102 | Certificate of Occupancy: a ZNCOO fee is as good as a COO1 fee; either one is enough | the maintainer, December 28, 2026: "if either this fee or COO1 fee has been charged, that is sufficient" |
+| D-103 | Online Permits has no row of its own (Unassigned Only, Sort By Age, hint); it is set up like the review views | the maintainer, December 28, 2026: "bring this view into alignment with the same format and setup as building code, zoning, sign letter, and historic" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
 | 7.48 | "May I merge them together as 7.48 after reviewing and testing the combined revision, in place of waiting for separate Claude V approvals?" (#319, #322 to #327, #329) | December 22, 2026, transcribed by Codex on [#330](https://github.com/kpbunnow/permit-review-dashboard/pull/330): "Yes, approve the combined 7.48 merge after checks". For that batch only; not a sign-off by V |
@@ -450,3 +451,8 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 ## 7.69 Either certificate fee
 
 - TRIAL-142-G (D-102): the fee check reads both codes, line by line and by the same rules as before: invoiced, active and fully paid by its own payments. Cases Z01 to Z09. Not verified on city data: `db_co_fee_zoning` of `--diagnose --database` counts the permits listed for ZNCOO alone.
+
+## 7.70 Online Permits set up like the review views
+
+- TRIAL-145-P (D-103): the row is removed. Its two controls exist in every view (the Queue choice, a click on the Days number). Kept as decided before: Intake and Needs Information start with the oldest (#342).
+- TRIAL-144-P: the wording left by the review of 7.69 names both fee codes.

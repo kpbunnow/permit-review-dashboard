@@ -323,10 +323,11 @@ Every queue lists building permits (BLD) only, and never a permit that the
 Building Code, Zoning or Sign/Letter view lists: those are worked from that
 view. A Historic permit still appears here when it qualifies.
 
-Choose a queue below the tabs. Use **Unassigned Only** to find work without
-a staff name or **Filters** → **Staff** to see one person's work. Use **Sort
-by age** for oldest or newest first. **Intake** and **Needs Information**
-start with the oldest; the other queues start with the newest. An order you
+Choose a queue below the tabs. To find work without a staff name, choose
+**Unassigned** in the **Queue** list (**Unassigned In This Queue** in the other
+queues); use **Filters** → **Staff** to see one person's work. Click a number
+under **Days** to reverse the age order, as in the review views. **Intake** and
+**Needs Information** start with the oldest; the other queues start with the newest. An order you
 choose stays in every view until you reopen the dashboard.
 In every view, records of the same age are listed by date in the order you chose, then by
 record number. A weekend or a holiday adds no days, so records filed on either side of one can show the same age.
