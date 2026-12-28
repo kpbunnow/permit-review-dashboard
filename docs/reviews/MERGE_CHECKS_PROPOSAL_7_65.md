@@ -23,7 +23,8 @@ Read from `tools/merge_ready.py` at `8e33d6d`:
 In [COORDINATOR.md](../swarm/COORDINATOR.md), "Before a merge", as new steps 7 and 8:
 
 > 7. **Stop early.** Stop waiting as soon as the pull request closes, its head changes, `main` moves, a required
->    check fails or is cancelled, or V's result is withdrawn. V is not asked again until there is a new head to read.
+>    check fails or is cancelled, or V's result is withdrawn. V is not asked to read that head
+>    again, except to settle a hold on it or to record an edited result. (V's review of a direct merge is separate.)
 > 8. **Prove the merge.** Immediately before merging, read again: open and not a draft, the same head, the same
 >    `main`, every required check, every review, comment and line comment, and unresolved threads. Unclear order means hold.
 >    Merge only that head. Then confirm GitHub's `merged` flag and that the merge commit is on `main`. If that cannot
@@ -35,8 +36,9 @@ In [V.md](../swarm/agents/V.md), "What to do", added to step 3:
 > Full details, Back, refresh and Copy list, with one source failing on the way, and compare status, dates,
 > completeness and counts.
 
-Results are recorded as comments, as now. **A pull request on which the maintainer's account has sent a GitHub review
-with text is refused by the script**, because a later edit of it cannot be seen; dismissing that review clears it.
+Results are recorded as comments, as now. **When the maintainer's account has also sent a GitHub review with text**,
+V's PASS names that review's number and the checksum of its text. Without it, or when the text no longer matches,
+the script refuses: a later edit of a review cannot be seen in any other way. Only V clears a hold, as now.
 
 Unchanged: levels, approvals, who reviews, independence of V, the roster, GitHub's required checks and the ruleset.
 
@@ -59,7 +61,7 @@ No network; the time is mocked. Each fails on today's script or is already cover
 |---|---|---|---|
 | 1 | PASS for an older head | Refused | covered |
 | 2 | PASS quoted, withdrawn or edited | Refused | covered |
-| 3 | An older HOLD edited after the PASS | Refused | covered for comments; new for reviews |
+| 3 | An older HOLD edited after the PASS; a review whose text is not the one V's PASS names | Refused | covered for comments; new for reviews |
 | 4 | Two last words in one second | Refused | covered |
 | 5 | Head replaced while checks run | Stops on that turn; no evidence run | new |
 | 6 | `main` moves while checks run | Stops on that turn | new |
@@ -70,7 +72,7 @@ No network; the time is mocked. Each fails on today's script or is already cover
 | 11 | HOLD arrives while the evidence is read | Refused | covered |
 | 12 | Unresolved line thread | Refused | new |
 | 13 | GitHub answers `merged: false`, or without a commit | Exit 2, no second try | new |
-| 14 | Merged, then another commit on `main` | Success | new |
+| 14 | Merged, then another commit on `main` | Success | succeeds, without proof |
 | 15 | Merged flag true, but the commit is not on `main` | Exit 2 | new |
 
 ## Ten merged pull requests
@@ -92,7 +94,7 @@ clock and "job minutes" is the sum. Minutes.
 | [#422](https://github.com/kpbunnow/permit-review-dashboard/pull/422) | 45.0 | 3 | 14.7 | 70.8 | not reviewed | 29.7 |
 
 - **Waiting for V: none.** In all five with a recorded PASS, V finished 3 to 7 minutes before GitHub did.
-- **Checks are the wait.** On every one the last job was "Browser in Edge on Windows" (6.0 to 8.4 minutes).
+- **Checks are the wait.** On every one the last long job was "Browser in Edge on Windows" (6.0 to 8.4 minutes).
 - **Repeats: none on the same head.** 13 of the 23 heads were replaced by a newer one. That is where job minutes go.
 - **Ownership:** #415 and #422 stood ready for 12 and 30 minutes before they were merged; #421 was open 72 minutes with 13 minutes of checks.
 - **Holds:** three recorded, all on #417, each about a different fault. Holds given before a pull request was opened are not on GitHub.
@@ -103,8 +105,7 @@ clock and "job minutes" is the sum. Minutes.
 **Slowest Edge areas** (GitHub's job log): Online Permits and issued permits 289 s of about 740 s, then sources 117,
 filters 73, screen 67 and Accela 60. GitHub shows no time for each scenario, so these are from this repository's own
 browser area run in Chromium on Linux, first 55 scenarios of 78: 5,000-row issued permits with failing companions 53 s,
-a long issued list 25 s, hidden choices in every view 15 s, certificates after payment and reopening 11 s. The two
-long ones take about 78 s. Running that area as its own Edge job would shorten the wait most; it changes GitHub's
+a long issued list 25 s, hidden choices in every view 15 s, certificates after payment and reopening 11 s. The two take about 78 s. Running that area as its own Edge job would shorten the wait most; it changes GitHub's
 checks, so it is a separate decision and is not proposed here.
 
 **Recommendation:** no new agent. V is not the delay, and the two defects of #422 came from a merge without V, not from
