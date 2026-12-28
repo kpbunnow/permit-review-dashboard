@@ -11877,7 +11877,7 @@ function intakeDetailHtml(p){
   return '<dl class="dr-kv">' +
     '<dt>Filed</dt><dd>' + (t.filed ? esc(fmtDate(t.filed)) : none) + '</dd>' + waiting +
     '<dt>Intake Status</dt><dd>' + (t.taskStatus ? esc(t.taskStatus) :
-      '<span class="dr-muted">' + (intakeItemQueue(t) === "intake" ? "None set (new submission)" : "None set") + '</span>') +
+      '<span class="dr-muted">' + (intakeItemQueue(t) === "intake" && intakeOnline(t) ? "None set (new submission)" : "None set") + '</span>') +
       (t.taskDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.taskDate)) + '</span>' : '') + '</dd>' +
     '<dt>Record Status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) +
       (t.recordStatusDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.recordStatusDate)) + '</span>' : '') + '</dd>' +

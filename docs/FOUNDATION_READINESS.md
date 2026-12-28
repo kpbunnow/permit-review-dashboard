@@ -153,7 +153,7 @@ filters store it), selector, cards and source. These fields join them:
 |---|---|---|---|
 | `queueOf: "<parent id>"` | each queue | Hides the view's own button; lists it in the parent tab's Queue choice (`view:<id>`) and as a chip (`syncQueueChips`); the parent tab stays highlighted | Issued permits' six queues; Online Permits' Intake, Needs Information, Left at Intake, No review needed |
 | `queueLabel` | each queue | The chip and Queue-list name (default `label`) | `"Needs Information"` |
-| `why` | each queue | The chip's hover text | Intake: "Record status Online Submittal, at an open Intake task" |
+| `why` | each queue | The chip's hover text | Intake: "At an open Intake task: online submittals, and trade permits linked to a building permit" |
 | `queueCards: true` | parent | The chips replace the parent's own status cards (drawn like cards) | Issued permits (6.46) |
 | `queueSelfLabel` | parent | The parent is itself a chip, under this name, after the main ones | Online Permits shows "Ready To Issue" (6.51) |
 | `queueMain: true` | a queue | Drawn among the main chips; queues without it follow under "More" | Intake and Needs Information |

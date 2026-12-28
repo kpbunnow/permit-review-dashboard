@@ -1012,6 +1012,7 @@ module.exports = async function (scenario, origin) {
       assert.match(text,/BLDNCH-2099-00302\t1 EXAMPLE ST\t.*Waiting On Building Permit — BLDNCC-2099-00310/);assert.doesNotMatch(text,/https?:/);
       await (await openDetails(waits)).click();
       assert.match(await p.locator('#drawerBody').innerText(),/Building Permit\s+BLDNCC-2099-00310: not issued \(In Process\)/);
+      assert.doesNotMatch(await p.locator('#drawer').innerText(),/new submission/i,'an In Process permit');
       await p.locator('#drawerClose').click();
       await p.locator('.f-cat[value="In Line For Initial Review"]').locator('..').click();await count(p,3);
       // The building permit is issued: still in Intake, on the card that says so.
