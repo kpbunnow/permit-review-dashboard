@@ -9,6 +9,7 @@
   - **Issued Permits**: Inspection Reminder (not yet inspected or scheduled), Failed Inspection Follow-Up Reminder, Inspection Follow-Up Reminder and Expiration Reminder.
 - **Removed:** In Line For Review, Additional Information Needed, Plans Approved and Need Inspection - Follow-up.
 - **Blank Email** is in every view, and is chosen first where no template is. Historic has it too.
+- **Online Permits, Intake:** pointing at the days of a permit on Waiting On Building Permit or Building Permit Issued no longer says "Review Done", in green. Those permits have no time limit, and nothing was reviewed.
 
 ## 7.71
 

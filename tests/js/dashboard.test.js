@@ -438,6 +438,13 @@ test("age urgency: every state has words, not only a colour", () => {
   assert.deepEqual([u(6, th).state, u(6, th).text], ["warn", "Due Soon \u00b7 6 business days"]);
   assert.deepEqual([u(2, th).state, u(2, th).text, u(2, th).icon], ["ok", "2 business days", ""]);
   assert.equal(u(1, th).text, "1 business day");
+  // Nothing at Intake has been reviewed: no limit there is not "Review Done" (7.72).
+  for (const cat of [D.CAT_IN_LINE, D.CAT_READY]) {
+    const th = D.thresholdsFor(cat, null, "itk");
+    assert.ok(th.none);
+    assert.deepEqual([u(40, th).cls, u(40, th).text], ["age-none", "40 business days"]);
+  }
+  assert.equal(u(40, D.thresholdsFor(D.CAT_REV_DONE, null, "plan")).state, "done");
   assert.deepEqual([u(40, { none: true }).state, u(40, { none: true }).text], ["done", "Review Done \u00b7 40 business days"]);
   assert.deepEqual([u(null, th).state, u(null, th).text], ["nodate", "No Start Date"]);
   for (const s of ["alert", "warn", "done", "nodate"]) {

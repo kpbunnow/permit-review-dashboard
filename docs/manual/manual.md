@@ -886,8 +886,9 @@ Only Outlook can save it for later.
 
 A template is offered only on the records its card or queue lists. **Blank
 Email** is chosen when you open the contacts, so choose the template you need.
-On a Historic record in line, and on a permit confirmed ready to issue or with
-a balance due, its own template is already chosen.
+Two are already chosen: the instructions on a **Historic** record in line, and
+Issue Permit Reminder in **Building Code** on a permit confirmed ready to issue
+or with a balance due.
 
 The dashboard does not track whether a draft was sent. Keep the official
 record in Accela. For a blank draft or no response, see [Email help](#an-email-draft-is-blank-or-does-not-open).
