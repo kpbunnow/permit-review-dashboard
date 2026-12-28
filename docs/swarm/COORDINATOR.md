@@ -108,6 +108,13 @@ result carried over as described under "When a commit moves".
    After a change to loading or drawing, the speed, limit and release comparison
    runs in [AGENTS.md](../../AGENTS.md) are done before it is proposed as a release:
    the speed run once, for the whole release (D-77).
+7. **Stop early** (D-96). Stop waiting as soon as the pull request closes, its head changes, `main` moves, a required
+   check fails or is cancelled, or V's result is withdrawn. V is not asked to read that head
+   again, except to settle a hold on it or to record an edited result. (V's review of a direct merge is separate.)
+8. **Prove the merge** (D-96). Immediately before merging, read again: open and not a draft, the same head, the same
+   `main`, every required check, every review, comment and line comment, and unresolved threads. Unclear order means hold.
+   Merge only that head. Then confirm GitHub's `merged` flag and that the merge commit is on `main`. If that cannot
+   be confirmed, report it and do not try again.
 
 GitHub itself refuses a merge into `main` unless both Python checks and Browser
 regressions passed on a branch that contains current `main` (D-93). The checks, by name: Python 3.14 on
@@ -125,9 +132,10 @@ approval still covers what staff see. It never carries over at level 4 or for a 
 Otherwise V reads what changed, not everything again.
 
 Merge independent work one at a time, with a merge commit, because the coordinator's
-branch goes on after it. `python tools/merge_ready.py N HEAD` waits for GitHub, refuses
+branch goes on after it. `python tools/merge_ready.py N HEAD` does steps 7 and 8: it waits for GitHub, refuses
 without V's recorded PASS for that exact head or without `evidence.py pr`, and names the
-head so that a later push cannot slip in. When V's result carries over, record it anew
+head so that a later push cannot slip in. Exit code 2 means that it is not known whether it
+merged: look at the pull request first. When V's result carries over, record it anew
 for the new head with the reason. Coupled pull requests may use the
 [batch procedure](#coupled-pull-requests). Then see that the checks pass on `main`
 itself, the staff zip included.
@@ -208,6 +216,9 @@ maintainer. They are not a sign-off by V and allow nothing later.
   that line, never edited, and no comment after it from the maintainer's account. A hold stands until the
   next V (or, for an [internal change](#how-much-checking), the same one) finds each finding behind it fixed, or disproved by a run it made itself;
   nobody else can clear one. Asking a new V is never a way around one.
+- When the maintainer's account has also sent a GitHub review with text, V's PASS names that review's
+  number and the checksum of its text, below its first line, as `merge_ready.py N HEAD --reviews` prints them.
+  Without it, or when the text no longer matches, the script refuses (D-96).
 - Findings go to the author unchanged. A dispute is settled by running the case. A
   dispute about the coordinator's own pull request goes to the maintainer.
 - A failure that does not repeat is recorded as flaky, with its seed, and gets its

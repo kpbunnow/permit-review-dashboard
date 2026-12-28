@@ -28,6 +28,9 @@ and code that will be hard to maintain.
 3. Test the most consequential counterexample for each changed decision yourself.
    At level 4 also break each important claim on purpose, see a test fail, and
    remove the fault. Do not plant faults for the count.
+   For a visible change, first write down what staff should see. Then follow one synthetic record through filter,
+   Full details, Back, refresh and Copy list, with one source failing on the way, and compare status, dates,
+   completeness and counts.
 4. Look at the tests: would they fail without the change? What do they not cover?
 5. Rebuild generated files and compare. For a batch, check the listed heads and
    every resolved file.

@@ -11,6 +11,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import make_release  # noqa: E402
+import evidence  # noqa: E402
 import merge_ready  # noqa: E402
 import rehearse_update  # noqa: E402
 
@@ -26,30 +27,77 @@ def said(result, head=HEAD, **more):
     return comment("Independent review at `%s`: %s\r\n\r\nNo HOLD remains." % (head[:7], result), **more)
 
 
+MAIN, NEWER, COMMIT = "c" * 40, "d" * 40, "e" * 40
+
+
+def check(name, conclusion="success", number=1):
+    """No conclusion: it still runs."""
+    return {"id": number, "name": name, "status": "completed" if conclusion else "in_progress", "conclusion": conclusion}
+
+
+def all_checks(**other):
+    """Every check of a pull request, `Python...=` replaced by the first letters given."""
+    return [check(n, next((v for k, v in other.items() if n.startswith(k)), "skipped" if n == evidence.ZIP else "success"))
+            for n in evidence.CHECKS]
+
+
+class GitHub:
+    """An invented GitHub. `events` change it: after so many waits (a number), while the
+    evidence is read ("proof") or as the merge is asked for ("merge")."""
+    def __init__(self, comments, checks=None, reviews=(), on_lines=(), threads=(), events=None, answer=(COMMIT, "answer")):
+        self.pull = {"state": "open", "draft": False, "merged": False, "merge_commit_sha": None,
+                     "head": {"sha": HEAD}, "base": {"ref": "main"}}
+        self.main, self.contains, self.answer = MAIN, {HEAD, MAIN}, answer
+        self.comments, self.checks = list(comments), all_checks() if checks is None else checks
+        self.reviews, self.on_lines, self.threads = list(reviews), list(on_lines), list(threads)
+        self.events, self.waits, self.asked, self.merges, self.proofs = events or {}, 0, [], [], 0
+
+    def happen(self, at):
+        self.events.get(at, lambda g: None)(self)
+
+    def ask(self, path):
+        self.asked.append(path)
+        if path.startswith("compare/"):
+            first, second = path[8:].split("?")[0].split("...")
+            ok = first in self.contains if second == "main" else first == MAIN
+            return {"behind_by": 0 if ok else 1}
+        if "check-runs" in path:
+            return {"check_runs": self.checks}
+        if path in ("pulls/7", "commits/main"):
+            return self.pull if path == "pulls/7" else {"sha": self.main}
+        if path.endswith("review_threads"):
+            return self.threads
+        return list({"pulls/7/reviews": self.reviews, "pulls/7/comments": self.on_lines,
+                     "issues/7/comments": self.comments}[path.split("?")[0]]) if path.endswith("page=1") else []
+
+    def prove(self, args):
+        self.proofs += 1
+        self.happen("proof")
+        return self.proof
+
+    def merge(self, number, head):
+        self.merges.append((number, head))
+        if self.answer[0]:
+            self.pull.update(merged=True, state="closed", merge_commit_sha=self.answer[0])
+            self.main = self.answer[0]
+            self.contains.add(self.answer[0])
+        self.happen("merge")
+        return self.answer
+
+    def sleep(self, seconds):
+        self.waits += 1
+        self.happen(self.waits)
+
+
 class MergeReady(unittest.TestCase):
-    def attempt(self, comments, checks=None, proof=0, merged=True, reviews=(), on_lines=(), late=()):
-        if checks is None:
-            checks = [("Python", "completed"), (merge_ready.LAST_CHECK, "completed")]
-        done, lines = [], []
-
-        def ask(path):
-            if "check-runs" in path:
-                return {"check_runs": [{"name": n, "status": s} for n, s in checks]}
-            if not path.endswith("page=1"):
-                return []
-            return list({"pulls/7/reviews": reviews, "pulls/7/comments": on_lines,
-                         "issues/7/comments": comments}[path.split("?")[0]])
-
-        def merge(number, head):
-            done.append((number, head))
-            return merged, "answer"
-
-        def prove(args):
-            comments.extend(late)
-            return proof
-
-        code = merge_ready.run(7, HEAD, 1, ask, prove, merge=merge, sleep=lambda s: None, say=lines.append)
-        return code, done, " ".join(lines)
+    def attempt(self, comments, proof=0, late=(), **more):
+        if late:
+            more["events"] = {"proof": lambda g: g.comments.extend(late)}
+        g, lines = GitHub(comments, **more), []
+        g.proof = proof
+        self.github = g
+        code = merge_ready.run(7, HEAD, 1, g.ask, g.prove, merge=g.merge, sleep=g.sleep, say=lines.append)
+        return code, g.merges, " ".join(lines)
 
     def test_a_recorded_pass_merges_that_head(self):
         for text in (said("PASS"), said("**PASS**"), comment("Independent review at `%s`: PASS\n\nLevel 3." % HEAD)):
@@ -91,7 +139,7 @@ class MergeReady(unittest.TestCase):
 
     def test_a_word_elsewhere_or_later_blocks_too(self):
         def sent(when, who="OWNER"):
-            return {"body": "", "submitted_at": when and "2099-01-01T00:00:%02dZ" % when, "author_association": who}
+            return {"id": 5, "body": "", "submitted_at": when and "2099-01-01T00:00:%02dZ" % when, "author_association": who}
         for more in ({"reviews": [sent(2)]}, {"reviews": [sent(None)]}, {"on_lines": [comment("Hold", when=2)]},
                      {"late": [comment("Hold", when=2)]}):
             self.assertEqual(self.attempt([said("PASS")], **more)[:2], (1, []), more)
@@ -102,14 +150,121 @@ class MergeReady(unittest.TestCase):
         self.assertEqual(self.attempt([said("PASS", when=2), said("HOLD", when=1)])[0], 0)
 
     def test_checks_and_evidence_must_be_there(self):
-        for checks in ([], [("Python", "completed")], [("Python", "in_progress"), (merge_ready.LAST_CHECK, "completed")]):
+        for checks in ([], all_checks()[:3], all_checks(Python=None), all_checks()[1:], all_checks(Browser=None)):
             self.assertEqual(self.attempt([said("PASS")], checks=checks)[:2], (1, []), checks)
         self.assertEqual(self.attempt([said("PASS")], proof=1)[:2], (1, []))
 
-    def test_a_refused_merge_is_reported(self):
-        code, _, lines = self.attempt([said("PASS")], merged=False)
-        self.assertEqual(code, 1)
+    def stops(self, said_why, change, at=1, checks=None, **more):
+        """The wait has begun; `change` happens: refused on that turn, no evidence read, no merge."""
+        code, merges, lines = self.attempt([said("PASS")], events={at: change},
+                                           checks=all_checks(Browser=None) if checks is None else checks, **more)
+        self.assertEqual((code, merges, self.github.waits, self.github.proofs), (1, [], at, 0), lines)
+        self.assertIn(said_why, lines)
+
+    def test_the_wait_stops_when_it_can_no_longer_succeed(self):
+        self.stops("another head", lambda g: g.pull.update(head={"sha": OLD}))
+        self.stops("main moved", lambda g: setattr(g, "main", NEWER))
+        self.stops("closed", lambda g: g.pull.update(state="closed"))
+        self.stops("already merged", lambda g: g.pull.update(state="closed", merged=True))
+        self.stops("a draft", lambda g: g.pull.update(draft=True))
+        for bad in ("failure", "cancelled", "timed_out", "skipped"):
+            self.stops("Python 3.14 on ubuntu-24.04: " + bad,
+                       lambda g, bad=bad: setattr(g, "checks", [check("Python 3.14 on ubuntu-24.04", bad), check(evidence.EDGE, None)]))
+        self.stops("a hold", lambda g: g.comments.append(said("HOLD", when=2)))
+        self.stops("not the last word", lambda g: g.comments.append(comment("I withdraw it", when=2)))
+        # A hold that is already there ends it before the first wait.
+        self.assertEqual(self.attempt([said("HOLD")], checks=all_checks(Browser=None))[0], 1)
+        self.assertEqual(self.github.waits, 0)
+        # A PASS that has not been given yet is no reason to stop.
+        late = {1: lambda g: (g.comments.append(said("PASS")), setattr(g, "checks", all_checks()))}
+        self.assertEqual(self.attempt([], checks=all_checks(Browser=None), events=late)[0], 0)
+
+    def test_a_branch_behind_main_is_refused_at_once(self):
+        g = GitHub([said("PASS")])
+        g.main = NEWER
+        lines = []
+        self.assertEqual(merge_ready.run(7, HEAD, 1, g.ask, g.prove, merge=g.merge, sleep=g.sleep, say=lines.append), 1)
+        self.assertIn("main is not contained", lines[0])
+        self.assertEqual((g.waits, g.merges), (0, []))
+
+    def test_everything_is_read_again_right_before_the_merge(self):
+        """Each of these happens while the evidence is read, which itself passes."""
+        cases = {
+            "main moved": lambda g: setattr(g, "main", NEWER),
+            "another head": lambda g: g.pull.update(head={"sha": OLD}),
+            "closed": lambda g: g.pull.update(state="closed"),
+            "already merged": lambda g: g.pull.update(merged=True),
+            "cancelled": lambda g: setattr(g, "checks", all_checks(Python="cancelled")),
+            "running again": lambda g: setattr(g, "checks", all_checks(Python=None)),
+            "missing": lambda g: setattr(g, "checks", all_checks()[1:]),
+            "a hold": lambda g: g.comments.append(said("HOLD", when=2)),
+            "thread": lambda g: g.threads.append({"id": 1, "isResolved": False}),
+        }
+        for why, change in cases.items():
+            code, merges, lines = self.attempt([said("PASS")], events={"proof": change})
+            self.assertEqual((code, merges, self.github.proofs), (1, [], 1), why)
+            self.assertIn(why, lines)
+
+    def test_only_the_newest_run_of_a_check_counts(self):
+        old = check("Python 3.14 on ubuntu-24.04", "cancelled", number=0)
+        self.assertEqual(self.attempt([said("PASS")], checks=all_checks() + [old])[0], 0)
+        self.assertEqual(self.attempt([said("PASS")], checks=[old] + all_checks())[0], 0)
+        self.assertEqual(self.attempt([said("PASS")], checks=all_checks() + [dict(old, id=2)])[0], 1)
+
+    def test_an_open_line_thread_blocks(self):
+        g = GitHub([said("PASS")])
+        g.ask = lambda path, ask=g.ask: {} if path.endswith("review_threads") else ask(path)
+        self.assertIn("could not be read", merge_ready.not_ready(g.ask, 7, HEAD, MAIN))
+        for threads, code in (([{"isResolved": True}], 0), ([{"isResolved": False}], 1), ([{"id": 3}], 1),
+                              ([{"isResolved": True}, {"isResolved": None}], 1)):
+            self.assertEqual(self.attempt([said("PASS")], threads=threads)[0], code, threads)
+
+    def test_a_review_with_text_counts_only_as_the_pass_names_it(self):
+        def sent(text):
+            return {"id": 5, "body": text, "submitted_at": "2099-01-01T00:00:01Z", "author_association": "OWNER"}
+        named = said("PASS", when=2)
+        named["body"] += "\r\n\r\n" + merge_ready.review_line(sent("Looks right."))
+        self.assertEqual(self.attempt([named], reviews=[sent("Looks right.")])[0], 0)
+        for comments, text in (([said("PASS", when=2)], "Looks right."), ([named], "HOLD: wrong count")):
+            code, merges, lines = self.attempt(comments, reviews=[sent(text)])
+            self.assertEqual((code, merges), (1, []))
+            self.assertIn("review 5", lines)
+        # Edited to a hold while the evidence is read.
+        self.assertEqual(self.attempt([named], reviews=[sent("Looks right.")],
+                                      events={"proof": lambda g: g.reviews[0].update(body="HOLD")})[:2], (1, []))
+
+    def test_a_merge_counts_only_when_it_is_seen_on_main(self):
+        code, merges, lines = self.attempt([said("PASS")], answer=(None, "HTTP 409"))
+        self.assertEqual((code, len(merges)), (1, 1))
         self.assertIn("refused", lines)
+        cases = {
+            "an error, though it merged": {"answer": (None, "HTTP 408"),
+                                           "events": {"merge": lambda g: g.pull.update(merged=True, state="closed")}},
+            "an error, and no answer after it": {"answer": (None, "HTTP 408"), "events": {"merge": lambda g: g.pull.clear()}},
+            "merged: false, or no commit": {"answer": ("", "merged: false")},
+            "the flag is not set": {"events": {"merge": lambda g: g.pull.update(merged=False)}},
+            "another commit": {"events": {"merge": lambda g: g.pull.update(merge_commit_sha=OLD)}},
+            "not on main": {"events": {"merge": lambda g: g.contains.discard(COMMIT)}},
+            "no answer": {"events": {"merge": lambda g: g.pull.clear()}},
+        }
+        for name, more in cases.items():
+            code, merges, lines = self.attempt([said("PASS")], **more)
+            self.assertEqual((code, len(merges)), (2, 1), name)      # never tried twice
+            self.assertIn("NOT KNOWN", lines, name)
+        # Another commit on main right after it, and an answer that lags: still merged.
+        self.assertEqual(self.attempt([said("PASS")], events={"merge": lambda g: setattr(g, "main", NEWER)})[0], 0)
+        self.assertEqual(self.attempt([said("PASS")], events={"merge": lambda g: g.pull.update(merged=False),
+                                                              1: lambda g: g.pull.update(merged=True)})[0], 0)
+
+    def test_what_githubs_answer_to_the_merge_means(self):
+        for code, out, err, want in ((0, '{"sha": "%s", "merged": true}' % COMMIT, "", COMMIT),
+                                     (0, '{"sha": "%s", "merged": false}' % COMMIT, "", ""), (0, '{"merged": true}', "", ""),
+                                     (0, "", "", ""), (0, "[]", "", ""), (1, "", "gh: Head branch was modified (HTTP 409)", None),
+                                     (1, "", "gh: Bad gateway (HTTP 502)", ""), (1, "", "connection reset", "")):
+            done = mock.Mock(returncode=code, stdout=out, stderr=err)
+            with mock.patch.object(merge_ready.subprocess, "run", return_value=done) as asked:
+                self.assertEqual(merge_ready.merge(7, HEAD)[0], want, (out, err))
+            self.assertIn("sha=" + HEAD, asked.call_args[0][0])
 
     def test_later_comment_pages_are_read(self):
         pages = {1: [comment("x")] * 100, 2: [said("PASS", when=2)]}

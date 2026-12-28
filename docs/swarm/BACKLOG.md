@@ -17,9 +17,8 @@ Site Plan counts as ready, waiting or listed. Accela links no Site Plan record t
 number shown is a link (D-87).
 
 7.58 is with staff since December 26, 2026. **7.60** was packaged on December 27 and works on
-the maintainer's PC; whether it is published has not been said. 7.61 (the order of rows of
-the same age), 7.62 (Online Permits' columns) and 7.63 (the outside review of 7.62) are on `main`, not packaged. 7.64 and 7.65 are in [the changelog](../../CHANGELOG.md#765). The
-maintainer asked on December 27 for a staff package once the list below is done.
+the maintainer's PC; whether it is published has not been said. **7.65** was packaged on December 28 and handed to the
+maintainer, with everything since 7.58 ([changelog](../../CHANGELOG.md#765)); the check on a city PC and publishing are open.
 
 ### The two priorities of December 27, 2026
 
@@ -27,7 +26,6 @@ Site Plan first ([TRIAL-130-L](HISTORY.md#765-site-plan-continuity)), then the m
 
 | ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
-| TRIAL-131-C | coordinator / V | Merging stops waiting when a pull request closes, its head changes or its base moves, and proves the merge on `main`. Benefit: no stale review is merged and V is not kept waiting | the maintainer's approval of the [rule text](../reviews/MERGE_CHECKS_PROPOSAL_7_65.md) | The approved mocked cases pass |
 | TRIAL-133-L | maintainer, then L / P | A new sample of Site Plan and permit pairs, judged without seeing the match. Benefit: the first test of the rules on pairs they were not made from | a city PC; [steps](../SITE_PLAN_APPROVAL_TRIAL.md#a-new-independent-sample) | Wrong, missed and uncertain matches by kind of evidence, counts only; no rule changes before |
 
 ## Then
