@@ -283,7 +283,7 @@ module.exports = async function (scenario, origin) {
       await openSupport(p);
       const box = p.locator('#dataHealthBox');
       assert.equal(await box.evaluate(el => el.open), false);
-      assert.match(await p.locator('#dataHealthSummary').innerText(), /^Data notes: 1 row skipped/);
+      assert.match(await p.locator('#dataHealthSummary').innerText(), /^Data Notes: 1 row skipped/);
       assert.equal(await p.locator('#dataHealth').isVisible(), false);          // the long notes are tucked away
       const height = await box.evaluate(el => el.getBoundingClientRect().height);
       assert.ok(height < 40, "summary is one line: " + height);

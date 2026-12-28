@@ -45,7 +45,7 @@ function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
-      ' title="Open this record in Accela">Open in Accela</a>' : '') +
+      ' title="Open this record in Accela">Open In Accela</a>' : '') +
     '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy Address">Copy Address</button>' : '') +
     '</div>';
@@ -136,6 +136,9 @@ function drawerWhose(p, t){
   // Also at Permit Issuance, where every review reads "Ready for the applicant".
   if ((owner === "done" || owner === "pickup") && reviewTaskOpen(p, t)) return "Task still open in Accela";
   if (owner === "done" && !drawerTaskDone(p, t)) return "";
+  // Never the applicant's turn while something still blocks the permit (D-97).
+  var verdict = owner === "pickup" && issuanceVerdict(p);
+  if (owner === "pickup" && !(verdict && verdict.sub === SUB_ISS_READY)) return "";
   return DRAWER_WHOSE[owner] || "";
 }
 

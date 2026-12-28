@@ -6688,7 +6688,7 @@ function wireAccelaModuleSettings(){
   var choices = ["reset"].concat(ACCELA_KNOWN_MODULES);
   if (saved && /^[A-Za-z]{1,40}$/.test(saved) && choices.indexOf(saved) < 0) choices.push(saved);
   select.innerHTML = choices.map(function(value){
-    var label = value === "reset" ? "Use default (" + (CONFIG.ACCELA._fileModule || CONFIG.ACCELA.DEFAULT_MODULE) + ")" : value;
+    var label = value === "reset" ? "Use Default (" + (CONFIG.ACCELA._fileModule || CONFIG.ACCELA.DEFAULT_MODULE) + ")" : value;
     return '<option value="' + esc(value) + '">' + esc(label) + '</option>';
   }).join("");
   select.value = saved && choices.indexOf(saved) >= 0 ? saved : "reset";
@@ -15187,7 +15187,7 @@ var WORK_BUCKETS = {
   handoff: "Ready For Handoff",
   colleagues: "Other Open Reviews",
   applicant: "Waiting On Applicant",
-  followup: "Follow-ups",
+  followup: "Follow-Ups",
   watch: "Watchlist",
   changes: "Changes",
   all: "All Reported Work",
@@ -18942,7 +18942,7 @@ function openRouteOnlyDrawer(p, trigger){ openDrawer(p.record_id, trigger, p); }
 function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
-      ' title="Open this record in Accela">Open in Accela</a>' : '') +
+      ' title="Open this record in Accela">Open In Accela</a>' : '') +
     '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy Address">Copy Address</button>' : '') +
     '</div>';
@@ -19033,6 +19033,9 @@ function drawerWhose(p, t){
   // Also at Permit Issuance, where every review reads "Ready for the applicant".
   if ((owner === "done" || owner === "pickup") && reviewTaskOpen(p, t)) return "Task still open in Accela";
   if (owner === "done" && !drawerTaskDone(p, t)) return "";
+  // Never the applicant's turn while something still blocks the permit (D-97).
+  var verdict = owner === "pickup" && issuanceVerdict(p);
+  if (owner === "pickup" && !(verdict && verdict.sub === SUB_ISS_READY)) return "";
   return DRAWER_WHOSE[owner] || "";
 }
 
@@ -21271,7 +21274,7 @@ function metricsHtml(m, activeTrack){
   // is never ambiguous about which of the two it means.
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
   var pickup = (REVIEW_TRACKS[activeTrack] || {}).pickup !== false;
-  var doneLabel = trackName + " review done";
+  var doneLabel = trackName + " Review Done";
   if (!m.total && m.wait) return metricsTilesHtml(m, doneLabel, pickup);
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
@@ -21286,20 +21289,20 @@ function metricsTilesHtml(m, doneLabel, pickup){
   // --- Where the work sits -------------------------------------------
   bits.push('<div class="m-tiles">' +
     '<div class="m-tile m-ours"><span class="m-n">' + countHtml(m.ours, m.wait) + '</span>' +
-      '<span class="m-l">needs review</span></div>' +
+      '<span class="m-l">Needs Review</span></div>' +
     (m.unassigned
       ? '<div class="m-tile m-unassigned"><span class="m-n">' + m.unassigned + '</span>' +
-        '<span class="m-l">unassigned</span></div>' : '') +
+        '<span class="m-l">Unassigned</span></div>' : '') +
     // No tile where no limit is set (Site Plan): "0 overdue" would say all is on time.
     (m.noLimits ? '' : '<div class="m-tile m-alert"><span class="m-n">' + countHtml(m.oursRed, m.wait) + '</span>' +
-      '<span class="m-l">overdue</span></div>') +
+      '<span class="m-l">Overdue</span></div>') +
     '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.applicant, m.wait) + '</span>' +
-      '<span class="m-l">revisions needed</span></div>' +
+      '<span class="m-l">Revisions Needed</span></div>' +
     (m.done
       ? '<div class="m-tile m-done"><span class="m-n">' + m.done + '</span>' +
         '<span class="m-l">' + esc(doneLabel) + '</span></div>' : '') +
     (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.pickup, m.wait) + '</span>' +
-      '<span class="m-l">ready to issue</span></div>' : '') +
+      '<span class="m-l">At Permit Issuance</span></div>' : '') +
   '</div>');
   return bits.join("");
 }
@@ -21322,7 +21325,7 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
       (m.noLimits ? '' : '<th class="m-num">Overdue</th>') +
       '<th class="m-num">Revisions Needed</th>' +
       '<th class="m-num">' + esc(doneLabel) + '</th>' +
-      (pickup ? '<th class="m-num">Ready To Issue</th>' : '') + '</tr></thead><tbody>');
+      (pickup ? '<th class="m-num">At Permit Issuance</th>' : '') + '</tr></thead><tbody>');
     revs.forEach(function(name){
       var d = m.byReviewer[name];
       // Every count is a button: clicking it lists exactly those permits
@@ -21360,7 +21363,7 @@ function metricsBlockersHtml(m, activeTrack, trackName){
     bits.push('<h3 class="m-h">' + esc(trackName) + ' review complete on ' + m.done +
       (m.done === 1 ? ' permit: what is still holding it' : ' permits: what is still holding them') + '</h3>');
     bits.push('<table class="m-table"><thead><tr>' +
-      '<th>' + esc(otherName) + ' review status</th>' +
+      '<th>' + esc(otherName) + ' Review Status</th>' +
       '<th class="m-num">Permits</th></tr></thead><tbody>');
     blockKeys.forEach(function(k){
       bits.push('<tr><td>' + esc(k) + '</td>' +
@@ -21397,7 +21400,8 @@ var DRILL_LABELS = {
   red:       "needs review and overdue",
   applicant: "with revisions needed",
   done:      "this review complete",
-  pickup:    "ready to issue"
+  // The stage, not a verdict: one there can still be blocked (D-97).
+  pickup:    "at permit issuance"
 };
 
 function renderDrill(activeTrack, reviewer, bucket){
@@ -21896,18 +21900,18 @@ function historyHtml(m){
     return bits.join("");
   }
   bits.push('<div class="m-tiles">' +
-    tile(historyDays(m.medianFirst), "median to first decision",
+    tile(historyDays(m.medianFirst), "Median To First Decision",
       m.firstDecision.length + " measured" + (m.firstOpen ? ", " + m.firstOpen + " not decided yet" : "") +
       (m.firstExcluded ? ", " + m.firstExcluded + " left out (no start)" : "") +
       (m.endedUndecided ? ", " + m.endedUndecided + " ended without a decision" : "")) +
-    tile(historyDays(m.medianWait), "median applicant wait",
+    tile(historyDays(m.medianWait), "Median Applicant Wait",
       m.waits.length + " measured" + (m.waitsOpen ? ", " + m.waitsOpen + " still waiting" : "") +
       (m.waitsUnmeasured ? ", " + m.waitsUnmeasured + " closed without a resubmission" : "")) +
-    tile(historyDays(m.medianReReview), "median re-review",
+    tile(historyDays(m.medianReReview), "Median Re-Review",
       m.reReview.length + " measured" + (m.reReviewOpen ? ", " + m.reReviewOpen + " in re-review" : "") +
       (m.reReviewUnmeasured ? ", " + m.reReviewUnmeasured + " ended without a decision" : "")) +
-    tile(String(m.cycles), "resubmission cycles", "") +
-    tile(String(m.reopened), "reopened after decision", "") +
+    tile(String(m.cycles), "Resubmission Cycles", "") +
+    tile(String(m.reopened), "Reopened After Decision", "") +
   '</div>');
   var people = Object.keys(m.byPerson).sort(function(a, b){
     return m.byPerson[b].decisions - m.byPerson[a].decisions || a.localeCompare(b);
@@ -24970,8 +24974,8 @@ function healthNotes(counts, skipped){
   // Inactive and zoning-type exclusions are by design; unrecognized statuses
   // are listed under Other.
   var hidden = (skipped || 0) + counts.noStatus;
-  var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support Details." : "";
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed, lmOnly: counts.lmOnly || 0,
+  var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data Notes in Support Details." : "";
+  return {summary: parts.length ? "Data Notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed, lmOnly: counts.lmOnly || 0,
     // Either may be work nobody sees, so these are said at once, whichever
     // report is still missing.
     urgent: [skipped ? skipped + (skipped === 1 ? " row" : " rows") + " skipped" : "",

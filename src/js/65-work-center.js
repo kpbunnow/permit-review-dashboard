@@ -60,7 +60,7 @@ var WORK_BUCKETS = {
   handoff: "Ready For Handoff",
   colleagues: "Other Open Reviews",
   applicant: "Waiting On Applicant",
-  followup: "Follow-ups",
+  followup: "Follow-Ups",
   watch: "Watchlist",
   changes: "Changes",
   all: "All Reported Work",

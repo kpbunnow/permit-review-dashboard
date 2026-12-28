@@ -586,8 +586,8 @@ function healthNotes(counts, skipped){
   // Inactive and zoning-type exclusions are by design; unrecognized statuses
   // are listed under Other.
   var hidden = (skipped || 0) + counts.noStatus;
-  var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support Details." : "";
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed, lmOnly: counts.lmOnly || 0,
+  var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data Notes in Support Details." : "";
+  return {summary: parts.length ? "Data Notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn, unlisted: counts.inactive + counts.suppressed, lmOnly: counts.lmOnly || 0,
     // Either may be work nobody sees, so these are said at once, whichever
     // report is still missing.
     urgent: [skipped ? skipped + (skipped === 1 ? " row" : " rows") + " skipped" : "",

@@ -521,3 +521,15 @@ test('D-97: a building permit number never opens the wrong record, and its text 
   const E = domain(), q = building(E, {}, [Object.assign({}, READY, other)]);
   assert.doesNotMatch(E.issuanceTextHtml(q, 'see BLDNRC-2099-00900'), /<a/);
 });
+
+test('D-97: Building Code and Zoning never say it is the applicant\'s turn while Permit Issuance is blocked, and Metrics names the stage', () => {
+  const D = domain(), p = building(D);
+  p.has_plan = true; p.plan_status = 'Approved'; p.plan_cat = 'Permit Ready To Issue'; p.ready = true;
+  const t = {track: 'plan', id: 'plan', cat: 'Permit Ready To Issue', sub: null, status: 'Approved'};
+  assert.equal(D.drawerWhose(p, t), '');
+  delete p.iss_tasks[0].reasons; p.iss_tasks[0].reasons = [];
+  assert.equal(D.drawerWhose(p, t), D.issuanceVerdict(p).sub === 'Ready To Issue' ? 'Ready for the applicant' : 'unexpected');
+  const m = D.metricsHtml({total: 3, wait: '', ours: 0, applicant: 0, pickup: 3, done: 0, other: 0, unassigned: 0, oursRed: 0, oursYellow: 0,
+    doneBlockedBy: {}, byReviewer: {'Pat Reviewer': {ours: 0, applicant: 0, pickup: 3, done: 0, red: 0, items: {}}}, categories: {}}, 'plan');
+  assert.match(m, /At Permit Issuance/); assert.doesNotMatch(m, /ready to issue/i);
+});

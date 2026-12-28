@@ -137,6 +137,9 @@ function compareDetails(a, b) {
           add("reworded", what, x, t.track === "isd" ? "left out: an issued permit is no review" : "task still open in accela");
         else if (k === "status" && x === "with the applicant" && next[0] === "the applicant") add("reworded", what, x, "waiting on: the applicant");
         else if (k === "status" && x === "ready for the applicant" && here.v.concat(place).includes("task still open in accela")) add("reworded", what, x, "task still open in accela");
+        // 7.66 (D-97): not said while Permit Issuance, in sight, reports something else than Ready To Issue.
+        else if (k === "status" && x === "ready for the applicant" && (next.concat(seen).some(y => /^at permit issuance; /.test(y)) ||
+          b.tasks.some(y => y.track === "iss" && !y.fold && !y.cells.status.v.includes("ready to issue")))) add("reworded", what, x, "what Permit Issuance reports");
         else if (k === "status" && x === "ready for the applicant" && next[0] === "the applicant") add("reworded", what, x, "waiting on: the applicant");
         else if (k === "status" && led && next.includes(x)) add("moved", what, x, "the next step");
         else if (k === "age") {

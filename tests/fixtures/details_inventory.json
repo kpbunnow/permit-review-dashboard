@@ -5,7 +5,7 @@
    "BLD-2099-00001",
    "100 EXAMPLE ST",
    "Commercial tenant alteration, second floor offices",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -51,7 +51,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00001&clearForm=clearForm BLD-2099-00001",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00001&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00001&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 100 Example St Copy Address",
    "button Close permit details",
@@ -91,7 +91,7 @@
    "BLD-2099-00002",
    "200 EXAMPLE ST",
    "Water heater and furnace replacement",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -125,7 +125,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00002&clearForm=clearForm BLD-2099-00002",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00002&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00002&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 200 Example St Copy Address",
    "button Close permit details",
@@ -154,7 +154,7 @@
    "LNDSPR-2099-00003",
    "300 EXAMPLE AVE",
    "Four-story mixed-use building with underground parking",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -211,7 +211,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00003&clearForm=clearForm LNDSPR-2099-00003",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00003&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00003&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 300 EXAMPLE AVE Copy Address",
    "button Close permit details",
@@ -255,7 +255,7 @@
    "BLD-2099-00004",
    "400 SAMPLE AVE",
    "Garage addition with room above",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -304,7 +304,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00004&clearForm=clearForm BLD-2099-00004",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00004&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00004&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 400 SAMPLE AVE Copy Address",
    "button Close permit details",
@@ -339,7 +339,7 @@
    "BLDNCC-2099-00005",
    "500 SAMPLE AVE",
    "Office building, shell and core",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -396,7 +396,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 500 SAMPLE AVE Copy Address",
    "button Close permit details",
@@ -434,7 +434,7 @@
    "BLDNCC-2099-00007",
    "700 SAMPLE AVE",
    "Warehouse",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -476,7 +476,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm BLDNCC-2099-00007",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00007&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 700 SAMPLE AVE Copy Address",
    "button Close permit details",
@@ -503,7 +503,7 @@
    "BLD-2099-00006",
    "600 PLACEHOLDER LN",
    "Restaurant in an existing retail space with a new hood, two accessible toilet rooms, a rooftop unit and an outdoor eating area",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -548,7 +548,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00006&clearForm=clearForm BLD-2099-00006",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00006&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00006&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 600 Placeholder Ln Copy Address",
    "button Close permit details",
@@ -581,7 +581,7 @@
    "BLD-2099-00008",
    "800 EXAMPLE ST",
    "Sunroom addition",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -617,7 +617,7 @@
    "Intake: 11/19/2026"
   ],
   "fold done": [
-   "Review: Zoning Review | Status: Approved Ready for the applicant | Assigned To: Sam Test | Department: — | Status Date: 11/30/2026 | Age: 8 {(8 business days)} | Latest Comment: —"
+   "Review: Zoning Review | Status: Approved | Assigned To: Sam Test | Department: — | Status Date: 11/30/2026 | Age: 8 {(8 business days)} | Latest Comment: —"
   ],
   "fold values": [
    "Task: Building Code Review | Workflow Status: Approved | Task Active: Not reported | Complete: Not reported",
@@ -625,14 +625,14 @@
    "Task: Permit Issuance | Workflow Status: Ready | Task Active: Yes | Complete: No"
   ],
   "first line": [
-   "Building Code Review: Approved Ready for the applicant",
+   "Building Code Review: Approved",
    "Next Step: Check payment At Permit Issuance; balance due: Balance due $40.00.",
    "Assigned To: Pat Example",
    "Age: 6 business days Counted from the review's status date, 12/02/2026"
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00008&clearForm=clearForm BLD-2099-00008",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00008&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00008&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 800 Example St Copy Address",
    "button Close permit details",
@@ -673,7 +673,7 @@
    "BLDRPR-2026-90001",
    "10 1 EXAMPLE ST",
    "Replace 3 windows",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -709,7 +709,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90001&clearForm=clearForm BLDRPR-2026-90001",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90001&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90001&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 10 1 EXAMPLE ST Copy Address",
    "button Close permit details",
@@ -738,7 +738,7 @@
    "BLDRPR-2026-90008",
    "80 8 SAMPLE AVE",
    "Window repair",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -780,7 +780,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90008&clearForm=clearForm BLDRPR-2026-90008",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90008&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=26PER&ID2=00000&ID3=90008&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 80 8 SAMPLE AVE Copy Address",
    "button Close permit details",
@@ -862,7 +862,7 @@
    "BLDNCC-2099-00010",
    "1000 SAMPLE AVE",
    "Clinic",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -904,7 +904,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm BLDNCC-2099-00010",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00010&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 1000 SAMPLE AVE Copy Address",
    "button Close permit details",
@@ -931,7 +931,7 @@
    "BLD-2099-00009",
    "900 SAMPLE AVE",
    "Porch",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -970,7 +970,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00009&clearForm=clearForm BLD-2099-00009",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00009&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00009&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 900 SAMPLE AVE Copy Address",
    "button Close permit details",
@@ -993,7 +993,7 @@
    "BLD-2099-00011",
    "1100 SAMPLE AVE",
    "Fence",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1041,7 +1041,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00011&clearForm=clearForm BLD-2099-00011",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00011&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00011&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 1100 SAMPLE AVE Copy Address",
    "button Close permit details",
@@ -1078,7 +1078,7 @@
    "BLD-2099-00020",
    "2000 MIXED ST",
    "Synthetic 20",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1119,7 +1119,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00020&clearForm=clearForm BLD-2099-00020",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00020&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00020&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 2000 MIXED ST Copy Address",
    "button Close permit details",
@@ -1152,7 +1152,7 @@
    "BLD-2099-00021",
    "2100 MIXED ST",
    "Synthetic 21",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1193,7 +1193,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00021&clearForm=clearForm BLD-2099-00021",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00021&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00021&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 2100 MIXED ST Copy Address",
    "button Close permit details",
@@ -1216,7 +1216,7 @@
    "BLD-2099-00022",
    "2200 MIXED ST",
    "Synthetic 22",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1256,7 +1256,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm BLD-2099-00022",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 2200 MIXED ST Copy Address",
    "button Close permit details",
@@ -1279,7 +1279,7 @@
    "BLD-2099-00022",
    "2200 MIXED ST",
    "Synthetic 22",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1337,7 +1337,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm BLD-2099-00022",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00022&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 2200 MIXED ST Copy Address",
    "button Close permit details",
@@ -1371,7 +1371,7 @@
    "BLDNCC-2099-00023",
    "2300 MIXED ST",
    "Synthetic 23",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1415,7 +1415,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm BLDNCC-2099-00023",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00023&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 2300 MIXED ST Copy Address",
    "button Close permit details",
@@ -1442,7 +1442,7 @@
    "LNDSPR-2099-00024",
    "2400 MIXED AVE",
    "Four-story mixed-use building with underground parking",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1493,7 +1493,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00024&clearForm=clearForm LNDSPR-2099-00024",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00024&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00024&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 2400 MIXED AVE Copy Address",
    "button Close permit details",
@@ -1530,7 +1530,7 @@
    "LNDSPR-2099-00031",
    "3100 MIXED AVE",
    "Four-story mixed-use building with underground parking",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1575,7 +1575,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00031&clearForm=clearForm LNDSPR-2099-00031",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00031&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00031&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 3100 MIXED AVE Copy Address",
    "button Close permit details",
@@ -1608,7 +1608,7 @@
    "LNDSPR-2099-00032",
    "3200 MIXED AVE",
    "Four-story mixed-use building with underground parking",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1658,7 +1658,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00032&clearForm=clearForm LNDSPR-2099-00032",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00032&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00032&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 3200 MIXED AVE Copy Address",
    "button Close permit details",
@@ -1693,7 +1693,7 @@
    "{Permit}",
    "BLD-2099-00025",
    "2500 MIXED ST",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1723,7 +1723,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00025&clearForm=clearForm BLD-2099-00025",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00025&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00025&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 2500 MIXED ST Copy Address",
    "button Close permit details",
@@ -1814,7 +1814,7 @@
    "BLD-2099-00027",
    "2700 MIXED ST",
    "Synthetic 27",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1852,7 +1852,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00027&clearForm=clearForm BLD-2099-00027",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00027&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00027&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 2700 MIXED ST Copy Address",
    "button Close permit details",
@@ -1884,7 +1884,7 @@
    "BLD-2099-00029",
    "2900 MIXED ST",
    "Synthetic 29",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1921,7 +1921,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00029&clearForm=clearForm BLD-2099-00029",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00029&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00029&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 2900 MIXED ST Copy Address",
    "button Close permit details",
@@ -1950,7 +1950,7 @@
    "BLD-2099-00030",
    "3000 MIXED ST",
    "Synthetic 30",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -1983,14 +1983,14 @@
    "Task: Zoning Review | Workflow Status: Approved | Task Active: Not reported | Complete: Not reported"
   ],
   "first line": [
-   "Zoning Review: Approved Ready for the applicant",
+   "Zoning Review: Approved",
    "Next Step: At Permit Issuance; readiness not verified (no current issuance evidence).",
    "Assigned To: Sam Test",
    "Age: 12 business days Counted from the review's status date, 11/20/2026"
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00030&clearForm=clearForm BLD-2099-00030",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00030&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00030&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 3000 MIXED ST Copy Address",
    "button Close permit details",
@@ -2022,7 +2022,7 @@
    "BLD-2099-00033",
    "3300 MIXED ST",
    "Synthetic 33",
-   "Open in Accela",
+   "Open In Accela",
    "Copy Permit Number",
    "Copy Address"
   ],
@@ -2080,7 +2080,7 @@
   ],
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00033&clearForm=clearForm BLD-2099-00033",
-   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00033&clearForm=clearForm Open in Accela",
+   "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99EXA&ID2=00000&ID3=00033&clearForm=clearForm Open In Accela",
    "button Copy Permit Number",
    "button 3300 MIXED ST Copy Address",
    "button Close permit details",

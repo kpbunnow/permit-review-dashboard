@@ -880,7 +880,7 @@ record in Accela. For a blank draft or no response, see [Email help](#an-email-d
 
 Select **Full Details** on a row. The window can include:
 
-- **Open in Accela**, **Copy Permit Number** and **Copy Address**, beside the
+- **Open In Accela**, **Copy Permit Number** and **Copy Address**, beside the
   permit number.
 - A first line that says where the record stands: its status and any balance,
   who it is assigned to (with **since** and the assignment date, when Accela has
@@ -970,7 +970,7 @@ workspace.
 | Ready For Handoff | Reported work ready for the next step. |
 | Other Open Reviews | Other staff's open reviews on your or watched records. |
 | Waiting On Applicant | Your tasks waiting for an applicant. |
-| Follow-ups / Watchlist | Records with your follow-up date or watch flag. |
+| Follow-Ups / Watchlist | Records with your follow-up date or watch flag. |
 | All Reported Work | All tasks reported for your chosen name. |
 
 Use **Search Work** to find a task or person. **Record Display** changes between
@@ -1325,7 +1325,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 
 - [Filter bar](#finding-the-permits-you-need)
 - [Filters](#filters)
-- [Follow-ups](#personal-tracking-watch-follow-up-notes)
+- [Follow-Ups](#personal-tracking-watch-follow-up-notes)
 - [Frequently asked questions](#frequently-asked-questions)
 - [Full Details](#full-details)
 

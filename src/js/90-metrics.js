@@ -91,7 +91,7 @@ function metricsHtml(m, activeTrack){
   // is never ambiguous about which of the two it means.
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
   var pickup = (REVIEW_TRACKS[activeTrack] || {}).pickup !== false;
-  var doneLabel = trackName + " review done";
+  var doneLabel = trackName + " Review Done";
   if (!m.total && m.wait) return metricsTilesHtml(m, doneLabel, pickup);
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
@@ -106,20 +106,20 @@ function metricsTilesHtml(m, doneLabel, pickup){
   // --- Where the work sits -------------------------------------------
   bits.push('<div class="m-tiles">' +
     '<div class="m-tile m-ours"><span class="m-n">' + countHtml(m.ours, m.wait) + '</span>' +
-      '<span class="m-l">needs review</span></div>' +
+      '<span class="m-l">Needs Review</span></div>' +
     (m.unassigned
       ? '<div class="m-tile m-unassigned"><span class="m-n">' + m.unassigned + '</span>' +
-        '<span class="m-l">unassigned</span></div>' : '') +
+        '<span class="m-l">Unassigned</span></div>' : '') +
     // No tile where no limit is set (Site Plan): "0 overdue" would say all is on time.
     (m.noLimits ? '' : '<div class="m-tile m-alert"><span class="m-n">' + countHtml(m.oursRed, m.wait) + '</span>' +
-      '<span class="m-l">overdue</span></div>') +
+      '<span class="m-l">Overdue</span></div>') +
     '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.applicant, m.wait) + '</span>' +
-      '<span class="m-l">revisions needed</span></div>' +
+      '<span class="m-l">Revisions Needed</span></div>' +
     (m.done
       ? '<div class="m-tile m-done"><span class="m-n">' + m.done + '</span>' +
         '<span class="m-l">' + esc(doneLabel) + '</span></div>' : '') +
     (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + countHtml(m.pickup, m.wait) + '</span>' +
-      '<span class="m-l">ready to issue</span></div>' : '') +
+      '<span class="m-l">At Permit Issuance</span></div>' : '') +
   '</div>');
   return bits.join("");
 }
@@ -142,7 +142,7 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
       (m.noLimits ? '' : '<th class="m-num">Overdue</th>') +
       '<th class="m-num">Revisions Needed</th>' +
       '<th class="m-num">' + esc(doneLabel) + '</th>' +
-      (pickup ? '<th class="m-num">Ready To Issue</th>' : '') + '</tr></thead><tbody>');
+      (pickup ? '<th class="m-num">At Permit Issuance</th>' : '') + '</tr></thead><tbody>');
     revs.forEach(function(name){
       var d = m.byReviewer[name];
       // Every count is a button: clicking it lists exactly those permits
@@ -180,7 +180,7 @@ function metricsBlockersHtml(m, activeTrack, trackName){
     bits.push('<h3 class="m-h">' + esc(trackName) + ' review complete on ' + m.done +
       (m.done === 1 ? ' permit: what is still holding it' : ' permits: what is still holding them') + '</h3>');
     bits.push('<table class="m-table"><thead><tr>' +
-      '<th>' + esc(otherName) + ' review status</th>' +
+      '<th>' + esc(otherName) + ' Review Status</th>' +
       '<th class="m-num">Permits</th></tr></thead><tbody>');
     blockKeys.forEach(function(k){
       bits.push('<tr><td>' + esc(k) + '</td>' +
@@ -217,7 +217,8 @@ var DRILL_LABELS = {
   red:       "needs review and overdue",
   applicant: "with revisions needed",
   done:      "this review complete",
-  pickup:    "ready to issue"
+  // The stage, not a verdict: one there can still be blocked (D-97).
+  pickup:    "at permit issuance"
 };
 
 function renderDrill(activeTrack, reviewer, bucket){

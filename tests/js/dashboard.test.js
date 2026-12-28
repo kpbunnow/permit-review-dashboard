@@ -516,7 +516,7 @@ test("data notes: a short summary, with the permit numbers only in the full note
   assert.equal(none.items.length, 0);
   const n = D.healthNotes({ unknown: 1, unknownIds: ["X-1"], noStatus: 0, noStatusIds: [],
     inactive: 2, inactiveIds: ["X-2", "X-3"], suppressed: 1, suppressedIds: ["ZON-1"] }, 1);
-  assert.equal(n.summary, "Data notes: 1 row skipped \u00b7 1 unrecognized status \u00b7 3 not in a review list");
+  assert.equal(n.summary, "Data Notes: 1 row skipped \u00b7 1 unrecognized status \u00b7 3 not in a review list");
   assert.doesNotMatch(n.summary, /X-1/);
   assert.equal(n.items.length, 4);
   assert.match(n.items[1], /1 permit with an unrecognized status \(Other\) \(X-1\)/);
@@ -529,7 +529,7 @@ test("data notes: a short summary, with the permit numbers only in the full note
   const blank = D.healthNotes({ unknown: 0, noStatus: 2, noStatusIds: ["X-4", "X-5"], inactive: 1, inactiveIds: ["X-6"], suppressed: 0, suppressedIds: [] }, 0);
   assert.deepEqual([blank.unlisted, blank.urgent], [1, "2 with no review status"]);
   assert.match(blank.warn, /\(2\)/);
-  assert.match(n.warn, /^Some report rows could not be listed \(1\)\. See Data notes in Support Details\.$/);
+  assert.match(n.warn, /^Some report rows could not be listed \(1\)\. See Data Notes in Support Details\.$/);
   assert.equal(D.healthNotes({ unknown: 3, unknownIds: [], noStatus: 0, noStatusIds: [], inactive: 4, inactiveIds: [], suppressed: 0, suppressedIds: [] }, 0).warn, "");
 });
 

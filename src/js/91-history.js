@@ -324,18 +324,18 @@ function historyHtml(m){
     return bits.join("");
   }
   bits.push('<div class="m-tiles">' +
-    tile(historyDays(m.medianFirst), "median to first decision",
+    tile(historyDays(m.medianFirst), "Median To First Decision",
       m.firstDecision.length + " measured" + (m.firstOpen ? ", " + m.firstOpen + " not decided yet" : "") +
       (m.firstExcluded ? ", " + m.firstExcluded + " left out (no start)" : "") +
       (m.endedUndecided ? ", " + m.endedUndecided + " ended without a decision" : "")) +
-    tile(historyDays(m.medianWait), "median applicant wait",
+    tile(historyDays(m.medianWait), "Median Applicant Wait",
       m.waits.length + " measured" + (m.waitsOpen ? ", " + m.waitsOpen + " still waiting" : "") +
       (m.waitsUnmeasured ? ", " + m.waitsUnmeasured + " closed without a resubmission" : "")) +
-    tile(historyDays(m.medianReReview), "median re-review",
+    tile(historyDays(m.medianReReview), "Median Re-Review",
       m.reReview.length + " measured" + (m.reReviewOpen ? ", " + m.reReviewOpen + " in re-review" : "") +
       (m.reReviewUnmeasured ? ", " + m.reReviewUnmeasured + " ended without a decision" : "")) +
-    tile(String(m.cycles), "resubmission cycles", "") +
-    tile(String(m.reopened), "reopened after decision", "") +
+    tile(String(m.cycles), "Resubmission Cycles", "") +
+    tile(String(m.reopened), "Reopened After Decision", "") +
   '</div>');
   var people = Object.keys(m.byPerson).sort(function(a, b){
     return m.byPerson[b].decisions - m.byPerson[a].decisions || a.localeCompare(b);
