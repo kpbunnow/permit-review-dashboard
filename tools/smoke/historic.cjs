@@ -22,6 +22,13 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.inputValue("#section"),"bcr");assert.equal(await p.inputValue("#view"),"issued");
       assert.equal(await p.inputValue("#rule"),"nextinsp|manual");
       assert.equal(await p.locator("#message a").count(),2);
+      // Another address for its link is a change too, and can be taken back.
+      const inspection=p.locator("#list .entry",{hasText:"Need Inspection - Follow-up"});
+      await p.click("#links");await p.getByRole("button",{name:"Edit online portal"}).click();
+      await p.fill("#linkURL","https://example.org/portal");await p.click("#confirm");
+      assert.match(await inspection.innerText(),/you changed it/);
+      await p.click("#shipped");await p.locator("#choices input:enabled").check();await p.click("#confirm");
+      assert.match(await inspection.innerText(),/In the dashboard now/);
       // Main view, sub view, filter.
       await p.selectOption("#section","lu");assert.equal(await p.inputValue("#rule"),"lu|manual");
       await p.selectOption("#rule",{label:"One Agency Remaining"});
@@ -38,6 +45,13 @@ module.exports = async function (scenario, origin) {
       await p.evaluate(()=>{const k="permit-review-email-library-v1",d=JSON.parse(localStorage.getItem(k));
         delete d.dashboard;d.templates=d.templates.filter(t=>!t.id.startsWith("dash_"));d.active=d.templates[0].id;localStorage.setItem(k,JSON.stringify(d));});
       await p.reload();assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),8);
+      // With 99 links of its own there is no room for two more: the copy stays readable.
+      const kept=await p.evaluate(()=>{const k="permit-review-email-library-v1",old=localStorage.getItem(k),d=JSON.parse(old);
+        delete d.dashboard;d.templates=d.templates.filter(t=>!/^(dash_|t3444419229)/.test(t.id));d.active=d.templates[0].id;d.links={};
+        for(let i=0;i<99;i++)d.links["link_n"+i]=["N"+i,"https://example.org/"+i];localStorage.setItem(k,JSON.stringify(d));return old;});
+      await p.reload();await p.reload();
+      assert.equal(await p.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem("permit-review-email-library-v1")).links).length),99);
+      await p.evaluate(old=>localStorage.setItem("permit-review-email-library-v1",old),kept);await p.reload();
       await p.locator("#list .entry",{hasText:"Historic review instructions"}).click();
       const download = async click => {
         const [file] = await Promise.all([p.waitForEvent("download"),p.click(click)]);

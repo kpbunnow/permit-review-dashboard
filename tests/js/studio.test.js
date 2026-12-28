@@ -82,6 +82,15 @@ test("A dashboard message sent back unchanged from the Studio reads the same, an
       assert.equal(m.longMessage,t.longMessage);assert.equal(m.rule||"",t.rule||"");});
     assert.equal(now.indexOf(mine[0]),[...d.EMAIL_TEMPLATES].indexOf(t),t.id+" keeps its place");
   });
+  // Historic has no Blank Email today; with its message narrowed or its record
+  // in conflict, a person can still write one.
+  assert.ok(![...d.EMAIL_TEMPLATES].some(x=>x.id==="hist_blank"));
+  const hist=items.find(x=>x.id==="dash_historic_instructions");
+  [hist,{...hist,rule:"card_applicant"}].forEach(item=>{
+    const now=[...withItems([item])], blank=now.filter(x=>x.scope==="hist"&&!x.wording&&x.id==="hist_blank");
+    assert.equal(blank.length,1);assert.equal(blank[0].label,"Blank Email");
+  });
+  assert.ok(![...withItems([])].some(x=>x.id==="hist_blank"));
   // Wording for a disabled message, or a message moved to other records, never becomes the suggested one.
   const approved=items.find(x=>x.id==="dash_approved");
   assert.equal(approved.body,"");

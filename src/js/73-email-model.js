@@ -180,9 +180,14 @@ function withProjectTemplates(builtIns, items){
   builtIns.forEach(function(t){
     var own = items.filter(function(item){ return item.id === "dash_" + t.id; })[0];
     if (!own) { out.push(t); return; }
-    if (t.unavailable || own.rule !== (t.rule || "manual") || own.view !== BUILT_IN_PLACES[templateScope(t)]) return;
-    last.splice(last.indexOf(own), 1);
-    projectEmailTemplates(own).forEach(function(n){ n.longMessage = t.longMessage; out.push(n); });
+    if (!t.unavailable && own.rule === (t.rule || "manual") && own.view === BUILT_IN_PLACES[templateScope(t)]) {
+      last.splice(last.indexOf(own), 1);
+      projectEmailTemplates(own).forEach(function(n){ n.longMessage = t.longMessage; out.push(n); });
+    }
+    // The copy may reach fewer records (a filter, a record two reports
+    // disagree on). Historic has no Blank Email of its own to fall back on.
+    if (!builtIns.some(function(b){ return !b.wording && b.scope === t.scope; }))
+      out.push(emailTemplate(t.scope + "_blank", t.scope));
   });
   return out.concat.apply(out, last.map(projectEmailTemplates));
 }

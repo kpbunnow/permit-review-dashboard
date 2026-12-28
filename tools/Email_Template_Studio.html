@@ -215,9 +215,11 @@ function reach(v){
 // Every message the dashboard offers now, written by the same tool.
 var shipped={"templates":[{"id":"dash_in_line","view":"all_reviews","name":"In Line For Review","rule":"waiting","subject":"{record} - {address} - In Line For Review","body":"Your plan submittal for {address} has been accepted and is in line for review.\n\nOnce your plan is reviewed, you will receive an email identifying whether the plans have been approved or what additional information is required for approval.  Permit Number {record} has been assigned to your application.\n\nIn addition to the building plan review, the following items/reviews need to be completed before the permit can be issued:\n\n•  Zoning review – Zoning has been given the plans and will contact you directly if they are approved or additional info is needed.\n\n{paymentSection}\n\nOnce all the items above have been approved and completed, your permit will be emailed to you and work can begin."},{"id":"dash_addl_info","view":"all_reviews","name":"Additional Information Needed","rule":"manual","subject":"{record} - {address} - Additional Information Needed","body":""},{"id":"dash_approved","view":"all_reviews","name":"Plans Approved","rule":"manual","subject":"{record} - {address} - Plans Approved","body":""},{"id":"dash_reminder","view":"all_reviews","name":"Issue Permit Reminder","rule":"issue","subject":"{record} - {address} - Issue Permit Reminder","body":"This is a reminder that the permit application for {summary} has been reviewed and approved but the permit has not yet been issued.\n\nPlease arrange to have the contractor book an appointment at our permit counter to pay any outstanding fees and collect the approved plans so the permit can be issued.\n\n{booking}"},{"id":"dash_historic_instructions","view":"hist","name":"Historic or Landmark Application Instructions","rule":"manual","subject":"{record} - {address} - Historic or Landmark Application Instructions","body":"We have received your online application {record} at {address} for:\n\n{work}\n\nThis property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.\n\nPlease review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at {team}.\n\n{coa}\n\nLocal Landmarks:\n{landmark}\n\nLocal Historic Districts:\n{district}\n{design}\n\nYou may contact the Preservation team at {team} or {phone} (email is preferred).\n\nPlease be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.\n\nThank you,"},{"id":"dash_intake_in_line","view":"intake","name":"In Line For Review","rule":"intake","subject":"{record} - {address} - In Line For Review","body":"Your plan submittal for {address} has been accepted and is in line for review.\n\nOnce your plan is reviewed, you will receive an email identifying whether the plans have been approved or what additional information is required for approval.  Permit Number {record} has been assigned to your application.\n\nIn addition to the building plan review, the following items/reviews need to be completed before the permit can be issued:\n\n•  Zoning review – Zoning has been given the plans and will contact you directly if they are approved or additional info is needed.\n\n{paymentSection}\n\nOnce all the items above have been approved and completed, your permit will be emailed to you and work can begin."},{"id":"dash_needinfo_request","view":"needinfo","name":"Additional Information Needed","rule":"manual","subject":"{record} - {address} - Additional Information Needed","body":""},{"id":"t3444419229-1180161514-3449610174","view":"nextinsp","name":"Need Inspection - Follow-up","subject":"{address} - {record} Inspection Needed for Project","body":"Hello!\n\nYour last inspection for {address} ({record}) for {work} was:\n\n{lastInspection}\n\nWhen ready, please call our office to schedule a follow-up inspection. Call 608-266-4551 ext 1 M-F 7am-4:30pm to schedule the required inspection.\n\nHave the following information ready when you call:\n\n• Date for the inspection\n• Contact person's name and phone number\n• Access instructions for property\n\nYou can also schedule through the\n{link_online_portal}\n\nFor instructions, please review our step-by-step video:\n\n{link_online_inspection_scheduling}\n\nThank you,\n\nBuilding Inspection\n","rule":"manual"}],"links":{"link_online_inspection_scheduling":["Online Inspection Scheduling","https://media.cityofmadison.com/Mediasite/Play/07570c77996241d5bf1ff4a65b09734e1d"],"link_online_portal":["online portal","https://aca-prod.accela.com/MADISON/Default.aspx"]}};
 function original(t){return shipped.templates.find(function(s){return s.id===t.id})}
+function linksIn(s){return Object.keys(shipped.links).filter(function(k){return s.body.includes("{"+k+"}")})}
 function changed(t){
   var s=original(t);
-  return !!s&&["view","rule","name","subject","body"].some(function(k){return s[k]!==t[k]});
+  return !!s&&(["view","rule","name","subject","body"].some(function(k){return s[k]!==t[k]})||
+    linksIn(s).some(function(k){return JSON.stringify(customLinks[k])!==JSON.stringify(shipped.links[k])}));
 }
 var links={"coa": ["How to Apply for a Certificate of Approval (COA)", "https://www.cityofmadison.com/dpced/planning/historic-preservation"], "landmark": ["Secretary of the Interior's Standards for Rehabilitation (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf"], "district": ["Historic District Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf"], "design": ["Illustrated Design Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"], "payment": ["Pay online", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"], "booking": ["Book Permit Counter Appointment", "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"]};
 var payment="•  Payment – Your permit is already available to pay in your online account:\n{payment}\n    Cost: {amount}";
@@ -479,7 +481,7 @@ function linkEditor(key){
     var code=key||base,n=2;
     while(!key&&own(customLinks,code))code=base+"_"+(n++);
     customLinks[code]=[label,address];
-    closeDialog();saveLocal();
+    closeDialog();saveLocal();showList();
     if(!key)insert("{"+code+"}",true);
     else preview();
   }
@@ -606,21 +608,21 @@ function add(t){
   items.unshift(t);choose(t,true);el("title").select();
 }
 // Put dashboard messages in the list, in place of a changed copy.
-function loadShipped(list){
+// restore: also the address and name of its links.
+function loadShipped(list,restore){
   list.forEach(function(s){
     var copy=Object.assign({},s),i=items.findIndex(function(t){return t.id===s.id});
-    if(i<0&&items.length>=200)return;
+    var more=linksIn(copy).filter(function(k){return !own(customLinks,k)});
+    if(i<0&&items.length>=200||Object.keys(customLinks).length+more.length>100)return;
     if(i<0)items.push(copy);else items[i]=copy;
-    Object.keys(shipped.links).forEach(function(k){
-      if(copy.body.includes("{"+k+"}")&&!own(customLinks,k))customLinks[k]=shipped.links[k];
-    });
+    (restore?linksIn(copy):more).forEach(function(k){customLinks[k]=shipped.links[k].slice()});
   });
 }
 function shippedDialog(){
   popup("Load dashboard templates","These are the messages staff have now. Change one here and export it. Your version then replaces it in a later dashboard release.","Load checked",function(){
     var list=shipped.templates.filter(function(s,i){return el("choices").children[i].firstChild.checked});
     var show=list[0]||current;
-    loadShipped(list);closeDialog();
+    loadShipped(list,true);closeDialog();
     choose(items.find(function(t){return t.id===show.id})||items[0],true);
   });
   shipped.templates.forEach(function(s){
