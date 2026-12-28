@@ -187,15 +187,15 @@ function icon(k){
 document.querySelectorAll("[data-icon]").forEach(function(n){n.prepend(icon(n.dataset.icon))});
 var views={
   plan:"Building Code",zon:"Zoning",sign:"Sign/Letter",hist:"Historic",lu:"Site Plan",
-  intake:"Online · Intake",needinfo:"Online · Needs Information",intakeother:"Online · Left at Intake",
-  issue:"Online · Ready To Issue",noreview:"Online · No-review issuance",issued:"Issued permits",
+  intake:"Online · Intake",needinfo:"Online · Needs Information",intakeother:"Online · Intake Task Still Open",
+  issue:"Online · At Permit Issuance",issued:"Issued permits",
   needinsp:"Needs Inspection",nextinsp:"Needs Next Inspection",failinsp:"Failed Inspection Needs Follow-up",
   expiring:"About To Expire",renewal:"Need Renewal Or Final Inspection",expired:"Expired Close Permit"
 };
 var rules={manual:"Any record in this view",waiting:"In line for review",issue:"Ready to issue or balance due",intake:"New Intake only"};
 function rulesFor(v){
   if(["plan","zon","sign"].includes(v))return ["manual","waiting","issue"];
-  if(["issue","noreview"].includes(v))return ["manual","issue"];
+  if(v==="issue")return ["manual","issue"];
   return v==="intake"?["manual","intake"]:["manual"];
 }
 var links={"coa": ["How to Apply for a Certificate of Approval (COA)", "https://www.cityofmadison.com/dpced/planning/historic-preservation"], "landmark": ["Secretary of the Interior's Standards for Rehabilitation (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf"], "district": ["Historic District Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf"], "design": ["Illustrated Design Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"], "payment": ["Pay online", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"], "booking": ["Book Permit Counter Appointment", "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"]};

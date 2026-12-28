@@ -261,11 +261,11 @@ function intakeTrendHtml(history, rows){
   }
   var shown = days.slice(-rows).reverse();
   return head +
-    '<p class="m-trend-sum">Left At Intake: <strong>' + last[2] + '</strong>' + esc(change(2)) +
+    '<p class="m-trend-sum">Intake Task Still Open: <strong>' + last[2] + '</strong>' + esc(change(2)) +
       ' \u00b7 Intake: <strong>' + last[0] + '</strong>' + esc(change(0)) +
       ' \u00b7 Needs Information: <strong>' + last[1] + '</strong>' + esc(change(1)) + '</p>' +
     '<table class="m-table m-trend"><thead><tr><th scope="col">Day</th><th scope="col">Intake</th>' +
-      '<th scope="col">Needs Information</th><th scope="col">Left At Intake</th></tr></thead><tbody>' +
+      '<th scope="col">Needs Information</th><th scope="col">Intake Task Still Open</th></tr></thead><tbody>' +
     shown.map(function(k){
       var c = history[k];
       return '<tr><th scope="row">' + esc(fmtTrendDay(k)) + '</th><td>' + (+c[0] || 0) + '</td><td>' + (+c[1] || 0) + '</td><td>' + (+c[2] || 0) + '</td></tr>';

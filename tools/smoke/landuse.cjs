@@ -1,7 +1,7 @@
 // Browser scenarios: Site Plan Review (Land Use report).
 // Run just these with: node tools/browser_smoke.cjs landuse
 "use strict";
-const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, settled, VIEW_REPORTS} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, settled, VIEW_REPORTS} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("displayed search phrases and closed Land Use counts agree with visible work",async p=>{

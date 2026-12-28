@@ -48,11 +48,6 @@ const openDisplay = async p => {
 const openSupport = async p => {
   if (!(await p.locator('#supportDetails').evaluate(e => e.open))) await p.locator('#supportDetails > summary').click();
 };
-// No-Review Issuance (6.21) has no tab: it is a Queue choice of Issuance.
-const openNoReview = async p => {
-  if (!(await p.locator('input[name=rt][value=issue]').isChecked())) await p.locator('input[name=rt][value=issue]').locator('..').click();
-  await p.locator('#queuePreset').selectOption('view:noreview');
-};
 // Reviewer and district pills live in the collapsible "Filters" area.
 const openFilters = async p => {
   if (await p.locator('#moreFilters').getAttribute('aria-expanded') !== 'true') await p.locator('#moreFilters').click();
@@ -156,7 +151,7 @@ const VIEW_REPORTS = {
   plan: ["main", "tasks"], zon: ["main", "tasks"], sign: ["main", "tasks"], hist: ["historic"], lu: ["landuse", "siteApprovals"],
   issue: ["main", "issuance", "intake"], issued: ["issued", "issuedContacts", "issuedInspections"],
   co: ["certificates", "certificateContacts"]};
-for (const queue of ["noreview", "intake", "needinfo", "intakeother"]) VIEW_REPORTS[queue] = VIEW_REPORTS.issue;
+for (const queue of ["intake", "needinfo", "intakeother"]) VIEW_REPORTS[queue] = VIEW_REPORTS.issue;
 for (const queue of ["needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired"]) VIEW_REPORTS[queue] = VIEW_REPORTS.issued;
 
-module.exports = {settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText};
+module.exports = {settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText};

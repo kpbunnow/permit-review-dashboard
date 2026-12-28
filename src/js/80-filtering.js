@@ -725,8 +725,7 @@ function syncOnlineTools(f){
     String(f.preset === "unassigned" || f.preset === "online-unassigned"));
   var hint = {
     issue: "Includes blocked permits. Choose Ready To Issue for final checks.",
-    noreview: "Also counted in At Permit Issuance. Confirm fees and holds in Accela.",
-    intakeother: "Sorted by age. Use Filters to show one record status.",
+    intakeother: "These records have moved on. Check each in Accela, then close its Intake task.",
     intake: "Ages start at filing until Intake has a status date.",
     needinfo: "Waiting on the applicant. Check the date shown before following up."
   };
@@ -786,14 +785,14 @@ function syncQueueChips(rt){
   box.classList.remove("hidden");
   box.classList.toggle("queue-chips-cards", asCards);
   if (cardsBox) cardsBox.classList.toggle("hidden", asCards ? !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)")
-    // Intake, Needs Information, Left At Intake: one group only, so no cards (D-99).
+    // Intake, Needs Information, Intake Task Still Open: one group only, so no cards (D-99).
     : CATEGORY_ORDER.every(function(c){ return (view.hideCategories || []).indexOf(c) >= 0; }));
   key += (asCards ? "|cards" : "") + (onlineUnavailable(view) ? "|blocked" : "");
   if (key === _queueChipsKey && STATE.permits === _queueChipsPermits) return;
   _queueChipsKey = key; _queueChipsPermits = STATE.permits;
   // 6.51: a parent with queueSelfLabel is itself a chip (Online Permits:
   // Intake, Needs Information, then Ready To Issue); the queues not marked
-  // queueMain follow under "More".
+  // queueMain follow under "Clean-Up" (D-100).
   var parentDef = reviewTypeDef(parent), self = parentDef.queueSelfLabel;
   var main = self ? kids.filter(function(k){ return k.queueMain; }).concat([parentDef]) : kids;
   var more = self ? kids.filter(function(k){ return !k.queueMain; }) : [];
@@ -815,7 +814,7 @@ function syncQueueChips(rt){
   // Counting again must not drop the keyboard focus of the chip in use.
   var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-queue-view") : "";
   box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">' + (self ? "Show" : "Queues") + '</span>') + main.map(chip).join("") +
-    (more.length ? '<span class="queue-chips-l queue-chips-more">More</span>' + more.map(chip).join("") : "");
+    (more.length ? '<span class="queue-chips-l queue-chips-more">Clean-Up</span>' + more.map(chip).join("") : "");
   if (focused) {
     var again = box.querySelector('[data-queue-view="' + cssEscape(focused) + '"]');
     if (again) again.focus({preventScroll: true});

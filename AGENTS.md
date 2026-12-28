@@ -255,7 +255,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Historic view and its report | `55-historic.js` — `parseHistoricXml`, `mergeHistoricRow`, `histTrack`, `histGroupsFor` |
 | Scoped database requests (one permit's details, one date range), lazy Full details sections fed by them | `92-scoped-sources.js` — `SCOPED_SOURCES`, `scopedQuery`, `scopedFetch`, `scopedImport`, `hydrateScopedSections`; recipe `docs/SQL_SOURCE_RECIPE.md` |
 | Review history in Metrics | `91-history.js` — `parseHistoryXml`, `historyMetrics` (pure), `historyHtml` (pure), `historyEnsure`; `HISTORY_SQL`, `CONFIG.HISTORY` |
-| Issuance and No-review issuance views and their live queue (`NoReview` flag, `noreview` selector in `32-records.js`) | `59-issuance.js` — `parseIssuanceXml`, `mergeIssuanceRows`, `issuanceReasons`, `issuanceBuildings` / `issuanceBuildingReasons` (7.66, D-97: a trade permit linked to a building permit not issued waits; `ISSUANCE_BUILDING_STATE_SQL`), `issuanceCategory`; `ISSUANCE_SQL` |
+| At Permit Issuance and its live queue (`NoReview` column; its own queue was removed in 7.67, D-100, `RETIRED_VIEWS`) | `59-issuance.js` — `parseIssuanceXml`, `mergeIssuanceRows`, `issuanceReasons`, `issuanceBuildings` / `issuanceBuildingReasons` (7.66, D-97: a trade permit linked to a building permit not issued waits; `ISSUANCE_BUILDING_STATE_SQL`), `issuanceCategory`; `ISSUANCE_SQL` |
 | Issued-permit summary (S1): permits issued in the last 1,097 days and not closed, a `kind: "record"` track `isd`, `issued` selector, and six queue views (`needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`; `CONFIG.ISSUED.QUEUES`) | `59a-issued.js` — `parseIssuedXml`, `mergeIssuedRows`, `issuedCategory`, `issuedDetailHtml`; 7.35 (IWF-B): `issuedInspectionFacts` (one model for the row and Full details), `issuedRowLineHtml` (the track's `lineHtml`), the queue's `rowReason` (shown by `syncRowReasons`, `80-filtering.js`), `dateHeading`/`daysHeading` (`syncListHeadings`); `ISSUED_SQL`; Full details layout via the view's `detailLead`/`detailSkip`; intake `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md` |
 | Issued permits' inspection summary: a companion source (`issuedInspections`) the four inspection queues read | `59d-issued-inspections.js` — `parseIssuedInspectionsXml`, `mergeIssuedInspectionRows`; `ISSUED_INSPECTIONS_SQL` |
 | Issued permits' contacts: a companion source (`companionOf: "issued"`) loaded with the view | `59b-issued-contacts.js` — `parseIssuedContactsXml`, `mergeIssuedContactRows`; `ISSUED_CONTACTS_SQL` (named columns only; personal fields refused by `tests/test_issued_contacts.py`) |
@@ -332,7 +332,7 @@ handoff `docs/prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md`.
 owns current status. Reuse the accepted F1–F8 baseline and existing Q code;
 do not rebuild it or assume synthetic tests prove new city source access.
 Urgent verified regressions/security issues remain immediate corrections.
-No-review issuance is a trial (`noreview` selector on the Issuance track);
+Permits without a review are part of At Permit Issuance (their own queue ended with 7.67);
 since 5.99 its fixed SQL includes both absent Plan/Zoning tasks and all such
 tasks Not Required, with distinct evidence and active Permit Issuance required.
 SA17/targeted SA09 for expanded scope remains separate. The issued-summary

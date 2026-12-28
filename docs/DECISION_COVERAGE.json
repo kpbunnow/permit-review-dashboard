@@ -35,7 +35,7 @@
   "phases": [
     {
       "id": "DV1",
-      "title": "Ready to Issue and no-review issuance",
+      "title": "Ready To Issue",
       "area": "issuance",
       "env": "ISSUANCE",
       "suites": [
@@ -43,8 +43,7 @@
         "tests/js/online-permits-scope.test.js"
       ],
       "views": [
-        "issue",
-        "noreview"
+        "issue"
       ],
       "sources": [
         "issuance"

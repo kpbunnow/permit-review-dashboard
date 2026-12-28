@@ -410,7 +410,7 @@ test('D-35: a permit another report also lists says that other contacts are miss
 // The review's finding on #348: Refresh Data reads these contacts only in the views
 // of their own list. Written by hand for every view the page has.
 const READS = {issued: 'issued', needinsp: 'issued', nextinsp: 'issued', failinsp: 'issued', expiring: 'issued', renewal: 'issued', expired: 'issued',
-  co: 'co', plan: '', zon: '', sign: '', hist: '', issue: '', noreview: '', intake: '', needinfo: '', intakeother: '', lu: ''};
+  co: 'co', plan: '', zon: '', sign: '', hist: '', issue: '', intake: '', needinfo: '', intakeother: '', lu: ''};
 test('D-35: in every view the advice works there, and an old copy is no remark beside the view\'s own contacts', () => {
   const view = {value: 'plan'};
   const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector: () => view}});

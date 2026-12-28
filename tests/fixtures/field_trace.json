@@ -58,7 +58,7 @@
     "OtherOpen": ["{open.SD_PRO_DES}", "row details search"],
     "BuildingCount": ["1", "~row ~details ~search"],
     "BuildingNotIssued": ["{building.B1_ALT_ID}~W~{building.B1_APPL_STATUS}~{building.B1_PER_ID1}~{building.B1_PER_ID2}~{building.B1_PER_ID3}", "~row ~details ~search"],
-    "NoReview": ["Y", "~details ~listed"],
+    "NoReview": ["Y", "~details"],
     "NoReviewReason": ["not_required", "unused", "an absent reason reads as not_required (schema 1)"],
     "IntakeDate": ["{intake.SD_APP_DD}", "details"],
     "FiledDate": ["{permit.B1_FILE_DD}", "email"],

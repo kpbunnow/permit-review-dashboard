@@ -175,9 +175,11 @@ test('other views only say Ready To Issue when the Issuance evidence does', () =
   assert.equal(D.issuanceVerdict(q).sub, 'Needs Verification');
 });
 
-// No-Review Issuance (5.95, trial): permits at Permit Issuance whose Plan and
-// Zoning Review tasks are all Not Required, as the query reports with
-// NoReview="Y". Same readiness rule as Issuance; only the selector differs.
+// Permits at Permit Issuance without a Plan or Zoning Review, or with every one
+// Not Required, as the query reports with NoReview="Y". Its queue is gone
+// (D-100); the fact still decides which view lists a permit and what Full
+// Details says about its reviews.
+const noReview = records => records.filter(p => p.has_iss && p.iss_no_review);
 test('no-review issuance: only an explicit NoReview="Y" puts a permit in the view', () => {
   const D = domain(), permits = new Map();
   const NONE = Object.assign({}, READY, {RecordID: 'TRD-2026-0201', NoReview: 'Y'});
@@ -185,7 +187,7 @@ test('no-review issuance: only an explicit NoReview="Y" puts a permit in the vie
   const MISSING = Object.assign({}, READY, {RecordID: 'BLD-2026-0203'});
   D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([NONE, BLANK, MISSING])));
   const all = Array.from(permits.values());
-  assert.deepEqual(Array.from(D.selectRecords('noreview', all), p => p.record_id), ['TRD-2026-0201']);
+  assert.deepEqual(Array.from(noReview(all), p => p.record_id), ['TRD-2026-0201']);
   // Every one of them stays in Issuance (the review selector lists issuance-only permits).
   assert.deepEqual(Array.from(D.selectRecords('review', all), p => p.record_id).sort(),
     ['BLD-2026-0202', 'BLD-2026-0203', 'TRD-2026-0201']);
@@ -194,7 +196,7 @@ test('no-review issuance: only an explicit NoReview="Y" puts a permit in the vie
   assert.equal(D.issuanceVerdict(p).sub, 'Ready To Issue');
   assert.equal(D.eligibility('issuance', p).state, 'eligible');
   // Full Details says why there is no review; a reviewed permit does not.
-  assert.match(D.drawerHtml(p, 'noreview'), /data-section="noreview"[\s\S]*every Plan Review and Zoning Review task on this permit is Not Required/);
+  assert.match(D.drawerHtml(p, 'issue'), /data-section="noreview"[\s\S]*every Plan Review and Zoning Review task on this permit is Not Required/);
   assert.doesNotMatch(D.drawerHtml(permits.get('BLD-2026-0202'), 'issue'), /data-section="noreview"/);
 });
 
@@ -206,7 +208,7 @@ test('no-review issuance: a later refresh without the flag takes the permit out 
   const fresh = new Map([['TRD-2026-0204', permits.get('TRD-2026-0204')]]);
   D.mergeIssuanceRows(fresh, D.parseIssuanceXml(xml([Object.assign({}, row, {NoReview: ''})])));
   assert.equal(fresh.get('TRD-2026-0204').iss_no_review, false);
-  assert.equal(D.selectRecords('noreview', Array.from(fresh.values())).length, 0);
+  assert.equal(noReview(Array.from(fresh.values())).length, 0);
 });
 
 test('no-review detail provenance qualifies downloaded and failed-refresh copies', () => {
@@ -226,8 +228,8 @@ test('no-review inclusion reasons stay distinct without bypassing readiness chec
   const D=domain(), permits=new Map();
   const row=Object.assign({},READY,{NoReview:'Y',NoReviewReason:'no_tasks'});
   D.mergeIssuanceRows(permits,[row]);const p=permits.get(READY.RecordID);
-  assert.equal(D.selectRecords('noreview',[p]).length,1);
-  assert.match(D.drawerHtml(p,'noreview'),/No Plan Review or Zoning Review tasks are reported/);
+  assert.equal(noReview([p]).length,1);
+  assert.match(D.drawerHtml(p,'issue'),/No Plan Review or Zoning Review tasks are reported/);
   assert.doesNotMatch(D.detailSectionsHtml(p),/every Plan Review.*Not Required/);
   assert.equal(D.issuanceVerdict(p).sub,'Ready To Issue');
   for(const changed of [{FeeNew:'1'},{Holds:'1'},{OtherOpenCount:'1', BuildingCount:'0'},{Balance:''}]){
@@ -242,19 +244,18 @@ test('conflicting no-review evidence cannot qualify by duplicate row or arrival 
                       {NoReview:'Y',NoReviewReason:'unknown-policy'}]){
     for(const rows of [[yes,Object.assign({},yes,other)],[Object.assign({},yes,other),yes]]){
       const permits=new Map();D.mergeIssuanceRows(permits,rows);
-      assert.equal(D.selectRecords('noreview',Array.from(permits.values())).length,0);
+      assert.equal(noReview(Array.from(permits.values())).length,0);
     }
   }
 });
 
-test('no-review coverage warning applies only below the view minimum schema', () => {
-  const D=domain(), view=D.REVIEW_TYPES.find(v=>v.id==='noreview');
-  for(const schema of [null,1,2])assert.match(D.viewSourceNotice(view,{ok:true,schema}),/cannot confirm full coverage/);
-  assert.equal(D.viewSourceNotice(view,{ok:true,schema:3}),'');
-  assert.equal(D.viewSourceNotice(D.REVIEW_TYPES.find(v=>v.id==='issue'),{ok:true,schema:1}),'');
-  assert.throws(()=>D.schemaProblem({label:'Legacy issuance page',contract:{schema:1}},2),e=>e.unsupported===true);
+test('D-100: filters saved in No Review Needed open At Permit Issuance, with their card and staff', () => {
+  const D=domain(), saved=D.normalizeSavedFilters({rt:'noreview',preset:'online-unassigned',cats:['Permit Ready To Issue'],revs:['Example Counter']});
+  assert.equal(D.REVIEW_TYPES.some(v=>v.id==='noreview'||v.queueOf==='noreview'),false);
+  assert.deepEqual([saved.rt,saved.preset,saved.cats[0],saved.revs[0]],['issue','unassigned','Permit Ready To Issue','Example Counter']);
+  assert.equal(D.normalizeSavedFilters({rt:'noreview',preset:'all'}).preset,'all');
+  assert.equal(D.normalizeSavedFilters({rt:'constructor'}),null);
 });
-
 
 test('issuance uses authoritative record type and explicit unfinished stage, not a public-number prefix', () => {
   const D=domain();
@@ -270,7 +271,7 @@ test('issuance uses authoritative record type and explicit unfinished stage, not
   assert.deepEqual(Array.from(rows,r=>r.RecordID),['SYNTHETIC-CAP-001']);
   assert.equal(rows.scopeSkipped,5);
   const permits=new Map();D.mergeIssuanceRows(permits,rows);
-  assert.equal(D.selectRecords('noreview',Array.from(permits.values())).length,1);
+  assert.equal(noReview(Array.from(permits.values())).length,1);
 });
 
 test('legacy issuance copies without type/stage evidence are refused with migration guidance', () => {
@@ -486,7 +487,7 @@ test('D-97: a permit waiting on its building permit is not ready anywhere, and n
   const D = domain(), p = building(D), t = D.reviewTasks(p, 'iss')[0], v = D.issuanceVerdict(p);
   assert.equal(t.sub, 'Waiting On Building Permit');
   assert.equal(D.categoryLabel(t.cat, 'issue'), 'Waiting On Building Permit');
-  assert.equal(D.categoryLabel(t.cat, 'noreview'), 'Waiting On Building Permit');
+  assert.equal(D.categoryLabel(t.cat, 'issue'), 'Waiting On Building Permit');
   assert.equal(v.sub, 'Waiting On Building Permit');
   assert.equal(D.eligibility('issuance', p).state, 'not eligible');
   for (const html of [D.renderOneRecord(p), D.drawerHtml(p, 'issue')]) {
@@ -536,8 +537,8 @@ test('D-97: Building Code and Zoning never say it is the applicant\'s turn while
   assert.equal(D.pickupLabel('iss'), 'Ready To Issue'); assert.equal(D.pickupLabel('zon'), 'At Permit Issuance'); assert.equal(D.pickupLabel('lu'), '');
 });
 
-test('7.66: a banner that names No-Review Issuance still says that the Issuance report has a problem', () => {
-  const D = domain(), x = {state: 'unconfirmed', label: 'Issuance', text: 'cannot confirm full coverage'};
-  assert.equal(D.bannerAlso('Cannot confirm full coverage for No-Review Issuance.', [x]), 'Issuance cannot confirm full coverage.');
-  assert.equal(D.bannerAlso('Issuance could not be loaded.', [x]), '');
+test('7.66: a banner that names one report still says that another, whose name is part of it, has a problem', () => {
+  const D = domain(), x = {state: 'unconfirmed', label: 'Certificate Of Occupancy', text: 'cannot confirm full coverage'};
+  assert.equal(D.bannerAlso('Certificate Of Occupancy Contacts could not be loaded.', [x]), 'Certificate Of Occupancy cannot confirm full coverage.');
+  assert.equal(D.bannerAlso('Certificate Of Occupancy could not be loaded.', [x]), '');
 });

@@ -291,7 +291,7 @@ test('saved filters reject invalid review types and normalize untrusted arrays',
 
 test('a queue view cannot restore a hidden parent queue from older saved filters', () => {
   for (const preset of ['mine', 'unassigned', 'overdue', 'applicant', 'view:noreview']) {
-    const saved = D.normalizeSavedFilters({rt:'noreview',preset,revs:['Example Counter'],cats:['Needs Review']});
+    const saved = D.normalizeSavedFilters({rt:'intake',preset,revs:['Example Counter'],cats:['Needs Review']});
     assert.equal(saved.preset,'all');
     assert.deepEqual(Array.from(saved.revs),['Example Counter']);
     assert.deepEqual(Array.from(saved.cats),['Needs Review']);

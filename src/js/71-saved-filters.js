@@ -39,6 +39,8 @@ function switchReviewType(){
 // Treat it as input, never as a trusted selector or array of selections.
 function normalizeSavedFilters(snap){
   if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
+  if (Object.prototype.hasOwnProperty.call(RETIRED_VIEWS, snap.rt)) snap = Object.assign({}, snap, {rt: RETIRED_VIEWS[snap.rt],
+    preset: snap.preset === "online-unassigned" ? "unassigned" : "all"});
   if (reviewTypeIds().indexOf(snap.rt) < 0) return null;
   function values(v, allowed){
     if (!Array.isArray(v)) return [];

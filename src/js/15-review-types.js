@@ -347,7 +347,7 @@ function intakeCardBlurbs(){
 //              name (6.51: Online Permits shows "Ready To Issue" beside
 //              Intake and Needs Information)
 //   queueMain  a queue view drawn among the main chips (with the parent's
-//              own chip, after them); the others follow under "More"
+//              own chip, after them); the others follow under "Clean-Up"
 //   metricsExtra  a function returning more HTML for the view's Metrics
 //              panel (6.53: the intake queues' daily counts)
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
@@ -415,6 +415,10 @@ function onlinePermitView(view){
   return view;
 }
 
+// A queue that is gone, and the view that lists its records: filters saved in
+// it open that view (normalizeSavedFilters).
+var RETIRED_VIEWS = { noreview: "issue" };
+
 var REVIEW_TYPES = [
   { id: "plan", categoryNames: AT_ISSUANCE_NAMES, label: "Building Code", track: "plan", report: "main", section: "bcr",
     requires: ["hasplan"], excludes: [],
@@ -475,28 +479,8 @@ var REVIEW_TYPES = [
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() }),
-  // No-review issuance (5.95, trial; maintainer request December 2026):
-  // permits at Permit Issuance with no Plan/Zoning Review tasks or all such
-  // tasks Not Required. Same track, readiness rule and evidence as Issuance (where
-  // they also stay listed); only the record selector differs, so nothing in
-  // loading, filters, counts or details branches on it (F6). Never rename
-  // the id "noreview": saved filters store it.
-  // queueOf (6.21, staff request): no tab of its own; it is a queue of the
-  // Online Permits tab (queueLabel), still its own view underneath.
-  onlinePermitView({ id: "noreview", label: "No-Review Issuance", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No Review Needed",
-    selector: "noreview", reportSchema: 3, requires: ["hasiss"],
-    approvedLabel: "Review Done", hideCategories: [CAT_REV_DONE],
-    categoryNames: issuanceCategoryNames(),
-    categoryBlurbs: (function(){
-      var b = {};
-      b[CAT_IN_LINE] = ISSUANCE_BUILDING_BLURB;
-      b[CAT_NEEDS_REV] = "Even without review, check fees, holds, prerequisites and missing information.";
-      b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
-      b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds, no other open tasks and no linked building permit waiting to be issued, in current data. Confirm in Accela before issuing.";
-      b[CAT_OTHER] = "Unrecognised status.";
-      return b;
-    })() }),
+  // The queue No Review Needed (id "noreview", 5.95 to 7.66) listed a part of
+  // this one again; D-100 took it away (RETIRED_VIEWS). Never reuse the id.
   // Online intake (6.50, trial; maintainer request December 11, 2026): BLD
   // records left at an open Intake task, for the clerical staff who handle
   // both intake and issuance. Its own source, loaded only while one of its
@@ -531,8 +515,8 @@ var REVIEW_TYPES = [
     hideCategories: CATEGORY_ORDER,
     categoryNames: intakeCardNames(),
     categoryBlurbs: intakeCardBlurbs() }),
-  onlinePermitView({ id: "intakeother", label: "Records Left At Intake", track: "itk", report: "intake", section: "bcr",
-    queueOf: "issue", queueLabel: "Left At Intake",
+  onlinePermitView({ id: "intakeother", label: "Intake Task Still Open", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Intake Task Still Open",
     why: "Check the record in Accela before closing an open Intake task",
     groupLabel: "Record Status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],

@@ -1206,7 +1206,8 @@ function viewCompleteness(rt, reports, now){
 // only what is still loading, and a badge shows only for a source neither of
 // them names. Pure; text only.
 function bannerAlso(banner, list){
-  // "Issuance" within "No-Review Issuance" is that view's name, not this report's (7.66).
+  // "Certificate Of Occupancy" within "Certificate Of Occupancy Contacts" is the
+  // other report's name, not this one's (7.66).
   var names = Object.keys(REPORT_SOURCES).map(function(id){ return REPORT_SOURCES[id].label; })
     .concat(REVIEW_TYPES.map(function(v){ return v.label; }));
   var said = function(label){

@@ -3256,7 +3256,7 @@ var CAT_READY     = "Permit Ready To Issue";
 var CAT_OTHER     = "Other";
 // The sub-status of a record left at Intake after its status moved on
 // (6.53): a clean-up item, never flagged as late (59e-intake.js).
-var INTAKE_LEFT_SUB = "Left At Intake";
+var INTAKE_LEFT_SUB = "Intake Task Still Open";
 var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL,
                       CAT_REV_DONE, CAT_READY, CAT_OTHER];
 
@@ -3672,7 +3672,7 @@ function intakeCardBlurbs(){
 //              name (6.51: Online Permits shows "Ready To Issue" beside
 //              Intake and Needs Information)
 //   queueMain  a queue view drawn among the main chips (with the parent's
-//              own chip, after them); the others follow under "More"
+//              own chip, after them); the others follow under "Clean-Up"
 //   metricsExtra  a function returning more HTML for the view's Metrics
 //              panel (6.53: the intake queues' daily counts)
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
@@ -3740,6 +3740,10 @@ function onlinePermitView(view){
   return view;
 }
 
+// A queue that is gone, and the view that lists its records: filters saved in
+// it open that view (normalizeSavedFilters).
+var RETIRED_VIEWS = { noreview: "issue" };
+
 var REVIEW_TYPES = [
   { id: "plan", categoryNames: AT_ISSUANCE_NAMES, label: "Building Code", track: "plan", report: "main", section: "bcr",
     requires: ["hasplan"], excludes: [],
@@ -3800,28 +3804,8 @@ var REVIEW_TYPES = [
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() }),
-  // No-review issuance (5.95, trial; maintainer request December 2026):
-  // permits at Permit Issuance with no Plan/Zoning Review tasks or all such
-  // tasks Not Required. Same track, readiness rule and evidence as Issuance (where
-  // they also stay listed); only the record selector differs, so nothing in
-  // loading, filters, counts or details branches on it (F6). Never rename
-  // the id "noreview": saved filters store it.
-  // queueOf (6.21, staff request): no tab of its own; it is a queue of the
-  // Online Permits tab (queueLabel), still its own view underneath.
-  onlinePermitView({ id: "noreview", label: "No-Review Issuance", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No Review Needed",
-    selector: "noreview", reportSchema: 3, requires: ["hasiss"],
-    approvedLabel: "Review Done", hideCategories: [CAT_REV_DONE],
-    categoryNames: issuanceCategoryNames(),
-    categoryBlurbs: (function(){
-      var b = {};
-      b[CAT_IN_LINE] = ISSUANCE_BUILDING_BLURB;
-      b[CAT_NEEDS_REV] = "Even without review, check fees, holds, prerequisites and missing information.";
-      b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
-      b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds, no other open tasks and no linked building permit waiting to be issued, in current data. Confirm in Accela before issuing.";
-      b[CAT_OTHER] = "Unrecognised status.";
-      return b;
-    })() }),
+  // The queue No Review Needed (id "noreview", 5.95 to 7.66) listed a part of
+  // this one again; D-100 took it away (RETIRED_VIEWS). Never reuse the id.
   // Online intake (6.50, trial; maintainer request December 11, 2026): BLD
   // records left at an open Intake task, for the clerical staff who handle
   // both intake and issuance. Its own source, loaded only while one of its
@@ -3856,8 +3840,8 @@ var REVIEW_TYPES = [
     hideCategories: CATEGORY_ORDER,
     categoryNames: intakeCardNames(),
     categoryBlurbs: intakeCardBlurbs() }),
-  onlinePermitView({ id: "intakeother", label: "Records Left At Intake", track: "itk", report: "intake", section: "bcr",
-    queueOf: "issue", queueLabel: "Left At Intake",
+  onlinePermitView({ id: "intakeother", label: "Intake Task Still Open", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Intake Task Still Open",
     why: "Check the record in Accela before closing an open Intake task",
     groupLabel: "Record Status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
@@ -5453,12 +5437,6 @@ function eligibility(ruleId, p, ctx){
 var RECORD_SELECTORS = {
   review: function(records){ return records.filter(recordListed); },
   historic: function(records){ return records.filter(historicNeedsReview); },
-  // No-review issuance (5.95, trial): permits at Permit Issuance whose Plan
-  // and Zoning Review tasks are absent from the complete workflow query or
-  // all Not Required (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.
-  noreview: function(records){
-    return records.filter(function(p){ return !!(p.has_iss && p.iss_no_review); });
-  },
   // Issued permits (6.10, trial): every record the issued-permit summary
   // reported, whether or not it also has reviews or an issuance task.
   issued: function(records){
@@ -9493,7 +9471,8 @@ function viewCompleteness(rt, reports, now){
 // only what is still loading, and a badge shows only for a source neither of
 // them names. Pure; text only.
 function bannerAlso(banner, list){
-  // "Issuance" within "No-Review Issuance" is that view's name, not this report's (7.66).
+  // "Certificate Of Occupancy" within "Certificate Of Occupancy Contacts" is the
+  // other report's name, not this one's (7.66).
   var names = Object.keys(REPORT_SOURCES).map(function(id){ return REPORT_SOURCES[id].label; })
     .concat(REVIEW_TYPES.map(function(v){ return v.label; }));
   var said = function(label){
@@ -11797,11 +11776,11 @@ function intakeTrendHtml(history, rows){
   }
   var shown = days.slice(-rows).reverse();
   return head +
-    '<p class="m-trend-sum">Left At Intake: <strong>' + last[2] + '</strong>' + esc(change(2)) +
+    '<p class="m-trend-sum">Intake Task Still Open: <strong>' + last[2] + '</strong>' + esc(change(2)) +
       ' \u00b7 Intake: <strong>' + last[0] + '</strong>' + esc(change(0)) +
       ' \u00b7 Needs Information: <strong>' + last[1] + '</strong>' + esc(change(1)) + '</p>' +
     '<table class="m-table m-trend"><thead><tr><th scope="col">Day</th><th scope="col">Intake</th>' +
-      '<th scope="col">Needs Information</th><th scope="col">Left At Intake</th></tr></thead><tbody>' +
+      '<th scope="col">Needs Information</th><th scope="col">Intake Task Still Open</th></tr></thead><tbody>' +
     shown.map(function(k){
       var c = history[k];
       return '<tr><th scope="row">' + esc(fmtTrendDay(k)) + '</th><td>' + (+c[0] || 0) + '</td><td>' + (+c[1] || 0) + '</td><td>' + (+c[2] || 0) + '</td></tr>';
@@ -18324,6 +18303,8 @@ function switchReviewType(){
 // Treat it as input, never as a trusted selector or array of selections.
 function normalizeSavedFilters(snap){
   if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
+  if (Object.prototype.hasOwnProperty.call(RETIRED_VIEWS, snap.rt)) snap = Object.assign({}, snap, {rt: RETIRED_VIEWS[snap.rt],
+    preset: snap.preset === "online-unassigned" ? "unassigned" : "all"});
   if (reviewTypeIds().indexOf(snap.rt) < 0) return null;
   function values(v, allowed){
     if (!Array.isArray(v)) return [];
@@ -20364,8 +20345,7 @@ function syncOnlineTools(f){
     String(f.preset === "unassigned" || f.preset === "online-unassigned"));
   var hint = {
     issue: "Includes blocked permits. Choose Ready To Issue for final checks.",
-    noreview: "Also counted in At Permit Issuance. Confirm fees and holds in Accela.",
-    intakeother: "Sorted by age. Use Filters to show one record status.",
+    intakeother: "These records have moved on. Check each in Accela, then close its Intake task.",
     intake: "Ages start at filing until Intake has a status date.",
     needinfo: "Waiting on the applicant. Check the date shown before following up."
   };
@@ -20425,14 +20405,14 @@ function syncQueueChips(rt){
   box.classList.remove("hidden");
   box.classList.toggle("queue-chips-cards", asCards);
   if (cardsBox) cardsBox.classList.toggle("hidden", asCards ? !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)")
-    // Intake, Needs Information, Left At Intake: one group only, so no cards (D-99).
+    // Intake, Needs Information, Intake Task Still Open: one group only, so no cards (D-99).
     : CATEGORY_ORDER.every(function(c){ return (view.hideCategories || []).indexOf(c) >= 0; }));
   key += (asCards ? "|cards" : "") + (onlineUnavailable(view) ? "|blocked" : "");
   if (key === _queueChipsKey && STATE.permits === _queueChipsPermits) return;
   _queueChipsKey = key; _queueChipsPermits = STATE.permits;
   // 6.51: a parent with queueSelfLabel is itself a chip (Online Permits:
   // Intake, Needs Information, then Ready To Issue); the queues not marked
-  // queueMain follow under "More".
+  // queueMain follow under "Clean-Up" (D-100).
   var parentDef = reviewTypeDef(parent), self = parentDef.queueSelfLabel;
   var main = self ? kids.filter(function(k){ return k.queueMain; }).concat([parentDef]) : kids;
   var more = self ? kids.filter(function(k){ return !k.queueMain; }) : [];
@@ -20454,7 +20434,7 @@ function syncQueueChips(rt){
   // Counting again must not drop the keyboard focus of the chip in use.
   var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-queue-view") : "";
   box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">' + (self ? "Show" : "Queues") + '</span>') + main.map(chip).join("") +
-    (more.length ? '<span class="queue-chips-l queue-chips-more">More</span>' + more.map(chip).join("") : "");
+    (more.length ? '<span class="queue-chips-l queue-chips-more">Clean-Up</span>' + more.map(chip).join("") : "");
   if (focused) {
     var again = box.querySelector('[data-queue-view="' + cssEscape(focused) + '"]');
     if (again) again.focus({preventScroll: true});

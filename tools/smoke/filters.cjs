@@ -1,7 +1,7 @@
 // Browser scenarios: search, filters, queue presets, saved views and Staff names.
 // Run just these with: node tools/browser_smoke.cjs filters
 "use strict";
-const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("queue view transitions do not leak the outgoing queue into the next visit", async p=>{
@@ -9,24 +9,28 @@ module.exports = async function (scenario, origin) {
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'+
         row('BLDNRI-2099-0001','Example Counter')+row('BLDNRI-2099-0002','Example Other')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      const filed=(id,who)=>'<Details RecordID="'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="Online Submittal" IntakeStatus="" Task="Intake" Active="Y" Complete="N" AssignedTo="'+who+'" FiledDate="2026-12-01T00:00:00"/>';
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},
+        body:'<Report xmlns="DashboardOnlineIntake" Name="DashboardOnlineIntake"><Intake><Details_Collection>'+filed('BLDRES-2099-0003','Example Counter')+filed('BLDRES-2099-0004','Example Other')+'</Details_Collection></Intake></Report>'}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await openNoReview(p);await count(p,2);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,2);
+      await p.locator('#queuePreset').selectOption('view:intake');await count(p,2);
       // 7.63: Mine is not offered here (it left for At Permit Issuance), so it is chosen there.
       assert.deepEqual(await p.locator('#queuePreset option[value=mine]').evaluate(o=>[o.hidden,o.disabled]),[true,true]);
       await p.locator('#queuePreset').selectOption('all');
       await p.locator('#queuePreset').selectOption('mine');
       await p.locator('#myReviewer').selectOption('Example Counter');await count(p,1);
-      await p.locator('#queuePreset').selectOption('view:noreview');
-      assert.equal(await p.locator('.rec:not(.hidden)').count(),2,'No-review queue must not inherit Mine from the exit action');
+      await p.locator('#queuePreset').selectOption('view:intake');
+      assert.equal(await p.locator('.rec:not(.hidden)').count(),2,'the Intake queue must not inherit Mine from the exit action');
       assert.doesNotMatch(await p.locator('#activeFilterChips').innerText(),/Queue:/);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
       assert.equal(await p.locator('#queuePreset').inputValue(),'mine','parent queue survives the child-view transition');
       await count(p,1);
-      await p.locator('#queuePreset').selectOption('view:noreview');await count(p,2);
+      await p.locator('#queuePreset').selectOption('view:intake');await count(p,2);
       await p.locator('#saveFiltersBtn').click();
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
       await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
-      assert.equal(await p.locator('#queuePreset').inputValue(),'view:noreview');
+      assert.equal(await p.locator('#queuePreset').inputValue(),'view:intake');
     });
 
     await scenario("latency review: saved staff filters survive row-family changes", async p=>{

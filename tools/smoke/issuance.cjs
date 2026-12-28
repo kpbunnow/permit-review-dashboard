@@ -1,7 +1,7 @@
-// Browser scenarios: Issuance, No-Review Issuance, Issued Permits and Online Permits (intake).
+// Browser scenarios: Issuance, Issued Permits and Online Permits (intake).
 // Run just these with: node tools/browser_smoke.cjs issuance
 "use strict";
-const {settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("Issuance: ready only on full evidence, reasons on every other row", async p=>{
@@ -63,7 +63,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLDISS-2026-0001');
     });
 
-    await scenario("No-Review Issuance: lists only permits whose reviews are all Not Required; they stay in Issuance; saved view reopens", async p=>{
+    await scenario("D-100: permits without a review are in At Permit Issuance; filters 7.66 saved in No Review Needed open there", async p=>{
       const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" BuildingCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row('BLDNRI-2026-0001','NoReview="Y"')+row('BLDNRI-2026-0002','NoReview="Y" Balance="15.00"').replace('Balance="0.00" ','')+
@@ -71,29 +71,25 @@ module.exports = async function (scenario, origin) {
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
-      await openNoReview(p);await count(p,2);
-      const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
-      assert.deepEqual(ids,['BLDNRI-2026-0001','BLDNRI-2026-0002']);
+      assert.equal(await p.locator('[data-queue-view=noreview], input[name=rt][value=noreview], #queuePreset option[value="view:noreview"]').count(),0);
+      assert.equal(await p.locator('#queueChips .queue-chips-more').innerText(),'Clean-Up');
       assert.doesNotMatch(await p.locator('.rec[data-record-id="BLDNRI-2026-0001"]').innerText(),/every fee invoiced/);
       assert.match(await p.locator('.rec[data-record-id="BLDNRI-2026-0002"]').innerText(),/Balance Due\s+\$15\s/);
       await (await openDetails(p.locator('.rec[data-record-id="BLDNRI-2026-0001"]'))).click();
       assert.match(await p.locator('#drawer').innerText(),/No plan review needed/);
       await p.locator('#drawerClose').click();
-      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
-      await p.locator('#saveFiltersBtn').click();
+      // As 7.66 stored it: this view's choices and the view to open on.
+      await p.evaluate(()=>{const saved={rt:'noreview',cats:['Permit Ready To Issue'],needSubs:[],revs:[],groups:[],taskType:'',preset:'all'};
+        localStorage.setItem('permit-dash-view-filters',JSON.stringify({noreview:saved}));localStorage.setItem('permit-dash-saved-filters',JSON.stringify(saved));});
       await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      assert.equal(await p.locator('input[name=rt][value=noreview]').isChecked(),true);
-      await count(p,1);
-      // 6.21: no tab of its own; Issuance's tab shows selected and the Queue
-      // names it. Choosing another queue returns to Issuance.
-      assert.equal(await p.locator('input[name=rt][value=noreview]').locator('..').isVisible(),false);
-      assert.match(await p.locator('input[name=rt][value=issue]').locator('..').getAttribute('class'),/is-current/);
-      assert.equal(await p.locator('#queuePreset').inputValue(),'view:noreview');
-      await p.locator('#queuePreset').selectOption('all');
       assert.equal(await p.locator('input[name=rt][value=issue]').isChecked(),true);
-      assert.equal(await p.locator('#queuePreset option[value="view:noreview"]').evaluate(o=>o.hidden),false);
-      await p.locator('input[name=rt][value=plan]').locator('..').click();
-      assert.equal(await p.locator('#queuePreset option[value="view:noreview"]').evaluate(o=>o.hidden),true);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'all');
+      assert.equal(await p.locator('.f-cat[value="Permit Ready To Issue"]').isChecked(),true);
+      await count(p,2);
+      assert.equal(await p.locator('#saveFiltersBtn .hdr-btn-label').innerText(),'Filters Saved');
+      // Clearing it clears it for good.
+      await p.locator('#saveFiltersBtn').click();await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('input[name=rt][value=plan]').isChecked(),true);
     });
 
     await scenario("Issued Permits (S1 trial): lists issued permits as records, cards by recency, Full Details, saved view reopens", async p=>{
@@ -265,31 +261,32 @@ module.exports = async function (scenario, origin) {
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(tasks,0);
     });
 
-    await scenario("no-review queue includes absent-task workflows with distinct evidence, readiness and schema coverage", async p=>{
-      let schema='3',include=true;
+    await scenario("no-review evidence: absent tasks and Not Required are told apart in Full Details, and never bypass a check", async p=>{
+      let include=true;
       const row=(id,reason,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" NoReviewReason="'+reason+'" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" '+(extra||'')+' />';
       await p.route('**/db/issuance.xml',r=>{
         let rows=row('BLDNRI-NONE','no_tasks')+row('BLDNRI-EXPLICIT','not_required').replace('FeeNew="0"','FeeNew="1"')+row('BLDNRI-BALANCE','no_tasks').replace('Balance="0"','Balance="25"')+row('BLDISS-REVIEWED','').replace('NoReview="Y"','NoReview=""');
         if(!include)rows=rows.replace('RecordID="BLDNRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y"','RecordID="BLDNRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview=""');
-        return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Schema':schema,'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection>'+rows+'</Details_Collection></Report>'});
+        return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Schema':'3','X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection>'+rows+'</Details_Collection></Report>'});
       });
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await openNoReview(p);await count(p,3);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,4);
       const none=p.locator('.rec[data-record-id="BLDNRI-NONE"]');await none.locator('.details-btn').click();
       assert.match(await p.locator('#drawerBody').innerText(),/No Plan Review or Zoning Review tasks are reported/);
       assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/every Plan Review.*Not Required/);await p.keyboard.press('Escape');
       const explicit=p.locator('.rec[data-record-id="BLDNRI-EXPLICIT"]');await explicit.locator('.details-btn').click();
       assert.match(await p.locator('#drawerBody').innerText(),/every Plan Review.*Not Required/s);await p.keyboard.press('Escape');
       assert.match(await explicit.innerText(),/assessed but not invoiced/);
-      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
+      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,2);
       assert.equal(await none.isVisible(),true);
-      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,3);
-      include=false;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
-      schema='1';await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
-      assert.match(await p.locator('#sourceBanner').innerText(),/cannot confirm full coverage/);
+      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,4);
+      // A refresh that reports a review again takes the explanation away.
+      include=false;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,4);
+      await none.locator('.details-btn').click();
+      assert.equal(await p.locator('#drawer [data-section=noreview]').count(),0);
     });
 
-    await scenario("issuance scope excludes non-building metadata and completed stages in both queues", async p=>{
+    await scenario("issuance scope excludes non-building metadata and completed stages", async p=>{
       const row=(id,type,done='N',nr='Y')=>'<Details RecordID="'+id+'" Task="Permit Issuance" RecordGroup="Permitting" RecordType="'+type+'" Active="Y" Complete="'+done+'" NoReview="'+nr+'" NoReviewReason="no_tasks" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection>'+
         row('BLD-2099-00100','Building')+row('ZON-2099-00101','Zoning','N','')+
@@ -300,8 +297,6 @@ module.exports = async function (scenario, origin) {
       // 6.95: Online Permits lists BLD permits only, so the zoning permit is left out too.
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,1);
       assert.deepEqual(await p.locator('.rec:not(.hidden)').evaluateAll(es=>es.map(e=>e.getAttribute('data-record-id')).sort()),['BLD-2099-00100']);
-      await openNoReview(p);await count(p,1);
-      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLD-2099-00100');
     });
 
     await scenario("no-review detail provenance follows live, failed-refresh and downloaded evidence", async p=>{
@@ -309,7 +304,7 @@ module.exports = async function (scenario, origin) {
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" /></Details_Collection></Report>';
       await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic unavailable'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await openNoReview(p);await count(p,1);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,1);
       const rec=p.locator('.rec[data-record-id="'+id+'"]');
       await (await openDetails(rec)).click();
       assert.match(await p.locator('#drawer [data-section=noreview]').innerText(),/Current live issuance query/);
@@ -367,7 +362,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('.f-cat[value="Needs Review"]').locator('..').click();
       each(await names('checkbox','.subchip-l'),2,'inside Needs Review');
       await p.locator('.f-cat[value="Needs Review"]').locator('..').click();
-      await view('issue','#queueChips .subchip-l',5);
+      await view('issue','#queueChips .subchip-l',4);
       await view('issued','#queueChips .card-l',6);
       // The space between them has no width: nothing moves on the screen.
       const gaps=await p.locator('#queueChips .card-gap').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().width));
@@ -891,7 +886,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#metricsPanel img').count(),0);
       assert.match(await p.locator('#metricsPanel').innerText(),/No counts yet/);
       fail=false;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      assert.match(await p.locator('#metricsPanel').innerText(),/Left At Intake: 1/);
+      assert.match(await p.locator('#metricsPanel').innerText(),/Intake Task Still Open: 1/);
     });
 
     await scenario("6.51: Online Permits shows Intake, Needs Information and Ready To Issue chips; intake has its own source, the record status and one entry per contact", async p=>{
@@ -908,7 +903,7 @@ module.exports = async function (scenario, origin) {
       const chip=id=>p.locator('#queueChips [data-queue-view="'+id+'"]');
       await p.waitForFunction(()=>/^1\s*Intake/.test((document.querySelector('#queueChips [data-queue-view=intake]')||{}).innerText||''));
       assert.deepEqual((await p.locator('#queueChips [data-queue-view]').allInnerTexts()).map(t=>t.replace(/^[\d\u2026\u2013]+\s*/,'')),
-        ['Intake','Needs Information','At Permit Issuance','No Review Needed','Left At Intake']);
+        ['Intake','Needs Information','At Permit Issuance','Intake Task Still Open']);
       assert.match(await chip('needinfo').innerText(),/^3/);
       assert.equal(await chip('issue').getAttribute('aria-pressed'),'true');
       assert.equal(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]:not(.hidden)').count(),0);
@@ -926,7 +921,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual((await r1.locator('.tmpl-opt:visible').allInnerTexts()).map(s=>s.trim()),['In Line For Review','Blank Email']);
       await r1.locator('.cbtn').click();
       await p.locator('#metricsBtn').click();
-      assert.match(await p.locator('#metricsPanel').innerText(),/Daily Counts On This Computer[\s\S]*Left At Intake: 1/);
+      assert.match(await p.locator('#metricsPanel').innerText(),/Daily Counts On This Computer[\s\S]*Intake Task Still Open: 1/);
       assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[1,3,1]]);
       await p.locator('#metricsBtn').click();
       await chip('needinfo').click();await count(p,3);
@@ -974,7 +969,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id^="BLD"][data-record-id$="-00201"]').count(),0);
     });
 
-    await scenario("Online Permits: Records Left At Intake follow the Days column, whatever their record status", async p=>{
+    await scenario("Online Permits: Records with the Intake Task Still Open follow the Days column, whatever their record status", async p=>{
       // 7.42: staff saw 45, 449, 449, 449, 0 under "Newest First": the rows
       // were sorted by record status first, with nothing marking a group.
       const item=(id,status,filed)=>'<Details RecordID="BLD-DEMO-'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="'+status+'" FiledDate="'+filed+'" />';
@@ -993,7 +988,7 @@ module.exports = async function (scenario, origin) {
         const statuses=await p.locator('.rec:not(.hidden) .track.on-line .st-pill').allInnerTexts();
         assert.notDeepEqual(statuses,statuses.slice().sort(),'not grouped by status');
       }
-      assert.match(await p.locator('#onlineHint').innerText(),/Sorted by age/);
+      assert.match(await p.locator('#onlineHint').innerText(),/then close its Intake task/);
     });
 
     await scenario("Online Permits: newest first puts December 24 above December 23, though a holiday gives both 0 days", async p=>{
@@ -1049,7 +1044,7 @@ module.exports = async function (scenario, origin) {
         assert.equal(await p.locator('.rec:not(.hidden)').count(),0);
         assert.ok(await p.locator('#copyListBtn').isDisabled());
         assert.ok(await p.locator('#cardsArea').isHidden());
-        assert.deepEqual(await p.locator('#queueChips .subchip-n').allTextContents(),Array(5).fill('–'));
+        assert.deepEqual(await p.locator('#queueChips .subchip-n').allTextContents(),Array(4).fill('–'));
       };
       await p.goto(origin);await blocked();
       fail=false;await retry.click();await count(p,1);
@@ -1119,13 +1114,10 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>/^2\s*At Permit Issuance/.test((document.querySelector('#queueChips [data-queue-view=issue]')||{}).innerText||''));
       assert.equal(await shown(),'12');
       await lists('35','45','12');
-      await p.locator('#queueChips [data-queue-view=noreview]').click();
-      assert.equal(await shown(),'12');
-      assert.match(await p.locator('#queueChips [data-queue-view=noreview]').innerText(),/^2\s/);
       assert.match(await p.locator('.rec[data-record-id="'+N(1)+'"]').innerText(),/Ready To Issue/);
       // Search all views names the queues, not the review views.
       await p.locator('#q').fill(N(1));await p.locator('#qAll').check();await p.locator('#searchAll .sa-summary').waitFor();
-      assert.deepEqual((await p.locator('#searchAll .sa-open').evaluateAll(a=>a.map(x=>x.getAttribute('data-view')))).sort(),['issue','noreview']);
+      assert.deepEqual((await p.locator('#searchAll .sa-open').evaluateAll(a=>a.map(x=>x.getAttribute('data-view')))).sort(),['issue']);
       await p.locator('#qAll').uncheck();await p.locator('#q').fill('');
       const refresh=async()=>{await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);};
       mode='fail';await open('issue');await refresh();    // the kept copy: still listed, never ready
@@ -1907,9 +1899,6 @@ module.exports = async function (scenario, origin) {
         assert.ok(line&&line.includes(c.expect.decision),'copy: '+c.id);
         if(c.expect.decision==='Needs Verification')assert.ok(line.includes(c.expect.blockers.join(', ')),'copy blockers: '+c.id+' '+line);
       }
-      await openNoReview(p);
-      const nr=dvIn('noreview');await count(p,nr.length);
-      for(const c of nr)assert.equal(await dvPill(p,c.record).innerText(),c.expect.decision,'no-review row: '+c.id);
     });
 
     await scenario("DV1: one permit through balance due, payment, a failed refresh, a new hold, its release and completion",async p=>{
@@ -1958,20 +1947,18 @@ module.exports = async function (scenario, origin) {
       await count(p,dvIn('issue').length);
       assert.ok((await ages()).every(([d,s])=>d==='120'&&s==='ok'));
       assert.equal(await p.locator('.rec.age-warn:not(.hidden), .rec.age-alert:not(.hidden)').count(),0);
-      for(const v of ['intake','needinfo','intakeother','issue','noreview']){
+      for(const v of ['intake','needinfo','intakeother','issue']){
         await p.locator('#queueChips [data-queue-view="'+v+'"]').click();
         await settled(p,VIEW_REPORTS[v]);
         assert.equal(await overdue(),true,v);
       }
-      await count(p,dvIn('noreview').length);
+      await count(p,dvIn('issue').length);
       assert.ok((await ages()).every(([d,s])=>d==='120'&&s==='ok'));
       // Typing a letter in the closed list never picks a choice that is not shown.
       const type=async key=>{await p.waitForTimeout(1100);await p.locator('#queuePreset').focus();await p.keyboard.press(key);await p.waitForTimeout(150);
         return p.locator('#queuePreset').inputValue();};
-      assert.equal(await type('o'),'view:noreview');await count(p,dvIn('noreview').length);
-      await p.locator('#queueChips [data-queue-view="issue"]').click();await count(p,dvIn('issue').length);
       assert.equal(await type('o'),'all');await count(p,dvIn('issue').length);
-      assert.equal(await type('l'),'view:intakeother');       // Left At Intake, which is shown; not "LM Ready To Advance"
+      assert.equal(await type('n'),'view:needinfo');          // Needs Information, which is shown
       // Building Code: the same date is red, and Overdue finds it. The choice
       // does not follow into Online Permits, and is kept for the way back.
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,1);
@@ -2075,7 +2062,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[n('intake'),n('needinfo'),n('other')]]);
     });
 
-    await scenario("Online Permits: Intake and Needs Information start with the oldest; a chosen order holds, also after Reset; Left At Intake names the Intake status",async p=>{
+    await scenario("Online Permits: Intake and Needs Information start with the oldest; a chosen order holds, also after Reset; Intake Task Still Open names the Intake status",async p=>{
       await p.addInitScript(()=>{
         if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');
           localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'needinfo',preset:'online-unassigned'}));}
@@ -2107,7 +2094,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#onlineFree').click();await count(p,inQueue('needinfo').length);
       await expectOrder('needinfo',inQueue('needinfo'),-1);
       await show('intake','intake');await expectOrder('intake',inQueue('intake'),-1);
-      // Left At Intake keeps the newest first; its one row with an Intake status names it, blank ones add no line.
+      // Intake Task Still Open keeps the newest first; its one row with an Intake status names it, blank ones add no line.
       await show('intakeother','other');await expectOrder('left',inQueue('other'),1);
       for(const c of inQueue('other')){
         const rec=p.locator('.rec[data-record-id="'+c.record+'"]');
