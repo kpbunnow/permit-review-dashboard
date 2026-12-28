@@ -131,6 +131,8 @@ function intakeItemComments(t){
   if (t.taskStatus && (left || collapse(t.taskStatus) !== collapse(t.status))) parts.push("Intake status " + t.taskStatus);
   // What it waits for says why a record In Process is still at Intake.
   if (t.building) parts.push(intakeBuildingText(t));
+  // Not a clean-up then: nothing else is open that it could have moved on to.
+  if (left && intakeListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0) parts.push("Intake is its only open task");
   if (!left && (t.needsInfo || !intakeStays(t)) && t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
       collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
   if (t.balance !== null && t.balance > 0 && !underOneCent(t.balance)) parts.push("Balance due " + issuanceMoney(t.balance));

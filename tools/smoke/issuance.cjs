@@ -1041,7 +1041,7 @@ module.exports = async function (scenario, origin) {
         const statuses=await p.locator('.rec:not(.hidden) .track.on-line .st-pill').allInnerTexts();
         assert.notDeepEqual(statuses,statuses.slice().sort(),'not grouped by status');
       }
-      assert.match(await p.locator('#onlineHint').innerText(),/then close its Intake task/);
+      assert.match(await p.locator('#onlineHint').innerText(),/Close its Intake task only if the permit has moved on/);
     });
 
     await scenario("Online Permits: newest first puts December 24 above December 23, though a holiday gives both 0 days", async p=>{

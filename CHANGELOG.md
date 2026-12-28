@@ -5,7 +5,7 @@
 - **Copy List keeps the links.** Paste a copied list into Excel, Outlook or Word and each record number opens its record in Accela, as it does in the dashboard. This includes both Inspections views.
 - **Online Permits, Intake: trade permits waiting for a building permit are here now.** An electrical, plumbing or HVAC permit that was made with its building permit was listed under Intake Task Still Open, although it never left Intake. It is in **Intake** now when its only open task is Intake and it is linked to a building permit in Accela.
 - **Intake has three cards** to show one group at a time: **New Submissions**, **Waiting On Building Permit** and **Building Permit Issued** (the building permit has been issued, so the trade permit's intake can go on). The row names the building permit, with its status and a link. A permit that is waiting is never marked late.
-- **Intake Task Still Open** keeps the records that did move on, and trade permits not linked to a building permit in Accela.
+- **Intake Task Still Open** keeps the other records, and trade permits not linked to a building permit in Accela. It no longer says that every record in it has moved on: a row whose status is In Process and that has nothing else open says **Intake is its only open task**, so check it before closing that task.
 
 ## 7.67
 

@@ -3879,7 +3879,7 @@ var REVIEW_TYPES = [
     })(),
     categoryBlurbs: (function(){
       var b = {};
-      b[CAT_NEEDS_REV] = "The record has moved on (its status is on the row) but its Intake task is still open. Close the task in Accela.";
+      b[CAT_NEEDS_REV] = "The Intake task is still open and the record is not an online submittal. Check it in Accela, and close the task only if the permit has moved on.";
       return b;
     })() }),
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
@@ -11666,6 +11666,8 @@ function intakeItemComments(t){
   if (t.taskStatus && (left || collapse(t.taskStatus) !== collapse(t.status))) parts.push("Intake status " + t.taskStatus);
   // What it waits for says why a record In Process is still at Intake.
   if (t.building) parts.push(intakeBuildingText(t));
+  // Not a clean-up then: nothing else is open that it could have moved on to.
+  if (left && intakeListed([CONFIG.INTAKE.TRADE_STATUS], t.recordStatus) && t.otherOpenCount === 0) parts.push("Intake is its only open task");
   if (!left && (t.needsInfo || !intakeStays(t)) && t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
       collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
   if (t.balance !== null && t.balance > 0 && !underOneCent(t.balance)) parts.push("Balance due " + issuanceMoney(t.balance));
@@ -20440,7 +20442,7 @@ function syncOnlineTools(f){
     String(f.preset === "unassigned" || f.preset === "online-unassigned"));
   var hint = {
     issue: "Includes blocked permits. Choose Ready To Issue for final checks.",
-    intakeother: "These records have moved on. Check each in Accela, then close its Intake task.",
+    intakeother: "Check each in Accela. Close its Intake task only if the permit has moved on.",
     intake: "Ages start at filing until Intake has a status date.",
     needinfo: "Waiting on the applicant. Check the date shown before following up."
   };

@@ -548,7 +548,7 @@ var REVIEW_TYPES = [
     })(),
     categoryBlurbs: (function(){
       var b = {};
-      b[CAT_NEEDS_REV] = "The record has moved on (its status is on the row) but its Intake task is still open. Close the task in Accela.";
+      b[CAT_NEEDS_REV] = "The Intake task is still open and the record is not an online submittal. Check it in Accela, and close the task only if the permit has moved on.";
       return b;
     })() }),
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the

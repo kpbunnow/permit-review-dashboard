@@ -342,7 +342,7 @@ in other views. Check Accela if the problem continues.
 | Intake | Building records at an open Intake task: online submittals, and electrical, plumbing and HVAC permits made with a building permit that they are linked to. |
 | Needs Information | Building records at Intake waiting on the applicant. The task says Add'l Info Req'd or Application Incomplete, or the record says Additional Info Required. |
 | At Permit Issuance | All permits at this stage, including those that needed no review and those with blockers. |
-| Intake Task Still Open (after **Clean-Up**) | Records that have moved on but still have an open Intake task, and trade permits not linked to a building permit in Accela. Verify the record before closing that task in Accela. |
+| Intake Task Still Open (after **Clean-Up**) | Other records with an open Intake task, including trade permits not linked to a building permit in Accela. Check each in Accela and close its Intake task only if the permit has moved on. **Intake is its only open task** on a row means it probably has not. |
 
 ![The Intake queue](images/view-online-intake.png "Intake lists submissions that need an initial response, and trade permits with their building permit.")
 
