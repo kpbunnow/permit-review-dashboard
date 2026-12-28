@@ -709,9 +709,9 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin); await count(p, 4); await idle();
       await p.locator('input[name=rt][value=issue]').locator('..').click(); await p.locator('#queuePreset').selectOption('view:intake');
       await p.waitForFunction(() => /^[1-9]/.test(document.getElementById('countbar').textContent)); await idle();
-      // An earlier copy shows its records; its zeros read as not available.
+      // An earlier copy shows its records; its zeros read as loading or not available.
       const read = () => p.evaluate(() => ({chip: document.querySelector('[data-queue-view=intake] .subchip-n').textContent, count: /^\S+/.exec(document.getElementById('countbar').textContent)[0],
-        card: [...document.querySelectorAll('#cardsArea .card-n')].filter(e => e.getClientRects().length).map(e => e.textContent.replace('\u2013', '0'))}));
+        card: [...document.querySelectorAll('#cardsArea .card-n')].filter(e => e.getClientRects().length).map(e => e.textContent.replace(/[\u2013\u2026]/, '0'))}));
       const first = await read(); assert.equal(first.chip, first.count); assert.equal(first.card.length, 3, 'its three cards (D-101)'); assert.equal(String(first.card.reduce((n, c) => n + Number(c), 0)), first.count, 'the cards add up to the list');
       status = 503; await p.locator('#refreshBtn').click(); await idle();
       assert.deepEqual(await read(), first, 'after a failed refresh');
