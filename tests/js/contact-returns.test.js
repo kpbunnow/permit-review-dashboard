@@ -1,5 +1,5 @@
 "use strict";
-// Returning to a view (TRIAL-73, DV8). Issued permits and Certificate of
+// Returning to a view (TRIAL-73, DV8). Issued Permits and Certificate of
 // Occupancy share permits, and the newest contact answer that covers a permit
 // is shown (D-48). When both say "unchanged", the newest can still be the
 // other one: the whole page is drawn again only if somebody it shows would
@@ -246,7 +246,7 @@ const issuanceXml = who => '<Report xmlns="DashboardPermitIssuance" Name="Dashbo
   '" RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2"' +
   who[id].map(c => ' ApplicantName="' + c[1] + '" ApplicantPhone="' + c[2] + '" ApplicantEmail="' + c[3] + '"').join('') + ' />').join('') + '</Details_Collection></Issuance></Report>';
 const PLAIN_LIST = [R.K, R.M];
-const LABELS = {issued: 'Issued permits', co: 'Certificate of Occupancy'};
+const LABELS = {issued: 'Issued Permits', co: 'Certificate Of Occupancy'};
 // One person per permit from the report or from intake, told apart by name.
 const NAMED = {main: (id, v) => ['', 'Mel Example ' + v, '608-555-01' + id.slice(-2), 'mel' + v + '.k' + id.slice(-2) + '@example.com'],
   intake: (id, v) => ['Applicant', 'Ingrid Example ' + v, '608-555-01' + id.slice(-2), 'ingrid' + v + '.k' + id.slice(-2) + '@example.com']};
@@ -364,14 +364,14 @@ test('D-35: contacts read before a permit joined its list, or read again without
     await p.answer(list, bodyOf(A.list, [R.K, R.M, G]));
     assert.ok(p.asked(A.contacts).read.done, 'handed out again');
     await p.answer(p.asked(A.contacts)); await p.wait(300);
-    assert.deepEqual([say(R.K), say(R.M), say(G)], ['', none, 'Contacts are not loaded yet. Refresh data to load them.'], way.A);
+    assert.deepEqual([say(R.K), say(R.M), say(G)], ['', none, 'Contacts are not loaded yet. Refresh Data to load them.'], way.A);
     await p.wait(60000); await p.refresh(); await answerView(p, way.A, people, [R.K, R.M, G]);
     assert.deepEqual([say(R.K), say(R.M), say(G)], ['', none, none], way.A + ', both read');
     // Only the contacts again, later than one slow read could explain.
     await p.wait(300000); p.D.STATE.again(NAMES[A.contacts]); await settle();
     assert.deepEqual([say(R.K), say(R.M)], ['', none], way.A + ': the copy on screen still answers');
     await p.answer(p.asked(A.contacts), bodyOf(A.contacts, people)); await p.wait(300);
-    assert.deepEqual([say(R.K), say(R.M)], ['', 'Contacts cannot be confirmed. Refresh data to try again.'], way.A + ', contacts alone');
+    assert.deepEqual([say(R.K), say(R.M)], ['', 'Contacts cannot be confirmed. Refresh Data to try again.'], way.A + ', contacts alone');
     // A Refresh whose contacts are in, while the list is still awaited: M has
     // somebody now, not drawn yet.
     await p.wait(60000); await p.refresh();
@@ -383,7 +383,7 @@ test('D-35: contacts read before a permit joined its list, or read again without
     await p.wait(30000); p.D.STATE.again(NAMES[A.list]); await settle(); await p.answer(p.asked(A.list), 'fail'); await p.wait(300);
     assert.equal(say(G), none, way.A + ': the contacts were read with the list on screen');
     p.D.STATE.again(NAMES[A.contacts]); await settle(); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, people)); await p.wait(300);
-    assert.equal(say(G), 'The ' + (way.A === 'co' ? 'Certificate of Occupancy' : 'Issued permits') + ' list could not be refreshed. Contacts cannot be confirmed. Refresh data to try again.', way.A);
+    assert.equal(say(G), 'The ' + (way.A === 'co' ? 'Certificate Of Occupancy' : 'Issued Permits') + ' list could not be refreshed. Contacts cannot be confirmed. Refresh Data to try again.', way.A);
   }
 });
 
@@ -403,7 +403,7 @@ test('D-35: contacts the open view could not read are said, also for a permit th
     await p.wait(later); await p.open(way.A);
     if (!first) await p.refresh();
     await answerView(p, way.A, 'fail', lists);
-    const advice = ' Refresh data to try again.', person = people2(p, N);
+    const advice = ' Refresh Data to try again.', person = people2(p, N);
     assert.deepEqual([say(R.K), say(N)], ['Contacts could not be refreshed. The copy from ' + shown + ' has no contact for this permit.' + advice,
       'Contacts could not be refreshed; the copy shown is from ' + shown + '.' + advice], where);
     assert.ok(button(R.K), where + ': the row keeps its button');
@@ -419,7 +419,7 @@ test('D-35: contacts the open view could not read are said, also for a permit th
 // V's finding on the combined 7.51, by hand: the list alone is read again after the
 // contacts (its own Retry). N joined it meanwhile: nobody read its contacts.
 test('D-35, D-48: a permit that joined with the list\'s own Retry is not loaded yet, and keeps the other view\'s people', async () => {
-  const N = 'BLDNRC-2099-00022', none = 'No contact on file', joined = [R.K, R.M, N], unread = 'Contacts are not loaded yet. Refresh data to load them.';
+  const N = 'BLDNRC-2099-00022', none = 'No contact on file', joined = [R.K, R.M, N], unread = 'Contacts are not loaded yet. Refresh Data to load them.';
   for (const way of R.DIRECTIONS) {
     const A = R.VIEWS[way.A], B = R.VIEWS[way.B], people = R.people([R.PAT], []);
     const say = (p, id) => p.D.contactNote(p.D.STATE.painted.permits.get(id), new Date(p.clock.now));
@@ -432,20 +432,20 @@ test('D-35, D-48: a permit that joined with the list\'s own Retry is not loaded 
       await answerView(p, way.A, people);
       await p.wait(60000); await p.refresh();
       await p.answer(p.asked(A.contacts), bodyOf(A.contacts, people)); await p.answer(p.asked(A.list), 'fail'); await p.wait(300);
-      assert.deepEqual([say(p, R.K), say(p, R.M)], ['', 'The ' + LABELS[way.A] + ' list could not be refreshed. Contacts cannot be confirmed. Refresh data to try again.'], where);
+      assert.deepEqual([say(p, R.K), say(p, R.M)], ['', 'The ' + LABELS[way.A] + ' list could not be refreshed. Contacts cannot be confirmed. Refresh Data to try again.'], where);
       await p.wait(later); const before = p.D.STATE.redraws;
       await retry(p, A.list, bodyOf(A.list, joined));
       assert.equal(p.D.STATE.redraws - before, 1, where + ' redraws');
       assert.deepEqual([say(p, R.K), say(p, R.M)], ['', none], where + ': the others are known');
       assert.deepEqual(people2(p, N), other ? lines([R.SAM]) : [], where + ': people');
-      assert.equal(say(p, N), other ? 'Contacts cannot be confirmed. Refresh data to try again.' : unread, where);
+      assert.equal(say(p, N), other ? 'Contacts cannot be confirmed. Refresh Data to try again.' : unread, where);
       assert.equal(p.D.noContactOnFile(p.D.STATE.painted.permits.get(N), new Date(p.clock.now)), false, where + ': the row keeps its button');
       // The contacts' own Retry reads them after that list: N may have left it
       // since (V, #362). A Refresh then reads them with the list.
       await p.wait(30000);
       if (other) {
         await retry(p, A.contacts, bodyOf(A.contacts, people));
-        assert.deepEqual([say(p, N), people2(p, N)], ['Contacts cannot be confirmed. Refresh data to try again.', lines([R.SAM])], where + ', the contacts read again alone');
+        assert.deepEqual([say(p, N), people2(p, N)], ['Contacts cannot be confirmed. Refresh Data to try again.', lines([R.SAM])], where + ', the contacts read again alone');
         await p.wait(30000);
       }
       await p.refresh(); await answerView(p, way.A, people, joined);
@@ -479,7 +479,7 @@ test('D-35, D-48: a permit that joined with the list\'s own Retry is not loaded 
 // and the list's own Retry follows. Or K joined this list only then: the page
 // sees the same, so Kay stays (D-48) and the page says that it cannot tell.
 test('D-35, D-48: a person only the older answer of the other view names stays and is never shown as current', async () => {
-  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], remark = 'Contacts cannot be confirmed. Refresh data to try again.';
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], remark = 'Contacts cannot be confirmed. Refresh Data to try again.';
   for (const way of R.DIRECTIONS) for (const nobody of [false, true]) for (const later of [60000, 5 * 3600000]) {
     const p = desk(), A = R.VIEWS[way.A], where = way.A + (nobody ? ', nobody' : ', Kay') + ', ' + later / 60000 + ' min', gone = R.people([], [R.MAX]);
     const state = () => { const r = p.D.STATE.painted.permits.get(R.K), now = new Date(p.clock.now); return [p.D.contactNote(r, now), !!people2(p, R.K).length || !p.D.noContactOnFile(r, now)]; };
@@ -495,7 +495,7 @@ test('D-35, D-48: a person only the older answer of the other view names stays a
     // nobody is offered, the other view's own answer has nobody, as it says.
     for (const view of [way.B, 'plan']) {
       p.D.STATE.view = view;
-      const words = !nobody ? remark.replace('Refresh data', view === 'plan' ? 'Open Issued permits and refresh data there' : 'Refresh data')
+      const words = !nobody ? remark.replace('Refresh Data', view === 'plan' ? 'Open Issued Permits and refresh data there' : 'Refresh Data')
         : later === 60000 ? 'No contact on file' : null;
       if (words) assert.deepEqual([people2(p, R.K), state()], [kept, [words, !nobody]], where + ', in ' + view);
     }
@@ -522,8 +522,8 @@ test('D-35, D-48: a person only the older answer of the other view names stays a
 // ever offered for another permit.
 test('TRIAL-85: in any order of late, failed and retried reads, every view that offers the person says the same', async () => {
   const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], NONE = 'No contact on file';
-  const UNSURE_ = 'Contacts cannot be confirmed. Refresh data to try again.', LOADING = 'Contacts are still loading.';
-  const inPlan = words => words.replace('Refresh data', 'Open Issued permits and refresh data there');
+  const UNSURE_ = 'Contacts cannot be confirmed. Refresh Data to try again.', LOADING = 'Contacts are still loading.';
+  const inPlan = words => words.replace('Refresh Data', 'Open Issued Permits and refresh data there');
   for (const way of R.DIRECTIONS) {
     const A = R.VIEWS[way.A], B = R.VIEWS[way.B], gone = R.people([], [R.MAX]), had = R.people([KAY], [R.MAX]);
     const start = async () => { const p = desk(); p.D.STATE.view = way.B; await p.refresh(); await answerView(p, way.B, had); await p.wait(60000); return p; };
@@ -571,7 +571,7 @@ test('TRIAL-85: in any order of late, failed and retried reads, every view that 
     }
     { // The other view's own Refresh fails: its own trouble is said there.
       const p = await gap(); await p.open(way.B); await p.refresh(); await answerView(p, way.B, 'fail');
-      assert.match(p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)), /^Contacts could not be refreshed; the copy shown is from .+ Refresh data to try again\.$/, way.B);
+      assert.match(p.D.contactNote(p.D.STATE.painted.permits.get(R.K), new Date(p.clock.now)), /^Contacts could not be refreshed; the copy shown is from .+ Refresh Data to try again\.$/, way.B);
       at(p, 'the other view kept its copy', true, UNSURE_, null);
       await p.wait(30000); await p.refresh(); await answerView(p, way.B, gone); at(p, 'and then read', false, NONE);
     }
@@ -594,7 +594,7 @@ test('TRIAL-85: in any order of late, failed and retried reads, every view that 
 // Code show it): there an old copy is no remark (D-35), but a person who may
 // have been removed is one.
 test('TRIAL-85: the person is in doubt also where the permit has a contact of another report', async () => {
-  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], open = 'Open Issued permits and refresh data there to try again.';
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], open = 'Open Issued Permits and refresh data there to try again.';
   const issuance = '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection><Details RecordID="' + R.K + '" RecordGroup="Permitting" ' +
     'RecordType="Building" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2" ProfType="Contractor" ProfName="Sam Test" ProfPhone="608-555-0162" ' +
     'ProfEmail="sam.k20@example.com" /></Details_Collection></Issuance></Report>';
@@ -610,7 +610,7 @@ test('TRIAL-85: the person is in doubt also where the permit has a contact of an
     await p.wait(60000); await p.open(way.A);
     await p.answer(p.asked(A.list), 'fail'); await p.answer(p.asked(A.contacts), bodyOf(A.contacts, R.people([], [R.MAX]))); await p.wait(60000);
     await again(A.list, bodyOf(A.list, PLAIN_LIST));
-    const here = 'Contacts cannot be confirmed. Refresh data to try again.', there = 'Contacts cannot be confirmed. ' + open;
+    const here = 'Contacts cannot be confirmed. Refresh Data to try again.', there = 'Contacts cannot be confirmed. ' + open;
     assert.deepEqual([people2(p, R.K), said()], [both, [here, here, there, there]], way.A + ', the list retried alone');
     await p.wait(30000); await again(A.contacts, 'fail');
     assert.ok(said().every(text => /^Contacts could not be refreshed; /.test(text)), way.A + ', its contacts failed: ' + said().join(' | '));
@@ -733,16 +733,16 @@ function ruleOfD48(oneRead, clock) {
     }};
 }
 // The words of each state, first for a permit without a contact, then with one.
-const UNSURE = /^(The (Issued permits|Certificate of Occupancy) list could not be refreshed\. )?Contacts cannot be confirmed\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/;
+const UNSURE = /^(The (Issued Permits|Certificate Of Occupancy) list could not be refreshed\. )?Contacts cannot be confirmed\. (Refresh Data|Open (Issued Permits|Certificate Of Occupancy) and refresh data there) to try again\.$/;
 const WORDS = {none: [/^No contact on file$/], fine: [null, /^$/],
-  loading: [/^Contacts are still loading\.$/, /^Contacts are still loading\.$/], failed: [/^Contacts could not be loaded\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/, /^Contacts could not be refreshed\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
-  idle: [/^Contacts are not loaded yet\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to load them\.$/],
+  loading: [/^Contacts are still loading\.$/, /^Contacts are still loading\.$/], failed: [/^Contacts could not be loaded\. (Refresh Data|Open (Issued Permits|Certificate Of Occupancy) and refresh data there) to try again\.$/, /^Contacts could not be refreshed\. (Refresh Data|Open (Issued Permits|Certificate Of Occupancy) and refresh data there) to try again\.$/],
+  idle: [/^Contacts are not loaded yet\. (Refresh Data|Open (Issued Permits|Certificate Of Occupancy) and refresh data there) to load them\.$/],
   unsure: [UNSURE, UNSURE],
-  stale: [/^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/, /^Contacts could not be refreshed; the copy shown is from .+M\. (Refresh data|Open (Issued permits|Certificate of Occupancy) and refresh data there) to try again\.$/],
+  stale: [/^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\. (Refresh Data|Open (Issued Permits|Certificate Of Occupancy) and refresh data there) to try again\.$/, /^Contacts could not be refreshed; the copy shown is from .+M\. (Refresh Data|Open (Issued Permits|Certificate Of Occupancy) and refresh data there) to try again\.$/],
   file: [/^The downloaded file has no contact for this permit\. /, /^Contacts are from a downloaded file\. /]};
-// The advice must work in the open view (D-35): Refresh data there reads only
+// The advice must work in the open view (D-35): Refresh Data there reads only
 // that view's own contacts.
-const advised = (note, open, lists) => /Refresh data to/.test(note) ? lists.includes(open)
+const advised = (note, open, lists) => /Refresh Data to/.test(note) ? lists.includes(open)
   : !/Open /.test(note) || lists.some(v => v !== open && note.includes('Open ' + LABELS[v] + ' and'));
 const IDS = [R.K, R.M, 'BLDNRC-2099-00022', 'BLDNRC-2099-00023'];
 async function randomDesk(seed, events, said = {}, more = []) {
@@ -871,13 +871,13 @@ test('D-71: once newer contacts cover a permit, an older issuance answer adds no
       // Read after the list, an answer without K cannot say that K has nobody
       // (V, #362): the applicant issuance named since stays until both are read.
       at(p, [KAY], [R.MAX], where + ', the contacts read again alone'); assert.equal(p.D.STATE.redraws, drawn, where + ': nothing to draw');
-      assert.equal(say(p), 'Other contacts cannot be confirmed. Refresh data to try again.', where);
+      assert.equal(say(p), 'Other contacts cannot be confirmed. Refresh Data to try again.', where);
       await p.wait(60000); await p.refresh(); await first('issuance', 'fail'); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, bodyOf(V.contacts, now));
       at(p, [], [], where + ', both read again'); assert.equal(say(p), NONE, where + ', both read again');
     }
     { // The contacts cannot be read: Kay stays, and what is missing is said.
       const p = await begin(); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, 'fail');
-      at(p, [KAY], [R.MAX], 'the contacts failed'); assert.equal(say(p), 'Other contacts could not be loaded. Refresh data to try again.');
+      at(p, [KAY], [R.MAX], 'the contacts failed'); assert.equal(say(p), 'Other contacts could not be loaded. Refresh Data to try again.');
       // Read before issuance and kept: they are the older answer, whatever fails later.
       await p.wait(60000); await p.refresh(); await first('issuance', issuanceXml(start)); await first(V.contacts, bodyOf(V.contacts, R.people([R.SAM], []))); await first(V.list, bodyOf(V.list, PLAIN_LIST));
       await refreshIssuance(issuanceXml(start)); await p.wait(60000); p.D.STATE.again(NAMES[V.contacts]); await settle(); await first(V.contacts, 'fail');
@@ -886,7 +886,7 @@ test('D-71: once newer contacts cover a permit, an older issuance answer adds no
     { // The list fails, then its own Retry: the contacts name K, so they cover it; not M.
       const p = await begin(); await first(V.contacts, bodyOf(V.contacts, R.people([R.SAM], []))); await first(V.list, 'fail'); at(p, [KAY], [R.MAX], 'on no list yet');
       await p.wait(60000); p.D.STATE.again(NAMES[V.list]); await settle(); await first(V.list, bodyOf(V.list, PLAIN_LIST));
-      at(p, [R.SAM], [R.MAX], 'the list retried alone'); assert.equal(say(p, R.M), 'Other contacts are not loaded yet. Refresh data to load them.');
+      at(p, [R.SAM], [R.MAX], 'the list retried alone'); assert.equal(say(p, R.M), 'Other contacts are not loaded yet. Refresh Data to load them.');
     }
     { // Two permits exchange their people after issuance was read.
       const p = await begin(); await first(V.list, bodyOf(V.list, PLAIN_LIST)); await first(V.contacts, bodyOf(V.contacts, R.people([R.MAX], [KAY])));
@@ -920,7 +920,7 @@ test('D-71: after any sequence with Permit Issuance in it, the page offers exact
 // TRIAL-100, by hand. K and M are on the list with Sam and Max; issuance is
 // read after those contacts and names an applicant.
 test('TRIAL-100: an applicant only the newer issuance answer names is offered beside the older contacts, and every view says that they cannot be confirmed', async () => {
-  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], here = 'Contacts cannot be confirmed. Refresh data to try again.';
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], here = 'Contacts cannot be confirmed. Refresh Data to try again.';
   for (const view of ['issued', 'co']) {
     const V = R.VIEWS[view], there = 'Contacts cannot be confirmed. Open ' + LABELS[view] + ' and refresh data there to try again.';
     const setUp = async (contacts, issuance) => {
@@ -1029,7 +1029,7 @@ test('D-71: contacts read before the permit joined their list, and handed out ag
     await p.wait(10000); await p.refresh(); await p.answer(p.asked('issuance'), 'fail');
     const list = p.asked(V.list); list.read = {name: V.list, started: p.clock.now}; await p.answer(list, bodyOf(V.list, PLAIN_LIST));
     assert.ok(p.asked(V.contacts).read.done, 'handed out again'); await p.answer(p.asked(V.contacts)); await p.wait(300);
-    assert.deepEqual([people2(p, R.K), say()], named.length ? [lines(named), ''] : [lines([KAY]), 'Other contacts are not loaded yet. Refresh data to load them.'], view);
+    assert.deepEqual([people2(p, R.K), say()], named.length ? [lines(named), ''] : [lines([KAY]), 'Other contacts are not loaded yet. Refresh Data to load them.'], view);
     // Read anew, they know K, and that nobody is on file.
     await p.wait(60000); await p.refresh(); await p.answer(p.asked('issuance'), 'fail'); await answerView(p, view, R.people([], [R.MAX]));
     assert.deepEqual([people2(p, R.K), say()], [[], 'No contact on file'], view + ', read anew');
@@ -1051,7 +1051,7 @@ test('D-71: newer contacts stand under their own heading, not under issuance\'s'
 // permits on its own list, so an answer whose list was read before it says
 // nothing of a permit it does not name: that permit may have left the list.
 test('D-35: contacts read after their list never say that a permit has nobody', async () => {
-  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], NONE = 'No contact on file', unsure = 'Contacts cannot be confirmed. Refresh data to try again.';
+  const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], NONE = 'No contact on file', unsure = 'Contacts cannot be confirmed. Refresh Data to try again.';
   for (const view of ['issued', 'co']) {
     const V = R.VIEWS[view], both = R.people([R.PAT], [R.MAX]), gone = R.people([], [R.MAX]);
     const say = (p, id = R.K) => p.D.contactNote(p.D.STATE.painted.permits.get(id), new Date(p.clock.now));
@@ -1097,7 +1097,7 @@ test('TRIAL-106: an applicant issuance named in the very moment of the contacts 
     await answerView(p, view, gone); await p.answer(issuance, issuanceXml({[R.K]: [KAY], [R.M]: [R.MAX]})); await p.wait(60000);
     assert.equal(p.D.REPORT_SOURCES.issuance.readSeq, p.D.REPORT_SOURCES[NAMES[V.contacts]].readSeq, where + ': one load');
     p.D.STATE.again(NAMES[V.contacts]); await settle(); await p.answer(p.asked(V.contacts), bodyOf(V.contacts, gone)); await p.wait(300);
-    assert.deepEqual([people2(p, R.K), say()], [lines([KAY]), 'Other contacts cannot be confirmed. Refresh data to try again.'], where);
+    assert.deepEqual([people2(p, R.K), say()], [lines([KAY]), 'Other contacts cannot be confirmed. Refresh Data to try again.'], where);
   }
 });
 
@@ -1106,12 +1106,12 @@ test('TRIAL-106: an applicant issuance named in the very moment of the contacts 
 // view's list (A), so A's contacts no longer name K, whatever K's contacts are.
 test('D-48: a newer answer that cannot speak for a permit leaves the other view\'s people, in doubt, until one that can', async () => {
   const KAY = ['Applicant', 'Kay Example', '608-555-0165', 'kay.k20@example.com'], NONE = 'No contact on file';
-  const had = R.people([KAY], [R.MAX]), gone = R.people([], [R.MAX]), here = 'Contacts cannot be confirmed. Refresh data to try again.';
+  const had = R.people([KAY], [R.MAX]), gone = R.people([], [R.MAX]), here = 'Contacts cannot be confirmed. Refresh Data to try again.';
   for (const way of R.DIRECTIONS) {
     const A = R.VIEWS[way.A], B = R.VIEWS[way.B];
     const again = async (p, name, body) => { p.D.STATE.again(NAMES[name]); await settle(); await p.answer(p.asked(name), body); await p.wait(300); };
     const words = (p, id) => { const view = p.D.STATE.view, out = [way.A, way.B, 'plan'].map(v => { p.D.STATE.view = v; return p.D.contactNote(p.D.STATE.painted.permits.get(id), new Date(p.clock.now)); }); p.D.STATE.view = view; return out; };
-    const doubt = [here, here, here.replace('Refresh data', 'Open Issued permits and refresh data there')], fine = ['', '', ''];
+    const doubt = [here, here, here.replace('Refresh Data', 'Open Issued Permits and refresh data there')], fine = ['', '', ''];
     const at = (p, where, kay, says) => {
       // M is never touched, and nobody appears on another permit.
       assert.deepEqual([people2(p, R.K), people2(p, R.M)], [kay ? lines([KAY]) : [], lines([R.MAX])], way.A + ', ' + where);
@@ -1187,7 +1187,7 @@ test('TRIAL-85: a person in doubt is not shown without a remark while a Refresh 
   }
 });
 
-// TRIAL-80: Issued permits' contacts are still being read when staff go back to
+// TRIAL-80: Issued Permits' contacts are still being read when staff go back to
 // a review view and refresh it. They belong to another load, and wait for that
 // Refresh's one redraw.
 test('TRIAL-80: a Refresh of a review view draws once, whatever another view\'s contacts bring meanwhile', async () => {

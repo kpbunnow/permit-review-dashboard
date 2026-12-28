@@ -46,8 +46,8 @@ function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
       ' title="Open this record in Accela">Open in Accela</a>' : '') +
-    '<button type="button" class="pid-copy dr-btn">Copy permit number</button>' +
-    (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
+    '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+    (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy Address">Copy Address</button>' : '') +
     '</div>';
 }
 
@@ -102,25 +102,25 @@ function reviewsTableHtml(p, rt, only, short){
       '<th scope="row">' + esc(short && t.taskType || t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') +
         (picked ? '<span class="rd-pick-note">Shown in the list</span>' : '') + '</th>' +
       '<td' + (t.track === "lu" && reviewFlagsExpected(t) ? ' title="' + esc(reviewFlagsText(t)) + '"' : '') + '>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub, t.recordStatus), t.cat, t.sub, t.track) +
-        ((t.track === "iss" || t.sub === INTAKE_LEFT_SUB) && t.status ? '<span class="rd-sub">Workflow status: ' + esc(t.status) + '</span>' : '') +
+        ((t.track === "iss" || t.sub === INTAKE_LEFT_SUB) && t.status ? '<span class="rd-sub">Workflow Status: ' + esc(t.status) + '</span>' : '') +
         (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
-      '<td data-label="Assigned to">' + reviewPersonHtml(t) + '</td>' +
+      '<td data-label="Assigned To">' + reviewPersonHtml(t) + '</td>' +
       '<td data-label="Department">' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +
-      '<td data-label="Status date">' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td data-label="Status Date">' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
       // The count only, coloured by state (6.21, staff request); the words
       // ("Overdue · 196 business days") are in the hover text and read aloud.
       '<td data-label="Age"><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + age.limit) + '">' +
         (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
         '<span class="visually-hidden"> (' + esc(u.text) + ')</span></span></td>' +
-      '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? linkedTextHtml(t.comments, p.record_id) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td class="rd-cmt" data-label="Latest Comment">' + (t.comments ? (t.track === "iss" ? issuanceTextHtml(p, t.comments) : linkedTextHtml(t.comments, p.record_id)) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
   return rows
     // This view's row is highlighted (rd-this); the words that said so
     // were removed in 6.21 (staff request) and remain for screen readers.
     ? '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
-      '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
-      '<th scope="col">Age</th><th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      '<th scope="col">Assigned To</th><th scope="col">Department</th><th scope="col">Status Date</th>' +
+      '<th scope="col">Age</th><th scope="col">Latest Comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     : '<p class="rd-note">' + esc(noOpenTasksText(p)) + '</p>';   // D-68
 }
 
@@ -179,7 +179,7 @@ function reviewPersonHtml(t){
         assignedSinceHtml(t);
     }
     if (t.rev && t.actionBy && t.actionBy !== t.rev) {
-      html += '<span class="rd-sub">Last action by ' + esc(t.actionBy) + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') + '</span>';
+      html += '<span class="rd-sub">Last Action By ' + esc(t.actionBy) + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') + '</span>';
     }
   }
   if (t.others && t.others.length) html += '<span class="rd-sub">Also active: ' + t.others.map(function(o){
@@ -195,7 +195,7 @@ function reviewPersonHtml(t){
 // and every task's values are in the "Workflow values from Accela" fold.
 function flagWord(known, value){ return known ? (value ? "Yes" : "No") : "Not reported"; }
 function reviewFlagsText(t){
-  return "Task active: " + flagWord(t.activityKnown, t.active) + " \u00b7 complete: " + flagWord(t.completionKnown, t.complete);
+  return "Task Active: " + flagWord(t.activityKnown, t.active) + " \u00b7 complete: " + flagWord(t.completionKnown, t.complete);
 }
 function reviewFlagsExpected(t){
   if (!t.activityKnown || !t.completionKnown || t.active === t.complete) return false;
@@ -230,10 +230,10 @@ function workflowValues(p){
   return out;
 }
 function workflowValuesHtml(list){
-  return '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Task</th><th scope="col">Workflow status</th>' +
-    '<th scope="col">Task active</th><th scope="col">Complete</th></tr></thead><tbody>' + list.map(function(t){
-      return '<tr><th scope="row">' + esc(t.label) + '</th><td data-label="Workflow status">' + esc(clean(t.status) || "None") + '</td>' +
-        '<td data-label="Task active">' + flagWord(t.activityKnown, t.active) + '</td>' +
+  return '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Task</th><th scope="col">Workflow Status</th>' +
+    '<th scope="col">Task Active</th><th scope="col">Complete</th></tr></thead><tbody>' + list.map(function(t){
+      return '<tr><th scope="row">' + esc(t.label) + '</th><td data-label="Workflow Status">' + esc(clean(t.status) || "None") + '</td>' +
+        '<td data-label="Task Active">' + flagWord(t.activityKnown, t.active) + '</td>' +
         '<td data-label="Complete">' + flagWord(t.completionKnown, t.complete) + '</td></tr>';
     }).join("") + '</tbody></table></div>';
 }
@@ -274,20 +274,22 @@ function drawerTask(p, view, tasks){
 function sameTask(a, b){ return !!a && !!b && a.track === b.track && a.id === b.id; }
 
 function drawerSub(text){ return text ? '<span class="rd-sub">' + esc(text) + '</span>' : ''; }
+// The same for what the issuance evidence says: its permit numbers are links.
+function drawerIssuanceSub(p, text){ return text ? '<span class="rd-sub">' + issuanceTextHtml(p, text) + '</span>' : ''; }
 
 // The status, in the list's own words; Accela's word under it when that differs.
 function decisionStatusHtml(p, t, several){
   var shown = taskStatusText(t.track, t.status, t.sub, t.recordStatus);
   // The certificate's and the issued permit's status is a summary or a record
   // status; only a workflow task has a raw one.
-  var raw = t.track !== "cof" && clean(t.status) && collapse(t.status) !== collapse(shown) ? "Workflow status: " + clean(t.status) : "";
+  var raw = t.track !== "cof" && clean(t.status) && collapse(t.status) !== collapse(shown) ? "Workflow Status: " + clean(t.status) : "";
   // Where the next cell says what else is needed (Permit Issuance, another
   // review), what this review itself has come to stays here.
   var owner = stageOwner(t.cat, t.sub, t.track);
   var whose = (REVIEW_TRACKS[t.track] || {}).kind !== "record" && t.track !== "iss" && (t.cat === CAT_READY || owner === "done") ? drawerWhose(p, t) : "";
   // The age counts from another date where no status is reported (Permit
   // Issuance); every other task's status date is beside its comment.
-  var dated = t.track === "iss" && t.date && countFromIntake(t.status) ? "Status date " + fmtDate(t.date) : "";
+  var dated = t.track === "iss" && t.date && countFromIntake(t.status) ? "Status Date " + fmtDate(t.date) : "";
   return statusPillHtml(shown, t.cat, t.sub, t.track) + drawerSub(raw) + drawerSub(dated) + drawerSub(whose) + drawerSub(several ? "Shown in the list" : "") +
     drawerBalances(p, t).map(drawerSub).join("");
 }
@@ -305,11 +307,11 @@ function drawerBalances(p, t){
   // A record's own balance alone is in its section, or on its row.
   if (p.has_isd && p.isd_item && (all.length || track === "isd")) add("issued", p.isd_item.balance);
   if (p.has_itk && p.itk_item && all.length) add("intake", p.itk_item.balance);
-  function words(n){ return underOneCent(n) ? "Balance under $0.01" : n > 0 ? "Balance due " + formatBalance(String(n)) : n < 0 ? "Credit balance " + issuanceMoney(n) : "Balance $0"; }
+  function words(n){ return underOneCent(n) ? "Balance under $0.01" : n > 0 ? "Balance Due " + formatBalance(String(n)) : n < 0 ? "Credit balance " + issuanceMoney(n) : "Balance $0"; }
   if (all.some(function(x){ return x.n !== all[0].n; }))
     return all.map(function(x){ return words(x.n) + " (" + drawerSourceName(x.from) + ")"; });
   // As formatBalance reads it: an amount written another way is still shown.
-  if (!all.length) return formatBalance(p.balance_due) ? ["Balance due " + formatBalance(p.balance_due)] : [];
+  if (!all.length) return formatBalance(p.balance_due) ? ["Balance Due " + formatBalance(p.balance_due)] : [];
   var verdict = issuanceVerdict(p);
   return all[0].n > 0 && !underOneCent(all[0].n) && !(verdict && verdict.text.indexOf("Balance due " + issuanceMoney(all[0].n)) >= 0) ? [words(all[0].n)] : [];
 }
@@ -318,10 +320,10 @@ function drawerBalances(p, t){
 // it up; else the applicant or the other review this one waits on; else null.
 var DRAWER_WAITING = { applicant: "The applicant", pickup: "The applicant" };
 function decisionNext(p, t){
-  var verdict = issuanceVerdict(p), label = "Next step", next, more = "";
+  var verdict = issuanceVerdict(p), label = "Next Step", next, more = "";
   if (t.track === "iss") {
     next = onlineAction(t);
-    more = drawerSub(verdict && verdict.sub === SUB_ISS_READY ? verdict.text : t.comments);
+    more = drawerIssuanceSub(p, verdict && verdict.sub === SUB_ISS_READY ? verdict.text : t.comments);
     verdict = null;
   } else if (t.track === "itk") {
     next = onlineAction(t);
@@ -336,9 +338,9 @@ function decisionNext(p, t){
     next = DRAWER_WAITING[owner] || (wait.length ? "Other review" : "");
     more = drawerSub(wait.join("; "));
     // The City's own work is not said to wait on the City (staff, 5.47).
-    if (next) label = "Waiting on"; else if (!verdict) return null;
+    if (next) label = "Waiting On"; else if (!verdict) return null;
   }
-  return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '') + more + (verdict ? drawerSub(verdict.text) : '')};
+  return {label: label, html: (next ? '<strong>' + esc(next) + '</strong>' : '') + more + (verdict ? drawerIssuanceSub(p, verdict.text) : '')};
 }
 
 // The agencies under LM Agency Verification not reported as complete, from the
@@ -374,17 +376,17 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
   function cell(label, html, cls){ cells.push('<div class="dd-cell' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
   if (t) cell(t.label, decisionStatusHtml(p, t, view.track === t.track && t.track !== "lu" &&
     tasks.filter(function(x){ return x.track === t.track; }).length > 1));
-  else cell("Status", '<strong>' + (landUseUnnamedTask(p) ? "Incomplete" : "No open review") + '</strong>' + drawerBalances(p, null).map(drawerSub).join(""));
+  else cell("Status", '<strong>' + (landUseUnnamedTask(p) ? "Incomplete" : "No Open Review") + '</strong>' + drawerBalances(p, null).map(drawerSub).join(""));
   if (v) {
     if (v.group === "waiting") cell("Still open (" + v.open.length + ")", certificateListHtml("cof-open", v.open), "dd-next");
-    else cell("Next step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
+    else cell("Next Step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
       '<strong>' + esc(v.reason) + '</strong>' + drawerSub(CERTIFICATE_CLEANUP_TEXT), "dd-next");
-    cell("Check by hand" + (v.flags.length ? " (" + v.flags.length + ")" : ""), v.flags.length ? certificateListHtml("cof-flags", v.flags) :
+    cell("Check By Hand" + (v.flags.length ? " (" + v.flags.length + ")" : ""), v.flags.length ? certificateListHtml("cof-flags", v.flags) :
       '<span class="dr-muted">Nothing flagged</span>', v.flags.length ? "dd-warn" : "");
   } else if (t && t.track === "isd") {
     var insp = issuedDecision(p.isd_item, STATE.today);
-    cell("Latest inspection", insp.latest, "dd-next");
-    cell("Next inspection", insp.next);
+    cell("Latest Inspection", insp.latest, "dd-next");
+    cell("Next Inspection", insp.next);
   } else {
     var lm = landUseReadyHtml(p, true), left = landRemaining(p, tasks);
     var issuance = !t && issuanceVerdict(p), next = t && decisionNext(p, t), said = cells.length;
@@ -392,16 +394,16 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     var mine = t && WORK.person ? drawerSub(workNext(p, workTasks(p), WORK.person)) : '';
     // A Site Plan record's next step is what its LM workflow says; where it
     // has no LM review, its own task's.
-    if (lm && (!t || t.track === "lu")) cell("Next step", lm + mine, "dd-next");
-    else if (lm) cell("Next step", lm + (!next ? '' : next.label === "Next step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
+    if (lm && (!t || t.track === "lu")) cell("Next Step", lm + mine, "dd-next");
+    else if (lm) cell("Next Step", lm + (!next ? '' : next.label === "Next Step" ? next.html : '<div class="rd-sub">' + next.label + ': ' + next.html + '</div>') + mine, "dd-next");
     else if (next) cell(next.label, next.html + mine, "dd-next");
-    else if (issuance) cell("Next step", esc(issuance.text), "dd-next");
+    else if (issuance) cell("Next Step", issuanceTextHtml(p, issuance.text), "dd-next");
     if (cells.length > said) mine = '';
     if (left.all.length && (lm || left.rows.length) && (!t || t.track === "lu")) {
       // Their names stand in the table right below, unless one has no row there.
-      cell("Agencies remaining", '<strong>' + left.all.length + ' of ' + left.total + '</strong>' +
+      cell("Agencies Remaining", '<strong>' + left.all.length + ' of ' + left.total + '</strong>' +
         (lead || left.rows.length < left.all.length ? drawerSub(left.all.map(landUseRemainingName).join(", ")) : '') + mine);
-    } else if (t) cell("Assigned to", (t.track === "itk" ? esc(t.rev || "Unassigned") + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
+    } else if (t) cell("Assigned To", (t.track === "itk" ? esc(t.rev || "Unassigned") + assignedSinceHtml(t) : reviewPersonHtml(t)) + drawerSub(t.dept) + mine);
   }
   var clock = drawerClock(p, view, t), age = drawerAge(p, t, clock.days, clock.cat, clock.sub, t ? t.track : view.track), u = age.u;
   cell("Age", '<strong class="dd-age is-' + u.state + '" title="' + esc(age.limit) + '">' + esc(u.text) + '</strong>' +
@@ -429,13 +431,13 @@ function drawerFactsHtml(p, view, lead, t){
     (!differs && clock.days !== null && !!startDate && clock.label === "Since " + start + " " + fmtDate(startDate));
   var facts = [
     said ? ["", ""] : [start.charAt(0).toUpperCase() + start.slice(1), startDate ? fmtDate(startDate) + (differs && from ? " (" + drawerSourceName(from) + ")" : "") : (p.intake_raw || "")],
-    ['Record type', p.lu_type || ""],
-    ['Record status', p.lu_record_status || ""],
-    isLetterPermit(p.record_id) ? ['Zoning letter', "Yes"] : ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
-    ['District or landmark', histGroupsFor(p).join(", ")],
-    ['Other Historic review', histContextText(p)]
+    ['Record Type', p.lu_type || ""],
+    ['Record Status', p.lu_record_status || ""],
+    isLetterPermit(p.record_id) ? ['Zoning Letter', "Yes"] : ['Sign Permit', isSignPermit(p.record_id) ? "Yes" : ""],
+    ['District Or Landmark', histGroupsFor(p).join(", ")],
+    ['Other Historic Review', histContextText(p)]
   ].filter(function(f){ return f[1]; });
-  return facts.length ? '<dl class="dr-facts" aria-label="Record facts">' + facts.map(function(f){
+  return facts.length ? '<dl class="dr-facts" aria-label="Record Facts">' + facts.map(function(f){
     return '<div class="dr-fact"><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>';
   }).join("") + '</dl>' : '';
 }
@@ -472,8 +474,8 @@ function syncDrawerWarnings(){
 // certificate, an intake), whose first line has no room for it: one sentence.
 function drawerIssuanceHtml(p){
   var verdict = issuanceVerdict(p);
-  return verdict ? '<section class="dr-open" aria-label="Open work: Permit Issuance"><h3 class="dr-sec">Open work: Permit Issuance</h3>' +
-    '<p>' + esc(verdict.text) + '</p></section>' : '';
+  return verdict ? '<section class="dr-open" aria-label="Open work: Permit Issuance"><h3 class="dr-sec">Open Work: Permit Issuance</h3>' +
+    '<p>' + issuanceTextHtml(p, verdict.text) + '</p></section>' : '';
 }
 
 // The current task's comment, then every other task still open: open agencies
@@ -490,11 +492,11 @@ function drawerWorkHtml(p, rt, t, tasks){
     // flags and dates are never out of sight.
     if (drawerTaskDone(p, t)) rest = [t].concat(rest);
     // The heading counts the rows; the first line has every remaining agency.
-    return table("Open agencies under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) + table(left.all.length ? "Other open tasks" : "Open tasks", rest);
+    return table("Open Agencies Under " + CONFIG.LAND_USE.AGENCY_PARENT_TASK, left.rows, true) + table(left.all.length ? "Other Open Tasks" : "Open Tasks", rest);
   }
   if (!t) return '<p class="rd-note">' + esc(noOpenTasksText(p)) + '</p>';   // D-68
   // Online Permits' comment is the list of what holds it up, said above.
-  if (t.track !== "iss") html += '<section aria-label="Latest comment"><h3 class="dr-sec">Latest comment <span class="dr-sec-of">' + esc(t.label) +
+  if (t.track !== "iss") html += '<section aria-label="Latest Comment"><h3 class="dr-sec">Latest Comment <span class="dr-sec-of">' + esc(t.label) +
     (t.date ? ", status date " + esc(fmtDate(t.date)) : "") + '</span></h3>' +
     (t.comments ? '<p class="dr-comment">' + linkedTextHtml(t.comments, p.record_id) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
   var others = open.filter(function(x){ return !sameTask(x, t); });
@@ -503,7 +505,7 @@ function drawerWorkHtml(p, rt, t, tasks){
   // The issuance answer can name open tasks that no loaded report has a row for,
   // or say that it does not know: then nothing here may say there are none.
   var elsewhere = (p.iss_tasks || []).some(function(x){ return x.evidence && x.evidence.otherOpenCount !== 0; });
-  return html + (table("Other open work", others) || (elsewhere ? "" : '<p class="rd-note">No other open review is reported.</p>'));
+  return html + (table("Other Open Work", others) || (elsewhere ? "" : '<p class="rd-note">No other open review is reported.</p>'));
 }
 
 // The whole window body for permit p (see FD1 at the top of this file).
@@ -519,7 +521,7 @@ function drawerHtml(p, rt){
   // "Not Required" and "Withdrawn" reviews are finished, not completed.
   var closed = done.some(function(x){ return !(REVIEW_TRACKS[x.track] || {}).taskList && taskCategory(x.status, x.track)[0] === null; });
   var values = lead ? [] : workflowValues(p);
-  var team = lead || !WORK.person ? "" : drawerFoldHtml({id: "team", title: "Reported team reviews", count: workTasks(p).length,
+  var team = lead || !WORK.person ? "" : drawerFoldHtml({id: "team", title: "Reported Team Reviews", count: workTasks(p).length,
     hint: "Who has each review, with yours marked", html: workContextHtml(p)});
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
     drawerDecisionHtml(p, view, t, tasks, lead) +
@@ -528,18 +530,18 @@ function drawerHtml(p, rt){
       // that section here instead of the reviews and the team block (staff
       // request: an issued permit has no reviews left to work).
       '<div class="dr-work">' + (lead ? detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead", true) + drawerIssuanceHtml(p) : drawerWorkHtml(p, rt, t, tasks)) + '</div>' +
-      '<section class="dr-side" aria-label="Contacts and email">' +
+      '<section class="dr-side" aria-label="Contacts And Email">' +
         '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
-        '<h3 class="dr-sec">Contacts and email</h3>' +
+        '<h3 class="dr-sec">Contacts And Email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
-          '<button class="emailsel" type="button">Create email</button></div>' +
+          '<button class="emailsel" type="button">Create Email</button></div>' +
       '</section>' +
       '<div class="dr-below">' +
         sections.filter(function(s){ return !s.fold; }).map(function(s){ return detailSectionHtml(s, p, "dr-extra"); }).join("") +
         drawerFactsHtml(p, view, lead, t) +
-        (done.length ? drawerFoldHtml({id: "done", title: closed ? "Completed or closed reviews" : "Completed reviews", count: done.length,
+        (done.length ? drawerFoldHtml({id: "done", title: closed ? "Completed Or Closed Reviews" : "Completed Reviews", count: done.length,
           hint: done.map(function(x){ return x.taskType && x.track === "lu" ? x.taskType : x.label; }).join(", "), html: reviewsTableHtml(p, rt, done)}) : '') +
-        (values.length ? drawerFoldHtml({id: "values", title: "Workflow values from Accela", count: values.length,
+        (values.length ? drawerFoldHtml({id: "values", title: "Workflow Values From Accela", count: values.length,
           hint: "Status, active and complete, as reported", html: workflowValuesHtml(values)}) : '') +
         (lead && lead.folds ? lead.folds(p).map(drawerFoldHtml).join("") : '') +
         sections.filter(function(s){ return s.fold; }).map(function(s){ return detailFoldHtml(s, p); }).join("") + team +

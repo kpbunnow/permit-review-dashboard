@@ -474,7 +474,7 @@ var CONTACT_STATE_TEXT = {
 // a permit on both lists either one will do: the newest answer is shown.
 function contactAdvice(s, purpose){
   var read = sourcesNeeded(), of = s.of || [];
-  if (!of.length || of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "Refresh data " + purpose + ".";
+  if (!of.length || of.some(function(a){ return read.indexOf(a.id) >= 0; })) return "Refresh Data " + purpose + ".";
   // Not the view whose contacts are in a newer format: refreshing cannot help there.
   var use = of.filter(function(a){ var e = REPORT_SOURCES[a.id].error; return !(e && e.unsupported); })[0] || of[0];
   return "Open " + REPORT_SOURCES[use.list].label + " and refresh data there " + purpose + ".";

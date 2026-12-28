@@ -55,7 +55,7 @@ test("Historic: a filter that picks the second task moves the row's clock, stage
   const details = d.drawerHtml(p, "hist");
   // FD1: the window leads with the row's task (before: a marked table row).
   const picked = details.match(/<dl class="dr-decision"[^>]*data-task-id="([^"]+)"[\s\S]*?<\/dl>/);
-  assert.ok(picked, "Full details marks the row's task");
+  assert.ok(picked, "Full Details marks the row's task");
   assert.equal(picked[1], other.id);
   assert.match(picked[0], new RegExp(d.fmtDate(other.date).replace(/\//g, "\\/")));
   assert.match(picked[0], new RegExp(other.days + " business days<"));
@@ -188,7 +188,7 @@ test("Site Plan: the matching task's status date, else the record's opening date
   assert.match(opened.label, /^Since opened /);
 });
 
-test("Issued permits count calendar days from the issued date; the inspection summary keeps the completion date", () => {
+test("Issued Permits count calendar days from the issued date; the inspection summary keeps the completion date", () => {
   const d = load();
   const permits = new Map();
   const issued = ago(d, 45), inspected = ago(d, 20);
@@ -217,14 +217,14 @@ test("Online applications: filed date until Intake has a status date; Needs Info
   assert.equal(b.date, d.fmtDate(asked));
 });
 
-// FD1: "Task active: Yes · complete: No" on every open row said nothing. The
+// FD1: "Task Active: Yes · complete: No" on every open row said nothing. The
 // flags are read aloud and in the hover text, and shown in words only where
 // they disagree with the row's group or its status.
-test("Full details shows a task's flags in words only when they disagree; every task's values stay in one fold", () => {
+test("Full Details shows a task's flags in words only when they disagree; every task's values stay in one fold", () => {
   const d = load(), flags = (status, active, complete, known) => d.reviewFlagsHtml(Object.assign({track: "lu", status,
     active, complete, activityKnown: true, completionKnown: true}, known));
-  const quiet = /^<span class="visually-hidden"> Task active: (Yes · complete: No|No · complete: Yes)<\/span>$/;
-  const loud = /^<span class="rd-sub">Task active: /;
+  const quiet = /^<span class="visually-hidden"> Task Active: (Yes · complete: No|No · complete: Yes)<\/span>$/;
+  const loud = /^<span class="rd-sub">Task Active: /;
   assert.match(flags("In Review", true, false), quiet);
   assert.match(flags("", true, false), quiet);
   assert.match(flags("Approved", false, true), quiet);
@@ -275,7 +275,7 @@ test('newest first turns the dates of one age round, not the record numbers, and
   assert.equal(D.newestTie(Infinity), Infinity);
 });
 
-test('My work orders records of one age as the list does', () => {
+test('My Work orders records of one age as the list does', () => {
   const D = load();
   D.STATE.today = new Date(2026, 2, 16);
   D.STATE.byId = new Map();
@@ -311,7 +311,7 @@ test("Site Plan counts every unfinished LM child even when only some appear as o
       snapshot(d, [p]);
       const html = d.drawerHtml(p, "lu");
       assert.equal(d.landReadinessFor(p).ready, false);
-      assert.ok(html.includes('Agencies remaining</dt><dd><strong>' + (rows.length - 1) + ' of ' + rows.length + '</strong>'), other + " " + html.match(/Agencies remaining.{0,75}/));
+      assert.ok(html.includes('Agencies Remaining</dt><dd><strong>' + (rows.length - 1) + ' of ' + rows.length + '</strong>'), other + " " + html.match(/Agencies Remaining.{0,75}/));
     }
   }
 });

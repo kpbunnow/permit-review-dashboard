@@ -107,7 +107,7 @@ function paintEmail(){
   if (plan && plan.url.length > CONFIG.EMAIL_MAX_LINK) issue = "Too many recipients for a mail link. Choose a formatted draft.";
   em("Privacy").hidden = data.to.length + data.cc.length < 2;
   em("Open").disabled = !!issue;
-  em("Open").textContent = {open: "Open Outlook draft", download: "Download draft", plain: "Open plain draft"}[method];
+  em("Open").textContent = {open: "Open Outlook Draft", download: "Download Draft", plain: "Open Plain Draft"}[method];
   var notice = {open: "Check the draft and signature in Outlook. Only you can send it.",
     download: "Open the file in Outlook. Delete your downloaded copy when finished.",
     plain: plan && plan.copyText ? "Long message. Plain text needs a paste. Choose a formatted draft to avoid it." :

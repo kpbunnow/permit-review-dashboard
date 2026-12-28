@@ -63,10 +63,10 @@ function inspectionsHtml(p, view){
       '<th scope="row" data-label="Inspection">' + (clean(r.InspectionType) ? esc(clean(r.InspectionType)) : none) + '</th>' +
       '<td data-label="Inspector">' + (clean(r.Inspector) ? esc(clean(r.Inspector)) : none) + '</td>' +
       '<td data-label="Result">' + (result ? '<span class="st-pill' + (tone ? " " + tone : "") + '">' + esc(result) + '</span>' : none) + '</td>' +
-      '<td class="rd-cmt" data-label="Result comment">' + (clean(r.ResultComment) ? linkedTextHtml(r.ResultComment.trim(), p.record_id) : none) + '</td>' +
+      '<td class="rd-cmt" data-label="Result Comment">' + (clean(r.ResultComment) ? linkedTextHtml(r.ResultComment.trim(), p.record_id) : none) + '</td>' +
     '</tr>';
   }).join("");
   return '<div class="rd-wrap"><table class="rd-table insp-table"><thead><tr><th scope="col">Date</th>' +
     '<th scope="col">Inspection</th><th scope="col">Inspector</th><th scope="col">Result</th>' +
-    '<th scope="col">Result comment</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+    '<th scope="col">Result Comment</th></tr></thead><tbody>' + body + '</tbody></table></div>';
 }

@@ -154,7 +154,7 @@ test("freshness: badge and banner text (times in Central, like the header)", () 
   const stale = D.reportFreshness("historic", { ok: false, stale: true, at, message: "HTTP 500" }, now);
   assert.match(stale.banner, /could not be refreshed \(HTTP 500\)\. Showing the copy loaded 1:30\sPM; statuses may be out of date/);
   const file = D.reportFreshness("main", { ok: true, at, source: "file", filename: "main.xml" }, now);
-  assert.match(file.banner, /downloaded copy of the Active workflow report \(main\.xml\)/);
+  assert.match(file.banner, /downloaded copy of the Active Workflow report \(main\.xml\)/);
   assert.match(file.detail, /does not say when the report was run/);
   assert.doesNotMatch(file.detail, /live/);
   const old = D.reportFreshness("main", { ok: true, at: new Date(2026, 10, 22, 8, 0), source: "server" }, now);
@@ -199,7 +199,7 @@ test('issuance-only clock uses status, latest intake, then filed, never the due 
       const clock = d.recordClock(p, view);
       assert.equal(clock.days, age);
       assert.equal(clock.label.startsWith(label), true, clock.label);
-      // The hover text and Full details' start date, as in 7.53.
+      // The hover text and Full Details' start date, as in 7.53.
       const from = {'Since status': "the review's status date, 12/07/2026", 'Since filed': 'the date it was filed, 12/03/2026 (no review action recorded yet)',
         'Since intake': 'intake, ' + (age === null ? '' : '12/04/2026') + ' (no review action recorded yet)'}[label];
       assert.equal(clock.from, from);

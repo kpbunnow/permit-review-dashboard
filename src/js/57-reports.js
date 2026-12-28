@@ -42,7 +42,7 @@ function perfSummaryLines(){
 // load generation. Combining providers always starts from clean main records,
 // so supplemental fields can never mutate a cached main snapshot.
 var REPORT_SOURCES = {
-  main: { label: "Active workflow", url: CONFIG.PROXY_URL, timeoutMs: CONFIG.ACTIVE_REPORT_TIMEOUT_MS, parse: parseReportXml, merge: mergeMainSnapshot,
+  main: { label: "Active Workflow", url: CONFIG.PROXY_URL, timeoutMs: CONFIG.ACTIVE_REPORT_TIMEOUT_MS, parse: parseReportXml, merge: mergeMainSnapshot,
     matches: function(root){ return root && root.localName === "Report" &&
       (root.namespaceURI === SSRS_NS || root.getAttribute("Name") === SSRS_NS || (!root.namespaceURI && !root.getAttribute("Name"))); },
     // F3 contract: what a row is, its key, which section lists its records
@@ -70,7 +70,7 @@ var REPORT_SOURCES = {
   // Worked out by the server from live Accela data (56a-site-approvals.js;
   // TRIAL-96-G): which building plans are approved where each Site Plan record
   // is. A companion: the list never waits for it.
-  siteApprovals: { label: "Building plans at Site Plan locations", url: CONFIG.SITE_APPROVALS_PROXY_URL, timeoutMs: CONFIG.SITE_APPROVALS_TIMEOUT_MS,
+  siteApprovals: { label: "Building Plans At Site Plan Locations", url: CONFIG.SITE_APPROVALS_PROXY_URL, timeoutMs: CONFIG.SITE_APPROVALS_TIMEOUT_MS,
     parse: parseSiteApprovalsXml, merge: mergeSiteApprovalRows, matches: siteApprovalsRootMatches,
     records: false, companionOf: "landuse", saidInSection: true, usedBy: "the building plans approved at a Site Plan location",
     contract: {grain: "one row per building plan permit shown beside a Site Plan record, or one row for a record that has none", keys: CONFIG.LAND_USE.APPROVALS_KEY, home: null,
@@ -85,14 +85,14 @@ var REPORT_SOURCES = {
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
       scope: "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages", complete: true,
-      schema: 4, nullable: ["IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
-        "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "FeeNew", "Holds", "OtherOpenCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
+      schema: 5, nullable: ["IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
+        "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "FeeNew", "Holds", "OtherOpenCount", "BuildingCount", "BuildingNotIssued", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59a-issued.js; roadmap S1, 6.10 trial): issued permits
   // that are not closed. Records, not reviews: home null, so they are listed
   // only by the Issued permits view's own selector.
-  issued: { label: "Issued permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
+  issued: { label: "Issued Permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "Permitting/Building and Permitting/Zoning permits issued in the last 1097 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
@@ -102,7 +102,7 @@ var REPORT_SOURCES = {
   // Database only (59e-intake.js; 6.50 trial): BLD records left at an open
   // Intake task, with their contacts on the row. Records, not reviews: home
   // null, so only the intake queues' own selectors list them.
-  intake: { label: "Online intake", url: CONFIG.INTAKE_PROXY_URL, timeoutMs: CONFIG.INTAKE_REPORT_TIMEOUT_MS,
+  intake: { label: "Online Intake", url: CONFIG.INTAKE_PROXY_URL, timeoutMs: CONFIG.INTAKE_REPORT_TIMEOUT_MS,
     parse: parseIntakeXml, merge: mergeIntakeRows, matches: intakeRootMatches,
     contract: {grain: "one row per BLD record with an open Intake task", keys: ["RecordID"], home: null,
       scope: "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake", complete: true,
@@ -113,7 +113,7 @@ var REPORT_SOURCES = {
   // Database only (59i-certificates.js; 7.26 trial): issued BLDNRC / BLDNCC
   // permits whose Certificate of Occupancy task is not completed. Records,
   // not reviews: home null, so only the tab's own selector lists them.
-  certificates: { label: "Certificate of Occupancy", url: CONFIG.CERTIFICATES_PROXY_URL, timeoutMs: CONFIG.CERTIFICATES_REPORT_TIMEOUT_MS,
+  certificates: { label: "Certificate Of Occupancy", url: CONFIG.CERTIFICATES_PROXY_URL, timeoutMs: CONFIG.CERTIFICATES_REPORT_TIMEOUT_MS,
     parse: parseCertificatesXml, merge: mergeCertificateRows, matches: certificatesRootMatches,
     contract: {grain: "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed", keys: ["RecordID"], home: null,
       scope: "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed", complete: true,
@@ -128,7 +128,7 @@ var REPORT_SOURCES = {
   // names, and many certificate permits are older or closed. It sits before
   // issuedContacts because that merge remembers its last answer and assumes
   // no later source adds contacts.
-  certificateContacts: { label: "Certificate of Occupancy contacts", url: CONFIG.CERTIFICATE_CONTACTS_PROXY_URL, timeoutMs: CONFIG.CERTIFICATES_REPORT_TIMEOUT_MS,
+  certificateContacts: { label: "Certificate Of Occupancy Contacts", url: CONFIG.CERTIFICATE_CONTACTS_PROXY_URL, timeoutMs: CONFIG.CERTIFICATES_REPORT_TIMEOUT_MS,
     parse: parseCertificateContactsXml, merge: mergeCertificateContactRows, matches: certificateContactsRootMatches,
     records: false, companionOf: "certificates", usedBy: "the Contact button in the Certificate of Occupancy tab",
     contract: {grain: "one row per contact on a permit the Certificate of Occupancy tab lists", keys: ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"], home: null,
@@ -140,7 +140,7 @@ var REPORT_SOURCES = {
   // permits. Its companion: asked for whenever the Issued permits view asks
   // for its own report (reportsInSection), and only fills in permits that
   // report listed, so it alone never paints the page.
-  issuedContacts: { label: "Issued permit contacts", url: CONFIG.ISSUED_CONTACTS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
+  issuedContacts: { label: "Issued Permit Contacts", url: CONFIG.ISSUED_CONTACTS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedContactsXml, merge: mergeIssuedContactRows, matches: issuedContactsRootMatches,
     records: false, companionOf: "issued", usedBy: "the Contact button in the Issued permits view",
     contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"], home: null,
@@ -151,9 +151,9 @@ var REPORT_SOURCES = {
   // Database only (59d-issued-inspections.js; 6.39): each listed permit's
   // inspection summary, a companion like the contacts. The list never waits
   // for it; the four Issued permits queues list nothing until it arrives.
-  issuedInspections: { label: "Issued permit inspections", url: CONFIG.ISSUED_INSPECTIONS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
+  issuedInspections: { label: "Issued Permit Inspections", url: CONFIG.ISSUED_INSPECTIONS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedInspectionsXml, merge: mergeIssuedInspectionRows, matches: issuedInspectionsRootMatches,
-    records: false, companionOf: "issued", usedBy: "the Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-up, About To Expire, Need Renewal Or Final Inspection and Expired Close Permit queues",
+    records: false, companionOf: "issued", usedBy: "the Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-Up, About To Expire, Need Renewal Or Final Inspection and Expired Close Permit queues",
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["InspectionsUndated", "NextInspectionDate", "UpcomingInspectionDate", "LatestScheduledDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult", "LastInspectionId"],
@@ -433,7 +433,7 @@ function fetchReportTextOnce(provider){
       if (!/^[a-f0-9]{64}$/.test(token || "")) token = "";
       var unchanged = response.status === 204;
       if (unchanged && (!previous || previous !== token || provider.snapshotToken !== token)) {
-        throw new Error("The report has no matching copy. Refresh data to try again.");
+        throw new Error("The report has no matching copy. Refresh Data to try again.");
       }
       var stamp = response.headers.get("X-Dashboard-Fetched-At");
       var at = stamp ? new Date(stamp) : null;
@@ -1030,11 +1030,11 @@ var FRESHNESS_BANNER = {
   loading: function(c){ return "The " + c.name + " is still loading. Its permits appear here when it arrives."; },
   old: function(c){
     return "The " + c.name + " was last loaded " + freshAgo(c.at, c.now) + " (" + c.time +
-      "). Refresh data to see current statuses.";
+      "). Refresh Data to see current statuses.";
   },
   file: function(c){
     return "Showing a downloaded copy of the " + c.name + c.file + ", loaded " + c.time +
-      ". It does not update by itself; use Refresh data when the report server is reachable.";
+      ". It does not update by itself; use Refresh Data when the report server is reachable.";
   },
   stale: function(c){
     return "The " + c.name + " could not be refreshed" + (c.reason ? " (" + c.reason + ")" : "") +
@@ -1159,7 +1159,7 @@ var INCOMPLETE_TEXT = {
   "unsupported": function(){ return "cannot be read by this version of the dashboard"; }
 };
 
-var SITE_UNCHECKED_WHERE = "Choose Building plan not checked under Queue to see which.";
+var SITE_UNCHECKED_WHERE = "Choose Building Plan Not Checked under Queue to see which.";
 function viewCompleteness(rt, reports, now){
   var def = reviewTypeDef(rt), own = def.report || "main", out = [];
   reports = reports || {};
@@ -1192,7 +1192,7 @@ function viewCompleteness(rt, reports, now){
   if (gaps) {
     var ownLabel = (REPORT_SOURCES[own] || {}).label || own, gapText = "has a task without a name on " + gaps + (gaps === 1 ? " record" : " records");
     out.push({id: own, label: ownLabel, state: "incomplete records", text: gapText, note: "",
-      detail: ownLabel + " " + gapText + ". Open the Check LM workflow queue to see " + (gaps === 1 ? "it" : "them") + "."});
+      detail: ownLabel + " " + gapText + ". Open the Check LM Workflow queue to see " + (gaps === 1 ? "it" : "them") + "."});
   }
   var schema = viewSourceNotice(def.letterSource ? Object.assign({}, def, {letterSource: null}) : def, reports[own], reports);
   if (schema) out.push({id: own, label: (REPORT_SOURCES[own] || {}).label || own, state: "unconfirmed",
@@ -1316,11 +1316,11 @@ function renderReportStatus(viewReport){
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
     '<span class="src-msg">' + esc(f.banner + (also ? " " + also.trim() : "")) + '</span>' +
     '<span class="src-actions">' +
-    (f.state !== "loading" ? '<button type="button" class="src-act" data-act="retry"' + (_loadInFlight ? ' disabled' : '') + '>Refresh data</button>' : '') +
-    (f.state !== "loading" && f.state !== "old" ? '<button type="button" class="src-act" data-act="file">Load downloaded XML\u2026</button>' : '') +
-    (f.error ? '<button type="button" class="src-act" data-act="help">Recovery help</button>' : '') +
+    (f.state !== "loading" ? '<button type="button" class="src-act" data-act="retry"' + (_loadInFlight ? ' disabled' : '') + '>Refresh Data</button>' : '') +
+    (f.state !== "loading" && f.state !== "old" ? '<button type="button" class="src-act" data-act="file">Load Downloaded XML\u2026</button>' : '') +
+    (f.error ? '<button type="button" class="src-act" data-act="help">Recovery Help</button>' : '') +
     '</span>' +
-    (f.error && reports[id] && reports[id].message ? '<details class="src-details"><summary>Error details</summary><pre>' +
+    (f.error && reports[id] && reports[id].message ? '<details class="src-details"><summary>Error Details</summary><pre>' +
       esc(reports[id].message) + '</pre></details>' : '') : "";
   var banner = document.getElementById("sourceBanner");
   if (!banner || html === _freshHtml.banner) return;

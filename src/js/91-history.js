@@ -341,8 +341,8 @@ function historyHtml(m){
     return m.byPerson[b].decisions - m.byPerson[a].decisions || a.localeCompare(b);
   });
   if (people.length) {
-    bits.push('<table class="m-table"><thead><tr><th>Decided by</th><th class="m-num">Decisions</th>' +
-      '<th class="m-num">Approved</th><th class="m-num">Info required</th><th class="m-num">Denied</th>' +
+    bits.push('<table class="m-table"><thead><tr><th>Decided By</th><th class="m-num">Decisions</th>' +
+      '<th class="m-num">Approved</th><th class="m-num">Info Required</th><th class="m-num">Denied</th>' +
       '</tr></thead><tbody>');
     people.forEach(function(name){
       var d = m.byPerson[name];
@@ -352,7 +352,7 @@ function historyHtml(m){
     });
     bits.push('</tbody></table>');
   }
-  bits.push('<details class="m-defs"><summary>How these are counted</summary><ul>' +
+  bits.push('<details class="m-defs"><summary>How These Are Counted</summary><ul>' +
     '<li><b>Decision</b>: a status change to Approved, Approved with Conditions, Additional Info Required or Denied. The same status saved twice in a row counts once.</li>' +
     '<li><b>Time to first decision</b>: from the task&rsquo;s first status to its first decision. A task whose first status is already a decision is left out.</li>' +
     '<li><b>Resubmission cycle</b>: an Additional Info Required followed by the next new submission.</li>' +
@@ -383,12 +383,12 @@ function renderHistory(){
   var box = document.getElementById("mHistory");
   if (!box) return;
   var track = HISTORY.track;
-  var head = '<h3 class="m-h">Review history</h3>';
+  var head = '<h3 class="m-h">Review History</h3>';
   if (HISTORY_TRACKS.indexOf(track) < 0) {
     box.innerHTML = head + '<p class="m-empty">Review history covers Building Code and Zoning reviews only.</p>';
     return;
   }
-  var retry = '<button type="button" class="m-jump" id="historyRetry">Try again</button>';
+  var retry = '<button type="button" class="m-jump" id="historyRetry">Try Again</button>';
   // A small Refresh beside the time: history is fetched on demand, so the
   // person reading it decides when an older copy is not good enough.
   var status = '<p class="m-sub m-hist-status">' + esc(historyStatusLine()) +

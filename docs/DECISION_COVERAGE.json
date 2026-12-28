@@ -79,7 +79,7 @@
           "tests/js/online-permits-scope.test.js::TRIAL-43: Ready To Issue keeps every safety check on a permit that moves there",
           "tests/js/online-permits-scope.test.js::TRIAL-43: a review reopened as not started stays in the queues, never ready, until issuance refreshes",
           "tests/js/online-permits-scope.test.js::TRIAL-43: whichever report is late, fails or comes back, the permit has one home",
-          "tests/js/online-permits-scope.test.js::TRIAL-43: only the view changes: the reviews, Full details and search text of the permit stay"
+          "tests/js/online-permits-scope.test.js::TRIAL-43: only the view changes: the reviews, Full Details and search text of the permit stay"
         ],
         "counts": [
           "tests/js/issuance-cases.test.js::DV1: view counts equal the hand-written cases"
@@ -121,7 +121,7 @@
     },
     {
       "id": "DV2",
-      "title": "Online intake",
+      "title": "Online Intake",
       "area": "intake",
       "env": "INTAKE",
       "suites": [
@@ -195,7 +195,7 @@
     },
     {
       "id": "DV3",
-      "title": "Issued permits and inspections",
+      "title": "Issued Permits and inspections",
       "area": "issued",
       "env": "ISSUED",
       "suites": [
@@ -230,13 +230,13 @@
         ],
         "page": [
           "tests/js/issued-cases.test.js::DV3: every case shows its hand-written views",
-          "tests/js/issued-cases.test.js::DV3: Full details lists each permit"
+          "tests/js/issued-cases.test.js::DV3: Full Details lists each permit"
         ],
         "counts": [
           "tests/js/issued-cases.test.js::DV3: a partial or out-of-date summary leaves the unreported permits out"
         ],
         "browser": [
-          "tools/smoke/issuance.cjs::DV3: every Issued permits queue lists exactly"
+          "tools/smoke/issuance.cjs::DV3: every Issued Permits queue lists exactly"
         ]
       },
       "perturbations": {
@@ -318,7 +318,7 @@
           "tests/js/site-plan-cases.test.js::DV4: every case shows its hand-written tasks"
         ],
         "respell": [
-          "tests/js/site-plan-cases.test.js::DV4: a respelled task name is its own Task type choice"
+          "tests/js/site-plan-cases.test.js::DV4: a respelled task name is its own Task Type choice"
         ],
         "whitespace": [
           "tests/js/site-plan-cases.test.js::DV4: every case shows its hand-written tasks"
@@ -446,7 +446,7 @@
         ],
         "page": [
           "tests/js/arrival-cases.test.js::every inspection on the board matches",
-          "tests/js/arrival-cases.test.js::Needs attention",
+          "tests/js/arrival-cases.test.js::Needs Attention",
           "tests/js/arrival-cases.test.js::the earlier day's results match on the same parent",
           "tests/js/arrival-days.test.js::each read of a changing day shows the hand-written board",
           "tests/js/arrival-days.test.js::the earlier day opens on the last working day"
@@ -455,7 +455,7 @@
           "tests/js/arrival-cases.test.js::record and inspection counts stay apart"
         ],
         "browser": [
-          "tools/smoke/inspections.cjs::DV6: inspection routes, times, Needs attention",
+          "tools/smoke/inspections.cjs::DV6: inspection routes, times, Needs Attention",
           "tools/smoke/inspections.cjs::DV6: cleared route orders show no wrong time"
         ]
       },
@@ -548,7 +548,7 @@
     },
     {
       "id": "DV8",
-      "title": "Contacts of Issued permits and Certificate of Occupancy",
+      "title": "Contacts of Issued Permits and Certificate of Occupancy",
       "area": "contact",
       "env": "CONTACT",
       "suites": [
@@ -575,7 +575,7 @@
           "tests/js/contact-returns.test.js::DV8: returning to a view draws the page again only when a shared contact differs"
         ],
         "browser": [
-          "tools/smoke/issuance.cjs::DV8: each Issued permit's contact panel and email",
+          "tools/smoke/issuance.cjs::DV8: each Issued Permit's contact panel and email",
           "tools/smoke/issuance.cjs::DV8: each Certificate of Occupancy permit's contact panel and email",
           "tools/smoke/issuance.cjs::DV8: after a refresh in either view",
           "tools/smoke/issuance.cjs::DV8: returning to ",
@@ -659,14 +659,14 @@
   "not_covered": {
     "views": {},
     "sources": {
-      "history": "Review history in Metrics (HISTORY_SQL); its bounds and refusals are checked by history-payload tests, not by hand-written decision cases.",
+      "history": "Review History in Metrics (HISTORY_SQL); its bounds and refusals are checked by history-payload tests, not by hand-written decision cases.",
       "site_places": "Building plans approved at a Site Plan location: no own case generator. Its hand-written cases (CASES in tests/test_location_match.py) run through the real query and the adapter in tests/test_site_approvals.py, the answer in tests/test_site_plan_approvals.py and the page in tests/js/site-approvals.test.js."
     },
     "stages": [
       "SSRS reports themselves (the report server fallback): only their database copies are emulated.",
       "SQL Server compile and plan, and Madison's real tables: the city-PC run.",
-      "Actual arrival accuracy: needs authorized entered times (arrival_admin.py calibrate).",
-      "My work & team: acceptance deferred; no decision case."
+      "Actual Arrival accuracy: needs authorized entered times (arrival_admin.py calibrate).",
+      "My Work & Team: acceptance deferred; no decision case."
     ]
   }
 }

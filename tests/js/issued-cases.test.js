@@ -1,5 +1,5 @@
 "use strict";
-// DV3 decision verification, page stages: the Issued permits list, its six
+// DV3 decision verification, page stages: the Issued Permits list, its six
 // queues and an issued permit's inspection history. The answers the real
 // ISSUED_SQL, ISSUED_INSPECTIONS_SQL and INSPECTIONS_SQL return for the
 // synthetic cases (tests/fixtures/issued_cases_answer.xml,
@@ -30,16 +30,16 @@ const QUEUES = ['needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expi
 // The card each queue files a permit under, by hand from the staff
 // definitions (6.43): where its inspections stand, or how long ago it failed.
 const CARD = {
-  needinsp: {none: 'Not scheduled', scheduled: 'Inspection scheduled'},
-  nextinsp: {completed: 'Nothing scheduled', scheduled: 'Next inspection scheduled'},
-  failinsp: {recent: 'Failed 31\u201390 days ago', long: 'Failed over 90 days ago', undated: 'Failed, date not reported'},
-  expiring: {none: 'Never inspected', completed: 'Inspected, nothing scheduled', scheduled: 'Inspection scheduled'}
+  needinsp: {none: 'Not Scheduled', scheduled: 'Inspection Scheduled'},
+  nextinsp: {completed: 'Nothing Scheduled', scheduled: 'Next Inspection Scheduled'},
+  failinsp: {recent: 'Failed 31\u201390 Days Ago', long: 'Failed Over 90 Days Ago', undated: 'Failed, Date Not Reported'},
+  expiring: {none: 'Never Inspected', completed: 'Inspected, Nothing Scheduled', scheduled: 'Inspection Scheduled'}
 };
 CARD.renewal = CARD.expired = CARD.expiring;
-// The Issued permits list's own cards, by calendar days since issued (6.38).
-const AGE_CARD = {month: 'Issued in the last 30 days', quarter: 'Issued 31\u201390 days ago',
-  year: 'Issued 91 days to a year ago', older: 'Issued over a year ago'};
-const NOT_LOADED = 'Inspections not loaded';
+// The Issued Permits list's own cards, by calendar days since issued (6.38).
+const AGE_CARD = {month: 'Issued In The Last 30 Days', quarter: 'Issued 31\u201390 Days Ago',
+  year: 'Issued 91 Days To A Year Ago', older: 'Issued Over A Year Ago'};
+const NOT_LOADED = 'Inspections Not Loaded';
 
 function domain(today) {
   const D = load({document:{readyState:'loading',addEventListener(){},querySelector(){return {value:'plan'};}}});
@@ -103,7 +103,7 @@ function run(D, listText, summaryText, today) {
   }
   return {out, permits, merged, companion, now};
 }
-// What a row says is scheduled, and its reason in Failed Inspection Needs Follow-up.
+// What a row says is scheduled, and its reason in Failed Inspection Needs Follow-Up.
 function lineOf(D, p, now) {
   const html = D.issuedRowLineHtml(p, p.isd_item, now);
   const text = re => { const m = re.exec(html); return m ? m[1].replace(/<[^>]*>/g, '') : ''; };
@@ -112,12 +112,12 @@ function lineOf(D, p, now) {
 }
 
 function expectedComments(e) {
-  const parts = e.balance ? ['Balance due ' + e.balance] : [];
+  const parts = e.balance ? ['Balance Due ' + e.balance] : [];
   if (!e.done) parts.push('No completed inspections');
   else if (e.last) parts.push('Last inspection ' + (dayText(e.last[3]) || 'date not reported') + ' (' + e.last[2] + ', ' + e.last[1] + ')');
   // TRIAL-34-P: where a case gives the row's words, the comment says the same.
-  if (e.pending) parts.push(e.says ? e.says.split(' \u00b7 ').join('; ').replace('Scheduled, no date reported', 'Inspection scheduled') :
-    e.next ? 'Next scheduled ' + dayText(e.next) : 'Inspection scheduled');
+  if (e.pending) parts.push(e.says ? e.says.split(' \u00b7 ').join('; ').replace('Scheduled, no date reported', 'Inspection Scheduled') :
+    e.next ? 'Next scheduled ' + dayText(e.next) : 'Inspection Scheduled');
   return parts.join('; ');
 }
 
@@ -170,7 +170,7 @@ test('DV3: every case shows its hand-written views, cards, inspection summary an
   }
 });
 
-test('DV3: Full details lists each permit\'s own inspections newest first, starting with the summary\'s latest', () => {
+test('DV3: Full Details lists each permit\'s own inspections newest first, starting with the summary\'s latest', () => {
   for (const seed of SEEDS) {
     const D = domain(), got = run(D, LIST, SUMMARY), r = rng(seed + 1);
     for (const c of CASES.filter(c => c.expect.listed)) {
@@ -183,7 +183,7 @@ test('DV3: Full details lists each permit\'s own inspections newest first, start
       const html = D.inspectionsHtml(g.p, {rows});
       for (const [id, note] of Object.entries(c.expect.comments)) {
         const row = html.split('</tr>').find(part => part.includes('data-inspection="' + id + '"'));
-        assert.ok(row && row.includes('data-label="Result comment">' + note + '</td>'), 'stage history-comment: ' + where + ' #' + id);
+        assert.ok(row && row.includes('data-label="Result Comment">' + note + '</td>'), 'stage history-comment: ' + where + ' #' + id);
       }
       if (c.id === 'H03') {
         const entry = {rows, source: 'server', freshness: 'live'};
@@ -249,7 +249,7 @@ test('DV3: one changed synthetic fact fails with its case, and restoring it pass
   assert.equal(compare(D, run(D, LIST, SUMMARY)), null, 'restored');
 });
 
-test('DV3: swapping the same-day results of Q18 and Q19 swaps their Failed Inspection Needs Follow-up membership', () => {
+test('DV3: swapping the same-day results of Q18 and Q19 swaps their Failed Inspection Needs Follow-Up membership', () => {
   if (ONLY) return;
   const [a, b] = ['Q18', 'Q19'].map(id => DOC.cases.find(c => c.id === id));
   const resultOf = rec => SUMMARY.match(new RegExp('RecordID="' + rec + '"[^>]*LastInspectionResult="([^"]*)"'))[1];
@@ -419,7 +419,7 @@ test('TRIAL-34-P: the comment and the email\'s next inspection follow the day, a
 test('D-67: a past inspection counts under nothing scheduled, by the page\'s date, and an unknown one never does', () => {
   if (ONLY) return;
   const card = (got, id, q) => got.out.get(caseOf(id).key.join('/')).cards[q];
-  const NEXT = 'Next inspection scheduled', NONE = 'Nothing scheduled';
+  const NEXT = 'Next Inspection Scheduled', NONE = 'Nothing Scheduled';
   // The answer of March 18 on later days: today still counts, yesterday not.
   for (const [day, sb2, sc2, sd2, se2, sf2] of [[18, NEXT, NEXT, NEXT, NEXT, NEXT], [19, NONE, NONE, NEXT, NEXT, NEXT],
     [20, NONE, NONE, NONE, NEXT, NEXT], [26, NONE, NONE, NONE, NEXT, NONE]]) {
@@ -430,7 +430,7 @@ test('D-67: a past inspection counts under nothing scheduled, by the page\'s dat
   // are not, so nothing is claimed and the card stays the scheduled one.
   const got = run(domain(), LIST, older(SUMMARY));
   assert.deepEqual([card(got, 'SA2', 'nextinsp'), card(got, 'SA3', 'needinsp'), card(got, 'C1', 'expiring'), card(got, 'C3', 'expiring')],
-    [NONE, 'Not scheduled', 'Inspected, nothing scheduled', 'Never inspected']);
+    [NONE, 'Not Scheduled', 'Inspected, Nothing Scheduled', 'Never Inspected']);
   assert.deepEqual([card(got, 'SF2', 'nextinsp'), card(got, 'SJ2', 'nextinsp'), card(got, 'SJ3', 'needinsp')],
-    [NEXT, NEXT, 'Inspection scheduled']);
+    [NEXT, NEXT, 'Inspection Scheduled']);
 });

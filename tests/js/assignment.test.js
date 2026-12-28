@@ -45,10 +45,10 @@ test('after reassignment from A to B, open work belongs to B; A stays the last a
   assert.doesNotMatch(D.workNext(p, tasks, 'Previous Actor'), /Your next action/);
   const row = D.renderOneRecord ? D.renderOneRecord(p) : '';
   // 6.15: the line shows the name only; the label and department are in the hover text.
-  if (row) assert.match(row, /title="Assigned to: Current Owner \(Example Section\)"><span class="visually-hidden">Assigned to: <\/span><span class="trk-name">Current Owner<\/span><\/span>/);
+  if (row) assert.match(row, /title="Assigned To: Current Owner \(Example Section\)"><span class="visually-hidden">Assigned To: <\/span><span class="trk-name">Current Owner<\/span><\/span>/);
   const drawer = D.drawerHtml(p, 'plan');
-  // FD1: the first line of the window, with the department (before: the reviews table's "Assigned to" column).
-  assert.match(drawer, /<dt>Assigned to<\/dt><dd>Current Owner <span class="kv-dept">since 12\/01\/2026<\/span><span class="rd-sub">Last action by Previous Actor<\/span><span class="rd-sub">Example Section<\/span><\/dd>/);
+  // FD1: the first line of the window, with the department (before: the reviews table's "Assigned To" column).
+  assert.match(drawer, /<dt>Assigned To<\/dt><dd>Current Owner <span class="kv-dept">since 12\/01\/2026<\/span><span class="rd-sub">Last Action By Previous Actor<\/span><span class="rd-sub">Example Section<\/span><\/dd>/);
 });
 
 test('unknown assignment stays unknown: shown as last action, never owned', () => {
@@ -56,7 +56,7 @@ test('unknown assignment stays unknown: shown as last action, never owned', () =
   const p = permit(D); D.STATE.permits = [p];
   const t = plan(D, p);
   assert.equal(t.assignment, 'unknown');
-  assert.equal(t.rev, 'Previous Actor');          // what the row shows, labelled "Last action by"
+  assert.equal(t.rev, 'Previous Actor');          // what the row shows, labelled "Last Action By"
   assert.equal(work(D, p).rev, '');               // ...but nobody owns it in the work panel
   assert.equal(work(D, p).lastActor, 'Previous Actor');
   const tasks = Array.from(D.workTasks(p));
@@ -65,7 +65,7 @@ test('unknown assignment stays unknown: shown as last action, never owned', () =
   assert.match(next, /You acted last on Building Code Review; its current assignment is not reported/);
   assert.match(D.workNext(p, tasks, 'Someone Else'), /Current assignment is not reported/);
   const drawer = D.drawerHtml(p, 'plan');
-  assert.match(drawer, /<dt>Assigned to<\/dt><dd><span class="kv-none">Not reported<\/span> <span class="kv-dept">\(last action by Previous Actor\)<\/span><\/dd>/);
+  assert.match(drawer, /<dt>Assigned To<\/dt><dd><span class="kv-none">Not reported<\/span> <span class="kv-dept">\(last action by Previous Actor\)<\/span><\/dd>/);
 });
 
 test('an approved task without a live assignee uses its approval actor', () => {
@@ -76,7 +76,7 @@ test('an approved task without a live assignee uses its approval actor', () => {
   assert.equal(t.assignment, 'approval');
   assert.equal(t.rev, 'Decider');
   // 6.32: the name alone; "(from approval)" is no longer shown (staff request).
-  assert.match(D.drawerHtml(p, 'plan'), /<dt>Assigned to<\/dt><dd>Decider<\/dd>/);
+  assert.match(D.drawerHtml(p, 'plan'), /<dt>Assigned To<\/dt><dd>Decider<\/dd>/);
   assert.doesNotMatch(D.reviewsTableHtml(p, 'plan'), /from approval/);
 });
 
@@ -99,8 +99,8 @@ test('6.32: with nobody assigned, the Staff column and details name the last act
   assert.equal(t.rev, '');                       // still unassigned for queues, filters and Metrics
   const row = D.renderOneRecord(p);
   assert.match(row, /<span class="trk-name">Last Actor<\/span>/);
-  assert.match(row, /title="Last action by: Last Actor \u2014 not yet assigned"/);
-  assert.match(D.drawerHtml(p, 'plan'), /<dt>Assigned to<\/dt><dd>Last Actor<span class="rd-sub">Last action; not yet assigned since 12\/07\/2026<\/span>/);
+  assert.match(row, /title="Last Action By: Last Actor \u2014 not yet assigned"/);
+  assert.match(D.drawerHtml(p, 'plan'), /<dt>Assigned To<\/dt><dd>Last Actor<span class="rd-sub">Last action; not yet assigned since 12\/07\/2026<\/span>/);
   assert.equal(D.workPersonText(t, 'none'), 'Last Actor (last action)');
 });
 
@@ -246,7 +246,7 @@ test('6.33/6.34: the reviewer filter matches the name the Staff column shows, an
   assert.equal(D.filteredTasks(f, shown, D.reviewTasks(shown, 'plan')).length, 1);
   assert.equal(D.filteredTasks(f, assignedShort, D.reviewTasks(assignedShort, 'plan')).length, 1);
   assert.equal(D.staffName('Will'), 'Will');
-  // My review queue still means assigned work, reached by either spelling.
+  // My Review Queue still means assigned work, reached by either spelling.
   assert.equal(D.taskMatchesQueue(plan(D, shown), 'mine', 'Terry Example'), false);
   assert.equal(D.taskMatchesQueue(plan(D, assignedShort), 'mine', 'Terry'), false);   // Approved is not ours
 });
@@ -268,10 +268,10 @@ function assignedCell(track, o) {
   const p = permits.get('BLD-2099-00001');
   D.STATE.permits = [p];
   const t = Array.from(D.reviewTasks(p, track))[0], html = D.drawerHtml(p, VIEW[track]);
-  return {t, clock: D.recordClock(p, VIEW[track]), cell: (/<dt>Assigned to<\/dt><dd>(.*?)<\/dd>/.exec(html) || [])[1],
-    row: (/<td data-label="Assigned to">(.*?)<\/td>/.exec(D.reviewsTableHtml(p, 'plan')) || [])[1]};
+  return {t, clock: D.recordClock(p, VIEW[track]), cell: (/<dt>Assigned To<\/dt><dd>(.*?)<\/dd>/.exec(html) || [])[1],
+    row: (/<td data-label="Assigned To">(.*?)<\/td>/.exec(D.reviewsTableHtml(p, 'plan')) || [])[1]};
 }
-for (const track of Object.keys(SINCE)) test('TRIAL-102-G: Full details says since when the assignee has a task: ' + track, () => {
+for (const track of Object.keys(SINCE)) test('TRIAL-102-G: Full Details says since when the assignee has a task: ' + track, () => {
   const who = {AssignedTo: 'Pat Example', AssignedDate: '2026-12-04T09:30:00'};
   const since = 'Pat Example <span class="kv-dept">since 12/04/2026</span>';
   const with_ = assignedCell(track, who), without = assignedCell(track, {AssignedTo: 'Pat Example'});

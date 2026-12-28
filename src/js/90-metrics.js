@@ -137,12 +137,12 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
     return diff !== 0 ? diff : m.byReviewer[b].red - m.byReviewer[a].red;
   });
   if (revs.length) {
-    bits.push('<h3 class="m-h">Who is working on what</h3><table class="m-table">' +
-      '<thead><tr><th>Reviewer</th><th class="m-num">Needs review</th>' +
+    bits.push('<h3 class="m-h">Who Is Working On What</h3><table class="m-table">' +
+      '<thead><tr><th>Reviewer</th><th class="m-num">Needs Review</th>' +
       (m.noLimits ? '' : '<th class="m-num">Overdue</th>') +
-      '<th class="m-num">Revisions needed</th>' +
+      '<th class="m-num">Revisions Needed</th>' +
       '<th class="m-num">' + esc(doneLabel) + '</th>' +
-      (pickup ? '<th class="m-num">Ready to issue</th>' : '') + '</tr></thead><tbody>');
+      (pickup ? '<th class="m-num">Ready To Issue</th>' : '') + '</tr></thead><tbody>');
     revs.forEach(function(name){
       var d = m.byReviewer[name];
       // Every count is a button: clicking it lists exactly those permits

@@ -46,14 +46,14 @@
 
     <div id="statusErr" class="err-detail hidden"></div>
     <div id="statusActions" class="actions hidden">
-      <button id="retryBtn" type="button">Try automatic fetch again</button>
+      <button id="retryBtn" type="button">Try Automatic Fetch Again</button>
       <button id="helpBtn" type="button" class="secondary">Why is this failing?</button>
-      <button id="clearPreferencesBtn" type="button" class="secondary">Clear saved preferences</button>
-      <button id="returnToDataBtn" type="button" class="secondary hidden">Return to last successful data</button>
-      <button id="problemBtnError" type="button" class="secondary">Report a problem</button>
+      <button id="clearPreferencesBtn" type="button" class="secondary">Clear Saved Preferences</button>
+      <button id="returnToDataBtn" type="button" class="secondary hidden">Return To Last Successful Data</button>
+      <button id="problemBtnError" type="button" class="secondary">Report A Problem</button>
     </div>
     <details id="statusSupport" class="hidden">
-      <summary>Support details</summary>
+      <summary>Support Details</summary>
       <pre id="errorSupportSummary"></pre>
     </details>
   </div>
@@ -79,9 +79,9 @@
         aria-label="Reload data"
         title="Re-fetch the latest data">
         <span aria-hidden="true">&#x21bb;</span>
-        <span class="hdr-btn-label">Refresh data</span>
+        <span class="hdr-btn-label">Refresh Data</span>
       </button>
-      <button id="workCenterBtn" class="hdr-btn" type="button" aria-expanded="false" aria-controls="workCenter">My work &amp; team</button>
+      <button id="workCenterBtn" class="hdr-btn" type="button" aria-expanded="false" aria-controls="workCenter">My Work &amp; Team</button>
       <button id="metricsBtn" class="hdr-btn" type="button"
         aria-label="Show workload and aging metrics" aria-expanded="false"
         title="Workload for the selected review type, including permits hidden by search and filters">
@@ -92,7 +92,7 @@
         aria-pressed="false"
         title="Remember these filters so the dashboard opens on your own work every time. Saved on this computer only.">
         <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M5 3h10v14l-5-3-5 3z"/></svg></span>
-        <span class="hdr-btn-label">Save my filters</span>
+        <span class="hdr-btn-label">Save My Filters</span>
       </button>
       <!-- Report a problem (6.57, C5-problem-report.js): Support details, the
            page's recent errors and (on request) the connection checks as an
@@ -102,7 +102,7 @@
       <button id="problemBtn" class="hdr-btn" type="button"
         title="Email the maintainer what went wrong, with this computer's support details">
         <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M10 3 18 17H2z"/><path d="M10 8v4m0 2.5v.5"/></svg></span>
-        <span class="hdr-btn-label">Report a problem</span>
+        <span class="hdr-btn-label">Report A Problem</span>
       </button>
       <!-- 6.87 (maintainer): the staff user manual, beside Report a problem.
            A plain link: the server serves the manual built into this release
@@ -148,21 +148,21 @@
          Scrolls sideways rather than wrapping when more views are added. -->
     <div class="seg-wrap"><div class="seg" id="reviewTypes" role="radiogroup" aria-label="Review Type"></div></div>
     <label class="fb-field">Queue <select id="queuePreset" aria-label="Review queue">
-      <option value="all">All permits</option><option value="mine">My review queue</option>
-      <option value="online-unassigned" hidden>Unassigned in this queue</option>
+      <option value="all">All Permits</option><option value="mine">My Review Queue</option>
+      <option value="online-unassigned" hidden>Unassigned In This Queue</option>
       <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
-      <option value="applicant">Waiting on Applicant</option><option value="ready" hidden>LM ready to advance</option>
-      <option value="lmone" hidden>One agency remaining</option>
-      <option value="lmcheck" hidden>Check LM workflow</option>
-      <option value="bpapproved" hidden>Building plan approved here</option>
-      <option value="bpunchecked" hidden>Building plan not checked</option></select></label>
-    <label id="landTaskTypeLabel" class="fb-field hidden">Open task type <select id="landTaskType" aria-label="Open Site Plan task type"><option value="">Any task type</option></select></label>
+      <option value="applicant">Waiting On Applicant</option><option value="ready" hidden>LM Ready To Advance</option>
+      <option value="lmone" hidden>One Agency Remaining</option>
+      <option value="lmcheck" hidden>Check LM Workflow</option>
+      <option value="bpapproved" hidden>Building Plan Approved Here</option>
+      <option value="bpunchecked" hidden>Building Plan Not Checked</option></select></label>
+    <label id="landTaskTypeLabel" class="fb-field hidden">Open Task Type <select id="landTaskType" aria-label="Open Site Plan task type"><option value="">Any Task Type</option></select></label>
     <label id="myReviewerLabel" class="fb-field hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
     <!-- 7.36 (IWF-C): search, Filters and Reset wrap as one group, so Reset
          is never left alone on a line. -->
     <div class="fb-find">
     <div class="fb-search">
-      <label for="q" class="visually-hidden">Search permits</label>
+      <label for="q" class="visually-hidden">Search Permits</label>
       <input id="q" class="search" type="search"
         placeholder="Search number, address, description, staff, contact…"
         aria-label="Search permits by number, address, or name">
@@ -170,7 +170,7 @@
     <!-- IWF-D (7.39): opt-in search of every view (82-search-all.js). Off
          when the page opens, never saved, cleared by Reset. -->
     <label class="fb-all" title="Also list matches from every other view, with buttons to open them">
-      <input type="checkbox" id="qAll" aria-controls="searchAll"> All views</label>
+      <input type="checkbox" id="qAll" aria-controls="searchAll"> All Views</label>
     <button id="moreFilters" class="fb-btn" type="button" aria-expanded="false" aria-controls="moreFilterArea">
       <span aria-hidden="true">&#x2630;</span> Filters <span class="fb-count hidden" id="moreFiltersCount"></span>
     </button>
@@ -188,16 +188,16 @@
     </div>
     <!-- Only on a view with groupFilter (Historic). Shown by apply(). -->
     <div class="fb-group hidden" id="histGroupWrap">
-      <span class="fb-label" id="histGroupLabel">District or landmark</span>
+      <span class="fb-label" id="histGroupLabel">District Or Landmark</span>
       <div class="fb-revs" id="histGroupList" role="group" aria-labelledby="histGroupLabel"></div>
     </div>
   </div>
   <!-- The Queue choices of the view, as chips with counts (6.44). Shown by apply(). -->
   <div class="queue-chips hidden" id="queueChips" role="group" aria-label="Queues"></div>
   <div id="onlineTools" class="online-tools hidden">
-    <button id="onlineFree" class="subchip" type="button" aria-pressed="false">Unassigned only</button>
-    <label>Sort by age <select id="onlineOrder">
-      <option value="-1">Oldest first</option><option value="1">Newest first</option>
+    <button id="onlineFree" class="subchip" type="button" aria-pressed="false">Unassigned Only</button>
+    <label>Sort By Age <select id="onlineOrder">
+      <option value="-1">Oldest First</option><option value="1">Newest First</option>
     </select></label>
     <span id="onlineHint"></span>
   </div>
@@ -206,9 +206,9 @@
   <div class="subchips hidden" id="subChips" role="group"
        aria-label="Needs Review breakdown"></div>
   <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
-    <span class="fb-label">Active filters:</span>
+    <span class="fb-label">Active Filters:</span>
     <span id="activeFilterChips"></span>
-    <button id="clearFilters" class="fb-link" type="button">Clear filters</button>
+    <button id="clearFilters" class="fb-link" type="button">Clear Filters</button>
   </div>
 </div>
 
@@ -217,7 +217,7 @@
        until opened) and the permit count, so the permits start higher. -->
   <div class="status-strip">
     <details class="source-refresh hidden" id="sourceRefresh">
-      <summary>Refresh one source</summary>
+      <summary>Refresh One Source</summary>
       <div id="sourceChoices" role="group" aria-label="Choose a source to refresh"></div>
     </details>
     <span id="sourceProgress" class="source-progress"></span>
@@ -234,48 +234,48 @@
       <!-- 6.58: every matching permit as a table for Excel or an email
            (81-list-copy.js); no contact details. -->
       <button id="copyListBtn" class="fb-link copy-list" type="button"
-        title="Copy every permit shown (including any not drawn yet) as a table for Excel or an email. Contact details are not included.">Copy list</button>
+        title="Copy every permit shown (including any not drawn yet) as a table for Excel or an email. Contact details are not included.">Copy List</button>
     </div>
   </div>
   <div id="landAdvanceAlert" class="land-advance-alert hidden" role="status" aria-live="polite">
     <div><strong id="landAdvanceTitle"></strong><p id="landAdvanceText"></p></div>
-    <button id="showLandReady" class="src-act" type="button" title="Show all ready records in loaded data; clears search and other list filters">Show ready records</button>
+    <button id="showLandReady" class="src-act" type="button" title="Show all ready records in loaded data; clears search and other list filters">Show Ready Records</button>
   </div>
   <div id="sourceBanner" class="src-banner hidden" role="status" tabindex="-1"></div>
   <div id="accelaNotice" class="accela-notice hidden" role="alert">
     <span id="accelaNoticeText"></span>
-    <button id="accelaCopyLink" type="button" class="src-act">Copy record link</button>
+    <button id="accelaCopyLink" type="button" class="src-act">Copy Record Link</button>
     <button id="accelaDismiss" type="button" class="src-act">Dismiss</button>
   </div>
   <p id="loadNotice" class="load-notice hidden" role="status"></p>
   <details id="loadFailure" class="hidden">
-    <summary>Load error and recovery</summary>
+    <summary>Load Error And Recovery</summary>
     <pre id="loadFailureText"></pre>
-    <button id="openRecoveryBtn" type="button">Open recovery and file loading</button>
+    <button id="openRecoveryBtn" type="button">Open Recovery And File Loading</button>
   </details>
   <p id="metricsScope" class="meta visually-hidden hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals. Headline totals count permits once; reviewer rows count individual review tasks.</p>
   <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics" aria-describedby="metricsScope"></section>
   <div id="emptyState" class="empty-state hidden" role="status">
     <p id="emptyStateText"></p>
-    <button id="onlineRetry" class="hidden" type="button">Refresh Active workflow</button>
-    <button id="emptyResetBtn" type="button">Reset filters</button>
+    <button id="onlineRetry" class="hidden" type="button">Refresh Active Workflow</button>
+    <button id="emptyResetBtn" type="button">Reset Filters</button>
   </div>
   <section id="workCenter" class="work-center hidden" aria-labelledby="workTitle">
-    <h2 id="workTitle" tabindex="-1">My work &amp; team</h2>
-    <div class="work-controls"><label>Your name <select id="workPerson"></select></label><label>Search work <input id="workSearch" type="search" placeholder="Record, address, task or staff"></label></div>
+    <h2 id="workTitle" tabindex="-1">My Work &amp; Team</h2>
+    <div class="work-controls"><label>Your Name <select id="workPerson"></select></label><label>Search Work <input id="workSearch" type="search" placeholder="Record, address, task or staff"></label></div>
     <p id="workSummary"></p><div id="workFreshness" class="work-coverage"></div>
     <p id="workStorage" role="alert"></p><p id="workMessage" role="status" aria-live="polite"></p>
     <div id="workTabs" class="work-buckets" role="tablist" aria-label="Work areas">
-      <button id="workTabPersonal" role="tab" type="button" data-work-bucket="action" aria-controls="workPanel">My work</button>
+      <button id="workTabPersonal" role="tab" type="button" data-work-bucket="action" aria-controls="workPanel">My Work</button>
       <button id="workTabChanges" role="tab" type="button" data-work-bucket="changes" aria-controls="workPanel">Changes</button>
-      <button id="workTabTeam" role="tab" type="button" data-work-bucket="team" aria-controls="workPanel">Team workload</button>
+      <button id="workTabTeam" role="tab" type="button" data-work-bucket="team" aria-controls="workPanel">Team Workload</button>
     </div>
     <div id="workPanel" role="tabpanel" aria-labelledby="workTabPersonal">
       <p id="workDue"></p>
-      <div class="work-controls"><label>Record display <select id="workLayout"><option value="cards">Reading cards</option><option value="table">Compact rows</option></select></label>
-      <button id="workReload" type="button">Reload saved tracking</button>
-      <button id="workExport" type="button">Export personal backup</button><label>Restore personal backup <input id="workImport" type="file" accept=".json,application/json"></label></div>
-      <div id="workImportPreview" class="hidden"><p id="workImportSummary"></p><label><input id="workImportReplace" type="checkbox">Replace saved tracking for conflicting records</label><button id="workImportApply" type="button">Apply reviewed backup</button><button id="workImportCancel" type="button">Cancel restore</button></div>
+      <div class="work-controls"><label>Record Display <select id="workLayout"><option value="cards">Reading Cards</option><option value="table">Compact Rows</option></select></label>
+      <button id="workReload" type="button">Reload Saved Tracking</button>
+      <button id="workExport" type="button">Export Personal Backup</button><label>Restore Personal Backup <input id="workImport" type="file" accept=".json,application/json"></label></div>
+      <div id="workImportPreview" class="hidden"><p id="workImportSummary"></p><label><input id="workImportReplace" type="checkbox">Replace Saved Tracking For Conflicting Records</label><button id="workImportApply" type="button">Apply Reviewed Backup</button><button id="workImportCancel" type="button">Cancel Restore</button></div>
       <div id="workBuckets" class="work-buckets" role="group" aria-label="Work queues"></div>
       <div id="workBody"></div>
     </div>
@@ -284,37 +284,37 @@
        the filter bar and permit list while html[data-layout=routes]. Its
        switch position exists only when the server offers today's routes. -->
   <section id="arrivalsPanel" class="arr-panel" aria-labelledby="arrivalsTitle">
-    <h2 id="arrivalsTitle" class="visually-hidden">Today's inspections</h2>
+    <h2 id="arrivalsTitle" class="visually-hidden">Today's Inspections</h2>
     <!-- 6.83: one white band like the Building Code Review filter bar: the
          view switch (6.79: today's board or an earlier day's results,
          59g-arrival-review.js), then that view's choices. -->
     <div class="arr-bar">
       <div class="fb-row">
         <div class="seg arr-modes" role="group" aria-label="Inspections view">
-          <button id="arrModeToday" class="arr-mode" type="button" aria-pressed="true">Today's routes</button>
-          <button id="arrModeReview" class="arr-mode" type="button" aria-pressed="false">Earlier day's results</button>
+          <button id="arrModeToday" class="arr-mode" type="button" aria-pressed="true">Today's Routes</button>
+          <button id="arrModeReview" class="arr-mode" type="button" aria-pressed="false">Earlier Day's Results</button>
         </div>
         <div id="arrTodayControls" class="arr-controls" role="group" aria-label="Inspection display">
-          <details class="arr-pick"><summary id="arrInspectorsLabel">All inspectors</summary><div id="arrInspectors" role="group" aria-label="Inspectors"></div></details>
-          <label class="fb-field">Category <select id="arrCategory"><option value="">All categories</option></select></label>
-          <label class="fb-field">Status <select id="arrStatus"><option value="">All statuses</option></select></label>
-          <label class="fb-field">Sort <select id="arrSort"><option value="route">Route order</option><option value="time">Projected time</option><option value="street">Street name</option></select></label>
-          <label class="arr-check"><input id="arrHideDone" type="checkbox"> Hide completed</label>
-          <label class="arr-check" title="Only unassigned inspections, and stops with no result entered while a later stop on the same route has one"><input id="arrAttention" type="checkbox"> <span id="arrAttentionLabel">Needs attention</span></label>
+          <details class="arr-pick"><summary id="arrInspectorsLabel">All Inspectors</summary><div id="arrInspectors" role="group" aria-label="Inspectors"></div></details>
+          <label class="fb-field">Category <select id="arrCategory"><option value="">All Categories</option></select></label>
+          <label class="fb-field">Status <select id="arrStatus"><option value="">All Statuses</option></select></label>
+          <label class="fb-field">Sort <select id="arrSort"><option value="route">Route Order</option><option value="time">Projected Time</option><option value="street">Street Name</option></select></label>
+          <label class="arr-check"><input id="arrHideDone" type="checkbox"> Hide Completed</label>
+          <label class="arr-check" title="Only unassigned inspections, and stops with no result entered while a later stop on the same route has one"><input id="arrAttention" type="checkbox"> <span id="arrAttentionLabel">Needs Attention</span></label>
           <!-- 6.92 (staff request): optional personal defaults, this computer only. -->
-          <button id="arrSaveChoices" disabled class="fb-link" type="button" aria-pressed="false">Save my choices</button>
-          <label class="arr-check" title="Open the dashboard on Inspections each time instead of the permit lists. Saved on this computer only."><input id="arrStartHere" type="checkbox"> Open the dashboard here</label>
+          <button id="arrSaveChoices" disabled class="fb-link" type="button" aria-pressed="false">Save My Choices</button>
+          <label class="arr-check" title="Open the dashboard on Inspections each time instead of the permit lists. Saved on this computer only."><input id="arrStartHere" type="checkbox"> Open The Dashboard Here</label>
         </div>
         <div id="arrReviewControls" class="arr-controls" role="group" aria-label="Earlier day display" hidden>
           <label class="fb-field">Day <input id="arrReviewDate" type="date"></label>
-          <label class="fb-field">Inspector <select id="arrReviewInspector"><option value="">All inspectors</option></select></label>
-          <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every inspection</option><option value="outside">Outside the window</option><option value="flag">More than 45 min outside</option><option value="no_projection">Entered, not compared</option><option value="unentered">Projected, no result</option><option value="called_off">Cancelled or rescheduled</option></select></label>
-          <button id="arrReviewRefresh" class="fb-btn" type="button">Read again</button>
+          <label class="fb-field">Inspector <select id="arrReviewInspector"><option value="">All Inspectors</option></select></label>
+          <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every Inspection</option><option value="outside">Outside The Window</option><option value="flag">More Than 45 Min Outside</option><option value="no_projection">Entered, Not Compared</option><option value="unentered">Projected, No Result</option><option value="called_off">Cancelled Or Rescheduled</option></select></label>
+          <button id="arrReviewRefresh" class="fb-btn" type="button">Read Again</button>
         </div>
         <!-- 6.83 (maintainer): one search for both views, like the permit
              lists': every word anywhere in a row, marked where it appears. -->
         <div class="fb-search">
-          <label for="arrSearch" class="visually-hidden">Search inspections</label>
+          <label for="arrSearch" class="visually-hidden">Search Inspections</label>
           <input id="arrSearch" class="search" type="search" placeholder="Search permit, address, inspector, type, category, status…" aria-label="Search inspections by permit, address, inspector, type, category or status">
         </div>
       </div>
@@ -323,14 +323,14 @@
       <div class="arr-strip">
         <p id="arrivalsFresh" class="arr-fresh"></p>
         <span class="arr-strip-acts">
-          <button id="arrRefresh" class="fb-link" type="button">Refresh inspections</button>
-          <button id="arrCopy" class="fb-link" type="button" title="Copy every inspection shown as a table for Excel or an email">Copy list</button>
-          <button id="arrFoldAll" class="fb-link" type="button" title="Fold every inspector's list to its heading">Collapse all</button>
-          <button id="arrOpenAll" class="fb-link" type="button" title="Open every inspector's list">Expand all</button>
+          <button id="arrRefresh" class="fb-link" type="button">Refresh Inspections</button>
+          <button id="arrCopy" class="fb-link" type="button" title="Copy every inspection shown as a table for Excel or an email">Copy List</button>
+          <button id="arrFoldAll" class="fb-link" type="button" title="Fold every inspector's list to its heading">Collapse All</button>
+          <button id="arrOpenAll" class="fb-link" type="button" title="Open every inspector's list">Expand All</button>
           <button id="arrPrint" class="fb-link" type="button">Print</button>
         </span>
       </div>
-      <p id="arrBackBar" class="arr-back" hidden><button id="arrBack" class="fb-btn" type="button">Back to the permit list</button> <span id="arrBackNote"></span></p>
+      <p id="arrBackBar" class="arr-back" hidden><button id="arrBack" class="fb-btn" type="button">Back To The Permit List</button> <span id="arrBackNote"></span></p>
       <p id="arrivalsScope" class="arr-scope"></p>
       <p id="arrPrefsNotice" class="arr-notice" role="status"></p>
       <p id="arrivalsNotice" class="arr-notice" role="status" aria-live="polite"></p>
@@ -341,9 +341,9 @@
       <div class="arr-strip">
         <p id="arrReviewFresh" class="arr-fresh"></p>
         <span class="arr-strip-acts">
-          <button id="arrReviewCopy" class="fb-link" type="button" title="Copy the inspections shown as a table for Excel or an email">Copy list</button>
-          <button id="arrReviewFoldAll" class="fb-link" type="button" title="Fold every group to its heading">Collapse all</button>
-          <button id="arrReviewOpenAll" class="fb-link" type="button" title="Open every group">Expand all</button>
+          <button id="arrReviewCopy" class="fb-link" type="button" title="Copy the inspections shown as a table for Excel or an email">Copy List</button>
+          <button id="arrReviewFoldAll" class="fb-link" type="button" title="Fold every group to its heading">Collapse All</button>
+          <button id="arrReviewOpenAll" class="fb-link" type="button" title="Open every group">Expand All</button>
           <button id="arrReviewPrint" class="fb-link" type="button">Print</button>
         </span>
       </div>
@@ -357,12 +357,12 @@
     <!-- 6.46: shown when more rows match than are drawn (capRows). -->
     <div id="listMore" class="list-more hidden" role="status">
       <span id="listMoreText"></span>
-      <button id="listMoreBtn" class="list-more-btn" type="button">Show more</button>
-      <button id="listAllBtn" class="fb-link" type="button">Show all</button>
+      <button id="listMoreBtn" class="list-more-btn" type="button">Show More</button>
+      <button id="listAllBtn" class="fb-link" type="button">Show All</button>
     </div>
   </div>
   <details id="supportDetails">
-    <summary>Support details</summary>
+    <summary>Support Details</summary>
     <details id="dataHealthBox" class="health hidden">
       <summary><span id="dataHealthSummary"></span> <span class="health-more">Details</span></summary>
       <ul id="dataHealth" class="health-list"></ul>
@@ -371,14 +371,14 @@
     <!-- Load XML reports: the fallback when the server cannot fetch a
          report (moved from the header in 6.21; the source banner offers it
          too whenever a report fails). -->
-    <button id="manualLoadBtn" type="button">Load XML reports</button>
+    <button id="manualLoadBtn" type="button">Load XML Reports</button>
     <div class="accela-settings">
-      <label for="accelaModuleSetting">Accela link module</label>
+      <label for="accelaModuleSetting">Accela Link Module</label>
       <select id="accelaModuleSetting" aria-describedby="accelaModuleHelp"></select>
-      <button id="applyAccelaModule" type="button">Apply and reload</button>
+      <button id="applyAccelaModule" type="button">Apply And Reload</button>
       <p id="accelaModuleHelp">Choose the module confirmed for your Accela account. This remembers the choice in this dashboard profile and reloads the page. It does not change your Accela permissions.</p>
     </div>
-    <button id="clearSavedViewBtn" type="button">Clear saved view</button>
+    <button id="clearSavedViewBtn" type="button">Clear Saved View</button>
   </details>
 </main>
 
@@ -386,7 +386,7 @@
      context, C6-problem-context.js). The person sees the whole text before a
      draft is made; nothing is sent on its own. -->
 <dialog id="emailDialog" aria-labelledby="emailTitle">
-  <div class="em-top"><div><h2 id="emailTitle">Create email</h2><div id="emContext"></div></div>
+  <div class="em-top"><div><h2 id="emailTitle">Create Email</h2><div id="emContext"></div></div>
     <button type="button" id="emClose" aria-label="Close email editor">✕</button></div>
   <div class="em-edit">
       <fieldset><legend>Recipients</legend><div id="emContacts" class="em-alert" role="status"></div><div id="emPeople"></div>
@@ -397,36 +397,36 @@
         <strong>Last inspection notes</strong>
         <div id="emInspectionStatus" role="status"></div>
         <div id="emInspectionText"></div>
-        <button type="button" id="emUseNotes" hidden>Insert reviewed notes</button>
+        <button type="button" id="emUseNotes" hidden>Insert Reviewed Notes</button>
       </div>
       <label for="emBody">Message</label><textarea id="emBody" rows="13" spellcheck="true"></textarea>
       <div class="em-inline"><select id="emLink" aria-label="Public link to insert"></select>
-        <button type="button" id="emInsert">Insert link</button></div>
+        <button type="button" id="emInsert">Insert Link</button></div>
       <small>Keep each link code on its own line. Outlook displays the link text in formatted drafts.</small>
-      <details><summary>My signature</summary>
-        <label for="emSignature">Signature for this draft</label>
+      <details><summary>My Signature</summary>
+        <label for="emSignature">Signature For This Draft</label>
         <textarea id="emSignature" rows="3" maxlength="1200"></textarea>
-        <button type="button" id="emSave">Save on this computer</button>
-        <button type="button" id="emForget">Clear saved signature</button>
+        <button type="button" id="emSave">Save On This Computer</button>
+        <button type="button" id="emForget">Clear Saved Signature</button>
         <div id="emSaved" role="status"></div>
       </details>
   </div>
   <div class="em-foot">
     <div id="emNotice" role="status"></div>
-    <div class="em-actions"><label for="emMethod">Open with</label>
+    <div class="em-actions"><label for="emMethod">Open With</label>
       <select id="emMethod">
-        <option value="open">Outlook on this computer</option>
-        <option value="download">Download email file (.eml)</option>
-        <option value="plain">Plain text (To only)</option>
+        <option value="open">Outlook On This Computer</option>
+        <option value="download">Download Email File (.eml)</option>
+        <option value="plain">Plain Text (To Only)</option>
       </select>
       <button type="button" id="emCancel">Cancel</button>
-      <button type="button" id="emOpen">Open Outlook draft</button>
+      <button type="button" id="emOpen">Open Outlook Draft</button>
     </div>
   </div>
 </dialog>
 
 <dialog id="problemDialog" class="problem-dialog" aria-labelledby="problemTitle">
-  <h2 id="problemTitle">Report a problem or suggest an idea</h2>
+  <h2 id="problemTitle">Report A Problem Or Suggest An Idea</h2>
   <p class="problem-intro">A few answers here save a phone call. The dashboard adds where you were, what you had chosen and what it was doing.</p>
   <div class="problem-fields">
     <label for="problemKind">What kind of report is this?</label>
@@ -447,16 +447,16 @@
   </div>
   <p class="problem-tip">To add a picture of the screen: press <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, drag over the area, then paste it (<kbd>Ctrl</kbd>+<kbd>V</kbd>) into the email before you send it.</p>
   <div class="problem-actions">
-    <button id="problemEmailBtn" type="button">Create email</button>
-    <button id="problemCopyBtn" type="button" class="secondary">Copy text</button>
-    <button id="problemChecksBtn" type="button" class="secondary">Run connection checks</button>
+    <button id="problemEmailBtn" type="button">Create Email</button>
+    <button id="problemCopyBtn" type="button" class="secondary">Copy Text</button>
+    <button id="problemChecksBtn" type="button" class="secondary">Run Connection Checks</button>
     <button id="problemCloseBtn" type="button" class="secondary">Close</button>
   </div>
   <p id="problemStatus" class="problem-status" role="status"></p>
   <p id="problemTo" class="problem-to"></p>
   <p class="problem-note">Leave contact details and sign-in information out of your answers. The automatic details never include record data or file paths; the permit number and your search are included only as shown below. Review everything before sending.</p>
   <details class="problem-preview-wrap" open>
-    <summary>What will be sent</summary>
+    <summary>What Will Be Sent</summary>
     <pre id="problemPreview" class="problem-preview"></pre>
   </details>
 </dialog>

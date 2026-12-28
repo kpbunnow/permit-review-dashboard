@@ -168,9 +168,9 @@ class Case(dc.Case):
         tasks in the order the query returns them, where the case is about
         it. repeats: rows the query returns again with the same task key,
         which the page reads as one task. tag: the words the row's LM tag
-        shows; says: sentences Full details shows; never: words neither may
+        shows; says: sentences Full Details shows; never: words neither may
         show. bare: the record has no task to show, so it is listed in Check
-        LM workflow only (D-44). none: [what Full details says under Reviews,
+        LM Workflow only (D-44). none: [what Full Details says under Reviews,
         what the age's hover text says in brackets] for such a record (D-68).
         unnamed: rows the query returns without a task name."""
         rows = list(rows)
@@ -221,7 +221,7 @@ def hand_cases():
         .task("Zoning Review", active="N", done="N", status=None).expects())
     add(Case(15, "W15", "one active task beside an inactive finished one")
         .task("Zoning Review", active="N", done="Y", status="Approved").task(PR).expects([PR]))
-    add(Case(16, "W16", "active and complete (awaiting advance): listed, Review done")
+    add(Case(16, "W16", "active and complete (awaiting advance): listed, Review Done")
         .task(PR, active="Y", done="Y", status="Approved").expects([PR]))
 
     # --- LM Agency Verification readiness (the parent active and unfinished, at least one
@@ -262,12 +262,12 @@ def hand_cases():
         .sub(None, active="Y", done="Y").expects([LM, lm_child(fp)], lm="check", total=1, completed=1, unnamed=1,
                                                  tag=INCOMPLETE, says=[NOT_WHOLE, "This record is incomplete",
                                                                        "1 of 1 reported subtasks explicitly complete."],
-                                                 never=["ready to advance", "Check LM workflow"]))
+                                                 never=["ready to advance", "Check LM Workflow"]))
     # TRIAL-118 (maintainer, December 24, 2026): the other records stay.
     add(Case(47, "P28", "one agency left and a subtask with no name: not one remaining").lm().sub(fp)
         .sub(te, active="Y", done="N", status="In Review", who="Sam Test").sub(None, active="N", done="Y")
         .expects([LM, lm_child(fp), lm_child(te)], lm="check", total=2, completed=1, unnamed=1, tag=INCOMPLETE,
-                 says=[NOT_WHOLE], never=["One agency remaining"]))
+                 says=[NOT_WHOLE], never=["One Agency Remaining"]))
     add(Case(48, "P29", "no LM task, and one task with no name").task(PR).task("Zoning Review").task(None)
         .expects([PR, "Zoning Review"], lm="check", unnamed=1, tag=INCOMPLETE, says=[NOT_WHOLE], never=["LM"]))
     add(Case(49, "P30", "as many tasks without a name as with one: a changed layout, refused whole").task(PR).task(None)
@@ -282,11 +282,11 @@ def hand_cases():
     add(Case(40, "P15", "an agency marked Not Required, inactive and not complete: not finished").lm().sub(fp)
         .sub(te, active="N", done="N", status="Not Required")
         .expects([LM, lm_child(fp), lm_child(te)], shown=[LM, lm_child(fp)], lm="check", total=2, completed=1,
-                 tag="Check LM workflow", says=['Inactive unfinished subtasks: Traffic Engineering (status "Not Required").']))
+                 tag="Check LM Workflow", says=['Inactive unfinished subtasks: Traffic Engineering (status "Not Required").']))
     add(Case(35, "P16", "an agency marked Withdrawn, active and not complete: not finished").lm().sub(fp)
         .sub(te, active="Y", done="N", status="Withdrawn")
         .expects([LM, lm_child(fp), lm_child(te)], shown=[LM, lm_child(fp)], lm="check", total=2, completed=1,
-                 tag="Check LM workflow", says=['Traffic Engineering is still open with status "Withdrawn".'],
+                 tag="Check LM Workflow", says=['Traffic Engineering is still open with status "Withdrawn".'],
                  never=["Check activity"]))
     add(Case(36, "P17", "an agency marked Not Required and complete: finished, ready").lm().sub(fp)
         .sub(te, status="Not Required", day=12)
@@ -295,7 +295,7 @@ def hand_cases():
     add(Case(37, "P18", "the Traffic example: active, not complete, status Not Required").lm().sub(fp)
         .sub(te, active="Y", done="N", status="Not Required", who="Sam Test")
         .expects([LM, lm_child(fp), lm_child(te)], shown=[LM, lm_child(fp)], lm="check", total=2, completed=1,
-                 tag="Check LM workflow", says=['Traffic Engineering is still open with status "Not Required".'],
+                 tag="Check LM Workflow", says=['Traffic Engineering is still open with status "Not Required".'],
                  never=["Check activity"]))
     # D-19: no date is claimed when one agency has none.
     add(Case(38, "P19", "every agency complete, one with no status date: ready, no date shown").lm().sub(fp)
@@ -305,13 +305,13 @@ def hand_cases():
                  never=["complete since"]))
     add(Case(39, "P20", "an unfinished subtask with no activity flag: the reason still asks for its activity")
         .lm().sub(fp).sub(te, active=None, done="N", status="In Review")
-        .expects([LM, lm_child(fp), lm_child(te)], lm="check", total=2, completed=1, tag="Check LM workflow",
+        .expects([LM, lm_child(fp), lm_child(te)], lm="check", total=2, completed=1, tag="Check LM Workflow",
                  says=["Check activity for Traffic Engineering."]))
 
     # D-44: counted and listed, though a Withdrawn task is not shown as work.
-    add(Case(44, "P21", "only an open parent marked Withdrawn: listed in Check LM workflow, with no task to show")
+    add(Case(44, "P21", "only an open parent marked Withdrawn: listed in Check LM Workflow, with no task to show")
         .lm(status="Withdrawn")
-        .expects([LM], shown=[], lm="check", bare=True, tag="Check LM workflow",
+        .expects([LM], shown=[], lm="check", bare=True, tag="Check LM Workflow",
                  says=['LM Agency Verification is still open with status "Withdrawn".', "No subtasks reported."],
                  never=["flags are missing", "LM ready"],
                  none=["No review in progress. LM Agency Verification is still open in Accela, marked Withdrawn.",
@@ -322,33 +322,33 @@ def hand_cases():
     # give proves nothing, so the general words stay.
     add(Case(96, "P22", "an open parent and its open agency, both marked Withdrawn")
         .lm(status="Withdrawn").sub(te, active="Y", done="N", status="Withdrawn")
-        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM workflow",
+        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM Workflow",
                  none=["No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), "
                        "Traffic Engineering (Withdrawn).", "the open tasks are marked Withdrawn"]))
     add(Case(97, "P23", "an open parent marked Withdrawn, its open agencies Not Required and Withdrawn")
         .lm(status="Withdrawn").sub(te, active="Y", done="N", status="Not Required")
         .sub(fp, active="Y", done="N", status="Withdrawn")
         .expects([LM, lm_child(te), lm_child(fp)], shown=[], lm="check", total=2, completed=0, bare=True,
-                 tag="Check LM workflow",
+                 tag="Check LM Workflow",
                  none=["No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), "
                        "Traffic Engineering (Not Required), Fire Prevention (Withdrawn).",
                        "the open tasks are marked Withdrawn or Not Required"]))
     add(Case(98, "P24", "an open parent marked Closed: the same sentences")
         .lm(status="Closed")
-        .expects([LM], shown=[], lm="check", bare=True, tag="Check LM workflow",
+        .expects([LM], shown=[], lm="check", bare=True, tag="Check LM Workflow",
                  none=["No review in progress. LM Agency Verification is still open in Accela, marked Closed.",
                        "the open task is marked Closed"]))
     general = ["No open review tasks.", "no review action recorded yet"]
     add(Case(43, "P25", "an open parent marked Withdrawn beside a Closed task with no completion flag")
         .lm(status="Withdrawn").task("Planning Review", active="Y", done=None, status="Closed")
-        .expects([LM, "Planning Review"], shown=[], lm="check", bare=True, tag="Check LM workflow", none=general))
+        .expects([LM, "Planning Review"], shown=[], lm="check", bare=True, tag="Check LM Workflow", none=general))
     add(Case(45, "P26", "an open parent marked Withdrawn, its Withdrawn agency with no activity flag")
         .lm(status="Withdrawn").sub(te, active=None, done="N", status="Withdrawn")
-        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM workflow",
+        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM Workflow",
                  none=general))
     add(Case(46, "P27", "two open tasks marked Withdrawn, one in capitals: one status in the hover text")
         .lm(status="Withdrawn").sub(te, active="Y", done="N", status="WITHDRAWN")
-        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM workflow",
+        .expects([LM, lm_child(te)], shown=[], lm="check", total=1, completed=0, bare=True, tag="Check LM Workflow",
                  none=["No review in progress. Still open in Accela: LM Agency Verification (Withdrawn), "
                        "Traffic Engineering (WITHDRAWN).", "the open tasks are marked Withdrawn"]))
 
@@ -371,7 +371,7 @@ def hand_cases():
     add(Case(61, "E01", "every task finished, the LM parent and its subtasks too: not listed")
         .task(PR, active="N", done="Y", status="Approved").lm(active="N", done="Y", status="Approved").sub(te).sub(fp)
         .expects())
-    add(Case(62, "E02", "every task finished, the LM parent still active: flagged, listed in Check LM workflow "
+    add(Case(62, "E02", "every task finished, the LM parent still active: flagged, listed in Check LM Workflow "
                         "(D-18, D-25), never ready")
         .task(PR, active="N", done="Y", status="Approved").lm(active="Y", done="Y", status="Approved").sub(te).sub(fp)
         .expects([LM, lm_child(te), lm_child(fp)], lm="check", total=2, completed=2, tag="LM finished, still active",
@@ -390,7 +390,7 @@ def hand_cases():
     add(Case(73, "R03", "every task finished, then one reopened: listed again, for that task only")
         .task(PR, status="Reopened", who="Pat Example", day=17).lm(active="N", done="Y", status="Approved").sub(te).sub(fp)
         .expects([PR], ages={PR: 1}))
-    add(Case(74, "R04", "a subtask reopened after its parent finished: work, flagged and in Check LM workflow (D-18, D-25). "
+    add(Case(74, "R04", "a subtask reopened after its parent finished: work, flagged and in Check LM Workflow (D-18, D-25). "
                         "The finished parent is not in the answer, so the page says only that it is not active")
         .lm(active="N", done="Y", status="Approved").sub(fp)
         .sub(te, active="Y", done="N", status="Reopened", who="Sam Test", day=17)
@@ -493,7 +493,7 @@ def hand_cases():
 
 def filters():
     """By hand: the tasks of one record each filter keeps (filteredTasks).
-    taskType: the Task type list; revs: staff; groups: departments; preset:
+    taskType: the Task Type list; revs: staff; groups: departments; preset:
     the queue (ready, lmone, lmcheck)."""
     te = lm_child("Traffic Engineering")
     rows = [
@@ -509,12 +509,12 @@ def filters():
         ("FT08", "P02", "one agency remaining lists only that subtask", {"preset": "lmone"},
          [te]),
         ("FT09", "P01", "ready lists the parent", {"preset": "ready"}, [LM]),
-        ("FT10", "P03", "two left: not in One agency remaining", {"preset": "lmone"}, []),
-        ("FT11", "P01", "ready: not in One agency remaining", {"preset": "lmone"}, []),
+        ("FT10", "P03", "two left: not in One Agency Remaining", {"preset": "lmone"}, []),
+        ("FT11", "P01", "ready: not in One Agency Remaining", {"preset": "lmone"}, []),
         ("FT12", "P03", "two left: not ready", {"preset": "ready"}, []),
         ("FT13", "P04", "check lists the record's tasks", {"preset": "lmcheck"},
          [LM, lm_child("Fire Prevention")]),
-        ("FT14", "P01", "ready: not in Check LM workflow", {"preset": "lmcheck"}, []),
+        ("FT14", "P01", "ready: not in Check LM Workflow", {"preset": "lmcheck"}, []),
         ("FT15", "P04", "the set-aside subtask's type matches no open task",
          {"taskType": "Traffic Engineering"}, []),
         ("FT16", "R02", "one agency remaining lists the reopened row, not the finished one", {"preset": "lmone"}, [te]),
@@ -523,10 +523,10 @@ def filters():
         ("FT19", "D01", "ready lists the parent once", {"preset": "ready"}, [LM]),
         ("FT20", "D03", "one of two tasks with the same name, by its own staff", {"revs": ["Alex Sample"]},
          ["Planning Review"]),
-        ("FT21", "R04", "the open agency without an active parent is in Check LM workflow", {"preset": "lmcheck"}, [te]),
-        ("FT22", "E02", "the finished parent still active is in Check LM workflow", {"preset": "lmcheck"},
+        ("FT21", "R04", "the open agency without an active parent is in Check LM Workflow", {"preset": "lmcheck"}, [te]),
+        ("FT22", "E02", "the finished parent still active is in Check LM Workflow", {"preset": "lmcheck"},
          [LM, te, lm_child("Fire Prevention")]),
-        ("FT23", "R04", "and not in One agency remaining", {"preset": "lmone"}, []),
+        ("FT23", "R04", "and not in One Agency Remaining", {"preset": "lmone"}, []),
         ("FT24", "E02", "and not ready", {"preset": "ready"}, []),
     ]
     return [{"id": i, "case": c, "title": t, "filter": f, "tasks": sorted(m)} for i, c, t, f, m in rows]

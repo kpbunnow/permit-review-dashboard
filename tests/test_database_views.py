@@ -102,12 +102,12 @@ class RegistryTests(unittest.TestCase):
         root = b'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'
         tail = b'</Details_Collection></Issuance></Report>'
         # FeeNew NULL on one row (the serializer leaves it out): fine.
-        ok = (root + b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="a" Task="Permit Issuance" FeeNew="0" Holds="0" OtherOpenCount="0"/>'
-              b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="b" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail)
+        ok = (root + b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="a" Task="Permit Issuance" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0"/>'
+              b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="b" Task="Permit Issuance" Holds="0" OtherOpenCount="0" BuildingCount="0"/>' + tail)
         with mock.patch.object(sd, "_run_sql_report", return_value=ok):
             self.assertEqual(sd._fetch_database_view("issuance"), ok)
         # A column on no row at all (renamed): refused.
-        gone = root + b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="a" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail
+        gone = root + b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="a" Task="Permit Issuance" Holds="0" OtherOpenCount="0" BuildingCount="0"/>' + tail
         with mock.patch.object(sd, "_run_sql_report", return_value=gone):
             with self.assertRaises(sd.SSRSError) as cm:
                 sd._fetch_database_view("issuance")
@@ -335,8 +335,8 @@ class IssuanceQueryTests(unittest.TestCase):
         upper = self.SQL.upper()
         for word in ("INSERT ", "UPDATE ", "DELETE ", "MERGE ", "ALTER ", "TRUNCATE ", "GRANT "):
             self.assertNotIn(word, upper, word)
-        self.assertEqual(re.findall(r"\bINTO\s+(\S+)", self.SQL), ["#iss", "#fee", "#hold"])
-        self.assertEqual(sorted(re.findall(r"\bDROP TABLE\s+(#\w+)", self.SQL)), ["#fee", "#hold", "#iss"])
+        self.assertEqual(re.findall(r"\bINTO\s+(\S+)", self.SQL), ["#iss", "#fee", "#hold", "#bld"])
+        self.assertEqual(sorted(re.findall(r"\bDROP TABLE\s+(#\w+)", self.SQL)), ["#bld", "#fee", "#hold", "#iss"])
         self.assertTrue(all(ord(c) < 128 for c in self.SQL))
 
     def test_fee_and_condition_lines_are_aggregated_before_the_join(self):

@@ -42,7 +42,7 @@ test("Studio fields use the record, protect missing data and leave applicant tex
   const t=d.emailChoices("plan",p).find(t=>t.id==="studio_fixture");
   assert.ok(d.emailRender(t.editor(p)).invalid);
   assert.match(t.editor(p),/\[ENTER ISSUE DATE\]/);
-  assert.doesNotMatch(t.editor(p),/Balance due:/);
+  assert.doesNotMatch(t.editor(p),/Balance Due:/);
   Object.assign(p,{description:"{link_fake}", hist_district:"Example", hist_designation:"Landmark",
     balance_due:"18",iss_filed:new Date(2099,0,1),intake_date:new Date(2099,0,9),isd_item:{date:new Date(2099,1,1),type:"Test permit",status:"Issued",
       insp:{known:true,lastDate:new Date(2099,2,1),nextDate:new Date(2099,3,1),lastType:"Framing",lastResult:"Passed"}}});
@@ -64,7 +64,7 @@ test("The filed date of an email is a filing date or the placeholder, never the 
     assert.equal(say({},scope),none,scope+": only the start of the age");
     assert.equal(say({from_task_list:true},scope),none,scope+": a Zoning Letter known only from the task list");
     assert.equal(say({iss_filed:filed},scope),"01/05/2099",scope+": from Permit Issuance");
-    assert.equal(say({itk_item:{filed:filed}},scope),"01/05/2099",scope+": from Online intake");
+    assert.equal(say({itk_item:{filed:filed}},scope),"01/05/2099",scope+": from Online Intake");
     assert.equal(say({lu_opened:filed},scope),"01/05/2099",scope+": opened, from Site Plan");
     assert.equal(say({itk_item:{filed:filed},iss_filed:filed,lu_opened:filed,identity_conflicts:[{}]},scope),none,scope+": the reports name two records");
   }

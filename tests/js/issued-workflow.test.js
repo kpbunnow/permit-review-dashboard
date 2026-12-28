@@ -1,8 +1,8 @@
 "use strict";
 // IWF-B (7.35, docs/ISSUED_STAFF_WORKFLOW_PLAN.md B): each Issued row says
 // why it is in the open queue, what the latest inspection found and what is
-// next, from one presentation model shared with Full details. Nothing a
-// queue decides by, nor the row's comment (search, Copy list, drafts),
+// next, from one presentation model shared with Full Details. Nothing a
+// queue decides by, nor the row's comment (search, Copy List, drafts),
 // changes. Synthetic data only; the clock is fixed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -151,7 +151,7 @@ test('IDs, queue membership, counts and the row comment are unchanged by the pre
   const D = domain();
   const p = one(D, {InspectionsDone: '3', InspectionsPending: '1', NextInspectionDate: daysAgo(-5), LastInspectionDate: daysAgo(50),
     LastInspectionType: 'Rough <Electrical> & "Plumbing"', LastInspectionResult: 'Approved', Balance: '12.50'});
-  // The comment search, Copy list and drafts read is the 6.38 text.
+  // The comment search, Copy List and drafts read is the 6.38 text.
   assert.equal(p.isd_item.comments, 'Balance due $12.50; Last inspection 10/20/2026 (Approved, Rough <Electrical> & "Plumbing"); Next scheduled 12/14/2026');
   assert.deepEqual(queuesOf(D, p), ['nextinsp']);
   const html = D.issuedRowLineHtml(p, p.isd_item, NOW);
@@ -165,12 +165,12 @@ test('IDs, queue membership, counts and the row comment are unchanged by the pre
   assert.equal(D.REVIEW_TRACKS.isd.statusTone, 'st-stage');
 });
 
-test('Full details reads the same model and says why a summary is unknown', () => {
+test('Full Details reads the same model and says why a summary is unknown', () => {
   const D = domain();
   const p = one(D, {InspectionsDone: '2', InspectionsPending: '3', NextInspectionDate: daysAgo(-4), LastInspectionDate: daysAgo(34),
     LastInspectionType: 'Final', LastInspectionResult: 'Failed'});
   const html = D.issuedDetailInspectionsHtml(p.isd_item, NOW);
-  assert.match(html, /<dt>Latest inspection<\/dt><dd><span class="st-pill isd-result st-warn">Failed<\/span> Final 11\/05\/2026 <span class="dr-muted">\(34 days ago\)<\/span><\/dd>/);
+  assert.match(html, /<dt>Latest Inspection<\/dt><dd><span class="st-pill isd-result st-warn">Failed<\/span> Final 11\/05\/2026 <span class="dr-muted">\(34 days ago\)<\/span><\/dd>/);
   assert.match(html, /<dt>Next<\/dt><dd>Next scheduled 12\/13\/2026 <span class="dr-muted">\(3 scheduled\)<\/span><\/dd>/);
   const unknown = one(D, {});
   D.STATE.reports = {issuedInspections: {ok: false, error: 'Synthetic outage', loading: false}};
@@ -185,14 +185,14 @@ test('every Issued view names its clock and every queue has a row reason; other 
   const D = domain();
   for (const v of D.REVIEW_TYPES) {
     // 7.41: the Certificate of Occupancy tab counts from its task start.
-    if (v.track === 'cof') { assert.deepEqual([v.dateHeading, v.daysHeading], ['Task active', 'Days active']); assert.equal(v.rowReason, undefined); continue; }
+    if (v.track === 'cof') { assert.deepEqual([v.dateHeading, v.daysHeading], ['Task Active', 'Days Active']); assert.equal(v.rowReason, undefined); continue; }
     if (v.track !== 'isd') { assert.equal(v.dateHeading, undefined, v.id); assert.equal(v.rowReason, undefined, v.id); continue; }
     assert.equal(v.dateHeading, 'Issued', v.id);
-    assert.equal(v.daysHeading, 'Days since issue', v.id);
+    assert.equal(v.daysHeading, 'Days Since Issue', v.id);
     assert.equal(typeof v.rowReason === 'function', !!v.queueOf, v.id);
   }
   D.syncListHeadings(D.reviewTypeDef('failinsp'));
-  assert.deepEqual([heads.lhDate.textContent, heads.lhDays.textContent], ['Issued', 'Days since issue']);
+  assert.deepEqual([heads.lhDate.textContent, heads.lhDays.textContent], ['Issued', 'Days Since Issue']);
   D.syncListHeadings(D.reviewTypeDef('plan'));
   assert.deepEqual([heads.lhDate.textContent, heads.lhDays.textContent], ['Date', 'Days']);
 });

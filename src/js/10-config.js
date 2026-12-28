@@ -172,7 +172,7 @@ var CONFIG = {
     CONTACTS: {
       NAMESPACE: "DashboardIssuedContacts",
       // The Contact panel's two headings for a permit only this view lists.
-      LABELS: { contacts: "Professionals and contacts", designers: "Application contact" }
+      LABELS: { contacts: "Professionals And Contacts", designers: "Application Contact" }
     },
     // The inspection summary of every listed permit (59d-issued-inspections.js;
     // report_scripts.ISSUED_INSPECTIONS_SQL, 6.39).
@@ -201,7 +201,7 @@ var CONFIG = {
     QUEUES: {
       NO_INSPECTION_AFTER_DAYS: 90,   // Needs Inspection: issued longer ago, nothing completed
       NEXT_INSPECTION_AFTER_DAYS: 45, // Needs Next Inspection: last completed longer ago
-      FAILED_FOLLOW_UP_AFTER_DAYS: 30,// Failed Inspection Needs Follow-up
+      FAILED_FOLLOW_UP_AFTER_DAYS: 30,// Failed Inspection Needs Follow-Up
       // Accela's result texts that count as a failed inspection (maintainer,
       // December 24, 2026: Not Ready, No Access and Not Approved too). Not the
       // other denied ones.
@@ -245,7 +245,7 @@ var CONFIG = {
     // computer (6.53): this many days.
     TREND_DAYS: 120,
     // The Contact panel's headings for a record only this queue lists.
-    LABELS: { contacts: "Applicant and professional", designers: "Application contact" }
+    LABELS: { contacts: "Applicant And Professional", designers: "Application Contact" }
   },
   // Certificate of Occupancy (59i-certificates.js; report_scripts.CO_SQL,
   // 7.26 trial). The maintainer's rules (December 19, 2026), checked against
@@ -445,7 +445,7 @@ var CONFIG = {
     NAMESPACES: ["Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
                  "LandUseActiveWorkflowTasks", "Land_Use_Active_Workflow_Tasks"],
     // Headings for the two contacts the report carries, in the Contact panel.
-    CONTACT_LABELS: { contacts: "Applicant", designers: "Responsible party" },
+    CONTACT_LABELS: { contacts: "Applicant", designers: "Responsible Party" },
     // SQL uses the anniversary of today through today. SSRS controls its own dates.
     WINDOW_NOTE: "Records opened in the past year",
     KNOWN_WORK_STATUSES: ["in review", "assigned for review", "under review", "in progress", "not started", "application in line"],
@@ -752,7 +752,7 @@ var CAT_READY     = "Permit Ready To Issue";
 var CAT_OTHER     = "Other";
 // The sub-status of a record left at Intake after its status moved on
 // (6.53): a clean-up item, never flagged as late (59e-intake.js).
-var INTAKE_LEFT_SUB = "Left at Intake";
+var INTAKE_LEFT_SUB = "Left At Intake";
 var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL,
                       CAT_REV_DONE, CAT_READY, CAT_OTHER];
 

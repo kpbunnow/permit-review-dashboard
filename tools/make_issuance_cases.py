@@ -51,7 +51,10 @@ AGENCY = dc.AGENCY
 NOW = "2099-03-18 09:00:00"
 KEY = dc.KEY
 TABLES = {
-    "B1PERMIT": KEY + ", B1_ALT_ID, REC_STATUS, B1_APPL_STATUS, B1_PER_GROUP, B1_PER_TYPE, B1_FILE_DD",
+    "B1PERMIT": KEY + ", B1_ALT_ID, REC_STATUS, B1_APPL_STATUS, B1_PER_GROUP, B1_PER_TYPE, B1_PER_CATEGORY, "
+                "B1_FILE_DD",
+    "XAPP2REF": "SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, B1_MASTER_ID1, B1_MASTER_ID2, B1_MASTER_ID3, "
+                "REC_STATUS",
     "GPROCESS_HISTORY": KEY + ", SD_PRO_DES, SD_APP_DD, REC_STATUS",
     "B3CONTACT": KEY + ", B1_CONTACT_NBR, B1_FLAG, B1_CONTACT_TYPE, B1_FNAME, B1_LNAME, B1_BUSINESS_NAME, B1_PHONE1, "
                  "B1_EMAIL, REC_STATUS, B1_END_DATE",
@@ -72,7 +75,7 @@ NUMERIC = {"RELATION_SEQ_ID", "SD_STP_NUM", "GF_FEE", "BALANCE", "TOTAL_FEE", "T
 COLUMNS = {t: c.split(", ") for t, c in TABLES.items()}
 DEPT = ("MADISON", "BLD", "INSP", "PLANS", "REV", "GRP", "OFF", "Synthetic Plans Desk")
 
-READY, BALANCE, VERIFY = "Ready to issue", "Balance due", "Needs verification"
+READY, BALANCE, VERIFY, WAITS = "Ready To Issue", "Balance Due", "Needs Verification", "Waiting On Building Permit"
 
 
 def connect():
@@ -85,11 +88,11 @@ class Case(dc.Case):
     """One permit and every table row the query reads about it."""
 
     def __init__(self, n, cid, title, prefix="BLDRES", group="Permitting", ptype="Building", status="Ready",
-                 rec="A", agency=AGENCY):
+                 rec="A", agency=AGENCY, category=None):
         super().__init__(COLUMNS, n, cid, title, "%s-2099-%05d" % (prefix, n), "99ISS", agency)
         self.step = 0
         self.add("B1PERMIT", B1_ALT_ID=self.alt, REC_STATUS=rec, B1_APPL_STATUS=status, B1_PER_GROUP=group,
-                 B1_PER_TYPE=ptype)
+                 B1_PER_TYPE=ptype, B1_PER_CATEGORY=category)
         self.add("BWORKDES", B1_WORK_DESC="Synthetic case " + cid)
 
     def task(self, name, status=None, active="N", done="Y", process=1, step=None, date="2099-01-05",
@@ -128,7 +131,30 @@ class Case(dc.Case):
         self.add("B6CONDIT", REC_STATUS=rec, B1_CON_STATUS=status, B1_CON_IMPACT_CODE=impact)
         return self
 
-    def expects(self, decision=READY, blockers=(), views=("issue",), rows=1, basis="", other=""):
+    def linked(self, number, status="Under Review", issuance=(None, "N", "N"), prefix="BLDNRC", category="New Construction",
+               rec="A", link="A", child=True, ptype="Building", again=False, group="Permitting"):
+        """Another permit linked to this one in Accela. issuance: its Permit
+        Issuance task (status, active, complete), or None for no such task.
+        child: this permit is the related record and the other its parent;
+        False: the link was entered the other way round."""
+        alt, key = "%s-2099-%05d" % (prefix, number), ("99BLD", "00000", "%05d" % number)
+        me, other = tuple(self.ids[1:]), key
+        ends = me + other if child else other + me
+        for _ in range(2 if again else 1):
+            self.rows.setdefault("XAPP2REF", []).append([AGENCY] + list(ends) + [link])
+        self.rows["B1PERMIT"].append(self.other("B1PERMIT", key, B1_ALT_ID=alt, REC_STATUS=rec, B1_APPL_STATUS=status,
+                                                B1_PER_GROUP=group, B1_PER_TYPE=ptype, B1_PER_CATEGORY=category))
+        if issuance:
+            self.rows["GPROCESS"].append(self.other("GPROCESS", key, RELATION_SEQ_ID=1, SD_STP_NUM=9, SD_PRO_DES="Permit Issuance",
+                                                    SD_APP_DES=issuance[0], SD_CHK_LV1=issuance[1], SD_CHK_LV2=issuance[2]))
+        return self
+
+    @staticmethod
+    def other(table, key, **values):
+        row = dict(zip(KEY.split(", "), (AGENCY,) + key), **values)
+        return [row.get(c) for c in COLUMNS[table]]
+
+    def expects(self, decision=READY, blockers=(), views=("issue",), rows=1, basis="", other="", step=None):
         """What staff must see, by hand. rows: how many query rows (0: not
         listed). views: the views that list the permit. blockers: the reason
         labels, in the page's order. other: the open-prerequisite names."""
@@ -139,6 +165,8 @@ class Case(dc.Case):
             action = ACTIONS.get(blockers[0], "")
         elif blockers:
             action = "Check all blockers"
+        if step is not None:
+            action = step
         self.expect = {"rows": rows, "views": sorted(views), "decision": decision, "blockers": list(blockers),
                        "basis": basis, "other": other, "action": action}
         return self
@@ -235,7 +263,7 @@ def hand_cases():
     add(base(50, "S11", "another agency", agency="OTHERTOWN").expects(rows=0))
     add(base(51, "S12", "group and type in other case and spacing", group="permitting ", ptype="BUILDING")
         .expects())
-    # No-review issuance: absent reviews and explicit Not Required.
+    # No-Review Issuance: absent reviews and explicit Not Required.
     add(Case(60, "N01", "no Plan or Zoning Review task").task("Application Acceptance", "Accepted").issuance()
         .detail().fee().expects(views=("issue", "noreview"), basis="no_tasks"))
     add(Case(61, "N02", "both reviews Not Required").reviews("Not Required", "Not Required").issuance().detail()
@@ -333,6 +361,59 @@ def hand_cases():
         .task("Plan Review", "In Review", "N", "N", process=2)
         .expects(VERIFY, ["Open prerequisite"], other="Plan Review (not marked complete), Plan Review (not marked complete), "
                  "Zoning Review (not marked complete)"))
+    # D-97 (maintainer, December 28, 2026): a trade permit linked to a building
+    # permit that is not issued is never ready.
+    def trade(n, cid, title, prefix="BLDNRH", category="New HVAC"):
+        return base(n, cid, title, prefix=prefix, category=category)
+    first, look = "Issue the building permit first", "Check building permit"
+    def waits(x, number, extra=(), **kw):
+        return x.expects(WAITS, list(extra) + ["Building permit BLDNRC-2099-%05d not issued" % number],
+                         step=None if extra else first, **kw)
+    done = ("Issued", "N", "Y")
+    add(waits(trade(140, "B01", "HVAC permit, its building permit in review").linked(900), 900))
+    add(waits(trade(141, "B02", "electrical permit, its building permit in review", "BLDNRE", "New Electrical").linked(901), 901))
+    add(waits(trade(142, "B03", "plumbing permit, its building permit in review", "BLDNRP", "New Plumbing").linked(902), 902))
+    add(trade(143, "B04", "the building permit is issued").linked(903, "Issued", done).expects())
+    add(trade(144, "B05", "no linked permit").expects())
+    add(waits(trade(145, "B06", "the link entered from the building permit's side").linked(904, child=False), 904))
+    add(waits(trade(146, "B07", "the link entered twice").linked(905, again=True), 905))
+    add(trade(147, "B08", "a link removed in Accela").linked(906, link="I").expects())
+    add(trade(148, "B09", "the linked building permit's record is inactive").linked(907, rec="I").expects())
+    add(trade(149, "B10", "linked to another trade permit only").linked(908, prefix="BLDNRE", category="New Electrical").expects())
+    add(trade(150, "B11", "linked to an Early Start permit only").linked(909, prefix="BLDCES", category="Early Start").expects())
+    add(trade(151, "B12", "linked to a zoning permit only").linked(910, prefix="ZONSGN", category="Sign", ptype="Zoning").expects())
+    add(waits(trade(152, "B13", "one building permit issued, another not").linked(911, "Issued", done).linked(912), 912))
+    add(trade(153, "B14", "two building permits, neither issued").linked(914, "In Process").linked(913)
+        .expects(WAITS, ["Building permit BLDNRC-2099-00913 and BLDNRC-2099-00914 not issued"], step=first))
+    add(trade(154, "B15", "its only building permit was withdrawn before issuance").linked(915, "Withdrawn")
+        .expects(VERIFY, ["Building permit BLDNRC-2099-00915 closed out"], step=look))
+    add(trade(155, "B16", "a withdrawn building permit replaced by an issued one").linked(916, "Withdrawn")
+        .linked(917, "Issued", done).expects())
+    add(waits(trade(156, "B17", "a void building permit replaced by one in review").linked(918, "Void").linked(919), 919))
+    add(trade(157, "B18", "a building permit with no Permit Issuance task").linked(920, "Unknown Stage", None)
+        .expects(VERIFY, ["Building permit BLDNRC-2099-00920 unclear"], step=look))
+    add(trade(158, "B19", "a building permit whose Permit Issuance ended another way").linked(921, "Closed", ("Closed", "N", "Y"))
+        .expects(VERIFY, ["Building permit BLDNRC-2099-00921 unclear"], step=look))
+    add(trade(159, "B20", "issued, then expired").linked(922, "Expired", done).expects())
+    add(waits(trade(160, "B21", "balance due and the building permit not issued").detail(75).linked(923), 923, ["Collect balance"]))
+    add(trade(161, "B22", "a hold, and the building permit not issued").condition("Hold").linked(924)
+        .expects(VERIFY, ["Hold or lock", "Building permit BLDNRC-2099-00924 not issued"]))
+    add(trade(162, "B23", "in review and unclear building permits").linked(925).linked(926, "Unknown Stage", None)
+        .expects(VERIFY, ["Building permit BLDNRC-2099-00925 not issued", "Building permit BLDNRC-2099-00926 unclear"]))
+    add(base(163, "B24", "not a trade permit, linked to a building permit in review", category="New Construction").linked(927).expects())
+    add(waits(trade(164, "B25", "a trade series without a category", category=None).linked(928), 928))
+    add(waits(trade(165, "B26", "a trade category in another series", "BLDXXX", "Mechanical").linked(929), 929))
+    add(waits(Case(166, "B27", "no review needed, but its building permit is in review", prefix="BLDNRH", category="HVAC")
+              .issuance().detail().fee().linked(930), 930, views=("issue", "noreview"), basis="no_tasks"))
+    add(waits(trade(167, "B28", "a commercial building permit", "BLDNCH").linked(931, status="", prefix="BLDNRC"), 931))
+    add(waits(trade(168, "B29", "two Permit Issuance tasks").issuance(process=2).linked(932), 932, rows=2))
+    # The building permit is itself at Permit Issuance: it is ready, the trade permit waits for it.
+    add(base(169, "B30", "a building permit at Permit Issuance", prefix="BLDNRC", category="New Construction").expects())
+    x = trade(170, "B31", "the trade permit of B30").linked(169)
+    x.rows["B1PERMIT"].pop()
+    x.rows["GPROCESS"].pop()
+    x.rows["XAPP2REF"][0][4:7] = ["99ISS", "00000", "00169"]
+    add(waits(x, 169))
     # Two permits under one record number (an identity conflict): the query
     # keeps both by full key; the page holds the merged record.
     a = base(84, "U05", "one record number, first Accela key").expects(VERIFY, ["Record identity"])

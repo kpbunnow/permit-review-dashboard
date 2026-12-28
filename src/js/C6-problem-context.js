@@ -29,7 +29,7 @@ var PROBLEM_TRAIL = { items: [], where: "" };
 // button is reworded ("Create Email").
 var PROBLEM_ROW_CONTROLS = { "pid": "permit link", "pid-copy": "copy permit number", "addr": "copy address",
   "balance": "copy balance", "age": "age sort", "cp": "copy phone", "cbtn": "contact panel",
-  "tmpl-toggle": "template list", "emailsel": "Create Email", "details-btn": "Full details",
+  "tmpl-toggle": "template list", "emailsel": "Create Email", "details-btn": "Full Details",
   "arr-toggle": "fold or unfold a group", "arr-rv-filter": "results tile" };
 // Choices whose value is a fixed word of the dashboard (a view id, a card, a
 // queue, a district, a task type, a sort), safe to name in the trail.
@@ -68,7 +68,7 @@ function problemControlName(el){
   var tag = ctl.tagName.toLowerCase();
   var inRow = ctl.closest("[data-record-id], .cpanel");
   var inDrawer = ctl.closest("#drawer");
-  var where = inDrawer ? "Full details: " : inRow ? "permit row: " : "";
+  var where = inDrawer ? "Full Details: " : inRow ? "permit row: " : "";
   var classes = String(ctl.getAttribute("class") || "").split(/\s+/).filter(Boolean);
   for (var i = 0; i < classes.length; i++) {
     if (Object.prototype.hasOwnProperty.call(PROBLEM_ROW_CONTROLS, classes[i])) return where + PROBLEM_ROW_CONTROLS[classes[i]];
@@ -177,7 +177,7 @@ function problemSelectionLines(s, includeNames){
     if (s.taskType) lines.push("Task type: " + problemPlain(s.taskType, 60));
   }
   if (s.count) lines.push("Shown: " + problemPlain(s.count, 80) + (s.capped ? "; " + s.capped + " more not drawn yet (Show more)" : ""));
-  lines.push("Full details window: " + (s.drawerOpen ? "open" : "not open"));
+  lines.push("Full Details window: " + (s.drawerOpen ? "open" : "not open"));
   return lines;
 }
 

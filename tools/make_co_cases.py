@@ -305,7 +305,7 @@ def hand_cases():
     c.task("Inspection", "Complete", "N", "Y", "2026-12-14T15:00:00")
     c.expects("ready", row={"CoTaskStart": "2026-12-15T08:00:00", "CoTaskStartFrom": "T"}, days=5,
               start_from="track")
-    c = new("S04", "Fire Inspection status, date and who signed off", "BLDNCC", base=False)
+    c = new("S04", "Fire Inspection Status, date and who signed off", "BLDNCC", base=False)
     c.permit().issued().paid().final("Approved").co_task().trades()
     c.task("Fire Inspection", "Approved", "N", "Y", "2026-11-30T10:00:00", by=("Alex", "Sample"))
     c.expects("ready", row={"FireStatus": "Approved", "FireDate": "2026-11-30T10:00:00", "FireInspector": "Alex Sample"})

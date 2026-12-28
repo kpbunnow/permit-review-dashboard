@@ -233,7 +233,7 @@ function buildReviewerOptions(){
   var mine = document.getElementById("myReviewer"), selected = mine.value;
   if (!selected) { try { selected = localStorage.getItem("permit-dash-my-reviewer") || ""; } catch (e) {} }
   selected = staffName(selected);
-  mine.innerHTML = '<option value="">Choose your reviewer name</option>' + roster.reviewers.map(function(name){
+  mine.innerHTML = '<option value="">Choose Your Reviewer Name</option>' + roster.reviewers.map(function(name){
     return '<option value="' + esc(name) + '" data-sections="' + esc(roster.sections[name].join(" ")) + '">' + esc(name) + '</option>';
   }).join("");
   mine.value = selected;
@@ -320,7 +320,7 @@ function buildGroupOptions(){
 // Show the pills and names that belong to the selected view's section.
 function syncSectionPills(rt){
   var section = sectionOf(rt), view = reviewTypeDef(rt);
-  document.getElementById("reviewerListLabel").textContent = view.online ? "Staff" : view.taskTypeFilter ? "Assigned staff (open tasks)" : "Reviewer";
+  document.getElementById("reviewerListLabel").textContent = view.online ? "Staff" : view.taskTypeFilter ? "Assigned Staff (Open Tasks)" : "Reviewer";
   var inSection = function(el){
     // 6.45: by view once the rows have been read (tagReviewerViews).
     if (el.hasAttribute("data-views")) return el.getAttribute("data-views").split(" ").indexOf(rt) >= 0;
@@ -719,11 +719,18 @@ function relatedPermitLinkHtml(l){
 // stays text: Accela opens a record by its key, which only a source reports.
 // A longer number ("...-00007-A") is another record's.
 var RECORD_NUMBER_PATTERN = /\b[A-Z]{3,8}-\d{4}-\d{3,7}(?!-?\w)/gi;
-function linkedTextHtml(text, ownId){
+// `known`: related permits whose key the record's own answer gives, by number.
+function linkedTextHtml(text, ownId, known){
   text = String(text == null ? "" : text);
   var out = "", at = 0;
   text.replace(RECORD_NUMBER_PATTERN, function(found, offset){
+    var related = known && Object.prototype.hasOwnProperty.call(known, found.toUpperCase()) ? known[found.toUpperCase()] : null;
     var p = STATE.byId && STATE.byId.get(found.toUpperCase());
+    if (related) {
+      out += esc(text.slice(at, offset)) + relatedPermitLinkHtml(related);
+      at = offset + found.length;
+      return found;
+    }
     if (!p || p.record_id === ownId || !accelaLinkFor(p).url) return found;
     out += esc(text.slice(at, offset)) + renderPermitIdLink(p);
     at = offset + found.length;
@@ -808,7 +815,7 @@ function renderOneRecord(p){
           issHtml + renderContactBubble(p, contacts, designers) +
           // Opens the details window directly (6.20, staff request).
           '<button class="details-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
-            ' aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
+            ' aria-label="Full Details for ' + esc(p.record_id) + '">Full Details</button>' +
           '<span class="rec-date"></span>' +
           '<button class="age" type="button" title="Click to toggle sort by age" aria-live="polite"></button>' +
         '</div>' +
@@ -852,7 +859,7 @@ function renderTrackBlock(p, b){
     : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
     // "Balance due $355." under a row whose status already says it.
-    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments)) + '</div>';
+    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments, b.track === "iss" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
 }
 
 // At Permit Issuance in a review view: the status Online Permits gives the
@@ -863,7 +870,7 @@ function issuancePillHtml(b, at){
 }
 function issuanceAsideHtml(p, at, b){
   var html = renderBalancePill(issuanceAmount(p)) + [at.why, b ? issuanceOpenReview(b, b.track) : ""].filter(Boolean).map(function(t){
-    return '<span class="iss-why">' + esc(t) + '</span>';
+    return '<span class="iss-why">' + issuanceTextHtml(p, t) + '</span>';
   }).join("");
   return html ? '<span class="rec-iss">' + html + '</span>' : "";
 }
@@ -955,8 +962,8 @@ function trackRowHtml(b, def, iss, at){
 function trackWho(b, def){
   var assigned = clean(b.reviewer), actor = assigned ? "" : clean(b.lastActor);
   var name = assigned || actor, text = name || b.emptyReviewer || "Not Yet Assigned";
-  var lastAction = !!actor || (name && b.reviewerLabel === "Last action by");
-  var label = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
+  var lastAction = !!actor || (name && b.reviewerLabel === "Last Action By");
+  var label = lastAction ? "Last Action By" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
   var title = label + ": " + text + (b.dept ? " (" + b.dept + ")" : "") +
     (actor ? " \u2014 " + (b.emptyReviewer || "Not Yet Assigned").toLowerCase()
       : lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
@@ -993,12 +1000,13 @@ function statusPillHtml(text, cat, sub, track, title){
 
 // Comments go on a quiet line under the task, with no label (6.15): just
 // what the reviewer wrote. Long ones show their start and open in place.
-function trackCommentsHtml(comments){
+function trackCommentsHtml(comments, html){
   if (!comments) return "";
+  html = html || esc;
   return comments.length > 160
-    ? '<details class="task-comments"><summary><span class="trk-c-short">' + esc(comments.slice(0, 150).replace(/\s+\S*$/, "").replace(/[\s.,;:]+$/, "")) +
-        '\u2026</span><span class="trk-c-more">more</span></summary><div class="trk-c">' + esc(comments) + '</div></details>'
-    : '<div class="trk-c">' + esc(comments) + '</div>';
+    ? '<details class="task-comments"><summary><span class="trk-c-short">' + html(comments.slice(0, 150).replace(/\s+\S*$/, "").replace(/[\s.,;:]+$/, "")) +
+        '\u2026</span><span class="trk-c-more">more</span></summary><div class="trk-c">' + html(comments) + '</div></details>'
+    : '<div class="trk-c">' + html(comments) + '</div>';
 }
 
 // The name says what the amount is; "Copied!" and "Could not copy" replace it

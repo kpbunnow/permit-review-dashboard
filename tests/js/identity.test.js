@@ -13,7 +13,7 @@ const mainRow = (id, ids) => '<Details RECORD_ID="' + id + '" ADDR_LINE="1 Examp
 const issXml = rows => '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>' +
   rows.join('') + '</Details_Collection></Issuance></Report>';
 const issRow = (id, ids, extra) => '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="' + id + '" ProcessId="5" StepId="9" Task="Permit Issuance" Status="Ready" ' +
-  'Balance="0.00" FeeNew="0" Holds="0" OtherOpenCount="0" Address="9 Other St"' +
+  'Balance="0.00" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" Address="9 Other St"' +
   (ids ? ' AccelaID1="' + ids[0] + '" AccelaID2="' + ids[1] + '" AccelaID3="' + ids[2] + '"' : '') + (extra || '') + ' />';
 
 function setup(main, iss) {
@@ -53,7 +53,7 @@ test('sources that disagree on the Accela key are recorded, not silently merged 
   assert.deepEqual([c.field, c.kept, c.keptFrom, c.offered, c.source], ['accela_id3', '00011', 'main', '00099', 'issuance']);
   assert.equal(D.recordIdentity(p).verified, false);
   assert.equal(D.accelaLinkFor(p).url, '');            // no deep link to a disputed key
-  assert.match(D.drawerHtml(p, 'plan'), /Sources disagree on this record&#39;s Accela key \(Active workflow, Issuance\)|Sources disagree on this record.s Accela key/);
+  assert.match(D.drawerHtml(p, 'plan'), /Sources disagree on this record&#39;s Accela key \(Active Workflow, Issuance\)|Sources disagree on this record.s Accela key/);
   // The rows are still on the record: nothing disappears from a list.
   assert.equal(p.has_iss, true);
   assert.equal(p.has_plan, true);
@@ -109,7 +109,7 @@ test('a conflicted record cannot be eligible or ready in any issuance consumer',
   const p = D.combineReports().permits.get('BLD-2026-0110');
   D.STATE.reports = {issuance: {ok: true, requested: true, at: new Date(), source: 'server', freshness: 'live'}};
   assert.equal(D.eligibility('issuance', p).state, 'unknown');
-  assert.equal(D.reviewTasks(p, 'iss')[0].sub, 'Needs verification');
+  assert.equal(D.reviewTasks(p, 'iss')[0].sub, 'Needs Verification');
   assert.match(D.drawerHtml(p, 'plan'), /needs verification/i);
 });
 

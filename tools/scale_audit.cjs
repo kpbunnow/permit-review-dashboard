@@ -6,8 +6,8 @@
 // a size well above today's queues (5,000 permits by default, about five
 // times the roughly 1,000 staff see, each with an open Plan Review and Zoning
 // Review task) and times the operations that touch every record: the first
-// load, a view switch, a search and clearing it, Metrics, My work & team,
-// print layout and Refresh data. It prints durations, counts and sizes only.
+// load, a view switch, a search and clearing it, Metrics, My Work & Team,
+// print layout and Refresh Data. It prints durations, counts and sizes only.
 // Slow is reported, never a failure; a page error or crash fails the run.
 //
 // Until 6.25 it loaded the whole 244,000-task list (every active task, for the
@@ -18,12 +18,12 @@
 //
 // SCALE_RECORDS changes the size (SCALE_RECORDS=1000 for today's queues,
 // 20000 for a stress run); SCALE_PDF=1 also renders the print output to a PDF.
-// SCALE_ISSUED=40000 (6.38) also answers the Issued permits list with that
+// SCALE_ISSUED=40000 (6.38) also answers the Issued Permits list with that
 // many two-year permits, three contacts each and an inspection summary, and
 // times opening it and its
 // queues.
 // SCALE_INTAKE=5000 (6.55) answers the Online Permits intake list with that
-// many records split over Intake, Needs Information and Left at Intake, and
+// many records split over Intake, Needs Information and Left At Intake, and
 // times opening the tab, each queue, a search, Metrics and a Refresh. It also
 // FAILS the run if the chip counts are not exactly the synthetic split, or if
 // a failed intake refresh loses the list or does not say so.
@@ -67,7 +67,7 @@ function tasksXml(records){
   return parts.join('');
 }
 
-// The Issued permits answer (6.43: three years) with inspection summaries spread
+// The Issued Permits answer (6.43: three years) with inspection summaries spread
 // over the queues, and three contacts per permit.
 function issuedRow(r){
   const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) + 'T09:00:00'; };
@@ -110,7 +110,7 @@ function issuedContactsXml(records){
 
 // The Online Permits intake answer (6.55): record r is Intake (r % 3 == 0),
 // Needs Information (1: by task status, or by record status every fourth) or
-// Left at Intake (2), with an applicant and a professional on each.
+// Left At Intake (2), with an applicant and a professional on each.
 function intakeSplit(records){
   const n = [0, 0, 0];
   for (let r = 0; r < records; r++) n[r % 3]++;
@@ -292,7 +292,7 @@ async function main(){
       await lap('intake_search_clear', () => search(''));
       await lap('intake_metrics', async () => { await p.locator('#metricsBtn').click(); await p.waitForSelector('#metricsPanel:not(.hidden)'); });
       const trend = await p.locator('#metricsPanel').innerText();
-      if (!/Daily counts on this computer/.test(trend)) throw Error('the intake Metrics panel has no daily counts');
+      if (!/Daily Counts On This Computer/.test(trend)) throw Error('the intake Metrics panel has no daily counts');
       await p.locator('#metricsBtn').click();
       const loads = await p.evaluate(() => window.__scale.intakeLoads || 0);
       await lap('intake_refresh', async () => {

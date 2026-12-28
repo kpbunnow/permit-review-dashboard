@@ -1,11 +1,11 @@
 "use strict";
-// IWF-A (7.37): every fact an Issued permit shows belongs to that permit,
+// IWF-A (7.37): every fact an Issued Permit shows belongs to that permit,
 // after any sequence of refreshes. Totals are not enough: two permits can
 // exchange their contacts or inspection summaries without changing a single
 // count. tools/issued_ownership.cjs builds the three answers with markers
 // unique per permit and works out each permit's facts from the inputs alone;
 // these tests compare them with what the merge produced. The browser half
-// (rows, Full details, the 5,000-row boundary, late replies) is the
+// (rows, Full Details, the 5,000-row boundary, late replies) is the
 // "IWF-A" scenario in tools/smoke/issuance.cjs. Synthetic data only.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -120,7 +120,7 @@ test("Warm re-merges (kept contacts, changed summary, swapped then restored rows
   assert.deepEqual(own.ownershipDiff(own.ownershipExpect(specs), warm), []);
 });
 
-test("The row, Full details, contact panel, email fields, Accela link and Copy list row of a twin all name that twin", () => {
+test("The row, Full Details, contact panel, email fields, Accela link and Copy List row of a twin all name that twin", () => {
   const D = domain(), specs = own.ownershipPermits(60, {twins: TWINS});
   const data = combine(D, specs);
   for (const [mine, other] of [[A, B], [B, A]]) {

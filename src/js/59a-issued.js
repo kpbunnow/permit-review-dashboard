@@ -49,7 +49,7 @@ function issuedItemFromRow(row){
   // (59d-issued-inspections.js); until then it is not reported.
   var insp = issuedInspectionSummary({});
   var item = {
-    id: "isd", key: "isd", task: "Issued permit", parent: "", label: "Issued permit",
+    id: "isd", key: "isd", task: "Issued Permit", parent: "", label: "Issued Permit",
     status: clean(row.Status), date: parseDate(raw), rawDate: raw,
     statusDate: parseDate(clean(row.StatusDate)), type: issuedTypeText(row), balance: balance,
     active: true, activityKnown: true, complete: false, completionKnown: true,
@@ -432,11 +432,11 @@ function issuedDetailInspectionsHtml(t, now){
     return '<dt>Inspections</dt><dd>' + muted(issuedUnknownText()) + '</dd>';
   }
   var last = issuedLastParts(f);
-  return '<dt>Latest inspection</dt><dd>' + (last ? issuedResultPill(last) + (last.type ? " " + esc(last.type) : "") + " " +
+  return '<dt>Latest Inspection</dt><dd>' + (last ? issuedResultPill(last) + (last.type ? " " + esc(last.type) : "") + " " +
       esc(last.date) + (f.last.days !== null ? " " + muted("(" + issuedAgo(f.last.days) + ")") : "") : muted("No completed inspections")) + '</dd>' +
     '<dt>Next</dt><dd>' + esc(issuedNextText(f)) + (f.next && f.next.count > 1 ? " " + muted("(" + f.next.count + (f.next.past ? " still marked Scheduled)" : " scheduled)")) : "") + '</dd>' +
     '<dt>Completed</dt><dd>' + esc(String(f.done)) + '</dd>' +
-    '<dt>Inspection summary</dt><dd>' + muted(reportFreshness("issuedInspections", rep, new Date()).short) + '</dd>';
+    '<dt>Inspection Summary</dt><dd>' + muted(reportFreshness("issuedInspections", rep, new Date()).short) + '</dd>';
 }
 
 // The same model as two answers for Full details' first line (FD1): the
@@ -465,7 +465,7 @@ function issuedDetailHtml(p){
   var t = p.isd_item;
   return '<dl class="dr-kv">' +
     '<dt>Issued</dt><dd>' + (t.date ? esc(fmtDate(t.date)) : '<span class="dr-muted">Not reported</span>') + '</dd>' +
-    '<dt>Current status</dt><dd>' + (t.status ? esc(t.status) : '<span class="dr-muted">Not reported</span>') +
+    '<dt>Current Status</dt><dd>' + (t.status ? esc(t.status) : '<span class="dr-muted">Not reported</span>') +
       (t.statusDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.statusDate)) + '</span>' : '') + '</dd>' +
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : '<span class="dr-muted">Not reported</span>') + '</dd>' +
     '<dt>Balance</dt><dd>' + (t.balance === null ? '<span class="dr-muted">Not reported</span>' :

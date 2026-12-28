@@ -1,4 +1,4 @@
-// Browser scenarios: layout and screens: widths, phones, Full details window, rows, themes, focus.
+// Browser scenarios: layout and screens: widths, phones, Full Details window, rows, themes, focus.
 // Run just these with: node tools/browser_smoke.cjs screen
 "use strict";
 const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
@@ -18,7 +18,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.evaluate(()=>document.activeElement.id),'displayBtn');
     });
 
-    await scenario("Full details: Tab passes a reviews table wider than the window in both directions, in Building Code and Historic", async p=>{
+    await scenario("Full Details: Tab passes a reviews table wider than the window in both directions, in Building Code and Historic", async p=>{
       // The browser stops Tab on a table that scrolls; the next Tab used to
       // jump back to Close, so the contacts and Create Email were unreachable.
       await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
@@ -76,7 +76,7 @@ module.exports = async function (scenario, origin) {
       }
     });
 
-    await scenario("Full details: hidden text in the reviews table never scrolls the title and Close away, in Building Code and Historic", async p=>{
+    await scenario("Full Details: hidden text in the reviews table never scrolls the title and Close away, in Building Code and Historic", async p=>{
       await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
       await p.setViewportSize({width:960,height:540});
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -148,7 +148,7 @@ module.exports = async function (scenario, origin) {
         insp += '<Details RecordID="' + id + '" InspectionsDone="' + (i % 3) + '" InspectionsPending="' + (i % 2) + '"' +
           (i % 3 ? ' LastInspectionDate="' + ago(i + 2) + '" LastInspectionType="Example Rough" LastInspectionResult="' + (i % 4 ? 'Approved' : 'Failed') + '"' : '') +
           (i % 2 ? ' NextInspectionDate="' + ago(-3) + '"' : '') + '/>';
-        contacts += '<Details RecordID="' + id + '" Kind="application" ContactType="Application contact" Email="test@example.com" Name="Pat Example" SortOrder="4"/>';
+        contacts += '<Details RecordID="' + id + '" Kind="application" ContactType="Application Contact" Email="test@example.com" Name="Pat Example" SortOrder="4"/>';
       }
       const db = (name, schema, body) => r => r.fulfill({contentType:'application/xml', headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},
         body:'<Report xmlns="' + name + '" Name="' + name + '" DashboardSource="database"><Rows><Details_Collection>' + body + '</Details_Collection></Rows></Report>'});
@@ -202,7 +202,7 @@ module.exports = async function (scenario, origin) {
         assert.equal(await p.evaluate(() => document.activeElement.id), 'clear', label + ': focus after Reset');
         assert.equal(await p.locator('#q').inputValue(), '');
         // A record reached by keyboard further down is not under the sticky
-        // controls, and focus returns to it when Full details closes.
+        // controls, and focus returns to it when Full Details closes.
         await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 30);
         // Scroll so ISD-2099-0512 sits under the sticky controls, start below
         // them and move back up with Shift+Tab, as a keyboard user would.
@@ -221,7 +221,7 @@ module.exports = async function (scenario, origin) {
         assert.ok(u.top >= u.bar && u.bottom <= u.vh, label + ': focused record hidden ' + JSON.stringify(u));
         await p.keyboard.press('Enter'); await p.locator('#drawer').waitFor();
         await p.keyboard.press('Escape'); await p.locator('#drawer').waitFor({state: 'hidden'});
-        assert.equal(await p.evaluate(() => document.activeElement.closest('.rec') && document.activeElement.closest('.rec').getAttribute('data-record-id')), 'ISD-2099-0512', label + ': focus after Full details');
+        assert.equal(await p.evaluate(() => document.activeElement.closest('.rec') && document.activeElement.closest('.rec').getAttribute('data-record-id')), 'ISD-2099-0512', label + ': focus after Full Details');
         u = await under();
         assert.ok(u.top >= u.bar && u.bottom <= u.vh, label + ': returned record hidden ' + JSON.stringify(u));
         // Filters open and closed by keyboard; focus stays on the button.
@@ -242,13 +242,13 @@ module.exports = async function (scenario, origin) {
       await p.emulateMedia({colorScheme: 'light'});
     });
 
-    await scenario("the drawer's Copy address button keeps its label after copying", async p => {
+    await scenario("the drawer's Copy Address button keeps its label after copying", async p => {
       await p.goto(origin); await count(p, 4);
       await (await openDetails(p.locator('.rec:not(.hidden)').first())).click();
       const btn = p.locator('#drawer button.addr');
       // Said once the clipboard has answered, no longer in the click itself (TRIAL-78-O).
       await btn.click(); await p.waitForFunction(() => document.querySelector('#drawer button.addr').textContent === 'Copied!', null, {timeout: 3000});
-      await p.waitForFunction(() => document.querySelector('#drawer button.addr').textContent === 'Copy address', null, {timeout: 3000});
+      await p.waitForFunction(() => document.querySelector('#drawer button.addr').textContent === 'Copy Address', null, {timeout: 3000});
     });
 
     await scenario("render failure restores the previous successful view", async p => {
@@ -271,7 +271,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-history-v1')),historyBefore);
     });
 
-    await scenario("card line and Full details: this view's task only; Full details opens the window with every review (6.20)", async p => {
+    await scenario("card line and Full Details: this view's task only; Full Details opens the window with every review (6.20)", async p => {
       await p.goto(origin); await count(p, 4);
       const rec = p.locator('#list .rec[data-hasplan="1"][data-haszon="1"]:not(.hidden)').first();
       const id = await rec.getAttribute('data-record-id');
@@ -281,8 +281,8 @@ module.exports = async function (scenario, origin) {
       assert.equal(await rec.locator('.track:visible .st-pill').count(), 1);
       assert.doesNotMatch(await rec.locator('.track:visible .trk-r').evaluate(el => {
         const c = el.cloneNode(true); c.querySelectorAll('.visually-hidden').forEach(h => h.remove()); return c.textContent;
-      }), /Assigned to:|Status:|Status date|Waiting To Be Assigned/);
-      // Full details opens the window directly (6.20), with this view's review first and the other in the table.
+      }), /Assigned To:|Status:|Status Date|Waiting To Be Assigned/);
+      // Full Details opens the window directly (6.20), with this view's review first and the other in the table.
       const btn = rec.locator('.details-btn');
       await btn.click();
       assert.equal(await p.locator('#drawer').isVisible(), true);
@@ -293,8 +293,8 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#drawerBody .dr-decision dt').first().innerText(), 'Building Code Review');
       assert.deepEqual(await p.locator('#drawerBody tr[data-track] th').allInnerTexts(), ['Zoning Review']);
       assert.equal(await p.locator('#drawerBody .dr-work .rd-table thead th').allInnerTexts().then(h => h.join('|')),
-        'Review|Status|Assigned to|Department|Status date|Age|Latest comment');
-      // Escape comes back to Full details.
+        'Review|Status|Assigned To|Department|Status Date|Age|Latest Comment');
+      // Escape comes back to Full Details.
       await p.keyboard.press('Escape');
       await p.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('details-btn'));
       assert.equal(await btn.getAttribute('aria-expanded'), 'false');
@@ -569,18 +569,18 @@ module.exports = async function (scenario, origin) {
       await p.route('**/ssrs.xml', down); await p.route('**/db/tasks.xml', down);
       await p.locator('#refreshBtn').click(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       const banner = p.locator('#sourceBanner .src-msg');
-      assert.match(await banner.innerText(), /Active workflow report could not be refreshed.*Also failed, used by other views: .*Assignments/s);
+      assert.match(await banner.innerText(), /Active Workflow report could not be refreshed.*Also failed, used by other views: .*Assignments/s);
       assert.equal(await p.locator('#viewIncomplete').isVisible(), false);
       assert.equal(await p.locator('.src-badge:visible').count(), 0);
       // Sign/Letter reads both: each is still named once.
       await p.locator('input[name=rt][value=sign]').locator('..').click();
       const text = await banner.innerText();
-      assert.equal(text.split('Assignments').length - 1, 1, text); assert.equal(text.split('Active workflow').length - 1, 1, text);
+      assert.equal(text.split('Assignments').length - 1, 1, text); assert.equal(text.split('Active Workflow').length - 1, 1, text);
       assert.match(text, /Check zoning letters in Accela/);
-      // My work names the failed reports; the rest is one click away.
+      // My Work names the failed reports; the rest is one click away.
       await p.locator('#workCenterBtn').click();
       const work = p.locator('#workFreshness');
-      assert.match(await work.innerText(), /Refresh failed: Active workflow, Assignments\..*Missing data is not evidence of completion/s);
+      assert.match(await work.innerText(), /Refresh failed: Active Workflow, Assignments\..*Missing data is not evidence of completion/s);
       assert.doesNotMatch(await work.innerText(), /Not loaded yet/);
       await work.locator('summary').click(); assert.match(await work.innerText(), /Not loaded yet/);
       // The way back to one good list.
@@ -594,7 +594,7 @@ module.exports = async function (scenario, origin) {
       await p.route('**/ssrs.xml', live(xml)); await p.route('**/db/tasks.xml', live(tasksXml));
       await p.goto(origin); await count(p, 4); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       // A live, current source has no chip on screen; its facts stay in the
-      // page (hidden) and in Support details.
+      // page (hidden) and in Support Details.
       assert.equal(await p.locator('.src-badge[data-report=main]').isVisible(), false);
       assert.equal(await p.locator('.src-badge[data-report=tasks]').isVisible(), false);
       assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'current');
@@ -614,7 +614,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.evaluate(() => document.activeElement.id), 'displayBtn');
       await p.locator('#displayBtn').click(); await p.locator('h1').click();
       assert.equal(await p.locator('#displayMenu').isVisible(), false);           // a click elsewhere closes it
-      // Load XML reports and the server version live in Support details.
+      // Load XML Reports and the server version live in Support Details.
       assert.equal(await p.locator('#manualLoadBtn').isVisible(), false);
       await openSupport(p); assert.equal(await p.locator('#manualLoadBtn').isVisible(), true);
       // A record without contacts has no Contact button; the columns stay aligned.
@@ -633,7 +633,7 @@ module.exports = async function (scenario, origin) {
       assert.ok(chips.every(t => /^(\d+|\u2014)$/.test(t)), chips.join("|"));
       const labels = await p.locator('.rec:not(.hidden) .age').evaluateAll(els => els.map(e => e.getAttribute('aria-label')));
       assert.ok(labels.some(t => /^Overdue \u00b7 \d+ business days/.test(t)), labels.join("|"));
-      assert.ok(labels.some(t => /^No start date/.test(t)), labels.join("|"));      // TEST-2026-0004 has no date
+      assert.ok(labels.some(t => /^No Start Date/.test(t)), labels.join("|"));      // TEST-2026-0004 has no date
       assert.ok(await p.locator('.rec:not(.hidden) .age.age-alert').count() > 0);
       const aria = await p.locator('.rec:not(.hidden) .age').first().getAttribute('aria-label');
       assert.match(aria, /Counted from (intake|the review's status date)/);
@@ -692,7 +692,7 @@ module.exports = async function (scenario, origin) {
       assert.ok(Math.abs(addrBox.y + addrBox.height - (titleBox.y + titleBox.height)) < 12 && addrBox.x > titleBox.x + titleBox.width - 1,
         JSON.stringify([titleBox, addrBox]));
       assert.doesNotMatch(await p.locator('#drawerBody').innerText(), /With the City/);
-      assert.match(await p.locator('#drawerBody').innerText(), /Waiting on\s+Other review\s+Under Review\n/);
+      assert.match(await p.locator('#drawerBody').innerText(), /Waiting On\s+Other review\s+Under Review\n/);
       // Nearly the whole width, as tall as the permit needs (never past the window);
       // the dashboard behind is dimmed, inert and does not scroll.
       const box = await p.locator('#drawer').boundingBox();
@@ -759,8 +759,8 @@ module.exports = async function (scenario, origin) {
       }
       assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
       // Stacked review cells say what they are (6.25): the headings are hidden on a phone.
-      const label = await p.locator('#drawer .rd-table td[data-label="Status date"]').first().evaluate(el => getComputedStyle(el, '::before').content);
-      assert.equal(label, '"Status date: "');
+      const label = await p.locator('#drawer .rd-table td[data-label="Status Date"]').first().evaluate(el => getComputedStyle(el, '::before').content);
+      assert.equal(label, '"Status Date: "');
       for (const [width, height] of [[1280, 800], [900, 700], [390, 844]]) {
         await p.setViewportSize({width, height});
         box = await p.locator('#drawer').boundingBox();
@@ -860,7 +860,7 @@ module.exports = async function (scenario, origin) {
       }
     });
 
-    await scenario("6.57: Report a problem shows the whole report, runs the checks and opens a draft without record data", async p => {
+    await scenario("6.57: Report A Problem shows the whole report, runs the checks and opens a draft without record data", async p => {
       await captureMail(p, "record");
       let header = null;
       await p.route("**/support.json", r => r.fulfill({contentType:"application/json", body:JSON.stringify({version:"6.57", support_email:"maintainer@example.com"})}));
@@ -897,7 +897,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#problemDialog').isVisible(), false);
     });
 
-    await scenario("SUP1: Report a problem survives a hung, malformed or busy check, retries and close/reopen", async p => {
+    await scenario("SUP1: Report A Problem survives a hung, malformed or busy check, retries and close/reopen", async p => {
       await p.clock.install({time: new Date('2026-12-10T15:00:00Z')});
       let mode = 'malformed', held = null;
       const good = {schema_version:1, result:'fail', state:'cached', age_seconds:240,
@@ -955,7 +955,7 @@ module.exports = async function (scenario, origin) {
     });
     // 6.94: the report asks the right questions and carries what the person
     // had chosen and done, with names and searches only by consent.
-    await scenario("6.94: Report a problem carries the selections, the trail, the open permit and the server's warnings", async p => {
+    await scenario("6.94: Report A Problem carries the selections, the trail, the open permit and the server's warnings", async p => {
       let logHeader = null;
       await p.route("**/support.json", r => r.fulfill({contentType:"application/json", body:JSON.stringify({version:"6.94",
         support_email:"maintainer@example.com", app:"desktop app", server_minutes:75, python:"3.14",
@@ -970,7 +970,7 @@ module.exports = async function (scenario, origin) {
       const rec = p.locator('.rec[data-record-id="TEST-2026-0002"]');
       await (await openDetails(rec)).click();
       assert.equal(await p.locator('#drawer').isVisible(), true);
-      // Full details is modal: it is closed before the header can be used,
+      // Full Details is modal: it is closed before the header can be used,
       // and the permit last opened there is still offered.
       await p.keyboard.press('Escape');
       await p.locator('#problemBtn').click();
@@ -989,9 +989,9 @@ module.exports = async function (scenario, origin) {
       let text = await p.locator('#problemPreview').textContent();
       for (const part of ['Kind of report: Information is wrong or missing', 'What were you looking for?\nThe plan review status',
         'What happened:\nIt shows In Review', 'How often: Every time I do this', 'Effect on work: I can work around it',
-        'Permit or record: TEST-2026-0002', 'Search: \u201cTEST-2026-0002\u201d', 'Shown: 1 of ', 'Full details window: not open',
+        'Permit or record: TEST-2026-0002', 'Search: \u201cTEST-2026-0002\u201d', 'Shown: 1 of ', 'Full Details window: not open',
         'Incomplete information:', 'local (UTC', 'Running in: the desktop app', 'server running 1 h 15 min', 'Site Plan database',
-        'Display: theme', 'Recent actions (oldest first', 'changed #q', 'clicked permit row: Full details', 'now in Building Code Review',
+        'Display: theme', 'Recent actions (oldest first', 'changed #q', 'clicked permit row: Full Details', 'now in Building Code Review',
         '- 2 min ago WARNING Site Plan from live Accela data failed (504); using the daily copy', 'Use on this computer since']) {
         assert.ok(text.includes(part), part);
       }
@@ -1003,7 +1003,7 @@ module.exports = async function (scenario, origin) {
       assert.match(text, /Permit or record: \(not given\)/);
       assert.doesNotMatch(text, /TEST-2026-\d{4}/);
       // Closing and reopening must not silently put the permit back.
-      assert.doesNotMatch(text, /Full details for/);
+      assert.doesNotMatch(text, /Full Details for/);
       await p.keyboard.press('Escape');
       await p.locator('#problemBtn').click();
       assert.equal(await p.locator('#problemRecord').inputValue(),'');
@@ -1045,6 +1045,6 @@ module.exports = async function (scenario, origin) {
     });
 
     await require('../manual/smoke.cjs')(scenario, origin);
-    // Full details against its written inventory (tests/fixtures/details_inventory.json).
+    // Full Details against its written inventory (tests/fixtures/details_inventory.json).
     await require("../details_inventory.cjs")(scenario, origin);
 };

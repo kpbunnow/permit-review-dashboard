@@ -1,5 +1,5 @@
 "use strict";
-// Roadmap C1 (5.72): the Issuance view's "Ready to issue" rule. A $0
+// Roadmap C1 (5.72): the Issuance view's "Ready To Issue" rule. A $0
 // balance is not enough: fees assessed but not invoiced, holds, other open
 // tasks, unreported evidence or out-of-date data each prevent the claim.
 // Synthetic data only.
@@ -22,7 +22,7 @@ function xml(rows) {
 }
 const READY = {RecordGroup:'Permitting',RecordType:'Building',Active:'Y',Complete:'N',RecordID: 'BLD-2026-0101', ProcessId: '5', StepId: '9', Task: 'Permit Issuance', Status: 'Ready',
   StatusDate: '2026-12-01T00:00:00', AssignedTo: 'Counter Staff', Balance: '0.00', TotalFee: '250.00', TotalPaid: '250.00',
-  FeeItems: '3', FeeNew: '0', FeeNewAmount: '0.00', Holds: '0', OtherOpenCount: '0', Address: '1 EXAMPLE ST'};
+  FeeItems: '3', FeeNew: '0', FeeNewAmount: '0.00', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', Address: '1 EXAMPLE ST'};
 function task(D, row) {
   const permits = new Map();
   D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([row])));
@@ -34,7 +34,7 @@ function task(D, row) {
 test('ready only with $0, every fee invoiced, no holds, nothing else open and current data', () => {
   const t = task(domain(), READY);
   assert.equal(t.cat, 'Permit Ready To Issue');
-  assert.equal(t.sub, 'Ready to issue');
+  assert.equal(t.sub, 'Ready To Issue');
   assert.equal(t.comments, "");  // 6.46: no readiness sentence on a ready row
   assert.equal(t.rev, 'Counter Staff');
 });
@@ -42,47 +42,47 @@ test('ready only with $0, every fee invoiced, no holds, nothing else open and cu
 test('a $0 balance with fees not yet invoiced needs verification', () => {
   const t = task(domain(), Object.assign({}, READY, {FeeNew: '2', FeeNewAmount: '1500.00'}));
   assert.equal(t.cat, 'Needs Review');
-  assert.equal(t.sub, 'Needs verification');
+  assert.equal(t.sub, 'Needs Verification');
   assert.match(t.comments, /2 fees assessed but not invoiced \(\$1,500\.00\)/);
 });
 
 test('a balance under one cent is neither due nor ready, and never reads $0.00', () => {
-  for (const [Balance, sub] of [['0.004', 'Needs verification'], ['-0.004', 'Needs verification'], ['0.0000001', 'Needs verification'],
-                                ['0.01', 'Balance due'], ['0', 'Ready to issue']]) {
+  for (const [Balance, sub] of [['0.004', 'Needs Verification'], ['-0.004', 'Needs Verification'], ['0.0000001', 'Needs Verification'],
+                                ['0.01', 'Balance Due'], ['0', 'Ready To Issue']]) {
     const t = task(domain(), Object.assign({}, READY, {Balance}));
     assert.equal(t.sub, sub, Balance);
     assert.doesNotMatch(t.comments, /\$0\.00/, Balance);
-    if (sub === 'Needs verification') assert.match(t.comments, /Balance under \$0\.01; check the fees/);
+    if (sub === 'Needs Verification') assert.match(t.comments, /Balance under \$0\.01; check the fees/);
   }
 });
 
 test('a balance due and nothing else is the applicant\'s move', () => {
   const t = task(domain(), Object.assign({}, READY, {Balance: '75.5'}));
   assert.equal(t.cat, 'Revisions Needed');
-  assert.equal(t.sub, 'Balance due');
+  assert.equal(t.sub, 'Balance Due');
   assert.match(t.comments, /Balance due \$75\.50/);
   // ...but with a hold as well, staff must look.
-  assert.equal(task(domain(), Object.assign({}, READY, {Balance: '75.5', Holds: '1'})).sub, 'Needs verification');
+  assert.equal(task(domain(), Object.assign({}, READY, {Balance: '75.5', Holds: '1'})).sub, 'Needs Verification');
 });
 
 test('unreported evidence is never read as zero', () => {
   const t = task(domain(), Object.assign({}, READY, {Balance: '', FeeNew: ''}));
-  assert.equal(t.sub, 'Needs verification');
+  assert.equal(t.sub, 'Needs Verification');
   assert.match(t.comments, /Balance not reported/);
   assert.match(t.comments, /Fee invoicing not reported/);
-  const open = task(domain(), Object.assign({}, READY, {OtherOpenCount: '1', OtherOpen: 'Fire Review'}));
+  const open = task(domain(), Object.assign({}, READY, {OtherOpenCount: '1', BuildingCount: '0', OtherOpen: 'Fire Review'}));
   assert.match(open.comments, /Still open: Fire Review/);
-  assert.equal(open.sub, 'Needs verification');
-  // 7.65: Full details never says that nothing else is open under a line that names it.
+  assert.equal(open.sub, 'Needs Verification');
+  // 7.65: Full Details never says that nothing else is open under a line that names it.
   const details = o => { const D = domain(); task(D, Object.assign({}, READY, o)); return D.drawerHtml(D.STATE.permits[0], 'issue'); };
   assert.match(details({}), /No other open review is reported/);
-  assert.doesNotMatch(details({OtherOpenCount: '1', OtherOpen: 'Fire Review'}), /No other open review/);
+  assert.doesNotMatch(details({OtherOpenCount: '1', BuildingCount: '0', OtherOpen: 'Fire Review'}), /No other open review/);
   assert.doesNotMatch(details({OtherOpenCount: ''}), /No other open review/);
 });
 
 test('a downloaded or out-of-date copy cannot say ready', () => {
   const t = task(domain(false), READY);
-  assert.equal(t.sub, 'Needs verification');
+  assert.equal(t.sub, 'Needs Verification');
   assert.match(t.comments, /not current/);
 });
 
@@ -102,10 +102,10 @@ test('an issuance-only permit has the same verdict in its list, eligibility and 
   D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([READY])));
   const p = permits.get(READY.RecordID);
   assert.equal(p.ready, false); // no active-workflow report supplied this record
-  assert.equal(D.reviewTasks(p, 'iss')[0].sub, 'Ready to issue');
-  assert.equal(D.issuanceVerdict(p).sub, 'Ready to issue');
+  assert.equal(D.reviewTasks(p, 'iss')[0].sub, 'Ready To Issue');
+  assert.equal(D.issuanceVerdict(p).sub, 'Ready To Issue');
   assert.equal(D.eligibility('issuance', p).state, 'eligible');
-  assert.match(D.drawerHtml(p, 'issue'), /<dt>Permit Issuance<\/dt><dd><span class="st-pill st-ok">Ready to issue</);
+  assert.match(D.drawerHtml(p, 'issue'), /<dt>Permit Issuance<\/dt><dd><span class="st-pill st-ok">Ready To Issue</);
   D.STATE.reports.issuance.source = 'file';
   assert.equal(D.eligibility('issuance', p).state, 'unknown');
 });
@@ -145,37 +145,37 @@ test('unknown freshness needs verification, then recovers on a live load', () =>
   const D = domain();
   D.STATE.reports.issuance.freshness = 'unknown';
   const before = D.issuanceEvidenceKey();
-  assert.equal(task(D, READY).sub, 'Needs verification');
+  assert.equal(task(D, READY).sub, 'Needs Verification');
   D.STATE.reports.issuance.freshness = 'live';
   assert.notEqual(D.issuanceEvidenceKey(), before);    // a re-render is due
-  assert.equal(task(D, READY).sub, 'Ready to issue');
+  assert.equal(task(D, READY).sub, 'Ready To Issue');
 });
 
-test('other views only say Ready to issue when the Issuance evidence does', () => {
+test('other views only say Ready To Issue when the Issuance evidence does', () => {
   const D = domain();
   assert.equal(D.issuanceVerdict({ready: false}), null);
-  // At the stage, no issuance row: never "Ready to issue".
+  // At the stage, no issuance row: never "Ready To Issue".
   const bare = D.issuanceVerdict({ready: true});
-  assert.equal(bare.sub, 'Readiness not verified');
+  assert.equal(bare.sub, 'Readiness Not Verified');
   assert.match(bare.text, /not verified/);
-  // Un-invoiced fees on a $0 balance: Building and Full details agree.
+  // Un-invoiced fees on a $0 balance: Building and Full Details agree.
   const permits = new Map();
   D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([Object.assign({}, READY, {FeeNew: '1', FeeNewAmount: '40.00'})])));
   const p = Object.assign(permits.get(READY.RecordID), {ready: true});
   const v = D.issuanceVerdict(p);
-  assert.equal(v.sub, 'Needs verification');
-  assert.doesNotMatch(v.text, /^Ready to issue/);
+  assert.equal(v.sub, 'Needs Verification');
+  assert.doesNotMatch(v.text, /^Ready To Issue/);
   assert.match(v.text, /not invoiced/);
   // A clean row is ready, while the evidence holds.
   const permits2 = new Map();
   D.mergeIssuanceRows(permits2, D.parseIssuanceXml(xml([READY])));
   const q = Object.assign(permits2.get(READY.RecordID), {ready: true});
-  assert.equal(D.issuanceVerdict(q).sub, 'Ready to issue');
+  assert.equal(D.issuanceVerdict(q).sub, 'Ready To Issue');
   D.STATE.reports.issuance.source = 'file';
-  assert.equal(D.issuanceVerdict(q).sub, 'Needs verification');
+  assert.equal(D.issuanceVerdict(q).sub, 'Needs Verification');
 });
 
-// No-review issuance (5.95, trial): permits at Permit Issuance whose Plan and
+// No-Review Issuance (5.95, trial): permits at Permit Issuance whose Plan and
 // Zoning Review tasks are all Not Required, as the query reports with
 // NoReview="Y". Same readiness rule as Issuance; only the selector differs.
 test('no-review issuance: only an explicit NoReview="Y" puts a permit in the view', () => {
@@ -191,9 +191,9 @@ test('no-review issuance: only an explicit NoReview="Y" puts a permit in the vie
     ['BLD-2026-0202', 'BLD-2026-0203', 'TRD-2026-0201']);
   const p = permits.get('TRD-2026-0201');
   // The readiness verdict is the Issuance one, unchanged.
-  assert.equal(D.issuanceVerdict(p).sub, 'Ready to issue');
+  assert.equal(D.issuanceVerdict(p).sub, 'Ready To Issue');
   assert.equal(D.eligibility('issuance', p).state, 'eligible');
-  // Full details says why there is no review; a reviewed permit does not.
+  // Full Details says why there is no review; a reviewed permit does not.
   assert.match(D.drawerHtml(p, 'noreview'), /data-section="noreview"[\s\S]*every Plan Review and Zoning Review task on this permit is Not Required/);
   assert.doesNotMatch(D.drawerHtml(permits.get('BLD-2026-0202'), 'issue'), /data-section="noreview"/);
 });
@@ -229,10 +229,10 @@ test('no-review inclusion reasons stay distinct without bypassing readiness chec
   assert.equal(D.selectRecords('noreview',[p]).length,1);
   assert.match(D.drawerHtml(p,'noreview'),/No Plan Review or Zoning Review tasks are reported/);
   assert.doesNotMatch(D.detailSectionsHtml(p),/every Plan Review.*Not Required/);
-  assert.equal(D.issuanceVerdict(p).sub,'Ready to issue');
-  for(const changed of [{FeeNew:'1'},{Holds:'1'},{OtherOpenCount:'1'},{Balance:''}]){
+  assert.equal(D.issuanceVerdict(p).sub,'Ready To Issue');
+  for(const changed of [{FeeNew:'1'},{Holds:'1'},{OtherOpenCount:'1', BuildingCount:'0'},{Balance:''}]){
     const next=new Map();D.mergeIssuanceRows(next,[Object.assign({},row,changed)]);
-    assert.notEqual(D.issuanceVerdict(next.get(READY.RecordID)).sub,'Ready to issue');
+    assert.notEqual(D.issuanceVerdict(next.get(READY.RecordID)).sub,'Ready To Issue');
   }
 });
 
@@ -288,10 +288,10 @@ test('conflicting permit evidence blocks every step and detail regardless of joi
       const D=domain(), records=new Map();
       D.mergeIssuanceRows(records,D.parseIssuanceXml(xml(rows)));
       const p=records.get(READY.RecordID);
-      assert.equal(D.issuanceVerdict(p).sub,'Needs verification');
+      assert.equal(D.issuanceVerdict(p).sub,'Needs Verification');
       assert.equal(p.iss_tasks.length,step===READY.StepId?1:2);
       for(const t of D.reviewTasks(p,'iss')){
-        assert.equal(t.sub,'Needs verification');
+        assert.equal(t.sub,'Needs Verification');
         assert.match(t.comments,/disagree/);
       }
     }
@@ -300,9 +300,9 @@ test('conflicting permit evidence blocks every step and detail regardless of joi
 
 test('invalid counts and contradictions require verification even at zero balance',()=>{
   for (const fields of [{Holds:'-1'},{FeeNew:'-2'},{FeeItems:'-5'},{OtherOpenCount:'-1'},
-      {FeeNew:'0',FeeNewAmount:'75'},{OtherOpenCount:'0',OtherOpen:'Synthetic task'},
+      {FeeNew:'0',FeeNewAmount:'75'},{OtherOpenCount:'0', BuildingCount:'0',OtherOpen:'Synthetic task'},
       {FeeNew:'3',FeeItems:'2'},{Holds:'0.2'}]) {
-    assert.equal(task(domain(),{...READY,...fields}).sub,'Needs verification');
+    assert.equal(task(domain(),{...READY,...fields}).sub,'Needs Verification');
   }
 });
 
@@ -327,7 +327,7 @@ const REPORTS = {
   main: ['Permit_Active_Workflow', 'Tablix1'], issuance: ['DashboardPermitIssuance', 'Issuance'], intake: ['DashboardOnlineIntake', 'Intake'],
   issued: ['DashboardIssuedPermits', 'Issued'], certificates: ['DashboardCertificates', 'Certificates'], certificateContacts: ['DashboardCertificateContacts', 'Contacts']};
 const BASE = {issuance: {RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N', Task: 'Permit Issuance', ProcessId: '1', StepId: '2',
-    Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0'},
+    Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0'},
   intake: {RecordGroup: 'Permitting', RecordType: 'Building', RecordStatus: 'In Process'}, main: {ACTIVE_WORKFLOW: 'Permit Issuance'},
   certificateContacts: {Kind: 'contact', ContactType: 'Applicant', SortOrder: '3'},
   certificates: {RecordType: 'Building', RecordSubType: 'New Construction', RecordCategory: 'Construction', Status: 'Issued', IssuedDate: '2026-12-01T00:00:00',
@@ -431,23 +431,23 @@ test('D-85: at Permit Issuance a review row reads as Online Permits does, with t
     assert.match(cell, /title="Review status: /);
     return [cell.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|').replace(/^\||\|$/g, ''), /st-pill (st-\w+)/.exec(cell)[1]];
   };
-  assert.deepEqual(row({}), ['Ready to issue', 'st-ok']);
-  assert.deepEqual(row({Balance: '355'}, {BALANCE_DUE: '355'}), ['Balance due|$355', 'st-warn']);
+  assert.deepEqual(row({}), ['Ready To Issue', 'st-ok']);
+  assert.deepEqual(row({Balance: '355'}, {BALANCE_DUE: '355'}), ['Balance Due|$355', 'st-warn']);
   // The daily report still says $355; the live answer the status rests on says paid.
-  assert.deepEqual(row({}, {BALANCE_DUE: '355'}), ['Ready to issue', 'st-ok']);
-  assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}), ['Balance due|$40', 'st-warn']);
-  assert.deepEqual(row({Holds: '1'}), ['Needs verification|Check hold or lock', 'st-city']);
-  assert.deepEqual(row({OtherOpenCount: '1', OtherOpen: 'Zoning Review'}, {ZoningReview_STATUS: 'In Review'}),
-    ['Needs verification|Check open tasks', 'st-city']);
+  assert.deepEqual(row({}, {BALANCE_DUE: '355'}), ['Ready To Issue', 'st-ok']);
+  assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}), ['Balance Due|$40', 'st-warn']);
+  assert.deepEqual(row({Holds: '1'}), ['Needs Verification|Check hold or lock', 'st-city']);
+  assert.deepEqual(row({OtherOpenCount: '1', BuildingCount: '0', OtherOpen: 'Zoning Review'}, {ZoningReview_STATUS: 'In Review'}),
+    ['Needs Verification|Check open tasks', 'st-city']);
   // A review still open is named; the status replaces only a finished one.
-  assert.deepEqual(row({OtherOpenCount: '1', OtherOpen: 'Plan Review'}, {PlanReview_STATUS: 'Additional Info Required'}),
-    ['Needs verification|Check open tasks|Review: Revisions Needed', 'st-city']);
-  assert.deepEqual(row(null, {PlanReview_STATUS: 'Revision Received', BALANCE_DUE: '355'}), ['Balance due|$355|Review: Revision Received', 'st-warn']);
+  assert.deepEqual(row({OtherOpenCount: '1', BuildingCount: '0', OtherOpen: 'Plan Review'}, {PlanReview_STATUS: 'Additional Info Required'}),
+    ['Needs Verification|Check open tasks|Review: Revisions Needed', 'st-city']);
+  assert.deepEqual(row(null, {PlanReview_STATUS: 'Revision Received', BALANCE_DUE: '355'}), ['Balance Due|$355|Review: Revision Received', 'st-warn']);
   // An old answer never says ready, and its amount is not trusted over the report's.
-  assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}, false), ['Needs verification|$355|Check all blockers', 'st-city']);
-  assert.deepEqual(row({}, {}, false), ['Needs verification|Refresh issuance', 'st-city']);
+  assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}, false), ['Needs Verification|$355|Check all blockers', 'st-city']);
+  assert.deepEqual(row({}, {}, false), ['Needs Verification|Refresh issuance', 'st-city']);
   // No issuance answer for the permit: only what the report says.
-  assert.deepEqual(row(null, {BALANCE_DUE: '355'}), ['Balance due|$355', 'st-warn']);
+  assert.deepEqual(row(null, {BALANCE_DUE: '355'}), ['Balance Due|$355', 'st-warn']);
   assert.deepEqual(row(null), ['At Permit Issuance', 'st-city']);
 });
 
@@ -468,4 +468,56 @@ test('D-85: an email from a review view names the amount on the row, never an ol
   assert.equal(amount('40.5', true), '$40.50');
   assert.equal(amount('0', true), '$0.00');
   assert.equal(amount('40.5', false), '$355');     // the issuance answer is old: the report's
+});
+
+// D-97 (maintainer, December 28, 2026): a trade permit is never ready while a
+// building permit it is linked to is not issued.
+const BUILDING = 'BLDNRC-2099-00900~W~Under Review~99BLD~00000~00900';
+function building(D, extra, more) {
+  const row = Object.assign({}, READY, {RecordID: 'BLDNRH-2099-00001', AccelaID1: '99AAA', AccelaID2: '00000', AccelaID3: '00001',
+    BuildingCount: '1', BuildingNotIssued: BUILDING}, extra), permits = new Map();
+  D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([row].concat(more || []))));
+  const p = permits.get(row.RecordID);
+  D.STATE.permits = Array.from(permits.values());
+  D.STATE.byId = permits;
+  return p;
+}
+test('D-97: a permit waiting on its building permit is not ready anywhere, and names and links the building permit', () => {
+  const D = domain(), p = building(D), t = D.reviewTasks(p, 'iss')[0], v = D.issuanceVerdict(p);
+  assert.equal(t.sub, 'Waiting On Building Permit');
+  assert.equal(D.categoryLabel(t.cat, 'issue'), 'Waiting On Building Permit');
+  assert.equal(D.categoryLabel(t.cat, 'noreview'), 'Waiting On Building Permit');
+  assert.equal(v.sub, 'Waiting On Building Permit');
+  assert.equal(D.eligibility('issuance', p).state, 'not eligible');
+  for (const html of [D.renderOneRecord(p), D.drawerHtml(p, 'issue')]) {
+    assert.match(html, /not issued: <span[^>]*><a[^>]*99BLD.{0,500}BLDNRC-2099-00900/);
+    assert.doesNotMatch(html, /Ready To Issue/i);
+  }
+  // In a review view the row says the same, and names the building permit.
+  p.ready = true; p.has_plan = true;
+  const at = D.issuanceRowStatus(p);
+  assert.equal(at.text, 'Waiting On Building Permit');
+  assert.match(at.why, /BLDNRC-2099-00900 not issued/);
+  // No draft tells the applicant that the permit can be issued or paid for now.
+  assert.equal(D.emailChoices('issue', p).some(x => x.rule === 'issue'), false);
+});
+test('D-97: without a readable answer about building permits, a permit is never ready', () => {
+  const sub = extra => { const D = domain(); return D.reviewTasks(building(D, extra), 'iss')[0].sub; };
+  assert.equal(sub({BuildingCount: '0', BuildingNotIssued: ''}), 'Ready To Issue');
+  assert.equal(sub({BuildingCount: '1', BuildingNotIssued: ''}), 'Ready To Issue');   // the one linked permit is issued
+  for (const extra of [{BuildingCount: undefined}, {BuildingCount: 'x'}, {BuildingCount: '0'}, {BuildingNotIssued: 'BLDNRC-2099-00900'},
+    {BuildingNotIssued: BUILDING.replace('~W~', '~Z~')}, {BuildingNotIssued: BUILDING + '|x'}, {BuildingCount: '-1', BuildingNotIssued: ''}])
+    assert.equal(sub(extra), 'Needs Verification', JSON.stringify(extra));
+});
+test('D-97: two rows of one permit that name different building permits need verification', () => {
+  const D = domain(), p = building(D, {}, [Object.assign({}, READY, {RecordID: 'BLDNRH-2099-00001', StepId: '10',
+    AccelaID1: '99AAA', AccelaID2: '00000', AccelaID3: '00001', BuildingCount: '1', BuildingNotIssued: ''})]);
+  assert.equal(D.reviewTasks(p, 'iss')[0].blockers, 'Conflicting evidence');
+});
+test('D-97: a building permit number never opens the wrong record, and its text is escaped', () => {
+  const D = domain(), p = building(D, {BuildingNotIssued: BUILDING.replace('Under Review', '&lt;b&gt;x')});
+  assert.match(D.renderOneRecord(p), /&lt;b&gt;x/);
+  const other = {RecordID: 'BLDNRC-2099-00900', AccelaID1: '99BLD', AccelaID2: '00000', AccelaID3: '00777', ProcessId: '7'};
+  const E = domain(), q = building(E, {}, [Object.assign({}, READY, other)]);
+  assert.doesNotMatch(E.issuanceTextHtml(q, 'see BLDNRC-2099-00900'), /<a/);
 });

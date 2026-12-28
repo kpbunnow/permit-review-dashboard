@@ -1,6 +1,6 @@
 "use strict";
-// 6.57: Report a problem. The email draft holds what the person typed, where
-// they were, the Support details lines, where recent page errors happened and
+// 6.57: Report A Problem. The email draft holds what the person typed, where
+// they were, the Support Details lines, where recent page errors happened and
 // the connection checks, and never record data or raw error text.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -245,7 +245,7 @@ test('selections name staff and searches only with consent', () => {
   assert.match(without, /Staff: 2 names \(names left out\)/);
   assert.match(without, /Queue: mine, reviewer \(name left out\)/);
   assert.match(without, /Shown: 12 of 340 permits shown/);
-  assert.match(without, /Full details window: open/);
+  assert.match(without, /Full Details window: open/);
   const withNames = d.problemSelectionLines(s, true).join('\n');
   assert.match(withNames, /Search: \u201c123 Example St\u201d/);
   assert.match(withNames, /Staff: Pat Example, Sam Test/);

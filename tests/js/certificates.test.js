@@ -28,7 +28,7 @@ test('a residential permit with every Final approved and the fee paid is ready t
   assert.equal(t.verdict.group, 'ready');
   assert.deepEqual(Array.from(t.verdict.open), []);
   assert.deepEqual(Array.from(t.verdict.flags), []);
-  assert.equal(t.status, 'Ready to issue');
+  assert.equal(t.status, 'Ready To Issue');
   assert.equal(D.certificateCategory(t)[0], 'Permit Ready To Issue');
 });
 
@@ -108,7 +108,7 @@ test('the Links column: malformed entries are counted and flagged, never guessed
   assert.ok(Array.from(t.verdict.flags).includes('Some related records could not be read'));
 });
 
-test('parses the synthetic answer, merges one item per permit and escapes Full details', () => {
+test('parses the synthetic answer, merges one item per permit and escapes Full Details', () => {
   const D = domain(), permits = new Map(), rows = D.parseCertificatesXml(XML);
   assert.equal(rows.length, 3);
   const result = D.mergeCertificateRows(permits, rows);
@@ -142,7 +142,7 @@ test('CO1: unreadable evidence cannot produce Ready or give an instruction to cl
     {FeeState:'UNKNOWN'}, {RecordID:'BLDNCC-SYN',FireTask:'?',FireApproved:'Y'}]) {
     const t = item(D, extra);
     assert.equal(t.verdict.group,'waiting',JSON.stringify(extra));
-    assert.doesNotMatch(D.certificateDetailHtml({cof_item:t}),/Ready to issue\.|close the task/i);
+    assert.doesNotMatch(D.certificateDetailHtml({cof_item:t}),/Ready To Issue\.|close the task/i);
   }
 });
 
@@ -218,7 +218,7 @@ test('7.41: Days count from the certificate task start, or from issue when it is
   let t = item(D, {CoTaskStart: '2099-02-15T08:00:00'});
   assert.equal(D.fmtDate(t.date), D.fmtDate(new Date(2099, 1, 15)));
   assert.equal(D.fmtDate(t.issued), D.fmtDate(new Date(2099, 0, 10)));
-  assert.match(D.certificateDetailHtml({cof_item: t}), /Task active since<\/dt><dd>/);
+  assert.match(D.certificateDetailHtml({cof_item: t}), /Task Active Since<\/dt><dd>/);
   t = item(D);
   assert.equal(D.fmtDate(t.date), D.fmtDate(new Date(2099, 0, 10)));
   assert.match(D.certificateDetailHtml({cof_item: t}), /days are counted from issue/);
@@ -227,7 +227,7 @@ test('7.41: Days count from the certificate task start, or from issue when it is
   assert.deepEqual(Array.from(t.verdict.flags), []);
 });
 
-test('7.41: Full details names the inspector of each Final', () => {
+test('7.41: Full Details names the inspector of each Final', () => {
   const D = domain();
   const links = 'ELE-2099-1~New Electrical~Closed~Approved~2099-02-20~Sam Test|' +
     'HVA-2099-2~New HVAC~Closed~CO Approved Closed~2099-02-21~Lee Placeholder|PLU-2099-3~New Plumbing~Closed~CO Approved Open~2099-02-22';
@@ -244,7 +244,7 @@ test('7.41: Full details names the inspector of each Final', () => {
   assert.match(html, /Alex &lt;Sample&gt;/);
 });
 
-test('7.43: Full details is one sign-off table: Building, Electric, Plumbing, HVAC, then Fire', () => {
+test('7.43: Full Details is one sign-off table: Building, Electric, Plumbing, HVAC, then Fire', () => {
   const D = domain();
   const links = 'ELE-2099-1~New Electrical~Closed~Approved~2099-02-20~Sam Test|' +
     'HVA-2099-2~New HVAC~Closed~CO Approved Closed~2099-02-21~Lee Placeholder|EAR-2099-9~Early Start~Closed~~';

@@ -698,6 +698,8 @@ DROP TABLE #tk;
 #     status, not active, not complete): on December 26, 2026 the city count
 #     found 109 of 496 permits like that, simple permits sent from Intake
 #     straight to issuance (7.58; 7.57 held them and never reached staff).
+#   - BuildingCount / BuildingNotIssued: for a trade permit, the building
+#     permits it is linked to, and those not issued (ISSUANCE_BUILDING_STATE_SQL).
 #   - NoReview: 'Y' when no Plan/Zoning Review tasks exist, or every reported
 #     task of those types is Not Required. NoReviewReason distinguishes
 #     'no_tasks' from 'not_required'. Unknown/blank/other review statuses do
@@ -705,7 +707,7 @@ DROP TABLE #tk;
 #     population applies to reviewed and no-review permits alike (6.05).
 #     Active Permit Issuance remains mandatory. Missing review tasks alone
 #     outside that stage do not establish issuance eligibility.
-# Read-only: the temporary #iss, #fee and #hold tables are the only things it
+# Read-only: the temporary #iss, #fee, #hold and #bld tables are the only things it
 # creates, and they are dropped. Column names are CONFIG.ISSUANCE in the page.
 # Fixed issuance population shared by the queue and all three diagnostics.
 # Maintainer scope, December 8: at active Permit Issuance, both explicit
@@ -758,6 +760,52 @@ ISSUANCE_NEVER_STARTED_SQL = "(" + _REVIEW_OPEN_SQL + "\n       AND NOT " + _REV
 ISSUANCE_OPEN_TASK_SQL = r"""((g.SD_CHK_LV1 = 'Y' AND g.SD_PRO_DES <> 'Permit Issuance'
        AND g.SD_PRO_DES NOT LIKE '%Inspect%' AND g.SD_PRO_DES NOT LIKE '%Clos%')
        OR """ + ISSUANCE_UNFINISHED_REVIEW_SQL + ")"
+
+# 7.66 (D-97, maintainer, December 28, 2026): a trade permit cannot be ready to
+# issue while a building permit it is linked to has not been issued. The links
+# are Accela's related records (XAPP2REF, verified for the certificates list),
+# read in both directions. A trade permit is known by its category or, for the
+# series staff know, by its number. An Early Start permit is issued before its
+# building permit, so it is not one a trade permit waits for.
+def _iss_trade(alias):
+    category = "ISNULL(%s.B1_PER_CATEGORY,'')" % alias
+    return "(" + " OR ".join(
+        [category + " LIKE '%%%s%%'" % word for word in ("electric", "plumbing", "hvac", "heating", "mechanical")] +
+        ["%s.B1_ALT_ID LIKE '%s%%'" % (alias, series) for series in
+         ("BLDNRE", "BLDNRH", "BLDNRP", "BLDNCE", "BLDNCH", "BLDNCP", "BLDELE", "BLDHVA")]) + ")"
+
+
+# The other end of a live link, `P`, is a building permit.
+_ISS_BUILDING = ("P.REC_STATUS = 'A' AND P.B1_PER_GROUP = 'Permitting' AND P.B1_PER_TYPE = 'Building'"
+                 " AND P.B1_ALT_ID NOT LIKE 'BLDCES%' AND NOT " + _iss_trade("P"))
+
+
+def _iss_task(condition):
+    return ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS g WHERE g.SERV_PROV_CODE = P.SERV_PROV_CODE AND g.B1_PER_ID1 = P.B1_PER_ID1"
+            " AND g.B1_PER_ID2 = P.B1_PER_ID2 AND g.B1_PER_ID3 = P.B1_PER_ID3 AND g.SD_PRO_DES = 'Permit Issuance' AND "
+            + condition + ")")
+
+
+# Where P stands: I issued (as the issued list and the certificates read it);
+# C void, withdrawn or expired without it; W its Permit Issuance is still to
+# come; U no Permit Issuance task, or one completed with another status.
+ISSUANCE_BUILDING_STATE_SQL = ("CASE WHEN " + _iss_task("g.SD_APP_DES = 'Issued' AND g.SD_CHK_LV2 = 'Y'") + " THEN 'I'"
+    " WHEN LTRIM(RTRIM(ISNULL(P.B1_APPL_STATUS,''))) IN ('Void','Voided','Withdrawn','Expired') THEN 'C'"
+    " WHEN " + _iss_task("g.SD_CHK_LV2 = 'Y'") + " THEN 'U'"
+    " WHEN " + _iss_task("1 = 1") + " THEN 'W' ELSE 'U' END")
+
+
+def _iss_waits(trade):
+    """Listed permit A has a linked building permit that waits for issuance;
+    `trade`: whether A is a trade permit (held) or another one (only counted)."""
+    def linked(own, other):
+        ends = " AND ".join("R.%s%d = A.B1_PER_ID%d AND P.B1_PER_ID%d = R.%s%d" % (own, n, n, n, other, n) for n in (1, 2, 3))
+        return ("EXISTS (SELECT 1 FROM dbo.XAPP2REF AS R JOIN dbo.B1PERMIT AS P ON P.SERV_PROV_CODE = R.SERV_PROV_CODE"
+                " WHERE R.SERV_PROV_CODE = A.SERV_PROV_CODE AND R.REC_STATUS = 'A' AND " + ends + " AND " + _ISS_BUILDING +
+                " AND " + ISSUANCE_BUILDING_STATE_SQL + " = 'W')")
+    return (" AND " + ("" if trade else "NOT ") + _iss_trade("A") +
+            " AND (" + linked("B1_PER_ID", "B1_MASTER_ID") + " OR " + linked("B1_MASTER_ID", "B1_PER_ID") + ")")
+
 
 # Intake and issuance can each be the only report carrying the permit.
 # Choose the same active applicant and primary professional without
@@ -832,6 +880,34 @@ WHERE c.REC_STATUS = 'A' AND c.B1_CON_STATUS = 'Applied'
               AND i.B1_PER_ID1 = c.B1_PER_ID1 AND i.B1_PER_ID2 = c.B1_PER_ID2 AND i.B1_PER_ID3 = c.B1_PER_ID3)
 GROUP BY c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3;
 
+-- The building permits each trade permit is linked to, once each, whichever
+-- end of the link it is on (D-97).
+SELECT DISTINCT L.SERV_PROV_CODE, L.B1_PER_ID1, L.B1_PER_ID2, L.B1_PER_ID3,
+       P.B1_PER_ID1 AS P1, P.B1_PER_ID2 AS P2, P.B1_PER_ID3 AS P3,
+       REPLACE(REPLACE(ISNULL(P.B1_ALT_ID,''), '|', ' '), '~', ' ') AS ALT,
+       REPLACE(REPLACE(ISNULL(P.B1_APPL_STATUS,''), '|', ' '), '~', ' ') AS APP_STATUS,
+       /* BUILDING_STATE */ AS STATE
+INTO #bld
+FROM (SELECT i.SERV_PROV_CODE, i.B1_PER_ID1, i.B1_PER_ID2, i.B1_PER_ID3,
+             R.B1_MASTER_ID1 AS M1, R.B1_MASTER_ID2 AS M2, R.B1_MASTER_ID3 AS M3
+      FROM #iss AS i JOIN dbo.XAPP2REF AS R
+        ON R.SERV_PROV_CODE = i.SERV_PROV_CODE AND R.B1_PER_ID1 = i.B1_PER_ID1
+       AND R.B1_PER_ID2 = i.B1_PER_ID2 AND R.B1_PER_ID3 = i.B1_PER_ID3
+      WHERE R.REC_STATUS = 'A'
+      UNION ALL
+      SELECT i.SERV_PROV_CODE, i.B1_PER_ID1, i.B1_PER_ID2, i.B1_PER_ID3, R.B1_PER_ID1, R.B1_PER_ID2, R.B1_PER_ID3
+      FROM #iss AS i JOIN dbo.XAPP2REF AS R
+        ON R.SERV_PROV_CODE = i.SERV_PROV_CODE AND R.B1_MASTER_ID1 = i.B1_PER_ID1
+       AND R.B1_MASTER_ID2 = i.B1_PER_ID2 AND R.B1_MASTER_ID3 = i.B1_PER_ID3
+      WHERE R.REC_STATUS = 'A') AS L
+JOIN dbo.B1PERMIT AS T
+  ON T.SERV_PROV_CODE = L.SERV_PROV_CODE AND T.B1_PER_ID1 = L.B1_PER_ID1
+ AND T.B1_PER_ID2 = L.B1_PER_ID2 AND T.B1_PER_ID3 = L.B1_PER_ID3
+JOIN dbo.B1PERMIT AS P
+  ON P.SERV_PROV_CODE = L.SERV_PROV_CODE AND P.B1_PER_ID1 = L.M1
+ AND P.B1_PER_ID2 = L.M2 AND P.B1_PER_ID3 = L.M3
+WHERE /* TRADE */ AND /* BUILDING */;
+
 SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), t.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), t.SD_STP_NUM) AS StepId,
        t.TASK AS Task, t.STATUS AS Status, t.STATUS_DT AS StatusDate,
@@ -847,6 +923,8 @@ SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(30), ISNULL(fe.FEE_NEW_AMT,0)) AS FeeNewAmount,
        CONVERT(varchar(20), ISNULL(h.HOLDS,0)) AS Holds,
        CONVERT(varchar(20), ISNULL(oo.N,0)) AS OtherOpenCount, op.NAMES AS OtherOpen,
+       CONVERT(varchar(20), ISNULL(bc.N,0)) AS BuildingCount,
+       ISNULL(bl.LIST,'') AS BuildingNotIssued,
        CASE WHEN t.REVIEW_BASIS IS NOT NULL THEN 'Y' END AS NoReview,
        t.REVIEW_BASIS AS NoReviewReason,
        ink.DT AS IntakeDate, A.B1_FILE_DD AS FiledDate,
@@ -893,6 +971,22 @@ OUTER APPLY (   -- and which (names, comma separated)
         ORDER BY g.SD_PRO_DES, CASE WHEN g.SD_CHK_LV1 = 'Y' THEN 0 ELSE 1 END
         FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '') AS NAMES
 ) AS op
+OUTER APPLY (   -- linked building permits: how many
+    SELECT COUNT(*) AS N
+    FROM #bld AS b
+    WHERE b.SERV_PROV_CODE = t.SERV_PROV_CODE AND b.B1_PER_ID1 = t.B1_PER_ID1
+      AND b.B1_PER_ID2 = t.B1_PER_ID2 AND b.B1_PER_ID3 = t.B1_PER_ID3
+) AS bc
+OUTER APPLY (   -- and those not issued: number ~ state ~ record status ~ Accela key
+    SELECT STUFF((
+        SELECT '|' + b.ALT + '~' + b.STATE + '~' + b.APP_STATUS + '~' + b.P1 + '~' + b.P2 + '~' + b.P3
+        FROM #bld AS b
+        WHERE b.SERV_PROV_CODE = t.SERV_PROV_CODE AND b.B1_PER_ID1 = t.B1_PER_ID1
+          AND b.B1_PER_ID2 = t.B1_PER_ID2 AND b.B1_PER_ID3 = t.B1_PER_ID3
+          AND b.STATE <> 'I'
+        ORDER BY b.ALT, b.P1, b.P2, b.P3
+        FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, '') AS LIST
+) AS bl
 OUTER APPLY (   -- street line, primary address first (as TASKS_SQL)
 /* ADDRESS_LINE */
 ) AS ad
@@ -906,11 +1000,14 @@ OUTER APPLY (   -- same latest active Intake status as the main report
 /* ONLINE_CONTACTS */
 ORDER BY A.B1_ALT_ID, t.RELATION_SEQ_ID, t.SD_STP_NUM;
 
+DROP TABLE #bld;
 DROP TABLE #hold;
 DROP TABLE #fee;
 DROP TABLE #iss;
 """.replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* ISSUANCE_CANDIDATES */", ISSUANCE_CANDIDATE_FROM_SQL)
-   .replace("/* OPEN_TASK */", ISSUANCE_OPEN_TASK_SQL).replace("/* ONLINE_CONTACTS */", ONLINE_CONTACTS_SQL))
+   .replace("/* OPEN_TASK */", ISSUANCE_OPEN_TASK_SQL).replace("/* ONLINE_CONTACTS */", ONLINE_CONTACTS_SQL)
+   .replace("/* BUILDING_STATE */", ISSUANCE_BUILDING_STATE_SQL).replace("/* TRADE */", _iss_trade("T"))
+   .replace("/* BUILDING */", _ISS_BUILDING))
 
 
 # Review history for the Metrics panel (roadmap D1, 5.75): every recorded
@@ -2188,6 +2285,14 @@ DB_PROBES = (
     ("db_issuance_approved_unmarked",
      _issuance_reviews("EXISTS", ISSUANCE_UNFINISHED_REVIEW_SQL, "NOT EXISTS",
                        ISSUANCE_UNFINISHED_REVIEW_SQL + " AND UPPER(LTRIM(RTRIM(ISNULL(g.SD_APP_DES,'')))) <> 'APPROVED'")),
+    # 7.66 (D-97): trade permits there that wait for a linked building permit, and
+    # other permits linked to one (not held: is a trade category missing?).
+    ("db_issuance_building_waits",
+     remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3 " +
+                  ISSUANCE_CANDIDATE_FROM_SQL + _iss_waits(True) + ") AS permits")),
+    ("db_issuance_building_other",
+     remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3 " +
+                  ISSUANCE_CANDIDATE_FROM_SQL + _iss_waits(False) + ") AS permits")),
     # 7.53: ISSUANCE_SQL also reads the applicant, the professional and the
     # Intake history. An account refused one of these tables would lose the whole
     # queue, so this one count reads all three.

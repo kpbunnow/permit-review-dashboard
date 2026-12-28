@@ -1,5 +1,5 @@
 "use strict";
-// IPERF (7.33): the Issued permits speed work reuses results it used to make
+// IPERF (7.33): the Issued Permits speed work reuses results it used to make
 // again. Each reuse must give exactly the full calculation's answer, and must
 // be made again when anything it was made from changes. The page-side parts
 // (rows kept on a refresh, rows outside the page) are checked in the browser:

@@ -16,6 +16,10 @@
 // 2026), and current data. Anything missing, unknown or
 // out of date makes it "Needs verification", with the reasons listed; a
 // positive balance and nothing else is "Balance due" (the applicant's move).
+// 7.66 (D-97, maintainer, December 28, 2026): "if a mechanical permit is linked
+// to a building permit and the building permit has not yet been issued, ... the
+// mechanical permit can't be at the ready to issue stage." Such a permit is
+// "Waiting On Building Permit" and names the building permit.
 // Accela stays the place to issue: the view never claims more than the
 // reported evidence shows.
 
@@ -54,8 +58,51 @@ function issuanceMoney(n){
   return "$" + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
+// BuildingNotIssued: the linked building permits not issued, each "number ~
+// state ~ record status ~ Accela key" (ISSUANCE_BUILDING_STATE_SQL in
+// report_scripts.py). Null when it cannot be read.
+function issuanceBuildings(text){
+  if (!clean(text)) return [];
+  var out = clean(text).split("|").map(function(entry){
+    var f = entry.split("~").map(clean);
+    return f.length === 6 && f[0] && ["W", "C", "U"].indexOf(f[1]) >= 0 ? {id: f[0], state: f[1], status: f[2], key: f.slice(3)} : null;
+  });
+  return out.indexOf(null) >= 0 ? null : out;
+}
+
+// Why the linked building permits keep a trade permit from being ready. A void,
+// withdrawn or expired one says nothing while another one is issued or awaited.
+function issuanceBuildingReasons(e){
+  var all = issuanceBuildings(e.buildings), out = [];
+  if (e.buildingCount === null) return [{kind: "verify", label: "Missing building permit data", text: "Linked building permits not reported"}];
+  if (!all || !Number.isSafeInteger(e.buildingCount) || e.buildingCount < all.length)
+    return [{kind: "verify", label: "Inconsistent building permit data", action: "Check building permit", text: "Linked building permits could not be read. Verify in Accela"}];
+  function named(state){
+    return all.filter(function(b){ return b.state === state; }).map(function(b){ return b.id + (b.status ? " (" + b.status + ")" : ""); });
+  }
+  function ids(state){ return all.filter(function(b){ return b.state === state; }).map(function(b){ return b.id; }).join(" and "); }
+  var waits = named("W"), unknown = named("U"), closed = named("C");
+  if (waits.length) out.push({kind: "building", label: "Building permit " + ids("W") + " not issued", action: "Issue the building permit first",
+    text: "Building permit not issued: " + waits.join(", ")});
+  if (unknown.length) out.push({kind: "verify", label: "Building permit " + ids("U") + " unclear", action: "Check building permit",
+    text: "No issuance reported for building permit " + unknown.join(", ") + "; check it in Accela"});
+  if (!out.length && closed.length && closed.length === e.buildingCount)
+    out.push({kind: "verify", label: "Building permit " + ids("C") + " closed out", action: "Check building permit",
+      text: "Its only building permit was never issued: " + closed.join(", ") + "; check the link in Accela"});
+  return out;
+}
+
+// A sentence about this permit, escaped, its building permits' numbers as links.
+function issuanceTextHtml(p, text){
+  var known = {};
+  (p.iss_tasks || []).forEach(function(t){
+    (issuanceBuildings(t.evidence.buildings) || []).forEach(function(b){ known[b.id.toUpperCase()] = b; });
+  });
+  return linkedTextHtml(text, p.record_id, known);
+}
+
 // What the row proves, as reasons it is NOT ready (empty = ready on the
-// evidence). Each: {kind: "applicant" | "verify", text}.
+// evidence). Each: {kind: "applicant" | "building" | "verify", text}.
 function issuanceReasons(e){
   var out = [];
   if ([e.feeNew, e.holds, e.otherOpenCount, e.feeItems].some(function(n){
@@ -77,7 +124,7 @@ function issuanceReasons(e){
   else if (e.holds > 0) out.push({kind: "verify", label: "Hold or lock", action: "Check hold or lock", text: e.holds + (e.holds === 1 ? " hold or lock" : " holds or locks") + " applied"});
   if (e.otherOpenCount === null) out.push({kind: "verify", label: "Missing task data", text: "Other open tasks not reported"});
   else if (e.otherOpenCount > 0) out.push({kind: "verify", label: "Open prerequisite", action: "Check open tasks", text: "Still open: " + (e.otherOpen || e.otherOpenCount + " other tasks")});
-  return out;
+  return out.concat(issuanceBuildingReasons(e));
 }
 
 // The issuance clock's start: the active workflow report's Intake date, else
@@ -96,7 +143,8 @@ function issuanceTaskFromRow(row){
   var e = {
     balance: issuanceNumber(row.Balance), totalFee: issuanceNumber(row.TotalFee), totalPaid: issuanceNumber(row.TotalPaid),
     feeItems: issuanceNumber(row.FeeItems), feeNew: issuanceNumber(row.FeeNew), feeNewAmount: issuanceNumber(row.FeeNewAmount),
-    holds: issuanceNumber(row.Holds), otherOpenCount: issuanceNumber(row.OtherOpenCount), otherOpen: clean(row.OtherOpen)
+    holds: issuanceNumber(row.Holds), otherOpenCount: issuanceNumber(row.OtherOpenCount), otherOpen: clean(row.OtherOpen),
+    buildingCount: issuanceNumber(row.BuildingCount), buildings: clean(row.BuildingNotIssued)
   };
   var rawDate = clean(row.StatusDate), flags = taskFlagFields(row.Active, row.Complete);
   return {
@@ -280,7 +328,7 @@ function issuanceVerdict(p, ctx){
   if (!t) return {sub: SUB_ISS_UNVERIFIED, text: "At Permit Issuance; readiness not verified (no current issuance evidence)."};
   var copy = Object.assign({}, t);
   var c = issuanceCategory(copy, ctx, p);
-  if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue" + (copy.comments ? ": " + copy.comments : ".")};
+  if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready To Issue" + (copy.comments ? ": " + copy.comments : ".")};
   return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments, action: copy.nextAction, blockers: copy.blockers};
 }
 
@@ -316,12 +364,12 @@ function issuanceRowStatus(p){
     if (formatBalance(p.balance_due)) text = sub = SUB_ISS_BALANCE; else text = "At Permit Issuance";
   }
   return {text: text, sub: sub, title: v.text,
-    cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : CAT_NEEDS_REV,
-    why: sub === SUB_ISS_VERIFY ? v.action || "" : "", blockers: sub === SUB_ISS_VERIFY ? v.blockers || "" : ""};
+    cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : sub === SUB_ISS_BUILDING ? CAT_IN_LINE : CAT_NEEDS_REV,
+    why: sub === SUB_ISS_VERIFY ? v.action || "" : sub === SUB_ISS_BUILDING ? v.blockers : "", blockers: sub === SUB_ISS_VERIFY || sub === SUB_ISS_BUILDING ? v.blockers || "" : ""};
 }
 
-var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB_ISS_BALANCE = "Balance due",
-    SUB_ISS_UNVERIFIED = "Readiness not verified";
+var SUB_ISS_READY = "Ready To Issue", SUB_ISS_VERIFY = "Needs Verification", SUB_ISS_BALANCE = "Balance Due",
+    SUB_ISS_UNVERIFIED = "Readiness Not Verified", SUB_ISS_BUILDING = "Waiting On Building Permit";
 
 // One task -> [category, sub], and the sentence the row shows about it.
 function issuanceCategory(t, ctx, p){
@@ -338,5 +386,7 @@ function issuanceCategory(t, ctx, p){
     : "";
   if (!reasons.length) return [CAT_READY, SUB_ISS_READY];
   if (reasons.every(function(r){ return r.kind === "applicant"; })) return [CAT_ON_APPL, SUB_ISS_BALANCE];
+  // Its own card. With something to verify as well, that comes first and lists both.
+  if (reasons.every(function(r){ return r.kind !== "verify"; })) return [CAT_IN_LINE, SUB_ISS_BUILDING];
   return [CAT_NEEDS_REV, SUB_ISS_VERIFY];
 }

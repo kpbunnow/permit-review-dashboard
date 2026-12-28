@@ -596,7 +596,7 @@ test("land use: task categories, the reviewer (assigned to), department and no t
   const th = D.thresholdsFor(old.cat, old.sub, "lu");
   assert.equal(D.ageUrgency(400, th).state, "ok");
   assert.match(D.thresholdText(th), /No time limit is set for Site Plan tasks yet/);
-  assert.equal(D.ageUrgency(12, D.thresholdsFor(cu[1].cat, cu[1].sub, "lu")).text, "Review done · 12 business days");
+  assert.equal(D.ageUrgency(12, D.thresholdsFor(cu[1].cat, cu[1].sub, "lu")).text, "Review Done · 12 business days");
   // A withdrawn task no longer counts.
   assert.deepEqual(Array.from(D.landUseCategory({status: "Withdrawn"})), [null, null]);
 });
@@ -682,10 +682,10 @@ test("SP2: one agency remaining needs one active unfinished child, every other e
   const one=evaluate([parent,done,open]);
   assert.equal(one.r.remaining,"Fire Department");assert.equal(one.r.ready,false);assert.equal(one.r.check,false);
   assert.match(D.tasksFor(one.p,"lu").find(t=>t.id===one.r.remainingId).label,/Fire Department$/);
-  assert.equal(D.landUseRemainingText(one.p,one.r),"One agency remaining: Fire Department (Fire), assigned to Lee Placeholder.");
+  assert.equal(D.landUseRemainingText(one.p,one.r),"One Agency Remaining: Fire Department (Fire), assigned to Lee Placeholder.");
   assert.match(D.landUseReadyHtml(one.p,false),/LM 1\/2 complete \u00b7 1 left/);
   assert.equal(D.landUseRemainingText(evaluate([parent,done,{...open,AssignedTo:""}]).p,evaluate([parent,done,{...open,AssignedTo:""}]).r),
-    "One agency remaining: Fire Department (Fire), not assigned.");
+    "One Agency Remaining: Fire Department (Fire), not assigned.");
   // Not one remaining: two open children (even in one department), none,
   // missing flags, duplicate parents, inactive unfinished, closed, all done.
   const cases={
@@ -717,7 +717,7 @@ test("Land Use assignment filters never use the previous actor as the assignee",
   assert.equal(D.landUseTaskOpen(t),true);
   // 6.32: the last actor's name shows, marked as the last action and not the assignee.
   assert.match(D.drawerHtml(p,"lu"),/Previous Actor<span class="rd-sub">Last action \(Historic Department\); not yet assigned/);
-  assert.match(D.renderOneRecord(p),/title="Last action by: Previous Actor[^"]*not yet assigned"/);
+  assert.match(D.renderOneRecord(p),/title="Last Action By: Previous Actor[^"]*not yet assigned"/);
   assert.equal(D.landUseTaskOpen({...t,complete:true}),false);
   assert.equal(D.landUseTaskOpen({...t,active:false}),false);
   assert.equal(D.landUseTaskOpen({...t,completionKnown:false}),false);
@@ -884,11 +884,11 @@ test("parseSourceRows: root, layout check, scope, limit, via and parse stage", (
 
 test('an over-limit answer names its own source; review history keeps its advice (6.64)', () => {
   const d = load();
-  assert.match(d.reportLimitError('Issued permits').message, /^The Issued permits data exceeds/);
+  assert.match(d.reportLimitError('Issued Permits').message, /^The Issued Permits data exceeds/);
   assert.match(d.reportLimitError('The issued-permit summary').message, /^The issued-permit summary exceeds/);
   assert.match(d.reportLimitError('The review history').message, /^Review history exceeds/);
   assert.match(d.reportLimitError().message, /^Review history exceeds/);
-  assert.equal(d.reportLimitError('Issued permits').budget, true);
+  assert.equal(d.reportLimitError('Issued Permits').budget, true);
 });
 
 test("browser XML attribute access preserves names, decoded punctuation and blanks", () => {

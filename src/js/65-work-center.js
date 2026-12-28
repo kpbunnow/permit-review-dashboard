@@ -53,18 +53,18 @@ function workValidateHistory(history){
 }
 
 var WORK_BUCKETS = {
-  quality: "Data checks",
-  due: "Follow-ups due",
-  action: "Needs my action",
-  warning: "Approaching / past warning",
-  handoff: "Ready for handoff",
-  colleagues: "Other open reviews",
-  applicant: "Waiting on applicant",
+  quality: "Data Checks",
+  due: "Follow-Ups Due",
+  action: "Needs My Action",
+  warning: "Approaching / Past Warning",
+  handoff: "Ready For Handoff",
+  colleagues: "Other Open Reviews",
+  applicant: "Waiting On Applicant",
   followup: "Follow-ups",
   watch: "Watchlist",
   changes: "Changes",
-  all: "All reported work",
-  team: "Team workload"
+  all: "All Reported Work",
+  team: "Team Workload"
 };
 // A follow-up date as stored: "YYYY-MM-DD" for a real calendar day, else "".
 // Round-tripping through parseDate rejects impossible days such as 2026-02-31.
@@ -297,7 +297,7 @@ function workContextHtml(p){
   if (!WORK.person) return "";
   var tasks = workTasks(p);
   return (
-    '<section class="work-context"><h3>Next action and team</h3><p>' +
+    '<section class="work-context"><h3>Next Action And Team</h3><p>' +
     esc(workNext(p, tasks, WORK.person)) +
     "</p><p>Other open reviews may run in parallel; they are not necessarily blockers.</p>" +
     workTeamHtml(tasks) +

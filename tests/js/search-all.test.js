@@ -1,5 +1,5 @@
 "use strict";
-// IWF-D (7.39): the opt-in "All views" search. Pure parts here; the panel,
+// IWF-D (7.39): the opt-in "All Views" search. Pure parts here; the panel,
 // the view buttons, Reset and the not-loaded views are checked in the
 // browser ("Search all views" in tools/smoke/filters.cjs). Synthetic data.
 const test = require("node:test");

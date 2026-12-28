@@ -325,13 +325,13 @@ function arrivalReviewRowHtml(row, flagMinutes, who){
 // 6.83: the explanations once in a box above the tables are the column
 // names' tooltips (the maintainer: the box was not for staff).
 var ARRIVAL_REVIEW_HEAD_TIPS = {
-  "Projected arrival": "The morning's projected time and its window, calculated again with the model in use now",
-  "Actual arrival": "When the result was entered in Accela, which can be after the arrival",
+  "Projected Arrival": "The morning's projected time and its window, calculated again with the model in use now",
+  "Actual Arrival": "When the result was entered in Accela, which can be after the arrival",
   "Difference": "Actual minus projected: positive means later than projected"
 };
 function arrivalReviewHead(withInspector){
-  return '<thead><tr>' + (withInspector ? ["Inspector"] : []).concat(["Permit", "Site address", "Inspection type", "Category",
-    "Projected arrival", "Actual arrival", "Difference", "Inspection status", "Within / outside"]).map(function(h){
+  return '<thead><tr>' + (withInspector ? ["Inspector"] : []).concat(["Permit", "Site Address", "Inspection Type", "Category",
+    "Projected Arrival", "Actual Arrival", "Difference", "Inspection Status", "Within / Outside"]).map(function(h){
       return '<th scope="col"' + (ARRIVAL_REVIEW_HEAD_TIPS[h] ? ' title="' + esc(ARRIVAL_REVIEW_HEAD_TIPS[h]) + '"' : "") + '>' + esc(h) + '</th>';
     }).join("") + '</tr></thead>';
 }
@@ -351,18 +351,18 @@ function arrivalReviewTilesHtml(s, flagMinutes, show, calledOff){
     if (!filter) return '<div class="m-tile' + (cls ? " " + cls : "") + '">' + inner + '</div>';
     var on = show === filter;
     return '<button type="button" class="m-tile arr-rv-filter' + (cls ? " " + cls : "") + '" data-show="' + esc(filter) +
-      '" aria-pressed="' + (on ? "true" : "false") + '" title="' + esc(on ? "Show every inspection" : "Show only these") + '">' + inner + '</button>';
+      '" aria-pressed="' + (on ? "true" : "false") + '" title="' + esc(on ? "Show Every Inspection" : "Show Only These") + '">' + inner + '</button>';
   }
   return '<div class="m-tiles arr-rv-tiles">' +
-    tile(s.completed, "results entered") + tile(s.matched, "matched to a projection") +
-    tile(arrivalShare(s.within_share), s.within + " within the window", "m-done") +
-    tile(s.outside, "outside the window", s.outside ? "m-unassigned" : "m-muted") +
-    tile(s.mean_diff === null || s.mean_diff === undefined ? "–" : arrivalSignedMinutes(s.mean_diff), "average difference", "m-muted") +
-    tile(s.mean_abs === null || s.mean_abs === undefined ? "–" : Math.round(s.mean_abs) + " min", "average miss", "m-muted") +
-    tile(s.flagged, "more than " + flagMinutes + " min outside", s.flagged ? "m-alert" : "m-muted", "flag") +
-    tile(s.no_projection + s.not_usable, "entered, not compared", "m-muted", "no_projection") +
-    tile(s.unentered, "projected, no result", "m-muted", "unentered") +
-    (calledOff ? tile(calledOff, "cancelled or rescheduled", "m-muted", "called_off") : "") + '</div>';
+    tile(s.completed, "Results Entered") + tile(s.matched, "Matched To A Projection") +
+    tile(arrivalShare(s.within_share), s.within + " Within The Window", "m-done") +
+    tile(s.outside, "Outside The Window", s.outside ? "m-unassigned" : "m-muted") +
+    tile(s.mean_diff === null || s.mean_diff === undefined ? "–" : arrivalSignedMinutes(s.mean_diff), "Average Difference", "m-muted") +
+    tile(s.mean_abs === null || s.mean_abs === undefined ? "–" : Math.round(s.mean_abs) + " min", "Average Miss", "m-muted") +
+    tile(s.flagged, "More Than " + flagMinutes + " Min Outside", s.flagged ? "m-alert" : "m-muted", "flag") +
+    tile(s.no_projection + s.not_usable, "Entered, Not Compared", "m-muted", "no_projection") +
+    tile(s.unentered, "Projected, No Result", "m-muted", "unentered") +
+    (calledOff ? tile(calledOff, "Cancelled Or Rescheduled", "m-muted", "called_off") : "") + '</div>';
 }
 
 // One row per inspector and the day's total. Pure.
@@ -374,11 +374,11 @@ function arrivalReviewSummaryHtml(byName, total, flagMinutes){
       '<td>' + x.flagged + '</td><td>' + x.unentered + '</td>';
   }
   return '<div class="arr-acc-wrap"><table class="arr-acc arr-rv-sum"><thead><tr><th scope="col">Inspector</th>' +
-    ["Results entered", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
-     "More than " + flagMinutes + " min", "Projected, no result"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
+    ["Results Entered", "Matched", "Within", "Outside", "% Within", "Average Difference", "Average Miss",
+     "More Than " + flagMinutes + " Min", "Projected, No Result"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
     '</tr></thead><tbody>' + byName.map(function(ins){
       return '<tr><th scope="row">' + esc(arrivalReviewWho(ins.inspector_id, ins.inspector_name)) + '</th>' + sumCells(ins) + '</tr>';
-    }).join("") + '</tbody><tfoot><tr class="arr-acc-total"><th scope="row">All inspectors</th>' + sumCells(total) +
+    }).join("") + '</tbody><tfoot><tr class="arr-acc-total"><th scope="row">All Inspectors</th>' + sumCells(total) +
     '</tr></tfoot></table></div>';
 }
 
@@ -469,20 +469,20 @@ function arrivalReviewHtml(review, opts){
   function missing(key, heading, meta, list, calledOff){
     var head = start(key, "arr-unassigned", list, heading);
     out.push(head.html + '<p class="arr-group-meta">' + esc(meta) + '</p>' +
-      wrap(head) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
-        "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
+      wrap(head) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site Address", "Inspection Type",
+        "Category", "Projected Arrival", "Inspection Status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
       '</tr></thead><tbody>' +
       list.map(function(u){ return arrivalReviewUnenteredRowHtml(u, names, calledOff); }).join("") +
       '</tbody></table></div></section>');
   }
   var unentered = arrivalReviewUnenteredShown(review, opts);
   if (unentered.length) {
-    missing("unentered", "Projected, no result entered", arrivalCount(unentered.length, "stop") + " on the route sheet" +
+    missing("unentered", "Projected, No Result Entered", arrivalCount(unentered.length, "stop") + " on the route sheet" +
       (unentered.every(function(u){ return u.projected; }) ? " with a projected time and" : " with") + " no entered result that day", unentered);
   }
   var off = arrivalReviewUnenteredShown(review, opts, "called_off");
   if (off.length) {
-    missing("called_off", "Cancelled or rescheduled", arrivalCount(off.length, "inspection") + " that day, not projected or compared", off, true);
+    missing("called_off", "Cancelled Or Rescheduled", arrivalCount(off.length, "inspection") + " that day, not projected or compared", off, true);
   }
   if (!review.rows.length && !review.unentered.length && !review.calledOff.length) {
     var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "
@@ -561,7 +561,7 @@ function arrivalsSetMode(mode){
   if (a) a.setAttribute("aria-pressed", review ? "false" : "true");
   if (b) b.setAttribute("aria-pressed", review ? "true" : "false");
   var title = document.getElementById("arrivalsTitle");
-  if (title) title.textContent = review ? "Earlier day's inspection results" : "Today's inspections";
+  if (title) title.textContent = review ? "Earlier Day's Inspection Results" : "Today's Inspections";
   if (review && !ARV.review && !ARV.loading) arrivalReviewLoad();
   if (review) renderArrivalReview();
   else renderArrivals(); // Apply the shared search even when it changed on the earlier day.
@@ -610,7 +610,7 @@ function renderArrivalReview(){
     var sel = document.getElementById("arrReviewInspector");
     if (sel && sel.getAttribute("data-values") !== choices) {
       var keep = sel.value;
-      sel.innerHTML = '<option value="">All inspectors</option>' + sorted.map(function(i){
+      sel.innerHTML = '<option value="">All Inspectors</option>' + sorted.map(function(i){
         return '<option value="' + esc(i.inspector_id) + '">' + esc(arrivalReviewWho(i.inspector_id, i.inspector_name)) + '</option>';
       }).join("");
       sel.setAttribute("data-values", choices);

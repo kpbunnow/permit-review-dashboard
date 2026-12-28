@@ -172,7 +172,11 @@ def worlds():
             "intake": ("GPROCESS_HISTORY", dict(SD_PRO_DES="Intake")),
             "fee": ("F4FEEITEM", dict(GF_ITEM_STATUS_FLAG="NEW")), "paid_fee": ("F4FEEITEM", dict(GF_ITEM_STATUS_FLAG="INVOICED")),
             "hold": ("B6CONDIT", dict(B1_CON_STATUS="Applied", B1_CON_IMPACT_CODE="Hold")),
-            "applicant": APPLICANT, "pro": ("B3CONTRA", dict(B1_PRINT_FLAG="Y"))}),
+            # The building permit it is linked to, not issued yet (D-97).
+            "building": ("B1PERMIT", dict(RECORD, B1_PER_ID2="2000B", B1_ALT_ID="BLDNRC-2099-0010{n}", B1_PER_CATEGORY="New Construction")),
+            "building_task": ("GPROCESS", dict(B1_PER_ID2="2000B", SD_CHK_LV1="N", SD_CHK_LV2="N", SD_PRO_DES="Permit Issuance")),
+            "link": ("XAPP2REF", dict(B1_MASTER_ID1="{permit.B1_PER_ID1}", B1_MASTER_ID2="2000B", B1_MASTER_ID3="{permit.B1_PER_ID3}")),
+            "applicant": APPLICANT, "pro": ("B3CONTRA", dict(B1_PRINT_FLAG="Y"))}, record=dict(B1_PER_CATEGORY="New HVAC")),
         "intake": world("BLDRES", rs.INTAKE_SQL, intake),
         "tasks": world("BLDNRC", rs.TASKS_SQL, {
             "task": ("GPROCESS", dict(ACTIVE, SD_PRO_DES="Plan Review", SD_APP_DES="In Review", **STAFFED)),

@@ -276,7 +276,7 @@ function arrivalsSyncInspectors(env, restore){
 
 function arrivalsInspectorCount(){
   var n = readArrivalControls().inspectors.length, label = document.getElementById("arrInspectorsLabel");
-  if (label) label.textContent = n ? "Inspectors (" + n + ")" : "All inspectors";
+  if (label) label.textContent = n ? "Inspectors (" + n + ")" : "All Inspectors";
 }
 
 function arrivalsDistinct(env, field){
@@ -318,8 +318,8 @@ function arrivalsSyncChoices(env, restore){
   var categories = arrivalsDistinct(env, "category");
   arrivalsSyncSelect("arrCategory", ARRIVAL_CATEGORIES.filter(function(c){
     return categories.indexOf(c) >= 0;
-  }), "All categories", restore && (restore.categories[0] || ""));
-  arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses", restore && (restore.statuses[0] || ""));
+  }), "All Categories", restore && (restore.categories[0] || ""));
+  arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All Statuses", restore && (restore.statuses[0] || ""));
 }
 
 function renderArrivals(){
@@ -346,7 +346,7 @@ function renderArrivals(){
   // none when the day could not be read (never "0" for an unread day).
   var attnLabel = document.getElementById("arrAttentionLabel");
   if (attnLabel) {
-    var attnText = "Needs attention" + (env && !env.failed && env.date === today
+    var attnText = "Needs Attention" + (env && !env.failed && env.date === today
       ? " (" + Object.keys(arrivalAttention(env)).length + ")" : "");
     if (attnLabel.textContent !== attnText) attnLabel.textContent = attnText;
   }
@@ -397,7 +397,7 @@ function arrivalsSyncDetails(){
   if (!p) return;
   var active = document.activeElement, focusKey = active && sec.contains(active) ? active.getAttribute("data-arr-goto") : null;
   var refocus = active && sec.contains(active);
-  var html = '<h3 class="dr-sec">Today\'s inspections</h3>' + arrivalsDetailsFor(p);
+  var html = '<h3 class="dr-sec">Today\'s Inspections</h3>' + arrivalsDetailsFor(p);
   if (sec.innerHTML === html) return;
   sec.innerHTML = html;
   if (!refocus) return;
@@ -471,7 +471,7 @@ function arrivalsSyncBack(){
   var b = ARR.back;
   bar.hidden = !b;
   var btn = document.getElementById("arrBack"), note = document.getElementById("arrBackNote");
-  if (btn) btn.textContent = b && b.recordId ? "Back to " + b.recordId : "Back to the permit list";
+  if (btn) btn.textContent = b && b.recordId ? "Back to " + b.recordId : "Back To The Permit List";
   if (note) note.textContent = b && b.cleared ? "Your Inspections filters were cleared to show this inspection; Back puts them back." : "";
 }
 
@@ -578,7 +578,7 @@ function arrivalsSyncPrefsBtn(){
   var btn = document.getElementById("arrSaveChoices");
   if (!btn) return;
   var saved = readArrivalPrefs().choices, same = !ARR.pending && arrivalChoicesSame(saved, arrivalChoicesNow());
-  btn.textContent = same ? "Choices saved" : saved ? "Update saved choices" : "Save my choices";
+  btn.textContent = same ? "Choices Saved" : saved ? "Update Saved Choices" : "Save My Choices";
   btn.setAttribute("aria-pressed", same ? "true" : "false");
   btn.disabled = !ARR.env || ARR.env.failed || !ARR.env.stops.length;
   btn.title = btn.disabled ? "Choices can be saved once inspections load." :

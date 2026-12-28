@@ -2,7 +2,7 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 27, 2026, `main` at 7.63.
+status is in [ROADMAP](../ROADMAP.md). As of December 28, 2026, `main` at 7.66.
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -18,7 +18,7 @@ number shown is a link (D-87).
 
 7.58 is with staff since December 26, 2026. **7.60** was packaged on December 27 and works on
 the maintainer's PC; whether it is published has not been said. **7.65** was packaged on December 28 and handed to the
-maintainer, with everything since 7.58 ([changelog](../../CHANGELOG.md#765)); the check on a city PC and publishing are open.
+maintainer, with everything since 7.58 ([changelog](../../CHANGELOG.md#765)); **7.66** follows it the same day and replaces it: it adds the building permit rule (D-97), which 7.65 does not have. The check on a city PC and publishing are open.
 
 ### The two priorities of December 27, 2026
 
@@ -51,6 +51,8 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 - **Site Plan**: the answers from the review with staff.
 
 ## City PC checks
+
+- 7.66: `python tools/sql_dev.py check issuance --live`, and the two building permit counts of `--diagnose --database`.
 
 Checks asked for before 7.52 to 7.58 went out and never reported are no longer listed: those
 versions have been in use. That does not say they passed. These still answer something:

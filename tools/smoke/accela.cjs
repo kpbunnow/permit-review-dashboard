@@ -148,7 +148,7 @@ module.exports = async function (scenario, origin) {
     });
     // D-51 (TRIAL-65-G): a permit number is a link and nothing else. What was
     // on the clipboard before stays there, whichever way the link is used, in
-    // every view of both permit sections, in Full details, in the desktop
+    // every view of both permit sections, in Full Details, in the desktop
     // window and in a browser tab. Inspections has its own in inspections.cjs.
     const caseAnswers = {'ssrs.xml':['review_cases_main.xml'], 'historic.xml':['review_cases_historic.xml'], 'landuse.xml':['site_plan_cases_answer.xml'],
       'db/tasks.xml':['review_cases_tasks.xml'], 'db/issuance.xml':['issuance_cases_answer.xml','3'], 'db/issued.xml':['issued_cases_answer.xml','3'],
@@ -167,22 +167,22 @@ module.exports = async function (scenario, origin) {
       await p.evaluate(rt => { const r = document.querySelector('input[name=rt][value="' + rt + '"]'); r.checked = true; r.dispatchEvent(new Event('change', {bubbles:true})); }, rt);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled && document.querySelector('.rec:not(.hidden) a.pid'));
     };
-    for (const app of [true, false]) await scenario("D-51: in " + (app ? "the desktop window" : "a browser tab") + " a permit number only opens Accela and never touches the clipboard, in every view and Full details", async p => {
+    for (const app of [true, false]) await scenario("D-51: in " + (app ? "the desktop window" : "a browser tab") + " a permit number only opens Accela and never touches the clipboard, in every view and Full Details", async p => {
       const opened = await watchPermitLinks(p, app);
       const views = await everyView(p, origin + (app ? '/?window=app' : '/'));
       assert.deepEqual(views.slice().sort(), ['co','expired','expiring','failinsp','hist','intake','intakeother','issue','issued','lu','needinfo','needinsp','nextinsp','noreview','plan','renewal','sign','zon']);
       for (const rt of views) {
         await openView(p, rt);
         const row = p.locator('.rec:not(.hidden)', {has:p.locator('a.pid')}).first();
-        await usePermitLink(p, row.locator('a.pid'), opened, rt);
+        await usePermitLink(p, row.locator('a.pid').first(), opened, rt);   // the row's own number comes before any it names
         await row.locator('.details-btn').click();
-        await usePermitLink(p, p.locator('#drawer a.pid.dr-btn'), opened, rt + ' Full details');
-        await usePermitLink(p, p.locator('#drawerTitle a.pid'), opened, rt + ' Full details title');
+        await usePermitLink(p, p.locator('#drawer a.pid.dr-btn'), opened, rt + ' Full Details');
+        await usePermitLink(p, p.locator('#drawerTitle a.pid'), opened, rt + ' Full Details title');
         await p.keyboard.press('Escape');
       }
     });
 
-    for (const app of [true, false]) await scenario("7.59: in " + (app ? "the desktop window" : "a browser tab") + " a permit number opens Accela of a related permit, in the title of Full details and in the matches of all views", async p => {
+    for (const app of [true, false]) await scenario("7.59: in " + (app ? "the desktop window" : "a browser tab") + " a permit number opens Accela of a related permit, in the title of Full Details and in the matches of all views", async p => {
       const opened = await watchPermitLinks(p, app);
       await everyView(p, origin + (app ? '/?window=app' : '/'));
       const good = async (area, where, own) => {
@@ -217,7 +217,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#qAll').uncheck(); await p.locator('#q').fill('');
     });
 
-    await scenario("7.59: in My work, data checks, the email window and a comment a permit number opens Accela", async p => {
+    await scenario("7.59: in My Work, data checks, the email window and a comment a permit number opens Accela", async p => {
       const opened = await watchPermitLinks(p, true);
       const body = xml.replace('DESCRIPTION="Deck addition"', 'T_ID1="99TST" T_ID2="00000" T_ID3="00001" DESCRIPTION="Deck addition, see TEST-2026-0002" PlanReview_COMMENTS="Same site as TEST-2026-0002."')
         .replace('PlanReview_STATUS="NULL"', 'PlanReview_STATUS="Revisions Required"')
@@ -246,7 +246,7 @@ module.exports = async function (scenario, origin) {
       await p.keyboard.press('Escape');
       await p.locator('#workCenterBtn').click(); await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
       await p.locator('[data-work-bucket=all]').click();
-      await good(p.locator('#workBody [data-work-record="TEST-2026-0002"] h3 a.pid'), 'My work');
+      await good(p.locator('#workBody [data-work-record="TEST-2026-0002"] h3 a.pid'), 'My Work');
       await p.locator('[data-work-bucket=quality]').click();
       await usePermitLink(p, p.locator('#workBody h3 a.pid').first(), opened, 'data checks');
     });
@@ -281,7 +281,7 @@ module.exports = async function (scenario, origin) {
         await p.mouse.move(b.x + b.width / 2, y, {steps:5}); await p.mouse.move(b.x - 3, y, {steps:5}); await p.mouse.up();
         assert.equal((await p.evaluate(() => getSelection().toString())).trim(), id, kind + ' selected with the mouse');
       }
-      // Full details has it in its title, and its own Copy Permit Number button.
+      // Full Details has it in its title, and its own Copy Permit Number button.
       const row = p.locator('.rec:not(.hidden)', {has:p.locator('a.pid')}).first(), id = await row.getAttribute('data-record-id');
       await row.locator('.details-btn').click();
       assert.ok((await p.locator('#drawerTitle').innerText()).includes(id));

@@ -1,5 +1,5 @@
 "use strict";
-// 6.58: Copy list. The matching permits as a table for Excel or an email:
+// 6.58: Copy List. The matching permits as a table for Excel or an email:
 // one line per permit, tabs between cells, no formulas, HTML escaped.
 const test = require('node:test');
 const assert = require('node:assert/strict');

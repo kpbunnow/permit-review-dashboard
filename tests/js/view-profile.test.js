@@ -53,7 +53,7 @@ test('a zero-review record reaches its own view through the shared selection and
     assert.ok(listed.includes(r), r.record_id);
     assert.equal(D.permitInReviewType(r, 'lct'), false, r.record_id);
   }
-  // Full details composes the registered section without a review task.
+  // Full Details composes the registered section without a review task.
   const html = D.drawerHtml(p, 'lct');
   assert.match(html, /data-section="lifecycle"/);
   assert.match(html, /2 attempt\(s\)/);

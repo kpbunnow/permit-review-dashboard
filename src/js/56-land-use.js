@@ -423,7 +423,7 @@ function landUseTagText(p){
   if (!result.parentId && !result.check) return "";
   var flagged = landUseFlagText(p, result, "");
   if (flagged) return flagged.tag;
-  return result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete" + (result.remainingId ? " \u00b7 1 left" : "");
+  return result.check ? "Check LM Workflow" : "LM " + result.completed + "/" + result.total + " complete" + (result.remainingId ? " \u00b7 1 left" : "");
 }
 
 // Copy list's cell (7.65): the row's words, with what the row shows beside or
@@ -507,7 +507,7 @@ function landUseAgencyText(p, id){
 function landUseRemainingText(p, result){
   if (!result || !result.remainingId) return "";
   var agency = landUseAgencyText(p, result.remainingId);
-  return agency ? "One agency remaining: " + agency + "." : "";
+  return agency ? "One Agency Remaining: " + agency + "." : "";
 }
 
 // An agency still remaining, named with its status when that sets it aside or
@@ -523,9 +523,9 @@ function renderLandUseAdvanceAlert(){
   var counts = landReadyCounts(STATE.landReadiness), ready = counts.ready, checks = counts.check;
   // TRIAL-30: a 0 is said only once the report is here (countText).
   var wait = reportsWait(["landuse"], STATE.reports), found = reportsWait(["landuse", "siteApprovals"], STATE.reports);
-  [["lmcheck", "Check LM workflow", countText(checks, wait)], ["lmone", "One agency remaining", countText(counts.one, wait)],
-   ["bpapproved", "Building plan approved here", siteApprovalCountText(STATE.permits, found)],
-   ["bpunchecked", "Building plan not checked", countText(siteUncheckedCount(STATE.permits), found)]].forEach(function(q){
+  [["lmcheck", "Check LM Workflow", countText(checks, wait)], ["lmone", "One Agency Remaining", countText(counts.one, wait)],
+   ["bpapproved", "Building Plan Approved Here", siteApprovalCountText(STATE.permits, found)],
+   ["bpunchecked", "Building Plan Not Checked", countText(siteUncheckedCount(STATE.permits), found)]].forEach(function(q){
     var option = document.querySelector('#queuePreset option[value="' + q[0] + '"]');
     if (!option) return;
     var text = q[2], say = countSay(text);
@@ -574,7 +574,7 @@ function buildLandTaskOptions(rt){
       });
     });
   });
-  select.innerHTML = '<option value="">Any task type</option>' + Object.keys(counts).sort().map(function(name){
+  select.innerHTML = '<option value="">Any Task Type</option>' + Object.keys(counts).sort().map(function(name){
     return '<option value="' + esc(name) + '">' + esc(name) + ' (' + counts[name] + ' open' +
       ((view.taskTypeParents || []).indexOf(name) >= 0 ? '; includes subtasks' : '') + ')</option>';
   }).join("");

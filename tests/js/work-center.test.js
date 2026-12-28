@@ -66,7 +66,7 @@ test('observation baselines advance only for successful server loads',()=>{
 });
 test('verified issuance handoff first observation remains stable until readiness disappears',()=>{
  const d=load(),permits=new Map();
- d.mergeIssuanceRows(permits,[{RecordID:'TEST',ProcessId:'1',StepId:'2',Task:'Permit Issuance',Balance:'0',FeeNew:'0',Holds:'0',OtherOpenCount:'0'}]);
+ d.mergeIssuanceRows(permits,[{RecordID:'TEST',ProcessId:'1',StepId:'2',Task:'Permit Issuance',Balance:'0',FeeNew:'0',Holds:'0',OtherOpenCount:'0', BuildingCount:'0'}]);
  const p=permits.get('TEST'), tasks=p.iss_tasks.slice();d.STATE.permits=[p];
  d.WORK.person='Alex';d.WORK.personal.TEST={watch:true,doing:false,followup:'',note:''};   // 6.29: the chosen person's watched record
  const base=Date.now()-5*60000;
@@ -133,10 +133,10 @@ test('6.29: a re-baseline for a new name wins over the stored copy of the same l
  assert.equal(d.workMergeHistory(stored,local).sources.landuse.person,'Alex');
 });
 // 6.64: record tracks (issued permits, intake) list records, not tasks anyone
-// holds, so My work and Team workload never count them; and only tracks with
+// holds, so My Work and Team Workload never count them; and only tracks with
 // fixed task fields are checked for unrecognized status text.
 function issuedRecord(){return {record_id:'BLD-TEST-1',has_isd:true,intake_date:new Date(2026,0,2),
- isd_item:{id:'isd',key:'isd',task:'Issued permit',label:'Issued permit',status:'Issued',date:new Date(2026,0,5),
+ isd_item:{id:'isd',key:'isd',task:'Issued Permit',label:'Issued Permit',status:'Issued',date:new Date(2026,0,5),
   active:true,activityKnown:true,complete:false,completionKnown:true,reviewer:'Example Inspector',dept:'',insp:{known:false},comments:''}};}
 function intakeRecord(){return {record_id:'BLD-TEST-2',has_itk:true,intake_date:new Date(2026,0,2),
  itk_item:{id:'itk',key:'itk',task:'Intake',label:'Intake',status:'',date:null,filed:new Date(2026,0,2),recordStatus:'Online Submittal',
@@ -144,13 +144,13 @@ function intakeRecord(){return {record_id:'BLD-TEST-2',has_itk:true,intake_date:
 function issuanceRecord(){return {record_id:'BLD-TEST-3',has_iss:true,ready:true,intake_date:new Date(2026,0,2),
  iss_tasks:[{id:'iss:1/2',key:'Permit Issuance',task:'Permit Issuance',label:'Permit Issuance',status:'',date:null,active:true,
   activityKnown:true,complete:false,completionKnown:true,reviewer:'',dept:'',actionBy:'',reasons:[],evidence:{},comments:''}]};}
-test('My work takes no task from a record track (issued permits, intake)',()=>{
+test('My Work takes no task from a record track (issued permits, intake)',()=>{
  const d=load();
  assert.equal(d.workTasks(issuedRecord()).length,0);
  assert.equal(d.workTasks(intakeRecord()).length,0);
  assert.equal(d.workTasks(issuanceRecord()).length,1,'a Permit Issuance task is still a task');
 });
-test('Data checks judge status text only on tracks with fixed task fields',()=>{
+test('Data Checks judge status text only on tracks with fixed task fields',()=>{
  const d=load();
  assert.equal(d.workQualityIssues(issuedRecord()).length,0);
  assert.equal(d.workQualityIssues(intakeRecord()).length,0);

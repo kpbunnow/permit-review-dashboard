@@ -199,6 +199,7 @@ function tasksFor(p, track){
 // instead of the reported status.
 function taskStatusText(track, status, sub, recordStatus){
   if (track === "itk" && sub === INTAKE_LEFT_SUB) return recordStatus || "Status unknown";
+  if (status === "Check workflow flags") return "Check Workflow Flags";   // kept as stored: work tracking compares it
   var def = REVIEW_TRACKS[track] || {};
   if (sub && (def.statusFromSub || []).indexOf(sub) >= 0) return sub;
   return (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
@@ -264,7 +265,7 @@ function trackPresent(p, track){
 // when the live task list says so; otherwise the report's last actor is
 // called exactly that. Nobody at all: "Assigned to: Not reported".
 function assignmentLabel(asg){
-  return asg.basis === "approval" ? "Assigned to" : (asg.known || !asg.name ? "Assigned to" : "Last action by");
+  return asg.basis === "approval" ? "Assigned To" : (asg.known || !asg.name ? "Assigned To" : "Last Action By");
 }
 
 function renderReviewBlocks(p){
@@ -311,7 +312,7 @@ function renderReviewBlocks(p){
 function taskListBlock(p, track, t, list, lead){
   var def = REVIEW_TRACKS[track];
   return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
-    reviewerLabel: (def.kind === "record" && def.reviewerLabel) || "Assigned to",
+    reviewerLabel: (def.kind === "record" && def.reviewerLabel) || "Assigned To",
     emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" ? "" : t.actionBy,
     recordStatus: t.recordStatus, nextAction: t.nextAction, status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
     variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });

@@ -40,7 +40,7 @@ function withRows(text, rows) {
 }
 // Shuffled; some rows repeated (the same task key: one task); flags and
 // task names respelled as the database still compares them.
-// names: respell the parent task's name too. The Task type list offers each
+// names: respell the parent task's name too. The Task Type list offers each
 // spelling as its own choice (exact names, buildLandTaskOptions), so the
 // filter stage keeps Accela's spelling; readiness compares ignoring case.
 const PADS = [' ', '&#9;', '&#10;', '&#13;&#10;'];   // DV7: a space, a tab, a line break or CRLF
@@ -86,7 +86,7 @@ function compare(D, got, cases) {
     if (g.lm !== e.lm) return 'readiness: ' + where + ' is ' + g.lm + ', expected ' + e.lm + ' ' + JSON.stringify(plain(g.ready.problems));
     if (e.lm && (g.ready.total !== e.total || g.ready.completed !== e.completed)) return 'readiness-count: ' + where + ' ' + g.ready.completed + '/' + g.ready.total;
     if ((g.ready.remaining || null) !== e.remaining) return 'remaining: ' + where + ' ' + JSON.stringify(g.ready.remaining);
-    // The words staff read, without the markup: the row's tag, Full details.
+    // The words staff read, without the markup: the row's tag, Full Details.
     const words = detail => D.landUseReadyHtml(g.p, detail).replace(/ title="[^"]*"/g, '').replace(/<[^>]*>/g, ' ')
       .replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
     const tag = words(false), full = words(true);
@@ -133,9 +133,9 @@ test('DV4: task, staff, department and LM queue filters match the same open task
   }
 });
 
-// D-44, D-41: Check LM workflow lists what it counts. A record it counts that
+// D-44, D-41: Check LM Workflow lists what it counts. A record it counts that
 // has no task to show is listed only there, and not once a filter asks for a task.
-test('DV4: a record with no task to show is listed in Check LM workflow only', () => {
+test('DV4: a record with no task to show is listed in Check LM Workflow only', () => {
   if (ONLY) return;
   const D = domain(), got = run(D, ANSWER), bare = CASES.filter(c => c.expect.bare).map(c => c.id);
   assert.deepEqual(bare, ['P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'R08']);
@@ -181,14 +181,14 @@ test('a record whose only open task has no name never says that it has no open t
   const says = () => [D.reviewsTableHtml(g.p, 'lu'), D.drawerHtml(g.p, 'landuse')];
   g.p.lu_tasks = []; g.p.lu_missing_task = true; D.STATE.rowAges = null;
   assert.equal(D.landUseReadiness(g.p).flag, 'unnamed');
-  says().forEach(h => { assert.match(h, /a task without a name, which cannot be shown here/); assert.doesNotMatch(h, /No open review/); });
+  says().forEach(h => { assert.match(h, /a task without a name, which cannot be shown here/); assert.doesNotMatch(h, /No Open Review/); });
   assert.match(says()[1], /<dt>Status<\/dt><dd><strong>Incomplete</);
   // Beside an open task marked Withdrawn: that one alone does not sum it up.
   const q = byRecord(run(D, ANSWER), CASES.find(c => c.id === 'P21')).p;
   assert.ok(D.landUseNoTaskWords(q));
   q.lu_missing_task = true;
   assert.equal(D.landUseNoTaskWords(q), null);
-  assert.doesNotMatch(D.reviewsTableHtml(q, 'lu') + D.drawerHtml(q, 'landuse'), /No review in progress|No open review/);
+  assert.doesNotMatch(D.reviewsTableHtml(q, 'lu') + D.drawerHtml(q, 'landuse'), /No review in progress|No Open Review/);
   g.p.lu_missing_task = false;
   says().forEach(h => assert.match(h, /No open review tasks/));
 });
@@ -284,7 +284,7 @@ test('DV4: one changed synthetic fact fails with its case, and restoring it pass
   assert.equal(compare(D, run(D, ANSWER)), null, 'restored');
 });
 
-test('DV4: a paired swap of the remaining subtask moves One agency remaining with it', () => {
+test('DV4: a paired swap of the remaining subtask moves One Agency Remaining with it', () => {
   if (ONLY) return;
   // P02 and P03 swap Traffic Engineering's flags: P02 then has no open
   // subtask left (ready), and P03 has one left (Zoning Office).
@@ -350,7 +350,7 @@ test('TRIAL-118: the flag beside the count says how many records, for Site Plan 
   assert.deepEqual(say({unnamedRecords: 1}), ['has a task without a name on 1 record']);
   assert.deepEqual(say({unnamedRecords: 2}), ['has a task without a name on 2 records']);
   assert.equal(say({unnamedRecords: 2, ok: false, stale: true, message: 'x'}).some(t => /without a name/.test(t)), false, 'a failed refresh says that instead');
-  // Full details of the other records do not repeat it; their own say it (P12).
+  // Full Details of the other records do not repeat it; their own say it (P12).
   const W = load({document: {readyState: 'loading', addEventListener() {}, querySelector: () => ({value: 'lu'})}});
   W.STATE.reports = {landuse: live({unnamedRecords: 2})};
   const permits = new Map(); W.mergeLandUseRows(permits, [{RecordId: 'LNDUSE-2099-1', Task: 'Planning Review', IsActive: 'Y', IsComplete: 'N'}]);
@@ -358,7 +358,7 @@ test('TRIAL-118: the flag beside the count says how many records, for Site Plan 
   assert.equal(D.viewCompleteness('plan', {main: live(), landuse: live({unnamedRecords: 2})}, now).some(x => /without a name/.test(x.text)), false);
 });
 
-test('DV4: a respelled task name is its own Task type choice (explained difference)', () => {
+test('DV4: a respelled task name is its own Task Type choice (explained difference)', () => {
   if (ONLY) return;
   const f01 = DOC.cases.find(c => c.id === 'F01');
   const lines = rowsOf(ANSWER).map(l => l.includes(f01.record) ? l.replace('Det_Task="LM Agency Verification"', 'Det_Task="LM AGENCY VERIFICATION"') : l);
@@ -392,13 +392,13 @@ test('DV4: a loaded file with a finished, inactive LM parent is flagged only whe
   assert.match(open.html, />LM agency open, parent finished</);
 });
 
-// D-17: Full details' "Agencies remaining" is the readiness answer's total less
+// D-17: Full Details' "Agencies Remaining" is the readiness answer's total less
 // its completed, whatever the window lists. Each agency: name, status, active,
 // complete. Expected by hand: the number, the names said beside it (none when
 // every one has a row), the heading over the rows with their count, the rows.
-test('DV4: Agencies remaining counts and names every agency not complete, with a row or without', () => {
+test('DV4: Agencies Remaining counts and names every agency not complete, with a row or without', () => {
   const FP = 'Fire Prevention', TE = 'Traffic Engineering', open = [TE, 'In Review', 'Y', 'N'];
-  const OPEN = 'Open agencies under LM Agency Verification';
+  const OPEN = 'Open Agencies Under LM Agency Verification';
   for (const [title, agencies, number, names, heading, rows] of [
     ['set aside beside open', [[FP, 'Withdrawn', 'Y', 'N'], open], '2 of 2', FP + ' (Withdrawn), ' + TE, OPEN + ' (1)', [TE]],
     ['Closed beside open', [[FP, 'Closed', 'Y', 'N'], open], '2 of 2', FP + ' (Closed), ' + TE, OPEN + ' (1)', [TE]],
@@ -413,15 +413,15 @@ test('DV4: Agencies remaining counts and names every agency not complete, with a
     const row = (task, status, active, complete, parent) => ({RecordId: 'LNDUSE-2099-00922', RecordType: 'Site Plan Review', RecordStatus: 'In Review',
       ParentTask: parent || '', Task: task, TaskStatus: status, IsActive: active, IsComplete: complete, DateStatus: '2099-03-11T00:00:00'});
     D.mergeLandUseRows(permits, [row('LM Agency Verification', 'In Review', 'Y', 'N')].concat(agencies.map(a => row(...a, 'LM Agency Verification'))));
-    const html = D.drawerHtml(permits.get('LNDUSE-2099-00922'), 'lu'), cell = /<dt>Agencies remaining<\/dt><dd>(.*?)<\/dd>/.exec(html);
+    const html = D.drawerHtml(permits.get('LNDUSE-2099-00922'), 'lu'), cell = /<dt>Agencies Remaining<\/dt><dd>(.*?)<\/dd>/.exec(html);
     if (number === null) { assert.equal(cell, null, title); assert.match(html, /LM Agency Verification ready to advance/, title); continue; }
     assert.ok(cell, title);
     assert.equal(cell[1], '<strong>' + number + '</strong>' + (names ? '<span class="rd-sub">' + names + '</span>' : ''), title);
     // The same answer as the sentence beside it.
     const done = /(\d+) of (\d+) reported subtasks/.exec(html), n = number.split(' of ').map(Number);
     assert.deepEqual([n[1] - n[0], n[1]], [Number(done[1]), Number(done[2])], title);
-    const table = /<section class="dr-reviews" aria-label="[^"]* under [^"]*"><h3 class="dr-sec">(.*?)<\/h3>([\s\S]*?)<\/section>/.exec(html);
-    if (!heading) { assert.equal(table, null, title); assert.match(html, /<h3 class="dr-sec">Other open tasks \(1\)<\/h3>/, title); continue; }
+    const table = /<section class="dr-reviews" aria-label="[^"]* Under [^"]*"><h3 class="dr-sec">(.*?)<\/h3>([\s\S]*?)<\/section>/.exec(html);
+    if (!heading) { assert.equal(table, null, title); assert.match(html, /<h3 class="dr-sec">Other Open Tasks \(1\)<\/h3>/, title); continue; }
     assert.equal(table[1], heading, title);
     assert.deepEqual(Array.from(table[2].matchAll(/<th scope="row">([^<]*)/g), m => m[1]), rows, title);
   }

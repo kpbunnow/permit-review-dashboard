@@ -1,6 +1,6 @@
 "use strict";
-// DV8 decision verification, page stages: the contacts of Issued permits and
-// Certificate of Occupancy. The answers the real queries return for the
+// DV8 decision verification, page stages: the contacts of Issued Permits and
+// Certificate Of Occupancy. The answers the real queries return for the
 // synthetic cases (tests/fixtures/contact_answers.json;
 // tools/make_contact_cases.py, checked by tests/test_contact_cases.py) go
 // through the page's readers and its own combine (combineReports, every
@@ -71,9 +71,9 @@ function refresh(D, answers, seed, asked = 0, load = asked, how = {}) {
 // Every entry of a panel section as the panel shows it, in order.
 const section = bucket => Object.values(bucket).map(c => [c[0], c[1] || '', c[2] || '']);
 // What a panel without a contact says (D-35), by the state the cases name.
-const SAYS = {none: /^No contact on file$/, failed: /^Contacts could not be loaded\. Refresh data to try again\.$/,
-  stale: /^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\. Refresh data to try again\.$/,
-  unsure: /^The (Issued permits|Certificate of Occupancy) list could not be refreshed\. Contacts cannot be confirmed\. Refresh data to try again\.$/};
+const SAYS = {none: /^No contact on file$/, failed: /^Contacts could not be loaded\. Refresh Data to try again\.$/,
+  stale: /^Contacts could not be refreshed\. The copy from .+ has no contact for this permit\. Refresh Data to try again\.$/,
+  unsure: /^The (Issued Permits|Certificate Of Occupancy) list could not be refreshed\. Contacts cannot be confirmed\. Refresh Data to try again\.$/};
 const wanted = list => list.map(s => [s.roles && s.roles.length ? s.name + ' (' + s.roles.join(', ') + ')' : s.name, s.phone, s.email]);
 const addresses = (D, p) => Array.from(new Set([].concat(...Object.values(p.contacts).concat(Object.values(p.designers))
   .map(c => Array.from(D.splitEmails(c[2]))))));
@@ -198,7 +198,7 @@ const K20 = 'BLDNRC-2099-00020';
 test('DV8: contacts that arrive before their own list speak for that list once it arrives', () => {
   const D = domain(), before = ANSWERS['joins-a-list-whose-contacts-fail/0'], after = ANSWERS['issued-refresh-removed/1'];
   refresh(D, before, 0, 0);
-  // Issued permits gains K20, whose contact is removed: first the contacts...
+  // Issued Permits gains K20, whose contact is removed: first the contacts...
   let data = refresh(D, Object.assign({}, NONE, {issued_contacts: after.issued_contacts}), 0, 1);
   assert.equal(section(data.permits.get(K20).contacts).length, 1);
   // ...then the list of the same load.
@@ -402,12 +402,12 @@ test('D-35: a permit another report also lists says that other contacts are miss
   assert.equal(note(), 'Other contacts are still loading.');
   D.REPORT_SOURCES.issuedContacts.loading = false;
   D.REPORT_SOURCES.issuedContacts.error = new Error('not read');
-  assert.equal(note(), 'Other contacts could not be loaded. Refresh data to try again.');
+  assert.equal(note(), 'Other contacts could not be loaded. Refresh Data to try again.');
   D.REPORT_SOURCES.issuedContacts.error.unsupported = true;
   assert.match(note(), /^Other contacts cannot be read by this version of the dashboard\./);
 });
 
-// The review's finding on #348: Refresh data reads these contacts only in the views
+// The review's finding on #348: Refresh Data reads these contacts only in the views
 // of their own list. Written by hand for every view the page has.
 const READS = {issued: 'issued', needinsp: 'issued', nextinsp: 'issued', failinsp: 'issued', expiring: 'issued', renewal: 'issued', expired: 'issued',
   co: 'co', plan: '', zon: '', sign: '', hist: '', issue: '', noreview: '', intake: '', needinfo: '', intakeother: '', lu: ''};
@@ -423,7 +423,7 @@ test('D-35: in every view the advice works there, and an old copy is no remark b
     const p = D.combineReports().permits.get(K20);
     for (const id of Object.keys(READS)) { view.value = id; what(p, id, READS[id] === own, 'Open ' + label + ' and refresh data there '); }
   };
-  for (const [own, label, list, contacts] of [['issued', 'Issued permits', 'issued', 'issuedContacts'], ['co', 'Certificate of Occupancy', 'certificates', 'certificateContacts']]) {
+  for (const [own, label, list, contacts] of [['issued', 'Issued Permits', 'issued', 'issuedContacts'], ['co', 'Certificate Of Occupancy', 'certificates', 'certificateContacts']]) {
     const name = {issuedContacts: 'issued_contacts', certificateContacts: 'certificate_contacts'}[contacts];
     const reset = () => { for (const id of Object.values(SOURCES)) Object.assign(S[id], {snapshot: null, error: null, at: null, askedAt: null, readAt: null, readSeq: null, covers: null}); };
     reset(); inMain(false); main.contacts = {};
@@ -431,10 +431,10 @@ test('D-35: in every view the advice works there, and an old copy is no remark b
     const listText = ANSWERS['issued-refresh-changed/0'][list];
     // Not loaded, failed.
     each(own, label, list, contacts, (p, id, here, open) => assert.equal(D.contactNote(p, now),
-      'Contacts are not loaded yet. ' + (here ? 'Refresh data to load them.' : open + 'to load them.'), id));
+      'Contacts are not loaded yet. ' + (here ? 'Refresh Data to load them.' : open + 'to load them.'), id));
     S[contacts].error = new Error('not read');
     each(own, label, list, contacts, (p, id, here, open) => assert.equal(D.contactNote(p, now),
-      'Contacts could not be loaded. ' + (here ? 'Refresh data to try again.' : open + 'to try again.'), id));
+      'Contacts could not be loaded. ' + (here ? 'Refresh Data to try again.' : open + 'to try again.'), id));
     // Loaded with a contact, long ago and then a failed refresh; first without, then with the view's own contact.
     for (const both of [false, true]) {
       reset(); main.contacts = {};
@@ -444,10 +444,10 @@ test('D-35: in every view the advice works there, and an old copy is no remark b
       each(own, label, list, contacts, (p, id, here, open) => {
         assert.equal(D.contactNote(p, now), '', id);
         assert.equal(D.contactNote(p, late), both && !here ? '' :
-          'Contacts were last loaded 7 hours ago. ' + (here ? 'Refresh data to check again.' : open + 'to check again.'), id + ' both ' + both);
+          'Contacts were last loaded 7 hours ago. ' + (here ? 'Refresh Data to check again.' : open + 'to check again.'), id + ' both ' + both);
       });
       S[contacts].error = new Error('not read');
-      each(own, label, list, contacts, (p, id, here, open) => { const said = D.contactNote(p, now), end = here ? 'Refresh data to try again.' : open + 'to try again.';
+      each(own, label, list, contacts, (p, id, here, open) => { const said = D.contactNote(p, now), end = here ? 'Refresh Data to try again.' : open + 'to try again.';
         if (both && !here) assert.equal(said, '', id);
         else assert.ok(/^Contacts could not be refreshed; the copy shown is from \d+:\d\d [AP]M\. /.test(said) && said.endsWith('M. ' + end), id + ' ' + said); });
       // The copy has nobody for the permit: it never claims the contact another report gave.
@@ -456,12 +456,12 @@ test('D-35: in every view the advice works there, and an old copy is no remark b
       each(own, label, list, contacts, (p, id, here, open) => {
         assert.equal(D.contactNote(p, now), both ? '' : 'No contact on file', id);
         assert.equal(D.contactNote(p, late), both && !here ? '' : (both ? 'Other contacts were last loaded 7 hours ago, with no other contact' : 'Contacts were last loaded 7 hours ago, with no contact') +
-          ' for this permit. ' + (here ? 'Refresh data to check again.' : open + 'to check again.'), id);
+          ' for this permit. ' + (here ? 'Refresh Data to check again.' : open + 'to check again.'), id);
       });
       // Only the list failed.
       S[list].error = new Error('not read'); S[contacts].readSeq = 9; S[contacts].covers = null;
       each(own, label, list, contacts, (p, id, here, open) => assert.equal(D.contactNote(p, now), 'The ' + label + ' list could not be refreshed. ' +
-        (both ? 'Other contacts' : 'Contacts') + ' cannot be confirmed. ' + (here ? 'Refresh data to try again.' : open + 'to try again.'), id));
+        (both ? 'Other contacts' : 'Contacts') + ' cannot be confirmed. ' + (here ? 'Refresh Data to try again.' : open + 'to try again.'), id));
     }
   }
 });
@@ -469,7 +469,7 @@ test('D-35: in every view the advice works there, and an old copy is no remark b
 // The review of 7.51: the panel and the note above the list follow one rule.
 test('D-35: after a failed read, a retry or a newer format, the panel says what the note above the list says', () => {
   const plain = new Error('not read'), newer = Object.assign(new Error('newer format'), {unsupported: true});
-  const says = {loading: 'are still loading.', failed: 'could not be loaded. Refresh data to try again.', stale: 'could not be refreshed',
+  const says = {loading: 'are still loading.', failed: 'could not be loaded. Refresh Data to try again.', stale: 'could not be refreshed',
     unsupported: 'cannot be read by this version of the dashboard. Close and reopen the dashboard or ask for an update.'};
   // Written by hand: copy, last read, running -> what both say.
   const rows = [[false, null, true, 'loading'], [false, plain, false, 'failed'], [false, plain, true, 'loading'], [false, newer, false, 'unsupported'], [false, newer, true, 'unsupported'],
@@ -493,7 +493,7 @@ test('D-35: after a failed read, a retry or a newer format, the panel says what 
   const data = refresh(D, Object.assign({}, NONE, {issued_contacts: nobody.issued_contacts}), 0, 1);
   D.REPORT_SOURCES.issued.error = newer;
   for (const loading of [false, true]) { D.REPORT_SOURCES.issued.loading = loading;
-    assert.equal(D.contactNote(data.permits.get(K20), new Date(minute(2))), 'The Issued permits list cannot be read by this version of the dashboard. Contacts cannot be confirmed. Close and reopen the dashboard or ask for an update.'); }
+    assert.equal(D.contactNote(data.permits.get(K20), new Date(minute(2))), 'The Issued Permits list cannot be read by this version of the dashboard. Contacts cannot be confirmed. Close and reopen the dashboard or ask for an update.'); }
 });
 
 test('D-35: a retry or a newer format in the open view is said for a permit the other view answers for', () => {
@@ -511,7 +511,7 @@ test('D-35: a retry or a newer format in the open view is said for a permit the 
 test('D-35: with trouble in both views, the open view\'s own is said, and never advice that cannot help', () => {
   const plain = () => new Error('not read'), newer = () => Object.assign(new Error('newer format'), {unsupported: true});
   const cannot = 'Contacts cannot be read by this version of the dashboard. Close and reopen the dashboard or ask for an update.';
-  for (const [view, mine, other, elsewhere] of [['issued', 'issuedContacts', 'certificateContacts', 'Certificate of Occupancy'], ['co', 'certificateContacts', 'issuedContacts', 'Issued permits']])
+  for (const [view, mine, other, elsewhere] of [['issued', 'issuedContacts', 'certificateContacts', 'Certificate Of Occupancy'], ['co', 'certificateContacts', 'issuedContacts', 'Issued Permits']])
     for (const copy of [false, true]) {
       const D = domain(view), S = D.REPORT_SOURCES, from = ANSWERS['issued-refresh-changed/0'];
       refresh(D, copy ? from : Object.assign({}, from, {issued_contacts: null, certificate_contacts: null}), 0);
@@ -536,6 +536,6 @@ test('D-35: contacts loaded long ago say when, with and without a contact', () =
   const permits = refresh(D, Object.assign({}, NONE, {issued: ANSWERS['issued-refresh-removed/1'].issued, issued_contacts: ANSWERS['issued-refresh-removed/1'].issued_contacts}), 0, 1).permits;
   const say = n => ['BLDNRC-2099-00020', 'BLDNRC-2099-00021'].map(id => D.contactNote(permits.get(id), new Date(minute(1 + n))));
   assert.deepEqual(say(239), ['No contact on file', '']);
-  assert.deepEqual(say(241), ['Contacts were last loaded 4 hours ago, with no contact for this permit. Refresh data to check again.',
-    'Contacts were last loaded 4 hours ago. Refresh data to check again.']);
+  assert.deepEqual(say(241), ['Contacts were last loaded 4 hours ago, with no contact for this permit. Refresh Data to check again.',
+    'Contacts were last loaded 4 hours ago. Refresh Data to check again.']);
 });

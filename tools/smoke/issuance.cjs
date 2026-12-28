@@ -1,11 +1,11 @@
-// Browser scenarios: Issuance, No-review issuance, Issued permits and Online Permits (intake).
+// Browser scenarios: Issuance, No-Review Issuance, Issued Permits and Online Permits (intake).
 // Run just these with: node tools/browser_smoke.cjs issuance
 "use strict";
 const {settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("Issuance: ready only on full evidence, reasons on every other row", async p=>{
-      const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
+      const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" BuildingCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row('BLDISS-2026-0001')+row('BLDISS-2026-0002','FeeNew="1" FeeNewAmount="80.00"').replace('FeeNew="0" FeeNewAmount="0" ','')+
         row('BLDISS-2026-0003','Balance="40.00" FiledDate="2026-12-03" ProfBusiness="Example Trade" ProfEmail="trade@example.com"').replace('StatusDate="2026-12-01T00:00:00"','').replace('Balance="0.00" ','')+'</Details_Collection></Issuance></Report>';
@@ -17,23 +17,23 @@ module.exports = async function (scenario, origin) {
       // 6.46 (staff request): a ready permit's row carries no readiness sentence.
       assert.doesNotMatch(await text('BLDISS-2026-0001'),/every fee invoiced|Confirm in Accela before issuing/);
       assert.match(await text('BLDISS-2026-0002'),/1 fee assessed but not invoiced \(\$80\.00\)/);
-      assert.match(await text('BLDISS-2026-0003'),/Balance due\s+\$40\s/);   // 7.58: the amount beside the status, said once
+      assert.match(await text('BLDISS-2026-0003'),/Balance Due\s+\$40\s/);   // 7.58: the amount beside the status, said once
       assert.doesNotMatch(await text('BLDISS-2026-0003'),/\$40\.00/);
       // 6.21: held only by a balance, the status says so (not Accela's "Ready").
-      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0003"] .track.on-line .st-pill').innerText(),'Balance due');
-      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0001"] .track.on-line .st-pill').innerText(),'Ready to issue');
-      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0002"] .track.on-line .st-pill').innerText(),'Needs verification');
+      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0003"] .track.on-line .st-pill').innerText(),'Balance Due');
+      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0001"] .track.on-line .st-pill').innerText(),'Ready To Issue');
+      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0002"] .track.on-line .st-pill').innerText(),'Needs Verification');
       await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
         write:async items=>{window.copyResult=await Promise.all(['text/plain','text/html'].map(async type=>(await items[0].getType(type)).text()));}
       }}));
       await p.locator('#copyListBtn').click();
       await p.waitForFunction(()=>window.copyResult);
       for(const table of await p.evaluate(()=>window.copyResult)){
-        assert.match(table,/Needs verification — Uninvoiced fee/);
-        assert.equal((table.match(/Ready to issue/g)||[]).length,1);
+        assert.match(table,/Needs Verification — Uninvoiced fee/);
+        assert.equal((table.match(/Ready To Issue/g)||[]).length,1);
       }
-      assert.match(await p.locator('#cardsArea').innerText(),/Needs verification/);
-      assert.doesNotMatch(await text('BLDISS-2026-0002'),/Check uninvoiced fee/);   // 7.62: Full details says it
+      assert.match(await p.locator('#cardsArea').innerText(),/Needs Verification/);
+      assert.doesNotMatch(await text('BLDISS-2026-0002'),/Check uninvoiced fee/);   // 7.62: Full Details says it
       // 7.62 (maintainer): the same columns, in the same places, as Building Code.
       const columns=()=>p.locator('.list-head').evaluate(h=>[...h.children].filter(x=>x.textContent).map(x=>x.textContent+' '+Math.round(x.getBoundingClientRect().left)));
       const online=await columns();assert.equal(online.length,7);
@@ -50,21 +50,21 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.locator('#drawer').innerText(), /Example Trade/);
       assert.match(await p.locator('#drawer').innerText(), /Counted from the date it was filed, 12\/03\/2026/);
       await p.locator('#drawerClose').click();
-      // These records do not occur in the main report: Full details must
+      // These records do not occur in the main report: Full Details must
       // still use their own issuance evidence, not its missing stage flag.
       await (await openDetails(p.locator('.rec[data-record-id="BLDISS-2026-0001"]'))).click();
-      assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+Ready to issue\s+Workflow status: /);
+      assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+Ready To Issue\s+Workflow Status: /);
       await p.locator('#drawerClose').click();
       await (await openDetails(p.locator('.rec[data-record-id="BLDISS-2026-0002"]'))).click();
-      assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+Needs verification\s+Workflow status: /);
-      assert.match(await p.locator('#drawer .dr-record').innerText(),/Next step\s+Check uninvoiced fee/);
+      assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+Needs Verification\s+Workflow Status: /);
+      assert.match(await p.locator('#drawer .dr-record').innerText(),/Next Step\s+Check uninvoiced fee/);
       await p.locator('#drawerClose').click();
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLDISS-2026-0001');
     });
 
-    await scenario("No-review issuance: lists only permits whose reviews are all Not Required; they stay in Issuance; saved view reopens", async p=>{
-      const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
+    await scenario("No-Review Issuance: lists only permits whose reviews are all Not Required; they stay in Issuance; saved view reopens", async p=>{
+      const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" BuildingCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row('BLDNRI-2026-0001','NoReview="Y"')+row('BLDNRI-2026-0002','NoReview="Y" Balance="15.00"').replace('Balance="0.00" ','')+
         row('BLDISS-2026-0003')+'</Details_Collection></Issuance></Report>';
@@ -75,7 +75,7 @@ module.exports = async function (scenario, origin) {
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids,['BLDNRI-2026-0001','BLDNRI-2026-0002']);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="BLDNRI-2026-0001"]').innerText(),/every fee invoiced/);
-      assert.match(await p.locator('.rec[data-record-id="BLDNRI-2026-0002"]').innerText(),/Balance due\s+\$15\s/);
+      assert.match(await p.locator('.rec[data-record-id="BLDNRI-2026-0002"]').innerText(),/Balance Due\s+\$15\s/);
       await (await openDetails(p.locator('.rec[data-record-id="BLDNRI-2026-0001"]'))).click();
       assert.match(await p.locator('#drawer').innerText(),/No plan review needed/);
       await p.locator('#drawerClose').click();
@@ -96,7 +96,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#queuePreset option[value="view:noreview"]').evaluate(o=>o.hidden),true);
     });
 
-    await scenario("Issued permits (S1 trial): lists issued permits as records, cards by recency, Full details, saved view reopens", async p=>{
+    await scenario("Issued Permits (S1 trial): lists issued permits as records, cards by recency, Full Details, saved view reopens", async p=>{
       const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T09:00:00';};
       const row=(id,days,extra)=>'<Details RecordID="'+id+'" IssuedDate="'+ago(days)+'" Status="Issued" RecordGroup="Permitting" RecordType="Building" RecordSubType="Residential" Address="'+id.slice(-2)+' EXAMPLE ST" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
@@ -115,10 +115,10 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#queueChips .queue-card').count(),6);
       assert.match(await p.locator('#queueChips').innerText(),/About To Expire/);
       assert.equal(await p.locator('#cardsArea').isVisible(),false);
-      assert.doesNotMatch(await p.locator('body').innerText(),/Issued in the last 30 days/);
+      assert.doesNotMatch(await p.locator('body').innerText(),/Issued In The Last 30 Days/);
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0002"]').innerText(),/Balance due \$40\.00/);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0001"]').innerText(),/Not Yet Assigned/);
-      // Issued permits are not review work: they are absent from the review views.
+      // Issued Permits are not review work: they are absent from the review views.
       await p.locator('input[name=rt][value=plan]').locator('..').click();
       assert.equal(await p.locator('.rec[data-record-id="ISD-2026-0001"]:not(.hidden)').count(),0);
       await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,3);
@@ -149,7 +149,7 @@ module.exports = async function (scenario, origin) {
       await p.route("**/db/issued.xml",r=>r.fulfill(answer("DashboardIssuedPermits",
         'IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"',"3")));
       await p.route("**/db/issued_contacts.xml",r=>r.fulfill(answer("DashboardIssuedContacts",
-        'Kind="application" ContactType="Application contact" Email="test@example.com" Name="Example" SortOrder="4"',"1")));
+        'Kind="application" ContactType="Application Contact" Email="test@example.com" Name="Example" SortOrder="4"',"1")));
       await p.route("**/db/issued_inspections.xml",r=>r.fulfill(answer("DashboardIssuedInspections",
         'InspectionsDone="1" InspectionsPending="0" LastInspectionId="3" LastInspectionDate="'+day+'" LastInspectionType="Final" LastInspectionResult="Failed"',"1")));
       let release, hits=0;
@@ -184,14 +184,14 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.querySelector("#emInspectionText").textContent);
     });
 
-    await scenario("Issued permits (6.33): contacts load with the view; Full details lists completed inspections, with Try again", async p=>{
+    await scenario("Issued Permits (6.33): contacts load with the view; Full Details lists completed inspections, with Try Again", async p=>{
       const day=new Date().toISOString().slice(0,10);
       const row=id=>'<Details RecordID="'+id+'" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>';
       const issued='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
         row('ISD-2026-0101')+row('ISD-2026-0102')+'</Details_Collection></Issued></Report>';
       const contacts='<Report xmlns="DashboardIssuedContacts" Name="DashboardIssuedContacts" DashboardSource="database"><Contacts><Details_Collection>'+
         '<Details RecordID="ISD-2026-0101" Kind="professional" ContactType="Contractor" Business="Example Builders LLC" Phone="6085550101" Email="pat@example.com" SortOrder="1"/>'+
-        '<Details RecordID="ISD-2026-0101" Kind="application" ContactType="Application contact" Name="Lee Placeholder" Email="lee@example.com" SortOrder="4"/>'+
+        '<Details RecordID="ISD-2026-0101" Kind="application" ContactType="Application Contact" Name="Lee Placeholder" Email="lee@example.com" SortOrder="4"/>'+
         '</Details_Collection></Contacts></Report>';
       const insp=(rid,n,date,result,type,comment)=>'<Details RecordID="'+rid+'" InspectionId="'+n+'" InspectionType="Example Footing" InspectionDate="'+date+'" Inspector="Pat Inspector" Result="'+result+'" ResultType="'+type+'"'+(comment?' ResultComment="'+comment+'"':'')+'/>';
       const answer=(rid,rows)=>'<Report xmlns="DashboardInspections" Name="DashboardInspections" DashboardSource="database" DashboardScope="record='+rid+'" DashboardSchema="1"><Inspections><Details_Collection>'+rows+'</Details_Collection></Inspections></Report>';
@@ -214,9 +214,9 @@ module.exports = async function (scenario, origin) {
       assert.match(await rec.locator('.cbtn').innerText(),/Contact \(2\)/);
       await rec.locator('.cbtn').click();
       const panel=await rec.locator('.cpanel').innerText();
-      assert.match(panel,/Professionals and contacts[\s\S]*Example Builders LLC \(Contractor\)[\s\S]*Application contact[\s\S]*Lee Placeholder/);
+      assert.match(panel,/Professionals And Contacts[\s\S]*Example Builders LLC \(Contractor\)[\s\S]*Application Contact[\s\S]*Lee Placeholder/);
       await rec.locator('.cbtn').click();
-      assert.equal(asked.length,0);                      // inspections wait for Full details
+      assert.equal(asked.length,0);                      // inspections wait for Full Details
       await (await openDetails(rec)).click();
       const sec=p.locator('#drawer [data-section=inspections]');
       await sec.locator('table.insp-table').waitFor();
@@ -260,14 +260,14 @@ module.exports = async function (scenario, origin) {
       await p.locator('#metricsBtn').click();assert.match(await p.locator('#metricsPanel').innerText(),/Each record appears once/);
       assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/needs review|review done|holding these/i);assert.equal(history,0);
       await p.locator('#metricsBtn').click();await p.locator('.details-btn').click();
-      // 6.36: an issued permit's Full details leads with Inspections (no Reviews table).
+      // 6.36: an issued permit's Full Details leads with Inspections (no Reviews table).
       assert.match(await p.locator('#drawerBody').innerText(),/Inspections/);assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/Not applicable/);await p.keyboard.press('Escape');
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(tasks,0);
     });
 
     await scenario("no-review queue includes absent-task workflows with distinct evidence, readiness and schema coverage", async p=>{
       let schema='3',include=true;
-      const row=(id,reason,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" NoReviewReason="'+reason+'" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
+      const row=(id,reason,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" NoReviewReason="'+reason+'" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" '+(extra||'')+' />';
       await p.route('**/db/issuance.xml',r=>{
         let rows=row('BLDNRI-NONE','no_tasks')+row('BLDNRI-EXPLICIT','not_required').replace('FeeNew="0"','FeeNew="1"')+row('BLDNRI-BALANCE','no_tasks').replace('Balance="0"','Balance="25"')+row('BLDISS-REVIEWED','').replace('NoReview="Y"','NoReview=""');
         if(!include)rows=rows.replace('RecordID="BLDNRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y"','RecordID="BLDNRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview=""');
@@ -290,7 +290,7 @@ module.exports = async function (scenario, origin) {
     });
 
     await scenario("issuance scope excludes non-building metadata and completed stages in both queues", async p=>{
-      const row=(id,type,done='N',nr='Y')=>'<Details RecordID="'+id+'" Task="Permit Issuance" RecordGroup="Permitting" RecordType="'+type+'" Active="Y" Complete="'+done+'" NoReview="'+nr+'" NoReviewReason="no_tasks" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" />';
+      const row=(id,type,done='N',nr='Y')=>'<Details RecordID="'+id+'" Task="Permit Issuance" RecordGroup="Permitting" RecordType="'+type+'" Active="Y" Complete="'+done+'" NoReview="'+nr+'" NoReviewReason="no_tasks" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection>'+
         row('BLD-2099-00100','Building')+row('ZON-2099-00101','Zoning','N','')+
         row('PERTEM-2099-00102','Temporary Encroachment')+row('BLD-2099-00103','Temporary')+
@@ -306,7 +306,7 @@ module.exports = async function (scenario, origin) {
 
     await scenario("no-review detail provenance follows live, failed-refresh and downloaded evidence", async p=>{
       const id='BLDNRI-TEST-PROVENANCE';let fail=false;
-      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" /></Details_Collection></Report>';
       await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic unavailable'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await openNoReview(p);await count(p,1);
@@ -331,7 +331,7 @@ module.exports = async function (scenario, origin) {
       // No review: a permit listed under Building Code (6.45), Zoning or Sign/Letter (6.96) is left out of Ready To Issue.
       const main='<Details RECORD_ID="'+id+'" ACTIVE_WORKFLOW="Permit Issuance" T_ID1="26CAP" T_ID2="00000" T_ID3="00011" />';
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main+'</Details_Collection>')}));
-      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" AccelaID1="26CAP" AccelaID2="00000" AccelaID3="00099" /></Details_Collection></Report>';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" AccelaID1="26CAP" AccelaID2="00000" AccelaID3="00099" /></Details_Collection></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const rec=p.locator('.rec[data-record-id="'+id+'"]');
@@ -339,13 +339,13 @@ module.exports = async function (scenario, origin) {
       assert.match(await rec.innerText(),/Sources disagree/);
       await (await openDetails(rec)).click();
       assert.match(await p.locator('#drawer').innerText(),/Sources disagree/);
-      assert.doesNotMatch(await p.locator('#drawer .dr-record').innerText(),/Ready to issue/);
+      assert.doesNotMatch(await p.locator('#drawer .dr-record').innerText(),/Ready To Issue/);
       await p.locator('#drawerClose').click();
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,0);
     });
 
     await scenario("a screen reader hears the number and the name of every queue button and status card as two words", async p=>{
-      // TRIAL-16-G: the Issued permits queue buttons read "0Needs Inspection".
+      // TRIAL-16-G: the Issued Permits queue buttons read "0Needs Inspection".
       // Read from the browser's own accessibility tree, not from the markup.
       await p.setViewportSize({width:1920,height:1080});
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -405,7 +405,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.waitForFunction(()=>!document.getElementById('viewIncomplete').classList.contains('hidden'));
       const text=await p.locator('#viewIncomplete').innerText();
-      assert.match(text,/Incomplete information: Issued permit inspections could not be loaded/);
+      assert.match(text,/Incomplete information: Issued Permit Inspections could not be loaded/);
       assert.doesNotMatch(text,/contacts/i);
       assert.match(await p.locator('#viewIncomplete').getAttribute('title'),/used for the Needs Inspection/);
       assert.equal(await p.locator('input[name=rt][value=issued]').locator('..').evaluate(l=>l.classList.contains('src-warn')),true);
@@ -421,7 +421,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await need.innerText(),'0');
     });
 
-    await scenario("6.46: issued rows only in the Issued views; Refresh and My work leave the issued queries alone; Show more", async p=>{
+    await scenario("6.46: issued rows only in the Issued views; Refresh and My Work leave the issued queries alone; Show More", async p=>{
       const day=new Date().toISOString().slice(0,10);
       const rows=[];for(let i=0;i<1005;i++){const date=new Date(day);date.setUTCDate(date.getUTCDate()-i);rows.push('<Details RecordID="ISD-2026-'+String(5000+i)+'" IssuedDate="'+date.toISOString().slice(0,10)+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>');}
       const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+rows.join('')+'</Details_Collection></Issued></Report>';
@@ -430,7 +430,7 @@ module.exports = async function (scenario, origin) {
       await p.route('**/db/issued_contacts.xml',r=>{hits.contacts++;return r.fulfill({status:404,body:'no'});});
       await p.route('**/db/issued_inspections.xml',r=>{hits.insp++;return r.fulfill({status:404,body:'no'});});
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      // My work follows review tasks: opening it does not fetch the issued list.
+      // My Work follows review tasks: opening it does not fetch the issued list.
       await p.locator('#workCenterBtn').click();await p.waitForSelector('#workCenter:not(.hidden)');
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(hits.issued,0);
@@ -438,9 +438,9 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=issued]').locator('..').click();
       await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1000);
       assert.equal(hits.issued,1);
-      // At most 1,000 rows are drawn; the rest wait behind Show more.
+      // At most 1,000 rows are drawn; the rest wait behind Show More.
       assert.match(await p.locator('#listMore').innerText(),/first 1,000 of 1,005/);
-      // 6.58: Copy list copies every match, the undrawn ones too.
+      // 6.58: Copy List copies every match, the undrawn ones too.
       await p.evaluate(()=>{window.__clip=null;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
         write:async items=>{window.__clip=await (await items[0].getType('text/plain')).text();},
         writeText:async t=>{window.__clip=t;}}});});
@@ -499,7 +499,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#refreshBtn').click();await p.waitForTimeout(300);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(hits.issued,1);
-      // ...until Issued permits is opened again, which reloads it.
+      // ...until Issued Permits is opened again, which reloads it.
       await p.locator('input[name=rt][value=issued]').locator('..').click();
       await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1000);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -508,7 +508,7 @@ module.exports = async function (scenario, origin) {
 
     // IPERF (7.33): a list of CONFIG.LIST_PARK_ROWS or more keeps only its
     // drawn rows in the page. Everything staff do still reaches every row.
-    await scenario("IPERF: a long Issued list keeps only its drawn rows in the page; search, Show more, sort, print, Copy list and a refresh reach the rest", async p=>{
+    await scenario("IPERF: a long Issued list keeps only its drawn rows in the page; search, Show More, sort, print, Copy List and a refresh reach the rest", async p=>{
       const day=new Date().toISOString().slice(0,10), n=6000;
       const row=(i,extra)=>{const date=new Date(day);date.setUTCDate(date.getUTCDate()-(i%900));
         return '<Details RecordID="ISD-2099-'+String(10000+i)+'" IssuedDate="'+date.toISOString().slice(0,10)+'" RecordGroup="Permitting" RecordType="Building" Status="Issued" Description="Synthetic permit '+i+(extra||'')+'"/>';};
@@ -543,7 +543,7 @@ module.exports = async function (scenario, origin) {
       // Clearing it puts the same first batch back, in the same order.
       await p.locator('#q').fill('');await drawn(1000);
       assert.deepEqual(await ids(),first);
-      // Show more adds the next batch; Show all draws every row.
+      // Show More adds the next batch; Show All draws every row.
       await p.locator('#listMoreBtn').click();await drawn(2000);
       assert.deepEqual((await ids()).slice(0,1000),first);
       await p.locator('#listAllBtn').click();await drawn(n);
@@ -556,7 +556,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(new Set(back).size,n);
       await p.locator('.rec:not(.hidden):not(.rec-capped) .age').first().click();
       await p.waitForFunction(f=>document.querySelector('#list > .rec').getAttribute('data-record-id')===f,first[0]);
-      // Copy list copies every match.
+      // Copy List copies every match.
       await p.evaluate(()=>{window.__clip=null;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
         write:async items=>{window.__clip=await (await items[0].getType('text/plain')).text();},
         writeText:async t=>{window.__clip=t;}}});});
@@ -596,7 +596,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#list > .rec').getAttribute('data-record-id'),'ISD-2099-10000');
       await p.locator('#q').fill('synthetic permit '+n);
       await p.waitForFunction(id=>{const r=document.querySelectorAll('#list > .rec');return r.length===1&&r[0].getAttribute('data-record-id')===id;},'ISD-2099-'+(10000+n));
-      // Full details opens from a row that had been outside the page.
+      // Full Details opens from a row that had been outside the page.
       await p.locator('#list > .rec .details-btn').click();
       await p.waitForSelector('#drawer:not(.hidden)');
       assert.match(await p.locator('#drawer').innerText(),new RegExp('ISD-2099-'+(10000+n)));
@@ -614,14 +614,14 @@ module.exports = async function (scenario, origin) {
       assert.ok(await inPage()<=1000);
     });
 
-    // IWF-A (7.37): every fact on an Issued permit belongs to that permit,
+    // IWF-A (7.37): every fact on an Issued Permit belongs to that permit,
     // across the 5,000-row boundary (CONFIG.LIST_PARK_ROWS) both ways, and
     // through delayed, failed and recovered companion answers. Two twins
     // (same address and names, different numbers, emails and inspections)
     // sit at rows 1,000 and 1,001, the edge of the first drawn batch. The
     // per-permit facts come from tools/issued_ownership.cjs, the same
     // function the unit tests use; the warm page must then equal a clean load.
-    await scenario("IWF-A: across 4,999/5,000/5,001 rows and delayed, failed and recovered companions, each Issued permit keeps its own facts, and the warm page equals a clean load", async p=>{
+    await scenario("IWF-A: across 4,999/5,000/5,001 rows and delayed, failed and recovered companions, each Issued Permit keeps its own facts, and the warm page equals a clean load", async p=>{
       const own=require('../issued_ownership.cjs');
       await captureMail(p,'record');
       const html=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8').replace(/\}\)\(\);\s*<\/script>/,
@@ -672,7 +672,7 @@ module.exports = async function (scenario, origin) {
       await whole('first load');await sameOrder('first load');
       assert.equal((await ids())[999],A);assert.equal((await ids())[1000],B);
       assert.equal(await p.locator('#list > .rec:not(.rec-capped)').count(),1000,'below the limit every row is in the page, 1,000 drawn');
-      // Row 1,000: Full details is that permit's, with its own contacts and inspection.
+      // Row 1,000: Full Details is that permit's, with its own contacts and inspection.
       await p.locator('.rec[data-record-id="'+A+'"] .details-btn').click();
       await p.waitForSelector('#drawer:not(.hidden)');
       let text=await p.locator('#drawer').innerText();
@@ -681,7 +681,7 @@ module.exports = async function (scenario, origin) {
       // The Accela link names the same permit's key.
       assert.match(await p.locator('#drawer a.pid').first().getAttribute('href'),new RegExp('ID3='+own.permitSpec(rA).accela[2]+'&'));
       await p.keyboard.press('Escape');await p.waitForSelector('#drawer.hidden',{state:'attached'});
-      // Row 1,001 is drawn by Show more; tick its owner and draft an email.
+      // Row 1,001 is drawn by Show More; tick its owner and draft an email.
       await p.locator('#listMoreBtn').click();
       await p.waitForFunction(()=>document.querySelectorAll('#list > .rec:not(.hidden):not(.rec-capped)').length===2000);
       const rowB=p.locator('.rec[data-record-id="'+B+'"]');
@@ -700,7 +700,7 @@ module.exports = async function (scenario, origin) {
       await whole('5,001 rows');await sameOrder('5,001 rows');
       await picksOwned('5,001 rows');
       assert.ok(await p.locator('#list > .rec').count()<5001,'above the limit only drawn rows are in the page');
-      // Full details on the twin at row 1,001, then a refresh that removes it:
+      // Full Details on the twin at row 1,001, then a refresh that removes it:
       // the window says it is gone and never shows the permit now in its place.
       await p.locator('#q').fill(B);await p.waitForFunction(()=>document.querySelectorAll('#list > .rec:not(.hidden)').length===1);
       await p.locator('#list > .rec:not(.hidden) .details-btn').click();await p.waitForSelector('#drawer:not(.hidden)');
@@ -761,7 +761,7 @@ module.exports = async function (scenario, origin) {
       const printed=await p.evaluate(()=>Array.from(document.querySelectorAll('#list > .rec')).filter(r=>getComputedStyle(r).display!=='none').map(r=>r.getAttribute('data-record-id')));
       assert.deepEqual(printed,order(specs()),'print lists every permit in order');
       await p.emulateMedia({media:'screen'});
-      // Copy list: every row, each with its own staff.
+      // Copy List: every row, each with its own staff.
       // (captureMail records the clipboard text in window.__clip.)
       const clips=await p.evaluate(()=>window.__clip.length);
       await p.locator('#copyListBtn').click();await p.waitForFunction(n=>window.__clip.length>n,clips);
@@ -876,7 +876,7 @@ module.exports = async function (scenario, origin) {
         {contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('#fileInput').setInputFiles({name:'synthetic-intake.xml',mimeType:'application/xml',buffer:Buffer.from(body)});
-      await p.waitForFunction(()=>/Online intake: ready[^\n]*source downloaded file/.test(document.getElementById('supportSummary').textContent));
+      await p.waitForFunction(()=>/Online Intake: ready[^\n]*source downloaded file/.test(document.getElementById('supportSummary').textContent));
       assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-intake-trend')),null);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -891,7 +891,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#metricsPanel img').count(),0);
       assert.match(await p.locator('#metricsPanel').innerText(),/No counts yet/);
       fail=false;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      assert.match(await p.locator('#metricsPanel').innerText(),/Left at Intake: 1/);
+      assert.match(await p.locator('#metricsPanel').innerText(),/Left At Intake: 1/);
     });
 
     await scenario("6.51: Online Permits shows Intake, Needs Information and Ready To Issue chips; intake has its own source, the record status and one entry per contact", async p=>{
@@ -908,28 +908,29 @@ module.exports = async function (scenario, origin) {
       const chip=id=>p.locator('#queueChips [data-queue-view="'+id+'"]');
       await p.waitForFunction(()=>/^1\s*Intake/.test((document.querySelector('#queueChips [data-queue-view=intake]')||{}).innerText||''));
       assert.deepEqual((await p.locator('#queueChips [data-queue-view]').allInnerTexts()).map(t=>t.replace(/^[\d\u2026\u2013]+\s*/,'')),
-        ['Intake','Needs Information','At Permit Issuance','No review needed','Left at Intake']);
+        ['Intake','Needs Information','At Permit Issuance','No Review Needed','Left At Intake']);
       assert.match(await chip('needinfo').innerText(),/^3/);
       assert.equal(await chip('issue').getAttribute('aria-pressed'),'true');
       assert.equal(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]:not(.hidden)').count(),0);
       await chip('intake').click();await count(p,1);
       assert.equal(await p.locator('input[name=rt][value=intake]').isChecked(),true);
       assert.match(await tab.getAttribute('class'),/is-current/);
-      const card=cat=>p.locator('.card[data-cat="'+cat+'"]');
-      assert.match(await card('Needs Review').innerText(),/1[\s\S]*New submissions/);
+      // D-99: every record of an Intake queue falls in one group, so no card repeats the chip.
+      const noCards=async()=>assert.equal(await p.locator('#cardsArea').isVisible(),false);
+      await noCards();
       const r1=p.locator('.rec[data-record-id="BLDRES-2099-00201"]');
-      assert.match(await r1.innerText(),/New submission/);
+      assert.match(await r1.innerText(),/New Submission/);
       assert.match(await r1.innerText(),/Contact/);
       // 6.53: the intake emails, and the daily counts in Metrics.
       await r1.locator('.cbtn').click();await r1.locator('.tmpl-toggle').click();
-      assert.deepEqual((await r1.locator('.tmpl-opt:visible').allInnerTexts()).map(s=>s.trim()),['In Line For Review','Blank email']);
+      assert.deepEqual((await r1.locator('.tmpl-opt:visible').allInnerTexts()).map(s=>s.trim()),['In Line For Review','Blank Email']);
       await r1.locator('.cbtn').click();
       await p.locator('#metricsBtn').click();
-      assert.match(await p.locator('#metricsPanel').innerText(),/Daily counts on this computer[\s\S]*Left at Intake: 1/);
+      assert.match(await p.locator('#metricsPanel').innerText(),/Daily Counts On This Computer[\s\S]*Left At Intake: 1/);
       assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[1,3,1]]);
       await p.locator('#metricsBtn').click();
       await chip('needinfo').click();await count(p,3);
-      assert.match(await card('Revisions Needed').innerText(),/3[\s\S]*Needs Information/);
+      await noCards();
       await (await openDetails(p.locator('.rec[data-record-id="BLDRES-2099-00202"]'))).click();
       const sec=p.locator('#drawer [data-section=intake]');
       assert.match(await sec.innerText(),/Add'l Info Req'd[\s\S]*Pending Payment[\s\S]*Need site plan/);
@@ -944,7 +945,7 @@ module.exports = async function (scenario, origin) {
       await chip('intakeother').click();await count(p,1);
       const withdrawn=p.locator('.rec[data-record-id="BLDRES-2099-00204"]');
       assert.equal(await withdrawn.locator('.track.on-line .st-pill').innerText(),'Withdrawn');
-      assert.doesNotMatch(await withdrawn.innerText(),/New submission/);
+      assert.doesNotMatch(await withdrawn.innerText(),/New Submission/);
       await p.locator('#onlineFree').click();await count(p,1);
       assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned');
       assert.equal(await chip('intakeother').getAttribute('aria-pressed'),'true');
@@ -952,7 +953,7 @@ module.exports = async function (scenario, origin) {
       await openFilters(p);
       await p.locator('#histGroupList label[data-view="intakeother"]').filter({hasText:'Withdrawn'}).click();
       await count(p,1);
-      assert.match(await p.locator('#activeFilters').innerText(),/Record status: Withdrawn/);
+      assert.match(await p.locator('#activeFilters').innerText(),/Record Status: Withdrawn/);
       await p.locator('#clearFilters').click();
       await p.locator('#moreFilters').click();
       await (await openDetails(withdrawn)).click();
@@ -973,8 +974,8 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id^="BLD"][data-record-id$="-00201"]').count(),0);
     });
 
-    await scenario("Online Permits: Records left at Intake follow the Days column, whatever their record status", async p=>{
-      // 7.42: staff saw 45, 449, 449, 449, 0 under "Newest first": the rows
+    await scenario("Online Permits: Records Left At Intake follow the Days column, whatever their record status", async p=>{
+      // 7.42: staff saw 45, 449, 449, 449, 0 under "Newest First": the rows
       // were sorted by record status first, with nothing marking a group.
       const item=(id,status,filed)=>'<Details RecordID="BLD-DEMO-'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="'+status+'" FiledDate="'+filed+'" />';
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8').replace('</Details_Collection>',
@@ -1027,7 +1028,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.cleanupCopy);
       const copied=await p.evaluate(()=>window.cleanupCopy);
       assert.match(copied,/Issued — Intake still open/);
-      assert.doesNotMatch(copied,/BLD-DEMO-A|New submission|Withdrawn/i);
+      assert.doesNotMatch(copied,/BLD-DEMO-A|New Submission|Withdrawn/i);
       await p.locator('#onlineFree').click();await count(p,2);
       await p.locator('#clearFilters').click();await count(p,4);
       assert.deepEqual(await p.locator('.rec:not(.hidden) .track.on-line .st-pill').allInnerTexts(),['Closed','Issued','Issued','Withdrawn']);
@@ -1053,7 +1054,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await blocked();
       fail=false;await retry.click();await count(p,1);
       assert.ok(await p.locator('#copyListBtn').isEnabled());
-      assert.ok(await p.locator('#cardsArea').isVisible());
+      assert.match(await p.locator('#queueChips [data-queue-view=intake] .subchip-n').innerText(),/^1$/);
       fail=true;await p.locator('#refreshBtn').click();await blocked();
       fail=false;await retry.click();await count(p,1);
     });
@@ -1063,7 +1064,7 @@ module.exports = async function (scenario, origin) {
       let release;const gate=new Promise(r=>{release=r;});let mainHits=0;
       await p.route('**/ssrs.xml',async r=>{mainHits++;await gate;await r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',
         main('BLDRES-2026-0951','PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved"')+'</Details_Collection>')});});
-      const row=(id)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="1" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" />';
+      const row=(id)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="1" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" BuildingCount="0" />';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},
         body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+row('BLDRES-2026-0951')+row('BLDRES-2026-0952')+row('ZONRES-2026-0953')+'</Details_Collection></Issuance></Report>'}));
       // 6.95: the zoning permit (ZONRES) is never counted either: Online Permits lists BLD permits only.
@@ -1093,7 +1094,7 @@ module.exports = async function (scenario, origin) {
         (plan===null?'':' PlanReview_STATUS="'+plan+'"')+(zon===null?'':' ZoningReview_STATUS="'+zon+'"')+' />';
       // 1 both Not Required, 2 only Zoning, 3 Building Code approved, 4 Zoning open, 5 both approved.
       const mains=[main(N(1),NR,NR),main(N(2),null,NR),main(N(3),'Approved',NR),main(N(4),NR,'Assigned for Review'),main(N(5),'Approved','Approved')].join('');
-      const row=(id,none)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance"'+(none?' NoReview="Y" NoReviewReason="not_required"':'')+' Address="9 ROUTING ST" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" />';
+      const row=(id,none)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance"'+(none?' NoReview="Y" NoReviewReason="not_required"':'')+' Address="9 ROUTING ST" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" />';
       let mode='late',mainFails=false,release;const gate=new Promise(r=>{release=r;});
       const bare=xml.replace(/<Details [^>]*\/>/g,'');
       await p.route('**/ssrs.xml',r=>mainFails?r.fulfill({status:503,body:'Synthetic outage'}):r.fulfill({contentType:'application/xml',body:bare.replace('</Details_Collection>',mains+'</Details_Collection>')}));
@@ -1121,14 +1122,14 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queueChips [data-queue-view=noreview]').click();
       assert.equal(await shown(),'12');
       assert.match(await p.locator('#queueChips [data-queue-view=noreview]').innerText(),/^2\s/);
-      assert.match(await p.locator('.rec[data-record-id="'+N(1)+'"]').innerText(),/Ready to issue/);
+      assert.match(await p.locator('.rec[data-record-id="'+N(1)+'"]').innerText(),/Ready To Issue/);
       // Search all views names the queues, not the review views.
       await p.locator('#q').fill(N(1));await p.locator('#qAll').check();await p.locator('#searchAll .sa-summary').waitFor();
       assert.deepEqual((await p.locator('#searchAll .sa-open').evaluateAll(a=>a.map(x=>x.getAttribute('data-view')))).sort(),['issue','noreview']);
       await p.locator('#qAll').uncheck();await p.locator('#q').fill('');
       const refresh=async()=>{await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);};
       mode='fail';await open('issue');await refresh();    // the kept copy: still listed, never ready
-      await p.waitForFunction(id=>/Needs verification/.test(document.querySelector('.rec[data-record-id="'+id+'"]').innerText),N(1));
+      await p.waitForFunction(id=>/Needs Verification/.test(document.querySelector('.rec[data-record-id="'+id+'"]').innerText),N(1));
       await lists('35','45','12');
       mode='ok';mainFails=true;await refresh();           // the queues are unverified: back in the review views
       await lists('135','1245','');
@@ -1145,7 +1146,7 @@ module.exports = async function (scenario, origin) {
       const main=(id, review)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" '+review+' />';
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',
         main('BLDRES-2026-0951','PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved"')+main('BLDRES-2026-0952','ZoningReview_STATUS="Approved"')+'</Details_Collection>')}));
-      const row=(id)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="1" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" />';
+      const row=(id)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="1" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" BuildingCount="0" />';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},
         body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+row('BLDRES-2026-0951')+row('BLDRES-2026-0952')+row('BLDRES-2026-0953')+'</Details_Collection></Issuance></Report>'}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -1166,7 +1167,7 @@ module.exports = async function (scenario, origin) {
           await pill.click();
         }
       }
-      // Zoning: no At Permit Issuance card. Historic: no Has approved tasks or Permit Ready To Issue.
+      // Zoning: no At Permit Issuance card. Historic: no Has Approved Tasks or Permit Ready To Issue.
       await p.locator('input[name=rt][value=zon]').locator('..').click();
       assert.equal(await p.locator('.card[data-cat="Permit Ready To Issue"]').isVisible(), false);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
@@ -1181,43 +1182,70 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0951"]:not(.hidden)'));
     });
 
-    await scenario("R1: other views say Ready to issue only with the Issuance evidence, and lose it with the clock", async p=>{
+    await scenario("D-97 (7.66): a trade permit waits for its building permit in every view, on its own card, with the building permit's link", async p=>{
+      await p.clock.install({time:new Date('2026-12-08T14:00:00Z')});
+      const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="9 Example St" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+extra+' />';
+      const body=state=>'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
+        row('BLDNRH-2099-00701','BuildingCount="1" BuildingNotIssued="'+(state?'BLDNRC-2099-00700~'+state+'~Under Review~99BLD~00000~00700':'')+'"')+
+        row('BLDELE-2099-00702','BuildingCount="0"')+'</Details_Collection></Issuance></Report>';
+      let state='W';
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:body(state)}));
+      await p.goto(origin);await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,2);
+      const said=async()=>(await p.locator('.rec[data-record-id="BLDNRH-2099-00701"]').innerText()).replace(/\s+/g,' ');
+      const cards=async()=>(await p.locator('#cardsArea .card:visible').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
+      assert.match(await said(),/Waiting On Building Permit.*BLDNRC-2099-00700/);assert.doesNotMatch(await said(),/Ready To Issue/i);
+      assert.ok((await cards()).includes('1 Waiting On Building Permit'),(await cards()).join('|'));
+      assert.ok((await cards()).includes('1 Ready To Issue'),(await cards()).join('|'));
+      assert.match(await p.locator('.rec[data-record-id="BLDNRH-2099-00701"] a.pid',{hasText:'BLDNRC-2099-00700'}).getAttribute('href'),/ID1=99BLD&ID2=00000&ID3=00700/);
+      await p.locator('#cardsArea .card:visible',{hasText:'Waiting On Building Permit'}).click();await count(p,1);
+      await p.locator('#cardsArea .card:visible',{hasText:'Waiting On Building Permit'}).click();await count(p,2);
+      // The building permit is issued: the next answer frees the trade permit.
+      state='';await p.locator('#refreshBtn').click();
+      await p.waitForFunction(()=>/Ready To Issue/.test(document.querySelector('.rec[data-record-id="BLDNRH-2099-00701"]').innerText));
+      assert.equal((await cards()).includes('1 Waiting On Building Permit'),false);
+      // What cannot be read is checked by hand, never ready.
+      state='U';await p.locator('#refreshBtn').click();
+      await p.waitForFunction(()=>/Needs Verification/.test(document.querySelector('.rec[data-record-id="BLDNRH-2099-00701"]').innerText));
+      assert.doesNotMatch(await said(),/Ready To Issue/i);
+    });
+
+    await scenario("R1: other views say Ready To Issue only with the Issuance evidence, and lose it with the clock", async p=>{
       await p.clock.install({time:new Date('2026-12-08T14:00:00Z')});
       const main=(id)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved" />';
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main('BLDRES-2026-0901')+main('BLDRES-2026-0902')+main('BLDRES-2026-0903')+'</Details_Collection>')}));
-      const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="2" '+(extra||'FeeNew="0" FeeNewAmount="0"')+' Holds="0" OtherOpenCount="0" />';
+      const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="2" '+(extra||'FeeNew="0" FeeNewAmount="0"')+' Holds="0" OtherOpenCount="0" BuildingCount="0" />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row('BLDRES-2026-0901')+row('BLDRES-2026-0902','FeeNew="1" FeeNewAmount="80.00"')+row('BLDRES-2026-0903').replace('Balance="0.00"','Balance="355.00"')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await p.waitForSelector('.rec[data-record-id="BLDRES-2026-0901"]',{state:'attached'});
       // Building Code asks for the issuance queue too, so its verdict is the same one.
-      await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0901"]').getAttribute('data-plan-sub')==='Ready to issue');
+      await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0901"]').getAttribute('data-plan-sub')==='Ready To Issue');
       const sub=id=>p.locator('.rec[data-record-id="'+id+'"]').getAttribute('data-plan-sub');
-      assert.equal(await sub('BLDRES-2026-0902'),'Needs verification');
-      // 7.58: the row says it in Online Permits' words, with no stage tag, and Copy list gives the same.
+      assert.equal(await sub('BLDRES-2026-0902'),'Needs Verification');
+      // 7.58: the row says it in Online Permits' words, with no stage tag, and Copy List gives the same.
       const cell=async id=>(await p.locator('.rec[data-record-id="'+id+'"] .track.on-line .trk-st').innerText()).replace(/\s+/g,' ');
-      assert.equal(await cell('BLDRES-2026-0901'),'Ready to issue');
-      assert.equal(await cell('BLDRES-2026-0902'),'Needs verification Check uninvoiced fee');
-      assert.equal(await cell('BLDRES-2026-0903'),'Balance due $355');
+      assert.equal(await cell('BLDRES-2026-0901'),'Ready To Issue');
+      assert.equal(await cell('BLDRES-2026-0902'),'Needs Verification Check uninvoiced fee');
+      assert.equal(await cell('BLDRES-2026-0903'),'Balance Due $355');
       await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async items=>{window.copied=await (await items[0].getType('text/plain')).text();}}}));
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.copied);
       const copied=(await p.evaluate(()=>window.copied)).split('\r\n').map(l=>l.split('\t')).filter(c=>/090[123]$/.test(c[0])).map(c=>[c[0].slice(-4),c[4]]).sort();
-      assert.deepEqual(copied,[['0901','Ready to issue'],['0902','Needs verification \u2014 Uninvoiced fee'],['0903','Balance due $355']]);
+      assert.deepEqual(copied,[['0901','Ready To Issue'],['0902','Needs Verification \u2014 Uninvoiced fee'],['0903','Balance Due $355']]);
       await (await openDetails(p.locator('.rec[data-record-id="BLDRES-2026-0902"]'))).click();
       const drawer=await p.locator('#drawer').innerText();
-      assert.doesNotMatch(drawer,/Ready to issue/);assert.match(drawer,/not invoiced/);
+      assert.doesNotMatch(drawer,/Ready To Issue/);assert.match(drawer,/not invoiced/);
       await p.keyboard.press('Escape');
       // Four hours on with nothing reloaded: the claim is withdrawn everywhere.
       await p.clock.fastForward('04:01:00');
-      await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0901"]').getAttribute('data-plan-sub')==='Needs verification');
+      await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0901"]').getAttribute('data-plan-sub')==='Needs Verification');
       await (await openDetails(p.locator('.rec[data-record-id="BLDRES-2026-0901"]'))).click();
-      assert.doesNotMatch(await p.locator('#drawer').innerText(),/Ready to issue/);
+      assert.doesNotMatch(await p.locator('#drawer').innerText(),/Ready To Issue/);
     });
 
-    await scenario("R1: My work handoffs require current financial evidence and clear after a failed refresh", async p=>{
+    await scenario("R1: My Work handoffs require current financial evidence and clear after a failed refresh", async p=>{
       const id='BLDRES-2026-0991';let ready=false,fail=false;
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>','<Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance" /></Details_Collection>')}));
-      await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic outage'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="'+(ready?'0':'1')+'" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>'}));
+      await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic outage'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="'+(ready?'0':'1')+'" Holds="0" OtherOpenCount="0" BuildingCount="0" /></Details_Collection></Report>'}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=all]').click();
       const card=p.locator('[data-work-record="'+id+'"]');
@@ -1228,7 +1256,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await card.locator('.work-handoff').count(),0);assert.doesNotMatch(await card.innerText(),/Ready for Permit issuance/);
     });
 
-    await scenario("6.36: Issued permits show the Assigned to Staff, filter by it, and Full details leads with Inspections", async p => {
+    await scenario("6.36: Issued Permits show the Assigned To Staff, filter by it, and Full Details leads with Inspections", async p => {
       const day = new Date().toISOString().slice(0,10);
       const ten = new Date(); ten.setDate(ten.getDate() - 10); const tenAgo = ten.toISOString().slice(0,10);
       const row = (id, who) => '<Details RecordID="'+id+'" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"'+(who?' AssignedStaff="'+who+'"':'')+'/>';
@@ -1249,23 +1277,23 @@ module.exports = async function (scenario, origin) {
       // Days: calendar days since issued (weekends and holidays count).
       assert.equal((await p.locator('.rec[data-record-id="ISD-2026-0204"] .age').innerText()).trim().split(/\s+/)[0], '10');
       const ageTitle=await p.locator('.rec[data-record-id="ISD-2026-0204"] .age').getAttribute('title');
-      assert.match(ageTitle,/10 days/);assert.doesNotMatch(ageTitle,/business|Due soon|Overdue|Weekends and City holidays are not counted/);
+      assert.match(ageTitle,/10 days/);assert.doesNotMatch(ageTitle,/business|Due Soon|Overdue|Weekends and City holidays are not counted/);
       await openFilters(p);
       const pills = await p.locator('.f-rev').evaluateAll(els => els.map(e => e.value));
       assert.equal(pills.filter(v => /Robin/.test(v)).length, 1, pills.join('|'));
       await p.locator('.f-rev[value="Robin Q Example"]').locator('..').click();
       const ids = await p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids, ['ISD-2026-0201', 'ISD-2026-0202']);
-      // Full details: Inspections first (beside Contacts and email), the issued permit's facts folded below; no Reviews or team block.
+      // Full Details: Inspections first (beside Contacts And Email), the issued permit's facts folded below; no Reviews or team block.
       await p.locator('.rec[data-record-id="ISD-2026-0201"] .details-btn').click();
       await p.waitForFunction(() => /Example Final/.test(document.getElementById('drawer').innerText));
       const order = await p.locator('#drawer h3').allInnerTexts();
-      assert.deepEqual(order, ['Inspections', 'Contacts and email'], order.join('|'));
-      assert.match((await p.locator('#drawer .dr-below summary').allInnerTexts())[0], /^Issued permit facts/);
-      assert.doesNotMatch(await p.locator('#drawer').innerText(), /Next action and team|Reported team reviews|\nReviews\n/);
+      assert.deepEqual(order, ['Inspections', 'Contacts And Email'], order.join('|'));
+      assert.match((await p.locator('#drawer .dr-below summary').allInnerTexts())[0], /^Issued Permit Facts/);
+      assert.doesNotMatch(await p.locator('#drawer').innerText(), /Next Action And Team|Reported Team Reviews|\nReviews\n/);
     });
 
-    await scenario("6.38: the Issued permits queues list what their rules say, from the Queue list", async p => {
+    await scenario("6.38: the Issued Permits queues list what their rules say, from the Queue list", async p => {
       const ago = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return d.toISOString().slice(0,10) + 'T09:00:00'; };
       const monthsAgo = (m) => { const d = new Date(); d.setMonth(d.getMonth() - m); return d.toISOString().slice(0,10) + 'T09:00:00'; };
       // 6.39: the list and its inspection summary are two answers.
@@ -1302,12 +1330,12 @@ module.exports = async function (scenario, origin) {
       // 6.46: on the main view the queues are its cards (.queue-card).
       const chipText = () => p.locator('#queueChips button').evaluateAll(els => els.map(e =>
         e.firstChild.textContent + ' ' + e.lastChild.textContent));
-      assert.deepEqual(await chipText(), ['\u2026 Needs Inspection', '\u2026 Needs Next Inspection', '\u2026 Failed Inspection Needs Follow-up',
+      assert.deepEqual(await chipText(), ['\u2026 Needs Inspection', '\u2026 Needs Next Inspection', '\u2026 Failed Inspection Needs Follow-Up',
         '1 About To Expire', '1 Need Renewal Or Final Inspection', '1 Expired Close Permit']);
       releaseSummary();
       await p.waitForFunction(() => /No completed inspections/.test((document.querySelector('.rec[data-record-id="ISD-2026-0301"]') || {}).innerText || ''));
       await p.waitForFunction(() => /^2/.test((document.querySelector('#queueChips button') || {}).innerText || ''));
-      assert.deepEqual(await chipText(), ['2 Needs Inspection', '1 Needs Next Inspection', '1 Failed Inspection Needs Follow-up',
+      assert.deepEqual(await chipText(), ['2 Needs Inspection', '1 Needs Next Inspection', '1 Failed Inspection Needs Follow-Up',
         '1 About To Expire', '1 Need Renewal Or Final Inspection', '1 Expired Close Permit']);
       assert.equal(await p.locator('#queueChips .queue-card').count(), 6);
       assert.equal(await p.locator('#queueChips .queue-chips-l').count(), 0);
@@ -1327,7 +1355,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#queueChips .queue-card').count(), 6);
       // The queues are choices in this tab's Queue list, not tabs of their own.
       const labels = await p.locator('#queuePreset option:not([hidden])').allInnerTexts();
-      for (const l of ['Needs Inspection', 'Needs Next Inspection', 'Failed Inspection Needs Follow-up', 'About To Expire', 'Need Renewal Or Final Inspection', 'Expired Close Permit'])
+      for (const l of ['Needs Inspection', 'Needs Next Inspection', 'Failed Inspection Needs Follow-Up', 'About To Expire', 'Need Renewal Or Final Inspection', 'Expired Close Permit'])
         assert.ok(labels.includes(l), labels.join('|'));
       assert.equal(await p.locator('input[name=rt][value=needinsp]').locator('..').isVisible(), false);
       const shown = () => p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
@@ -1344,10 +1372,10 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queuePreset').selectOption('view:renewal'); await count(p, 1);
       let qcards = await p.locator('#cardsArea .card:visible').allInnerTexts();
       assert.deepEqual(qcards.map(t => t.replace(/\s+/g, '')),
-        ['1Neverinspected', '0Inspected,nothingscheduled', '0Inspectionscheduled'], qcards.join('|'));
+        ['1NeverInspected', '0Inspected,NothingScheduled', '0InspectionScheduled'], qcards.join('|'));
       await p.locator('#queuePreset').selectOption('view:needinsp'); await count(p, 2);
       qcards = await p.locator('#cardsArea .card:visible').allInnerTexts();
-      assert.deepEqual(qcards.map(t => t.replace(/\s+/g, '')), ['2Notscheduled', '0Inspectionscheduled'], qcards.join('|'));
+      assert.deepEqual(qcards.map(t => t.replace(/\s+/g, '')), ['2NotScheduled', '0InspectionScheduled'], qcards.join('|'));
       await p.locator('#cardsArea .card[data-cat="Needs Review"]').click(); await count(p, 2);
       assert.equal(await p.locator('#subChips').isVisible(), false);
       await p.locator('#cardsArea .card[data-cat="Needs Review"]').click();
@@ -1381,13 +1409,13 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 3);
       await p.waitForFunction(() => /Example Framing/.test((document.querySelector('.rec[data-record-id="ISD-2099-0401"]') || {}).innerText || ''));
       assert.equal(await p.locator('#lhDate').innerText(), 'Issued');
-      assert.equal(await p.locator('#lhDays').innerText(), 'Days since issue');
+      assert.equal(await p.locator('#lhDays').innerText(), 'Days Since Issue');
       const text = id => p.locator('.rec[data-record-id="'+id+'"]').innerText();
-      // All permits: no queue reason, the result in words, the stage pill neutral.
+      // All Permits: no queue reason, the result in words, the stage pill neutral.
       assert.equal(await p.locator('.row-why:visible').count(), 0);
       assert.match(await text('ISD-2099-0401'), /Failed\s*Example Framing/);
       assert.match(await text('ISD-2099-0403'), /Inspections not reported/);
-      assert.doesNotMatch(await text('ISD-2099-0403'), /Nothing scheduled/);
+      assert.doesNotMatch(await text('ISD-2099-0403'), /Nothing Scheduled/);
       assert.equal(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-ok').count(), 0);
       assert.ok(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-warn.isd-result').count() === 1);
       // The failed queue says why, once, and only there.
@@ -1398,12 +1426,12 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);
       assert.match(await text('ISD-2099-0402'), /Last completed 51 days ago/);
       assert.match(await text('ISD-2099-0402'), /Next scheduled \d\d\/\d\d\/\d{4}/);
-      // Full details reads the same facts.
+      // Full Details reads the same facts.
       await (await openDetails(p.locator('.rec[data-record-id="ISD-2099-0402"]'))).click();
-      await p.waitForFunction(() => /Latest inspection/.test(document.getElementById('drawer').innerText));
+      await p.waitForFunction(() => /Latest Inspection/.test(document.getElementById('drawer').innerText));
       const d = await p.locator('#drawer').innerText();
-      assert.match(d, /Latest inspection\s+Approved\s+Example Rough/);
-      assert.match(d, /Next inspection\s+Next scheduled \d\d\/\d\d\/\d{4}/);
+      assert.match(d, /Latest Inspection\s+Approved\s+Example Rough/);
+      assert.match(d, /Next Inspection\s+Next scheduled \d\d\/\d\d\/\d{4}/);
       await noSidewaysScroll(p, 'issued row reasons');
     });
     await scenario("7.16 (plan R7): an over-limit answer is refused whole; a refresh keeps the earlier copy and says so", async p=>{
@@ -1414,7 +1442,7 @@ module.exports = async function (scenario, origin) {
         '<Details RecordID="ISD-2099-7702" IssuedDate="'+iso+'" Status="Issued" RecordGroup="Permitting" RecordType="Building" Address="2 EXAMPLE ST" />'+
         '</Details_Collection></Issued></Report>';
       // The server's own 413 wording (serve_dashboard._limit_hint).
-      const limit="The Issued permits data exceeds the dashboard's safe load limit; this answer was not used. An earlier copy, if available, remains visible with its age. Ask the dashboard maintainer to review this source's load limit with the DBA.";
+      const limit="The Issued Permits data exceeds the dashboard's safe load limit; this answer was not used. An earlier copy, if available, remains visible with its age. Ask the dashboard maintainer to review this source's load limit with the DBA.";
       let over=true;
       await p.route('**/db/issued.xml',r=>over?r.fulfill({status:413,contentType:'text/plain',body:limit}):
         r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body}));
@@ -1423,7 +1451,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>{const b=document.querySelector('.src-badge[data-report=issued]');return b&&b.getAttribute('data-state')!=='loading';});
       // Refused whole: no list, the limit named, never "HTTP 413" alone.
       const banner=()=>p.locator('#sourceBanner').innerText();
-      assert.match(await banner(),/could not be loaded \(The Issued permits data exceeds the dashboard's safe load limit; this answer was not used\./);
+      assert.match(await banner(),/could not be loaded \(The Issued Permits data exceeds the dashboard's safe load limit; this answer was not used\./);
       assert.match(await banner(),/Ask the maintainer to review this source's load limit/);
       assert.doesNotMatch(await banner(),/HTTP 413/);
       assert.equal(await p.locator('.rec:not(.hidden)').count(),0);
@@ -1436,7 +1464,7 @@ module.exports = async function (scenario, origin) {
       over=true;
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await count(p,2);
-      assert.match(await banner(),/could not be refreshed \(The Issued permits data exceeds the dashboard's safe load limit.*Showing the copy loaded/s);
+      assert.match(await banner(),/could not be refreshed \(The Issued Permits data exceeds the dashboard's safe load limit.*Showing the copy loaded/s);
       assert.equal(await p.locator('.src-badge[data-report=issued]').getAttribute('data-state'),'stale');
       assert.equal(await p.locator('#viewIncomplete').isVisible(),false,'the banner says it once');
     });
@@ -1452,12 +1480,12 @@ module.exports = async function (scenario, origin) {
       for (fail of [true,false]){
         await p.locator('#refreshBtn').click(); await idle();
         if (fail) {
-          assert.doesNotMatch(await row.innerText(),/Ready to issue/);
+          assert.doesNotMatch(await row.innerText(),/Ready To Issue/);
           assert.match(await row.innerText(),/refresh/i);
           await (await openDetails(row)).click();
-          assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/Ready to issue/);
+          assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/Ready To Issue/);
           await p.keyboard.press('Escape');
-        } else assert.match(await row.innerText(),/Ready to issue/);
+        } else assert.match(await row.innerText(),/Ready To Issue/);
       }
     });
 
@@ -1471,10 +1499,10 @@ module.exports = async function (scenario, origin) {
       await p.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
       await p.locator("#copyListBtn").click(); await p.waitForFunction(()=>!!window.__clip);
       const copied=await p.evaluate(()=>window.__clip.split("\r\n").find(s=>s.startsWith("BLDNRC-2099-00301")));
-      assert.match(copied,/Ready to issue.*check by hand/i);
+      assert.match(copied,/Ready To Issue.*check by hand/i);
     });
 
-    await scenario("certificates: the Certificate of Occupancy tab groups, flags and Full details",async p=>{
+    await scenario("certificates: the Certificate of Occupancy tab groups, flags and Full Details",async p=>{
       // 7.26 (trial): its own tab, loaded on opening; synthetic rows only.
       const body=fs.readFileSync(path.join(root,'tests','fixtures','certificates_report.xml'),'utf8');
       let hits=0;
@@ -1490,26 +1518,26 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(contactHits,1);
       // 7.41: the list counts from the certificate task start.
-      assert.deepEqual([await p.locator('#lhDate').innerText(),await p.locator('#lhDays').innerText()],['Task active','Days active']);
+      assert.deepEqual([await p.locator('#lhDate').innerText(),await p.locator('#lhDays').innerText()],['Task Active','Days Active']);
       const ready=p.locator('.rec[data-record-id="BLDNRC-2099-00301"]');
       const waiting=p.locator('.rec[data-record-id="BLDNCC-2099-00302"]');
-      assert.match(await ready.innerText(),/Ready to issue/);
+      assert.match(await ready.innerText(),/Ready To Issue/);
       await p.locator('#q').fill('ELE-2099-00311');await count(p,1);
-      assert.match(await ready.innerText(),/Ready to issue/);
+      assert.match(await ready.innerText(),/Ready To Issue/);
       await p.locator('#q').fill('');await count(p,3);
       assert.match(await waiting.innerText(),/Waiting: 3 open/);
       assert.match(await waiting.innerText(),/Fire Inspection not approved \(Pending\)/);
       await waiting.locator(".trk-c-more").click();
       assert.match(await waiting.innerText(),/Withdrawn, cannot be finished; Check by hand: HVAC permit/);
       assert.match(await p.locator('.rec[data-record-id="BLDNRC-2099-00303"]').innerText(),/No COO1 fee/);
-      assert.match(await p.locator('#cardsArea').innerText(),/Ready to issue[\s\S]*Clean-up: task open, no COO1 fee/);
+      assert.match(await p.locator('#cardsArea').innerText(),/Ready To Issue[\s\S]*Clean-Up: Task Open, No COO1 Fee/);
       await (await openDetails(waiting)).click();
       const dlg=p.locator('#drawer');
       assert.match(await dlg.innerText(),/Certificate of Occupancy/);
       await dlg.locator('#drFold-certificate-facts').click();await dlg.locator('#drFold-certificate-others').click();
-      assert.match(await dlg.innerText(),/Other related records, not counted \(1\)[\s\S]*Early Start/);
+      assert.match(await dlg.innerText(),/Other Related Records, Not Counted \(1\)[\s\S]*Early Start/);
       // 7.43: one sign-off table, Building first and Fire last.
-      assert.match(await dlg.innerText(),/Building[\s\S]*Electric[\s\S]*Plumbing[\s\S]*HVAC[\s\S]*Fire\s+Workflow task/);
+      assert.match(await dlg.innerText(),/Building[\s\S]*Electric[\s\S]*Plumbing[\s\S]*HVAC[\s\S]*Fire\s+Workflow Task/);
       assert.match(await dlg.innerText(),/No plumbing permit linked/);
       assert.match(await dlg.innerText(),/Alex Sample/);
       assert.match(await dlg.innerText(),/estimated from the latest completed earlier workflow step/);
@@ -1520,12 +1548,12 @@ module.exports = async function (scenario, origin) {
       const text=await dlg.innerText();
       assert.match(text,/Pat Example/);
       assert.doesNotMatch(text,/No contact on file/);
-      assert.match(text,/Task active since/);
+      assert.match(text,/Task Active Since/);
       assert.match(text,/Inspector/);
       assert.match(text,/Lee Placeholder/);
       assert.match(text,/Sam Test/);
     });
-    await scenario("certificates: keyboard and screen reader pass on the tab and Full details",async p=>{
+    await scenario("certificates: keyboard and screen reader pass on the tab and Full Details",async p=>{
       const fixtureOf=n=>fs.readFileSync(path.join(root,'tests','fixtures',n),'utf8');
       const answer=(url,body,schema)=>p.route(url,r=>r.fulfill({contentType:'application/xml',
         headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},body}));
@@ -1553,7 +1581,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       // The cards say their count and name as two words ("1 Waiting").
       const boxes=(await tree()).names('checkbox');
-      for (const card of ['1 Waiting','1 Ready to issue','1 Clean-up: task open, no COO1 fee'])
+      for (const card of ['1 Waiting','1 Ready To Issue','1 Clean-Up: Task Open, No COO1 Fee'])
         assert.ok(boxes.includes(card),card+' in '+JSON.stringify(boxes));
       // The row's controls in reading order, each with a visible focus ring.
       const id='BLDNCC-2099-00302', row=p.locator('.rec[data-record-id="'+id+'"]');
@@ -1565,9 +1593,9 @@ module.exports = async function (scenario, origin) {
         if (i<3) await p.keyboard.press('Tab');
       }
       assert.deepEqual(stops,['pid','addr','cbtn','details-btn']);
-      // Enter opens Full details on its title. Wide or narrow, both tables
+      // Enter opens Full Details on its title. Wide or narrow, both tables
       // have a name, every column heading and a header on every row.
-      const signoff=['Inspection','Record','Record status','Latest result','Inspector'];
+      const signoff=['Inspection','Record','Record Status','Latest Result','Inspector'];
       for (const width of [1920,1000]) {
         await p.setViewportSize({width,height:900});
         await row.locator('.details-btn').focus();await p.keyboard.press('Enter');
@@ -1576,8 +1604,8 @@ module.exports = async function (scenario, origin) {
         const t=await tree();
         assert.ok(t.names('dialog').includes('Permit '+id));
         assert.deepEqual(t.tables(),[
-          {name:'Sign-offs for this certificate',columns:signoff,rows:['Building','Electric','Plumbing','HVAC','Fire']},
-          {name:'Other related records, not counted',columns:['Related record','Category','Status'],rows:['EAR-2099-00323']}
+          {name:'Sign-Offs For This Certificate',columns:signoff,rows:['Building','Electric','Plumbing','HVAC','Fire']},
+          {name:'Other Related Records, Not Counted',columns:['Related Record','Category','Status'],rows:['EAR-2099-00323']}
         ],'tables at '+width);
         await p.keyboard.press('Escape');
         assert.deepEqual([(await at()).what,(await at()).record],['details-btn',id]);
@@ -1638,15 +1666,15 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(wide[0],['Building','BLDNCC-2099-00302','Issued','Not Approved 03/02/2099','Not reported']);
       await p.setViewportSize({width:1000,height:900});
       const narrow=await shown('.cof-signoff');
-      assert.deepEqual(narrow[0],['Building','Record: BLDNCC-2099-00302','Record status: Issued',
-        'Latest result: Not Approved 03/02/2099','Inspector: Not reported']);
+      assert.deepEqual(narrow[0],['Building','Record: BLDNCC-2099-00302','Record Status: Issued',
+        'Latest Result: Not Approved 03/02/2099','Inspector: Not reported']);
       assert.deepEqual(narrow[2],['Plumbing','Record: No plumbing permit linked','','','']);   // no label without a value
       assert.deepEqual(await shown('.cof-other'),[['EAR-2099-00323','Category: Early Start','Status: Closed']]);
       // On screen only: a screen reader already hears the column heading.
       const cdp=await p.context().newCDPSession(p);
       const cells=(await cdp.send('Accessibility.getFullAXTree')).nodes.filter(n=>n.role&&/^(cell|gridcell)$/.test(n.role.value)).map(n=>n.name.value.trim());
       assert.ok(cells.includes('Issued'),'cells: '+cells);
-      assert.deepEqual(cells.filter(c=>/^(Record|Record status|Latest result|Inspector|Category|Status):/.test(c)),[]);
+      assert.deepEqual(cells.filter(c=>/^(Record|Record Status|Latest Result|Inspector|Category|Status):/.test(c)),[]);
       // A screen reader brings what it reads into view, hidden captions and
       // headings too: the title and Close stay at the top. (On a low or narrow
       // window the whole window scrolls and they stick to its top.)
@@ -1663,12 +1691,12 @@ module.exports = async function (scenario, origin) {
       }
     });
     // CO2 (7.29): the decision cases (tools/make_co_cases.py) as staff see
-    // them. Every listed case's row, card, Copy list line and print view must
-    // say what its case expects; a few cases are opened in Full details.
+    // them. Every listed case's row, card, Copy List line and print view must
+    // say what its case expects; a few cases are opened in Full Details.
     const coAnswer=fs.readFileSync(path.join(root,'tests','fixtures','co_cases_answer.xml'),'utf8');
     const coCases=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','co_cases.json'),'utf8')).cases;
     const coListed=coCases.filter(c=>c.expect.listed);
-    const coStatus=c=>c.expect.group==='ready'?'Ready to issue':c.expect.group==='cleanup'?c.expect.reason:'Waiting: '+c.expect.open.length+' open';
+    const coStatus=c=>c.expect.group==='ready'?'Ready To Issue':c.expect.group==='cleanup'?c.expect.reason:'Waiting: '+c.expect.open.length+' open';
     // 7.41: the tab's contacts companion, answered so only the list's own
     // state decides what the incomplete-information flag says.
     const coContacts=fs.readFileSync(path.join(root,'tests','fixtures','certificate_contacts.xml'),'utf8');
@@ -1694,15 +1722,15 @@ module.exports = async function (scenario, origin) {
       }
       const cards=await p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('[data-card-count]')].map(e=>[e.getAttribute('data-card-count'),+e.textContent])));
       for (const g of Object.keys(cats)) assert.equal(cards[cats[g]],coListed.filter(c=>c.expect.group===g).length,'card '+g);
-      // Full details: the open items and flags of one case per kind.
+      // Full Details: the open items and flags of one case per kind.
       for (const id of ['F03','X03','X04','T06','R11','F10','R12','R15','R20']) {
         const c=coCases.find(x=>x.id===id);
         await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
         const text=await p.locator('#drawerBody').innerText();
         for (const item of c.expect.open.concat(c.expect.flags)) assert.ok(text.includes(item),id+': '+item);
-        // FD1: the pill "Ready to issue" and "Confirm in Accela before issuing" as the next step.
-        assert[c.expect.group==='ready'?'match':'doesNotMatch'](text,/Ready to issue\s+Next step\s+Confirm in Accela before issuing/,id);
-        if (c.expect.group!=='ready') assert.doesNotMatch(text,/Ready to issue/,id);
+        // FD1: the pill "Ready To Issue" and "Confirm in Accela before issuing" as the next step.
+        assert[c.expect.group==='ready'?'match':'doesNotMatch'](text,/Ready To Issue\s+Next Step\s+Confirm in Accela before issuing/,id);
+        if (c.expect.group!=='ready') assert.doesNotMatch(text,/Ready To Issue/,id);
         if (c.expect.group==='cleanup') assert.match(text,new RegExp(c.expect.reason));
         await p.keyboard.press('Escape');
       }
@@ -1712,7 +1740,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#q').fill(trade);await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),t04.record);
       await p.locator('#q').fill('');await count(p,coListed.length);
-      // Copy list: one line per permit, each with its status.
+      // Copy List: one line per permit, each with its status.
       await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
       const lines=await p.evaluate(()=>window.__clip.split('\r\n').filter(Boolean));
@@ -1737,12 +1765,12 @@ module.exports = async function (scenario, origin) {
       await (await openDetails(nrow)).click();
       assert.match(await p.locator('#drawerBody .dr-decision').innerText(),/Task start date not reported/);
       await p.locator('#drFold-certificate-facts').click();
-      assert.match(await p.locator('#drawerBody').innerText(),/Task active since\s+Not reported; the task was completed before, so no days are counted/);
+      assert.match(await p.locator('#drawerBody').innerText(),/Task Active Since\s+Not reported; the task was completed before, so no days are counted/);
       await p.keyboard.press('Escape');
       // Print keeps every row and its status.
       await p.emulateMedia({media:'print'});
       assert.equal(await p.locator('.rec:visible').count(),coListed.length);
-      assert.equal(await p.locator('.rec:visible .st-pill',{hasText:'Ready to issue'}).count(),coListed.filter(c=>c.expect.group==='ready').length);
+      assert.equal(await p.locator('.rec:visible .st-pill',{hasText:'Ready To Issue'}).count(),coListed.filter(c=>c.expect.group==='ready').length);
       await p.emulateMedia({media:'screen'});
     });
 
@@ -1787,14 +1815,14 @@ module.exports = async function (scenario, origin) {
       };
       // The fee is paid: Ready in the open window; it leaves the Waiting filter.
       state.answer=paid;await refreshUnder(f03);
-      assert.match(await drawer(),/Ready to issue\s+Next step\s+Confirm in Accela before issuing/);
+      assert.match(await drawer(),/Ready To Issue\s+Next Step\s+Confirm in Accela before issuing/);
       await count(p,waiting-1);await kept();
       // The certificate task is completed: no longer listed, never Ready.
       await p.keyboard.press('Escape');
       await p.locator('.card[data-cat="Needs Review"]').click();await count(p,coListed.length);
       state.answer=paid.replace(rowOf(f03).replace('FeePaid="N"','FeePaid="Y"'),'');
       await refreshUnder(f03);
-      assert.doesNotMatch(await drawer(),/Ready to issue/);
+      assert.doesNotMatch(await drawer(),/Ready To Issue/);
       await p.keyboard.press('Escape');
       await count(p,coListed.length-1);
       assert.equal(await p.locator('.rec[data-record-id="'+f03.record+'"]').count(),0);
@@ -1810,12 +1838,12 @@ module.exports = async function (scenario, origin) {
       for (const bad of ['<Report xmlns="SomethingElse"><x/></Report>','abort',stale]) {
         state.answer=bad;await refreshUnder(f03);
         const detail=await drawer();
-        assert.doesNotMatch(detail,/close the task|Ready to issue/i,JSON.stringify(bad).slice(0,40));
+        assert.doesNotMatch(detail,/close the task|Ready To Issue/i,JSON.stringify(bad).slice(0,40));
         assert.match(detail,/Refresh Certificate of Occupancy before acting/);
         await p.keyboard.press('Escape');
         await p.locator('.card[data-cat="Needs Review"]').click();
         await count(p,coListed.length);
-        assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasText:'Ready to issue'}).count(),0,'no Ready without current data');
+        assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasText:'Ready To Issue'}).count(),0,'no Ready without current data');
         for (const c of coListed.filter(c=>c.expect.group==='cleanup').slice(0,3)) {
           await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
           assert.doesNotMatch(await drawer(),/close the task/i,c.id);
@@ -1832,18 +1860,18 @@ module.exports = async function (scenario, origin) {
       await p.keyboard.press('Escape');
       await count(p,waiting);await kept();
       await p.locator('.card[data-cat="Needs Review"]').click();await count(p,coListed.length);
-      assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasText:'Ready to issue'}).count(),coListed.filter(c=>c.expect.group==='ready').length);
+      assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasText:'Ready To Issue'}).count(),coListed.filter(c=>c.expect.group==='ready').length);
       assert.doesNotMatch(await p.locator('#viewIncomplete').innerText(),/Certificate of Occupancy/);
     });
 
     // DV1: the issuance decision cases (tools/make_issuance_cases.py)
-    // in a browser: rows, cards, the no-review queue, Full details and Copy
+    // in a browser: rows, cards, the no-review queue, Full Details and Copy
     // list agree with the hand-written cases; then one permit is refreshed
     // through balance due, payment, a failed refresh, a new hold, its
     // release and completion.
     const dvDoc=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','issuance_cases.json'),'utf8'));
     const dvAnswer=fs.readFileSync(path.join(root,'tests','fixtures','issuance_cases_answer.xml'),'utf8');
-    const dvCats={'Ready to issue':'Permit Ready To Issue','Balance due':'Revisions Needed','Needs verification':'Needs Review'};
+    const dvCats={'Ready To Issue':'Permit Ready To Issue','Balance Due':'Revisions Needed','Needs Verification':'Needs Review'};
     const dvIn=(view)=>{const seen=new Map();for(const c of dvDoc.cases)if(c.expect.views.includes(view))seen.set(c.record,c);return [...seen.values()];};
     const dvRoute=async(p,answer)=>{
       await p.route('**/db/issuance.xml',r=>{const a=answer();return a===null?r.fulfill({status:503,body:'Synthetic unavailable'}):
@@ -1853,7 +1881,7 @@ module.exports = async function (scenario, origin) {
     const dvPill=(p,id)=>p.locator('.rec[data-record-id="'+id+'"] .track.on-line .st-pill');
     const dvCards=p=>p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('[data-card-count]')].map(e=>[e.getAttribute('data-card-count'),+e.textContent])));
 
-    await scenario("DV1: every issuance case shows its decision in rows, cards, the no-review queue, Full details and Copy list",async p=>{
+    await scenario("DV1: every issuance case shows its decision in rows, cards, the no-review queue, Full Details and Copy List",async p=>{
       await dvRoute(p,()=>dvAnswer);
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
@@ -1867,7 +1895,7 @@ module.exports = async function (scenario, origin) {
         const c=dvDoc.cases.find(x=>x.id===id);
         await (await openDetails(p.locator('.rec[data-record-id="'+c.record+'"]'))).click();
         const text=await p.locator('#drawerBody').innerText();
-        assert.match(text,/needs verification/i,id);assert.doesNotMatch(text,/Ready to issue\./,id);
+        assert.match(text,/needs verification/i,id);assert.doesNotMatch(text,/Ready To Issue\./,id);
         await p.keyboard.press('Escape');
       }
       await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;},
@@ -1877,7 +1905,7 @@ module.exports = async function (scenario, origin) {
       for(const c of issue){
         const line=lines.find(l=>l.split('\t')[0]===c.record);
         assert.ok(line&&line.includes(c.expect.decision),'copy: '+c.id);
-        if(c.expect.decision==='Needs verification')assert.ok(line.includes(c.expect.blockers.join(', ')),'copy blockers: '+c.id+' '+line);
+        if(c.expect.decision==='Needs Verification')assert.ok(line.includes(c.expect.blockers.join(', ')),'copy blockers: '+c.id+' '+line);
       }
       await openNoReview(p);
       const nr=dvIn('noreview');await count(p,nr.length);
@@ -1890,22 +1918,22 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,1);
       const ready=async n=>assert.equal((await dvCards(p))['Permit Ready To Issue'],n);
-      assert.equal(await dvPill(p,id).innerText(),'Balance due');await ready(0);
+      assert.equal(await dvPill(p,id).innerText(),'Balance Due');await ready(0);
       step=1;await dvRefresh(p);
-      assert.equal(await dvPill(p,id).innerText(),'Ready to issue');await ready(1);
+      assert.equal(await dvPill(p,id).innerText(),'Ready To Issue');await ready(1);
       // A failed refresh keeps the row and withdraws Ready until a current read.
       step=-1;await dvRefresh(p);
-      assert.equal(await dvPill(p,id).innerText(),'Needs verification');assert.equal(await p.locator('[data-card-count="Permit Ready To Issue"]').textContent(),'–');
+      assert.equal(await dvPill(p,id).innerText(),'Needs Verification');assert.equal(await p.locator('[data-card-count="Permit Ready To Issue"]').textContent(),'–');
       assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/not current; refresh or check Accela/);
       step=2;await dvRefresh(p);
-      assert.equal(await dvPill(p,id).innerText(),'Needs verification');
+      assert.equal(await dvPill(p,id).innerText(),'Needs Verification');
       assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/hold or lock applied/);
       // The Ready filter stays chosen while the hold is released.
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,0);
       step=3;await dvRefresh(p);await count(p,1);
-      assert.equal(await dvPill(p,id).innerText(),'Ready to issue');await ready(1);
+      assert.equal(await dvPill(p,id).innerText(),'Ready To Issue');await ready(1);
       await (await openDetails(p.locator('.rec[data-record-id="'+id+'"]'))).click();
-      assert.match(await p.locator('#drawerBody').innerText(),/Ready to issue/);await p.keyboard.press('Escape');
+      assert.match(await p.locator('#drawerBody').innerText(),/Ready To Issue/);await p.keyboard.press('Escape');
       step=4;await dvRefresh(p);await count(p,0);await ready(0);
       assert.equal(await p.locator('.rec[data-record-id="'+id+'"]').count(),0);
     });
@@ -1943,7 +1971,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await type('o'),'view:noreview');await count(p,dvIn('noreview').length);
       await p.locator('#queueChips [data-queue-view="issue"]').click();await count(p,dvIn('issue').length);
       assert.equal(await type('o'),'all');await count(p,dvIn('issue').length);
-      assert.equal(await type('l'),'view:intakeother');       // Left at Intake, which is shown; not "LM ready to advance"
+      assert.equal(await type('l'),'view:intakeother');       // Left At Intake, which is shown; not "LM Ready To Advance"
       // Building Code: the same date is red, and Overdue finds it. The choice
       // does not follow into Online Permits, and is kept for the way back.
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,1);
@@ -1980,7 +2008,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(shown.plan,['all','mine','unassigned','overdue','applicant']);
       assert.deepEqual(shown.lu,['all','mine','unassigned','applicant','ready','lmone','lmcheck','bpapproved','bpunchecked']);
       for(const rt of ['issue','issued','co'])assert.deepEqual(shown[rt].filter(v=>!v.startsWith('view:')),['all','mine','unassigned','applicant'],rt);
-      // D-46: nor in the Issued permits queues, where it would open Issued permits.
+      // D-46: nor in the Issued Permits queues, where it would open Issued Permits.
       for(const rt of ['needinsp','nextinsp','failinsp','expiring','renewal','expired'])assert.ok(!shown[rt].includes('overdue'),rt);
       // 7.63: an Online Permits queue offers no choice that would silently leave it.
       for(const rt of ['needinfo','intake','intakeother'])assert.deepEqual(shown[rt].filter(v=>['mine','applicant','unassigned','overdue'].includes(v)),[],rt);
@@ -1990,7 +2018,7 @@ module.exports = async function (scenario, origin) {
         assert.equal(await queue.inputValue(),value,rt+' '+value);
         await open(rt);await queue.selectOption('all');
       }
-      // Building Code: L would be "LM ready to advance", N "Needs Information".
+      // Building Code: L would be "LM Ready To Advance", N "Needs Information".
       await open('plan');
       assert.equal(await type('l'),'all');assert.equal(await type('n'),'all');assert.equal(await type('o'),'overdue');
       // Site Plan: O is its own choice there, not Overdue; N and I are Online Permits queues.
@@ -2047,7 +2075,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[n('intake'),n('needinfo'),n('other')]]);
     });
 
-    await scenario("Online Permits: Intake and Needs Information start with the oldest; a chosen order holds, also after Reset; Left at Intake names the Intake status",async p=>{
+    await scenario("Online Permits: Intake and Needs Information start with the oldest; a chosen order holds, also after Reset; Left At Intake names the Intake status",async p=>{
       await p.addInitScript(()=>{
         if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');
           localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'needinfo',preset:'online-unassigned'}));}
@@ -2079,12 +2107,12 @@ module.exports = async function (scenario, origin) {
       await p.locator('#onlineFree').click();await count(p,inQueue('needinfo').length);
       await expectOrder('needinfo',inQueue('needinfo'),-1);
       await show('intake','intake');await expectOrder('intake',inQueue('intake'),-1);
-      // Left at Intake keeps the newest first; its one row with an Intake status names it, blank ones add no line.
+      // Left At Intake keeps the newest first; its one row with an Intake status names it, blank ones add no line.
       await show('intakeother','other');await expectOrder('left',inQueue('other'),1);
       for(const c of inQueue('other')){
         const rec=p.locator('.rec[data-record-id="'+c.record+'"]');
         assert.deepEqual(await rec.locator('.track.on-line .trk-c').allInnerTexts(),c.id==='O04'?['Intake status Resubmitted']:[],c.id);
-        assert.doesNotMatch(await rec.innerText(),/Record status/,c.id);
+        assert.doesNotMatch(await rec.innerText(),/Record Status/,c.id);
       }
       // Selecting an age reverses the order in use; the choice then holds in every view and across a refresh.
       await show('needinfo','needinfo');await p.locator('.rec:not(.hidden) .age').first().click();
@@ -2120,10 +2148,10 @@ module.exports = async function (scenario, origin) {
         seen.push(await where());
       }
       assert.deepEqual(seen,['intake','needinfo','intake','issue']);
-      assert.equal(await dvPill(p,id).innerText(),'Ready to issue');
+      assert.equal(await dvPill(p,id).innerText(),'Ready To Issue');
     });
 
-    await scenario("DV2: refreshes move permits between the intake queues and change assignees while Unassigned only stays on",async p=>{
+    await scenario("DV2: refreshes move permits between the intake queues and change assignees while Unassigned Only stays on",async p=>{
       let step=0;const steps=itDoc.refreshes,views={intake:'intake',needinfo:'needinfo',other:'intakeother'};
       await itRoute(p,()=>steps[step].answer,()=>steps[step].issuance_answer);await itOpen(p);
       const row=c=>p.locator('.rec[data-record-id="'+c.record+'"]:not(.hidden)');
@@ -2145,7 +2173,7 @@ module.exports = async function (scenario, origin) {
         await itChip(p,'issue').click();await count(p,s.issue_staff?1:0);
         if(s.issue_staff)assert.ok((await row(s.cases[2]).innerText()).includes(s.issue_staff),'issuance staff '+where);
       }
-      // Unassigned only, kept across refreshes: A leaves the list when it is
+      // Unassigned Only, kept across refreshes: A leaves the list when it is
       // assigned and returns when nobody has it.
       const free=s=>s.cases.filter(c=>c.expect.queue==='intake'&&!c.expect.staff).map(c=>c.record).sort();
       step=0;await dvRefresh(p);await itChip(p,'intake').click();await count(p,free(steps[0]).length);
@@ -2158,7 +2186,7 @@ module.exports = async function (scenario, origin) {
 
     // DV3: the issued-permit decision cases (tools/make_issued_cases.py) in
     // a browser on the cases' fixed clock (18 March 2099): every Issued
-    // permits queue's chip and rows, and one permit's Full details history.
+    // permits queue's chip and rows, and one permit's Full Details history.
     const isFix=n=>fs.readFileSync(path.join(root,'tests','fixtures',n),'utf8');
     const isDoc=JSON.parse(isFix('issued_cases.json')),isList=isFix('issued_cases_answer.xml'),isSummary=isFix('issued_inspections_cases_answer.xml');
     const isHistory=JSON.parse(isFix('inspections_cases_answers.json'));
@@ -2172,7 +2200,7 @@ module.exports = async function (scenario, origin) {
         return r.fulfill({contentType:'application/xml',headers:live('1'),body:isHistory[rid]});});
     };
 
-    await scenario("DV3: every Issued permits queue lists exactly its hand-written permits, and Full details lists one permit's own history",async p=>{
+    await scenario("DV3: every Issued Permits queue lists exactly its hand-written permits, and Full Details lists one permit's own history",async p=>{
       const asked=[];await isRoute(p,asked);
       await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -2218,12 +2246,12 @@ module.exports = async function (scenario, origin) {
       assert.match(await rec('SA1').innerText(),/Scheduled 03\/17\/2099, no result/);
       await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
       assert.match(await rec('SF2').innerText(),/Next scheduled 03\/25\/2099\s+\u00b7\s+Scheduled 03\/02\/2099, no result/);
-      // D-67: the cards read the same answer. By hand, "Nothing scheduled"
+      // D-67: the cards read the same answer. By hand, "Nothing Scheduled"
       // gains SB2, SC2 and SH2 after midnight (their last one was today), and
       // Q07, whose approval is then 46 days old and joins the queue.
       const none=p.locator('#cardsArea .card[data-cat="Revisions Needed"]');
       const idle=isDoc.cases.filter(c=>c.expect.views.includes('nextinsp')&&(c.expect.card||c.expect.state)==='completed').length;
-      assert.match(await none.innerText(),new RegExp('^'+idle+'\\s+Nothing scheduled'));
+      assert.match(await none.innerText(),new RegExp('^'+idle+'\\s+Nothing Scheduled'));
       // A draft written before midnight.
       await rec('SB2').locator('.cbtn').click();await rec('SB2').locator('.cpanel .pick').first().check();await rec('SB2').locator('.emailsel').click();
       await p.locator('#emailDialog[open]').waitFor();
@@ -2234,12 +2262,12 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(rid=>/Scheduled 03\/18\/2099, no result/.test(document.querySelector('.rec[data-record-id="'+rid+'"]').textContent),id('SB2'));
       assert.deepEqual(await draft(),before);assert.equal(await p.locator('#emailDialog[open]').count(),1);
       await p.locator('#emCancel').click();
-      assert.match(await none.innerText(),new RegExp('^'+(idle+4)+'\\s+Nothing scheduled'));
+      assert.match(await none.innerText(),new RegExp('^'+(idle+4)+'\\s+Nothing Scheduled'));
       await none.click();await count(p,idle+4);
       assert.equal(await rec('SB2').isVisible(),true);assert.equal(await rec('SD2').isVisible(),false);
       await none.click();
       await p.locator('#metricsBtn').click();
-      assert.match(await p.locator('#metricsPanel').innerText(),new RegExp('Nothing scheduled\\s+'+(idle+4)+'\\b|\\b'+(idle+4)+'\\s+Nothing scheduled'));
+      assert.match(await p.locator('#metricsPanel').innerText(),new RegExp('Nothing Scheduled\\s+'+(idle+4)+'\\b|\\b'+(idle+4)+'\\s+Nothing Scheduled'));
       await p.locator('#metricsBtn').click();
       await p.locator('#queueChips [data-queue-view="failinsp"]').click();
       await rec('SB1').waitFor();
@@ -2254,7 +2282,7 @@ module.exports = async function (scenario, origin) {
     // (tools/make_field_trace.py), read by the page, refreshed, sorted, and
     // opened as staff do. The first has a balance due and no status yet, so
     // its age counts from Intake. Each expected value is its table cell.
-    await scenario("QC1: the issuance query's dates and people reach the row, the order, Full details and Create Email of their own permit",async p=>{
+    await scenario("QC1: the issuance query's dates and people reach the row, the order, Full Details and Create Email of their own permit",async p=>{
       const T=JSON.parse(isFix('field_trace_answers.json')).sources.issuance,[A,B]=['a','b'].map(k=>T.values[k][0]);
       const us=v=>v.slice(5,7)+'/'+v.slice(8,10)+'/'+v.slice(0,4),rec=id=>p.locator('.rec[data-record-id="'+id+'"]');
       const edit=(id,re)=>x=>x.split('\n').map(l=>l.includes('RecordID="'+id+'"')?l.replace(re,''):l).join('\n');
@@ -2270,7 +2298,7 @@ module.exports = async function (scenario, origin) {
         assert.equal((await rec(id).locator('.age').innerText()).trim(),String(days),id+' days');
         await rec(id).locator('.details-btn').click();
         const panel=p.locator('#drawer .cpanel');
-        assert.ok((await p.locator('#drawerBody').innerText()).includes(us(r.IntakeDate)),id+' Intake date in Full details');
+        assert.ok((await p.locator('#drawerBody').innerText()).includes(us(r.IntakeDate)),id+' Intake date in Full Details');
         assert.deepEqual((await panel.locator('.pick').evaluateAll(els=>els.map(e=>e.dataset.email))).sort(),people.slice().sort(),id+' addresses');
         for(const box of await panel.locator('.pick').all())await box.check();
         await panel.locator('.emailsel').click();
@@ -2302,17 +2330,17 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queueChips [data-queue-view="failinsp"]').click();
       // While a source is still loading, a card shows … in place of its number.
       await p.waitForFunction(n=>document.querySelector('#cardsArea [data-card-count="Other"]').textContent===String(n),undated);
-      assert.match(await card.innerText(),new RegExp('^'+undated+'\\s+Failed, date not reported'));
+      assert.match(await card.innerText(),new RegExp('^'+undated+'\\s+Failed, Date Not Reported'));
       assert.match(await rec('U1').innerText(),/Failed, date not reported \u00b7 Nothing scheduled[\s\S]*Failed\s+Framing Date not reported/);
       await card.click();await count(p,undated);
-      // Date, days and Copy list are the issue date's, as on every row here.
+      // Date, days and Copy List are the issue date's, as on every row here.
       await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
       const u1=isDoc.cases.find(c=>c.id==='U1').record,line=(await p.evaluate(()=>window.__clip)).split(/\r?\n/).find(l=>l.includes(u1)).split('\t');
       assert.deepEqual(line.slice(-2),['08/30/2098','200']);
       await p.locator('#q').fill('date not reported');await count(p,undated);await p.locator('#q').fill('');
       await (await openDetails(rec('U1'))).click();
-      assert.match((await p.locator('#drawerBody').innerText()).replace(/\s+/g,' '),/Latest inspection Failed Framing Date not reported \u00b7 1 completed Next inspection Nothing scheduled/);
+      assert.match((await p.locator('#drawerBody').innerText()).replace(/\s+/g,' '),/Latest Inspection Failed Framing Date not reported \u00b7 1 completed Next Inspection Nothing scheduled/);
       await p.locator('#drawerClose').click();
       await p.locator('#queueChips [data-queue-view="nextinsp"]').click();
       assert.match(await rec('U5').innerText(),/Last inspection date not reported/);
@@ -2378,7 +2406,7 @@ module.exports = async function (scenario, origin) {
       for(const id of ['K01','K02'])for(const what of ['addresses','recipients'])assert.ok(wrong.some(x=>x.startsWith(id+' '+what)),id+' '+what+' '+wrong);
       assert.deepEqual(wrong.filter(x=>!/^K0[12] (addresses|recipients)/.test(x)),[]);
     };
-    await scenario("DV8: each Issued permit's contact panel and email offer exactly its own hand-written people",contactScreens('issued'));
+    await scenario("DV8: each Issued Permit's contact panel and email offer exactly its own hand-written people",contactScreens('issued'));
     await scenario("DV8: each Certificate of Occupancy permit's contact panel and email offer exactly its own hand-written people",contactScreens('co'));
     // D-48: a Refresh reads only the open view's contacts.
     await scenario("DV8: after a refresh in either view, a replaced or removed contact is no longer shown or offered to Create Email",async p=>{
@@ -2404,7 +2432,7 @@ module.exports = async function (scenario, origin) {
       };
       const open=async view=>{await drawn(view,()=>p.locator('input[name=rt][value='+view+']').locator('..').click());await count(p,2);};
       const row=p.locator('.rec[data-record-id="'+k20+'"]');
-      // Who Full details lists, and whom the email editor would write to with
+      // Who Full Details lists, and whom the email editor would write to with
       // every address ticked.
       const offered=async()=>{
         await row.locator('.details-btn').click();
@@ -2557,7 +2585,7 @@ module.exports = async function (scenario, origin) {
       }
     };
     for(const way of CR.DIRECTIONS)
-      await scenario("DV8: returning to "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" redraws only when a shared contact differs; panel, To, Cc and Bcc are exact",async p=>{
+      await scenario("DV8: returning to "+(way.A==='co'?"Certificate of Occupancy":"Issued Permits")+" redraws only when a shared contact differs; panel, To, Cc and Bcc are exact",async p=>{
         // Three pages side by side, each with its own storage and clock and
         // every third case. All of them are cut off from the network
         // (launchOffline), and each answers every report itself.
@@ -2570,7 +2598,7 @@ module.exports = async function (scenario, origin) {
             for(const [i,step] of c.steps.entries()){
               const where='case '+c.id+' step '+(i+1)+', back to '+way.A;
               // A certificate list that cannot be read is drawn once for its own
-              // reason: Ready to issue is no longer claimed (certificateDataCurrent).
+              // reason: Ready To Issue is no longer claimed (certificateDataCurrent).
               const own=way[step.read]==='co'&&step.list==='fail'?1:0;
               assert.equal(await s.read(way[step.read],CR.stepAnswers(way[step.read],step)),Math.max(step.redraws,own),where+' ('+c.title+'): redraws');
               await showsExactly(page,s,step.shows,where);
@@ -2587,14 +2615,14 @@ module.exports = async function (scenario, origin) {
         }finally{for(const context of more)await context.close();}
         assert.deepEqual(errors,[]);
       });
-    // D-35 and D-36: what the row's panel and Full details say while the contacts
+    // D-35 and D-36: what the row's panel and Full Details say while the contacts
     // load, when they or only their list cannot be read, and when there are
     // none. Said without drawing the page again, and what is ticked stays.
     for(const way of CR.DIRECTIONS)
-      await scenario("D-35: in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" contacts that are loading, failed, old or really none each say so on the row and in Full details",async p=>{
+      await scenario("D-35: in "+(way.A==='co'?"Certificate Of Occupancy":"Issued Permits")+" contacts that are loading, failed, old or really none each say so on the row and in Full Details",async p=>{
         const s=await returning(p),A=CR.VIEWS[way.A],G='BLDNRC-2099-00022',alerts=[];
         p.on('dialog',d=>{alerts.push(d.message());d.accept();});
-        const list=way.A==='co'?'Certificate of Occupancy':'Issued permits';
+        const list=way.A==='co'?'Certificate Of Occupancy':'Issued Permits';
         // An open panel covers the next row, so each is closed after use.
         const panel=async(id,want)=>{const b=s.row(id).locator('.cbtn');if(await b.getAttribute('aria-expanded')!==String(want))await b.click();};
         // Both places, word for word. none: the row has no button at all.
@@ -2607,7 +2635,7 @@ module.exports = async function (scenario, origin) {
             await panel(id,false);
           }
           await row.locator('.details-btn').click();
-          assert.deepEqual(await p.locator('#drawerBody .cpanel .contact.muted').allInnerTexts(),text?[text]:[],where+' '+id+' Full details');
+          assert.deepEqual(await p.locator('#drawerBody .cpanel .contact.muted').allInnerTexts(),text?[text]:[],where+' '+id+' Full Details');
           await p.keyboard.press('Escape');
         };
         const label=id=>s.row(id).locator('.cbtn').innerText();
@@ -2632,9 +2660,9 @@ module.exports = async function (scenario, origin) {
         s.failing=[A.contacts];s.hold=null;go();await s.idle(way.A);
         assert.equal(await s.redraws(),drawn,'a failure draws nothing again');
         assert.equal(await s.row(CR.K).locator('.cbtn').getAttribute('aria-expanded'),'true','the open panel stays');
-        assert.equal(await s.row(CR.K).locator('.cpanel .contact.muted').innerText(),'Contacts could not be loaded. Refresh data to try again.','the open panel');
+        assert.equal(await s.row(CR.K).locator('.cpanel .contact.muted').innerText(),'Contacts could not be loaded. Refresh Data to try again.','the open panel');
         await panel(CR.K,false);
-        for(const id of [CR.K,CR.M]){await says(id,'Contacts could not be loaded. Refresh data to try again.','failed');await nobody(id,'failed');}
+        for(const id of [CR.K,CR.M]){await says(id,'Contacts could not be loaded. Refresh Data to try again.','failed');await nobody(id,'failed');}
         s.failing=[];await s.read(way.A,{[A.list]:'same',[A.contacts]:'same'});
         assert.equal((await label(CR.K)).trim(),'Contact (1) \u25be');
         await says(CR.K,'','read');await says(CR.M,'No contact on file','read');
@@ -2643,27 +2671,27 @@ module.exports = async function (scenario, origin) {
         // The next read of the contacts fails; the copy on screen is old.
         assert.equal(await s.read(way.A,{[A.list]:'same',[A.contacts]:'fail'}),0,'a failed refresh draws nothing again');
         const words=await p.evaluate(id=>document.querySelector('.rec[data-record-id="'+id+'"] .cpanel .contact.muted').textContent,CR.K);
-        assert.match(words,/^Contacts could not be refreshed; the copy shown is from .*\d:\d\d [AP]M\. Refresh data to try again\.$/);
+        assert.match(words,/^Contacts could not be refreshed; the copy shown is from .*\d:\d\d [AP]M\. Refresh Data to try again\.$/);
         assert.equal(await s.row(CR.K).locator('.cpanel .pick').isChecked(),true,'what is ticked stays');
         const time=words.match(/from (.*M)\. /)[1];
-        await says(CR.K,words,'old');await says(CR.M,'Contacts could not be refreshed. The copy from '+time+' has no contact for this permit. Refresh data to try again.','old');
+        await says(CR.K,words,'old');await says(CR.M,'Contacts could not be refreshed. The copy from '+time+' has no contact for this permit. Refresh Data to try again.','old');
         // The contacts are read, their list is not. (The certificate view is
         // drawn once for its own reason.)
         await s.read(way.A,{[A.list]:'fail',[A.contacts]:'same'});
-        await says(CR.K,'','list failed');await says(CR.M,'The '+list+' list could not be refreshed. Contacts cannot be confirmed. Refresh data to try again.','list failed');
+        await says(CR.K,'','list failed');await says(CR.M,'The '+list+' list could not be refreshed. Contacts cannot be confirmed. Refresh Data to try again.','list failed');
         await nobody(CR.M,'list failed');
         await s.read(way.A,{[A.list]:'same',[A.contacts]:'same'});
         await says(CR.K,'','both read');await says(CR.M,'No contact on file','both read');
         // The list gains a permit and the contacts cannot be read.
         await s.read(way.A,{[A.list]:CR.listXml(A.list,[CR.K,CR.M,G]),[A.contacts]:'fail'});
-        await says(G,'Contacts could not be loaded. Refresh data to try again.','gained');await nobody(G,'gained');
+        await says(G,'Contacts could not be loaded. Refresh Data to try again.','gained');await nobody(G,'gained');
         await s.read(way.A,{[A.list]:'same',[A.contacts]:CR.contactsXml(A.contacts,{[CR.K]:[both,CR.PAT],[G]:[CR.SAM]})});
         await says(G,'','gained, read');await showsExactly(p,s,CR.people([['Contractor, Applicant'].concat(both.slice(1))],[]),'at the end');
       });
-    // While somebody reads: Full details and an open panel take the new words in
-    // place, and during a held Refresh the row and Full details agree.
+    // While somebody reads: Full Details and an open panel take the new words in
+    // place, and during a held Refresh the row and Full Details agree.
     for(const way of CR.DIRECTIONS)
-      await scenario("D-35: open details, an open panel and a held Refresh in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" keep up with the contacts",async p=>{
+      await scenario("D-35: open details, an open panel and a held Refresh in "+(way.A==='co'?"Certificate Of Occupancy":"Issued Permits")+" keep up with the contacts",async p=>{
         const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],none='No contact on file';
         const hold=name=>{let go;s.hold={name,until:new Promise(done=>{go=done;})};return ()=>{s.hold=null;go();};};
         const drawer=()=>p.locator('#drawerBody .cpanel .contact.muted').innerText();
@@ -2671,14 +2699,14 @@ module.exports = async function (scenario, origin) {
         const paint=()=>p.evaluate(()=>new Promise(done=>setTimeout(()=>requestAnimationFrame(()=>done()),150)));
         const badge=(id,state)=>p.waitForFunction(([id,state])=>document.querySelector('#reportBadges [data-report='+id+']').dataset.state===state,[id,state]);
         for(const v of [A,B]){s.bodies[v.list]=CR.listXml(v.list,v===A?[CR.K,CR.M]:[CR.K]);s.bodies[v.contacts]=CR.contactsXml(v.contacts,CR.people([CR.PAT],[]));}
-        // Full details is open when the first read fails.
+        // Full Details is open when the first read fails.
         let go=hold(A.contacts);
         await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
         await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;
         await s.row(CR.M).locator('.details-btn').click();
         assert.equal(await drawer(),'Contacts are still loading.');
         s.failing=[A.contacts];let drawn=await s.redraws();go();await badge(A.ids[1],'unavailable');await paint();
-        assert.equal(await drawer(),'Contacts could not be loaded. Refresh data to try again.');
+        assert.equal(await drawer(),'Contacts could not be loaded. Refresh Data to try again.');
         assert.equal(await s.redraws(),drawn,'without a redraw');
         await p.keyboard.press('Escape');
         s.failing=[];await s.read(way.A,{[A.list]:'same',[A.contacts]:'same'});
@@ -2703,14 +2731,14 @@ module.exports = async function (scenario, origin) {
         await p.locator('#refreshBtn').click();await failed;await paint();
         assert.equal(await s.row(CR.M).locator('.cbtn').count(),1,'held: the row has its button');
         await s.row(CR.M).locator('.details-btn').click();const said=await drawer();await p.keyboard.press('Escape');
-        assert.match(said,/^Contacts could not be refreshed\. The copy from .* has no contact for this permit\. Refresh data to try again\.$/);
+        assert.match(said,/^Contacts could not be refreshed\. The copy from .* has no contact for this permit\. Refresh Data to try again\.$/);
         await s.row(CR.M).locator('.cbtn').click();assert.equal(await row(),said,'held: the same words');
         go();await s.idle(way.A);
       });
     // V's finding on the combined 7.51: the contacts are read, their list is not, and
     // later the list's own Retry reads only the list. G joined it meanwhile.
     for(const way of CR.DIRECTIONS)for(const other of [false,true])
-      await scenario("D-35: a permit that joins "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" with the list's own Retry "+(other?"keeps the people the other view read, also in Create Email":"says that its contacts are not loaded yet"),async p=>{
+      await scenario("D-35: a permit that joins "+(way.A==='co'?"Certificate Of Occupancy":"Issued Permits")+" with the list's own Retry "+(other?"keeps the people the other view read, also in Create Email":"says that its contacts are not loaded yet"),async p=>{
         const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],G='BLDNRC-2099-00022';
         s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([CR.PAT],[]));
         s.bodies[B.list]=CR.listXml(B.list,[CR.K,CR.M,G]);s.bodies[B.contacts]=CR.contactsXml(B.contacts,{[CR.K]:[CR.PAT],[G]:[CR.SAM]});
@@ -2732,7 +2760,7 @@ module.exports = async function (scenario, origin) {
           await s.row(G).locator('.details-btn').click();
           const drawer=await p.locator('#drawerBody .cpanel').evaluate(el=>({say:[...el.querySelectorAll('.contact.muted')].map(e=>e.textContent),mails:[...el.querySelectorAll('.pick')].map(e=>e.dataset.email)}));
           await p.keyboard.press('Escape');
-          assert.deepEqual(drawer,other?{say:['Contacts cannot be confirmed. Refresh data to try again.'],mails:[CR.SAM[3]]}:{say:['Contacts are not loaded yet. Refresh data to load them.'],mails:[]},view+' Full details');
+          assert.deepEqual(drawer,other?{say:['Contacts cannot be confirmed. Refresh Data to try again.'],mails:[CR.SAM[3]]}:{say:['Contacts are not loaded yet. Refresh Data to load them.'],mails:[]},view+' Full Details');
           await s.row(G).locator('.cbtn').click();
           assert.deepEqual(await s.row(G).locator('.cpanel .contact.muted').allInnerTexts(),drawer.say,view+' row');
           if(other){await s.dialog(G);assert.deepEqual((await s.write()).sent,[mailTo([CR.SAM])],view+' To, Cc and Bcc');}
@@ -2742,7 +2770,7 @@ module.exports = async function (scenario, origin) {
     // V's finding on 7.51 at efd78e1: the person the other view read was removed in
     // Accela, or the permit only now joined this list. The page cannot tell.
     for(const way of CR.DIRECTIONS)
-      await scenario("D-35: a person only the other view's older contacts name is never shown as current in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits"),async p=>{
+      await scenario("D-35: a person only the other view's older contacts name is never shown as current in "+(way.A==='co'?"Certificate Of Occupancy":"Issued Permits"),async p=>{
         const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'];
         s.bodies[B.list]=CR.listXml(B.list,[CR.K,CR.M]);s.bodies[B.contacts]=CR.contactsXml(B.contacts,CR.people([KAY],[CR.MAX]));
         s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([],[CR.MAX]));
@@ -2756,25 +2784,25 @@ module.exports = async function (scenario, origin) {
         const seen=async(say,mails,where)=>{
           await s.row(CR.K).locator('.details-btn').click();
           const read=el=>({say:[...el.querySelectorAll('.contact.muted')].map(e=>e.textContent),mails:[...el.querySelectorAll('.pick')].map(e=>e.dataset.email)});
-          assert.deepEqual(await p.locator('#drawerBody .cpanel').evaluate(read),{say,mails},where+' Full details');await p.keyboard.press('Escape');
+          assert.deepEqual(await p.locator('#drawerBody .cpanel').evaluate(read),{say,mails},where+' Full Details');await p.keyboard.press('Escape');
           if(!mails.length){assert.equal(await s.row(CR.K).locator('.cbtn').count(),0,where+' row');return;}
           await s.row(CR.K).locator('.cbtn').click();
           assert.deepEqual(await s.row(CR.K).locator('.cpanel').evaluate(read),{say,mails},where+' row');await s.row(CR.K).locator('.cbtn').click();
         };
-        await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'after the Retry');
+        await seen(['Contacts cannot be confirmed. Refresh Data to try again.'],[KAY[3]],'after the Retry');
         // TRIAL-85: the view that read Kay says it too, before it has read anything again.
         s.hold={name:B.contacts,until:new Promise(()=>{})};
         await p.locator('input[name=rt][value='+way.B+']').locator('..').click();s.view=way.B;await s.row(CR.K).locator('.details-btn').waitFor();
-        await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'in the other view');
+        await seen(['Contacts cannot be confirmed. Refresh Data to try again.'],[KAY[3]],'in the other view');
         s.hold=null;await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;await s.row(CR.K).locator('.details-btn').waitFor();
         // The contacts read again alone come after that list: they cannot say that Kay
         // is gone (V, #362). Kay stays in doubt, also in Create Email.
         await s.tick();s.asked=[];const reply=p.waitForResponse('**/db/'+A.contacts+'.xml');
         await p.evaluate(id=>document.querySelector('#sourceChoices button[data-source='+id+']').click(),A.ids[1]);await reply;await s.idle(way.A);
         assert.deepEqual(s.asked,[A.contacts],'only the contacts are read');
-        await seen(['Contacts cannot be confirmed. Refresh data to try again.'],[KAY[3]],'the contacts read again alone');
+        await seen(['Contacts cannot be confirmed. Refresh Data to try again.'],[KAY[3]],'the contacts read again alone');
         await s.dialog(CR.K);
-        assert.equal(await p.locator('#emContacts').textContent(),'Contacts cannot be confirmed. Refresh data to try again.','Create Email');
+        assert.equal(await p.locator('#emContacts').textContent(),'Contacts cannot be confirmed. Refresh Data to try again.','Create Email');
         assert.deepEqual(await p.locator('#emPeople label > span').allInnerTexts(),[KAY[3]]);await p.locator('#emCancel').click();
         await s.tick();await s.refresh();
         await seen(['No contact on file'],[],'after a full read');
@@ -2782,7 +2810,7 @@ module.exports = async function (scenario, origin) {
     // The finding on #378: a Refresh within 20 seconds is handed the same two reads
     // again, whose contacts had started 1.5 seconds after their list.
     for(const way of CR.DIRECTIONS)
-      await scenario("D-48: a second Refresh within 20 seconds never brings a removed person back in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits"),async p=>{
+      await scenario("D-48: a second Refresh within 20 seconds never brings a removed person back in "+(way.A==='co'?"Certificate Of Occupancy":"Issued Permits"),async p=>{
         const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'];
         s.bodies[B.list]=CR.listXml(B.list,[CR.K,CR.M]);s.bodies[B.contacts]=CR.contactsXml(B.contacts,CR.people([KAY],[CR.MAX]));
         s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([],[CR.MAX]));
@@ -2798,12 +2826,12 @@ module.exports = async function (scenario, origin) {
           await nobody('refreshed');
         }
       });
-    // TRIAL-100: the Create Email window says of the contacts what Full details
+    // TRIAL-100: the Create Email window says of the contacts what Full Details
     // says, also while a refresh runs under it. The message never carries it, and
     // it changes no recipient.
     for(const way of CR.DIRECTIONS)
-      await scenario("TRIAL-100: Create Email in "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" says when the contacts cannot be confirmed, follows a refresh, and writes the same message",async p=>{
-        const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'],unsure='Contacts cannot be confirmed. Refresh data to try again.';
+      await scenario("TRIAL-100: Create Email in "+(way.A==='co'?"Certificate Of Occupancy":"Issued Permits")+" says when the contacts cannot be confirmed, follows a refresh, and writes the same message",async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'],unsure='Contacts cannot be confirmed. Refresh Data to try again.';
         s.bodies[B.list]=CR.listXml(B.list,[CR.K,CR.M]);s.bodies[B.contacts]=CR.contactsXml(B.contacts,CR.people([KAY],[CR.MAX]));
         s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([],[CR.MAX]));
         await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -2825,7 +2853,7 @@ module.exports = async function (scenario, origin) {
         const box=await p.locator('#emContacts').boundingBox(),first=await p.locator('#emPeople').boundingBox();assert.ok(box.y+box.height<=first.y+1,'above the recipients');
         await noSidewaysScroll(p);
         assert.deepEqual((await s.write()).sent,[mailTo([KAY])]);
-        assert.doesNotMatch(JSON.stringify(s.sent),/confirmed|Refresh data/,'never in the message');
+        assert.doesNotMatch(JSON.stringify(s.sent),/confirmed|Refresh Data/,'never in the message');
         // Open again, and the contacts are read under it.
         await s.dialog(CR.K);await p.locator('#emBody').fill('My own words.');
         let release;s.hold={name:A.contacts,until:new Promise(r=>{release=r;})};await s.tick();
@@ -2842,9 +2870,9 @@ module.exports = async function (scenario, origin) {
     // D-71: Permit Issuance was read while Kay was the applicant; the permit was
     // then issued with Sam on file. Kay is offered and written to nowhere.
     for(const way of CR.DIRECTIONS)
-      await scenario("D-71: newer contacts of "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+" replace the applicant of an older issuance answer, also in Create Email",async p=>{
+      await scenario("D-71: newer contacts of "+(way.A==='co'?"Certificate Of Occupancy":"Issued Permits")+" replace the applicant of an older issuance answer, also in Create Email",async p=>{
         const s=await returning(p),A=CR.VIEWS[way.A],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'];
-        const issuance=who=>'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection><Details RecordID="'+CR.K+'" RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" ApplicantName="'+who[1]+'" ApplicantPhone="'+who[2]+'" ApplicantEmail="'+who[3]+'" /></Details_Collection></Issuance></Report>';
+        const issuance=who=>'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection><Details RecordID="'+CR.K+'" RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="1" StepId="2" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" ApplicantName="'+who[1]+'" ApplicantPhone="'+who[2]+'" ApplicantEmail="'+who[3]+'" /></Details_Collection></Issuance></Report>';
         s.bodies.issuance=issuance(KAY);
         s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([CR.SAM],[CR.MAX]));
         await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -2857,11 +2885,11 @@ module.exports = async function (scenario, origin) {
         await p.locator('input[name=rt][value=issue]').locator('..').click();await s.row(CR.K).locator('.cbtn').waitFor();
         assert.deepEqual(await mails(),[CR.SAM[3]],'also in Online Permits');
       });
-    // The review's finding on #348: a permit Building Code lists too. Refresh data
+    // The review's finding on #348: a permit Building Code lists too. Refresh Data
     // there never reads these contacts, so the words name the view that does.
     for(const way of CR.DIRECTIONS)
-      await scenario("D-35: Building Code says where to refresh the contacts of "+(way.A==='co'?"Certificate of Occupancy":"Issued permits")+", and nothing about an old copy beside its own",async p=>{
-        const s=await returning(p),A=CR.VIEWS[way.A],OWN=CR.K,label=way.A==='co'?'Certificate of Occupancy':'Issued permits';
+      await scenario("D-35: Building Code says where to refresh the contacts of "+(way.A==='co'?"Certificate Of Occupancy":"Issued Permits")+", and nothing about an old copy beside its own",async p=>{
+        const s=await returning(p),A=CR.VIEWS[way.A],OWN=CR.K,label=way.A==='co'?'Certificate Of Occupancy':'Issued Permits';
         const note=async()=>{await s.row(OWN).locator('.cbtn').click();const t=await s.row(OWN).locator('.cpanel .contact.muted').allInnerTexts();
           assert.equal(await s.row(OWN).locator('.cpanel a[href="mailto:builder@example.com"]').count(),1,'its own contact');
           await s.row(OWN).locator('.cbtn').click();return t;};
@@ -2875,14 +2903,14 @@ module.exports = async function (scenario, origin) {
         s.failing=[A.contacts];
         await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
         await s.show(way.A);
-        assert.deepEqual(await note(),['Other contacts could not be loaded. Refresh data to try again.']);
+        assert.deepEqual(await note(),['Other contacts could not be loaded. Refresh Data to try again.']);
         await show('plan');
         const there=['Other contacts could not be loaded. Open '+label+' and refresh data there to try again.'];
         assert.deepEqual(await note(),there);
         await refresh();
         assert.ok(!s.asked.includes(A.contacts),'Building Code reads no more reports');
         assert.deepEqual(await note(),there,'after a Refresh');
-        // Full details says the same.
+        // Full Details says the same.
         await s.row(OWN).locator('.details-btn').click();
         assert.deepEqual(await p.locator('#drawerBody .cpanel .contact.muted').allInnerTexts(),there);await p.keyboard.press('Escape');
         // The advice works.

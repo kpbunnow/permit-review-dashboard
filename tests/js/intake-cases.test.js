@@ -214,7 +214,7 @@ test('DV2: refreshes in one page move permits between queues and change assignee
       assert.equal(clock.days, e.days, 'age ' + c.id + ' ' + where);
       assert.equal(D.ageUrgency(clock.days, D.thresholdsFor(clock.cat, clock.sub, 'itk')).state, e.level, 'warning ' + c.id + ' ' + where);
       assert.equal(D.taskStaff(t), e.staff || '', 'staff ' + c.id + ' ' + where);
-      // Unassigned only lists a record exactly while nobody has it.
+      // Unassigned Only lists a record exactly while nobody has it.
       assert.equal(D.taskMatchesQueue(t, 'online-unassigned', ''), !e.staff, 'unassigned ' + c.id + ' ' + where);
       if (c.id === 'A') assigned.push(D.taskStaff(t));
     }

@@ -45,7 +45,7 @@ function workMergePersonal(base, local, latest){
       throw new Error(
         "Another window changed tracking for " +
           id +
-          ". Reload saved tracking to review both versions; your draft remains in this window."
+          ". Reload Saved Tracking to review both versions; your draft remains in this window."
       );
     // Changed here: keep ours. Otherwise take the stored value, which may
     // carry the other window's edit (or its deletion).

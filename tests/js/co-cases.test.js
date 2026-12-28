@@ -69,7 +69,7 @@ function compare(D, got) {
     if (JSON.stringify(sorted(v.open)) !== JSON.stringify(e.open)) return 'open: ' + where + ' ' + JSON.stringify(sorted(v.open));
     if (JSON.stringify(sorted(v.flags)) !== JSON.stringify(e.flags)) return 'flags: ' + where + ' ' + JSON.stringify(sorted(v.flags));
     // The row: its status, then every open item and every flag in words.
-    const says = {ready: 'Ready to issue', waiting: 'Waiting: ' + e.open.length + ' open', cleanup: e.reason}[e.group];
+    const says = {ready: 'Ready To Issue', waiting: 'Waiting: ' + e.open.length + ' open', cleanup: e.reason}[e.group];
     if (g.t.status !== says) return 'status: ' + where + ' says ' + g.t.status;
     const [open, byHand] = g.t.comments.split('Check by hand: ');
     if (e.open.some(x => !open.includes(x)) || e.flags.some(x => !(byHand || '').includes(x)) || !e.flags.length !== (byHand === undefined))
@@ -157,7 +157,7 @@ test('CO2: a link entered twice is one related record', () => {
 test('D-30: a task completed before with no start date shows no date and no days, and says why', () => {
   if (ONLY) return;
   const D = domain(), got = run(D, ANSWER), of = id => got.get(keyOf(CASES.find(c => c.id === id).key.slice(1)));
-  const since = g => /<dt>Task active since<\/dt><dd>(.*?)<\/dd>/.exec(D.certificateDetailHtml(g.p))[1].replace(/<[^>]*>/g, '');
+  const since = g => /<dt>Task Active Since<\/dt><dd>(.*?)<\/dd>/.exec(D.certificateDetailHtml(g.p))[1].replace(/<[^>]*>/g, '');
   const SAYS = 'Not reported; the task was completed before, so no days are counted';
   const listed = CASES.filter(c => c.expect.listed), none = listed.filter(c => {
     const t = of(c.id).t; return !t.coTask.start && ['Y', 'U'].includes((c.expect.row || {}).CoTaskReopened); });

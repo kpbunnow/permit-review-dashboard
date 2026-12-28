@@ -42,7 +42,7 @@ test('a companion that failed or is still loading is named, with what it is used
   assert.equal(out[0].id, 'issuedInspections');
   assert.equal(out[0].state, 'unavailable');
   assert.equal(out[0].text, 'could not be loaded');
-  assert.match(out[0].detail, /Issued permit inspections could not be loaded; it is used for the Needs Inspection/);
+  assert.match(out[0].detail, /Issued Permit Inspections could not be loaded; it is used for the Needs Inspection/);
   reports.issuedInspections = {ok: false, loading: true, requested: true};
   assert.equal(D.viewCompleteness('issued', reports, NOW)[0].text, 'is still loading');
 });
@@ -65,7 +65,7 @@ test('Sign/Letter is incomplete while the Assignments list is missing', () => {
   assert.deepEqual(Array.from(out.map((x) => x.id)), ['tasks']);
 });
 
-test('Collapse all folds every group, later ones too; one opened by hand stays open', () => {
+test('Collapse All folds every group, later ones too; one opened by hand stays open', () => {
   assert.equal(D.arrivalFolded({}, 'i:A'), false);
   assert.equal(D.arrivalFolded(undefined, 'i:A'), false);
   const all = {'*': true};
@@ -87,7 +87,7 @@ test('the earlier day folds like today: real buttons, matching ids, hidden lists
   const folded = D.arrivalReviewHtml(r.review, {collapsed: {'*': true}});
   assert.equal((folded.match(/aria-expanded="false"/g) || []).length, ids.length);
   assert.equal((folded.match(/<div class="arr-acc-wrap" id="arv-rows-\d+" hidden>/g) || []).length, ids.length);
-  assert.match(folded, /results entered/);
+  assert.match(folded, /Results Entered/);
 });
 
 test('saved Inspections choices are read as untrusted input', () => {
@@ -213,7 +213,7 @@ test('an empty queue whose second report is missing says which one, unless the f
   const kept = D.STATE.reports, f = {rt: 'needinsp', view: D.reviewTypeDef('needinsp'), preset: 'all', revs: [], taskGroups: []};
   D.STATE.reports = {issued: good(), issuedInspections: FAILED};
   try {
-    assert.match(D.emptyStateText(f, 0), /^The Issued permit inspections report is missing, incomplete or out of date, so permits may be missing here/);
+    assert.match(D.emptyStateText(f, 0), /^The Issued Permit Inspections report is missing, incomplete or out of date, so permits may be missing here/);
     assert.doesNotMatch(D.emptyStateText(f, 4), /report is missing, incomplete/);
     D.STATE.reports = {issued: good(), issuedInspections: good()};
     assert.doesNotMatch(D.emptyStateText(f, 0), /report is missing, incomplete/);

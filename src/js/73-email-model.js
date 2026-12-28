@@ -88,7 +88,7 @@ function emailFields(p, scope){
 }
 
 function emailTemplate(id, scope, label, wording, rule){
-  var t = {id: id, label: label || "Blank email", wording: wording, rule: rule};
+  var t = {id: id, label: label || "Blank Email", wording: wording, rule: rule};
   if (scope) t.scope = scope;
   if (wording === "historic") t.longMessage = true;  // Legacy link transport length check.
   // An unknown wording key must never produce a blank approval draft.

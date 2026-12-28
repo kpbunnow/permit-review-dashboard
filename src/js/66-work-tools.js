@@ -43,7 +43,7 @@ function workDrillLabel(){
     esc(WORK.drill.type) +
     " · " +
     esc(WORK.drill.kind) +
-    ' tasks. Only matching tasks are shown below. <button type="button" data-work-act="clear-drill">Clear workload drill-down</button></p>'
+    ' tasks. Only matching tasks are shown below. <button type="button" data-work-act="clear-drill">Clear Workload Drill-Down</button></p>'
   );
 }
 // The "table" layout: one line per record instead of a card.
@@ -72,7 +72,7 @@ function workCompactRow(g){
         })
         .join("; ")
     ) +
-    '</p></div><div><button type="button" data-work-act="details" aria-label="Full details for ' + esc(g.p.record_id) + '">Full details</button> <button type="button" data-work-act="copy-summary">Copy coordination summary</button></div></article>'
+    '</p></div><div><button type="button" data-work-act="details" aria-label="Full Details for ' + esc(g.p.record_id) + '">Full Details</button> <button type="button" data-work-act="copy-summary">Copy Coordination Summary</button></div></article>'
   );
 }
 // Counts only cover what is loaded; say so when any report is not current.
@@ -148,7 +148,7 @@ function workCoordinationSummary(p){
           " | Staff / reported reviewer: " +
           workPersonText(t, "Not reported") +
           " | " +
-          (t.status || "Status not reported") +
+          (t.status || "Status Not Reported") +
           " | " +
           (workOpen(t) ? "Open" : "Completed / not open")
         );
@@ -232,7 +232,7 @@ function wireWorkTools(){
   window.addEventListener("storage", function(ev){
     if (ev.key === WORK_KEY && ev.oldValue !== ev.newValue)
       document.getElementById("workMessage").textContent =
-        "Tracking changed in another window. Reload saved tracking to review it; your in-window draft is retained.";
+        "Tracking changed in another window. Reload Saved Tracking to review it; your in-window draft is retained.";
   });
   document.getElementById("workReload").addEventListener("click", workReloadSaved);
   document.getElementById("workTabs").addEventListener("keydown", moveBetweenWorkTabs);

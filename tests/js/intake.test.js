@@ -1,8 +1,8 @@
 "use strict";
-// 6.50 (trial): the Online intake queue. BLD records left at an open Intake
-// task, as a queue in the Ready To Issue tab; two groups (New submissions,
+// 6.50 (trial): the Online Intake queue. BLD records left at an open Intake
+// task, as a queue in the Ready To Issue tab; two groups (New Submissions,
 // Additional information); contacts on the row. 6.51: the tab is Online
-// Permits, with three queues (Intake, Needs Information, Left at Intake) and
+// Permits, with three queues (Intake, Needs Information, Left At Intake) and
 // one entry per contact. Synthetic data only.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -86,14 +86,14 @@ test('every record is an intake item, never a review, listed by its own selector
   assert.equal(task(D, data.permits.get('BLDRES-2099-00202')).rev, '');
 });
 
-test('two groups: Needs Information by Intake status or record status, New submissions otherwise', () => {
+test('two groups: Needs Information by Intake status or record status, New Submissions otherwise', () => {
   const D = domain(), {permits} = merged(D);
   const v = D.reviewTypeDef('intake');
   const group = id => v.categoryNames[task(D, permits.get(id)).cat];
-  assert.equal(group('BLDRES-2099-00201'), 'New submissions');          // fresh online submittal
+  assert.equal(group('BLDRES-2099-00201'), 'New Submissions');          // fresh online submittal
   assert.equal(group('BLDRES-2099-00202'), 'Needs Information');   // Add'l Info Req'd
   assert.equal(group('BLDCOM-2099-00203'), 'Needs Information');   // record status Additional Info Required
-  assert.equal(group('BLDRES-2099-00204'), 'New submissions');          // moved on without closing Intake: still listed
+  assert.equal(group('BLDRES-2099-00204'), 'New Submissions');          // moved on without closing Intake: still listed
   assert.equal(group('BLDRES-2099-00205'), 'Needs Information');   // Application Incomplete
   // Spelling and spacing differences do not matter.
   assert.equal(D.intakeNeedsInfo("ADD'L  INFO REQ'D", ''), true);
@@ -106,9 +106,9 @@ test('rows say the record status when it is not Online Submittal, the balance an
   const t = id => task(D, permits.get(id));
   assert.equal(t('BLDRES-2099-00201').comments, '');
   assert.equal(t('BLDRES-2099-00201').status, '');
-  assert.equal(D.taskStatusText('itk', '', ''), 'New submission');
+  assert.equal(D.taskStatusText('itk', '', ''), 'New Submission');
   assert.equal(t('BLDRES-2099-00202').comments, 'Record status Pending Payment; Balance due $125.50; Need site plan');
-  // Left at Intake: the row's status is the record's, so the comment never repeats it (D-16).
+  // Left At Intake: the row's status is the record's, so the comment never repeats it (D-16).
   assert.equal(t('BLDRES-2099-00204').comments, '');
   // Additional information from the record status shows that status (not repeated in the comment).
   assert.equal(t('BLDCOM-2099-00203').status, 'Additional Info Required');
@@ -130,7 +130,7 @@ test('contacts come with the row: applicant and professional, then the applicati
   const p = permits.get('BLDRES-2099-00201');
   // 6.51: the Applicant who is also the professional is one entry, with both types.
   assert.deepEqual(Object.values(p.contacts).map(c => [c[0], c[2]]), [['Pat Example (Applicant, GENERAL)', 'pat@example.com']]);
-  assert.equal(p.contact_labels.contacts, 'Applicant and professional');
+  assert.equal(p.contact_labels.contacts, 'Applicant And Professional');
   const q = permits.get('BLDRES-2099-00202');
   assert.deepEqual(Object.values(q.contacts).map(c => c[0]), ['Example Builders (Contractor)']);
   const r = permits.get('BLDCOM-2099-00203');
@@ -138,11 +138,11 @@ test('contacts come with the row: applicant and professional, then the applicati
   assert.deepEqual(Object.keys(permits.get('BLDRES-2099-00204').contacts), []);
 });
 
-test('Full details says what the source reported about the intake', () => {
+test('Full Details says what the source reported about the intake', () => {
   const D = domain(), {permits} = merged(D);
   const html = D.intakeDetailHtml(permits.get('BLDRES-2099-00202'));
-  assert.match(html, /Intake status<\/dt><dd>Add&#39;l Info Req&#39;d|Intake status<\/dt><dd>Add'l Info Req'd/);
-  assert.match(html, /Record status<\/dt><dd>Pending Payment/);
+  assert.match(html, /Intake Status<\/dt><dd>Add&#39;l Info Req&#39;d|Intake Status<\/dt><dd>Add'l Info Req'd/);
+  assert.match(html, /Record Status<\/dt><dd>Pending Payment/);
   assert.match(html, /Need site plan/);
   assert.match(D.intakeDetailHtml(permits.get('BLDRES-2099-00201')), /None set \(new submission\)/);
 });
@@ -163,12 +163,12 @@ test('addContact keeps one entry per person: same email and phone, types combine
     'SAM EXAMPLE (Applicant, Contractor)', 'PAT EXAMPLE (Applicant)', 'SAM EXAMPLE (Owner)']);
 });
 
-test('6.53: age limits: Intake yellow at 3 and red at 5 business days, Needs Information 7 and 10, Left at Intake never', () => {
+test('6.53: age limits: Intake yellow at 3 and red at 5 business days, Needs Information 7 and 10, Left At Intake never', () => {
   const D = domain(), {permits} = merged(D);
   const colour = (id, days) => D.taskColour(Object.assign({}, task(D, permits.get(id)), {days}));
   assert.deepEqual([2, 3, 4, 5].map(d => colour('BLDRES-2099-00201', d)), ['green', 'yellow', 'yellow', 'red']);
   assert.deepEqual([6, 7, 9, 10].map(d => colour('BLDRES-2099-00202', d)), ['green', 'yellow', 'yellow', 'red']);
-  assert.equal(task(D, permits.get('BLDRES-2099-00204')).sub, 'Left at Intake');
+  assert.equal(task(D, permits.get('BLDRES-2099-00204')).sub, 'Left At Intake');
   assert.equal(colour('BLDRES-2099-00204', 1500), 'green');
   assert.deepEqual({...D.CONFIG.INTAKE.AGE_LIMITS.INTAKE}, {warn: 3, alert: 5});
   assert.deepEqual({...D.CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO}, {warn: 7, alert: 10});
@@ -179,7 +179,7 @@ test('6.53: the intake queues offer the acceptance email and a blank one, only f
   assert.equal(D.reviewTypeDef('intake').templateScope, 'intake');
   assert.equal(D.reviewTypeDef('needinfo').templateScope, 'request');
   const mine = D.EMAIL_TEMPLATES.filter(t => t.scope === 'intake');
-  assert.deepEqual(Array.from(mine, t => t.label), ['In Line For Review', 'Blank email']);
+  assert.deepEqual(Array.from(mine, t => t.label), ['In Line For Review', 'Blank Email']);
   const p = permits.get('BLDRES-2099-00201');
   assert.match(mine[0].body(p), /has been accepted and is in line for review/);
   assert.doesNotMatch(mine[0].body(p), /\[BALANCE\]/);
@@ -196,7 +196,7 @@ test('6.53: daily counts: one entry per day, the latest kept, shown newest first
   h = D.intakeTrendWith(h, '2026-12-12', {}, 3); h = D.intakeTrendWith(h, '2026-12-13', {other: 900}, 3);
   assert.deepEqual(Object.keys(h).sort(), ['2026-12-11', '2026-12-12', '2026-12-13']);   // oldest dropped
   const html = D.intakeTrendHtml({'2026-12-10': [450, 120, 980], '2026-12-11': [440, 118, 960]}, 14);
-  assert.match(html, /Left at Intake: <strong>960<\/strong> \(−20 since 12\/10\/2026\)/);
+  assert.match(html, /Left At Intake: <strong>960<\/strong> \(−20 since 12\/10\/2026\)/);
   assert.ok(html.indexOf('12/11/2026') < html.lastIndexOf('12/10/2026'));
   assert.match(D.intakeTrendHtml({}, 14), /No counts yet/);
 });
@@ -235,7 +235,7 @@ test('daily observations require successful live coverage and retain their fetch
   assert.deepEqual({...D.intakeTrendObservation([],good,now).counts},{intake:0,needinfo:0,other:0});
 });
 
-test('a cleanup record never inherits New submission in text, search or details',()=>{
+test('a cleanup record never inherits New Submission in text, search or details',()=>{
   const D=domain(), {permits}=merged(D), p=permits.get('BLDRES-2099-00204');
   const t=task(D,p);
   assert.equal(D.taskStatusText('itk',t.status,t.sub,t.recordStatus),'Withdrawn');
@@ -288,15 +288,15 @@ test('7.51: an unreadable date is no date: the other request, or filing, gives t
     const clock = D.recordClock(c, 'needinfo');
     assert.equal(clock.date, '11/18/2026');
     assert.equal(clock.label, 'Since filed 11/18/2026');
-    assert.match(D.intakeDetailHtml(c), /Waiting since<\/dt><dd><span class="dr-muted">Not reported; the age counts from filing/);
+    assert.match(D.intakeDetailHtml(c), /Waiting Since<\/dt><dd><span class="dr-muted">Not reported; the age counts from filing/);
     assert.ok([a, b, c].every(p => D.intakeQueue(p) === 'needinfo'));
   }
 });
 
-test('7.51: the row, Copy list, Overdue, the sort age, the row data and Full details read the same request', () => {
+test('7.51: the row, Copy List, Overdue, the sort age, the row data and Full Details read the same request', () => {
   const D = domain();
   const cases = [
-    // [row, status shown, date, age, overdue, where Full details says it is from]
+    // [row, status shown, date, age, overdue, where Full Details says it is from]
     [asked(1, ASK_TASK, '2026-11-23', ASK_RECORD, '2026-12-08'), ASK_RECORD, '12/08/2026', 1, false, 'record status'],
     [asked(2, ASK_TASK, '2026-12-08', ASK_RECORD, '2026-11-23'), ASK_TASK, '12/08/2026', 1, false, 'Intake status'],
     [asked(3, ASK_TASK, '2026-11-23', 'In Process', '2026-12-08'), ASK_TASK, '11/23/2026', 10, true, 'Intake status'],
@@ -311,7 +311,7 @@ test('7.51: the row, Copy list, Overdue, the sort age, the row data and Full det
     const html = D.renderOneRecord(p);
     assert.match(html, new RegExp('data-itk-days="' + days + '"[^>]*data-itk-stxt="' + date + '"[^>]*data-itk-waiting="0"'), id);
     const detail = D.intakeDetailHtml(p);
-    assert.ok(detail.includes('Waiting since</dt><dd>' + date + ' <span class="dr-muted">from the ' + from + '</span>'), id + detail);
+    assert.ok(detail.includes('Waiting Since</dt><dd>' + date + ' <span class="dr-muted">from the ' + from + '</span>'), id + detail);
     // Both statuses keep their own dates there.
     assert.ok(detail.includes(D.fmtDate(D.parseDate(row.IntakeStatusDate))) && detail.includes(D.fmtDate(D.parseDate(row.RecordStatusDate))), id);
     // The status the age does not count from stays on the row, and is found by a search.
@@ -331,16 +331,16 @@ test('7.51: a refresh with a new request date restarts the age and keeps the per
   assert.deepEqual(read('2026-12-08'), ['needinfo', 1, 'green']);
 });
 
-test('7.51: Full details of a record nobody asked about has no Waiting since, and never calls a record status the Intake status', () => {
+test('7.51: Full Details of a record nobody asked about has no Waiting Since, and never calls a record status the Intake status', () => {
   const D = domain(), {permits} = merged(D);
-  assert.doesNotMatch(D.intakeDetailHtml(permits.get('BLDRES-2099-00201')), /Waiting since/);
-  assert.doesNotMatch(D.intakeDetailHtml(permits.get('BLDRES-2099-00204')), /Waiting since/);
+  assert.doesNotMatch(D.intakeDetailHtml(permits.get('BLDRES-2099-00201')), /Waiting Since/);
+  assert.doesNotMatch(D.intakeDetailHtml(permits.get('BLDRES-2099-00204')), /Waiting Since/);
   const html = D.intakeDetailHtml(permits.get('BLDCOM-2099-00203'));   // Intake blank, the record asks
-  assert.match(html, /Waiting since<\/dt><dd>11\/30\/2026 <span class="dr-muted">from the record status/);
-  assert.match(html, /Intake status<\/dt><dd><span class="dr-muted">None set</);
+  assert.match(html, /Waiting Since<\/dt><dd>11\/30\/2026 <span class="dr-muted">from the record status/);
+  assert.match(html, /Intake Status<\/dt><dd><span class="dr-muted">None set</);
 });
 
-test('D-16: Left at Intake gives the Intake status under the row, once each, and both are found by a search', () => {
+test('D-16: Left At Intake gives the Intake status under the row, once each, and both are found by a search', () => {
   const D = domain();
   const [p, blank] = shown(D, [asked(1, 'Assigned for Review', '2026-12-04', 'Issued', '2026-12-08'), asked(2, '', '', 'Issued', '2026-12-08')]);
   const t = task(D, p);
@@ -364,4 +364,16 @@ test('D-15: only Intake and Needs Information start with the oldest, and an orde
   assert.deepEqual(oldest(), []);
   D.STATE.ageDir = -1;
   assert.deepEqual(oldest(), ids);
+});
+
+test('D-99: every record of an Intake queue is in one and the same group, so these queues draw no status card', () => {
+  const D = domain(), seen = {};
+  for (const [status, record] of [['', 'Online Submittal'], ['Awaiting', 'Online Submittal'], ["Add'l Info Req'd", 'Online Submittal'], ['Application Incomplete', 'In Process'],
+    ['', 'Additional Info Required'], ['', 'In Process'], ['', 'Issued'], ['Something new', 'Withdrawn'], ['', '']]) {
+    const t = {status, recordStatus: record}; t.needsInfo = D.intakeNeedsInfo(status, record);
+    const q = D.intakeItemQueue(t); (seen[q] = seen[q] || new Set()).add(D.intakeCategory(t)[0]);
+  }
+  assert.deepEqual(Object.keys(seen).sort(), ['intake', 'needinfo', 'other']);
+  for (const q of Object.keys(seen)) assert.equal(seen[q].size, 1, q);
+  for (const id of ['intake', 'needinfo', 'intakeother']) assert.deepEqual(Array.from(D.reviewTypeDef(id).hideCategories), Array.from(D.CATEGORY_ORDER), id);
 });
