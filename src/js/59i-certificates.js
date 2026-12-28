@@ -10,9 +10,9 @@
 // related records; the rules are applied here (certificateVerdict), so they
 // are tested in one place. The maintainer's rules (December 19, 2026;
 // docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md):
-//   - A permit needs a certificate when its COO1 fee is invoiced and paid; a
+//   - A permit needs a certificate when its COO1 or ZNCOO fee is invoiced and paid; a
 //     voided line never counts. Clean-up requires an active, unfinished
-//     task and no invoiced COO1 fee.
+//     task and no invoiced fee of either code.
 //   - Ready to issue: the building permit's own most recent Final and that of
 //     every linked electrical, HVAC and plumbing permit is Approved, CO
 //     Approved Open or CO Approved Closed, and on BLDNCC the Fire Inspection
@@ -120,11 +120,11 @@ function certificateVerdict(t, current, conflict){
   if (t.coTask.reopened) flags.push("Certificate task was reopened");
   if (t.fee.state !== "INVOICED") {
     if (!t.coTask.active && !t.coTask.uncertain) open.push("Verify an active certificate task in Accela");
-    if (["NONE", "NEW", "OTHER"].indexOf(t.fee.state) < 0 || t.fee.paid) open.push("Verify the COO1 fee");
+    if (["NONE", "NEW", "OTHER"].indexOf(t.fee.state) < 0 || t.fee.paid) open.push("Verify the certificate fee");
     if (open.length) return {group: "waiting", open: open, flags: flags, reason: ""};
     return {group: "cleanup", open: [], flags: flags, reason: CONFIG.CO.CLEANUP_REASONS[t.fee.state] || CONFIG.CO.CLEANUP_REASONS.NONE};
   }
-  if (!t.fee.paid) open.push("COO1 fee not paid");
+  if (!t.fee.paid) open.push("Certificate fee not paid");
   if (!certificateFinalApproved(t.final.result)) open.push("Building: " + certificateFinalText(t.final.result));
   if (t.commercial) {
     // "C" is an Approved Fire Inspection task beside one that is not. The
@@ -234,14 +234,14 @@ function certificateCardNames(){
   var n = {};
   n[CAT_NEEDS_REV] = "Waiting";
   n[CAT_READY] = "Ready To Issue";
-  n[CAT_OTHER] = "Clean-Up: Task Open, No COO1 Fee";
+  n[CAT_OTHER] = "Clean-Up: Task Open, No Certificate Fee";
   return n;
 }
 function certificateCardBlurbs(){
   var b = {};
   b[CAT_NEEDS_REV] = "Check the row for missing approvals, payment, incomplete records or a required refresh.";
-  b[CAT_READY] = "COO1 invoiced and paid; the building permit and every linked trade permit have an approved latest Final, and any reported commercial Fire Inspection task is approved. Check any flags, then confirm in Accela before issuing.";
-  b[CAT_OTHER] = "The Certificate of Occupancy task is open but the permit has no invoiced COO1 fee. Close the task or correct the fee in Accela.";
+  b[CAT_READY] = "A certificate fee (COO1 or ZNCOO) is invoiced and paid; the building permit and every linked trade permit have an approved latest Final, and any reported commercial Fire Inspection task is approved. Check any flags, then confirm in Accela before issuing.";
+  b[CAT_OTHER] = "The Certificate of Occupancy task is open but the permit has no invoiced certificate fee (COO1 or ZNCOO). Close the task or correct the fee in Accela.";
   return b;
 }
 
@@ -303,7 +303,7 @@ function certificateFacts(p){
     ["Task Active Since", startText],
     ["Record Status", t.recordStatus ? esc(t.recordStatus) : none],
     ["Type", t.type ? esc(t.type) : none],
-    ["COO1 Fee", esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '')],
+    ["Certificate Fee", esc(fee || "Unknown") + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '')],
     ["Certificate Task", esc((t.coTask.active ? "Active" : "No active task reported") +
       (t.coTask.uncertain ? ", reopening unconfirmed" : t.coTask.reopened ? ", reopened after completion" : "")) +
       (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '')]
@@ -346,7 +346,7 @@ function certificateUnreadableHtml(p){
 function certificateListHtml(cls, items){
   return '<ul class="' + cls + '">' + items.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join("") + '</ul>';
 }
-var CERTIFICATE_CLEANUP_TEXT = "The Certificate of Occupancy task is open without an invoiced COO1 fee: close the task or correct the fee in Accela.";
+var CERTIFICATE_CLEANUP_TEXT = "The Certificate of Occupancy task is open without an invoiced certificate fee (COO1 or ZNCOO): close the task or correct the fee in Accela.";
 function certificateSourceHtml(){
   return '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed. Source: ' +
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';

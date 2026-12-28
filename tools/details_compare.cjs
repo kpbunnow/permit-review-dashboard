@@ -54,9 +54,10 @@ function readDetails(root) {
 const DATE = /\d\d\/\d\d\/\d{4}/;
 const HEADINGS = new Set(["reviews", "issued", "certificate of occupancy", "inspections", "intake", "contacts and email"]);
 // Capitals do not count: 7.66 (D-98) gave the labels a capital on every word,
-// and the earlier window was written down before that.
+// and the earlier window was written down before that. Nor does the one label
+// renamed since: the COO1 fee is the certificate fee from 7.69 (D-102).
 function plain(x) {
-  if (typeof x === "string") return x.toLowerCase();
+  if (typeof x === "string") return x.toLowerCase().replace(/^coo1 fee$/, "certificate fee");
   if (Array.isArray(x)) return x.map(plain);
   if (!x || typeof x !== "object") return x;
   return Object.fromEntries(Object.entries(x).map(([k, v]) => [k === "foldTitle" ? k : k.toLowerCase(), plain(v)]));

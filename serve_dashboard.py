@@ -94,7 +94,7 @@ import site_plan_approvals
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.68"
+VERSION = "7.69"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -289,7 +289,7 @@ INTAKE_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 32 * 1024 * 1024, "max_
 
 # The Certificate of Occupancy tab (report_scripts.CO_SQL, 7.26): issued
 # BLDNRC / BLDNCC permits with the certificate task not completed and either
-# an invoiced COO1 fee or that task open without one; each row carries its
+# an invoiced COO1 or ZNCOO fee or that task open without one; each row carries its
 # linked trade permits. 5,279 permits on the December 19, 2026 city run;
 # loaded only while the tab is open. 20,000 leaves room without letting a
 # broken query flood the page; a permit's linked list is one value.
@@ -793,7 +793,7 @@ DATABASE_VIEWS = {
                                  "FireTask", "FireApproved", "FireStatus", "FireDate", "FireInspector",
                                  "FinalResult", "FinalDate", "FinalInspector", "Links"),
                      "grain": "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed",
-                     "scope": "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed",
+                     "scope": "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced certificate fee (COO1 or ZNCOO) or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed",
                      "payload": CO_PAYLOAD_BUDGET},
     "certificate_contacts": {"report": "certificate_contacts", "freshness": "live", "need_rows": False, "schema": 1,
                              "role": "enrichment", "load": "on demand", "probe": "db_certificate_contacts_live",

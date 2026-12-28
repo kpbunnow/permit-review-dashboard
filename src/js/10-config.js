@@ -271,11 +271,11 @@ var CONFIG = {
       { key: "hvac", label: "HVAC", noun: "HVAC", categories: ["New HVAC", "HVAC"] },
       { key: "plumbing", label: "Plumbing", noun: "plumbing", categories: ["New Plumbing", "Plumbing"] }
     ],
-    // The clean-up group's row text, by the COO1 fee's state.
+    // The clean-up group's row text, by the state of the certificate fee (COO1 or ZNCOO).
     CLEANUP_REASONS: {
-      NONE: "No COO1 fee",
-      NEW: "COO1 fee assessed, not invoiced",
-      OTHER: "COO1 fee voided or credited"
+      NONE: "No certificate fee",
+      NEW: "Certificate fee assessed, not invoiced",
+      OTHER: "Certificate fee voided or credited"
     }
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The

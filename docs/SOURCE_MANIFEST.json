@@ -155,7 +155,7 @@
       ],
       "role": "records",
       "schema": 4,
-      "scope": "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed",
+      "scope": "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced certificate fee (COO1 or ZNCOO) or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed",
       "timeout_s": 150
     },
     "history": {

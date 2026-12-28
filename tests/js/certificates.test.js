@@ -36,7 +36,7 @@ test('an unpaid fee or a building Final not approved keeps it waiting, and the r
   const D = domain();
   let t = item(D, {FeePaid: 'N'});
   assert.equal(t.verdict.group, 'waiting');
-  assert.deepEqual(Array.from(t.verdict.open), ['COO1 fee not paid']);
+  assert.deepEqual(Array.from(t.verdict.open), ['Certificate fee not paid']);
   t = item(D, {FinalResult: 'Not Approved'});
   assert.deepEqual(Array.from(t.verdict.open), ['Building: latest Final Not Approved']);
   t = item(D, {FinalResult: ''});
@@ -88,7 +88,7 @@ test('a linked trade Final not approved names that permit', () => {
 
 test('the clean-up group: the task open without an invoiced COO1 fee', () => {
   const D = domain();
-  const reasons = {NONE: 'No COO1 fee', NEW: 'COO1 fee assessed, not invoiced', OTHER: 'COO1 fee voided or credited'};
+  const reasons = {NONE: 'No certificate fee', NEW: 'Certificate fee assessed, not invoiced', OTHER: 'Certificate fee voided or credited'};
   for (const state of Object.keys(reasons)) {
     const t = item(D, {FeeState: state, FeePaid: 'N', FinalResult: ''});
     assert.equal(t.verdict.group, 'cleanup', state);

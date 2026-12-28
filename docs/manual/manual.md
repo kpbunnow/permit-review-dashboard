@@ -443,9 +443,9 @@ is shown, however old.
 
 | Group | What it means |
 |---|---|
-| Ready To Issue | At least one active invoiced COO1 fee is fully paid. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. If a commercial permit has a Fire Inspection task, it needs approval. |
+| Ready To Issue | At least one active invoiced certificate fee is fully paid: COO1, or ZNCOO for a zoning change of use. Either one is enough. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. If a commercial permit has a Fire Inspection task, it needs approval. |
 | Waiting | The row explains what to check. A payment or approval may be missing. If the data is old or a refresh failed, refresh again before you act. |
-| Clean-Up: Task Open, No COO1 Fee | The Certificate of Occupancy task is active (open) but the permit has no invoiced COO1 fee. Close the task or correct the fee in Accela. A task still waiting under **Up Next** in Accela is not open, so its permit is not listed until a COO1 fee is invoiced or the task becomes active. |
+| Clean-Up: Task Open, No Certificate Fee | The Certificate of Occupancy task is active (open) but the permit has no invoiced COO1 or ZNCOO fee. Close the task or correct the fee in Accela. A task still waiting under **Up Next** in Accela is not open, so its permit is not listed until one of these fees is invoiced or the task becomes active. |
 
 Some things are flagged for you to **check by hand**, after "Check by hand"
 on the row and in Full Details:
@@ -470,7 +470,7 @@ In **Full Details**, select a trade permit's number to open it in Accela.
 Search by a linked permit number to find its building permit. If a link
 cannot be read or two sources disagree on the record, check Accela.
 
-**Multiple COO1 fees.** One fully paid active invoiced line meets the payment
+**Several certificate fees.** One fully paid active invoiced line meets the payment
 rule even if another line is unpaid. Partial payments on separate lines
 do not add up to one paid line. A negative line is a credit and never
 counts as the fee or as a payment.
