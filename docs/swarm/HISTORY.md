@@ -435,3 +435,4 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 ## 7.67 One issuance queue
 
 - TRIAL-137-P (D-100): the queue `noreview` is gone from the views, the template studio and the hand-written cases; the fact itself (`iss_no_review`) stays, because it decides whether Building Code or Online Permits lists a permit. `RETIRED_VIEWS` carries saved filters over.
+- Review of [#427](https://github.com/kpbunnow/permit-review-dashboard/pull/427): held at `e54d6c0`. Choices saved in the queue were lost when another view had been saved after it; they move to At Permit Issuance now.

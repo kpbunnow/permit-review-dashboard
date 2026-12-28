@@ -90,6 +90,19 @@ module.exports = async function (scenario, origin) {
       // Clearing it clears it for good.
       await p.locator('#saveFiltersBtn').click();await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('input[name=rt][value=plan]').isChecked(),true);
+      // Another view was saved last: the queue's choices still wait in At Permit
+      // Issuance, unless that has its own; clearing them there clears them for good.
+      const kept=()=>p.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('permit-dash-view-filters')||'{}')).sort());
+      const put=own=>p.evaluate(own=>{const f=(rt,cat)=>({rt,cats:cat?[cat]:[],needSubs:[],revs:[],groups:[],taskType:'',preset:'all'}),plan=f('plan','');
+        localStorage.setItem('permit-dash-view-filters',JSON.stringify(Object.assign({plan,noreview:f('noreview','Permit Ready To Issue')},own?{issue:f('issue','Revisions Needed')}:{})));
+        localStorage.setItem('permit-dash-saved-filters',JSON.stringify(plan));},own);
+      for(const own of [true,false]){
+        await put(own);await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        await p.locator('input[name=rt][value=issue]').locator('..').click();
+        await p.waitForFunction(()=>document.querySelector('#saveFiltersBtn .hdr-btn-label').textContent==='Filters Saved');
+        assert.equal(await p.locator('.f-cat[value="Permit Ready To Issue"]').isChecked(),!own);assert.equal(await p.locator('.f-cat[value="Revisions Needed"]').isChecked(),own);
+      }
+      await p.locator('#saveFiltersBtn').click();assert.deepEqual(await kept(),['plan']);
     });
 
     await scenario("Issued Permits (S1 trial): lists issued permits as records, cards by recency, Full Details, saved view reopens", async p=>{
