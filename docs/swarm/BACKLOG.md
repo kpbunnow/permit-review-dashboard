@@ -27,8 +27,7 @@ Site Plan first ([TRIAL-130-L](HISTORY.md#765-site-plan-continuity)), then the m
 
 | ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
-| TRIAL-131-C | coordinator / V | Merging stops waiting when a pull request closes, its head changes or its base moves, and proves the merge on `main`. Benefit: no stale review is merged and V is not kept waiting | the maintainer's approval of the rule text | The approved mocked cases pass |
-| TRIAL-132-C | coordinator | Where ten merged pull requests spent their time | none | CI, waiting for V, repeats, holds and escaped defects, overlaps apart |
+| TRIAL-131-C | coordinator / V | Merging stops waiting when a pull request closes, its head changes or its base moves, and proves the merge on `main`. Benefit: no stale review is merged and V is not kept waiting | the maintainer's approval of the [rule text](../reviews/MERGE_CHECKS_PROPOSAL_7_65.md) | The approved mocked cases pass |
 | TRIAL-133-L | maintainer, then L / P | A new sample of Site Plan and permit pairs, judged without seeing the match. Benefit: the first test of the rules on pairs they were not made from | a city PC; [steps](../SITE_PLAN_APPROVAL_TRIAL.md#a-new-independent-sample) | Wrong, missed and uncertain matches by kind of evidence, counts only; no rule changes before |
 
 ## Then
