@@ -114,7 +114,12 @@ def target(ask, number, head):
 
 
 def checks(ask, head):
-    return ask("commits/%s/check-runs?per_page=100" % head)["check_runs"]
+    """Each check once, the newest: a pull request closed and opened again has older runs."""
+    newest = {}
+    for one in ask("commits/%s/check-runs?per_page=100" % head)["check_runs"]:
+        if one["name"] not in newest or one["id"] > newest[one["name"]]["id"]:
+            newest[one["name"]] = one
+    return list(newest.values())
 
 
 def not_ready(ask, number, head, base):
@@ -129,8 +134,11 @@ def not_ready(ask, number, head, base):
     if bad or not finished(runs):
         return "the checks do not pass: " + ("; ".join(bad) or "one is running again")
     # Only an answer that says so clearly counts as resolved.
+    threads = ask("pulls/%d/ccr/review_threads" % number)
+    if not isinstance(threads, list):
+        return "the line threads could not be read"
     if any(not (t.get("isResolved") is True or t.get("is_resolved") is True or t.get("resolved") is True)
-           for t in ask("pulls/%d/ccr/review_threads" % number)):
+           for t in threads):
         return "a line thread is not resolved"
     result = review(words(ask, number), head)
     return "" if result == "PASS" else "the review of %s is %s" % (head[:7], result)
@@ -139,7 +147,7 @@ def not_ready(ask, number, head, base):
 def merge(number, head):
     """(the merge commit, "") or (None when GitHub refused, "" when that is not known; its answer)"""
     done = subprocess.run(["gh", "api", "-X", "PUT", "%s/pulls/%d/merge" % (evidence.REPO, number),
-                           "-f", "sha=" + head, "-f", "merge_method=merge"], capture_output=True, text=True)
+                           "-f", "sha=" + head, "-f", "merge_method=merge"], capture_output=True, encoding="utf-8", errors="replace")
     said = (done.stderr if done.returncode else done.stdout or "").strip()[:300]
     if done.returncode:
         return (None if re.search(r"HTTP 4\d\d", done.stderr or "") else ""), said
@@ -155,6 +163,15 @@ def on_main(ask, number, commit):
     pull = ask("pulls/%d" % number)
     return (pull["merged"] is True and pull["merge_commit_sha"] == commit
             and ask("compare/%s...main?per_page=1" % commit)["behind_by"] == 0)
+
+
+def still_open(ask, number):
+    """An error is no proof that nothing merged: only an open pull request is."""
+    try:
+        pull = ask("pulls/%d" % number)
+        return pull["merged"] is False and pull["state"] == "open"
+    except (evidence.Unreadable, KeyError, TypeError):
+        return False
 
 
 def seen_on_main(ask, number, commit, sleep):
@@ -204,7 +221,7 @@ def run(number, head, minutes, ask, prove, merge=merge, sleep=time.sleep, say=pr
         say("HELD: " + why)
         return 1
     commit, answer = merge(number, head)
-    if commit is None:
+    if commit is None and still_open(ask, number):
         say("HELD: GitHub refused the merge: " + answer)
         return 1
     if not commit or not seen_on_main(ask, number, commit, sleep):

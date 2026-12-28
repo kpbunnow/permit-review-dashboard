@@ -30,9 +30,9 @@ def said(result, head=HEAD, **more):
 MAIN, NEWER, COMMIT = "c" * 40, "d" * 40, "e" * 40
 
 
-def check(name, conclusion="success"):
+def check(name, conclusion="success", number=1):
     """No conclusion: it still runs."""
-    return {"name": name, "status": "completed" if conclusion else "in_progress", "conclusion": conclusion}
+    return {"id": number, "name": name, "status": "completed" if conclusion else "in_progress", "conclusion": conclusion}
 
 
 def all_checks(**other):
@@ -205,7 +205,16 @@ class MergeReady(unittest.TestCase):
             self.assertEqual((code, merges, self.github.proofs), (1, [], 1), why)
             self.assertIn(why, lines)
 
+    def test_only_the_newest_run_of_a_check_counts(self):
+        old = check("Python 3.14 on ubuntu-24.04", "cancelled", number=0)
+        self.assertEqual(self.attempt([said("PASS")], checks=all_checks() + [old])[0], 0)
+        self.assertEqual(self.attempt([said("PASS")], checks=[old] + all_checks())[0], 0)
+        self.assertEqual(self.attempt([said("PASS")], checks=all_checks() + [dict(old, id=2)])[0], 1)
+
     def test_an_open_line_thread_blocks(self):
+        g = GitHub([said("PASS")])
+        g.ask = lambda path, ask=g.ask: {} if path.endswith("review_threads") else ask(path)
+        self.assertIn("could not be read", merge_ready.not_ready(g.ask, 7, HEAD, MAIN))
         for threads, code in (([{"isResolved": True}], 0), ([{"isResolved": False}], 1), ([{"id": 3}], 1),
                               ([{"isResolved": True}, {"isResolved": None}], 1)):
             self.assertEqual(self.attempt([said("PASS")], threads=threads)[0], code, threads)
@@ -229,6 +238,9 @@ class MergeReady(unittest.TestCase):
         self.assertEqual((code, len(merges)), (1, 1))
         self.assertIn("refused", lines)
         cases = {
+            "an error, though it merged": {"answer": (None, "HTTP 408"),
+                                           "events": {"merge": lambda g: g.pull.update(merged=True, state="closed")}},
+            "an error, and no answer after it": {"answer": (None, "HTTP 408"), "events": {"merge": lambda g: g.pull.clear()}},
             "merged: false, or no commit": {"answer": ("", "merged: false")},
             "the flag is not set": {"events": {"merge": lambda g: g.pull.update(merged=False)}},
             "another commit": {"events": {"merge": lambda g: g.pull.update(merge_commit_sha=OLD)}},
