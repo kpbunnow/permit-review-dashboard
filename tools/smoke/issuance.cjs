@@ -896,15 +896,29 @@ module.exports = async function (scenario, origin) {
       for(const l of lines)assert.equal(l[3],staff.get(l[0]),l[0]+' is copied with its own staff');
       assert.equal(lines[lines.length-1][0],order(specs())[4999]);
       // The warm page equals a clean load of the same answers.
-      const snap=async()=>({count:await p.locator('#countbar').innerText(),
+      // A row is drawn when it comes near the screen, so how many are drawn at
+      // once depends on timing: scroll until the first 50 are, then compare them all.
+      // By textContent: innerText is empty for a row the browser skips off screen
+      // (content-visibility), which depends on the window and its fonts.
+      const draw50=async()=>{
+        for(let tries=0;tries<100;tries++){
+          const left=await p.evaluate(()=>{const e=Array.from(document.querySelectorAll('#list > .rec:not(.hidden):not(.rec-capped)')).slice(0,50).find(e=>!e.textContent.trim());
+            if(e)e.scrollIntoView({block:'center'});return !!e;});
+          if(!left)break;
+          await p.waitForTimeout(50);
+        }
+        await p.evaluate(()=>window.scrollTo(0,0));
+      };
+      const snap=async()=>(await draw50(),{count:await p.locator('#countbar').innerText(),
         chips:await p.locator('#queueChips [data-queue-view]').evaluateAll(els=>els.map(b=>b.getAttribute('data-queue-view')+' '+b.innerText.replace(/\s+/g,' ').trim())),
         ids:await ids(),facts:await facts(),
-        drawn:await p.locator('#list > .rec:not(.hidden):not(.rec-capped)').evaluateAll(els=>els.slice(0,50).map(e=>e.getAttribute('data-record-id')+' | '+e.innerText.replace(/\s+/g,' ').trim()))});
+        drawn:await p.locator('#list > .rec:not(.hidden):not(.rec-capped)').evaluateAll(els=>els.slice(0,50).map(e=>e.getAttribute('data-record-id')+' | '+e.textContent.replace(/\s+/g,' ').trim()))});
       const warm=await snap();
       await p.reload();await count(p,4);await idle();
       await p.locator('input[name=rt][value=issued]').locator('..').click();
       await listed(5000);await settled();
       const clean=await snap();
+      assert.deepEqual([warm.drawn.length,warm.drawn.filter(t=>/\| $/.test(t))],[50,[]],'fifty rows, each drawn');
       assert.deepEqual(warm,clean,'the refreshed page and a clean load agree');
       assert.ok(clean.ids.includes(LAST)||st.opts.remove.includes(last));
     });
