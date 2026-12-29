@@ -531,3 +531,4 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 ## 7.80 Issued Permits goes back six years
 
 - D-113. Only the window and the time limits changed; the row limits have room by the city's own counts (36,855 over three years, 41,460 over five).
+- V held the first version: two Full Details records still expected three years. Merged as #441. Staff package 7.80, asked for by the maintainer. Staff walkthrough, five tasks: all done, three with some trouble; nothing that stops the release. The rest is in TRIAL-158-P.
