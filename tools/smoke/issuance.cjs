@@ -1974,7 +1974,7 @@ module.exports = async function (scenario, origin) {
       for (const c of coListed) {
         const line=lines.find(l=>l.split('\t')[0]===c.record);
         assert.ok(line&&line.includes(coStatus(c)),'copy: '+c.id);
-        if (c.expect.group==='ready'&&c.expect.flags.length) assert.ok(c.expect.flags.every(f=>line.includes(f)),'copy flag: '+c.id+' '+line);
+        if (c.expect.flags.length) assert.ok(c.expect.flags.every(f=>line.includes(f)),'copy flag: '+c.id+' '+line);
       }
       // D-30: completed before, no start date: no date, no days, last in both orders.
       const undated=['R15','R16','R17','R18','R19','R20','N01','N02','N05','N06'].map(id=>coCases.find(x=>x.id===id).record).sort();

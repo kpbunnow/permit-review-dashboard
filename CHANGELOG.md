@@ -6,8 +6,8 @@ All in **Certificate Of Occupancy**:
 
 - **The status of the certificate task is on the row,** as a grey label beside Ready To Issue or Waiting: In Process, Partial CoO Issued and the others that Accela has. The dashboard did not show it before, except inside Full Details. It does not change which card a permit is on.
 - **The comment entered with that status is on the line under the row,** and in Full Details with its date and who entered it. You can search for it. Copy List has the status, not the comment.
-- **The Staff column names the person who set the status.** It was always empty.
-- **Ready To Issue splits by that status.** Select the card and the Show row has No Status Yet and each status that a ready permit has now. Task Not Active is for permits whose fee is paid and whose Finals are approved, while the certificate task is not active in Accela.
+- **The Staff column names the person who set the status,** and you can filter by that name. The column was always empty.
+- **Ready To Issue splits by that status.** Select the card and the Show row has No Status Yet and each status that a ready permit has now. Task Not Active is for permits whose fee is paid and whose Finals are approved, while the certificate task is not active in Accela and has no status.
 - **"Check by hand:" is gone from the rows.** They say only what to check, such as No electrical permit linked. Copy List names it too.
 
 ## 7.77

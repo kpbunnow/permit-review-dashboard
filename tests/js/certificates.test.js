@@ -375,10 +375,12 @@ test('a long comment folds on its own line, so what is open stays in sight', () 
 });
 
 test('a status decides no card; each ready permit has exactly one choice, a waiting one none', () => {
-  const D = domain();
+  const D = domain(), long = 'Long status '.repeat(9).trim();
+  assert.equal(task(D, {CoTaskStatus: '', CoTaskComment: ''}).actionBy, '', 'a name without a status or comment is nobody\'s action');
   for (const [status, active, sub, tag] of [['', 'Y', 'co-none', ''], ['', 'N', 'co-idle', 'Task Not Active'],
     ['in  process', 'Y', 'co:in process', 'In Process'], ['Ready to Issue', 'Y', 'co:ready to issue', ''],
-    ['No CoO Required', 'N', 'co:no coo required', 'No CoO Required'], ['Some New Status', 'Y', 'co:some new status', 'Some New Status']]) {
+    ['No CoO Required', 'N', 'co:no coo required', 'No CoO Required'], ['Some New Status', 'Y', 'co:some new status', 'Some New Status'],
+    [long, 'Y', ('co:' + long.toLowerCase()).slice(0, 80), long]]) {
     const t = task(D, {CoTaskStatus: status, CoTaskActive: active});
     assert.equal(t.verdict.group, 'ready', status);
     assert.equal(t.chip, sub);
@@ -400,6 +402,7 @@ test('the choices stay in their own view, and a saved one is kept or refused', (
   const saved = v => Array.from(D.normalizeSavedFilters({rt: 'co', cats: [D.CAT_READY], needSubs: v}).needSubs);
   assert.deepEqual(saved(['co:in process', 'co:', 'nonsense', 'co:' + 'x'.repeat(200), 5]), ['co:in process']);
   assert.equal(D.subChipLabel('co:odd status'), 'Odd Status');
+  assert.equal(D.subChipLabel('co:no coo required'), 'No CoO Required');
 });
 
 test('a trade permit that is open and flagged is said once', () => {

@@ -72,10 +72,11 @@ function listCopyRow(r, rt, approvalGap){
   if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
-  // The task's status, then what to check; never its comment, which is free text.
+  // The task's status, then everything to check (what is open is only counted
+  // here, so nothing is left out as said); never its comment, which is free text.
   if (trk === "cof" && p.cof_item) {
     if (certificateTagText(p.cof_item)) status += " (" + certificateTagText(p.cof_item) + ")";
-    if (certificateFlagsLeft(p.cof_item.verdict).length) status += " — " + certificateFlagsLeft(p.cof_item.verdict).join(", ");
+    if (p.cof_item.verdict.flags.length) status += " — " + p.cof_item.verdict.flags.join(", ");
   }
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   if (trk === "lu" && p.lu_missing_task) status += (status ? " \u2014 " : "") + LAND_USE_UNNAMED_TAG;

@@ -194,7 +194,8 @@ function certificateItemFromRow(row){
     final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate)), inspector: clean(row.FinalInspector)},
     links: links.links, linksUnreadable: links.unreadable,
     active: true, activityKnown: true, complete: false, completionKnown: true,
-    reviewer: "", dept: "", actionBy: reviewerName(row.CoTaskBy)
+    reviewer: "", dept: "", // Someone acted only where they left a status or a comment.
+    actionBy: clean(row.CoTaskStatus) || clean(row.CoTaskComment) ? reviewerName(row.CoTaskBy) : ""
   };
   return setCertificateVerdict(item);
 }
@@ -250,29 +251,28 @@ function certificateTaskStatus(raw){
 }
 // Every ready permit has exactly one, so the choices add up to the card.
 function certificateSub(task){
-  return task.status ? CERTIFICATE_SUB + collapse(task.status) : task.active ? CERTIFICATE_SUB_NONE : CERTIFICATE_SUB_IDLE;
+  return task.status ? (CERTIFICATE_SUB + collapse(task.status)).slice(0, 80) : task.active ? CERTIFICATE_SUB_NONE : CERTIFICATE_SUB_IDLE;
 }
 // Also a saved choice, which comes from browser storage: a short text or nothing.
 function isCertificateSub(value){
   return value === CERTIFICATE_SUB_NONE || value === CERTIFICATE_SUB_IDLE ||
     (typeof value === "string" && value.indexOf(CERTIFICATE_SUB) === 0 && value.length > 3 && value.length <= 80);
 }
-// The choices, in their order: no status, Accela's own list, any other status
-// on a loaded permit, then the task that is not active. `quiet` ones show only
-// while a permit has them.
+// The choices, in their order: no status, each status a loaded permit has
+// (Accela's own list first), then the task that is not active. `quiet` ones show
+// only while a permit has them.
 function certificateSubs(permits){
   var out = [{value: CERTIFICATE_SUB_NONE, label: "No Status Yet", why: "The Certificate Of Occupancy task is active and has no status in Accela."}];
-  var seen = {}, more = [];
-  function add(list, label){
-    var value = CERTIFICATE_SUB + collapse(label);
-    if (seen[value] || !isCertificateSub(value)) return;
+  var seen = {}, used = [];
+  function place(s){ var i = CONFIG.CO.TASK_STATUSES.indexOf(s.label); return i < 0 ? CONFIG.CO.TASK_STATUSES.length : i; }
+  (permits || []).forEach(function(p){
+    var label = p.cof_item ? p.cof_item.coTask.status : "", value = label && certificateSub(p.cof_item.coTask);
+    if (!label || seen[value]) return;
     seen[value] = true;
-    list.push({value: value, label: label, quiet: true, why: "The status of the Certificate Of Occupancy task in Accela."});
-  }
-  CONFIG.CO.TASK_STATUSES.forEach(function(s){ add(out, s); });
-  (permits || []).forEach(function(p){ if (p.cof_item && p.cof_item.coTask.status) add(more, p.cof_item.coTask.status); });
-  more.sort(function(a, b){ return a.label < b.label ? -1 : 1; });
-  return out.concat(more, [{value: CERTIFICATE_SUB_IDLE, label: "Task Not Active", quiet: true,
+    used.push({value: value, label: label, quiet: true, why: "The status of the Certificate Of Occupancy task in Accela."});
+  });
+  used.sort(function(a, b){ return place(a) - place(b) || (a.label < b.label ? -1 : 1); });
+  return out.concat(used, [{value: CERTIFICATE_SUB_IDLE, label: "Task Not Active", quiet: true,
     why: "The certificate fee is paid and the Finals are approved, but the Certificate Of Occupancy task is not active in Accela."}]);
 }
 // The words of the row's tag: the status, or that a ready permit's task is not

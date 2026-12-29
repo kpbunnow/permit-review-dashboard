@@ -14494,7 +14494,8 @@ function certificateItemFromRow(row){
     final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate)), inspector: clean(row.FinalInspector)},
     links: links.links, linksUnreadable: links.unreadable,
     active: true, activityKnown: true, complete: false, completionKnown: true,
-    reviewer: "", dept: "", actionBy: reviewerName(row.CoTaskBy)
+    reviewer: "", dept: "", // Someone acted only where they left a status or a comment.
+    actionBy: clean(row.CoTaskStatus) || clean(row.CoTaskComment) ? reviewerName(row.CoTaskBy) : ""
   };
   return setCertificateVerdict(item);
 }
@@ -14550,29 +14551,28 @@ function certificateTaskStatus(raw){
 }
 // Every ready permit has exactly one, so the choices add up to the card.
 function certificateSub(task){
-  return task.status ? CERTIFICATE_SUB + collapse(task.status) : task.active ? CERTIFICATE_SUB_NONE : CERTIFICATE_SUB_IDLE;
+  return task.status ? (CERTIFICATE_SUB + collapse(task.status)).slice(0, 80) : task.active ? CERTIFICATE_SUB_NONE : CERTIFICATE_SUB_IDLE;
 }
 // Also a saved choice, which comes from browser storage: a short text or nothing.
 function isCertificateSub(value){
   return value === CERTIFICATE_SUB_NONE || value === CERTIFICATE_SUB_IDLE ||
     (typeof value === "string" && value.indexOf(CERTIFICATE_SUB) === 0 && value.length > 3 && value.length <= 80);
 }
-// The choices, in their order: no status, Accela's own list, any other status
-// on a loaded permit, then the task that is not active. `quiet` ones show only
-// while a permit has them.
+// The choices, in their order: no status, each status a loaded permit has
+// (Accela's own list first), then the task that is not active. `quiet` ones show
+// only while a permit has them.
 function certificateSubs(permits){
   var out = [{value: CERTIFICATE_SUB_NONE, label: "No Status Yet", why: "The Certificate Of Occupancy task is active and has no status in Accela."}];
-  var seen = {}, more = [];
-  function add(list, label){
-    var value = CERTIFICATE_SUB + collapse(label);
-    if (seen[value] || !isCertificateSub(value)) return;
+  var seen = {}, used = [];
+  function place(s){ var i = CONFIG.CO.TASK_STATUSES.indexOf(s.label); return i < 0 ? CONFIG.CO.TASK_STATUSES.length : i; }
+  (permits || []).forEach(function(p){
+    var label = p.cof_item ? p.cof_item.coTask.status : "", value = label && certificateSub(p.cof_item.coTask);
+    if (!label || seen[value]) return;
     seen[value] = true;
-    list.push({value: value, label: label, quiet: true, why: "The status of the Certificate Of Occupancy task in Accela."});
-  }
-  CONFIG.CO.TASK_STATUSES.forEach(function(s){ add(out, s); });
-  (permits || []).forEach(function(p){ if (p.cof_item && p.cof_item.coTask.status) add(more, p.cof_item.coTask.status); });
-  more.sort(function(a, b){ return a.label < b.label ? -1 : 1; });
-  return out.concat(more, [{value: CERTIFICATE_SUB_IDLE, label: "Task Not Active", quiet: true,
+    used.push({value: value, label: label, quiet: true, why: "The status of the Certificate Of Occupancy task in Accela."});
+  });
+  used.sort(function(a, b){ return place(a) - place(b) || (a.label < b.label ? -1 : 1); });
+  return out.concat(used, [{value: CERTIFICATE_SUB_IDLE, label: "Task Not Active", quiet: true,
     why: "The certificate fee is paid and the Finals are approved, but the Certificate Of Occupancy task is not active in Accela."}]);
 }
 // The words of the row's tag: the status, or that a ready permit's task is not
@@ -17590,9 +17590,10 @@ function subChipCard(value){
 }
 function subChipLabel(value){
   var known = allSubChips().filter(function(s){ return s.value === value; })[0];
-  // A saved certificate status that no loaded permit has: its words are its value.
-  return known ? known.label : value.indexOf(CERTIFICATE_SUB) ? value :
-    value.slice(CERTIFICATE_SUB.length).replace(/(^| )([a-z])/g, function(m){ return m.toUpperCase(); });
+  if (known || value.indexOf(CERTIFICATE_SUB)) return known ? known.label : value;
+  // A saved certificate status that no loaded permit has: Accela's words, else its value.
+  var words = value.slice(CERTIFICATE_SUB.length), listed = certificateTaskStatus(words);
+  return listed !== words ? listed : words.replace(/(^| )([a-z])/g, function(m){ return m.toUpperCase(); });
 }
 function allSubChips(){
   return NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS, certificateSubs(STATE.permits));
@@ -21202,10 +21203,11 @@ function listCopyRow(r, rt, approvalGap){
   if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
-  // The task's status, then what to check; never its comment, which is free text.
+  // The task's status, then everything to check (what is open is only counted
+  // here, so nothing is left out as said); never its comment, which is free text.
   if (trk === "cof" && p.cof_item) {
     if (certificateTagText(p.cof_item)) status += " (" + certificateTagText(p.cof_item) + ")";
-    if (certificateFlagsLeft(p.cof_item.verdict).length) status += " — " + certificateFlagsLeft(p.cof_item.verdict).join(", ");
+    if (p.cof_item.verdict.flags.length) status += " — " + p.cof_item.verdict.flags.join(", ");
   }
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   if (trk === "lu" && p.lu_missing_task) status += (status ? " \u2014 " : "") + LAND_USE_UNNAMED_TAG;

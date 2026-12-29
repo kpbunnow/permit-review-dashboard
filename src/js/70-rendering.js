@@ -228,9 +228,10 @@ function subChipCard(value){
 }
 function subChipLabel(value){
   var known = allSubChips().filter(function(s){ return s.value === value; })[0];
-  // A saved certificate status that no loaded permit has: its words are its value.
-  return known ? known.label : value.indexOf(CERTIFICATE_SUB) ? value :
-    value.slice(CERTIFICATE_SUB.length).replace(/(^| )([a-z])/g, function(m){ return m.toUpperCase(); });
+  if (known || value.indexOf(CERTIFICATE_SUB)) return known ? known.label : value;
+  // A saved certificate status that no loaded permit has: Accela's words, else its value.
+  var words = value.slice(CERTIFICATE_SUB.length), listed = certificateTaskStatus(words);
+  return listed !== words ? listed : words.replace(/(^| )([a-z])/g, function(m){ return m.toUpperCase(); });
 }
 function allSubChips(){
   return NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS, certificateSubs(STATE.permits));
