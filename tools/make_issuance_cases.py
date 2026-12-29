@@ -175,8 +175,8 @@ class Case(dc.Case):
 ACTIONS = {"Collect balance": "Check payment", "Credit balance": "Check credit balance",
            "Uninvoiced fee": "Check uninvoiced fee", "Hold or lock": "Check hold or lock",
            "Open prerequisite": "Check open tasks", "Conflicting evidence": "Compare issuance rows",
-           "Record identity": "Check record identity", "Additional info requested": "Check record status",
-           "Record status Issued": "Check record status", "Record status Rejected": "Check record status", "Refresh required": "Refresh issuance"}
+           "Record identity": "Check record identity", "Additional info requested": "Check record status: Additional Info Requested",
+           "Record status Issued": "Check record status: Issued", "Record status Rejected": "Check record status: Rejected", "Refresh required": "Refresh issuance"}
 # A label with no action of its own (Missing balance, Missing fee data) gives
 # no single next action: the page shows the text and nothing to press.
 

@@ -9940,7 +9940,14 @@ function issuanceRecordReasons(e){
   if (!status || ISSUANCE_WORKING_STATUSES.indexOf(key) >= 0) return [];
   var asked = /^additional info(rmation)? (requested|required)$/.test(key);
   return [{kind: asked && e.balance > 0 && !underOneCent(e.balance) ? "applicant" : "verify", label: asked ? "Additional info requested" : "Record status " + status,
-    action: "Check record status", text: "Record status in Accela: " + status}];
+    action: "Check record status: " + status, text: "Record status in Accela: " + status}];
+}
+
+// The record status to say on a Balance Due row as well: money is not all that
+// is missing. "" on every other row, which names what to check itself.
+function issuanceAskedText(p, sub){
+  var t = sub === SUB_ISS_BALANCE && p.has_iss && p.iss_tasks && p.iss_tasks[0];
+  return t && issuanceRecordReasons(t.evidence).length ? t.evidence.recordStatus : "";
 }
 
 // What the row proves, as reasons it is NOT ready (empty = ready on the
@@ -10237,7 +10244,7 @@ function issuanceRowStatus(p){
   }
   return {text: text, sub: sub, title: v.text,
     cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : sub === SUB_ISS_BUILDING ? CAT_IN_LINE : CAT_NEEDS_REV,
-    why: sub === SUB_ISS_VERIFY ? v.action || "" : sub === SUB_ISS_BUILDING ? v.blockers : "", blockers: sub === SUB_ISS_VERIFY || sub === SUB_ISS_BUILDING ? v.blockers || "" : ""};
+    why: sub === SUB_ISS_VERIFY ? v.action || "" : sub === SUB_ISS_BUILDING ? v.blockers : issuanceAskedText(p, sub), blockers: sub === SUB_ISS_VERIFY || sub === SUB_ISS_BUILDING ? v.blockers || "" : ""};
 }
 
 var SUB_ISS_READY = "Ready To Issue", SUB_ISS_VERIFY = "Needs Verification", SUB_ISS_BALANCE = "Balance Due",
@@ -18131,7 +18138,8 @@ function renderTrackBlock(p, b){
   // Copy list and drafts read it, not the screen.
   var owed = b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
-  var iss = owed ? '<span class="rec-iss">' + owed + '</span>'
+  var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
+  var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
     : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
     // "Balance due $355." under a row whose status already says it.
@@ -18940,7 +18948,8 @@ var ALL_EMAIL_TEMPLATES = projectEmailTemplates([{"id": "t1045880718-2407861241-
 var SUGGESTED_TEMPLATES = {
   "studio_dash_historic_instructions": function(){ return true; },
   "studio_t1981350196-1855480435-1981996322": function(p){
-    return !p.has_isd && readyToIssueOrBalance(p);  // "has not yet been issued"
+    return !p.has_isd && readyToIssueOrBalance(p) &&   // "has not yet been issued"
+      !issuanceAskedText(p, SUB_ISS_BALANCE);           // nor when something else was asked of the applicant
   }
 };
 function readyToIssueOrBalance(p){
@@ -21037,6 +21046,8 @@ function listCopyRow(r, rt, approvalGap){
   var at = task && (REVIEW_TRACKS[trk] || {}).readyOverride ? issuanceRowStatus(p) : null;
   if (at) status = at.text + (at.blockers ? " \u2014 " + at.blockers : "");
   if ((at && at.sub === SUB_ISS_BALANCE) || (trk === "iss" && task && task.sub === SUB_ISS_BALANCE)) status = clean(status + " " + formatBalance(issuanceAmount(p)));
+  var asked = at || trk === "iss" ? issuanceAskedText(p, at ? at.sub : task && task.sub) : "";
+  if (asked) status += " \u2014 " + asked;
   if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
@@ -23230,9 +23241,9 @@ function sendSelectedEmails(btn, ev){
 // code. Until 7.75 the text box took the first away and staff could edit the rest.
 function emailClean(data){
   function noBraces(s){ return s.replace(/\{/g, "(").replace(/\}/g, ")"); }
-  var body = data.body.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
+  var body = data.body.replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
   return {to: data.to, cc: data.cc, bcc: data.bcc,
-    subject: noBraces(data.subject.replace(/[\x00-\x1f\x7f]+/g, " ")).trim(),
+    subject: noBraces(data.subject.replace(/[\x00-\x1f\x7f\u0085\u2028\u2029]+/g, " ")).trim(),
     body: body.split("\n").map(function(line){
       return emailRender(line).html.indexOf("<a ") === 0 ? line : noBraces(line);
     }).join("\n")};

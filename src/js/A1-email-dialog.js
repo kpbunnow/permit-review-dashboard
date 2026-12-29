@@ -41,9 +41,9 @@ function sendSelectedEmails(btn, ev){
 // code. Until 7.75 the text box took the first away and staff could edit the rest.
 function emailClean(data){
   function noBraces(s){ return s.replace(/\{/g, "(").replace(/\}/g, ")"); }
-  var body = data.body.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
+  var body = data.body.replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
   return {to: data.to, cc: data.cc, bcc: data.bcc,
-    subject: noBraces(data.subject.replace(/[\x00-\x1f\x7f]+/g, " ")).trim(),
+    subject: noBraces(data.subject.replace(/[\x00-\x1f\x7f\u0085\u2028\u2029]+/g, " ")).trim(),
     body: body.split("\n").map(function(line){
       return emailRender(line).html.indexOf("<a ") === 0 ? line : noBraces(line);
     }).join("\n")};

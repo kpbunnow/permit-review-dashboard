@@ -121,7 +121,14 @@ function issuanceRecordReasons(e){
   if (!status || ISSUANCE_WORKING_STATUSES.indexOf(key) >= 0) return [];
   var asked = /^additional info(rmation)? (requested|required)$/.test(key);
   return [{kind: asked && e.balance > 0 && !underOneCent(e.balance) ? "applicant" : "verify", label: asked ? "Additional info requested" : "Record status " + status,
-    action: "Check record status", text: "Record status in Accela: " + status}];
+    action: "Check record status: " + status, text: "Record status in Accela: " + status}];
+}
+
+// The record status to say on a Balance Due row as well: money is not all that
+// is missing. "" on every other row, which names what to check itself.
+function issuanceAskedText(p, sub){
+  var t = sub === SUB_ISS_BALANCE && p.has_iss && p.iss_tasks && p.iss_tasks[0];
+  return t && issuanceRecordReasons(t.evidence).length ? t.evidence.recordStatus : "";
 }
 
 // What the row proves, as reasons it is NOT ready (empty = ready on the
@@ -418,7 +425,7 @@ function issuanceRowStatus(p){
   }
   return {text: text, sub: sub, title: v.text,
     cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : sub === SUB_ISS_BUILDING ? CAT_IN_LINE : CAT_NEEDS_REV,
-    why: sub === SUB_ISS_VERIFY ? v.action || "" : sub === SUB_ISS_BUILDING ? v.blockers : "", blockers: sub === SUB_ISS_VERIFY || sub === SUB_ISS_BUILDING ? v.blockers || "" : ""};
+    why: sub === SUB_ISS_VERIFY ? v.action || "" : sub === SUB_ISS_BUILDING ? v.blockers : issuanceAskedText(p, sub), blockers: sub === SUB_ISS_VERIFY || sub === SUB_ISS_BUILDING ? v.blockers || "" : ""};
 }
 
 var SUB_ISS_READY = "Ready To Issue", SUB_ISS_VERIFY = "Needs Verification", SUB_ISS_BALANCE = "Balance Due",

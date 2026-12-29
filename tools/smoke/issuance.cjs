@@ -2073,6 +2073,15 @@ module.exports = async function (scenario, origin) {
         assert.ok(line&&line.includes(c.expect.decision),'copy: '+c.id);
         if(c.expect.decision==='Needs Verification')assert.ok(line.includes(c.expect.blockers.join(', ')),'copy blockers: '+c.id+' '+line);
       }
+      // D-108: the row itself names a record status that speaks against issuing, beside a balance too.
+      const row=id=>p.locator('.rec[data-record-id="'+dvDoc.cases.find(x=>x.id===id).record+'"]');
+      assert.match(await row('K15').innerText(),/Record status in Accela: Rejected/);
+      await p.locator('input[name=rt][value=sign]').locator('..').click();
+      assert.match(await row('K16').innerText(),/Needs Verification\s+Check record status: Additional Info Requested/);
+      assert.match(await row('K17').innerText(),/Balance Due\s+\$25\s+Additional Info Requested/);
+      assert.doesNotMatch(await row('G02').innerText(),/Requested/);
+      await p.evaluate(()=>{window.__clip='';});await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      assert.match(await p.evaluate(id=>window.__clip.split(/\r?\n/).find(l=>l.startsWith(id)),dvDoc.cases.find(x=>x.id==='K17').record),/Balance Due \$25(\.00)? \u2014 Additional Info Requested/);
     });
 
     await scenario("DV1: one permit through balance due, payment, a failed refresh, a new hold, its release and completion",async p=>{

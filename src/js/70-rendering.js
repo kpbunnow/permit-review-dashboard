@@ -901,7 +901,8 @@ function renderTrackBlock(p, b){
   // Copy list and drafts read it, not the screen.
   var owed = b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
-  var iss = owed ? '<span class="rec-iss">' + owed + '</span>'
+  var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
+  var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
     : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
     // "Balance due $355." under a row whose status already says it.

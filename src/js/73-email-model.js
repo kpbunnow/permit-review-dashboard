@@ -181,7 +181,8 @@ var ALL_EMAIL_TEMPLATES = projectEmailTemplates(@@PROJECT_TEMPLATES@@).concat(EM
 var SUGGESTED_TEMPLATES = {
   "studio_dash_historic_instructions": function(){ return true; },
   "studio_t1981350196-1855480435-1981996322": function(p){
-    return !p.has_isd && readyToIssueOrBalance(p);  // "has not yet been issued"
+    return !p.has_isd && readyToIssueOrBalance(p) &&   // "has not yet been issued"
+      !issuanceAskedText(p, SUB_ISS_BALANCE);           // nor when something else was asked of the applicant
   }
 };
 function readyToIssueOrBalance(p){

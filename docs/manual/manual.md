@@ -276,7 +276,7 @@ The others are parts of **At Permit Issuance** in Building Code:
 | Show | Meaning |
 |---|---|
 | Ready To Issue | No balance, every fee invoiced, no hold and nothing else open. Confirm in Accela before issuing. |
-| Balance Due | Only a balance is in the way. The row shows the amount. |
+| Balance Due | Only a balance is in the way. The row shows the amount, and **Additional Info Requested** when the applicant was asked for that too. |
 | Needs Verification | A fee not invoiced, a hold or lock, another open task, a record status to check, or missing information. The row says which. |
 | Waiting On Building Permit | Linked in Accela to a building permit that is not issued. Shown only while there is one. |
 
@@ -409,7 +409,7 @@ their records are in one group.
 |---|---|
 | Waiting On Building Permit | An electrical, plumbing or HVAC permit linked in Accela to a building permit that is not issued yet. The row names the building permit; select its number to open it. Do not issue the trade permit first. |
 | Needs Verification | Fees, holds, open tasks or missing data need a check. Read the reason on the row. |
-| Balance Due | Money is due and no other blocker is reported. |
+| Balance Due | Money is due and no other blocker is reported. A row that also says **Additional Info Requested** waits for more than the payment. |
 | Ready To Issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks, no linked building permit still waiting to be issued and no Plan or Zoning review left unfinished (two that were never started do not count). |
 
 **Full Details** shows the original workflow status. The list and

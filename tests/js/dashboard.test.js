@@ -720,7 +720,7 @@ test("email: the text is escaped, only approved links resolve, and unusable draf
   assert.equal(D.emailIssue(data),"");
   assert.ok(!D.emailNeedsFilling(data));
   // Report text that email_drafts.py would refuse is made fit first; link codes stay.
-  const clean=D.emailClean({...data,subject:"A\r\nB {x}",body:"One\r\nTwo\rThree\u0007 {x}\n{coa}\n\tEnd"});
+  const clean=D.emailClean({...data,subject:"A\r\u2028\u0085B {x}",body:"One\r\nTwo\rThree\u0007 {x}\n{coa}\n\tEnd"});
   assert.deepEqual([clean.subject,clean.body,clean.to],["A B (x)","One\nTwo\nThree (x)\n{coa}\n\tEnd",data.to]);
   // A missing field does not stop the draft (7.75): staff are told to fill it in.
   for(const body of ["[DESCRIPTION]", "To pay: [BALANCE]"]) {
