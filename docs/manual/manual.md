@@ -290,8 +290,9 @@ See [Missing permits](#a-permit-i-expected-is-missing).
 ![The Sign/Letter view](images/sign-view.png "At Permit Issuance is selected; the three chips (1) narrow it.")
 
 Sign permits and zoning letters appear under Sign/Letter, not Zoning. The
-review stages are similar, without a card for a building review. Each row's
-badge says **Sign** or **Letter**.
+review stages are similar, without a card for a building review. **Review Done**
+shows only while a permit is approved and not at issuance yet. Each row's badge
+says **Sign** or **Letter**.
 
 When the Zoning Review is done and the permit moves to the **Issuance** task in
 Accela, it is under **At Permit Issuance**. Select that card to narrow it:

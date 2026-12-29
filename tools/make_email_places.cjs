@@ -27,7 +27,7 @@ function places() {
     const out = [["manual", "Any Record"]], record = D.REVIEW_TRACKS[v.track].kind === "record";
     cards.forEach(([code, cat]) => {
       const name = D.categoryLabel(cat, v.id);
-      if ((v.hideCategories || []).includes(cat) || NO_MESSAGE.has(name)) return;
+      if ((v.hideCategories || []).concat(v.quietCategories || []).includes(cat) || NO_MESSAGE.has(name)) return;
       out.push([code, name]);
       // The two smaller choices under Needs Review, in the review views.
       if (code === "card_review" && !record && !v.online) D.NEEDS_REVIEW_SUBS.forEach(s =>

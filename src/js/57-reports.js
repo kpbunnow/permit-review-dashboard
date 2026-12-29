@@ -1261,7 +1261,7 @@ function viewBanner(id, reports, now){
   // One of the reports that add records, still loading, is the yellow flag's.
   var settled = view.adds ? Object.assign({}, view, {adds: view.adds.filter(function(x){ return freshnessState(reports[x], now) !== "loading"; })}) : view;
   var notice = viewSourceNotice(settled, reports[id], reports);
-  if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
+  if (notice) f = Object.assign({}, f, {icon: f.banner ? f.icon : "\u26A0", banner: f.banner ? f.banner + " " + notice : notice});
   return f;
 }
 

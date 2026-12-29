@@ -64,10 +64,15 @@ module.exports = async function (scenario, origin) {
       await card('At Permit Issuance').click();assert.equal(await shown(),'1234');
       assert.deepEqual(await chips(),['– Ready To Issue','– Balance Due','4 Needs Verification']);
       assert.match(await p.locator('#sourceBanner .src-msg').innerText(),/out of date\. Check sign permits at issuance in Accela/);
-      // Never loaded: the view says what may be missing, and no zero.
+      assert.equal(await p.locator('#sourceBanner .src-ic').innerText(),'\u26A0');
+      // Never loaded: the view says what may be missing, and no zero. Approved
+      // and not at Issuance yet: on a card of its own, only while there is one.
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',
+        '<Details RECORD_ID="'+S(5)+'" ZoningReview_STATUS="Approved" ZoningReview_STATUS_DATE="2026-12-01T00:00:00" ACTIVE_WORKFLOW="Fee Payment" /></Details_Collection>')}));
       await p.reload();await idle();
       await p.locator('input[name=rt][value=sign]').locator('..').click();
       assert.match(await p.locator('body').innerText(),/Sign permits at issuance may be missing/);
+      assert.match(await card('Review Done').innerText(),/^1\s+Review Done$/);
     });
 
     await scenario("Issuance: ready only on full evidence, reasons on every other row", async p=>{

@@ -1202,14 +1202,14 @@ function updateSubChips(subCounts, cats, wait){
 }
 
 function recountCards(counts, wait){
+  var quiet = [CAT_OTHER].concat(reviewTypeDef(reviewType()).quietCategories || []);
   barAll("[data-card-count]").forEach(function(el){
     var cat = el.getAttribute("data-card-count");
     setCount(el, counts[cat], wait);
-    // An empty "Other" card is not shown (unless it is a chosen filter).
-    if (cat === CAT_OTHER) {
-      var card = el.closest(".card"), box = card && card.querySelector("input");
-      if (card) card.classList.toggle("card-empty", !counts[cat] && !(box && box.checked));
-    }
+    // An empty "Other" card, or one the view declares quiet, is not shown
+    // (unless it is a chosen filter).
+    var card = el.closest(".card"), box = card && card.querySelector("input");
+    if (card) card.classList.toggle("card-empty", quiet.indexOf(cat) >= 0 && !counts[cat] && !(box && box.checked));
   });
 }
 

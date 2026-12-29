@@ -241,15 +241,19 @@ function finishIssuance(){
 // also settles a report of the same day that still shows the review as open.
 // While that review is open beside Issuance, the permit stays with its
 // reviewer, under the review's own card.
-// Nothing of the row is taken while sources disagree on the record's key.
+// Nothing of the row is taken while sources disagree on the record's key: the
+// answer may then be another permit's, so a review that is open stays open.
 function listSignAtIssuance(p, row){
   p.has_zon = true;
-  if (identityConflict(p)) { p.ready = true; return; }
+  function reviewing(){ return ["open", "not started"].indexOf(reviewStanding(p, "zon")) >= 0; }
+  if (identityConflict(p)) { if (!p.sources.main || !reviewing()) p.ready = true; return; }
   var status = clean(row.ZoningStatus), raw = clean(row.ZoningStatusDate), date = parseDate(raw);
   var sameDay = !!(date && p.zon_status_date) && +dayStart(date) === +dayStart(p.zon_status_date);
   if (status) adoptTrack(p, "zon", status, clean(row.ZoningActionBy), date, clean(row.ZoningComments), raw, sameDay);
-  var open = clean(row.OtherOpen).split(",").some(function(n){ return taskNameKey(n) === "zoningreview"; }) ||
-    liveTasksFor(p, "zon").some(taskOutstanding) || (p.zon_status_date && (!date || p.zon_status_date > date) && !!status);
+  // Named active by the answer itself: open even before it has a status.
+  var named = clean(row.OtherOpen).split(",").some(function(n){ return taskNameKey(n) === "zoningreview"; });
+  if (named && reviewing()) return;
+  var open = liveTasksFor(p, "zon").some(taskOutstanding) || (p.zon_status_date && (!date || p.zon_status_date > date) && !!status);
   if (open && reviewStanding(p, "zon") === "open") return;
   p.ready = true;
   p.task = clean(row.Task);

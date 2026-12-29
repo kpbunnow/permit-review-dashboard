@@ -3662,6 +3662,7 @@ function intakeCardBlurbs(){
 //              workflow: landUseListedWithoutTask, D-44). recordOpen is not
 //              asked for such a record, so the function itself must refuse a
 //              closed one. Default: a record needs a task that passes the filters
+//   quietCategories  cards shown only while a record is in them, as Other is
 //   adds       other sources that add records of their own to this view, by id
 //              (ADDED_RECORDS in 57-reports.js names them in its notices)
 //   issuanceSubs  its At Permit Issuance card opens into Ready To Issue,
@@ -3741,9 +3742,11 @@ var REVIEW_TYPES = [
     // view is "Sign/Letter"; its id stays "sign" (saved filters store it).
     // 7.73 (D-106): and sign permits at Issuance, from the live issuance
     // answer. No sign permit or letter has a Building Code review, so no card
-    // waits for one.
+    // waits for one: Review Done shows only while a permit is approved and
+    // not at Issuance yet, so the cards still add up.
     requires: ["haszon", "sign"], excludes: [], adds: ["tasks", "issuance"],
-    hideCategories: [CAT_REV_DONE], issuanceSubs: true,
+    quietCategories: [CAT_REV_DONE], issuanceSubs: true,
+    categoryBlurbs: (function(){ var b = {}; b[CAT_REV_DONE] = "The Zoning Review is approved, and the permit is not at Issuance yet."; return b; })(),
     approvedLabel: "Review Done" },
   { id: "hist", label: "Historic", track: "hist",
     selector: "historic",
@@ -3957,7 +3960,7 @@ var VIEW_FIELDS = {
   hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
-  hideCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"],
+  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"],
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
   queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],
@@ -9519,7 +9522,7 @@ function viewBanner(id, reports, now){
   // One of the reports that add records, still loading, is the yellow flag's.
   var settled = view.adds ? Object.assign({}, view, {adds: view.adds.filter(function(x){ return freshnessState(reports[x], now) !== "loading"; })}) : view;
   var notice = viewSourceNotice(settled, reports[id], reports);
-  if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
+  if (notice) f = Object.assign({}, f, {icon: f.banner ? f.icon : "\u26A0", banner: f.banner ? f.banner + " " + notice : notice});
   return f;
 }
 
@@ -10141,15 +10144,19 @@ function finishIssuance(){
 // also settles a report of the same day that still shows the review as open.
 // While that review is open beside Issuance, the permit stays with its
 // reviewer, under the review's own card.
-// Nothing of the row is taken while sources disagree on the record's key.
+// Nothing of the row is taken while sources disagree on the record's key: the
+// answer may then be another permit's, so a review that is open stays open.
 function listSignAtIssuance(p, row){
   p.has_zon = true;
-  if (identityConflict(p)) { p.ready = true; return; }
+  function reviewing(){ return ["open", "not started"].indexOf(reviewStanding(p, "zon")) >= 0; }
+  if (identityConflict(p)) { if (!p.sources.main || !reviewing()) p.ready = true; return; }
   var status = clean(row.ZoningStatus), raw = clean(row.ZoningStatusDate), date = parseDate(raw);
   var sameDay = !!(date && p.zon_status_date) && +dayStart(date) === +dayStart(p.zon_status_date);
   if (status) adoptTrack(p, "zon", status, clean(row.ZoningActionBy), date, clean(row.ZoningComments), raw, sameDay);
-  var open = clean(row.OtherOpen).split(",").some(function(n){ return taskNameKey(n) === "zoningreview"; }) ||
-    liveTasksFor(p, "zon").some(taskOutstanding) || (p.zon_status_date && (!date || p.zon_status_date > date) && !!status);
+  // Named active by the answer itself: open even before it has a status.
+  var named = clean(row.OtherOpen).split(",").some(function(n){ return taskNameKey(n) === "zoningreview"; });
+  if (named && reviewing()) return;
+  var open = liveTasksFor(p, "zon").some(taskOutstanding) || (p.zon_status_date && (!date || p.zon_status_date > date) && !!status);
   if (open && reviewStanding(p, "zon") === "open") return;
   p.ready = true;
   p.task = clean(row.Task);
@@ -20986,14 +20993,14 @@ function updateSubChips(subCounts, cats, wait){
 }
 
 function recountCards(counts, wait){
+  var quiet = [CAT_OTHER].concat(reviewTypeDef(reviewType()).quietCategories || []);
   barAll("[data-card-count]").forEach(function(el){
     var cat = el.getAttribute("data-card-count");
     setCount(el, counts[cat], wait);
-    // An empty "Other" card is not shown (unless it is a chosen filter).
-    if (cat === CAT_OTHER) {
-      var card = el.closest(".card"), box = card && card.querySelector("input");
-      if (card) card.classList.toggle("card-empty", !counts[cat] && !(box && box.checked));
-    }
+    // An empty "Other" card, or one the view declares quiet, is not shown
+    // (unless it is a chosen filter).
+    var card = el.closest(".card"), box = card && card.querySelector("input");
+    if (card) card.classList.toggle("card-empty", quiet.indexOf(cat) >= 0 && !counts[cat] && !(box && box.checked));
   });
 }
 
@@ -21195,6 +21202,12 @@ function searchAllScope(reports){
     else if (!meta || !meta.at) missing.push({view: v, why: meta && meta.loading ? "loading" :
       meta && meta.message ? "could not be loaded" : "not loaded"});
     else ready.push(v);
+    // Searched, but without the records another report adds to it (7.73).
+    if (meta && meta.at) (v.adds || []).forEach(function(id){
+      var wait = sourceWait(reports[id]);
+      if (wait && !(reports[id] || {}).at) missing.push({view: v, source: id, why: wait === "loading" ? "loading" :
+        (reports[id] || {}).message ? "could not be loaded" : "not loaded"});
+    });
   });
   return {ready: ready, missing: missing};
 }
@@ -21238,10 +21251,10 @@ function searchAllHtml(term, result, scope){
     // A tab's queues read its report, so they are named once, by the tab,
     // when the tab itself is in the same state.
     var whyOf = {};
-    scope.missing.forEach(function(m){ whyOf[m.view.id] = m.why; });
+    scope.missing.forEach(function(m){ if (!m.source) whyOf[m.view.id] = m.why; });
     var names = scope.missing.filter(function(m){
       return !(m.view.queueOf && whyOf[m.view.queueOf] === m.why);
-    }).map(function(m){ return searchAllViewName(m.view) + " (" + m.why + ")"; });
+    }).map(function(m){ return searchAllViewName(m.view) + (m.source ? ", " + ADDED_RECORDS[m.source] : "") + " (" + m.why + ")"; });
     var loadable = scope.missing.some(searchAllLoadable);
     parts.push('<p class="sa-missing">Not searched: ' + esc(names.join(", ")) + '.' +
       (loadable ? ' <button type="button" class="src-act" id="searchAllLoad">Load And Search Them</button>' : '') + '</p>');

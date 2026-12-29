@@ -596,6 +596,12 @@ test('D-106: the later answer settles a report that still shows the review open,
   const both = signPage({ZoningStatus: 'Additional Info Required', OtherOpenCount: '1', OtherOpen: 'Zoning Review'});
   assert.equal(both.at[0], D.CAT_ON_APPL);
   assert.deepEqual(Array.from(both.listed), ['sign']);
+  // The answer names the review active before it has a status, and Assignments did not load.
+  const waiting = signPage({ZoningStatus: '', ZoningStatusDate: '', OtherOpenCount: '1', OtherOpen: 'Zoning Review'}, [{RECORD_ID: SIGN, ACTIVE_WORKFLOW: 'Zoning Review', ZoningReview_STATUS: ''}]);
+  assert.equal(waiting.at[0], D.CAT_IN_LINE);
+  // Sources that name two records: the row may be the other permit's.
+  const other = {AccelaID1: '99AAA', AccelaID2: '00000', AccelaID3: '00001'}, mine = {T_ID1: '99BBB', T_ID2: '00000', T_ID3: '00009'};
+  assert.equal(signPage(other, [Object.assign({}, OPEN_MAIN[0], mine)]).at[0], D.CAT_NEEDS_REV);
   // A main report that names the stage itself; a building permit's Issuance does not count.
   const named = (id, stage) => { const p = D.makePermit(id); D.mergeRow(p, {RECORD_ID: id, ACTIVE_WORKFLOW: stage, ZoningReview_STATUS: 'Approved'}); return !!p.ready; };
   assert.deepEqual([named(SIGN, 'Issuance'), named(SIGN, 'Zoning Review, Issuance'), named('BLDRES-2099-00001', 'Issuance')], [true, false, false]);

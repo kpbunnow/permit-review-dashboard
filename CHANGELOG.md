@@ -4,7 +4,7 @@
 
 - **Sign/Letter: sign permits at issuance are here now.** In Accela their task is called **Issuance**, not Permit Issuance, so they left the dashboard once their Zoning Review was done. They are now on the card **At Permit Issuance**, read live from Accela. A permit whose Zoning Review is still open stays on its review card.
 - **Sub-filters under At Permit Issuance** in Sign/Letter: select the card, then **Ready To Issue**, **Balance Due** or **Needs Verification** (a fee not invoiced, a hold or lock, another open task, or missing information; the row says which). They work like the two under Needs Review, and are kept with saved filters.
-- **Approved – Building Review Due is gone from Sign/Letter.** These records have no building review.
+- **Approved – Building Review Due is gone from Sign/Letter.** These records have no building review. A permit that is approved and not at issuance yet is under **Review Done**, a card that shows only while a permit is in it.
 - **If the issuance data has not loaded or is out of date,** Sign/Letter says that sign permits at issuance may be missing, instead of showing a zero.
 - **New email template: Sign Permit Balance Due,** in Sign/Letter on the permits under Balance Due. The Online Permits template Balance Due is now called **Permit Balance Due**.
 
