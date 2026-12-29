@@ -64,6 +64,8 @@ function places(D, view, p) {
   return {
     listed: D.REVIEW_TYPES.map(v => v.id).filter(v => D.permitInReviewType(p, v, D.STATE.permits, NOW)).join(' ') || 'no',
     row: words(D.renderOneRecord(p)) + ' ' + D.listCopyRow(row, view).join(' '),
+    // The hover text of a status: what to verify (7.77).
+    hover: words((D.renderOneRecord(p).match(/class="st-pill[^>]* title="[^"]*"/g) || []).join(' ')),
     // The window's head (address, buttons) and its body.
     details: words(D.drawerIdentHtml(p) + ' ' + D.drawerActionsHtml(p, D.accelaLinkFor(p)) + ' ' + D.drawerHtml(p, view)),
     contacts: JSON.stringify([p.contacts, p.designers]),

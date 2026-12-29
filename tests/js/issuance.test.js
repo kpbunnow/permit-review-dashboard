@@ -437,16 +437,16 @@ test('D-85: at Permit Issuance a review row reads as Online Permits does, with t
   // The daily report still says $355; the live answer the status rests on says paid.
   assert.deepEqual(row({}, {BALANCE_DUE: '355'}), ['Ready To Issue', 'st-ok']);
   assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}), ['Balance Due|$40', 'st-warn']);
-  assert.deepEqual(row({Holds: '1'}), ['Needs Verification|Check hold or lock', 'st-check']);
+  assert.deepEqual(row({Holds: '1'}), ['Needs Verification', 'st-check']);
   assert.deepEqual(row({OtherOpenCount: '1', BuildingCount: '0', OtherOpen: 'Zoning Review'}, {ZoningReview_STATUS: 'In Review'}),
-    ['Needs Verification|Check open tasks', 'st-check']);
-  // A review still open is named; the status replaces only a finished one.
+    ['Needs Verification', 'st-check']);
+  // A review still open is named, except beside what to verify (7.77: hover text, below).
   assert.deepEqual(row({OtherOpenCount: '1', BuildingCount: '0', OtherOpen: 'Plan Review'}, {PlanReview_STATUS: 'Additional Info Required'}),
-    ['Needs Verification|Check open tasks|Review: Revisions Needed', 'st-check']);
+    ['Needs Verification', 'st-check']);
   assert.deepEqual(row(null, {PlanReview_STATUS: 'Revision Received', BALANCE_DUE: '355'}), ['Balance Due|$355|Review: Revision Received', 'st-warn']);
   // An old answer never says ready, and its amount is not trusted over the report's.
-  assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}, false), ['Needs Verification|$355|Check all blockers', 'st-check']);
-  assert.deepEqual(row({}, {}, false), ['Needs Verification|Refresh issuance', 'st-check']);
+  assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}, false), ['Needs Verification|$355', 'st-check']);
+  assert.deepEqual(row({}, {}, false), ['Needs Verification', 'st-check']);
   // No issuance answer for the permit: only what the report says.
   assert.deepEqual(row(null, {BALANCE_DUE: '355'}), ['Balance Due|$355', 'st-warn']);
   assert.deepEqual(row(null), ['At Permit Issuance', 'st-city']);

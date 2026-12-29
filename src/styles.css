@@ -810,6 +810,7 @@
   .st-pill.st-ok   { background:var(--success-bg); color:var(--success); }
   .st-pill.st-bad  { background:var(--bad-bg); color:var(--bad); }
   .st-pill.st-check { background:transparent; color:var(--check); border-color:var(--check); }
+  .st-pill.st-check[title] { cursor:help; }     /* what to verify is its hover text (7.77) */
   /* A workflow stage, not a result (IWF-B, 7.35): no pass or fail colour. */
   .st-pill.st-stage { background:transparent; color:var(--body); border-color:var(--line); }
   @media (forced-colors:active) { .st-pill { border-color:CanvasText; } }

@@ -260,14 +260,15 @@ The cards show who needs to act next:
 
 A permit at issuance shows the same status here as in Online Permits, in place
 of its finished review: **Ready To Issue**, **Balance Due** with the amount, or
-**Needs Verification** with what to check. A review that is still open is named
-beside it. Until the issuance data is loaded it says only **At Permit
+**Needs Verification**. Point at **Needs Verification** to read what to check, or
+open Full Details. Beside Balance Due, a review that is still open is named. Until the issuance data is loaded it says only **At Permit
 Issuance**, or the balance due.
 
-The **Show** row under the cards splits two of them further. Select a choice to
-see only those permits. The card it belongs to is selected with it.
+Two of the cards split further. Select **Needs Review** or **At Permit Issuance**
+and a **Show** row opens under the cards with the choices of that card. Select
+one to see only those permits; select it again to see the whole card.
 
-![The Show row](images/needs-review-chips.png "The Show row (1) is under the cards. A choice selects its card, here Needs Review.")
+![The Show row](images/needs-review-chips.png "Needs Review is selected, so the Show row (1) has its two choices.")
 
 **Assigned For Initial Review** (picked up, not yet reviewed) and **Revision
 Received** (revisions back and waiting) are the two parts of **Needs Review**.
@@ -277,7 +278,7 @@ The others are parts of **At Permit Issuance** in Building Code:
 |---|---|
 | Ready To Issue | No balance, every fee invoiced, no hold and nothing else open. Confirm in Accela before issuing. |
 | Balance Due | Only a balance is in the way. The row shows the amount, and **Additional Info Requested** when the applicant was asked for that too. |
-| Needs Verification | A fee not invoiced, a hold or lock, another open task, a record status to check, or missing information. The row says which. |
+| Needs Verification | A fee not invoiced, a hold or lock, another open task, a record status to check, or missing information. Point at the status to read which. |
 | Waiting On Building Permit | Linked in Accela to a building permit that is not issued. Shown only while there is one. |
 
 These come from the live issuance data. Until it has loaded they show "…". If it
@@ -301,7 +302,7 @@ See [Missing permits](#a-permit-i-expected-is-missing).
 
 ### Sign/Letter
 
-![The Sign/Letter view](images/sign-view.png "Balance Due is selected in the Show row (1), and its card with it.")
+![The Sign/Letter view](images/sign-view.png "At Permit Issuance is selected, and Balance Due in its Show row (1).")
 
 Sign permits and zoning letters appear under Sign/Letter, not Zoning. The
 review stages are similar, without a card for a building review. **Review Done**
@@ -309,7 +310,7 @@ shows only while a permit is approved and not at issuance yet. Full Details says
 whether a record is a sign permit or a zoning letter.
 
 When the Zoning Review is done and the permit moves to the **Issuance** task in
-Accela, it is under **At Permit Issuance**. Choose Ready To Issue, Balance Due
+Accela, it is under **At Permit Issuance**. Select that card, then Ready To Issue, Balance Due
 or Needs Verification in the **Show** row; they mean the same as in
 [Building Code](#building-code-and-zoning).
 

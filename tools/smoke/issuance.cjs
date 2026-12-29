@@ -25,33 +25,38 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id^="ZONSGN"]:not(.hidden)').length===4);
       const cards=await p.locator('#cardsArea').innerText();
       assert.match(cards,/4\s+At Permit Issuance/);assert.doesNotMatch(cards,/Building Review Due|Review Done/);
-      // 7.75: the Show row is there before a card is chosen; 7.76: under the cards.
+      // 7.77: the Show row holds what the selected card splits into, under the cards.
       const chips=async()=>(await p.locator('#subChips .subchip:not(.hidden)').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
-      const all=['1 Assigned For Initial Review','0 Revision Received','1 Ready To Issue','2 Balance Due','1 Needs Verification'];
-      assert.deepEqual(await chips(),all);
+      const all=['1 Ready To Issue','2 Balance Due','1 Needs Verification'];
+      assert.equal(await p.locator('#subChips').isVisible(),false,'no card, no choices');
+      await card('Needs Review').click();assert.deepEqual(await chips(),['1 Assigned For Initial Review','0 Revision Received']);
+      await card('Needs Review').click();assert.equal(await p.locator('#subChips').isVisible(),false);
+      await card('At Permit Issuance').click();assert.deepEqual(await chips(),all);
       const [row1,row2]=[await p.locator('#subChips').boundingBox(),await p.locator('#cardsArea').boundingBox()];
       assert.ok(row2.y+row2.height<=row1.y,'Show is under the cards');
       assert.match(await p.locator('#subChips').innerText(),/^Show/);
       const cardsOn=()=>p.locator('.f-cat:checked').evaluateAll(a=>a.map(e=>e.value));
-      // One choice chooses its card, and gives it back when it is let go.
+      // Letting a choice go leaves the card selected.
       await chip('Ready To Issue').click();assert.equal(await shown(),'1');assert.equal((await cardsOn()).length,1);
       await chip('Balance Due').click();assert.equal(await shown(),'123');
       await chip('Ready To Issue').click();assert.equal((await cardsOn()).length,1);
-      await chip('Balance Due').click();assert.deepEqual(await cardsOn(),[]);assert.equal(await shown(),'1234');
-      // A card chosen by itself stays chosen; letting it go lets go of its choices.
-      await card('At Permit Issuance').click();
-      await chip('Balance Due').click();await chip('Balance Due').click();assert.equal((await cardsOn()).length,1);
+      await chip('Balance Due').click();assert.equal((await cardsOn()).length,1);assert.equal(await shown(),'1234');
+      // Letting the card go lets go of its choices.
       await chip('Balance Due').click();await card('At Permit Issuance').click();
       assert.equal(await p.locator('.f-needsub:checked').count(),0);assert.equal(await shown(),'1234');
       // Removing the choice under Active Filters does the same.
-      await chip('Needs Verification').click();assert.equal(await shown(),'4');
-      await p.locator('#activeFilterChips [data-kind=needsub]').click();assert.deepEqual(await cardsOn(),[]);
-      assert.deepEqual(await chips(),all,'the row never changes with the cards');
+      await card('At Permit Issuance').click();await chip('Needs Verification').click();assert.equal(await shown(),'4');
+      // What to verify is the status's hover text, not a line on the row.
+      const held=p.locator('.rec[data-record-id="'+S(4)+'"]');
+      assert.doesNotMatch(await held.innerText(),/hold or lock/i);
+      assert.match(await held.locator('.st-check:visible').getAttribute('title'),/1 hold or lock applied/);
+      await p.locator('#activeFilterChips [data-kind=needsub]').click();assert.equal((await cardsOn()).length,1);
+      // Two cards: the choices of both.
+      await card('Needs Review').click();assert.equal((await chips()).length,5);await card('Needs Review').click();
+      assert.deepEqual(await chips(),all);
       await chip('Balance Due').click();assert.equal(await shown(),'23');
       // Also after a refresh, which draws the cards again.
       await p.locator('#refreshBtn').click();await idle();assert.equal(await shown(),'23');
-      await chip('Balance Due').click();assert.deepEqual(await cardsOn(),[]);assert.equal(await shown(),'1234');
-      await chip('Balance Due').click();assert.equal(await shown(),'23');
       assert.match(await p.locator('#activeFilterChips').innerText(),/At Permit Issuance: Balance Due/);
       assert.match(await p.locator('.rec[data-record-id="'+S(2)+'"]').innerText(),/Balance Due\s+\$25\b/);
       // The other card's choices never narrow this one.
@@ -84,7 +89,7 @@ module.exports = async function (scenario, origin) {
       fail=true;await p.locator('#refreshBtn').click();await idle();
       if (await p.locator('#clearFilters').isVisible()) await p.locator('#clearFilters').click();
       await card('At Permit Issuance').click();assert.equal(await shown(),'1234');
-      assert.deepEqual((await chips()).slice(2),['– Ready To Issue','– Balance Due','4 Needs Verification']);
+      assert.deepEqual(await chips(),['– Ready To Issue','– Balance Due','4 Needs Verification']);
       assert.match(await p.locator('#sourceBanner .src-msg').innerText(),/out of date\. Check sign permits at issuance in Accela/);
       assert.equal(await p.locator('#sourceBanner .src-ic').innerText(),'\u26A0');
       // Never loaded: the view says what may be missing, and no zero. Approved
@@ -116,7 +121,8 @@ module.exports = async function (scenario, origin) {
       const number=async name=>+(await chips()).find(t=>t.endsWith(name)).split(' ')[0];
       await p.goto(origin);await idle();
       await p.locator('input[name=rt][value=plan]').locator('..').click();
-      assert.deepEqual((await chips()).map(t=>t.replace(/^\S+ /,'')),['Assigned For Initial Review','Revision Received','Ready To Issue','Balance Due','Needs Verification']);
+      const issuance=()=>p.locator('#cardsArea .card',{hasText:'At Permit Issuance'}).click();await issuance();
+      assert.deepEqual((await chips()).map(t=>t.replace(/^\S+ /,'')),['Ready To Issue','Balance Due','Needs Verification']);
       for(const [name,want] of [['Ready To Issue','14'],['Balance Due','2'],['Needs Verification','35']]){
         const chip=p.locator('#subChips .subchip',{hasText:name}), n=await number(name);
         await chip.click();assert.equal(await shown(),want,name);assert.equal(await total(),n,name);await chip.click();
@@ -128,10 +134,11 @@ module.exports = async function (scenario, origin) {
       let release;hold=new Promise(r=>{release=r;});
       await p.reload();await p.waitForFunction(()=>document.querySelectorAll('.rec').length>0);
       await p.locator('input[name=rt][value=plan]').locator('..').click();
-      assert.deepEqual((await chips()).slice(2),['\u2026 Ready To Issue','\u2026 Balance Due','\u2026 Needs Verification']);
+      await issuance();
+      assert.deepEqual(await chips(),['\u2026 Ready To Issue','\u2026 Balance Due','\u2026 Needs Verification']);
       fail=true;release();await idle();
       // Failed: nothing is called ready, and a zero is not claimed.
-      assert.equal((await chips())[2],'\u2013 Ready To Issue');
+      assert.equal((await chips())[0],'\u2013 Ready To Issue');
       await p.locator('#subChips .subchip',{hasText:'Balance Due'}).click();assert.equal(await shown(),'2');
     });
 
@@ -147,7 +154,7 @@ module.exports = async function (scenario, origin) {
       const text=async id=>p.locator('.rec[data-record-id="'+id+'"]').innerText();
       // 6.46 (staff request): a ready permit's row carries no readiness sentence.
       assert.doesNotMatch(await text('BLDISS-2026-0001'),/every fee invoiced|Confirm in Accela before issuing/);
-      assert.match(await text('BLDISS-2026-0002'),/1 fee assessed but not invoiced \(\$80\.00\)/);
+      assert.match(await p.locator('.rec[data-record-id="BLDISS-2026-0002"]').locator('.st-check:visible').getAttribute('title'),/1 fee assessed but not invoiced \(\$80\.00\)/);
       assert.match(await text('BLDISS-2026-0003'),/Balance Due\s+\$40\s/);   // 7.58: the amount beside the status, said once
       assert.doesNotMatch(await text('BLDISS-2026-0003'),/\$40\.00/);
       // 6.21: held only by a balance, the status says so (not Accela's "Ready").
@@ -410,7 +417,7 @@ module.exports = async function (scenario, origin) {
       assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/every Plan Review.*Not Required/);await p.keyboard.press('Escape');
       const explicit=p.locator('.rec[data-record-id="BLDNRI-EXPLICIT"]');await explicit.locator('.details-btn').click();
       assert.match(await p.locator('#drawerBody').innerText(),/every Plan Review.*Not Required/s);await p.keyboard.press('Escape');
-      assert.match(await explicit.innerText(),/assessed but not invoiced/);
+      assert.match(await explicit.locator('.st-check:visible').getAttribute('title'),/assessed but not invoiced/);
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,2);
       assert.equal(await none.isVisible(),true);
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,4);
@@ -465,7 +472,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const rec=p.locator('.rec[data-record-id="'+id+'"]');
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,1);
-      assert.match(await rec.innerText(),/Sources disagree/);
+      assert.match(await rec.locator('.st-check:visible').getAttribute('title'),/Sources disagree/);
       await (await openDetails(rec)).click();
       assert.match(await p.locator('#drawer').innerText(),/Sources disagree/);
       assert.doesNotMatch(await p.locator('#drawer .dr-record').innerText(),/Ready To Issue/);
@@ -1401,7 +1408,7 @@ module.exports = async function (scenario, origin) {
       // 7.58: the row says it in Online Permits' words, with no stage tag, and Copy List gives the same.
       const cell=async id=>(await p.locator('.rec[data-record-id="'+id+'"] .track.on-line .trk-st').innerText()).replace(/\s+/g,' ');
       assert.equal(await cell('BLDRES-2026-0901'),'Ready To Issue');
-      assert.equal(await cell('BLDRES-2026-0902'),'Needs Verification Check uninvoiced fee');
+      assert.equal(await cell('BLDRES-2026-0902'),'Needs Verification');
       assert.equal(await cell('BLDRES-2026-0903'),'Balance Due $355');
       await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async items=>{window.copied=await (await items[0].getType('text/plain')).text();}}}));
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.copied);
@@ -2086,38 +2093,41 @@ module.exports = async function (scenario, origin) {
         assert.ok(line&&line.includes(c.expect.decision),'copy: '+c.id);
         if(c.expect.decision==='Needs Verification')assert.ok(line.includes(c.expect.blockers.join(', ')),'copy blockers: '+c.id+' '+line);
       }
-      // D-108: the row itself names a record status that speaks against issuing, beside a balance too.
+      // D-108: a record status that speaks against issuing is named: in the hover text of Needs
+      // Verification (7.77), and on the row itself beside a balance.
       const row=id=>p.locator('.rec[data-record-id="'+dvDoc.cases.find(x=>x.id===id).record+'"]');
-      assert.match(await row('K15').innerText(),/Record status in Accela: Rejected/);
+      const verify=id=>row(id).locator('.st-check:visible').getAttribute('title');
+      assert.match(await verify('K15'),/Record status in Accela: Rejected/);assert.doesNotMatch(await row('K15').innerText(),/Rejected/);
       await p.locator('input[name=rt][value=sign]').locator('..').click();
-      assert.match(await row('K16').innerText(),/Needs Verification\s+Check record status: Additional Info Requested/);
+      assert.match(await verify('K16'),/Record status in Accela: Additional Info Requested/);assert.doesNotMatch(await row('K16').innerText(),/Additional Info|Check /);
       assert.match(await row('K17').innerText(),/Balance Due\s+\$25\s+Additional Info Requested/);
       assert.doesNotMatch(await row('G02').innerText(),/Requested/);
       await p.evaluate(()=>{window.__clip='';});await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
       assert.match(await p.evaluate(id=>window.__clip.split(/\r?\n/).find(l=>l.startsWith(id)),dvDoc.cases.find(x=>x.id==='K17').record),/Balance Due \$25(\.00)? \u2014 Additional Info Requested/);
     });
 
-    // Whether the Show row or a person chose a card is each view's own, and is
-    // kept while other views are visited, over a refresh and with Save My Filters.
-    await scenario("Show row: letting a choice go releases only the card it chose, after other views, a refresh and a new start",async p=>{
+    // A card and its choices are each view's own, and are kept while other views
+    // are visited, over a refresh and with Save My Filters. A saved view of 7.75
+    // or 7.76, which also noted how the card was chosen (byChip), still opens.
+    await scenario("Show row: the card and its choice stay after other views, a refresh and a new start",async p=>{
       await dvRoute(p,()=>dvAnswer);
       await p.goto(origin);const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await idle();
       const view=async v=>{await p.locator('input[name=rt][value='+v+']').locator('..').click();await idle();};
       const chip=()=>p.locator('#subChips .subchip',{hasText:'Assigned For Initial Review'}),card=()=>p.locator('#cardsArea .card',{hasText:'Needs Review'});
-      const cards=()=>p.locator('.f-cat:checked').evaluateAll(a=>a.map(e=>e.value));
-      // Zoning: the card by hand, then the choice. Building Code: the choice alone.
-      await view('zon');await card().click();await chip().click();
-      await view('plan');await chip().click();assert.deepEqual(await cards(),['Needs Review']);
-      await view('zon');await chip().click();assert.deepEqual(await cards(),['Needs Review'],'chosen by hand: stays');
-      await view('issue');await view('plan');await p.locator('#refreshBtn').click();await idle();
-      await openDisplay(p);await p.locator('#saveFiltersBtn').click();await p.reload();await idle();
-      assert.deepEqual(await cards(),['Needs Review']);
-      await chip().click();assert.deepEqual(await cards(),[],'chosen by the Show row: goes with it');
+      const on=()=>p.locator('.f-cat:checked,.f-needsub:checked').evaluateAll(a=>a.map(e=>e.value).join());
+      await view('zon');await card().click();
+      await view('plan');assert.equal(await p.locator('#subChips').isVisible(),false,'no card here');await card().click();await chip().click();const both=await on();
+      await view('zon');assert.equal(await on(),'Needs Review');
+      await view('issue');await view('plan');assert.equal(await on(),both);await p.locator('#refreshBtn').click();await idle();
+      await openDisplay(p);await p.locator('#saveFiltersBtn').click();
+      await p.evaluate(()=>{const k='permit-dash-view-filters',m=JSON.parse(localStorage.getItem(k));m.plan.byChip=['Needs Review'];localStorage.setItem(k,JSON.stringify(m));});
+      await p.reload();await idle();assert.equal(await on(),both);assert.equal(await p.locator('#subChips .subchip:visible').count(),2);
+      await chip().click();assert.equal(await on(),'Needs Review');
     });
 
     // D-108: one Show row in every view, and no choice there empties the list
     // against its own number. Every view of both sections, with full issuance data.
-    await scenario("Show row: every view has at most one, under its cards and above the list, and each choice lists the number it shows",async p=>{
+    await scenario("Show row: every view has only the choices of the selected card, under the cards, and each lists the number it shows",async p=>{
       await dvRoute(p,()=>dvAnswer);
       await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
@@ -2135,13 +2145,20 @@ module.exports = async function (scenario, origin) {
         await p.locator('#sectionSwitch input[value="'+section+'"]').locator('..').click();
         for(const view of await p.locator('input[name=rt]').evaluateAll(a=>a.filter(e=>e.parentElement.offsetParent).map(e=>e.value))){
           await p.locator('input[name=rt][value="'+view+'"]').locator('..').click();await idle();
-          const s=await state(),before=await rows();
-          assert.ok(s.shows<=1,view+': '+s.shows+' Show rows');assert.ok(s.ordered,view+': queues, cards, choices, list');
-          if(s.chips.length)withChoices.push(view);
-          for(const [value,n] of s.chips){
-            if(!/^\d+$/.test(n))continue;
-            const chip=p.locator('.f-needsub[value="'+value+'"]').locator('..');
-            await chip.click();assert.equal(await rows(),n,view+' '+value);await chip.click();assert.equal(await rows(),before,view+' '+value+' let go');tried++;
+          assert.equal((await state()).chips.length,0,view+': no card, no choices');
+          for(const cat of await p.locator('#cardsArea .f-cat').evaluateAll(a=>a.filter(e=>e.parentElement.offsetParent).map(e=>e.value))){
+            const card=p.locator('#cardsArea .f-cat[value="'+cat+'"]').locator('..');await card.click();
+            const s=await state(),before=await rows();
+            assert.ok(s.shows<=1,view+': '+s.shows+' Show rows');assert.ok(s.ordered,view+': queues, cards, choices, list');
+            const own={'Needs Review':/^(Under Review|Revision Received)$/,'Permit Ready To Issue':/^(Ready To Issue|Balance Due|Needs Verification|Waiting On Building Permit)$/}[cat]||/^$/;
+            for(const [value] of s.chips)assert.match(value,own,view+' '+cat);
+            if(s.chips.length&&!withChoices.includes(view))withChoices.push(view);
+            for(const [value,n] of s.chips){
+              if(!/^\d+$/.test(n))continue;
+              const chip=p.locator('.f-needsub[value="'+value+'"]').locator('..');
+              await chip.click();assert.equal(await rows(),n,view+' '+value);await chip.click();assert.equal(await rows(),before,view+' '+value+' let go');tried++;
+            }
+            await card.click();
           }
         }
       }
@@ -2159,7 +2176,7 @@ module.exports = async function (scenario, origin) {
             heads:(()=>{const box=e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect();};
               return box(document.getElementById('lhDays')).left-box(document.getElementById('lhDate')).right;})()};});};
       const work=['All Permits','My Review Queue','Unassigned','Overdue','Waiting On Applicant'];
-      for(const v of ['plan','zon','sign','hist'])assert.deepEqual(await open(v).then(s=>[s.row,s.list]),[['Show'],work],v);
+      for(const v of ['plan','zon','sign','hist'])assert.deepEqual(await open(v).then(s=>[s.row,s.list]),[[],work],v);   // Show opens with a card (7.77)
       assert.deepEqual((await open('issue')).row,['Queue','Clean-Up']);
       const issued=await open('issued');assert.deepEqual([issued.row,issued.list],[['Queue'],['All Permits']]);
       const co=await open('co');assert.deepEqual([co.row,co.list],[[],null]);
@@ -2194,7 +2211,7 @@ module.exports = async function (scenario, origin) {
       }
       await p.locator('#sectionSwitch input').first().locator('..').click();await idle();
       await p.locator('input[name=rt][value=plan]').locator('..').click();await idle();
-      await p.locator('#subChips .subchip:visible').first().click();await openFilters(p);await check('filters and a choice');
+      await p.locator('#cardsArea .card',{hasText:'Needs Review'}).click();await p.locator('#subChips .subchip:visible').first().click();await openFilters(p);await check('filters and a choice');
       for(const id of ['metricsBtn','workCenterBtn','problemBtn']){await p.locator('#'+id).click();await check(id);await p.keyboard.press('Escape');}
       assert.deepEqual(problems,[]);assert.ok(read>400,'text read: '+read);
     });
@@ -2225,10 +2242,10 @@ module.exports = async function (scenario, origin) {
       // A failed refresh keeps the row and withdraws Ready until a current read.
       step=-1;await dvRefresh(p);
       assert.equal(await dvPill(p,id).innerText(),'Needs Verification');assert.equal(await p.locator('[data-card-count="Permit Ready To Issue"]').textContent(),'–');
-      assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/not current; refresh or check Accela/);
+      assert.match(await dvPill(p,id).getAttribute('title'),/not current; refresh or check Accela/);
       step=2;await dvRefresh(p);
       assert.equal(await dvPill(p,id).innerText(),'Needs Verification');
-      assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(),/hold or lock applied/);
+      assert.match(await dvPill(p,id).getAttribute('title'),/hold or lock applied/);
       // The Ready filter stays chosen while the hold is released.
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,0);
       step=3;await dvRefresh(p);await count(p,1);

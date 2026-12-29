@@ -98,12 +98,10 @@ function wireFilterControls(){
   // The summary chips ARE the category filter now - clicking one toggles it.
   document.getElementById("cardsArea").addEventListener("change", function(ev){
     if (!ev.target.classList.contains("f-cat")) return;
-    ev.target.removeAttribute("data-by-chip");   // chosen by itself now
     apply();
   });
   document.getElementById("subChips").addEventListener("change", function(ev){
     if (!ev.target.classList.contains("f-needsub")) return;
-    chooseSubChip(ev.target);
     apply();
   });
   buildReviewTypeOptions();         // before the change handlers below

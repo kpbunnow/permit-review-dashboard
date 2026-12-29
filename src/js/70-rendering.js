@@ -206,7 +206,7 @@ function buildSummaryCards(){
 // "Needs Review" covers two quite different situations - a plan a reviewer
 // has been handed but not yet opened, and one where revisions have come
 // back and are waiting to be looked at again. These sub-chips let staff
-// separate the two, in the Show row (chooseSubChip).
+// separate the two, in the Show row (updateSubChips).
 var NEEDS_REVIEW_SUBS = [
   { value: SUB_UNDER,        label: "Assigned For Initial Review" },
   { value: SUB_REV_RECEIVED, label: "Revision Received" }
@@ -218,7 +218,7 @@ var NEEDS_REVIEW_SUBS = [
 var ISSUANCE_SUBS = [
   { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data. Confirm in Accela before issuing." },
   { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "A balance is due and nothing else is in the way. Without current issuance data, only the balance is known." },
-  { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Read the reason on each row." },
+  { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Point at the status of a row, or open Full Details, for the reason." },
   { value: SUB_ISS_BUILDING, label: SUB_ISS_BUILDING, quiet: true, why: "Linked in Accela to a building permit that is not issued. The row names it." }
 ];
 // The card a smaller choice belongs to, or "" for a value that is none.
@@ -240,23 +240,11 @@ function subChipCards(view){
     .filter(function(c){ return (view.hideCategories || []).indexOf(c) < 0; });
 }
 
-// 7.75 (maintainer, December 28, 2026: "the show row is above the filter chips,
-// whereas for the sign letter aspect, the show row is below ... clean this up
-// so it's consistent across all of my views"): the choices are a "Show" row
-// there all the time; since 7.76 under the cards, because staff choose from the
-// top of the page down (December 29, 2026). One chosen here
-// chooses its card too, and takes that back when the last one is let go.
-function chooseSubChip(input){
-  var card = subChipCard(input.value), box = barOne('.f-cat[value="' + cssEscape(card) + '"]');
-  if (!box) return;
-  if (input.checked) {
-    if (!box.checked) { box.checked = true; box.setAttribute("data-by-chip", "1"); }
-  } else if (box.hasAttribute("data-by-chip") &&
-      !checkedVals("f-needsub").some(function(s){ return subChipCard(s) === card; })) {
-    box.checked = false; box.removeAttribute("data-by-chip");
-  }
-}
-
+// 7.77 (maintainer, December 29, 2026: "I only want the subfilters at the
+// bottom to reflect the initial selection from above"): the choices are a
+// "Show" row under the cards, and it holds only what the selected card splits
+// into (updateSubChips). With no such card selected there is no row. Until then
+// (7.75, 7.76) it always held every choice, and one could select its own card.
 function buildNeedsReviewSubChips(){
   var box = document.getElementById("subChips");
   if (!box) return;
@@ -896,24 +884,28 @@ function renderTrackBlock(p, b){
   // A track may draw its own line in place of the plain comment (lineHtml;
   // Issued permits, 7.35). The comment itself stays the task's: search,
   // Copy list and drafts read it, not the screen.
-  var owed = b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
+  var verify = b.track === "iss" && b.sub === SUB_ISS_VERIFY;
+  var owed = verify || b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
   var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
   var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
     : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
-    // "Balance due $355." under a row whose status already says it.
-    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
+    // Not "Balance due $355." under a row whose status already says it, nor what
+    // to verify: that is the status's hover text (issuancePillHtml, 7.77).
+    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed || verify ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
 }
 
 // At Permit Issuance in a review view: the status Online Permits gives the
-// permit (issuanceRowStatus), and beside it the amount due and what to check.
+// permit (issuanceRowStatus), and beside it the amount due. What to verify is
+// in the hover text and Full Details only (7.77, maintainer: "make the screen a
+// little bit cleaner"); the other statuses keep their words.
 function issuancePillHtml(b, at){
   return statusPillHtml(at.text, at.cat, at.sub, "iss",
     (b && clean(b.status) ? "Review status: " + taskStatusText(b.track, b.status, b.sub, b.recordStatus) + ". " : "") + at.title);
 }
 function issuanceAsideHtml(p, at, b){
-  var html = renderBalancePill(issuanceAmount(p)) + [at.why, b ? issuanceOpenReview(b, b.track) : ""].filter(Boolean).map(function(t){
+  var html = renderBalancePill(issuanceAmount(p)) + (at.sub === SUB_ISS_VERIFY ? [] : [at.why, b ? issuanceOpenReview(b, b.track) : ""]).filter(Boolean).map(function(t){
     return '<span class="iss-why">' + issuanceTextHtml(p, t) + '</span>';
   }).join("");
   return html ? '<span class="rec-iss">' + html + '</span>' : "";
@@ -992,7 +984,7 @@ function trackRowHtml(b, def, iss, at){
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h" title="' + esc(b.label) + '">' + esc(rowTaskName(b.label)) + '</span>' : '') +
-    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track)) + (iss || '') + '</span>' +
+    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track, b.track === "iss" && b.sub === SUB_ISS_VERIFY ? b.comments : "")) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(who.title) + '">' +
       '<span class="visually-hidden">' + esc(who.label) + ': </span>' +
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
