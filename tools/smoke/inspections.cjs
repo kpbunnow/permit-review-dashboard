@@ -539,7 +539,7 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrSearch").fill("");
     await p.locator("#arrModeReview").click();
     await p.locator("#arrReviewDate").fill("2026-12-10");
-    await p.waitForFunction(() => /2026-12-10/.test(document.getElementById("arrReviewFresh").textContent));
+    await p.waitForFunction(() => /12\/10\/2026/.test(document.getElementById("arrReviewFresh").textContent));
     assert.deepEqual(asked, [null, "2026-12-10"]);
     assert.match(await p.locator("#arrReviewInspector").textContent(), /Sam Updated/);
     await p.locator("#arrModeToday").click();
@@ -592,7 +592,7 @@ module.exports = async function (scenario, origin) {
     wrong = false;
     await p.locator('#arrReviewRefresh').click();
     await p.waitForFunction(() => !!document.querySelector('#arrReviewBody .arr-rv-sum'));
-    assert.match(await p.locator('#arrReviewFresh').innerText(), /2026-12-10/);
+    assert.match(await p.locator('#arrReviewFresh').innerText(), /12\/10\/2026/);
   });
   await scenario("Inspections: an inspector with no entered results remains selectable", async p => {
     const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review_empty.json"), "utf8"));
@@ -633,7 +633,7 @@ module.exports = async function (scenario, origin) {
     assert.match(board, /Synthetic test data from a developer file: not real inspections\./);
     assert.match(board, /Route-based projection; does not account for actual progress\./);
     assert.match(board, /11 of 11 inspections/);
-    assert.match(await p.locator("#arrivalsFresh").innerText(), /^Routes for \d{4}-\d\d-\d\d · read /);
+    assert.match(await p.locator("#arrivalsFresh").innerText(), /^Routes for \d\d\/\d\d\/\d{4} · read /);
     // Display-only choices: search, hide completed, inspector, sort.
     await p.locator("#arrSearch").fill("SYN-2026-01003");
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 2);
@@ -1234,7 +1234,7 @@ module.exports = async function (scenario, origin) {
     };
     const done = "#arrivalsBoard .arr-done", later = "#arrivalsBoard .arr-stop:not(.arr-done)";
     assert.equal(await p.locator(done).count(), 2);
-    await check(done, ["Low confidence", "Same order as another stop", "Full Details", "8:42 AM", "Rebar"]);
+    await check(done, ["Low Confidence", "Same order as another stop", "Full Details", "8:42 AM", "Rebar"]);
     // Told apart without colour: regular type instead of bold for the
     // projection, and an entered time beside it.
     const weight = s => p.locator(s + " .arr-time").evaluateAll(all => Array.from(new Set(all.map(e => getComputedStyle(e).fontWeight))));

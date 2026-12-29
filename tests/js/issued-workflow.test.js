@@ -192,7 +192,7 @@ test('every Issued view names its clock and every queue has a row reason; other 
     assert.equal(typeof v.rowReason === 'function', !!v.queueOf, v.id);
   }
   D.syncListHeadings(D.reviewTypeDef('failinsp'));
-  assert.deepEqual([heads.lhDate.textContent, heads.lhDays.textContent], ['Issued', 'Days Since Issue']);
+  assert.deepEqual([heads.lhDate.textContent, heads.lhDays.textContent, heads.lhDays.title], ['Issued', 'Days', 'Days Since Issue']);
   D.syncListHeadings(D.reviewTypeDef('plan'));
-  assert.deepEqual([heads.lhDate.textContent, heads.lhDays.textContent], ['Date', 'Days']);
+  assert.deepEqual([heads.lhDate.textContent, heads.lhDays.textContent, heads.lhDays.title], ['Date', 'Days', '']);
 });

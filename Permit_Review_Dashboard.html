@@ -558,7 +558,7 @@
   }
   .search {
     flex:1 1 380px; padding:10px 14px; border:1px solid var(--line);
-    border-radius:var(--radius-sm); font-size:14px;
+    border-radius:var(--radius-sm); font-family:inherit; font-size:14px;
     background:var(--panel); color:var(--ink);
     transition:border-color .15s, box-shadow .15s;
   }
@@ -622,11 +622,9 @@
   .queue-chips-l { font-size:12px; font-weight:600; color:var(--muted); margin-right:2px; }
   .queue-chips-more { margin-left:10px; }
   .queue-chip { font:inherit; font-size:12px; }
-  .queue-chip.is-on { border-color:var(--accent); background:var(--accent-bg); color:var(--accent-text); }
+  /* Filled like the open view's tab: a queue is a place, a Show choice a filter. */
+  .queue-chip.is-on { border-color:var(--accent); background:var(--accent); color:var(--panel); }
   .queue-chip:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
-  /* 6.46: on Issued permits the queues are the status cards themselves. */
-  .queue-chips.queue-chips-cards { gap:10px; margin:0 0 14px; }
-  .queue-card:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
   /* One choice of a "Show" row (#queueChips, #subChips): a narrower echo of
      the status cards below it. */
   .subchip {
@@ -764,9 +762,10 @@
   }
   .badge.task { background:var(--accent-bg); color:var(--accent-text); }
   .badge.sign { background:var(--success-bg); color:var(--success); }
-  /* Historic district / landmark: only on the Historic view. */
+  /* Historic district / landmark: only on the Historic view. Grey, because it
+     says where the permit is; the status beside it has the colour (7.76). */
   .badge.hist-grp {
-    display:none; background:var(--accent-bg); color:var(--accent-text);
+    display:none; background:var(--bg); color:var(--body);
     text-transform:none; letter-spacing:0; font-size:11px;
   }
   #list[data-groups="1"] .badge.hist-grp { display:inline-block; }
@@ -1478,7 +1477,7 @@
   .fb-row { margin-bottom:8px; }
   /* 7.36 (IWF-C): less empty space between the controls and the first
      permit; the text sizes are unchanged. */
-  .queue-chips, .queue-chips.queue-chips-cards { margin-bottom:8px; }
+  .queue-chips { margin-bottom:8px; }
   .cards { margin-bottom:8px; }
   /* A view with no status cards (Issued permits' main view) kept the empty
      row's margin below its queue cards. */
@@ -2043,7 +2042,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
     </div>
     <div class="hdr-actions">
       <button id="refreshBtn" class="hdr-btn" type="button"
-        aria-label="Reload data"
+        aria-label="Refresh data"
         title="Re-fetch the latest data">
         <span aria-hidden="true">&#x21bb;</span>
         <span class="hdr-btn-label">Refresh Data</span>
@@ -2269,7 +2268,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
           <label class="fb-field">Day <input id="arrReviewDate" type="date"></label>
           <label class="fb-field">Inspector <select id="arrReviewInspector"><option value="">All Inspectors</option></select></label>
           <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every Inspection</option><option value="outside">Outside The Window</option><option value="flag">More Than 45 Min Outside</option><option value="no_projection">Entered, Not Compared</option><option value="unentered">Projected, No Result</option><option value="called_off">Cancelled Or Rescheduled</option></select></label>
-          <button id="arrReviewRefresh" class="fb-btn" type="button">Read Again</button>
+          <button id="arrReviewRefresh" class="fb-btn" type="button">Refresh Results</button>
         </div>
         <!-- 6.83 (maintainer): one search for both views, like the permit
              lists': every word anywhere in a row, marked where it appears. -->
@@ -3226,7 +3225,7 @@ var EMAIL_WORDING = {
 //     descriptor in 57-reports.js and a server endpoint (55-historic.js).
 //   * as a queue inside another view's tab (chips above the list): give it
 //     queueOf / queueLabel (and queueMain, why); the parent may set
-//     queueSelfLabel or queueCards. The fields are listed above REVIEW_TYPES
+//     queueSelfLabel. The fields are listed above REVIEW_TYPES
 //     and in docs/FOUNDATION_READINESS.md ("Queues: several views in one
 //     tab"); Issued permits and Online Permits are the worked examples.
 //   * in a new SECTION (the switch in the header): add it to SECTIONS and
@@ -3557,8 +3556,6 @@ function intakeCardBlurbs(){
 //              until that source has loaded. On a queueSelfLabel parent it
 //              is a second source its own chip waits for (6.55: Ready To
 //              Issue reads "main" for its Building Code exclusion)
-//   queueCards  its queue views (queueOf) show as its status cards (6.46:
-//              Issued permits); in a queue they stay a chip row
 //   queueSelfLabel  the view is itself one of its queue chips, under this
 //              name (6.51: Online Permits shows "Ready To Issue" beside
 //              Intake and Needs Information)
@@ -3780,11 +3777,10 @@ var REVIEW_TYPES = [
     // contacts, then the issued facts; no Reviews or team block.
     detailLead: "inspections", detailSkip: ["noreview"],
     // 6.46 (staff request): the age cards ("Issued in the last 30 days"
-    // and so on) did not help; the six queues stand in their place as the
-    // view's cards (queueCards, syncQueueChips). Only "Issued date
-    // unreadable" can still show, as it is a data error to correct.
+    // and so on) did not help; the six queues are above the list instead
+    // (syncQueueChips). Only "Issued date unreadable" can still show, as it
+    // is a data error to correct.
     hideCategories: [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL, CAT_REV_DONE, CAT_READY],
-    queueCards: true,
     // IWF-B (7.35): the columns name the clock they show.
     dateHeading: "Issued", daysHeading: "Days Since Issue",
     categoryNames: issuedCategoryNames(),
@@ -3879,7 +3875,7 @@ var VIEW_FIELDS = {
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
   queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],
-  queueSelfLabel: ["queue", "string"], queueCards: ["queue", "boolean"]
+  queueSelfLabel: ["queue", "string"]
 };
 var VIEW_ASPECTS = ["identity", "eligibility", "sources", "fields", "filters", "categories", "sort", "warnings", "email", "queue"];
 
@@ -4093,6 +4089,11 @@ function syncSectionUi(rt){
   document.documentElement.setAttribute("data-section", section);
 }
 
+// Whether a view lists reviews, which somebody is assigned to or that wait for
+// an applicant. Records of another kind (REVIEW_TRACKS kind "record") are not.
+function viewHasReviews(view){
+  return (REVIEW_TRACKS[view.track] || {}).kind !== "record";
+}
 // Every chip needs its own report and any extra evidence its count reads.
 // The whole family is visible together, whichever queue is selected.
 function queueCountSources(view){
@@ -4362,6 +4363,12 @@ function fmtDate(d){
   var mm = String(d.getMonth() + 1).padStart(2, "0");
   var dd = String(d.getDate()).padStart(2, "0");
   return mm + "/" + dd + "/" + d.getFullYear();
+}
+
+// "2026-12-14", as the inspection answers write a day, read like every other date.
+function arrivalDayText(iso){
+  var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || "");
+  return m ? m[2] + "/" + m[3] + "/" + m[1] : String(iso || "");
 }
 
 // The report writes addresses as "<number> [direction] [suite], <street>":
@@ -5488,7 +5495,7 @@ var DETAIL_SECTIONS = [
     html: function(p){ return certificateDetailHtml(p); },
     // As the view's lead: the window's first line already lists what is open
     // and what to check by hand, so only the sign-offs stay in sight.
-    leadTitle: "Sign-offs",
+    leadTitle: "Sign-Offs",
     lead: function(p){ return certificateSignoffs(p) + certificateUnreadableHtml(p) + certificateSourceHtml(); },
     folds: function(p){
       var others = certificateOthers(p), out = [{id: "certificate-facts", title: "Certificate Facts", count: certificateFacts(p).length,
@@ -12147,7 +12154,7 @@ function arrivalTrust(env, nowMs, today){
   if (!today) return {state: "not_checked", showTimes: false, badgeTimes: false,
     lines: ["This browser cannot tell the date in Madison. Today's inspections are not checked."]};
   if (env.date !== today) return {state: "other_day", showTimes: false, badgeTimes: false,
-    lines: ["These inspections are for " + env.date + ", not today. Refresh to read today's."]};
+    lines: ["These inspections are for " + arrivalDayText(env.date) + ", not today. Refresh to read today's."]};
   if (env.failed) return {state: "source_failed", showTimes: false, badgeTimes: false,
     lines: ["Today's inspection routes could not be read. Try Refresh; if it keeps failing, tell the maintainer."]};
   var age = arrivalAgeMinutes(env.source.fetched_at, nowMs);
@@ -12602,7 +12609,7 @@ function arrivalCopyRows(board, trust){
       if (s.actual || s.entered) { /* the entered time has its own column */ }
       else if (s.progress === "passed") notes.push("No result entered yet");
       else if (p && p.basis === "progress") notes.push("Projected from the latest entered result");
-      if (p && p.low_confidence) notes.push("Low confidence");
+      if (p && p.low_confidence) notes.push("Low Confidence");
       if (s.flags.indexOf("duplicate_order") >= 0) notes.push("Same route order as a stop elsewhere; times may swap");
       if (s.flags.indexOf("order_cleared") >= 0) notes.push(ARRIVAL_CLEARED_TEXT);
       var e = s.entered || {};
@@ -12634,7 +12641,7 @@ function arrivalStopHtml(stop, trust, attention){
     when = '<span class="arr-time"' + (p.basis === "progress" ? ' title="Projected from the inspector\'s latest entered result"' : "") +
       '>' + esc(p.projected) + '</span>' +
       '<span class="arr-window">' + esc(p.earliest) + "–" + esc(p.latest) + '</span>' +
-      (p.low_confidence ? '<span class="arr-low" title="Few comparable past routes: a wider, less certain window">Low confidence</span>' : "");
+      (p.low_confidence ? '<span class="arr-low" title="Few comparable past routes: a wider, less certain window">Low Confidence</span>' : "");
   } else if (off) {
     when = '<span class="arr-none">' + esc(ARRIVAL_CALLED_OFF_TEXT[off]) + '</span>';
   } else if (stop.flags.indexOf("order_cleared") >= 0) {
@@ -13243,7 +13250,7 @@ function arrivalReviewHtml(review, opts){
   if (!review.rows.length && !review.unentered.length && !review.calledOff.length) {
     var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "
       : "No routed or completed inspections were found for ";
-    out.push(arrivalEmptyHtml(empty + review.date + "."));
+    out.push(arrivalEmptyHtml(empty + arrivalDayText(review.date) + "."));
   } else if (!groups && !nobody.length && !ampm.length && !unentered.length && !off.length) {
     out.push(arrivalEmptyHtml("No inspection matches these choices.", "review"));
   }
@@ -13375,7 +13382,7 @@ function renderArrivalReview(){
   }
   var fresh = document.getElementById("arrReviewFresh");
   if (fresh) fresh.textContent = ARV.loading ? "Reading results; any values below are from the previous read…"
-    : r && !r.failed ? "Results for " + r.date + " · calculated " + arrivalClock(r.calculated_at) + " CT" : "";
+    : r && !r.failed ? "Results for " + arrivalDayText(r.date) + " · calculated " + arrivalClock(r.calculated_at) + " CT" : "";
   if (ARV.loading && !r) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>Reading that day\'s routes and results…</p></div></div>';
   else if (ARV.problem) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>' + esc("That day's results could not be read (" + ARV.problem + ").") + '</p></div></div>';
   else {
@@ -13482,7 +13489,7 @@ function arrivalClock(stamp){
 // watermark, so it is called "read", never "updated in Accela".
 function arrivalFreshnessText(env){
   if (!env || env.failed) return "";
-  var parts = ["Routes for " + env.date, "read " + arrivalClock(env.source.fetched_at) + " CT",
+  var parts = ["Routes for " + arrivalDayText(env.date), "read " + arrivalClock(env.source.fetched_at) + " CT",
     "calculated " + arrivalClock(env.calculated_at) + " CT"];
   if (env.source.snapshot_hash) parts.push("snapshot " + String(env.source.snapshot_hash).slice(0, 8));
   if (env.engine && env.engine.version) parts.push("engine " + env.engine.version);
@@ -18414,7 +18421,7 @@ function normalizeSavedFilters(snap){
     }).sort();
   }
   var view = reviewTypeDef(snap.rt);
-  var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) :
+  var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) : !viewHasReviews(view) ? [] :
     ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved", "bpunchecked"] : view.hideOverdue ? [] : ["overdue"]);
   var cats = values(snap.cats, CATEGORY_ORDER);
   return { rt: snap.rt, cats: cats,
@@ -19071,7 +19078,7 @@ function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
       ' title="Open this record in Accela">Open In Accela</a>' : '') +
-    '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+    '<button type="button" class="pid-copy dr-btn">Copy ' + (reviewTypeDef(reviewType()).noun === "records" ? "Record" : "Permit") + ' Number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy Address">Copy Address</button>' : '') +
     '</div>';
 }
@@ -20168,7 +20175,9 @@ function syncFilterControls(f, opts){
 function syncListHeadings(view){
   var date = document.getElementById("lhDate"), days = document.getElementById("lhDays");
   if (date) date.textContent = view.dateHeading || "Date";
-  if (days) days.textContent = view.daysHeading || "Days";
+  // The narrow column says "Days" in every view; what they count is its hover
+  // text. In full the two read as one heading, "Issued Days Since Issue" (7.76).
+  if (days) { days.textContent = "Days"; days.title = view.daysHeading || ""; }
 }
 
 // Only the open view's reasons show: one rule, rewritten when the view
@@ -20497,21 +20506,29 @@ function syncQueueViews(rt){
   });
   var child = !!(view.online && view.queueOf);
   queue.querySelector('option[value="online-unassigned"]').hidden = !child;
-  queue.querySelector('option[value="unassigned"]').hidden = child;
+  // Issued Permits and Certificate Of Occupancy hold no reviews: nobody is
+  // assigned, and none waits for its applicant (7.76).
+  var reviews = viewHasReviews(view);
+  queue.querySelector('option[value="unassigned"]').hidden = child || !reviews;
   // An Online Permits queue is itself the choice; these two would leave it for
   // At Permit Issuance without a word (7.63).
-  queue.querySelector('option[value="mine"]').hidden = child;
-  queue.querySelector('option[value="applicant"]').hidden = child;
+  queue.querySelector('option[value="mine"]').hidden = child || !reviews;
+  queue.querySelector('option[value="applicant"]').hidden = child || !reviews;
   // Typing a letter in the closed list still picks a choice that is only
   // hidden ("o": Overdue in Ready To Issue, D-29). A disabled one is skipped.
-  queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; });
+  var choices = 0;
+  queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; if (!opt.hidden) choices++; });
+  // A list of one choice is none (Certificate Of Occupancy).
+  queue.parentNode.classList.toggle("hidden", choices < 2);
   if (child && queue.value === "online-unassigned") return;
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";
 }
 
 // The queue chips (6.44, staff request): a view with two or more queue views
-// (Issued permits) shows them as chips above its status cards, each with how
+// (Issued permits, Online Permits) shows them as chips above its status cards,
+// in a row named Queue: a choice there opens another list, where one in a
+// "Show" row (syncSubChips) narrows the list on screen (7.76). Each has how
 // many loaded permits it holds; a click opens that queue, and clicking the
 // open one returns to the parent view. The counts ignore list filters, like
 // the Metrics tiles. A queue that reads a companion source (`countsNeed`)
@@ -20535,16 +20552,15 @@ function syncQueueChips(rt){
     Object.keys(reports).map(function(k){
       return k + ":" + ((reports[k] || {}).at || "") + ":" + sourceWait(reports[k]);
     })).join("|");
-  // 6.46: on the parent view (queueCards) the queues ARE its status cards:
-  // drawn like them, in their place; its own cards are all hidden then
-  // (bar a non-empty "Other", a data error worth seeing).
-  var asCards = !!view.queueCards;
   box.classList.remove("hidden");
-  box.classList.toggle("queue-chips-cards", asCards);
-  if (cardsBox) cardsBox.classList.toggle("hidden", asCards ? !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)")
-    // Needs Information, Intake Task Still Open: one group only, so no cards (D-99).
-    : CATEGORY_ORDER.every(function(c){ return (view.hideCategories || []).indexOf(c) >= 0; }));
-  key += (asCards ? "|cards" : "") + (onlineUnavailable(view) ? "|blocked" : "");
+  // Needs Information, Intake Task Still Open: one group only, so no cards
+  // (D-99). Issued Permits has none either, bar a non-empty "Other", a data
+  // error worth seeing.
+  if (cardsBox) cardsBox.classList.toggle("hidden", CATEGORY_ORDER.every(function(c){
+    return (view.hideCategories || []).indexOf(c) >= 0 ||
+      c === CAT_OTHER && !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)");
+  }));
+  key += onlineUnavailable(view) ? "|blocked" : "";
   if (key === _queueChipsKey && STATE.permits === _queueChipsPermits) return;
   _queueChipsKey = key; _queueChipsPermits = STATE.permits;
   // 6.51: a parent with queueSelfLabel is itself a chip (Online Permits:
@@ -20559,18 +20575,14 @@ function syncQueueChips(rt){
     var on = k.id === rt;
     var title = isSelf ? (on ? "" : "Back to ") + (k.queueSelfLabel || k.label) :
       on ? "Back to " + (self || "all " + (parentDef.noun || "permits")) : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
-    var cls = asCards ? "card queue-card" : "subchip queue-chip" + (on ? " is-on" : "");
-    var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
-    return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
+    return '<button type="button" class="subchip queue-chip' + (on ? " is-on" : "") + '" data-queue-view="' + esc(k.id) +
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
-      '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span>' +
-      // Read as "3 Needs Inspection", not "3Needs Inspection", as on the status
-      // cards. The small queue buttons are laid out apart, which does the same.
-      (asCards ? '<span class="card-gap"> </span>' : '') + '<span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
+      '<span class="subchip-n"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span>' +
+      '<span class="subchip-l">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
   }
   // Counting again must not drop the keyboard focus of the chip in use.
   var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-queue-view") : "";
-  box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">' + (self ? "Show" : "Queues") + '</span>') + main.map(chip).join("") +
+  box.innerHTML = '<span class="queue-chips-l">Queue</span>' + main.map(chip).join("") +
     (more.length ? '<span class="queue-chips-l queue-chips-more">Clean-Up</span>' + more.map(chip).join("") : "");
   if (focused) {
     var again = box.querySelector('[data-queue-view="' + cssEscape(focused) + '"]');
@@ -22120,8 +22132,7 @@ function historyStatusLine(){
   if (HISTORY.loading) return "Loading review history\u2026";
   if (!HISTORY.rows) return "";
   var at = HISTORY.fetchedAt || HISTORY.at;
-  var hh = String(at.getHours()).padStart(2, "0"), mi = String(at.getMinutes()).padStart(2, "0");
-  return "Updated " + fmtDate(at) + " " + hh + ":" + mi + " \u00b7 live data";
+  return "Updated " + fmtDate(at) + " " + at.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}) + " \u00b7 live data";
 }
 
 function historyErrorText(){

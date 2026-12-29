@@ -94,7 +94,7 @@ test('a refresh says what changed, in Madison time on both sides of the clock ch
   assert.equal(D.arrivalChangeNotice(s2.env, s3.env, s3.now), 'Route change observed at 1:00 PM CT.');
   DOC.reads.forEach((read) => {
     const {e, env} = view(read);
-    assert.ok(D.arrivalFreshnessText(env).includes('Routes for ' + e.day), e.id);
+    assert.ok(D.arrivalFreshnessText(env).includes('Routes for ' + e.day.replace(/^(\d+)-(\d+)-(\d+)$/, '$2/$3/$1')), e.id);
     assert.ok(D.arrivalFreshnessText(env).includes('calculated ' + e.local + ' CT'), e.id);
   });
 });

@@ -493,3 +493,10 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - A choice in the Show row selects its card. Before, the choices showed only once the card was selected.
 - Four reviews: three on HOLD (a line break in a description stopped every draft; a record status was not named on the row; a second Show row in Online Permits emptied the list), then PASS, with one correction after it.
 - Merged as #436. Staff package 7.75, asked for by the maintainer (December 29, 2026), in place of 7.74, which was not published. Staff walkthrough, six tasks: all done, two with some trouble; nothing that stops the release. The rest is TRIAL-155-P.
+
+## 7.76 One name for each kind of row
+
+- TRIAL-156-P: from the visual review the maintainer sent on December 29, 2026.
+- Decided by the coordinator, for the maintainer to look over: a row that opens another list is named Queue and its open choice is filled; the six queues of Issued Permits are that row, no longer large cards (6.46); My Review Queue, Unassigned and Waiting On Applicant are gone from Issued Permits and Certificate Of Occupancy (a filter saved with one opens All); the heading says Days, its meaning is the hover text; district names are grey.
+- Not taken over: Full Details does not move from row to row (it has a fixed column; seen again in the pictures). Phones wait: staff use PCs.
+- No staff package: the maintainer wants this on `main` as the base for later work and one larger package (December 29, 2026). The last package is 7.75.

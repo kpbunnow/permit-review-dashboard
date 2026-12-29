@@ -81,7 +81,8 @@ test('D-29: a saved Overdue opens Ready To Issue as All and keeps the other choi
   // D-46 (December 22, 2026): the same in Issued Permits and Certificate of Occupancy.
   for (const rt of ['issued', 'co']) {
     assert.equal(D.normalizeSavedFilters({rt, preset: 'overdue'}).preset, 'all', rt);
-    for (const preset of ['mine', 'unassigned', 'applicant']) assert.equal(D.normalizeSavedFilters({rt, preset}).preset, preset, rt);
+    // 7.76: nor is anybody assigned there, or waiting for an applicant. Their Queue list no longer offers these.
+    for (const preset of ['mine', 'unassigned', 'applicant']) assert.equal(D.normalizeSavedFilters({rt, preset}).preset, 'all', rt);
   }
   for (const rt of ['plan', 'zon', 'sign', 'hist']) assert.equal(D.normalizeSavedFilters({rt, preset: 'overdue'}).preset, 'overdue', rt);
 });

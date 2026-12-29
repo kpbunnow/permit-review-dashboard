@@ -291,7 +291,7 @@ function arrivalTrust(env, nowMs, today){
   if (!today) return {state: "not_checked", showTimes: false, badgeTimes: false,
     lines: ["This browser cannot tell the date in Madison. Today's inspections are not checked."]};
   if (env.date !== today) return {state: "other_day", showTimes: false, badgeTimes: false,
-    lines: ["These inspections are for " + env.date + ", not today. Refresh to read today's."]};
+    lines: ["These inspections are for " + arrivalDayText(env.date) + ", not today. Refresh to read today's."]};
   if (env.failed) return {state: "source_failed", showTimes: false, badgeTimes: false,
     lines: ["Today's inspection routes could not be read. Try Refresh; if it keeps failing, tell the maintainer."]};
   var age = arrivalAgeMinutes(env.source.fetched_at, nowMs);
@@ -746,7 +746,7 @@ function arrivalCopyRows(board, trust){
       if (s.actual || s.entered) { /* the entered time has its own column */ }
       else if (s.progress === "passed") notes.push("No result entered yet");
       else if (p && p.basis === "progress") notes.push("Projected from the latest entered result");
-      if (p && p.low_confidence) notes.push("Low confidence");
+      if (p && p.low_confidence) notes.push("Low Confidence");
       if (s.flags.indexOf("duplicate_order") >= 0) notes.push("Same route order as a stop elsewhere; times may swap");
       if (s.flags.indexOf("order_cleared") >= 0) notes.push(ARRIVAL_CLEARED_TEXT);
       var e = s.entered || {};
@@ -778,7 +778,7 @@ function arrivalStopHtml(stop, trust, attention){
     when = '<span class="arr-time"' + (p.basis === "progress" ? ' title="Projected from the inspector\'s latest entered result"' : "") +
       '>' + esc(p.projected) + '</span>' +
       '<span class="arr-window">' + esc(p.earliest) + "–" + esc(p.latest) + '</span>' +
-      (p.low_confidence ? '<span class="arr-low" title="Few comparable past routes: a wider, less certain window">Low confidence</span>' : "");
+      (p.low_confidence ? '<span class="arr-low" title="Few comparable past routes: a wider, less certain window">Low Confidence</span>' : "");
   } else if (off) {
     when = '<span class="arr-none">' + esc(ARRIVAL_CALLED_OFF_TEXT[off]) + '</span>';
   } else if (stop.flags.indexOf("order_cleared") >= 0) {

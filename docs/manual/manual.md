@@ -346,7 +346,7 @@ offers the *Historic or Landmark Application Instructions* email template.
 
 ### Online Permits
 
-![Online Permits at the issuance stage](images/view-online-permits.png "Choose a queue in the Show row, above the cards.")
+![Online Permits at the issuance stage](images/view-online-permits.png "Choose a queue in the Queue row, above the cards.")
 
 Online Permits brings intake and issuance work into one tab. Its queues have
 different entry rules. A record does not need a Plan Review task to appear here.
@@ -424,7 +424,7 @@ For applicant messages, see [Email templates](#sending-an-email-from-a-template)
 
 ### Issued Permits
 
-![The Issued Permits view](images/view-issued.png "The main cards lead to six follow-up queues.")
+![The Issued Permits view](images/view-issued.png "The Queue row leads to six follow-up queues.")
 
 This view covers permits issued in the last 1,097 days and not closed.
 It loads when you open it; a large list may take longer. A queue may have its
@@ -442,8 +442,8 @@ queue rule.
 
 These are follow-up lists based on the issue date. They do not prove that a
 permit is legally expired or may be closed. Check the record and office rules.
-The columns read **Issued** (the issue date) and **Days Since Issue**, which
-counts calendar days, not business days.
+The columns read **Issued** (the issue date) and **Days**, the calendar days
+since then, not business days.
 
 Under each permit, one line shows the latest inspection result in words, with
 its type and date, then the next scheduled inspection. *Scheduled 03/02/2026,
@@ -520,7 +520,7 @@ trade with no linked permit says so. Related records that are not trade
 permits, such as an Early Start permit, are below the table: open
 **Other Related Records, Not Counted**.
 
-**Days Active** counts calendar days since the Certificate of Occupancy task
+**Days** counts calendar days since the Certificate of Occupancy task
 became active, and **Task Active** is that date. When Accela does not record
 that date, the dashboard uses the date the workflow step before the
 certificate task was completed (Accela makes the task active then), and Full
@@ -683,7 +683,7 @@ record is loaded. In **Metrics**, a number goes to its row in the list.
 
 Selecting a permit number only opens Accela. What you copied before stays on
 the clipboard. To copy the number, open [Full Details](#full-details) and
-select **Copy Permit Number**. *Copied!* confirms it. You can also drag across
+select **Copy Permit Number** (**Copy Record Number** in Site Plan and Intake). *Copied!* confirms it. You can also drag across
 the number, starting in the empty space beside it, and press **Ctrl+C**.
 **Earlier Day's Results** in Inspections has no Full Details: drag across the
 number there, or use **Copy List**.
@@ -739,16 +739,16 @@ one card; adding the card counts may not equal the record total.
 | Queue | Use it to find |
 |---|---|
 | All Permits | All records in the current view. Other filters still apply. Called **All Records** in Site Plan and **All At Permit Issuance** in Online Permits. |
-| My Review Queue | Open work assigned to the name you choose. Not offered in the queues inside Online Permits; use the reviewer list under **Filters** there. |
-| Unassigned | Open work with no assignee reported. |
+| My Review Queue | Open work assigned to the name you choose. Not offered in Issued Permits, or in the queues inside Online Permits; use the reviewer list under **Filters** there. |
+| Unassigned | Open work with no assignee reported. Not offered in Issued Permits. |
 | Overdue | Work with a red age warning. Not offered in Online Permits, Issued Permits, Certificate of Occupancy or Site Plan Review. |
-| Waiting On Applicant | Work waiting for the applicant's response. In Online Permits, open **Needs Information**. |
+| Waiting On Applicant | Work waiting for the applicant's response. Not offered in Issued Permits. In Online Permits, open **Needs Information**. |
 | LM Ready To Advance | Site Plan records with all reported verification subtasks complete. |
 | One Agency Remaining | Site Plan records with exactly one LM verification subtask still open. |
 | Building Plan Approved Here | Site Plan records with a building plan approved at their address or parcel. |
 | Building Plan Not Checked | Open Site Plan records whose location could not be compared with the building permits, or not fully. |
 
-Online Permits and Issued Permits also offer queue chips or cards. The available
+Online Permits and Issued Permits also have the queues in the **Queue** row above the list, with counts. Certificate Of Occupancy has no Queue list. The available
 choices depend on the view. See [Online Permits](#online-permits),
 [Issued Permits](#issued-permits) or [LM readiness](#lm-ready-to-advance).
 

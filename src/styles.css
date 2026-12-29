@@ -550,7 +550,7 @@
   }
   .search {
     flex:1 1 380px; padding:10px 14px; border:1px solid var(--line);
-    border-radius:var(--radius-sm); font-size:14px;
+    border-radius:var(--radius-sm); font-family:inherit; font-size:14px;
     background:var(--panel); color:var(--ink);
     transition:border-color .15s, box-shadow .15s;
   }
@@ -614,11 +614,9 @@
   .queue-chips-l { font-size:12px; font-weight:600; color:var(--muted); margin-right:2px; }
   .queue-chips-more { margin-left:10px; }
   .queue-chip { font:inherit; font-size:12px; }
-  .queue-chip.is-on { border-color:var(--accent); background:var(--accent-bg); color:var(--accent-text); }
+  /* Filled like the open view's tab: a queue is a place, a Show choice a filter. */
+  .queue-chip.is-on { border-color:var(--accent); background:var(--accent); color:var(--panel); }
   .queue-chip:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
-  /* 6.46: on Issued permits the queues are the status cards themselves. */
-  .queue-chips.queue-chips-cards { gap:10px; margin:0 0 14px; }
-  .queue-card:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
   /* One choice of a "Show" row (#queueChips, #subChips): a narrower echo of
      the status cards below it. */
   .subchip {
@@ -756,9 +754,10 @@
   }
   .badge.task { background:var(--accent-bg); color:var(--accent-text); }
   .badge.sign { background:var(--success-bg); color:var(--success); }
-  /* Historic district / landmark: only on the Historic view. */
+  /* Historic district / landmark: only on the Historic view. Grey, because it
+     says where the permit is; the status beside it has the colour (7.76). */
   .badge.hist-grp {
-    display:none; background:var(--accent-bg); color:var(--accent-text);
+    display:none; background:var(--bg); color:var(--body);
     text-transform:none; letter-spacing:0; font-size:11px;
   }
   #list[data-groups="1"] .badge.hist-grp { display:inline-block; }
@@ -1470,7 +1469,7 @@
   .fb-row { margin-bottom:8px; }
   /* 7.36 (IWF-C): less empty space between the controls and the first
      permit; the text sizes are unchanged. */
-  .queue-chips, .queue-chips.queue-chips-cards { margin-bottom:8px; }
+  .queue-chips { margin-bottom:8px; }
   .cards { margin-bottom:8px; }
   /* A view with no status cards (Issued permits' main view) kept the empty
      row's margin below its queue cards. */
