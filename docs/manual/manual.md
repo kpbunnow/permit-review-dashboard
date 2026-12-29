@@ -264,19 +264,20 @@ of its finished review: **Ready To Issue**, **Balance Due** with the amount, or
 beside it. Until the issuance data is loaded it says only **At Permit
 Issuance**, or the balance due.
 
-![The Needs Review breakdown](images/needs-review-chips.png "With Needs Review selected, two chips (1) split it in two.")
+The **Show** row above the cards splits two of them further. Select a choice to
+see only those permits. The card it belongs to is selected with it.
 
-When **Needs Review** is selected, two chips appear under the cards:
+![The Show row](images/needs-review-chips.png "The Show row (1) is above the cards. A choice selects its card, here Needs Review.")
+
 **Assigned For Initial Review** (picked up, not yet reviewed) and **Revision
-Received** (revisions back and waiting). Select one to see only those permits.
+Received** (revisions back and waiting) are the two parts of **Needs Review**.
+The others are parts of **At Permit Issuance** in Building Code:
 
-In Building Code, select **At Permit Issuance** to narrow it the same way:
-
-| Under the card | Meaning |
+| Show | Meaning |
 |---|---|
 | Ready To Issue | No balance, every fee invoiced, no hold and nothing else open. Confirm in Accela before issuing. |
-| Balance Due | Only a balance is in the way. The row shows the amount. |
-| Needs Verification | A fee not invoiced, a hold or lock, another open task, or missing information. The row says which. |
+| Balance Due | Only a balance is in the way. The row shows the amount, and **Additional Info Requested** when the applicant was asked for that too. |
+| Needs Verification | A fee not invoiced, a hold or lock, another open task, a record status to check, or missing information. The row says which. |
 | Waiting On Building Permit | Linked in Accela to a building permit that is not issued. Shown only while there is one. |
 
 These come from the live issuance data. Until it has loaded they show "…". If it
@@ -300,7 +301,7 @@ See [Missing permits](#a-permit-i-expected-is-missing).
 
 ### Sign/Letter
 
-![The Sign/Letter view](images/sign-view.png "At Permit Issuance is selected; the three chips (1) narrow it.")
+![The Sign/Letter view](images/sign-view.png "Balance Due is selected in the Show row (1), and its card with it.")
 
 Sign permits and zoning letters appear under Sign/Letter, not Zoning. The
 review stages are similar, without a card for a building review. **Review Done**
@@ -308,9 +309,14 @@ shows only while a permit is approved and not at issuance yet. Each row's badge
 says **Sign** or **Letter**.
 
 When the Zoning Review is done and the permit moves to the **Issuance** task in
-Accela, it is under **At Permit Issuance**. Select that card to narrow it to
-Ready To Issue, Balance Due or Needs Verification, which mean the same as in
-[Building Code](#building-code-and-zoning). Once the permit is issued it leaves
+Accela, it is under **At Permit Issuance**. Choose Ready To Issue, Balance Due
+or Needs Verification in the **Show** row; they mean the same as in
+[Building Code](#building-code-and-zoning).
+
+A permit whose record status in Accela is Closed, Withdrawn, Expired or Void is
+not at issuance, also when its Issuance task was left open. **Additional Info
+Requested** is under Needs Verification, or Balance Due when money is owed too:
+check whether the applicant has answered. Once the permit is issued it leaves
 the dashboard: sign permits have no inspections, so they are not in Issued
 Permits.
 
@@ -340,7 +346,7 @@ offers the *Historic or Landmark Application Instructions* email template.
 
 ### Online Permits
 
-![Online Permits at the issuance stage](images/view-online-permits.png "Choose a queue with the chips below the view tabs.")
+![Online Permits at the issuance stage](images/view-online-permits.png "Choose a queue in the Show row, above the cards.")
 
 Online Permits brings intake and issuance work into one tab. Its queues have
 different entry rules. A record does not need a Plan Review task to appear here.
@@ -403,7 +409,7 @@ their records are in one group.
 |---|---|
 | Waiting On Building Permit | An electrical, plumbing or HVAC permit linked in Accela to a building permit that is not issued yet. The row names the building permit; select its number to open it. Do not issue the trade permit first. |
 | Needs Verification | Fees, holds, open tasks or missing data need a check. Read the reason on the row. |
-| Balance Due | Money is due and no other blocker is reported. |
+| Balance Due | Money is due and no other blocker is reported. A row that also says **Additional Info Requested** waits for more than the payment. |
 | Ready To Issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks, no linked building permit still waiting to be issued and no Plan or Zoning review left unfinished (two that were never started do not count). |
 
 **Full Details** shows the original workflow status. The list and
@@ -874,29 +880,20 @@ left the list in between can still show it.
 ### Sending an email from a template
 
 1. In **Contact** or **Full Details**, check the addresses you need.
-2. Open **Email Templates ▾** and choose a message. Select **Create Email**.
-3. Read any note above the recipients: it says when the contacts are old or
-   cannot be confirmed. It is not part of the message.
-   Check each address. Choose **To**, **Cc**, **Bcc** or **Exclude**. People in
-   To and Cc can see each other's addresses.
-4. Edit the subject and text. Fill in missing fields such as **[ADDRESS]**.
-   Use **Insert Link** to add a public link. Leave its code on a line by
-   itself. Check the link text in Outlook. If the template asks for inspection
-   notes, read the comment first. Select **Insert Reviewed Notes** or type
-   your own wording. Remove private details.
-5. Optional. Open **My Signature** and enter your closing. Select **Save On
-   This Computer** to reuse it in this dashboard profile. Use **Clear saved
-   signature** to remove it. Check for a second signature in Outlook.
-6. In the desktop app, select **Open Outlook Draft**. In a browser, select
-   **Download Draft** and open the file in Outlook. Check the sender,
-   recipients, fees and wording before you send. Delete the downloaded file
-   when done. It contains all addresses, including Bcc. Never forward the file.
+2. Open **Email Templates ▾** and choose a message.
+3. Select **Create Email**. The draft opens in Outlook, with everybody you
+   checked in **To**. In a browser it is downloaded as **Permit-draft.eml**:
+   open it in Outlook, and delete the file when done.
+4. In Outlook, check the sender, the recipients, the fees and the wording. Move
+   people to Cc or Bcc there, and add your signature. People in To and Cc can
+   see each other's addresses.
+5. Fill in the highlighted parts in brackets, such as **[ADDRESS]**. The
+   dashboard says so under the button when there are any. For **[ENTER LAST
+   INSPECTION NOTES]**, read the comment in Full Details and leave out private
+   details.
 
-![Create Email](images/email-preview.png "Review the recipients, subject and links before opening Outlook.")
-
-If the record changes, keep a copy of any edits you need, then close the
-editor and reopen **Contact**. Closing the editor clears the draft here.
-Only Outlook can save it for later.
+If the contacts of the record have changed since you opened them, the dashboard
+says so and opens no draft. Open **Contact** again and check the addresses.
 
 | Template | When to use it |
 |---|---|
@@ -1271,12 +1268,11 @@ permissions. An ordinary Edge window can have a different setting.
 
 ### An email draft is blank or does not open.
 
-Check Outlook and Downloads before trying again. If a draft did not open,
-choose **Download Email File (.eml)** under **Open With** and open the file
-in Outlook. If it opens read-only, ask support to check which app opens
-email files. **Plain text** works with To addresses only and shows full web
-addresses. Use **Ctrl+V** only when the dashboard confirms it copied a long
-message. Check the last line before sending. The dashboard never sends mail.
+Check Outlook and Downloads before trying again. When this computer cannot open
+the formatted draft, the dashboard opens a plain one instead, with full web
+addresses. Use **Ctrl+V** only when the dashboard says the message is copied,
+and check that the last line is there. If a draft opens read-only, ask support
+to check which app opens email files. The dashboard never sends mail.
 
 ### Why is a staff name missing or spelled differently?
 

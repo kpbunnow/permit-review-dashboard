@@ -194,10 +194,10 @@
   </div>
   <!-- The Queue choices of the view, as chips with counts (6.44). Shown by apply(). -->
   <div class="queue-chips hidden" id="queueChips" role="group" aria-label="Queues"></div>
+  <!-- The smaller choices of the status cards, above them in every view (7.75). -->
+  <div class="queue-chips hidden" id="subChips" role="group" aria-label="Show"></div>
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
   <p id="statusCountScope" class="status-count-scope visually-hidden"></p>
-  <div class="subchips hidden" id="subChips" role="group"
-       aria-label="Breakdown of the chosen status"></div>
   <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
     <span class="fb-label">Active Filters:</span>
     <span id="activeFilterChips"></span>
@@ -378,46 +378,6 @@
 <!-- Report a problem (6.57, C5-problem-report.js; 6.94 guided questions and
      context, C6-problem-context.js). The person sees the whole text before a
      draft is made; nothing is sent on its own. -->
-<dialog id="emailDialog" aria-labelledby="emailTitle">
-  <div class="em-top"><div><h2 id="emailTitle">Create Email</h2><div id="emContext"></div></div>
-    <button type="button" id="emClose" aria-label="Close email editor">✕</button></div>
-  <div class="em-edit">
-      <fieldset><legend>Recipients</legend><div id="emContacts" class="em-alert" role="status"></div><div id="emPeople"></div>
-        <div id="emPrivacy" class="em-alert" hidden>People in To and Cc can see each other’s addresses. Use Bcc for privacy.</div>
-      </fieldset>
-      <label for="emSubject">Subject</label><input id="emSubject" autocomplete="off">
-      <div id="emInspection" hidden>
-        <strong>Last inspection notes</strong>
-        <div id="emInspectionStatus" role="status"></div>
-        <div id="emInspectionText"></div>
-        <button type="button" id="emUseNotes" hidden>Insert Reviewed Notes</button>
-      </div>
-      <label for="emBody">Message</label><textarea id="emBody" rows="13" spellcheck="true"></textarea>
-      <div class="em-inline"><select id="emLink" aria-label="Public link to insert"></select>
-        <button type="button" id="emInsert">Insert Link</button></div>
-      <small>Keep each link code on its own line. Outlook displays the link text in formatted drafts.</small>
-      <details><summary>My Signature</summary>
-        <label for="emSignature">Signature For This Draft</label>
-        <textarea id="emSignature" rows="3" maxlength="1200"></textarea>
-        <button type="button" id="emSave">Save On This Computer</button>
-        <button type="button" id="emForget">Clear Saved Signature</button>
-        <div id="emSaved" role="status"></div>
-      </details>
-  </div>
-  <div class="em-foot">
-    <div id="emNotice" role="status"></div>
-    <div class="em-actions"><label for="emMethod">Open With</label>
-      <select id="emMethod">
-        <option value="open">Outlook On This Computer</option>
-        <option value="download">Download Email File (.eml)</option>
-        <option value="plain">Plain Text (To Only)</option>
-      </select>
-      <button type="button" id="emCancel">Cancel</button>
-      <button type="button" id="emOpen">Open Outlook Draft</button>
-    </div>
-  </div>
-</dialog>
-
 <dialog id="problemDialog" class="problem-dialog" aria-labelledby="problemTitle">
   <h2 id="problemTitle">Report A Problem Or Suggest An Idea</h2>
   <p class="problem-intro">A few answers here save a phone call. The dashboard adds where you were, what you had chosen and what it was doing.</p>

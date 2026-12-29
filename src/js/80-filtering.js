@@ -171,8 +171,7 @@ function applyFilters(opts){
   recountCards(result.chipCounts, wait);
   syncQueueChips(f.rt);
   if (blocked) document.getElementById("cardsArea").classList.add("hidden");
-  // The Needs Review sub-statuses are review stages; a record view has none.
-  updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats, wait);
+  updateSubChips(result.subChipCounts, f.cats, wait);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
   // A report that failed changes no row, so nothing else redraws Metrics.
@@ -1070,7 +1069,10 @@ function removeFilter(kind, value){
   Object.keys(FILTER_INPUT_CLASS).forEach(function(k){
     if (kind && kind !== k) return;
     barAll("." + FILTER_INPUT_CLASS[k]).forEach(function(el){
-      if (!kind || el.value === value) el.checked = false;
+      if (kind && el.value !== value) return;
+      var was = el.checked;
+      el.checked = false;
+      if (was && k === "needsub") chooseSubChip(el);
     });
   });
   apply();
@@ -1182,18 +1184,18 @@ function sortByAge(){
   forgetListRows();
 }
 
-// The sub-chips are only meaningful while their card is selected. When it
-// isn't, they're hidden AND cleared - leaving a stale selection behind would
-// silently narrow the view the next time Needs Review was switched on.
+// The "Show" row above the cards. A choice in it only filters while its card is
+// selected (chooseSubChip selects it). When the card is let go, its choices are
+// cleared: one left behind would silently narrow the view the next time.
 function updateSubChips(subCounts, cats, wait){
   var box = document.getElementById("subChips");
   if (!box) return;
-  var open = subChipCards(reviewTypeDef(reviewType())).filter(function(c){ return cats.indexOf(c) >= 0; });
+  var open = subChipCards(reviewTypeDef(reviewType()));
   box.classList.toggle("hidden", !open.length);
   barAll(".f-needsub").forEach(function(e){
-    var show = open.indexOf(subChipCard(e.value)) >= 0;
-    e.closest(".subchip").classList.toggle("hidden", !show);
-    if (!show) e.checked = false;
+    var card = subChipCard(e.value);
+    e.closest(".subchip").classList.toggle("hidden", open.indexOf(card) < 0);
+    if (open.indexOf(card) < 0 || cats.indexOf(card) < 0) e.checked = false;
   });
   if (!open.length) return;
   // The choices at issuance are read from the issuance answer: no number while

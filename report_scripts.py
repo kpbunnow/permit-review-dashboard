@@ -698,6 +698,8 @@ DROP TABLE #tk;
 #     status, not active, not complete): on December 26, 2026 the city count
 #     found 109 of 496 permits like that, simple permits sent from Intake
 #     straight to issuance (7.58; 7.57 held them and never reached staff).
+#   - RecordStatus: the record's own status (7.75), since some say that the
+#     permit is not ready whatever its fees (issuanceRecordReasons in the page).
 #   - BuildingCount / BuildingNotIssued: for a trade permit, the building
 #     permits it is linked to, and those not issued (ISSUANCE_BUILDING_STATE_SQL).
 #   - NoReview: 'Y' when no Plan/Zoning Review tasks exist, or every reported
@@ -735,6 +737,11 @@ END"""
 # 7.73 (D-106, maintainer, December 28, 2026): sign permits have the same stage
 # under another name, "Issuance". Only on a Zoning record is that name theirs.
 ISSUANCE_TASK_SQL = "(B.SD_PRO_DES = 'Permit Issuance' OR (A.B1_PER_TYPE = 'Zoning' AND B.SD_PRO_DES = 'Issuance'))"
+# 7.75 (D-108): a record that is over is not waiting to be issued, though its
+# issuance task was never closed in Accela: 445 of 527 sign permits on
+# December 28, 2026, most filed in 2010 to 2012. Every other record status is
+# reported (RecordStatus) and the page decides what it means.
+ISSUANCE_OVER_SQL = "'VOID','VOIDED','CLOSED','WITHDRAWN','EXPIRED','PERMIT EXPIRED'"
 ISSUANCE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.GPROCESS AS B
   ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
@@ -743,9 +750,9 @@ CROSS APPLY (SELECT /* REVIEW_BASIS */ AS REVIEW_BASIS) AS nr
 WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND A.B1_PER_GROUP = 'Permitting'
   AND A.B1_PER_TYPE IN ('Building','Zoning')
-  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
+  AND UPPER(LTRIM(RTRIM(COALESCE(A.B1_APPL_STATUS,'')))) NOT IN (/* ISSUANCE_OVER */)
   AND B.SD_CHK_LV1 = 'Y' AND B.SD_CHK_LV2 = 'N'
-  AND /* ISSUANCE_TASK */""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL).replace("/* ISSUANCE_TASK */", ISSUANCE_TASK_SQL)
+  AND /* ISSUANCE_TASK */""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL).replace("/* ISSUANCE_TASK */", ISSUANCE_TASK_SQL).replace("/* ISSUANCE_OVER */", ISSUANCE_OVER_SQL)
 
 # One review row `g` that is neither active nor finished, and whether anybody
 # started a review on its permit: some Plan or Zoning Review has a status, is
@@ -933,7 +940,7 @@ SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), t.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), t.SD_STP_NUM) AS StepId,
        t.TASK AS Task, t.STATUS AS Status, t.STATUS_DT AS StatusDate,
        A.B1_PER_GROUP AS RecordGroup, A.B1_PER_TYPE AS RecordType,
-       t.IS_ACTIVE AS Active, t.IS_DONE AS Complete,
+       t.IS_ACTIVE AS Active, t.IS_DONE AS Complete, A.B1_APPL_STATUS AS RecordStatus,
        NULLIF(t.ASGN_NAME,'') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
        NULLIF(t.BY_NAME,'') AS ActionBy,
        ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,

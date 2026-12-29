@@ -680,7 +680,7 @@ class AccelaOpenTests(unittest.TestCase):
             for change in ({"Origin": None}, {"Origin": "http://localhost:9999"}, {"Origin": "null"},
                            {"Content-Type": "text/plain"}, {"X-Permit-Dashboard": None}):
                 self.assertEqual(self._post(payload, dict(headers, **change), "/email-draft")[0], 403)
-            for bad in (dict(payload, body="[ADDRESS]"), dict(payload, subject="\nBcc: x"), b"null", b"["):
+            for bad in (dict(payload, body="{unknown}"), dict(payload, subject="\nBcc: x"), b"null", b"["):
                 self.assertEqual(self._post(bad, headers, "/email-draft")[0], 400)
             code, data = self._post(payload, headers, "/email-draft")
             self.assertEqual(code, 200)

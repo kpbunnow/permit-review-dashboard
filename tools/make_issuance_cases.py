@@ -87,7 +87,7 @@ def connect():
 class Case(dc.Case):
     """One permit and every table row the query reads about it."""
 
-    def __init__(self, n, cid, title, prefix="BLDRES", group="Permitting", ptype="Building", status="Ready",
+    def __init__(self, n, cid, title, prefix="BLDRES", group="Permitting", ptype="Building", status="In Process",
                  rec="A", agency=AGENCY, category=None):
         super().__init__(COLUMNS, n, cid, title, "%s-2099-%05d" % (prefix, n), "99ISS", agency)
         self.step = 0
@@ -175,7 +175,8 @@ class Case(dc.Case):
 ACTIONS = {"Collect balance": "Check payment", "Credit balance": "Check credit balance",
            "Uninvoiced fee": "Check uninvoiced fee", "Hold or lock": "Check hold or lock",
            "Open prerequisite": "Check open tasks", "Conflicting evidence": "Compare issuance rows",
-           "Record identity": "Check record identity", "Refresh required": "Refresh issuance"}
+           "Record identity": "Check record identity", "Additional info requested": "Check record status: Additional Info Requested",
+           "Record status Issued": "Check record status: Issued", "Record status Rejected": "Check record status: Rejected", "Refresh required": "Refresh issuance"}
 # A label with no action of its own (Missing balance, Missing fee data) gives
 # no single next action: the page shows the text and nothing to press.
 
@@ -416,8 +417,9 @@ def hand_cases():
     add(waits(x, 169))
     # Sign permits (D-106, 7.73): their issuance task is named Issuance. They
     # are in Sign/Letter, At Permit Issuance, never in Online Permits.
-    def sign(n, cid, title, zoning=("Approved", "N", "Y"), name="Issuance", prefix="ZONSGN", ptype="Zoning", active="Y", done="N"):
-        x = Case(n, cid, title, prefix=prefix, ptype=ptype, category="Sign")
+    def sign(n, cid, title, zoning=("Approved", "N", "Y"), name="Issuance", prefix="ZONSGN", ptype="Zoning", active="Y", done="N",
+             status="In Process"):
+        x = Case(n, cid, title, prefix=prefix, ptype=ptype, category="Sign", status=status)
         if zoning:
             x.task("Zoning Review", *zoning)
         return x.issuance(active, done, name=name).detail().fee()
@@ -438,6 +440,23 @@ def hand_cases():
     add(base(191, "G12", "a building permit with another active task named Issuance").task("Issuance", "In Progress", "Y", "N")
         .expects(VERIFY, ["Open prerequisite"], other="Issuance"))
     add(sign(192, "G13", "Issuance and Permit Issuance both active").issuance(process=2).expects(rows=2, views=mine))
+    # The record's own status (D-108, 7.75), from the city's lists of December 28.
+    asked = "Additional info requested"
+    for n, status in enumerate(("Closed", "Withdrawn", "Permit Expired", "Expired", " CLOSED ")):
+        add(base(200 + n, "K%02d" % (n + 1), "the record is over: " + status.strip(), status=status).expects(rows=0))
+    add(sign(205, "K06", "a sign permit closed in Accela, its Issuance task left active", status="Closed").expects(rows=0))
+    for n, status in enumerate(("Reviews in Process", "Pending Payment", "Open", "Online Submittal", "ASSIGNED FOR REVIEW", "", None)):
+        add(base(206 + n, "K%02d" % (n + 7), "a record on its way: %s" % (status or "no status"), status=status).expects())
+    add(base(213, "K14", "the record says Issued, its issuance task is open", status="Issued").expects(VERIFY, ["Record status Issued"]))
+    add(base(214, "K15", "the record says Rejected", status="Rejected").expects(VERIFY, ["Record status Rejected"]))
+    add(sign(215, "K16", "the applicant was asked for something, nothing owed", status="Additional Info Requested")
+        .expects(VERIFY, [asked], views=mine))
+    add(sign(216, "K17", "asked for something, and a balance due", status="Additional Info Requested").detail(25)
+        .expects(BALANCE, ["Collect balance", asked], views=mine))
+    add(sign(217, "K18", "asked for something, a balance due and a hold", status="Additional Info Requested").detail(25).condition("Hold")
+        .expects(VERIFY, ["Collect balance", "Hold or lock", asked], views=mine))
+    add(base(218, "K19", "asked for something, and a credit balance", status="Additional Info Requested").detail(-5)
+        .expects(VERIFY, ["Credit balance", asked]))
     # Two permits under one record number (an identity conflict): the query
     # keeps both by full key; the page holds the merged record.
     a = base(84, "U05", "one record number, first Accela key").expects(VERIFY, ["Record identity"])

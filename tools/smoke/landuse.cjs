@@ -1,7 +1,7 @@
 // Browser scenarios: Site Plan Review (Land Use report).
 // Run just these with: node tools/browser_smoke.cjs landuse
 "use strict";
-const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, settled, VIEW_REPORTS} = require("./common.cjs");
+const {catchDrafts, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, settled, VIEW_REPORTS} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("displayed search phrases and closed Land Use counts agree with visible work",async p=>{
@@ -112,13 +112,12 @@ module.exports = async function (scenario, origin) {
       assert.match(await map.locator('.cpanel').innerText(), /Applicant[\s\S]*Sam Sample/i);
       await map.locator('.tmpl-toggle').click();
       assert.deepEqual((await map.locator('.tmpl-opt:visible').allInnerTexts()).map(t => t.trim()), ["Blank Email"]);
+      const drafts = await catchDrafts(p);
       await map.locator('.pick').first().check();
       await map.locator('.emailsel').click();
-      await p.selectOption('#emMethod','plain');
-      await p.click('#emOpen');
-      await p.waitForFunction(() => window.__mail.length === 1);
-      const mail = decodeURIComponent(await p.evaluate(() => window.__mail[0]));
-      assert.match(mail, /^mailto:sam@example\.com\?subject=LNDMAP-2026-90002 - 202 SAMPLE AVE, #3/);
+      await p.waitForFunction(() => /Permit-draft/.test((document.querySelector('.email-note') || {}).textContent));
+      assert.deepEqual(drafts.map(d => d[1].to), [['sam@example.com']]);
+      assert.match(drafts[0][1].subject, /^LNDMAP-2026-90002 - 202 SAMPLE AVE, #3/);
       await p.keyboard.press('Escape');
       // Full Details: the record's facts and every task.
       await (await openDetails(cu)).click();

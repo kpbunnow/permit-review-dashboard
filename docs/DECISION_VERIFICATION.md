@@ -99,7 +99,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 
 | View (id) | Source and key | Eligibility | Decisions and blockers | Freshness | Rule reference | Tests | Phase / gap |
 |---|---|---|---|---|---|---|---|
-| Ready To Issue (`issue`), Online Permits | `issuance` (`ISSUANCE_SQL`), one row per active Permit Issuance task; record by RecordID, parent by AccelaID1–3 | Permitting/Building or Zoning, record active, not void, Permit Issuance active and unfinished; BLD records only; never a Building Code or Zoning permit | Ready to issue / Balance due / Waiting On Building Permit / Needs verification. Blockers: a linked building permit not issued, unclear or closed out (D-97), Collect balance, Credit balance, Missing balance, Uninvoiced fee, Missing fee data, Hold or lock, Missing hold data, Open prerequisite, Missing task data, Inconsistent data, Conflicting evidence, Record identity, Refresh required | Live only; a file copy, an old, failed or future read withdraws Ready | `ISSUANCE_SQL` comment in `report_scripts.py`; [Online Permits review](reviews/ONLINE_PERMITS_REVIEW_7_03.md) | `issuance-cases`, `issuance.test.js`, `online-permits-scope`, smoke `issuance` | **DV1 done** |
+| Ready To Issue (`issue`), Online Permits | `issuance` (`ISSUANCE_SQL`), one row per active Permit Issuance task; record by RecordID, parent by AccelaID1–3 | Permitting/Building or Zoning, record active and not over (void, closed, withdrawn or expired, D-108), Permit Issuance active and unfinished; BLD records only; never a Building Code or Zoning permit | Ready to issue / Balance due / Waiting On Building Permit / Needs verification. Blockers: a linked building permit not issued, unclear or closed out (D-97), Collect balance, Credit balance, Missing balance, Uninvoiced fee, Missing fee data, Hold or lock, Missing hold data, Open prerequisite, Missing task data, Additional info requested or another record status that contradicts issuance (D-108), Inconsistent data, Conflicting evidence, Record identity, Refresh required | Live only; a file copy, an old, failed or future read withdraws Ready | `ISSUANCE_SQL` comment in `report_scripts.py`; [Online Permits review](reviews/ONLINE_PERMITS_REVIEW_7_03.md) | `issuance-cases`, `issuance.test.js`, `online-permits-scope`, smoke `issuance` | **DV1 done** |
 | Intake, Needs Information, Intake Task Still Open (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the newest request) business days; Intake Task Still Open never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
 | Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued-cases`, `issued.test.js`, `test_issued_source.py`, smoke `issuance` | **DV3 done** |
 | Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
@@ -112,7 +112,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 
 ## DV1 · Ready to Issue and no-review issuance
 
-**Cases.** 132 hand-written cases in
+**Cases.** 151 hand-written cases in
 [`tools/make_issuance_cases.py`](../tools/make_issuance_cases.py)
 (fixtures `tests/fixtures/issuance_cases.json` and
 `issuance_cases_answer.xml`; never edit them by hand). They cover:
@@ -938,7 +938,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 899 cases, including 297 certificate
+main case lists of the eight suites hold 918 cases, including 297 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written
@@ -1022,9 +1022,8 @@ professional and application contact, also for a permit the active workflow repo
 | "unchanged", so newer or older again | "unchanged" | as above, and drawn again only if somebody differs |
 | Two permits exchange their people | read after it | each permit the newer people only |
 
-**Create Email (TRIAL-100)** says above the recipients what Full details says of the contacts, and follows a refresh while
-it is open. The message never contains it, and no recipient is removed or excluded because of it. A
-person who has left the contacts meanwhile stays listed in the window, and the draft is stopped, as before, because the record changed.
+**Create Email** (7.75, D-108; the window of TRIAL-100 is gone) writes to everybody ticked in the panel, which itself says
+what is unsure about the contacts. An address that the record no longer has stops the draft.
 
 No report writes into the active workflow report's own contacts: every redraw starts from copies.
 The issuance clock without a status date starts at the active workflow report's Intake date, else at

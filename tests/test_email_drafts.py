@@ -47,10 +47,22 @@ class DraftTests(unittest.TestCase):
         for change in (dict(to="a@example.org"), dict(cc=["A@example.org"]), dict(subject="\rbcc: x"),
                        dict(to=["a@example.org,other@example.org"]), dict(cc=["x@x.com\r\nBcc:"]),
                        dict(to=[], cc=[], bcc=[]), dict(subject=""), dict(path="file"),
-                       dict(body="{pay}"), dict(body="[BALANCE]"), dict(body="[REQUEST]"), dict(body="[ENTER ISSUE DATE]"), dict(body="\x00"),
+                       dict(body="{pay}"), dict(subject="{pay}"), dict(body="\x00"),
                        dict(body="{coa} inline"), dict(body="X" * 30001)):
             with self.subTest(change=list(change)), self.assertRaises(ValueError):
                 drafts.message_bytes(sample(**change))
+
+    def test_a_missing_field_is_highlighted_for_staff_to_fill_in(self):
+        """7.75: the draft opens at once, so what is missing must be seen in it."""
+        msg = BytesParser(policy=policy.default).parsebytes(drafts.message_bytes(
+            sample(subject="Permit [ENTER ISSUE DATE]", body="Owed <now>: [BALANCE]\nNotes: [ENTER LAST INSPECTION NOTES]\n[a remark]")))
+        rich = msg.get_body(("html",)).get_content()
+        self.assertEqual(msg["Subject"], "Permit [ENTER ISSUE DATE]")
+        mark = '<span style="background:yellow">%s</span>'
+        self.assertIn("Owed &lt;now&gt;: " + mark % "[BALANCE]", rich)
+        self.assertIn("Notes: " + mark % "[ENTER LAST INSPECTION NOTES]", rich)
+        self.assertEqual(rich.count("<span"), 2)
+        self.assertIn("Owed <now>: [BALANCE]", msg.get_body(("plain",)).get_content())
 
     def test_open_uses_owned_file_and_cleans_up_on_failure_or_expiry(self):
         with (tempfile.TemporaryDirectory() as tmp, mock.patch.object(drafts, "_directory", return_value=Path(tmp)),

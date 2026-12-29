@@ -241,9 +241,7 @@ module.exports = async function (scenario, origin) {
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#drawer').isVisible(), false);
       const row = p.locator('.rec[data-record-id="TEST-2026-0002"]');
-      await row.locator('.cbtn').click(); await row.locator('.pick').first().check(); await row.locator('.emailsel').click(); await p.locator('#emailDialog').waitFor();
-      await good(p.locator('#emContext a.pid'), 'the email window');
-      await p.keyboard.press('Escape');
+      await row.locator('.cbtn').click(); await row.locator('.pick').first().check(); await p.keyboard.press('Escape');
       await p.locator('#workCenterBtn').click(); await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
       await p.locator('[data-work-bucket=all]').click();
       await good(p.locator('#workBody [data-work-record="TEST-2026-0002"] h3 a.pid'), 'My Work');

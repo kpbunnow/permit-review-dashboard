@@ -67,6 +67,8 @@ function listCopyRow(r, rt, approvalGap){
   var at = task && (REVIEW_TRACKS[trk] || {}).readyOverride ? issuanceRowStatus(p) : null;
   if (at) status = at.text + (at.blockers ? " \u2014 " + at.blockers : "");
   if ((at && at.sub === SUB_ISS_BALANCE) || (trk === "iss" && task && task.sub === SUB_ISS_BALANCE)) status = clean(status + " " + formatBalance(issuanceAmount(p)));
+  var asked = at || trk === "iss" ? issuanceAskedText(p, at ? at.sub : task && task.sub) : "";
+  if (asked) status += " \u2014 " + asked;
   if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;

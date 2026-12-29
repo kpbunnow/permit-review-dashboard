@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.75
+
+- **Create Email opens the Outlook draft directly.** The window in between is gone. Everybody you checked is in **To**; move people to Cc or Bcc, and add your signature, in Outlook. Parts the dashboard cannot fill in are highlighted in brackets, and a line under the button says when there are any. If the contacts of the record changed since you opened them, no draft is made and the dashboard says so.
+- **The Show row is above the cards in every view.** In Building Code, Zoning and Sign/Letter it was below them, and only after a card was selected. It is always there now. A choice selects its card, and letting it go lets go of the card.
+- **Finished permits are no longer At Permit Issuance.** A permit whose record status in Accela is Closed, Withdrawn, Expired or Void is left out, also when its Issuance task was never closed. In Sign/Letter these were most of the list, nearly all from 2010 to 2012. A finished permit that the Active Workflow report still lists stays in Building Code, under Needs Verification, or Balance Due while money is owed.
+- **Additional Info Requested and other unexpected record statuses, such as Rejected, are no longer called Ready To Issue.** The row names the status, under **Needs Verification**. Additional Info Requested with money owed is under **Balance Due**, and the row says both. With more than one thing to verify the row says "Check all blockers", as before: Full Details lists them.
+
 ## 7.74
 
 - **Building Code has the same sub-filters under At Permit Issuance** as Sign/Letter: select the card, then **Ready To Issue**, **Balance Due** or **Needs Verification**. A fourth, **Waiting On Building Permit**, shows only while a permit is waiting for one. They show "…" until the issuance data has loaded, and never a zero without it.

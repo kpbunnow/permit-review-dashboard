@@ -164,16 +164,6 @@ SHOTS["contact-panel"] = async p => {
   await mark(p, [[firstRec + " .cpanel .contact", 1, "left"], [firstRec + " .tmpl-toggle", 2, "left"], [firstRec + " .emailsel", 3, "left"]]);
   await shot(p, "contact-panel", {clip: {x: Math.max(0, box.x - 380), y: rbox.y - 6, width: Math.min(1440, box.width + 420), height: box.y + box.height - rbox.y + 16}});
 };
-SHOTS["email-preview"] = async p => {
-  await p.evaluate(() => history.replaceState({}, "", "?window=app"));
-  await ready(p); await view(p, "hist");
-  const row = p.locator(".rec", {hasText:"BLDRPR-2026-90001"});
-  await row.locator(".cbtn").click();
-  await row.locator(".pick").first().check();
-  await row.locator(".emailsel").click();
-  await p.waitForSelector("#emailDialog[open]");
-  await shot(p, "email-preview", {locator: "#emailDialog"});
-};
 SHOTS["full-details"] = async p => {
   await ready(p);
   await p.locator(firstRec + " .details-btn").first().click();
@@ -221,8 +211,8 @@ SHOTS["view-site-plan"] = async p => {
 };
 SHOTS["sign-view"] = async p => {
   await ready(p); await view(p, "sign");
-  await p.locator("#cardsArea .card").filter({hasText: "At Permit Issuance"}).click(); await p.waitForTimeout(400);
-  await mark(p, [["#subChips", 1]]);
+  await p.locator("#subChips .subchip", {hasText: "Balance Due"}).click(); await p.waitForTimeout(400);
+  await mark(p, [["#subChips .subchip:last-child", 1, "right"]]);
   await shot(p, "sign-view", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 490}});
 };
 SHOTS["my-work"] = async p => {
@@ -273,9 +263,9 @@ SHOTS["copy-list"] = async p => {
 };
 SHOTS["needs-review-chips"] = async p => {
   await ready(p);
-  await p.locator('#cardsArea .card', {hasText: "Needs Review"}).first().click(); await p.waitForTimeout(400);
+  await p.locator("#subChips .subchip", {hasText: "Revision Received"}).click(); await p.waitForTimeout(400);
   await mark(p, [["#subChips .subchip:last-child", 1, "right"]]);
-  const b = await p.locator("#subChips").boundingBox();
+  const b = await p.locator("#cardsArea").boundingBox();
   await shot(p, "needs-review-chips", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: b.y + b.height - await hdrBottom(p) + 70}});
 };
 SHOTS["support-details"] = async p => {

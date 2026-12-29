@@ -1,7 +1,7 @@
 // Browser scenarios: the Historic view and its report.
 // Run just these with: node tools/browser_smoke.cjs historic
 "use strict";
-const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {catchDrafts, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("Template Studio: edit, preview, test, export and reopen an offline library", async p => {
@@ -179,7 +179,8 @@ module.exports = async function (scenario, origin) {
         if(again&&all[i][0]!=="lu")continue;
         const [view,rule]=all[i], card={inline:0,review:1,applicant:2,done:3,ready:4,other:5}[rule.slice(5)];
         const shown=await p.evaluate(async ([view,rule,card])=>{
-          const quiet=async()=>{do{await new Promise(r=>setTimeout(r,30));}while(document.getElementById("refreshBtn").disabled);};
+          const quiet=async()=>{do{await new Promise(r=>setTimeout(r,30));}while(document.getElementById("refreshBtn").disabled||
+            document.querySelector("#reportBadges [data-state=loading],#reportBadges [data-state=refreshing]"));};   // opening a view does not disable Refresh
           const pick=(el)=>{if(!el.checked)el.click();};
           document.getElementById("clear").click();
           const section=document.querySelector('input[name=section][value="'+(view==="lu"?"lu":"bcr")+'"]');pick(section);
@@ -203,73 +204,69 @@ module.exports = async function (scenario, origin) {
       for(const v of ["plan","zon","sign","hist","lu","intake","issue","co"])assert.ok(views.has(v),v+" listed something");
     });
 
-    await scenario("Email editor: desktop sends one unsent draft request and preserves recipient privacy", async p => {
+    // 7.75 (maintainer): Create Email goes straight to the Outlook draft. No window.
+    await scenario("Create Email: one click asks for one unsent draft with everybody ticked, says what to check, and falls back when Outlook cannot open it", async p => {
       await captureMail(p,"deny");
-      const posts=[];
-      await p.route("**/email-draft", async r => {
-        posts.push([r.request().headers()["x-permit-dashboard"],r.request().postDataJSON()]);
-        await r.fulfill({status:200,body:"ok"});
-      });
-      await p.route("**/historic.xml", r => r.fulfill({contentType:"application/xml",
-        body:historicXml.replace('windows@example.com','windows@example.com;other@example.org;third@example.org;WINDOWS@example.com')}));
+      const state={}, posts=await catchDrafts(p,state), alerts=[];
+      p.on("dialog",d=>{alerts.push(d.message());d.accept();});
+      let mails='windows@example.com;other@example.org;third@example.org;WINDOWS@example.com';
+      await p.route("**/historic.xml", r => r.fulfill({contentType:"application/xml",body:historicXml.replace('windows@example.com',mails).replace('Replace 3 windows','Replace 3 windows&#13;&#10;Second {line}')}));
       await p.goto(origin + "/?window=app"); await count(p,4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p,7);
-      const rec=p.locator('.rec',{hasText:'BLDRPR-2026-90001'});
+      const rec=p.locator('.rec',{hasText:'BLDRPR-2026-90001'}), button=rec.locator('.emailsel'), note=rec.locator('.email-note');
       await rec.locator('.cbtn').click();
+      await button.click();
+      assert.match(alerts.pop(),/Select at least one valid contact/);
       await rec.locator('.pick').first().check();
-      await rec.locator('.emailsel').click();
-      assert.equal(await p.inputValue('#emMethod'),'open');
-      assert.equal(await p.locator('#emPreview,.em-review').count(),0);
-      assert.equal((await p.inputValue('#emBody')).match(/^\{\w+\}$/gm).length,4);
-      assert.ok(await p.locator('#emBody').evaluate(el=>el.offsetWidth>el.closest('dialog').offsetWidth*0.85));
-      assert.equal(await p.locator('#emPeople select').count(),3);
-      assert.equal(await p.isVisible('#emPrivacy'),true);
-      await p.locator('#emPeople select').nth(1).selectOption('bcc');
-      await p.locator('#emPeople select').nth(2).selectOption('skip');
-      assert.equal(await p.isVisible('#emPrivacy'),false);
-      await p.selectOption('#emMethod','plain');
-      assert.equal(await p.isDisabled('#emOpen'),true);
-      await p.selectOption('#emMethod','open');
-      await p.fill('#emSubject','[ADDRESS]');
-      assert.equal(await p.isDisabled('#emOpen'),true);
-      await p.fill('#emSubject','Résumé — test');
-      await p.click('#emailDialog summary');
-      await p.fill('#emSignature','Example team');
-      await p.click('#emSave');
-      await p.setViewportSize({width:390,height:820});
-      assert.ok(await p.locator('#emailDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-      await p.setViewportSize({width:1280,height:800});
-      await p.click('#emOpen');
-      await p.waitForFunction(()=>document.querySelector('#emNotice').textContent.includes('Check Outlook'));
+      // Two clicks while the first draft is on its way: one draft.
+      let go;state.hold=new Promise(r=>{go=r;});
+      await button.click();await button.click();
+      assert.equal(await note.innerText(),'Opening the draft\u2026');
+      go();state.hold=null;
+      await p.waitForFunction(()=>/^Check Outlook/.test(document.querySelector('.email-note').textContent));
+      assert.equal(await note.innerText(),'Check Outlook for the draft.');
+      assert.equal(await p.locator('dialog[open]').count(),0);
+      assert.equal(await rec.locator('.cpanel').isVisible(),true);
       assert.equal(posts.length,1);
       const [method,data]=posts[0];
       assert.equal(method,'draft-open');
-      assert.deepEqual(data.to,['windows@example.com']);
-      assert.deepEqual(data.bcc,['other@example.org']);
-      assert.deepEqual(data.cc,[]);
-      assert.equal(data.subject,'Résumé — test');
-      assert.match(data.body,/\{design\}[\s\S]+Example team$/);
-      assert.equal(await p.isDisabled('#emOpen'),true);
+      assert.deepEqual([data.to,data.cc,data.bcc],[['windows@example.com','other@example.org','third@example.org'],[],[]]);
+      assert.match(data.subject,/^BLDRPR-2026-90001 - 10 1 EXAMPLE ST - Historic or Landmark Application Instructions/);
+      assert.equal(data.body.match(/^\{\w+\}$/gm).length,4);
+      assert.match(data.body,/Replace 3 windows\n?.*Second \(line\)/);assert.doesNotMatch(data.body,/\r/);
       assert.deepEqual(await p.evaluate(()=>[window.__clip,window.__mail]),[[],[]]);
-      await p.click('#emCancel');
-      await p.waitForFunction(()=>!document.querySelector('#emBody').value);
-      await rec.locator('.emailsel').click();
-      assert.equal(await p.inputValue('#emSignature'),'Example team');
-      await p.click('#emForget');
-      assert.equal(await p.inputValue('#emSignature'),'');
-      await p.fill('#emBody','<img src=x>\n{broken}');
-      assert.equal(await p.locator('#emailDialog img').count(),0);
-      assert.equal(await p.isDisabled('#emOpen'),true);
-      await p.fill('#emBody','New test');
-      await p.route("**/email-draft", r=>r.fulfill({status:503,body:'failed'}));
-      await p.click('#emOpen');
-      await p.waitForFunction(()=>document.querySelector('#emNotice').textContent.includes('Could not confirm'));
-      assert.equal(await p.inputValue('#emBody'),'New test');
-      await p.selectOption('#emMethod','download');
-      await p.route("**/email-draft", r=>r.fulfill({contentType:"message/rfc822",body:"X-Unsent: 1\r\n\r\nTest"}));
+      // In a narrow window the line wraps inside the panel.
+      await p.setViewportSize({width:390,height:820});
+      await noSidewaysScroll(p);await p.setViewportSize({width:1280,height:800});
+      // A double-click is one draft, also when the first is made at once.
+      await button.dblclick();await p.waitForFunction(()=>/^Check Outlook/.test(document.querySelector('.email-note').textContent));
+      await p.waitForTimeout(200);assert.equal(posts.length,2);posts.pop();
+      // Refused as it is: say so, not "try again".
+      state.status=400;await button.click();
+      await p.waitForFunction(()=>/^This message could not be made/.test(document.querySelector('.email-note').textContent));
+      // An answer that may or may not have opened a draft: no second one unasked.
+      state.status=500;await button.click();
+      await p.waitForFunction(()=>/^Could not confirm/.test(document.querySelector('.email-note').textContent));
+      assert.equal(await p.evaluate(()=>window.__mail.length),0);
+      // This computer says it cannot open the file: the mail program's own link.
+      state.status=503;await button.click();
+      await p.waitForFunction(()=>window.__mail.length===1);
+      assert.match(decodeURIComponent((await p.evaluate(()=>window.__mail))[0]),/^mailto:windows@example\.com[,;]other@example\.org/);
+      // An address the page no longer has for this permit is never written to.
+      state.status=0;
+      await rec.locator('.pick').first().evaluate(e=>e.setAttribute('data-email','gone@example.org'));
+      await button.click();
+      assert.match(alerts.pop(),/contacts of this record changed/);
+      assert.equal(posts.length,1);
+      // In a browser: the same message as a file.
+      await p.goto(origin); await count(p,4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p,7);
+      await rec.locator('.cbtn').click();await rec.locator('.pick').first().check();
       const download=p.waitForEvent("download");
-      await p.click('#emOpen');
+      await button.click();
       assert.equal((await download).suggestedFilename(),"Permit-draft.eml");
+      assert.match(await note.innerText(),/Open Permit-draft\.eml from Downloads/);
+      assert.deepEqual(posts[1],['draft-download',data]);
     });
 
     await scenario("Historic reviewer and category must match the same review task", async p => {
@@ -401,7 +398,8 @@ module.exports = async function (scenario, origin) {
     await scenario("Historic view: its own email template with explicit plain fallback", async p => {
       await captureMail(p, "record");
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
-      await p.goto(origin); await count(p, 4);
+      await catchDrafts(p, {status: 503});          // this computer cannot open the formatted draft
+      await p.goto(origin + "/?window=app"); await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
       const rec = p.locator('.rec', { hasText: 'BLDRPR-2026-90001' });
       await rec.locator('.cbtn').click();
@@ -412,8 +410,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await rec.locator('.tmpl-opt:visible input').first().isChecked(), true);
       await rec.locator('.pick').first().check();
       await rec.locator('.emailsel').click();
-      await p.selectOption('#emMethod','plain');
-      await p.click('#emOpen');
+      await p.waitForFunction(() => window.__mail.length === 1);
       const mail = await p.evaluate(() => window.__mail);
       const clip = await p.evaluate(() => window.__clip);
       assert.equal(mail.length, 1);
@@ -425,8 +422,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(clip.length, 1);
       assert.match(clip[0], /We have received your online application\.\n\nAddress: 10 1 EXAMPLE ST\nPermit Number: BLDRPR-2026-90001\nScope Of Work: Replace 3 windows/);
       assert.match(clip[0], /Illustrated Design Standards \(PDF\)/);
-      assert.match(await p.innerText('#emNotice'), /Message copied/);
-      await p.click('#emCancel');
+      assert.match(await rec.locator('.email-note').innerText(), /message is copied/);
       // On another view the same permit offers the ordinary templates, not this one.
       await p.locator('#clear').click(); await count(p, 4);
       const rec2 = p.locator('.rec', { hasText: 'TEST-2026-0002' });
@@ -461,20 +457,19 @@ module.exports = async function (scenario, origin) {
       const dialogs = [];
       p.on("dialog", d => { dialogs.push(d.message()); d.accept(); });
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
-      await p.goto(origin); await count(p, 4);
+      await catchDrafts(p, {status: 503});          // this computer cannot open the formatted draft
+      await p.goto(origin + "/?window=app"); await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
       const rec = p.locator('.rec', { hasText: 'BLDRPR-2026-90001' });
       await rec.locator('.cbtn').click();
       await rec.locator('.pick').first().check();
       await rec.locator('.emailsel').click();
-      await p.selectOption('#emMethod','plain');
-      await p.click('#emOpen');
       await p.waitForFunction(() => window.__mail.length === 1);
       const url = decodeURIComponent(await p.evaluate(() => window.__mail[0]));
       assert.doesNotMatch(url, /Paste the message here/);
       assert.match(url, /Certificate of Approval/);
       assert.equal(dialogs.length, 0);
-      assert.match(await p.innerText('#emNotice'), /could not be copied/);
+      assert.match(await rec.locator('.email-note').innerText(), /may be cut short/);
     });
 
     await scenario("Historic view: a failed refresh keeps the last good Historic data", async p => {

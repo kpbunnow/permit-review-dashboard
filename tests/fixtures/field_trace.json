@@ -41,6 +41,7 @@
     "RecordType": ["{permit.B1_PER_TYPE}", "required"],
     "Active": ["{task.SD_CHK_LV1}", "required"],
     "Complete": ["{task.SD_CHK_LV2}", "required"],
+    "RecordStatus": ["{permit.B1_APPL_STATUS}", "~row ~details ~search"],
     "AssignedTo": ["{task.ASGN_FNAME} {task.ASGN_MNAME} {task.ASGN_LNAME}", "row details search"],
     "AssignedDate": ["{task.G6_ASGN_DD}", "details"],
     "AssignedDept": ["{asg.R3_DEPTNAME}", "details search"],

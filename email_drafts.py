@@ -28,7 +28,8 @@ MAX_BYTES = 128 * 1024
 LIFETIME = 15 * 60
 _ADDRESS = re.compile(r"[A-Za-z0-9_+'-]+(?:\.[A-Za-z0-9_+'-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
                       r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+")
-_FIELDS = re.compile(r"\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER|ENTER [A-Z ]+)\]|\{[^{}\n]*\}", re.I)
+# What the dashboard could not fill in: staff do, in Outlook (7.75).
+_FIELDS = re.compile(r"\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER|ENTER [A-Z ]+)\]", re.I)
 
 
 def _render(text):
@@ -42,10 +43,10 @@ def _render(text):
             plain.append(label + "\n" + url)
             rich.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), html.escape(label)))
         else:
-            if _FIELDS.search(line) or "{" in line or "}" in line:
-                raise ValueError("unresolved field")
+            if "{" in line or "}" in line:
+                raise ValueError("unknown field code")
             plain.append(line)
-            value = html.escape(line)
+            value = _FIELDS.sub(lambda m: '<span style="background:yellow">%s</span>' % m[0], html.escape(line))
             rich.append("<strong>%s</strong>" % value if line.endswith(":") else value)
     return "\n".join(plain), '<html><body style="font:11pt Calibri,Arial,sans-serif">%s</body></html>' % "<br>\n".join(rich)
 
@@ -55,7 +56,7 @@ def message_bytes(data):
         raise ValueError("invalid draft")
     subject, body = data["subject"], data["body"]
     if (not isinstance(subject, str) or not subject.strip() or len(subject) > 255
-            or re.search(r"[\x00-\x1f\x7f{}]", subject) or _FIELDS.search(subject)
+            or re.search(r"[\x00-\x1f\x7f{}]", subject)
             or not isinstance(body, str) or len(body) > 30000 or re.search(r"[\x00-\x08\x0b-\x1f\x7f]", body)):
         raise ValueError("invalid text")
     msg = EmailMessage(policy=policy.SMTP)

@@ -1,7 +1,7 @@
 // Browser scenarios: layout and screens: widths, phones, Full Details window, rows, themes, focus.
 // Run just these with: node tools/browser_smoke.cjs screen
 "use strict";
-const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {catchDrafts, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("display menu closes with Escape on its trigger or controls", async p=>{
@@ -716,15 +716,12 @@ module.exports = async function (scenario, origin) {
       // Copy and email work inside it, with the row's own rules.
       await p.locator('#drawer .pid-copy').click();
       assert.deepEqual(await p.evaluate(() => window.__clip), ['TEST-2026-0004']);
+      const drafts = await catchDrafts(p);
       await p.locator('#drawer .pick').first().check();
       await p.locator('#drawer .emailsel').click();
-      await p.selectOption('#emMethod','plain');
-      await p.click('#emOpen');
-      await p.waitForFunction(() => window.__mail.length === 1);
-      assert.match(decodeURIComponent(await p.evaluate(() => window.__mail[0])), /jo@example\.com/);
-      await p.keyboard.press('Escape');
-      await p.waitForSelector('#emailDialog',{state:'hidden'});
-      // The next Escape closes the underlying drawer.
+      await p.waitForFunction(() => /Permit-draft/.test((document.querySelector('#drawer .email-note') || {}).textContent));
+      assert.deepEqual(drafts.map(d => d[1].to), [['jo@example.com']]);
+      assert.equal(await p.locator('#drawer .emailsel').evaluate(el => el === document.activeElement), true);
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#drawer').isVisible(), false);
       assert.equal(await btn.evaluate(el => el === document.activeElement), true);

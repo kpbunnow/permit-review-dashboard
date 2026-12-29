@@ -19,7 +19,7 @@
 //   DETAILS_BEFORE=OLD.html SMOKE_ONLY="details inventory: nothing" node tools/browser_smoke.cjs screen
 "use strict";
 const {readDetails, compareDetails} = require("./details_compare.cjs");
-const {assert, fs, path, root, historicXml} = require("./smoke/common.cjs");
+const {catchDrafts, assert, fs, path, root, historicXml} = require("./smoke/common.cjs");
 const FILE = path.join(root, "tests/fixtures/details_inventory.json");
 const siteApprovalsXml = fs.readFileSync(path.join(root, "tests/fixtures/site_approvals.xml"), "utf8");
 const BEFORE = path.join(root, "tests/fixtures/details_before.json");
@@ -272,10 +272,12 @@ module.exports = async function (scenario, origin) {
       await openCase(p, c);
       const now = found[c[0]] = await p.evaluate(readWindow);
       if (c[0] === "contacts that cannot be confirmed") {
-        // Create Email says the same, above the recipients.
+        // Create Email, under those words, writes to the address ticked.
+        const drafts = await catchDrafts(p);
         await p.locator("#drawerBody .pick").first().check(); await p.locator("#drawerBody .emailsel").click();
-        now["create email"] = await p.locator("#emContacts:not([hidden]),#emPeople label > span").allInnerTexts();
-        await p.locator("#emCancel").click();
+        await p.locator("#drawerBody .email-note").waitFor();
+        await p.waitForFunction(() => /Permit-draft/.test(document.querySelector("#drawerBody .email-note").textContent));
+        now["create email"] = drafts[0][1].to;
       }
       lost(wanted[c[0]] || {"nothing written down": [c[0]]}, now).forEach(x => problems.push(c[0] + " / " + x));
       const ids = await p.evaluate(() => [...document.querySelectorAll("#drawer [id]")].map(e => e.id));

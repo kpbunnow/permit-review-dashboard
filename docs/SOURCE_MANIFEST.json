@@ -491,6 +491,7 @@
       "bound": [],
       "bounds": null,
       "columns": [
+        "RecordStatus",
         "FeeNew",
         "Holds",
         "OtherOpenCount",
@@ -536,6 +537,7 @@
         "RecordType",
         "Active",
         "Complete",
+        "RecordStatus",
         "AssignedTo",
         "AssignedDate",
         "AssignedDept",
@@ -575,7 +577,7 @@
         "AccelaID3"
       ],
       "role": "records",
-      "schema": 6,
+      "schema": 7,
       "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task (Issuance on a Zoning record); includes reviewed and no-review workflows; says nothing about other record types or stages",
       "timeout_s": 60
     },
@@ -1415,6 +1417,7 @@
         "RecordType",
         "Active",
         "Complete",
+        "RecordStatus",
         "AssignedTo",
         "AssignedDate",
         "AssignedDept",

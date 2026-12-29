@@ -1,21 +1,11 @@
 // ============================================================================
 // EMAIL MODEL — build only for an open contact panel or draft.
+//
+// A field the dashboard cannot fill stays in brackets, highlighted in the draft
+// (email_drafts._render). The last inspection's notes always do: they can hold
+// private remarks, so staff copy what may be shared from Full Details.
 // ============================================================================
 var INSPECTION_NOTES_PROMPT = "[ENTER LAST INSPECTION NOTES]";
-
-// The summary and Full details can be fetched at different times. Never
-// substitute an older comment, even for the same inspection type and date.
-function emailInspectionNotes(p, summary, entry){
-  if (!summary || !summary.known || !summary.done || !summary.lastId || !summary.lastDate ||
-      entry.source !== "server" || entry.freshness !== "live" || entry.nextCursor) return "";
-  var rows = inspectionRows(p, entry.rows), latest = rows[0];
-  if (!latest || rows.length !== summary.done || clean(latest.InspectionId) !== summary.lastId ||
-      rows.some(function(r, i){ return i && clean(r.InspectionId) === summary.lastId; }) ||
-      fmtDate(parseDate(latest.InspectionDate)) !== fmtDate(summary.lastDate) ||
-      clean(latest.InspectionType) !== summary.lastType || clean(latest.Result) !== summary.lastResult) return "";
-  // A result comment is plain text, never a project link or field code.
-  return clean(latest.ResultComment).replace(/\r\n?/g, "\n").replace(/\{/g, "(").replace(/\}/g, ")");
-}
 
 // Each email template scope, declared once (refactoring plan R5, 7.12):
 //   present  the record flag a template of this scope needs (none: any permit)
@@ -163,7 +153,6 @@ function projectEmailTemplate(item){
   var scope = templateScopeFor(item.view);
   var t = emailTemplate("studio_" + item.id, scope, item.name, item.rule === "manual" ? "" : item.rule);
   t.view = item.view;
-  t.usesInspectionNotes = item.body.indexOf("{inspectionNotes}") !== -1;
   function fill(text, p){
     var fields = emailFields(p, scope);
     fields.request = "[REQUEST]";
@@ -192,7 +181,8 @@ var ALL_EMAIL_TEMPLATES = projectEmailTemplates(@@PROJECT_TEMPLATES@@).concat(EM
 var SUGGESTED_TEMPLATES = {
   "studio_dash_historic_instructions": function(){ return true; },
   "studio_t1981350196-1855480435-1981996322": function(p){
-    return !p.has_isd && readyToIssueOrBalance(p);  // "has not yet been issued"
+    return !p.has_isd && readyToIssueOrBalance(p) &&   // "has not yet been issued"
+      !issuanceAskedText(p, SUB_ISS_BALANCE);           // nor when something else was asked of the applicant
   }
 };
 function readyToIssueOrBalance(p){

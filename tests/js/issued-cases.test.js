@@ -185,10 +185,6 @@ test('DV3: Full Details lists each permit\'s own inspections newest first, start
         const row = html.split('</tr>').find(part => part.includes('data-inspection="' + id + '"'));
         assert.ok(row && row.includes('data-label="Result Comment">' + note + '</td>'), 'stage history-comment: ' + where + ' #' + id);
       }
-      if (c.id === 'H03') {
-        const entry = {rows, source: 'server', freshness: 'live'};
-        assert.equal(D.emailInspectionNotes(g.p, g.t.insp, entry), 'Later approval.', where);
-      }
       if (!c.expect.done) assert.match(html, /No completed inspections reported/, 'stage history-empty: ' + where);
     }
   }

@@ -63,6 +63,8 @@
 //   kind       "record": the track lists items that are not reviews (a
 //              record-oriented view's, F6); it never makes a record part of a
 //              review list (recordListed). Default: a review track.
+//   reviewSubs  false: Needs Review here is no plan review, so the Show row's
+//              Assigned For Initial Review and Revision Received say nothing.
 //   searchInRecord  true only for legacy tracks whose task names/people/raw
 //              statuses are already indexed from the record fields. New
 //              tracks default to indexing those values from their tasks.
@@ -115,7 +117,7 @@ var REVIEW_TRACKS = {
   // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
   // categorized from the reported balance, invoicing, holds and other open
   // tasks. No time limits have been agreed, so ages are never flagged.
-  iss: { pickup: "Ready To Issue", name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
+  iss: { reviewSubs: false, pickup: "Ready To Issue", name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
          reviewerLabel: "Assigned To", emptyStatus: "Not Started",
          startDate: issuanceStart,
          taskList: function(p){ return p.iss_tasks || []; },
@@ -372,7 +374,7 @@ function intakeCardBlurbs(){
 //   quietCategories  cards shown only while a record is in them, as Other is
 //   adds       other sources that add records of their own to this view, by id
 //              (ADDED_RECORDS in 57-reports.js names them in its notices)
-//   issuanceSubs  its At Permit Issuance card opens into Ready To Issue,
+//   issuanceSubs  the Show row splits its At Permit Issuance card into Ready To Issue,
 //              Balance Due and Needs Verification (ISSUANCE_SUBS), all read
 //              from the issuance answer
 //   hideOverdue  this view and its queues do not offer the Overdue Queue

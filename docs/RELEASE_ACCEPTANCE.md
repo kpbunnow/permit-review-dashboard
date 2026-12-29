@@ -559,12 +559,12 @@ addresses. Do not send. Discard test messages and delete downloaded files.
 1. From Contact and Full details, compare the suggested template with the work
    stage. Check new Intake with a positive balance, zero and missing amounts.
    Confirm Needs Information, Left at Intake and Issued permits start blank.
-2. Open Historic with a long description. Add an accented name, a public link
-   and a test signature. Confirm the last line and link labels reach Outlook
-   without pasting. Check the sender and that the draft is editable.
-3. Check To, Cc, Bcc, Exclude, duplicate addresses and the visible-address
-   warning. Compare all fields in Outlook. Check no Bcc address appears in
-   the body. Clear the saved signature and reopen.
+2. Open Historic with a long description. Select Create Email: the Outlook draft
+   opens at once (7.75), without a window in between. Confirm the last line and
+   link labels reach Outlook without pasting. Check the sender, that the draft is
+   editable, and that a signature can be added there.
+3. Tick two addresses: both are in To, once each. Choose a template with a missing
+   field: the part in brackets is highlighted, and the dashboard says to fill it in.
 4. Repeat with another profile and each supported Outlook version. Check
    download, read-only or missing handler recovery, and the To-only plain
    fallback. Record any unsupported combination before enabling wider use.

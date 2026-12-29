@@ -99,7 +99,7 @@ test("Issued permits: each inspection template only in its queue, chosen by staf
   const said=text(MINE.next);
   assert.match(said,/Address: 100 Example St\nPermit Number: BLDRES-2099-00301\nScope Of Work: Test work\nIssued Date: \d\d\/\d\d\/\d{4}\n/);
   assert.match(said,/Type: Framing\nDate: \d\d\/\d\d\/\d{4}\nResult: Passed\nNotes: \[ENTER LAST INSPECTION NOTES\]/);
-  // Only the inspector's notes are left, which staff read and insert.
+  // Only the inspector's notes are left, which staff copy from Full Details.
   assert.ok(d.emailRender(said).invalid);
   assert.ok(!d.emailRender(said.replace("[ENTER LAST INSPECTION NOTES]","None")).invalid);
   permit(200,1,"Failed");assert.ok(got().includes(MINE.failed));assert.ok(!got().includes(MINE.none));
@@ -164,7 +164,8 @@ test("Studio fields use the record, protect missing data and leave applicant tex
   assert.match(text,/Example Landmark \(link_fake\) \$18 01\/01\/2099 02\/01\/2099 03\/01\/2099 04\/01\/2099 Passed Framing Issued Test permit/);
   assert.match(text,/Balance due: \$18/);
   assert.equal(d.emailRender(text).invalid,false);
-  assert.ok(d.emailIssue({to:["a@example.com"],cc:[],bcc:[],subject:"[ENTER ISSUE DATE]",body:"OK"},d.emailRender("OK"),"open"));
+  assert.ok(d.emailNeedsFilling({subject:"[ENTER ISSUE DATE]",body:"OK"}));
+  assert.ok(!d.emailNeedsFilling({subject:"Test",body:"OK"}));
 });
 
 // By hand, in every view: {filed} is the day the record was filed (or, for Site
@@ -190,31 +191,13 @@ test("The filed date of an email is a filing date or the placeholder, never the 
   }
 });
 
-test("Last inspection notes require review and the latest matching live result", () => {
+test("The last inspection's notes are never put in by themselves: staff copy what may be shared", () => {
   const d = withStudio("issued","manual","{lastInspection} {inspectionType} {inspectionResult}\n{inspectionNotes}");
   const p = d.makePermit("BLD-2099-00302");
   const summary = d.issuedInspectionSummary({InspectionsDone:"2", InspectionsPending:"1",
     LastInspectionDate:"2099-02-01", LastInspectionId:"22", LastInspectionType:"Final", LastInspectionResult:"Failed"});
   Object.assign(p,{has_isd:true,isd_item:{date:new Date(2099,0,1),insp:summary}});
   const t = d.emailChoices("issued",p).find(t=>t.id==="studio_fixture");
-  assert.ok(t.usesInspectionNotes);
   assert.equal(t.editor(p),"02/01/2099 Final Failed\n[ENTER LAST INSPECTION NOTES]");
-  assert.ok(d.emailRender(t.editor(p)).invalid);
-  const latest = {RecordID:p.record_id, InspectionDate:"2099-02-01T16:30:00", InspectionId:"22",
-    InspectionType:"Final", Result:"Failed", ResultComment:"Recheck <door>\r\n{coa}"};
-  const first = {...latest,InspectionId:"25",InspectionDate:"2099-02-01T09:15:00",ResultComment:"Earlier"};
-  const entry = {source:"server",freshness:"live",rows:[first, latest]};
-  const notes = d.emailInspectionNotes(p,summary,entry);
-  assert.equal(notes,"Recheck <door>\n(coa)");
-  assert.equal(d.emailRender(notes).html, "Recheck &lt;door&gt;<br>(coa)");
-  for (const change of [{InspectionId:"27"},{ResultComment:""},{Result:"Passed"},{InspectionType:"Other"},
-    {RecordID:"BLD-2099-00303"},{InspectionDate:"2099-02-02"}]) {
-    assert.equal(d.emailInspectionNotes(p,summary,{...entry,rows:[first,{...latest,...change}]}),"");
-  }
-  for (const change of [{source:"file"},{freshness:"unknown"},{nextCursor:"next"},{rows:[latest,latest]}]) {
-    assert.equal(d.emailInspectionNotes(p,summary,{...entry,...change}),"");
-  }
-  for (const change of [{known:false},{done:0},{lastId:""}]) {
-    assert.equal(d.emailInspectionNotes(p,{...summary,...change},entry),"");
-  }
+  assert.ok(d.emailNeedsFilling({subject:"Test",body:t.editor(p)}));
 });
