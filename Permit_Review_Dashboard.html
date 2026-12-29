@@ -13,6 +13,9 @@
     --bg:#f6f9fc; --panel:#ffffff;
     --ink:#0a2540; --body:#334155; --muted:#475569; --faint:#475569;
     --line:#d1d5db;
+    --ctl:#7b8698;      /* the edge of a control: 3:1 on every surface (WCAG 2.2, 1.4.11) */
+    --check:#92400e;    /* Needs Verification: an outline, where waiting amber is a fill */
+    --bad-bg:#ffe4e6; --bad:#9f1239;
     --accent:#4338ca; --accent-h:#3730a3; --accent-d:#312e81;
     --accent-bg:#eef2ff; --accent-text:#3730a3;
     --on-accent:#fff;   /* text on an accent-coloured fill */
@@ -33,6 +36,9 @@
     --bg:#0b1222; --panel:#131b2e;
     --ink:#e8ecf4; --body:#b0bcd0; --muted:#9aabc4; --faint:#9aabc4;
     --line:#1e2d48;
+    --ctl:#6b7b98;
+    --check:#fbbf24;
+    --bad-bg:#42262e; --bad:#fecaca;
     --accent:#a599ff; --accent-h:#b4a7ff; --accent-d:#4f46b5;
     --accent-bg:rgba(165,153,255,.12); --accent-text:#b4a7ff;
     --on-accent:#0b1222;   /* the dark accent is light: dark text on it */
@@ -113,7 +119,7 @@
   .hdr-actions { display:flex; flex-wrap:wrap; max-width:100%; align-items:center; gap:8px; flex-shrink:0; margin-top:2px; }
   .hdr-btn, .theme-toggle {
     background:rgba(255,255,255,.12);
-    border:1px solid rgba(255,255,255,.2);
+    border:1px solid rgba(255,255,255,.5);
     border-radius:var(--radius-sm); padding:6px 10px;
     cursor:pointer; font:inherit; font-size:14px;
     line-height:1; color:#fff;
@@ -204,12 +210,12 @@
   .problem-dialog label { display:block; margin-bottom:6px; }
   .problem-dialog textarea {
     width:100%; box-sizing:border-box; font:inherit; color:var(--ink);
-    background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px;
+    background:var(--bg); border:1px solid var(--ctl); border-radius:6px; padding:8px;
   }
   .problem-intro { margin:0 0 10px; color:var(--muted); }
   .problem-fields > label { margin-top:8px; }
   .problem-fields select, .problem-fields input[type=text] {
-    font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px;
+    font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--ctl); border-radius:6px; padding:6px 8px;
   }
   .problem-fields input[type=text] { width:100%; box-sizing:border-box; }
   .problem-row { display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:8px; }
@@ -309,7 +315,7 @@
   .vi-time { font-variant-numeric:tabular-nums; }
   .data-warn { margin:0; }
   .data-warn button { font:inherit; font-size:13px; padding:3px 0; border:0; background:none; color:var(--muted); text-decoration:underline; cursor:pointer; }
-  .data-warn.is-warn button { padding:3px 10px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); text-decoration:none; }
+  .data-warn.is-warn button { padding:3px 10px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-ink); text-decoration:none; }
   #supportDetails .health { margin:8px 0; }
   /* Data-quality notes: one summary line; the full notes open beneath it. */
   .health { margin:0 0 10px; font-size:13px; color:var(--muted); }
@@ -326,7 +332,7 @@
   /* Buttons in the page body that have no class of their own. */
   .empty-state button, .work-center .empty-state button, #supportDetails button, #loadFailure button {
     font:inherit; font-size:13px; font-weight:600; min-height:34px; padding:6px 14px; margin-top:8px;
-    border:1px solid var(--line); border-radius:var(--radius-xs); background:var(--panel); color:var(--accent); cursor:pointer;
+    border:1px solid var(--ctl); border-radius:var(--radius-xs); background:var(--panel); color:var(--accent); cursor:pointer;
   }
   .empty-state button:hover, .work-center .empty-state button:hover, #supportDetails button:hover, #loadFailure button:hover { border-color:var(--accent); }
   .empty-state { padding:24px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
@@ -343,7 +349,7 @@
   .status-card button:hover, .problem-actions button:hover { background:var(--accent-d); }
   .status-card button.secondary, .problem-actions button.secondary {
     background:var(--panel); color:var(--accent);
-    border:1px solid var(--line);
+    border:1px solid var(--ctl);
   }
   .status-card button.secondary:hover, .problem-actions button.secondary:hover {
     border-color:var(--accent); background:var(--accent-bg);
@@ -416,7 +422,7 @@
   .fb-field { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--muted); }
   .fb-field select {
     font:inherit; font-weight:500; color:var(--ink); background:var(--panel);
-    border:1px solid var(--line); border-radius:var(--radius-xs);
+    border:1px solid var(--ctl); border-radius:var(--radius-xs);
     padding:6px 8px; min-height:34px;
   }
   .fb-field select:focus-visible { outline:3px solid var(--focus); outline-offset:1px; }
@@ -444,7 +450,7 @@
   .sa-table thead th { border-top:0; color:var(--muted); font-weight:600; }
   .sa-table tbody th { font-weight:700; color:var(--ink); white-space:nowrap; }
   .sa-open { margin:0 4px 4px 0; padding:2px 8px; min-height:26px; font:inherit; font-size:12px; font-weight:600;
-    border:1px solid var(--line); border-radius:100px; background:var(--bg); color:var(--accent); cursor:pointer; }
+    border:1px solid var(--ctl); border-radius:100px; background:var(--bg); color:var(--accent); cursor:pointer; }
   .sa-open:hover { border-color:var(--accent); }
   .sa-open:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
   @media print { .search-all { display:none !important; } }
@@ -455,7 +461,7 @@
   }
   .fb-btn {
     display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;
-    border:1px solid var(--line); background:var(--panel);
+    border:1px solid var(--ctl); background:var(--panel);
     border-radius:var(--radius-xs); padding:6px 12px; min-height:34px;
     font:inherit; font-size:13px; font-weight:600; color:var(--body); cursor:pointer;
   }
@@ -496,7 +502,7 @@
   /* Review Type: a segmented control - one choice, always visible */
   .seg {
     display:inline-flex; flex:0 0 auto;
-    border:1px solid var(--line); border-radius:var(--radius-sm);
+    border:1px solid var(--ctl); border-radius:var(--radius-sm);
     overflow:hidden; background:var(--bg);
   }
   .seg-opt { position:relative; }
@@ -504,7 +510,7 @@
   .seg-opt span {
     display:block; padding:7px 15px; font-size:13px; font-weight:600;
     color:var(--muted); cursor:pointer; white-space:nowrap;
-    border-right:1px solid var(--line); transition:background .15s, color .15s;
+    border-right:1px solid var(--ctl); transition:background .15s, color .15s;
   }
   .seg-opt:last-child span { border-right:none; }
   .seg-opt span:hover { color:var(--ink); background:var(--accent-bg); }
@@ -526,7 +532,7 @@
   .revpill input { position:absolute; opacity:0; width:0; height:0; }
   .revpill span {
     display:block; padding:5px 12px; font-size:12px; font-weight:600;
-    border:1px solid var(--line); border-radius:100px;
+    border:1px solid var(--ctl); border-radius:100px;
     color:var(--body); background:var(--panel); cursor:pointer;
     white-space:nowrap; transition:background .15s, border-color .15s, color .15s;
   }
@@ -540,7 +546,7 @@
 
   .fb-clear {
     flex:0 0 auto; margin-left:auto;
-    border:1px solid var(--line); background:var(--panel);
+    border:1px solid var(--ctl); background:var(--panel);
     border-radius:var(--radius-xs); padding:7px 15px;
     font:inherit; font-size:12px; font-weight:600; color:var(--muted);
     cursor:pointer; transition:background .15s, border-color .15s, color .15s;
@@ -557,7 +563,7 @@
     margin-bottom:14px; flex-wrap:wrap;
   }
   .search {
-    flex:1 1 380px; padding:10px 14px; border:1px solid var(--line);
+    flex:1 1 380px; padding:10px 14px; border:1px solid var(--ctl);
     border-radius:var(--radius-sm); font-family:inherit; font-size:14px;
     background:var(--panel); color:var(--ink);
     transition:border-color .15s, box-shadow .15s;
@@ -579,7 +585,7 @@
      screen even when part of it is filtered out. */
   .card {
     text-align:left; background:var(--panel);
-    border:1px solid var(--line); border-radius:var(--radius-sm);
+    border:1px solid var(--ctl); border-radius:var(--radius-sm);
     padding:8px 14px; font:inherit; cursor:pointer;
     color:var(--ink); box-shadow:var(--shadow-sm);
     position:relative; overflow:hidden; flex:0 0 auto;
@@ -609,7 +615,7 @@
   .card:has(input.f-cat:not(:checked))::before { opacity:.12; }
   .card:has(input.f-cat:not(:checked)) .card-n { font-weight:600; color:var(--muted); }
   .card:has(input.f-cat:not(:checked)) .card-l { color:var(--muted); }
-  .card:has(input.f-cat:checked) { border-color:var(--accent); background:var(--accent-bg); }
+  .card:has(input.f-cat:checked) { border-color:var(--accent); background:var(--accent-bg); box-shadow:inset 0 0 0 1px var(--accent); }
   .card-n { display:inline; font-size:18px; font-weight:700; }
   .card-gap { font-size:0; }   /* a space for screen readers; no width on screen */
   .card-l { display:inline; font-size:12px; font-weight:600;
@@ -629,7 +635,7 @@
      the status cards below it. */
   .subchip {
     display:inline-flex; align-items:baseline; gap:6px;
-    background:var(--panel); border:1px solid var(--line);
+    background:var(--panel); border:1px solid var(--ctl);
     border-radius:100px; padding:4px 12px; cursor:pointer;
     font-size:12px; color:var(--body); user-select:none;
     transition:opacity .15s, border-color .15s, background .15s;
@@ -639,11 +645,16 @@
   }
   .subchip:hover { border-color:var(--accent); }
   .subchip:has(input.f-needsub:checked) {
-    border-color:var(--accent); background:var(--accent-bg);
+    border-color:var(--accent); background:var(--accent-bg); box-shadow:inset 0 0 0 1px var(--accent);
     color:var(--accent-text);
   }
   .subchip:has(input.f-needsub:focus-visible) {
     outline:3px solid var(--focus); outline-offset:2px;
+  }
+  /* Windows contrast themes drop fills and shadows: what is chosen keeps a thick edge. */
+  @media (forced-colors:active) {
+    .card:has(input.f-cat:checked), .subchip:has(input.f-needsub:checked), .queue-chip.is-on,
+    .seg-opt input:checked + span, .seg-opt.is-current span, .section-opt input:checked + span { outline:3px solid Highlight; outline-offset:-3px; }
   }
   .subchip-n { font-weight:700; font-size:13px; }
   .subchip-l { font-weight:600; }
@@ -738,7 +749,6 @@
   /* States beyond colour: done reads as finished, no-date as unknown. */
   .age.age-done   { background:var(--success-bg); color:var(--success); }
   .age.age-nodate { background:transparent; color:var(--muted); border-color:var(--line); border-style:dashed; }
-  .age:hover { opacity:.85; }
   .age:active { transform:scale(.95); }
   .age.age-warn  { background:var(--warn-chip-bg);  color:var(--warn-chip-ink); }
   .age.age-alert { background:var(--alert-chip-bg); color:var(--alert-chip-ink); }
@@ -761,7 +771,6 @@
     text-transform:uppercase;
   }
   .badge.task { background:var(--accent-bg); color:var(--accent-text); }
-  .badge.sign { background:var(--success-bg); color:var(--success); }
   /* Historic district / landmark: only on the Historic view. Grey, because it
      says where the permit is; the status beside it has the colour (7.76). */
   .badge.hist-grp {
@@ -796,7 +805,10 @@
   .trk-r { font-size:var(--fs-track); color:var(--body); }
   .trk-r > * { min-width:0; overflow-wrap:break-word; }
   .trk-name { color:var(--ink); }
-  /* A status as a pill, toned by whose move it is (statusPillHtml). */
+  /* A status as a pill (statusPillHtml). One meaning per colour in every view
+     (7.76): green done or ready, amber waiting for the applicant or money, red
+     failed (and an overdue age), accent with the City, grey neither. An amber
+     outline is a thing for staff to check. The words say it too. */
   .st-pill {
     display:inline-block; font-size:.88em; font-weight:700; line-height:1.35;
     padding:2px 10px; border-radius:100px; border:1px solid transparent; white-space:nowrap;
@@ -804,6 +816,8 @@
   .st-pill.st-city { background:var(--accent-bg); color:var(--accent-text); }
   .st-pill.st-warn { background:var(--warn-chip-bg); color:var(--warn-chip-ink); }
   .st-pill.st-ok   { background:var(--success-bg); color:var(--success); }
+  .st-pill.st-bad  { background:var(--bad-bg); color:var(--bad); }
+  .st-pill.st-check { background:transparent; color:var(--check); border-color:var(--check); }
   /* A workflow stage, not a result (IWF-B, 7.35): no pass or fail colour. */
   .st-pill.st-stage { background:transparent; color:var(--body); border-color:var(--line); }
   @media (forced-colors:active) { .st-pill { border-color:CanvasText; } }
@@ -924,7 +938,7 @@
   .cbtn {
     font:inherit; font-size:12px; font-weight:600;
     color:var(--accent); background:var(--panel);
-    border:1px solid var(--line); border-radius:100px;
+    border:1px solid var(--ctl); border-radius:100px;
     padding:4px 14px; cursor:pointer; white-space:nowrap;
     transition:background .15s, border-color .15s, color .15s;
   }
@@ -951,6 +965,7 @@
     padding:0; text-align:left; cursor:pointer;
     transition:color .15s;
   }
+  button.cp { min-height:24px; }   /* a target of 24px (WCAG 2.2, 2.5.8) */
   button.cp:hover { color:var(--accent); }
   button.cp.copied { color:var(--success); font-weight:600; }
   /* Headings are sentence case, bold and a little larger, not small spaced
@@ -969,13 +984,13 @@
     font-variant-numeric:tabular-nums;
     transition:background .15s, transform .1s;
   }
-  .balance:hover { background:var(--warn-bd); color:#fff; }
+  .balance:hover { background:var(--warn-bd); color:#1c1917; }
   .balance:active { transform:scale(.96); }
   .balance.copied {
     background:var(--success-bg) !important; color:var(--success) !important;
   }
-  .cemail { font-size:13px; display:block; padding:2px 0; }
-  .cemail input { vertical-align:-1px; margin-right:6px; accent-color:var(--accent); }
+  .cemail { font-size:13px; display:block; padding:3px 0; }
+  .cemail input { width:18px; height:18px; vertical-align:-4px; margin-right:6px; accent-color:var(--accent); }
   .cemail a { color:var(--accent); text-decoration:underline; }
   /* An address the report supplied that isn't usable as an email address
      (no @, stray punctuation). Shown, so staff can see what is on file,
@@ -1140,7 +1155,7 @@
   .drawer-head h2:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   #drawerActions { flex:0 0 auto; }
   .drawer-close { font:inherit; font-size:18px; line-height:1; min-width:40px; min-height:40px; border-radius:8px;
-    border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+    border:1px solid var(--ctl); background:var(--panel); color:var(--ink); cursor:pointer; }
   .drawer-close:hover { border-color:var(--accent); }
   .drawer-body { flex:1 1 auto; overflow:auto; padding:0 18px 20px; font-size:var(--fs-row); }
   /* Where the record stands (FD1): the same answers in the same places. */
@@ -1210,7 +1225,7 @@
     .dr-side { position:static; }
   }
   .dr-btn { font:inherit; font-size:13px; font-weight:600; display:inline-flex; align-items:center; min-height:36px;
-    padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--accent);
+    padding:6px 12px; border-radius:8px; border:1px solid var(--ctl); background:var(--panel); color:var(--accent);
     cursor:pointer; text-decoration:none; white-space:nowrap; }
   .dr-btn:hover { border-color:var(--accent); text-decoration:none; }
   .dr-btn.copied { color:var(--success); }
@@ -1221,7 +1236,7 @@
   .dr-muted { color:var(--muted); }
   .cpanel.dr-contacts { position:static; min-width:0; max-width:none; box-shadow:none; padding:12px; }
   .details-btn { font:inherit; font-size:12px; font-weight:600; color:var(--accent); background:var(--panel);
-    border:1px solid var(--line); border-radius:100px; padding:4px 12px; cursor:pointer; white-space:nowrap; }
+    border:1px solid var(--ctl); border-radius:100px; padding:4px 12px; cursor:pointer; white-space:nowrap; }
   .details-btn:hover { border-color:var(--accent); }
   .details-btn[aria-expanded="true"] { background:var(--accent); border-color:var(--accent); color:var(--panel); }
   /* The reviews table in the Full details window (5.97 in the card; 6.20 in the window). */
@@ -1421,7 +1436,7 @@
   .work-center h2 { margin:0 0 8px; }
   .work-controls, .work-buckets, .work-record-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
   .work-controls label { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  .work-center input, .work-center select, .work-center textarea { max-width:100%; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px; }
+  .work-center input, .work-center select, .work-center textarea { max-width:100%; color:var(--ink); background:var(--panel); border:1px solid var(--ctl); border-radius:6px; padding:8px; }
   .work-buckets { margin:14px 0; }
   .work-record { border:1px solid var(--line); border-radius:10px; padding:16px; margin:12px 0; }
   .work-record-head { justify-content:space-between; }
@@ -1439,7 +1454,7 @@
   .work-table caption { text-align:left; font-weight:700; padding:8px 0; }
   .work-mine { background:var(--accent-bg); }
   .work-handoff { border-left:3px solid var(--accent); padding-left:12px; }
-  .work-center button { min-height:36px; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:var(--panel); color:var(--ink); font:inherit; font-size:13px; cursor:pointer; }
+  .work-center button { min-height:36px; border:1px solid var(--ctl); border-radius:8px; padding:8px 12px; background:var(--panel); color:var(--ink); font:inherit; font-size:13px; cursor:pointer; }
   .work-center button:hover { background:var(--accent-bg); border-color:var(--accent); }
   /* After :hover (same specificity), so a pressed queue keeps its look. */
   .work-buckets button[aria-pressed="true"] { border:2px solid var(--accent); font-weight:700; background:var(--accent-bg); color:var(--accent-text); }
@@ -1605,7 +1620,7 @@
   .rec .trk-name { color:var(--body); }
   .rec .cbtn, .rec .details-btn {
     font:inherit; font-size:.86em; font-weight:500; color:var(--body); background:transparent;
-    border:1px solid var(--line); border-radius:6px; padding:3px 9px; white-space:nowrap;
+    border:1px solid var(--ctl); border-radius:6px; padding:3px 9px; white-space:nowrap;
   }
   .rec .cbtn:hover, .rec .details-btn:hover { border-color:var(--accent); color:var(--accent); background:transparent; }
   .rec .cbtn[aria-expanded="true"], .rec .details-btn[aria-expanded="true"] {
@@ -1626,8 +1641,11 @@
   }
   .rec .trk-days { cursor:default; color:var(--muted); }
   .rec .age.age-done, .rec .trk-days.is-done { color:var(--success); background:none; }
-  .rec .age.age-warn  { color:var(--warn-chip-ink); background:none; font-weight:700; }
-  .rec .age.age-alert { color:var(--alert-chip-ink); background:none; font-weight:700; }
+  /* Overdue has a box and due soon a line under it, so neither is told
+     by its colour alone (WCAG 1.4.1). No icon or word: staff asked for the
+     number only (6.15). */
+  .rec .age.age-warn  { color:var(--warn-chip-ink); background:none; font-weight:700; border-bottom:2px solid currentColor; }
+  .rec .age.age-alert { color:var(--alert-chip-ink); background:none; font-weight:700; border:1px solid currentColor; border-radius:4px; padding:0 4px; margin-right:-5px; }
   .rec .age.age-nodate { color:var(--muted); background:none; border:0; }
   .rec.age-warn  { box-shadow:inset 3px 0 var(--warn-bd), var(--shadow-sm); }
   .rec.age-alert { box-shadow:inset 3px 0 var(--alert-bd), var(--shadow-sm); }
@@ -1724,7 +1742,7 @@
 .accela-notice.hidden { display:none; }
 .accela-settings { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:14px 0; }
 .accela-settings label { font-weight:600; }
-.accela-settings select { max-width:100%; min-height:34px; padding:6px 10px; border:1px solid var(--line);
+.accela-settings select { max-width:100%; min-height:34px; padding:6px 10px; border:1px solid var(--ctl);
   border-radius:var(--radius-xs); color:var(--ink); background:var(--panel); font:inherit; }
 .accela-settings p { flex-basis:100%; margin:0; color:var(--muted); font-size:13px; }
 .list-more-btn { font:inherit; font-size:13px; font-weight:600; padding:6px 14px; border-radius:var(--radius-sm);
@@ -1797,7 +1815,7 @@
 .arr-cat { color: var(--body); }
 .arr-time { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .arr-window { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.arr-low { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
+.arr-low { background: var(--track-bg); color: var(--body); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-none { color: var(--warn-ink); font-size: 12px; }
 /* A finished stop: its projection is quieter than what was entered, in
    regular type and the muted colour. Never by opacity (D-04: at 60% the times
@@ -1824,7 +1842,7 @@
    row's (.rec .details-btn). */
 .arr-details, .work-center button[data-work-act="details"] {
   font:inherit; font-size:calc(var(--fs-row) * .86); font-weight:500; color:var(--body); background:transparent;
-  border:1px solid var(--line); border-radius:6px; padding:3px 9px; min-height:0; white-space:nowrap; cursor:pointer;
+  border:1px solid var(--ctl); border-radius:6px; padding:3px 9px; min-height:0; white-space:nowrap; cursor:pointer;
 }
 .arr-details:hover, .work-center button[data-work-act="details"]:hover { border-color:var(--accent); color:var(--accent); background:transparent; }
 @media (pointer:coarse), (max-width:640px) {
@@ -1842,7 +1860,7 @@
 /* 6.79: the switch between today's board and an earlier day's results, and
    that day's comparison tables (one row per entered inspection). */
 /* 6.83: the switch looks like the view buttons of Building Code Review (.seg). */
-.arr-mode { display: block; border: 0; border-right: 1px solid var(--line); background: none; padding: 7px 15px;
+.arr-mode { display: block; border: 0; border-right: 1px solid var(--ctl); background: none; padding: 7px 15px;
   font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .arr-mode:last-child { border-right: none; }
 .arr-mode:hover { color: var(--ink); background: var(--accent-bg); }
@@ -1923,14 +1941,14 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .arr-bar .arr-controls { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
 .arr-bar .arr-controls[hidden] { display: none; }
 .arr-bar .fb-field input[type=date] { font: inherit; font-weight: 500; color: var(--ink); background: var(--panel);
-  border: 1px solid var(--line); border-radius: var(--radius-xs); padding: 5px 8px; min-height: 34px; }
+  border: 1px solid var(--ctl); border-radius: var(--radius-xs); padding: 5px 8px; min-height: 34px; }
 .arr-strip { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin: 0 0 10px; }
 .arr-strip .arr-fresh { margin: 0; flex: 1 1 auto; }
 .arr-strip-acts { display: inline-flex; gap: 4px; margin-left: auto; }
 .arr-fresh { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
 .arr-pick { position: relative; }
 .arr-pick summary { cursor: pointer; display: inline-flex; align-items: center; min-height: 34px; padding: 6px 12px;
-  border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--panel); color: var(--ink);
+  border: 1px solid var(--ctl); border-radius: var(--radius-xs); background: var(--panel); color: var(--ink);
   font-size: 13px; font-weight: 500; }
 .arr-pick summary:hover { border-color: var(--accent); }
 .arr-pick summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -2160,9 +2178,10 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   </div>
   <!-- The Queue choices of the view, as chips with counts (6.44). Shown by apply(). -->
   <div class="queue-chips hidden" id="queueChips" role="group" aria-label="Queues"></div>
-  <!-- The smaller choices of the status cards, above them in every view (7.75). -->
-  <div class="queue-chips hidden" id="subChips" role="group" aria-label="Show"></div>
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
+  <!-- The smaller choices of the status cards, under them: staff choose from the
+       top of the page down (7.76). -->
+  <div class="queue-chips hidden" id="subChips" role="group" aria-label="Show"></div>
   <p id="statusCountScope" class="status-count-scope visually-hidden"></p>
   <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
     <span class="fb-label">Active Filters:</span>
@@ -2312,7 +2331,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   <section id="searchAll" class="search-all hidden" aria-label="Matches in all views"></section>
   <div class="list-wrap">
     <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span id="lhDate">Date</span><span id="lhDays" class="lh-r">Days</span></div>
-    <div id="list" aria-label="Permit list"></div>
+    <div id="list" role="region" aria-label="Permit list"></div>
     <!-- 6.46: shown when more rows match than are drawn (capRows). -->
     <div id="listMore" class="list-more hidden" role="status">
       <span id="listMoreText"></span>
@@ -2376,7 +2395,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   <p class="problem-note">Leave contact details and sign-in information out of your answers. The automatic details never include record data or file paths; the permit number and your search are included only as shown below. Review everything before sending.</p>
   <details class="problem-preview-wrap" open>
     <summary>What Will Be Sent</summary>
-    <pre id="problemPreview" class="problem-preview"></pre>
+    <pre id="problemPreview" class="problem-preview" tabindex="0" role="region" aria-label="What Will Be Sent"></pre>
   </details>
 </dialog>
 
@@ -9952,6 +9971,12 @@ function issuanceRecordReasons(e){
     action: "Check record status: " + status, text: "Record status in Accela: " + status}];
 }
 
+// Whether any issuance row of the permit has a record status that contradicts
+// an issuance still to come.
+function issuanceStatusInDoubt(p){
+  return !!p.has_iss && (p.iss_tasks || []).some(function(t){ return issuanceRecordReasons(t.evidence).length > 0; });
+}
+
 // The record status to say on a Balance Due row as well: money is not all that
 // is missing. "" on every other row, which names what to check itself.
 function issuanceAskedText(p, sub){
@@ -10654,7 +10679,7 @@ function issuedRowLineHtml(p, item, now){
 // other result neutral). The words are always shown, so colour is never the
 // only signal.
 function issuedResultPill(last){
-  var tone = last.outcome === "failed" ? " st-warn" : last.outcome === "passed" ? " st-ok" : " st-stage";
+  var tone = last.outcome === "failed" ? " st-bad" : last.outcome === "passed" ? " st-ok" : " st-stage";
   return '<span class="st-pill isd-result' + tone + '">' + esc(last.result) + '</span>';
 }
 
@@ -11402,7 +11427,7 @@ var INSPECTIONS_SOURCE = {
 // inspectionOutcome in 31-work-states.js).
 function inspectionTone(row){
   var outcome = inspectionOutcome(row.ResultType);
-  return outcome === "passed" ? "st-ok" : outcome === "failed" ? "st-warn" : "";
+  return outcome === "passed" ? "st-ok" : outcome === "failed" ? "st-bad" : "";
 }
 
 // Newest first by the full inspection timestamp, then by Accela's inspection number, so
@@ -12654,7 +12679,7 @@ function arrivalStopHtml(stop, trust, attention){
   }
   var permit = renderPermitIdLink(arrivalRecord(stop));
   if (stop.flags.indexOf("duplicate_order") >= 0) {
-    when += '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
+    when += '<span class="arr-low" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
   }
   if (attention) when = '<span class="arr-attn">' + esc(arrivalAttentionText(attention)) + '</span>' + when;
   var actual = arrivalActualTime(stop);
@@ -17472,6 +17497,9 @@ function subChipCard(value){
   function has(list){ return list.some(function(s){ return s.value === value; }); }
   return has(NEEDS_REVIEW_SUBS) ? CAT_NEEDS_REV : has(ISSUANCE_SUBS) ? CAT_READY : "";
 }
+function subChipLabel(value){
+  return (NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).filter(function(s){ return s.value === value; })[0] || {label: value}).label;
+}
 // A task's smaller choice. Without issuance evidence its readiness is not
 // verified, which is a permit to check.
 function taskSubChip(t){ var sub = t.chip || t.sub; return sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : sub; }
@@ -17486,7 +17514,8 @@ function subChipCards(view){
 // 7.75 (maintainer, December 28, 2026: "the show row is above the filter chips,
 // whereas for the sign letter aspect, the show row is below ... clean this up
 // so it's consistent across all of my views"): the choices are a "Show" row
-// above the cards, there all the time, as in Online Permits. One chosen here
+// there all the time; since 7.76 under the cards, because staff choose from the
+// top of the page down (December 29, 2026). One chosen here
 // chooses its card too, and takes that back when the last one is let go.
 function chooseSubChip(input){
   var card = subChipCard(input.value), box = barOne('.f-cat[value="' + cssEscape(card) + '"]');
@@ -18061,15 +18090,14 @@ function renderOneRecord(p){
     return '<span class="badge hist-grp" title="' + esc(g) + '">' + esc(g) + '</span>';
   }).join("");
 
-  var signBadge = f.sign  ? '<span class="badge sign">' + (isLetterPermit(p.record_id) ? "Letter" : "Sign") + '</span>' : "";
 
   // The record's own stage and balance, in the status column when the view
   // has no task line for this record. Otherwise each task carries a copy
   // beside its status and the stylesheet shows the one on the line (6.23).
   var at = issuanceRowStatus(p);
   var issHtml = at ? '<span class="rec-iss">' + issuancePillHtml(null, at) + issuanceAsideHtml(p, at).replace(/^<span class="rec-iss">|<\/span>$/g, "") + '</span>' : recordIssHtml(p);
-  // Small tags that belong with the description (district, Sign, LM ready).
-  var tags = groupBadges + signBadge + landUseReadyHtml(p, false);
+  // Small tags that belong with the description (district, LM ready).
+  var tags = groupBadges + landUseReadyHtml(p, false);
 
   // Addresses read in capitals everywhere (6.23, staff request), as Accela
   // and the city's maps write them; the copied text is left as reported.
@@ -18085,7 +18113,7 @@ function renderOneRecord(p){
   // line (.on-line); further tasks are short lines underneath.
   return (
     '<div class="rec"' + recordDataAttrs(p, f, ages) + ((multiple || longComments) ? ' data-adaptive-tasks="1"' : '') + '>' +
-      '<div class="rec-top" aria-label="Permit ' + esc(p.record_id) + '">' +
+      '<div class="rec-top" role="group" aria-label="Permit ' + esc(p.record_id) + '">' +
         '<div class="rec-left">' +
           renderPermitIdLink(p) +
           '<button class="addr copyable" type="button" title="Click to copy address"' +
@@ -18278,12 +18306,14 @@ function trackNamesTasks(def, several){
 }
 
 // A status as a coloured pill, toned by whose move it is (stageOwner): with
-// the applicant amber, done or ready green, with the City the accent colour.
+// the applicant amber, done or ready green, with the City the accent colour;
+// staff must check something first, an amber outline; none of these, grey.
 function statusPillHtml(text, cat, sub, track, title){
   var owner = stageOwner(cat, sub || "", track);
-  var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : "st-city";
+  var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : owner === "other" ? "st-stage" : "st-city";
   if (track === "itk") tone = cat === CAT_ON_APPL ? "st-warn" : "st-city";
   if (REVIEW_TRACKS[track] && REVIEW_TRACKS[track].statusTone) tone = REVIEW_TRACKS[track].statusTone;
+  if (sub === SUB_ISS_VERIFY || (track === "cof" && cat === CAT_NEEDS_REV)) tone = "st-check";
   return '<span class="st-pill ' + tone + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) + '</span>';
 }
 
@@ -18955,8 +18985,12 @@ var ALL_EMAIL_TEMPLATES = projectEmailTemplates([{"id": "t1045880718-2407861241-
 // the records they did. The reminder says "reviewed and approved", so it
 // needs current evidence of that (the old rule "issue"): its own filter also
 // lists permits at issuance whose balance or open tasks are not verified.
+// It is not offered at all on a permit whose record status says otherwise, such
+// as Rejected or Additional Info Requested (the maintainer, December 29, 2026).
+var ISSUE_REMINDER = "studio_t1981350196-1855480435-1981996322";
 var SUGGESTED_TEMPLATES = {
   "studio_dash_historic_instructions": function(){ return true; },
+  // ISSUE_REMINDER
   "studio_t1981350196-1855480435-1981996322": function(p){
     return !p.has_isd && readyToIssueOrBalance(p) &&   // "has not yet been issued"
       !issuanceAskedText(p, SUB_ISS_BALANCE);           // nor when something else was asked of the applicant
@@ -18979,6 +19013,7 @@ function templateOfferedFor(t, p){
   if (t.rule === "intake") return intakeQueue(p) === "intake" && intakeOnline(p.itk_item) && !p.has_iss && !p.ready;
   if (t.rule === "waiting") return !p.ready && !p.has_iss;
   if (t.rule === "issue") return readyToIssueOrBalance(p);
+  if (t.id === ISSUE_REMINDER && issuanceStatusInDoubt(p)) return false;
   var present = templateScopeDef(t.scope).present;
   if (present && !p[present]) return false;
   return !t.rule || templateFilterMatches(t.rule, p, t.view);
@@ -20803,7 +20838,7 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
       label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") });
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
-  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: categoryLabel(subChipCard(s), reviewType()) + ": " + s }); });
+  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: categoryLabel(subChipCard(s), reviewType()) + ": " + subChipLabel(s) }); });
   revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewTypeDef(reviewType()).taskTypeFilter ? "Assigned Staff: " : "Reviewer: ") + r }); });
   var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/i, "");
   groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
@@ -20955,7 +20990,7 @@ function sortByAge(){
   forgetListRows();
 }
 
-// The "Show" row above the cards. A choice in it only filters while its card is
+// The "Show" row under the cards. A choice in it only filters while its card is
 // selected (chooseSubChip selects it). When the card is let go, its choices are
 // cleared: one left behind would silently narrow the view the next time.
 function updateSubChips(subCounts, cats, wait){

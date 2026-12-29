@@ -264,10 +264,10 @@ of its finished review: **Ready To Issue**, **Balance Due** with the amount, or
 beside it. Until the issuance data is loaded it says only **At Permit
 Issuance**, or the balance due.
 
-The **Show** row above the cards splits two of them further. Select a choice to
+The **Show** row under the cards splits two of them further. Select a choice to
 see only those permits. The card it belongs to is selected with it.
 
-![The Show row](images/needs-review-chips.png "The Show row (1) is above the cards. A choice selects its card, here Needs Review.")
+![The Show row](images/needs-review-chips.png "The Show row (1) is under the cards. A choice selects its card, here Needs Review.")
 
 **Assigned For Initial Review** (picked up, not yet reviewed) and **Revision
 Received** (revisions back and waiting) are the two parts of **Needs Review**.
@@ -305,8 +305,8 @@ See [Missing permits](#a-permit-i-expected-is-missing).
 
 Sign permits and zoning letters appear under Sign/Letter, not Zoning. The
 review stages are similar, without a card for a building review. **Review Done**
-shows only while a permit is approved and not at issuance yet. Each row's badge
-says **Sign** or **Letter**.
+shows only while a permit is approved and not at issuance yet. Full Details says
+whether a record is a sign permit or a zoning letter.
 
 When the Zoning Review is done and the permit moves to the **Issuance** task in
 Accela, it is under **At Permit Issuance**. Choose Ready To Issue, Balance Due
@@ -691,12 +691,26 @@ number there, or use **Copy List**.
 If Accela opens blank or opens the wrong record, use
 [Accela link help](#accela-opens-blank-or-shows-the-wrong-record).
 
+### Status colours
+
+A colour means the same in every view. The words always say it too.
+
+| Colour | Meaning |
+|---|---|
+| Green | Ready or done, or an inspection that passed |
+| Amber | Waiting for the applicant, or money is due |
+| Amber outline | Needs Verification: check something first |
+| Red | An inspection that failed, or an age that is overdue |
+| Violet | In progress with the City |
+| Grey | A tag or a workflow stage, not a result |
+
 ### Age colours: how long a permit has waited
 
 ![Rows coloured by age](images/age-colors.png "Yellow means due soon; red means overdue for the dashboard's warning rule.")
 
 Review ages count business days: weekends and City holidays are left out.
-Yellow means **Due Soon**; red means **Overdue**. These are work-list warnings,
+Yellow with a line under it means **Due Soon**; red in a box means
+**Overdue**. These are work-list warnings,
 not legal deadlines. Hover over an age for the rule used on that row.
 
 | Stage | Yellow at | Red at |
@@ -897,7 +911,7 @@ says so and opens no draft. Open **Contact** again and check the addresses.
 
 | Template | When to use it |
 |---|---|
-| Issue Permit Reminder | **Building Code**, on the card *At Permit Issuance*. It says the application is approved: check the balance and any open task first. |
+| Issue Permit Reminder | **Building Code**, on the card *At Permit Issuance*. It says the application is approved: check the balance and any open task first. Not offered when the record status is Rejected, Additional Info Requested or another that needs checking. |
 | Permit Balance Due | **Online Permits**, At Permit Issuance, on the card *Balance Due*. Check the amount against Accela. |
 | Sign Permit Balance Due | **Sign/Letter**, At Permit Issuance, under *Balance Due*. Check the amount against Accela. |
 | Historic or Landmark Application Instructions | **Historic**, on the card *In Line For Initial Review*. |

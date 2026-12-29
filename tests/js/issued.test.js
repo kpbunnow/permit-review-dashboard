@@ -176,7 +176,7 @@ test('6.33: completed inspections show newest first with date, type, inspector, 
   assert.match(html, /10\/22\/2026/);
   assert.match(html, /<span class="st-pill st-ok">Approved<\/span>/);
   assert.match(html, /<span class="st-pill st-ok">Partial Approval<\/span>/);           // the result type decides the tone
-  assert.match(html, /<span class="st-pill st-warn">No Access<\/span>/);
+  assert.match(html, /<span class="st-pill st-bad">No Access<\/span>/);
   assert.match(html, /Gate locked\nCall first/);
   assert.equal(D.inspectionsHtml(p, {rows: []}), '<p class="rd-note">No completed inspections reported for this permit.</p>');
   assert.match(D.inspectionsHtml(p, {rows: [insp({Result: '<b>x</b>'})]}), /&lt;b&gt;x&lt;\/b&gt;/);
@@ -381,7 +381,7 @@ test('TRIAL-120: Not Approved is nowhere read as approved', () => {
   assert.equal(D.approvalAssignee('Approved', '', 'Pat Example'), 'Pat Example');
   assert.equal(D.certificateFinalApproved('Approved'), true);
   // Full Details' history goes by the result type, which Accela gives as DENIED.
-  assert.equal(D.inspectionTone({Result: 'Not Approved', ResultType: 'DENIED'}), 'st-warn');
+  assert.equal(D.inspectionTone({Result: 'Not Approved', ResultType: 'DENIED'}), 'st-bad');
 });
 
 test('each queue has its own status cards (6.43), filed from its inspections; the track keeps its age cards', () => {

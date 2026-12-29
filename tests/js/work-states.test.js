@@ -57,7 +57,7 @@ test('an inspection outcome is its result type, never its words', () => {
   assert.equal(D.inspectionOutcome('DENIED'), 'failed');
   assert.equal(D.inspectionOutcome('Partial Approval'), '');
   assert.equal(D.inspectionTone({ResultType: 'APPROVED'}), 'st-ok');
-  assert.equal(D.inspectionTone({ResultType: 'DENIED', Result: 'Approved'}), 'st-warn');
+  assert.equal(D.inspectionTone({ResultType: 'DENIED', Result: 'Approved'}), 'st-bad');
   assert.equal(D.inspectionTone({ResultType: ''}), '');
 });
 

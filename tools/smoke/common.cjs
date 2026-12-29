@@ -172,4 +172,53 @@ const VIEW_REPORTS = {
 for (const queue of ["intake", "needinfo", "intakeother"]) VIEW_REPORTS[queue] = VIEW_REPORTS.issue;
 for (const queue of ["needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired"]) VIEW_REPORTS[queue] = VIEW_REPORTS.issued;
 
-module.exports = {settled, VIEW_REPORTS, captureMail, catchDrafts, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText};
+// WCAG 2.2 AA as drawn (7.76): text at 4.5:1 (large 3:1), a control's edge or
+// fill at 3:1 against what is around it, and targets of 24 by 24 pixels, or
+// with that much room (1.4.3, 1.4.11, 2.5.8). Returns what fails.
+function wcagProblems() {
+  const rgba = v => { const m = v.match(/[\d.]+/g).map(Number); return m.length < 4 ? m.concat(1) : m; };
+  const lum = c => { const x = c.slice(0, 3).map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * x[0] + .7152 * x[1] + .0722 * x[2]; };
+  const ratio = (a, b) => { a = lum(a); b = lum(b); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); };
+  const over = (f, g) => [0, 1, 2].map(i => f[i] * f[3] + g[i] * (1 - f[3]));
+  const back = e => {
+    if (!e) return [255, 255, 255];
+    const st = getComputedStyle(e), stops = (st.backgroundImage.match(/rgba?\([^)]*\)/g) || []).map(rgba);
+    const c = stops.length ? stops.reduce((a, b) => lum(a) > lum(b) ? a : b) : rgba(st.backgroundColor);
+    return c[3] < 1 ? over(c, back(e.parentElement)) : c;
+  };
+  const name = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).join(".") : "");
+  const seen = e => e.checkVisibility({opacityProperty: true, visibilityProperty: true}) && e.getClientRects().length > 0;
+  const bad = new Set(), hidden = e => e.closest(":disabled,[aria-disabled=true],[aria-hidden=true]");
+  let read = 0;
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const e = n.parentElement;
+    if (!/[\p{L}\p{N}]/u.test(n.data) || /^(SCRIPT|STYLE|OPTION)$/.test(e.tagName) || !seen(e) || hidden(e)) continue;
+    const st = getComputedStyle(e), size = parseFloat(st.fontSize), b = back(e), r = ratio(over(rgba(st.color), b), b);
+    if (!size) continue;
+    read++;
+    if (r < (size >= 24 || (size >= 18.66 && st.fontWeight >= 700) ? 3 : 4.5)) bad.add("text " + r.toFixed(2) + " " + name(e) + ": " + n.data.trim().slice(0, 30));
+  }
+  document.querySelectorAll("button,select,input:not([type=checkbox]):not([type=radio]),textarea,.card,.subchip,.revpill span,.seg").forEach(e => {
+    if (!seen(e) || hidden(e)) return;
+    const st = getComputedStyle(e), line = rgba(st.borderTopColor);
+    if (!parseFloat(st.borderTopWidth) || st.borderTopStyle === "none" || !line[3]) return;
+    const out = back(e.parentElement), r = Math.max(ratio(over(line, out), out), ratio(back(e), out));
+    if (r < 3) bad.add("edge " + r.toFixed(2) + " " + name(e));
+  });
+  // A smaller target passes when a 24px circle on it meets no other target (2.5.8, spacing).
+  const targets = Array.from(document.querySelectorAll("button,select,input,textarea,summary,.card,.subchip,.queue-chip,a.pid")).filter(e => seen(e) && !hidden(e) && !e.closest("label.card,label.subchip,label.revpill,label.seg-opt") || (seen(e) && e.matches("label.card,label.subchip")))
+    .map(e => ({e, r: (e.matches("input") && e.closest("label") || e).getBoundingClientRect()})).filter(t => {   // a checkbox is as large as its label; on top where it is
+      const hit = t.r.width && document.elementFromPoint(t.r.left + t.r.width / 2, t.r.top + t.r.height / 2);
+      return hit && (t.e.contains(hit) || hit.contains(t.e) && hit.tagName === "LABEL");
+    });
+  targets.filter(t => t.r.width < 23.9 || t.r.height < 23.9).forEach(t => {
+    const x = t.r.left + t.r.width / 2, y = t.r.top + t.r.height / 2;
+    const near = targets.find(o => o !== t && !o.e.contains(t.e) && !t.e.contains(o.e) &&
+      Math.hypot(Math.max(o.r.left - x, 0, x - o.r.right), Math.max(o.r.top - y, 0, y - o.r.bottom)) < 12);
+    if (near) bad.add("target " + Math.round(t.r.width) + "x" + Math.round(t.r.height) + " " + name(t.e) + " near " + name(near.e));
+  });
+  return {read, bad: Array.from(bad)};
+}
+
+module.exports = { wcagProblems,settled, VIEW_REPORTS, captureMail, catchDrafts, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText};

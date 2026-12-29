@@ -129,6 +129,19 @@ test("Issue Permit Reminder is chosen for staff only with current evidence that 
   }
 });
 
+test("Issue Permit Reminder is not offered when the record status says otherwise", () => {
+  const row=(status,rows)=>{
+    const d=load(), records=new Map();
+    d.mergeRow(records.set("BLD-2099-00105",d.makePermit("BLD-2099-00105")).get("BLD-2099-00105"),{RECORD_ID:"BLD-2099-00105",ADDR_LINE:"10 Example",DESCRIPTION:"Test work",PlanReview_STATUS:"Approved",ACTIVE_WORKFLOW:"Permit Issuance"});
+    const p=records.get("BLD-2099-00105");
+    p.has_iss=true;p.iss_tasks=[].concat(status).map(s=>({evidence:{recordStatus:s}}));
+    return {offered:d.emailChoices("plan",p).some(t=>t.id==="studio_"+MINE.ready),blank:d.defaultTemplate("plan",p).id};
+  };
+  for(const s of ["Rejected","Additional Info Requested","rejected"]) assert.deepEqual(row(s),{offered:false,blank:"main_blank"},s);
+  assert.equal(row(["In Process","Rejected"]).offered,false,"any of its issuance rows");
+  assert.equal(row("In Process").offered,true);
+});
+
 test("The online payment sentence belongs to the filter for a new online submission", () => {
   const d=load(), p=d.makePermit("BLD-2099-00104");
   p.has_itk=true;p.itk_item={balance:18};

@@ -1,7 +1,7 @@
 // Browser scenarios: Issuance, Issued Permits and Online Permits (intake).
 // Run just these with: node tools/browser_smoke.cjs issuance
 "use strict";
-const {catchDrafts, settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {catchDrafts, wcagProblems, settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     // 7.73 (D-106): the cards and choices, the numbers and rows, the email,
@@ -25,12 +25,12 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id^="ZONSGN"]:not(.hidden)').length===4);
       const cards=await p.locator('#cardsArea').innerText();
       assert.match(cards,/4\s+At Permit Issuance/);assert.doesNotMatch(cards,/Building Review Due|Review Done/);
-      // 7.75: the Show row is above the cards and there before a card is chosen.
+      // 7.75: the Show row is there before a card is chosen; 7.76: under the cards.
       const chips=async()=>(await p.locator('#subChips .subchip:not(.hidden)').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
       const all=['1 Assigned For Initial Review','0 Revision Received','1 Ready To Issue','2 Balance Due','1 Needs Verification'];
       assert.deepEqual(await chips(),all);
       const [row1,row2]=[await p.locator('#subChips').boundingBox(),await p.locator('#cardsArea').boundingBox()];
-      assert.ok(row1.y+row1.height<=row2.y,'Show is above the cards');
+      assert.ok(row2.y+row2.height<=row1.y,'Show is under the cards');
       assert.match(await p.locator('#subChips').innerText(),/^Show/);
       const cardsOn=()=>p.locator('.f-cat:checked').evaluateAll(a=>a.map(e=>e.value));
       // One choice chooses its card, and gives it back when it is let go.
@@ -355,7 +355,7 @@ module.exports = async function (scenario, origin) {
       assert.match(text,/Inspections/);
       assert.match(text,/10\/22\/2026[\s\S]*Example Footing[\s\S]*Pat Inspector[\s\S]*Approved[\s\S]*Looks good/);
       assert.ok(text.indexOf('Looks good')<text.indexOf('Gate locked'),'newest first');
-      assert.equal(await sec.locator('.st-pill.st-warn').innerText(),'No Access');
+      assert.equal(await sec.locator('.st-pill.st-bad').innerText(),'No Access');
       assert.match(text,/All 2 rows for this permit/);
       await p.locator('#drawerClose').click();
       // A failed request says so in its own section and can be tried again.
@@ -1580,7 +1580,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await text('ISD-2099-0403'), /Inspections not reported/);
       assert.doesNotMatch(await text('ISD-2099-0403'), /Nothing Scheduled/);
       assert.equal(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-ok').count(), 0);
-      assert.ok(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-warn.isd-result').count() === 1);
+      assert.ok(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-bad.isd-result').count() === 1);
       // The failed queue says why, once, and only there.
       await p.locator('#queuePreset').selectOption('view:failinsp'); await count(p, 1);
       assert.match(await text('ISD-2099-0401'), /Failed 34 days ago \u00b7 No inspection scheduled since/);
@@ -2103,7 +2103,7 @@ module.exports = async function (scenario, origin) {
 
     // D-108: one Show row in every view, and no choice there empties the list
     // against its own number. Every view of both sections, with full issuance data.
-    await scenario("Show row: every view has at most one, above its cards, and each choice lists the number it shows",async p=>{
+    await scenario("Show row: every view has at most one, under its cards and above the list, and each choice lists the number it shows",async p=>{
       await dvRoute(p,()=>dvAnswer);
       await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
@@ -2111,8 +2111,10 @@ module.exports = async function (scenario, origin) {
       const rows=()=>p.locator('.rec:not(.hidden)').count().then(String);
       const state=()=>p.evaluate(()=>{
         const seen=e=>!!e&&!!e.offsetParent&&e.getBoundingClientRect().height>0,sub=document.getElementById('subChips'),queue=document.getElementById('queueChips'),cards=document.getElementById('cardsArea');
-        const shows=[sub,queue].filter(seen);
-        return {shows:shows.length,above:shows.every(e=>!seen(cards)||e.getBoundingClientRect().bottom<=cards.getBoundingClientRect().top+1),
+        const shows=[sub,queue].filter(seen),at=e=>e.getBoundingClientRect();
+        // From the top down: the queues of the view, its cards, then what a card splits into, then the list.
+        const order=[queue,cards,sub,document.getElementById('list')].filter(e=>seen(e)&&at(e).height>0);
+        return {shows:shows.length,ordered:order.every((e,i)=>!i||at(order[i-1]).bottom<=at(e).top+1),
           chips:seen(sub)?Array.from(sub.querySelectorAll('.subchip')).filter(seen).map(e=>[e.querySelector('input').value,e.querySelector('.subchip-n').textContent]):[]};});
       let withChoices=[],tried=0;
       for(const section of await p.locator('#sectionSwitch input').evaluateAll(a=>a.map(e=>e.value))){
@@ -2120,7 +2122,7 @@ module.exports = async function (scenario, origin) {
         for(const view of await p.locator('input[name=rt]').evaluateAll(a=>a.filter(e=>e.parentElement.offsetParent).map(e=>e.value))){
           await p.locator('input[name=rt][value="'+view+'"]').locator('..').click();await idle();
           const s=await state(),before=await rows();
-          assert.ok(s.shows<=1,view+': '+s.shows+' Show rows');assert.ok(s.above,view+': above the cards');
+          assert.ok(s.shows<=1,view+': '+s.shows+' Show rows');assert.ok(s.ordered,view+': queues, cards, choices, list');
           if(s.chips.length)withChoices.push(view);
           for(const [value,n] of s.chips){
             if(!/^\d+$/.test(n))continue;
@@ -2151,6 +2153,36 @@ module.exports = async function (scenario, origin) {
       assert.ok(issued.heads>=8,String(issued.heads));assert.ok(co.heads>=8,String(co.heads));
       // The list is back in the next view.
       assert.deepEqual((await open('plan')).list,work);
+    });
+
+    // 7.76 (maintainer, December 29, 2026: "make the visual WCAG 2.2 compliant").
+    for(const theme of ['light','dark'])await scenario("WCAG 2.2: text, control edges and targets in every view, Full Details, the contacts and the panels, "+theme,async p=>{
+      await dvRoute(p,()=>dvAnswer);
+      for(const [name,schema] of [['co_cases_answer',3]])await p.route('**/db/certificates.xml',r=>r.fulfill({contentType:'application/xml',
+        headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':String(schema)},body:fs.readFileSync(path.join(root,'tests','fixtures',name+'.xml'),'utf8')}));
+      await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
+      await p.goto(origin);const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await idle();
+      await p.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);
+      const problems=[];let read=0;
+      const check=async where=>{await p.waitForTimeout(220);const r=await p.evaluate(wcagProblems);read+=r.read;r.bad.forEach(b=>problems.push(where+': '+b));};
+      for(const section of await p.locator('#sectionSwitch input').evaluateAll(a=>a.map(e=>e.value))){
+        await p.locator('#sectionSwitch input[value="'+section+'"]').locator('..').click();await idle();
+        const views=await p.locator('input[name=rt]').evaluateAll(a=>a.filter(e=>e.parentElement.offsetParent).map(e=>e.value));
+        for(const view of views.length?views:[section]){
+          if(views.length)await p.locator('input[name=rt][value="'+view+'"]').locator('..').click();
+          await idle();await check(view);
+          const details=p.locator('.rec:not(.hidden) .details-btn:visible').first();
+          if(await details.count()){await details.click();await check(view+' Full Details');await p.keyboard.press('Escape');}
+          const contacts=p.locator('.rec:not(.hidden) .cbtn:visible').first();
+          if(await contacts.count()){await contacts.click();await check(view+' contacts');await p.keyboard.press('Escape');}
+        }
+      }
+      await p.locator('#sectionSwitch input').first().locator('..').click();await idle();
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await idle();
+      await p.locator('#subChips .subchip:visible').first().click();await openFilters(p);await check('filters and a choice');
+      for(const id of ['metricsBtn','workCenterBtn','problemBtn']){await p.locator('#'+id).click();await check(id);await p.keyboard.press('Escape');}
+      assert.deepEqual(problems,[]);assert.ok(read>400,'text read: '+read);
     });
 
     // The one card of Issued Permits is a data error, whatever was open before.

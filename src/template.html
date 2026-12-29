@@ -194,9 +194,10 @@
   </div>
   <!-- The Queue choices of the view, as chips with counts (6.44). Shown by apply(). -->
   <div class="queue-chips hidden" id="queueChips" role="group" aria-label="Queues"></div>
-  <!-- The smaller choices of the status cards, above them in every view (7.75). -->
-  <div class="queue-chips hidden" id="subChips" role="group" aria-label="Show"></div>
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
+  <!-- The smaller choices of the status cards, under them: staff choose from the
+       top of the page down (7.76). -->
+  <div class="queue-chips hidden" id="subChips" role="group" aria-label="Show"></div>
   <p id="statusCountScope" class="status-count-scope visually-hidden"></p>
   <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
     <span class="fb-label">Active Filters:</span>
@@ -346,7 +347,7 @@
   <section id="searchAll" class="search-all hidden" aria-label="Matches in all views"></section>
   <div class="list-wrap">
     <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span id="lhDate">Date</span><span id="lhDays" class="lh-r">Days</span></div>
-    <div id="list" aria-label="Permit list"></div>
+    <div id="list" role="region" aria-label="Permit list"></div>
     <!-- 6.46: shown when more rows match than are drawn (capRows). -->
     <div id="listMore" class="list-more hidden" role="status">
       <span id="listMoreText"></span>
@@ -410,7 +411,7 @@
   <p class="problem-note">Leave contact details and sign-in information out of your answers. The automatic details never include record data or file paths; the permit number and your search are included only as shown below. Review everything before sending.</p>
   <details class="problem-preview-wrap" open>
     <summary>What Will Be Sent</summary>
-    <pre id="problemPreview" class="problem-preview"></pre>
+    <pre id="problemPreview" class="problem-preview" tabindex="0" role="region" aria-label="What Will Be Sent"></pre>
   </details>
 </dialog>
 

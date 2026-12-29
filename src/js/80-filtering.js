@@ -1038,7 +1038,7 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
       label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") });
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
-  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: categoryLabel(subChipCard(s), reviewType()) + ": " + s }); });
+  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: categoryLabel(subChipCard(s), reviewType()) + ": " + subChipLabel(s) }); });
   revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewTypeDef(reviewType()).taskTypeFilter ? "Assigned Staff: " : "Reviewer: ") + r }); });
   var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/i, "");
   groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
@@ -1190,7 +1190,7 @@ function sortByAge(){
   forgetListRows();
 }
 
-// The "Show" row above the cards. A choice in it only filters while its card is
+// The "Show" row under the cards. A choice in it only filters while its card is
 // selected (chooseSubChip selects it). When the card is let go, its choices are
 // cleared: one left behind would silently narrow the view the next time.
 function updateSubChips(subCounts, cats, wait){

@@ -374,7 +374,7 @@ function issuedRowLineHtml(p, item, now){
 // other result neutral). The words are always shown, so colour is never the
 // only signal.
 function issuedResultPill(last){
-  var tone = last.outcome === "failed" ? " st-warn" : last.outcome === "passed" ? " st-ok" : " st-stage";
+  var tone = last.outcome === "failed" ? " st-bad" : last.outcome === "passed" ? " st-ok" : " st-stage";
   return '<span class="st-pill isd-result' + tone + '">' + esc(last.result) + '</span>';
 }
 

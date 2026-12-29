@@ -68,10 +68,10 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=sign]').locator('..').click();
       const row=p.locator('.rec:not(.hidden)[data-record-id="ZONZL-2026-0009"]');
       await row.waitFor();
-      assert.equal(await row.locator('.badge.sign').innerText(),'Letter');
       assert.match(await row.innerText(),/9 EXAMPLE ST/);
       assert.match(await row.innerText(),/Letter Reviewer/);
-      assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="ZON-TEST-0005"] .badge.sign').innerText(),'Sign');
+      // 7.76: no Sign or Letter label on a row; Full Details says which it is.
+      assert.equal(await p.locator('.rec .badge.sign').count(),0);
       // Its Full Details, Metrics and My Work read it like any record (no contacts, no balance).
       await (await openDetails(row)).click();
       const details=await p.locator('#drawer').innerText();
@@ -104,7 +104,7 @@ module.exports = async function (scenario, origin) {
       const row=p.locator('.rec:not(.hidden)[data-record-id="'+id+'"]');
       await row.waitFor();
       assert.equal(await p.locator('.rec[data-record-id="'+id+'"]').count(),1);
-      assert.match(await row.innerText(),/Letter[\s\S]*Pat Example/);
+      assert.match(await row.innerText(),/Pat Example/);
     });
 
     await scenario("TRIAL-81: rows of one age keep one order: date in the chosen order (7.61), then record number, in the list and Copy List, after every redraw", async p=>{
@@ -139,7 +139,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=sign]').locator('..').click();
       assert.match(await p.locator('#sourceBanner').innerText(),/Zoning letters may be missing/);
-      assert.equal(await p.locator('.rec:not(.hidden) .badge.sign').first().innerText(),'Sign');
+      assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="ZON-TEST-0005"]').count(),1);
     });
 
     await scenario("Sign/Letter can load a letter from Assignments alone", async p=>{

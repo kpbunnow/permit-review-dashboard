@@ -791,7 +791,7 @@ function arrivalStopHtml(stop, trust, attention){
   }
   var permit = renderPermitIdLink(arrivalRecord(stop));
   if (stop.flags.indexOf("duplicate_order") >= 0) {
-    when += '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
+    when += '<span class="arr-low" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
   }
   if (attention) when = '<span class="arr-attn">' + esc(arrivalAttentionText(attention)) + '</span>' + when;
   var actual = arrivalActualTime(stop);

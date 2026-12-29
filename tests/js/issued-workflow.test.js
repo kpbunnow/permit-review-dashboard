@@ -56,7 +56,7 @@ test('the result is read from the queue rule and the shared result mapping, neve
   assert.match(D.statusPillHtml('In Review', 'Needs Review', '', 'plan'), /st-city/);
   const failed = one(D, {InspectionsDone: '2', InspectionsPending: '0', LastInspectionDate: daysAgo(10), LastInspectionType: 'Framing', LastInspectionResult: 'Failed'});
   const html = D.issuedRowLineHtml(failed, failed.isd_item, NOW);
-  assert.match(html, /<span class="st-pill isd-result st-warn">Failed<\/span> <span class="isd-type">Framing<\/span> <span class="isd-date">11\/29\/2026<\/span>/);
+  assert.match(html, /<span class="st-pill isd-result st-bad">Failed<\/span> <span class="isd-type">Framing<\/span> <span class="isd-date">11\/29\/2026<\/span>/);
 });
 
 test('unknown, none completed, scheduled without a date, scheduled and failed are told apart', () => {
@@ -170,7 +170,7 @@ test('Full Details reads the same model and says why a summary is unknown', () =
   const p = one(D, {InspectionsDone: '2', InspectionsPending: '3', NextInspectionDate: daysAgo(-4), LastInspectionDate: daysAgo(34),
     LastInspectionType: 'Final', LastInspectionResult: 'Failed'});
   const html = D.issuedDetailInspectionsHtml(p.isd_item, NOW);
-  assert.match(html, /<dt>Latest Inspection<\/dt><dd><span class="st-pill isd-result st-warn">Failed<\/span> Final 11\/05\/2026 <span class="dr-muted">\(34 days ago\)<\/span><\/dd>/);
+  assert.match(html, /<dt>Latest Inspection<\/dt><dd><span class="st-pill isd-result st-bad">Failed<\/span> Final 11\/05\/2026 <span class="dr-muted">\(34 days ago\)<\/span><\/dd>/);
   assert.match(html, /<dt>Next<\/dt><dd>Next scheduled 12\/13\/2026 <span class="dr-muted">\(3 scheduled\)<\/span><\/dd>/);
   const unknown = one(D, {});
   D.STATE.reports = {issuedInspections: {ok: false, error: 'Synthetic outage', loading: false}};

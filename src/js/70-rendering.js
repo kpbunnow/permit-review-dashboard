@@ -226,6 +226,9 @@ function subChipCard(value){
   function has(list){ return list.some(function(s){ return s.value === value; }); }
   return has(NEEDS_REVIEW_SUBS) ? CAT_NEEDS_REV : has(ISSUANCE_SUBS) ? CAT_READY : "";
 }
+function subChipLabel(value){
+  return (NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).filter(function(s){ return s.value === value; })[0] || {label: value}).label;
+}
 // A task's smaller choice. Without issuance evidence its readiness is not
 // verified, which is a permit to check.
 function taskSubChip(t){ var sub = t.chip || t.sub; return sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : sub; }
@@ -240,7 +243,8 @@ function subChipCards(view){
 // 7.75 (maintainer, December 28, 2026: "the show row is above the filter chips,
 // whereas for the sign letter aspect, the show row is below ... clean this up
 // so it's consistent across all of my views"): the choices are a "Show" row
-// above the cards, there all the time, as in Online Permits. One chosen here
+// there all the time; since 7.76 under the cards, because staff choose from the
+// top of the page down (December 29, 2026). One chosen here
 // chooses its card too, and takes that back when the last one is let go.
 function chooseSubChip(input){
   var card = subChipCard(input.value), box = barOne('.f-cat[value="' + cssEscape(card) + '"]');
@@ -815,15 +819,14 @@ function renderOneRecord(p){
     return '<span class="badge hist-grp" title="' + esc(g) + '">' + esc(g) + '</span>';
   }).join("");
 
-  var signBadge = f.sign  ? '<span class="badge sign">' + (isLetterPermit(p.record_id) ? "Letter" : "Sign") + '</span>' : "";
 
   // The record's own stage and balance, in the status column when the view
   // has no task line for this record. Otherwise each task carries a copy
   // beside its status and the stylesheet shows the one on the line (6.23).
   var at = issuanceRowStatus(p);
   var issHtml = at ? '<span class="rec-iss">' + issuancePillHtml(null, at) + issuanceAsideHtml(p, at).replace(/^<span class="rec-iss">|<\/span>$/g, "") + '</span>' : recordIssHtml(p);
-  // Small tags that belong with the description (district, Sign, LM ready).
-  var tags = groupBadges + signBadge + landUseReadyHtml(p, false);
+  // Small tags that belong with the description (district, LM ready).
+  var tags = groupBadges + landUseReadyHtml(p, false);
 
   // Addresses read in capitals everywhere (6.23, staff request), as Accela
   // and the city's maps write them; the copied text is left as reported.
@@ -839,7 +842,7 @@ function renderOneRecord(p){
   // line (.on-line); further tasks are short lines underneath.
   return (
     '<div class="rec"' + recordDataAttrs(p, f, ages) + ((multiple || longComments) ? ' data-adaptive-tasks="1"' : '') + '>' +
-      '<div class="rec-top" aria-label="Permit ' + esc(p.record_id) + '">' +
+      '<div class="rec-top" role="group" aria-label="Permit ' + esc(p.record_id) + '">' +
         '<div class="rec-left">' +
           renderPermitIdLink(p) +
           '<button class="addr copyable" type="button" title="Click to copy address"' +
@@ -1032,12 +1035,14 @@ function trackNamesTasks(def, several){
 }
 
 // A status as a coloured pill, toned by whose move it is (stageOwner): with
-// the applicant amber, done or ready green, with the City the accent colour.
+// the applicant amber, done or ready green, with the City the accent colour;
+// staff must check something first, an amber outline; none of these, grey.
 function statusPillHtml(text, cat, sub, track, title){
   var owner = stageOwner(cat, sub || "", track);
-  var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : "st-city";
+  var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : owner === "other" ? "st-stage" : "st-city";
   if (track === "itk") tone = cat === CAT_ON_APPL ? "st-warn" : "st-city";
   if (REVIEW_TRACKS[track] && REVIEW_TRACKS[track].statusTone) tone = REVIEW_TRACKS[track].statusTone;
+  if (sub === SUB_ISS_VERIFY || (track === "cof" && cat === CAT_NEEDS_REV)) tone = "st-check";
   return '<span class="st-pill ' + tone + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) + '</span>';
 }
 

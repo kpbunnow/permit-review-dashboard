@@ -178,8 +178,12 @@ var ALL_EMAIL_TEMPLATES = projectEmailTemplates(@@PROJECT_TEMPLATES@@).concat(EM
 // the records they did. The reminder says "reviewed and approved", so it
 // needs current evidence of that (the old rule "issue"): its own filter also
 // lists permits at issuance whose balance or open tasks are not verified.
+// It is not offered at all on a permit whose record status says otherwise, such
+// as Rejected or Additional Info Requested (the maintainer, December 29, 2026).
+var ISSUE_REMINDER = "studio_t1981350196-1855480435-1981996322";
 var SUGGESTED_TEMPLATES = {
   "studio_dash_historic_instructions": function(){ return true; },
+  // ISSUE_REMINDER
   "studio_t1981350196-1855480435-1981996322": function(p){
     return !p.has_isd && readyToIssueOrBalance(p) &&   // "has not yet been issued"
       !issuanceAskedText(p, SUB_ISS_BALANCE);           // nor when something else was asked of the applicant
@@ -202,6 +206,7 @@ function templateOfferedFor(t, p){
   if (t.rule === "intake") return intakeQueue(p) === "intake" && intakeOnline(p.itk_item) && !p.has_iss && !p.ready;
   if (t.rule === "waiting") return !p.ready && !p.has_iss;
   if (t.rule === "issue") return readyToIssueOrBalance(p);
+  if (t.id === ISSUE_REMINDER && issuanceStatusInDoubt(p)) return false;
   var present = templateScopeDef(t.scope).present;
   if (present && !p[present]) return false;
   return !t.rule || templateFilterMatches(t.rule, p, t.view);
