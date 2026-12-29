@@ -3666,7 +3666,8 @@ function intakeCardBlurbs(){
 //   adds       other sources that add records of their own to this view, by id
 //              (ADDED_RECORDS in 57-reports.js names them in its notices)
 //   issuanceSubs  its At Permit Issuance card opens into Ready To Issue,
-//              Balance Due and Needs Verification (ISSUANCE_SUBS)
+//              Balance Due and Needs Verification (ISSUANCE_SUBS), all read
+//              from the issuance answer
 //   hideOverdue  this view and its queues do not offer the Overdue Queue
 //              choice: nothing there is ever overdue (Ready To Issue, D-29;
 //              Issued permits and Certificate of Occupancy, D-46)
@@ -3728,7 +3729,7 @@ var RETIRED_VIEWS = { noreview: "issue" };
 
 var REVIEW_TYPES = [
   { id: "plan", categoryNames: AT_ISSUANCE_NAMES, label: "Building Code", track: "plan", report: "main", section: "bcr",
-    requires: ["hasplan"], excludes: [],
+    requires: ["hasplan"], excludes: [], issuanceSubs: true,
     approvedLabel: "Approved – Zoning Review Due" },
   { id: "zon", categoryNames: AT_ISSUANCE_NAMES, label: "Zoning", track: "zon", report: "main", section: "bcr",
     // ZON-prefix permits are signs: they are listed under Sign instead.
@@ -5981,7 +5982,10 @@ function reviewTasks(p, track){
     var tr = taskCategory(status, track);
     // At Permit Issuance: filed under the issuance card, with the evidence's
     // verdict as its sub-status (roadmap R1), never a bare "ready".
-    if (p.ready && def.readyOverride) tr = [CAT_READY, issuanceVerdict(p).sub];
+    // `chip` is the smaller choice of the card it is under (taskSubChip): the
+    // status its row shows, so that the choice and its rows say the same.
+    var at = def.readyOverride ? issuanceRowStatus(p) : null;
+    if (at) tr = [CAT_READY, issuanceVerdict(p).sub];
     if (tr[0] === null) return;
     var date = p[prefix + "_status_date"] || null;
     // Roadmap A3: `rev` is the current assignee when the live task list
@@ -5992,7 +5996,7 @@ function reviewTasks(p, track){
     var inactive = taskCategory(status, track)[0] === null;
     out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
       rev: inactive ? "" : asg.name, status: status, date: date,
-      cat: tr[0], sub: tr[1] || "", comments: clean(p[prefix + "_comments"]),
+      cat: tr[0], sub: tr[1] || "", chip: at ? at.sub : "", comments: clean(p[prefix + "_comments"]),
       assignment: asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
       assignedDate: asg.date, dept: asg.dept, others: inactive ? [] : (asg.others || []),
       days: taskAge(status, date, p.intake_date) });
@@ -17507,12 +17511,14 @@ var NEEDS_REVIEW_SUBS = [
   { value: SUB_REV_RECEIVED, label: "Revision Received" }
 ];
 // 7.73 (D-106): At Permit Issuance opens the same way in a view that sets
-// issuanceSubs (Sign/Letter), into the answers the Online Permits cards give.
-// No sign permit waits on a building permit, so that one is not here.
+// issuanceSubs (Building Code since 7.74, D-107), into the answers the Online
+// Permits cards give. Few of these permits wait on another building permit, so
+// that choice (`quiet`) shows only while one does.
 var ISSUANCE_SUBS = [
   { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data. Confirm in Accela before issuing." },
-  { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "At issuance with a balance due and nothing else in the way." },
-  { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Read the reason on each row." }
+  { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "A balance is due and nothing else is in the way. Without current issuance data, only the balance is known." },
+  { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Read the reason on each row." },
+  { value: SUB_ISS_BUILDING, label: SUB_ISS_BUILDING, quiet: true, why: "Linked in Accela to a building permit that is not issued. The row names it." }
 ];
 // The card a smaller choice belongs to, or "" for a value that is none.
 function subChipCard(value){
@@ -17521,7 +17527,7 @@ function subChipCard(value){
 }
 // A task's smaller choice. Without issuance evidence its readiness is not
 // verified, which is a permit to check.
-function taskSubChip(t){ return t.sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : t.sub; }
+function taskSubChip(t){ var sub = t.chip || t.sub; return sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : sub; }
 // The cards that open into smaller choices in this view.
 function subChipCards(view){ return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : []); }
 
@@ -18930,7 +18936,10 @@ function templateFilterMatches(rule, p, rt){
     cats: card ? [card] : [], needSubs: sub ? [sub] : [], revs: [], taskGroups: [], landTaskType: "",
     openTasksOnly: filterReadsOpenTasks(view, preset)};
   var all = viewTasks(view, p, tasksFor(p, view.track));
-  return filteredTasks(f, p, all).some(function(t){ return taskCategoryMatches(f, t); }) || listedWithoutTask(f, p, all);
+  return filteredTasks(f, p, all).some(function(t){
+    // The list shows a balance without issuance evidence; a message asks for it only with that.
+    return taskCategoryMatches(f, t) && (sub !== SUB_ISS_BALANCE || t.sub === sub);
+  }) || listedWithoutTask(f, p, all);
 }
 
 // The views a template is offered in: one, the review views that share their
@@ -20987,8 +20996,14 @@ function updateSubChips(subCounts, cats, wait){
     if (!show) e.checked = false;
   });
   if (!open.length) return;
+  // The choices at issuance are read from the issuance answer: no number while
+  // it is on its way, and no zero without it.
+  var issuance = (STATE.reports || {}).issuance, unknown = issuance ? sourceWait(issuance) : "missing";
   barAll("[data-subchip-count]").forEach(function(el){
-    setCount(el, subCounts[el.getAttribute("data-subchip-count")], wait);
+    var value = el.getAttribute("data-subchip-count"), n = subCounts[value], chip = el.closest(".subchip");
+    if (subChipCard(value) !== CAT_READY) { setCount(el, n, wait); return; }
+    setCount(el, unknown === "loading" ? 0 : n, wait || unknown);
+    if (ISSUANCE_SUBS.some(function(s){ return s.value === value && s.quiet; }) && !n && !chip.querySelector("input").checked) chip.classList.add("hidden");
   });
 }
 

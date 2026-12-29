@@ -70,7 +70,10 @@ function reviewTasks(p, track){
     var tr = taskCategory(status, track);
     // At Permit Issuance: filed under the issuance card, with the evidence's
     // verdict as its sub-status (roadmap R1), never a bare "ready".
-    if (p.ready && def.readyOverride) tr = [CAT_READY, issuanceVerdict(p).sub];
+    // `chip` is the smaller choice of the card it is under (taskSubChip): the
+    // status its row shows, so that the choice and its rows say the same.
+    var at = def.readyOverride ? issuanceRowStatus(p) : null;
+    if (at) tr = [CAT_READY, issuanceVerdict(p).sub];
     if (tr[0] === null) return;
     var date = p[prefix + "_status_date"] || null;
     // Roadmap A3: `rev` is the current assignee when the live task list
@@ -81,7 +84,7 @@ function reviewTasks(p, track){
     var inactive = taskCategory(status, track)[0] === null;
     out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
       rev: inactive ? "" : asg.name, status: status, date: date,
-      cat: tr[0], sub: tr[1] || "", comments: clean(p[prefix + "_comments"]),
+      cat: tr[0], sub: tr[1] || "", chip: at ? at.sub : "", comments: clean(p[prefix + "_comments"]),
       assignment: asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
       assignedDate: asg.date, dept: asg.dept, others: inactive ? [] : (asg.others || []),
       days: taskAge(status, date, p.intake_date) });

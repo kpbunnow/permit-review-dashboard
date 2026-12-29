@@ -134,7 +134,10 @@ function templateFilterMatches(rule, p, rt){
     cats: card ? [card] : [], needSubs: sub ? [sub] : [], revs: [], taskGroups: [], landTaskType: "",
     openTasksOnly: filterReadsOpenTasks(view, preset)};
   var all = viewTasks(view, p, tasksFor(p, view.track));
-  return filteredTasks(f, p, all).some(function(t){ return taskCategoryMatches(f, t); }) || listedWithoutTask(f, p, all);
+  return filteredTasks(f, p, all).some(function(t){
+    // The list shows a balance without issuance evidence; a message asks for it only with that.
+    return taskCategoryMatches(f, t) && (sub !== SUB_ISS_BALANCE || t.sub === sub);
+  }) || listedWithoutTask(f, p, all);
 }
 
 // The views a template is offered in: one, the review views that share their

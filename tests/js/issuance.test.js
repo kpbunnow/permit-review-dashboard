@@ -606,3 +606,31 @@ test('D-106: the later answer settles a report that still shows the review open,
   const named = (id, stage) => { const p = D.makePermit(id); D.mergeRow(p, {RECORD_ID: id, ACTIVE_WORKFLOW: stage, ZoningReview_STATUS: 'Approved'}); return !!p.ready; };
   assert.deepEqual([named(SIGN, 'Issuance'), named(SIGN, 'Zoning Review, Issuance'), named('BLDRES-2099-00001', 'Issuance')], [true, false, false]);
 });
+
+// 7.74 (D-107): the same choices in Building Code. Each permit is under the
+// one its row names, with and without the issuance answer.
+test('D-107: a permit at issuance is under the choice its row shows', () => {
+  const D = load(), id = 'BLDNRC-2099-00007';
+  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => v.issuanceSubs), v => v.id), ['plan', 'sign']);
+  const at = (over, balance) => {
+    const p = D.makePermit(id);
+    D.mergeRow(p, {RECORD_ID: id, ACTIVE_WORKFLOW: 'Permit Issuance', PlanReview_STATUS: 'Approved', BALANCE_DUE: balance || '0'});
+    if (over) { p.has_iss = true; p.iss_tasks = [{evidence: {balance: null}, reasons: over}]; }
+    D.STATE.reports = over ? {issuance: {ok: true, at: new Date(), freshness: 'live'}} : {};
+    const t = D.reviewTasks(p, 'plan')[0], row = D.issuanceRowStatus(p);
+    return [t.cat === D.CAT_READY, D.taskSubChip(t), row.text];
+  };
+  const why = kind => ({kind, label: 'x', action: 'x', text: 'x'});
+  assert.deepEqual(at([]), [true, 'Ready To Issue', 'Ready To Issue']);
+  assert.deepEqual(at([why('applicant')]), [true, 'Balance Due', 'Balance Due']);
+  assert.deepEqual(at([why('verify')]), [true, 'Needs Verification', 'Needs Verification']);
+  assert.deepEqual(at([why('building')]), [true, 'Waiting On Building Permit', 'Waiting On Building Permit']);
+  assert.deepEqual(at(null, '40'), [true, 'Balance Due', 'Balance Due'], 'the report\'s balance, without evidence');
+  assert.deepEqual(at(null), [true, 'Needs Verification', 'At Permit Issuance'], 'never ready without evidence');
+});
+
+test('D-107: a message about a balance needs issuance evidence, though the list shows the balance', () => {
+  const owing = signPage(null, [{RECORD_ID: SIGN, ZoningReview_STATUS: 'Approved', ACTIVE_WORKFLOW: 'Issuance', BALANCE_DUE: '50'}]);
+  assert.equal(owing.D.taskSubChip(owing.D.reviewTasks(owing.p, 'zon')[0]), 'Balance Due');
+  assert.deepEqual(Array.from(owing.emails), []);
+});
