@@ -131,7 +131,7 @@ var REVIEW_TRACKS = {
          ageThresholds: [],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
-  // permit, issued in the last 1,097 days (6.43; 730 in 6.38, 90 before)
+  // permit, issued in the last 2,193 days (7.80; 1,097 in 6.43, 90 at first)
   // and not closed. A record track (F6): nobody is assigned an issued
   // permit, so no queue, My work or review metric counts it as anyone's
   // work; the cards split the window by how recently it was issued.
@@ -241,7 +241,7 @@ var SECTIONS = [
 // Display only: saved filters keep the category value.
 var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issuance"; return n; })();
 
-// The Issued permits cards (6.38; three years since 6.43, by calendar days since issued)
+// The Issued permits cards (6.38; six years since 7.80, by calendar days since issued)
 // and their queue views. `why` starts each card's blurb in a queue view.
 function issuedCategoryNames(){
   var n = {};
@@ -257,7 +257,7 @@ function issuedCategoryBlurbs(why){
   b[CAT_NEEDS_REV] = lead + "Issued today or in the 30 calendar days before, and not closed.";
   b[CAT_ON_APPL] = lead + "Issued 31 to 90 calendar days ago, and not closed.";
   b[CAT_REV_DONE] = lead + "Issued 91 to 365 calendar days ago, and not closed.";
-  b[CAT_READY] = lead + "Issued more than a year ago (up to three years), and not closed. Older or closed permits are not listed.";
+  b[CAT_READY] = lead + "Issued more than a year ago (up to six years), and not closed. Older or closed permits are not listed.";
   b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
   return b;
 }

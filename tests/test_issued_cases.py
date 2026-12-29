@@ -187,7 +187,7 @@ class IssuedSqlStage(unittest.TestCase):
         # The first day of the window moves one day out.
         cases = copy.deepcopy(self.cases)
         l03 = next(c for c in cases if c["id"] == "L03")
-        l03["rows"]["GPROCESS"][0][mk.COLUMNS["GPROCESS"].index("G6_STAT_DD")] = "2096-03-16"
+        l03["rows"]["GPROCESS"][0][mk.COLUMNS["GPROCESS"].index("G6_STAT_DD")] = "2093-03-16"
         self.assertRegex(compare(cases, mk.answer_rows(cases), mk.summary_rows(cases)), r"^sql-membership: L03 ")
         # A request comment changed to a result comment shows in the history.
         cases = copy.deepcopy(self.cases)

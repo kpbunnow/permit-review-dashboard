@@ -452,8 +452,8 @@ implemented. The latest completed Permit Issuance task status of Issued supplies
 the date; the proposed FIRST_ISSUED_DATE field proved obsolete on real data.
 
 **Dependencies:** existing reviewed foundation and the recorded scope: live
-Accela, Permitting/Building or Zoning, last 1,097 days including today, not closed,
-excluding void. The window expanded to 730 days in 6.38 and to 1,097 in 6.43;
+Accela, Permitting/Building or Zoning, last 2,193 days including today, not closed,
+excluding void. The window expanded to 730 days in 6.38, to 1,097 in 6.43 and to 2,193 (six years) in 7.80;
 6.39 optimized the candidate query. Preserve those later authorized scopes
 and the written X1 decision; the latter does not prove encryption.
 

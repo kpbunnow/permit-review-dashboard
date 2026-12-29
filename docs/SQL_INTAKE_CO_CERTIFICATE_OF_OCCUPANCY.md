@@ -302,7 +302,7 @@ trade's Final in Full details.
 
 - **Why the tab had no contacts.** `CO_SQL` returned none, and the Issued
   permits contacts only reach permits that list names (issued in the last
-  1,097 days and not closed). The companion `certificate_contacts`
+  2,193 days and not closed). The companion `certificate_contacts`
   (`CO_CONTACTS_SQL`) runs the same contacts query on the certificate list.
 - **Days active (7.46).** Read the active task's track start first. For
   equal status dates, prefer the latest known start, then the higher step

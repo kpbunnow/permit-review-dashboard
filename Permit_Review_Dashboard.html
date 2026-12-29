@@ -2487,9 +2487,9 @@ var CONFIG = {
   ISSUANCE_REPORT_TIMEOUT_MS: 110000,
   // The issued-permit summary (DATABASE_VIEWS "issued", 6.10; roadmap S1 trial).
   ISSUED_PROXY_URL: "/db/issued.xml",
-  // 6.38: above the server's limit for the issued list (6.44: 150 seconds,
+  // 6.38: above the server's limit for the issued list (7.80: 240 seconds,
   // plus its 30-second margin before it gives up on the query).
-  ISSUED_REPORT_TIMEOUT_MS: 200000,
+  ISSUED_REPORT_TIMEOUT_MS: 290000,
   // The contacts on those permits (DATABASE_VIEWS "issued_contacts", 6.33),
   // loaded with the Issued permits view.
   ISSUED_CONTACTS_PROXY_URL: "/db/issued_contacts.xml",
@@ -2582,7 +2582,7 @@ var CONFIG = {
     COMPLETED_WHEN_RESULT: true
   },
   // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).
-  //   WINDOW_DAYS must equal the query's window (1,097 days; a test checks). The
+  //   WINDOW_DAYS must equal the query's window (2,193 days; a test checks). The
   //   status cards split it at RECENT_DAYS, MONTH_DAYS and YEAR_DAYS (calendar
   //   days since issued).
   ISSUED: {
@@ -2609,8 +2609,9 @@ var CONFIG = {
     // below can see older permits. Cards: last 30 days, 31-90 days, 91 days
     // to a year, over a year. Must match ISSUED_CANDIDATE_FROM_SQL.
     // 6.43 (staff request): three years, for the renewal and close-out
-    // queues; 1,097 days so the day exactly 36 months back is always listed.
-    WINDOW_DAYS: 1097,
+    // queues. 7.80 (the maintainer, December 29, 2026): six years, to clean up
+    // old permits; 2,193 days so the day exactly 72 months back is always listed.
+    WINDOW_DAYS: 2193,
     RECENT_DAYS: 30,
     MONTH_DAYS: 90,
     YEAR_DAYS: 365,
@@ -3359,7 +3360,7 @@ var REVIEW_TRACKS = {
          ageThresholds: [],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
-  // permit, issued in the last 1,097 days (6.43; 730 in 6.38, 90 before)
+  // permit, issued in the last 2,193 days (7.80; 1,097 in 6.43, 90 at first)
   // and not closed. A record track (F6): nobody is assigned an issued
   // permit, so no queue, My work or review metric counts it as anyone's
   // work; the cards split the window by how recently it was issued.
@@ -3469,7 +3470,7 @@ var SECTIONS = [
 // Display only: saved filters keep the category value.
 var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issuance"; return n; })();
 
-// The Issued permits cards (6.38; three years since 6.43, by calendar days since issued)
+// The Issued permits cards (6.38; six years since 7.80, by calendar days since issued)
 // and their queue views. `why` starts each card's blurb in a queue view.
 function issuedCategoryNames(){
   var n = {};
@@ -3485,7 +3486,7 @@ function issuedCategoryBlurbs(why){
   b[CAT_NEEDS_REV] = lead + "Issued today or in the 30 calendar days before, and not closed.";
   b[CAT_ON_APPL] = lead + "Issued 31 to 90 calendar days ago, and not closed.";
   b[CAT_REV_DONE] = lead + "Issued 91 to 365 calendar days ago, and not closed.";
-  b[CAT_READY] = lead + "Issued more than a year ago (up to three years), and not closed. Older or closed permits are not listed.";
+  b[CAT_READY] = lead + "Issued more than a year ago (up to six years), and not closed. Older or closed permits are not listed.";
   b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
   return b;
 }
@@ -8313,9 +8314,9 @@ var REPORT_SOURCES = {
   issued: { label: "Issued Permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
-      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 1097 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
+      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 2193 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
       schema: 3, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff"],
-      depends: [], enriches: [], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
+      depends: [], enriches: [], bounds: {window: "permits issued in the last 2193 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59e-intake.js; 6.50 trial): BLD records left at an open
   // Intake task, with their contacts on the row. Records, not reviews: home
@@ -8364,7 +8365,7 @@ var REPORT_SOURCES = {
     contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"], home: null,
       scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
-      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 300000, paging: false}},
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 2193 days", limit: 300000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59d-issued-inspections.js; 6.39): each listed permit's
   // inspection summary, a companion like the contacts. The list never waits
@@ -8375,7 +8376,7 @@ var REPORT_SOURCES = {
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["InspectionsUndated", "NextInspectionDate", "UpcomingInspectionDate", "LatestScheduledDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult", "LastInspectionId"],
-      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 2193 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task. Until 6.25 it was also
@@ -10323,7 +10324,7 @@ function issuanceCategory(t, ctx, p){
 //
 // serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
-// 1,097 days (6.43; 730 in 6.38, 90 before) and not yet closed, read live
+// 2,193 days (7.80; 1,097 in 6.43, 90 at first) and not yet closed, read live
 // from Accela. The maintainer tested and accepted this trial mapping
 // (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md); DBA authority confirmation is
 // pending. The issued date is the date the Permit Issuance task was
@@ -10727,7 +10728,7 @@ function mergeIssuedRows(permits, rows){
   });
 }
 
-// The status cards split the three years by how recently the permit was
+// The status cards split the six years by how recently the permit was
 // issued (calendar days, today = 0; 6.38: 30 / 90 / 365 / older). An
 // unreadable date is "Other", never guessed.
 function issuedCategory(t){
