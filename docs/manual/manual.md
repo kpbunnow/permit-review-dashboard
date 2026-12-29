@@ -480,8 +480,20 @@ is shown, however old.
 | Waiting | The row explains what to check. A payment or approval may be missing. If the data is old or a refresh failed, refresh again before you act. |
 | Clean-Up: Task Open, No Certificate Fee | The Certificate of Occupancy task is active (open) but the permit has no invoiced COO1 or ZNCOO fee. Close the task or correct the fee in Accela. A task still waiting under **Up Next** in Accela is not open, so its permit is not listed until one of these fees is invoiced or the task becomes active. |
 
-Some things are flagged for you to **check by hand**, after "Check by hand"
-on the row and in Full Details:
+**The status of the certificate task.** When staff set a status on the
+Certificate of Occupancy task in Accela, such as In Process, it is a grey label
+beside Ready To Issue or Waiting. The **Staff** column names who set it. The
+comment they entered is on the line under the row, and in Full Details with its
+date. The status does not decide the group: a permit at In Process is still under
+Ready To Issue when its fee is paid and its Finals are approved, so read the
+comment before you issue.
+
+Select **Ready To Issue** and the **Show** row splits it by that status. **No
+Status Yet** has the permits nobody has set one on. **Task Not Active** has those
+whose certificate task is not active in Accela.
+
+Some things are flagged for you to check by hand. The row names them, and Full
+Details lists them under **Check By Hand**:
 
 - **No electrical (HVAC, plumbing) permit linked.** No related record of
   that trade is linked to the permit. A record of the type "New Electrical"

@@ -283,9 +283,9 @@ function drawerIssuanceSub(p, text){ return text ? '<span class="rd-sub">' + iss
 // The status, in the list's own words; Accela's word under it when that differs.
 function decisionStatusHtml(p, t, several){
   var shown = taskStatusText(t.track, t.status, t.sub, t.recordStatus);
-  // The certificate's and the issued permit's status is a summary or a record
-  // status; only a workflow task has a raw one.
-  var raw = t.track !== "cof" && clean(t.status) && collapse(t.status) !== collapse(shown) ? "Workflow Status: " + clean(t.status) : "";
+  // The certificate's status is a summary; Accela's is its task's own (7.78).
+  var own = t.track === "cof" ? p.cof_item.coTask.status : clean(t.status);
+  var raw = own && collapse(own) !== collapse(shown) ? "Workflow Status: " + own : "";
   // Where the next cell says what else is needed (Permit Issuance, another
   // review), what this review itself has come to stays here.
   var owner = stageOwner(t.cat, t.sub, t.track);
@@ -532,7 +532,7 @@ function drawerHtml(p, rt){
       // 6.36: a view with a detailLead (Issued permits: Inspections) shows
       // that section here instead of the reviews and the team block (staff
       // request: an issued permit has no reviews left to work).
-      '<div class="dr-work">' + (lead ? detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead", true) + drawerIssuanceHtml(p) : drawerWorkHtml(p, rt, t, tasks)) + '</div>' +
+      '<div class="dr-work">' + (lead ? (lead.leadNote ? lead.leadNote(p) : "") + detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead", true) + drawerIssuanceHtml(p) : drawerWorkHtml(p, rt, t, tasks)) + '</div>' +
       '<section class="dr-side" aria-label="Contacts And Email">' +
         '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
         '<h3 class="dr-sec">Contacts And Email</h3>' +

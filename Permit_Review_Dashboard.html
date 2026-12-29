@@ -771,6 +771,8 @@
     text-transform:uppercase;
   }
   .badge.task { background:var(--accent-bg); color:var(--accent-text); }
+  /* The certificate task's own status (7.78): grey, the pill has the colour. */
+  .badge.co-status { background:var(--bg); color:var(--body); border:1px solid var(--line); }
   /* Historic district / landmark: only on the Historic view. Grey, because it
      says where the permit is; the status beside it has the colour (7.76). */
   .badge.hist-grp {
@@ -2690,6 +2692,10 @@ var CONFIG = {
       { key: "hvac", label: "HVAC", noun: "HVAC", categories: ["New HVAC", "HVAC"] },
       { key: "plumbing", label: "Plumbing", noun: "plumbing", categories: ["New Plumbing", "Plumbing"] }
     ],
+    // The statuses Accela offers on the certificate task (December 29, 2026),
+    // in the order the Show row lists them under Ready To Issue. A status that
+    // is not here still gets its choice, spelled as Accela has it.
+    TASK_STATUSES: ["In Process", "Ready To Issue", "Partial CoO Issued", "Issued", "No CoO Required", "Expired Permit"],
     // The clean-up group's row text, by the state of the certificate fee (COO1 or ZNCOO).
     CLEANUP_REASONS: {
       NONE: "No certificate fee",
@@ -3420,6 +3426,8 @@ var REVIEW_TRACKS = {
   cof: { kind: "record", name: "Certificate Of Occupancy", otherName: "", others: [], present: "has_cof", pickup: false,
          namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate Of Occupancy", emptyStatus: "Not reported",
          taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
+         showsActor: true,   // 7.78: the Staff column names who set the task's status
+         lineHtml: function(p){ return certificateRowLineHtml(p.cof_item); },
          categorize: function(t){ return certificateCategory(t); },
          taskOpen: function(){ return true; },
          stageOwner: (function(){
@@ -3596,6 +3604,8 @@ function intakeCardBlurbs(){
 //   quietCategories  cards shown only while a record is in them, as Other is
 //   adds       other sources that add records of their own to this view, by id
 //              (ADDED_RECORDS in 57-reports.js names them in its notices)
+//   statusSubs  the Show row splits its Ready To Issue card by the status of
+//              the certificate task (certificateSubs, 59i-certificates.js).
 //   issuanceSubs  the Show row splits its At Permit Issuance card into Ready To Issue,
 //              Balance Due and Needs Verification (ISSUANCE_SUBS), all read
 //              from the issuance answer
@@ -3843,7 +3853,7 @@ var REVIEW_TYPES = [
     // 7.41: staff asked for the age of the certificate task, not the permit.
     dateHeading: "Task Active", daysHeading: "Days Active",
     detailLead: "certificate", detailSkip: ["noreview"],
-    hideCategories: [CAT_IN_LINE, CAT_ON_APPL, CAT_REV_DONE],
+    hideCategories: [CAT_IN_LINE, CAT_ON_APPL, CAT_REV_DONE], statusSubs: true,
     categoryNames: certificateCardNames(),
     categoryBlurbs: certificateCardBlurbs() },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
@@ -3892,6 +3902,7 @@ var VIEW_FIELDS = {
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
   hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"],
+  statusSubs: ["categories", "boolean"],
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
   queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],
@@ -5516,6 +5527,7 @@ var DETAIL_SECTIONS = [
     // As the view's lead: the window's first line already lists what is open
     // and what to check by hand, so only the sign-offs stay in sight.
     leadTitle: "Sign-Offs",
+    leadNote: function(p){ return certificateNoteHtml(p); },   // above it (7.78)
     lead: function(p){ return certificateSignoffs(p) + certificateUnreadableHtml(p) + certificateSourceHtml(); },
     folds: function(p){
       var others = certificateOthers(p), out = [{id: "certificate-facts", title: "Certificate Facts", count: certificateFacts(p).length,
@@ -5824,6 +5836,7 @@ function combineStaffNames(permits){
     });
     (p.hist_context || []).forEach(function(c){ note(c.reviewer); });
     if (p.isd_item) note(p.isd_item.reviewer);
+    if (p.cof_item) note(p.cof_item.actionBy);
   });
   STAFF = staffIndex(seen, pairs);
   list.forEach(function(p){
@@ -5847,6 +5860,7 @@ function combineStaffNames(permits){
     if (p.lu_tasks) p.lu_tasks = copy(p.lu_tasks, "reviewer", "actionBy");
     if (p.iss_tasks) p.iss_tasks = copy(p.iss_tasks, "reviewer", "actionBy");
     if (p.isd_item && p.isd_item.reviewer) p.isd_item = Object.assign({}, p.isd_item, {reviewer: staffName(p.isd_item.reviewer)});
+    if (p.cof_item && p.cof_item.actionBy) p.cof_item = Object.assign({}, p.cof_item, {actionBy: staffName(p.cof_item.actionBy)});
     if (p.hist_context) p.hist_context = p.hist_context.map(function(c){ return Object.assign({}, c, {reviewer: staffName(c.reviewer)}); });
   });
   return STAFF;
@@ -5907,7 +5921,7 @@ function reviewTasks(p, track){
       // No age, group or limit reads it.
       return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
-        cat: tr[0], sub: tr[1] || "",
+        cat: tr[0], sub: tr[1] || "", chip: t.chip || "",
         recordStatus: t.recordStatus || "", blockers: t.blockers || "", nextAction: t.nextAction || "", comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
@@ -6035,7 +6049,7 @@ function regroupTasks(view, p, tasks){
 // compares the two for every list track.
 function copyListTask(t){
   return { assignment: t.assignment, id: t.id, v: t.v, key: t.key, legacyKey: t.legacyKey, keyVerified: t.keyVerified, track: t.track, label: t.label, rev: t.rev,
-    status: t.status, date: t.date, startDate: t.startDate, cat: t.cat, sub: t.sub,
+    status: t.status, date: t.date, startDate: t.startDate, cat: t.cat, sub: t.sub, chip: t.chip,
     recordStatus: t.recordStatus, blockers: t.blockers, nextAction: t.nextAction, comments: t.comments, dept: t.dept, taskType: t.taskType, parent: t.parent,
     active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
     actionBy: t.actionBy, actionDept: t.actionDept, assignedDate: t.assignedDate, days: t.days };
@@ -6169,7 +6183,7 @@ function taskListBlock(p, track, t, list, lead){
   var def = REVIEW_TRACKS[track];
   return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
     reviewerLabel: (def.kind === "record" && def.reviewerLabel) || "Assigned To",
-    emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" ? "" : t.actionBy,
+    emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" && !def.showsActor ? "" : t.actionBy,
     recordStatus: t.recordStatus, nextAction: t.nextAction, status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
     variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
 }
@@ -6222,7 +6236,8 @@ function trackAttrs(p, f, a, onlyTrack){
 // searchable by name. Queues, My work and Metrics use the assignee alone.
 function taskStaff(t){
   if (t.rev) return t.rev;
-  if (t.track === "lu" || t.track === "iss" || (REVIEW_TRACKS[t.track] || {}).kind === "record" || !clean(t.status)) return "";
+  var def = REVIEW_TRACKS[t.track] || {};
+  if (t.track === "lu" || t.track === "iss" || (def.kind === "record" && !def.showsActor) || !clean(t.status)) return "";
   return clean(t.actionBy);
 }
 
@@ -8323,8 +8338,8 @@ var REPORT_SOURCES = {
     parse: parseCertificatesXml, merge: mergeCertificateRows, matches: certificatesRootMatches,
     contract: {grain: "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed", keys: ["RecordID"], home: null,
       scope: "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed (or was reopened: active again after completion) and that have an invoiced certificate fee (COO1 or ZNCOO) or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed", complete: true,
-      schema: 4, nullable: ["IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address", "Description", "AccelaID1", "AccelaID2", "AccelaID3",
-        "FeePaid", "CoTaskStatus", "CoTaskActive", "CoTaskReopened", "CoTaskStart", "CoTaskStartFrom", "FireTask", "FireApproved",
+      schema: 5, nullable: ["IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address", "Description", "AccelaID1", "AccelaID2", "AccelaID3",
+        "FeePaid", "CoTaskStatus", "CoTaskStatusDate", "CoTaskBy", "CoTaskComment", "CoTaskActive", "CoTaskReopened", "CoTaskStart", "CoTaskStartFrom", "FireTask", "FireApproved",
         "FireStatus", "FireDate", "FireInspector", "FinalResult", "FinalDate", "FinalInspector", "Links"],
       depends: [], enriches: [], bounds: {window: null, limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
@@ -14465,7 +14480,10 @@ function certificateItemFromRow(row){
     recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
-    coTask: {status: clean(row.CoTaskStatus), active: taskActive, start: start,
+    // 7.78: when the status was set and the comment entered with it (who set it
+    // is actionBy, below, which gets one display name per person).
+    coTask: {status: certificateTaskStatus(row.CoTaskStatus), active: taskActive, start: start,
+      statusDate: parseDate(clean(row.CoTaskStatusDate)), comment: clean(row.CoTaskComment),
       // 7.43: T = Accela's track start, P = when the step before finished.
       startFrom: start ? (previous ? "previous" : "track") : "", completedBefore: before,
       reopened: reopened === "Y" && taskActive,
@@ -14476,7 +14494,7 @@ function certificateItemFromRow(row){
     final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate)), inspector: clean(row.FinalInspector)},
     links: links.links, linksUnreadable: links.unreadable,
     active: true, activityKnown: true, complete: false, completionKnown: true,
-    reviewer: "", dept: ""
+    reviewer: "", dept: "", actionBy: reviewerName(row.CoTaskBy)
   };
   return setCertificateVerdict(item);
 }
@@ -14493,6 +14511,7 @@ function certificateStartNote(item){ return item.coTask.completedBefore && !item
 function setCertificateVerdict(item, current, conflict){
   item.verdict = certificateVerdict(item, current, conflict);
   item.status = certificateStatusText(item.verdict);
+  item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
   // First, because a long comment is folded after its start (trackCommentsHtml).
   item.comments = [certificateStartNote(item), certificateItemComments(item.verdict)].filter(Boolean).join("; ");
   return item;
@@ -14504,11 +14523,82 @@ function certificateStatusText(v){
   return "Waiting: " + v.open.length + " open";
 }
 
-// The row's comment: what is still open, then what to check by hand.
+// The row's comment: what is still open, then what to check by hand, in its
+// own words (7.78, the maintainer: "check by hand" is "already implied"). A closed-out trade
+// permit is both; it is said once.
 function certificateItemComments(v){
-  var parts = v.open.slice();
-  if (v.flags.length) parts.push("Check by hand: " + v.flags.join(", "));
-  return parts.join("; ");
+  var flags = certificateFlagsLeft(v);
+  return v.open.concat(flags.length ? [flags.join(", ")] : []).join("; ");
+}
+function certificateFlagsLeft(v){
+  return v.flags.filter(function(f){
+    var m = /^(.+) permit (\S+) is (.+)$/.exec(f);
+    return !m || v.open.indexOf(m[1] + " " + m[2] + ": " + m[3] + ", cannot be finished") < 0;
+  });
+}
+
+// ---- The certificate task's own status (7.78, D-111) -----------------------
+// Staff set a status and a comment on the open certificate task in Accela
+// ("In Process": a condition is still to be met). The dashboard showed neither.
+// The status is a grey tag beside the row's pill, with its comment on the line
+// under it, and under Ready To Issue the Show row has a choice for each status
+// in use. It says where staff left the task; it does not decide the card.
+var CERTIFICATE_SUB = "co:", CERTIFICATE_SUB_NONE = "co-none", CERTIFICATE_SUB_IDLE = "co-idle";
+function certificateTaskStatus(raw){
+  var known = CONFIG.CO.TASK_STATUSES.filter(function(s){ return collapse(s) === collapse(raw); })[0];
+  return known || clean(raw).replace(/\s+/g, " ");
+}
+// Every ready permit has exactly one, so the choices add up to the card.
+function certificateSub(task){
+  return task.status ? CERTIFICATE_SUB + collapse(task.status) : task.active ? CERTIFICATE_SUB_NONE : CERTIFICATE_SUB_IDLE;
+}
+// Also a saved choice, which comes from browser storage: a short text or nothing.
+function isCertificateSub(value){
+  return value === CERTIFICATE_SUB_NONE || value === CERTIFICATE_SUB_IDLE ||
+    (typeof value === "string" && value.indexOf(CERTIFICATE_SUB) === 0 && value.length > 3 && value.length <= 80);
+}
+// The choices, in their order: no status, Accela's own list, any other status
+// on a loaded permit, then the task that is not active. `quiet` ones show only
+// while a permit has them.
+function certificateSubs(permits){
+  var out = [{value: CERTIFICATE_SUB_NONE, label: "No Status Yet", why: "The Certificate Of Occupancy task is active and has no status in Accela."}];
+  var seen = {}, more = [];
+  function add(list, label){
+    var value = CERTIFICATE_SUB + collapse(label);
+    if (seen[value] || !isCertificateSub(value)) return;
+    seen[value] = true;
+    list.push({value: value, label: label, quiet: true, why: "The status of the Certificate Of Occupancy task in Accela."});
+  }
+  CONFIG.CO.TASK_STATUSES.forEach(function(s){ add(out, s); });
+  (permits || []).forEach(function(p){ if (p.cof_item && p.cof_item.coTask.status) add(more, p.cof_item.coTask.status); });
+  more.sort(function(a, b){ return a.label < b.label ? -1 : 1; });
+  return out.concat(more, [{value: CERTIFICATE_SUB_IDLE, label: "Task Not Active", quiet: true,
+    why: "The certificate fee is paid and the Finals are approved, but the Certificate Of Occupancy task is not active in Accela."}]);
+}
+// The words of the row's tag: the status, or that a ready permit's task is not
+// active. Nothing for a task without a status, nor for the pill's own words.
+function certificateTagText(item){
+  var text = item.coTask.status || (item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : "");
+  return collapse(text) === collapse(item.status) ? "" : text;
+}
+function certificateTagHtml(item){
+  var text = certificateTagText(item);
+  return text ? '<span class="rec-iss"><span class="badge co-status" title="' + esc(item.coTask.status ?
+    "Certificate Of Occupancy task in Accela: " + text + certificateSetText(item) : "The Certificate Of Occupancy task is not active in Accela.") + '">' + esc(text) + '</span></span>' : "";
+}
+function certificateSetText(item){
+  return (item.coTask.statusDate ? ", set " + fmtDate(item.coTask.statusDate) : "") + (item.actionBy ? " by " + item.actionBy : "");
+}
+// The lines under the row: the task's comment, then what is open or to check. Two
+// lines, so that a long comment never folds away what is still open.
+function certificateRowLineHtml(item){ return trackCommentsHtml(item.coTask.comment) + trackCommentsHtml(item.comments); }
+// Full details: the comment as the review views show theirs.
+function certificateNoteHtml(p){
+  var t = p.cof_item;
+  if (!t.coTask.status && !t.coTask.comment) return "";
+  return '<section aria-label="Latest Comment"><h3 class="dr-sec">Latest Comment <span class="dr-sec-of">' +
+    esc("Certificate Of Occupancy" + (t.coTask.status ? ", " + t.coTask.status : "") + certificateSetText(t)) + '</span></h3>' +
+    (t.coTask.comment ? '<p class="dr-comment">' + linkedTextHtml(t.coTask.comment, p.record_id) + '</p>' : '<p class="rd-note">No comment reported.</p>') + '</section>';
 }
 
 // The three groups (cards): Waiting, Ready to issue and the clean-up group.
@@ -14637,7 +14727,7 @@ function certificateSourceHtml(){
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
 }
 function certificateDetailHtml(p){
-  var v = p.cof_item.verdict, html = certificateFactsHtml(p) + certificateSignoffs(p);
+  var v = p.cof_item.verdict, html = certificateNoteHtml(p) + certificateFactsHtml(p) + certificateSignoffs(p);
   if (certificateOthers(p).length) html += '<p class="dr-muted">Other related records (not counted):</p>' + certificateOthersHtml(p);
   html += certificateUnreadableHtml(p);
   if (v.group === "cleanup") {
@@ -17496,10 +17586,21 @@ var ISSUANCE_SUBS = [
 // The card a smaller choice belongs to, or "" for a value that is none.
 function subChipCard(value){
   function has(list){ return list.some(function(s){ return s.value === value; }); }
-  return has(NEEDS_REVIEW_SUBS) ? CAT_NEEDS_REV : has(ISSUANCE_SUBS) ? CAT_READY : "";
+  return has(NEEDS_REVIEW_SUBS) ? CAT_NEEDS_REV : has(ISSUANCE_SUBS) || isCertificateSub(value) ? CAT_READY : "";
 }
 function subChipLabel(value){
-  return (NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).filter(function(s){ return s.value === value; })[0] || {label: value}).label;
+  var known = allSubChips().filter(function(s){ return s.value === value; })[0];
+  // A saved certificate status that no loaded permit has: its words are its value.
+  return known ? known.label : value.indexOf(CERTIFICATE_SUB) ? value :
+    value.slice(CERTIFICATE_SUB.length).replace(/(^| )([a-z])/g, function(m){ return m.toUpperCase(); });
+}
+function allSubChips(){
+  return NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS, certificateSubs(STATE.permits));
+}
+// The choices a card opens into in this view, one test for every reader.
+function subChipOpen(value, view, cats){
+  var card = subChipCard(value);
+  return cats.indexOf(card) >= 0 && subChipCards(view).indexOf(card) >= 0 && (card !== CAT_READY || isCertificateSub(value) === !!view.statusSubs);
 }
 // A task's smaller choice. Without issuance evidence its readiness is not
 // verified, which is a permit to check.
@@ -17507,6 +17608,7 @@ function taskSubChip(t){ var sub = t.chip || t.sub; return sub === SUB_ISS_UNVER
 // The cards that open into smaller choices in this view.
 function subChipCards(view){
   var track = REVIEW_TRACKS[view.track] || {};
+  if (view.statusSubs) return [CAT_READY];
   if (track.kind === "record" || track.reviewSubs === false) return [];   // these are review stages
   return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : [])
     .filter(function(c){ return (view.hideCategories || []).indexOf(c) < 0; });
@@ -17520,13 +17622,24 @@ function subChipCards(view){
 function buildNeedsReviewSubChips(){
   var box = document.getElementById("subChips");
   if (!box) return;
-  box.innerHTML = '<span class="queue-chips-l">Show</span>' + NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){
-    return '<label class="subchip"' + (s.why ? ' title="' + esc(s.why) + '"' : '') + '>' +
-      '<input type="checkbox" class="f-needsub" value="' + esc(s.value) + '">' +
-      '<span class="subchip-n" data-subchip-count="' + esc(s.value) + '">0</span>' +
-      '<span class="subchip-l">' + esc(s.label) + '</span>' +
-    '</label>';
-  }).join("");
+  box.innerHTML = '<span class="queue-chips-l">Show</span>' + allSubChips().map(subChipHtml).join("");
+}
+function subChipHtml(s){
+  return '<label class="subchip"' + (s.why ? ' title="' + esc(s.why) + '"' : '') + (s.quiet ? ' data-quiet="1"' : '') + '>' +
+    '<input type="checkbox" class="f-needsub" value="' + esc(s.value) + '">' +
+    '<span class="subchip-n" data-subchip-count="' + esc(s.value) + '">0</span>' +
+    '<span class="subchip-l">' + esc(s.label) + '</span>' +
+  '</label>';
+}
+// A saved certificate status that no permit has now, or whose list is still
+// loading, keeps its choice: dropping it would widen the list to every status.
+function keepSubChips(values){
+  var box = document.getElementById("subChips");
+  if (!box) return;
+  values.forEach(function(v){
+    if (!isCertificateSub(v) || Array.prototype.some.call(barAll(".f-needsub"), function(e){ return e.value === v; })) return;
+    box.insertAdjacentHTML("beforeend", subChipHtml({value: v, label: subChipLabel(v), quiet: true}));
+  });
 }
 
 // The reviewer pills and "My review queue" names. Each name is tagged with
@@ -18161,7 +18274,7 @@ function renderTrackBlock(p, b){
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
   var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
   var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
-    : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
+    : b.track === "cof" ? certificateTagHtml(p.cof_item) : b.track === "iss" || b.track === "itk" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
     // Not "Balance due $355." under a row whose status already says it, nor what
     // to verify: that is the status's hover text (issuancePillHtml, 7.77).
@@ -18335,6 +18448,7 @@ function renderBalancePill(balRaw){
 function buildSearchBlob(p, contacts, designers){
   var parts = [p.record_id, p.address, p.description, p.plan_reviewer, p.zon_reviewer,
                p.plan_status, p.zon_status, p.task];
+  if (p.cof_item) parts.push(certificateTagText(p.cof_item), p.cof_item.coTask.comment);
   if (p.cof_item) p.cof_item.links.forEach(function(l){ parts.push(l.id, l.category, l.status, l.final); });
   // Historic fields only when there are some, so a permit with no Historic
   // review searches (and renders) exactly as it did before that view existed.
@@ -18448,7 +18562,7 @@ function normalizeSavedFilters(snap){
     ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved", "bpunchecked"] : view.hideOverdue ? [] : ["overdue"]);
   var cats = values(snap.cats, CATEGORY_ORDER);
   return { rt: snap.rt, cats: cats,
-    needSubs: values(snap.needSubs, NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){ return s.value; })),
+    needSubs: values(snap.needSubs).filter(function(s){ return !!subChipCard(s); }),
     revs: values(snap.revs), groups: values(snap.groups),
     taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
     // Never restore a hidden parent preset into a child queue.
@@ -18523,6 +18637,7 @@ function applySavedFilters(snap){
     // No guard needed for an empty set: with no chip selected the category
     // filter is simply off and every record shows.
   }
+  keepSubChips(snap.needSubs || []);
   barAll(".f-needsub").forEach(function(e){
     e.checked = (snap.needSubs || []).indexOf(e.value) >= 0;
   });
@@ -19338,9 +19453,9 @@ function drawerIssuanceSub(p, text){ return text ? '<span class="rd-sub">' + iss
 // The status, in the list's own words; Accela's word under it when that differs.
 function decisionStatusHtml(p, t, several){
   var shown = taskStatusText(t.track, t.status, t.sub, t.recordStatus);
-  // The certificate's and the issued permit's status is a summary or a record
-  // status; only a workflow task has a raw one.
-  var raw = t.track !== "cof" && clean(t.status) && collapse(t.status) !== collapse(shown) ? "Workflow Status: " + clean(t.status) : "";
+  // The certificate's status is a summary; Accela's is its task's own (7.78).
+  var own = t.track === "cof" ? p.cof_item.coTask.status : clean(t.status);
+  var raw = own && collapse(own) !== collapse(shown) ? "Workflow Status: " + own : "";
   // Where the next cell says what else is needed (Permit Issuance, another
   // review), what this review itself has come to stays here.
   var owner = stageOwner(t.cat, t.sub, t.track);
@@ -19587,7 +19702,7 @@ function drawerHtml(p, rt){
       // 6.36: a view with a detailLead (Issued permits: Inspections) shows
       // that section here instead of the reviews and the team block (staff
       // request: an issued permit has no reviews left to work).
-      '<div class="dr-work">' + (lead ? detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead", true) + drawerIssuanceHtml(p) : drawerWorkHtml(p, rt, t, tasks)) + '</div>' +
+      '<div class="dr-work">' + (lead ? (lead.leadNote ? lead.leadNote(p) : "") + detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead", true) + drawerIssuanceHtml(p) : drawerWorkHtml(p, rt, t, tasks)) + '</div>' +
       '<section class="dr-side" aria-label="Contacts And Email">' +
         '<div class="dr-warnings" role="status">' + drawerWarningsHtml(p) + '</div>' +
         '<h3 class="dr-sec">Contacts And Email</h3>' +
@@ -20114,8 +20229,7 @@ function readFilters(){
   // test a stale sub-selection would keep filtering for one pass after
   // Needs Review was switched off, quietly dropping a record.
   f.rt = reviewType();
-  var open = subChipCards(reviewTypeDef(f.rt)).filter(function(c){ return f.cats.indexOf(c) >= 0; });
-  f.needSubs = checkedVals("f-needsub").filter(function(s){ return open.indexOf(subChipCard(s)) >= 0; });
+  f.needSubs = checkedVals("f-needsub").filter(function(s){ return subChipOpen(s, reviewTypeDef(f.rt), f.cats); });
   // Reviewer names belong to a section (syncSectionPills): a name ticked in
   // the other section's list must not filter this one.
   f.section = sectionOf(f.rt);
@@ -20982,12 +21096,12 @@ function sortByAge(){
 function updateSubChips(subCounts, cats, wait){
   var box = document.getElementById("subChips");
   if (!box) return;
-  var open = subChipCards(reviewTypeDef(reviewType())).filter(function(c){ return cats.indexOf(c) >= 0; });
+  var view = reviewTypeDef(reviewType()), open = subChipCards(view).filter(function(c){ return cats.indexOf(c) >= 0; });
   box.classList.toggle("hidden", !open.length);
   barAll(".f-needsub").forEach(function(e){
-    var card = subChipCard(e.value);
-    e.closest(".subchip").classList.toggle("hidden", open.indexOf(card) < 0);
-    if (open.indexOf(card) < 0) e.checked = false;
+    var on = subChipOpen(e.value, view, cats);
+    e.closest(".subchip").classList.toggle("hidden", !on);
+    if (!on) e.checked = false;
   });
   if (!open.length) return;
   // The choices at issuance are read from the issuance answer: no number while
@@ -20995,9 +21109,9 @@ function updateSubChips(subCounts, cats, wait){
   var issuance = (STATE.reports || {}).issuance, unknown = issuance ? sourceWait(issuance) : "missing";
   barAll("[data-subchip-count]").forEach(function(el){
     var value = el.getAttribute("data-subchip-count"), n = subCounts[value], chip = el.closest(".subchip");
-    if (subChipCard(value) !== CAT_READY) { setCount(el, n, wait); return; }
-    setCount(el, unknown === "loading" ? 0 : n, wait || unknown);
-    if (ISSUANCE_SUBS.some(function(s){ return s.value === value && s.quiet; }) && !n && !chip.querySelector("input").checked) chip.classList.add("hidden");
+    if (subChipCard(value) !== CAT_READY || isCertificateSub(value)) setCount(el, n, wait);
+    else setCount(el, unknown === "loading" ? 0 : n, wait || unknown);
+    if (chip.hasAttribute("data-quiet") && !n && !chip.querySelector("input").checked) chip.classList.add("hidden");
   });
 }
 
@@ -21088,7 +21202,11 @@ function listCopyRow(r, rt, approvalGap){
   if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
-  if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — Check by hand in Accela";
+  // The task's status, then what to check; never its comment, which is free text.
+  if (trk === "cof" && p.cof_item) {
+    if (certificateTagText(p.cof_item)) status += " (" + certificateTagText(p.cof_item) + ")";
+    if (certificateFlagsLeft(p.cof_item.verdict).length) status += " — " + certificateFlagsLeft(p.cof_item.verdict).join(", ");
+  }
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   if (trk === "lu" && p.lu_missing_task) status += (status ? " \u2014 " : "") + LAND_USE_UNNAMED_TAG;
   // What a trade permit at Intake waits for, as on its row.

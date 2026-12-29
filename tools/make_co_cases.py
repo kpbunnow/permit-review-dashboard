@@ -82,13 +82,13 @@ class Case:
         return self
 
     def task(self, name, status=None, lv1="N", lv2="N", day="2026-12-01T08:00:00", ids=None, start=None,
-             step=None, by=("Lee", "Placeholder")):
+             step=None, by=("Lee", "Placeholder"), comment=None):
         # 7.43: workflow order (SD_STP_NUM) as a building permit's: Permit
         # Issuance, Fire Inspection, Inspection, Certificate of Occupancy.
         step = step if step is not None else STEPS.get(name, 1)
         self.add("GPROCESS", **dict(zip(COLUMNS["GPROCESS"][:4], ids or self.ids)), SD_PRO_DES=name,
                  SD_APP_DES=status, SD_CHK_LV1=lv1, SD_CHK_LV2=lv2, G6_STAT_DD=day, SD_TRACK_START_DATE=start,
-                 SD_STP_NUM=step, GA_FNAME=by[0] if by else None, GA_LNAME=by[1] if by else None)
+                 SD_STP_NUM=step, GA_FNAME=by[0] if by else None, GA_LNAME=by[1] if by else None, SD_COMMENT=comment)
         return self
 
     def issued(self, day="2026-06-01T09:00:00"):
@@ -695,6 +695,19 @@ def survey_cases():
     c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-12-01", start="2026-11-27T09:00:00")
     yield c.expects("ready", row={"CoTaskStatus": "Pending", "CoTaskStart": "2026-11-20T09:00:00"}, days=30,
                     start_from="track")
+    # 7.78: the status date, person and comment are the shown task's own, and a
+    # status decides nothing about the card.
+    c = base(1033, "R27", "the active certificate task's status, date, person and comment, not the completed or fire task's")
+    c.paid().final("Approved").trades()
+    c.task("Certificate of Occupancy", "In Process", "Y", "N", "2026-12-15", start="2026-12-14T09:00:00", by=("Sam", "Test"),
+           comment="Waiting for the synthetic easement")
+    c.task("Certificate of Occupancy", "Note", "N", "N", "2026-12-18", by=("Pat", "Example"), comment="Not this comment")
+    yield c.expects("ready", row={"CoTaskStatus": "In Process", "CoTaskStatusDate": "2026-12-15", "CoTaskBy": "Sam Test",
+                                  "CoTaskComment": "Waiting for the synthetic easement"})
+    c = base(1034, "R28", "a status like No CoO Required leaves the card as it is")
+    c.paid().final("Approved").trades()
+    c.task("Certificate of Occupancy", "No CoO Required", "Y", "N", "2026-12-15", start="2026-12-14T09:00:00", by=None)
+    yield c.expects("ready", row={"CoTaskStatus": "No CoO Required", "CoTaskBy": "", "CoTaskComment": ""})
     c = base(1024, "F26", "a payment with no record status counts").co_task().fee(payments=((100, None),))
     c.final("Approved").trades()
     yield c.expects("ready", row={"FeePaid": "Y"})

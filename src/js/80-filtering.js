@@ -326,8 +326,7 @@ function readFilters(){
   // test a stale sub-selection would keep filtering for one pass after
   // Needs Review was switched off, quietly dropping a record.
   f.rt = reviewType();
-  var open = subChipCards(reviewTypeDef(f.rt)).filter(function(c){ return f.cats.indexOf(c) >= 0; });
-  f.needSubs = checkedVals("f-needsub").filter(function(s){ return open.indexOf(subChipCard(s)) >= 0; });
+  f.needSubs = checkedVals("f-needsub").filter(function(s){ return subChipOpen(s, reviewTypeDef(f.rt), f.cats); });
   // Reviewer names belong to a section (syncSectionPills): a name ticked in
   // the other section's list must not filter this one.
   f.section = sectionOf(f.rt);
@@ -1194,12 +1193,12 @@ function sortByAge(){
 function updateSubChips(subCounts, cats, wait){
   var box = document.getElementById("subChips");
   if (!box) return;
-  var open = subChipCards(reviewTypeDef(reviewType())).filter(function(c){ return cats.indexOf(c) >= 0; });
+  var view = reviewTypeDef(reviewType()), open = subChipCards(view).filter(function(c){ return cats.indexOf(c) >= 0; });
   box.classList.toggle("hidden", !open.length);
   barAll(".f-needsub").forEach(function(e){
-    var card = subChipCard(e.value);
-    e.closest(".subchip").classList.toggle("hidden", open.indexOf(card) < 0);
-    if (open.indexOf(card) < 0) e.checked = false;
+    var on = subChipOpen(e.value, view, cats);
+    e.closest(".subchip").classList.toggle("hidden", !on);
+    if (!on) e.checked = false;
   });
   if (!open.length) return;
   // The choices at issuance are read from the issuance answer: no number while
@@ -1207,9 +1206,9 @@ function updateSubChips(subCounts, cats, wait){
   var issuance = (STATE.reports || {}).issuance, unknown = issuance ? sourceWait(issuance) : "missing";
   barAll("[data-subchip-count]").forEach(function(el){
     var value = el.getAttribute("data-subchip-count"), n = subCounts[value], chip = el.closest(".subchip");
-    if (subChipCard(value) !== CAT_READY) { setCount(el, n, wait); return; }
-    setCount(el, unknown === "loading" ? 0 : n, wait || unknown);
-    if (ISSUANCE_SUBS.some(function(s){ return s.value === value && s.quiet; }) && !n && !chip.querySelector("input").checked) chip.classList.add("hidden");
+    if (subChipCard(value) !== CAT_READY || isCertificateSub(value)) setCount(el, n, wait);
+    else setCount(el, unknown === "loading" ? 0 : n, wait || unknown);
+    if (chip.hasAttribute("data-quiet") && !n && !chip.querySelector("input").checked) chip.classList.add("hidden");
   });
 }
 

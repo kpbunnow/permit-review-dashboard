@@ -67,7 +67,7 @@ test('a trade with no linked permit is flagged for a check by hand, not held', (
   const t = item(D, {Links: 'ELE-2099-1~New Electrical~Closed~Approved~2099-02-20|EAR-2099-9~Early Start Program~Closed~~'});
   assert.equal(t.verdict.group, 'ready');
   assert.deepEqual(Array.from(t.verdict.flags), ['No HVAC permit linked', 'No plumbing permit linked']);
-  assert.match(t.comments, /^Check by hand: No HVAC permit linked, No plumbing permit linked$/);
+  assert.match(t.comments, /^No HVAC permit linked, No plumbing permit linked$/);
 });
 
 test('a voided, withdrawn or expired trade permit is flagged and keeps the permit waiting', () => {
@@ -348,4 +348,61 @@ test('7.59: a record number typed in a comment links to that record when it is l
   assert.match(other, />BLDNCC-2099-00007</); assert.deepEqual(links(other), []);
   assert.equal(D.linkedTextHtml(null), '');
   assert.equal(D.permitNumberHtml('<x>'), '&lt;x&gt;');
+});
+
+// ---- 7.78 (D-111): the certificate task's own status and comment -----------
+const task = (D, extra) => item(D, Object.assign({CoTaskStatus: 'In Process', CoTaskStatusDate: '2099-03-20',
+  CoTaskBy: 'Pat Example', CoTaskComment: 'Easement <pending>'}, extra || {}));
+
+test('the status is a tag, the comment is the first line and the person is the Staff', () => {
+  const D = domain(), t = task(D, {Links: ''});
+  const p = {record_id: 'BLDNRC-2099-00001', has_cof: true, cof_item: t, contacts: {}, designers: {}};
+  const row = D.reviewTasks(p, 'cof')[0];
+  assert.equal(row.actionBy, 'Pat Example');
+  assert.equal(D.taskStaff(row), 'Pat Example');
+  assert.equal(row.rev, '', 'the person who set a status is not its assignee');
+  assert.match(D.certificateTagHtml(t), /co-status" title="[^"]*In Process, set 03\/20\/2099 by Pat Example">In Process</);
+  const line = D.certificateRowLineHtml(t);
+  assert.ok(line.indexOf('Easement &lt;pending&gt;') < line.indexOf('No electrical permit linked'));
+  assert.doesNotMatch(line, /check by hand/i);
+  assert.match(D.certificateNoteHtml(p), /In Process, set 03\/20\/2099 by Pat Example[\s\S]*Easement &lt;pending&gt;/);
+  assert.equal(t.status, 'Ready To Issue');
+});
+
+test('a long comment folds on its own line, so what is open stays in sight', () => {
+  const D = domain(), line = D.certificateRowLineHtml(task(D, {CoTaskComment: 'word '.repeat(60), FeePaid: 'N'}));
+  assert.match(line, /<details[\s\S]*<\/details><div class="trk-c">Certificate fee not paid<\/div>$/);
+});
+
+test('a status decides no card; each ready permit has exactly one choice, a waiting one none', () => {
+  const D = domain();
+  for (const [status, active, sub, tag] of [['', 'Y', 'co-none', ''], ['', 'N', 'co-idle', 'Task Not Active'],
+    ['in  process', 'Y', 'co:in process', 'In Process'], ['Ready to Issue', 'Y', 'co:ready to issue', ''],
+    ['No CoO Required', 'N', 'co:no coo required', 'No CoO Required'], ['Some New Status', 'Y', 'co:some new status', 'Some New Status']]) {
+    const t = task(D, {CoTaskStatus: status, CoTaskActive: active});
+    assert.equal(t.verdict.group, 'ready', status);
+    assert.equal(t.chip, sub);
+    assert.equal(D.certificateTagText(t), tag);
+    assert.equal(D.subChipCard(sub), D.CAT_READY);
+    assert.ok(D.certificateSubs([{cof_item: t}]).some(s => s.value === sub), 'the Show row has ' + sub);
+  }
+  assert.equal(task(D, {FeePaid: 'N'}).chip, '');
+  assert.equal(D.certificateTagText(task(D, {FeePaid: 'N', CoTaskStatus: '', CoTaskActive: 'N'})), '', 'most waiting tasks are not active yet');
+});
+
+test('the choices stay in their own view, and a saved one is kept or refused', () => {
+  const D = domain(), co = D.reviewTypeDef('co'), plan = D.reviewTypeDef('plan');
+  assert.equal(D.subChipOpen('co:in process', co, [D.CAT_READY]), true);
+  assert.equal(D.subChipOpen('co:in process', co, []), false);
+  assert.equal(D.subChipOpen('co:in process', plan, [D.CAT_READY]), false);
+  assert.equal(D.subChipOpen('Balance Due', co, [D.CAT_READY]), false);
+  assert.equal(D.subChipOpen('Balance Due', plan, [D.CAT_READY]), true);
+  const saved = v => Array.from(D.normalizeSavedFilters({rt: 'co', cats: [D.CAT_READY], needSubs: v}).needSubs);
+  assert.deepEqual(saved(['co:in process', 'co:', 'nonsense', 'co:' + 'x'.repeat(200), 5]), ['co:in process']);
+  assert.equal(D.subChipLabel('co:odd status'), 'Odd Status');
+});
+
+test('a trade permit that is open and flagged is said once', () => {
+  const D = domain(), t = item(D, {Links: LINKS.replace('HVA-2099-2~New HVAC~Closed', 'HVA-2099-2~New HVAC~Void')});
+  assert.equal(t.comments, 'HVAC HVA-2099-2: Void, cannot be finished');
 });

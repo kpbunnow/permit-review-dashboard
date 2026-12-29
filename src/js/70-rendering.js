@@ -224,10 +224,21 @@ var ISSUANCE_SUBS = [
 // The card a smaller choice belongs to, or "" for a value that is none.
 function subChipCard(value){
   function has(list){ return list.some(function(s){ return s.value === value; }); }
-  return has(NEEDS_REVIEW_SUBS) ? CAT_NEEDS_REV : has(ISSUANCE_SUBS) ? CAT_READY : "";
+  return has(NEEDS_REVIEW_SUBS) ? CAT_NEEDS_REV : has(ISSUANCE_SUBS) || isCertificateSub(value) ? CAT_READY : "";
 }
 function subChipLabel(value){
-  return (NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).filter(function(s){ return s.value === value; })[0] || {label: value}).label;
+  var known = allSubChips().filter(function(s){ return s.value === value; })[0];
+  // A saved certificate status that no loaded permit has: its words are its value.
+  return known ? known.label : value.indexOf(CERTIFICATE_SUB) ? value :
+    value.slice(CERTIFICATE_SUB.length).replace(/(^| )([a-z])/g, function(m){ return m.toUpperCase(); });
+}
+function allSubChips(){
+  return NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS, certificateSubs(STATE.permits));
+}
+// The choices a card opens into in this view, one test for every reader.
+function subChipOpen(value, view, cats){
+  var card = subChipCard(value);
+  return cats.indexOf(card) >= 0 && subChipCards(view).indexOf(card) >= 0 && (card !== CAT_READY || isCertificateSub(value) === !!view.statusSubs);
 }
 // A task's smaller choice. Without issuance evidence its readiness is not
 // verified, which is a permit to check.
@@ -235,6 +246,7 @@ function taskSubChip(t){ var sub = t.chip || t.sub; return sub === SUB_ISS_UNVER
 // The cards that open into smaller choices in this view.
 function subChipCards(view){
   var track = REVIEW_TRACKS[view.track] || {};
+  if (view.statusSubs) return [CAT_READY];
   if (track.kind === "record" || track.reviewSubs === false) return [];   // these are review stages
   return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : [])
     .filter(function(c){ return (view.hideCategories || []).indexOf(c) < 0; });
@@ -248,13 +260,24 @@ function subChipCards(view){
 function buildNeedsReviewSubChips(){
   var box = document.getElementById("subChips");
   if (!box) return;
-  box.innerHTML = '<span class="queue-chips-l">Show</span>' + NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){
-    return '<label class="subchip"' + (s.why ? ' title="' + esc(s.why) + '"' : '') + '>' +
-      '<input type="checkbox" class="f-needsub" value="' + esc(s.value) + '">' +
-      '<span class="subchip-n" data-subchip-count="' + esc(s.value) + '">0</span>' +
-      '<span class="subchip-l">' + esc(s.label) + '</span>' +
-    '</label>';
-  }).join("");
+  box.innerHTML = '<span class="queue-chips-l">Show</span>' + allSubChips().map(subChipHtml).join("");
+}
+function subChipHtml(s){
+  return '<label class="subchip"' + (s.why ? ' title="' + esc(s.why) + '"' : '') + (s.quiet ? ' data-quiet="1"' : '') + '>' +
+    '<input type="checkbox" class="f-needsub" value="' + esc(s.value) + '">' +
+    '<span class="subchip-n" data-subchip-count="' + esc(s.value) + '">0</span>' +
+    '<span class="subchip-l">' + esc(s.label) + '</span>' +
+  '</label>';
+}
+// A saved certificate status that no permit has now, or whose list is still
+// loading, keeps its choice: dropping it would widen the list to every status.
+function keepSubChips(values){
+  var box = document.getElementById("subChips");
+  if (!box) return;
+  values.forEach(function(v){
+    if (!isCertificateSub(v) || Array.prototype.some.call(barAll(".f-needsub"), function(e){ return e.value === v; })) return;
+    box.insertAdjacentHTML("beforeend", subChipHtml({value: v, label: subChipLabel(v), quiet: true}));
+  });
 }
 
 // The reviewer pills and "My review queue" names. Each name is tagged with
@@ -889,7 +912,7 @@ function renderTrackBlock(p, b){
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
   var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
   var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
-    : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
+    : b.track === "cof" ? certificateTagHtml(p.cof_item) : b.track === "iss" || b.track === "itk" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
     // Not "Balance due $355." under a row whose status already says it, nor what
     // to verify: that is the status's hover text (issuancePillHtml, 7.77).
@@ -1063,6 +1086,7 @@ function renderBalancePill(balRaw){
 function buildSearchBlob(p, contacts, designers){
   var parts = [p.record_id, p.address, p.description, p.plan_reviewer, p.zon_reviewer,
                p.plan_status, p.zon_status, p.task];
+  if (p.cof_item) parts.push(certificateTagText(p.cof_item), p.cof_item.coTask.comment);
   if (p.cof_item) p.cof_item.links.forEach(function(l){ parts.push(l.id, l.category, l.status, l.final); });
   // Historic fields only when there are some, so a permit with no Historic
   // review searches (and renders) exactly as it did before that view existed.

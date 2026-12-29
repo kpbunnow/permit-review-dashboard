@@ -62,7 +62,7 @@ function normalizeSavedFilters(snap){
     ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved", "bpunchecked"] : view.hideOverdue ? [] : ["overdue"]);
   var cats = values(snap.cats, CATEGORY_ORDER);
   return { rt: snap.rt, cats: cats,
-    needSubs: values(snap.needSubs, NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){ return s.value; })),
+    needSubs: values(snap.needSubs).filter(function(s){ return !!subChipCard(s); }),
     revs: values(snap.revs), groups: values(snap.groups),
     taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
     // Never restore a hidden parent preset into a child queue.
@@ -137,6 +137,7 @@ function applySavedFilters(snap){
     // No guard needed for an empty set: with no chip selected the category
     // filter is simply off and every record shows.
   }
+  keepSubChips(snap.needSubs || []);
   barAll(".f-needsub").forEach(function(e){
     e.checked = (snap.needSubs || []).indexOf(e.value) >= 0;
   });

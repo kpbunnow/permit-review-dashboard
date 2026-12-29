@@ -338,6 +338,9 @@
    "Copy Address"
   ],
   "work": [
+   "Latest Comment",
+   "Certificate Of Occupancy, Pending",
+   "No comment reported.",
    "Sign-Offs",
    "{Sign-Offs For This Certificate}",
    "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
@@ -375,7 +378,7 @@
    "Related Record: EAR-2099-00513 | Category: Early Start | Status: Closed"
   ],
   "first line": [
-   "Certificate Of Occupancy: Waiting: 3 open",
+   "Certificate Of Occupancy: Waiting: 3 open Workflow Status: Pending",
    "Still open (3): Building: latest Final Not Approved Fire Inspection not approved (Pending) HVAC HVA-2099-00512: Withdrawn, cannot be finished",
    "Check By Hand (2): HVAC permit HVA-2099-00512 is Withdrawn No plumbing permit linked",
    "Age: 14 days Counted from the earlier workflow step (estimated start), 11/26/2026"
@@ -433,6 +436,9 @@
    "Copy Address"
   ],
   "work": [
+   "Latest Comment",
+   "Certificate Of Occupancy, Pending, set 12/07/2026 by Pat Example",
+   "Waiting for the synthetic easement",
    "Sign-Offs",
    "{Sign-Offs For This Certificate}",
    "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
@@ -455,7 +461,7 @@
    "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "first line": [
-   "Certificate Of Occupancy: Ready To Issue",
+   "Certificate Of Occupancy: Ready To Issue Workflow Status: Pending",
    "Next Step: Confirm in Accela before issuing",
    "Check By Hand (3): No Fire Inspection task No HVAC permit linked No plumbing permit linked",
    "Age: 14 days Counted from the certificate task start, 11/26/2026"
@@ -841,6 +847,9 @@
    "Copy Address"
   ],
   "work": [
+   "Latest Comment",
+   "Certificate Of Occupancy, Pending, set 12/07/2026 by Pat Example",
+   "Waiting for the synthetic easement",
    "Sign-Offs",
    "{Sign-Offs For This Certificate}",
    "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
@@ -863,7 +872,7 @@
    "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "first line": [
-   "Certificate Of Occupancy: Waiting: 1 open",
+   "Certificate Of Occupancy: Waiting: 1 open Workflow Status: Pending",
    "Still open (1): Building: latest Final Not Approved",
    "Check By Hand (4): Certificate task was reopened No Fire Inspection task No HVAC permit linked No plumbing permit linked",
    "Age: No Start Date Task start date not reported"
@@ -1329,6 +1338,9 @@
    "Copy Address"
   ],
   "work": [
+   "Latest Comment",
+   "Certificate Of Occupancy, Pending, set 12/07/2026 by Pat Example",
+   "Waiting for the synthetic easement",
    "Sign-Offs",
    "{Sign-Offs For This Certificate}",
    "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
@@ -1353,7 +1365,7 @@
    "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "first line": [
-   "Certificate Of Occupancy: Ready To Issue",
+   "Certificate Of Occupancy: Ready To Issue Workflow Status: Pending",
    "Next Step: Confirm in Accela before issuing",
    "Check By Hand (3): No Fire Inspection task No HVAC permit linked No plumbing permit linked",
    "Age: 14 days Counted from the certificate task start, 11/26/2026"
