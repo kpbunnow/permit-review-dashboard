@@ -422,6 +422,9 @@ try {
                 $value = $i * 10
             } else {
                 $sql = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String([Environment]::GetEnvironmentVariable("DB_PROBE_" + $i + "_SQL_B64")))
+                # A timeout can close the connection. Without this every later
+                # probe failed in 0 ms and was never asked (7.81, a city PC).
+                if ($conn.State -ne [System.Data.ConnectionState]::Open) { $conn.Close(); $conn.Open() }
                 $cmd = $conn.CreateCommand()
                 $cmd.CommandText = $sql
                 $cmd.CommandTimeout = [int]$env:DB_PROBE_TIMEOUT_SEC
