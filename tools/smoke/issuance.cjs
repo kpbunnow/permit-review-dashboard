@@ -1664,12 +1664,12 @@ module.exports = async function (scenario, origin) {
       for (fail of [true,false]){
         await p.locator('#refreshBtn').click(); await idle();
         if (fail) {
-          assert.doesNotMatch(await row.innerText(),/Ready To Issue/);
+          assert.doesNotMatch(await row.innerText(),/Ready To Issue|In Process/);
           assert.match(await row.innerText(),/refresh/i);
           await (await openDetails(row)).click();
           assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/Ready To Issue/);
           await p.keyboard.press('Escape');
-        } else assert.match(await row.innerText(),/Ready To Issue/);
+        } else assert.match(await row.innerText(),/In Process/);
       }
     });
 
@@ -1683,7 +1683,7 @@ module.exports = async function (scenario, origin) {
       await p.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
       await p.locator("#copyListBtn").click(); await p.waitForFunction(()=>!!window.__clip);
       const copied=await p.evaluate(()=>window.__clip.split("\r\n").find(s=>s.startsWith("BLDNRC-2099-00301")));
-      assert.match(copied,/Ready To Issue \(In Process\) — No electrical permit linked, No HVAC permit linked/);
+      assert.match(copied,/In Process — No electrical permit linked, No HVAC permit linked/);
     });
 
     await scenario("certificates: Ready To Issue opens into the certificate task's own statuses, and a saved one stays (7.78)",async p=>{
@@ -1707,7 +1707,9 @@ module.exports = async function (scenario, origin) {
       await p.locator('#subChips .subchip',{hasText:'In Process'}).click();await count(p,1);
       const first=p.locator('.rec[data-record-id="BLDNRC-2099-00601"]');
       assert.match(await first.innerText(),/Pat Example[\s\S]*Waiting for the synthetic easement[\s\S]*No electrical permit linked/);
-      assert.equal(await first.locator('.co-status:visible').innerText(),'In Process');
+      // One status and one line, as a row of Building Code has (7.79, D-112).
+      assert.deepEqual(await first.locator('.st-pill:visible,.badge:visible').allInnerTexts(),['In Process']);
+      assert.equal(await first.locator('.trk-c:visible').count(),1);
       assert.match(await p.locator('#activeFilters').innerText(),/Ready To Issue: In Process/);
       // The permit moves on: the choice stays, matching nothing, rather than widening.
       rows=rows.slice(1);
@@ -1749,9 +1751,9 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#queuePreset').isVisible(),false);
       const ready=p.locator('.rec[data-record-id="BLDNRC-2099-00301"]');
       const waiting=p.locator('.rec[data-record-id="BLDNCC-2099-00302"]');
-      assert.match(await ready.innerText(),/Ready To Issue/);
+      assert.match(await ready.innerText(),/In Process/);
       await p.locator('#q').fill('ELE-2099-00311');await count(p,1);
-      assert.match(await ready.innerText(),/Ready To Issue/);
+      assert.match(await ready.innerText(),/In Process/);
       await p.locator('#q').fill('');await count(p,3);
       assert.match(await waiting.innerText(),/Waiting: 3 open/);
       assert.match(await waiting.innerText(),/Fire Inspection not approved \(Pending\)/);
@@ -1923,7 +1925,8 @@ module.exports = async function (scenario, origin) {
     const coAnswer=fs.readFileSync(path.join(root,'tests','fixtures','co_cases_answer.xml'),'utf8');
     const coCases=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','co_cases.json'),'utf8')).cases;
     const coListed=coCases.filter(c=>c.expect.listed);
-    const coStatus=c=>c.expect.group==='ready'?'Ready To Issue':c.expect.group==='cleanup'?c.expect.reason:'Waiting: '+c.expect.open.length+' open';
+    const coOwn=c=>(coAnswer.split('\n').find(l=>l.includes('RecordID="'+c.record+'"')).match(/ CoTaskStatus="([^"]*)"/)||[])[1];
+    const coStatus=c=>c.expect.group==='ready'?coOwn(c)||'Ready To Issue':c.expect.group==='cleanup'?c.expect.reason:'Waiting: '+c.expect.open.length+' open';
     // 7.41: the tab's contacts companion, answered so only the list's own
     // state decides what the incomplete-information flag says.
     const coContacts=fs.readFileSync(path.join(root,'tests','fixtures','certificate_contacts.xml'),'utf8');
@@ -1997,7 +2000,7 @@ module.exports = async function (scenario, origin) {
       // Print keeps every row and its status.
       await p.emulateMedia({media:'print'});
       assert.equal(await p.locator('.rec:visible').count(),coListed.length);
-      assert.equal(await p.locator('.rec:visible .st-pill',{hasText:'Ready To Issue'}).count(),coListed.filter(c=>c.expect.group==='ready').length);
+      assert.equal(await p.locator('.rec:visible .st-pill',{hasNotText:/^(Waiting: |.*certificate fee)/i}).count(),coListed.filter(c=>c.expect.group==='ready').length);
       await p.emulateMedia({media:'screen'});
     });
 
@@ -2087,7 +2090,7 @@ module.exports = async function (scenario, origin) {
       await p.keyboard.press('Escape');
       await count(p,waiting);await kept();
       await p.locator('.card[data-cat="Needs Review"]').click();await count(p,coListed.length);
-      assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasText:'Ready To Issue'}).count(),coListed.filter(c=>c.expect.group==='ready').length);
+      assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasNotText:/^(Waiting: |.*certificate fee)/i}).count(),coListed.filter(c=>c.expect.group==='ready').length);
       assert.doesNotMatch(await p.locator('#viewIncomplete').innerText(),/Certificate of Occupancy/);
     });
 

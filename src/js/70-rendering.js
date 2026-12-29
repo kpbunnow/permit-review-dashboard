@@ -913,8 +913,8 @@ function renderTrackBlock(p, b){
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
   var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
   var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
-    : b.track === "cof" ? certificateTagHtml(p.cof_item) : b.track === "iss" || b.track === "itk" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
-  return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
+    : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
+  return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at, b.track === "cof" ? certificateStatusTitle(p.cof_item) : "") +
     // Not "Balance due $355." under a row whose status already says it, nor what
     // to verify: that is the status's hover text (issuancePillHtml, 7.77).
     (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed || verify ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
@@ -1000,7 +1000,7 @@ function noStaffText(track, rev, status, cat){
   return status === "Check workflow flags" ? "Verify in Accela" : "Unassigned";
 }
 
-function trackRowHtml(b, def, iss, at){
+function trackRowHtml(b, def, iss, at, title){
   var who = trackWho(b, def);
   var stTxt = taskStatusText(b.track, b.status, b.sub, b.recordStatus);
   var nobody = noStaffText(b.track, b.reviewer, b.status, b.cat);
@@ -1008,7 +1008,7 @@ function trackRowHtml(b, def, iss, at){
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h" title="' + esc(b.label) + '">' + esc(rowTaskName(b.label)) + '</span>' : '') +
-    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track, b.track === "iss" && b.sub === SUB_ISS_VERIFY ? b.comments : "")) + (iss || '') + '</span>' +
+    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track, b.track === "iss" && b.sub === SUB_ISS_VERIFY ? b.comments : title)) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(who.title) + '">' +
       '<span class="visually-hidden">' + esc(who.label) + ': </span>' +
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
@@ -1059,6 +1059,8 @@ function statusPillHtml(text, cat, sub, track, title){
   if (track === "itk") tone = cat === CAT_ON_APPL ? "st-warn" : "st-city";
   if (REVIEW_TRACKS[track] && REVIEW_TRACKS[track].statusTone) tone = REVIEW_TRACKS[track].statusTone;
   if (sub === SUB_ISS_VERIFY || (track === "cof" && cat === CAT_OTHER)) tone = "st-check";
+  // Green is ready: a certificate task that staff left at another status is not.
+  if (track === "cof" && cat === CAT_READY && text !== "Ready To Issue") tone = "st-city";
   return '<span class="st-pill ' + tone + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) + '</span>';
 }
 
@@ -1087,7 +1089,7 @@ function renderBalancePill(balRaw){
 function buildSearchBlob(p, contacts, designers){
   var parts = [p.record_id, p.address, p.description, p.plan_reviewer, p.zon_reviewer,
                p.plan_status, p.zon_status, p.task];
-  if (p.cof_item) parts.push(certificateTagText(p.cof_item), p.cof_item.coTask.comment);
+  if (p.cof_item) parts.push(p.cof_item.coTask.status);
   if (p.cof_item) p.cof_item.links.forEach(function(l){ parts.push(l.id, l.category, l.status, l.final); });
   // Historic fields only when there are some, so a permit with no Historic
   // review searches (and renders) exactly as it did before that view existed.

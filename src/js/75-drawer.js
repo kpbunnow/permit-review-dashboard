@@ -283,9 +283,11 @@ function drawerIssuanceSub(p, text){ return text ? '<span class="rd-sub">' + iss
 // The status, in the list's own words; Accela's word under it when that differs.
 function decisionStatusHtml(p, t, several){
   var shown = taskStatusText(t.track, t.status, t.sub, t.recordStatus);
-  // The certificate's status is a summary; Accela's is its task's own (7.78).
+  // A waiting certificate's status is a summary, with its task's own under it;
+  // a ready one shows the task's own, with what it is ready for under it (7.79).
   var own = t.track === "cof" ? p.cof_item.coTask.status : clean(t.status);
-  var raw = own && collapse(own) !== collapse(shown) ? "Workflow Status: " + own : "";
+  var raw = own && collapse(own) !== collapse(shown) ? "Workflow Status: " + own :
+    t.track === "cof" && t.cat === CAT_READY && collapse(shown) !== "ready to issue" ? "Ready To Issue" : "";
   // Where the next cell says what else is needed (Permit Issuance, another
   // review), what this review itself has come to stays here.
   var owner = stageOwner(t.cat, t.sub, t.track);

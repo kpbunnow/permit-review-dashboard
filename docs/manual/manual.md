@@ -481,12 +481,14 @@ is shown, however old.
 | Clean-Up: Task Open, No Certificate Fee | The Certificate of Occupancy task is active (open) but the permit has no invoiced COO1 or ZNCOO fee. Close the task or correct the fee in Accela. A task still waiting under **Up Next** in Accela is not open, so its permit is not listed until one of these fees is invoiced or the task becomes active. |
 
 **The status of the certificate task.** When staff set a status on the
-Certificate of Occupancy task in Accela, such as In Process, it is a grey label
-beside Ready To Issue or Waiting. The **Staff** column names who set it. The
-comment they entered is on the line under the row, and in Full Details with its
-date. The status does not decide the group: a permit at In Process is still under
-Ready To Issue when its fee is paid and its Finals are approved, so read the
-comment before you issue.
+Certificate of Occupancy task in Accela, such as In Process, a permit under
+Ready To Issue shows that status in place of Ready To Issue. A Waiting permit
+still says how much is open; point at its status, or open Full Details, for the
+status of the task. The **Staff** column names who set it. The comment they
+entered is on the line under the row, and in Full Details with its date. The
+status does not decide the group: a permit at In Process is still on the Ready To
+Issue card when its fee is paid and its Finals are approved, so read the comment
+before you issue.
 
 Select **Ready To Issue** and the **Show** row splits it by that status. **No
 Status Yet** has the permits nobody has set one on. **Task Not Active** has those

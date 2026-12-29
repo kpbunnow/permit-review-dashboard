@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.79
+
+- **Certificate Of Occupancy looks like the review views.** A row has one status and one line under it. The grey label that 7.78 added is gone: a permit on the Ready To Issue card shows the status staff left its certificate task at, such as In Process, and Ready To Issue when there is none. The comment and what to check are on one line. Point at the status for its date and who set it, also on a Waiting permit.
+- **Green is only for Ready To Issue itself;** another status is violet, as in Building Code.
+- Nothing changed about which card a permit is on, or about the choices in the Show row.
+
 ## 7.78
 
 All in **Certificate Of Occupancy**:

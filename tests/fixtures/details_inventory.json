@@ -461,7 +461,7 @@
    "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "first line": [
-   "Certificate Of Occupancy: Ready To Issue Workflow Status: Pending",
+   "Certificate Of Occupancy: Pending Ready To Issue",
    "Next Step: Confirm in Accela before issuing",
    "Check By Hand (3): No Fire Inspection task No HVAC permit linked No plumbing permit linked",
    "Age: 14 days Counted from the certificate task start, 11/26/2026"
@@ -1365,7 +1365,7 @@
    "Issued, Task Active Since, Record Status, Type, Certificate Fee, Certificate Task"
   ],
   "first line": [
-   "Certificate Of Occupancy: Ready To Issue Workflow Status: Pending",
+   "Certificate Of Occupancy: Pending Ready To Issue",
    "Next Step: Confirm in Accela before issuing",
    "Check By Hand (3): No Fire Inspection task No HVAC permit linked No plumbing permit linked",
    "Age: 14 days Counted from the certificate task start, 11/26/2026"
