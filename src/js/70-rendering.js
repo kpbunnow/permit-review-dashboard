@@ -13,10 +13,7 @@
 // paths, is what stops that class of gap reappearing.
 function captureFilterState(){
   if (!barOne(".f-cat")) return null;
-  var state = currentFilterSnapshot();
-  // Cards the Show row chose, so that it can still let go of them (chooseSubChip).
-  state.byChip = Array.from(barAll(".f-cat[data-by-chip]"), function(e){ return e.value; });
-  return state;
+  return currentFilterSnapshot();
 }
 
 // Re-apply captured selections to the freshly rebuilt controls. Anything
@@ -25,10 +22,6 @@ function captureFilterState(){
 function restoreFilterState(state){
   if (!state) return;
   applySavedFilters(state);
-  (state.byChip || []).forEach(function(c){
-    var box = barOne('.f-cat[value="' + cssEscape(c) + '"]');
-    if (box && box.checked) box.setAttribute("data-by-chip", "1");
-  });
 }
 
 function renderAll(data){

@@ -346,7 +346,7 @@ offers the *Historic or Landmark Application Instructions* email template.
 
 ### Online Permits
 
-![Online Permits at the issuance stage](images/view-online-permits.png "Choose a queue with the chips below the view tabs.")
+![Online Permits at the issuance stage](images/view-online-permits.png "Choose a queue in the Show row, above the cards.")
 
 Online Permits brings intake and issuance work into one tab. Its queues have
 different entry rules. A record does not need a Plan Review task to appear here.

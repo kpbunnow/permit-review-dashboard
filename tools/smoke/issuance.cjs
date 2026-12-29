@@ -2084,6 +2084,24 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.evaluate(id=>window.__clip.split(/\r?\n/).find(l=>l.startsWith(id)),dvDoc.cases.find(x=>x.id==='K17').record),/Balance Due \$25(\.00)? \u2014 Additional Info Requested/);
     });
 
+    // Whether the Show row or a person chose a card is each view's own, and is
+    // kept while other views are visited, over a refresh and with Save My Filters.
+    await scenario("Show row: letting a choice go releases only the card it chose, after other views, a refresh and a new start",async p=>{
+      await dvRoute(p,()=>dvAnswer);
+      await p.goto(origin);const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await idle();
+      const view=async v=>{await p.locator('input[name=rt][value='+v+']').locator('..').click();await idle();};
+      const chip=()=>p.locator('#subChips .subchip',{hasText:'Assigned For Initial Review'}),card=()=>p.locator('#cardsArea .card',{hasText:'Needs Review'});
+      const cards=()=>p.locator('.f-cat:checked').evaluateAll(a=>a.map(e=>e.value));
+      // Zoning: the card by hand, then the choice. Building Code: the choice alone.
+      await view('zon');await card().click();await chip().click();
+      await view('plan');await chip().click();assert.deepEqual(await cards(),['Needs Review']);
+      await view('zon');await chip().click();assert.deepEqual(await cards(),['Needs Review'],'chosen by hand: stays');
+      await view('issue');await view('plan');await p.locator('#refreshBtn').click();await idle();
+      await openDisplay(p);await p.locator('#saveFiltersBtn').click();await p.reload();await idle();
+      assert.deepEqual(await cards(),['Needs Review']);
+      await chip().click();assert.deepEqual(await cards(),[],'chosen by the Show row: goes with it');
+    });
+
     // D-108: one Show row in every view, and no choice there empties the list
     // against its own number. Every view of both sections, with full issuance data.
     await scenario("Show row: every view has at most one, above its cards, and each choice lists the number it shows",async p=>{
