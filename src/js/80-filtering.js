@@ -1196,8 +1196,14 @@ function updateSubChips(subCounts, cats, wait){
     if (!show) e.checked = false;
   });
   if (!open.length) return;
+  // The choices at issuance are read from the issuance answer: no number while
+  // it is on its way, and no zero without it.
+  var issuance = (STATE.reports || {}).issuance, unknown = issuance ? sourceWait(issuance) : "missing";
   barAll("[data-subchip-count]").forEach(function(el){
-    setCount(el, subCounts[el.getAttribute("data-subchip-count")], wait);
+    var value = el.getAttribute("data-subchip-count"), n = subCounts[value], chip = el.closest(".subchip");
+    if (subChipCard(value) !== CAT_READY) { setCount(el, n, wait); return; }
+    setCount(el, unknown === "loading" ? 0 : n, wait || unknown);
+    if (ISSUANCE_SUBS.some(function(s){ return s.value === value && s.quiet; }) && !n && !chip.querySelector("input").checked) chip.classList.add("hidden");
   });
 }
 

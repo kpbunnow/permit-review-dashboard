@@ -32,7 +32,7 @@ function places() {
       // The two smaller choices under Needs Review, in the review views.
       if (code === "card_review" && !record && !v.online) D.NEEDS_REVIEW_SUBS.forEach(s =>
         out.push([s.value === D.SUB_UNDER ? "sub_under" : "sub_received", name + ": " + s.label]));
-      if (code === "card_ready" && v.issuanceSubs) D.ISSUANCE_SUBS.forEach(s =>
+      if (code === "card_ready" && v.issuanceSubs) D.ISSUANCE_SUBS.filter(s => !s.quiet).forEach(s =>
         out.push([{[D.SUB_ISS_READY]: "sub_ready", [D.SUB_ISS_BALANCE]: "sub_balance"}[s.value] || "sub_verify", name + ": " + s.label]));
     });
     // The Queue list. My Review Queue is about who reads it, not the record.

@@ -192,7 +192,9 @@ module.exports = async function (scenario, origin) {
           if(document.querySelector("input[name=rt]:checked").value!==view)throw Error("left "+view+" for "+rule);
           return [...document.querySelectorAll("#list .rec:not(.hidden)")].map(r=>r.dataset.recordId).sort();
         },[view,rule,card]);
-        assert.deepEqual(await p.evaluate(([v,id])=>offeredIds(v,id),[view,"studio_f"+i]),shown,view+" "+rule);
+        // The list shows a balance the issuance answer does not confirm; a message asks for it only with that (D-107).
+        const due=rule==="sub_balance"?shown.filter(id=>D.issuance().includes('"'+id+'"')):shown;
+        assert.deepEqual(await p.evaluate(([v,id])=>offeredIds(v,id),[view,"studio_f"+i]),due,view+" "+rule);
         found+=shown.length;if(shown.length){views.add(view);seen.add(view+" "+rule);}
       }
       }

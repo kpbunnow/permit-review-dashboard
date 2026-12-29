@@ -75,6 +75,46 @@ module.exports = async function (scenario, origin) {
       assert.match(await card('Review Done').innerText(),/^1\s+Review Done$/);
     });
 
+    // 7.74 (D-107): the same choices in Building Code, for permits the main
+    // report lists: numbers, rows, a number on its way, and none without data.
+    await scenario("Building Code at issuance: the same sub-filters, each with the rows it counts", async p=>{
+      const B=n=>'BLDNRC-2099-0080'+n;
+      const main=[1,2,3,4,5].map(n=>'<Details RECORD_ID="'+B(n)+'" ADDR_LINE="'+n+' EXAMPLE ST" PlanReview_STATUS="Approved" PlanReview_STATUS_DATE="2026-12-01T00:00:00" ACTIVE_WORKFLOW="Permit Issuance" BALANCE_DUE="'+(n===2?'25':'0')+'" />').join('');
+      const row=(n,extra)=>'<Details '+Object.entries(Object.assign({RecordID:B(n),ProcessId:1,StepId:7,Task:'Permit Issuance',Status:'Ready',StatusDate:'2026-12-01T00:00:00',
+        RecordGroup:'Permitting',RecordType:'Building',Active:'Y',Complete:'N',Balance:'0.00',FeeItems:1,FeeNew:0,FeeNewAmount:0,Holds:0,OtherOpenCount:0,BuildingCount:0},extra)).map(([k,v])=>k+'="'+v+'"').join(' ')+' />';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
+        row(1)+row(2,{Balance:'25.00'})+row(3,{Holds:1})+row(4)+row(5,{FeeNew:1,FeeNewAmount:'40'})+'</Details_Collection></Issuance></Report>';
+      let hold=null,fail=false;
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main+'</Details_Collection>')}));
+      await p.route('**/db/issuance.xml',async r=>{if(hold)await hold;return fail?r.fulfill({status:503,body:'Synthetic outage'}):
+        r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'6'},body});});
+      const shown=async()=>(await p.locator('.rec[data-record-id^="BLDNRC-2099-0080"]:not(.hidden)').evaluateAll(a=>a.map(x=>x.dataset.recordId.slice(-1)))).sort().join('');
+      const total=()=>p.locator('.rec:not(.hidden)').count(), idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const chips=async()=>(await p.locator('#subChips .subchip:not(.hidden)').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
+      const card=()=>p.locator('#cardsArea .card',{hasText:'At Permit Issuance'}).click();
+      const number=async name=>+(await chips()).find(t=>t.endsWith(name)).split(' ')[0];
+      await p.goto(origin);await idle();
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await card();
+      assert.deepEqual((await chips()).map(t=>t.replace(/^\S+ /,'')),['Ready To Issue','Balance Due','Needs Verification']);
+      for(const [name,want] of [['Ready To Issue','14'],['Balance Due','2'],['Needs Verification','35']]){
+        const chip=p.locator('#subChips .subchip',{hasText:name}), n=await number(name);
+        await chip.click();assert.equal(await shown(),want,name);assert.equal(await total(),n,name);await chip.click();
+      }
+      // Zoning has no such card, so no such choices.
+      await p.locator('input[name=rt][value=zon]').locator('..').click();
+      assert.equal(await p.locator('#subChips .subchip:not(.hidden)',{hasText:'Ready To Issue'}).count(),0);
+      // While the issuance answer is on its way: no number for any of them.
+      let release;hold=new Promise(r=>{release=r;});
+      await p.reload();await p.waitForFunction(()=>document.querySelectorAll('.rec').length>0);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      if(!(await chips()).length)await card();
+      assert.deepEqual(await chips(),['\u2026 Ready To Issue','\u2026 Balance Due','\u2026 Needs Verification']);
+      fail=true;release();await idle();
+      // Failed: nothing is called ready, and a zero is not claimed.
+      assert.equal((await chips())[0],'\u2013 Ready To Issue');
+      await p.locator('#subChips .subchip',{hasText:'Balance Due'}).click();assert.equal(await shown(),'2');
+    });
+
     await scenario("Issuance: ready only on full evidence, reasons on every other row", async p=>{
       const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" BuildingCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+

@@ -270,6 +270,19 @@ When **Needs Review** is selected, two chips appear under the cards:
 **Assigned For Initial Review** (picked up, not yet reviewed) and **Revision
 Received** (revisions back and waiting). Select one to see only those permits.
 
+In Building Code, select **At Permit Issuance** to narrow it the same way:
+
+| Under the card | Meaning |
+|---|---|
+| Ready To Issue | No balance, every fee invoiced, no hold and nothing else open. Confirm in Accela before issuing. |
+| Balance Due | Only a balance is in the way. The row shows the amount. |
+| Needs Verification | A fee not invoiced, a hold or lock, another open task, or missing information. The row says which. |
+| Waiting On Building Permit | Linked in Accela to a building permit that is not issued. Shown only while there is one. |
+
+These come from the live issuance data. Until it has loaded they show "…". If it
+is missing, only the balance is known, and the other permits are under **Needs
+Verification**. If it is out of date, all of them are.
+
 Permits worked from Building Code's **At Permit Issuance** card are left out of
 Online Permits' **At Permit Issuance** queue. If you cannot find one there, check
 Building Code.
@@ -295,13 +308,11 @@ shows only while a permit is approved and not at issuance yet. Each row's badge
 says **Sign** or **Letter**.
 
 When the Zoning Review is done and the permit moves to the **Issuance** task in
-Accela, it is under **At Permit Issuance**. Select that card to narrow it:
-
-| Under the card | Meaning |
-|---|---|
-| Ready To Issue | No balance, every fee invoiced, no hold and nothing else open. Confirm in Accela before issuing. |
-| Balance Due | Only a balance is in the way. The row shows the amount. |
-| Needs Verification | A fee not invoiced, a hold or lock, another open task, or missing information. The row says which. |
+Accela, it is under **At Permit Issuance**. Select that card to narrow it to
+Ready To Issue, Balance Due or Needs Verification, which mean the same as in
+[Building Code](#building-code-and-zoning). Once the permit is issued it leaves
+the dashboard: sign permits have no inspections, so they are not in Issued
+Permits.
 
 These permits come from the live issuance data. If it has not loaded or is out
 of date, a notice says that sign permits at issuance may be missing. A permit whose

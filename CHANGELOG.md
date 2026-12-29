@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.74
+
+- **Building Code has the same sub-filters under At Permit Issuance** as Sign/Letter: select the card, then **Ready To Issue**, **Balance Due** or **Needs Verification**. A fourth, **Waiting On Building Permit**, shows only while a permit is waiting for one. They show "…" until the issuance data has loaded, and never a zero without it.
+- **Each permit is under the sub-filter its row names,** in both views. A permit whose row says Balance Due is under Balance Due also when the issuance data is missing.
+
 ## 7.73
 
 - **Sign/Letter: sign permits at issuance are here now.** In Accela their task is called **Issuance**, not Permit Issuance, so they left the dashboard once their Zoning Review was done. They are now on the card **At Permit Issuance**, read live from Accela. A permit whose Zoning Review is still open stays on its review card.

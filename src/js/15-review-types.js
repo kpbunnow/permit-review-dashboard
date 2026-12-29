@@ -373,7 +373,8 @@ function intakeCardBlurbs(){
 //   adds       other sources that add records of their own to this view, by id
 //              (ADDED_RECORDS in 57-reports.js names them in its notices)
 //   issuanceSubs  its At Permit Issuance card opens into Ready To Issue,
-//              Balance Due and Needs Verification (ISSUANCE_SUBS)
+//              Balance Due and Needs Verification (ISSUANCE_SUBS), all read
+//              from the issuance answer
 //   hideOverdue  this view and its queues do not offer the Overdue Queue
 //              choice: nothing there is ever overdue (Ready To Issue, D-29;
 //              Issued permits and Certificate of Occupancy, D-46)
@@ -435,7 +436,7 @@ var RETIRED_VIEWS = { noreview: "issue" };
 
 var REVIEW_TYPES = [
   { id: "plan", categoryNames: AT_ISSUANCE_NAMES, label: "Building Code", track: "plan", report: "main", section: "bcr",
-    requires: ["hasplan"], excludes: [],
+    requires: ["hasplan"], excludes: [], issuanceSubs: true,
     approvedLabel: "Approved – Zoning Review Due" },
   { id: "zon", categoryNames: AT_ISSUANCE_NAMES, label: "Zoning", track: "zon", report: "main", section: "bcr",
     // ZON-prefix permits are signs: they are listed under Sign instead.

@@ -213,12 +213,14 @@ var NEEDS_REVIEW_SUBS = [
   { value: SUB_REV_RECEIVED, label: "Revision Received" }
 ];
 // 7.73 (D-106): At Permit Issuance opens the same way in a view that sets
-// issuanceSubs (Sign/Letter), into the answers the Online Permits cards give.
-// No sign permit waits on a building permit, so that one is not here.
+// issuanceSubs (Building Code since 7.74, D-107), into the answers the Online
+// Permits cards give. Few of these permits wait on another building permit, so
+// that choice (`quiet`) shows only while one does.
 var ISSUANCE_SUBS = [
   { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data. Confirm in Accela before issuing." },
-  { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "At issuance with a balance due and nothing else in the way." },
-  { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Read the reason on each row." }
+  { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "A balance is due and nothing else is in the way. Without current issuance data, only the balance is known." },
+  { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Read the reason on each row." },
+  { value: SUB_ISS_BUILDING, label: SUB_ISS_BUILDING, quiet: true, why: "Linked in Accela to a building permit that is not issued. The row names it." }
 ];
 // The card a smaller choice belongs to, or "" for a value that is none.
 function subChipCard(value){
@@ -227,7 +229,7 @@ function subChipCard(value){
 }
 // A task's smaller choice. Without issuance evidence its readiness is not
 // verified, which is a permit to check.
-function taskSubChip(t){ return t.sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : t.sub; }
+function taskSubChip(t){ var sub = t.chip || t.sub; return sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : sub; }
 // The cards that open into smaller choices in this view.
 function subChipCards(view){ return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : []); }
 
