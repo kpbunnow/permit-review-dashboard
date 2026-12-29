@@ -310,8 +310,8 @@ tasks is left out. A permit with unfinished work can still show completed tasks
 in [Full Details](#full-details).
 
 Open **Filters** to choose **District Or Landmark**. For example, choose
-Mansion Hill or Adjacent to Landmark. The contact panel offers the
-*Historic or Landmark Application Instructions* email template.
+Mansion Hill or Adjacent to Landmark. On a record in line, the contact panel
+offers the *Historic or Landmark Application Instructions* email template.
 
 ### Online Permits
 
@@ -875,12 +875,20 @@ Only Outlook can save it for later.
 
 | Template | When to use it |
 |---|---|
-| In Line For Review | A review waiting to start or a new online intake. Check the review steps and amount against Accela. |
-| Issue Permit Reminder | A review record at issuance with current evidence for ready to issue or balance due. |
-| Historic or Landmark Application Instructions | Historic. Check the address and work description. |
-| Need Inspection - Follow-up | Needs Next Inspection. Gives the last inspection date, the scheduling phone number, the online portal and the scheduling video. Check the date against Accela. |
-| Blank Email | Site Plan, Online Permits, Issued Permits or a review without a matching message. Write the text yourself. |
-| Additional Information Needed and Plans Approved | Disabled until the office approves the wording. |
+| Issue Permit Reminder | **Building Code**, on the card *At Permit Issuance*. It says the application is approved: check the balance and any open task first. |
+| Balance Due | **Online Permits**, At Permit Issuance, on the card *Balance Due*. Check the amount against Accela. |
+| Historic or Landmark Application Instructions | **Historic**, on the card *In Line For Initial Review*. |
+| Inspection Reminder | **Issued Permits**, Needs Inspection, on the card *Not Scheduled*. |
+| Failed Inspection Follow-Up Reminder | **Issued Permits**, Failed Inspection Needs Follow-Up. |
+| Inspection Follow-Up Reminder | **Issued Permits**, Needs Next Inspection. |
+| Expiration Reminder | **Issued Permits**, About To Expire. If no inspection was completed, remove the lines about the last one. |
+| Blank Email | Every view. Write the text yourself. |
+
+A template is offered only on the records its card or queue lists. **Blank
+Email** is chosen when you open the contacts, so choose the template you need.
+Two are already chosen: the instructions on a **Historic** record in line, and
+Issue Permit Reminder in **Building Code** on a permit confirmed ready to issue
+or with a balance due.
 
 The dashboard does not track whether a draft was sent. Keep the official
 record in Accela. For a blank draft or no response, see [Email help](#an-email-draft-is-blank-or-does-not-open).

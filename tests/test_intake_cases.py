@@ -94,7 +94,7 @@ class IntakeCaseFixtures(unittest.TestCase):
         listed = [c["expect"] for c in cases if c["expect"]["listed"]]
         for q in ("intake", "needinfo", "other"):
             self.assertGreaterEqual(sum(1 for e in listed if e["queue"] == q), 3, q)
-        for level in ("ok", "warn", "alert", "done"):
+        for level in ("ok", "warn", "alert", "none"):
             self.assertTrue(any(e["level"] == level for e in listed), level)
         self.assertGreaterEqual(sum(1 for c in cases if not c["expect"]["listed"]), 7)
 

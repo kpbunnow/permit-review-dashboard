@@ -27,10 +27,6 @@
    "(608) 555-0110",
    "design@example.com",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
-   "Plans Approved",
-   "(Wording not approved yet)",
    "Blank Email",
    "Create Email"
   ],
@@ -62,8 +58,6 @@
    "checkbox design@example.com",
    "link mailto:design@example.com design@example.com",
    "button Email Templates ▾",
-   "radio addl_info",
-   "radio approved",
    "radio main_blank",
    "button Create Email",
    "opens Workflow Values From Accela (2)Status, active and complete, as reported"
@@ -80,9 +74,7 @@
   ],
   "hover, side": [
    "Click to copy 96085550101 for dialing",
-   "Click to copy 96085550110 for dialing",
-   "Wording not approved yet",
-   "Wording not approved yet"
+   "Click to copy 96085550110 for dialing"
   ]
  },
  "balance due at issuance": {
@@ -105,6 +97,7 @@
    "(608) 555-0102",
    "info@example.com",
    "Email Templates ▾",
+   "Balance Due",
    "Blank Email",
    "Create Email"
   ],
@@ -133,6 +126,7 @@
    "checkbox info@example.com",
    "link mailto:info@example.com info@example.com",
    "button Email Templates ▾",
+   "radio studio_t1539278124-1947755201-1687790868",
    "radio issuance_blank",
    "button Create Email",
    "opens Workflow Values From Accela (1)Status, active and complete, as reported"
@@ -517,10 +511,6 @@
    "Contacts And Email",
    "No contact on file",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
-   "Plans Approved",
-   "(Wording not approved yet)",
    "Blank Email",
    "Create Email"
   ],
@@ -553,8 +543,6 @@
    "button 600 Placeholder Ln Copy Address",
    "button Close permit details",
    "button Email Templates ▾",
-   "radio addl_info",
-   "radio approved",
    "radio main_blank",
    "button Create Email",
    "opens Completed Reviews (1)Zoning Review",
@@ -566,10 +554,6 @@
   ],
   "hover, first line": [
    "Limit for Revisions Needed: due soon at 30, overdue at 45 business days."
-  ],
-  "hover, side": [
-   "Wording not approved yet",
-   "Wording not approved yet"
   ],
   "hover, fold done": [
    "Review Done · 12 business days This stage never becomes overdue (the review is done; the permit waits on another review or on payment)."
@@ -599,10 +583,6 @@
    "(608) 555-0102",
    "info@example.com",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
-   "Plans Approved",
-   "(Wording not approved yet)",
    "Issue Permit Reminder",
    "Blank Email",
    "Create Email"
@@ -640,9 +620,7 @@
    "checkbox info@example.com",
    "link mailto:info@example.com info@example.com",
    "button Email Templates ▾",
-   "radio addl_info",
-   "radio approved",
-   "radio reminder",
+   "radio studio_t1981350196-1855480435-1981996322",
    "radio main_blank",
    "button Create Email",
    "opens Completed Reviews (1)Zoning Review",
@@ -659,9 +637,7 @@
    "6 business days No time limit is set for Issuance tasks yet, so this age is never flagged."
   ],
   "hover, side": [
-   "Click to copy 96085550102 for dialing",
-   "Wording not approved yet",
-   "Wording not approved yet"
+   "Click to copy 96085550102 for dialing"
   ],
   "hover, fold done": [
    "8 business days Limit for At Permit Issuance: due soon at 60, overdue at 120 business days."
@@ -691,6 +667,7 @@
    "windows@example.com",
    "Email Templates ▾",
    "Historic or Landmark Application Instructions",
+   "Blank Email",
    "Create Email"
   ],
   "below": [
@@ -717,7 +694,8 @@
    "checkbox windows@example.com",
    "link mailto:windows@example.com windows@example.com",
    "button Email Templates ▾",
-   "radio historic_instructions",
+   "radio studio_dash_historic_instructions",
+   "radio hist_blank",
    "button Create Email",
    "opens Workflow Values From Accela (1)Status, active and complete, as reported"
   ],
@@ -752,7 +730,7 @@
    "Contacts And Email",
    "No contact on file",
    "Email Templates ▾",
-   "Historic or Landmark Application Instructions",
+   "Blank Email",
    "Create Email"
   ],
   "below": [
@@ -785,7 +763,7 @@
    "button 80 8 SAMPLE AVE Copy Address",
    "button Close permit details",
    "button Email Templates ▾",
-   "radio historic_instructions",
+   "radio hist_blank",
    "button Create Email",
    "opens Completed Reviews (1)Landmark Review",
    "opens Workflow Values From Accela (2)Status, active and complete, as reported"
@@ -826,8 +804,6 @@
    "(608) 555-0102",
    "office@example.com",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
    "Blank Email",
    "Create Email"
   ],
@@ -844,7 +820,6 @@
    "checkbox office@example.com",
    "link mailto:office@example.com office@example.com",
    "button Email Templates ▾",
-   "radio needinfo_request",
    "radio request_blank",
    "button Create Email"
   ],
@@ -852,8 +827,7 @@
    "Limit for Needs Information: due soon at 7, overdue at 10 business days."
   ],
   "hover, side": [
-   "Click to copy 96085550102 for dialing",
-   "Wording not approved yet"
+   "Click to copy 96085550102 for dialing"
   ]
  },
  "certificate reopened, no start date": {
@@ -1093,10 +1067,6 @@
    "Contacts And Email",
    "No contact on file",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
-   "Plans Approved",
-   "(Wording not approved yet)",
    "Issue Permit Reminder",
    "Blank Email",
    "Create Email"
@@ -1124,9 +1094,7 @@
    "button 2000 MIXED ST Copy Address",
    "button Close permit details",
    "button Email Templates ▾",
-   "radio addl_info",
-   "radio approved",
-   "radio reminder",
+   "radio studio_t1981350196-1855480435-1981996322",
    "radio main_blank",
    "button Create Email",
    "opens Workflow Values From Accela (2)Status, active and complete, as reported"
@@ -1140,10 +1108,6 @@
   ],
   "hover, work": [
    "6 business days No time limit is set for Issuance tasks yet, so this age is never flagged."
-  ],
-  "hover, side": [
-   "Wording not approved yet",
-   "Wording not approved yet"
   ]
  },
  "issued, Permit Issuance still open": {
@@ -1294,10 +1258,6 @@
    "Contacts And Email",
    "No contact on file",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
-   "Plans Approved",
-   "(Wording not approved yet)",
    "Blank Email",
    "Create Email"
   ],
@@ -1342,8 +1302,6 @@
    "button 2200 MIXED ST Copy Address",
    "button Close permit details",
    "button Email Templates ▾",
-   "radio addl_info",
-   "radio approved",
    "radio main_blank",
    "button Create Email",
    "opens Workflow Values From Accela (1)Status, active and complete, as reported",
@@ -1359,10 +1317,6 @@
   ],
   "hover, work": [
    "60 days No time limit is set for Issued Permits tasks yet, so this age is never flagged."
-  ],
-  "hover, side": [
-   "Wording not approved yet",
-   "Wording not approved yet"
   ]
  },
  "certificate, Permit Issuance still open": {
@@ -1763,10 +1717,6 @@
    "Contacts And Email",
    "No contact on file",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
-   "Plans Approved",
-   "(Wording not approved yet)",
    "Blank Email",
    "Create Email"
   ],
@@ -1791,8 +1741,6 @@
    "button 2600 MIXED ST Copy Address",
    "button Close permit details",
    "button Email Templates ▾",
-   "radio addl_info",
-   "radio approved",
    "radio main_blank",
    "button Create Email",
    "opens Workflow Values From Accela (3)Status, active and complete, as reported"
@@ -1802,10 +1750,6 @@
   ],
   "hover, work": [
    "6 business days No time limit is set for Issuance tasks yet, so this age is never flagged."
-  ],
-  "hover, side": [
-   "Wording not approved yet",
-   "Wording not approved yet"
   ]
  },
  "approved, task still open": {
@@ -1829,10 +1773,6 @@
    "Contacts And Email",
    "No contact on file",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
-   "Plans Approved",
-   "(Wording not approved yet)",
    "Blank Email",
    "Create Email"
   ],
@@ -1857,8 +1797,6 @@
    "button 2700 MIXED ST Copy Address",
    "button Close permit details",
    "button Email Templates ▾",
-   "radio addl_info",
-   "radio approved",
    "radio main_blank",
    "button Create Email",
    "opens Workflow Values From Accela (2)Status, active and complete, as reported"
@@ -1872,10 +1810,6 @@
   ],
   "hover, work": [
    "12 business days No limit applies: the review has its final status, but its task is still open in Accela."
-  ],
-  "hover, side": [
-   "Wording not approved yet",
-   "Wording not approved yet"
   ]
  },
  "approved, task still open, from its view": {
@@ -1898,10 +1832,6 @@
    "Contacts And Email",
    "No contact on file",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
-   "Plans Approved",
-   "(Wording not approved yet)",
    "Blank Email",
    "Create Email"
   ],
@@ -1926,8 +1856,6 @@
    "button 2900 MIXED ST Copy Address",
    "button Close permit details",
    "button Email Templates ▾",
-   "radio addl_info",
-   "radio approved",
    "radio main_blank",
    "button Create Email",
    "opens Workflow Values From Accela (1)Status, active and complete, as reported"
@@ -1938,10 +1866,6 @@
   ],
   "hover, first line": [
    "No limit applies: the review has its final status, but its task is still open in Accela."
-  ],
-  "hover, side": [
-   "Wording not approved yet",
-   "Wording not approved yet"
   ]
  },
  "not required, task still open at issuance": {
@@ -1965,10 +1889,6 @@
    "Contacts And Email",
    "No contact on file",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
-   "Plans Approved",
-   "(Wording not approved yet)",
    "Blank Email",
    "Create Email"
   ],
@@ -1995,8 +1915,6 @@
    "button 3000 MIXED ST Copy Address",
    "button Close permit details",
    "button Email Templates ▾",
-   "radio addl_info",
-   "radio approved",
    "radio main_blank",
    "button Create Email",
    "opens Workflow Values From Accela (2)Status, active and complete, as reported"
@@ -2010,10 +1928,6 @@
   ],
   "hover, work": [
    "12 business days Limit for At Permit Issuance: due soon at 60, overdue at 120 business days."
-  ],
-  "hover, side": [
-   "Wording not approved yet",
-   "Wording not approved yet"
   ]
  },
  "folded inspections that could not load": {
@@ -2037,10 +1951,6 @@
    "Contacts And Email",
    "No contact on file",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
-   "Plans Approved",
-   "(Wording not approved yet)",
    "Blank Email",
    "Create Email"
   ],
@@ -2085,8 +1995,6 @@
    "button 3300 MIXED ST Copy Address",
    "button Close permit details",
    "button Email Templates ▾",
-   "radio addl_info",
-   "radio approved",
    "radio main_blank",
    "button Create Email",
    "opens Workflow Values From Accela (1)Status, active and complete, as reported",
@@ -2105,10 +2013,6 @@
   ],
   "hover, work": [
    "60 days No time limit is set for Issued Permits tasks yet, so this age is never flagged."
-  ],
-  "hover, side": [
-   "Wording not approved yet",
-   "Wording not approved yet"
   ]
  },
  "two filing dates": {
@@ -2136,8 +2040,6 @@
    "Sam Example",
    "sam@example.com",
    "Email Templates ▾",
-   "Additional Information Needed",
-   "(Wording not approved yet)",
    "Blank Email",
    "Create Email"
   ],
@@ -2157,15 +2059,11 @@
    "checkbox sam@example.com",
    "link mailto:sam@example.com sam@example.com",
    "button Email Templates ▾",
-   "radio needinfo_request",
    "radio request_blank",
    "button Create Email"
   ],
   "hover, first line": [
    "Limit for Needs Information: due soon at 7, overdue at 10 business days."
-  ],
-  "hover, side": [
-   "Wording not approved yet"
   ]
  }
 }

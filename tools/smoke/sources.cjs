@@ -140,13 +140,19 @@ module.exports = async function (scenario, origin) {
     await scenario("Email refresh: changed review blocks the old draft and resets the hidden choice", async p=>{
       const requests=[];
       await p.route("**/email-draft", r=>{requests.push(r.request().method());return r.fulfill({body:"unexpected"});});
-      await p.goto(origin);await count(p,4);
+      const item={id:"line",view:"plan",rule:"card_inline",name:"In line",subject:"{record}",body:"Your plan is in line for review."};
+      const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8")
+        .replace("ALL_EMAIL_TEMPLATES = projectEmailTemplates([","ALL_EMAIL_TEMPLATES = projectEmailTemplates(["+JSON.stringify(item)+",");
+      await p.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:html}));
+      await p.goto(origin+"/");await count(p,4);
       const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await done();
       const row=p.locator('.rec[data-record-id="TEST-2026-0001"]');
       await row.locator('.cbtn').click();
       await row.locator('.pick').first().check();
-      assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'in_line');
+      assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'main_blank');
+      await row.locator('.tmpl-toggle').click();
+      await row.locator('input[value="studio_line"]').check();
       await row.locator('.emailsel').click();
       assert.match(await p.inputValue('#emBody'),/in line for review/);
       await p.route('**/ssrs.xml',r=>r.fulfill({body:xml.replace('PlanReview_STATUS="NULL"','PlanReview_STATUS="Additional Info Required"'),contentType:'application/xml'}));
@@ -156,6 +162,42 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(requests,[]);
       await p.click('#emCancel');
       assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'main_blank');
+    });
+
+    await scenario("Email templates: the page's own choice follows view and evidence, a person's choice stays, in the row and Full Details", async p=>{
+      const ready=xml.replace(/(RECORD_ID="TEST-2026-0002"[^>]*?)ACTIVE_WORKFLOW="[^"]*" PlanReview_STATUS="[^"]*"/,'$1ACTIVE_WORKFLOW="Permit Issuance" PlanReview_STATUS="Approved"')
+        .replace(/(RECORD_ID="TEST-2026-0002"[^>]*?)ZoningReview_STATUS="Not Required"/,'$1ZoningReview_STATUS="Approved" Prof_Business_Name="Example Builders" Prof_Email="builder@example.com"');
+      assert.notEqual(ready,xml);
+      let fee=0;
+      await p.route('**/ssrs.xml',r=>r.fulfill({body:ready,contentType:'application/xml'}));
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},
+        body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
+          '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="TEST-2026-0002" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="200 Sample Ave" '+'Balance="0.00" FeeItems="2" FeeNew="'+fee+'" FeeNewAmount="'+80*fee+'" Holds="0" OtherOpenCount="0" BuildingCount="0"/></Details_Collection></Issuance></Report>'}));
+      const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const refresh=async()=>{await p.evaluate(()=>document.getElementById('refreshBtn').click());await done();};
+      await p.goto(origin);await count(p,4);await done();
+      const REMINDER='studio_t1981350196-1855480435-1981996322', row=p.locator('.rec[data-record-id="TEST-2026-0002"]');
+      const view=async v=>{await p.locator('input[name=rt][value='+v+']').locator('..').click();await row.waitFor();};
+      const chosen=box=>(box||row).locator('.tmpl-opt input:checked').inputValue();
+      await row.locator('.cbtn').click();
+      assert.equal(await chosen(),REMINDER);
+      await view('zon');assert.equal(await chosen(),'main_blank');
+      await view('plan');assert.equal(await chosen(),REMINDER);
+      // New evidence against it withdraws the page's choice, and later brings it back.
+      fee=1;await refresh();assert.equal(await chosen(),'main_blank');
+      fee=0;await refresh();assert.equal(await chosen(),REMINDER);
+      // A person's Blank Email stays, through another view and a refresh.
+      const pick=id=>row.locator('.tmpl-opt input[value="'+id+'"]').evaluate(e=>e.click());   // the panel closes with the view
+      await pick('main_blank');
+      await view('zon');await refresh();await view('plan');assert.equal(await chosen(),'main_blank');
+      // So does a person's reminder: they decided it is right.
+      await pick(REMINDER);
+      fee=1;await refresh();assert.equal(await chosen(),REMINDER);
+      fee=0;await refresh();
+      const drawer=p.locator('#drawer');
+      await (await openDetails(row)).click();
+      assert.equal(await chosen(drawer),REMINDER);
+      fee=1;await refresh();assert.equal(await chosen(drawer),'main_blank');
     });
 
     await scenario("refresh keeps Full Details contact choices and keyboard focus", async p=>{

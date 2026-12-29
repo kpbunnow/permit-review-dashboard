@@ -261,21 +261,21 @@ test("every email template stays under a safe link length (both delivery modes)"
   try {
     for (const mode of ["mailto", "owa"]) {
       D.CONFIG.EMAIL_MODE = mode;
-      for (const t of D.EMAIL_TEMPLATES) {
-        if (t.unavailable) continue;
+      let long = 0;
+      for (const t of D.ALL_EMAIL_TEMPLATES) {
         const url = D.buildComposeUrl(picks, t.subjectFn(p), t.body(p));
-        if (t.longMessage) {
-          // Declared too long for a link: it is sent by copy-and-paste, so what
+        if (url.length > LIMIT) {
+          long++;
+          // Too long for a link: it is sent by copy-and-paste, so what
           // must stay short is the link that is actually opened.
           const plan = D.planEmail(picks, t.subjectFn(p), t.body(p));
-          assert.ok(url.length > LIMIT, t.id + " is marked longMessage but fits in a link; remove the marker");
           assert.ok(plan.copyText && plan.url.length <= LIMIT,
             mode + " / " + t.id + ": the paste-note link is " + plan.url.length + " characters");
           continue;
         }
-        assert.ok(url.length <= LIMIT,
-          mode + " / " + t.id + ": link is " + url.length + " characters (limit " + LIMIT + ")");
+        assert.equal(D.planEmail(picks, t.subjectFn(p), t.body(p)).copyText, null, t.id);
       }
+      assert.ok(long, "no long message was tested");
     }
   } finally {
     D.CONFIG.EMAIL_MODE = saved;
@@ -438,6 +438,13 @@ test("age urgency: every state has words, not only a colour", () => {
   assert.deepEqual([u(6, th).state, u(6, th).text], ["warn", "Due Soon \u00b7 6 business days"]);
   assert.deepEqual([u(2, th).state, u(2, th).text, u(2, th).icon], ["ok", "2 business days", ""]);
   assert.equal(u(1, th).text, "1 business day");
+  // Nothing at Intake has been reviewed: no limit there is not "Review Done" (7.72).
+  for (const cat of [D.CAT_IN_LINE, D.CAT_READY]) {
+    const th = D.thresholdsFor(cat, null, "itk");
+    assert.ok(th.none);
+    assert.deepEqual([u(40, th).cls, u(40, th).text], ["age-none", "40 business days"]);
+  }
+  assert.equal(u(40, D.thresholdsFor(D.CAT_REV_DONE, null, "plan")).state, "done");
   assert.deepEqual([u(40, { none: true }).state, u(40, { none: true }).text], ["done", "Review Done \u00b7 40 business days"]);
   assert.deepEqual([u(null, th).state, u(null, th).text], ["nodate", "No Start Date"]);
   for (const s of ["alert", "warn", "done", "nodate"]) {
@@ -683,14 +690,16 @@ test("email: only applicable wording, neutral defaults on issued and missing inf
   d.mergeIntakeRows(m,[{RecordID:"BLD-2099-90001",Address:"100 Example",Balance:"150.00",RecordStatus:"Online Submittal"}]);
   const p=[...m.values()][0];
   p.balance_due="999";
-  const t=d.defaultTemplate("intake",p);
-  assert.equal(t.id,"intake_in_line");
+  const t=d.projectEmailTemplates([{id:"x",view:"intake",name:"X",subject:"{record}",body:"Received\n\n{paymentSection}",rule:"intake"}])[0];
+  assert.ok(d.templateOfferedFor(t,p));
+  assert.equal(d.defaultTemplate("intake",p).label,"Blank Email");
   assert.match(t.body(p),/Cost: \$150/);
   for (const balance of [0, null, -10]) {
     p.itk_item.balance=balance;
     assert.doesNotMatch(t.body(p),/Payment|Cost:|BALANCE|999/);
   }
   p.itk_item.needsInfo=true;
+  assert.ok(!d.templateOfferedFor(t,p));
   assert.equal(d.defaultTemplate("needinfo",p).label,"Blank Email");
   assert.equal(d.defaultTemplate("intake",p).label,"Blank Email");
   assert.equal(d.defaultTemplate("intakeother",p).label,"Blank Email");
@@ -698,7 +707,6 @@ test("email: only applicable wording, neutral defaults on issued and missing inf
   p.has_iss=true;
   for (const view of d.REVIEW_TYPES.filter(v=>v.track==="isd"||v.track==="iss")) {
     assert.equal(d.defaultTemplate(view.id,p).label,"Blank Email",view.id);
-    assert.ok(!d.emailChoices(view.id,p).some(t=>t.wording));
   }
 });
 

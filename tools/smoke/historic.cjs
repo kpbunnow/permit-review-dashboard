@@ -8,27 +8,27 @@ module.exports = async function (scenario, origin) {
       await p.route("**/studio", r=>r.fulfill({path:path.join(root,"tools","Email_Template_Studio.html"),contentType:"text/html"}));
       await p.goto(origin+"/studio");
       // The messages staff have now come first, with their wording and links.
-      assert.equal(await p.inputValue("#title"),"In Line For Review");
-      assert.match(await p.inputValue("#body"),/accepted and is in line for review/);
-      assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),8);
-      assert.equal(await p.locator("#list .entry",{hasText:"disabled until it has text"}).count(),3);
-      await p.fill("#title","In Line Now");
+      const FIRST="Failed Inspection Follow-Up Reminder", LINKED="Balance Due", mine=require("../make_email_places.cjs").shipped().templates.map(t=>t.id);
+      assert.equal(await p.inputValue("#title"),FIRST);
+      assert.match(await p.inputValue("#body"),/contained items that required correction/);
+      assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),7);
+      await p.fill("#title","Another Name");
       assert.equal(await p.locator("#list .entry",{hasText:"you changed it"}).count(),1);
       await p.click("#shipped");
       assert.equal(await p.locator("#choices input:enabled").count(),1);
       await p.locator("#choices input:enabled").check();await p.click("#confirm");
-      assert.equal(await p.inputValue("#title"),"In Line For Review");
-      await p.locator("#list .entry",{hasText:"Need Inspection - Follow-up"}).click();
-      assert.equal(await p.inputValue("#section"),"bcr");assert.equal(await p.inputValue("#view"),"issued");
-      assert.equal(await p.inputValue("#rule"),"nextinsp|manual");
-      assert.equal(await p.locator("#message a").count(),2);
+      assert.equal(await p.inputValue("#title"),FIRST);
+      const linked=p.locator("#list .entry",{hasText:/^\s*Balance Due\s*Online Permits/});
+      await linked.click();
+      assert.equal(await p.inputValue("#section"),"bcr");assert.equal(await p.inputValue("#view"),"issue");
+      assert.equal(await p.inputValue("#rule"),"issue|card_applicant");
+      assert.equal(await p.locator("#message a").count(),1);
       // Another address for its link is a change too, and can be taken back.
-      const inspection=p.locator("#list .entry",{hasText:"Need Inspection - Follow-up"});
-      await p.click("#links");await p.getByRole("button",{name:"Edit online portal"}).click();
+      await p.click("#links");await p.getByRole("button",{name:"Edit Online Account Login"}).click();
       await p.fill("#linkURL","https://example.org/portal");await p.click("#confirm");
-      assert.match(await inspection.innerText(),/you changed it/);
+      assert.match(await linked.innerText(),/you changed it/);
       await p.click("#shipped");await p.locator("#choices input:enabled").check();await p.click("#confirm");
-      assert.match(await inspection.innerText(),/In the dashboard now/);
+      assert.match(await linked.innerText(),/In the dashboard now/);
       // Main view, sub view, filter.
       await p.selectOption("#section","lu");assert.equal(await p.inputValue("#rule"),"lu|manual");
       await p.selectOption("#rule",{label:"One Agency Remaining"});
@@ -38,19 +38,19 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.textContent("#where"),/Online Permits · At Permit Issuance · Balance Due/);
       await p.reload();assert.equal(await p.inputValue("#rule"),"issue|card_applicant");
       await p.click("#delete");await p.click("#confirm");await p.reload();
-      assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),7,"a deleted one stays away");
+      assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),6,"a deleted one stays away");
       await p.click("#shipped");assert.equal(await p.locator("#choices input:checked").count(),1);await p.click("#confirm");
-      assert.equal(await p.inputValue("#title"),"Need Inspection - Follow-up");
+      assert.equal(await p.inputValue("#title"),LINKED);
       // A browser copy from before 7.71 gets them once.
-      await p.evaluate(()=>{const k="permit-review-email-library-v1",d=JSON.parse(localStorage.getItem(k));
-        delete d.dashboard;d.templates=d.templates.filter(t=>!t.id.startsWith("dash_"));d.active=d.templates[0].id;localStorage.setItem(k,JSON.stringify(d));});
-      await p.reload();assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),8);
-      // With 99 links of its own there is no room for two more: the copy stays readable.
-      const kept=await p.evaluate(()=>{const k="permit-review-email-library-v1",old=localStorage.getItem(k),d=JSON.parse(old);
-        delete d.dashboard;d.templates=d.templates.filter(t=>!/^(dash_|t3444419229)/.test(t.id));d.active=d.templates[0].id;d.links={};
-        for(let i=0;i<99;i++)d.links["link_n"+i]=["N"+i,"https://example.org/"+i];localStorage.setItem(k,JSON.stringify(d));return old;});
+      await p.evaluate(mine=>{const k="permit-review-email-library-v1",d=JSON.parse(localStorage.getItem(k));
+        delete d.dashboard;d.templates=d.templates.filter(t=>!mine.includes(t.id));d.active=d.templates[0].id;localStorage.setItem(k,JSON.stringify(d));},mine);
+      await p.reload();assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),7);
+      // With 100 links of its own there is no room for one more: the copy stays readable.
+      const kept=await p.evaluate(mine=>{const k="permit-review-email-library-v1",old=localStorage.getItem(k),d=JSON.parse(old);
+        delete d.dashboard;d.templates=d.templates.filter(t=>!mine.includes(t.id));d.active=d.templates[0].id;d.links={};
+        for(let i=0;i<100;i++)d.links["link_n"+i]=["N"+i,"https://example.org/"+i];localStorage.setItem(k,JSON.stringify(d));return old;},mine);
       await p.reload();await p.reload();
-      assert.equal(await p.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem("permit-review-email-library-v1")).links).length),99);
+      assert.equal(await p.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem("permit-review-email-library-v1")).links).length),100);
       await p.evaluate(old=>localStorage.setItem("permit-review-email-library-v1",old),kept);await p.reload();
       await p.locator("#list .entry",{hasText:"Historic review instructions"}).click();
       const download = async click => {
@@ -144,7 +144,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.textContent("#message"),/\[ENTER LAST INSPECTION NOTES\]/);
       await p.selectOption("#scenario","default");
       const backup=await download("#save");
-      assert.equal(Object.keys(JSON.parse(backup).links).length,4);   // two of its own, two of the dashboard's messages
+      assert.equal(Object.keys(JSON.parse(backup).links).length,3);   // two of its own, one of the dashboard's messages
       await p.click("#export");const result=JSON.parse(await download("#confirm"));
       assert.match(result.templates[0].body,/\{inspectionNotes\}/);
       assert.deepEqual(result.links,{link_my_guide:["Plans & fees","https://example.org/guide?a=1&b=2"]});
@@ -162,7 +162,7 @@ module.exports = async function (scenario, origin) {
       const all=places().flatMap(s=>s[2].flatMap(t=>t[2].flatMap(g=>g[2].map(r=>[g[0],r[0]])))).filter(x=>/^(card|sub|queue)_/.test(x[1]));
       const items=all.map((x,i)=>({id:"f"+i,view:x[0],rule:x[1],name:"F"+i,subject:"{record}",body:"Hello"}));
       const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8")
-        .replace("withProjectTemplates(EMAIL_TEMPLATES, [","withProjectTemplates(EMAIL_TEMPLATES, ["+JSON.stringify(items).slice(1,-1)+",")
+        .replace("ALL_EMAIL_TEMPLATES = projectEmailTemplates([","ALL_EMAIL_TEMPLATES = projectEmailTemplates(["+JSON.stringify(items).slice(1,-1)+",")
         .replace(/\}\)\(\);\s*<\/script>/,m=>"window.offeredIds=function(rt,id){return STATE.permits.filter(function(p){return emailChoices(rt,p).some(function(t){return t.id===id;});}).map(function(p){return p.record_id;}).sort();};"+m);
       // Twice: Site Plan's hand-written cases fill its LM queues, and need their own day.
       let found=0, views=new Set(), seen=new Set();
@@ -404,10 +404,10 @@ module.exports = async function (scenario, origin) {
       const rec = p.locator('.rec', { hasText: 'BLDRPR-2026-90001' });
       await rec.locator('.cbtn').click();
       await rec.locator('.tmpl-toggle').click();
-      // Only the Historic template is offered here, and it is the ticked one.
+      // Only the Historic template and Blank Email are offered here, and the template is the ticked one.
       const shown = await rec.locator('.tmpl-opt:visible').allInnerTexts();
-      assert.deepEqual(shown.map(s => s.trim()), ["Historic or Landmark Application Instructions"]);
-      assert.equal(await rec.locator('.tmpl-opt:visible input').isChecked(), true);
+      assert.deepEqual(shown.map(s => s.trim()), ["Historic or Landmark Application Instructions","Blank Email"]);
+      assert.equal(await rec.locator('.tmpl-opt:visible input').first().isChecked(), true);
       await rec.locator('.pick').first().check();
       await rec.locator('.emailsel').click();
       await p.selectOption('#emMethod','plain');
@@ -421,7 +421,7 @@ module.exports = async function (scenario, origin) {
       assert.match(url, /Paste the message here \(Ctrl\+V\)/);
       assert.ok(mail[0].length <= 1900);
       assert.equal(clip.length, 1);
-      assert.match(clip[0], /We have received your online application BLDRPR-2026-90001 at 10 1 EXAMPLE ST for:\n\nReplace 3 windows/);
+      assert.match(clip[0], /We have received your online application\.\n\nAddress: 10 1 EXAMPLE ST\nPermit Number: BLDRPR-2026-90001\nScope Of Work: Replace 3 windows/);
       assert.match(clip[0], /Illustrated Design Standards \(PDF\)/);
       assert.match(await p.innerText('#emNotice'), /Message copied/);
       await p.click('#emCancel');
@@ -431,7 +431,7 @@ module.exports = async function (scenario, origin) {
       await rec2.locator('.cbtn').click();
       await rec2.locator('.tmpl-toggle').click();
       const other = (await rec2.locator('.tmpl-opt:visible').allInnerTexts()).map(s => s.trim());
-      assert.ok(other.length >= 3 && !other.some(s => /Historic or Landmark/.test(s)));
+      assert.deepEqual(other, ["Blank Email"]);
     });
 
     await scenario("Historic view: the metrics count each open task under its own reviewer", async p => {

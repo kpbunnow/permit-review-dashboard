@@ -63,8 +63,17 @@ function plain(x) {
   return Object.fromEntries(Object.entries(x).map(([k, v]) => [k === "foldTitle" ? k : k.toLowerCase(), plain(v)]));
 }
 
+// 7.72 (D-105): the maintainer replaced every email template. Which ones a
+// record offers is held exactly by details_inventory.json; here the choices of
+// the earlier window are no fact that can be lost.
+const TEMPLATES = new Set(["in line for review", "additional information needed", "plans approved", "issue permit reminder",
+  "historic or landmark application instructions", "(wording not approved yet)", "blank email", "balance due"]);
+function withoutTemplates(x) {
+  return Object.assign({}, x, {side: x.side.filter(t => !TEMPLATES.has(t)), controls: x.controls.filter(c => c !== "input radio")});
+}
+
 function compareDetails(a, b) {
-  a = plain(a); b = plain(b);
+  a = withoutTemplates(plain(a)); b = withoutTemplates(plain(b));
   const out = [], add = (kind, what, was, now) => out.push({kind, what, was, now: now || ""});
   const line = b.line || {cells: []}, cell = k => line.cells.find(c => c.k === k) || {v: [], title: ""};
   const status = (line.cells[0] || {v: []}).v, next = [].concat(...line.cells.filter(c => /^(next step|waiting on|still open|check by hand)/.test(c.k)).map(c => c.v));

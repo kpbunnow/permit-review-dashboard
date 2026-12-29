@@ -65,13 +65,7 @@ function places() {
   });
 }
 
-function shipped() {
-  const D = load(), pack = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "src", "email_templates.json"), "utf8"));
-  const templates = [...D.EMAIL_TEMPLATES].filter(t => t.wording && !pack.templates.some(x => x.id === "dash_" + t.id)).map(t => ({
-    id: "dash_" + t.id, view: D.BUILT_IN_PLACES[t.scope || "main"], name: t.label, rule: t.rule || "manual",
-    subject: "{record} - {address} - " + t.label, body: [...(D.EMAIL_WORDING[t.wording] || [])].join("\n\n")}));
-  return {templates: templates.concat(pack.templates), links: pack.links || {}};
-}
+const shipped = () => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "src", "email_templates.json"), "utf8"));
 const written = html => html.replace(LINE, () => "var places=" + JSON.stringify(places()) + ";")
   .replace(SHIPPED, () => "var shipped=" + JSON.stringify(shipped()).replace(/</g, "\\u003c") + ";");
 

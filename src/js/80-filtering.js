@@ -29,18 +29,24 @@ function syncTemplateChoices(rt, force, root){
       var permit = record && STATE.byId.get(record.getAttribute("data-record-id"));
       if (!permit) return;
       var choices = emailChoices(rt, permit);
-      var first = null, ok = false;
+      // A template a person picked (notePickedTemplate) stays while this view
+      // offers it; otherwise the page suggests one, again on every change, so
+      // "approved and not issued" never outlives the evidence for it.
+      var suggested = defaultTemplate(rt, permit), picked = body.getAttribute("data-picked"), chosen = null;
       body.querySelectorAll(".tmpl-opt").forEach(function(opt){
         var radio = opt.querySelector("input");
         var visible = choices.some(function(t){ return t.id === radio.value; });
         opt.classList.toggle("tmpl-off", !visible);
-        if (!visible || radio.disabled) return;
-        if (!first) first = radio;
-        if (radio.checked) ok = true;
+        if (!visible) return;
+        if (radio.value === picked || (!chosen && suggested && radio.value === suggested.id)) chosen = radio;
       });
-      if (!ok && first) first.checked = true;
+      if (chosen) chosen.checked = true;
     });
   });
+}
+// A person's click (or arrow key) on a template, also on the one already chosen.
+function notePickedTemplate(radio){
+  radio.closest(".tmpl-body").setAttribute("data-picked", radio.value);
 }
 
 // The filter controls all sit in the filter bar. Looking for them there,
@@ -1080,6 +1086,7 @@ var AGE_STATES = {
   warn:   { cls: "age-warn",   icon: "\u25f7", word: "Due Soon" },
   done:   { cls: "age-done",   icon: "\u2713", word: "Review Done" },
   ok:     { cls: "age-ok",     icon: "",        word: "" },
+  none:   { cls: "age-none",   icon: "",        word: "" },
   nodate: { cls: "age-nodate", icon: "?",       word: "No Start Date" }
 };
 function trackUsesBusinessDays(track){
@@ -1094,7 +1101,9 @@ function ageUnit(days, track){
 function ageUrgency(days, th){
   var state;
   if (days === null || days === undefined) state = "nodate";
-  else if (th && th.none) state = "done";
+  // 7.72: a record list (Online Permits' Intake) holds no review that is done:
+  // a trade permit waiting on its building permit just has no limit.
+  else if (th && th.none) state = (REVIEW_TRACKS[th.track] || {}).kind === "record" ? "none" : "done";
   else if (th && th.alert !== null && th.alert !== undefined && days >= th.alert) state = "alert";
   else if (th && th.warn !== null && th.warn !== undefined && days >= th.warn) state = "warn";
   else state = "ok";

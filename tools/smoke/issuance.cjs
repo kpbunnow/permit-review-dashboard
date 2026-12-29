@@ -151,7 +151,7 @@ module.exports = async function (scenario, origin) {
       const item={id:"notes",view:"issued",rule:"manual",name:"Result",subject:"Result for {record}",
         body:"{lastInspection} {inspectionType} {inspectionResult}\n{inspectionNotes}"};
       const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8")
-        .replace("withProjectTemplates(EMAIL_TEMPLATES, [","withProjectTemplates(EMAIL_TEMPLATES, ["+JSON.stringify(item)+",");
+        .replace("ALL_EMAIL_TEMPLATES = projectEmailTemplates([","ALL_EMAIL_TEMPLATES = projectEmailTemplates(["+JSON.stringify(item)+",");
       await p.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:html}));
       const id="ISD-2099-0088", day=new Date().toISOString().slice(0,10);
       const answer=(name,attrs,schema,scope="")=>({contentType:"application/xml",
@@ -933,7 +933,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await r1.innerText(),/Contact/);
       // 6.53: the intake emails, and the daily counts in Metrics.
       await r1.locator('.cbtn').click();await r1.locator('.tmpl-toggle').click();
-      assert.deepEqual((await r1.locator('.tmpl-opt:visible').allInnerTexts()).map(s=>s.trim()),['In Line For Review','Blank Email']);
+      assert.deepEqual((await r1.locator('.tmpl-opt:visible').allInnerTexts()).map(s=>s.trim()),['Blank Email']);
       await r1.locator('.cbtn').click();
       await p.locator('#metricsBtn').click();
       assert.match(await p.locator('#metricsPanel').innerText(),/Daily Counts On This Computer[\s\S]*Intake Task Still Open: 1/);

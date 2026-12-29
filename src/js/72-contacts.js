@@ -106,25 +106,18 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
       '<button type="button" class="tmpl-toggle" aria-expanded="false">Email Templates \u25BE</button>' +
       '<div class="tmpl-body">'
   );
-  var firstUsable = defaultTemplate();
+  // syncTemplateChoices chooses one, for this record and the open view.
   for (var t = 0; t < ALL_EMAIL_TEMPLATES.length; t++) {
     var tmpl = ALL_EMAIL_TEMPLATES[t];
     // A scoped template (Historic, Site Plan, intake) is built only into records it can
     // apply to, and shown only on its view (see syncTemplateChoices).
     if (!templateOfferedFor(tmpl, p)) continue;
-    // An unfinished template stays visible but disabled, so it is obvious
-    // the option exists and is not ready, rather than appearing to have
-    // been removed.
     bits.push(
-      '<label class="tmpl-opt' + (tmpl.unavailable ? ' is-disabled' : '') + '"' +
-      (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
-      (tmpl.unavailable ? ' title="' + esc(tmpl.unavailable) + '"' : '') + '>' +
+      '<label class="tmpl-opt"' +
+      (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') + '>' +
       '<input type="radio" name="tmpl-' + esc(p.record_id + (nameSuffix || "")) + '" value="' + esc(tmpl.id) + '"' +
-      (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
-      (tmpl.unavailable ? ' disabled' : '') +
-      (firstUsable && tmpl.id === firstUsable.id ? ' checked' : '') + '> ' +
+      (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') + '> ' +
       esc(tmpl.label) +
-      (tmpl.unavailable ? ' <span class="tmpl-na">(' + esc(tmpl.unavailable) + ')</span>' : '') +
       '</label>'
     );
   }
