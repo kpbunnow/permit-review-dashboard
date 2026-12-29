@@ -700,7 +700,7 @@ module.exports = async function (scenario, origin) {
       const families = [
         {tab: 'issue', views: ['issue', 'intake', 'needinfo', 'intakeother'], first: {'/db/issuance.xml': none('DashboardPermitIssuance'), '/db/intake.xml': none('DashboardOnlineIntake')}, second: {'/ssrs.xml': noMain}},
         {tab: 'issued', views: ['needinsp', 'nextinsp', 'failinsp'], first: {'/db/issued.xml': none('DashboardIssuedPermits')}, second: {'/db/issued_inspections.xml': none('DashboardIssuedInspections')}},
-        {tab: 'sign', views: ['sign'], first: {'/ssrs.xml': noMain}, second: {'/db/tasks.xml': none('DashboardWorkflowTasks')}}];
+        {tab: 'sign', views: ['sign'], first: {'/ssrs.xml': noMain}, second: {'/db/tasks.xml': none('DashboardWorkflowTasks'), '/db/issuance.xml': none('DashboardPermitIssuance')}}];
       let how = {}, body = {};
       await p.route(u => u.pathname in body, r => { const url = new URL(r.request().url()).pathname;
         if (how[url] === 'loading') return;

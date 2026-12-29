@@ -43,6 +43,12 @@ function searchAllScope(reports){
     else if (!meta || !meta.at) missing.push({view: v, why: meta && meta.loading ? "loading" :
       meta && meta.message ? "could not be loaded" : "not loaded"});
     else ready.push(v);
+    // Searched, but without the records another report adds to it (7.73).
+    if (meta && meta.at) (v.adds || []).forEach(function(id){
+      var wait = sourceWait(reports[id]);
+      if (wait && !(reports[id] || {}).at) missing.push({view: v, source: id, why: wait === "loading" ? "loading" :
+        (reports[id] || {}).message ? "could not be loaded" : "not loaded"});
+    });
   });
   return {ready: ready, missing: missing};
 }
@@ -86,10 +92,10 @@ function searchAllHtml(term, result, scope){
     // A tab's queues read its report, so they are named once, by the tab,
     // when the tab itself is in the same state.
     var whyOf = {};
-    scope.missing.forEach(function(m){ whyOf[m.view.id] = m.why; });
+    scope.missing.forEach(function(m){ if (!m.source) whyOf[m.view.id] = m.why; });
     var names = scope.missing.filter(function(m){
       return !(m.view.queueOf && whyOf[m.view.queueOf] === m.why);
-    }).map(function(m){ return searchAllViewName(m.view) + " (" + m.why + ")"; });
+    }).map(function(m){ return searchAllViewName(m.view) + (m.source ? ", " + ADDED_RECORDS[m.source] : "") + " (" + m.why + ")"; });
     var loadable = scope.missing.some(searchAllLoadable);
     parts.push('<p class="sa-missing">Not searched: ' + esc(names.join(", ")) + '.' +
       (loadable ? ' <button type="button" class="src-act" id="searchAllLoad">Load And Search Them</button>' : '') + '</p>');

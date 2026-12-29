@@ -104,7 +104,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 | Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 1,097 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued-cases`, `issued.test.js`, `test_issued_source.py`, smoke `issuance` | **DV3 done** |
 | Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
 | Site Plan Review (`lu`) and One agency remaining | `landuse` (`LAND_USE_LIVE_SQL`), one row per task | land use records with an open task in the one-year window | task status categories; Ready to advance; LM agency remaining | live, then daily copy, then report | `CONFIG.LAND_USE`, SP2 | `site-plan-cases`, `dashboard.test.js`, smoke `landuse` | **DV4 done** |
-| Building Code (`plan`), Zoning (`zon`), Sign/Letter (`sign`) | `main` report and `tasks` (Assignments) | records with a Plan or Zoning Review track; Sign/Letter by record type | In line, Needs review, Revisions needed, Approved awaiting other, Ready | report, tasks live | `STATUS_TO_CATEGORY`, `REVIEW_TRACKS` | `review-cases`, `dashboard.test.js`, `render.test.js`, `tasks.test.js`, smoke `filters` | **DV5 done** |
+| Building Code (`plan`), Zoning (`zon`), Sign/Letter (`sign`) | `main` report and `tasks` (Assignments); Sign/Letter also `issuance` (D-106) | records with a Plan or Zoning Review track; Sign/Letter by record type, and ZON records at Issuance | In line, Needs review, Revisions needed, Approved awaiting other, Ready | report, tasks live | `STATUS_TO_CATEGORY`, `REVIEW_TRACKS` | `review-cases`, `dashboard.test.js`, `render.test.js`, `tasks.test.js`, smoke `filters` | **DV5 done** |
 | Historic (`hist`) | `historic` report or SQL | unfinished Historic reviews (HIST1) | Historic task groups | report or live | HIST1 | `review-cases`, `historic-flags.test.js`, smoke `historic` | **DV5 done** |
 | Inspections (layout section) | `arrivalPredictions` (derived), `route_day`, `inspection_actuals` | today's routed Building inspections | stop order, projected time, trust state, Needs attention | live, America/Chicago date | `docs/PLAN_INSPECTION_ARRIVALS.md` | `arrivals.test.js`, `test_arrival_*.py`, smoke `inspections` | **DV6 done** |
 | Readiness in other views | issuance evidence (`issuanceVerdict`) | a permit at Permit Issuance shown in another view | Ready to issue only with current issuance evidence | live | R1 | `issuance.test.js`, smoke R1 | DV1 (verdict), DV5 (other views) |
@@ -112,7 +112,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 
 ## DV1 · Ready to Issue and no-review issuance
 
-**Cases.** 119 hand-written cases in
+**Cases.** 132 hand-written cases in
 [`tools/make_issuance_cases.py`](../tools/make_issuance_cases.py)
 (fixtures `tests/fixtures/issuance_cases.json` and
 `issuance_cases_answer.xml`; never edit them by hand). They cover:
@@ -189,6 +189,7 @@ CI job, not by these cases).
 4. A PERTEM recorded as Permitting/Building is listed by the query and counted
    by `db_issuance_live`, but no Online Permits queue shows it (S07; SA17).
 5. A Zoning-type permit with a BLD record number is in Ready To Issue (S10).
+   A ZON record is in Sign/Letter, At Permit Issuance (S09, G01–G13; D-106).
 6. Two active Permit Issuance tasks on one permit show as one row and count
    once (T05, N13).
 
@@ -937,7 +938,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 886 cases, including 297 certificate
+main case lists of the eight suites hold 899 cases, including 297 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written

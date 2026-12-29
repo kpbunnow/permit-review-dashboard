@@ -60,9 +60,12 @@ test('a failed refresh shows when the copy is from; an old copy and a bounded an
   assert.equal(part[0].text, 'lists only part of its records');
 });
 
-test('Sign/Letter is incomplete while the Assignments list is missing', () => {
-  const out = D.viewCompleteness('sign', {main: good(), tasks: {ok: false, requested: true, message: 'x'}}, NOW);
-  assert.deepEqual(Array.from(out.map((x) => x.id)), ['tasks']);
+test('Sign/Letter is incomplete while a list that adds to it is missing', () => {
+  const gone = {ok: false, requested: true, message: 'x'};
+  const flagged = (reports) => Array.from(D.viewCompleteness('sign', reports, NOW), (x) => x.id);
+  assert.deepEqual(flagged({main: good(), tasks: gone, issuance: good()}), ['tasks']);
+  assert.deepEqual(flagged({main: good(), tasks: good(), issuance: gone}), ['issuance']);
+  assert.deepEqual(flagged({main: good(), tasks: good(), issuance: good()}), []);
 });
 
 test('Collapse All folds every group, later ones too; one opened by hand stays open', () => {
@@ -111,7 +114,7 @@ const COMING = Object.assign({loading: true}, NONE), FAILED = Object.assign({mes
 
 test('a number waits for the reports that decide the rows, never for contacts', () => {
   assert.deepEqual(Array.from(D.viewListSources('plan')), ['main']);
-  assert.deepEqual(Array.from(D.viewListSources('sign')), ['main', 'tasks']);
+  assert.deepEqual(Array.from(D.viewListSources('sign')), ['main', 'tasks', 'issuance']);
   assert.deepEqual(Array.from(D.viewListSources('needinsp')), ['issued', 'issuedInspections']);
   assert.deepEqual(Array.from(D.viewListSources('issued')), ['issued']);
   assert.equal(D.viewWait('issued', {issued: good(), issuedContacts: COMING, issuedInspections: COMING}), '');
@@ -176,10 +179,17 @@ test('a queue chip waits, says when its report failed, and counts again', () => 
 });
 
 test('two reports in every pairing of states, for every view that reads two', () => {
+  // Sign/Letter reads three (D-106): each pair of them, with the third here.
   const two = D.REVIEW_TYPES.map((v) => v.id).filter((id) => D.viewListSources(id).length > 1);
   assert.deepEqual(Array.from(two).sort(), ['failinsp', 'intake', 'intakeother', 'issue', 'needinfo', 'needinsp', 'nextinsp', 'sign']);
   for (const view of two) for (const [a, first, one] of STATES) for (const [b, second, other] of STATES) {
-    const [x, y] = D.viewListSources(view), reports = {[x]: first, [y]: second};
+    const [x, y, z] = D.viewListSources(view), reports = {[x]: first, [y]: second};
+    if (z) {
+      const pair = (p, q, third) => D.viewWait(view, {[p]: first, [q]: second, [third]: good()});
+      const said = ['loading', 'missing'].find((w) => w === one || w === other) || '';
+      assert.deepEqual([pair(x, z, y), pair(y, z, x)], [said, said], view + ' third: ' + a + ' + ' + b);
+      reports[z] = good();
+    }
     // Sign/Letter: either can bring records. The rest need both.
     const order = view === 'sign' ? ['loading', 'missing'] : ['missing', 'loading'];
     const want = order.find((w) => w === one || w === other) || '';
@@ -201,10 +211,11 @@ test('Metrics says no zero and no "nothing matches" before its report is here', 
 });
 
 test('the yellow flag keeps what the banner said while a report loads, and drops it once it failed', () => {
-  const loading = D.viewCompleteness('sign', {main: COMING, tasks: COMING}, NOW);
-  assert.deepEqual(Array.from(loading, (x) => x.note), ['The permits appear here when they arrive.', 'Zoning letters may be missing.']);
-  const failed = D.viewCompleteness('sign', {main: FAILED, tasks: FAILED}, NOW);
-  assert.deepEqual(Array.from(failed, (x) => x.note), ['', '']);
+  const loading = D.viewCompleteness('sign', {main: COMING, tasks: COMING, issuance: COMING}, NOW);
+  assert.deepEqual(Array.from(loading, (x) => x.note), ['The permits appear here when they arrive.', 'Zoning letters may be missing.',
+    'Sign permits at issuance may be missing.']);
+  const failed = D.viewCompleteness('sign', {main: FAILED, tasks: FAILED, issuance: FAILED}, NOW);
+  assert.deepEqual(Array.from(failed, (x) => x.note), ['', '', '']);
   // Never asked for (a page opened from a file): not "still loading" for ever.
   assert.equal(D.viewCompleteness('plan', {main: {ok: false, requested: false}}, NOW)[0].text, 'is not loaded');
 });

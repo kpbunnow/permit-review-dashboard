@@ -84,8 +84,8 @@ var REPORT_SOURCES = {
   issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages", complete: true,
-      schema: 5, nullable: ["IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
+      scope: "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task (Issuance on a Zoning record); includes reviewed and no-review workflows; says nothing about other record types or stages", complete: true,
+      schema: 6, nullable: ["ZoningStatus", "ZoningStatusDate", "ZoningActionBy", "ZoningComments", "IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
         "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "FeeNew", "Holds", "OtherOpenCount", "BuildingCount", "BuildingNotIssued", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
@@ -1064,13 +1064,18 @@ function freshnessDetail(c){
 // when their text changes: rewriting the banner under a focused Retry button
 // would drop keyboard focus.
 var _freshHtml = {badges: null, banner: null};
+// The records a view gets from a source beside its own report (`adds`).
+var ADDED_RECORDS = {tasks: "zoning letters", issuance: "sign permits at issuance"};
+function addedMissing(id){ return ADDED_RECORDS[id].charAt(0).toUpperCase() + ADDED_RECORDS[id].slice(1) + " may be missing."; }
 function viewSourceNotice(view, meta, reports){
-  if (view && view.letterSource && reports) {
-    var state = freshnessState(reports[view.letterSource], new Date());
-    if (state === "loading") return "The Assignments report is loading. Zoning letters may be missing.";
-    if (state === "unavailable" || state === "idle") return "The Assignments report is unavailable. Zoning letters may be missing.";
-    if (state === "stale" || state === "old") return "The Assignments report is out of date. Check zoning letters in Accela.";
-  }
+  var added = (reports && view && view.adds || []).map(function(id){
+    var state = freshnessState(reports[id], new Date()), name = "The " + REPORT_SOURCES[id].label + " report is ";
+    if (state === "loading") return name + "loading. " + addedMissing(id);
+    if (state === "unavailable" || state === "idle") return name + "unavailable. " + addedMissing(id);
+    if (state === "stale" || state === "old") return name + "out of date. Check " + ADDED_RECORDS[id] + " in Accela.";
+    return "";
+  }).filter(Boolean).join(" ");
+  if (added) return added;
   if (!view || !view.reportSchema || !meta || !meta.ok || (meta.schema || 0) >= view.reportSchema) return "";
   return "This older or unversioned copy cannot confirm full coverage for " + view.label +
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
@@ -1094,18 +1099,18 @@ function reportsWait(ids, reports, all){
   return (all ? ["missing", "loading"] : ["loading", "missing"]).filter(function(w){ return waits.indexOf(w) >= 0; })[0] || "";
 }
 // The reports that decide which rows a view lists: its own, the one its count
-// needs and, for Sign/Letter, the task list that adds letters. Never one that
+// needs and, for Sign/Letter, the two that add records (`adds`). Never one that
 // only adds details, such as contacts.
 function viewListSources(rt){
   var def = reviewTypeDef(rt);
-  return queueCountSources(def).concat(def.letterSource || []);
+  return queueCountSources(def).concat(def.adds || []);
 }
 function viewWait(rt, reports){
   var def = reviewTypeDef(rt), wait = reportsWait(queueCountSources(def), reports, true);
-  if (def.letterSource && wait !== "loading") {
-    var letters = sourceWait((reports || {})[def.letterSource]);
-    wait = letters === "loading" ? letters : wait || letters;
-  }
+  (def.adds || []).forEach(function(id){
+    var added = sourceWait((reports || {})[id]);
+    wait = wait === "loading" || added === "loading" ? "loading" : wait || added;
+  });
   return wait || (onlineUnavailable(def) ? "missing" : "");
 }
 var COUNT_WAIT = {loading: {text: "\u2026", say: "loading"}, missing: {text: "\u2013", say: "not available"}};
@@ -1141,7 +1146,7 @@ function viewSourceIds(rt){
   // Counts on the same screen can depend on a different list, e.g.
   // Intake on Ready To Issue and the Building Code exclusion on both.
   queueFamilySources(def).forEach(add);
-  add(def.letterSource);
+  (def.adds || []).forEach(add);
   return ids;
 }
 
@@ -1161,13 +1166,13 @@ var INCOMPLETE_TEXT = {
 
 var SITE_UNCHECKED_WHERE = "Choose Building Plan Not Checked under Queue to see which.";
 function viewCompleteness(rt, reports, now){
-  var def = reviewTypeDef(rt), own = def.report || "main", out = [];
+  var def = reviewTypeDef(rt), own = def.report || "main", adds = def.adds || [], out = [];
   reports = reports || {};
   viewSourceIds(rt).forEach(function(id){
     var meta = reports[id];
     // Another section's or another view's report not asked for yet is idle,
     // not missing, unless this view cannot be complete without it.
-    if (id !== own && id !== def.letterSource && meta && meta.requested === false && !meta.loading && !meta.at) return;
+    if (id !== own && adds.indexOf(id) < 0 && meta && meta.requested === false && !meta.loading && !meta.at) return;
     if (meta && meta.loading && meta.ok && meta.at) meta = Object.assign({}, meta, {loading: false});
     var c = sourceCoverage(id, meta, now, reports), state = c.state, n = meta && meta.uncheckedSites || 0;
     var unchecked = n ? "could not be checked for " + n + (n === 1 ? " open record" : " open records") : "";
@@ -1183,7 +1188,7 @@ function viewCompleteness(rt, reports, now){
     // says what the banner above the list said until then: not while an
     // earlier copy is shown, nor when another report it needs has failed.
     var note = state !== "loading" ? "" : id === own ? (meta && meta.at) || viewWait(rt, reports) !== "loading" ? "" : "The " + (def.noun || "permits") + " appear here when they arrive."
-      : id === def.letterSource ? "Zoning letters may be missing." : "";
+      : adds.indexOf(id) >= 0 ? addedMissing(id) : "";
     out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
   });
@@ -1194,7 +1199,7 @@ function viewCompleteness(rt, reports, now){
     out.push({id: own, label: ownLabel, state: "incomplete records", text: gapText, note: "",
       detail: ownLabel + " " + gapText + ". Open the Check LM Workflow queue to see " + (gaps === 1 ? "it" : "them") + "."});
   }
-  var schema = viewSourceNotice(def.letterSource ? Object.assign({}, def, {letterSource: null}) : def, reports[own], reports);
+  var schema = viewSourceNotice(def.adds ? Object.assign({}, def, {adds: null}) : def, reports[own], reports);
   if (schema) out.push({id: own, label: (REPORT_SOURCES[own] || {}).label || own, state: "unconfirmed",
     text: "cannot confirm full coverage", detail: schema});
   return out;
@@ -1253,9 +1258,10 @@ function viewBanner(id, reports, now){
   // TRIAL-30: nothing to do about a report on its first load, so the yellow
   // flag says it alone. The banner is for what staff can act on.
   if (f.state === "loading") f = Object.assign({}, f, {banner: ""});
-  var notice = view.letterSource && freshnessState(reports[view.letterSource], now) === "loading" ? "" :
-    viewSourceNotice(view, reports[id], reports);
-  if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
+  // One of the reports that add records, still loading, is the yellow flag's.
+  var settled = view.adds ? Object.assign({}, view, {adds: view.adds.filter(function(x){ return freshnessState(reports[x], now) !== "loading"; })}) : view;
+  var notice = viewSourceNotice(settled, reports[id], reports);
+  if (notice) f = Object.assign({}, f, {icon: f.banner ? f.icon : "\u26A0", banner: f.banner ? f.banner + " " + notice : notice});
   return f;
 }
 

@@ -199,6 +199,9 @@ class IssuanceSqlStage(unittest.TestCase):
         probes = dict(rs.DB_PROBES)
         listed = sorted({key_of(r) for r in self.rows})
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_live"]), listed, "stage probe: db_issuance_live")
+        signs = sorted(tuple(c["key"]) for c in self.cases if c["expect"]["rows"] and c["record"].startswith("ZON"))
+        self.assertGreater(len(signs), 9)
+        self.assertEqual(sql_emulate.members(db, probes["db_issuance_signs"]), signs, "stage probe: db_issuance_signs")
         no_review = sorted(tuple(c["key"]) for c in self.cases if c["expect"]["basis"])
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_no_review"]), no_review,
                          "stage probe: db_issuance_no_review")
@@ -210,7 +213,7 @@ class IssuanceSqlStage(unittest.TestCase):
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_never_started"]), never,
                          "stage probe: db_issuance_never_started")
         # Of those unfinished, by hand, the ones that only lack the flag on an Approved review.
-        approved = sorted(tuple(c["key"]) for c in self.cases if c["id"] in ("V06", "V16"))
+        approved = sorted(tuple(c["key"]) for c in self.cases if c["id"] in ("V06", "V16", "G05"))
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_approved_unmarked"]), approved,
                          "stage probe: db_issuance_approved_unmarked")
         # D-97: trade permits waiting for a linked building permit, and other permits linked to one.

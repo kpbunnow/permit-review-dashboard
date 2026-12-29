@@ -67,20 +67,21 @@ test("A message for one filter is offered on that filter's records only", () => 
 });
 
 // 7.72 (D-105): the maintainer's own list, and nothing else but Blank Email.
-const MINE = {failed:"t1045880718-2407861241-756656747", ready:"t1981350196-1855480435-1981996322",
+const MINE = {sign:"t1798909540-3583012345-3465924615", failed:"t1045880718-2407861241-756656747", ready:"t1981350196-1855480435-1981996322",
   balance:"t1539278124-1947755201-1687790868", none:"t2908644225-200826344-2939056660",
   expiring:"t731976645-933553606-3365337118", historic:"dash_historic_instructions", next:"t3444419229-1180161514-3449610174"};
 
-test("The dashboard offers the maintainer's seven templates and Blank Email, and no other", () => {
+test("The dashboard offers the maintainer's eight templates and Blank Email, and no other", () => {
   const d=load(), all=[...d.ALL_EMAIL_TEMPLATES], mine=all.filter(t=>t.view);
   assert.deepEqual(mine.map(t=>[t.id.slice(7),t.view,t.rule,t.label]),[
     [MINE.failed,"failinsp","","Failed Inspection Follow-Up Reminder"],
     [MINE.ready,"plan","card_ready","Issue Permit Reminder"],
-    [MINE.balance,"issue","card_applicant","Balance Due"],
+    [MINE.balance,"issue","card_applicant","Permit Balance Due"],
     [MINE.none,"needinsp","card_review","Inspection Reminder"],
     [MINE.expiring,"expiring","","Expiration Reminder"],
     [MINE.historic,"hist","card_inline","Historic or Landmark Application Instructions"],
-    [MINE.next,"nextinsp","","Inspection Follow-Up Reminder"]]);
+    [MINE.next,"nextinsp","","Inspection Follow-Up Reminder"],
+    [MINE.sign,"sign","sub_balance","Sign Permit Balance Due"]]);
   const rest=all.filter(t=>!t.view);
   assert.deepEqual([...new Set(rest.map(t=>t.label))],["Blank Email"]);
   assert.deepEqual(rest.map(t=>d.templateScope(t)).sort(),[...new Set([...d.REVIEW_TYPES].map(v=>d.templateScopeFor(v.id)))].sort(),"one for every scope");

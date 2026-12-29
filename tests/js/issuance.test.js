@@ -542,3 +542,67 @@ test('7.66: a banner that names one report still says that another, whose name i
   assert.equal(D.bannerAlso('Certificate Of Occupancy Contacts could not be loaded.', [x]), 'Certificate Of Occupancy cannot confirm full coverage.');
   assert.equal(D.bannerAlso('Certificate Of Occupancy could not be loaded.', [x]), '');
 });
+
+// ---------------------------------------------------------------------------
+// 7.73 (D-106): sign permits at Issuance are in Sign/Letter, At Permit
+// Issuance. Expected results are written from the maintainer's rule: once the
+// Zoning Review is complete and the permit advances to the Issuance task.
+const SIGN = 'ZONSGN-2099-00001';
+function signPage(over, main, tasks) {
+  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'sign'}; }}});
+  const attr = o => '<Details ' + Object.entries(o).map(([k, v]) => k + '="' + v + '"').join(' ') + ' />';
+  const wrap = (name, tag, rows) => '<Report xmlns="' + name + '"><' + tag + '><Details_Collection>' + rows.map(attr).join('') + '</Details_Collection></' + tag + '></Report>';
+  const now = new Date(), use = (id, text) => Object.assign(D.REPORT_SOURCES[id], {error: null, at: now, readAt: now.getTime(), freshness: 'live', source: 'server',
+    requested: true, snapshot: D.REPORT_SOURCES[id].parse(text, 'test')});
+  D.STATE.today = now;
+  use('main', wrap('Permit_Active_Workflow', 'Tablix1', [Object.assign({RECORD_ID: 'BLDNRC-2099-00001', PlanReview_STATUS: 'In Review'})].concat(main || [])));
+  use('tasks', wrap('DashboardWorkflowTasks', 'Tasks', tasks || [{RecordID: 'BLDNRC-2099-00001', ProcessId: 1, StepId: 1, Task: 'Plan Review', Active: 'Y', Complete: 'N'}]));
+  if (over) use('issuance', wrap('DashboardPermitIssuance', 'Issuance', [Object.assign({RecordID: SIGN, ProcessId: 1, StepId: 7, Task: 'Issuance', Status: 'In Progress',
+    StatusDate: '2099-03-02T00:00:00', RecordGroup: 'Permitting', RecordType: 'Zoning', Active: 'Y', Complete: 'N', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0',
+    OtherOpenCount: '0', BuildingCount: '0', ZoningStatus: 'Approved', ZoningStatusDate: '2099-03-02T00:00:00', ZoningActionBy: 'Pat Example', IntakeDate: '2099-02-01T00:00:00'}, over)]));
+  const data = D.combineReports();
+  D.STATE.reports = data.reports; D.STATE.byId = data.permits; D.STATE.permits = Array.from(data.permits.values());
+  const p = data.permits.get(SIGN), t = p && D.reviewTasks(p, 'zon')[0];
+  return {D, p, at: t ? [t.cat, t.sub] : null, listed: p ? D.REVIEW_TYPES.map(v => v.id).filter(v => D.permitInReviewType(p, v)) : [],
+    emails: p ? D.emailChoices('sign', p).filter(x => x.view).map(x => x.label) : []};
+}
+const OPEN_MAIN = [{RECORD_ID: SIGN, ZoningReview_STATUS: 'Assigned for Review', ZoningReview_STATUS_DATE: '2099-03-01T00:00:00', ACTIVE_WORKFLOW: 'Zoning Review'}];
+
+test('D-106: a sign permit at Issuance is in Sign/Letter only, on At Permit Issuance, with its sub-filter', () => {
+  const D = load(), READY = D.CAT_READY;
+  const cases = [
+    ['paid', {}, READY, 'Ready To Issue', []],
+    ['owing', {Balance: '25.00'}, READY, 'Balance Due', ['Sign Permit Balance Due']],
+    ['a fee not invoiced', {FeeNew: '1', FeeNewAmount: '40'}, READY, 'Needs Verification', []],
+    ['the task named Permit Issuance', {Task: 'Permit Issuance'}, READY, 'Ready To Issue', []],
+    ['no Zoning Review reported', {ZoningStatus: '', ZoningStatusDate: '', NoReview: 'Y', NoReviewReason: 'no_tasks'}, READY, 'Ready To Issue', []]];
+  for (const [name, over, cat, sub, emails] of cases) {
+    const got = signPage(over);
+    assert.deepEqual(Array.from(got.listed), ['sign'], name);
+    assert.deepEqual(got.at, [cat, sub], name);
+    assert.deepEqual(Array.from(got.emails), emails, name);
+  }
+  assert.equal(signPage(null).p, undefined, 'only this answer lists it');
+});
+
+test('D-106: the later answer settles a report that still shows the review open, and an open review keeps its card', () => {
+  const D = load();
+  assert.deepEqual(signPage({}, OPEN_MAIN).at, [D.CAT_READY, 'Ready To Issue'], 'approved after the report');
+  assert.deepEqual(signPage({ZoningStatusDate: '2099-03-01T00:00:00'}, OPEN_MAIN).at, [D.CAT_READY, 'Ready To Issue'], 'approved the same day');
+  assert.equal(signPage({ZoningStatusDate: '2099-03-01T00:00:00'}, OPEN_MAIN).p.zon_status, 'Approved');
+  // Sent back for review since the issuance answer was read.
+  assert.equal(signPage({ZoningStatusDate: '2099-02-20T00:00:00'}, OPEN_MAIN).at[0], D.CAT_NEEDS_REV, 'the report is newer');
+  // Both tasks active: the review is not completed.
+  const both = signPage({ZoningStatus: 'Additional Info Required', OtherOpenCount: '1', OtherOpen: 'Zoning Review'});
+  assert.equal(both.at[0], D.CAT_ON_APPL);
+  assert.deepEqual(Array.from(both.listed), ['sign']);
+  // The answer names the review active before it has a status, and Assignments did not load.
+  const waiting = signPage({ZoningStatus: '', ZoningStatusDate: '', OtherOpenCount: '1', OtherOpen: 'Zoning Review'}, [{RECORD_ID: SIGN, ACTIVE_WORKFLOW: 'Zoning Review', ZoningReview_STATUS: ''}]);
+  assert.equal(waiting.at[0], D.CAT_IN_LINE);
+  // Sources that name two records: the row may be the other permit's.
+  const other = {AccelaID1: '99AAA', AccelaID2: '00000', AccelaID3: '00001'}, mine = {T_ID1: '99BBB', T_ID2: '00000', T_ID3: '00009'};
+  assert.equal(signPage(other, [Object.assign({}, OPEN_MAIN[0], mine)]).at[0], D.CAT_NEEDS_REV);
+  // A main report that names the stage itself; a building permit's Issuance does not count.
+  const named = (id, stage) => { const p = D.makePermit(id); D.mergeRow(p, {RECORD_ID: id, ACTIVE_WORKFLOW: stage, ZoningReview_STATUS: 'Approved'}); return !!p.ready; };
+  assert.deepEqual([named(SIGN, 'Issuance'), named(SIGN, 'Zoning Review, Issuance'), named('BLDRES-2099-00001', 'Issuance')], [true, false, false]);
+});

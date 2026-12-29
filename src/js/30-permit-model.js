@@ -155,10 +155,11 @@ function betterRank(cand, cur){
 // a permit in a different bucket on a different day. Choose the
 // authoritative row instead and take status, reviewer, date and comments
 // from it together.
-function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate){
+// `newer`: the caller knows that this row is the later reading.
+function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate, newer){
   var rank = trackRank(date, status, reviewer, comments, workflowTime(rawDate));
   var key = "_" + prefix + "_rank";
-  if (!betterRank(rank, p[key])) return;
+  if (!newer && !betterRank(rank, p[key])) return;
   p[key] = rank;
   p[prefix + "_status"]      = status;
   p[prefix + "_reviewer"]    = reviewerName(reviewer);
@@ -240,7 +241,11 @@ function mergeRow(p, row){
   var taskVal = cellVal(row, "ACTIVE_WORKFLOW");
   if (taskVal) {
     if (!p.task) p.task = taskVal;
-    if (taskVal.toLowerCase().indexOf(CONFIG.PERMIT_ISSUANCE_PHRASE) >= 0) {
+    // A sign permit's stage is named Issuance; it stays under its review
+    // while that is active too (7.73).
+    var names = taskVal.split(",").map(taskNameKey);
+    if (taskVal.toLowerCase().indexOf(CONFIG.PERMIT_ISSUANCE_PHRASE) >= 0 ||
+        (isSignPermit(p.record_id) && names.indexOf(taskNameKey(CONFIG.SIGN_ISSUANCE_TASK)) >= 0 && names.indexOf("zoningreview") < 0)) {
       p.ready = true;
       p.task = taskVal;
     }

@@ -369,6 +369,11 @@ function intakeCardBlurbs(){
 //              workflow: landUseListedWithoutTask, D-44). recordOpen is not
 //              asked for such a record, so the function itself must refuse a
 //              closed one. Default: a record needs a task that passes the filters
+//   quietCategories  cards shown only while a record is in them, as Other is
+//   adds       other sources that add records of their own to this view, by id
+//              (ADDED_RECORDS in 57-reports.js names them in its notices)
+//   issuanceSubs  its At Permit Issuance card opens into Ready To Issue,
+//              Balance Due and Needs Verification (ISSUANCE_SUBS)
 //   hideOverdue  this view and its queues do not offer the Overdue Queue
 //              choice: nothing there is ever overdue (Ready To Issue, D-29;
 //              Issued permits and Certificate of Occupancy, D-46)
@@ -442,8 +447,14 @@ var REVIEW_TYPES = [
     // Sign permits are zoning reviews, so the view reads the zoning track.
     // 6.87 (maintainer): Zoning Letters (ZONZL) are listed here too, so the
     // view is "Sign/Letter"; its id stays "sign" (saved filters store it).
-    requires: ["haszon", "sign"], excludes: [], letterSource: "tasks",
-    approvedLabel: "Approved – Building Review Due" },
+    // 7.73 (D-106): and sign permits at Issuance, from the live issuance
+    // answer. No sign permit or letter has a Building Code review, so no card
+    // waits for one: Review Done shows only while a permit is approved and
+    // not at Issuance yet, so the cards still add up.
+    requires: ["haszon", "sign"], excludes: [], adds: ["tasks", "issuance"],
+    quietCategories: [CAT_REV_DONE], issuanceSubs: true,
+    categoryBlurbs: (function(){ var b = {}; b[CAT_REV_DONE] = "The Zoning Review is approved, and the permit is not at Issuance yet."; return b; })(),
+    approvedLabel: "Review Done" },
   { id: "hist", label: "Historic", track: "hist",
     selector: "historic",
     requires: ["hashist"], excludes: [],
@@ -646,7 +657,7 @@ var VIEW_FIELDS = {
   excludes: ["eligibility", "array"], recordPrefixes: ["eligibility", "array"], recordOpen: ["eligibility", "function"],
   online: ["eligibility", "boolean"],
   report: ["sources", "string"], reportSchema: ["sources", "number"], loadOnOpen: ["sources", "boolean"],
-  countsNeed: ["sources", "string"], letterSource: ["sources", "string"], loadedText: ["sources", "function"],
+  countsNeed: ["sources", "string"], adds: ["sources", "array"], loadedText: ["sources", "function"],
   noun: ["fields", "string"], startLabel: ["fields", "string"],
   dateHeading: ["fields", "string"], daysHeading: ["fields", "string"], rowReason: ["fields", "function"], statusDateLabel: ["fields", "string"],
   approvedLabel: ["fields", "string"], why: ["fields", "string"], detailLead: ["fields", "string"],
@@ -656,7 +667,7 @@ var VIEW_FIELDS = {
   hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
-  hideCategories: ["categories", "array"], regroup: ["categories", "function"],
+  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"],
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
   queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],

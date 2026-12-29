@@ -96,7 +96,9 @@ test("approved card labels distinguish partial task completion", () => {
   const done = "Approved – Awaiting Other Review";
   assert.equal(D.categoryLabel(done, "plan"), "Approved – Zoning Review Due");
   assert.equal(D.categoryLabel(done, "zon"), "Approved – Building Review Due");
-  assert.equal(D.categoryLabel(done, "sign"), "Approved – Building Review Due");
+  // D-106: no sign permit has a Building Code review; the card is not shown.
+  assert.equal(D.categoryLabel(done, "sign"), "Review Done");
+  assert.ok(D.reviewTypeDef("sign").quietCategories.includes(done));
   assert.equal(D.categoryLabel(done, "hist"), "Has Approved Tasks");
   assert.equal(D.categoryLabel("Needs Review", "hist"), "Needs Review");   // others unchanged
 });

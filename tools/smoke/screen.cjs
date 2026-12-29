@@ -565,6 +565,7 @@ module.exports = async function (scenario, origin) {
       const live = body => r => r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body});
       const down = r => r.fulfill({status: 503, body: 'synthetic outage'});
       await p.route('**/ssrs.xml', live(xml)); await p.route('**/db/tasks.xml', live(tasksXml));
+      await p.route('**/db/issuance.xml', live('<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Details_Collection></Details_Collection></Report>'));
       await p.goto(origin); await count(p, 4); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await p.route('**/ssrs.xml', down); await p.route('**/db/tasks.xml', down);
       await p.locator('#refreshBtn').click(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);

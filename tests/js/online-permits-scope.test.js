@@ -211,7 +211,7 @@ test('a Zoning letter with an open review is in Sign/Letter once, whichever answ
     const D = fresh(), make = answers(D);
     order.forEach((source, i) => {
       D.REPORT_SOURCES[source].snapshot = make[source]();
-      assert.equal(views(D), order.slice(0, i + 1).includes('tasks') ? 'sign' : '', order.slice(0, i + 1).join(', then '));
+      assert.equal(views(D), /tasks|issuance/.test(order.slice(0, i + 1).join()) ? 'sign' : '', order.slice(0, i + 1).join(', then '));
     });
     const p = D.STATE.permits.find(x => x.record_id === letter);
     assert.deepEqual([p.zon_status, D.taskAssignment(p, 'zon').name, p.intake_raw, p.wf_tasks.length], ['In Review', 'Pat Example', '2099-03-15T00:00:00', 1]);
@@ -228,7 +228,13 @@ test('a Zoning letter with an open review is in Sign/Letter once, whichever answ
   // A finished review, or none on the list, leaves Sign/Letter as before; a later refresh brings it back.
   for (const rows of [[task({Active: 'N', Complete: 'Y'})], [task({Complete: 'Y'})], [task({Task: 'Plan Review'})], [task({RecordID: 'BLDRES-2099-00709'})]]) {
     D.REPORT_SOURCES.tasks.snapshot = make.tasks(rows);
+    // At issuance it stays, on that card (D-106); on no list of open work it goes.
+    assert.equal(views(D), 'sign', rows[0]);
+    assert.equal(D.STATE.permits.find(x => x.record_id === letter).ready, true);
+    const issuance = D.REPORT_SOURCES.issuance.snapshot;
+    D.REPORT_SOURCES.issuance.snapshot = null;
     assert.equal(views(D), '', rows[0]);
+    D.REPORT_SOURCES.issuance.snapshot = issuance;
     D.REPORT_SOURCES.tasks.snapshot = make.tasks();
     assert.equal(views(D), 'sign');
   }
@@ -245,7 +251,8 @@ test('a Zoning letter with an open review is in Sign/Letter once, whichever answ
   views(D);
   for (const rid of [other, 'BLDRES-2099-00704']) {
     const p = D.STATE.permits.find(x => x.record_id === rid);
-    assert.deepEqual([p.has_zon, p.from_task_list], [false, undefined], rid);
+    // A Zoning record at issuance is in Sign/Letter for that alone (D-106).
+    assert.deepEqual([p.has_zon, p.from_task_list], [rid === other, undefined], rid);
   }
   const online = D.STATE.permits.find(p => p.record_id === 'BLDRES-2099-00704');
   assert.deepEqual(['issue', 'zon', 'sign'].map(v => D.permitInReviewType(online, v)), [true, false, false]);
@@ -552,7 +559,7 @@ test('a Zoning letter that is also an issued permit stays in Sign/Letter while i
       const so = order.slice(0, i + 1);
       D.REPORT_SOURCES[source].snapshot = sources[source](letter);
       const got = views(D, letter), say = so.join(', then ');
-      assert.equal(got.includes('sign'), so.includes('tasks'), say);
+      assert.equal(got.includes('sign'), /tasks|issuance/.test(so.join()), say);
       assert.equal(got.includes('issued'), so.includes('issued'), say + ': its own list');
       // Only Issued Permits' own queues beside those two.
       assert.deepEqual(got.filter(v => v !== 'sign' && D.reviewTypeDef(v).track !== 'isd'), [], say);

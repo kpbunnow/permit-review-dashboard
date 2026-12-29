@@ -256,7 +256,7 @@ The cards show who needs to act next:
 | Needs Review | Assigned work or revisions ready for another review. |
 | Revisions Needed | Waiting on the applicant. |
 | Approved – Zoning Review Due / Approved – Building Review Due | This review is done; another review or payment may still be needed. |
-| At Permit Issuance | The permit is at issuance. This card appears in Building Code, not Zoning. |
+| At Permit Issuance | The permit is at issuance. This card appears in Building Code and Sign/Letter, not Zoning. |
 
 A permit at issuance shows the same status here as in Online Permits, in place
 of its finished review: **Ready To Issue**, **Balance Due** with the amount, or
@@ -287,11 +287,25 @@ See [Missing permits](#a-permit-i-expected-is-missing).
 
 ### Sign/Letter
 
-![The Sign/Letter view](images/sign-view.png "Signs and zoning letters use the Zoning Review task.")
+![The Sign/Letter view](images/sign-view.png "At Permit Issuance is selected; the three chips (1) narrow it.")
 
 Sign permits and zoning letters appear under Sign/Letter, not Zoning. The
-review stages are similar; Sign/Letter can also show **At Permit Issuance**
-for a sign permit. Each row's badge says **Sign** or **Letter**.
+review stages are similar, without a card for a building review. **Review Done**
+shows only while a permit is approved and not at issuance yet. Each row's badge
+says **Sign** or **Letter**.
+
+When the Zoning Review is done and the permit moves to the **Issuance** task in
+Accela, it is under **At Permit Issuance**. Select that card to narrow it:
+
+| Under the card | Meaning |
+|---|---|
+| Ready To Issue | No balance, every fee invoiced, no hold and nothing else open. Confirm in Accela before issuing. |
+| Balance Due | Only a balance is in the way. The row shows the amount. |
+| Needs Verification | A fee not invoiced, a hold or lock, another open task, or missing information. The row says which. |
+
+These permits come from the live issuance data. If it has not loaded or is out
+of date, a notice says that sign permits at issuance may be missing. A permit whose
+Zoning Review is still open stays on its review card.
 
 A zoning letter (record numbers starting `ZONZL`) is listed while its
 **Zoning Review** task is open, and leaves the list when that task is
@@ -876,7 +890,8 @@ Only Outlook can save it for later.
 | Template | When to use it |
 |---|---|
 | Issue Permit Reminder | **Building Code**, on the card *At Permit Issuance*. It says the application is approved: check the balance and any open task first. |
-| Balance Due | **Online Permits**, At Permit Issuance, on the card *Balance Due*. Check the amount against Accela. |
+| Permit Balance Due | **Online Permits**, At Permit Issuance, on the card *Balance Due*. Check the amount against Accela. |
+| Sign Permit Balance Due | **Sign/Letter**, At Permit Issuance, under *Balance Due*. Check the amount against Accela. |
 | Historic or Landmark Application Instructions | **Historic**, on the card *In Line For Initial Review*. |
 | Inspection Reminder | **Issued Permits**, Needs Inspection, on the card *Not Scheduled*. |
 | Failed Inspection Follow-Up Reminder | **Issued Permits**, Failed Inspection Needs Follow-Up. |

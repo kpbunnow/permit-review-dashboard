@@ -27,11 +27,13 @@ function places() {
     const out = [["manual", "Any Record"]], record = D.REVIEW_TRACKS[v.track].kind === "record";
     cards.forEach(([code, cat]) => {
       const name = D.categoryLabel(cat, v.id);
-      if ((v.hideCategories || []).includes(cat) || NO_MESSAGE.has(name)) return;
+      if ((v.hideCategories || []).concat(v.quietCategories || []).includes(cat) || NO_MESSAGE.has(name)) return;
       out.push([code, name]);
       // The two smaller choices under Needs Review, in the review views.
       if (code === "card_review" && !record && !v.online) D.NEEDS_REVIEW_SUBS.forEach(s =>
         out.push([s.value === D.SUB_UNDER ? "sub_under" : "sub_received", name + ": " + s.label]));
+      if (code === "card_ready" && v.issuanceSubs) D.ISSUANCE_SUBS.forEach(s =>
+        out.push([{[D.SUB_ISS_READY]: "sub_ready", [D.SUB_ISS_BALANCE]: "sub_balance"}[s.value] || "sub_verify", name + ": " + s.label]));
     });
     // The Queue list. My Review Queue is about who reads it, not the record.
     // Issued Permits and Certificate Of Occupancy have no such choice that

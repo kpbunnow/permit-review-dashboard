@@ -63,7 +63,7 @@ TABLES = {
     "GPROCESS": KEY + ", RELATION_SEQ_ID, SD_STP_NUM, SD_PRO_DES, SD_APP_DES, G6_STAT_DD, SD_CHK_LV1, SD_CHK_LV2, "
                 "ASGN_FNAME, ASGN_MNAME, ASGN_LNAME, G6_ASGN_DD, GA_FNAME, GA_MNAME, GA_LNAME, "
                 "ASGN_AGENCY_CODE, ASGN_BUREAU_CODE, ASGN_DIVISION_CODE, ASGN_SECTION_CODE, ASGN_GROUP_CODE, "
-                "ASGN_OFFICE_CODE",
+                "ASGN_OFFICE_CODE, SD_COMMENT",
     "F4FEEITEM": KEY + ", REC_STATUS, GF_ITEM_STATUS_FLAG, GF_FEE",
     "B6CONDIT": KEY + ", REC_STATUS, B1_CON_STATUS, B1_CON_IMPACT_CODE",
     "BPERMIT_DETAIL": KEY + ", BALANCE, TOTAL_FEE, TOTAL_PAY",
@@ -258,7 +258,7 @@ def hand_cases():
              prefix="PERTEM").expects(views=()))
     add(base(47, "S08", "another record group", group="Licenses").expects(rows=0))
     add(base(48, "S09", "a Zoning permit (ZON record): listed, not an Online Permits record", prefix="ZONREG",
-             ptype="Zoning").expects(views=()))
+             ptype="Zoning").expects(views=("sign",)))
     add(base(49, "S10", "a Zoning-type BLD record", ptype="Zoning").expects())
     add(base(50, "S11", "another agency", agency="OTHERTOWN").expects(rows=0))
     add(base(51, "S12", "group and type in other case and spacing", group="permitting ", ptype="BUILDING")
@@ -414,6 +414,30 @@ def hand_cases():
     x.rows["GPROCESS"].pop()
     x.rows["XAPP2REF"][0][4:7] = ["99ISS", "00000", "00169"]
     add(waits(x, 169))
+    # Sign permits (D-106, 7.73): their issuance task is named Issuance. They
+    # are in Sign/Letter, At Permit Issuance, never in Online Permits.
+    def sign(n, cid, title, zoning=("Approved", "N", "Y"), name="Issuance", prefix="ZONSGN", ptype="Zoning", active="Y", done="N"):
+        x = Case(n, cid, title, prefix=prefix, ptype=ptype, category="Sign")
+        if zoning:
+            x.task("Zoning Review", *zoning)
+        return x.issuance(active, done, name=name).detail().fee()
+    mine = ("sign",)
+    add(sign(180, "G01", "a sign permit at Issuance, review approved and paid").expects(views=mine))
+    add(sign(181, "G02", "a sign permit with a balance due").detail(25).expects(BALANCE, ["Collect balance"], views=mine))
+    add(sign(182, "G03", "a sign permit with a fee not invoiced").fee("NEW", 40).expects(VERIFY, ["Uninvoiced fee"], views=mine))
+    add(sign(183, "G04", "a sign permit with a hold").condition("Hold").expects(VERIFY, ["Hold or lock"], views=mine))
+    add(sign(184, "G05", "its Zoning Review approved, not marked complete", ("Approved", "N", "N"))
+        .expects(VERIFY, ["Open prerequisite"], views=mine, other="Zoning Review (not marked complete)"))
+    add(sign(185, "G06", "its Issuance is done: no longer waiting", active="N", done="Y").expects(rows=0))
+    add(sign(186, "G07", "a sign permit whose task is named Permit Issuance", name="Permit Issuance").expects(views=mine))
+    add(sign(187, "G08", "no Zoning Review at all, no other queue lists it", None).expects(views=mine, basis="no_tasks"))
+    add(sign(188, "G09", "Zoning Review Not Required, no other queue lists it", ("Not Required", "N", "Y"))
+        .expects(views=mine, basis="not_required"))
+    add(sign(189, "G10", "a Zoning Letter at Issuance", prefix="ZONZL").expects(views=mine))
+    add(sign(190, "G11", "a building permit's task named only Issuance is not Permit Issuance", prefix="BLDRES", ptype="Building").expects(rows=0))
+    add(base(191, "G12", "a building permit with another active task named Issuance").task("Issuance", "In Progress", "Y", "N")
+        .expects(VERIFY, ["Open prerequisite"], other="Issuance"))
+    add(sign(192, "G13", "Issuance and Permit Issuance both active").issuance(process=2).expects(rows=2, views=mine))
     # Two permits under one record number (an identity conflict): the query
     # keeps both by full key; the page holds the merged record.
     a = base(84, "U05", "one record number, first Accela key").expects(VERIFY, ["Record identity"])

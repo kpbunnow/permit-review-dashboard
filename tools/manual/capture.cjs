@@ -221,6 +221,8 @@ SHOTS["view-site-plan"] = async p => {
 };
 SHOTS["sign-view"] = async p => {
   await ready(p); await view(p, "sign");
+  await p.locator("#cardsArea .card").filter({hasText: "At Permit Issuance"}).click(); await p.waitForTimeout(400);
+  await mark(p, [["#subChips", 1]]);
   await shot(p, "sign-view", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 490}});
 };
 SHOTS["my-work"] = async p => {

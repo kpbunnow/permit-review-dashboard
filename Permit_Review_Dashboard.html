@@ -2212,7 +2212,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
   <p id="statusCountScope" class="status-count-scope visually-hidden"></p>
   <div class="subchips hidden" id="subChips" role="group"
-       aria-label="Needs Review breakdown"></div>
+       aria-label="Breakdown of the chosen status"></div>
   <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
     <span class="fb-label">Active Filters:</span>
     <span id="activeFilterChips"></span>
@@ -3197,6 +3197,8 @@ var CONFIG = {
 
   PHONE_DIAL_PREFIX: "9",
   PERMIT_ISSUANCE_PHRASE: "permit issuance",
+  // The same stage's task name on sign permits (7.73, D-106).
+  SIGN_ISSUANCE_TASK: "Issuance",
   // Permit Issuance is the final workflow stage and always overrides review
   // categories. A former READY_OVERRIDES_TRACKS option was only honored by
   // summary counting; filters and metrics always treated these as ready.
@@ -3225,7 +3227,7 @@ var CONFIG = {
   // of "Sign" in the Sign/Letter view.
   LETTER_PREFIXES: ["ZONZL"],
   // Shared with the local unsent message writer at build time.
-  EMAIL_LINKS: {"coa": ["How to Apply for a Certificate of Approval (COA)", "https://www.cityofmadison.com/dpced/planning/historic-preservation"], "landmark": ["Secretary of the Interior's Standards for Rehabilitation (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf"], "district": ["Historic District Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf"], "design": ["Illustrated Design Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"], "payment": ["Pay online", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"], "booking": ["Book Permit Counter Appointment", "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"], "link_online_account": ["Online Account Login", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"]}
+  EMAIL_LINKS: {"coa": ["How to Apply for a Certificate of Approval (COA)", "https://www.cityofmadison.com/dpced/planning/historic-preservation"], "landmark": ["Secretary of the Interior's Standards for Rehabilitation (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf"], "district": ["Historic District Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf"], "design": ["Illustrated Design Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"], "payment": ["Pay online", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"], "booking": ["Book Permit Counter Appointment", "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"], "link_online_account": ["Online Account Login", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"], "link_online_permit_portal": ["Online Permit Portal", "https://aca-prod.accela.com/MADISON/Cap/CapHome.aspx?module=Permitting&TabName=Permitting&TabList=Home%7C0%7CPermitting%7C1%7CLicenses%7C2%7CEnforcement%7C3%7CLand%7C4%7CServiceRequest%7C5%7CContracts%7C6%7CPostings%7C7%7CWeightsMeasures%7C8%7CCurrentTabIndex%7C1"]}
 };
 
 // Category constants (display order matters)
@@ -3660,6 +3662,11 @@ function intakeCardBlurbs(){
 //              workflow: landUseListedWithoutTask, D-44). recordOpen is not
 //              asked for such a record, so the function itself must refuse a
 //              closed one. Default: a record needs a task that passes the filters
+//   quietCategories  cards shown only while a record is in them, as Other is
+//   adds       other sources that add records of their own to this view, by id
+//              (ADDED_RECORDS in 57-reports.js names them in its notices)
+//   issuanceSubs  its At Permit Issuance card opens into Ready To Issue,
+//              Balance Due and Needs Verification (ISSUANCE_SUBS)
 //   hideOverdue  this view and its queues do not offer the Overdue Queue
 //              choice: nothing there is ever overdue (Ready To Issue, D-29;
 //              Issued permits and Certificate of Occupancy, D-46)
@@ -3733,8 +3740,14 @@ var REVIEW_TYPES = [
     // Sign permits are zoning reviews, so the view reads the zoning track.
     // 6.87 (maintainer): Zoning Letters (ZONZL) are listed here too, so the
     // view is "Sign/Letter"; its id stays "sign" (saved filters store it).
-    requires: ["haszon", "sign"], excludes: [], letterSource: "tasks",
-    approvedLabel: "Approved – Building Review Due" },
+    // 7.73 (D-106): and sign permits at Issuance, from the live issuance
+    // answer. No sign permit or letter has a Building Code review, so no card
+    // waits for one: Review Done shows only while a permit is approved and
+    // not at Issuance yet, so the cards still add up.
+    requires: ["haszon", "sign"], excludes: [], adds: ["tasks", "issuance"],
+    quietCategories: [CAT_REV_DONE], issuanceSubs: true,
+    categoryBlurbs: (function(){ var b = {}; b[CAT_REV_DONE] = "The Zoning Review is approved, and the permit is not at Issuance yet."; return b; })(),
+    approvedLabel: "Review Done" },
   { id: "hist", label: "Historic", track: "hist",
     selector: "historic",
     requires: ["hashist"], excludes: [],
@@ -3937,7 +3950,7 @@ var VIEW_FIELDS = {
   excludes: ["eligibility", "array"], recordPrefixes: ["eligibility", "array"], recordOpen: ["eligibility", "function"],
   online: ["eligibility", "boolean"],
   report: ["sources", "string"], reportSchema: ["sources", "number"], loadOnOpen: ["sources", "boolean"],
-  countsNeed: ["sources", "string"], letterSource: ["sources", "string"], loadedText: ["sources", "function"],
+  countsNeed: ["sources", "string"], adds: ["sources", "array"], loadedText: ["sources", "function"],
   noun: ["fields", "string"], startLabel: ["fields", "string"],
   dateHeading: ["fields", "string"], daysHeading: ["fields", "string"], rowReason: ["fields", "function"], statusDateLabel: ["fields", "string"],
   approvedLabel: ["fields", "string"], why: ["fields", "string"], detailLead: ["fields", "string"],
@@ -3947,7 +3960,7 @@ var VIEW_FIELDS = {
   hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
-  hideCategories: ["categories", "array"], regroup: ["categories", "function"],
+  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"],
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
   queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],
@@ -4774,10 +4787,11 @@ function betterRank(cand, cur){
 // a permit in a different bucket on a different day. Choose the
 // authoritative row instead and take status, reviewer, date and comments
 // from it together.
-function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate){
+// `newer`: the caller knows that this row is the later reading.
+function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate, newer){
   var rank = trackRank(date, status, reviewer, comments, workflowTime(rawDate));
   var key = "_" + prefix + "_rank";
-  if (!betterRank(rank, p[key])) return;
+  if (!newer && !betterRank(rank, p[key])) return;
   p[key] = rank;
   p[prefix + "_status"]      = status;
   p[prefix + "_reviewer"]    = reviewerName(reviewer);
@@ -4859,7 +4873,11 @@ function mergeRow(p, row){
   var taskVal = cellVal(row, "ACTIVE_WORKFLOW");
   if (taskVal) {
     if (!p.task) p.task = taskVal;
-    if (taskVal.toLowerCase().indexOf(CONFIG.PERMIT_ISSUANCE_PHRASE) >= 0) {
+    // A sign permit's stage is named Issuance; it stays under its review
+    // while that is active too (7.73).
+    var names = taskVal.split(",").map(taskNameKey);
+    if (taskVal.toLowerCase().indexOf(CONFIG.PERMIT_ISSUANCE_PHRASE) >= 0 ||
+        (isSignPermit(p.record_id) && names.indexOf(taskNameKey(CONFIG.SIGN_ISSUANCE_TASK)) >= 0 && names.indexOf("zoningreview") < 0)) {
       p.ready = true;
       p.task = taskVal;
     }
@@ -6443,7 +6461,7 @@ function clockFrom(p, facts, trk, start, line){
     return { days: days, date: stxt, label: "Since status " + stxt, cat: cat, sub: sub,
              from: "the review's status date, " + stxt };
   }
-  if (trk === "iss" && issuanceUsesFiled(p)) start = "filed";
+  if ((trk === "iss" || p.intake_from === "issuance") && issuanceUsesFiled(p)) start = "filed";
   if (p.from_task_list) {
     return { days: startDays, date: startTxt, label: "Since earliest task date " + startTxt, cat: cat, sub: sub,
              from: "the earliest assignment or status date, " + startTxt };
@@ -8327,8 +8345,8 @@ var REPORT_SOURCES = {
   issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages", complete: true,
-      schema: 5, nullable: ["IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
+      scope: "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task (Issuance on a Zoning record); includes reviewed and no-review workflows; says nothing about other record types or stages", complete: true,
+      schema: 6, nullable: ["ZoningStatus", "ZoningStatusDate", "ZoningActionBy", "ZoningComments", "IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
         "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "FeeNew", "Holds", "OtherOpenCount", "BuildingCount", "BuildingNotIssued", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
@@ -9307,13 +9325,18 @@ function freshnessDetail(c){
 // when their text changes: rewriting the banner under a focused Retry button
 // would drop keyboard focus.
 var _freshHtml = {badges: null, banner: null};
+// The records a view gets from a source beside its own report (`adds`).
+var ADDED_RECORDS = {tasks: "zoning letters", issuance: "sign permits at issuance"};
+function addedMissing(id){ return ADDED_RECORDS[id].charAt(0).toUpperCase() + ADDED_RECORDS[id].slice(1) + " may be missing."; }
 function viewSourceNotice(view, meta, reports){
-  if (view && view.letterSource && reports) {
-    var state = freshnessState(reports[view.letterSource], new Date());
-    if (state === "loading") return "The Assignments report is loading. Zoning letters may be missing.";
-    if (state === "unavailable" || state === "idle") return "The Assignments report is unavailable. Zoning letters may be missing.";
-    if (state === "stale" || state === "old") return "The Assignments report is out of date. Check zoning letters in Accela.";
-  }
+  var added = (reports && view && view.adds || []).map(function(id){
+    var state = freshnessState(reports[id], new Date()), name = "The " + REPORT_SOURCES[id].label + " report is ";
+    if (state === "loading") return name + "loading. " + addedMissing(id);
+    if (state === "unavailable" || state === "idle") return name + "unavailable. " + addedMissing(id);
+    if (state === "stale" || state === "old") return name + "out of date. Check " + ADDED_RECORDS[id] + " in Accela.";
+    return "";
+  }).filter(Boolean).join(" ");
+  if (added) return added;
   if (!view || !view.reportSchema || !meta || !meta.ok || (meta.schema || 0) >= view.reportSchema) return "";
   return "This older or unversioned copy cannot confirm full coverage for " + view.label +
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
@@ -9337,18 +9360,18 @@ function reportsWait(ids, reports, all){
   return (all ? ["missing", "loading"] : ["loading", "missing"]).filter(function(w){ return waits.indexOf(w) >= 0; })[0] || "";
 }
 // The reports that decide which rows a view lists: its own, the one its count
-// needs and, for Sign/Letter, the task list that adds letters. Never one that
+// needs and, for Sign/Letter, the two that add records (`adds`). Never one that
 // only adds details, such as contacts.
 function viewListSources(rt){
   var def = reviewTypeDef(rt);
-  return queueCountSources(def).concat(def.letterSource || []);
+  return queueCountSources(def).concat(def.adds || []);
 }
 function viewWait(rt, reports){
   var def = reviewTypeDef(rt), wait = reportsWait(queueCountSources(def), reports, true);
-  if (def.letterSource && wait !== "loading") {
-    var letters = sourceWait((reports || {})[def.letterSource]);
-    wait = letters === "loading" ? letters : wait || letters;
-  }
+  (def.adds || []).forEach(function(id){
+    var added = sourceWait((reports || {})[id]);
+    wait = wait === "loading" || added === "loading" ? "loading" : wait || added;
+  });
   return wait || (onlineUnavailable(def) ? "missing" : "");
 }
 var COUNT_WAIT = {loading: {text: "\u2026", say: "loading"}, missing: {text: "\u2013", say: "not available"}};
@@ -9384,7 +9407,7 @@ function viewSourceIds(rt){
   // Counts on the same screen can depend on a different list, e.g.
   // Intake on Ready To Issue and the Building Code exclusion on both.
   queueFamilySources(def).forEach(add);
-  add(def.letterSource);
+  (def.adds || []).forEach(add);
   return ids;
 }
 
@@ -9404,13 +9427,13 @@ var INCOMPLETE_TEXT = {
 
 var SITE_UNCHECKED_WHERE = "Choose Building Plan Not Checked under Queue to see which.";
 function viewCompleteness(rt, reports, now){
-  var def = reviewTypeDef(rt), own = def.report || "main", out = [];
+  var def = reviewTypeDef(rt), own = def.report || "main", adds = def.adds || [], out = [];
   reports = reports || {};
   viewSourceIds(rt).forEach(function(id){
     var meta = reports[id];
     // Another section's or another view's report not asked for yet is idle,
     // not missing, unless this view cannot be complete without it.
-    if (id !== own && id !== def.letterSource && meta && meta.requested === false && !meta.loading && !meta.at) return;
+    if (id !== own && adds.indexOf(id) < 0 && meta && meta.requested === false && !meta.loading && !meta.at) return;
     if (meta && meta.loading && meta.ok && meta.at) meta = Object.assign({}, meta, {loading: false});
     var c = sourceCoverage(id, meta, now, reports), state = c.state, n = meta && meta.uncheckedSites || 0;
     var unchecked = n ? "could not be checked for " + n + (n === 1 ? " open record" : " open records") : "";
@@ -9426,7 +9449,7 @@ function viewCompleteness(rt, reports, now){
     // says what the banner above the list said until then: not while an
     // earlier copy is shown, nor when another report it needs has failed.
     var note = state !== "loading" ? "" : id === own ? (meta && meta.at) || viewWait(rt, reports) !== "loading" ? "" : "The " + (def.noun || "permits") + " appear here when they arrive."
-      : id === def.letterSource ? "Zoning letters may be missing." : "";
+      : adds.indexOf(id) >= 0 ? addedMissing(id) : "";
     out.push({id: id, label: label, state: state, text: text, note: note,
       detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
   });
@@ -9437,7 +9460,7 @@ function viewCompleteness(rt, reports, now){
     out.push({id: own, label: ownLabel, state: "incomplete records", text: gapText, note: "",
       detail: ownLabel + " " + gapText + ". Open the Check LM Workflow queue to see " + (gaps === 1 ? "it" : "them") + "."});
   }
-  var schema = viewSourceNotice(def.letterSource ? Object.assign({}, def, {letterSource: null}) : def, reports[own], reports);
+  var schema = viewSourceNotice(def.adds ? Object.assign({}, def, {adds: null}) : def, reports[own], reports);
   if (schema) out.push({id: own, label: (REPORT_SOURCES[own] || {}).label || own, state: "unconfirmed",
     text: "cannot confirm full coverage", detail: schema});
   return out;
@@ -9496,9 +9519,10 @@ function viewBanner(id, reports, now){
   // TRIAL-30: nothing to do about a report on its first load, so the yellow
   // flag says it alone. The banner is for what staff can act on.
   if (f.state === "loading") f = Object.assign({}, f, {banner: ""});
-  var notice = view.letterSource && freshnessState(reports[view.letterSource], now) === "loading" ? "" :
-    viewSourceNotice(view, reports[id], reports);
-  if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
+  // One of the reports that add records, still loading, is the yellow flag's.
+  var settled = view.adds ? Object.assign({}, view, {adds: view.adds.filter(function(x){ return freshnessState(reports[x], now) !== "loading"; })}) : view;
+  var notice = viewSourceNotice(settled, reports[id], reports);
+  if (notice) f = Object.assign({}, f, {icon: f.banner ? f.icon : "\u26A0", banner: f.banner ? f.banner + " " + notice : notice});
   return f;
 }
 
@@ -9915,8 +9939,10 @@ function parseIssuanceXml(text, sourceLabel){
     // A no-review flag cannot broaden the accepted record population. Check
     // source metadata, never guess the type from its public-number prefix.
     inScope: function(row){
-      return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(collapse(row.RecordType)) >= 0 &&
-        taskNameKey(row.Task) === "permitissuance" && taskOutstanding(taskFlagFields(row.Active, row.Complete));
+      var type = collapse(row.RecordType), task = taskNameKey(row.Task);
+      return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(type) >= 0 &&
+        (task === "permitissuance" || (type === "zoning" && task === taskNameKey(CONFIG.SIGN_ISSUANCE_TASK))) &&
+        taskOutstanding(taskFlagFields(row.Active, row.Complete));
     }
   });
 }
@@ -10105,7 +10131,36 @@ function finishIssuance(){
     if ((p.has_isd || p.has_cof) && !p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
   });
   markUnmatchedApplicants(applicants);
+  (_issuanceRows || new Map()).forEach(function(row, p){ if (isSignPermit(p.record_id)) listSignAtIssuance(p, row); });
   _issuanceRows = null;
+}
+
+// 7.73 (D-106, maintainer, December 28, 2026): "once the zoning review has been
+// completed and the permit advances to the issuance workflow task, I want you to
+// incorporate it ... Currently, that gets dropped." The active workflow report
+// drops a sign permit then, and its task is called Issuance, not Permit
+// Issuance. This live answer lists it, with its Zoning Review as Accela reports
+// it (nothing is made up: a review it does not report has no status), which
+// also settles a report of the same day that still shows the review as open.
+// While that review is open beside Issuance, the permit stays with its
+// reviewer, under the review's own card.
+// Nothing of the row is taken while sources disagree on the record's key: the
+// answer may then be another permit's, so a review that is open stays open.
+function listSignAtIssuance(p, row){
+  p.has_zon = true;
+  function reviewing(){ return ["open", "not started"].indexOf(reviewStanding(p, "zon")) >= 0; }
+  if (identityConflict(p)) { if (!p.sources.main || !reviewing()) p.ready = true; return; }
+  var status = clean(row.ZoningStatus), raw = clean(row.ZoningStatusDate), date = parseDate(raw);
+  var sameDay = !!(date && p.zon_status_date) && +dayStart(date) === +dayStart(p.zon_status_date);
+  if (status) adoptTrack(p, "zon", status, clean(row.ZoningActionBy), date, clean(row.ZoningComments), raw, sameDay);
+  // Named active by the answer itself: open even before it has a status.
+  var named = clean(row.OtherOpen).split(",").some(function(n){ return taskNameKey(n) === "zoningreview"; });
+  if (named && reviewing()) return;
+  var open = liveTasksFor(p, "zon").some(taskOutstanding) || (p.zon_status_date && (!date || p.zon_status_date > date) && !!status);
+  if (open && reviewStanding(p, "zon") === "open") return;
+  p.ready = true;
+  p.task = clean(row.Task);
+  if (!p.intake_date && issuanceStart(p)) { p.intake_date = issuanceStart(p); p.intake_raw = fmtDate(p.intake_date); p.intake_from = "issuance"; }
 }
 
 // Do the Online Permits queues list this permit under No review needed now?
@@ -17451,12 +17506,30 @@ var NEEDS_REVIEW_SUBS = [
   { value: SUB_UNDER,        label: "Assigned For Initial Review" },
   { value: SUB_REV_RECEIVED, label: "Revision Received" }
 ];
+// 7.73 (D-106): At Permit Issuance opens the same way in a view that sets
+// issuanceSubs (Sign/Letter), into the answers the Online Permits cards give.
+// No sign permit waits on a building permit, so that one is not here.
+var ISSUANCE_SUBS = [
+  { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data. Confirm in Accela before issuing." },
+  { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "At issuance with a balance due and nothing else in the way." },
+  { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Read the reason on each row." }
+];
+// The card a smaller choice belongs to, or "" for a value that is none.
+function subChipCard(value){
+  function has(list){ return list.some(function(s){ return s.value === value; }); }
+  return has(NEEDS_REVIEW_SUBS) ? CAT_NEEDS_REV : has(ISSUANCE_SUBS) ? CAT_READY : "";
+}
+// A task's smaller choice. Without issuance evidence its readiness is not
+// verified, which is a permit to check.
+function taskSubChip(t){ return t.sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : t.sub; }
+// The cards that open into smaller choices in this view.
+function subChipCards(view){ return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : []); }
 
 function buildNeedsReviewSubChips(){
   var box = document.getElementById("subChips");
   if (!box) return;
-  box.innerHTML = NEEDS_REVIEW_SUBS.map(function(s){
-    return '<label class="subchip">' +
+  box.innerHTML = NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){
+    return '<label class="subchip"' + (s.why ? ' title="' + esc(s.why) + '"' : '') + '>' +
       '<input type="checkbox" class="f-needsub" value="' + esc(s.value) + '">' +
       '<span class="subchip-n" data-subchip-count="' + esc(s.value) + '">0</span>' +
       '<span class="subchip-l">' + esc(s.label) + '</span>' +
@@ -18376,7 +18449,7 @@ function normalizeSavedFilters(snap){
   var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) :
     ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved", "bpunchecked"] : view.hideOverdue ? [] : ["overdue"]);
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
-    needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
+    needSubs: values(snap.needSubs, NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){ return s.value; })),
     revs: values(snap.revs), groups: values(snap.groups),
     taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
     // Never restore a hidden parent preset into a child queue.
@@ -18841,13 +18914,14 @@ var EMAIL_TEMPLATES = [
 // of tools/make_email_places.cjs.
 var TEMPLATE_CARDS = {card_inline: CAT_IN_LINE, card_review: CAT_NEEDS_REV, card_applicant: CAT_ON_APPL,
   card_done: CAT_REV_DONE, card_ready: CAT_READY, card_other: CAT_OTHER};
-var TEMPLATE_SUBS = {sub_under: SUB_UNDER, sub_received: SUB_REV_RECEIVED};
+var TEMPLATE_SUBS = {sub_under: SUB_UNDER, sub_received: SUB_REV_RECEIVED,
+  sub_ready: SUB_ISS_READY, sub_balance: SUB_ISS_BALANCE, sub_verify: SUB_ISS_VERIFY};
 
 // Would the list of this view show the record with only this filter chosen?
 // Asked of the list's own tests (filteredTasks, taskCategoryMatches), so a
 // template and the list cannot disagree.
 function templateFilterMatches(rule, p, rt){
-  var view = reviewTypeDef(rt), sub = TEMPLATE_SUBS[rule], card = sub ? CAT_NEEDS_REV : TEMPLATE_CARDS[rule];
+  var view = reviewTypeDef(rt), sub = TEMPLATE_SUBS[rule], card = sub ? subChipCard(sub) : TEMPLATE_CARDS[rule];
   var preset = rule.indexOf("queue_") === 0 ? rule.slice(6) : "all";
   if (!card && preset === "all") return false;
   if (preset === "unassigned" && view.queueOf) preset = "online-unassigned";
@@ -18901,7 +18975,7 @@ function projectEmailTemplate(item){
   return t;
 }
 
-var ALL_EMAIL_TEMPLATES = projectEmailTemplates([{"id": "t1045880718-2407861241-756656747", "view": "failinsp", "name": "Failed Inspection Follow-Up Reminder", "subject": "{address} - {record} Inspection Needed for Project", "body": "Permit Holder,\n\nThis is a notification your open permit shows several weeks have passed since your last requested inspection.  Your last inspection contained items that required correction and need to be completed and inspected before you may proceed.  When corrections are made please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.\n", "rule": "manual"}, {"id": "t1981350196-1855480435-1981996322", "view": "plan", "name": "Issue Permit Reminder", "subject": "{record} - {address} - Issue Permit Reminder", "body": "Applicant,\n\nThis is a reminder that your permit application has been reviewed and approved but the permit has not yet been issued.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nPlease arrange to have the contractor book an appointment at our permit counter to pay any outstanding fees and collect the approved plans so the permit can be issued.\n{booking}\n", "rule": "card_ready"}, {"id": "t1539278124-1947755201-1687790868", "view": "issue", "name": "Balance Due", "subject": "{record} - {address} - Permit Fee Balance Due", "body": "Applicant,\n\nYour permit application has a balance due that must be paid before the permit can be issued.  The amount due is {amount}.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nPlease log into your online account, find the permit in the search for permits tab, add the fee to cart and complete the payment for your permit to be processed.\n{link_online_account}", "rule": "card_applicant"}, {"id": "t2908644225-200826344-2939056660", "view": "needinsp", "name": "Inspection Reminder", "subject": "{record} - {address} - Permit Inspection Reminder", "body": "Permit Holder,\n\nThis is a notification your open permit shows no inspections have been completed.  This is a reminder that when work is ready please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Inspections may be requested when areas needing approval have been completed. Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.", "rule": "card_review"}, {"id": "t731976645-933553606-3365337118", "view": "expiring", "name": "Expiration Reminder", "subject": "{record} - {address} - Permit Expiration", "body": "Permit Holder,\n\nYour open permit is nearing expiration.  Permits are valid for a period of 2 years from the date of issuance.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nPlease complete any remaining work and arrange for a final inspection before the expiration date.  You may contact our office at (608)266-4551 x 1 to schedule a final inspection.  Failure to contact our office or complete a final inspection and obtain approval by the expiration date will result in permit closure without project approval.", "rule": "manual"}, {"id": "dash_historic_instructions", "view": "hist", "name": "Historic or Landmark Application Instructions", "subject": "{record} - {address} - Historic or Landmark Application Instructions", "body": "Applicant,\n\nWe have received your online application.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nThis property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.\n\nPlease review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at {team}.\n\n{coa}\n\nLocal Landmarks:\n{landmark}\n\nLocal Historic Districts:\n{district}\n{design}\n\nYou may contact the Preservation team at {team} or {phone} (email is preferred).\n\nPlease be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.\n\nThank you,", "rule": "card_inline"}, {"id": "t3444419229-1180161514-3449610174", "view": "nextinsp", "name": "Inspection Follow-Up Reminder", "subject": "{address} - {record} Inspection Needed for Project", "body": "Permit Holder,\n\nThis is a notification your open permit shows several weeks have passed since your last completed inspection.  This is a reminder that when work is ready please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Inspections may be requested when areas needing approval or corrections have been completed. Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.\n", "rule": "manual"}]).concat(EMAIL_TEMPLATES);
+var ALL_EMAIL_TEMPLATES = projectEmailTemplates([{"id": "t1045880718-2407861241-756656747", "view": "failinsp", "name": "Failed Inspection Follow-Up Reminder", "subject": "{address} - {record} Inspection Needed for Project", "body": "Permit Holder,\n\nThis is a notification your open permit shows several weeks have passed since your last requested inspection.  Your last inspection contained items that required correction and need to be completed and inspected before you may proceed.  When corrections are made please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.\n", "rule": "manual"}, {"id": "t1981350196-1855480435-1981996322", "view": "plan", "name": "Issue Permit Reminder", "subject": "{record} - {address} - Issue Permit Reminder", "body": "Applicant,\n\nThis is a reminder that your permit application has been reviewed and approved but the permit has not yet been issued.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nPlease arrange to have the contractor book an appointment at our permit counter to pay any outstanding fees and collect the approved plans so the permit can be issued.\n{booking}\n", "rule": "card_ready"}, {"id": "t1539278124-1947755201-1687790868", "view": "issue", "name": "Permit Balance Due", "subject": "{record} - {address} - Permit Fee Balance Due", "body": "Applicant,\n\nYour permit application has a balance due that must be paid before the permit can be issued.  The amount due is {amount}.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nPlease log into your online account, find the permit in the search for permits tab, add the fee to cart and complete the payment for your permit to be processed.\n{link_online_account}", "rule": "card_applicant"}, {"id": "t2908644225-200826344-2939056660", "view": "needinsp", "name": "Inspection Reminder", "subject": "{record} - {address} - Permit Inspection Reminder", "body": "Permit Holder,\n\nThis is a notification your open permit shows no inspections have been completed.  This is a reminder that when work is ready please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Inspections may be requested when areas needing approval have been completed. Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.", "rule": "card_review"}, {"id": "t731976645-933553606-3365337118", "view": "expiring", "name": "Expiration Reminder", "subject": "{record} - {address} - Permit Expiration", "body": "Permit Holder,\n\nYour open permit is nearing expiration.  Permits are valid for a period of 2 years from the date of issuance.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nPlease complete any remaining work and arrange for a final inspection before the expiration date.  You may contact our office at (608)266-4551 x 1 to schedule a final inspection.  Failure to contact our office or complete a final inspection and obtain approval by the expiration date will result in permit closure without project approval.", "rule": "manual"}, {"id": "dash_historic_instructions", "view": "hist", "name": "Historic or Landmark Application Instructions", "subject": "{record} - {address} - Historic or Landmark Application Instructions", "body": "Applicant,\n\nWe have received your online application.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nThis property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.\n\nPlease review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at {team}.\n\n{coa}\n\nLocal Landmarks:\n{landmark}\n\nLocal Historic Districts:\n{district}\n{design}\n\nYou may contact the Preservation team at {team} or {phone} (email is preferred).\n\nPlease be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.\n\nThank you,", "rule": "card_inline"}, {"id": "t3444419229-1180161514-3449610174", "view": "nextinsp", "name": "Inspection Follow-Up Reminder", "subject": "{address} - {record} Inspection Needed for Project", "body": "Permit Holder,\n\nThis is a notification your open permit shows several weeks have passed since your last completed inspection.  This is a reminder that when work is ready please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Inspections may be requested when areas needing approval or corrections have been completed. Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.\n", "rule": "manual"}, {"id": "t1798909540-3583012345-3465924615", "view": "sign", "name": "Sign Permit Balance Due", "subject": "{record} - {address} - Sign Permit Fee Balance Due", "body": "Hello,\n\nWe are ready to collect payment for this sign permit.  The total fee is {amount}.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nUse our online system to quickly pay for your permit.\n\nTo pay for your permit online\n1. Visit our online permit portal (link below) and scroll down\n2. Enter the street number in the \"From\" field and the first three letters of the street name\n3. Leave everything else blank\n4. Scroll down and click Search\n5. Click on Pay Fees Due\n6. Click Continue Application and it should lead you to checkout\n\n{link_online_permit_portal}\n\nIf you need help with the online payment process call (608) 266-4551 x 3 between 7:00 am - 4:30 pm on regular business days.", "rule": "sub_balance"}]).concat(EMAIL_TEMPLATES);
 
 // Blank Email is chosen when the contacts open, and staff pick a template.
 // These two came chosen before the maintainer rewrote them, and still do, on
@@ -19404,7 +19478,7 @@ var DRAWER_DATES = { landuse: "opened", tasks: "earliest task date", intake: "fi
 function drawerFactsHtml(p, view, lead, t){
   var start = p.from_task_list ? "earliest task date" : (view.startLabel || "intake");
   var startDate = view.track === "iss" ? issuanceStart(p) : p.intake_date;
-  if (view.track === "iss" && issuanceUsesFiled(p)) start = "filed";
+  if ((view.track === "iss" || p.intake_from === "issuance") && issuanceUsesFiled(p)) start = "filed";
   // These views' own start (issue, certificate) is the clock's, in the first
   // line; the record's other date is named for what it is, never "Issued".
   if (view.track === "isd" || view.track === "cof") start = DRAWER_DATES[p.intake_from] || "intake";
@@ -19437,7 +19511,7 @@ function drawerWarningsHtml(p){
   var out = [identityConflictText(p)].filter(Boolean);
   // Not the reports that only count the queues beside this one.
   var own = reviewTypeDef(reviewType()).report || "main";
-  var reads = [own, reviewTypeDef(reviewType()).letterSource].concat(reportCompanions(own), ((REPORT_SOURCES[own] || {}).contract || {}).depends || []);
+  var reads = [own].concat(reviewTypeDef(reviewType()).adds || [], reportCompanions(own), ((REPORT_SOURCES[own] || {}).contract || {}).depends || []);
   if (STATE.reports) viewCompleteness(reviewType(), STATE.reports, new Date()).forEach(function(x){
     if (x.state === "incomplete records") return;     // said on those records themselves
     if ((REPORT_SOURCES[x.id] || {}).saidInSection) return;   // its own section below says so
@@ -20043,8 +20117,9 @@ function readFilters(){
   // Sub-chips only bite while their parent chip is selected. Without this
   // test a stale sub-selection would keep filtering for one pass after
   // Needs Review was switched off, quietly dropping a record.
-  f.needSubs = (f.cats.indexOf(CAT_NEEDS_REV) >= 0) ? checkedVals("f-needsub") : [];
   f.rt = reviewType();
+  var open = subChipCards(reviewTypeDef(f.rt)).filter(function(c){ return f.cats.indexOf(c) >= 0; });
+  f.needSubs = checkedVals("f-needsub").filter(function(s){ return open.indexOf(subChipCard(s)) >= 0; });
   // Reviewer names belong to a section (syncSectionPills): a name ticked in
   // the other section's list must not filter this one.
   f.section = sectionOf(f.rt);
@@ -20188,8 +20263,9 @@ function recordPasses(f, r){
   return true;
 }
 function taskCategoryMatches(f, t){
-  return (!f.cats.length || f.cats.indexOf(t.cat) >= 0) &&
-    (!(f.needSubs.length && t.cat === CAT_NEEDS_REV) || f.needSubs.indexOf(t.sub) >= 0);
+  // A card's smaller choices narrow that card alone.
+  var subs = f.needSubs.filter(function(s){ return subChipCard(s) === t.cat; });
+  return (!f.cats.length || f.cats.indexOf(t.cat) >= 0) && (!subs.length || subs.indexOf(taskSubChip(t)) >= 0);
 }
 
 // Show or hide every row. Returns the counts the header needs.
@@ -20282,13 +20358,14 @@ function filterRecords(f){
   return out;
 }
 
-// A record counts once per category (and Needs Review sub-status) it has.
+// A record counts once per category (and smaller choice of it) it has.
 function countChips(tasks, out){
   var counted = {}, subCounted = {};
   tasks.forEach(function(t){
     if (!counted[t.cat]) { out.chipCounts[t.cat] = (out.chipCounts[t.cat] || 0) + 1; counted[t.cat] = true; }
-    if (t.cat === CAT_NEEDS_REV && t.sub && !subCounted[t.sub]) {
-      out.subChipCounts[t.sub] = (out.subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
+    var sub = taskSubChip(t);
+    if (sub && !subCounted[sub] && subChipCard(sub) === t.cat) {
+      out.subChipCounts[sub] = (out.subChipCounts[sub] || 0) + 1; subCounted[sub] = true;
     }
   });
 }
@@ -20747,7 +20824,7 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
       label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") });
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
-  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
+  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: categoryLabel(subChipCard(s), reviewType()) + ": " + s }); });
   revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewTypeDef(reviewType()).taskTypeFilter ? "Assigned Staff: " : "Reviewer: ") + r }); });
   var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/i, "");
   groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
@@ -20896,32 +20973,34 @@ function sortByAge(){
   forgetListRows();
 }
 
-// The sub-chips are only meaningful while Needs Review is selected. When it
+// The sub-chips are only meaningful while their card is selected. When it
 // isn't, they're hidden AND cleared - leaving a stale selection behind would
 // silently narrow the view the next time Needs Review was switched on.
 function updateSubChips(subCounts, cats, wait){
   var box = document.getElementById("subChips");
   if (!box) return;
-  var show = cats.indexOf(CAT_NEEDS_REV) >= 0;
-  box.classList.toggle("hidden", !show);
-  if (!show) {
-    barAll(".f-needsub").forEach(function(e){ e.checked = false; });
-    return;
-  }
+  var open = subChipCards(reviewTypeDef(reviewType())).filter(function(c){ return cats.indexOf(c) >= 0; });
+  box.classList.toggle("hidden", !open.length);
+  barAll(".f-needsub").forEach(function(e){
+    var show = open.indexOf(subChipCard(e.value)) >= 0;
+    e.closest(".subchip").classList.toggle("hidden", !show);
+    if (!show) e.checked = false;
+  });
+  if (!open.length) return;
   barAll("[data-subchip-count]").forEach(function(el){
     setCount(el, subCounts[el.getAttribute("data-subchip-count")], wait);
   });
 }
 
 function recountCards(counts, wait){
+  var quiet = [CAT_OTHER].concat(reviewTypeDef(reviewType()).quietCategories || []);
   barAll("[data-card-count]").forEach(function(el){
     var cat = el.getAttribute("data-card-count");
     setCount(el, counts[cat], wait);
-    // An empty "Other" card is not shown (unless it is a chosen filter).
-    if (cat === CAT_OTHER) {
-      var card = el.closest(".card"), box = card && card.querySelector("input");
-      if (card) card.classList.toggle("card-empty", !counts[cat] && !(box && box.checked));
-    }
+    // An empty "Other" card, or one the view declares quiet, is not shown
+    // (unless it is a chosen filter).
+    var card = el.closest(".card"), box = card && card.querySelector("input");
+    if (card) card.classList.toggle("card-empty", quiet.indexOf(cat) >= 0 && !counts[cat] && !(box && box.checked));
   });
 }
 
@@ -21016,7 +21095,7 @@ function listCopyRow(r, rt, approvalGap){
 // A source that decides which rows the view lists has not arrived yet and none
 // of its records are here: "Nothing to copy" read as an empty queue. Those
 // are the reports its count needs (the inspection summary of three Issued
-// permits queues) and, for Sign/Letter, the task list that adds letters; never
+// permits queues) and, for Sign/Letter, the two that add records (`adds`); never
 // one that only adds details, such as contacts. Once a needed one failed with
 // no copy, nothing can be listed whatever else is loading. One that failed but
 // kept its earlier copy can still list rows, so it does not end the wait, though
@@ -21028,7 +21107,7 @@ function listStillLoading(rt){
     return function(id){ var meta = reports[id]; return !!meta && !meta.at && !!meta.loading === loading; };
   }
   var coming = needed.some(without(true)) && !needed.some(without(false));
-  return (coming || [].concat(def.letterSource || []).some(without(true))) &&
+  return (coming || (def.adds || []).some(without(true))) &&
     !listRows().some(function(r){ return inReviewType(r, rt); });
 }
 
@@ -21123,6 +21202,12 @@ function searchAllScope(reports){
     else if (!meta || !meta.at) missing.push({view: v, why: meta && meta.loading ? "loading" :
       meta && meta.message ? "could not be loaded" : "not loaded"});
     else ready.push(v);
+    // Searched, but without the records another report adds to it (7.73).
+    if (meta && meta.at) (v.adds || []).forEach(function(id){
+      var wait = sourceWait(reports[id]);
+      if (wait && !(reports[id] || {}).at) missing.push({view: v, source: id, why: wait === "loading" ? "loading" :
+        (reports[id] || {}).message ? "could not be loaded" : "not loaded"});
+    });
   });
   return {ready: ready, missing: missing};
 }
@@ -21166,10 +21251,10 @@ function searchAllHtml(term, result, scope){
     // A tab's queues read its report, so they are named once, by the tab,
     // when the tab itself is in the same state.
     var whyOf = {};
-    scope.missing.forEach(function(m){ whyOf[m.view.id] = m.why; });
+    scope.missing.forEach(function(m){ if (!m.source) whyOf[m.view.id] = m.why; });
     var names = scope.missing.filter(function(m){
       return !(m.view.queueOf && whyOf[m.view.queueOf] === m.why);
-    }).map(function(m){ return searchAllViewName(m.view) + " (" + m.why + ")"; });
+    }).map(function(m){ return searchAllViewName(m.view) + (m.source ? ", " + ADDED_RECORDS[m.source] : "") + " (" + m.why + ")"; });
     var loadable = scope.missing.some(searchAllLoadable);
     parts.push('<p class="sa-missing">Not searched: ' + esc(names.join(", ")) + '.' +
       (loadable ? ' <button type="button" class="src-act" id="searchAllLoad">Load And Search Them</button>' : '') + '</p>');

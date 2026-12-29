@@ -555,6 +555,10 @@
         "BuildingNotIssued",
         "NoReview",
         "NoReviewReason",
+        "ZoningStatus",
+        "ZoningStatusDate",
+        "ZoningActionBy",
+        "ZoningComments",
         "IntakeDate",
         "FiledDate",
         "ApplicantName",
@@ -571,8 +575,8 @@
         "AccelaID3"
       ],
       "role": "records",
-      "schema": 5,
-      "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages",
+      "schema": 6,
+      "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task (Issuance on a Zoning record); includes reviewed and no-review workflows; says nothing about other record types or stages",
       "timeout_s": 60
     },
     "issued": {
@@ -1430,6 +1434,10 @@
         "BuildingNotIssued",
         "NoReview",
         "NoReviewReason",
+        "ZoningStatus",
+        "ZoningStatusDate",
+        "ZoningActionBy",
+        "ZoningComments",
         "IntakeDate",
         "FiledDate",
         "ApplicantName",

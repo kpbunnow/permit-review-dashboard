@@ -77,6 +77,14 @@ test("A view is searched only once its report has a copy, and an Online Permits 
   assert.ok(d.searchAllScope(reports).missing.some(m => m.view === issued && m.why === "could not be loaded"));
   reports[issued.report] = {at: new Date()};
   assert.ok(d.searchAllScope(reports).ready.includes(issued));
+  // Sign/Letter is searched, and the records a failed report would add are named (7.73).
+  const sign = d.REVIEW_TYPES.find(v => v.id === "sign"), one = {main: {at: new Date()}, tasks: {ok: true, at: new Date()}, issuance: {message: "HTTP 503"}};
+  scope = d.searchAllScope(one);
+  assert.ok(scope.ready.includes(sign));
+  assert.match(d.searchAllHtml("x", {total: 0, listed: []}, {ready: [], missing: scope.missing.filter(m => m.view === sign)}),
+    /Not searched: Sign\/Letter, sign permits at issuance \(could not be loaded\)\./);
+  one.issuance = {ok: true, at: new Date()};
+  assert.ok(!d.searchAllScope(one).missing.some(m => m.view === sign));
   if (online) {
     reports[online.report || "main"] = {at: new Date()};
     d.STATE.onlineBlocked = true;

@@ -101,6 +101,7 @@ DB_PROBE_LABELS = {
     "db_historic_live": "live Accela data for Historic",
     "db_tasks_live": "live Accela data for the workflow task list",
     "db_issuance_live": "live Accela data for the issuance queue",
+    "db_issuance_signs": "the sign permits at Issuance",
     "db_issuance_fees_new": "the issuance queue's fee status",
     "db_issuance_unfinished_review": "the unfinished reviews at Permit Issuance",
     "db_issuance_never_started": "the reviews never started at Permit Issuance",
@@ -135,7 +136,7 @@ DB_PROBE_LABELS.update((name, text[0]) for name, text in CO_PROBE_TEXT.items())
 # The probes that go to live Accela data through the reporting database's
 # linked server: a "not found" there means the connection, not the view.
 LIVE_PROBES = frozenset((
-    "db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new",
+    "db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_signs", "db_issuance_fees_new",
     "db_issuance_no_review", "db_issuance_unfinished_review", "db_issuance_never_started", "db_issuance_approved_unmarked", "db_issuance_building_waits", "db_issuance_building_other", "db_issuance_people", "db_issued_live", "db_history_live", "db_site_plan_live",
     "db_issued_contacts_live", "db_inspections_live",
     "db_issued_assigned", "db_issued_assigned_named",
@@ -151,6 +152,7 @@ DB_PROBE_COUNTS = {
     "db_historic_live": "%d active review tasks",
     "db_tasks_live": "%d active tasks",
     "db_issuance_live": "%d permits at Permit Issuance",
+    "db_issuance_signs": "%d of them are ZON records (Sign/Letter, At Permit Issuance)",
     "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
     "db_issuance_never_started": "%d whose Plan and Zoning Review were both never started (not held for that)",
     "db_issuance_approved_unmarked": "%d with an unfinished review only because an Approved review is not marked complete",
