@@ -1042,7 +1042,7 @@ function statusPillHtml(text, cat, sub, track, title){
   var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : owner === "other" ? "st-stage" : "st-city";
   if (track === "itk") tone = cat === CAT_ON_APPL ? "st-warn" : "st-city";
   if (REVIEW_TRACKS[track] && REVIEW_TRACKS[track].statusTone) tone = REVIEW_TRACKS[track].statusTone;
-  if (sub === SUB_ISS_VERIFY || (track === "cof" && cat === CAT_NEEDS_REV)) tone = "st-check";
+  if (sub === SUB_ISS_VERIFY || (track === "cof" && cat === CAT_OTHER)) tone = "st-check";
   return '<span class="st-pill ' + tone + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) + '</span>';
 }
 

@@ -653,7 +653,7 @@
   }
   /* Windows contrast themes drop fills and shadows: what is chosen keeps a thick edge. */
   @media (forced-colors:active) {
-    .card:has(input.f-cat:checked), .subchip:has(input.f-needsub:checked), .queue-chip.is-on,
+    .card:has(input.f-cat:checked), .subchip:has(input.f-needsub:checked), .queue-chip.is-on, .revpill input:checked + span,
     .seg-opt input:checked + span, .seg-opt.is-current span, .section-opt input:checked + span { outline:3px solid Highlight; outline-offset:-3px; }
   }
   .subchip-n { font-weight:700; font-size:13px; }
@@ -18313,7 +18313,7 @@ function statusPillHtml(text, cat, sub, track, title){
   var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : owner === "other" ? "st-stage" : "st-city";
   if (track === "itk") tone = cat === CAT_ON_APPL ? "st-warn" : "st-city";
   if (REVIEW_TRACKS[track] && REVIEW_TRACKS[track].statusTone) tone = REVIEW_TRACKS[track].statusTone;
-  if (sub === SUB_ISS_VERIFY || (track === "cof" && cat === CAT_NEEDS_REV)) tone = "st-check";
+  if (sub === SUB_ISS_VERIFY || (track === "cof" && cat === CAT_OTHER)) tone = "st-check";
   return '<span class="st-pill ' + tone + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) + '</span>';
 }
 

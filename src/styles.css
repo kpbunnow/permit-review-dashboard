@@ -645,7 +645,7 @@
   }
   /* Windows contrast themes drop fills and shadows: what is chosen keeps a thick edge. */
   @media (forced-colors:active) {
-    .card:has(input.f-cat:checked), .subchip:has(input.f-needsub:checked), .queue-chip.is-on,
+    .card:has(input.f-cat:checked), .subchip:has(input.f-needsub:checked), .queue-chip.is-on, .revpill input:checked + span,
     .seg-opt input:checked + span, .seg-opt.is-current span, .section-opt input:checked + span { outline:3px solid Highlight; outline-offset:-3px; }
   }
   .subchip-n { font-weight:700; font-size:13px; }
