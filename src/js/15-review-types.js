@@ -494,7 +494,7 @@ var REVIEW_TYPES = [
     categoryBlurbs: (function(){
       var b = {};
       b[CAT_IN_LINE] = ISSUANCE_BUILDING_BLURB;
-      b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Read the reason on each row.";
+      b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Point at the status of a row, or open Full Details, for the reason.";
       b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
       b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks, no Plan or Zoning Review left unfinished (two that were never started do not count) and no linked building permit waiting to be issued, in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";

@@ -409,7 +409,7 @@ their records are in one group.
 | Card | Meaning |
 |---|---|
 | Waiting On Building Permit | An electrical, plumbing or HVAC permit linked in Accela to a building permit that is not issued yet. The row names the building permit; select its number to open it. Do not issue the trade permit first. |
-| Needs Verification | Fees, holds, open tasks or missing data need a check. Read the reason on the row. |
+| Needs Verification | Fees, holds, open tasks or missing data need a check. Point at the status, or open Full Details, for the reason. |
 | Balance Due | Money is due and no other blocker is reported. A row that also says **Additional Info Requested** waits for more than the payment. |
 | Ready To Issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks, no linked building permit still waiting to be issued and no Plan or Zoning review left unfinished (two that were never started do not count). |
 
