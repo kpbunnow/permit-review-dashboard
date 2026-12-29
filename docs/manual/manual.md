@@ -499,6 +499,7 @@ whose certificate task is not active in Accela and has no status.
 Some things are flagged for you to check by hand. The row names them (a
 long comment can fold them behind **more**), and Full Details lists them under **Check By Hand**:
 
+- **Task Not Active.** Check the certificate task in Accela before issuing.
 - **No electrical (HVAC, plumbing) permit linked.** No related record of
   that trade is linked to the permit. A record of the type "New Electrical"
   or plain "Electrical" (and the same for HVAC and Plumbing) counts. The work
@@ -932,7 +933,7 @@ says so and opens no draft. Open **Contact** again and check the addresses.
 
 | Template | When to use it |
 |---|---|
-| Issue Permit Reminder | **Building Code**, on the card *At Permit Issuance*. It says the application is approved: check the balance and any open task first. Not offered when the record status is Rejected, Additional Info Requested or another that needs checking. |
+| Issue Permit Reminder | **Building Code**, on the card *At Permit Issuance*. It says the application is approved: check the balance and any open task first. Not offered if a loaded report shows the permit was issued, or if the record status is Rejected, Additional Info Requested or another that needs checking. |
 | Permit Balance Due | **Online Permits**, At Permit Issuance, on the card *Balance Due*. Check the amount against Accela. |
 | Sign Permit Balance Due | **Sign/Letter**, At Permit Issuance, under *Balance Due*. Check the amount against Accela. |
 | Historic or Landmark Application Instructions | **Historic**, on the card *In Line For Initial Review*. |
@@ -1003,6 +1004,7 @@ your list stays where you left it.
 
 Select **Copy List**, then paste into Excel or an email. It includes every
 record that matches your filters and search, including later batches.
+For a waiting certificate, the Status column lists the open items. The task comment stays in the dashboard.
 In the pasted table, select a record number to open it in Accela, as in the
 dashboard. A program that pastes plain text only shows the numbers without links.
 A message such as *Copied 18 permits* confirms the copy. It does not send it.

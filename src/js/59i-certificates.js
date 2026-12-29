@@ -238,6 +238,11 @@ function setCertificateVerdict(item, current, conflict){
 // complete in Accela yet: the row and Copy List say so.
 function certificateIdleText(item){ return item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : ""; }
 
+// A display caution, separate from the checks that decide the card.
+function certificateManualChecks(item){
+  return [certificateIdleText(item)].concat(item.verdict.flags).filter(Boolean);
+}
+
 function certificateStatusText(v){
   if (v.group === "cleanup") return v.reason;
   if (v.group === "ready") return "Ready To Issue";
@@ -438,7 +443,7 @@ function certificateSourceHtml(){
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
 }
 function certificateDetailHtml(p){
-  var v = p.cof_item.verdict, html = certificateNoteHtml(p) + certificateFactsHtml(p) + certificateSignoffs(p);
+  var v = p.cof_item.verdict, checks = certificateManualChecks(p.cof_item), html = certificateNoteHtml(p) + certificateFactsHtml(p) + certificateSignoffs(p);
   if (certificateOthers(p).length) html += '<p class="dr-muted">Other related records (not counted):</p>' + certificateOthersHtml(p);
   html += certificateUnreadableHtml(p);
   if (v.group === "cleanup") {
@@ -446,7 +451,7 @@ function certificateDetailHtml(p){
   } else {
     html += '<p><strong>' + esc(v.group === "ready" ? "Ready To Issue." : "Still open:") + '</strong></p>' +
       (v.open.length ? certificateListHtml("cof-open", v.open) : '') +
-      (v.flags.length ? '<p><strong>Check by hand:</strong></p>' + certificateListHtml("cof-flags", v.flags) : '');
+      (checks.length ? '<p><strong>Check by hand:</strong></p>' + certificateListHtml("cof-flags", checks) : '');
   }
   return html + certificateSourceHtml();
 }

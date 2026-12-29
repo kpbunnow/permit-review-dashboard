@@ -49,6 +49,9 @@ function emailFields(p, scope){
   var sd = templateScopeDef(scope);
   var issued = p.isd_item, inspections = issued && issued.insp;
   var record = sd.record ? p[sd.record] : issued || p.itk_item;
+  // The certificate source covers permits outside the Issued Permits window.
+  // Its task date can change on each status update. Only issued is the issue date.
+  var issueDate = sd.record === "cof_item" ? record && record.issued : issued && issued.date;
   var evidence = !p.iss_conflict && p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
   // A review view at Permit Issuance: the amount on its row (7.58), never an
   // older one. Historic and Site Plan rows show the report's, as their emails do.
@@ -61,7 +64,7 @@ function emailFields(p, scope){
   return {
     amount: amount || (/^\$?0+(?:\.0+)?$/.test(clean(raw)) ? "$0.00" : "[BALANCE]"),
     filed: detail(fmtDate(filingDate(p, sd)), "FILED DATE"),
-    issued: detail(fmtDate(issued && issued.date), "ISSUE DATE"),
+    issued: detail(fmtDate(issueDate), "ISSUE DATE"),
     permitType: detail(record && record.type, "PERMIT TYPE"),
     recordStatus: detail(record && (record === issued ? record.status : record.recordStatus), "RECORD STATUS"),
     historicDistrict: detail(p.hist_district, "DISTRICT"),
@@ -185,7 +188,7 @@ var SUGGESTED_TEMPLATES = {
   "studio_dash_historic_instructions": function(){ return true; },
   // ISSUE_REMINDER
   "studio_t1981350196-1855480435-1981996322": function(p){
-    return !p.has_isd && readyToIssueOrBalance(p) &&   // "has not yet been issued"
+    return readyToIssueOrBalance(p) &&
       !issuanceAskedText(p, SUB_ISS_BALANCE);           // nor when something else was asked of the applicant
   }
 };
@@ -202,7 +205,10 @@ function templateOfferedFor(t, p){
   if (t.rule && identityConflict(p)) return false;
   // These three say how far a review is, which an issued permit is past. A
   // filter (templateFilterMatches) follows its list, Issued Permits' too.
-  if (/^(?:waiting|issue|intake)$/.test(t.rule || "") && p.has_isd) return false;
+  // Apply before suggesting or opening a draft, including a manual selection
+  // left open when another source arrived.
+  var beforeIssue = t.id === ISSUE_REMINDER || /^(?:waiting|issue|intake)$/.test(t.rule || "");
+  if (beforeIssue && (p.has_isd || (p.cof_item && p.cof_item.issued))) return false;
   if (t.rule === "intake") return intakeQueue(p) === "intake" && intakeOnline(p.itk_item) && !p.has_iss && !p.ready;
   if (t.rule === "waiting") return !p.ready && !p.has_iss;
   if (t.rule === "issue") return readyToIssueOrBalance(p);

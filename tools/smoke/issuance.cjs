@@ -1701,6 +1701,11 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,6);await idle();
       assert.equal(await p.locator('#subChips').isVisible(),false);
       await card('Needs Review');await count(p,1);
+      await p.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      const waitingCopy=await p.evaluate(()=>window.__clip);
+      assert.match(waitingCopy,/Waiting: 1 open — Certificate fee not paid/);
+      assert.doesNotMatch(waitingCopy,/synthetic easement/);
       assert.equal(await p.locator('#subChips').isVisible(),false,'Waiting has no smaller choices');
       await card('Needs Review');
       // 7.81: nothing is open and staff set No CoO Required: Clean-Up, not Ready To Issue.
