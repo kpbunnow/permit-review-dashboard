@@ -14514,10 +14514,14 @@ function setCertificateVerdict(item, current, conflict){
   item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
   // First, because a long comment is folded after its start (trackCommentsHtml).
   // One line: what is open, the comment staff entered, then what to check.
-  item.comments = [certificateStartNote(item)].concat(item.verdict.open, item.coTask.comment, certificateFlagsLeft(item.verdict).join(", "))
+  item.comments = [certificateStartNote(item)].concat(item.verdict.open, certificateIdleText(item), item.coTask.comment, certificateFlagsLeft(item.verdict).join(", "))
     .filter(Boolean).join("; ");
   return item;
 }
+
+// A ready permit whose task is not active (and has no status) has nothing to
+// complete in Accela yet: the row and Copy List say so.
+function certificateIdleText(item){ return item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : ""; }
 
 function certificateStatusText(v){
   if (v.group === "cleanup") return v.reason;
@@ -18439,7 +18443,7 @@ function renderBalancePill(balRaw){
 function buildSearchBlob(p, contacts, designers){
   var parts = [p.record_id, p.address, p.description, p.plan_reviewer, p.zon_reviewer,
                p.plan_status, p.zon_status, p.task];
-  if (p.cof_item) parts.push(p.cof_item.coTask.status);
+  if (p.cof_item) parts.push(p.cof_item.coTask.status, certificateStatusText(p.cof_item.verdict));   // its card too: "ready to issue" finds a permit at In Process
   if (p.cof_item) p.cof_item.links.forEach(function(l){ parts.push(l.id, l.category, l.status, l.final); });
   // Historic fields only when there are some, so a permit with no Historic
   // review searches (and renders) exactly as it did before that view existed.
@@ -21197,7 +21201,10 @@ function listCopyRow(r, rt, approvalGap){
   if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
   // Everything to check (what is open is only counted here, so nothing is left
   // out as said); never the task's comment, which is free text.
-  if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — " + p.cof_item.verdict.flags.join(", ");
+  if (trk === "cof" && p.cof_item) {
+    var toCheck = [certificateIdleText(p.cof_item)].concat(p.cof_item.verdict.flags).filter(Boolean);
+    if (toCheck.length) status += " — " + toCheck.join(", ");
+  }
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   if (trk === "lu" && p.lu_missing_task) status += (status ? " \u2014 " : "") + LAND_USE_UNNAMED_TAG;
   // What a trade permit at Intake waits for, as on its row.

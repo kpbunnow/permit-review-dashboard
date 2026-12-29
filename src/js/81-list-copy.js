@@ -74,7 +74,10 @@ function listCopyRow(r, rt, approvalGap){
   if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
   // Everything to check (what is open is only counted here, so nothing is left
   // out as said); never the task's comment, which is free text.
-  if (trk === "cof" && p.cof_item && p.cof_item.verdict.flags.length) status += " — " + p.cof_item.verdict.flags.join(", ");
+  if (trk === "cof" && p.cof_item) {
+    var toCheck = [certificateIdleText(p.cof_item)].concat(p.cof_item.verdict.flags).filter(Boolean);
+    if (toCheck.length) status += " — " + toCheck.join(", ");
+  }
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   if (trk === "lu" && p.lu_missing_task) status += (status ? " \u2014 " : "") + LAND_USE_UNNAMED_TAG;
   // What a trade permit at Intake waits for, as on its row.

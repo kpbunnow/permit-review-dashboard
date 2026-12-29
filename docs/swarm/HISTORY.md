@@ -523,5 +523,5 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 ## 7.79 Certificate Of Occupancy looks like the review views
 
-- D-112. Decided by the coordinator: a ready permit's status is its task's own, violet unless it is Ready To Issue; what is open comes before the comment, and the comment before what to check, so that a long comment never folds away what is open; the hover text has the task's status on a Waiting row.
+- D-112. Decided by the coordinator: a ready permit's status is its task's own, violet unless it is Ready To Issue; what is open comes before the comment, and the comment before what to check, so that a long comment never folds away what is open (it can fold what to check behind "more"; Full Details lists it); the hover text has the task's status on a Waiting row.
 - Open with the maintainer: whether ready permits at Issued, No CoO Required, Closed or Void belong on Clean-Up.

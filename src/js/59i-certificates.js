@@ -217,10 +217,14 @@ function setCertificateVerdict(item, current, conflict){
   item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
   // First, because a long comment is folded after its start (trackCommentsHtml).
   // One line: what is open, the comment staff entered, then what to check.
-  item.comments = [certificateStartNote(item)].concat(item.verdict.open, item.coTask.comment, certificateFlagsLeft(item.verdict).join(", "))
+  item.comments = [certificateStartNote(item)].concat(item.verdict.open, certificateIdleText(item), item.coTask.comment, certificateFlagsLeft(item.verdict).join(", "))
     .filter(Boolean).join("; ");
   return item;
 }
+
+// A ready permit whose task is not active (and has no status) has nothing to
+// complete in Accela yet: the row and Copy List say so.
+function certificateIdleText(item){ return item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : ""; }
 
 function certificateStatusText(v){
   if (v.group === "cleanup") return v.reason;

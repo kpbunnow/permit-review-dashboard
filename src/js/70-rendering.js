@@ -1089,7 +1089,7 @@ function renderBalancePill(balRaw){
 function buildSearchBlob(p, contacts, designers){
   var parts = [p.record_id, p.address, p.description, p.plan_reviewer, p.zon_reviewer,
                p.plan_status, p.zon_status, p.task];
-  if (p.cof_item) parts.push(p.cof_item.coTask.status);
+  if (p.cof_item) parts.push(p.cof_item.coTask.status, certificateStatusText(p.cof_item.verdict));   // its card too: "ready to issue" finds a permit at In Process
   if (p.cof_item) p.cof_item.links.forEach(function(l){ parts.push(l.id, l.category, l.status, l.final); });
   // Historic fields only when there are some, so a permit with no Historic
   // review searches (and renders) exactly as it did before that view existed.

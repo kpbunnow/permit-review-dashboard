@@ -494,8 +494,8 @@ Select **Ready To Issue** and the **Show** row splits it by that status. **No
 Status Yet** has the permits nobody has set one on. **Task Not Active** has those
 whose certificate task is not active in Accela and has no status.
 
-Some things are flagged for you to check by hand. The row names them, and Full
-Details lists them under **Check By Hand**:
+Some things are flagged for you to check by hand. The row names them (a
+long comment can fold them behind **more**), and Full Details lists them under **Check By Hand**:
 
 - **No electrical (HVAC, plumbing) permit linked.** No related record of
   that trade is linked to the permit. A record of the type "New Electrical"

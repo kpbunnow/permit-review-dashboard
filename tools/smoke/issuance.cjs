@@ -1707,6 +1707,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#subChips .subchip',{hasText:'In Process'}).click();await count(p,1);
       const first=p.locator('.rec[data-record-id="BLDNRC-2099-00601"]');
       assert.match(await first.innerText(),/Pat Example[\s\S]*Waiting for the synthetic easement[\s\S]*No electrical permit linked/);
+      assert.match(await p.locator('.rec[data-record-id="BLDNRC-2099-00605"]').evaluate(e=>e.textContent),/Task Not Active/);
       // One status and one line, as a row of Building Code has (7.79, D-112).
       assert.deepEqual(await first.locator('.st-pill:visible,.badge:visible').allInnerTexts(),['In Process']);
       assert.equal(await first.locator('.trk-c:visible').count(),1);

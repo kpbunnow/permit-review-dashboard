@@ -389,6 +389,9 @@ test('a status decides no card; each ready permit has exactly one choice, a wait
     assert.equal(t.verdict.group, 'ready', status);
     assert.equal(t.chip, sub);
     assert.equal(t.status, says);
+    assert.equal(/Task Not Active/.test(t.comments), sub === 'co-idle', 'the row says that there is no active task');
+    const p = {record_id: 'BLDNRC-2099-00001', has_cof: true, cof_item: t, contacts: {}, designers: {}};
+    assert.match(D.recordSearchText(p), /ready to issue/i, 'the card finds it, whatever its status: ' + status);
     assert.equal(D.subChipCard(sub), D.CAT_READY);
     assert.ok(D.certificateSubs([{cof_item: t}]).some(s => s.value === sub), 'the Show row has ' + sub);
   }
