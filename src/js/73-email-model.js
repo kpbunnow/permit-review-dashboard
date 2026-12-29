@@ -118,13 +118,14 @@ var EMAIL_TEMPLATES = [
 // of tools/make_email_places.cjs.
 var TEMPLATE_CARDS = {card_inline: CAT_IN_LINE, card_review: CAT_NEEDS_REV, card_applicant: CAT_ON_APPL,
   card_done: CAT_REV_DONE, card_ready: CAT_READY, card_other: CAT_OTHER};
-var TEMPLATE_SUBS = {sub_under: SUB_UNDER, sub_received: SUB_REV_RECEIVED};
+var TEMPLATE_SUBS = {sub_under: SUB_UNDER, sub_received: SUB_REV_RECEIVED,
+  sub_ready: SUB_ISS_READY, sub_balance: SUB_ISS_BALANCE, sub_verify: SUB_ISS_VERIFY};
 
 // Would the list of this view show the record with only this filter chosen?
 // Asked of the list's own tests (filteredTasks, taskCategoryMatches), so a
 // template and the list cannot disagree.
 function templateFilterMatches(rule, p, rt){
-  var view = reviewTypeDef(rt), sub = TEMPLATE_SUBS[rule], card = sub ? CAT_NEEDS_REV : TEMPLATE_CARDS[rule];
+  var view = reviewTypeDef(rt), sub = TEMPLATE_SUBS[rule], card = sub ? subChipCard(sub) : TEMPLATE_CARDS[rule];
   var preset = rule.indexOf("queue_") === 0 ? rule.slice(6) : "all";
   if (!card && preset === "all") return false;
   if (preset === "unassigned" && view.queueOf) preset = "online-unassigned";

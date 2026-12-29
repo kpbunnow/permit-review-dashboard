@@ -8,17 +8,17 @@ module.exports = async function (scenario, origin) {
       await p.route("**/studio", r=>r.fulfill({path:path.join(root,"tools","Email_Template_Studio.html"),contentType:"text/html"}));
       await p.goto(origin+"/studio");
       // The messages staff have now come first, with their wording and links.
-      const FIRST="Failed Inspection Follow-Up Reminder", LINKED="Balance Due", mine=require("../make_email_places.cjs").shipped().templates.map(t=>t.id);
+      const FIRST="Failed Inspection Follow-Up Reminder", LINKED="Permit Balance Due", mine=require("../make_email_places.cjs").shipped().templates.map(t=>t.id);
       assert.equal(await p.inputValue("#title"),FIRST);
       assert.match(await p.inputValue("#body"),/contained items that required correction/);
-      assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),7);
+      assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),8);
       await p.fill("#title","Another Name");
       assert.equal(await p.locator("#list .entry",{hasText:"you changed it"}).count(),1);
       await p.click("#shipped");
       assert.equal(await p.locator("#choices input:enabled").count(),1);
       await p.locator("#choices input:enabled").check();await p.click("#confirm");
       assert.equal(await p.inputValue("#title"),FIRST);
-      const linked=p.locator("#list .entry",{hasText:/^\s*Balance Due\s*Online Permits/});
+      const linked=p.locator("#list .entry",{hasText:/^\s*Permit Balance Due\s*Online Permits/});
       await linked.click();
       assert.equal(await p.inputValue("#section"),"bcr");assert.equal(await p.inputValue("#view"),"issue");
       assert.equal(await p.inputValue("#rule"),"issue|card_applicant");
@@ -38,13 +38,13 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.textContent("#where"),/Online Permits · At Permit Issuance · Balance Due/);
       await p.reload();assert.equal(await p.inputValue("#rule"),"issue|card_applicant");
       await p.click("#delete");await p.click("#confirm");await p.reload();
-      assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),6,"a deleted one stays away");
+      assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),7,"a deleted one stays away");
       await p.click("#shipped");assert.equal(await p.locator("#choices input:checked").count(),1);await p.click("#confirm");
       assert.equal(await p.inputValue("#title"),LINKED);
       // A browser copy from before 7.71 gets them once.
       await p.evaluate(mine=>{const k="permit-review-email-library-v1",d=JSON.parse(localStorage.getItem(k));
         delete d.dashboard;d.templates=d.templates.filter(t=>!mine.includes(t.id));d.active=d.templates[0].id;localStorage.setItem(k,JSON.stringify(d));},mine);
-      await p.reload();assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),7);
+      await p.reload();assert.equal(await p.locator("#list .entry",{hasText:"In the dashboard"}).count(),8);
       // With 100 links of its own there is no room for one more: the copy stays readable.
       const kept=await p.evaluate(mine=>{const k="permit-review-email-library-v1",old=localStorage.getItem(k),d=JSON.parse(old);
         delete d.dashboard;d.templates=d.templates.filter(t=>!mine.includes(t.id));d.active=d.templates[0].id;d.links={};
@@ -144,7 +144,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.textContent("#message"),/\[ENTER LAST INSPECTION NOTES\]/);
       await p.selectOption("#scenario","default");
       const backup=await download("#save");
-      assert.equal(Object.keys(JSON.parse(backup).links).length,3);   // two of its own, one of the dashboard's messages
+      assert.equal(Object.keys(JSON.parse(backup).links).length,4);   // two of its own, two of the dashboard's messages
       await p.click("#export");const result=JSON.parse(await download("#confirm"));
       assert.match(result.templates[0].body,/\{inspectionNotes\}/);
       assert.deepEqual(result.links,{link_my_guide:["Plans & fees","https://example.org/guide?a=1&b=2"]});
@@ -187,8 +187,8 @@ module.exports = async function (scenario, origin) {
           document.querySelectorAll(".f-cat:checked,.f-needsub:checked").forEach(c=>c.click());
           const queue=document.getElementById("queuePreset"),child=queue.value.startsWith("view:");
           if(rule.startsWith("queue_")){const v=rule.slice(6);queue.value=v==="unassigned"&&child?"online-unassigned":v;queue.dispatchEvent(new Event("change"));}
-          else{document.querySelectorAll(".f-cat")[rule.startsWith("sub_")?1:card].click();
-            if(rule.startsWith("sub_"))document.querySelectorAll(".f-needsub")[rule==="sub_under"?0:1].click();}
+          else{document.querySelectorAll(".f-cat")[!rule.startsWith("sub_")?card:/^sub_(under|received)$/.test(rule)?1:4].click();
+            if(rule.startsWith("sub_"))document.querySelectorAll(".f-needsub")[["sub_under","sub_received","sub_ready","sub_balance","sub_verify"].indexOf(rule)].click();}
           if(document.querySelector("input[name=rt]:checked").value!==view)throw Error("left "+view+" for "+rule);
           return [...document.querySelectorAll("#list .rec:not(.hidden)")].map(r=>r.dataset.recordId).sort();
         },[view,rule,card]);

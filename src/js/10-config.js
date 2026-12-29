@@ -709,6 +709,8 @@ var CONFIG = {
 
   PHONE_DIAL_PREFIX: "9",
   PERMIT_ISSUANCE_PHRASE: "permit issuance",
+  // The same stage's task name on sign permits (7.73, D-106).
+  SIGN_ISSUANCE_TASK: "Issuance",
   // Permit Issuance is the final workflow stage and always overrides review
   // categories. A former READY_OVERRIDES_TRACKS option was only honored by
   // summary counting; filters and metrics always treated these as ready.

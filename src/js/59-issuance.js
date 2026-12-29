@@ -36,8 +36,10 @@ function parseIssuanceXml(text, sourceLabel){
     // A no-review flag cannot broaden the accepted record population. Check
     // source metadata, never guess the type from its public-number prefix.
     inScope: function(row){
-      return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(collapse(row.RecordType)) >= 0 &&
-        taskNameKey(row.Task) === "permitissuance" && taskOutstanding(taskFlagFields(row.Active, row.Complete));
+      var type = collapse(row.RecordType), task = taskNameKey(row.Task);
+      return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(type) >= 0 &&
+        (task === "permitissuance" || (type === "zoning" && task === taskNameKey(CONFIG.SIGN_ISSUANCE_TASK))) &&
+        taskOutstanding(taskFlagFields(row.Active, row.Complete));
     }
   });
 }
@@ -226,7 +228,32 @@ function finishIssuance(){
     if ((p.has_isd || p.has_cof) && !p.has_plan && !p.has_zon && !p.has_hist && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
   });
   markUnmatchedApplicants(applicants);
+  (_issuanceRows || new Map()).forEach(function(row, p){ if (isSignPermit(p.record_id)) listSignAtIssuance(p, row); });
   _issuanceRows = null;
+}
+
+// 7.73 (D-106, maintainer, December 28, 2026): "once the zoning review has been
+// completed and the permit advances to the issuance workflow task, I want you to
+// incorporate it ... Currently, that gets dropped." The active workflow report
+// drops a sign permit then, and its task is called Issuance, not Permit
+// Issuance. This live answer lists it, with its Zoning Review as Accela reports
+// it (nothing is made up: a review it does not report has no status), which
+// also settles a report of the same day that still shows the review as open.
+// While that review is open beside Issuance, the permit stays with its
+// reviewer, under the review's own card.
+// Nothing of the row is taken while sources disagree on the record's key.
+function listSignAtIssuance(p, row){
+  p.has_zon = true;
+  if (identityConflict(p)) { p.ready = true; return; }
+  var status = clean(row.ZoningStatus), raw = clean(row.ZoningStatusDate), date = parseDate(raw);
+  var sameDay = !!(date && p.zon_status_date) && +dayStart(date) === +dayStart(p.zon_status_date);
+  if (status) adoptTrack(p, "zon", status, clean(row.ZoningActionBy), date, clean(row.ZoningComments), raw, sameDay);
+  var open = clean(row.OtherOpen).split(",").some(function(n){ return taskNameKey(n) === "zoningreview"; }) ||
+    liveTasksFor(p, "zon").some(taskOutstanding) || (p.zon_status_date && (!date || p.zon_status_date > date) && !!status);
+  if (open && reviewStanding(p, "zon") === "open") return;
+  p.ready = true;
+  p.task = clean(row.Task);
+  if (!p.intake_date && issuanceStart(p)) { p.intake_date = issuanceStart(p); p.intake_raw = fmtDate(p.intake_date); p.intake_from = "issuance"; }
 }
 
 // Do the Online Permits queues list this permit under No review needed now?

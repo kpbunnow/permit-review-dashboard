@@ -88,7 +88,7 @@ function listCopyRow(r, rt, approvalGap){
 // A source that decides which rows the view lists has not arrived yet and none
 // of its records are here: "Nothing to copy" read as an empty queue. Those
 // are the reports its count needs (the inspection summary of three Issued
-// permits queues) and, for Sign/Letter, the task list that adds letters; never
+// permits queues) and, for Sign/Letter, the two that add records (`adds`); never
 // one that only adds details, such as contacts. Once a needed one failed with
 // no copy, nothing can be listed whatever else is loading. One that failed but
 // kept its earlier copy can still list rows, so it does not end the wait, though
@@ -100,7 +100,7 @@ function listStillLoading(rt){
     return function(id){ var meta = reports[id]; return !!meta && !meta.at && !!meta.loading === loading; };
   }
   var coming = needed.some(without(true)) && !needed.some(without(false));
-  return (coming || [].concat(def.letterSource || []).some(without(true))) &&
+  return (coming || (def.adds || []).some(without(true))) &&
     !listRows().some(function(r){ return inReviewType(r, rt); });
 }
 

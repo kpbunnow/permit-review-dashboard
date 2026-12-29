@@ -61,7 +61,7 @@ function normalizeSavedFilters(snap){
   var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) :
     ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved", "bpunchecked"] : view.hideOverdue ? [] : ["overdue"]);
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
-    needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
+    needSubs: values(snap.needSubs, NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){ return s.value; })),
     revs: values(snap.revs), groups: values(snap.groups),
     taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
     // Never restore a hidden parent preset into a child queue.

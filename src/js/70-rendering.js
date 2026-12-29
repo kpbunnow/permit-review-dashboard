@@ -212,12 +212,30 @@ var NEEDS_REVIEW_SUBS = [
   { value: SUB_UNDER,        label: "Assigned For Initial Review" },
   { value: SUB_REV_RECEIVED, label: "Revision Received" }
 ];
+// 7.73 (D-106): At Permit Issuance opens the same way in a view that sets
+// issuanceSubs (Sign/Letter), into the answers the Online Permits cards give.
+// No sign permit waits on a building permit, so that one is not here.
+var ISSUANCE_SUBS = [
+  { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data. Confirm in Accela before issuing." },
+  { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "At issuance with a balance due and nothing else in the way." },
+  { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Read the reason on each row." }
+];
+// The card a smaller choice belongs to, or "" for a value that is none.
+function subChipCard(value){
+  function has(list){ return list.some(function(s){ return s.value === value; }); }
+  return has(NEEDS_REVIEW_SUBS) ? CAT_NEEDS_REV : has(ISSUANCE_SUBS) ? CAT_READY : "";
+}
+// A task's smaller choice. Without issuance evidence its readiness is not
+// verified, which is a permit to check.
+function taskSubChip(t){ return t.sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : t.sub; }
+// The cards that open into smaller choices in this view.
+function subChipCards(view){ return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : []); }
 
 function buildNeedsReviewSubChips(){
   var box = document.getElementById("subChips");
   if (!box) return;
-  box.innerHTML = NEEDS_REVIEW_SUBS.map(function(s){
-    return '<label class="subchip">' +
+  box.innerHTML = NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){
+    return '<label class="subchip"' + (s.why ? ' title="' + esc(s.why) + '"' : '') + '>' +
       '<input type="checkbox" class="f-needsub" value="' + esc(s.value) + '">' +
       '<span class="subchip-n" data-subchip-count="' + esc(s.value) + '">0</span>' +
       '<span class="subchip-l">' + esc(s.label) + '</span>' +

@@ -326,8 +326,9 @@ function readFilters(){
   // Sub-chips only bite while their parent chip is selected. Without this
   // test a stale sub-selection would keep filtering for one pass after
   // Needs Review was switched off, quietly dropping a record.
-  f.needSubs = (f.cats.indexOf(CAT_NEEDS_REV) >= 0) ? checkedVals("f-needsub") : [];
   f.rt = reviewType();
+  var open = subChipCards(reviewTypeDef(f.rt)).filter(function(c){ return f.cats.indexOf(c) >= 0; });
+  f.needSubs = checkedVals("f-needsub").filter(function(s){ return open.indexOf(subChipCard(s)) >= 0; });
   // Reviewer names belong to a section (syncSectionPills): a name ticked in
   // the other section's list must not filter this one.
   f.section = sectionOf(f.rt);
@@ -471,8 +472,9 @@ function recordPasses(f, r){
   return true;
 }
 function taskCategoryMatches(f, t){
-  return (!f.cats.length || f.cats.indexOf(t.cat) >= 0) &&
-    (!(f.needSubs.length && t.cat === CAT_NEEDS_REV) || f.needSubs.indexOf(t.sub) >= 0);
+  // A card's smaller choices narrow that card alone.
+  var subs = f.needSubs.filter(function(s){ return subChipCard(s) === t.cat; });
+  return (!f.cats.length || f.cats.indexOf(t.cat) >= 0) && (!subs.length || subs.indexOf(taskSubChip(t)) >= 0);
 }
 
 // Show or hide every row. Returns the counts the header needs.
@@ -565,13 +567,14 @@ function filterRecords(f){
   return out;
 }
 
-// A record counts once per category (and Needs Review sub-status) it has.
+// A record counts once per category (and smaller choice of it) it has.
 function countChips(tasks, out){
   var counted = {}, subCounted = {};
   tasks.forEach(function(t){
     if (!counted[t.cat]) { out.chipCounts[t.cat] = (out.chipCounts[t.cat] || 0) + 1; counted[t.cat] = true; }
-    if (t.cat === CAT_NEEDS_REV && t.sub && !subCounted[t.sub]) {
-      out.subChipCounts[t.sub] = (out.subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
+    var sub = taskSubChip(t);
+    if (sub && !subCounted[sub] && subChipCard(sub) === t.cat) {
+      out.subChipCounts[sub] = (out.subChipCounts[sub] || 0) + 1; subCounted[sub] = true;
     }
   });
 }
@@ -1030,7 +1033,7 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
       label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") });
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
-  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
+  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: categoryLabel(subChipCard(s), reviewType()) + ": " + s }); });
   revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewTypeDef(reviewType()).taskTypeFilter ? "Assigned Staff: " : "Reviewer: ") + r }); });
   var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/i, "");
   groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
@@ -1179,18 +1182,20 @@ function sortByAge(){
   forgetListRows();
 }
 
-// The sub-chips are only meaningful while Needs Review is selected. When it
+// The sub-chips are only meaningful while their card is selected. When it
 // isn't, they're hidden AND cleared - leaving a stale selection behind would
 // silently narrow the view the next time Needs Review was switched on.
 function updateSubChips(subCounts, cats, wait){
   var box = document.getElementById("subChips");
   if (!box) return;
-  var show = cats.indexOf(CAT_NEEDS_REV) >= 0;
-  box.classList.toggle("hidden", !show);
-  if (!show) {
-    barAll(".f-needsub").forEach(function(e){ e.checked = false; });
-    return;
-  }
+  var open = subChipCards(reviewTypeDef(reviewType())).filter(function(c){ return cats.indexOf(c) >= 0; });
+  box.classList.toggle("hidden", !open.length);
+  barAll(".f-needsub").forEach(function(e){
+    var show = open.indexOf(subChipCard(e.value)) >= 0;
+    e.closest(".subchip").classList.toggle("hidden", !show);
+    if (!show) e.checked = false;
+  });
+  if (!open.length) return;
   barAll("[data-subchip-count]").forEach(function(el){
     setCount(el, subCounts[el.getAttribute("data-subchip-count")], wait);
   });

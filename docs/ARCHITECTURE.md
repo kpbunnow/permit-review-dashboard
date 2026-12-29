@@ -196,7 +196,9 @@ Key domain rules (all in `CONFIG` or near the top of the script):
   prefixes `ZON`, `BLDCRZ`, `BLDRRZ` have no plan track.
 - **Status → category**: `STATUS_TO_CATEGORY`. "Not Required", "Withdrawn",
   "Closed" suppress a track entirely. Unknown statuses → "Other".
-- **Permit Issuance** in `ACTIVE_WORKFLOW` marks the workflow stage.
+- **Permit Issuance** in `ACTIVE_WORKFLOW` marks the workflow stage. On a `ZON`
+  record the task is `Issuance`; the active workflow report drops it, so
+  Sign/Letter lists it from the live issuance answer (D-106).
   Readiness comes from `issuanceCategory`. Check permit-wide evidence before
   collapsing duplicate task joins. A conflict blocks every step. The row,
   details and clipboard use `taskStatusText` for the decision. Export only

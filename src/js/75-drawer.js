@@ -420,7 +420,7 @@ var DRAWER_DATES = { landuse: "opened", tasks: "earliest task date", intake: "fi
 function drawerFactsHtml(p, view, lead, t){
   var start = p.from_task_list ? "earliest task date" : (view.startLabel || "intake");
   var startDate = view.track === "iss" ? issuanceStart(p) : p.intake_date;
-  if (view.track === "iss" && issuanceUsesFiled(p)) start = "filed";
+  if ((view.track === "iss" || p.intake_from === "issuance") && issuanceUsesFiled(p)) start = "filed";
   // These views' own start (issue, certificate) is the clock's, in the first
   // line; the record's other date is named for what it is, never "Issued".
   if (view.track === "isd" || view.track === "cof") start = DRAWER_DATES[p.intake_from] || "intake";
@@ -453,7 +453,7 @@ function drawerWarningsHtml(p){
   var out = [identityConflictText(p)].filter(Boolean);
   // Not the reports that only count the queues beside this one.
   var own = reviewTypeDef(reviewType()).report || "main";
-  var reads = [own, reviewTypeDef(reviewType()).letterSource].concat(reportCompanions(own), ((REPORT_SOURCES[own] || {}).contract || {}).depends || []);
+  var reads = [own].concat(reviewTypeDef(reviewType()).adds || [], reportCompanions(own), ((REPORT_SOURCES[own] || {}).contract || {}).depends || []);
   if (STATE.reports) viewCompleteness(reviewType(), STATE.reports, new Date()).forEach(function(x){
     if (x.state === "incomplete records") return;     // said on those records themselves
     if ((REPORT_SOURCES[x.id] || {}).saidInSection) return;   // its own section below says so

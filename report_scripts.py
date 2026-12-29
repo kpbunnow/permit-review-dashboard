@@ -705,8 +705,12 @@ DROP TABLE #tk;
 #     'no_tasks' from 'not_required'. Unknown/blank/other review statuses do
 #     not qualify. The verified Permitting/Building and Permitting/Zoning
 #     population applies to reviewed and no-review permits alike (6.05).
-#     Active Permit Issuance remains mandatory. Missing review tasks alone
-#     outside that stage do not establish issuance eligibility.
+#     Active Permit Issuance (a sign permit's Issuance) remains mandatory. Missing
+#     review tasks alone outside that stage do not establish issuance eligibility.
+#   - ZoningStatus / ZoningStatusDate / ZoningActionBy / ZoningComments: the
+#     latest Zoning Review of a Zoning record (7.73). The active workflow report
+#     drops a sign permit once that review is done, so Sign/Letter lists it from
+#     this answer, with the review's own result.
 # Read-only: the temporary #iss, #fee, #hold and #bld tables are the only things it
 # creates, and they are dropped. Column names are CONFIG.ISSUANCE in the page.
 # Fixed issuance population shared by the queue and all three diagnostics.
@@ -728,6 +732,9 @@ ISSUANCE_REVIEW_BASIS_SQL = r"""CASE
           AND (r.SD_APP_DES IS NULL OR UPPER(LTRIM(RTRIM(r.SD_APP_DES))) <> 'NOT REQUIRED'))
         THEN 'not_required'
 END"""
+# 7.73 (D-106, maintainer, December 28, 2026): sign permits have the same stage
+# under another name, "Issuance". Only on a Zoning record is that name theirs.
+ISSUANCE_TASK_SQL = "(B.SD_PRO_DES = 'Permit Issuance' OR (A.B1_PER_TYPE = 'Zoning' AND B.SD_PRO_DES = 'Issuance'))"
 ISSUANCE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.GPROCESS AS B
   ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
@@ -738,7 +745,7 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND A.B1_PER_TYPE IN ('Building','Zoning')
   AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
   AND B.SD_CHK_LV1 = 'Y' AND B.SD_CHK_LV2 = 'N'
-  AND B.SD_PRO_DES = 'Permit Issuance'""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL)
+  AND /* ISSUANCE_TASK */""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL).replace("/* ISSUANCE_TASK */", ISSUANCE_TASK_SQL)
 
 # One review row `g` that is neither active nor finished, and whether anybody
 # started a review on its permit: some Plan or Zoning Review has a status, is
@@ -758,6 +765,9 @@ _REVIEWS_STARTED_SQL = r"""(EXISTS (SELECT 1 FROM dbo.GPROCESS AS q
 ISSUANCE_UNFINISHED_REVIEW_SQL = "(" + _REVIEW_OPEN_SQL + "\n       AND " + _REVIEWS_STARTED_SQL + ")"
 ISSUANCE_NEVER_STARTED_SQL = "(" + _REVIEW_OPEN_SQL + "\n       AND NOT " + _REVIEWS_STARTED_SQL + ")"
 ISSUANCE_OPEN_TASK_SQL = r"""((g.SD_CHK_LV1 = 'Y' AND g.SD_PRO_DES <> 'Permit Issuance'
+       AND NOT (g.SD_PRO_DES = 'Issuance' AND EXISTS (SELECT 1 FROM dbo.B1PERMIT AS zp
+           WHERE zp.SERV_PROV_CODE = g.SERV_PROV_CODE AND zp.B1_PER_ID1 = g.B1_PER_ID1
+             AND zp.B1_PER_ID2 = g.B1_PER_ID2 AND zp.B1_PER_ID3 = g.B1_PER_ID3 AND zp.B1_PER_TYPE = 'Zoning'))
        AND g.SD_PRO_DES NOT LIKE '%Inspect%' AND g.SD_PRO_DES NOT LIKE '%Clos%')
        OR """ + ISSUANCE_UNFINISHED_REVIEW_SQL + ")"
 
@@ -938,6 +948,8 @@ SELECT A.B1_ALT_ID AS RecordID,
        ISNULL(bl.LIST,'') AS BuildingNotIssued,
        CASE WHEN t.REVIEW_BASIS IS NOT NULL THEN 'Y' END AS NoReview,
        t.REVIEW_BASIS AS NoReviewReason,
+       zr.STATUS AS ZoningStatus, zr.STATUS_DT AS ZoningStatusDate,
+       NULLIF(zr.BY_NAME,'') AS ZoningActionBy, zr.COMMENTS AS ZoningComments,
        ink.DT AS IntakeDate, A.B1_FILE_DD AS FiledDate,
        ap.Name AS ApplicantName, ap.Business AS ApplicantBusiness,
        ap.Phone AS ApplicantPhone, ap.Email AS ApplicantEmail,
@@ -1001,6 +1013,17 @@ OUTER APPLY (   -- and those not issued: number ~ state ~ record status ~ Accela
 OUTER APPLY (   -- street line, primary address first (as TASKS_SQL)
 /* ADDRESS_LINE */
 ) AS ad
+OUTER APPLY (   -- the latest Zoning Review of a Zoning record (7.73)
+    SELECT TOP 1
+           z.SD_APP_DES AS STATUS, z.G6_STAT_DD AS STATUS_DT, LEFT(z.SD_COMMENT, 1000) AS COMMENTS,
+           LTRIM(RTRIM(ISNULL(z.GA_FNAME,'') + ' ' + CASE WHEN NULLIF(z.GA_MNAME,'') IS NOT NULL
+             THEN z.GA_MNAME + ' ' ELSE '' END + ISNULL(z.GA_LNAME,''))) AS BY_NAME
+    FROM dbo.GPROCESS AS z
+    WHERE A.B1_PER_TYPE = 'Zoning' AND z.SD_PRO_DES = 'Zoning Review'
+      AND z.SERV_PROV_CODE = A.SERV_PROV_CODE AND z.B1_PER_ID1 = A.B1_PER_ID1
+      AND z.B1_PER_ID2 = A.B1_PER_ID2 AND z.B1_PER_ID3 = A.B1_PER_ID3
+    ORDER BY CASE WHEN z.SD_CHK_LV1 = 'Y' THEN 0 ELSE 1 END, z.G6_STAT_DD DESC, z.RELATION_SEQ_ID DESC, z.SD_STP_NUM DESC
+) AS zr
 OUTER APPLY (   -- same latest active Intake status as the main report
     SELECT MAX(ih.SD_APP_DD) AS DT
     FROM dbo.GPROCESS_HISTORY AS ih
@@ -2330,6 +2353,11 @@ DB_PROBES = (
     ("db_issuance_live",
      remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL + ") AS permits")),
+    # 7.73 (D-106): those that Sign/Letter lists. 0 while Accela shows sign permits
+    # at Issuance means that their task or record type has another name here.
+    ("db_issuance_signs",
+     remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
+     "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL + " AND A.B1_ALT_ID LIKE 'ZON%') AS permits")),
     ("db_issuance_fees_new",
      remote_count("FROM dbo.F4FEEITEM AS F WHERE F.REC_STATUS = 'A' "
      "AND F.GF_ITEM_STATUS_FLAG = 'NEW' AND EXISTS (SELECT 1 " + ISSUANCE_CANDIDATE_FROM_SQL +

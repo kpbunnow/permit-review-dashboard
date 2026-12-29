@@ -4,6 +4,72 @@
 const {settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
+    // 7.73 (D-106): the cards and choices, the numbers and rows, the email,
+    // the copied table, Full Details, a saved view and a failed answer.
+    await scenario("Sign/Letter at issuance: listed from the live answer, with its own sub-filters", async p=>{
+      const S=n=>'ZONSGN-2099-0070'+n;
+      const row=(n,extra)=>'<Details '+Object.entries(Object.assign({RecordID:S(n),ProcessId:1,StepId:7,Task:'Issuance',Status:'In Progress',StatusDate:'2026-12-01T00:00:00',
+        RecordGroup:'Permitting',RecordType:'Zoning',Active:'Y',Complete:'N',Address:n+' EXAMPLE ST',Description:'Wall sign '+n,Balance:'0.00',FeeItems:1,FeeNew:0,FeeNewAmount:0,Holds:0,
+        OtherOpenCount:0,BuildingCount:0,ZoningStatus:'Approved',ZoningStatusDate:'2026-11-30T00:00:00',ZoningActionBy:'Sign Reviewer',ApplicantName:'Pat Example',
+        ApplicantEmail:'pat'+n+'@example.com'},extra)).map(([k,v])=>k+'="'+v+'"').join(' ')+' />';
+      let fail=false;
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
+        row(1)+row(2,{Balance:'25.00'})+row(3,{Balance:'310.50'})+row(4,{Holds:1})+'</Details_Collection></Issuance></Report>';
+      await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic outage'}):
+        r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'6'},body}));
+      const shown=async()=>(await p.locator('.rec[data-record-id^="ZONSGN-2099"]:not(.hidden)').evaluateAll(a=>a.map(x=>x.dataset.recordId.slice(-1)))).sort().join('');
+      const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const card=name=>p.locator('#cardsArea .card',{hasText:name}), chip=name=>p.locator('#subChips .subchip',{hasText:name});
+      await p.goto(origin);await idle();
+      await p.locator('input[name=rt][value=sign]').locator('..').click();
+      await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id^="ZONSGN"]:not(.hidden)').length===4);
+      const cards=await p.locator('#cardsArea').innerText();
+      assert.match(cards,/4\s+At Permit Issuance/);assert.doesNotMatch(cards,/Building Review Due|Review Done/);
+      assert.ok(await p.locator('#subChips').isHidden());
+      await card('At Permit Issuance').click();assert.equal(await shown(),'1234');
+      const chips=async()=>(await p.locator('#subChips .subchip:not(.hidden)').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
+      assert.deepEqual(await chips(),['1 Ready To Issue','2 Balance Due','1 Needs Verification']);
+      await chip('Balance Due').click();assert.equal(await shown(),'23');
+      assert.match(await p.locator('#activeFilterChips').innerText(),/At Permit Issuance: Balance Due/);
+      assert.match(await p.locator('.rec[data-record-id="'+S(2)+'"]').innerText(),/Balance Due\s+\$25\b/);
+      // The other card's choices come and go with it, and never narrow this one.
+      await card('Needs Review').click();assert.equal((await chips()).length,5);assert.equal(await shown(),'23');
+      await card('Needs Review').click();assert.equal((await chips()).length,3);
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        write:async items=>{window.copied=await (await items[0].getType('text/plain')).text();}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.copied);
+      const copied=await p.evaluate(()=>window.copied);
+      assert.match(copied,/00702/);assert.match(copied,/00703/);assert.doesNotMatch(copied,/0070[14]/);
+      // The sign permits' own message, only where a balance is due.
+      const offered=async n=>{const r=p.locator('.rec[data-record-id="'+S(n)+'"]');await r.locator('.cbtn').click();
+        await p.waitForFunction(id=>document.querySelector('.rec[data-record-id="'+id+'"] .tmpl-body label'),S(n));
+        return r.locator('.tmpl-body label').allTextContents();};
+      assert.ok((await offered(2)).some(t=>/Sign Permit Balance Due/.test(t)));
+      await p.keyboard.press('Escape');
+      await p.locator('.rec[data-record-id="'+S(3)+'"] .details-btn').click();
+      const details=await p.locator('#drawer').innerText();
+      assert.match(details,/Zoning Review[\s\S]*Approved/);assert.match(details,/310\.50/);
+      await p.locator('#drawerClose').click();
+      // Saved for the next opening; another view has no such choices.
+      await openDisplay(p);await p.locator('#saveFiltersBtn').click();
+      await p.reload();await idle();
+      await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden)').length===2);assert.equal(await shown(),'23');
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      await p.waitForFunction(()=>document.querySelector('input[name=rt][value=plan]').checked);
+      assert.equal(await p.locator('#subChips .subchip:not(.hidden)',{hasText:'Balance Due'}).count(),0);
+      // A failed answer: the copy stays and says so; nothing is claimed ready.
+      await p.locator('input[name=rt][value=sign]').locator('..').click();
+      fail=true;await p.locator('#refreshBtn').click();await idle();
+      if (await p.locator('#clearFilters').isVisible()) await p.locator('#clearFilters').click();
+      await card('At Permit Issuance').click();assert.equal(await shown(),'1234');
+      assert.deepEqual(await chips(),['– Ready To Issue','– Balance Due','4 Needs Verification']);
+      assert.match(await p.locator('#sourceBanner .src-msg').innerText(),/out of date\. Check sign permits at issuance in Accela/);
+      // Never loaded: the view says what may be missing, and no zero.
+      await p.reload();await idle();
+      await p.locator('input[name=rt][value=sign]').locator('..').click();
+      assert.match(await p.locator('body').innerText(),/Sign permits at issuance may be missing/);
+    });
+
     await scenario("Issuance: ready only on full evidence, reasons on every other row", async p=>{
       const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" BuildingCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
@@ -1343,7 +1409,8 @@ module.exports = async function (scenario, origin) {
 
     await scenario("6.38: the Issued Permits queues list what their rules say, from the Queue list", async p => {
       const ago = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return d.toISOString().slice(0,10) + 'T09:00:00'; };
-      const monthsAgo = (m) => { const d = new Date(); d.setMonth(d.getMonth() - m); return d.toISOString().slice(0,10) + 'T09:00:00'; };
+      // The last day of a shorter month: 22 months before December 29 is February 28, not March 1.
+      const monthsAgo = (m) => { const d = new Date(), day = d.getDate(); d.setMonth(d.getMonth() - m); if (d.getDate() !== day) d.setDate(0); return d.toISOString().slice(0,10) + 'T09:00:00'; };
       // 6.39: the list and its inspection summary are two answers.
       const summary = [];
       const row = (id, issued, a) => {

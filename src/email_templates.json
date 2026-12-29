@@ -20,7 +20,7 @@
     {
       "id": "t1539278124-1947755201-1687790868",
       "view": "issue",
-      "name": "Balance Due",
+      "name": "Permit Balance Due",
       "subject": "{record} - {address} - Permit Fee Balance Due",
       "body": "Applicant,\n\nYour permit application has a balance due that must be paid before the permit can be issued.  The amount due is {amount}.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nPlease log into your online account, find the permit in the search for permits tab, add the fee to cart and complete the payment for your permit to be processed.\n{link_online_account}",
       "rule": "card_applicant"
@@ -56,12 +56,24 @@
       "subject": "{address} - {record} Inspection Needed for Project",
       "body": "Permit Holder,\n\nThis is a notification your open permit shows several weeks have passed since your last completed inspection.  This is a reminder that when work is ready please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Inspections may be requested when areas needing approval or corrections have been completed. Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.\n",
       "rule": "manual"
+    },
+    {
+      "id": "t1798909540-3583012345-3465924615",
+      "view": "sign",
+      "name": "Sign Permit Balance Due",
+      "subject": "{record} - {address} - Sign Permit Fee Balance Due",
+      "body": "Hello,\n\nWe are ready to collect payment for this sign permit.  The total fee is {amount}.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nUse our online system to quickly pay for your permit.\n\nTo pay for your permit online\n1. Visit our online permit portal (link below) and scroll down\n2. Enter the street number in the \"From\" field and the first three letters of the street name\n3. Leave everything else blank\n4. Scroll down and click Search\n5. Click on Pay Fees Due\n6. Click Continue Application and it should lead you to checkout\n\n{link_online_permit_portal}\n\nIf you need help with the online payment process call (608) 266-4551 x 3 between 7:00 am - 4:30 pm on regular business days.",
+      "rule": "sub_balance"
     }
   ],
   "links": {
     "link_online_account": [
       "Online Account Login",
       "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"
+    ],
+    "link_online_permit_portal": [
+      "Online Permit Portal",
+      "https://aca-prod.accela.com/MADISON/Cap/CapHome.aspx?module=Permitting&TabName=Permitting&TabList=Home%7C0%7CPermitting%7C1%7CLicenses%7C2%7CEnforcement%7C3%7CLand%7C4%7CServiceRequest%7C5%7CContracts%7C6%7CPostings%7C7%7CWeightsMeasures%7C8%7CCurrentTabIndex%7C1"
     ]
   }
 }
