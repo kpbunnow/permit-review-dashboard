@@ -54,7 +54,7 @@ function reviewTasks(p, track){
       // No age, group or limit reads it.
       return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
-        cat: tr[0], sub: tr[1] || "",
+        cat: tr[0], sub: tr[1] || "", chip: t.chip || "",
         recordStatus: t.recordStatus || "", blockers: t.blockers || "", nextAction: t.nextAction || "", comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
@@ -182,7 +182,7 @@ function regroupTasks(view, p, tasks){
 // compares the two for every list track.
 function copyListTask(t){
   return { assignment: t.assignment, id: t.id, v: t.v, key: t.key, legacyKey: t.legacyKey, keyVerified: t.keyVerified, track: t.track, label: t.label, rev: t.rev,
-    status: t.status, date: t.date, startDate: t.startDate, cat: t.cat, sub: t.sub,
+    status: t.status, date: t.date, startDate: t.startDate, cat: t.cat, sub: t.sub, chip: t.chip,
     recordStatus: t.recordStatus, blockers: t.blockers, nextAction: t.nextAction, comments: t.comments, dept: t.dept, taskType: t.taskType, parent: t.parent,
     active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
     actionBy: t.actionBy, actionDept: t.actionDept, assignedDate: t.assignedDate, days: t.days };
@@ -316,7 +316,7 @@ function taskListBlock(p, track, t, list, lead){
   var def = REVIEW_TRACKS[track];
   return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
     reviewerLabel: (def.kind === "record" && def.reviewerLabel) || "Assigned To",
-    emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" ? "" : t.actionBy,
+    emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" && !def.showsActor ? "" : t.actionBy,
     recordStatus: t.recordStatus, nextAction: t.nextAction, status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
     variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
 }
@@ -369,7 +369,8 @@ function trackAttrs(p, f, a, onlyTrack){
 // searchable by name. Queues, My work and Metrics use the assignee alone.
 function taskStaff(t){
   if (t.rev) return t.rev;
-  if (t.track === "lu" || t.track === "iss" || (REVIEW_TRACKS[t.track] || {}).kind === "record" || !clean(t.status)) return "";
+  var def = REVIEW_TRACKS[t.track] || {};
+  if (t.track === "lu" || t.track === "iss" || (def.kind === "record" && !def.showsActor) || !clean(t.status)) return "";
   return clean(t.actionBy);
 }
 

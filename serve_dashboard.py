@@ -94,7 +94,7 @@ import site_plan_approvals
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.77"
+VERSION = "7.78"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -780,7 +780,8 @@ DATABASE_VIEWS = {
                "payload": INTAKE_PAYLOAD_BUDGET},
     # 7.41 (schema 2): CoTaskStart, FinalInspector, and an inspector as each
     # Links entry's sixth field. 7.59 (schema 4): its Accela key as three more.
-    "certificates": {"report": "certificates", "freshness": "live", "need_rows": False, "schema": 4,
+    # 7.78 (schema 5): the certificate task's status date, person and comment.
+    "certificates": {"report": "certificates", "freshness": "live", "need_rows": False, "schema": 5,
                      "role": "records", "load": "on demand", "probe": "db_certificates_live",
                      "acceptance": "none yet (7.26 trial: rules and tables confirmed by the maintainer's counts on 2026-12-19; list spot-check against Accela pending)",
                      # CO2 (7.29): IssuedDate is not required. A missing one
@@ -789,7 +790,7 @@ DATABASE_VIEWS = {
                      "required": ("RecordID", "FeeState"),
                      "columns": ("IssuedDate", "Status", "RecordType", "RecordSubType", "RecordCategory", "Address",
                                  "Description", "AccelaID1", "AccelaID2", "AccelaID3", "FeePaid",
-                                 "CoTaskStatus", "CoTaskActive", "CoTaskStart", "CoTaskStartFrom", "CoTaskReopened",
+                                 "CoTaskStatus", "CoTaskStatusDate", "CoTaskBy", "CoTaskComment", "CoTaskActive", "CoTaskStart", "CoTaskStartFrom", "CoTaskReopened",
                                  "FireTask", "FireApproved", "FireStatus", "FireDate", "FireInspector",
                                  "FinalResult", "FinalDate", "FinalInspector", "Links"),
                      "grain": "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed",

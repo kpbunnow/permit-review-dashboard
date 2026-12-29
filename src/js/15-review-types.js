@@ -196,6 +196,8 @@ var REVIEW_TRACKS = {
   cof: { kind: "record", name: "Certificate Of Occupancy", otherName: "", others: [], present: "has_cof", pickup: false,
          namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate Of Occupancy", emptyStatus: "Not reported",
          taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
+         showsActor: true,   // 7.78: the Staff column names who set the task's status
+         lineHtml: function(p){ return certificateRowLineHtml(p.cof_item); },
          categorize: function(t){ return certificateCategory(t); },
          taskOpen: function(){ return true; },
          stageOwner: (function(){
@@ -372,6 +374,8 @@ function intakeCardBlurbs(){
 //   quietCategories  cards shown only while a record is in them, as Other is
 //   adds       other sources that add records of their own to this view, by id
 //              (ADDED_RECORDS in 57-reports.js names them in its notices)
+//   statusSubs  the Show row splits its Ready To Issue card by the status of
+//              the certificate task (certificateSubs, 59i-certificates.js).
 //   issuanceSubs  the Show row splits its At Permit Issuance card into Ready To Issue,
 //              Balance Due and Needs Verification (ISSUANCE_SUBS), all read
 //              from the issuance answer
@@ -619,7 +623,7 @@ var REVIEW_TYPES = [
     // 7.41: staff asked for the age of the certificate task, not the permit.
     dateHeading: "Task Active", daysHeading: "Days Active",
     detailLead: "certificate", detailSkip: ["noreview"],
-    hideCategories: [CAT_IN_LINE, CAT_ON_APPL, CAT_REV_DONE],
+    hideCategories: [CAT_IN_LINE, CAT_ON_APPL, CAT_REV_DONE], statusSubs: true,
     categoryNames: certificateCardNames(),
     categoryBlurbs: certificateCardBlurbs() },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
@@ -668,6 +672,7 @@ var VIEW_FIELDS = {
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
   hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"],
+  statusSubs: ["categories", "boolean"],
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
   queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],

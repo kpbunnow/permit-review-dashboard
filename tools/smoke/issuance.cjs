@@ -1683,7 +1683,49 @@ module.exports = async function (scenario, origin) {
       await p.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
       await p.locator("#copyListBtn").click(); await p.waitForFunction(()=>!!window.__clip);
       const copied=await p.evaluate(()=>window.__clip.split("\r\n").find(s=>s.startsWith("BLDNRC-2099-00301")));
-      assert.match(copied,/Ready To Issue.*check by hand/i);
+      assert.match(copied,/Ready To Issue \(In Process\) — No electrical permit linked, No HVAC permit linked/);
+    });
+
+    await scenario("certificates: Ready To Issue opens into the certificate task's own statuses, and a saved one stays (7.78)",async p=>{
+      const row=(n,extra)=>'<Details RecordID="BLDNRC-2099-0060'+n+'" IssuedDate="2099-01-10T09:00:00" Status="Issued" Address="'+n+'00 EXAMPLE ST" FeeState="INVOICED" FeePaid="Y" CoTaskReopened="N" CoTaskStart="2099-02-01T08:00:00" CoTaskStartFrom="T" FinalResult="Approved" FinalDate="2099-03-01T10:00:00" '+extra+' />';
+      const set=(s,c)=>'CoTaskActive="Y" CoTaskStatus="'+s+'" CoTaskStatusDate="2099-03-20" CoTaskBy="Pat Example" CoTaskComment="'+(c||'')+'"';
+      let rows=[row(1,set('In Process','Waiting for the synthetic easement')),row(2,'CoTaskActive="Y" CoTaskStatus=""'),
+        row(3,set('No CoO Required')),row(4,set('Odd &lt;b&gt; status')),row(5,'CoTaskActive="N" CoTaskStatus=""'),
+        row(6,set('In Process')).replace('FeePaid="Y"','FeePaid="N"')];
+      await p.route('**/db/certificates.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'5'},
+        body:'<Report xmlns="DashboardCertificates" Name="DashboardCertificates" DashboardSource="database"><Certificates><Details_Collection>'+rows.join('')+'</Details_Collection></Certificates></Report>'}));
+      const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const show=()=>p.locator('#subChips .subchip:visible').allInnerTexts().then(a=>a.map(t=>t.replace(/\s+/g,' ').trim()));
+      const card=c=>p.locator('#cardsArea .card[data-cat="'+c+'"]').click();
+      await p.goto(origin);await count(p,4);await idle();
+      await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,6);await idle();
+      assert.equal(await p.locator('#subChips').isVisible(),false);
+      await card('Needs Review');await count(p,1);
+      assert.equal(await p.locator('#subChips').isVisible(),false,'Waiting has no smaller choices');
+      await card('Needs Review');await card('Permit Ready To Issue');await count(p,5);
+      assert.deepEqual(await show(),['1 No Status Yet','1 In Process','1 No CoO Required','1 Odd <b> status','1 Task Not Active']);
+      await p.locator('#subChips .subchip',{hasText:'In Process'}).click();await count(p,1);
+      const first=p.locator('.rec[data-record-id="BLDNRC-2099-00601"]');
+      assert.match(await first.innerText(),/Pat Example[\s\S]*Waiting for the synthetic easement[\s\S]*No electrical permit linked/);
+      assert.equal(await first.locator('.co-status:visible').innerText(),'In Process');
+      assert.match(await p.locator('#activeFilters').innerText(),/Ready To Issue: In Process/);
+      // The permit moves on: the choice stays, matching nothing, rather than widening.
+      rows=rows.slice(1);
+      await p.locator('#refreshBtn').click();await idle();await count(p,0);
+      assert.ok((await show()).includes('0 In Process'));
+      await p.locator('#activeFilterChips .fchip[data-kind=needsub]').click();await count(p,4);
+      assert.ok(!(await show()).some(t=>/In Process/.test(t)));
+      // The other views keep their own choices.
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
+      await card('Permit Ready To Issue');
+      assert.ok(!(await show()).some(t=>/No Status Yet|CoO/.test(t)));
+      // A saved choice is there before the list that has it has loaded.
+      rows=[row(1,set('Odd &lt;b&gt; status')),row(2,'CoTaskActive="Y" CoTaskStatus=""')];
+      await p.locator('#clear').click();await p.locator('input[name=rt][value=co]').locator('..').click();await p.locator('#refreshBtn').click();await idle();await count(p,2);
+      await card('Permit Ready To Issue');await p.locator('#subChips .subchip',{hasText:'Odd'}).click();await count(p,1);
+      await p.locator('#saveFiltersBtn').click();await p.reload();await idle();await count(p,1);
+      assert.ok((await show()).includes('1 Odd <b> status'),(await show()).join('|'));
+      await noSidewaysScroll(p,'certificate statuses');
     });
 
     await scenario("certificates: the Certificate of Occupancy tab groups, flags and Full Details",async p=>{
@@ -1713,8 +1755,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#q').fill('');await count(p,3);
       assert.match(await waiting.innerText(),/Waiting: 3 open/);
       assert.match(await waiting.innerText(),/Fire Inspection not approved \(Pending\)/);
-      await waiting.locator(".trk-c-more").click();
-      assert.match(await waiting.innerText(),/Withdrawn, cannot be finished; Check by hand: HVAC permit/);
+      assert.match(await waiting.innerText(),/Withdrawn, cannot be finished; No plumbing permit linked/);
       assert.match(await p.locator('.rec[data-record-id="BLDNRC-2099-00303"]').innerText(),/No certificate fee/);
       assert.match(await p.locator('#cardsArea').innerText(),/Ready To Issue[\s\S]*Clean-Up: Task Open, No Certificate Fee/);
       await (await openDetails(waiting)).click();
@@ -1933,7 +1974,7 @@ module.exports = async function (scenario, origin) {
       for (const c of coListed) {
         const line=lines.find(l=>l.split('\t')[0]===c.record);
         assert.ok(line&&line.includes(coStatus(c)),'copy: '+c.id);
-        if (c.expect.group==='ready'&&c.expect.flags.length) assert.match(line,/check by hand/i,'copy flag: '+c.id);
+        if (c.expect.flags.length) assert.ok(c.expect.flags.every(f=>line.includes(f)),'copy flag: '+c.id+' '+line);
       }
       // D-30: completed before, no start date: no date, no days, last in both orders.
       const undated=['R15','R16','R17','R18','R19','R20','N01','N02','N05','N06'].map(id=>coCases.find(x=>x.id===id).record).sort();
@@ -2150,7 +2191,7 @@ module.exports = async function (scenario, origin) {
             const card=p.locator('#cardsArea .f-cat[value="'+cat+'"]').locator('..');await card.click();
             const s=await state(),before=await rows();
             assert.ok(s.shows<=1,view+': '+s.shows+' Show rows');assert.ok(s.ordered,view+': queues, cards, choices, list');
-            const own={'Needs Review':/^(Under Review|Revision Received)$/,'Permit Ready To Issue':/^(Ready To Issue|Balance Due|Needs Verification|Waiting On Building Permit)$/}[cat]||/^$/;
+            const own={'Needs Review':/^(Under Review|Revision Received)$/,'Permit Ready To Issue':view==='co'?/^co(-none|-idle|:.+)$/:/^(Ready To Issue|Balance Due|Needs Verification|Waiting On Building Permit)$/}[cat]||/^$/;
             for(const [value] of s.chips)assert.match(value,own,view+' '+cat);
             if(s.chips.length&&!withChoices.includes(view))withChoices.push(view);
             for(const [value,n] of s.chips){

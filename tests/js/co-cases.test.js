@@ -71,8 +71,10 @@ function compare(D, got) {
     // The row: its status, then every open item and every flag in words.
     const says = {ready: 'Ready To Issue', waiting: 'Waiting: ' + e.open.length + ' open', cleanup: e.reason}[e.group];
     if (g.t.status !== says) return 'status: ' + where + ' says ' + g.t.status;
-    const [open, byHand] = g.t.comments.split('Check by hand: ');
-    if (e.open.some(x => !open.includes(x)) || e.flags.some(x => !(byHand || '').includes(x)) || !e.flags.length !== (byHand === undefined))
+    // 7.78: no "Check by hand" before a flag; a closed-out permit that is
+    // already named as open is not named twice.
+    const said = x => g.t.comments.includes(x) || (m => m && g.t.comments.includes(m[1] + ' ' + m[2] + ': ' + m[3] + ', cannot be finished'))(/^(.+) permit (\S+) is (.+)$/.exec(x));
+    if (e.open.concat(e.flags).some(x => !said(x)) || /check by hand/i.test(g.t.comments))
       return 'comments: ' + where + ' ' + g.t.comments;
     if (e.days !== undefined) {
       const task = D.reviewTasks(g.p, 'cof')[0];

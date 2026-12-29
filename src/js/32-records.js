@@ -543,6 +543,7 @@ var DETAIL_SECTIONS = [
     // As the view's lead: the window's first line already lists what is open
     // and what to check by hand, so only the sign-offs stay in sight.
     leadTitle: "Sign-Offs",
+    leadNote: function(p){ return certificateNoteHtml(p); },   // above it (7.78)
     lead: function(p){ return certificateSignoffs(p) + certificateUnreadableHtml(p) + certificateSourceHtml(); },
     folds: function(p){
       var others = certificateOthers(p), out = [{id: "certificate-facts", title: "Certificate Facts", count: certificateFacts(p).length,

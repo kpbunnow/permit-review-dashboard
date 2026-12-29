@@ -271,6 +271,10 @@ var CONFIG = {
       { key: "hvac", label: "HVAC", noun: "HVAC", categories: ["New HVAC", "HVAC"] },
       { key: "plumbing", label: "Plumbing", noun: "plumbing", categories: ["New Plumbing", "Plumbing"] }
     ],
+    // The statuses Accela offers on the certificate task (December 29, 2026),
+    // in the order the Show row lists them under Ready To Issue. A status that
+    // is not here still gets its choice, spelled as Accela has it.
+    TASK_STATUSES: ["In Process", "Ready To Issue", "Partial CoO Issued", "Issued", "No CoO Required", "Expired Permit"],
     // The clean-up group's row text, by the state of the certificate fee (COO1 or ZNCOO).
     CLEANUP_REASONS: {
       NONE: "No certificate fee",

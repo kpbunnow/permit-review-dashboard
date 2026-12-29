@@ -2024,6 +2024,9 @@ _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OP
 #                  (CO2, 7.29: the status is '' rather than NULL. An open task
 #                  usually has none, and an optional column no row carries
 #                  makes the server refuse the whole list.)
+#   CoTask{StatusDate,By,Comment}  7.78: when that status was set, by whom, and
+#                  the comment entered with it, all from the same task row ('' for
+#                  none, for the same reason as the status)
 #   Fire*          the Fire Inspection task (BLDNCC only matters): any, and
 #                  whether one is Approved (C: an Approved one and another
 #                  that is not: approved, with a flag; D-83)
@@ -2067,6 +2070,9 @@ SELECT A.B1_ALT_ID AS RecordID,
             WHEN /* FEE_ANY */ THEN 'OTHER' ELSE 'NONE' END AS FeeState,
        CASE WHEN /* FEE_PAID */ THEN 'Y' ELSE 'N' END AS FeePaid,
        ISNULL(ct.SD_APP_DES, '') AS CoTaskStatus,
+       ISNULL(CONVERT(varchar(10), ct.G6_STAT_DD, 23), '') AS CoTaskStatusDate,
+       LTRIM(RTRIM(ISNULL(ct.GA_FNAME,'') + ' ' + ISNULL(ct.GA_LNAME,''))) AS CoTaskBy,
+       ISNULL(LEFT(ct.SD_COMMENT, 1000), '') AS CoTaskComment,
        CASE WHEN ct.SD_CHK_LV1 = 'Y' THEN 'Y' ELSE 'N' END AS CoTaskActive,
        COALESCE(ct.TrackStart, pv.PreviousDone) AS CoTaskStart,
        CASE WHEN ct.TrackStart IS NOT NULL THEN 'T' WHEN pv.PreviousDone IS NOT NULL THEN 'P' END AS CoTaskStartFrom,
@@ -2103,7 +2109,7 @@ OUTER APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate FROM dbo.GPROCESS AS G
 -- Keep the step, status and start together even when status dates tie.
 -- The optional unqualified start column binds to A's NULL when absent.
 -- An inactive task supplies neither a start nor a previous-step estimate.
-OUTER APPLY (SELECT TOP 1 G.SD_APP_DES, G.SD_CHK_LV1, G.SD_STP_NUM,
+OUTER APPLY (SELECT TOP 1 G.SD_APP_DES, G.SD_CHK_LV1, G.SD_STP_NUM, G.G6_STAT_DD, G.GA_FNAME, G.GA_LNAME, G.SD_COMMENT,
                     CASE WHEN G.SD_CHK_LV1 = 'Y' THEN SD_TRACK_START_DATE END AS TrackStart
              FROM dbo.GPROCESS AS G
              WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Certificate of Occupancy'
