@@ -124,6 +124,12 @@ function issuanceRecordReasons(e){
     action: "Check record status: " + status, text: "Record status in Accela: " + status}];
 }
 
+// Whether any issuance row of the permit has a record status that contradicts
+// an issuance still to come.
+function issuanceStatusInDoubt(p){
+  return !!p.has_iss && (p.iss_tasks || []).some(function(t){ return issuanceRecordReasons(t.evidence).length > 0; });
+}
+
 // The record status to say on a Balance Due row as well: money is not all that
 // is missing. "" on every other row, which names what to check itself.
 function issuanceAskedText(p, sub){

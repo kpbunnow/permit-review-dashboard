@@ -29,7 +29,7 @@ var INSPECTIONS_SOURCE = {
 // inspectionOutcome in 31-work-states.js).
 function inspectionTone(row){
   var outcome = inspectionOutcome(row.ResultType);
-  return outcome === "passed" ? "st-ok" : outcome === "failed" ? "st-warn" : "";
+  return outcome === "passed" ? "st-ok" : outcome === "failed" ? "st-bad" : "";
 }
 
 // Newest first by the full inspection timestamp, then by Accela's inspection number, so

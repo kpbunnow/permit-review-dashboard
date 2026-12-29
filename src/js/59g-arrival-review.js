@@ -403,7 +403,7 @@ function arrivalReviewHtml(review, opts){
   if (review.failed) {
     var why = review.category === "not_verified"
       ? "Earlier days need the live inspection source on this computer."
-      : "That day's routes or results could not be read. Try Read again; if it keeps failing, tell the maintainer.";
+      : "That day's routes or results could not be read. Try Refresh Results; if it keeps failing, tell the maintainer.";
     return '<div class="arr-board"><div class="arr-trust"><p>' + esc(why) + '</p></div></div>';
   }
   var s = review.summary, out = ['<div class="arr-board">'];
@@ -486,7 +486,7 @@ function arrivalReviewHtml(review, opts){
   if (!review.rows.length && !review.unentered.length && !review.calledOff.length) {
     var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "
       : "No routed or completed inspections were found for ";
-    out.push(arrivalEmptyHtml(empty + review.date + "."));
+    out.push(arrivalEmptyHtml(empty + arrivalDayText(review.date) + "."));
   } else if (!groups && !nobody.length && !ampm.length && !unentered.length && !off.length) {
     out.push(arrivalEmptyHtml("No inspection matches these choices.", "review"));
   }
@@ -618,7 +618,7 @@ function renderArrivalReview(){
   }
   var fresh = document.getElementById("arrReviewFresh");
   if (fresh) fresh.textContent = ARV.loading ? "Reading results; any values below are from the previous read…"
-    : r && !r.failed ? "Results for " + r.date + " · calculated " + arrivalClock(r.calculated_at) + " CT" : "";
+    : r && !r.failed ? "Results for " + arrivalDayText(r.date) + " · calculated " + arrivalClock(r.calculated_at) + " CT" : "";
   if (ARV.loading && !r) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>Reading that day\'s routes and results…</p></div></div>';
   else if (ARV.problem) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>' + esc("That day's results could not be read (" + ARV.problem + ").") + '</p></div></div>';
   else {

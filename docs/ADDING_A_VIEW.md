@@ -81,7 +81,7 @@ Add one `REVIEW_TYPES` entry. Every field belongs to one aspect in
 | sort | `sortGroup` (default: by age) |
 | warnings | from the track's `ageThresholds` / `ageDefault` |
 | email | `templateScope`, a `TEMPLATE_SCOPES` entry (`73-email-model.js`) |
-| queue | `queueOf`, `queueLabel`, `queueMain`, `queueSelfLabel`, `queueCards` |
+| queue | `queueOf`, `queueLabel`, `queueMain`, `queueSelfLabel` |
 
 `viewDeclarationProblems(view)` refuses:
 - an unknown field, or one of the wrong type;

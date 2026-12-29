@@ -24,7 +24,8 @@ test('the card line has no labels and no status date; the status is a pill', () 
   const D = domain();
   const row = D.renderOneRecord(permit(D));
   const plan = trackHtml(row, 'plan');
-  assert.match(plan, /<span class="st-pill st-city">Under Review<\/span>/);
+  // Not a status the dashboard knows, so it claims no one's turn: grey (7.76).
+  assert.match(plan, /<span class="st-pill st-stage">Under Review<\/span>/);
   assert.match(plan, /<span class="trk-name">Pat Reviewer<\/span>/);
   assert.doesNotMatch(plan, /trk-h/);                     // the view button names the task
   assert.doesNotMatch(row, /<b>(Assigned To|Status|Reviewer|Status Date):<\/b>/);

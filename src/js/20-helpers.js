@@ -256,6 +256,12 @@ function fmtDate(d){
   return mm + "/" + dd + "/" + d.getFullYear();
 }
 
+// "2026-12-14", as the inspection answers write a day, read like every other date.
+function arrivalDayText(iso){
+  var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || "");
+  return m ? m[2] + "/" + m[3] + "/" + m[1] : String(iso || "");
+}
+
 // The report writes addresses as "<number> [direction] [suite], <street>":
 //
 //   "2001, HAWKS RIDGE DR"      -> 2001 HAWKS RIDGE DR

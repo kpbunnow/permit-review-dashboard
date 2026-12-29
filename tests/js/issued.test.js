@@ -63,11 +63,10 @@ test('cards split the window by calendar days since issued; an unreadable date i
   assert.equal(view.categoryNames['Revisions Needed'], 'Issued 31–90 Days Ago');
   assert.equal(view.categoryNames['Approved – Awaiting Other Review'], 'Issued 91 Days To A Year Ago');
   assert.equal(view.categoryNames['Permit Ready To Issue'], 'Issued Over A Year Ago');
-  // 6.46 (staff request): the age cards are hidden; the six queues are the
-  // view's cards instead (queueCards). Only Other (unreadable date) can show.
+  // 6.46 (staff request): the age cards are hidden; the six queues are
+  // above the list instead. Only Other (unreadable date) can show.
   assert.deepEqual(Array.from(view.hideCategories), ['In Line For Initial Review', 'Needs Review',
     'Revisions Needed', 'Approved – Awaiting Other Review', 'Permit Ready To Issue']);
-  assert.equal(view.queueCards, true);
   assert.equal(D.REVIEW_TYPES.filter(t => t.queueOf === 'issued').length, 6);
   // Nobody's work queue: every card is finished work, not a review to pick up.
   for (const id of ['BLD-2099-00101', 'BLD-2099-00102']) {
@@ -177,7 +176,7 @@ test('6.33: completed inspections show newest first with date, type, inspector, 
   assert.match(html, /10\/22\/2026/);
   assert.match(html, /<span class="st-pill st-ok">Approved<\/span>/);
   assert.match(html, /<span class="st-pill st-ok">Partial Approval<\/span>/);           // the result type decides the tone
-  assert.match(html, /<span class="st-pill st-warn">No Access<\/span>/);
+  assert.match(html, /<span class="st-pill st-bad">No Access<\/span>/);
   assert.match(html, /Gate locked\nCall first/);
   assert.equal(D.inspectionsHtml(p, {rows: []}), '<p class="rd-note">No completed inspections reported for this permit.</p>');
   assert.match(D.inspectionsHtml(p, {rows: [insp({Result: '<b>x</b>'})]}), /&lt;b&gt;x&lt;\/b&gt;/);
@@ -382,7 +381,7 @@ test('TRIAL-120: Not Approved is nowhere read as approved', () => {
   assert.equal(D.approvalAssignee('Approved', '', 'Pat Example'), 'Pat Example');
   assert.equal(D.certificateFinalApproved('Approved'), true);
   // Full Details' history goes by the result type, which Accela gives as DENIED.
-  assert.equal(D.inspectionTone({Result: 'Not Approved', ResultType: 'DENIED'}), 'st-warn');
+  assert.equal(D.inspectionTone({Result: 'Not Approved', ResultType: 'DENIED'}), 'st-bad');
 });
 
 test('each queue has its own status cards (6.43), filed from its inspections; the track keeps its age cards', () => {

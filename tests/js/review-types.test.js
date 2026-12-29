@@ -173,8 +173,8 @@ test("D-99: a view draws status cards only when its records can fall in two or m
   for (const view of D.REVIEW_TYPES) {
     // "Other" appears only while something is in it, so it is no second group.
     const cards = Array.from(D.CATEGORY_ORDER).filter(c => c !== "Other" && !(view.hideCategories || []).includes(c));
-    // Issued Permits (queueCards) draws its queues as the cards.
-    if (view.queueCards) assert.equal(cards.length, 0, view.id);
+    // Issued Permits has its queues above the list, and no cards.
+    if (view.id === "issued") assert.equal(cards.length, 0, view.id);
     else assert.notEqual(cards.length, 1, view.id + " repeats its own chip: " + cards);
   }
 });

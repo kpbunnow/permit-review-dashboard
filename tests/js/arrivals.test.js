@@ -270,7 +270,7 @@ test('board HTML escapes values, shows reasons and never repeats an id', () => {
   assert.match(html, /Inspector not covered by the projection model/);
   assert.match(html, /Unassigned Inspections/);
   assert.match(html, /Same order as another stop/);
-  assert.match(html, /Low confidence/);
+  assert.match(html, /Low Confidence/);
   // Ids come from group positions only (6.66: the fold buttons' targets),
   // never from a permit, so a permit with two stops cannot repeat one.
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
@@ -305,7 +305,7 @@ test('automatic reads: the interval, a bounded doubling retry, and jitter', () =
 test('freshness line and change notices say what the page knows', () => {
   const e = env();
   const line = D.arrivalFreshnessText(e);
-  assert.match(line, /^Routes for 2026-12-14 · read \d{1,2}:\d\d [AP]M CT · calculated \d{1,2}:\d\d [AP]M CT · snapshot [0-9a-f]{8}/);
+  assert.match(line, /^Routes for 12\/14\/2026 · read \d{1,2}:\d\d [AP]M CT · calculated \d{1,2}:\d\d [AP]M CT · snapshot [0-9a-f]{8}/);
   assert.equal(D.arrivalFreshnessText(null), '');
   const now = Date.parse('2026-12-14T16:05:00Z');
   assert.equal(D.arrivalChangeNotice(e, env(), now), '');               // same snapshot, same model

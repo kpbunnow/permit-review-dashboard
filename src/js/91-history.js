@@ -371,8 +371,7 @@ function historyStatusLine(){
   if (HISTORY.loading) return "Loading review history\u2026";
   if (!HISTORY.rows) return "";
   var at = HISTORY.fetchedAt || HISTORY.at;
-  var hh = String(at.getHours()).padStart(2, "0"), mi = String(at.getMinutes()).padStart(2, "0");
-  return "Updated " + fmtDate(at) + " " + hh + ":" + mi + " \u00b7 live data";
+  return "Updated " + fmtDate(at) + " " + at.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}) + " \u00b7 live data";
 }
 
 function historyErrorText(){

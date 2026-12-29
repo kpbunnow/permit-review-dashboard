@@ -410,7 +410,9 @@ function syncFilterControls(f, opts){
 function syncListHeadings(view){
   var date = document.getElementById("lhDate"), days = document.getElementById("lhDays");
   if (date) date.textContent = view.dateHeading || "Date";
-  if (days) days.textContent = view.daysHeading || "Days";
+  // The narrow column says "Days" in every view; what they count is its hover
+  // text. In full the two read as one heading, "Issued Days Since Issue" (7.76).
+  if (days) { days.textContent = "Days"; days.title = view.daysHeading || ""; }
 }
 
 // Only the open view's reasons show: one rule, rewritten when the view
@@ -739,21 +741,29 @@ function syncQueueViews(rt){
   });
   var child = !!(view.online && view.queueOf);
   queue.querySelector('option[value="online-unassigned"]').hidden = !child;
-  queue.querySelector('option[value="unassigned"]').hidden = child;
+  // Issued Permits and Certificate Of Occupancy hold no reviews: nobody is
+  // assigned, and none waits for its applicant (7.76).
+  var reviews = viewHasReviews(view);
+  queue.querySelector('option[value="unassigned"]').hidden = child || !reviews;
   // An Online Permits queue is itself the choice; these two would leave it for
   // At Permit Issuance without a word (7.63).
-  queue.querySelector('option[value="mine"]').hidden = child;
-  queue.querySelector('option[value="applicant"]').hidden = child;
+  queue.querySelector('option[value="mine"]').hidden = child || !reviews;
+  queue.querySelector('option[value="applicant"]').hidden = child || !reviews;
   // Typing a letter in the closed list still picks a choice that is only
   // hidden ("o": Overdue in Ready To Issue, D-29). A disabled one is skipped.
-  queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; });
+  var choices = 0;
+  queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; if (!opt.hidden) choices++; });
+  // A list of one choice is none (Certificate Of Occupancy).
+  queue.parentNode.classList.toggle("hidden", choices < 2);
   if (child && queue.value === "online-unassigned") return;
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";
 }
 
 // The queue chips (6.44, staff request): a view with two or more queue views
-// (Issued permits) shows them as chips above its status cards, each with how
+// (Issued permits, Online Permits) shows them as chips above its status cards,
+// in a row named Queue: a choice there opens another list, where one in a
+// "Show" row (syncSubChips) narrows the list on screen (7.76). Each has how
 // many loaded permits it holds; a click opens that queue, and clicking the
 // open one returns to the parent view. The counts ignore list filters, like
 // the Metrics tiles. A queue that reads a companion source (`countsNeed`)
@@ -777,16 +787,16 @@ function syncQueueChips(rt){
     Object.keys(reports).map(function(k){
       return k + ":" + ((reports[k] || {}).at || "") + ":" + sourceWait(reports[k]);
     })).join("|");
-  // 6.46: on the parent view (queueCards) the queues ARE its status cards:
-  // drawn like them, in their place; its own cards are all hidden then
-  // (bar a non-empty "Other", a data error worth seeing).
-  var asCards = !!view.queueCards;
   box.classList.remove("hidden");
-  box.classList.toggle("queue-chips-cards", asCards);
-  if (cardsBox) cardsBox.classList.toggle("hidden", asCards ? !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)")
-    // Needs Information, Intake Task Still Open: one group only, so no cards (D-99).
-    : CATEGORY_ORDER.every(function(c){ return (view.hideCategories || []).indexOf(c) >= 0; }));
-  key += (asCards ? "|cards" : "") + (onlineUnavailable(view) ? "|blocked" : "");
+  // Needs Information, Intake Task Still Open: one group only, so no cards
+  // (D-99). Issued Permits has none either, bar a non-empty "Other", a data
+  // error worth seeing (recountCards has just marked it; .hidden is still the
+  // last view's here).
+  if (cardsBox) cardsBox.classList.toggle("hidden", CATEGORY_ORDER.every(function(c){
+    return (view.hideCategories || []).indexOf(c) >= 0 ||
+      c === CAT_OTHER && !cardsBox.querySelector('.card[data-cat="' + CAT_OTHER + '"]:not(.card-empty)');
+  }));
+  key += onlineUnavailable(view) ? "|blocked" : "";
   if (key === _queueChipsKey && STATE.permits === _queueChipsPermits) return;
   _queueChipsKey = key; _queueChipsPermits = STATE.permits;
   // 6.51: a parent with queueSelfLabel is itself a chip (Online Permits:
@@ -801,18 +811,14 @@ function syncQueueChips(rt){
     var on = k.id === rt;
     var title = isSelf ? (on ? "" : "Back to ") + (k.queueSelfLabel || k.label) :
       on ? "Back to " + (self || "all " + (parentDef.noun || "permits")) : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
-    var cls = asCards ? "card queue-card" : "subchip queue-chip" + (on ? " is-on" : "");
-    var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
-    return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
+    return '<button type="button" class="subchip queue-chip' + (on ? " is-on" : "") + '" data-queue-view="' + esc(k.id) +
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
-      '<span class="' + numCls + '"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span>' +
-      // Read as "3 Needs Inspection", not "3Needs Inspection", as on the status
-      // cards. The small queue buttons are laid out apart, which does the same.
-      (asCards ? '<span class="card-gap"> </span>' : '') + '<span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
+      '<span class="subchip-n"' + (countSay(n) ? ' aria-label="' + countSay(n) + '"' : '') + '>' + n + '</span>' +
+      '<span class="subchip-l">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
   }
   // Counting again must not drop the keyboard focus of the chip in use.
   var focused = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-queue-view") : "";
-  box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">' + (self ? "Show" : "Queues") + '</span>') + main.map(chip).join("") +
+  box.innerHTML = '<span class="queue-chips-l">Queue</span>' + main.map(chip).join("") +
     (more.length ? '<span class="queue-chips-l queue-chips-more">Clean-Up</span>' + more.map(chip).join("") : "");
   if (focused) {
     var again = box.querySelector('[data-queue-view="' + cssEscape(focused) + '"]');
@@ -1032,7 +1038,7 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
       label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") });
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
-  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: categoryLabel(subChipCard(s), reviewType()) + ": " + s }); });
+  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: categoryLabel(subChipCard(s), reviewType()) + ": " + subChipLabel(s) }); });
   revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewTypeDef(reviewType()).taskTypeFilter ? "Assigned Staff: " : "Reviewer: ") + r }); });
   var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/i, "");
   groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
@@ -1184,7 +1190,7 @@ function sortByAge(){
   forgetListRows();
 }
 
-// The "Show" row above the cards. A choice in it only filters while its card is
+// The "Show" row under the cards. A choice in it only filters while its card is
 // selected (chooseSubChip selects it). When the card is let go, its choices are
 // cleared: one left behind would silently narrow the view the next time.
 function updateSubChips(subCounts, cats, wait){

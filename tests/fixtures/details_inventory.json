@@ -149,7 +149,7 @@
    "300 EXAMPLE AVE",
    "Four-story mixed-use building with underground parking",
    "Open In Accela",
-   "Copy Permit Number",
+   "Copy Record Number",
    "Copy Address"
   ],
   "work": [
@@ -206,7 +206,7 @@
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00003&clearForm=clearForm LNDSPR-2099-00003",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00003&clearForm=clearForm Open In Accela",
-   "button Copy Permit Number",
+   "button Copy Record Number",
    "button 300 EXAMPLE AVE Copy Address",
    "button Close permit details",
    "checkbox avery@example.com",
@@ -338,7 +338,7 @@
    "Copy Address"
   ],
   "work": [
-   "Sign-offs",
+   "Sign-Offs",
    "{Sign-Offs For This Certificate}",
    "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
    "Inspection: Building | Record: BLDNCC-2099-00005 | Record Status: Issued | Latest Result: Not Approved 12/01/2026 | Inspector: Sam Test",
@@ -433,7 +433,7 @@
    "Copy Address"
   ],
   "work": [
-   "Sign-offs",
+   "Sign-Offs",
    "{Sign-Offs For This Certificate}",
    "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
    "Inspection: Building | Record: BLDNCC-2099-00007 | Record Status: Issued | Latest Result: Approved 12/01/2026 | Inspector: Sam Test",
@@ -784,7 +784,7 @@
    "{Record}",
    "BLDRES-2099-00202",
    "No address",
-   "Copy Permit Number"
+   "Copy Record Number"
   ],
   "work": [
    "Intake",
@@ -814,7 +814,7 @@
    "Age: 6 business days Counted from the Intake status, 12/02/2026"
   ],
   "controls": [
-   "button Copy Permit Number",
+   "button Copy Record Number",
    "button Close permit details",
    "button 96085550102 (608) 555-0102",
    "checkbox office@example.com",
@@ -841,7 +841,7 @@
    "Copy Address"
   ],
   "work": [
-   "Sign-offs",
+   "Sign-Offs",
    "{Sign-Offs For This Certificate}",
    "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
    "Inspection: Building | Record: BLDNCC-2099-00010 | Record Status: Issued | Latest Result: Not Approved 12/01/2026 | Inspector: Sam Test",
@@ -1329,7 +1329,7 @@
    "Copy Address"
   ],
   "work": [
-   "Sign-offs",
+   "Sign-Offs",
    "{Sign-Offs For This Certificate}",
    "Listed from issue until the Certificate of Occupancy task is completed. Source: Updated (time) · live data · database. Confirm in Accela before issuing.",
    "Open Work: Permit Issuance",
@@ -1396,7 +1396,7 @@
    "2400 MIXED AVE",
    "Four-story mixed-use building with underground parking",
    "Open In Accela",
-   "Copy Permit Number",
+   "Copy Record Number",
    "Copy Address"
   ],
   "work": [
@@ -1447,7 +1447,7 @@
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00024&clearForm=clearForm LNDSPR-2099-00024",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00024&clearForm=clearForm Open In Accela",
-   "button Copy Permit Number",
+   "button Copy Record Number",
    "button 2400 MIXED AVE Copy Address",
    "button Close permit details",
    "checkbox avery@example.com",
@@ -1484,7 +1484,7 @@
    "3100 MIXED AVE",
    "Four-story mixed-use building with underground parking",
    "Open In Accela",
-   "Copy Permit Number",
+   "Copy Record Number",
    "Copy Address"
   ],
   "work": [
@@ -1529,7 +1529,7 @@
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00031&clearForm=clearForm LNDSPR-2099-00031",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00031&clearForm=clearForm Open In Accela",
-   "button Copy Permit Number",
+   "button Copy Record Number",
    "button 3100 MIXED AVE Copy Address",
    "button Close permit details",
    "checkbox avery@example.com",
@@ -1562,7 +1562,7 @@
    "3200 MIXED AVE",
    "Four-story mixed-use building with underground parking",
    "Open In Accela",
-   "Copy Permit Number",
+   "Copy Record Number",
    "Copy Address"
   ],
   "work": [
@@ -1612,7 +1612,7 @@
   "controls": [
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00032&clearForm=clearForm LNDSPR-2099-00032",
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99LUP&ID2=00000&ID3=00032&clearForm=clearForm Open In Accela",
-   "button Copy Permit Number",
+   "button Copy Record Number",
    "button 3200 MIXED AVE Copy Address",
    "button Close permit details",
    "checkbox avery@example.com",
@@ -2020,7 +2020,7 @@
    "BLDCOM-2099-00203",
    "2800 MIXED ST",
    "Synthetic 28",
-   "Copy Permit Number",
+   "Copy Record Number",
    "Copy Address"
   ],
   "work": [
@@ -2052,7 +2052,7 @@
    "Filed: 11/02/2026 (Active Workflow)"
   ],
   "controls": [
-   "button Copy Permit Number",
+   "button Copy Record Number",
    "button 2800 MIXED ST Copy Address",
    "button Close permit details",
    "checkbox sam@example.com",

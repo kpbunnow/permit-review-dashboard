@@ -21,7 +21,7 @@
 //     descriptor in 57-reports.js and a server endpoint (55-historic.js).
 //   * as a queue inside another view's tab (chips above the list): give it
 //     queueOf / queueLabel (and queueMain, why); the parent may set
-//     queueSelfLabel or queueCards. The fields are listed above REVIEW_TYPES
+//     queueSelfLabel. The fields are listed above REVIEW_TYPES
 //     and in docs/FOUNDATION_READINESS.md ("Queues: several views in one
 //     tab"); Issued permits and Online Permits are the worked examples.
 //   * in a new SECTION (the switch in the header): add it to SECTIONS and
@@ -352,8 +352,6 @@ function intakeCardBlurbs(){
 //              until that source has loaded. On a queueSelfLabel parent it
 //              is a second source its own chip waits for (6.55: Ready To
 //              Issue reads "main" for its Building Code exclusion)
-//   queueCards  its queue views (queueOf) show as its status cards (6.46:
-//              Issued permits); in a queue they stay a chip row
 //   queueSelfLabel  the view is itself one of its queue chips, under this
 //              name (6.51: Online Permits shows "Ready To Issue" beside
 //              Intake and Needs Information)
@@ -575,11 +573,10 @@ var REVIEW_TYPES = [
     // contacts, then the issued facts; no Reviews or team block.
     detailLead: "inspections", detailSkip: ["noreview"],
     // 6.46 (staff request): the age cards ("Issued in the last 30 days"
-    // and so on) did not help; the six queues stand in their place as the
-    // view's cards (queueCards, syncQueueChips). Only "Issued date
-    // unreadable" can still show, as it is a data error to correct.
+    // and so on) did not help; the six queues are above the list instead
+    // (syncQueueChips). Only "Issued date unreadable" can still show, as it
+    // is a data error to correct.
     hideCategories: [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL, CAT_REV_DONE, CAT_READY],
-    queueCards: true,
     // IWF-B (7.35): the columns name the clock they show.
     dateHeading: "Issued", daysHeading: "Days Since Issue",
     categoryNames: issuedCategoryNames(),
@@ -674,7 +671,7 @@ var VIEW_FIELDS = {
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],
   queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],
-  queueSelfLabel: ["queue", "string"], queueCards: ["queue", "boolean"]
+  queueSelfLabel: ["queue", "string"]
 };
 var VIEW_ASPECTS = ["identity", "eligibility", "sources", "fields", "filters", "categories", "sort", "warnings", "email", "queue"];
 
@@ -888,6 +885,11 @@ function syncSectionUi(rt){
   document.documentElement.setAttribute("data-section", section);
 }
 
+// Whether a view lists reviews, which somebody is assigned to or that wait for
+// an applicant. Records of another kind (REVIEW_TRACKS kind "record") are not.
+function viewHasReviews(view){
+  return (REVIEW_TRACKS[view.track] || {}).kind !== "record";
+}
 // Every chip needs its own report and any extra evidence its count reads.
 // The whole family is visible together, whichever queue is selected.
 function queueCountSources(view){

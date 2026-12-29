@@ -264,10 +264,10 @@ of its finished review: **Ready To Issue**, **Balance Due** with the amount, or
 beside it. Until the issuance data is loaded it says only **At Permit
 Issuance**, or the balance due.
 
-The **Show** row above the cards splits two of them further. Select a choice to
+The **Show** row under the cards splits two of them further. Select a choice to
 see only those permits. The card it belongs to is selected with it.
 
-![The Show row](images/needs-review-chips.png "The Show row (1) is above the cards. A choice selects its card, here Needs Review.")
+![The Show row](images/needs-review-chips.png "The Show row (1) is under the cards. A choice selects its card, here Needs Review.")
 
 **Assigned For Initial Review** (picked up, not yet reviewed) and **Revision
 Received** (revisions back and waiting) are the two parts of **Needs Review**.
@@ -305,8 +305,8 @@ See [Missing permits](#a-permit-i-expected-is-missing).
 
 Sign permits and zoning letters appear under Sign/Letter, not Zoning. The
 review stages are similar, without a card for a building review. **Review Done**
-shows only while a permit is approved and not at issuance yet. Each row's badge
-says **Sign** or **Letter**.
+shows only while a permit is approved and not at issuance yet. Full Details says
+whether a record is a sign permit or a zoning letter.
 
 When the Zoning Review is done and the permit moves to the **Issuance** task in
 Accela, it is under **At Permit Issuance**. Choose Ready To Issue, Balance Due
@@ -346,7 +346,7 @@ offers the *Historic or Landmark Application Instructions* email template.
 
 ### Online Permits
 
-![Online Permits at the issuance stage](images/view-online-permits.png "Choose a queue in the Show row, above the cards.")
+![Online Permits at the issuance stage](images/view-online-permits.png "Choose a queue in the Queue row, above the cards.")
 
 Online Permits brings intake and issuance work into one tab. Its queues have
 different entry rules. A record does not need a Plan Review task to appear here.
@@ -424,7 +424,7 @@ For applicant messages, see [Email templates](#sending-an-email-from-a-template)
 
 ### Issued Permits
 
-![The Issued Permits view](images/view-issued.png "The main cards lead to six follow-up queues.")
+![The Issued Permits view](images/view-issued.png "The Queue row leads to six follow-up queues.")
 
 This view covers permits issued in the last 1,097 days and not closed.
 It loads when you open it; a large list may take longer. A queue may have its
@@ -442,8 +442,8 @@ queue rule.
 
 These are follow-up lists based on the issue date. They do not prove that a
 permit is legally expired or may be closed. Check the record and office rules.
-The columns read **Issued** (the issue date) and **Days Since Issue**, which
-counts calendar days, not business days.
+The columns read **Issued** (the issue date) and **Days**, the calendar days
+since then, not business days.
 
 Under each permit, one line shows the latest inspection result in words, with
 its type and date, then the next scheduled inspection. *Scheduled 03/02/2026,
@@ -520,7 +520,7 @@ trade with no linked permit says so. Related records that are not trade
 permits, such as an Early Start permit, are below the table: open
 **Other Related Records, Not Counted**.
 
-**Days Active** counts calendar days since the Certificate of Occupancy task
+**Days** counts calendar days since the Certificate of Occupancy task
 became active, and **Task Active** is that date. When Accela does not record
 that date, the dashboard uses the date the workflow step before the
 certificate task was completed (Accela makes the task active then), and Full
@@ -683,7 +683,7 @@ record is loaded. In **Metrics**, a number goes to its row in the list.
 
 Selecting a permit number only opens Accela. What you copied before stays on
 the clipboard. To copy the number, open [Full Details](#full-details) and
-select **Copy Permit Number**. *Copied!* confirms it. You can also drag across
+select **Copy Permit Number** (**Copy Record Number** in Site Plan and Intake). *Copied!* confirms it. You can also drag across
 the number, starting in the empty space beside it, and press **Ctrl+C**.
 **Earlier Day's Results** in Inspections has no Full Details: drag across the
 number there, or use **Copy List**.
@@ -691,12 +691,26 @@ number there, or use **Copy List**.
 If Accela opens blank or opens the wrong record, use
 [Accela link help](#accela-opens-blank-or-shows-the-wrong-record).
 
+### Status colours
+
+A colour means the same in every view. The words always say it too.
+
+| Colour | Meaning |
+|---|---|
+| Green | Ready or done, or an inspection that passed |
+| Amber | Waiting for the applicant, or money is due |
+| Amber outline | Needs Verification: check something first |
+| Red | An inspection that failed, or an age that is overdue |
+| Violet | In progress with the City |
+| Grey | A tag or a workflow stage, not a result |
+
 ### Age colours: how long a permit has waited
 
 ![Rows coloured by age](images/age-colors.png "Yellow means due soon; red means overdue for the dashboard's warning rule.")
 
 Review ages count business days: weekends and City holidays are left out.
-Yellow means **Due Soon**; red means **Overdue**. These are work-list warnings,
+Yellow with a line under it means **Due Soon**; red in a box means
+**Overdue**. These are work-list warnings,
 not legal deadlines. Hover over an age for the rule used on that row.
 
 | Stage | Yellow at | Red at |
@@ -739,16 +753,16 @@ one card; adding the card counts may not equal the record total.
 | Queue | Use it to find |
 |---|---|
 | All Permits | All records in the current view. Other filters still apply. Called **All Records** in Site Plan and **All At Permit Issuance** in Online Permits. |
-| My Review Queue | Open work assigned to the name you choose. Not offered in the queues inside Online Permits; use the reviewer list under **Filters** there. |
-| Unassigned | Open work with no assignee reported. |
+| My Review Queue | Open work assigned to the name you choose. Not offered in Issued Permits, Certificate Of Occupancy, or in the queues inside Online Permits; use the reviewer list under **Filters** there. |
+| Unassigned | Open work with no assignee reported. Not offered in Issued Permits or Certificate Of Occupancy. |
 | Overdue | Work with a red age warning. Not offered in Online Permits, Issued Permits, Certificate of Occupancy or Site Plan Review. |
-| Waiting On Applicant | Work waiting for the applicant's response. In Online Permits, open **Needs Information**. |
+| Waiting On Applicant | Work waiting for the applicant's response. Not offered in Issued Permits or Certificate Of Occupancy. In Online Permits, open **Needs Information**. |
 | LM Ready To Advance | Site Plan records with all reported verification subtasks complete. |
 | One Agency Remaining | Site Plan records with exactly one LM verification subtask still open. |
 | Building Plan Approved Here | Site Plan records with a building plan approved at their address or parcel. |
 | Building Plan Not Checked | Open Site Plan records whose location could not be compared with the building permits, or not fully. |
 
-Online Permits and Issued Permits also offer queue chips or cards. The available
+Online Permits and Issued Permits also have the queues in the **Queue** row above the list, with counts. Certificate Of Occupancy has no Queue list. The available
 choices depend on the view. See [Online Permits](#online-permits),
 [Issued Permits](#issued-permits) or [LM readiness](#lm-ready-to-advance).
 
@@ -897,7 +911,7 @@ says so and opens no draft. Open **Contact** again and check the addresses.
 
 | Template | When to use it |
 |---|---|
-| Issue Permit Reminder | **Building Code**, on the card *At Permit Issuance*. It says the application is approved: check the balance and any open task first. |
+| Issue Permit Reminder | **Building Code**, on the card *At Permit Issuance*. It says the application is approved: check the balance and any open task first. Not offered when the record status is Rejected, Additional Info Requested or another that needs checking. |
 | Permit Balance Due | **Online Permits**, At Permit Issuance, on the card *Balance Due*. Check the amount against Accela. |
 | Sign Permit Balance Due | **Sign/Letter**, At Permit Issuance, under *Balance Due*. Check the amount against Accela. |
 | Historic or Landmark Application Instructions | **Historic**, on the card *In Line For Initial Review*. |

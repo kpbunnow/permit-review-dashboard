@@ -46,7 +46,7 @@ function drawerActionsHtml(p, accela){
   return '<div class="dr-actions" data-record-id="' + esc(p.record_id) + '">' +
     (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
       ' title="Open this record in Accela">Open In Accela</a>' : '') +
-    '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+    '<button type="button" class="pid-copy dr-btn">Copy ' + (reviewTypeDef(reviewType()).noun === "records" ? "Record" : "Permit") + ' Number</button>' +
     (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy Address">Copy Address</button>' : '') +
     '</div>';
 }

@@ -47,7 +47,7 @@ function arrivalClock(stamp){
 // watermark, so it is called "read", never "updated in Accela".
 function arrivalFreshnessText(env){
   if (!env || env.failed) return "";
-  var parts = ["Routes for " + env.date, "read " + arrivalClock(env.source.fetched_at) + " CT",
+  var parts = ["Routes for " + arrivalDayText(env.date), "read " + arrivalClock(env.source.fetched_at) + " CT",
     "calculated " + arrivalClock(env.calculated_at) + " CT"];
   if (env.source.snapshot_hash) parts.push("snapshot " + String(env.source.snapshot_hash).slice(0, 8));
   if (env.engine && env.engine.version) parts.push("engine " + env.engine.version);

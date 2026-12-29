@@ -1,7 +1,7 @@
 // Browser scenarios: Issuance, Issued Permits and Online Permits (intake).
 // Run just these with: node tools/browser_smoke.cjs issuance
 "use strict";
-const {catchDrafts, settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {catchDrafts, wcagProblems, settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     // 7.73 (D-106): the cards and choices, the numbers and rows, the email,
@@ -25,12 +25,12 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id^="ZONSGN"]:not(.hidden)').length===4);
       const cards=await p.locator('#cardsArea').innerText();
       assert.match(cards,/4\s+At Permit Issuance/);assert.doesNotMatch(cards,/Building Review Due|Review Done/);
-      // 7.75: the Show row is above the cards and there before a card is chosen.
+      // 7.75: the Show row is there before a card is chosen; 7.76: under the cards.
       const chips=async()=>(await p.locator('#subChips .subchip:not(.hidden)').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
       const all=['1 Assigned For Initial Review','0 Revision Received','1 Ready To Issue','2 Balance Due','1 Needs Verification'];
       assert.deepEqual(await chips(),all);
       const [row1,row2]=[await p.locator('#subChips').boundingBox(),await p.locator('#cardsArea').boundingBox()];
-      assert.ok(row1.y+row1.height<=row2.y,'Show is above the cards');
+      assert.ok(row2.y+row2.height<=row1.y,'Show is under the cards');
       assert.match(await p.locator('#subChips').innerText(),/^Show/);
       const cardsOn=()=>p.locator('.f-cat:checked').evaluateAll(a=>a.map(e=>e.value));
       // One choice chooses its card, and gives it back when it is let go.
@@ -254,8 +254,8 @@ module.exports = async function (scenario, origin) {
       assert.equal(hits,1);assert.equal(await p.locator('.src-badge[data-report=issued]').count(),1);
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids,['ISD-2026-0001','ISD-2026-0002','ISD-2026-0003']);
-      // 6.46: the six queues are the view's cards; the age cards are gone.
-      assert.equal(await p.locator('#queueChips .queue-card').count(),6);
+      // 6.46: the six queues stand above the list; the age cards are gone.
+      assert.equal(await p.locator('#queueChips .queue-chip').count(),6);
       assert.match(await p.locator('#queueChips').innerText(),/About To Expire/);
       assert.equal(await p.locator('#cardsArea').isVisible(),false);
       assert.doesNotMatch(await p.locator('body').innerText(),/Issued In The Last 30 Days/);
@@ -355,7 +355,7 @@ module.exports = async function (scenario, origin) {
       assert.match(text,/Inspections/);
       assert.match(text,/10\/22\/2026[\s\S]*Example Footing[\s\S]*Pat Inspector[\s\S]*Approved[\s\S]*Looks good/);
       assert.ok(text.indexOf('Looks good')<text.indexOf('Gate locked'),'newest first');
-      assert.equal(await sec.locator('.st-pill.st-warn').innerText(),'No Access');
+      assert.equal(await sec.locator('.st-pill.st-bad').innerText(),'No Access');
       assert.match(text,/All 2 rows for this permit/);
       await p.locator('#drawerClose').click();
       // A failed request says so in its own section and can be tried again.
@@ -497,10 +497,7 @@ module.exports = async function (scenario, origin) {
       each(await names('checkbox','.subchip-l'),2,'inside Needs Review');
       await p.locator('.f-cat[value="Needs Review"]').locator('..').click();
       await view('issue','#queueChips .subchip-l',4);
-      await view('issued','#queueChips .card-l',6);
-      // The space between them has no width: nothing moves on the screen.
-      const gaps=await p.locator('#queueChips .card-gap').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().width));
-      assert.deepEqual(gaps,[0,0,0,0,0,0]);
+      await view('issued','#queueChips .subchip-l',6);
       await p.locator('[data-queue-view=needinsp]').click();
       await p.waitForFunction(()=>document.querySelectorAll('#queueChips .subchip-l').length===6);
       each(await names('button','#queueChips .subchip-l'),6,'the queue buttons inside a queue');
@@ -514,10 +511,10 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      assert.equal(await p.locator('[data-queue-view=needinsp] .card-n').innerText(),'0');
+      assert.equal(await p.locator('[data-queue-view=needinsp] .subchip-n').innerText(),'0');
       fail=true;await p.locator('#refreshBtn').click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      assert.equal(await p.locator('[data-queue-view=needinsp] .card-n').innerText(),'–');
+      assert.equal(await p.locator('[data-queue-view=needinsp] .subchip-n').innerText(),'–');
     });
 
     // 6.92 (staff request): the open view says plainly when a source it
@@ -541,7 +538,7 @@ module.exports = async function (scenario, origin) {
       fail=false;await p.locator('#refreshBtn').click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.match(await p.locator('#viewIncomplete').innerText(), /no summary for 1 issued permit/);
-      const need=p.locator('[data-queue-view=needinsp] .card-n');
+      const need=p.locator('[data-queue-view=needinsp] .subchip-n');
       assert.equal(await need.innerText(),'–');
       assert.ok(await p.locator('input[name=rt][value=issued]').locator('..').evaluate(l=>l.classList.contains('src-warn')));
       missing=false;await p.locator('#refreshBtn').click();
@@ -899,15 +896,29 @@ module.exports = async function (scenario, origin) {
       for(const l of lines)assert.equal(l[3],staff.get(l[0]),l[0]+' is copied with its own staff');
       assert.equal(lines[lines.length-1][0],order(specs())[4999]);
       // The warm page equals a clean load of the same answers.
-      const snap=async()=>({count:await p.locator('#countbar').innerText(),
+      // A row is drawn when it comes near the screen, so how many are drawn at
+      // once depends on timing: scroll until the first 50 are, then compare them all.
+      // By textContent: innerText is empty for a row the browser skips off screen
+      // (content-visibility), which depends on the window and its fonts.
+      const draw50=async()=>{
+        for(let tries=0;tries<100;tries++){
+          const left=await p.evaluate(()=>{const e=Array.from(document.querySelectorAll('#list > .rec:not(.hidden):not(.rec-capped)')).slice(0,50).find(e=>!e.textContent.trim());
+            if(e)e.scrollIntoView({block:'center'});return !!e;});
+          if(!left)break;
+          await p.waitForTimeout(50);
+        }
+        await p.evaluate(()=>window.scrollTo(0,0));
+      };
+      const snap=async()=>(await draw50(),{count:await p.locator('#countbar').innerText(),
         chips:await p.locator('#queueChips [data-queue-view]').evaluateAll(els=>els.map(b=>b.getAttribute('data-queue-view')+' '+b.innerText.replace(/\s+/g,' ').trim())),
         ids:await ids(),facts:await facts(),
-        drawn:await p.locator('#list > .rec:not(.hidden):not(.rec-capped)').evaluateAll(els=>els.slice(0,50).map(e=>e.getAttribute('data-record-id')+' | '+e.innerText.replace(/\s+/g,' ').trim()))});
+        drawn:await p.locator('#list > .rec:not(.hidden):not(.rec-capped)').evaluateAll(els=>els.slice(0,50).map(e=>e.getAttribute('data-record-id')+' | '+e.textContent.replace(/\s+/g,' ').trim()))});
       const warm=await snap();
       await p.reload();await count(p,4);await idle();
       await p.locator('input[name=rt][value=issued]').locator('..').click();
       await listed(5000);await settled();
       const clean=await snap();
+      assert.deepEqual([warm.drawn.length,warm.drawn.filter(t=>/\| $/.test(t))],[50,[]],'fifty rows, each drawn');
       assert.deepEqual(warm,clean,'the refreshed page and a clean load agree');
       assert.ok(clean.ids.includes(LAST)||st.opts.remove.includes(last));
     });
@@ -1493,7 +1504,6 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 7);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0301"]').innerText(), /No completed inspections/);
       // 6.44: the queue chips; an inspection queue waits for its summary.
-      // 6.46: on the main view the queues are its cards (.queue-card).
       const chipText = () => p.locator('#queueChips button').evaluateAll(els => els.map(e =>
         e.firstChild.textContent + ' ' + e.lastChild.textContent));
       assert.deepEqual(await chipText(), ['\u2026 Needs Inspection', '\u2026 Needs Next Inspection', '\u2026 Failed Inspection Needs Follow-Up',
@@ -1503,9 +1513,10 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(() => /^2/.test((document.querySelector('#queueChips button') || {}).innerText || ''));
       assert.deepEqual(await chipText(), ['2 Needs Inspection', '1 Needs Next Inspection', '1 Failed Inspection Needs Follow-Up',
         '1 About To Expire', '1 Need Renewal Or Final Inspection', '1 Expired Close Permit']);
-      assert.equal(await p.locator('#queueChips .queue-card').count(), 6);
-      assert.equal(await p.locator('#queueChips .queue-chips-l').count(), 0);
-      // A card opens its queue; there the queues are chips, the open one
+      assert.equal(await p.locator('#queueChips .queue-chip').count(), 6);
+      // 7.76: the same row as in Online Permits, under the same name, here and in each queue.
+      assert.deepEqual(await p.locator('#queueChips .queue-chips-l').allInnerTexts(), ['Queue']);
+      // A choice opens its queue; there the open one is
       // marked, and clicking it takes you back.
       await p.locator('#queueChips [data-queue-view=expired]').click();
       await p.waitForFunction(() => document.querySelector('input[name=rt][value="expired"]').checked); await count(p, 1);
@@ -1518,7 +1529,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('input[name=rt][value=issued]').locator('..').locator('span').evaluate(el => getComputedStyle(el, '::after').content), 'none');
       // 6.46: no age cards on the main view.
       assert.equal(await p.locator('#cardsArea').isVisible(), false);
-      assert.equal(await p.locator('#queueChips .queue-card').count(), 6);
+      assert.equal(await p.locator('#queueChips .queue-chip').count(), 6);
       // The queues are choices in this tab's Queue list, not tabs of their own.
       const labels = await p.locator('#queuePreset option:not([hidden])').allInnerTexts();
       for (const l of ['Needs Inspection', 'Needs Next Inspection', 'Failed Inspection Needs Follow-Up', 'About To Expire', 'Need Renewal Or Final Inspection', 'Expired Close Permit'])
@@ -1575,7 +1586,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 3);
       await p.waitForFunction(() => /Example Framing/.test((document.querySelector('.rec[data-record-id="ISD-2099-0401"]') || {}).innerText || ''));
       assert.equal(await p.locator('#lhDate').innerText(), 'Issued');
-      assert.equal(await p.locator('#lhDays').innerText(), 'Days Since Issue');
+      assert.deepEqual([await p.locator('#lhDays').innerText(), await p.locator('#lhDays').getAttribute('title')], ['Days', 'Days Since Issue']);
       const text = id => p.locator('.rec[data-record-id="'+id+'"]').innerText();
       // All Permits: no queue reason, the result in words, the stage pill neutral.
       assert.equal(await p.locator('.row-why:visible').count(), 0);
@@ -1583,7 +1594,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await text('ISD-2099-0403'), /Inspections not reported/);
       assert.doesNotMatch(await text('ISD-2099-0403'), /Nothing Scheduled/);
       assert.equal(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-ok').count(), 0);
-      assert.ok(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-warn.isd-result').count() === 1);
+      assert.ok(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-bad.isd-result').count() === 1);
       // The failed queue says why, once, and only there.
       await p.locator('#queuePreset').selectOption('view:failinsp'); await count(p, 1);
       assert.match(await text('ISD-2099-0401'), /Failed 34 days ago \u00b7 No inspection scheduled since/);
@@ -1684,7 +1695,9 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(contactHits,1);
       // 7.41: the list counts from the certificate task start.
-      assert.deepEqual([await p.locator('#lhDate').innerText(),await p.locator('#lhDays').innerText()],['Task Active','Days Active']);
+      assert.deepEqual([await p.locator('#lhDate').innerText(),await p.locator('#lhDays').innerText(),await p.locator('#lhDays').getAttribute('title')],['Task Active','Days','Days Active']);
+      // Its Queue list would hold one choice, so there is none (7.76).
+      assert.equal(await p.locator('#queuePreset').isVisible(),false);
       const ready=p.locator('.rec[data-record-id="BLDNRC-2099-00301"]');
       const waiting=p.locator('.rec[data-record-id="BLDNCC-2099-00302"]');
       assert.match(await ready.innerText(),/Ready To Issue/);
@@ -2104,7 +2117,7 @@ module.exports = async function (scenario, origin) {
 
     // D-108: one Show row in every view, and no choice there empties the list
     // against its own number. Every view of both sections, with full issuance data.
-    await scenario("Show row: every view has at most one, above its cards, and each choice lists the number it shows",async p=>{
+    await scenario("Show row: every view has at most one, under its cards and above the list, and each choice lists the number it shows",async p=>{
       await dvRoute(p,()=>dvAnswer);
       await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
@@ -2112,8 +2125,10 @@ module.exports = async function (scenario, origin) {
       const rows=()=>p.locator('.rec:not(.hidden)').count().then(String);
       const state=()=>p.evaluate(()=>{
         const seen=e=>!!e&&!!e.offsetParent&&e.getBoundingClientRect().height>0,sub=document.getElementById('subChips'),queue=document.getElementById('queueChips'),cards=document.getElementById('cardsArea');
-        const shows=[sub,queue].filter(seen);
-        return {shows:shows.length,above:shows.every(e=>!seen(cards)||e.getBoundingClientRect().bottom<=cards.getBoundingClientRect().top+1),
+        const shows=[sub,queue].filter(seen),at=e=>e.getBoundingClientRect();
+        // From the top down: the queues of the view, its cards, then what a card splits into, then the list.
+        const order=[queue,cards,sub,document.getElementById('list')].filter(e=>seen(e)&&at(e).height>0);
+        return {shows:shows.length,ordered:order.every((e,i)=>!i||at(order[i-1]).bottom<=at(e).top+1),
           chips:seen(sub)?Array.from(sub.querySelectorAll('.subchip')).filter(seen).map(e=>[e.querySelector('input').value,e.querySelector('.subchip-n').textContent]):[]};});
       let withChoices=[],tried=0;
       for(const section of await p.locator('#sectionSwitch input').evaluateAll(a=>a.map(e=>e.value))){
@@ -2121,7 +2136,7 @@ module.exports = async function (scenario, origin) {
         for(const view of await p.locator('input[name=rt]').evaluateAll(a=>a.filter(e=>e.parentElement.offsetParent).map(e=>e.value))){
           await p.locator('input[name=rt][value="'+view+'"]').locator('..').click();await idle();
           const s=await state(),before=await rows();
-          assert.ok(s.shows<=1,view+': '+s.shows+' Show rows');assert.ok(s.above,view+': above the cards');
+          assert.ok(s.shows<=1,view+': '+s.shows+' Show rows');assert.ok(s.ordered,view+': queues, cards, choices, list');
           if(s.chips.length)withChoices.push(view);
           for(const [value,n] of s.chips){
             if(!/^\d+$/.test(n))continue;
@@ -2131,6 +2146,71 @@ module.exports = async function (scenario, origin) {
         }
       }
       assert.deepEqual(withChoices.slice(0,4),['plan','zon','sign','hist']);assert.ok(!withChoices.includes('issue'));assert.ok(tried>=10,String(tried));
+    });
+
+    // The visual review of December 29, 2026: one name for one kind of row, and
+    // only choices that can find something.
+    await scenario("Queue row and Queue list: a row that opens another list is named Queue, and each list offers only what its view has",async p=>{
+      await dvRoute(p,()=>dvAnswer);await p.goto(origin);
+      const open=async v=>{await p.locator('input[name=rt][value='+v+']').locator('..').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        return p.evaluate(()=>{const seen=e=>!!e&&!!e.offsetParent;
+          return {row:Array.from(document.querySelectorAll('#queueChips .queue-chips-l,#subChips .queue-chips-l')).filter(seen).map(e=>e.textContent),
+            list:seen(document.getElementById('queuePreset'))?Array.from(document.querySelectorAll('#queuePreset option')).filter(o=>!o.hidden&&!o.hasAttribute('data-queue-of')).map(o=>o.textContent):null,
+            heads:(()=>{const box=e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect();};
+              return box(document.getElementById('lhDays')).left-box(document.getElementById('lhDate')).right;})()};});};
+      const work=['All Permits','My Review Queue','Unassigned','Overdue','Waiting On Applicant'];
+      for(const v of ['plan','zon','sign','hist'])assert.deepEqual(await open(v).then(s=>[s.row,s.list]),[['Show'],work],v);
+      assert.deepEqual((await open('issue')).row,['Queue','Clean-Up']);
+      const issued=await open('issued');assert.deepEqual([issued.row,issued.list],[['Queue'],['All Permits']]);
+      const co=await open('co');assert.deepEqual([co.row,co.list],[[],null]);
+      // "Issued Days Since Issue" read as one heading.
+      assert.ok(issued.heads>=8,String(issued.heads));assert.ok(co.heads>=8,String(co.heads));
+      // The list is back in the next view.
+      assert.deepEqual((await open('plan')).list,work);
+    });
+
+    // 7.76 (maintainer, December 29, 2026: "make the visual WCAG 2.2 compliant").
+    for(const theme of ['light','dark'])await scenario("WCAG 2.2: text, control edges and targets in every view, Full Details, the contacts and the panels, "+theme,async p=>{
+      await dvRoute(p,()=>dvAnswer);
+      for(const [name,schema] of [['co_cases_answer',3]])await p.route('**/db/certificates.xml',r=>r.fulfill({contentType:'application/xml',
+        headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':String(schema)},body:fs.readFileSync(path.join(root,'tests','fixtures',name+'.xml'),'utf8')}));
+      await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
+      await p.goto(origin);const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await idle();
+      await p.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);
+      const problems=[];let read=0;
+      const check=async where=>{await p.waitForTimeout(220);const r=await p.evaluate(wcagProblems);read+=r.read;r.bad.forEach(b=>problems.push(where+': '+b));};
+      for(const section of await p.locator('#sectionSwitch input').evaluateAll(a=>a.map(e=>e.value))){
+        await p.locator('#sectionSwitch input[value="'+section+'"]').locator('..').click();await idle();
+        const views=await p.locator('input[name=rt]').evaluateAll(a=>a.filter(e=>e.parentElement.offsetParent).map(e=>e.value));
+        for(const view of views.length?views:[section]){
+          if(views.length)await p.locator('input[name=rt][value="'+view+'"]').locator('..').click();
+          await idle();await check(view);
+          const details=p.locator('.rec:not(.hidden) .details-btn:visible').first();
+          if(await details.count()){await details.click();await check(view+' Full Details');await p.keyboard.press('Escape');}
+          const contacts=p.locator('.rec:not(.hidden) .cbtn:visible').first();
+          if(await contacts.count()){await contacts.click();await check(view+' contacts');await p.keyboard.press('Escape');}
+        }
+      }
+      await p.locator('#sectionSwitch input').first().locator('..').click();await idle();
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await idle();
+      await p.locator('#subChips .subchip:visible').first().click();await openFilters(p);await check('filters and a choice');
+      for(const id of ['metricsBtn','workCenterBtn','problemBtn']){await p.locator('#'+id).click();await check(id);await p.keyboard.press('Escape');}
+      assert.deepEqual(problems,[]);assert.ok(read>400,'text read: '+read);
+    });
+
+    // The one card of Issued Permits is a data error, whatever was open before.
+    await scenario("Issued Date Unreadable shows at once after a queue without cards",async p=>{
+      await dvRoute(p,()=>dvAnswer);
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},
+        body:'<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Details_Collection><Details RecordID="ISD-2099-7601" IssuedDate="not a date" RecordGroup="Permitting" RecordType="Building" Status="Issued"/></Details_Collection></Report>'}));
+      await p.goto(origin);const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await idle();
+      const view=async v=>{await p.locator('input[name=rt][value='+v+']').locator('..').click();await idle();};
+      const card=p.locator('#cardsArea .card[data-cat="Other"]');
+      await view('issued');await count(p,1);assert.equal(await card.isVisible(),true,'opened first');
+      await view('issue');await p.locator('#queuePreset').selectOption('view:needinfo');await idle();
+      assert.equal(await p.locator('#cardsArea').isVisible(),false);
+      await view('issued');await count(p,1);assert.equal(await card.isVisible(),true,'after Needs Information');
     });
 
     await scenario("DV1: one permit through balance due, payment, a failed refresh, a new hold, its release and completion",async p=>{
@@ -2226,13 +2306,15 @@ module.exports = async function (scenario, origin) {
       // By hand: what three views show.
       assert.deepEqual(shown.plan,['all','mine','unassigned','overdue','applicant']);
       assert.deepEqual(shown.lu,['all','mine','unassigned','applicant','ready','lmone','lmcheck','bpapproved','bpunchecked']);
-      for(const rt of ['issue','issued','co'])assert.deepEqual(shown[rt].filter(v=>!v.startsWith('view:')),['all','mine','unassigned','applicant'],rt);
+      assert.deepEqual(shown.issue.filter(v=>!v.startsWith('view:')),['all','mine','unassigned','applicant']);
+      // 7.76: no review there, so nobody assigned and none waiting for an applicant; with one choice the list is hidden.
+      assert.deepEqual(shown.issued,['all','view:needinsp','view:nextinsp','view:failinsp','view:expiring','view:renewal','view:expired']);assert.deepEqual(shown.co,['all']);
       // D-46: nor in the Issued Permits queues, where it would open Issued Permits.
       for(const rt of ['needinsp','nextinsp','failinsp','expiring','renewal','expired'])assert.ok(!shown[rt].includes('overdue'),rt);
       // 7.63: an Online Permits queue offers no choice that would silently leave it.
       for(const rt of ['needinfo','intake','intakeother'])assert.deepEqual(shown[rt].filter(v=>['mine','applicant','unassigned','overdue'].includes(v)),[],rt);
       for(const rt of ['plan','zon','sign','hist'])assert.ok(shown[rt].includes('overdue'),rt);
-      for(const rt of ['plan','lu','issue','issued','co'])for(const value of shown[rt]){
+      for(const rt of ['plan','lu','issue','issued'])for(const value of shown[rt]){
         await open(rt);await queue.selectOption(value);
         assert.equal(await queue.inputValue(),value,rt+' '+value);
         await open(rt);await queue.selectOption('all');
@@ -2243,7 +2325,8 @@ module.exports = async function (scenario, origin) {
       // Site Plan: O is its own choice there, not Overdue; N and I are Online Permits queues.
       await open('lu');
       assert.equal(await type('n'),'all');assert.equal(await type('i'),'all');assert.equal(await type('o'),'lmone');
-      for(const rt of ['issued','co']){await open(rt);assert.equal(await type('o'),'all',rt);}
+      await open('issued');assert.equal(await type('o'),'all');assert.equal(await type('m'),'all');
+      await open('co');assert.equal(await queue.isVisible(),false);await open('plan');assert.equal(await queue.isVisible(),true);
       // A saved Overdue from before opens each of the two views as All.
       const answer=(url,file,schema)=>p.route(url,r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},
         body:fs.readFileSync(path.join(root,'tests','fixtures',file),'utf8')}));
