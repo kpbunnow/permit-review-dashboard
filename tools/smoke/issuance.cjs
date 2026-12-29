@@ -2191,7 +2191,7 @@ module.exports = async function (scenario, origin) {
             const card=p.locator('#cardsArea .f-cat[value="'+cat+'"]').locator('..');await card.click();
             const s=await state(),before=await rows();
             assert.ok(s.shows<=1,view+': '+s.shows+' Show rows');assert.ok(s.ordered,view+': queues, cards, choices, list');
-            const own={'Needs Review':/^(Under Review|Revision Received)$/,'Permit Ready To Issue':/^(Ready To Issue|Balance Due|Needs Verification|Waiting On Building Permit)$/}[cat]||/^$/;
+            const own={'Needs Review':/^(Under Review|Revision Received)$/,'Permit Ready To Issue':view==='co'?/^co(-none|-idle|:.+)$/:/^(Ready To Issue|Balance Due|Needs Verification|Waiting On Building Permit)$/}[cat]||/^$/;
             for(const [value] of s.chips)assert.match(value,own,view+' '+cat);
             if(s.chips.length&&!withChoices.includes(view))withChoices.push(view);
             for(const [value,n] of s.chips){
