@@ -89,6 +89,21 @@ async function captureMail(p, clipboard){
   }, clipboard || "");
 }
 
+// Create Email (7.75): every draft the page asks the server for, as [what, the
+// message]. The desktop window is told it opened; a browser gets the file.
+// state.status answers otherwise: 503, this computer cannot open drafts.
+async function catchDrafts(p, state){
+  const drafts = [];
+  await p.route("**/email-draft", async r => {
+    const what = r.request().headers()["x-permit-dashboard"];
+    if (state && state.hold) await state.hold;
+    if (state && state.status) return r.fulfill({status: state.status, body: "refused"});
+    drafts.push([what, r.request().postDataJSON()]);
+    await r.fulfill(what === "draft-open" ? {body: "ok"} : {contentType: "message/rfc822", body: "X-Unsent: 1\r\n\r\nTest"});
+  });
+  return drafts;
+}
+
 // D-51: a permit number is a link to Accela and nothing else. Fills the
 // clipboard, watches every way a page can write to it, and lists each Accela
 // record that opens: through the server in the desktop window; in a browser, in
@@ -154,4 +169,4 @@ const VIEW_REPORTS = {
 for (const queue of ["intake", "needinfo", "intakeother"]) VIEW_REPORTS[queue] = VIEW_REPORTS.issue;
 for (const queue of ["needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired"]) VIEW_REPORTS[queue] = VIEW_REPORTS.issued;
 
-module.exports = {settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText};
+module.exports = {settled, VIEW_REPORTS, captureMail, catchDrafts, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll, watchPermitLinks, usePermitLink, clipboardText};

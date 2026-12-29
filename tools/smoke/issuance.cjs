@@ -1,7 +1,7 @@
 // Browser scenarios: Issuance, Issued Permits and Online Permits (intake).
 // Run just these with: node tools/browser_smoke.cjs issuance
 "use strict";
-const {settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {catchDrafts, settled, VIEW_REPORTS, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     // 7.73 (D-106): the cards and choices, the numbers and rows, the email,
@@ -16,7 +16,7 @@ module.exports = async function (scenario, origin) {
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row(1)+row(2,{Balance:'25.00'})+row(3,{Balance:'310.50'})+row(4,{Holds:1})+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic outage'}):
-        r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'6'},body}));
+        r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'7'},body}));
       const shown=async()=>(await p.locator('.rec[data-record-id^="ZONSGN-2099"]:not(.hidden)').evaluateAll(a=>a.map(x=>x.dataset.recordId.slice(-1)))).sort().join('');
       const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const card=name=>p.locator('#cardsArea .card',{hasText:name}), chip=name=>p.locator('#subChips .subchip',{hasText:name});
@@ -25,16 +25,34 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id^="ZONSGN"]:not(.hidden)').length===4);
       const cards=await p.locator('#cardsArea').innerText();
       assert.match(cards,/4\s+At Permit Issuance/);assert.doesNotMatch(cards,/Building Review Due|Review Done/);
-      assert.ok(await p.locator('#subChips').isHidden());
-      await card('At Permit Issuance').click();assert.equal(await shown(),'1234');
+      // 7.75: the Show row is above the cards and there before a card is chosen.
       const chips=async()=>(await p.locator('#subChips .subchip:not(.hidden)').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
-      assert.deepEqual(await chips(),['1 Ready To Issue','2 Balance Due','1 Needs Verification']);
+      const all=['1 Assigned For Initial Review','0 Revision Received','1 Ready To Issue','2 Balance Due','1 Needs Verification'];
+      assert.deepEqual(await chips(),all);
+      const [row1,row2]=[await p.locator('#subChips').boundingBox(),await p.locator('#cardsArea').boundingBox()];
+      assert.ok(row1.y+row1.height<=row2.y,'Show is above the cards');
+      assert.match(await p.locator('#subChips').innerText(),/^Show/);
+      const cardsOn=()=>p.locator('.f-cat:checked').evaluateAll(a=>a.map(e=>e.value));
+      // One choice chooses its card, and gives it back when it is let go.
+      await chip('Ready To Issue').click();assert.equal(await shown(),'1');assert.equal((await cardsOn()).length,1);
+      await chip('Balance Due').click();assert.equal(await shown(),'123');
+      await chip('Ready To Issue').click();assert.equal((await cardsOn()).length,1);
+      await chip('Balance Due').click();assert.deepEqual(await cardsOn(),[]);assert.equal(await shown(),'1234');
+      // A card chosen by itself stays chosen; letting it go lets go of its choices.
+      await card('At Permit Issuance').click();
+      await chip('Balance Due').click();await chip('Balance Due').click();assert.equal((await cardsOn()).length,1);
+      await chip('Balance Due').click();await card('At Permit Issuance').click();
+      assert.equal(await p.locator('.f-needsub:checked').count(),0);assert.equal(await shown(),'1234');
+      // Removing the choice under Active Filters does the same.
+      await chip('Needs Verification').click();assert.equal(await shown(),'4');
+      await p.locator('#activeFilterChips [data-kind=needsub]').click();assert.deepEqual(await cardsOn(),[]);
+      assert.deepEqual(await chips(),all,'the row never changes with the cards');
       await chip('Balance Due').click();assert.equal(await shown(),'23');
       assert.match(await p.locator('#activeFilterChips').innerText(),/At Permit Issuance: Balance Due/);
       assert.match(await p.locator('.rec[data-record-id="'+S(2)+'"]').innerText(),/Balance Due\s+\$25\b/);
-      // The other card's choices come and go with it, and never narrow this one.
-      await card('Needs Review').click();assert.equal((await chips()).length,5);assert.equal(await shown(),'23');
-      await card('Needs Review').click();assert.equal((await chips()).length,3);
+      // The other card's choices never narrow this one.
+      await card('Needs Review').click();assert.equal(await shown(),'23');
+      await card('Needs Review').click();
       await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
         write:async items=>{window.copied=await (await items[0].getType('text/plain')).text();}}}));
       await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.copied);
@@ -56,13 +74,13 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden)').length===2);assert.equal(await shown(),'23');
       await p.locator('input[name=rt][value=plan]').locator('..').click();
       await p.waitForFunction(()=>document.querySelector('input[name=rt][value=plan]').checked);
-      assert.equal(await p.locator('#subChips .subchip:not(.hidden)',{hasText:'Balance Due'}).count(),0);
+      assert.equal(await p.locator('.f-needsub:checked').count(),0);
       // A failed answer: the copy stays and says so; nothing is claimed ready.
       await p.locator('input[name=rt][value=sign]').locator('..').click();
       fail=true;await p.locator('#refreshBtn').click();await idle();
       if (await p.locator('#clearFilters').isVisible()) await p.locator('#clearFilters').click();
       await card('At Permit Issuance').click();assert.equal(await shown(),'1234');
-      assert.deepEqual(await chips(),['– Ready To Issue','– Balance Due','4 Needs Verification']);
+      assert.deepEqual((await chips()).slice(2),['– Ready To Issue','– Balance Due','4 Needs Verification']);
       assert.match(await p.locator('#sourceBanner .src-msg').innerText(),/out of date\. Check sign permits at issuance in Accela/);
       assert.equal(await p.locator('#sourceBanner .src-ic').innerText(),'\u26A0');
       // Never loaded: the view says what may be missing, and no zero. Approved
@@ -87,15 +105,14 @@ module.exports = async function (scenario, origin) {
       let hold=null,fail=false;
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main+'</Details_Collection>')}));
       await p.route('**/db/issuance.xml',async r=>{if(hold)await hold;return fail?r.fulfill({status:503,body:'Synthetic outage'}):
-        r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'6'},body});});
+        r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'7'},body});});
       const shown=async()=>(await p.locator('.rec[data-record-id^="BLDNRC-2099-0080"]:not(.hidden)').evaluateAll(a=>a.map(x=>x.dataset.recordId.slice(-1)))).sort().join('');
       const total=()=>p.locator('.rec:not(.hidden)').count(), idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const chips=async()=>(await p.locator('#subChips .subchip:not(.hidden)').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
-      const card=()=>p.locator('#cardsArea .card',{hasText:'At Permit Issuance'}).click();
       const number=async name=>+(await chips()).find(t=>t.endsWith(name)).split(' ')[0];
       await p.goto(origin);await idle();
-      await p.locator('input[name=rt][value=plan]').locator('..').click();await card();
-      assert.deepEqual((await chips()).map(t=>t.replace(/^\S+ /,'')),['Ready To Issue','Balance Due','Needs Verification']);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      assert.deepEqual((await chips()).map(t=>t.replace(/^\S+ /,'')),['Assigned For Initial Review','Revision Received','Ready To Issue','Balance Due','Needs Verification']);
       for(const [name,want] of [['Ready To Issue','14'],['Balance Due','2'],['Needs Verification','35']]){
         const chip=p.locator('#subChips .subchip',{hasText:name}), n=await number(name);
         await chip.click();assert.equal(await shown(),want,name);assert.equal(await total(),n,name);await chip.click();
@@ -107,11 +124,10 @@ module.exports = async function (scenario, origin) {
       let release;hold=new Promise(r=>{release=r;});
       await p.reload();await p.waitForFunction(()=>document.querySelectorAll('.rec').length>0);
       await p.locator('input[name=rt][value=plan]').locator('..').click();
-      if(!(await chips()).length)await card();
-      assert.deepEqual(await chips(),['\u2026 Ready To Issue','\u2026 Balance Due','\u2026 Needs Verification']);
+      assert.deepEqual((await chips()).slice(2),['\u2026 Ready To Issue','\u2026 Balance Due','\u2026 Needs Verification']);
       fail=true;release();await idle();
       // Failed: nothing is called ready, and a zero is not claimed.
-      assert.equal((await chips())[0],'\u2013 Ready To Issue');
+      assert.equal((await chips())[2],'\u2013 Ready To Issue');
       await p.locator('#subChips .subchip',{hasText:'Balance Due'}).click();assert.equal(await shown(),'2');
     });
 
@@ -258,7 +274,7 @@ module.exports = async function (scenario, origin) {
       await count(p,3);
     });
 
-    await scenario("Inspection notes in a Studio draft wait for staff review and preserve edits", async p=>{
+    await scenario("The notes of the last inspection are left in brackets in the draft, and staff are told", async p=>{
       const item={id:"notes",view:"issued",rule:"manual",name:"Result",subject:"Result for {record}",
         body:"{lastInspection} {inspectionType} {inspectionResult}\n{inspectionNotes}"};
       const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8")
@@ -275,14 +291,9 @@ module.exports = async function (scenario, origin) {
         'Kind="application" ContactType="Application Contact" Email="test@example.com" Name="Example" SortOrder="4"',"1")));
       await p.route("**/db/issued_inspections.xml",r=>r.fulfill(answer("DashboardIssuedInspections",
         'InspectionsDone="1" InspectionsPending="0" LastInspectionId="3" LastInspectionDate="'+day+'" LastInspectionType="Final" LastInspectionResult="Failed"',"1")));
-      let release, hits=0;
-      const held=new Promise(resolve=>{release=resolve;});
-      await p.route("**/db/inspections.xml*",async r=>{
-        hits++; await held;
-        await r.fulfill(answer("DashboardInspections",
-          'InspectionId="3" InspectionDate="'+day+'" InspectionType="Final" Result="Failed" ResultType="DENIED" ResultComment="Recheck &lt;door&gt;."',
-          "1",'DashboardScope="record='+id+'" DashboardSchema="1"'));
-      });
+      let hits=0;
+      await p.route("**/db/inspections.xml*",r=>{hits++;return r.fulfill({status:503,body:"not asked for"});});
+      const drafts=await catchDrafts(p);
       await p.goto(origin); await count(p,4);
       await p.locator("input[name=rt][value=issued]").locator("..").click();
       const rec=p.locator('.rec[data-record-id="'+id+'"]');
@@ -293,18 +304,10 @@ module.exports = async function (scenario, origin) {
       await rec.locator('input[value="studio_notes"]').check();
       assert.equal(hits,0);
       await rec.locator(".emailsel").click();
-      assert.match(await p.inputValue("#emBody"),/Final Failed\n\[ENTER LAST INSPECTION NOTES\]/);
-      await p.fill("#emBody","My edit\n"+await p.inputValue("#emBody"));
-      release();
-      await p.locator("#emUseNotes").waitFor();
-      assert.equal(hits,1);
-      assert.equal(await p.isDisabled("#emOpen"),true);
-      assert.doesNotMatch(await p.inputValue("#emBody"),/Recheck/);
-      await p.click("#emUseNotes");
-      assert.match(await p.inputValue("#emBody"),/^My edit[\s\S]*Recheck <door>\./);
-      assert.equal(await p.isDisabled("#emOpen"),false);
-      await p.click("#emCancel");
-      await p.waitForFunction(()=>!document.querySelector("#emInspectionText").textContent);
+      await p.waitForFunction(()=>/Permit-draft/.test((document.querySelector(".email-note")||{}).textContent));
+      assert.match(await rec.locator(".email-note").innerText(),/Fill in the parts in \[BRACKETS\] before you send it\./);
+      assert.match(drafts[0][1].body,/Final Failed\n\[ENTER LAST INSPECTION NOTES\]/);
+      assert.equal(hits,0);
     });
 
     await scenario("Issued Permits (6.33): contacts load with the view; Full Details lists completed inspections, with Try Again", async p=>{
@@ -806,17 +809,16 @@ module.exports = async function (scenario, origin) {
       // Row 1,001 is drawn by Show More; tick its owner and draft an email.
       await p.locator('#listMoreBtn').click();
       await p.waitForFunction(()=>document.querySelectorAll('#list > .rec:not(.hidden):not(.rec-capped)').length===2000);
-      const rowB=p.locator('.rec[data-record-id="'+B+'"]');
+      const rowB=p.locator('.rec[data-record-id="'+B+'"]'),drafts=await catchDrafts(p);
       await rowB.locator('.cbtn').click();
       const mails=await rowB.locator('.pick').evaluateAll(els=>els.map(e=>e.getAttribute('data-email')).sort());
       assert.deepEqual(mails,own.permitSpec(rB).contacts.map(c=>c.Email).sort(),'the twin lists only its own contacts');
       await rowB.locator('.pick[data-email="own'+rB+'@example.com"]').check();
       await rowB.locator('.emailsel').click();
-      await p.selectOption('#emMethod','plain');await p.click('#emOpen');
-      const mail=decodeURIComponent((await p.evaluate(()=>window.__mail))[0]);
-      assert.match(mail,new RegExp('^mailto:own'+rB+'@example\\.com\\?'));
+      await rowB.locator('.email-note',{hasText:'Permit-draft'}).waitFor();
+      assert.deepEqual(drafts.map(d=>d[1].to),[['own'+rB+'@example.com']]);
+      const mail=JSON.stringify(drafts[0][1]);
       assert.match(mail,new RegExp(B));assert.doesNotMatch(mail,new RegExp(A+'|own'+rA+'@'));
-      await p.click('#emCancel');
       // Up to 5,001 (rows are now kept outside the page): two new permits.
       st.n=5001;await refreshAll(5001);
       await whole('5,001 rows');await sameOrder('5,001 rows');
@@ -2383,7 +2385,7 @@ module.exports = async function (scenario, origin) {
       }
     });
 
-    await scenario("TRIAL-34-P: past midnight a failed permit whose inspection was today joins the follow-up list; an open draft is not rewritten",async p=>{
+    await scenario("TRIAL-34-P: past midnight a failed permit whose inspection was today joins the follow-up list",async p=>{
       const id=n=>isDoc.cases.find(c=>c.id===n).record;await isRoute(p,[]);
       await p.route('**/db/issued_contacts.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},
         body:'<Report xmlns="DashboardIssuedContacts" Name="DashboardIssuedContacts" DashboardSource="database"><Contacts><Details_Collection>'+
@@ -2406,16 +2408,8 @@ module.exports = async function (scenario, origin) {
       const none=p.locator('#cardsArea .card[data-cat="Revisions Needed"]');
       const idle=isDoc.cases.filter(c=>c.expect.views.includes('nextinsp')&&(c.expect.card||c.expect.state)==='completed').length;
       assert.match(await none.innerText(),new RegExp('^'+idle+'\\s+Nothing Scheduled'));
-      // A draft written before midnight.
-      await rec('SB2').locator('.cbtn').click();await rec('SB2').locator('.cpanel .pick').first().check();await rec('SB2').locator('.emailsel').click();
-      await p.locator('#emailDialog[open]').waitFor();
-      await p.locator('#emBody').fill('Synthetic draft: inspection on 03/18/2099.');
-      const draft=()=>p.evaluate(()=>[document.getElementById('emSubject').value,document.getElementById('emBody').value]);
-      const before=await draft();
       await p.clock.fastForward('00:15:00');
       await p.waitForFunction(rid=>/Scheduled 03\/18\/2099, no result/.test(document.querySelector('.rec[data-record-id="'+rid+'"]').textContent),id('SB2'));
-      assert.deepEqual(await draft(),before);assert.equal(await p.locator('#emailDialog[open]').count(),1);
-      await p.locator('#emCancel').click();
       assert.match(await none.innerText(),new RegExp('^'+(idle+4)+'\\s+Nothing Scheduled'));
       await none.click();await count(p,idle+4);
       assert.equal(await rec('SB2').isVisible(),true);assert.equal(await rec('SD2').isVisible(),false);
@@ -2443,6 +2437,7 @@ module.exports = async function (scenario, origin) {
       const first=edit(A.RecordID,/ Status="[^"]*"/)(T.xml),later=edit(A.RecordID,/ Prof\w+="[^"]*"/g)(first);
       let answer=first;
       await dvRoute(p,()=>answer);
+      const drafts=await catchDrafts(p);
       await p.clock.setFixedTime(new Date(2099,2,18,9,0,0));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,2);
@@ -2455,9 +2450,9 @@ module.exports = async function (scenario, origin) {
         assert.ok((await p.locator('#drawerBody').innerText()).includes(us(r.IntakeDate)),id+' Intake date in Full Details');
         assert.deepEqual((await panel.locator('.pick').evaluateAll(els=>els.map(e=>e.dataset.email))).sort(),people.slice().sort(),id+' addresses');
         for(const box of await panel.locator('.pick').all())await box.check();
-        await panel.locator('.emailsel').click();
-        assert.deepEqual((await p.locator('#emPeople label > span').allInnerTexts()).sort(),people.slice().sort(),id+' recipients');
-        await p.keyboard.press('Escape');await p.locator('#emailDialog').waitFor({state:'hidden'});await p.keyboard.press('Escape');
+        const n=drafts.length;await panel.locator('.emailsel').click();await panel.locator('.email-note',{hasText:'Permit-draft'}).waitFor();
+        assert.deepEqual(drafts.slice(n).map(d=>d[1].to.slice().sort()),[people.slice().sort()],id+' recipients');
+        await p.keyboard.press('Escape');
       };
       const order=()=>p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.dataset.recordId));
       // Weekdays after 01/29/2099 and 02/21/2099, counted by hand (no City holiday between).
@@ -2509,7 +2504,7 @@ module.exports = async function (scenario, origin) {
     const cView={issued:{list:'issued',contacts:'issued_contacts',cases:['K01','K02','K03','K04','K05','K09','K10','K13']},
       co:{list:'certificates',contacts:'certificate_contacts'}};       // every case
     // What the screen says otherwise than the case, as "K01 people: ..." lines.
-    const contactProblems=async(p,cases)=>{
+    const contactProblems=async(p,cases,drafts)=>{
       const out=[],same=(id,what,got,want)=>{if(JSON.stringify(got)!==JSON.stringify(want))out.push(id+' '+what+': '+JSON.stringify(got)+', not '+JSON.stringify(want));};
       for(const c of cases){
         const rec=p.locator('.rec[data-record-id="'+c.record+'"]'),want=c.expect.contacts.concat(c.expect.application);
@@ -2523,11 +2518,10 @@ module.exports = async function (scenario, origin) {
         const boxes=await rec.locator('.cpanel .pick').all();
         if(boxes.length&&await rec.locator('.emailsel').count()){
           for(const box of boxes)await box.check();
-          await rec.locator('.emailsel').click();
-          const editor=p.locator('#emailDialog');
-          if(await editor.isVisible()){
-            same(c.id,'recipients',(await p.locator('#emPeople label > span').allInnerTexts()).sort(),Object.keys(c.expect.draft.as).sort());
-            await p.keyboard.press('Escape');await editor.waitFor({state:'hidden'});
+          const n=drafts.length;await rec.locator('.emailsel').click();
+          if(await rec.locator('.email-note').count()){
+            await rec.locator('.email-note',{hasText:'Permit-draft'}).waitFor();
+            same(c.id,'recipients',drafts.slice(n).map(d=>d[1].to.slice().sort()),[Object.keys(c.expect.draft.as).sort()]);
           }else same(c.id,'recipients',[],Object.keys(c.expect.draft.as));
         }else same(c.id,'recipients',[],Object.keys(c.expect.draft.as));
         await button.click();
@@ -2539,6 +2533,7 @@ module.exports = async function (scenario, origin) {
       const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s});
       const listed=cDoc.cases.filter(c=>c.expect.lists.includes(view)),shown=listed.filter(c=>!own.cases||own.cases.includes(c.id));
       let contacts=cAns[own.contacts];
+      const drafts=await catchDrafts(p);
       await p.route('**/db/'+own.list+'.xml',r=>r.fulfill({contentType:'application/xml',headers:live('3'),body:cAns[own.list]}));
       await p.route('**/db/'+own.contacts+'.xml',r=>r.fulfill({contentType:'application/xml',headers:live('1'),body:contacts}));
       if(view==='issued')await p.route('**/db/issued_inspections.xml',r=>r.fulfill({contentType:'application/xml',headers:live('1'),
@@ -2551,12 +2546,12 @@ module.exports = async function (scenario, origin) {
         await settled(p,VIEW_REPORTS[view]);await count(p,listed.length);
       };
       await open();
-      assert.deepEqual(await contactProblems(p,shown),[]);
+      assert.deepEqual(await contactProblems(p,shown,drafts),[]);
       // Two permits that exchange one address, in this view's answer alone, are
       // both named by these same checks, and nobody else is.
       contacts=contacts.replace(/sam\.k0[12]@/g,m=>m==='sam.k01@'?'sam.k02@':'sam.k01@');
       await open();
-      const wrong=await contactProblems(p,shown);
+      const wrong=await contactProblems(p,shown,drafts);
       for(const id of ['K01','K02'])for(const what of ['addresses','recipients'])assert.ok(wrong.some(x=>x.startsWith(id+' '+what)),id+' '+what+' '+wrong);
       assert.deepEqual(wrong.filter(x=>!/^K0[12] (addresses|recipients)/.test(x)),[]);
     };
@@ -2564,7 +2559,7 @@ module.exports = async function (scenario, origin) {
     await scenario("DV8: each Certificate of Occupancy permit's contact panel and email offer exactly its own hand-written people",contactScreens('co'));
     // D-48: a Refresh reads only the open view's contacts.
     await scenario("DV8: after a refresh in either view, a replaced or removed contact is no longer shown or offered to Create Email",async p=>{
-      const steps=JSON.parse(isFix('contact_answers.json')),k20='BLDNRC-2099-00020',asked=[];
+      const steps=JSON.parse(isFix('contact_answers.json')),k20='BLDNRC-2099-00020',asked=[],drafts=await catchDrafts(p);
       let confirm=false;
       let clock=new Date(2099,2,18,9,0,0).getTime();
       const live=s=>({'X-Dashboard-Freshness':'live','X-Dashboard-Schema':s,'X-Dashboard-Snapshot':'e'.repeat(64),'X-Dashboard-Read-Started':String(clock)});
@@ -2586,7 +2581,7 @@ module.exports = async function (scenario, origin) {
       };
       const open=async view=>{await drawn(view,()=>p.locator('input[name=rt][value='+view+']').locator('..').click());await count(p,2);};
       const row=p.locator('.rec[data-record-id="'+k20+'"]');
-      // Who Full Details lists, and whom the email editor would write to with
+      // Who Full Details lists, and whom Create Email writes to with
       // every address ticked.
       const offered=async()=>{
         await row.locator('.details-btn').click();
@@ -2594,9 +2589,8 @@ module.exports = async function (scenario, origin) {
         const picks=await panel.locator('.pick').all();let people=[];
         for(const box of picks)await box.check();
         if(picks.length){
-          await panel.locator('.emailsel').click();
-          people=await p.locator('#emPeople label > span').allInnerTexts();
-          await p.keyboard.press('Escape');await p.locator('#emailDialog').waitFor({state:'hidden'});
+          drafts.length=0;await panel.locator('.emailsel').click();await panel.locator('.email-note',{hasText:'Permit-draft'}).waitFor();
+          assert.equal(drafts.length,1);people=drafts[0][1].to;
         }
         await p.keyboard.press('Escape');
         return [names,people];
@@ -2701,23 +2695,28 @@ module.exports = async function (scenario, origin) {
         assert.equal(await s.read(way.B,{[CR.VIEWS[way.B].list]:'same',[CR.VIEWS[way.B].contacts]:'same'}),0,'a Refresh with nothing new');
       };
       s.row=id=>p.locator('.rec[data-record-id="'+id+'"]');
-      // The whole Contact panel in the list, and the message written with
-      // every address ticked: the first To, the second Cc, the others Bcc.
-      s.dialog=async id=>{
+      // The whole Contact panel in the list with every address ticked, and the
+      // message then written: everybody in To.
+      s.tick_all=async id=>{
         if(await s.row(id).locator('.cbtn').getAttribute('aria-expanded')!=='true')await s.row(id).locator('.cbtn').click();
         for(const box of await s.row(id).locator('.cpanel .pick').all())await box.check();
-        await s.row(id).locator('.emailsel').click();
-        const kinds=await p.locator('#emPeople select').all();
-        for(let i=0;i<kinds.length;i++)await kinds[i].selectOption(['to','cc','bcc'][Math.min(i,2)]);
       };
-      s.write=async()=>{const n=s.sent.length;await p.locator('#emOpen').click();
-        await p.waitForFunction(()=>/Check Downloads|This record changed/.test(document.getElementById('emNotice').textContent));
-        const said=await p.locator('#emNotice').innerText();await p.locator('#emCancel').click();
-        await p.locator('#emailDialog').waitFor({state:'hidden'});
-        return {said,sent:s.sent.slice(n).map(m=>({to:m.to,cc:m.cc,bcc:m.bcc}))};};
+      // What a click on Create Email does with the panel as a refresh left it:
+      // it may be closed, or ticked as before. all: the same people, all still ticked.
+      s.writesToNobodyElse=async(list,where,all)=>{
+        const n=s.sent.length,button=s.row(CR.K).locator('.emailsel');
+        if(await button.isVisible()&&await s.row(CR.K).locator('.cpanel .pick:checked').count())await s.write(CR.K);
+        const sent=s.sent.slice(n),known=list.map(c=>c[3]);
+        if(all)assert.deepEqual(sent.map(m=>m.to),[known],where+' recipients');
+        for(const m of sent)for(const a of m.to)assert.ok(known.includes(a),where+': wrote to '+a);
+        if(await button.isVisible())await s.row(CR.K).locator('.cbtn').click();
+      };
+      s.write=async id=>{const n=s.sent.length;await s.row(id).locator('.emailsel').click();
+        await s.row(id).locator('.email-note',{hasText:'Permit-draft'}).waitFor();
+        return s.sent.slice(n).map(m=>[m.subject.startsWith(id),m.to,m.cc,m.bcc]);};
       return s;
     };
-    const mailTo=list=>{const a=list.map(c=>c[3]);return {to:a.slice(0,1),cc:a.slice(1,2),bcc:a.slice(2)};};
+    const mailTo=list=>[true,list.map(c=>c[3]),[],[]];
     const showsExactly=async(p,s,want,where)=>{
       for(const id of [CR.K,CR.M]){
         const row=s.row(id),list=want[id];
@@ -2732,14 +2731,13 @@ module.exports = async function (scenario, origin) {
         assert.deepEqual(seen.text.match(/\(608\) 555-\d{4}/g),lines.map(l=>l[1]),where+' '+id+' phones');
         // K21's message only where K21's people are the ones that change.
         if(id===CR.M&&JSON.stringify(list)===JSON.stringify([CR.MAX])){await row.locator('.cbtn').click();continue;}
-        await s.dialog(id);
-        assert.match(await p.locator('#emContext').innerText(),new RegExp('^'+id));
-        assert.deepEqual((await s.write()).sent,[mailTo(list)],where+' '+id+' To, Cc and Bcc');
+        await s.tick_all(id);
+        assert.deepEqual(await s.write(id),[mailTo(list)],where+' '+id+' recipients');
         if(await row.locator('.cbtn').getAttribute('aria-expanded')==='true')await row.locator('.cbtn').click();
       }
     };
     for(const way of CR.DIRECTIONS)
-      await scenario("DV8: returning to "+(way.A==='co'?"Certificate of Occupancy":"Issued Permits")+" redraws only when a shared contact differs; panel, To, Cc and Bcc are exact",async p=>{
+      await scenario("DV8: returning to "+(way.A==='co'?"Certificate of Occupancy":"Issued Permits")+" redraws only when a shared contact differs; the panel and the recipients are exact",async p=>{
         // Three pages side by side, each with its own storage and clock and
         // every third case. All of them are cut off from the network
         // (launchOffline), and each answers every report itself.
@@ -2798,7 +2796,7 @@ module.exports = async function (scenario, origin) {
           await panel(id,true);
           assert.equal(await s.row(id).locator('.cpanel .pick').count(),0,where);
           const n=alerts.length;await s.row(id).locator('.emailsel').click();
-          assert.match(alerts[n]||'',/Select at least one valid contact/,where);assert.equal(await p.locator('#emailDialog').isVisible(),false,where);
+          assert.match(alerts[n]||'',/Select at least one valid contact/,where);assert.equal(await s.row(id).locator('.email-note').count(),0,where);assert.deepEqual(s.sent,[],where);
           await panel(id,false);
         };
         const both=['Contractor','Pat Example','608-555-0160','pat.k20@example.com',{kind:'professional',sort:1}];
@@ -2917,7 +2915,7 @@ module.exports = async function (scenario, origin) {
           assert.deepEqual(drawer,other?{say:['Contacts cannot be confirmed. Refresh Data to try again.'],mails:[CR.SAM[3]]}:{say:['Contacts are not loaded yet. Refresh Data to load them.'],mails:[]},view+' Full Details');
           await s.row(G).locator('.cbtn').click();
           assert.deepEqual(await s.row(G).locator('.cpanel .contact.muted').allInnerTexts(),drawer.say,view+' row');
-          if(other){await s.dialog(G);assert.deepEqual((await s.write()).sent,[mailTo([CR.SAM])],view+' To, Cc and Bcc');}
+          if(other){await s.tick_all(G);assert.deepEqual(await s.write(G),[mailTo([CR.SAM])],view+' recipients');}
           if(await s.row(G).locator('.cbtn').getAttribute('aria-expanded')==='true')await s.row(G).locator('.cbtn').click();
         }
       });
@@ -2955,9 +2953,7 @@ module.exports = async function (scenario, origin) {
         await p.evaluate(id=>document.querySelector('#sourceChoices button[data-source='+id+']').click(),A.ids[1]);await reply;await s.idle(way.A);
         assert.deepEqual(s.asked,[A.contacts],'only the contacts are read');
         await seen(['Contacts cannot be confirmed. Refresh Data to try again.'],[KAY[3]],'the contacts read again alone');
-        await s.dialog(CR.K);
-        assert.equal(await p.locator('#emContacts').textContent(),'Contacts cannot be confirmed. Refresh Data to try again.','Create Email');
-        assert.deepEqual(await p.locator('#emPeople label > span').allInnerTexts(),[KAY[3]]);await p.locator('#emCancel').click();
+        await s.tick_all(CR.K);assert.deepEqual(await s.write(CR.K),[mailTo([KAY])]);
         await s.tick();await s.refresh();
         await seen(['No contact on file'],[],'after a full read');
       });
@@ -2980,47 +2976,6 @@ module.exports = async function (scenario, origin) {
           await nobody('refreshed');
         }
       });
-    // TRIAL-100: the Create Email window says of the contacts what Full Details
-    // says, also while a refresh runs under it. The message never carries it, and
-    // it changes no recipient.
-    for(const way of CR.DIRECTIONS)
-      await scenario("TRIAL-100: Create Email in "+(way.A==='co'?"Certificate Of Occupancy":"Issued Permits")+" says when the contacts cannot be confirmed, follows a refresh, and writes the same message",async p=>{
-        const s=await returning(p),A=CR.VIEWS[way.A],B=CR.VIEWS[way.B],KAY=['Applicant','Kay Example','608-555-0165','kay.k20@example.com'],unsure='Contacts cannot be confirmed. Refresh Data to try again.';
-        s.bodies[B.list]=CR.listXml(B.list,[CR.K,CR.M]);s.bodies[B.contacts]=CR.contactsXml(B.contacts,CR.people([KAY],[CR.MAX]));
-        s.bodies[A.list]=CR.listXml(A.list,[CR.K,CR.M]);s.bodies[A.contacts]=CR.contactsXml(A.contacts,CR.people([],[CR.MAX]));
-        await p.clock.setFixedTime(new Date(s.clock));await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-        await s.show(way.B);await s.tick();s.failing=[A.list];await s.show(way.A);s.failing=[];await s.tick();
-        await p.locator('#sourceRefresh > summary').click();
-        await p.locator('#sourceChoices button[data-source='+A.ids[0]+']').click();await s.row(CR.K).waitFor();await s.idle(way.A);
-        // The status box is there before it speaks: on the page from the start,
-        // and still empty when the window opens.
-        await p.evaluate(()=>{const d=document.getElementById('emailDialog'),show=d.showModal;window.__opened=[];
-          d.showModal=function(){window.__opened.push(document.getElementById('emContacts').textContent);return show.call(d);};});
-        const said=()=>p.locator('#emContacts').evaluate(e=>{if(getComputedStyle(e).display==='none'||e.hidden)throw new Error('the status box is hidden');return e.textContent||null;});
-        const people=()=>p.locator('#emPeople label').evaluateAll(a=>a.map(l=>l.querySelector('span').textContent+' '+l.querySelector('select').value));
-        // Current contacts: nothing is said.
-        await s.dialog(CR.M);assert.equal(await said(),null,'M is current');await p.locator('#emCancel').click();
-        await s.row(CR.K).locator('.details-btn').click();const details=await p.locator('#drawerBody .contact.muted').innerText();await p.keyboard.press('Escape');
-        await s.dialog(CR.K);
-        assert.deepEqual([await said(),details,await people()],[unsure,unsure,[KAY[3]+' to']]);
-        assert.deepEqual(await p.evaluate(()=>window.__opened),['',''],'filled after the window opened');
-        const box=await p.locator('#emContacts').boundingBox(),first=await p.locator('#emPeople').boundingBox();assert.ok(box.y+box.height<=first.y+1,'above the recipients');
-        await noSidewaysScroll(p);
-        assert.deepEqual((await s.write()).sent,[mailTo([KAY])]);
-        assert.doesNotMatch(JSON.stringify(s.sent),/confirmed|Refresh Data/,'never in the message');
-        // Open again, and the contacts are read under it.
-        await s.dialog(CR.K);await p.locator('#emBody').fill('My own words.');
-        let release;s.hold={name:A.contacts,until:new Promise(r=>{release=r;})};await s.tick();
-        await p.evaluate(()=>document.getElementById('refreshBtn').click());
-        await p.waitForFunction(()=>document.getElementById('emContacts').textContent==='Contacts are still loading.');
-        assert.deepEqual(await people(),[KAY[3]+' to']);
-        s.hold=null;release();
-        await p.waitForFunction(()=>document.getElementById('emContacts').textContent==='No contact on file');
-        assert.deepEqual([await people(),await p.locator('#emBody').inputValue()],[[KAY[3]+' to'],'My own words.'],'nothing is taken away');
-        const last=await s.write();assert.deepEqual(last.sent,[]);assert.match(last.said,/This record changed/);
-        // Closed, it keeps nothing.
-        await p.waitForFunction(()=>!document.getElementById('emContacts').textContent&&!document.getElementById('emPeople').children.length);
-      });
     // D-71: Permit Issuance was read while Kay was the applicant; the permit was
     // then issued with Sam on file. Kay is offered and written to nowhere.
     for(const way of CR.DIRECTIONS)
@@ -3035,7 +2990,7 @@ module.exports = async function (scenario, origin) {
         assert.deepEqual(await mails(),[KAY[3]],'at issuance, before anything newer');
         await s.tick();await s.show(way.A);
         assert.deepEqual(await mails(),[CR.SAM[3]],'issued');
-        await s.dialog(CR.K);assert.deepEqual((await s.write()).sent,[mailTo([CR.SAM])],'To, Cc and Bcc');
+        await s.tick_all(CR.K);assert.deepEqual(await s.write(CR.K),[mailTo([CR.SAM])],'recipients');
         await p.locator('input[name=rt][value=issue]').locator('..').click();await s.row(CR.K).locator('.cbtn').waitFor();
         assert.deepEqual(await mails(),[CR.SAM[3]],'also in Online Permits');
       });
@@ -3074,9 +3029,9 @@ module.exports = async function (scenario, origin) {
         assert.deepEqual(await note(),[],'five hours later, beside its own fresh contact');
         assert.equal(await s.row(OWN).locator('.cpanel .pick').count(),2);
       });
-    // An email being written while the contacts are read again. The people it
-    // was opened with must still be the people on file, or it is stopped.
-    await scenario("DV8: an email being written while a view reads its contacts again is sent if nobody changed, else stopped",async p=>{
+    // The addresses are ticked while the contacts are read again. Create Email
+    // then writes to the people on file now, never to the ones ticked before.
+    await scenario("DV8: addresses ticked while a view reads its contacts again: the email goes only to people still on file",async p=>{
       const s=await returning(p);
       for(const way of CR.DIRECTIONS)for(const id of ['1','2','5','15']){
         const c=CR.CASES.find(x=>x.id===id),name=CR.VIEWS[way.A].contacts,where='case '+id+', back to '+way.A;
@@ -3085,14 +3040,11 @@ module.exports = async function (scenario, origin) {
         let go;s.hold={name,until:new Promise(done=>{go=done;})};s.asked=[];await s.tick();
         await p.locator('input[name=rt][value='+way.A+']').locator('..').click();s.view=way.A;
         await p.waitForFunction(id=>document.querySelector('.rec[data-record-id="'+id+'"] .cbtn'),CR.K);
-        await s.dialog(CR.K);
+        await s.tick_all(CR.K);
         const before=await s.redraws();
         s.hold=null;go();await s.idle(way.A);
-        const same=!c.steps[0].redraws;
-        const drawn=await s.redraws()-before,r=await s.write();
-        if(same)assert.deepEqual(r.sent,[mailTo(CR.start(c)[CR.K])],where+' is sent');
-        else{assert.deepEqual(r.sent,[],where+' is stopped');assert.match(r.said,/This record changed/);}
-        assert.equal(drawn,c.steps[0].redraws,where+' redraws');
+        assert.equal(await s.redraws()-before,c.steps[0].redraws,where+' redraws');
+        await s.writesToNobodyElse(c.steps[0].redraws?c.steps[0].shows[CR.K]:CR.start(c)[CR.K],where,!c.steps[0].redraws);
         // Reopened, it offers the people on file now.
         await showsExactly(p,s,c.steps[0].shows,where);
       }
@@ -3100,11 +3052,11 @@ module.exports = async function (scenario, origin) {
     // TRIAL-77: the contacts of a view asked for before a Refresh in the other
     // one, and answering after it. K20 is on that view's list only. Asked for
     // before the Refresh, they are read once more when drawn (reloadOnOpen).
-    await scenario("DV8: contacts that arrive after a Refresh in the other view are shown and offered to Create Email, and an open email is stopped only if they differ",async p=>{
+    await scenario("DV8: contacts that arrive after a Refresh in the other view are shown and offered to Create Email, also with addresses ticked before",async p=>{
       const s=await returning(p),many=[CR.PAT,CR.SAM,CR.LEE],moved=[CR.PAT_MOVED,CR.SAM,CR.LEE];
       const c={A:CR.view(many,[CR.MAX]),B:CR.view([],[CR.MAX],[CR.M])};
-      for(const way of CR.DIRECTIONS)for(const [what,now,draft] of [['another address',moved],['another address',moved,true],['nobody',[]],['the same people',many,true]]){
-        const A=CR.VIEWS[way.A],where=what+(draft?', an email open':'')+', back to '+way.A;
+      for(const way of CR.DIRECTIONS)for(const [what,now,ticked] of [['another address',moved],['another address',moved,true],['nobody',[]],['the same people',many,true]]){
+        const A=CR.VIEWS[way.A],where=what+(ticked?', ticked before':'')+', back to '+way.A;
         const badge=()=>p.locator('#reportBadges [data-report='+A.ids[1]+']').getAttribute('data-state');
         // Opens A without waiting for its slow contacts: only its list is in.
         const openA=async()=>{await s.tick();s.asked=[];const list=p.waitForResponse('**/db/'+A.list+'.xml');
@@ -3119,18 +3071,14 @@ module.exports = async function (scenario, origin) {
         await openA();
         assert.deepEqual(s.asked,[A.list],where+': the slow contacts are not asked for twice');
         assert.equal(await badge(),'refreshing',where);
-        if(draft)await s.dialog(CR.K);
+        if(ticked)await s.tick_all(CR.K);
         else await showsExactly(p,s,CR.people(many,[CR.MAX]),where+', before');
         Object.assign(s.bodies,CR.stepAnswers(way.A,{list:c.A.lists,contacts:CR.people(now,[CR.MAX])}));
         const before=await s.redraws(),late=p.waitForResponse('**/db/'+A.contacts+'.xml');
         s.hold=null;go();await late;
         // Not "wait for idle": a badge that never ends must not hide who is shown.
         await p.waitForFunction(id=>document.querySelector('#reportBadges [data-report='+id+']').dataset.state!=='refreshing',A.ids[1],{timeout:10000}).catch(()=>{});
-        if(draft){
-          const r=await s.write();
-          if(now===many)assert.deepEqual(r.sent,[mailTo(many)],where+' is sent');
-          else{assert.deepEqual(r.sent,[],where+' is stopped');assert.match(r.said,/This record changed/);}
-        }
+        if(ticked)await s.writesToNobodyElse(now,where,now===many);
         await showsExactly(p,s,CR.people(now,[CR.MAX]),where);
         await s.idle(way.A);
         assert.equal(await badge(),'current',where+': the badge ends');

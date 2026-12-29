@@ -231,12 +231,32 @@ function subChipCard(value){
 // verified, which is a permit to check.
 function taskSubChip(t){ var sub = t.chip || t.sub; return sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : sub; }
 // The cards that open into smaller choices in this view.
-function subChipCards(view){ return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : []); }
+function subChipCards(view){
+  if ((REVIEW_TRACKS[view.track] || {}).kind === "record") return [];   // these are review stages
+  return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : [])
+    .filter(function(c){ return (view.hideCategories || []).indexOf(c) < 0; });
+}
+
+// 7.75 (maintainer, December 28, 2026: "the show row is above the filter chips,
+// whereas for the sign letter aspect, the show row is below ... clean this up
+// so it's consistent across all of my views"): the choices are a "Show" row
+// above the cards, there all the time, as in Online Permits. One chosen here
+// chooses its card too, and takes that back when the last one is let go.
+function chooseSubChip(input){
+  var card = subChipCard(input.value), box = barOne('.f-cat[value="' + cssEscape(card) + '"]');
+  if (!box) return;
+  if (input.checked) {
+    if (!box.checked) { box.checked = true; box.setAttribute("data-by-chip", "1"); }
+  } else if (box.hasAttribute("data-by-chip") &&
+      !checkedVals("f-needsub").some(function(s){ return subChipCard(s) === card; })) {
+    box.checked = false; box.removeAttribute("data-by-chip");
+  }
+}
 
 function buildNeedsReviewSubChips(){
   var box = document.getElementById("subChips");
   if (!box) return;
-  box.innerHTML = NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){
+  box.innerHTML = '<span class="queue-chips-l">Show</span>' + NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){
     return '<label class="subchip"' + (s.why ? ' title="' + esc(s.why) + '"' : '') + '>' +
       '<input type="checkbox" class="f-needsub" value="' + esc(s.value) + '">' +
       '<span class="subchip-n" data-subchip-count="' + esc(s.value) + '">0</span>' +

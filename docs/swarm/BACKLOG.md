@@ -2,7 +2,7 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 29, 2026, `main` at 7.74.
+status is in [ROADMAP](../ROADMAP.md). As of December 29, 2026, `main` at 7.75.
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with

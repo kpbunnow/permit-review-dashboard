@@ -215,10 +215,10 @@ Key domain rules (all in `CONFIG` or near the top of the script):
   not deep-linkable; module choice is constrained by per-user Accela
   permissions (documented at length in `CONFIG.ACCELA`).
 - **Contact email** uses the [draft path](#contact-email) below. Report a
-  problem and the explicit plain fallback retain the per-profile
+  problem and the plain fallback retain the per-profile
   `?email=owa|mailto|reset` choice.
 
-Per-user state (theme, saved filters, email mode, optional signature, Accela module)
+Per-user state (theme, saved filters, email mode, Accela module)
 lives in `localStorage`, always wrapped in `try/catch`.
 
 ## Contact email
@@ -244,10 +244,12 @@ program. There is no mailbox access or send operation.
    [73-email-model.js](../src/js/73-email-model.js). Blank Email is chosen first,
    except on the records of `SUGGESTED_TEMPLATES`.
    Use the Intake item's own balance. Never substitute internal task notes.
-3. The contact panel and Full details use the same editor in
-   [A1-email-dialog.js](../src/js/A1-email-dialog.js). It checks the active view,
-   record snapshot and eligibility again before handoff. It stores only a signature
-   the user explicitly saves. Plain links are limited to To recipients.
+3. The contact panel and Full details both go straight to the draft
+   (7.75, D-108; [A1-email-dialog.js](../src/js/A1-email-dialog.js)). Everybody
+   ticked is in To; a ticked address that the record no longer has stops it. Missing
+   fields stay in brackets, highlighted. When the app answers that it cannot open the
+   file (409 or 503), the plain draft opens instead; after an unclear answer, nothing
+   is opened twice.
 4. Same-origin `POST /email-draft` accepts only bounded JSON and a custom action
    header. Python validates headers, escapes text and builds UTF-8 plain and HTML
    alternatives with `X-Unsent: 1`. Only the Windows desktop app may open the

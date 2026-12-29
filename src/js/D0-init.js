@@ -97,10 +97,14 @@ function wireFilterControls(){
   document.getElementById("q").addEventListener("input", onSearchInput);
   // The summary chips ARE the category filter now - clicking one toggles it.
   document.getElementById("cardsArea").addEventListener("change", function(ev){
-    if (ev.target.classList.contains("f-cat")) apply();
+    if (!ev.target.classList.contains("f-cat")) return;
+    ev.target.removeAttribute("data-by-chip");   // chosen by itself now
+    apply();
   });
   document.getElementById("subChips").addEventListener("change", function(ev){
-    if (ev.target.classList.contains("f-needsub")) apply();
+    if (!ev.target.classList.contains("f-needsub")) return;
+    chooseSubChip(ev.target);
+    apply();
   });
   buildReviewTypeOptions();         // before the change handlers below
   document.querySelectorAll('input[name=rt]').forEach(function(e){
@@ -263,7 +267,6 @@ function wireRecoveryButtons(){
     document.getElementById("q").focus();
   });
   document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
-  wireEmail();
   wireProblemReport();
   wireProblemTrail();
   document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);

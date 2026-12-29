@@ -372,7 +372,7 @@ function intakeCardBlurbs(){
 //   quietCategories  cards shown only while a record is in them, as Other is
 //   adds       other sources that add records of their own to this view, by id
 //              (ADDED_RECORDS in 57-reports.js names them in its notices)
-//   issuanceSubs  its At Permit Issuance card opens into Ready To Issue,
+//   issuanceSubs  the Show row splits its At Permit Issuance card into Ready To Issue,
 //              Balance Due and Needs Verification (ISSUANCE_SUBS), all read
 //              from the issuance answer
 //   hideOverdue  this view and its queues do not offer the Overdue Queue

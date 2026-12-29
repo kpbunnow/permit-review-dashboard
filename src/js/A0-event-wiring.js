@@ -414,7 +414,7 @@ function wireRecordHandlers(){
   // Close open contact panels when clicking outside them.
   // This prevents stale open panels from overlaying other records' buttons.
   document.addEventListener("click", function(ev){
-    if (ev.target.closest(".cbubble, #emailDialog")) return;
+    if (ev.target.closest(".cbubble")) return;
     closeContactPanels(null);
   });
 
@@ -557,6 +557,7 @@ function launchMail(url){
     a.rel = "noopener noreferrer";
   }
   a.style.display = "none";
+  a.addEventListener("click", function(ev){ ev.stopPropagation(); });   // not a click beside an open contact panel
   document.body.appendChild(a);
   try { a.click(); } catch (e) { if (owa) window.open(url, "_blank", "noopener"); }
   setTimeout(function(){

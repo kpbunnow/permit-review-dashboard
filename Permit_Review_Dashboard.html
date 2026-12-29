@@ -627,12 +627,8 @@
   /* 6.46: on Issued permits the queues are the status cards themselves. */
   .queue-chips.queue-chips-cards { gap:10px; margin:0 0 14px; }
   .queue-card:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
-  /* Needs Review sub-chips: a narrower echo of the main chips, shown only
-     while Needs Review is selected. */
-  .subchips {
-    display:flex; flex-wrap:wrap; gap:8px;
-    margin:-6px 0 14px 0; padding-left:2px;
-  }
+  /* One choice of a "Show" row (#queueChips, #subChips): a narrower echo of
+     the status cards below it. */
   .subchip {
     display:inline-flex; align-items:baseline; gap:6px;
     background:var(--panel); border:1px solid var(--line);
@@ -945,7 +941,7 @@
     box-shadow:var(--shadow-lg);
   }
   .contact {
-    font-size:13px; padding:6px 0;
+    font-size:13px; padding:6px 0; overflow-wrap:anywhere;
   }
   /* One line between two contacts; a heading and the templates bring their own. */
   .contact + .contact { border-top:1px solid var(--line); }
@@ -1350,7 +1346,7 @@
     .hdr-btn > span:first-child { font-size:15px; }
     .theme-toggle { font-size:15px; padding:4px 9px; }
     /* Status cards: one row that scrolls sideways, not three rows of cards. */
-    .cards, .subchips { flex-wrap:nowrap; overflow-x:auto; padding:3px 3px 6px; margin-left:-3px; margin-right:-3px;
+    .cards, #subChips { flex-wrap:nowrap; overflow-x:auto; padding:3px 3px 6px; margin-left:-3px; margin-right:-3px;
       scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; }
     .card, .subchip { flex:0 0 auto; scroll-snap-align:start; }
     .card-l { white-space:nowrap; }
@@ -1971,53 +1967,9 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   .arr-caret { display: none; }
 }
 
-/* One email editor outside the scrolling record list. */
-#emailDialog {
-  width:min(840px,calc(100vw - 28px)); max-width:none; max-height:calc(100dvh - 36px);
-  color:var(--body); background:var(--panel); border:1px solid var(--line); border-radius:14px;
-  padding:0; box-shadow:var(--shadow-lg); font:14px/1.5 var(--sans);
-}
-#emailDialog[open] { display:flex; flex-direction:column; }
-#emailDialog::backdrop { background:rgba(10,24,48,.55); }
-.em-top,.em-actions,.em-inline { display:flex; gap:10px; align-items:center; }
-.em-top { justify-content:space-between; padding:16px 22px; border-bottom:1px solid var(--line); }
-.em-top h2 { color:var(--ink); margin:0; font-size:19px; }
-#emContext,#emailDialog small,#emNotice,#emSaved { font-size:13px; color:var(--muted); }
-.em-edit { overflow:auto; padding:16px 22px; overflow-wrap:anywhere; }
-#emInspection { margin-top:12px; padding:10px; border-left:3px solid var(--accent); background:var(--accent-bg); font-size:14px; }
-#emInspectionText { white-space:pre-wrap; overflow-wrap:anywhere; max-height:9em; overflow:auto; }
-#emInspectionText:not(:empty) { margin:8px 0; }
-#emailDialog fieldset { border:0; margin:0; padding:0; min-width:0; }
-#emailDialog legend,.em-edit>label,.em-edit details label { display:block; font-weight:600; margin:12px 0 4px; color:var(--ink); }
-#emailDialog legend { margin:0; padding:0; }
-#emailDialog :is(select,button,input,textarea) {
-  box-sizing:border-box; font:inherit; color:var(--ink); background:var(--panel);
-  border:1px solid var(--line); border-radius:7px; padding:7px 10px; min-width:0; max-width:100%;
-}
-#emailDialog :is(button,summary,select) { cursor:pointer; }
-#emailDialog button:hover { background:var(--accent-bg); }
-#emailDialog button:disabled { opacity:.5; cursor:default; }
-#emailDialog input,#emailDialog textarea { width:100%; resize:vertical; }
-#emailDialog details { margin-top:14px; }
-#emailDialog summary { color:var(--accent-text); font-weight:600; }
-#emPeople label { display:flex; gap:10px; align-items:center; margin:5px 0; }
-#emPeople select { flex:none; }
-#emPeople span { overflow-wrap:anywhere; }
-.em-inline { margin:6px 0; }
-#emLink { flex:1; }
-.em-foot { padding:12px 22px 16px; border-top:1px solid var(--line); }
-.em-actions { flex-wrap:wrap; justify-content:flex-end; margin-top:8px; }
-#emMethod { margin-right:auto; }
-#emailDialog #emOpen { background:var(--accent); color:var(--on-accent); border-color:transparent; font-weight:600; }
-#emailDialog #emOpen:hover { background:var(--accent-h); }
-#emailDialog .em-alert { color:var(--warn-ink); background:var(--warn-bg); padding:6px 9px; border-radius:6px; }
-#emailDialog #emContacts:empty { padding:0; }
-@media(max-width:760px),(max-height:520px) {
-  #emailDialog[open] { display:block; overflow:auto; }
-  .em-edit,.em-top,.em-foot { padding:12px 14px; }
-  .em-actions { gap:6px; }
-}
-@media print { #emailDialog[open] { display:none; } }
+/* What became of the draft, under Create Email. */
+.email-note { margin-top:6px; font-size:12px; line-height:1.4; color:var(--muted); overflow-wrap:anywhere; }
+.email-note-failed { color:var(--warn-ink); }
 
 /* Online Permits uses the review views' rows and columns at every width: a
    person moving between views finds each fact in the same place (7.62). */
@@ -2209,10 +2161,10 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   </div>
   <!-- The Queue choices of the view, as chips with counts (6.44). Shown by apply(). -->
   <div class="queue-chips hidden" id="queueChips" role="group" aria-label="Queues"></div>
+  <!-- The smaller choices of the status cards, above them in every view (7.75). -->
+  <div class="queue-chips hidden" id="subChips" role="group" aria-label="Show"></div>
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
   <p id="statusCountScope" class="status-count-scope visually-hidden"></p>
-  <div class="subchips hidden" id="subChips" role="group"
-       aria-label="Breakdown of the chosen status"></div>
   <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
     <span class="fb-label">Active Filters:</span>
     <span id="activeFilterChips"></span>
@@ -2393,46 +2345,6 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 <!-- Report a problem (6.57, C5-problem-report.js; 6.94 guided questions and
      context, C6-problem-context.js). The person sees the whole text before a
      draft is made; nothing is sent on its own. -->
-<dialog id="emailDialog" aria-labelledby="emailTitle">
-  <div class="em-top"><div><h2 id="emailTitle">Create Email</h2><div id="emContext"></div></div>
-    <button type="button" id="emClose" aria-label="Close email editor">✕</button></div>
-  <div class="em-edit">
-      <fieldset><legend>Recipients</legend><div id="emContacts" class="em-alert" role="status"></div><div id="emPeople"></div>
-        <div id="emPrivacy" class="em-alert" hidden>People in To and Cc can see each other’s addresses. Use Bcc for privacy.</div>
-      </fieldset>
-      <label for="emSubject">Subject</label><input id="emSubject" autocomplete="off">
-      <div id="emInspection" hidden>
-        <strong>Last inspection notes</strong>
-        <div id="emInspectionStatus" role="status"></div>
-        <div id="emInspectionText"></div>
-        <button type="button" id="emUseNotes" hidden>Insert Reviewed Notes</button>
-      </div>
-      <label for="emBody">Message</label><textarea id="emBody" rows="13" spellcheck="true"></textarea>
-      <div class="em-inline"><select id="emLink" aria-label="Public link to insert"></select>
-        <button type="button" id="emInsert">Insert Link</button></div>
-      <small>Keep each link code on its own line. Outlook displays the link text in formatted drafts.</small>
-      <details><summary>My Signature</summary>
-        <label for="emSignature">Signature For This Draft</label>
-        <textarea id="emSignature" rows="3" maxlength="1200"></textarea>
-        <button type="button" id="emSave">Save On This Computer</button>
-        <button type="button" id="emForget">Clear Saved Signature</button>
-        <div id="emSaved" role="status"></div>
-      </details>
-  </div>
-  <div class="em-foot">
-    <div id="emNotice" role="status"></div>
-    <div class="em-actions"><label for="emMethod">Open With</label>
-      <select id="emMethod">
-        <option value="open">Outlook On This Computer</option>
-        <option value="download">Download Email File (.eml)</option>
-        <option value="plain">Plain Text (To Only)</option>
-      </select>
-      <button type="button" id="emCancel">Cancel</button>
-      <button type="button" id="emOpen">Open Outlook Draft</button>
-    </div>
-  </div>
-</dialog>
-
 <dialog id="problemDialog" class="problem-dialog" aria-labelledby="problemTitle">
   <h2 id="problemTitle">Report A Problem Or Suggest An Idea</h2>
   <p class="problem-intro">A few answers here save a phone call. The dashboard adds where you were, what you had chosen and what it was doing.</p>
@@ -3665,7 +3577,7 @@ function intakeCardBlurbs(){
 //   quietCategories  cards shown only while a record is in them, as Other is
 //   adds       other sources that add records of their own to this view, by id
 //              (ADDED_RECORDS in 57-reports.js names them in its notices)
-//   issuanceSubs  its At Permit Issuance card opens into Ready To Issue,
+//   issuanceSubs  the Show row splits its At Permit Issuance card into Ready To Issue,
 //              Balance Due and Needs Verification (ISSUANCE_SUBS), all read
 //              from the issuance answer
 //   hideOverdue  this view and its queues do not offer the Overdue Queue
@@ -8350,7 +8262,7 @@ var REPORT_SOURCES = {
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
       scope: "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task (Issuance on a Zoning record); includes reviewed and no-review workflows; says nothing about other record types or stages", complete: true,
-      schema: 6, nullable: ["ZoningStatus", "ZoningStatusDate", "ZoningActionBy", "ZoningComments", "IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
+      schema: 7, nullable: ["RecordStatus", "ZoningStatus", "ZoningStatusDate", "ZoningActionBy", "ZoningComments", "IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
         "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "FeeNew", "Holds", "OtherOpenCount", "BuildingCount", "BuildingNotIssued", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
@@ -9923,6 +9835,7 @@ function taskAssignment(p, taskId, prefix){
 // 2026), and current data. Anything missing, unknown or
 // out of date makes it "Needs verification", with the reasons listed; a
 // positive balance and nothing else is "Balance due" (the applicant's move).
+// 7.75 (D-108): the record's own status counts too (issuanceRecordReasons).
 // 7.66 (D-97, maintainer, December 28, 2026): "if a mechanical permit is linked
 // to a building permit and the building permit has not yet been issued, ... the
 // mechanical permit can't be at the ready to issue stage." Such a permit is
@@ -10012,6 +9925,24 @@ function issuanceTextHtml(p, text){
   return linkedTextHtml(text, p.record_id, known);
 }
 
+// What the record's own status says (7.75, D-108). The city's list of
+// December 28, 2026: these are a permit on its way to issuance and say nothing
+// against it. Records that are over (Closed, Withdrawn, Expired, Void) are not
+// in the answer at all (ISSUANCE_OVER_SQL).
+var ISSUANCE_WORKING_STATUSES = ["in process", "reviews in process", "pending payment", "open", "online submittal", "assigned for review"];
+
+// "Additional Info Requested": the applicant was asked for something, so the
+// permit is not ready; with a balance as well, both are the applicant's and it
+// stays under Balance Due. Any other status (Issued, Rejected, one not seen
+// before) contradicts an issuance still to come: somebody checks the record.
+function issuanceRecordReasons(e){
+  var status = clean(e.recordStatus), key = collapse(status);
+  if (!status || ISSUANCE_WORKING_STATUSES.indexOf(key) >= 0) return [];
+  var asked = /^additional info(rmation)? (requested|required)$/.test(key);
+  return [{kind: asked && e.balance > 0 && !underOneCent(e.balance) ? "applicant" : "verify", label: asked ? "Additional info requested" : "Record status " + status,
+    action: "Check record status", text: "Record status in Accela: " + status}];
+}
+
 // What the row proves, as reasons it is NOT ready (empty = ready on the
 // evidence). Each: {kind: "applicant" | "building" | "verify", text}.
 function issuanceReasons(e){
@@ -10035,7 +9966,7 @@ function issuanceReasons(e){
   else if (e.holds > 0) out.push({kind: "verify", label: "Hold or lock", action: "Check hold or lock", text: e.holds + (e.holds === 1 ? " hold or lock" : " holds or locks") + " applied"});
   if (e.otherOpenCount === null) out.push({kind: "verify", label: "Missing task data", text: "Other open tasks not reported"});
   else if (e.otherOpenCount > 0) out.push({kind: "verify", label: "Open prerequisite", action: "Check open tasks", text: "Still open: " + (e.otherOpen || e.otherOpenCount + " other tasks")});
-  return out.concat(issuanceBuildingReasons(e));
+  return out.concat(issuanceRecordReasons(e), issuanceBuildingReasons(e));
 }
 
 // The issuance clock's start: the active workflow report's Intake date, else
@@ -10055,7 +9986,8 @@ function issuanceTaskFromRow(row){
     balance: issuanceNumber(row.Balance), totalFee: issuanceNumber(row.TotalFee), totalPaid: issuanceNumber(row.TotalPaid),
     feeItems: issuanceNumber(row.FeeItems), feeNew: issuanceNumber(row.FeeNew), feeNewAmount: issuanceNumber(row.FeeNewAmount),
     holds: issuanceNumber(row.Holds), otherOpenCount: issuanceNumber(row.OtherOpenCount), otherOpen: clean(row.OtherOpen),
-    buildingCount: issuanceNumber(row.BuildingCount), buildings: clean(row.BuildingNotIssued)
+    buildingCount: issuanceNumber(row.BuildingCount), buildings: clean(row.BuildingNotIssued),
+    recordStatus: clean(row.RecordStatus)
   };
   var rawDate = clean(row.StatusDate), flags = taskFlagFields(row.Active, row.Complete);
   return {
@@ -17529,12 +17461,32 @@ function subChipCard(value){
 // verified, which is a permit to check.
 function taskSubChip(t){ var sub = t.chip || t.sub; return sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : sub; }
 // The cards that open into smaller choices in this view.
-function subChipCards(view){ return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : []); }
+function subChipCards(view){
+  if ((REVIEW_TRACKS[view.track] || {}).kind === "record") return [];   // these are review stages
+  return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : [])
+    .filter(function(c){ return (view.hideCategories || []).indexOf(c) < 0; });
+}
+
+// 7.75 (maintainer, December 28, 2026: "the show row is above the filter chips,
+// whereas for the sign letter aspect, the show row is below ... clean this up
+// so it's consistent across all of my views"): the choices are a "Show" row
+// above the cards, there all the time, as in Online Permits. One chosen here
+// chooses its card too, and takes that back when the last one is let go.
+function chooseSubChip(input){
+  var card = subChipCard(input.value), box = barOne('.f-cat[value="' + cssEscape(card) + '"]');
+  if (!box) return;
+  if (input.checked) {
+    if (!box.checked) { box.checked = true; box.setAttribute("data-by-chip", "1"); }
+  } else if (box.hasAttribute("data-by-chip") &&
+      !checkedVals("f-needsub").some(function(s){ return subChipCard(s) === card; })) {
+    box.checked = false; box.removeAttribute("data-by-chip");
+  }
+}
 
 function buildNeedsReviewSubChips(){
   var box = document.getElementById("subChips");
   if (!box) return;
-  box.innerHTML = NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){
+  box.innerHTML = '<span class="queue-chips-l">Show</span>' + NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){
     return '<label class="subchip"' + (s.why ? ' title="' + esc(s.why) + '"' : '') + '>' +
       '<input type="checkbox" class="f-needsub" value="' + esc(s.value) + '">' +
       '<span class="subchip-n" data-subchip-count="' + esc(s.value) + '">0</span>' +
@@ -18671,7 +18623,6 @@ function syncContactNotes(){
   });
   var drawn = drawerIsOpen() && drawerRecord(_drawer.id), side = drawn && document.querySelector("#drawerBody .cpanel");
   if (side) syncContactNote(side, drawn);
-  syncEmailContactNote();
 }
 
 function hydrateContactPanel(panel){
@@ -18802,22 +18753,12 @@ function renderPhoneButton(phone){
 }
 // ============================================================================
 // EMAIL MODEL — build only for an open contact panel or draft.
+//
+// A field the dashboard cannot fill stays in brackets, highlighted in the draft
+// (email_drafts._render). The last inspection's notes always do: they can hold
+// private remarks, so staff copy what may be shared from Full Details.
 // ============================================================================
 var INSPECTION_NOTES_PROMPT = "[ENTER LAST INSPECTION NOTES]";
-
-// The summary and Full details can be fetched at different times. Never
-// substitute an older comment, even for the same inspection type and date.
-function emailInspectionNotes(p, summary, entry){
-  if (!summary || !summary.known || !summary.done || !summary.lastId || !summary.lastDate ||
-      entry.source !== "server" || entry.freshness !== "live" || entry.nextCursor) return "";
-  var rows = inspectionRows(p, entry.rows), latest = rows[0];
-  if (!latest || rows.length !== summary.done || clean(latest.InspectionId) !== summary.lastId ||
-      rows.some(function(r, i){ return i && clean(r.InspectionId) === summary.lastId; }) ||
-      fmtDate(parseDate(latest.InspectionDate)) !== fmtDate(summary.lastDate) ||
-      clean(latest.InspectionType) !== summary.lastType || clean(latest.Result) !== summary.lastResult) return "";
-  // A result comment is plain text, never a project link or field code.
-  return clean(latest.ResultComment).replace(/\r\n?/g, "\n").replace(/\{/g, "(").replace(/\}/g, ")");
-}
 
 // Each email template scope, declared once (refactoring plan R5, 7.12):
 //   present  the record flag a template of this scope needs (none: any permit)
@@ -18965,7 +18906,6 @@ function projectEmailTemplate(item){
   var scope = templateScopeFor(item.view);
   var t = emailTemplate("studio_" + item.id, scope, item.name, item.rule === "manual" ? "" : item.rule);
   t.view = item.view;
-  t.usesInspectionNotes = item.body.indexOf("{inspectionNotes}") !== -1;
   function fill(text, p){
     var fields = emailFields(p, scope);
     fields.request = "[REQUEST]";
@@ -19971,8 +19911,7 @@ function applyFilters(opts){
   recountCards(result.chipCounts, wait);
   syncQueueChips(f.rt);
   if (blocked) document.getElementById("cardsArea").classList.add("hidden");
-  // The Needs Review sub-statuses are review stages; a record view has none.
-  updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats, wait);
+  updateSubChips(result.subChipCounts, f.cats, wait);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
   // A report that failed changes no row, so nothing else redraws Metrics.
@@ -20870,7 +20809,10 @@ function removeFilter(kind, value){
   Object.keys(FILTER_INPUT_CLASS).forEach(function(k){
     if (kind && kind !== k) return;
     barAll("." + FILTER_INPUT_CLASS[k]).forEach(function(el){
-      if (!kind || el.value === value) el.checked = false;
+      if (kind && el.value !== value) return;
+      var was = el.checked;
+      el.checked = false;
+      if (was && k === "needsub") chooseSubChip(el);
     });
   });
   apply();
@@ -20982,18 +20924,18 @@ function sortByAge(){
   forgetListRows();
 }
 
-// The sub-chips are only meaningful while their card is selected. When it
-// isn't, they're hidden AND cleared - leaving a stale selection behind would
-// silently narrow the view the next time Needs Review was switched on.
+// The "Show" row above the cards. A choice in it only filters while its card is
+// selected (chooseSubChip selects it). When the card is let go, its choices are
+// cleared: one left behind would silently narrow the view the next time.
 function updateSubChips(subCounts, cats, wait){
   var box = document.getElementById("subChips");
   if (!box) return;
-  var open = subChipCards(reviewTypeDef(reviewType())).filter(function(c){ return cats.indexOf(c) >= 0; });
+  var open = subChipCards(reviewTypeDef(reviewType()));
   box.classList.toggle("hidden", !open.length);
   barAll(".f-needsub").forEach(function(e){
-    var show = open.indexOf(subChipCard(e.value)) >= 0;
-    e.closest(".subchip").classList.toggle("hidden", !show);
-    if (!show) e.checked = false;
+    var card = subChipCard(e.value);
+    e.closest(".subchip").classList.toggle("hidden", open.indexOf(card) < 0);
+    if (open.indexOf(card) < 0 || cats.indexOf(card) < 0) e.checked = false;
   });
   if (!open.length) return;
   // The choices at issuance are read from the issuance answer: no number while
@@ -23073,7 +23015,7 @@ function wireRecordHandlers(){
   // Close open contact panels when clicking outside them.
   // This prevents stale open panels from overlaying other records' buttons.
   document.addEventListener("click", function(ev){
-    if (ev.target.closest(".cbubble, #emailDialog")) return;
+    if (ev.target.closest(".cbubble")) return;
     closeContactPanels(null);
   });
 
@@ -23216,6 +23158,7 @@ function launchMail(url){
     a.rel = "noopener noreferrer";
   }
   a.style.display = "none";
+  a.addEventListener("click", function(ev){ ev.stopPropagation(); });   // not a click beside an open contact panel
   document.body.appendChild(a);
   try { a.click(); } catch (e) { if (owa) window.open(url, "_blank", "noopener"); }
   setTimeout(function(){
@@ -23239,27 +23182,16 @@ function selectedRecipients(box){
   return picks;
 }
 // ============================================================================
-// CONTACT EMAIL — one transient editor shared by Contact and Full details.
-// The draft stays tied to the record snapshot even during background refresh.
+// CONTACT EMAIL: Create Email opens the draft in Outlook, shared by Contact and
+// Full Details. 7.75 (maintainer, December 28, 2026): "I don't need the email
+// preview window ... Just go straight to the Outlook generated email. The user
+// can adjust it as needed". So nothing is asked here: the draft has everybody
+// ticked in To and the chosen template's text. What the dashboard does not know
+// stays in brackets, highlighted, to fill in there.
 // ============================================================================
-var _emailDraft = null;
-var EMAIL_SIGNATURE_KEY = "permit-dash-email-signature";
-
-function em(id){ return document.getElementById("em" + id); }
-
-// The remark Full details makes about this permit's contacts (contactNote),
-// above the recipients; empty when there is none. Kept in step while the window
-// is open (syncContactNotes). It is only shown: the message is written from the
-// fields, and nobody is removed or excluded because of it. The box is never
-// hidden and is filled only once the window is open: a screen reader announces
-// a change in a status box that is already there.
-function syncEmailContactNote(){
-  var p = _emailDraft && STATE.byId && STATE.byId.get(_emailDraft.permit.record_id);
-  var text = p ? contactNote(p, new Date()) : "", box = em("Contacts");
-  if (box.textContent !== text) box.textContent = text;
-}
 
 function sendSelectedEmails(btn){
+  if (btn.getAttribute("aria-busy") === "true") return;      // one click, one draft
   var box = btn.closest(".cpanel"), rt = reviewType();
   var p = STATE.byId.get(btn.closest("[data-record-id]").getAttribute("data-record-id"));
   var picks = selectedRecipients(box);
@@ -23267,198 +23199,98 @@ function sendSelectedEmails(btn){
     alert("Select at least one valid contact email address first.");
     return;
   }
+  // The panel is drawn when it is opened. Never write to somebody a refresh has
+  // since taken off this permit.
+  var known = {};
+  Object.values(p.contacts).concat(Object.values(p.designers)).forEach(function(c){
+    splitEmails(c[2]).forEach(function(a){ known[a.toLowerCase()] = true; });
+  });
+  if (picks.some(function(a){ return !known[a.toLowerCase()]; })) {
+    alert("The contacts of this record changed. Close and reopen this window or contact list, then choose the addresses again.");
+    return;
+  }
   var radio = box.querySelector('input[type=radio]:checked');
   var chosen = emailChoices(rt, p).filter(function(t){ return radio && radio.value === t.id; })[0];
   if (!chosen) { alert("This template is unavailable. Reopen Contacts and choose another template."); return; }
-  _emailDraft = {permit: p, rt: rt, template: chosen, picks: picks, busy: false};
-  em("Context").innerHTML = permitNumberHtml(p.record_id, p) + " · " + esc(chosen.label);
-  em("People").innerHTML = picks.map(function(address){
-    return '<label><select aria-label="Recipient type for ' + esc(address) + '">' +
-      '<option value="to">To</option><option value="cc">Cc</option><option value="bcc">Bcc</option>' +
-      '<option value="skip">Exclude</option></select><span>' + esc(address) + '</span></label>';
-  }).join("");
-  em("Subject").value = chosen.subjectFn(p);
-  em("Body").value = chosen.editor(p);
-  em("Saved").textContent = "";
-  em("Signature").value = "";
-  try { em("Signature").value = localStorage.getItem(EMAIL_SIGNATURE_KEY) || ""; } catch (e) {}
-  var method = em("Method");
-  method.options[0].disabled = !inAppWindow();
-  method.options[1].disabled = window.location.protocol === "file:";
-  method.options[2].textContent = CONFIG.EMAIL_MODE === "owa" ? "Outlook web · plain text (To only)" : "Mail app · plain text (To only)";
-  method.value = inAppWindow() ? "open" : method.options[1].disabled ? "plain" : "download";
-  if (chosen.usesInspectionNotes) loadEmailInspection(_emailDraft);
-  paintEmail();
-  document.getElementById("emailDialog").showModal();
-  syncEmailContactNote();
-  document.querySelector("#emailDialog .em-edit").scrollTop = 0;
+  var data = {to: picks, cc: [], bcc: [], subject: chosen.subjectFn(p).trim(), body: chosen.editor(p)};
+  var issue = emailIssue(data);
+  if (issue) { alert(issue); return; }
+  deliverEmail(btn, data, emailNeedsFilling(data) ? " Fill in the parts in [BRACKETS] before you send it." : "");
 }
 
-// Reuse the one-permit Full details request only for a selected template.
-// Keep potentially private comments outside the message until staff opt in.
-function loadEmailInspection(draft){
-  var p = draft.permit, summary = p.isd_item && p.isd_item.insp;
-  var status = em("InspectionStatus");
-  var missing = "No verified notes available. Enter the notes yourself or remove the field.";
-  status.textContent = missing;
-  if (!summary || !summary.known || !summary.done || !summary.lastId || !summary.lastDate) return;
-  status.textContent = "Checking the last completed inspection…";
-  scopedFetch("inspections", {record: p.record_id}).then(function(entry){
-    if (_emailDraft !== draft) return;
-    var notes = emailInspectionNotes(p, summary, entry);
-    status.textContent = notes ? fmtDate(summary.lastDate) + " · Check that these notes can be shared with the recipient." : missing;
-    em("InspectionText").textContent = notes;
-    em("UseNotes").hidden = !notes;
-  }).catch(function(){
-    if (_emailDraft === draft) status.textContent = missing;
-  });
-}
+function emailNeedsFilling(data){ return emailUnresolved(data.subject) || emailRender(data.body).invalid; }
 
-function emailInputs(draft){
-  var body = em("Body").value, signature = em("Signature").value.trim();
-  var data = {to: [], cc: [], bcc: [], subject: em("Subject").value.trim(),
-    body: body + (signature ? (body ? "\n\n" : "") + signature : "")};
-  em("People").querySelectorAll("select").forEach(function(select, i){
-    if (select.value !== "skip") data[select.value].push(draft.picks[i]);
-  });
-  return data;
-}
-
-function emailIssue(data, rendered, method){
-  var all = data.to.concat(data.cc, data.bcc);
-  if (!all.length || all.length > 50) return "Select between 1 and 50 recipients.";
-  if (all.some(function(a){
+function emailIssue(data){
+  if (!data.to.length || data.to.length > 50) return "Select between 1 and 50 recipients.";
+  var bad = data.to.filter(function(a){
     return a.length > 254 || !/^[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(a);
-  })) return "Check the contact addresses. Exclude any unusable address.";
-  if (!data.subject || data.subject.length > 255 || /[\x00-\x1f\x7f]/.test(data.subject)) return "Enter a subject of up to 255 characters.";
-  if (rendered.invalid || emailUnresolved(data.subject)) return "Replace missing fields in brackets. Keep approved link codes on separate lines.";
-  if (data.body.length > 30000 || /[\x00-\x08\x0b-\x1f\x7f]/.test(data.body)) return "Use plain text up to 30,000 characters.";
-  if (method === "plain" && (data.cc.length || data.bcc.length)) return "Choose a formatted draft to use Cc or Bcc.";
+  });
+  if (bad.length) return "This address cannot be used: " + bad.join(", ") + ". Clear its box, then try again.";
+  if (!data.subject || data.subject.length > 255 || data.body.length > 30000) return "This message is too long for a draft. Choose Blank Email and write it in Outlook.";
   return "";
 }
 
-function paintEmail(){
-  var draft = _emailDraft;
-  if (!draft || draft.busy) return null;
-  var data = emailInputs(draft), method = em("Method").value;
-  em("Inspection").hidden = !draft.template.usesInspectionNotes || em("Body").value.indexOf(INSPECTION_NOTES_PROMPT) < 0;
-  var rendered = emailRender(data.body), issue = emailIssue(data, rendered, method);
-  var plan = method === "plain" && !issue ? planEmail(data.to, data.subject, rendered.plain) : null;
-  if (plan && plan.url.length > CONFIG.EMAIL_MAX_LINK) issue = "Too many recipients for a mail link. Choose a formatted draft.";
-  em("Privacy").hidden = data.to.length + data.cc.length < 2;
-  em("Open").disabled = !!issue;
-  em("Open").textContent = {open: "Open Outlook Draft", download: "Download Draft", plain: "Open Plain Draft"}[method];
-  var notice = {open: "Check the draft and signature in Outlook. Only you can send it.",
-    download: "Open the file in Outlook. Delete your downloaded copy when finished.",
-    plain: plan && plan.copyText ? "Long message. Plain text needs a paste. Choose a formatted draft to avoid it." :
-      "Check the plain text before sending. Some characters may change."}[method];
-  if (data.bcc.length && method === "download") notice += " The file includes Bcc addresses. Do not share the file.";
-  em("Notice").textContent = issue || notice;
-  em("Notice").classList.toggle("em-alert", !!issue);
-  return issue ? null : {data: data, method: method, plan: plan};
+// The outcome, in a line under the button that was pressed.
+function emailSay(btn, text, failed){
+  var note = btn.nextElementSibling;
+  if (!note || !note.classList.contains("email-note")) {
+    note = document.createElement("div");
+    note.className = "email-note";
+    note.setAttribute("role", "status");
+    btn.insertAdjacentElement("afterend", note);
+  }
+  note.classList.toggle("email-note-failed", !!failed);
+  note.textContent = text;
 }
 
-function emailBusy(busy){
-  _emailDraft.busy = busy;
-  document.querySelectorAll("#emailDialog .em-edit input, #emailDialog .em-edit textarea, #emailDialog select, #emailDialog button")
-    .forEach(function(el){ el.disabled = busy; });
-}
-
-function emailResult(draft, msg, failed){
-  if (_emailDraft !== draft) return;
-  emailBusy(false);
-  em("Notice").textContent = msg;
-  em("Notice").classList.toggle("em-alert", !!failed);
-  // Avoid duplicate drafts on a second click. A change enables another try.
-  em("Open").disabled = true;
-  em("Cancel").textContent = "Close";
-  em("Cancel").focus();
-}
-
-function deliverEmail(){
-  var draft = _emailDraft, result = paintEmail();
-  if (!result) return;
-  if (draft.rt !== reviewType() || STATE.byId.get(draft.permit.record_id) !== draft.permit ||
-      emailChoices(draft.rt, draft.permit).indexOf(draft.template) < 0) {
-    em("Notice").textContent = "This record changed. Copy any edits you need, then reopen Contacts to check the latest details.";
-    em("Notice").classList.add("em-alert");
-    em("Open").disabled = true;
+// The mail program's own compose link: plain text. For a page opened as a file,
+// and when this computer could not open the formatted draft.
+function plainEmail(btn, data, fill){
+  var plan = planEmail(data.to, data.subject, emailRender(data.body).plain);
+  if (plan.url.length > CONFIG.EMAIL_MAX_LINK) {
+    emailSay(btn, "Too many recipients for one draft here. Choose fewer addresses and try again.", true);
     return;
   }
-  emailBusy(true);
-  if (result.plan) {
-    openMailDraft(result.plan, function(how){
-      emailResult(draft, how === "copied" ? "Message copied. Replace the paste note in Outlook with Ctrl+V." :
-        how === "not copied" ? "The message could not be copied. Check for missing text or download the draft." :
-        "Check your mail app. Confirm the recipients and message before sending.", how === "not copied");
-    });
-    return;
-  }
-  var controller = new AbortController();
+  openMailDraft(plan, function(how){
+    emailSay(btn, how === "copied" ? "The message is copied. In the draft, replace the note with it (Ctrl+V)." + fill :
+      how === "not copied" ? "The message may be cut short. Check the whole text in the draft." + fill :
+      "Check Outlook for the draft." + fill, how === "not copied");
+  });
+}
+
+function deliverEmail(btn, data, fill){
+  // An Outlook draft in the desktop app, a file to open in Outlook in a browser.
+  if (window.location.protocol === "file:") { plainEmail(btn, data, fill); return; }
+  var open = inAppWindow(), controller = new AbortController();
   var timer = setTimeout(function(){ controller.abort(); }, 15000);
-  em("Notice").textContent = "Preparing your draft…";
+  btn.setAttribute("aria-busy", "true");
+  emailSay(btn, "Opening the draft\u2026");
   fetch("/email-draft", {method: "POST", cache: "no-store", mode: "same-origin", redirect: "error",
-    headers: {"Content-Type": "application/json", "X-Permit-Dashboard": "draft-" + result.method},
-    body: JSON.stringify(result.data), signal: controller.signal}).then(function(response){
+    headers: {"Content-Type": "application/json", "X-Permit-Dashboard": open ? "draft-open" : "draft-download"},
+    body: JSON.stringify(data), signal: controller.signal}).then(function(response){
+      // This computer answered that it cannot open the draft, so there is none.
+      if (open && (response.status === 409 || response.status === 503)) { plainEmail(btn, data, fill); return; }
       if (!response.ok) throw new Error("draft");
-      if (result.method === "open") return response.text().then(function(text){
+      if (open) return response.text().then(function(text){
         if (text !== "ok") throw new Error("unexpected response");
-        emailResult(draft, "Check Outlook. If no draft appears, choose Download email file.");
+        emailSay(btn, "Check Outlook for the draft." + fill);
       });
       if (!/^message\/rfc822/i.test(response.headers.get("Content-Type") || "")) throw new Error("unexpected response");
       return response.blob().then(function(blob){
         var a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = "Permit-draft.eml";
+        a.addEventListener("click", function(ev){ ev.stopPropagation(); });   // keeps the contact panel open
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
-        emailResult(draft, "Check Downloads. Open the file in Outlook and delete your copy when finished.");
+        emailSay(btn, "Open Permit-draft.eml from Downloads, and delete the file when finished." + fill);
       });
     }).catch(function(){
-      emailResult(draft, "Could not confirm the draft. Check Outlook and Downloads first, then change the opening method or reopen Contacts.", true);
-    }).finally(function(){ clearTimeout(timer); });
-}
-
-function wireEmail(){
-  var dialog = document.getElementById("emailDialog");
-  em("Link").innerHTML = Object.keys(CONFIG.EMAIL_LINKS).map(function(k){
-    return '<option value="' + esc(k) + '">' + esc(CONFIG.EMAIL_LINKS[k][0]) + '</option>';
-  }).join("");
-  dialog.addEventListener("input", function(ev){ if (ev.target !== em("Link")) paintEmail(); });
-  dialog.addEventListener("cancel", function(ev){ if (_emailDraft && _emailDraft.busy) ev.preventDefault(); });
-  dialog.addEventListener("close", function(){
-    _emailDraft = null;
-    em("People").replaceChildren();
-    ["Subject", "Body", "Signature"].forEach(function(k){ em(k).value = ""; });
-    em("Inspection").hidden = em("UseNotes").hidden = true;
-    ["Context", "Contacts", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
-    em("Cancel").textContent = "Cancel";
-  });
-  em("Cancel").onclick = em("Close").onclick = function(){ dialog.close(); };
-  em("Open").onclick = deliverEmail;
-  em("UseNotes").onclick = function(){
-    var body = em("Body");
-    body.value = body.value.split(INSPECTION_NOTES_PROMPT).join(em("InspectionText").textContent);
-    body.focus();
-    paintEmail();
-  };
-  em("Insert").onclick = function(){
-    var body = em("Body");
-    body.setRangeText("\n{" + em("Link").value + "}\n", body.selectionStart, body.selectionEnd, "end");
-    body.focus();
-    paintEmail();
-  };
-  em("Save").onclick = em("Forget").onclick = function(){
-    var clear = this === em("Forget") || !em("Signature").value.trim();
-    try {
-      if (clear) { localStorage.removeItem(EMAIL_SIGNATURE_KEY); em("Signature").value = ""; }
-      else localStorage.setItem(EMAIL_SIGNATURE_KEY, em("Signature").value.trim());
-      em("Saved").textContent = clear ? "Signature cleared." : "Saved in this dashboard profile.";
-    } catch (e) { em("Saved").textContent = "Storage unavailable. Your saved signature could not be changed."; }
-    paintEmail();
-  };
+      // Not known whether a draft opened: never make a second one unasked.
+      emailSay(btn, "Could not confirm the draft. If Outlook does not show one, select Create Email again.", true);
+    }).finally(function(){ clearTimeout(timer); btn.removeAttribute("aria-busy"); });
 }
 // ============================================================================
 // THEME TOGGLE
@@ -24701,10 +24533,14 @@ function wireFilterControls(){
   document.getElementById("q").addEventListener("input", onSearchInput);
   // The summary chips ARE the category filter now - clicking one toggles it.
   document.getElementById("cardsArea").addEventListener("change", function(ev){
-    if (ev.target.classList.contains("f-cat")) apply();
+    if (!ev.target.classList.contains("f-cat")) return;
+    ev.target.removeAttribute("data-by-chip");   // chosen by itself now
+    apply();
   });
   document.getElementById("subChips").addEventListener("change", function(ev){
-    if (ev.target.classList.contains("f-needsub")) apply();
+    if (!ev.target.classList.contains("f-needsub")) return;
+    chooseSubChip(ev.target);
+    apply();
   });
   buildReviewTypeOptions();         // before the change handlers below
   document.querySelectorAll('input[name=rt]').forEach(function(e){
@@ -24867,7 +24703,6 @@ function wireRecoveryButtons(){
     document.getElementById("q").focus();
   });
   document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
-  wireEmail();
   wireProblemReport();
   wireProblemTrail();
   document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);

@@ -1,7 +1,7 @@
 // Browser scenarios: loading reports: lazy sources, refresh, failures, downloaded files and recovery.
 // Run just these with: node tools/browser_smoke.cjs sources
 "use strict";
-const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {catchDrafts, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("single source refresh waits, reuses identical data and rejects a mismatched confirmation", async p=>{
@@ -137,9 +137,8 @@ module.exports = async function (scenario, origin) {
       assert.equal(await row.locator('.pick:checked').evaluate(el=>el===document.activeElement),true);
     });
 
-    await scenario("Email refresh: changed review blocks the old draft and resets the hidden choice", async p=>{
-      const requests=[];
-      await p.route("**/email-draft", r=>{requests.push(r.request().method());return r.fulfill({body:"unexpected"});});
+    await scenario("Email refresh: after a changed review the old template is not used, and the choice is reset", async p=>{
+      const drafts=await catchDrafts(p);
       const item={id:"line",view:"plan",rule:"card_inline",name:"In line",subject:"{record}",body:"Your plan is in line for review."};
       const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8")
         .replace("ALL_EMAIL_TEMPLATES = projectEmailTemplates([","ALL_EMAIL_TEMPLATES = projectEmailTemplates(["+JSON.stringify(item)+",");
@@ -153,15 +152,16 @@ module.exports = async function (scenario, origin) {
       assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'main_blank');
       await row.locator('.tmpl-toggle').click();
       await row.locator('input[value="studio_line"]').check();
-      await row.locator('.emailsel').click();
-      assert.match(await p.inputValue('#emBody'),/in line for review/);
+      const said=()=>p.waitForFunction(n=>/Permit-draft/.test((document.querySelector('.email-note')||{}).textContent),0);
+      await row.locator('.emailsel').click();await said();
+      assert.match(drafts[0][1].body,/in line for review/);
       await p.route('**/ssrs.xml',r=>r.fulfill({body:xml.replace('PlanReview_STATUS="NULL"','PlanReview_STATUS="Additional Info Required"'),contentType:'application/xml'}));
       await p.evaluate(()=>document.getElementById('refreshBtn').click());await done();
-      await p.click('#emOpen');
-      assert.match(await p.innerText('#emNotice'),/record changed/);
-      assert.deepEqual(requests,[]);
-      await p.click('#emCancel');
       assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'main_blank');
+      if(!await row.locator('.emailsel').isVisible())await row.locator('.cbtn').click();
+      if(!await row.locator('.pick').first().isChecked())await row.locator('.pick').first().check();
+      await row.locator('.emailsel').click();await said();
+      assert.equal(drafts.length,2);assert.equal(drafts[1][1].body,'');
     });
 
     await scenario("Email templates: the page's own choice follows view and evidence, a person's choice stays, in the row and Full Details", async p=>{

@@ -16,6 +16,7 @@
 // 2026), and current data. Anything missing, unknown or
 // out of date makes it "Needs verification", with the reasons listed; a
 // positive balance and nothing else is "Balance due" (the applicant's move).
+// 7.75 (D-108): the record's own status counts too (issuanceRecordReasons).
 // 7.66 (D-97, maintainer, December 28, 2026): "if a mechanical permit is linked
 // to a building permit and the building permit has not yet been issued, ... the
 // mechanical permit can't be at the ready to issue stage." Such a permit is
@@ -105,6 +106,24 @@ function issuanceTextHtml(p, text){
   return linkedTextHtml(text, p.record_id, known);
 }
 
+// What the record's own status says (7.75, D-108). The city's list of
+// December 28, 2026: these are a permit on its way to issuance and say nothing
+// against it. Records that are over (Closed, Withdrawn, Expired, Void) are not
+// in the answer at all (ISSUANCE_OVER_SQL).
+var ISSUANCE_WORKING_STATUSES = ["in process", "reviews in process", "pending payment", "open", "online submittal", "assigned for review"];
+
+// "Additional Info Requested": the applicant was asked for something, so the
+// permit is not ready; with a balance as well, both are the applicant's and it
+// stays under Balance Due. Any other status (Issued, Rejected, one not seen
+// before) contradicts an issuance still to come: somebody checks the record.
+function issuanceRecordReasons(e){
+  var status = clean(e.recordStatus), key = collapse(status);
+  if (!status || ISSUANCE_WORKING_STATUSES.indexOf(key) >= 0) return [];
+  var asked = /^additional info(rmation)? (requested|required)$/.test(key);
+  return [{kind: asked && e.balance > 0 && !underOneCent(e.balance) ? "applicant" : "verify", label: asked ? "Additional info requested" : "Record status " + status,
+    action: "Check record status", text: "Record status in Accela: " + status}];
+}
+
 // What the row proves, as reasons it is NOT ready (empty = ready on the
 // evidence). Each: {kind: "applicant" | "building" | "verify", text}.
 function issuanceReasons(e){
@@ -128,7 +147,7 @@ function issuanceReasons(e){
   else if (e.holds > 0) out.push({kind: "verify", label: "Hold or lock", action: "Check hold or lock", text: e.holds + (e.holds === 1 ? " hold or lock" : " holds or locks") + " applied"});
   if (e.otherOpenCount === null) out.push({kind: "verify", label: "Missing task data", text: "Other open tasks not reported"});
   else if (e.otherOpenCount > 0) out.push({kind: "verify", label: "Open prerequisite", action: "Check open tasks", text: "Still open: " + (e.otherOpen || e.otherOpenCount + " other tasks")});
-  return out.concat(issuanceBuildingReasons(e));
+  return out.concat(issuanceRecordReasons(e), issuanceBuildingReasons(e));
 }
 
 // The issuance clock's start: the active workflow report's Intake date, else
@@ -148,7 +167,8 @@ function issuanceTaskFromRow(row){
     balance: issuanceNumber(row.Balance), totalFee: issuanceNumber(row.TotalFee), totalPaid: issuanceNumber(row.TotalPaid),
     feeItems: issuanceNumber(row.FeeItems), feeNew: issuanceNumber(row.FeeNew), feeNewAmount: issuanceNumber(row.FeeNewAmount),
     holds: issuanceNumber(row.Holds), otherOpenCount: issuanceNumber(row.OtherOpenCount), otherOpen: clean(row.OtherOpen),
-    buildingCount: issuanceNumber(row.BuildingCount), buildings: clean(row.BuildingNotIssued)
+    buildingCount: issuanceNumber(row.BuildingCount), buildings: clean(row.BuildingNotIssued),
+    recordStatus: clean(row.RecordStatus)
   };
   var rawDate = clean(row.StatusDate), flags = taskFlagFields(row.Active, row.Complete);
   return {

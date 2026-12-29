@@ -578,7 +578,7 @@
           "tools/smoke/issuance.cjs::DV8: each Certificate of Occupancy permit's contact panel and email",
           "tools/smoke/issuance.cjs::DV8: after a refresh in either view",
           "tools/smoke/issuance.cjs::DV8: returning to ",
-          "tools/smoke/issuance.cjs::DV8: an email being written"
+          "tools/smoke/issuance.cjs::DV8: addresses ticked while"
         ]
       },
       "perturbations": {

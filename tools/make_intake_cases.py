@@ -410,7 +410,7 @@ def refreshes():
         i = iss.Case(93, "C", title)
         i.ids, i.alt = tuple(cases[2]["key"]), cases[2]["record"]
         i.rows = {t: [] for t in iss.COLUMNS}
-        i.add("B1PERMIT", B1_ALT_ID=i.alt, REC_STATUS="A", B1_APPL_STATUS="Ready", B1_PER_GROUP="Permitting",
+        i.add("B1PERMIT", B1_ALT_ID=i.alt, REC_STATUS="A", B1_APPL_STATUS="In Process", B1_PER_GROUP="Permitting",
               B1_PER_TYPE="Building")
         if issue_staff:
             i.reviews().issuance(staff=issue_staff).detail().fee()
@@ -449,7 +449,7 @@ def sequence():
         i = iss.Case(90, x.id, title)
         i.ids, i.alt = x.ids, x.alt
         i.rows = {t: [] for t in iss.COLUMNS}
-        i.add("B1PERMIT", B1_ALT_ID=x.alt, REC_STATUS="A", B1_APPL_STATUS="Ready", B1_PER_GROUP="Permitting",
+        i.add("B1PERMIT", B1_ALT_ID=x.alt, REC_STATUS="A", B1_APPL_STATUS="In Process", B1_PER_GROUP="Permitting",
               B1_PER_TYPE="Building")
         if issue:
             i.reviews().issuance().detail().fee()

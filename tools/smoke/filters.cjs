@@ -468,22 +468,6 @@ module.exports = async function (scenario, origin) {
       await addr.click();await p.waitForFunction(v=>window.__clip===v,await addr.getAttribute('data-copy'));
       assert.equal(await p.locator('#drawer').isVisible(),true);
       await p.keyboard.press('Escape');
-      // A long plain email draft is pasted from the clipboard. Nothing is sent.
-      const draft=async()=>{
-        if(!(await rec.locator('.emailsel').isVisible()))await rec.locator('.cbtn').click();
-        await rec.locator('.pick').first().check();
-        await rec.locator('.emailsel').click();await p.locator('#emailDialog').waitFor();
-        await p.locator('#emMethod').selectOption('plain');
-        await p.locator('#emBody').fill('Synthetic long message. '.repeat(120));
-        await p.locator('#emOpen').click();};
-      await reset();await draft();await says('#emNotice',/^Message copied\./);
-      assert.match(await clip(),/Synthetic long message/);
-      assert.equal(await p.locator('#emailDialog').evaluate(d=>d.open),true);
-      await p.locator('#emCancel').click();
-      await reset(true);await draft();await says('#emNotice',/could not be copied/);
-      assert.equal(await clip(),'earlier text');
-      assert.equal(await p.evaluate(()=>window.__mail.length),2);
-      await p.locator('#emCancel').click();
       // Inspections has its own Copy List.
       await reset();
       await p.locator('#sectionSwitch .section-opt',{hasText:'Inspections'}).click();

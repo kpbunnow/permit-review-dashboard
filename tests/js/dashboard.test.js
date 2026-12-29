@@ -710,18 +710,25 @@ test("email: only applicable wording, neutral defaults on issued and missing inf
   }
 });
 
-test("email: preview escapes record and staff text, resolves only approved links and protects Bcc", () => {
+test("email: the text is escaped, only approved links resolve, and unusable drafts are refused", () => {
   const rendered=D.emailRender("<b>test</b>\n{coa}\nRésumé");
   assert.match(rendered.html,/&lt;b&gt;test/);
   assert.match(rendered.html,/<a href="https:/);
   assert.match(rendered.plain,/\nhttps:/);
   assert.match(rendered.plain,/Résumé/);
-  const data={to:["one@example.com"],cc:[],bcc:["two@example.com"],subject:"Test",body:"OK"};
-  assert.equal(D.emailIssue(data,rendered,"open"),"");
-  assert.match(D.emailIssue(data,rendered,"plain"),/Bcc/);
-  for(const body of ["[DESCRIPTION]", "x {payment}", "{constructor}", "{unapproved}"])
-    assert.ok(D.emailIssue(data,D.emailRender(body),"open"));
-  assert.ok(D.emailIssue({...data,to:["A@example.com?cc=bad"]},rendered,"open"));
+  const data={to:["one@example.com"],cc:[],bcc:[],subject:"Test",body:"OK"};
+  assert.equal(D.emailIssue(data),"");
+  assert.ok(!D.emailNeedsFilling(data));
+  // A missing field does not stop the draft (7.75): staff are told to fill it in.
+  for(const body of ["[DESCRIPTION]", "To pay: [BALANCE]"]) {
+    assert.equal(D.emailIssue({...data,body}),"");
+    assert.ok(D.emailNeedsFilling({...data,body}));
+  }
+  assert.match(D.emailIssue({...data,to:["A@example.com?cc=bad"]}),/cannot be used: A@example.com\?cc=bad/);
+  assert.ok(D.emailIssue({...data,to:[]}));
+  assert.ok(D.emailIssue({...data,to:Array.from({length:51},(_,i)=>"a"+i+"@example.com")}));
+  assert.ok(D.emailIssue({...data,subject:""}));
+  assert.ok(D.emailIssue({...data,body:"X".repeat(30001)}));
 });
 
 // TRIAL-31-G (D-06): "nothing matches" is one box, with Reset Filters while
