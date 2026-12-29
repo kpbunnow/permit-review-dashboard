@@ -494,6 +494,20 @@ module.exports = async function (scenario, origin) {
       await btn.focus(); await p.keyboard.press("Enter");
       await p.evaluate(() => window.scrollTo(0, 0)); await past(false); go(); await idle();
       assert.equal(await p.evaluate(() => document.activeElement.id), "refreshBtn", "focus after a scroll mid-refresh");
+      // Pressed at the top and scrolled down before it ends: the page stays, and the focus is on the button in sight.
+      await p.unroute("**/ssrs.xml*"); let end; const wait = new Promise(r => { end = r; });
+      await p.route("**/ssrs.xml*", async r => { await wait; await r.fulfill({status: 503, body: "down"}); });
+      await p.locator("#refreshBtn").focus(); await p.keyboard.press("Enter");
+      await p.evaluate(() => window.scrollTo(0, 1800)); await past(true); end(); await idle();
+      assert.ok(await p.evaluate(() => scrollY) > 1500, "the page stays when a refresh ends");
+      assert.equal(await p.evaluate(() => document.activeElement.id), "refreshPin");
+      // The longest label fits the narrowest phone.
+      await warn.waitFor({state: "visible"}); await p.setViewportSize({width: 320, height: 800});
+      const small = await btn.boundingBox();
+      assert.ok(small.x >= 0 && small.x + small.width <= 320, JSON.stringify(small));
+      await p.setViewportSize({width: 1440, height: 900});
+      await p.unroute("**/ssrs.xml*"); await p.route("**/ssrs.xml*", r => r.fulfill({contentType: "application/xml", body}));
+      await p.evaluate(() => window.scrollTo(0, 0)); await past(false); await p.locator("#refreshBtn").click(); await idle();
       await p.evaluate(() => window.scrollTo(0, 1800)); await past(true);
       await warn.waitFor({state: "hidden"});
       await p.locator('input[name=section][value=lu], #sectionSwitch input[value=lu]').first().locator("..").click();

@@ -684,7 +684,9 @@ function setRefreshBusy(busy){
   btn.disabled = busy;
   syncSourceRefresh();
   if (!busy && _refreshHadFocus) {
-    if (document.activeElement === document.body) btn.focus();
+    // To the button that is on the screen, never moving the page (7.81).
+    if (document.activeElement === document.body)
+      (document.documentElement.hasAttribute("data-past-header") ? document.getElementById("refreshPin") : btn).focus({preventScroll: true});
     _refreshHadFocus = false;
   }
   btn.setAttribute("aria-busy", busy ? "true" : "false");

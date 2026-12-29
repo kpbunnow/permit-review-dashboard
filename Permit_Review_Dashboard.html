@@ -472,7 +472,8 @@
   }
   /* 7.81: Refresh Data while the header is off the screen (wirePinnedRefresh). */
   .refresh-pin { display:none; position:fixed; right:16px; bottom:16px; z-index:110; min-height:40px;
-    border-color:var(--accent); color:var(--accent); box-shadow:var(--shadow-sm); white-space:nowrap; }
+    border-color:var(--accent); color:var(--accent); box-shadow:var(--shadow-sm); white-space:nowrap;
+    flex-wrap:wrap; justify-content:center; max-width:calc(100vw - 32px); }
   html[data-past-header] .refresh-pin { display:inline-flex; }
   .refresh-pin[aria-disabled="true"] { color:var(--muted); cursor:default; }
   .refresh-pin-warn { padding:2px 8px; border-radius:var(--radius-xs); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); font-size:12px; }
@@ -25359,7 +25360,9 @@ function setRefreshBusy(busy){
   btn.disabled = busy;
   syncSourceRefresh();
   if (!busy && _refreshHadFocus) {
-    if (document.activeElement === document.body) btn.focus();
+    // To the button that is on the screen, never moving the page (7.81).
+    if (document.activeElement === document.body)
+      (document.documentElement.hasAttribute("data-past-header") ? document.getElementById("refreshPin") : btn).focus({preventScroll: true});
     _refreshHadFocus = false;
   }
   btn.setAttribute("aria-busy", busy ? "true" : "false");
