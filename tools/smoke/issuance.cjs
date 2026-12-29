@@ -48,6 +48,10 @@ module.exports = async function (scenario, origin) {
       await p.locator('#activeFilterChips [data-kind=needsub]').click();assert.deepEqual(await cardsOn(),[]);
       assert.deepEqual(await chips(),all,'the row never changes with the cards');
       await chip('Balance Due').click();assert.equal(await shown(),'23');
+      // Also after a refresh, which draws the cards again.
+      await p.locator('#refreshBtn').click();await idle();assert.equal(await shown(),'23');
+      await chip('Balance Due').click();assert.deepEqual(await cardsOn(),[]);assert.equal(await shown(),'1234');
+      await chip('Balance Due').click();assert.equal(await shown(),'23');
       assert.match(await p.locator('#activeFilterChips').innerText(),/At Permit Issuance: Balance Due/);
       assert.match(await p.locator('.rec[data-record-id="'+S(2)+'"]').innerText(),/Balance Due\s+\$25\b/);
       // The other card's choices never narrow this one.

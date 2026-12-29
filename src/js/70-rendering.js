@@ -13,7 +13,10 @@
 // paths, is what stops that class of gap reappearing.
 function captureFilterState(){
   if (!barOne(".f-cat")) return null;
-  return currentFilterSnapshot();
+  var state = currentFilterSnapshot();
+  // Cards the Show row chose, so that it can still let go of them (chooseSubChip).
+  state.byChip = Array.from(barAll(".f-cat[data-by-chip]"), function(e){ return e.value; });
+  return state;
 }
 
 // Re-apply captured selections to the freshly rebuilt controls. Anything
@@ -22,6 +25,10 @@ function captureFilterState(){
 function restoreFilterState(state){
   if (!state) return;
   applySavedFilters(state);
+  (state.byChip || []).forEach(function(c){
+    var box = barOne('.f-cat[value="' + cssEscape(c) + '"]');
+    if (box && box.checked) box.setAttribute("data-by-chip", "1");
+  });
 }
 
 function renderAll(data){
@@ -206,8 +213,7 @@ function buildSummaryCards(){
 // "Needs Review" covers two quite different situations - a plan a reviewer
 // has been handed but not yet opened, and one where revisions have come
 // back and are waiting to be looked at again. These sub-chips let staff
-// separate the two. They only appear when the Needs Review chip is on,
-// since they mean nothing otherwise.
+// separate the two, in the Show row (chooseSubChip).
 var NEEDS_REVIEW_SUBS = [
   { value: SUB_UNDER,        label: "Assigned For Initial Review" },
   { value: SUB_REV_RECEIVED, label: "Revision Received" }

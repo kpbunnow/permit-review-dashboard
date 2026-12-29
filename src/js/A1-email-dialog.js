@@ -7,8 +7,9 @@
 // stays in brackets, highlighted, to fill in there.
 // ============================================================================
 
-function sendSelectedEmails(btn){
-  if (btn.getAttribute("aria-busy") === "true") return;      // one click, one draft
+function sendSelectedEmails(btn, ev){
+  // One draft: not the second click of a double-click, nor one while the first is on its way.
+  if ((ev && ev.detail > 1) || btn.getAttribute("aria-busy") === "true") return;
   var box = btn.closest(".cpanel"), rt = reviewType();
   var p = STATE.byId.get(btn.closest("[data-record-id]").getAttribute("data-record-id"));
   var picks = selectedRecipients(box);
@@ -29,10 +30,23 @@ function sendSelectedEmails(btn){
   var radio = box.querySelector('input[type=radio]:checked');
   var chosen = emailChoices(rt, p).filter(function(t){ return radio && radio.value === t.id; })[0];
   if (!chosen) { alert("This template is unavailable. Reopen Contacts and choose another template."); return; }
-  var data = {to: picks, cc: [], bcc: [], subject: chosen.subjectFn(p).trim(), body: chosen.editor(p)};
+  var data = emailClean({to: picks, cc: [], bcc: [], subject: chosen.subjectFn(p), body: chosen.editor(p)});
   var issue = emailIssue(data);
   if (issue) { alert(issue); return; }
   deliverEmail(btn, data, emailNeedsFilling(data) ? " Fill in the parts in [BRACKETS] before you send it." : "");
+}
+
+// Report text can carry what the draft refuses (email_drafts.py): Windows line
+// breaks and control characters in a description, or braces that are no link
+// code. Until 7.75 the text box took the first away and staff could edit the rest.
+function emailClean(data){
+  function noBraces(s){ return s.replace(/\{/g, "(").replace(/\}/g, ")"); }
+  var body = data.body.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
+  return {to: data.to, cc: data.cc, bcc: data.bcc,
+    subject: noBraces(data.subject.replace(/[\x00-\x1f\x7f]+/g, " ")).trim(),
+    body: body.split("\n").map(function(line){
+      return emailRender(line).html.indexOf("<a ") === 0 ? line : noBraces(line);
+    }).join("\n")};
 }
 
 function emailNeedsFilling(data){ return emailUnresolved(data.subject) || emailRender(data.body).invalid; }
@@ -87,6 +101,10 @@ function deliverEmail(btn, data, fill){
     body: JSON.stringify(data), signal: controller.signal}).then(function(response){
       // This computer answered that it cannot open the draft, so there is none.
       if (open && (response.status === 409 || response.status === 503)) { plainEmail(btn, data, fill); return; }
+      if (response.status === 400) {               // refused, so there is none: trying again cannot help
+        emailSay(btn, "This message could not be made into a draft. Choose Blank Email and write it in Outlook, and use Report A Problem.", true);
+        return;
+      }
       if (!response.ok) throw new Error("draft");
       if (open) return response.text().then(function(text){
         if (text !== "ok") throw new Error("unexpected response");

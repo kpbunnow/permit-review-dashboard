@@ -209,7 +209,7 @@ module.exports = async function (scenario, origin) {
       const state={}, posts=await catchDrafts(p,state), alerts=[];
       p.on("dialog",d=>{alerts.push(d.message());d.accept();});
       let mails='windows@example.com;other@example.org;third@example.org;WINDOWS@example.com';
-      await p.route("**/historic.xml", r => r.fulfill({contentType:"application/xml",body:historicXml.replace('windows@example.com',mails)}));
+      await p.route("**/historic.xml", r => r.fulfill({contentType:"application/xml",body:historicXml.replace('windows@example.com',mails).replace('Replace 3 windows','Replace 3 windows&#13;&#10;Second {line}')}));
       await p.goto(origin + "/?window=app"); await count(p,4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p,7);
       const rec=p.locator('.rec',{hasText:'BLDRPR-2026-90001'}), button=rec.locator('.emailsel'), note=rec.locator('.email-note');
@@ -232,10 +232,17 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual([data.to,data.cc,data.bcc],[['windows@example.com','other@example.org','third@example.org'],[],[]]);
       assert.match(data.subject,/^BLDRPR-2026-90001 - 10 1 EXAMPLE ST - Historic or Landmark Application Instructions/);
       assert.equal(data.body.match(/^\{\w+\}$/gm).length,4);
+      assert.match(data.body,/Replace 3 windows\n?.*Second \(line\)/);assert.doesNotMatch(data.body,/\r/);
       assert.deepEqual(await p.evaluate(()=>[window.__clip,window.__mail]),[[],[]]);
       // In a narrow window the line wraps inside the panel.
       await p.setViewportSize({width:390,height:820});
       await noSidewaysScroll(p);await p.setViewportSize({width:1280,height:800});
+      // A double-click is one draft, also when the first is made at once.
+      await button.dblclick();await p.waitForFunction(()=>/^Check Outlook/.test(document.querySelector('.email-note').textContent));
+      await p.waitForTimeout(200);assert.equal(posts.length,2);posts.pop();
+      // Refused as it is: say so, not "try again".
+      state.status=400;await button.click();
+      await p.waitForFunction(()=>/^This message could not be made/.test(document.querySelector('.email-note').textContent));
       // An answer that may or may not have opened a draft: no second one unasked.
       state.status=500;await button.click();
       await p.waitForFunction(()=>/^Could not confirm/.test(document.querySelector('.email-note').textContent));

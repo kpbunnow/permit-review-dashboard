@@ -98,7 +98,10 @@ async function catchDrafts(p, state){
     const what = r.request().headers()["x-permit-dashboard"];
     if (state && state.hold) await state.hold;
     if (state && state.status) return r.fulfill({status: state.status, body: "refused"});
-    drafts.push([what, r.request().postDataJSON()]);
+    const data = r.request().postDataJSON();
+    // As email_drafts.py: such text is refused, whoever wrote it.
+    if (/[\x00-\x08\x0b-\x1f\x7f]/.test(data.body) || /[\x00-\x1f\x7f{}]/.test(data.subject)) return r.fulfill({status: 400, body: "refused"});
+    drafts.push([what, data]);
     await r.fulfill(what === "draft-open" ? {body: "ok"} : {contentType: "message/rfc822", body: "X-Unsent: 1\r\n\r\nTest"});
   });
   return drafts;
