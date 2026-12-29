@@ -13167,7 +13167,7 @@ function arrivalReviewHtml(review, opts){
   if (review.failed) {
     var why = review.category === "not_verified"
       ? "Earlier days need the live inspection source on this computer."
-      : "That day's routes or results could not be read. Try Read again; if it keeps failing, tell the maintainer.";
+      : "That day's routes or results could not be read. Try Refresh Results; if it keeps failing, tell the maintainer.";
     return '<div class="arr-board"><div class="arr-trust"><p>' + esc(why) + '</p></div></div>';
   }
   var s = review.summary, out = ['<div class="arr-board">'];
@@ -20555,10 +20555,11 @@ function syncQueueChips(rt){
   box.classList.remove("hidden");
   // Needs Information, Intake Task Still Open: one group only, so no cards
   // (D-99). Issued Permits has none either, bar a non-empty "Other", a data
-  // error worth seeing.
+  // error worth seeing (recountCards has just marked it; .hidden is still the
+  // last view's here).
   if (cardsBox) cardsBox.classList.toggle("hidden", CATEGORY_ORDER.every(function(c){
     return (view.hideCategories || []).indexOf(c) >= 0 ||
-      c === CAT_OTHER && !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)");
+      c === CAT_OTHER && !cardsBox.querySelector('.card[data-cat="' + CAT_OTHER + '"]:not(.card-empty)');
   }));
   key += onlineUnavailable(view) ? "|blocked" : "";
   if (key === _queueChipsKey && STATE.permits === _queueChipsPermits) return;

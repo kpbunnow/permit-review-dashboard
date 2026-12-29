@@ -403,7 +403,7 @@ function arrivalReviewHtml(review, opts){
   if (review.failed) {
     var why = review.category === "not_verified"
       ? "Earlier days need the live inspection source on this computer."
-      : "That day's routes or results could not be read. Try Read again; if it keeps failing, tell the maintainer.";
+      : "That day's routes or results could not be read. Try Refresh Results; if it keeps failing, tell the maintainer.";
     return '<div class="arr-board"><div class="arr-trust"><p>' + esc(why) + '</p></div></div>';
   }
   var s = review.summary, out = ['<div class="arr-board">'];

@@ -2153,6 +2153,20 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual((await open('plan')).list,work);
     });
 
+    // The one card of Issued Permits is a data error, whatever was open before.
+    await scenario("Issued Date Unreadable shows at once after a queue without cards",async p=>{
+      await dvRoute(p,()=>dvAnswer);
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},
+        body:'<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Details_Collection><Details RecordID="ISD-2099-7601" IssuedDate="not a date" RecordGroup="Permitting" RecordType="Building" Status="Issued"/></Details_Collection></Report>'}));
+      await p.goto(origin);const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await idle();
+      const view=async v=>{await p.locator('input[name=rt][value='+v+']').locator('..').click();await idle();};
+      const card=p.locator('#cardsArea .card[data-cat="Other"]');
+      await view('issued');await count(p,1);assert.equal(await card.isVisible(),true,'opened first');
+      await view('issue');await p.locator('#queuePreset').selectOption('view:needinfo');await idle();
+      assert.equal(await p.locator('#cardsArea').isVisible(),false);
+      await view('issued');await count(p,1);assert.equal(await card.isVisible(),true,'after Needs Information');
+    });
+
     await scenario("DV1: one permit through balance due, payment, a failed refresh, a new hold, its release and completion",async p=>{
       let step=0;const steps=dvDoc.sequence,id=steps[0].record;
       await dvRoute(p,()=>step<0?null:steps[step].answer);

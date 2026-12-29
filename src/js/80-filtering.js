@@ -790,10 +790,11 @@ function syncQueueChips(rt){
   box.classList.remove("hidden");
   // Needs Information, Intake Task Still Open: one group only, so no cards
   // (D-99). Issued Permits has none either, bar a non-empty "Other", a data
-  // error worth seeing.
+  // error worth seeing (recountCards has just marked it; .hidden is still the
+  // last view's here).
   if (cardsBox) cardsBox.classList.toggle("hidden", CATEGORY_ORDER.every(function(c){
     return (view.hideCategories || []).indexOf(c) >= 0 ||
-      c === CAT_OTHER && !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)");
+      c === CAT_OTHER && !cardsBox.querySelector('.card[data-cat="' + CAT_OTHER + '"]:not(.card-empty)');
   }));
   key += onlineUnavailable(view) ? "|blocked" : "";
   if (key === _queueChipsKey && STATE.permits === _queueChipsPermits) return;

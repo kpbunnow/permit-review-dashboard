@@ -6,6 +6,7 @@
 - **The Queue list offers only what the view has.** My Review Queue, Unassigned and Waiting On Applicant are gone from Issued Permits and Certificate Of Occupancy, whose permits have no reviewer. Certificate Of Occupancy had no other choice, so it has no Queue list.
 - **Issued | Days and Task Active | Days** are the headings in those two views. "Issued Days Since Issue" read as one. What the days count is in the hover text.
 - **District and landmark names in Historic are grey,** so that the status is the coloured label on the row.
+- **Issued Date Unreadable shows at once.** This card of Issued Permits stayed hidden when you came from Needs Information or Intake Task Still Open.
 - **Dates and words:** Inspections writes dates as 12/14/2026, like the other views, and its button Read Again is now Refresh Results. The time beside Review History in Metrics has AM or PM. Full Details says Copy Record Number in Site Plan and Intake. The search box has the same lettering as the rest of the page.
 
 ## 7.75
