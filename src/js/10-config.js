@@ -68,9 +68,9 @@ var CONFIG = {
   ISSUANCE_REPORT_TIMEOUT_MS: 110000,
   // The issued-permit summary (DATABASE_VIEWS "issued", 6.10; roadmap S1 trial).
   ISSUED_PROXY_URL: "/db/issued.xml",
-  // 6.38: above the server's limit for the issued list (6.44: 150 seconds,
+  // 6.38: above the server's limit for the issued list (7.80: 240 seconds,
   // plus its 30-second margin before it gives up on the query).
-  ISSUED_REPORT_TIMEOUT_MS: 200000,
+  ISSUED_REPORT_TIMEOUT_MS: 290000,
   // The contacts on those permits (DATABASE_VIEWS "issued_contacts", 6.33),
   // loaded with the Issued permits view.
   ISSUED_CONTACTS_PROXY_URL: "/db/issued_contacts.xml",
@@ -163,7 +163,7 @@ var CONFIG = {
     COMPLETED_WHEN_RESULT: true
   },
   // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).
-  //   WINDOW_DAYS must equal the query's window (1,097 days; a test checks). The
+  //   WINDOW_DAYS must equal the query's window (2,193 days; a test checks). The
   //   status cards split it at RECENT_DAYS, MONTH_DAYS and YEAR_DAYS (calendar
   //   days since issued).
   ISSUED: {
@@ -190,8 +190,9 @@ var CONFIG = {
     // below can see older permits. Cards: last 30 days, 31-90 days, 91 days
     // to a year, over a year. Must match ISSUED_CANDIDATE_FROM_SQL.
     // 6.43 (staff request): three years, for the renewal and close-out
-    // queues; 1,097 days so the day exactly 36 months back is always listed.
-    WINDOW_DAYS: 1097,
+    // queues. 7.80 (the maintainer, December 29, 2026): six years, to clean up
+    // old permits; 2,193 days so the day exactly 72 months back is always listed.
+    WINDOW_DAYS: 2193,
     RECENT_DAYS: 30,
     MONTH_DAYS: 90,
     YEAR_DAYS: 365,

@@ -33,7 +33,7 @@ The clock is fixed: Wednesday 18 March 2099, 9:00. The queues count
 calendar days and calendar months back from it:
   90 days back 2098-12-18, 45 days back 2099-02-01, 30 days back 2099-02-16,
   21 months back 2097-06-18, 24 months 2097-03-18, 28 months 2096-11-18,
-  36 months 2096-03-18; the list window starts 1,096 days back, 2096-03-17.
+  72 months 2093-03-18; the list window starts 2,192 days back, 2093-03-17.
 
   python tools/make_issued_cases.py           rewrite the fixtures
   python tools/make_issued_cases.py --check   exit 1 if any is out of date
@@ -179,14 +179,14 @@ def hand_cases():
     c = []
     add = c.append
     A = "APPROVED"
-    # --- Who the list holds (ISSUED_SQL): issued in the 1,096 days to today,
+    # --- Who the list holds (ISSUED_SQL): issued in the 2,192 days to today,
     # not closed, Building or Zoning, not void, the task completed as Issued.
     add(Case(1, "L01", "issued today, no inspections", ago(0)).expects(["issued"], ago(0)))
     add(Case(2, "L02", "issued today with a time of day", ago(0, "08:15:00"))
         .expects(["issued"], ago(0)))
-    add(Case(3, "L03", "first day of the window, a day past 36 months: Expired Close Permit", "2096-03-17")
-        .insp(done=ago(10)).expects(["expired"], "2096-03-17", "completed", 1, last=[1, "Framing", "Approved", ago(10)]))
-    add(Case(4, "L04", "the day before the window", "2096-03-16").expects())
+    add(Case(3, "L03", "first day of the window, a day past 72 months: Expired Close Permit", "2093-03-17")
+        .insp(done=ago(10)).expects(["expired"], "2093-03-17", "completed", 1, last=[1, "Framing", "Approved", ago(10)]))
+    add(Case(4, "L04", "the day before the window", "2093-03-16").expects())
     add(Case(5, "L05", "issued tomorrow (a future-dated task)", "2099-03-19").expects())
     add(Case(6, "L06", "closed (finaled)", ago(5), closed=ago(1)).expects())
     add(Case(7, "L07", "void record status", ago(5), status="VOID").expects())
@@ -197,7 +197,7 @@ def hand_cases():
     add(Case(12, "L12", "another agency", ago(5), agency="OTHERTOWN").expects())
     add(Case(13, "L13", "inactive record", ago(5), rec="I").expects())
     add(Case(14, "L14", "never issued", None).expects())
-    add(Case(15, "L15", "re-issued: the first issue is before the window, the latest wins", "2096-01-05")
+    add(Case(15, "L15", "re-issued: the first issue is before the window, the latest wins", "2093-01-05")
         .issue(ago(20)).expects(["issued"], ago(20)))
     add(Case(16, "L16", "re-issued inside the window: the latest date wins (so not About To Expire)",
              "2097-05-01").issue(ago(20)).expects(["issued"], ago(20)))

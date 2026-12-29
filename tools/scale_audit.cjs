@@ -67,11 +67,11 @@ function tasksXml(records){
   return parts.join('');
 }
 
-// The Issued Permits answer (6.43: three years) with inspection summaries spread
+// The Issued Permits answer (7.80: six years) with inspection summaries spread
 // over the queues, and three contacts per permit.
 function issuedRow(r){
   const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) + 'T09:00:00'; };
-  const done = r % 5, age = r % 1097;
+  const done = r % 5, age = r % 2193;
   return {id: 'ISD-2025-' + String(r).padStart(6, '0'), day, done, age};
 }
 function issuedXml(records){

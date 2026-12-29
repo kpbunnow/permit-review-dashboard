@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.80
+
+- **Issued Permits goes back six years** (2,193 days by issue date; it was three years, 1,097 days), so that old permits can be cleaned up. The added permits were issued more than three years ago, so they are on the Expired Close Permit list, and on Needs Inspection, Needs Next Inspection or Failed Inspection Needs Follow-Up when their inspections meet those rules.
+- **The view has more time to load.** Each of its three queries may take 240 seconds instead of 150, and the page waits as long. From the city's counts of December 2026 (36,855 permits over three years, 41,460 over five), about 44,000 permits are expected; up to 90,000 are accepted.
+- Certificate Of Occupancy is not affected: it lists permits of any age.
+
 ## 7.79
 
 - **Certificate Of Occupancy looks like the review views.** A row has one status and one line under it. The grey label that 7.78 added is gone: a permit on the Ready To Issue card shows the status staff left its certificate task at, such as In Process, and Ready To Issue when there is none. The comment and what to check are on one line. Point at the status for its date and who set it, also on a Waiting permit. A ready permit whose certificate task is not active says Task Not Active on that line and in Copy List.

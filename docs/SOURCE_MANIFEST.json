@@ -589,7 +589,7 @@
     },
     "issued": {
       "acceptance": "S1 maintainer source acceptance recorded 2026-12-09 on 6.13; trial pending second account and DBA date confirmation",
-      "answer_budget_s": 185,
+      "answer_budget_s": 275,
       "bound": [],
       "bounds": null,
       "columns": [
@@ -653,12 +653,12 @@
       ],
       "role": "records",
       "schema": 3,
-      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 1097 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
-      "timeout_s": 150
+      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 2193 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
+      "timeout_s": 240
     },
     "issued_contacts": {
       "acceptance": "none yet (6.33 trial: maintainer spot-check against Accela pending)",
-      "answer_budget_s": 185,
+      "answer_budget_s": 275,
       "bound": [],
       "bounds": null,
       "columns": [
@@ -718,11 +718,11 @@
       "role": "enrichment",
       "schema": 1,
       "scope": "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits",
-      "timeout_s": 150
+      "timeout_s": 240
     },
     "issued_inspections": {
       "acceptance": "none yet (6.39 trial: queue spot-check against Accela pending)",
-      "answer_budget_s": 185,
+      "answer_budget_s": 275,
       "bound": [],
       "bounds": null,
       "columns": [
@@ -782,7 +782,7 @@
       "role": "enrichment",
       "schema": 1,
       "scope": "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits",
-      "timeout_s": 150
+      "timeout_s": 240
     },
     "route_day": {
       "acceptance": "none yet (IA1 6.70: 20-stop comparison with Accela's Inspections screen pending, Q-7)",
