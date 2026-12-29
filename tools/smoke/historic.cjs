@@ -179,7 +179,8 @@ module.exports = async function (scenario, origin) {
         if(again&&all[i][0]!=="lu")continue;
         const [view,rule]=all[i], card={inline:0,review:1,applicant:2,done:3,ready:4,other:5}[rule.slice(5)];
         const shown=await p.evaluate(async ([view,rule,card])=>{
-          const quiet=async()=>{do{await new Promise(r=>setTimeout(r,30));}while(document.getElementById("refreshBtn").disabled);};
+          const quiet=async()=>{do{await new Promise(r=>setTimeout(r,30));}while(document.getElementById("refreshBtn").disabled||
+            document.querySelector("#reportBadges [data-state=loading],#reportBadges [data-state=refreshing]"));};   // opening a view does not disable Refresh
           const pick=(el)=>{if(!el.checked)el.click();};
           document.getElementById("clear").click();
           const section=document.querySelector('input[name=section][value="'+(view==="lu"?"lu":"bcr")+'"]');pick(section);

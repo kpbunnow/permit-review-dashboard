@@ -238,7 +238,8 @@ function subChipCard(value){
 function taskSubChip(t){ var sub = t.chip || t.sub; return sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : sub; }
 // The cards that open into smaller choices in this view.
 function subChipCards(view){
-  if ((REVIEW_TRACKS[view.track] || {}).kind === "record") return [];   // these are review stages
+  var track = REVIEW_TRACKS[view.track] || {};
+  if (track.kind === "record" || track.reviewSubs === false) return [];   // these are review stages
   return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : [])
     .filter(function(c){ return (view.hideCategories || []).indexOf(c) < 0; });
 }

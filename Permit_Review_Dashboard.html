@@ -3268,6 +3268,8 @@ var EMAIL_WORDING = {
 //   kind       "record": the track lists items that are not reviews (a
 //              record-oriented view's, F6); it never makes a record part of a
 //              review list (recordListed). Default: a review track.
+//   reviewSubs  false: Needs Review here is no plan review, so the Show row's
+//              Assigned For Initial Review and Revision Received say nothing.
 //   searchInRecord  true only for legacy tracks whose task names/people/raw
 //              statuses are already indexed from the record fields. New
 //              tracks default to indexing those values from their tasks.
@@ -3320,7 +3322,7 @@ var REVIEW_TRACKS = {
   // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
   // categorized from the reported balance, invoicing, holds and other open
   // tasks. No time limits have been agreed, so ages are never flagged.
-  iss: { pickup: "Ready To Issue", name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
+  iss: { reviewSubs: false, pickup: "Ready To Issue", name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
          reviewerLabel: "Assigned To", emptyStatus: "Not Started",
          startDate: issuanceStart,
          taskList: function(p){ return p.iss_tasks || []; },
@@ -17475,7 +17477,8 @@ function subChipCard(value){
 function taskSubChip(t){ var sub = t.chip || t.sub; return sub === SUB_ISS_UNVERIFIED ? SUB_ISS_VERIFY : sub; }
 // The cards that open into smaller choices in this view.
 function subChipCards(view){
-  if ((REVIEW_TRACKS[view.track] || {}).kind === "record") return [];   // these are review stages
+  var track = REVIEW_TRACKS[view.track] || {};
+  if (track.kind === "record" || track.reviewSubs === false) return [];   // these are review stages
   return [CAT_NEEDS_REV].concat(view.issuanceSubs ? [CAT_READY] : [])
     .filter(function(c){ return (view.hideCategories || []).indexOf(c) < 0; });
 }
@@ -23210,6 +23213,8 @@ function selectedRecipients(box){
 function sendSelectedEmails(btn, ev){
   // One draft: not the second click of a double-click, nor one while the first is on its way.
   if ((ev && ev.detail > 1) || btn.getAttribute("aria-busy") === "true") return;
+  var last = btn.nextElementSibling;                          // what an earlier draft said
+  if (last && last.classList.contains("email-note")) last.remove();
   var box = btn.closest(".cpanel"), rt = reviewType();
   var p = STATE.byId.get(btn.closest("[data-record-id]").getAttribute("data-record-id"));
   var picks = selectedRecipients(box);

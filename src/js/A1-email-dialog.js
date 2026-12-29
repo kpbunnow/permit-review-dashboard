@@ -10,6 +10,8 @@
 function sendSelectedEmails(btn, ev){
   // One draft: not the second click of a double-click, nor one while the first is on its way.
   if ((ev && ev.detail > 1) || btn.getAttribute("aria-busy") === "true") return;
+  var last = btn.nextElementSibling;                          // what an earlier draft said
+  if (last && last.classList.contains("email-note")) last.remove();
   var box = btn.closest(".cpanel"), rt = reviewType();
   var p = STATE.byId.get(btn.closest("[data-record-id]").getAttribute("data-record-id"));
   var picks = selectedRecipients(box);

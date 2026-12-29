@@ -2084,6 +2084,37 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.evaluate(id=>window.__clip.split(/\r?\n/).find(l=>l.startsWith(id)),dvDoc.cases.find(x=>x.id==='K17').record),/Balance Due \$25(\.00)? \u2014 Additional Info Requested/);
     });
 
+    // D-108: one Show row in every view, and no choice there empties the list
+    // against its own number. Every view of both sections, with full issuance data.
+    await scenario("Show row: every view has at most one, above its cards, and each choice lists the number it shows",async p=>{
+      await dvRoute(p,()=>dvAnswer);
+      await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
+      await p.goto(origin);const idle=async()=>{await p.waitForTimeout(30);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled&&!document.querySelector('#reportBadges [data-state=loading],#reportBadges [data-state=refreshing]'));};await idle();
+      const rows=()=>p.locator('.rec:not(.hidden)').count().then(String);
+      const state=()=>p.evaluate(()=>{
+        const seen=e=>!!e&&!!e.offsetParent&&e.getBoundingClientRect().height>0,sub=document.getElementById('subChips'),queue=document.getElementById('queueChips'),cards=document.getElementById('cardsArea');
+        const shows=[sub,queue].filter(seen);
+        return {shows:shows.length,above:shows.every(e=>!seen(cards)||e.getBoundingClientRect().bottom<=cards.getBoundingClientRect().top+1),
+          chips:seen(sub)?Array.from(sub.querySelectorAll('.subchip')).filter(seen).map(e=>[e.querySelector('input').value,e.querySelector('.subchip-n').textContent]):[]};});
+      let withChoices=[],tried=0;
+      for(const section of await p.locator('#sectionSwitch input').evaluateAll(a=>a.map(e=>e.value))){
+        await p.locator('#sectionSwitch input[value="'+section+'"]').locator('..').click();
+        for(const view of await p.locator('input[name=rt]').evaluateAll(a=>a.filter(e=>e.parentElement.offsetParent).map(e=>e.value))){
+          await p.locator('input[name=rt][value="'+view+'"]').locator('..').click();await idle();
+          const s=await state(),before=await rows();
+          assert.ok(s.shows<=1,view+': '+s.shows+' Show rows');assert.ok(s.above,view+': above the cards');
+          if(s.chips.length)withChoices.push(view);
+          for(const [value,n] of s.chips){
+            if(!/^\d+$/.test(n))continue;
+            const chip=p.locator('.f-needsub[value="'+value+'"]').locator('..');
+            await chip.click();assert.equal(await rows(),n,view+' '+value);await chip.click();assert.equal(await rows(),before,view+' '+value+' let go');tried++;
+          }
+        }
+      }
+      assert.deepEqual(withChoices.slice(0,4),['plan','zon','sign','hist']);assert.ok(!withChoices.includes('issue'));assert.ok(tried>=10,String(tried));
+    });
+
     await scenario("DV1: one permit through balance due, payment, a failed refresh, a new hold, its release and completion",async p=>{
       let step=0;const steps=dvDoc.sequence,id=steps[0].record;
       await dvRoute(p,()=>step<0?null:steps[step].answer);
