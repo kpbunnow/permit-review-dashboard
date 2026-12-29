@@ -541,3 +541,4 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 - D-114 to D-117. Decided by the coordinator: the column is **Date** and its hover names the date (it said Task Active over an issue date, part of TRIAL-158-P); Refresh Data is one labelled button at the bottom right, shown while the header's own is off the screen. A copy in the filter bar was tried first: at 1920 pixels it pushed All Views over the search box.
 - V passed the first version with one thing to fix, now fixed: a refresh that fails while the reader is far down says so on the pinned button.
+- Merged as #442. Live check of the ten-year queries on a city PC still to come. No staff package asked for.

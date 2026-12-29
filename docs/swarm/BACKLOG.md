@@ -63,6 +63,7 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 
 ## City PC checks
 
+- 7.81: `python tools/sql_dev.py check issued --live`, then `issued_contacts` and `issued_inspections` (ten years: rows and time).
 - 7.66: `python tools/sql_dev.py check issuance --live`, and the two building permit counts of `--diagnose --database`.
 
 Checks asked for before 7.52 to 7.58 went out and never reported are no longer listed: those
