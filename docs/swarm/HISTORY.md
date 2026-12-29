@@ -517,3 +517,4 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 - D-111, with counts from the city database before building.
 - Decided by the coordinator: a status decides no card, though the city has ready permits at Issued, No CoO Required, Closed and Void: whether those are ready is a rule for the maintainer; the person who set a status is the last to act, not an assignee: the Staff column and its filter have them, as in the review views, My Work and Metrics do not; Copy List leaves out the comment, because it is free text that can go into an email.
+- V held the first version: Copy List lost a withdrawn trade permit on a Waiting row, and one text was wrong. Merged as #439. No staff package yet.
