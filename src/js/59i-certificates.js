@@ -174,15 +174,17 @@ function certificateItemFromRow(row){
   // agree with the task and approval flags before staff can rely on them.
   var fireStatus = clean(row.FireStatus);
   var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === fireApproved);
+  var from = start || (before ? null : issued);
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate Of Occupancy",
-    date: start || (before ? null : issued), rawDate: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
+    // startsAt: the task start, or what stands in for it. date: the day the row counts from (setCertificateVerdict).
+    startsAt: from, startsRaw: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
     recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
     // 7.78: when the status was set and the comment entered with it (who set it
     // is actionBy, below, which gets one display name per person).
-    coTask: {status: certificateTaskStatus(row.CoTaskStatus), active: taskActive, start: start,
+    coTask: {rawStatusDate: clean(row.CoTaskStatusDate), status: certificateTaskStatus(row.CoTaskStatus), active: taskActive, start: start,
       statusDate: parseDate(clean(row.CoTaskStatusDate)), comment: clean(row.CoTaskComment),
       // 7.43: T = Accela's track start, P = when the step before finished.
       startFrom: start ? (previous ? "previous" : "track") : "", completedBefore: before,
@@ -207,13 +209,19 @@ function certificateDataCurrent(reports, now){
 
 // D-30: such a permit has no date and no days, so its row and the first line
 // of Full details say why.
-function certificateStartNote(item){ return item.coTask.completedBefore && !item.coTask.start ? "Task start date not reported" : ""; }
+function certificateStartNote(item){ return item.coTask.completedBefore && !item.date ? "Task start date not reported" : ""; }
 // Re-evaluate after merging all sources and whenever the retained copy changes age or health.
 function setCertificateVerdict(item, current, conflict){
   item.verdict = certificateVerdict(item, current, conflict);
   // 7.79: one status per row, as in the review views. A ready permit says where
   // staff left its task ("In Process"), the words of its choice in the Show row.
   item.status = item.verdict.group === "ready" && item.coTask.status || certificateStatusText(item.verdict);
+  // 7.81 (D-114): a ready permit that staff left at a status counts its days
+  // from the day the status was set, the date a review view counts from too.
+  // Any other row counts from the task start: a wait is as old as the task.
+  item.sinceStatus = !!(item.verdict.group === "ready" && item.coTask.status && item.coTask.statusDate);
+  item.date = item.sinceStatus ? item.coTask.statusDate : item.startsAt;
+  item.rawDate = item.sinceStatus ? item.coTask.rawStatusDate : item.startsRaw;
   item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
   // First, because a long comment is folded after its start (trackCommentsHtml).
   // One line: what is open, the comment staff entered, then what to check.
@@ -365,7 +373,8 @@ function certificateFacts(p){
   var t = p.cof_item, none = '<span class="dr-muted">Not reported</span>';
   var fee = {INVOICED: "Invoiced", NEW: "Assessed, not invoiced", OTHER: "Voided or credited", NONE: "None"}[t.fee.state];
   var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; ' + (t.coTask.completedBefore ?
-      'the task was completed before, so no days are counted' : 'days are counted from issue') + '</span>' :
+      'the task was completed before' + (t.date ? '' : ', so no days are counted') : t.sinceStatus ? 'issued ' + esc(fmtDate(t.issued)) :
+      'days are counted from issue') + '</span>' :
     esc(fmtDate(t.coTask.start)) + (t.coTask.startFrom === "previous" ?
       ' <span class="dr-muted">(estimated from the latest completed earlier workflow step)</span>' : '');
   return [

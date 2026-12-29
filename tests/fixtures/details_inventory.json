@@ -280,7 +280,7 @@
    "Issue date, status, type, balance, inspection summary"
   ],
   "fold issued": [
-   "Issued within the source's 2193-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 3654-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current Status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -464,7 +464,7 @@
    "Certificate Of Occupancy: Pending Ready To Issue",
    "Next Step: Confirm in Accela before issuing",
    "Check By Hand (3): No Fire Inspection task No HVAC permit linked No plumbing permit linked",
-   "Age: 14 days Counted from the certificate task start, 11/26/2026"
+   "Age: 3 days Counted from the certificate task status date, 12/07/2026"
   ],
   "fold certificate-facts": [
    "Issued: 02/13/2026",
@@ -935,7 +935,7 @@
    "Issue date, status, type, balance, inspection summary"
   ],
   "fold issued": [
-   "Issued within the source's 2193-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 3654-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current Status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -1006,7 +1006,7 @@
    "Issue date, status, type, balance, inspection summary"
   ],
   "fold issued": [
-   "Issued within the source's 2193-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 3654-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current Status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -1147,7 +1147,7 @@
    "Issue date, status, type, balance, inspection summary"
   ],
   "fold issued": [
-   "Issued within the source's 2193-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 3654-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current Status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -1210,7 +1210,7 @@
    "Intake: 11/02/2026"
   ],
   "fold issued": [
-   "Issued within the source's 2193-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 3654-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current Status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -1281,7 +1281,7 @@
    "Intake: 11/02/2026"
   ],
   "fold issued": [
-   "Issued within the source's 2193-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 3654-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current Status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",
@@ -1368,7 +1368,7 @@
    "Certificate Of Occupancy: Pending Ready To Issue",
    "Next Step: Confirm in Accela before issuing",
    "Check By Hand (3): No Fire Inspection task No HVAC permit linked No plumbing permit linked",
-   "Age: 14 days Counted from the certificate task start, 11/26/2026"
+   "Age: 3 days Counted from the certificate task status date, 12/07/2026"
   ],
   "fold certificate-facts": [
    "Issued: 02/13/2026",
@@ -1977,7 +1977,7 @@
    "Intake: 11/02/2026"
   ],
   "fold issued": [
-   "Issued within the source's 2193-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
+   "Issued within the source's 3654-day window and not closed. Source: Updated (time) · live data · database. Confirm in Accela before acting.",
    "Issued: 10/11/2026",
    "Current Status: Inspections since 10/14/2026",
    "Type: Building / Residential / Addition",

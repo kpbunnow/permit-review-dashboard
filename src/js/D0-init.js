@@ -155,6 +155,21 @@ function wireStickyOffset(){
   syncStickyOffset();
 }
 
+// 7.81: staff scrolled back to the top of a long list only to refresh it. The
+// header's button counts as gone when no part of it is on the screen; then the
+// pinned one shows. It presses the header's button, so there is one refresh.
+function wirePinnedRefresh(){
+  var btn = document.getElementById("refreshBtn"), pin = document.getElementById("refreshPin");
+  pin.addEventListener("click", function(){ if (!btn.disabled) btn.click(); });
+  if (!window.IntersectionObserver) return;
+  new window.IntersectionObserver(function(entries){
+    var past = !entries[entries.length - 1].isIntersecting;
+    var focused = !past && document.activeElement === pin;
+    document.documentElement.toggleAttribute("data-past-header", past);
+    if (focused) btn.focus({preventScroll: true});   // the pinned one is about to hide
+  }).observe(btn);
+}
+
 // "Reset filters": everything back to the section's first view, unfiltered.
 function wireResetButton(){
   document.getElementById("clear").addEventListener("click", function(){
@@ -181,6 +196,7 @@ function wireResetButton(){
 // Refresh, manual file load and the save-my-filters toggle.
 function wireHeaderButtons(){
   wireSourceRefresh();
+  wirePinnedRefresh();
   document.getElementById("refreshBtn").addEventListener("click", function(){
     loadData();
     if (ARR.registered) arrivalsLoad();      // today's inspections too (R-UI-16)
@@ -671,6 +687,9 @@ function setRefreshBusy(busy){
   btn.setAttribute("aria-busy", busy ? "true" : "false");
   var label = btn.querySelector(".hdr-btn-label");
   if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh Data";
+  var pin = document.getElementById("refreshPin");
+  pin.setAttribute("aria-disabled", busy ? "true" : "false");   // never disabled: it keeps the focus
+  pin.querySelector(".refresh-pin-label").textContent = busy ? "Refreshing\u2026" : "Refresh Data";
   document.querySelectorAll("#sourceBanner [data-act=retry]").forEach(function(b){ b.disabled = busy; });
   updateSupportSummary();
 }

@@ -470,6 +470,15 @@
   .fb-btn:focus-visible, .fb-clear:focus-visible, .fchip:focus-visible, .fb-link:focus-visible {
     outline:3px solid var(--focus); outline-offset:2px;
   }
+  /* 7.81: Refresh Data while the header is off the screen (wirePinnedRefresh). */
+  .refresh-pin { display:none; position:fixed; right:16px; bottom:16px; z-index:110; min-height:40px;
+    border-color:var(--accent); color:var(--accent); box-shadow:var(--shadow-sm); white-space:nowrap; }
+  html[data-past-header] .refresh-pin { display:inline-flex; }
+  .refresh-pin[aria-disabled="true"] { color:var(--muted); cursor:default; }
+  /* The last row, and a row reached by keyboard, stay clear of it. */
+  html[data-past-header] { scroll-padding-bottom:64px; }
+  main#main-content { padding-bottom:72px; }
+  @media print { html[data-past-header] .refresh-pin { display:none; } }
   .fb-count {
     min-width:20px; padding:0 6px; border-radius:100px; text-align:center;
     background:var(--accent); color:var(--on-accent); font-size:12px; line-height:20px;
@@ -2191,6 +2200,12 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   </div>
 </div>
 
+<!-- 7.81 (the maintainer): Refresh Data stays at hand while a list scrolls, in
+     every section. Shown only once the header's own button is off the screen.
+     Not in the filter bar, whose search box has no room to give. -->
+<button id="refreshPin" class="fb-btn refresh-pin" type="button" title="Re-fetch the latest data">
+  <span aria-hidden="true">&#x21bb;</span> <span class="refresh-pin-label">Refresh Data</span></button>
+
 <main id="main-content">
   <!-- One line above the list: report freshness, data notes (summary only
        until opened) and the permit count, so the permits start higher. -->
@@ -2487,9 +2502,9 @@ var CONFIG = {
   ISSUANCE_REPORT_TIMEOUT_MS: 110000,
   // The issued-permit summary (DATABASE_VIEWS "issued", 6.10; roadmap S1 trial).
   ISSUED_PROXY_URL: "/db/issued.xml",
-  // 6.38: above the server's limit for the issued list (7.80: 240 seconds,
+  // 6.38: above the server's limit for the issued list (7.81: 360 seconds,
   // plus its 30-second margin before it gives up on the query).
-  ISSUED_REPORT_TIMEOUT_MS: 290000,
+  ISSUED_REPORT_TIMEOUT_MS: 410000,
   // The contacts on those permits (DATABASE_VIEWS "issued_contacts", 6.33),
   // loaded with the Issued permits view.
   ISSUED_CONTACTS_PROXY_URL: "/db/issued_contacts.xml",
@@ -2582,7 +2597,7 @@ var CONFIG = {
     COMPLETED_WHEN_RESULT: true
   },
   // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).
-  //   WINDOW_DAYS must equal the query's window (2,193 days; a test checks). The
+  //   WINDOW_DAYS must equal the query's window (3,654 days; a test checks). The
   //   status cards split it at RECENT_DAYS, MONTH_DAYS and YEAR_DAYS (calendar
   //   days since issued).
   ISSUED: {
@@ -2610,8 +2625,9 @@ var CONFIG = {
     // to a year, over a year. Must match ISSUED_CANDIDATE_FROM_SQL.
     // 6.43 (staff request): three years, for the renewal and close-out
     // queues. 7.80 (the maintainer, December 29, 2026): six years, to clean up
-    // old permits; 2,193 days so the day exactly 72 months back is always listed.
-    WINDOW_DAYS: 2193,
+    // old permits; 7.81: ten, 3,654 days so the day exactly 120 months back is
+    // always listed.
+    WINDOW_DAYS: 3654,
     RECENT_DAYS: 30,
     MONTH_DAYS: 90,
     YEAR_DAYS: 365,
@@ -3360,7 +3376,7 @@ var REVIEW_TRACKS = {
          ageThresholds: [],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
-  // permit, issued in the last 2,193 days (7.80; 1,097 in 6.43, 90 at first)
+  // permit, issued in the last 3,654 days (7.81; 2,193 in 7.80, 1,097 in 6.43, 90 at first)
   // and not closed. A record track (F6): nobody is assigned an issued
   // permit, so no queue, My work or review metric counts it as anyone's
   // work; the cards split the window by how recently it was issued.
@@ -3420,8 +3436,8 @@ var REVIEW_TRACKS = {
   // issued BLDNRC / BLDNCC permit whose certificate task is not completed.
   // A record track (F6): nobody is assigned it, so no queue, My work or
   // review metric counts it. Days are calendar days since the certificate
-  // task became active (7.41; since issue before, and still when the task
-  // start is not reported, which the row then says), never flagged.
+  // task became active (7.41; since issue when the task start is not
+  // reported), or since its status was set on a ready permit (7.81), never flagged.
   cof: { kind: "record", name: "Certificate Of Occupancy", otherName: "", others: [], present: "has_cof", pickup: false,
          namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate Of Occupancy", emptyStatus: "Not reported",
          taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
@@ -3470,7 +3486,7 @@ var SECTIONS = [
 // Display only: saved filters keep the category value.
 var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issuance"; return n; })();
 
-// The Issued permits cards (6.38; six years since 7.80, by calendar days since issued)
+// The Issued permits cards (6.38; ten years since 7.81, by calendar days since issued)
 // and their queue views. `why` starts each card's blurb in a queue view.
 function issuedCategoryNames(){
   var n = {};
@@ -3486,7 +3502,7 @@ function issuedCategoryBlurbs(why){
   b[CAT_NEEDS_REV] = lead + "Issued today or in the 30 calendar days before, and not closed.";
   b[CAT_ON_APPL] = lead + "Issued 31 to 90 calendar days ago, and not closed.";
   b[CAT_REV_DONE] = lead + "Issued 91 to 365 calendar days ago, and not closed.";
-  b[CAT_READY] = lead + "Issued more than a year ago (up to six years), and not closed. Older or closed permits are not listed.";
+  b[CAT_READY] = lead + "Issued more than a year ago (up to ten years), and not closed. Older or closed permits are not listed.";
   b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
   return b;
 }
@@ -3849,7 +3865,9 @@ var REVIEW_TYPES = [
     selector: "co", reportSchema: 3, requires: ["hascof"], excludes: [], loadOnOpen: true, hideOverdue: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 7.41: staff asked for the age of the certificate task, not the permit.
-    dateHeading: "Task Active", daysHeading: "Days Active",
+    // 7.81: a ready permit counts from its status, so the heading is Date, as in
+    // the review views; it said Task Active over an issue date too.
+    daysHeading: "Calendar days since the date beside them. Point at the date to see which date it is.",
     detailLead: "certificate", detailSkip: ["noreview"],
     hideCategories: [CAT_IN_LINE, CAT_ON_APPL, CAT_REV_DONE], statusSubs: true,
     categoryNames: certificateCardNames(),
@@ -6410,7 +6428,7 @@ function clockFrom(p, facts, trk, start, line){
   }
   if (trk === "cof" && p.cof_item) {
     var task = p.cof_item.coTask;
-    var source = !task.start ? "issue date" : task.startFrom === "previous" ?
+    var source = p.cof_item.sinceStatus ? "certificate task status date" : !task.start ? "issue date" : task.startFrom === "previous" ?
       "earlier workflow step (estimated start)" : "certificate task start";
     return { days: days, date: stxt, label: "Since " + source + " " + stxt, cat: cat, sub: sub,
              from: "the " + source + ", " + stxt };
@@ -8314,9 +8332,9 @@ var REPORT_SOURCES = {
   issued: { label: "Issued Permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
-      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 2193 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
+      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 3654 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
       schema: 3, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff"],
-      depends: [], enriches: [], bounds: {window: "permits issued in the last 2193 days", limit: 90000, paging: false}},
+      depends: [], enriches: [], bounds: {window: "permits issued in the last 3654 days", limit: 120000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59e-intake.js; 6.50 trial): BLD records left at an open
   // Intake task, with their contacts on the row. Records, not reviews: home
@@ -8365,7 +8383,7 @@ var REPORT_SOURCES = {
     contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"], home: null,
       scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
-      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 2193 days", limit: 300000, paging: false}},
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 3654 days", limit: 300000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59d-issued-inspections.js; 6.39): each listed permit's
   // inspection summary, a companion like the contacts. The list never waits
@@ -8376,7 +8394,7 @@ var REPORT_SOURCES = {
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["InspectionsUndated", "NextInspectionDate", "UpcomingInspectionDate", "LatestScheduledDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult", "LastInspectionId"],
-      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 2193 days", limit: 90000, paging: false}},
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 3654 days", limit: 120000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task. Until 6.25 it was also
@@ -10324,7 +10342,7 @@ function issuanceCategory(t, ctx, p){
 //
 // serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
-// 2,193 days (7.80; 1,097 in 6.43, 90 at first) and not yet closed, read live
+// 3,654 days (7.81; 2,193 in 7.80, 1,097 in 6.43, 90 at first) and not yet closed, read live
 // from Accela. The maintainer tested and accepted this trial mapping
 // (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md); DBA authority confirmation is
 // pending. The issued date is the date the Permit Issuance task was
@@ -10728,7 +10746,7 @@ function mergeIssuedRows(permits, rows){
   });
 }
 
-// The status cards split the six years by how recently the permit was
+// The status cards split the ten years by how recently the permit was
 // issued (calendar days, today = 0; 6.38: 30 / 90 / 365 / older). An
 // unreadable date is "Other", never guessed.
 function issuedCategory(t){
@@ -14472,15 +14490,17 @@ function certificateItemFromRow(row){
   // agree with the task and approval flags before staff can rely on them.
   var fireStatus = clean(row.FireStatus);
   var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === fireApproved);
+  var from = start || (before ? null : issued);
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate Of Occupancy",
-    date: start || (before ? null : issued), rawDate: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
+    // startsAt: the task start, or what stands in for it. date: the day the row counts from (setCertificateVerdict).
+    startsAt: from, startsRaw: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
     recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
     // 7.78: when the status was set and the comment entered with it (who set it
     // is actionBy, below, which gets one display name per person).
-    coTask: {status: certificateTaskStatus(row.CoTaskStatus), active: taskActive, start: start,
+    coTask: {rawStatusDate: clean(row.CoTaskStatusDate), status: certificateTaskStatus(row.CoTaskStatus), active: taskActive, start: start,
       statusDate: parseDate(clean(row.CoTaskStatusDate)), comment: clean(row.CoTaskComment),
       // 7.43: T = Accela's track start, P = when the step before finished.
       startFrom: start ? (previous ? "previous" : "track") : "", completedBefore: before,
@@ -14505,13 +14525,19 @@ function certificateDataCurrent(reports, now){
 
 // D-30: such a permit has no date and no days, so its row and the first line
 // of Full details say why.
-function certificateStartNote(item){ return item.coTask.completedBefore && !item.coTask.start ? "Task start date not reported" : ""; }
+function certificateStartNote(item){ return item.coTask.completedBefore && !item.date ? "Task start date not reported" : ""; }
 // Re-evaluate after merging all sources and whenever the retained copy changes age or health.
 function setCertificateVerdict(item, current, conflict){
   item.verdict = certificateVerdict(item, current, conflict);
   // 7.79: one status per row, as in the review views. A ready permit says where
   // staff left its task ("In Process"), the words of its choice in the Show row.
   item.status = item.verdict.group === "ready" && item.coTask.status || certificateStatusText(item.verdict);
+  // 7.81 (D-114): a ready permit that staff left at a status counts its days
+  // from the day the status was set, the date a review view counts from too.
+  // Any other row counts from the task start: a wait is as old as the task.
+  item.sinceStatus = !!(item.verdict.group === "ready" && item.coTask.status && item.coTask.statusDate);
+  item.date = item.sinceStatus ? item.coTask.statusDate : item.startsAt;
+  item.rawDate = item.sinceStatus ? item.coTask.rawStatusDate : item.startsRaw;
   item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
   // First, because a long comment is folded after its start (trackCommentsHtml).
   // One line: what is open, the comment staff entered, then what to check.
@@ -14663,7 +14689,8 @@ function certificateFacts(p){
   var t = p.cof_item, none = '<span class="dr-muted">Not reported</span>';
   var fee = {INVOICED: "Invoiced", NEW: "Assessed, not invoiced", OTHER: "Voided or credited", NONE: "None"}[t.fee.state];
   var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; ' + (t.coTask.completedBefore ?
-      'the task was completed before, so no days are counted' : 'days are counted from issue') + '</span>' :
+      'the task was completed before' + (t.date ? '' : ', so no days are counted') : t.sinceStatus ? 'issued ' + esc(fmtDate(t.issued)) :
+      'days are counted from issue') + '</span>' :
     esc(fmtDate(t.coTask.start)) + (t.coTask.startFrom === "previous" ?
       ' <span class="dr-muted">(estimated from the latest completed earlier workflow step)</span>' : '');
   return [
@@ -24781,6 +24808,21 @@ function wireStickyOffset(){
   syncStickyOffset();
 }
 
+// 7.81: staff scrolled back to the top of a long list only to refresh it. The
+// header's button counts as gone when no part of it is on the screen; then the
+// pinned one shows. It presses the header's button, so there is one refresh.
+function wirePinnedRefresh(){
+  var btn = document.getElementById("refreshBtn"), pin = document.getElementById("refreshPin");
+  pin.addEventListener("click", function(){ if (!btn.disabled) btn.click(); });
+  if (!window.IntersectionObserver) return;
+  new window.IntersectionObserver(function(entries){
+    var past = !entries[entries.length - 1].isIntersecting;
+    var focused = !past && document.activeElement === pin;
+    document.documentElement.toggleAttribute("data-past-header", past);
+    if (focused) btn.focus({preventScroll: true});   // the pinned one is about to hide
+  }).observe(btn);
+}
+
 // "Reset filters": everything back to the section's first view, unfiltered.
 function wireResetButton(){
   document.getElementById("clear").addEventListener("click", function(){
@@ -24807,6 +24849,7 @@ function wireResetButton(){
 // Refresh, manual file load and the save-my-filters toggle.
 function wireHeaderButtons(){
   wireSourceRefresh();
+  wirePinnedRefresh();
   document.getElementById("refreshBtn").addEventListener("click", function(){
     loadData();
     if (ARR.registered) arrivalsLoad();      // today's inspections too (R-UI-16)
@@ -25297,6 +25340,9 @@ function setRefreshBusy(busy){
   btn.setAttribute("aria-busy", busy ? "true" : "false");
   var label = btn.querySelector(".hdr-btn-label");
   if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh Data";
+  var pin = document.getElementById("refreshPin");
+  pin.setAttribute("aria-disabled", busy ? "true" : "false");   // never disabled: it keeps the focus
+  pin.querySelector(".refresh-pin-label").textContent = busy ? "Refreshing\u2026" : "Refresh Data";
   document.querySelectorAll("#sourceBanner [data-act=retry]").forEach(function(b){ b.disabled = busy; });
   updateSupportSummary();
 }

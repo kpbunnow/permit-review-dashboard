@@ -1746,13 +1746,15 @@ module.exports = async function (scenario, origin) {
       assert.equal(hits,1);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(contactHits,1);
-      // 7.41: the list counts from the certificate task start.
-      assert.deepEqual([await p.locator('#lhDate').innerText(),await p.locator('#lhDays').innerText(),await p.locator('#lhDays').getAttribute('title')],['Task Active','Days','Days Active']);
+      // 7.81 (D-115): a ready permit counts from its status, the others from the task start; the hover says which.
+      assert.deepEqual([await p.locator('#lhDate').innerText(),await p.locator('#lhDays').innerText(),await p.locator('#lhDays').getAttribute('title')],['Date','Days','Calendar days since the date beside them. Point at the date to see which date it is.']);
       // Its Queue list would hold one choice, so there is none (7.76).
       assert.equal(await p.locator('#queuePreset').isVisible(),false);
       const ready=p.locator('.rec[data-record-id="BLDNRC-2099-00301"]');
       const waiting=p.locator('.rec[data-record-id="BLDNCC-2099-00302"]');
       assert.match(await ready.innerText(),/In Process/);
+      assert.equal(await ready.locator('.rec-date').innerText(),'03/03/2099');
+      assert.match(await ready.locator('.rec-date').getAttribute('title'),/certificate task status date 03\/03\/2099/i);
       await p.locator('#q').fill('ELE-2099-00311');await count(p,1);
       assert.match(await ready.innerText(),/In Process/);
       await p.locator('#q').fill('');await count(p,3);

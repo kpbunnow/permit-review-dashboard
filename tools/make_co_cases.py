@@ -150,7 +150,8 @@ class Case:
     def expects(self, group=None, open_=(), flags=(), reason=None, listed=True, row=None, days=None,
                 start_from=None):
         """By hand. days: calendar days to the page test's clock (20 December
-        2026) from the task start, or from issue when no start is known;
+        2026) from the status date of a ready permit whose task has a
+        status (7.81), else from the task start, or from issue when no start is known;
         "none": no date and no days (D-30, a task completed before whose
         start is not reported);
         start_from: 'track', 'previous' (the step before) or '' (not known)."""
@@ -675,25 +676,25 @@ def survey_cases():
     c.paid().final("Approved").trades()
     c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-11-20", start="2026-11-20T08:00:00")
     c.task("Certificate of Occupancy", "Note", "N", "N", "2026-12-10")
-    yield c.expects("ready", row={"CoTaskStatus": "In Review", "CoTaskActive": "Y"})
+    yield c.expects("ready", row={"CoTaskStatus": "In Review", "CoTaskActive": "Y"}, days=30)
     # 7.46: with equal status dates the latest known start decides, then the
     # higher step; the status and start shown are that task's own.
     c = base(1030, "R24", "two active certificate tasks, same status date: the later start, with its own status")
     c.paid().final("Approved").trades()
     c.task("Certificate of Occupancy", "Pending", "Y", "N", "2026-12-01", start="2026-11-27T09:00:00")
     c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-12-01", start="2026-11-20T09:00:00", step=9)
-    yield c.expects("ready", row={"CoTaskStatus": "Pending", "CoTaskStart": "2026-11-27T09:00:00"}, days=23,
+    yield c.expects("ready", row={"CoTaskStatus": "Pending", "CoTaskStart": "2026-11-27T09:00:00"}, days=19,
                     start_from="track")
     c = base(1031, "R25", "two active certificate tasks tied without a start: the higher step, 10 over 9 (numbers)")
     c.paid().final("Approved").trades()
     c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-12-01", step=9)
     c.task("Certificate of Occupancy", "Pending", "Y", "N", "2026-12-01", step=10)
-    yield c.expects("ready", row={"CoTaskStatus": "Pending"})
+    yield c.expects("ready", row={"CoTaskStatus": "Pending"}, days=19)
     c = base(1032, "R26", "two active certificate tasks: the later status date is read, though the other started later")
     c.paid().final("Approved").trades()
     c.task("Certificate of Occupancy", "Pending", "Y", "N", "2026-12-03", start="2026-11-20T09:00:00")
     c.task("Certificate of Occupancy", "In Review", "Y", "N", "2026-12-01", start="2026-11-27T09:00:00")
-    yield c.expects("ready", row={"CoTaskStatus": "Pending", "CoTaskStart": "2026-11-20T09:00:00"}, days=30,
+    yield c.expects("ready", row={"CoTaskStatus": "Pending", "CoTaskStart": "2026-11-20T09:00:00"}, days=17,
                     start_from="track")
     # 7.78: the status date, person and comment are the shown task's own, and a
     # status decides nothing about the card.
@@ -703,11 +704,16 @@ def survey_cases():
            comment="Waiting for the synthetic easement")
     c.task("Certificate of Occupancy", "Note", "N", "N", "2026-12-18", by=("Pat", "Example"), comment="Not this comment")
     yield c.expects("ready", row={"CoTaskStatus": "In Process", "CoTaskStatusDate": "2026-12-15", "CoTaskBy": "Sam Test",
-                                  "CoTaskComment": "Waiting for the synthetic easement"})
+                                  "CoTaskComment": "Waiting for the synthetic easement"}, days=5)
     c = base(1034, "R28", "a status like No CoO Required leaves the card as it is")
     c.paid().final("Approved").trades()
     c.task("Certificate of Occupancy", "No CoO Required", "Y", "N", "2026-12-15", start="2026-12-14T09:00:00", by=None)
-    yield c.expects("ready", row={"CoTaskStatus": "No CoO Required", "CoTaskBy": "", "CoTaskComment": ""})
+    yield c.expects("ready", row={"CoTaskStatus": "No CoO Required", "CoTaskBy": "", "CoTaskComment": ""}, days=5)
+    # 7.81: not ready, so the wait counts from the task start, not from its status.
+    c = base(1035, "R29", "a permit still waiting counts from the task start, whatever its task's status date")
+    c.paid().trades()
+    c.task("Certificate of Occupancy", "In Process", "Y", "N", "2026-12-15", start="2026-12-01T09:00:00", by=None)
+    yield c.expects("waiting", ["Building: no Final result yet"], row={"CoTaskStatusDate": "2026-12-15"}, days=19)
     c = base(1024, "F26", "a payment with no record status counts").co_task().fee(payments=((100, None),))
     c.final("Approved").trades()
     yield c.expects("ready", row={"FeePaid": "Y"})

@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.81
+
+- **Refresh Data is always within reach.** Scroll down and the button appears in the bottom right corner of the window, in every view, Site Plan Review and Inspections. It does what the one at the top does, and you keep your place in the list. At the top of the page there is only the one in the header.
+- **Issued Permits goes back ten years** (3,654 days by issue date; it was six years, 2,193 days). Up to 120,000 permits are accepted, 30,000 more than before, and each of its three queries may take 360 seconds instead of 240. Certificate Of Occupancy is not affected: it lists permits of any age.
+- **Certificate Of Occupancy counts days from the status.** On a Ready To Issue permit whose certificate task has a status, such as In Process, the date is the day that status was set, and Days counts from it. Waiting and Clean-Up permits, and ready ones with no status yet, still count from the day the task became active. The column is called **Date**, as in the review views; point at a date to see which one it is. Copy List and Full Details use the same date.
+
 ## 7.80
 
 - **Issued Permits goes back six years** (2,193 days by issue date; it was three years, 1,097 days), so that old permits can be cleaned up. The added permits were issued more than three years ago, so they are on the Expired Close Permit list, and on Needs Inspection, Needs Next Inspection or Failed Inspection Needs Follow-Up when their inspections meet those rules.

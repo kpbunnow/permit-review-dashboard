@@ -368,7 +368,7 @@ test('D-35: contacts read before a permit joined its list, or read again without
     await p.wait(60000); await p.refresh(); await answerView(p, way.A, people, [R.K, R.M, G]);
     assert.deepEqual([say(R.K), say(R.M), say(G)], ['', none, none], way.A + ', both read');
     // Only the contacts again, later than one slow read could explain.
-    await p.wait(300000); p.D.STATE.again(NAMES[A.contacts]); await settle();
+    await p.wait(420000); p.D.STATE.again(NAMES[A.contacts]); await settle();
     assert.deepEqual([say(R.K), say(R.M)], ['', none], way.A + ': the copy on screen still answers');
     await p.answer(p.asked(A.contacts), bodyOf(A.contacts, people)); await p.wait(300);
     assert.deepEqual([say(R.K), say(R.M)], ['', 'Contacts cannot be confirmed. Refresh Data to try again.'], way.A + ', contacts alone');

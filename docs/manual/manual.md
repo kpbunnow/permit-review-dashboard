@@ -52,7 +52,8 @@ windows and open the shortcut again.
 Look beside the section switch (Building Code Review, Site Plan Review)
 for the last load time and record count. A review list
 does not update from Accela by itself while you work. Click **Refresh Data**
-after a change in Accela. See [Data freshness](#refreshing-data-and-report-status).
+after a change in Accela. When you scroll down and the button at the top is out
+of sight, the same button is in the bottom right corner of the window. See [Data freshness](#refreshing-data-and-report-status).
 
 ## A simple daily routine
 
@@ -91,7 +92,8 @@ For land use work, use [Site Plan Review](#site-plan-review).
 ![The header buttons](images/header.png "The numbers match the buttons below.")
 
 1. **Refresh Data:** reload the data needed by your views. Keep your search
-   and filters. See [Refresh](#refreshing-data-and-report-status).
+   and filters. While you scroll it is at the bottom right of the window.
+   See [Refresh](#refreshing-data-and-report-status).
 2. **My Work & Team:** optional personal tracking and task summaries.
    See [My Work & Team](#my-work-and-team).
 3. **Metrics:** counts and history for the current view.
@@ -120,7 +122,7 @@ Inspections has a route board and appears when its source is enabled.
 | Sign/Letter | Sign permits and zoning letters, which use the Zoning Review task. |
 | Historic | Unfinished Landmarks / Historic Preservation reviews. |
 | Online Permits | Intake and issuance work. Use its queue chips to choose a list. |
-| Issued Permits | Inspection and age-based follow-up on permits issued in the last six years and not closed. |
+| Issued Permits | Inspection and age-based follow-up on permits issued in the last ten years and not closed. |
 | Certificate of Occupancy | Issued new residential and commercial permits waiting for their certificate. |
 | Site Plan | Land use records and workflow tasks in the Site Plan Review section. |
 
@@ -174,7 +176,7 @@ This board is separate from the [Issued Permits](#issued-permits) follow-up list
   Until then, the save button is off. When it reads **Choices Saved**, select it
   to forget them. Tick **Open The Dashboard Here** to open on Inspections
   instead of the permit lists. Both are optional and affect only you.
-- Use **Refresh Inspections** below the bar or **Refresh Data** in the header after a change.
+- Use **Refresh Inspections** below the bar or **Refresh Data** after a change.
   The board also checks about every ten minutes while the page is visible.
   If it misses a check while hidden, it checks when you return.
 - **[Full Details](#full-details)** beside a stop's permit number opens that
@@ -427,7 +429,7 @@ For applicant messages, see [Email templates](#sending-an-email-from-a-template)
 
 ![The Issued Permits view](images/view-issued.png "The Queue row leads to six follow-up queues.")
 
-This view covers permits issued in the last six years and not closed.
+This view covers permits issued in the last ten years and not closed.
 It loads when you open it, which can take a few minutes. A queue may have its
 own status cards after you select it. The same permit can meet more than one
 queue rule.
@@ -439,7 +441,7 @@ queue rule.
 | Failed Inspection Needs Follow-Up | The last result was Failed, Not Ready, No Access or Not Approved more than 30 calendar days ago, or has no date in Accela, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
 | About To Expire | Issued 21 through 24 months ago. |
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
-| Expired Close Permit | Issued more than 28 months ago, until the permit leaves the list (closed, or issued more than six years ago). |
+| Expired Close Permit | Issued more than 28 months ago, until the permit leaves the list (closed, or issued more than ten years ago). |
 
 These are follow-up lists based on the issue date. They do not prove that a
 permit is legally expired or may be closed. Check the record and office rules.
@@ -535,16 +537,20 @@ trade with no linked permit says so. Related records that are not trade
 permits, such as an Early Start permit, are below the table: open
 **Other Related Records, Not Counted**.
 
-**Days** counts calendar days since the Certificate of Occupancy task
-became active, and **Task Active** is that date. When Accela does not record
-that date, the dashboard uses the date the workflow step before the
+**Date** and **Days** follow the status on the row. On a **Ready To Issue**
+permit whose certificate task has a status, such as **In Process**, the date is
+the day that status was set and **Days** counts calendar days since then. On a
+Waiting or Clean-Up permit, and on a ready one with no status yet, they count from the day the
+Certificate of Occupancy task became active. Point at the date to see which
+date it is. When Accela does not record
+the day the task became active, the dashboard uses the date the workflow step before the
 certificate task was completed (Accela makes the task active then), and Full
 details adds "estimated from the latest completed earlier workflow step"
 beside **Task Active Since**, under **Certificate Facts**. Only when neither is known do both use the issue date, and
 Full Details says so.
 
-A certificate task that was completed before and has no start date shows no
-date and **—** for the days, and its row says **Task start date not reported**
+A certificate task that was completed before, and has neither a start date nor a dated status
+to count from, shows no date and **—** for the days, and its row says **Task start date not reported**
 (search for these words to find them all). An earlier step would give the date of its first
 run. Full Details says "Not reported; the task was completed before, so no days
 are counted". These permits come last when you sort by days. The
@@ -1275,7 +1281,7 @@ refresh again. Your current filters may also hide the record you expect.
 
 Check the view, queue, selected cards, filters and search. Use
 [Reset](#reset) to clear them. Then check source warnings and coverage:
-Site Plan covers one year by opening date in the database; Issued Permits covers six years by issue date;
+Site Plan covers one year by opening date in the database; Issued Permits covers ten years by issue date;
 Historic leaves out finished-only work. Online Permits leaves out permits
 worked from Building Code, Zoning and Sign/Letter. A permit at issuance whose
 reviews are all Not Required, or that has none, is in Online Permits. Search is not a search of all Accela records.

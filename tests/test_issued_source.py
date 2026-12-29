@@ -17,7 +17,7 @@ import report_scripts as rs
 import serve_dashboard as sd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TSQL_WINDOW = "DATEADD(day, -2192, CAST(GETDATE() AS date))"   # 7.80: six years
+TSQL_WINDOW = "DATEADD(day, -3653, CAST(GETDATE() AS date))"   # 7.81: ten years
 
 
 class IssuedQueryTextTests(unittest.TestCase):
@@ -51,7 +51,7 @@ class IssuedQueryTextTests(unittest.TestCase):
         with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
             config = fh.read()
         days = int(re.search(r"ISSUED: \{[\s\S]*?WINDOW_DAYS:\s*(\d+)", config).group(1))
-        self.assertEqual(days, 2193)
+        self.assertEqual(days, 3654)
         # Today counts as one of the days.
         self.assertIn("DATEADD(day, -%d," % (days - 1), rs.ISSUED_CANDIDATE_FROM_SQL)
         self.assertIn("issued in the last %d days" % days, sd.DATABASE_VIEWS["issued"]["scope"])
@@ -159,7 +159,7 @@ class IssuedPopulationTests(unittest.TestCase):
 
     @staticmethod
     def dates(sql):
-        return sql.replace(TSQL_WINDOW, "date('now', '-2192 day')").replace(
+        return sql.replace(TSQL_WINDOW, "date('now', '-3653 day')").replace(
             "DATEADD(day, 1, CAST(GETDATE() AS date))", "date('now', '+1 day')")
 
     def add(self, key, issued_days_ago=5, closed=False, kind="Building", group="Permitting",
@@ -199,7 +199,7 @@ class IssuedPopulationTests(unittest.TestCase):
                 tasks.append((rng.choice(["Permit Issuance", "Permit Issuance", "Plan Review"]),
                               rng.choice(["Issued", "Issued", "Ready to Issue"]),
                               rng.choice(["Y", "Y", "N"]),
-                              rng.choice([0, 1, 30, 400, 729, 730, 1097, 2191, 2192, 2193, 2194, 3000, -1, -5])))
+                              rng.choice([0, 1, 30, 400, 729, 730, 1097, 2193, 3652, 3653, 3654, 3655, 5000, -1, -5])))
             self.add("p%03d" % n, closed=rng.random() < 0.1, kind=rng.choice(["Building", "Zoning", "Fire"]),
                      status=rng.choice(["Issued", "VOID", None, "Finaled"]), rec=rng.choice(["A", "A", "I"]),
                      tasks=tasks)
@@ -216,9 +216,9 @@ class IssuedPopulationTests(unittest.TestCase):
 
     def test_open_issued_building_and_zoning_permits_in_the_window(self):
         self.add("today", 0)
-        self.add("edge", 2192)
+        self.add("edge", 3653)
         self.add("zoning", 30, kind="Zoning")
-        self.add("old", 2193)
+        self.add("old", 3654)
         self.add("closed", 5, closed=True)
         self.add("never-issued", None)
         self.add("no-detail", detail=False)
@@ -235,7 +235,7 @@ class IssuedPopulationTests(unittest.TestCase):
         self.add("other-task", tasks=[("Plan Review", "Issued", "Y", 5)])
         self.add("reissued", tasks=[("Permit Issuance", "Issued", "Y", 200),
                                     ("Permit Issuance", "Issued", "Y", 10)])
-        self.add("issued-long-ago", tasks=[("Permit Issuance", "Issued", "Y", 2400)])
+        self.add("issued-long-ago", tasks=[("Permit Issuance", "Issued", "Y", 4000)])
         self.assertEqual(self.listed(), ["edge", "null-status", "reissued", "today", "zoning"])
         # The diagnostic counts exactly the listed population, once per permit.
         self.assertEqual(self.probe(), 5)
@@ -283,11 +283,11 @@ class IssuedSizingProbeTests(unittest.TestCase):
             sql = probes["db_issued_" + {1: "one_year", 2: "two_years", 5: "five_years"}[years]]
             self.assertTrue(sql.startswith("EXEC ('SELECT COUNT_BIG(*) "))
             self.assertIn("DATEADD(year, -%d, CAST(GETDATE() AS date))" % years, sql)
-            self.assertNotIn("DATEADD(day, -2192", sql)
+            self.assertNotIn("DATEADD(day, -3653", sql)
             # Everything else is the issued list's own filter.
             self.assertEqual(rs.remote_text(rs.issued_candidates_since(years)).replace(
-                "DATEADD(year, -%d," % years, "DATEADD(day, -2192,"), rs.remote_text(rs.ISSUED_CANDIDATE_FROM_SQL))
-        self.assertIn("DATEADD(day, -2192,", rs.ISSUED_SQL)   # 7.80: the list itself reads 2,193 days
+                "DATEADD(year, -%d," % years, "DATEADD(day, -3653,"), rs.remote_text(rs.ISSUED_CANDIDATE_FROM_SQL))
+        self.assertIn("DATEADD(day, -3653,", rs.ISSUED_SQL)   # 7.81: the list itself reads 3,654 days
 
 
 class IssuedInspectionSummaryTests(unittest.TestCase):
@@ -345,10 +345,10 @@ class IssuedInspectionSummaryTests(unittest.TestCase):
         for field in ("GA_FNAME", "GA_LNAME", "BACTIVITY_COMMENT", "CLOBTEXT", "TEXT,"):
             self.assertNotIn(field, rs.ISSUED_INSPECTIONS_SQL)
 
-    def test_waits_up_to_240_seconds_and_the_page_waits_longer(self):
-        self.assertEqual(sd.ISSUED_SQL_TIMEOUT, 240)
-        self.assertEqual(sd.ISSUED_CONTACTS_SQL_TIMEOUT, 240)
-        self.assertEqual(sd.ISSUED_INSPECTIONS_SQL_TIMEOUT, 240)
+    def test_waits_up_to_360_seconds_and_the_page_waits_longer(self):
+        self.assertEqual(sd.ISSUED_SQL_TIMEOUT, 360)
+        self.assertEqual(sd.ISSUED_CONTACTS_SQL_TIMEOUT, 360)
+        self.assertEqual(sd.ISSUED_INSPECTIONS_SQL_TIMEOUT, 360)
         self.assertEqual(sd.DB_PROBE_TIMEOUT, 120)
         with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
             config = fh.read()

@@ -299,6 +299,28 @@ test('commercial Fire evidence agrees across the decision and sign-off table', (
   }
 });
 
+test('7.81: a ready permit counts its days from the day its status was set, any other from the task start', () => {
+  const D = domain(), day = d => D.fmtDate(d);
+  const at = {CoTaskStatus: 'In Process', CoTaskStatusDate: '2099-03-20', CoTaskStart: '2099-02-01T08:00:00', CoTaskStartFrom: 'T'};
+  const t = item(D, at);
+  assert.equal(t.status, 'In Process');
+  assert.deepEqual([day(t.date), day(D.reviewTasks({has_cof: true, cof_item: t}, 'cof')[0].date)], ['03/20/2099', '03/20/2099']);
+  assert.match(D.certificateDetailHtml({cof_item: t}), /Task Active Since<\/dt><dd>02\/01\/2099/);
+  // Not ready, a copy that is not current, no status or no status date: the task start.
+  const start = [item(D, Object.assign({}, at, {FinalResult: ''})), item(D, Object.assign({}, at, {CoTaskStatus: ''})),
+    item(D, Object.assign({}, at, {CoTaskStatusDate: ''}))];
+  for (const x of start) assert.equal(day(x.date), '02/01/2099');
+  D.setCertificateVerdict(t, false, false);
+  assert.equal(day(t.date), '02/01/2099');
+  D.setCertificateVerdict(t, true, false);
+  assert.equal(day(t.date), '03/20/2099', 'and back');
+  // Completed before with no start: the status date is known, so days are counted and nothing says they are not.
+  const again = item(D, Object.assign({}, at, {CoTaskStart: '', CoTaskStartFrom: '', CoTaskReopened: 'Y'}));
+  assert.equal(day(again.date), '03/20/2099');
+  assert.doesNotMatch(again.comments, /start date not reported/);
+  assert.doesNotMatch(D.certificateDetailHtml({cof_item: again}), /no days are counted/);
+});
+
 test('unreadable links cannot support a claim that a trade is missing', () => {
   const D = domain(), t = item(D, {Links: 'broken'});
   const html = D.certificateDetailHtml({cof_item: t});
@@ -310,7 +332,8 @@ test('the certificate age explains which date staff are reading, even on fallbac
   const D = domain(), permits = new Map();
   D.mergeCertificateRows(permits, D.parseCertificatesXml(XML));
   const clocks = Array.from(permits.values(), p => D.recordClock(p, 'co'));
-  assert.match(clocks[0].from, /certificate task start/);
+  // 7.81: the first is ready with a dated status.
+  assert.equal(clocks[0].from, 'the certificate task status date, 03/03/2099');
   assert.match(clocks[1].from, /earlier workflow step/);
   assert.match(clocks[2].from, /issue date/);
   for (const clock of clocks) assert.doesNotMatch(clock.label, /Since status/);

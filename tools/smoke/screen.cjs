@@ -438,6 +438,55 @@ module.exports = async function (scenario, origin) {
       assert.equal(await drill.evaluate(el => el === document.activeElement), true);
     });
 
+    await scenario("Refresh Data stays at hand while the list scrolls (7.81)", async p => {
+      const many = Array.from({length: 60}, (_, i) => '<Details RECORD_ID="BLDNRC-2099-009' + String(i).padStart(2, "0") + '" ADDR_LINE="' + i + ' EXAMPLE ST" DESCRIPTION="Synthetic ' + i +
+        '" Intake_STATUS_DATE="2026-01-05T00:00:00" ACTIVE_WORKFLOW="Building Code Review" PlanReview_STATUS="Assigned for Review" PlanReview_STATUS_DATE="2026-01-06T00:00:00" />').join("");
+      const body = xml.replace(/(<Details [\s\S]*?)(?=<Details )/, m => many + m);
+      let reads = 0, hold = null;
+      await p.route("**/ssrs.xml*", async route => { reads++; if (hold) await hold; await route.fulfill({contentType: "application/xml", body}); });
+      const idle = () => p.waitForFunction(() => !document.getElementById("refreshBtn").disabled);
+      const btn = p.locator("#refreshPin"), shown = () => btn.isVisible();
+      const past = on => p.waitForFunction(v => document.documentElement.hasAttribute("data-past-header") === v, on);
+      for (const [width, height] of [[1920, 1080], [1536, 864], [1100, 800], [820, 1100], [390, 844], [844, 390]]) {
+        await p.setViewportSize({width, height});
+        await p.goto(origin); await idle(); await past(false);
+        const where = width + "x" + height;
+        assert.equal(await shown(), false, where + ": one Refresh Data at the top");
+        await p.evaluate(() => window.scrollTo(0, 1800)); await past(true);
+        assert.equal(await shown(), true, where + ": and one further down");
+        const box = await btn.boundingBox();
+        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height && box.height >= 36, where + " " + JSON.stringify(box));
+        await noSidewaysScroll(p, "refresh button at " + where);
+        // At the very end the last row is clear of it.
+        await p.evaluate(() => window.scrollTo(0, 1e6));
+        const last = await p.evaluate(() => [...document.querySelectorAll(".rec:not(.hidden)")].pop().getBoundingClientRect().bottom);
+        assert.ok(last <= (await btn.boundingBox()).y, where + ": the last row is not covered");
+        await p.evaluate(() => window.scrollTo(0, 1800));
+        // One press reads once, says so, ignores a second press, and leaves the reader where they were.
+        const top = await p.evaluate(() => scrollY), before = reads;
+        let release; hold = new Promise(r => { release = r; });
+        await btn.focus(); await p.keyboard.press("Enter");
+        await p.waitForFunction(() => document.activeElement.textContent.includes("Refreshing"));
+        assert.equal(await btn.getAttribute("aria-disabled"), "true");
+        await p.keyboard.press("Enter");
+        release(); hold = null; await idle();
+        assert.equal(reads, before + 1, where + ": one read");
+        assert.equal(await btn.getAttribute("aria-disabled"), "false");
+        assert.match(await btn.innerText(), /Refresh Data/);
+        assert.ok(await btn.evaluate(el => el === document.activeElement), where + ": the button keeps the focus");
+        assert.ok(Math.abs(await p.evaluate(() => scrollY) - top) < 60, where + ": the list stays in place");
+        // Back at the top it is gone, and the focus is on the header's own button.
+        await p.evaluate(() => window.scrollTo(0, 0)); await past(false);
+        assert.equal(await shown(), false, where);
+        assert.equal(await p.evaluate(() => document.activeElement.id), "refreshBtn", where);
+      }
+      await p.setViewportSize({width: 1440, height: 900});
+      await p.locator('input[name=section][value=lu], #sectionSwitch input[value=lu]').first().locator("..").click();
+      await p.evaluate(() => { document.querySelector("main").style.minHeight = "3000px"; window.scrollTo(0, 1200); });
+      await past(true);
+      assert.equal(await shown(), true, "Site Plan Review too");
+    });
+
     await scenario("320px phone: no sideways page scroll, review types not clipped", async p => {
       await p.setViewportSize({width:320, height:900});
       await p.goto(origin); await count(p, 4);

@@ -161,7 +161,7 @@ DB_PROBE_COUNTS = {
     "db_issuance_building_waits": "%d trade permits linked to a building permit that is not issued (Waiting on building permit)",
     "db_issuance_building_other": "%d other permits linked to a building permit that is not issued (not held for that)",
     "db_issuance_people": "%d of them have an applicant, a professional or an Intake date",
-    "db_issued_live": "%d permits issued in the last 2193 days and not closed",
+    "db_issued_live": "%d permits issued in the last 3654 days and not closed",
     "db_issued_one_year": "%d issued in the last year and not closed",
     "db_issued_two_years": "%d issued in the last 2 years and not closed",
     "db_issued_five_years": "%d issued in the last 5 years and not closed",
