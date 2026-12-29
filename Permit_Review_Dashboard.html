@@ -818,6 +818,7 @@
   .st-pill.st-ok   { background:var(--success-bg); color:var(--success); }
   .st-pill.st-bad  { background:var(--bad-bg); color:var(--bad); }
   .st-pill.st-check { background:transparent; color:var(--check); border-color:var(--check); }
+  .st-pill.st-check[title] { cursor:help; }     /* what to verify is its hover text (7.77) */
   /* A workflow stage, not a result (IWF-B, 7.35): no pass or fail colour. */
   .st-pill.st-stage { background:transparent; color:var(--body); border-color:var(--line); }
   @media (forced-colors:active) { .st-pill { border-color:CanvasText; } }
@@ -3717,7 +3718,7 @@ var REVIEW_TYPES = [
     categoryBlurbs: (function(){
       var b = {};
       b[CAT_IN_LINE] = ISSUANCE_BUILDING_BLURB;
-      b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Read the reason on each row.";
+      b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Point at the status of a row, or open Full Details, for the reason.";
       b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
       b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks, no Plan or Zoning Review left unfinished (two that were never started do not count) and no linked building permit waiting to be issued, in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
@@ -9978,7 +9979,7 @@ function issuanceStatusInDoubt(p){
 }
 
 // The record status to say on a Balance Due row as well: money is not all that
-// is missing. "" on every other row, which names what to check itself.
+// is missing. "" on every other row, whose words or hover text say it.
 function issuanceAskedText(p, sub){
   var t = sub === SUB_ISS_BALANCE && p.has_iss && p.iss_tasks && p.iss_tasks[0];
   return t && issuanceRecordReasons(t.evidence).length ? t.evidence.recordStatus : "";
@@ -10284,7 +10285,7 @@ function issuanceRowStatus(p){
 var SUB_ISS_READY = "Ready To Issue", SUB_ISS_VERIFY = "Needs Verification", SUB_ISS_BALANCE = "Balance Due",
     SUB_ISS_UNVERIFIED = "Readiness Not Verified", SUB_ISS_BUILDING = "Waiting On Building Permit";
 
-// One task -> [category, sub], and the sentence the row shows about it.
+// One task -> [category, sub], and the sentence about it (a row at Needs Verification has it as hover text).
 function issuanceCategory(t, ctx, p){
   var reasons = (t.reasons || []).slice();
   if (p && p.iss_conflict) reasons = [{kind: "verify", label: "Conflicting evidence", action: "Compare issuance rows", text: "Issuance rows disagree. Check fees, holds and open tasks in Accela"}];
@@ -17477,7 +17478,7 @@ function buildSummaryCards(){
 // "Needs Review" covers two quite different situations - a plan a reviewer
 // has been handed but not yet opened, and one where revisions have come
 // back and are waiting to be looked at again. These sub-chips let staff
-// separate the two, in the Show row (chooseSubChip).
+// separate the two, in the Show row (updateSubChips).
 var NEEDS_REVIEW_SUBS = [
   { value: SUB_UNDER,        label: "Assigned For Initial Review" },
   { value: SUB_REV_RECEIVED, label: "Revision Received" }
@@ -17489,7 +17490,7 @@ var NEEDS_REVIEW_SUBS = [
 var ISSUANCE_SUBS = [
   { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data. Confirm in Accela before issuing." },
   { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "A balance is due and nothing else is in the way. Without current issuance data, only the balance is known." },
-  { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Read the reason on each row." },
+  { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Point at the status of a row, or open Full Details, for the reason." },
   { value: SUB_ISS_BUILDING, label: SUB_ISS_BUILDING, quiet: true, why: "Linked in Accela to a building permit that is not issued. The row names it." }
 ];
 // The card a smaller choice belongs to, or "" for a value that is none.
@@ -17511,23 +17512,11 @@ function subChipCards(view){
     .filter(function(c){ return (view.hideCategories || []).indexOf(c) < 0; });
 }
 
-// 7.75 (maintainer, December 28, 2026: "the show row is above the filter chips,
-// whereas for the sign letter aspect, the show row is below ... clean this up
-// so it's consistent across all of my views"): the choices are a "Show" row
-// there all the time; since 7.76 under the cards, because staff choose from the
-// top of the page down (December 29, 2026). One chosen here
-// chooses its card too, and takes that back when the last one is let go.
-function chooseSubChip(input){
-  var card = subChipCard(input.value), box = barOne('.f-cat[value="' + cssEscape(card) + '"]');
-  if (!box) return;
-  if (input.checked) {
-    if (!box.checked) { box.checked = true; box.setAttribute("data-by-chip", "1"); }
-  } else if (box.hasAttribute("data-by-chip") &&
-      !checkedVals("f-needsub").some(function(s){ return subChipCard(s) === card; })) {
-    box.checked = false; box.removeAttribute("data-by-chip");
-  }
-}
-
+// 7.77 (maintainer, December 29, 2026: "I only want the subfilters at the
+// bottom to reflect the initial selection from above"): the choices are a
+// "Show" row under the cards, and it holds only what the selected card splits
+// into (updateSubChips). With no such card selected there is no row. Until then
+// (7.75, 7.76) it always held every choice, and one could select its own card.
 function buildNeedsReviewSubChips(){
   var box = document.getElementById("subChips");
   if (!box) return;
@@ -18167,24 +18156,28 @@ function renderTrackBlock(p, b){
   // A track may draw its own line in place of the plain comment (lineHtml;
   // Issued permits, 7.35). The comment itself stays the task's: search,
   // Copy list and drafts read it, not the screen.
-  var owed = b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
+  var verify = b.track === "iss" && b.sub === SUB_ISS_VERIFY;
+  var owed = verify || b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
   var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
   var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
     : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
-    // "Balance due $355." under a row whose status already says it.
-    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
+    // Not "Balance due $355." under a row whose status already says it, nor what
+    // to verify: that is the status's hover text (issuancePillHtml, 7.77).
+    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed || verify ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
 }
 
 // At Permit Issuance in a review view: the status Online Permits gives the
-// permit (issuanceRowStatus), and beside it the amount due and what to check.
+// permit (issuanceRowStatus), and beside it the amount due. What to verify is
+// in the hover text and Full Details only (7.77, maintainer: "make the screen a
+// little bit cleaner"); the other statuses keep their words.
 function issuancePillHtml(b, at){
   return statusPillHtml(at.text, at.cat, at.sub, "iss",
     (b && clean(b.status) ? "Review status: " + taskStatusText(b.track, b.status, b.sub, b.recordStatus) + ". " : "") + at.title);
 }
 function issuanceAsideHtml(p, at, b){
-  var html = renderBalancePill(issuanceAmount(p)) + [at.why, b ? issuanceOpenReview(b, b.track) : ""].filter(Boolean).map(function(t){
+  var html = renderBalancePill(issuanceAmount(p)) + (at.sub === SUB_ISS_VERIFY ? [] : [at.why, b ? issuanceOpenReview(b, b.track) : ""]).filter(Boolean).map(function(t){
     return '<span class="iss-why">' + issuanceTextHtml(p, t) + '</span>';
   }).join("");
   return html ? '<span class="rec-iss">' + html + '</span>' : "";
@@ -18263,7 +18256,7 @@ function trackRowHtml(b, def, iss, at){
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h" title="' + esc(b.label) + '">' + esc(rowTaskName(b.label)) + '</span>' : '') +
-    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track)) + (iss || '') + '</span>' +
+    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track, b.track === "iss" && b.sub === SUB_ISS_VERIFY ? b.comments : "")) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(who.title) + '">' +
       '<span class="visually-hidden">' + esc(who.label) + ': </span>' +
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
@@ -18455,7 +18448,6 @@ function normalizeSavedFilters(snap){
     ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved", "bpunchecked"] : view.hideOverdue ? [] : ["overdue"]);
   var cats = values(snap.cats, CATEGORY_ORDER);
   return { rt: snap.rt, cats: cats,
-    byChip: values(snap.byChip, cats),       // the cards that the Show row chose (chooseSubChip)
     needSubs: values(snap.needSubs, NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){ return s.value; })),
     revs: values(snap.revs), groups: values(snap.groups),
     taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
@@ -18491,10 +18483,9 @@ function writeSavedFilters(obj){
 
 // Snapshot of the filter controls, in a form that survives a data refresh.
 function currentFilterSnapshot(){
-  var snap = { rt: reviewType(), cats: [], byChip: [], needSubs: [], revs: [], groups: [], taskType: document.getElementById("landTaskType").value, preset: document.getElementById("queuePreset").value };
+  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], taskType: document.getElementById("landTaskType").value, preset: document.getElementById("queuePreset").value };
   barAll(".f-cat").forEach(function(e){
     if (e.checked) snap.cats.push(e.value);
-    if (e.checked && e.hasAttribute("data-by-chip")) snap.byChip.push(e.value);
   });
   barAll(".f-needsub").forEach(function(e){
     if (e.checked) snap.needSubs.push(e.value);
@@ -18510,8 +18501,7 @@ function currentFilterSnapshot(){
 
 function sameFilters(a, b){
   if (!a || !b) return false;
-  // How a card was chosen lists nothing else, so it is no unsaved change.
-  function key(s){ return JSON.stringify(Object.assign({}, normalizeSavedFilters(s), {byChip: []})); }
+  function key(s){ return JSON.stringify(normalizeSavedFilters(s)); }
   return key(a) === key(b);
 }
 
@@ -18529,8 +18519,6 @@ function applySavedFilters(snap){
   if (snap.cats) {
     barAll(".f-cat").forEach(function(e){
       e.checked = snap.cats.indexOf(e.value) >= 0;
-      // Each view's own: a mark left from another view would let go of a card chosen by hand here.
-      if (snap.byChip.indexOf(e.value) >= 0) e.setAttribute("data-by-chip", "1"); else e.removeAttribute("data-by-chip");
     });
     // No guard needed for an empty set: with no chip selected the category
     // filter is simply off and every record shows.
@@ -20876,9 +20864,7 @@ function removeFilter(kind, value){
     if (kind && kind !== k) return;
     barAll("." + FILTER_INPUT_CLASS[k]).forEach(function(el){
       if (kind && el.value !== value) return;
-      var was = el.checked;
       el.checked = false;
-      if (was && k === "needsub") chooseSubChip(el);
     });
   });
   apply();
@@ -20990,18 +20976,18 @@ function sortByAge(){
   forgetListRows();
 }
 
-// The "Show" row under the cards. A choice in it only filters while its card is
-// selected (chooseSubChip selects it). When the card is let go, its choices are
-// cleared: one left behind would silently narrow the view the next time.
+// The "Show" row under the cards: only the choices of the cards that are
+// selected (7.77), and no row without any. When a card is let go its choices
+// are cleared: one left behind would silently narrow the view the next time.
 function updateSubChips(subCounts, cats, wait){
   var box = document.getElementById("subChips");
   if (!box) return;
-  var open = subChipCards(reviewTypeDef(reviewType()));
+  var open = subChipCards(reviewTypeDef(reviewType())).filter(function(c){ return cats.indexOf(c) >= 0; });
   box.classList.toggle("hidden", !open.length);
   barAll(".f-needsub").forEach(function(e){
     var card = subChipCard(e.value);
     e.closest(".subchip").classList.toggle("hidden", open.indexOf(card) < 0);
-    if (open.indexOf(card) < 0 || cats.indexOf(card) < 0) e.checked = false;
+    if (open.indexOf(card) < 0) e.checked = false;
   });
   if (!open.length) return;
   // The choices at issuance are read from the issuance answer: no number while
@@ -24621,12 +24607,10 @@ function wireFilterControls(){
   // The summary chips ARE the category filter now - clicking one toggles it.
   document.getElementById("cardsArea").addEventListener("change", function(ev){
     if (!ev.target.classList.contains("f-cat")) return;
-    ev.target.removeAttribute("data-by-chip");   // chosen by itself now
     apply();
   });
   document.getElementById("subChips").addEventListener("change", function(ev){
     if (!ev.target.classList.contains("f-needsub")) return;
-    chooseSubChip(ev.target);
     apply();
   });
   buildReviewTypeOptions();         // before the change handlers below

@@ -62,7 +62,6 @@ function normalizeSavedFilters(snap){
     ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved", "bpunchecked"] : view.hideOverdue ? [] : ["overdue"]);
   var cats = values(snap.cats, CATEGORY_ORDER);
   return { rt: snap.rt, cats: cats,
-    byChip: values(snap.byChip, cats),       // the cards that the Show row chose (chooseSubChip)
     needSubs: values(snap.needSubs, NEEDS_REVIEW_SUBS.concat(ISSUANCE_SUBS).map(function(s){ return s.value; })),
     revs: values(snap.revs), groups: values(snap.groups),
     taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
@@ -98,10 +97,9 @@ function writeSavedFilters(obj){
 
 // Snapshot of the filter controls, in a form that survives a data refresh.
 function currentFilterSnapshot(){
-  var snap = { rt: reviewType(), cats: [], byChip: [], needSubs: [], revs: [], groups: [], taskType: document.getElementById("landTaskType").value, preset: document.getElementById("queuePreset").value };
+  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], taskType: document.getElementById("landTaskType").value, preset: document.getElementById("queuePreset").value };
   barAll(".f-cat").forEach(function(e){
     if (e.checked) snap.cats.push(e.value);
-    if (e.checked && e.hasAttribute("data-by-chip")) snap.byChip.push(e.value);
   });
   barAll(".f-needsub").forEach(function(e){
     if (e.checked) snap.needSubs.push(e.value);
@@ -117,8 +115,7 @@ function currentFilterSnapshot(){
 
 function sameFilters(a, b){
   if (!a || !b) return false;
-  // How a card was chosen lists nothing else, so it is no unsaved change.
-  function key(s){ return JSON.stringify(Object.assign({}, normalizeSavedFilters(s), {byChip: []})); }
+  function key(s){ return JSON.stringify(normalizeSavedFilters(s)); }
   return key(a) === key(b);
 }
 
@@ -136,8 +133,6 @@ function applySavedFilters(snap){
   if (snap.cats) {
     barAll(".f-cat").forEach(function(e){
       e.checked = snap.cats.indexOf(e.value) >= 0;
-      // Each view's own: a mark left from another view would let go of a card chosen by hand here.
-      if (snap.byChip.indexOf(e.value) >= 0) e.setAttribute("data-by-chip", "1"); else e.removeAttribute("data-by-chip");
     });
     // No guard needed for an empty set: with no chip selected the category
     // filter is simply off and every record shows.

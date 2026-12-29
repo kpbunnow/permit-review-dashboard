@@ -285,8 +285,8 @@ test("every email template stays under a safe link length (both delivery modes)"
 test('saved filters reject invalid review types and normalize untrusted arrays', () => {
   for (const value of [null, 7, [], 'plan', {rt: '\"'}, {rt: 'unknown'}]) assert.equal(D.normalizeSavedFilters(value), null);
   const normalized = D.normalizeSavedFilters({rt:'zon',cats:{indexOf:1},needSubs:2,revs:['Pat',null,'Pat',5,'Alex']});
-  assert.deepEqual(JSON.parse(JSON.stringify(normalized)), {rt:'zon',cats: [], byChip: [],needSubs:[],revs:['Alex','Pat'],groups:[],taskType:'',preset:'all'});
-  assert.equal(D.sameFilters({rt:'plan',revs:['B','A']}, {rt:'plan',cats: [], byChip: [],revs:['A','B'],needSubs:[]}), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(normalized)), {rt:'zon',cats: [],needSubs:[],revs:['Alex','Pat'],groups:[],taskType:'',preset:'all'});
+  assert.equal(D.sameFilters({rt:'plan',revs:['B','A']}, {rt:'plan',cats: [],revs:['A','B'],needSubs:[]}), true);
 });
 
 test('a queue view cannot restore a hidden parent queue from older saved filters', () => {

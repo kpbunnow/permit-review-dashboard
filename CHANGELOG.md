@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.77
+
+- **The Show row holds only what the card you selected splits into.** With **At Permit Issuance** selected it offers Ready To Issue, Balance Due and Needs Verification (and Waiting On Building Permit while a permit is); with **Needs Review** selected, Assigned For Initial Review and Revision Received. With no card selected, or one that does not split, there is no Show row. This is so in every view.
+- **Letting go of a choice in the Show row leaves its card selected.** Click the card to let that go too.
+- **A row at Needs Verification says only that,** with the amount due if there is one. Point at the status to read what to verify, or open Full Details. This is so in Online Permits too, where it was a line under the row. Copy List still names it.
+
 ## 7.76
 
 - **A row that opens another list is called Queue; a row that narrows the list is called Show.** In Online Permits the row of queues was also called Show. In Issued Permits the six queues were large cards without a name; they are the same row now, in the same place, before and after you open one. The open queue is filled in, like the open tab.

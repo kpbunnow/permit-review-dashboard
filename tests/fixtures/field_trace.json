@@ -1,5 +1,5 @@
 {
- "_about": "QC1, kept by hand: every column each registered query returns. [the table cell it must come from ({row.COLUMN} of tools/make_field_trace.py; |day the date only, |upper capitals; other text is a constant), where staff must find it, why when that is nowhere]. Places: row, details, contacts, email, search, link, clock, listed, metrics, panel; for the two arrival views the parts of a stop in the server's answer, and board; ~place: dropping the field changes that place; required: an answer without it is refused; unused: dropping it changes nothing; a date that starts an age or is in an email must say so. clock: per view, the dates the age starts from, in order; no other date may start it. site_places is read by the server: the places are the fields of its answer that change without the value (unlisted: the permit is not shown as approved then; gone: the record is not in the answer; compared: read by the location match, no change here on its own); order: every column, those a kind of row does not name are empty on it. like: the columns not written are that entry's. After a deliberate change, edit this table and run python tools/make_field_trace.py.",
+ "_about": "QC1, kept by hand: every column each registered query returns. [the table cell it must come from ({row.COLUMN} of tools/make_field_trace.py; |day the date only, |upper capitals; other text is a constant), where staff must find it, why when that is nowhere]. Places: row, hover (the hover text of its status), details, contacts, email, search, link, clock, listed, metrics, panel; for the two arrival views the parts of a stop in the server's answer, and board; ~place: dropping the field changes that place; required: an answer without it is refused; unused: dropping it changes nothing; a date that starts an age or is in an email must say so. clock: per view, the dates the age starts from, in order; no other date may start it. site_places is read by the server: the places are the fields of its answer that change without the value (unlisted: the permit is not shown as approved then; gone: the record is not in the answer; compared: read by the location match, no change here on its own); order: every column, those a kind of row does not name are empty on it. like: the columns not written are that entry's. After a deliberate change, edit this table and run python tools/make_field_trace.py.",
  "sources": {
   "active_workflow": {
    "record": "RECORD_ID",
@@ -53,10 +53,10 @@
     "TotalPaid": ["{detail.TOTAL_PAY}", "unused", "evidence only: two rows of one permit must agree"],
     "FeeItems": ["2", "unused", "checked against FeeNew only (Inconsistent data)"],
     "FeeNew": ["1", "~row ~details ~search"],
-    "FeeNewAmount": ["{fee.GF_FEE}", "row details search"],
+    "FeeNewAmount": ["{fee.GF_FEE}", "hover details search"],
     "Holds": ["1", "~row ~details ~search"],
     "OtherOpenCount": ["1", "~row ~details ~search"],
-    "OtherOpen": ["{open.SD_PRO_DES}", "row details search"],
+    "OtherOpen": ["{open.SD_PRO_DES}", "hover details search"],
     "BuildingCount": ["1", "~row ~details ~search"],
     "BuildingNotIssued": ["{building.B1_ALT_ID}~W~{building.B1_APPL_STATUS}~{building.B1_PER_ID1}~{building.B1_PER_ID2}~{building.B1_PER_ID3}", "~row ~details ~search"],
     "NoReview": ["Y", "~details"],

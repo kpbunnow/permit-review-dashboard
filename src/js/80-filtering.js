@@ -1076,9 +1076,7 @@ function removeFilter(kind, value){
     if (kind && kind !== k) return;
     barAll("." + FILTER_INPUT_CLASS[k]).forEach(function(el){
       if (kind && el.value !== value) return;
-      var was = el.checked;
       el.checked = false;
-      if (was && k === "needsub") chooseSubChip(el);
     });
   });
   apply();
@@ -1190,18 +1188,18 @@ function sortByAge(){
   forgetListRows();
 }
 
-// The "Show" row under the cards. A choice in it only filters while its card is
-// selected (chooseSubChip selects it). When the card is let go, its choices are
-// cleared: one left behind would silently narrow the view the next time.
+// The "Show" row under the cards: only the choices of the cards that are
+// selected (7.77), and no row without any. When a card is let go its choices
+// are cleared: one left behind would silently narrow the view the next time.
 function updateSubChips(subCounts, cats, wait){
   var box = document.getElementById("subChips");
   if (!box) return;
-  var open = subChipCards(reviewTypeDef(reviewType()));
+  var open = subChipCards(reviewTypeDef(reviewType())).filter(function(c){ return cats.indexOf(c) >= 0; });
   box.classList.toggle("hidden", !open.length);
   barAll(".f-needsub").forEach(function(e){
     var card = subChipCard(e.value);
     e.closest(".subchip").classList.toggle("hidden", open.indexOf(card) < 0);
-    if (open.indexOf(card) < 0 || cats.indexOf(card) < 0) e.checked = false;
+    if (open.indexOf(card) < 0) e.checked = false;
   });
   if (!open.length) return;
   // The choices at issuance are read from the issuance answer: no number while

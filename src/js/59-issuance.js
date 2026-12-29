@@ -131,7 +131,7 @@ function issuanceStatusInDoubt(p){
 }
 
 // The record status to say on a Balance Due row as well: money is not all that
-// is missing. "" on every other row, which names what to check itself.
+// is missing. "" on every other row, whose words or hover text say it.
 function issuanceAskedText(p, sub){
   var t = sub === SUB_ISS_BALANCE && p.has_iss && p.iss_tasks && p.iss_tasks[0];
   return t && issuanceRecordReasons(t.evidence).length ? t.evidence.recordStatus : "";
@@ -437,7 +437,7 @@ function issuanceRowStatus(p){
 var SUB_ISS_READY = "Ready To Issue", SUB_ISS_VERIFY = "Needs Verification", SUB_ISS_BALANCE = "Balance Due",
     SUB_ISS_UNVERIFIED = "Readiness Not Verified", SUB_ISS_BUILDING = "Waiting On Building Permit";
 
-// One task -> [category, sub], and the sentence the row shows about it.
+// One task -> [category, sub], and the sentence about it (a row at Needs Verification has it as hover text).
 function issuanceCategory(t, ctx, p){
   var reasons = (t.reasons || []).slice();
   if (p && p.iss_conflict) reasons = [{kind: "verify", label: "Conflicting evidence", action: "Compare issuance rows", text: "Issuance rows disagree. Check fees, holds and open tasks in Accela"}];

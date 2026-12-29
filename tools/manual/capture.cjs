@@ -90,8 +90,8 @@ const header = {x: 0, y: 0, width: 1440, height: 134};
 
 SHOTS["overview"] = async p => {
   await ready(p);
-  await mark(p, [["#sectionSwitch", 1, "right"], [".hdr-actions", 2, "left"], ["#reviewTypes", 3, "left"], ["#q", 4, "below"],
-    ["#cardsArea", 5, "below"], ["#countbar", 6, "left"], [firstRec, 7, "left"]]);
+  await mark(p, [["#sectionSwitch", 1, "right"], [".hdr-actions", 2, "left"], ["#reviewTypes", 3, "left"], ["#q", 4, "left"],
+    ["#cardsArea", 5, "left"], ["#countbar", 6, "left"], [firstRec, 7, "left"]]);
   await shot(p, "overview", {clip: {x: 0, y: 0, width: 1440, height: 760}});
 };
 SHOTS["header"] = async p => {
@@ -211,8 +211,8 @@ SHOTS["view-site-plan"] = async p => {
 };
 SHOTS["sign-view"] = async p => {
   await ready(p); await view(p, "sign");
-  await p.locator("#subChips .subchip", {hasText: "Balance Due"}).click(); await p.waitForTimeout(400);
-  await mark(p, [["#subChips .subchip:last-child", 1, "right"]]);
+  await p.locator("#cardsArea .card", {hasText: "At Permit Issuance"}).click(); await p.locator("#subChips .subchip", {hasText: "Balance Due"}).click(); await p.waitForTimeout(400);
+  await mark(p, [["#subChips .subchip:has([value='Needs Verification'])", 1, "right"]]);
   await shot(p, "sign-view", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 490}});
 };
 SHOTS["my-work"] = async p => {
@@ -263,8 +263,8 @@ SHOTS["copy-list"] = async p => {
 };
 SHOTS["needs-review-chips"] = async p => {
   await ready(p);
-  await p.locator("#subChips .subchip", {hasText: "Revision Received"}).click(); await p.waitForTimeout(400);
-  await mark(p, [["#subChips .subchip:last-child", 1, "right"]]);
+  await p.locator("#cardsArea .card", {hasText: "Needs Review"}).click(); await p.locator("#subChips .subchip", {hasText: "Revision Received"}).click(); await p.waitForTimeout(400);
+  await mark(p, [["#subChips .subchip:has([value='Revision Received'])", 1, "right"]]);
   const b = await p.locator("#cardsArea").boundingBox();
   await shot(p, "needs-review-chips", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: b.y + b.height - await hdrBottom(p) + 70}});
 };
