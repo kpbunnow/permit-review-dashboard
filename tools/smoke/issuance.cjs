@@ -1702,8 +1702,14 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#subChips').isVisible(),false);
       await card('Needs Review');await count(p,1);
       assert.equal(await p.locator('#subChips').isVisible(),false,'Waiting has no smaller choices');
-      await card('Needs Review');await card('Permit Ready To Issue');await count(p,5);
-      assert.deepEqual(await show(),['1 No Status Yet','1 In Process','1 No CoO Required','1 Odd <b> status','1 Task Not Active']);
+      await card('Needs Review');
+      // 7.81: nothing is open and staff set No CoO Required: Clean-Up, not Ready To Issue.
+      await card('Other');await count(p,1);
+      const settled=p.locator('.rec[data-record-id="BLDNRC-2099-00603"]');
+      assert.deepEqual([await settled.locator('.st-pill').innerText(),await settled.locator('.rec-date').innerText()],['No CoO Required','03/20/2099']);
+      assert.equal(await p.locator('#subChips').isVisible(),false,'Clean-Up has no smaller choices');
+      await card('Other');await card('Permit Ready To Issue');await count(p,4);
+      assert.deepEqual(await show(),['1 No Status Yet','1 In Process','1 Odd <b> status','1 Task Not Active']);
       await p.locator('#subChips .subchip',{hasText:'In Process'}).click();await count(p,1);
       const first=p.locator('.rec[data-record-id="BLDNRC-2099-00601"]');
       assert.match(await first.innerText(),/Pat Example[\s\S]*Waiting for the synthetic easement[\s\S]*No electrical permit linked/);
@@ -1716,7 +1722,7 @@ module.exports = async function (scenario, origin) {
       rows=rows.slice(1);
       await p.locator('#refreshBtn').click();await idle();await count(p,0);
       assert.ok((await show()).includes('0 In Process'));
-      await p.locator('#activeFilterChips .fchip[data-kind=needsub]').click();await count(p,4);
+      await p.locator('#activeFilterChips .fchip[data-kind=needsub]').click();await count(p,3);
       assert.ok(!(await show()).some(t=>/In Process/.test(t)));
       // The other views keep their own choices.
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
@@ -1762,7 +1768,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await waiting.innerText(),/Fire Inspection not approved \(Pending\)/);
       assert.match(await waiting.innerText(),/Withdrawn, cannot be finished; No plumbing permit linked/);
       assert.match(await p.locator('.rec[data-record-id="BLDNRC-2099-00303"]').innerText(),/No certificate fee/);
-      assert.match(await p.locator('#cardsArea').innerText(),/Ready To Issue[\s\S]*Clean-Up: Task Open, No Certificate Fee/);
+      assert.match(await p.locator('#cardsArea').innerText(),/Ready To Issue[\s\S]*Clean-Up/);
       await (await openDetails(waiting)).click();
       const dlg=p.locator('#drawer');
       assert.match(await dlg.innerText(),/Certificate of Occupancy/);
@@ -1813,7 +1819,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       // The cards say their count and name as two words ("1 Waiting").
       const boxes=(await tree()).names('checkbox');
-      for (const card of ['1 Waiting','1 Ready To Issue','1 Clean-Up: Task Open, No Certificate Fee'])
+      for (const card of ['1 Waiting','1 Ready To Issue','1 Clean-Up'])
         assert.ok(boxes.includes(card),card+' in '+JSON.stringify(boxes));
       // The row's controls in reading order, each with a visible focus ring.
       const id='BLDNCC-2099-00302', row=p.locator('.rec[data-record-id="'+id+'"]');

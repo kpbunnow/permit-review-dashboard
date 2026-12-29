@@ -705,10 +705,27 @@ def survey_cases():
     c.task("Certificate of Occupancy", "Note", "N", "N", "2026-12-18", by=("Pat", "Example"), comment="Not this comment")
     yield c.expects("ready", row={"CoTaskStatus": "In Process", "CoTaskStatusDate": "2026-12-15", "CoTaskBy": "Sam Test",
                                   "CoTaskComment": "Waiting for the synthetic easement"}, days=5)
-    c = base(1034, "R28", "a status like No CoO Required leaves the card as it is")
+    c = base(1034, "R28", "nothing open and the task at No CoO Required: clean-up")
     c.paid().final("Approved").trades()
     c.task("Certificate of Occupancy", "No CoO Required", "Y", "N", "2026-12-15", start="2026-12-14T09:00:00", by=None)
-    yield c.expects("ready", row={"CoTaskStatus": "No CoO Required", "CoTaskBy": "", "CoTaskComment": ""}, days=5)
+    yield c.expects("cleanup", reason="No CoO Required", row={"CoTaskStatus": "No CoO Required", "CoTaskBy": "", "CoTaskComment": ""}, days=5)
+    # 7.81 (D-117): the other settled statuses, one spelled another way, one on
+    # a task that is not active; then the statuses that are not settled.
+    for n, cid, status, lv1, group in ((1071, "R30", "Issued", "Y", "cleanup"), (1072, "R31", " closed", "Y", "cleanup"),
+                                       (1073, "R32", "Void", "N", "cleanup"), (1074, "R33", "Partial CoO Issued", "Y", "ready"),
+                                       (1075, "R34", "Expired Permit", "Y", "ready")):
+        c = base(n, cid, "nothing open and the certificate task at %s: %s" % (status.strip(), group))
+        c.paid().final("Approved").trades()
+        c.task("Certificate of Occupancy", status, lv1, "N", "2026-12-15", start="2026-12-14T09:00:00", by=None)
+        yield c.expects(group, reason=status.strip() if group == "cleanup" else None, days=5)
+    c = base(1076, "R35", "the task at No CoO Required and the fee not paid: still waiting")
+    c.fee(payments=()).final("Approved").trades()
+    c.task("Certificate of Occupancy", "No CoO Required", "Y", "N", "2026-12-15", start="2026-12-14T09:00:00", by=None)
+    yield c.expects("waiting", ["Certificate fee not paid"], days=6)
+    c = base(1077, "R36", "the task at No CoO Required and no fee: clean-up for the fee")
+    c.final("Approved").trades()
+    c.task("Certificate of Occupancy", "No CoO Required", "Y", "N", "2026-12-15", start="2026-12-14T09:00:00", by=None)
+    yield c.expects("cleanup", reason="No certificate fee", days=6)
     # 7.81: not ready, so the wait counts from the task start, not from its status.
     c = base(1035, "R29", "a permit still waiting counts from the task start, whatever its task's status date")
     c.paid().trades()

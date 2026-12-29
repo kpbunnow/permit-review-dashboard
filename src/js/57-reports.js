@@ -1227,9 +1227,16 @@ function bannerAlso(banner, list){
 
 // The flag beside the count: says which source is incomplete and why, and
 // only touches the DOM when its words change.
+function syncPinWarning(){
+  var failed = arrivalsOpen() ? !!ARR.problem :
+    viewSourceIds(reviewType()).some(function(id){ return !!(REPORT_SOURCES[id] || {}).error; });
+  document.getElementById("refreshPinWarn").classList.toggle("hidden", !failed);
+}
 function renderViewIncomplete(list){
   var el = document.getElementById("viewIncomplete");
   if (!el) return;
+  // 7.81: the pinned Refresh Data is pressed far below this notice.
+  syncPinWarning();
   var text = list.length ? [list.map(function(x){ return x.label + " " + x.text; }).join("; ") + "."]
     .concat(list.map(function(x){ return x.note; }).filter(Boolean)).join(" ") : "";
   if (el.getAttribute("data-text") === text) return;

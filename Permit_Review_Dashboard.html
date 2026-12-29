@@ -475,6 +475,7 @@
     border-color:var(--accent); color:var(--accent); box-shadow:var(--shadow-sm); white-space:nowrap; }
   html[data-past-header] .refresh-pin { display:inline-flex; }
   .refresh-pin[aria-disabled="true"] { color:var(--muted); cursor:default; }
+  .refresh-pin-warn { padding:2px 8px; border-radius:var(--radius-xs); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); font-size:12px; }
   /* The last row, and a row reached by keyboard, stay clear of it. */
   html[data-past-header] { scroll-padding-bottom:64px; }
   main#main-content { padding-bottom:72px; }
@@ -2204,7 +2205,9 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
      every section. Shown only once the header's own button is off the screen.
      Not in the filter bar, whose search box has no room to give. -->
 <button id="refreshPin" class="fb-btn refresh-pin" type="button" title="Re-fetch the latest data">
-  <span aria-hidden="true">&#x21bb;</span> <span class="refresh-pin-label">Refresh Data</span></button>
+  <span aria-hidden="true">&#x21bb;</span> <span class="refresh-pin-label">Refresh Data</span>
+  <!-- A failed refresh is said at the top of the page, out of sight from here. -->
+  <span class="refresh-pin-warn hidden" id="refreshPinWarn">&#x26A0; Some Data Was Not Refreshed</span></button>
 
 <main id="main-content">
   <!-- One line above the list: report freshness, data notes (summary only
@@ -2711,6 +2714,10 @@ var CONFIG = {
     // in the order the Show row lists them under Ready To Issue. A status that
     // is not here still gets its choice, spelled as Accela has it.
     TASK_STATUSES: ["In Process", "Ready To Issue", "Partial CoO Issued", "Issued", "No CoO Required", "Expired Permit"],
+    // 7.81 (D-117): at one of these the certificate is settled, so a permit with
+    // nothing left open is Clean-Up (complete the task), not Ready To Issue. The
+    // count db_co_ready reads the same list (report_scripts.CO_SETTLED_STATUSES).
+    SETTLED_STATUSES: ["Issued", "No CoO Required", "Closed", "Void"],
     // The clean-up group's row text, by the state of the certificate fee (COO1 or ZNCOO).
     CLEANUP_REASONS: {
       NONE: "No certificate fee",
@@ -9464,9 +9471,16 @@ function bannerAlso(banner, list){
 
 // The flag beside the count: says which source is incomplete and why, and
 // only touches the DOM when its words change.
+function syncPinWarning(){
+  var failed = arrivalsOpen() ? !!ARR.problem :
+    viewSourceIds(reviewType()).some(function(id){ return !!(REPORT_SOURCES[id] || {}).error; });
+  document.getElementById("refreshPinWarn").classList.toggle("hidden", !failed);
+}
 function renderViewIncomplete(list){
   var el = document.getElementById("viewIncomplete");
   if (!el) return;
+  // 7.81: the pinned Refresh Data is pressed far below this notice.
+  syncPinWarning();
   var text = list.length ? [list.map(function(x){ return x.label + " " + x.text; }).join("; ") + "."]
     .concat(list.map(function(x){ return x.note; }).filter(Boolean)).join(" ") : "";
   if (el.getAttribute("data-text") === text) return;
@@ -13866,6 +13880,7 @@ function renderArrivals(){
   if (note && note.textContent !== ARR.notice) note.textContent = ARR.notice;
   var btn = document.getElementById("arrRefresh");
   if (btn) btn.disabled = !!ARR.loading;
+  syncPinWarning();
   arrivalsSyncPrefsBtn();
   arrivalsSyncDetails();
 }
@@ -14467,6 +14482,10 @@ function certificateVerdict(t, current, conflict){
     flags.push("Some related records could not be read");
     open.push("Verify incomplete related records");
   }
+  // 7.81 (D-117): nothing is left to issue once staff set the task to No CoO
+  // Required, Issued, Closed or Void. Only when nothing else is open.
+  if (!open.length && certificateListed(CONFIG.CO.SETTLED_STATUSES, t.coTask.status))
+    return {group: "cleanup", open: open, flags: flags, reason: t.coTask.status, settled: true};
   return {group: open.length ? "waiting" : "ready", open: open, flags: flags, reason: ""};
 }
 
@@ -14532,10 +14551,10 @@ function setCertificateVerdict(item, current, conflict){
   // 7.79: one status per row, as in the review views. A ready permit says where
   // staff left its task ("In Process"), the words of its choice in the Show row.
   item.status = item.verdict.group === "ready" && item.coTask.status || certificateStatusText(item.verdict);
-  // 7.81 (D-114): a ready permit that staff left at a status counts its days
-  // from the day the status was set, the date a review view counts from too.
+  // 7.81 (D-115): a row that shows its task's own status counts its days from
+  // the day that status was set, the date a review view counts from too.
   // Any other row counts from the task start: a wait is as old as the task.
-  item.sinceStatus = !!(item.verdict.group === "ready" && item.coTask.status && item.coTask.statusDate);
+  item.sinceStatus = !!((item.verdict.group === "ready" || item.verdict.settled) && item.coTask.status && item.coTask.statusDate);
   item.date = item.sinceStatus ? item.coTask.statusDate : item.startsAt;
   item.rawDate = item.sinceStatus ? item.coTask.rawStatusDate : item.startsRaw;
   item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
@@ -14628,14 +14647,14 @@ function certificateCardNames(){
   var n = {};
   n[CAT_NEEDS_REV] = "Waiting";
   n[CAT_READY] = "Ready To Issue";
-  n[CAT_OTHER] = "Clean-Up: Task Open, No Certificate Fee";
+  n[CAT_OTHER] = "Clean-Up";
   return n;
 }
 function certificateCardBlurbs(){
   var b = {};
   b[CAT_NEEDS_REV] = "Check the row for missing approvals, payment, incomplete records or a required refresh.";
   b[CAT_READY] = "A certificate fee (COO1 or ZNCOO) is invoiced and paid; the building permit and every linked trade permit have an approved latest Final, and any reported commercial Fire Inspection task is approved. Check any flags, then confirm in Accela before issuing.";
-  b[CAT_OTHER] = "The Certificate of Occupancy task is open but the permit has no invoiced certificate fee (COO1 or ZNCOO). Close the task or correct the fee in Accela.";
+  b[CAT_OTHER] = "Something to finish in Accela. The certificate task is at Issued, No CoO Required, Closed or Void and was never completed, or it is open and the permit has no invoiced certificate fee (COO1 or ZNCOO). The row says which.";
   return b;
 }
 
@@ -14741,7 +14760,10 @@ function certificateUnreadableHtml(p){
 function certificateListHtml(cls, items){
   return '<ul class="' + cls + '">' + items.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join("") + '</ul>';
 }
-var CERTIFICATE_CLEANUP_TEXT = "The Certificate of Occupancy task is open without an invoiced certificate fee (COO1 or ZNCOO): close the task or correct the fee in Accela.";
+function certificateCleanupText(v){
+  return v.settled ? "Staff set the Certificate of Occupancy task to this status, but the task is not completed in Accela. Complete it there, or correct the status." :
+    "The Certificate of Occupancy task is open without an invoiced certificate fee (COO1 or ZNCOO): close the task or correct the fee in Accela.";
+}
 function certificateSourceHtml(){
   return '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed. Source: ' +
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
@@ -14751,7 +14773,7 @@ function certificateDetailHtml(p){
   if (certificateOthers(p).length) html += '<p class="dr-muted">Other related records (not counted):</p>' + certificateOthersHtml(p);
   html += certificateUnreadableHtml(p);
   if (v.group === "cleanup") {
-    html += '<p><strong>' + esc(v.reason) + '.</strong> ' + CERTIFICATE_CLEANUP_TEXT + '</p>';
+    html += '<p><strong>' + esc(v.reason) + '.</strong> ' + certificateCleanupText(v) + '</p>';
   } else {
     html += '<p><strong>' + esc(v.group === "ready" ? "Ready To Issue." : "Still open:") + '</strong></p>' +
       (v.open.length ? certificateListHtml("cof-open", v.open) : '') +
@@ -19578,7 +19600,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
   if (v) {
     if (v.group === "waiting") cell("Still open (" + v.open.length + ")", certificateListHtml("cof-open", v.open), "dd-next");
     else cell("Next Step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
-      '<strong>' + esc(v.reason) + '</strong>' + drawerSub(CERTIFICATE_CLEANUP_TEXT), "dd-next");
+      '<strong>' + esc(v.reason) + '</strong>' + drawerSub(certificateCleanupText(v)), "dd-next");
     cell("Check By Hand" + (v.flags.length ? " (" + v.flags.length + ")" : ""), v.flags.length ? certificateListHtml("cof-flags", v.flags) :
       '<span class="dr-muted">Nothing flagged</span>', v.flags.length ? "dd-warn" : "");
   } else if (t && t.track === "isd") {
@@ -24819,7 +24841,10 @@ function wirePinnedRefresh(){
     var past = !entries[entries.length - 1].isIntersecting;
     var focused = !past && document.activeElement === pin;
     document.documentElement.toggleAttribute("data-past-header", past);
-    if (focused) btn.focus({preventScroll: true});   // the pinned one is about to hide
+    syncPinWarning();
+    // The pinned one is about to hide; a busy header button takes the focus once it is free.
+    if (focused && btn.disabled) _refreshHadFocus = true;
+    else if (focused) btn.focus({preventScroll: true});
   }).observe(btn);
 }
 

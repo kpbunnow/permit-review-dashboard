@@ -2003,10 +2003,19 @@ _CO_BLOCKING_LINK = _co_linked(
 _CO_ISSUE_DATE = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
                   " AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued' AND G.SD_CHK_LV2 = 'Y'"
                   " AND G.G6_STAT_DD IS NOT NULL)")
+# 7.81 (D-117): a permit whose certificate task is at one of these is Clean-Up on
+# the page (CONFIG.CO.SETTLED_STATUSES; a test keeps the two lists equal). The
+# task read is CO_SQL's own, but for its tie-break on the optional start column.
+CO_SETTLED_STATUSES = ("Issued", "No CoO Required", "Closed", "Void")
+_CO_SETTLED = (_co_norm("(SELECT TOP 1 G.SD_APP_DES FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
+                        " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'"
+                        " ORDER BY CASE WHEN G.SD_CHK_LV1 = 'Y' THEN 0 ELSE 1 END, G.G6_STAT_DD DESC,"
+                        " G.SD_STP_NUM DESC, G.SD_APP_DES)") +
+               " IN (%s)" % ", ".join("'%s'" % s for s in CO_SETTLED_STATUSES))
 _CO_READY_SQL = (_CO_PAID + " AND (NOT " + _CO_TASK_DONE + " OR " + _CO_LATER_OPEN + ")"
                  " AND " + _CO_ISSUE_DATE + " AND " + _co_final_approved("A") +
                  " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR NOT " + _CO_FIRE + " OR " + _CO_FIRE_APPROVED + ")"
-                 " AND NOT " + _CO_BLOCKING_LINK)
+                 " AND NOT " + _CO_BLOCKING_LINK + " AND NOT " + _CO_SETTLED)
 
 # The Certificate of Occupancy list (CO1/CO2, 7.26; DATABASE_VIEWS
 # "certificates"). One row per issued BLDNRC / BLDNCC permit whose

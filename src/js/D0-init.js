@@ -166,7 +166,10 @@ function wirePinnedRefresh(){
     var past = !entries[entries.length - 1].isIntersecting;
     var focused = !past && document.activeElement === pin;
     document.documentElement.toggleAttribute("data-past-header", past);
-    if (focused) btn.focus({preventScroll: true});   // the pinned one is about to hide
+    syncPinWarning();
+    // The pinned one is about to hide; a busy header button takes the focus once it is free.
+    if (focused && btn.disabled) _refreshHadFocus = true;
+    else if (focused) btn.focus({preventScroll: true});
   }).observe(btn);
 }
 

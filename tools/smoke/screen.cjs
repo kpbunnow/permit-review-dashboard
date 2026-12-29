@@ -481,6 +481,21 @@ module.exports = async function (scenario, origin) {
         assert.equal(await p.evaluate(() => document.activeElement.id), "refreshBtn", where);
       }
       await p.setViewportSize({width: 1440, height: 900});
+      // A refresh that fails is said on the button: the notice above the list is out of sight.
+      const warn = p.locator("#refreshPinWarn");
+      await p.evaluate(() => window.scrollTo(0, 1800)); await past(true);
+      assert.equal(await warn.isVisible(), false);
+      await p.unroute("**/ssrs.xml*"); await p.route("**/ssrs.xml*", r => r.fulfill({status: 503, body: "down"}));
+      await btn.click(); await idle(); await warn.waitFor({state: "visible"});
+      assert.match(await btn.innerText(), /Refresh Data\s+\S+ Some Data Was Not Refreshed/);
+      // Scrolled to the top while it runs, the focus waits for the header's button.
+      let go; const held = new Promise(r => { go = r; });
+      await p.unroute("**/ssrs.xml*"); await p.route("**/ssrs.xml*", async r => { await held; await r.fulfill({contentType: "application/xml", body}); });
+      await btn.focus(); await p.keyboard.press("Enter");
+      await p.evaluate(() => window.scrollTo(0, 0)); await past(false); go(); await idle();
+      assert.equal(await p.evaluate(() => document.activeElement.id), "refreshBtn", "focus after a scroll mid-refresh");
+      await p.evaluate(() => window.scrollTo(0, 1800)); await past(true);
+      await warn.waitFor({state: "hidden"});
       await p.locator('input[name=section][value=lu], #sectionSwitch input[value=lu]').first().locator("..").click();
       await p.evaluate(() => { document.querySelector("main").style.minHeight = "3000px"; window.scrollTo(0, 1200); });
       await past(true);

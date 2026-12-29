@@ -367,6 +367,7 @@ function renderArrivals(){
   if (note && note.textContent !== ARR.notice) note.textContent = ARR.notice;
   var btn = document.getElementById("arrRefresh");
   if (btn) btn.disabled = !!ARR.loading;
+  syncPinWarning();
   arrivalsSyncPrefsBtn();
   arrivalsSyncDetails();
 }

@@ -401,12 +401,12 @@ test('what is open comes before the comment, so a long comment never folds it aw
   assert.match(D.certificateStatusTitle(t), /In Process/);
 });
 
-test('a status decides no card; each ready permit has exactly one choice, a waiting one none', () => {
+test('each ready permit has exactly one choice, a waiting one none', () => {
   const D = domain(), long = 'Long status '.repeat(9).trim();
   assert.equal(task(D, {CoTaskStatus: '', CoTaskComment: ''}).actionBy, '', 'a name without a status or comment is nobody\'s action');
   for (const [status, active, sub, says] of [['', 'Y', 'co-none', 'Ready To Issue'], ['', 'N', 'co-idle', 'Ready To Issue'],
     ['in  process', 'Y', 'co:in process', 'In Process'], ['Ready to Issue', 'Y', 'co:ready to issue', 'Ready To Issue'],
-    ['No CoO Required', 'N', 'co:no coo required', 'No CoO Required'], ['Some New Status', 'Y', 'co:some new status', 'Some New Status'],
+    ['Partial CoO Issued', 'N', 'co:partial coo issued', 'Partial CoO Issued'], ['Some New Status', 'Y', 'co:some new status', 'Some New Status'],
     [long, 'Y', ('co:' + long.toLowerCase()).slice(0, 80), long]]) {
     const t = task(D, {CoTaskStatus: status, CoTaskActive: active});
     assert.equal(t.verdict.group, 'ready', status);
@@ -420,6 +420,22 @@ test('a status decides no card; each ready permit has exactly one choice, a wait
   }
   assert.equal(task(D, {FeePaid: 'N'}).chip, '');
   assert.equal(D.certificateStatusTitle(task(D, {FeePaid: 'N', CoTaskStatus: '', CoTaskActive: 'N'})), '', 'most waiting tasks are not active yet');
+});
+
+test('7.81: with nothing open, a settled task status is Clean-Up; it says what to do and counts from that status', () => {
+  const D = domain(), day = d => D.fmtDate(d);
+  for (const [raw, says] of [['Issued', 'Issued'], ['no  coo required', 'No CoO Required'], ['Closed', 'Closed'], ['VOID', 'VOID']]) {
+    const t = task(D, {CoTaskStatus: raw, CoTaskStart: '2099-02-01T08:00:00', CoTaskStartFrom: 'T'});
+    assert.deepEqual([t.verdict.group, t.status, t.chip, day(t.date)], ['cleanup', says, '', '03/20/2099']);
+    assert.equal(D.certificateCategory(t)[0], 'Other');
+    const html = D.certificateDetailHtml({cof_item: t});
+    assert.match(html, /not completed in Accela\. Complete it there, or correct the status/);
+    assert.doesNotMatch(html, /Ready To Issue|without an invoiced/);
+    // Something still open keeps it waiting; an old copy never says to complete it.
+    assert.equal(task(D, {CoTaskStatus: raw, FeePaid: 'N'}).verdict.group, 'waiting');
+    D.setCertificateVerdict(t, false, false);
+    assert.equal(t.verdict.group, 'waiting');
+  }
 });
 
 test('the choices stay in their own view, and a saved one is kept or refused', () => {

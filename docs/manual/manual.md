@@ -53,7 +53,7 @@ Look beside the section switch (Building Code Review, Site Plan Review)
 for the last load time and record count. A review list
 does not update from Accela by itself while you work. Click **Refresh Data**
 after a change in Accela. When you scroll down and the button at the top is out
-of sight, the same button is in the bottom right corner of the window. See [Data freshness](#refreshing-data-and-report-status).
+of sight, the same button is in the bottom right corner of the window. It says **Some Data Was Not Refreshed** when a refresh failed: scroll up to read which. See [Data freshness](#refreshing-data-and-report-status).
 
 ## A simple daily routine
 
@@ -480,17 +480,17 @@ is shown, however old.
 |---|---|
 | Ready To Issue | At least one active invoiced certificate fee is fully paid: COO1, or ZNCOO for a zoning change of use. Either one is enough. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. If a commercial permit has a Fire Inspection task, it needs approval. |
 | Waiting | The row explains what to check. A payment or approval may be missing. If the data is old or a refresh failed, refresh again before you act. |
-| Clean-Up: Task Open, No Certificate Fee | The Certificate of Occupancy task is active (open) but the permit has no invoiced COO1 or ZNCOO fee. Close the task or correct the fee in Accela. A task still waiting under **Up Next** in Accela is not open, so its permit is not listed until one of these fees is invoiced or the task becomes active. |
+| Clean-Up | Something to finish in Accela; the row says which. **Issued, No CoO Required, Closed or Void:** nothing is left open and staff set the certificate task to this status, but the task was never completed. Complete it. **No certificate fee**, or one that is not invoiced, voided or credited: the task is active (open) without an invoiced COO1 or ZNCOO fee. Close the task or correct the fee. A task still waiting under **Up Next** in Accela is not open, so its permit is not listed until one of these fees is invoiced or the task becomes active. |
 
 **The status of the certificate task.** When staff set a status on the
 Certificate of Occupancy task in Accela, such as In Process, a permit under
 Ready To Issue shows that status in place of Ready To Issue. A Waiting permit
 still says how much is open; point at its status, or open Full Details, for the
 status of the task. The **Staff** column names who set it. The comment they
-entered is on the line under the row, and in Full Details with its date. The
-status does not decide the group: a permit at In Process is still on the Ready To
+entered is on the line under the row, and in Full Details with its date. A
+permit at In Process or Partial CoO Issued is still on the Ready To
 Issue card when its fee is paid and its Finals are approved, so read the comment
-before you issue.
+before you issue. At Issued, No CoO Required, Closed or Void it is under Clean-Up.
 
 Select **Ready To Issue** and the **Show** row splits it by that status. **No
 Status Yet** has the permits nobody has set one on. **Task Not Active** has those
@@ -537,10 +537,10 @@ trade with no linked permit says so. Related records that are not trade
 permits, such as an Early Start permit, are below the table: open
 **Other Related Records, Not Counted**.
 
-**Date** and **Days** follow the status on the row. On a **Ready To Issue**
-permit whose certificate task has a status, such as **In Process**, the date is
-the day that status was set and **Days** counts calendar days since then. On a
-Waiting or Clean-Up permit, and on a ready one with no status yet, they count from the day the
+**Date** and **Days** follow the status on the row. Where the row shows the
+certificate task's own status, such as **In Process**, the date is
+the day that status was set and **Days** counts calendar days since then. On every
+other row (Waiting, no certificate fee, no status yet) they count from the day the
 Certificate of Occupancy task became active. Point at the date to see which
 date it is. When Accela does not record
 the day the task became active, the dashboard uses the date the workflow step before the

@@ -385,7 +385,7 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
   if (v) {
     if (v.group === "waiting") cell("Still open (" + v.open.length + ")", certificateListHtml("cof-open", v.open), "dd-next");
     else cell("Next Step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
-      '<strong>' + esc(v.reason) + '</strong>' + drawerSub(CERTIFICATE_CLEANUP_TEXT), "dd-next");
+      '<strong>' + esc(v.reason) + '</strong>' + drawerSub(certificateCleanupText(v)), "dd-next");
     cell("Check By Hand" + (v.flags.length ? " (" + v.flags.length + ")" : ""), v.flags.length ? certificateListHtml("cof-flags", v.flags) :
       '<span class="dr-muted">Nothing flagged</span>', v.flags.length ? "dd-warn" : "");
   } else if (t && t.track === "isd") {

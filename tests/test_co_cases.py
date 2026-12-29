@@ -204,6 +204,11 @@ class COCaseSqlStage(unittest.TestCase):
                                  "stage probe-ready: %s (%s)" % (c["id"], c["title"]))
         self.assertEqual(len(ready), sum(1 for c in self.cases if c["expect"].get("group") == "ready"))
 
+    def test_the_count_and_the_page_have_the_same_settled_statuses(self):
+        text = open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8").read()
+        listed = re.search(r"SETTLED_STATUSES: \[([^\]]*)\]", text).group(1)
+        self.assertEqual(tuple(re.findall(r'"([^"]*)"', listed)), rs.CO_SETTLED_STATUSES)
+
     def test_the_owner_question_probes_count_their_cases(self):
         db = co_sqlite.connect()
         self.addCleanup(db.close)

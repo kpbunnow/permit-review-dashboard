@@ -277,6 +277,10 @@ var CONFIG = {
     // in the order the Show row lists them under Ready To Issue. A status that
     // is not here still gets its choice, spelled as Accela has it.
     TASK_STATUSES: ["In Process", "Ready To Issue", "Partial CoO Issued", "Issued", "No CoO Required", "Expired Permit"],
+    // 7.81 (D-117): at one of these the certificate is settled, so a permit with
+    // nothing left open is Clean-Up (complete the task), not Ready To Issue. The
+    // count db_co_ready reads the same list (report_scripts.CO_SETTLED_STATUSES).
+    SETTLED_STATUSES: ["Issued", "No CoO Required", "Closed", "Void"],
     // The clean-up group's row text, by the state of the certificate fee (COO1 or ZNCOO).
     CLEANUP_REASONS: {
       NONE: "No certificate fee",
