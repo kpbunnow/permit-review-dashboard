@@ -112,7 +112,7 @@ function landUseXml(records, subtasks){
 // one changed inspection date the expectations do not know about, and the
 // run must fail: proof that the checks can catch a wrong answer.
 const ISSUED_RULES = {noInspectionAfter: 90, nextAfter: 45, failedAfter: 30,
-  expire: [21, 24], renewal: [24, 28], expired: [28, 36], pageRows: 1000};
+  expire: [21, 24], renewal: [24, 28], expired: [28, 1200], pageRows: 1000};   // expired: no upper end since December 24, 2026
 function localDayDiff(iso, now){
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
   return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(y, m - 1, d)) / 86400000);

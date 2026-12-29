@@ -299,6 +299,28 @@ test('commercial Fire evidence agrees across the decision and sign-off table', (
   }
 });
 
+test('7.81: a ready permit counts its days from the day its status was set, any other from the task start', () => {
+  const D = domain(), day = d => D.fmtDate(d);
+  const at = {CoTaskStatus: 'In Process', CoTaskStatusDate: '2099-03-20', CoTaskStart: '2099-02-01T08:00:00', CoTaskStartFrom: 'T'};
+  const t = item(D, at);
+  assert.equal(t.status, 'In Process');
+  assert.deepEqual([day(t.date), day(D.reviewTasks({has_cof: true, cof_item: t}, 'cof')[0].date)], ['03/20/2099', '03/20/2099']);
+  assert.match(D.certificateDetailHtml({cof_item: t}), /Task Active Since<\/dt><dd>02\/01\/2099/);
+  // Not ready, a copy that is not current, no status or no status date: the task start.
+  const start = [item(D, Object.assign({}, at, {FinalResult: ''})), item(D, Object.assign({}, at, {CoTaskStatus: ''})),
+    item(D, Object.assign({}, at, {CoTaskStatusDate: ''}))];
+  for (const x of start) assert.equal(day(x.date), '02/01/2099');
+  D.setCertificateVerdict(t, false, false);
+  assert.equal(day(t.date), '02/01/2099');
+  D.setCertificateVerdict(t, true, false);
+  assert.equal(day(t.date), '03/20/2099', 'and back');
+  // Completed before with no start: the status date is known, so days are counted and nothing says they are not.
+  const again = item(D, Object.assign({}, at, {CoTaskStart: '', CoTaskStartFrom: '', CoTaskReopened: 'Y'}));
+  assert.equal(day(again.date), '03/20/2099');
+  assert.doesNotMatch(again.comments, /start date not reported/);
+  assert.doesNotMatch(D.certificateDetailHtml({cof_item: again}), /no days are counted/);
+});
+
 test('unreadable links cannot support a claim that a trade is missing', () => {
   const D = domain(), t = item(D, {Links: 'broken'});
   const html = D.certificateDetailHtml({cof_item: t});
@@ -310,7 +332,8 @@ test('the certificate age explains which date staff are reading, even on fallbac
   const D = domain(), permits = new Map();
   D.mergeCertificateRows(permits, D.parseCertificatesXml(XML));
   const clocks = Array.from(permits.values(), p => D.recordClock(p, 'co'));
-  assert.match(clocks[0].from, /certificate task start/);
+  // 7.81: the first is ready with a dated status.
+  assert.equal(clocks[0].from, 'the certificate task status date, 03/03/2099');
   assert.match(clocks[1].from, /earlier workflow step/);
   assert.match(clocks[2].from, /issue date/);
   for (const clock of clocks) assert.doesNotMatch(clock.label, /Since status/);
@@ -378,12 +401,12 @@ test('what is open comes before the comment, so a long comment never folds it aw
   assert.match(D.certificateStatusTitle(t), /In Process/);
 });
 
-test('a status decides no card; each ready permit has exactly one choice, a waiting one none', () => {
+test('each ready permit has exactly one choice, a waiting one none', () => {
   const D = domain(), long = 'Long status '.repeat(9).trim();
   assert.equal(task(D, {CoTaskStatus: '', CoTaskComment: ''}).actionBy, '', 'a name without a status or comment is nobody\'s action');
   for (const [status, active, sub, says] of [['', 'Y', 'co-none', 'Ready To Issue'], ['', 'N', 'co-idle', 'Ready To Issue'],
     ['in  process', 'Y', 'co:in process', 'In Process'], ['Ready to Issue', 'Y', 'co:ready to issue', 'Ready To Issue'],
-    ['No CoO Required', 'N', 'co:no coo required', 'No CoO Required'], ['Some New Status', 'Y', 'co:some new status', 'Some New Status'],
+    ['Partial CoO Issued', 'N', 'co:partial coo issued', 'Partial CoO Issued'], ['Some New Status', 'Y', 'co:some new status', 'Some New Status'],
     [long, 'Y', ('co:' + long.toLowerCase()).slice(0, 80), long]]) {
     const t = task(D, {CoTaskStatus: status, CoTaskActive: active});
     assert.equal(t.verdict.group, 'ready', status);
@@ -397,6 +420,22 @@ test('a status decides no card; each ready permit has exactly one choice, a wait
   }
   assert.equal(task(D, {FeePaid: 'N'}).chip, '');
   assert.equal(D.certificateStatusTitle(task(D, {FeePaid: 'N', CoTaskStatus: '', CoTaskActive: 'N'})), '', 'most waiting tasks are not active yet');
+});
+
+test('7.81: with nothing open, a settled task status is Clean-Up; it says what to do and counts from that status', () => {
+  const D = domain(), day = d => D.fmtDate(d);
+  for (const [raw, says] of [['Issued', 'Issued'], ['no  coo required', 'No CoO Required'], ['Closed', 'Closed'], ['VOID', 'VOID']]) {
+    const t = task(D, {CoTaskStatus: raw, CoTaskStart: '2099-02-01T08:00:00', CoTaskStartFrom: 'T'});
+    assert.deepEqual([t.verdict.group, t.status, t.chip, day(t.date)], ['cleanup', says, '', '03/20/2099']);
+    assert.equal(D.certificateCategory(t)[0], 'Other');
+    const html = D.certificateDetailHtml({cof_item: t});
+    assert.match(html, /not completed in Accela\. Complete it there, or correct the status/);
+    assert.doesNotMatch(html, /Ready To Issue|without an invoiced/);
+    // Something still open keeps it waiting; an old copy never says to complete it.
+    assert.equal(task(D, {CoTaskStatus: raw, FeePaid: 'N'}).verdict.group, 'waiting');
+    D.setCertificateVerdict(t, false, false);
+    assert.equal(t.verdict.group, 'waiting');
+  }
 });
 
 test('the choices stay in their own view, and a saved one is kept or refused', () => {

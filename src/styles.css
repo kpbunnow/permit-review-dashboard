@@ -462,6 +462,17 @@
   .fb-btn:focus-visible, .fb-clear:focus-visible, .fchip:focus-visible, .fb-link:focus-visible {
     outline:3px solid var(--focus); outline-offset:2px;
   }
+  /* 7.81: Refresh Data while the header is off the screen (wirePinnedRefresh). */
+  .refresh-pin { display:none; position:fixed; right:16px; bottom:16px; z-index:110; min-height:40px;
+    border-color:var(--accent); color:var(--accent); box-shadow:var(--shadow-sm); white-space:nowrap;
+    flex-wrap:wrap; justify-content:center; max-width:calc(100vw - 32px); }
+  html[data-past-header] .refresh-pin { display:inline-flex; }
+  .refresh-pin[aria-disabled="true"] { color:var(--muted); cursor:default; }
+  .refresh-pin-warn { padding:2px 8px; border-radius:var(--radius-xs); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); font-size:12px; }
+  /* The last row, and a row reached by keyboard, stay clear of it. */
+  html[data-past-header] { scroll-padding-bottom:64px; }
+  main#main-content { padding-bottom:72px; }
+  @media print { html[data-past-header] .refresh-pin { display:none; } }
   .fb-count {
     min-width:20px; padding:0 6px; border-radius:100px; text-align:center;
     background:var(--accent); color:var(--on-accent); font-size:12px; line-height:20px;

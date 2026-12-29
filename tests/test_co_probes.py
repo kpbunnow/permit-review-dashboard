@@ -80,7 +80,7 @@ class COProbeTests(unittest.TestCase):
         key = "SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3"
         db.executescript("""
             CREATE TABLE B1PERMIT (%(k)s, B1_ALT_ID, REC_STATUS, B1_APPL_STATUS, B1_PER_CATEGORY);
-            CREATE TABLE GPROCESS (%(k)s, SD_PRO_DES, SD_APP_DES, SD_CHK_LV1, SD_CHK_LV2, G6_STAT_DD);
+            CREATE TABLE GPROCESS (%(k)s, SD_PRO_DES, SD_APP_DES, SD_CHK_LV1, SD_CHK_LV2, G6_STAT_DD, SD_STP_NUM INTEGER);
             CREATE TABLE F4FEEITEM (%(k)s, FEEITEM_SEQ_NBR, REC_STATUS, GF_COD, GF_ITEM_STATUS_FLAG, GF_FEE);
             CREATE TABLE X4PAYMENT_FEEITEM (%(k)s, FEEITEM_SEQ_NBR, FEE_ALLOCATION, REC_STATUS);
             CREATE TABLE BPERMIT_DETAIL (%(k)s, BALANCE);
@@ -99,7 +99,7 @@ class COProbeTests(unittest.TestCase):
         db.execute("INSERT INTO XAPP2REF VALUES ('MADISON','90','X','Y','1','X','Y','A')")  # 1 under a land use record
 
         def task(n, name, status, lv1, lv2, day="2026-12-01"):
-            db.execute("INSERT INTO GPROCESS VALUES (?,?,?,?,?,?,?,?,?)", ids(n) + (name, status, lv1, lv2, day))
+            db.execute("INSERT INTO GPROCESS VALUES (?,?,?,?,?,?,?,?,?,NULL)", ids(n) + (name, status, lv1, lv2, day))
 
         for n in ("1", "2", "3", "4", "6", "7", "8", "10", "11"):
             task(n, "Permit Issuance", "Issued", "N", "Y")
@@ -192,7 +192,6 @@ class COProbeTests(unittest.TestCase):
         # 7.43: the Days fallback. Permits 1 and 4 have an active certificate
         # task; Permit Issuance (completed) comes before it only when its step
         # number is lower, and a step after it never counts.
-        self.db.execute("ALTER TABLE GPROCESS ADD COLUMN SD_STP_NUM INTEGER")
         self.db.execute("UPDATE GPROCESS SET SD_STP_NUM = 8 WHERE SD_PRO_DES = 'Certificate of Occupancy'")
         self.db.execute("UPDATE GPROCESS SET SD_STP_NUM = 9 WHERE SD_PRO_DES = 'Permit Issuance'")
         self.assertEqual(self.count("db_co_task_start_previous"), 0)

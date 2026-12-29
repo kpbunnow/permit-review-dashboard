@@ -36,7 +36,7 @@ const xmlAttr = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').re
 // identifies a permit.
 function permitSpec(r, twinOf){
   const look = twinOf === undefined ? r : twinOf;
-  const done = r % 5, pending = r % 3 ? 0 : 1, age = (r * 37) % 2193;
+  const done = r % 5, pending = r % 3 ? 0 : 1, age = (r * 37) % 3654;
   return {
     r, id: 'ISD-2099-' + pad(r, 6),
     address: (100 + look) + ' Example Ave', description: 'Ownership permit ' + r,

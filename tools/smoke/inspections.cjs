@@ -215,6 +215,12 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator('#arrivalsBoard [data-group="' + "i:" + big.inspector_id + '"] [data-stop]').count(), 159, "one stop above it left the list");
     const shift = await target.evaluate(el => el.getBoundingClientRect().top) - before;
     assert.ok(Math.abs(shift) < 4, "the stop being read moved " + shift + " px on refresh");
+    // 7.81: the pinned Refresh Data reads the inspections again too, from here.
+    const read = reads;
+    await p.locator("#refreshPin").click();
+    await p.waitForFunction(() => !document.getElementById("refreshBtn").disabled && !document.getElementById("arrRefresh").disabled);
+    assert.equal(reads, read + 1);
+    assert.ok(Math.abs(await target.evaluate(el => el.getBoundingClientRect().top) - before) < 4, "in place after Refresh Data too");
   });
 
   await scenario("Inspections: street predictions list the stops under their columns and four categories", async p => {

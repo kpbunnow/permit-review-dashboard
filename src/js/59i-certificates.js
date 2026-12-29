@@ -151,6 +151,10 @@ function certificateVerdict(t, current, conflict){
     flags.push("Some related records could not be read");
     open.push("Verify incomplete related records");
   }
+  // 7.81 (D-117): nothing is left to issue once staff set the task to No CoO
+  // Required, Issued, Closed or Void. Only when nothing else is open.
+  if (!open.length && certificateListed(CONFIG.CO.SETTLED_STATUSES, t.coTask.status))
+    return {group: "cleanup", open: open, flags: flags, reason: t.coTask.status, settled: true};
   return {group: open.length ? "waiting" : "ready", open: open, flags: flags, reason: ""};
 }
 
@@ -174,15 +178,17 @@ function certificateItemFromRow(row){
   // agree with the task and approval flags before staff can rely on them.
   var fireStatus = clean(row.FireStatus);
   var consistent = !fireStatus || (fire === "Y" && (collapse(fireStatus) === "approved") === fireApproved);
+  var from = start || (before ? null : issued);
   var item = {
     id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate Of Occupancy",
-    date: start || (before ? null : issued), rawDate: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
+    // startsAt: the task start, or what stands in for it. date: the day the row counts from (setCertificateVerdict).
+    startsAt: from, startsRaw: start ? clean(row.CoTaskStart) : before ? "" : raw, issued: issued,
     recordStatus: clean(row.Status), type: issuedTypeText(row),
     commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
     fee: {state: feeState, paid: clean(row.FeePaid) === "Y"},
     // 7.78: when the status was set and the comment entered with it (who set it
     // is actionBy, below, which gets one display name per person).
-    coTask: {status: certificateTaskStatus(row.CoTaskStatus), active: taskActive, start: start,
+    coTask: {rawStatusDate: clean(row.CoTaskStatusDate), status: certificateTaskStatus(row.CoTaskStatus), active: taskActive, start: start,
       statusDate: parseDate(clean(row.CoTaskStatusDate)), comment: clean(row.CoTaskComment),
       // 7.43: T = Accela's track start, P = when the step before finished.
       startFrom: start ? (previous ? "previous" : "track") : "", completedBefore: before,
@@ -207,13 +213,19 @@ function certificateDataCurrent(reports, now){
 
 // D-30: such a permit has no date and no days, so its row and the first line
 // of Full details say why.
-function certificateStartNote(item){ return item.coTask.completedBefore && !item.coTask.start ? "Task start date not reported" : ""; }
+function certificateStartNote(item){ return item.coTask.completedBefore && !item.date ? "Task start date not reported" : ""; }
 // Re-evaluate after merging all sources and whenever the retained copy changes age or health.
 function setCertificateVerdict(item, current, conflict){
   item.verdict = certificateVerdict(item, current, conflict);
   // 7.79: one status per row, as in the review views. A ready permit says where
   // staff left its task ("In Process"), the words of its choice in the Show row.
   item.status = item.verdict.group === "ready" && item.coTask.status || certificateStatusText(item.verdict);
+  // 7.81 (D-115): a row that shows its task's own status counts its days from
+  // the day that status was set, the date a review view counts from too.
+  // Any other row counts from the task start: a wait is as old as the task.
+  item.sinceStatus = !!((item.verdict.group === "ready" || item.verdict.settled) && item.coTask.status && item.coTask.statusDate);
+  item.date = item.sinceStatus ? item.coTask.statusDate : item.startsAt;
+  item.rawDate = item.sinceStatus ? item.coTask.rawStatusDate : item.startsRaw;
   item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
   // First, because a long comment is folded after its start (trackCommentsHtml).
   // One line: what is open, the comment staff entered, then what to check.
@@ -304,14 +316,14 @@ function certificateCardNames(){
   var n = {};
   n[CAT_NEEDS_REV] = "Waiting";
   n[CAT_READY] = "Ready To Issue";
-  n[CAT_OTHER] = "Clean-Up: Task Open, No Certificate Fee";
+  n[CAT_OTHER] = "Clean-Up";
   return n;
 }
 function certificateCardBlurbs(){
   var b = {};
   b[CAT_NEEDS_REV] = "Check the row for missing approvals, payment, incomplete records or a required refresh.";
   b[CAT_READY] = "A certificate fee (COO1 or ZNCOO) is invoiced and paid; the building permit and every linked trade permit have an approved latest Final, and any reported commercial Fire Inspection task is approved. Check any flags, then confirm in Accela before issuing.";
-  b[CAT_OTHER] = "The Certificate of Occupancy task is open but the permit has no invoiced certificate fee (COO1 or ZNCOO). Close the task or correct the fee in Accela.";
+  b[CAT_OTHER] = "Something to finish in Accela. The certificate task is at Issued, No CoO Required, Closed or Void and was never completed, or it is open and the permit has no invoiced certificate fee (COO1 or ZNCOO). The row says which.";
   return b;
 }
 
@@ -365,7 +377,8 @@ function certificateFacts(p){
   var t = p.cof_item, none = '<span class="dr-muted">Not reported</span>';
   var fee = {INVOICED: "Invoiced", NEW: "Assessed, not invoiced", OTHER: "Voided or credited", NONE: "None"}[t.fee.state];
   var startText = !t.coTask.start ? '<span class="dr-muted">Not reported; ' + (t.coTask.completedBefore ?
-      'the task was completed before, so no days are counted' : 'days are counted from issue') + '</span>' :
+      'the task was completed before' + (t.date ? '' : ', so no days are counted') : t.sinceStatus ? 'issued ' + esc(fmtDate(t.issued)) :
+      'days are counted from issue') + '</span>' :
     esc(fmtDate(t.coTask.start)) + (t.coTask.startFrom === "previous" ?
       ' <span class="dr-muted">(estimated from the latest completed earlier workflow step)</span>' : '');
   return [
@@ -416,7 +429,10 @@ function certificateUnreadableHtml(p){
 function certificateListHtml(cls, items){
   return '<ul class="' + cls + '">' + items.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join("") + '</ul>';
 }
-var CERTIFICATE_CLEANUP_TEXT = "The Certificate of Occupancy task is open without an invoiced certificate fee (COO1 or ZNCOO): close the task or correct the fee in Accela.";
+function certificateCleanupText(v){
+  return v.settled ? "Staff set the Certificate of Occupancy task to this status, but the task is not completed in Accela. Complete it there, or correct the status." :
+    "The Certificate of Occupancy task is open without an invoiced certificate fee (COO1 or ZNCOO): close the task or correct the fee in Accela.";
+}
 function certificateSourceHtml(){
   return '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed. Source: ' +
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
@@ -426,7 +442,7 @@ function certificateDetailHtml(p){
   if (certificateOthers(p).length) html += '<p class="dr-muted">Other related records (not counted):</p>' + certificateOthersHtml(p);
   html += certificateUnreadableHtml(p);
   if (v.group === "cleanup") {
-    html += '<p><strong>' + esc(v.reason) + '.</strong> ' + CERTIFICATE_CLEANUP_TEXT + '</p>';
+    html += '<p><strong>' + esc(v.reason) + '.</strong> ' + certificateCleanupText(v) + '</p>';
   } else {
     html += '<p><strong>' + esc(v.group === "ready" ? "Ready To Issue." : "Still open:") + '</strong></p>' +
       (v.open.length ? certificateListHtml("cof-open", v.open) : '') +

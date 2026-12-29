@@ -94,7 +94,7 @@ import site_plan_approvals
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.80"
+VERSION = "7.81"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -247,15 +247,15 @@ ISSUANCE_SQL_TIMEOUT = 60
 ISSUANCE_SQL = report_scripts.ISSUANCE_SQL
 
 # Issued-permit summary (report_scripts.ISSUED_SQL, roadmap S1, 6.10 trial):
-# permits issued in the last six years (2,193 days; 1,097 in 6.43-7.79) and not yet
+# permits issued in the last ten years (3,654 days; 2,193 in 7.80, 1,097 in 6.43-7.79) and not yet
 # closed, live through ERDBPROD (6.39: their inspection summary is its own
 # companion query, ISSUED_INSPECTIONS_SQL, below).
 # 6.38 (staff request): up to 120 seconds for the wider list; 6.44: 150 (the
 # three-year list timed out in the app, where its contacts and inspection
-# summary run at the same time); 7.80: 240 for each of the three, for six
-# years (a list that takes longer is accepted, one that times out is not). The page waits longer than this plus the
+# summary run at the same time); 7.80: 240 for each of the three, 7.81:
+# 360, for ten years (a list that takes longer is accepted, one that times out is not). The page waits longer than this plus the
 # server's 30-second margin (CONFIG.ISSUED_REPORT_TIMEOUT_MS).
-ISSUED_SQL_TIMEOUT = 240
+ISSUED_SQL_TIMEOUT = 360
 ISSUED_SQL = report_scripts.ISSUED_SQL
 # A hard bound, never a silent cut: an answer over it is refused in full.
 # 6.38: 90 days held about 5,400 permits (December 2026), so two years could
@@ -266,21 +266,22 @@ ISSUED_SQL = report_scripts.ISSUED_SQL
 # Measured (sql_dev check --live, December 10, 2026): 36,821 permits in 82 s;
 # their inspection summary 27 s; their 70,137 contacts 80 s.
 # 7.80 (six years): the city's counts were 36,855 permits over three years and
-# 41,460 over five (--diagnose --database, December 2026), so the room stays.
-ISSUED_PAYLOAD_BUDGET = {"max_rows": 90000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 8192}
+# 41,460 over five (--diagnose --database, December 2026). 7.81 (ten years):
+# 120,000 rows of room (the maintainer), and bytes for as many.
+ISSUED_PAYLOAD_BUDGET = {"max_rows": 120000, "max_bytes": 96 * 1024 * 1024, "max_value_chars": 8192}
 
 # The contacts on those permits (report_scripts.ISSUED_CONTACTS_SQL, 6.33):
 # loaded with the Issued permits view. Usually one or two per permit.
-ISSUED_CONTACTS_SQL_TIMEOUT = 240
+ISSUED_CONTACTS_SQL_TIMEOUT = 360
 ISSUED_CONTACTS_SQL = report_scripts.ISSUED_CONTACTS_SQL
 ISSUED_CONTACTS_PAYLOAD_BUDGET = {"max_rows": 300000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 4000}
 
 # Their inspection summary (report_scripts.ISSUED_INSPECTIONS_SQL, 6.39): one
 # row per issued permit, loaded with the view like the contacts. The four
 # Issued permits queues read it; the list itself does not wait for it.
-ISSUED_INSPECTIONS_SQL_TIMEOUT = 240
+ISSUED_INSPECTIONS_SQL_TIMEOUT = 360
 ISSUED_INSPECTIONS_SQL = report_scripts.ISSUED_INSPECTIONS_SQL
-ISSUED_INSPECTIONS_PAYLOAD_BUDGET = {"max_rows": 90000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 400}
+ISSUED_INSPECTIONS_PAYLOAD_BUDGET = {"max_rows": 120000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 400}
 
 # Online intake (report_scripts.INTAKE_SQL, 6.50 trial): every BLD record left
 # at an open Intake task, with its applicant and professional, live through
@@ -745,7 +746,7 @@ DATABASE_VIEWS = {
                            "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3",
                            "AssignedStaff"),
                "grain": "one row per issued permit",
-               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 2193 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
+               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 3654 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
                "payload": ISSUED_PAYLOAD_BUDGET},
     "issued_contacts": {"report": "issued_contacts", "freshness": "live", "need_rows": False, "schema": 1,
                         "role": "enrichment", "load": "on demand", "probe": "db_issued_contacts_live",

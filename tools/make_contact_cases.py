@@ -217,7 +217,7 @@ def hand_cases():
     k.contact("Owner", "Sam", "Test", None, k.number(), k.mail("sam"), ends="2099-03-17")
     k.contact("Applicant", "Pat", "Example", None, k.number(1), k.mail("pat"), ends="2099-03-18")
     k.expects([shown("Pat Example", ["Applicant"], k.phone(1), k.mail("pat"))], draft={k.mail("pat"): "to"})
-    k = new(12, "issued more than six years ago: only the certificate list names it", lists=("co",), issued_on="2092-03-02")
+    k = new(12, "issued more than ten years ago: only the certificate list names it", lists=("co",), issued_on="2088-03-02")
     k.pro("Contractor", "Pat", "Example", "Example Builders", k.number(), k.mail("pat"), primary="Y")
     k.expects([shown("Example Builders · Pat Example", ["Contractor"], k.phone(), k.mail("pat"))],
               draft={k.mail("pat"): "to"})
@@ -306,8 +306,8 @@ def step_plan():
     says: {case number: what its empty panel says}, where not "none".
     """
     def pat(n, person="pat", role="Applicant", lists=("issued", "co")):
-        # Issued Permits lists only the last six years.
-        k = Case(n, "refresh step", lists=lists, issued_on="2099-02-16" if "issued" in lists else "2092-03-02")
+        # Issued Permits lists only the last ten years.
+        k = Case(n, "refresh step", lists=lists, issued_on="2099-02-16" if "issued" in lists else "2088-03-02")
         k.contact(role, "Pat", "Example", None, k.number(), k.mail(person))
         return k.expects([shown("Pat Example", [role], k.phone(), k.mail(person))], draft={k.mail(person): "to"})
 

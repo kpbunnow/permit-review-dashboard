@@ -157,7 +157,7 @@ function clockFrom(p, facts, trk, start, line){
   }
   if (trk === "cof" && p.cof_item) {
     var task = p.cof_item.coTask;
-    var source = !task.start ? "issue date" : task.startFrom === "previous" ?
+    var source = p.cof_item.sinceStatus ? "certificate task status date" : !task.start ? "issue date" : task.startFrom === "previous" ?
       "earlier workflow step (estimated start)" : "certificate task start";
     return { days: days, date: stxt, label: "Since " + source + " " + stxt, cat: cat, sub: sub,
              from: "the " + source + ", " + stxt };

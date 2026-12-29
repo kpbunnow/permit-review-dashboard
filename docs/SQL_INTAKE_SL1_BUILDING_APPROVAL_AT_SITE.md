@@ -26,7 +26,7 @@ tasks or the LM readiness.
 |---|---|
 | Building Code list | A permit can leave it after its approval |
 | Review history in Metrics | Holds review tasks with a status in the last 180 days, and at most 40,000 of them |
-| Issued permits | An issued permit does not prove which review approved it, or in which round. The list also ends after six years (three until 7.79) or when the permit closes |
+| Issued permits | An issued permit does not prove which review approved it, or in which round. The list also ends after ten years (three until 7.79) or when the permit closes |
 | Site Plan query | Returns one display address, and no parcel |
 
 ## Decisions for the maintainer

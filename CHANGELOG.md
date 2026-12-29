@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.81
+
+- **Refresh Data is always within reach.** Scroll down and the button appears in the bottom right corner of the window, in every view, Site Plan Review and Inspections. It does what the one at the top does, and you keep your place in the list. At the top of the page there is only the one in the header.
+- **Issued Permits goes back ten years** (3,654 days by issue date; it was six years, 2,193 days). Up to 120,000 permits are accepted, 30,000 more than before, and each of its three queries may take 360 seconds instead of 240. Certificate Of Occupancy is not affected: it lists permits of any age.
+- **Certificate Of Occupancy counts days from the status.** Where the row shows the certificate task's own status, such as In Process, the date is the day that status was set, and Days counts from it. Every other row still counts from the day the task became active. The column is called **Date**, as in the review views; point at a date to see which one it is. Copy List and Full Details use the same date.
+- **Permits that need no certificate leave Ready To Issue.** When nothing else is open and staff set the certificate task to Issued, No CoO Required, Closed or Void, the permit is on the **Clean-Up** card: complete the task in Accela and it leaves the list. In Process, Partial CoO Issued and Expired Permit stay on Ready To Issue. The card is now called Clean-Up, because it also holds the permits with an open task and no certificate fee, as before; each row says which.
+
 ## 7.80
 
 - **Issued Permits goes back six years** (2,193 days by issue date; it was three years, 1,097 days), so that old permits can be cleaned up. The added permits were issued more than three years ago, so they are on the Expired Close Permit list, and on Needs Inspection, Needs Next Inspection or Failed Inspection Needs Follow-Up when their inspections meet those rules.
