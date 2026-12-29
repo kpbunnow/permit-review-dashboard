@@ -197,7 +197,6 @@ var REVIEW_TRACKS = {
          namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate Of Occupancy", emptyStatus: "Not reported",
          taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
          showsActor: true,   // 7.78: the Staff column names who set the task's status
-         lineHtml: function(p){ return certificateRowLineHtml(p.cof_item); },
          categorize: function(t){ return certificateCategory(t); },
          taskOpen: function(){ return true; },
          stageOwner: (function(){

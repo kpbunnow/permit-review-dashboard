@@ -763,8 +763,6 @@
     text-transform:uppercase;
   }
   .badge.task { background:var(--accent-bg); color:var(--accent-text); }
-  /* The certificate task's own status (7.78): grey, the pill has the colour. */
-  .badge.co-status { background:var(--bg); color:var(--body); border:1px solid var(--line); }
   /* Historic district / landmark: only on the Historic view. Grey, because it
      says where the permit is; the status beside it has the colour (7.76). */
   .badge.hist-grp {

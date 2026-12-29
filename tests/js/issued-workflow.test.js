@@ -55,8 +55,9 @@ test('the result is read from the queue rule and the shared result mapping, neve
   // Other tracks keep their tones.
   assert.match(D.statusPillHtml('In Review', 'Needs Review', '', 'plan'), /st-city/);
   // Certificate Of Occupancy (7.76): the category each group really gets.
-  for (const [group, tone] of [['ready', 'st-ok'], ['waiting', 'st-city'], ['cleanup', 'st-check']])
-    assert.match(D.statusPillHtml('x', D.certificateCategory({verdict: {group}})[0], '', 'cof'), new RegExp(tone), group);
+  // 7.79: green only for the words Ready To Issue, not for a status staff left its task at.
+  for (const [group, tone, text] of [['ready', 'st-ok', 'Ready To Issue'], ['ready', 'st-city', 'In Process'], ['waiting', 'st-city', 'x'], ['cleanup', 'st-check', 'x']])
+    assert.match(D.statusPillHtml(text, D.certificateCategory({verdict: {group}})[0], '', 'cof'), new RegExp(tone), group);
   const failed = one(D, {InspectionsDone: '2', InspectionsPending: '0', LastInspectionDate: daysAgo(10), LastInspectionType: 'Framing', LastInspectionResult: 'Failed'});
   const html = D.issuedRowLineHtml(failed, failed.isd_item, NOW);
   assert.match(html, /<span class="st-pill isd-result st-bad">Failed<\/span> <span class="isd-type">Framing<\/span> <span class="isd-date">11\/29\/2026<\/span>/);

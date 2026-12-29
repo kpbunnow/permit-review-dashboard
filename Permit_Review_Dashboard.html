@@ -771,8 +771,6 @@
     text-transform:uppercase;
   }
   .badge.task { background:var(--accent-bg); color:var(--accent-text); }
-  /* The certificate task's own status (7.78): grey, the pill has the colour. */
-  .badge.co-status { background:var(--bg); color:var(--body); border:1px solid var(--line); }
   /* Historic district / landmark: only on the Historic view. Grey, because it
      says where the permit is; the status beside it has the colour (7.76). */
   .badge.hist-grp {
@@ -3427,7 +3425,6 @@ var REVIEW_TRACKS = {
          namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate Of Occupancy", emptyStatus: "Not reported",
          taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
          showsActor: true,   // 7.78: the Staff column names who set the task's status
-         lineHtml: function(p){ return certificateRowLineHtml(p.cof_item); },
          categorize: function(t){ return certificateCategory(t); },
          taskOpen: function(){ return true; },
          stageOwner: (function(){
@@ -14511,12 +14508,20 @@ function certificateStartNote(item){ return item.coTask.completedBefore && !item
 // Re-evaluate after merging all sources and whenever the retained copy changes age or health.
 function setCertificateVerdict(item, current, conflict){
   item.verdict = certificateVerdict(item, current, conflict);
-  item.status = certificateStatusText(item.verdict);
+  // 7.79: one status per row, as in the review views. A ready permit says where
+  // staff left its task ("In Process"), the words of its choice in the Show row.
+  item.status = item.verdict.group === "ready" && item.coTask.status || certificateStatusText(item.verdict);
   item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
   // First, because a long comment is folded after its start (trackCommentsHtml).
-  item.comments = [certificateStartNote(item), certificateItemComments(item.verdict)].filter(Boolean).join("; ");
+  // One line: what is open, the comment staff entered, then what to check.
+  item.comments = [certificateStartNote(item)].concat(item.verdict.open, certificateIdleText(item), item.coTask.comment, certificateFlagsLeft(item.verdict).join(", "))
+    .filter(Boolean).join("; ");
   return item;
 }
+
+// A ready permit whose task is not active (and has no status) has nothing to
+// complete in Accela yet: the row and Copy List say so.
+function certificateIdleText(item){ return item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : ""; }
 
 function certificateStatusText(v){
   if (v.group === "cleanup") return v.reason;
@@ -14524,13 +14529,8 @@ function certificateStatusText(v){
   return "Waiting: " + v.open.length + " open";
 }
 
-// The row's comment: what is still open, then what to check by hand, in its
-// own words (7.78, the maintainer: "check by hand" is "already implied"). A closed-out trade
-// permit is both; it is said once.
-function certificateItemComments(v){
-  var flags = certificateFlagsLeft(v);
-  return v.open.concat(flags.length ? [flags.join(", ")] : []).join("; ");
-}
+// What to check by hand, in its own words on the row (7.78, the maintainer: "check
+// by hand" is "already implied"). A closed-out trade permit is also open; it is said once.
 function certificateFlagsLeft(v){
   return v.flags.filter(function(f){
     var m = /^(.+) permit (\S+) is (.+)$/.exec(f);
@@ -14541,9 +14541,9 @@ function certificateFlagsLeft(v){
 // ---- The certificate task's own status (7.78, D-111) -----------------------
 // Staff set a status and a comment on the open certificate task in Accela
 // ("In Process": a condition is still to be met). The dashboard showed neither.
-// The status is a grey tag beside the row's pill, with its comment on the line
-// under it, and under Ready To Issue the Show row has a choice for each status
-// in use. It says where staff left the task; it does not decide the card.
+// The status is the row's status on a ready permit (7.79, D-112; a tag of its own
+// in 7.78), the comment is in the line under it, and under Ready To Issue the Show
+// row has a choice for each status in use. It does not decide the card.
 var CERTIFICATE_SUB = "co:", CERTIFICATE_SUB_NONE = "co-none", CERTIFICATE_SUB_IDLE = "co-idle";
 function certificateTaskStatus(raw){
   var known = CONFIG.CO.TASK_STATUSES.filter(function(s){ return collapse(s) === collapse(raw); })[0];
@@ -14575,23 +14575,15 @@ function certificateSubs(permits){
   return out.concat(used, [{value: CERTIFICATE_SUB_IDLE, label: "Task Not Active", quiet: true,
     why: "The certificate fee is paid and the Finals are approved, but the Certificate Of Occupancy task is not active in Accela."}]);
 }
-// The words of the row's tag: the status, or that a ready permit's task is not
-// active. Nothing for a task without a status, nor for the pill's own words.
-function certificateTagText(item){
-  var text = item.coTask.status || (item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : "");
-  return collapse(text) === collapse(item.status) ? "" : text;
-}
-function certificateTagHtml(item){
-  var text = certificateTagText(item);
-  return text ? '<span class="rec-iss"><span class="badge co-status" title="' + esc(item.coTask.status ?
-    "Certificate Of Occupancy task in Accela: " + text + certificateSetText(item) : "The Certificate Of Occupancy task is not active in Accela.") + '">' + esc(text) + '</span></span>' : "";
+// The hover text of the row's status: the task's own status, with its date and
+// person, or that a ready permit's task is not active.
+function certificateStatusTitle(item){
+  return item.coTask.status ? "Certificate Of Occupancy task in Accela: " + item.coTask.status + certificateSetText(item) :
+    item.chip === CERTIFICATE_SUB_IDLE ? "The Certificate Of Occupancy task is not active in Accela" : "";
 }
 function certificateSetText(item){
   return (item.coTask.statusDate ? ", set " + fmtDate(item.coTask.statusDate) : "") + (item.actionBy ? " by " + item.actionBy : "");
 }
-// The lines under the row: the task's comment, then what is open or to check. Two
-// lines, so that a long comment never folds away what is still open.
-function certificateRowLineHtml(item){ return trackCommentsHtml(item.coTask.comment) + trackCommentsHtml(item.comments); }
 // Full details: the comment as the review views show theirs.
 function certificateNoteHtml(p){
   var t = p.cof_item;
@@ -18275,8 +18267,8 @@ function renderTrackBlock(p, b){
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
   var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
   var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
-    : b.track === "cof" ? certificateTagHtml(p.cof_item) : b.track === "iss" || b.track === "itk" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
-  return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at) +
+    : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
+  return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at, b.track === "cof" ? certificateStatusTitle(p.cof_item) : "") +
     // Not "Balance due $355." under a row whose status already says it, nor what
     // to verify: that is the status's hover text (issuancePillHtml, 7.77).
     (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed || verify ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
@@ -18362,7 +18354,7 @@ function noStaffText(track, rev, status, cat){
   return status === "Check workflow flags" ? "Verify in Accela" : "Unassigned";
 }
 
-function trackRowHtml(b, def, iss, at){
+function trackRowHtml(b, def, iss, at, title){
   var who = trackWho(b, def);
   var stTxt = taskStatusText(b.track, b.status, b.sub, b.recordStatus);
   var nobody = noStaffText(b.track, b.reviewer, b.status, b.cat);
@@ -18370,7 +18362,7 @@ function trackRowHtml(b, def, iss, at){
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h" title="' + esc(b.label) + '">' + esc(rowTaskName(b.label)) + '</span>' : '') +
-    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track, b.track === "iss" && b.sub === SUB_ISS_VERIFY ? b.comments : "")) + (iss || '') + '</span>' +
+    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track, b.track === "iss" && b.sub === SUB_ISS_VERIFY ? b.comments : title)) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(who.title) + '">' +
       '<span class="visually-hidden">' + esc(who.label) + ': </span>' +
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
@@ -18421,6 +18413,8 @@ function statusPillHtml(text, cat, sub, track, title){
   if (track === "itk") tone = cat === CAT_ON_APPL ? "st-warn" : "st-city";
   if (REVIEW_TRACKS[track] && REVIEW_TRACKS[track].statusTone) tone = REVIEW_TRACKS[track].statusTone;
   if (sub === SUB_ISS_VERIFY || (track === "cof" && cat === CAT_OTHER)) tone = "st-check";
+  // Green is ready: a certificate task that staff left at another status is not.
+  if (track === "cof" && cat === CAT_READY && text !== "Ready To Issue") tone = "st-city";
   return '<span class="st-pill ' + tone + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) + '</span>';
 }
 
@@ -18449,7 +18443,7 @@ function renderBalancePill(balRaw){
 function buildSearchBlob(p, contacts, designers){
   var parts = [p.record_id, p.address, p.description, p.plan_reviewer, p.zon_reviewer,
                p.plan_status, p.zon_status, p.task];
-  if (p.cof_item) parts.push(certificateTagText(p.cof_item), p.cof_item.coTask.comment);
+  if (p.cof_item) parts.push(p.cof_item.coTask.status, certificateStatusText(p.cof_item.verdict));   // its card too: "ready to issue" finds a permit at In Process
   if (p.cof_item) p.cof_item.links.forEach(function(l){ parts.push(l.id, l.category, l.status, l.final); });
   // Historic fields only when there are some, so a permit with no Historic
   // review searches (and renders) exactly as it did before that view existed.
@@ -19454,9 +19448,11 @@ function drawerIssuanceSub(p, text){ return text ? '<span class="rd-sub">' + iss
 // The status, in the list's own words; Accela's word under it when that differs.
 function decisionStatusHtml(p, t, several){
   var shown = taskStatusText(t.track, t.status, t.sub, t.recordStatus);
-  // The certificate's status is a summary; Accela's is its task's own (7.78).
+  // A waiting certificate's status is a summary, with its task's own under it;
+  // a ready one shows the task's own, with what it is ready for under it (7.79).
   var own = t.track === "cof" ? p.cof_item.coTask.status : clean(t.status);
-  var raw = own && collapse(own) !== collapse(shown) ? "Workflow Status: " + own : "";
+  var raw = own && collapse(own) !== collapse(shown) ? "Workflow Status: " + own :
+    t.track === "cof" && t.cat === CAT_READY && collapse(shown) !== "ready to issue" ? "Ready To Issue" : "";
   // Where the next cell says what else is needed (Permit Issuance, another
   // review), what this review itself has come to stays here.
   var owner = stageOwner(t.cat, t.sub, t.track);
@@ -21203,11 +21199,11 @@ function listCopyRow(r, rt, approvalGap){
   if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
-  // The task's status, then everything to check (what is open is only counted
-  // here, so nothing is left out as said); never its comment, which is free text.
+  // Everything to check (what is open is only counted here, so nothing is left
+  // out as said); never the task's comment, which is free text.
   if (trk === "cof" && p.cof_item) {
-    if (certificateTagText(p.cof_item)) status += " (" + certificateTagText(p.cof_item) + ")";
-    if (p.cof_item.verdict.flags.length) status += " — " + p.cof_item.verdict.flags.join(", ");
+    var toCheck = [certificateIdleText(p.cof_item)].concat(p.cof_item.verdict.flags).filter(Boolean);
+    if (toCheck.length) status += " — " + toCheck.join(", ");
   }
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   if (trk === "lu" && p.lu_missing_task) status += (status ? " \u2014 " : "") + LAND_USE_UNNAMED_TAG;

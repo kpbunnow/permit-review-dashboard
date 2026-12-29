@@ -69,7 +69,7 @@ function compare(D, got) {
     if (JSON.stringify(sorted(v.open)) !== JSON.stringify(e.open)) return 'open: ' + where + ' ' + JSON.stringify(sorted(v.open));
     if (JSON.stringify(sorted(v.flags)) !== JSON.stringify(e.flags)) return 'flags: ' + where + ' ' + JSON.stringify(sorted(v.flags));
     // The row: its status, then every open item and every flag in words.
-    const says = {ready: 'Ready To Issue', waiting: 'Waiting: ' + e.open.length + ' open', cleanup: e.reason}[e.group];
+    const says = {ready: g.t.coTask.status || 'Ready To Issue', waiting: 'Waiting: ' + e.open.length + ' open', cleanup: e.reason}[e.group];
     if (g.t.status !== says) return 'status: ' + where + ' says ' + g.t.status;
     // 7.78: no "Check by hand" before a flag; a closed-out permit that is
     // already named as open is not named twice.

@@ -211,12 +211,20 @@ function certificateStartNote(item){ return item.coTask.completedBefore && !item
 // Re-evaluate after merging all sources and whenever the retained copy changes age or health.
 function setCertificateVerdict(item, current, conflict){
   item.verdict = certificateVerdict(item, current, conflict);
-  item.status = certificateStatusText(item.verdict);
+  // 7.79: one status per row, as in the review views. A ready permit says where
+  // staff left its task ("In Process"), the words of its choice in the Show row.
+  item.status = item.verdict.group === "ready" && item.coTask.status || certificateStatusText(item.verdict);
   item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
   // First, because a long comment is folded after its start (trackCommentsHtml).
-  item.comments = [certificateStartNote(item), certificateItemComments(item.verdict)].filter(Boolean).join("; ");
+  // One line: what is open, the comment staff entered, then what to check.
+  item.comments = [certificateStartNote(item)].concat(item.verdict.open, certificateIdleText(item), item.coTask.comment, certificateFlagsLeft(item.verdict).join(", "))
+    .filter(Boolean).join("; ");
   return item;
 }
+
+// A ready permit whose task is not active (and has no status) has nothing to
+// complete in Accela yet: the row and Copy List say so.
+function certificateIdleText(item){ return item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : ""; }
 
 function certificateStatusText(v){
   if (v.group === "cleanup") return v.reason;
@@ -224,13 +232,8 @@ function certificateStatusText(v){
   return "Waiting: " + v.open.length + " open";
 }
 
-// The row's comment: what is still open, then what to check by hand, in its
-// own words (7.78, the maintainer: "check by hand" is "already implied"). A closed-out trade
-// permit is both; it is said once.
-function certificateItemComments(v){
-  var flags = certificateFlagsLeft(v);
-  return v.open.concat(flags.length ? [flags.join(", ")] : []).join("; ");
-}
+// What to check by hand, in its own words on the row (7.78, the maintainer: "check
+// by hand" is "already implied"). A closed-out trade permit is also open; it is said once.
 function certificateFlagsLeft(v){
   return v.flags.filter(function(f){
     var m = /^(.+) permit (\S+) is (.+)$/.exec(f);
@@ -241,9 +244,9 @@ function certificateFlagsLeft(v){
 // ---- The certificate task's own status (7.78, D-111) -----------------------
 // Staff set a status and a comment on the open certificate task in Accela
 // ("In Process": a condition is still to be met). The dashboard showed neither.
-// The status is a grey tag beside the row's pill, with its comment on the line
-// under it, and under Ready To Issue the Show row has a choice for each status
-// in use. It says where staff left the task; it does not decide the card.
+// The status is the row's status on a ready permit (7.79, D-112; a tag of its own
+// in 7.78), the comment is in the line under it, and under Ready To Issue the Show
+// row has a choice for each status in use. It does not decide the card.
 var CERTIFICATE_SUB = "co:", CERTIFICATE_SUB_NONE = "co-none", CERTIFICATE_SUB_IDLE = "co-idle";
 function certificateTaskStatus(raw){
   var known = CONFIG.CO.TASK_STATUSES.filter(function(s){ return collapse(s) === collapse(raw); })[0];
@@ -275,23 +278,15 @@ function certificateSubs(permits){
   return out.concat(used, [{value: CERTIFICATE_SUB_IDLE, label: "Task Not Active", quiet: true,
     why: "The certificate fee is paid and the Finals are approved, but the Certificate Of Occupancy task is not active in Accela."}]);
 }
-// The words of the row's tag: the status, or that a ready permit's task is not
-// active. Nothing for a task without a status, nor for the pill's own words.
-function certificateTagText(item){
-  var text = item.coTask.status || (item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : "");
-  return collapse(text) === collapse(item.status) ? "" : text;
-}
-function certificateTagHtml(item){
-  var text = certificateTagText(item);
-  return text ? '<span class="rec-iss"><span class="badge co-status" title="' + esc(item.coTask.status ?
-    "Certificate Of Occupancy task in Accela: " + text + certificateSetText(item) : "The Certificate Of Occupancy task is not active in Accela.") + '">' + esc(text) + '</span></span>' : "";
+// The hover text of the row's status: the task's own status, with its date and
+// person, or that a ready permit's task is not active.
+function certificateStatusTitle(item){
+  return item.coTask.status ? "Certificate Of Occupancy task in Accela: " + item.coTask.status + certificateSetText(item) :
+    item.chip === CERTIFICATE_SUB_IDLE ? "The Certificate Of Occupancy task is not active in Accela" : "";
 }
 function certificateSetText(item){
   return (item.coTask.statusDate ? ", set " + fmtDate(item.coTask.statusDate) : "") + (item.actionBy ? " by " + item.actionBy : "");
 }
-// The lines under the row: the task's comment, then what is open or to check. Two
-// lines, so that a long comment never folds away what is still open.
-function certificateRowLineHtml(item){ return trackCommentsHtml(item.coTask.comment) + trackCommentsHtml(item.comments); }
 // Full details: the comment as the review views show theirs.
 function certificateNoteHtml(p){
   var t = p.cof_item;
