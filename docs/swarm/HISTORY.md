@@ -510,3 +510,4 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 - D-110. Asked for with a staff package, in place of 7.76, which was not published.
 - Decided by the coordinator: with two such cards selected the row has the choices of both; letting a choice go leaves the card selected; the amount due stays beside Needs Verification, now in Online Permits too; Copy List still names what to verify.
+- V held the first version for two texts that still sent staff to the row for the reason. Merged as #438. Staff package 7.77. Staff walkthrough, seven tasks: all done, one with some trouble; nothing that stops the release. The rest is in TRIAL-155-P.
