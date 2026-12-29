@@ -1935,6 +1935,8 @@ module.exports = async function (scenario, origin) {
     const coCases=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','co_cases.json'),'utf8')).cases;
     const coListed=coCases.filter(c=>c.expect.listed);
     const coOwn=c=>(coAnswer.split('\n').find(l=>l.includes('RecordID="'+c.record+'"')).match(/ CoTaskStatus="([^"]*)"/)||[])[1];
+    // The rows with a status of their own: ready ones, and (7.81) settled ones under Clean-Up.
+    const coOwnShown=coListed.filter(c=>c.expect.group==='ready'||(c.expect.group==='cleanup'&&!/certificate fee/i.test(c.expect.reason))).length;
     const coStatus=c=>c.expect.group==='ready'?coOwn(c)||'Ready To Issue':c.expect.group==='cleanup'?c.expect.reason:'Waiting: '+c.expect.open.length+' open';
     // 7.41: the tab's contacts companion, answered so only the list's own
     // state decides what the incomplete-information flag says.
@@ -2009,7 +2011,7 @@ module.exports = async function (scenario, origin) {
       // Print keeps every row and its status.
       await p.emulateMedia({media:'print'});
       assert.equal(await p.locator('.rec:visible').count(),coListed.length);
-      assert.equal(await p.locator('.rec:visible .st-pill',{hasNotText:/^(Waiting: |.*certificate fee)/i}).count(),coListed.filter(c=>c.expect.group==='ready').length);
+      assert.equal(await p.locator('.rec:visible .st-pill',{hasNotText:/^(Waiting: |.*certificate fee)/i}).count(),coOwnShown);
       await p.emulateMedia({media:'screen'});
     });
 
@@ -2099,7 +2101,7 @@ module.exports = async function (scenario, origin) {
       await p.keyboard.press('Escape');
       await count(p,waiting);await kept();
       await p.locator('.card[data-cat="Needs Review"]').click();await count(p,coListed.length);
-      assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasNotText:/^(Waiting: |.*certificate fee)/i}).count(),coListed.filter(c=>c.expect.group==='ready').length);
+      assert.equal(await p.locator('.rec:not(.hidden) .st-pill',{hasNotText:/^(Waiting: |.*certificate fee)/i}).count(),coOwnShown);
       assert.doesNotMatch(await p.locator('#viewIncomplete').innerText(),/Certificate of Occupancy/);
     });
 
