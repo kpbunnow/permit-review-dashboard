@@ -131,7 +131,7 @@ function issuanceStatusInDoubt(p){
 }
 
 // The record status to say on a Balance Due row as well: money is not all that
-// is missing. "" on every other row, which names what to check itself.
+// is missing. "" on every other row, whose words or hover text say it.
 function issuanceAskedText(p, sub){
   var t = sub === SUB_ISS_BALANCE && p.has_iss && p.iss_tasks && p.iss_tasks[0];
   return t && issuanceRecordReasons(t.evidence).length ? t.evidence.recordStatus : "";
