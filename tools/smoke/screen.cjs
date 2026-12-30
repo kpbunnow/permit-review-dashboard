@@ -354,9 +354,9 @@ module.exports = async function (scenario, origin) {
       }
       // Ticks and the chosen template survive being closed by another panel.
       const [a,b]=ids;
-      await mouse(a);await box(a).locator('.pick').first().check();await box(a).locator('.tmpl-toggle').click();
+      await mouse(a);await box(a).locator('.pick').first().check();assert.equal(await box(a).locator('.tmpl-toggle').getAttribute('aria-expanded'),'true');
       await btn(b).focus();await p.keyboard.press('Enter');await only(b,'b replaces a');
-      assert.equal(await box(b).locator('.pick:checked').count(),0,'nobody is ticked in the new panel');
+      assert.equal(await box(b).locator('.pick:checked:not([data-auto])').count(),0,'manual choices never follow to a different panel');
       await btn(a).focus();await p.keyboard.press('Enter');await only(a,'a again');
       assert.equal(await box(a).locator('.pick').first().isChecked(),true);
       assert.equal(await box(a).locator('.tmpl-body').evaluate(e=>e.classList.contains('open')),true);

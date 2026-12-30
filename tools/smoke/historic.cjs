@@ -403,7 +403,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
       const rec = p.locator('.rec', { hasText: 'BLDRPR-2026-90001' });
       await rec.locator('.cbtn').click();
-      await rec.locator('.tmpl-toggle').click();
+      assert.equal(await rec.locator('.tmpl-toggle').getAttribute('aria-expanded'),'true');
       // Only the Historic template and Blank Email are offered here, and the template is the ticked one.
       const shown = await rec.locator('.tmpl-opt:visible').allInnerTexts();
       assert.deepEqual(shown.map(s => s.trim()), ["Historic or Landmark Application Instructions","Blank Email"]);
@@ -427,7 +427,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#clear').click(); await count(p, 4);
       const rec2 = p.locator('.rec', { hasText: 'TEST-2026-0002' });
       await rec2.locator('.cbtn').click();
-      await rec2.locator('.tmpl-toggle').click();
+      assert.equal(await rec2.locator('.tmpl-toggle').getAttribute('aria-expanded'),'true');
       const other = (await rec2.locator('.tmpl-opt:visible').allInnerTexts()).map(s => s.trim());
       assert.deepEqual(other, ["Blank Email"]);
     });

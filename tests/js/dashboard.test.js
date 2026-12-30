@@ -741,3 +741,39 @@ test("the empty box escapes its words and offers Reset Filters only when told wh
     '<div class="empty-state"><p>No &lt;b&gt; &amp; c</p><button type="button" data-empty-reset="today">Reset Filters</button></div>');
   assert.equal(D.emptyStateHtml("Nothing yet."), '<div class="empty-state"><p>Nothing yet.</p></div>');
 });
+
+test('P2: certificate presentation leaves staff notes out and resets the clock when evidence fails', () => {
+  const task = Object.freeze({status:'In Process', statusDate:'status', start:'start', comment:'private'});
+  const item = Object.freeze({coTask:task, startsAt:'start'});
+  const ready = D.certificatePresentation(item,{group:'ready',open:[],flags:['Check Fire']});
+  assert.equal(ready.status,'In Process');
+  assert.equal(ready.date,'status');
+  assert.equal(ready.manualChecks.join(), 'Check Fire');
+  assert.doesNotMatch(JSON.stringify(ready),/private/);
+  const failed = D.certificatePresentation(item,{group:'waiting',open:['Refresh'],flags:[]});
+  assert.equal(failed.status,'Waiting: 1 open');
+  assert.equal(failed.date,'start');
+  assert.equal(failed.dateBasis,'certificate task start');
+  assert.equal(failed.openItems.join(),'Refresh');
+  assert.equal(failed.manualChecks.length,0);
+});
+
+test('P2: evaluating a failed read never changes the source task', () => {
+  const task = Object.freeze({reasons:Object.freeze([])});
+  assert.equal(D.issuanceDecision(task,{},false).blockers,'Refresh required');
+  assert.equal(D.issuanceDecision(task,{},true).sub,'Ready To Issue');
+  const held = D.issuancePresentation({}, {sub:'Needs Verification',blockers:'Hold or lock',comments:'private'}, null, '25');
+  assert.equal(held.amount,'25');
+  assert.equal(held.blockers,'Hold or lock');
+  assert.doesNotMatch(JSON.stringify(held),/private/);
+});
+
+test('B1/B6: a single distinct usable address selects the first field only on reliable contacts', () => {
+  for(const [fields,index] of [[[],-1],[['a@example.com'],0],[['a@example.com','A@example.com'],0],
+    [['a@example.com','b@example.com'],-1],[['a@example.com; b@example.com'],-1],[['a@-bad.com'],-1],
+    [['b@-bad.com, a@example.com'],0],[['bad','a@example.com'],1]]) {
+    assert.equal(D.onlyRecipient(fields,''),index);
+    for(const warning of ['loading','failed','old','in doubt'])assert.equal(D.onlyRecipient(fields,warning),-1);
+  }
+  assert.deepEqual([...D.splitEmails('bad; a@-bad.com; Pat@example.com')],['Pat@example.com']);
+});

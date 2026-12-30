@@ -129,7 +129,7 @@ module.exports = async function (scenario, origin) {
       await p.route('**/landuse.xml',r=>r.fulfill({body:landUseXml.replace('Det_Comments=""','Det_Comments="'+('Synthetic long comment. '.repeat(15))+'"'),contentType:'application/xml'}));
       await p.goto(origin);await count(p,4);await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,4);
       const row=p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');const comments=row.locator('.track:visible .task-comments').first();await comments.locator('summary').click();
-      await row.locator('.cbtn').click();await row.locator('.tmpl-toggle').click();await row.locator('.pick').first().check();const email=await row.locator('.pick').first().getAttribute('data-email');
+      await row.locator('.cbtn').click();assert.equal(await row.locator('.tmpl-toggle').getAttribute('aria-expanded'),'true');await row.locator('.pick').first().check();const email=await row.locator('.pick').first().getAttribute('data-email');
       const template=await row.locator('input[type=radio]:checked').inputValue();release();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await comments.evaluate(el=>el.open),true);
       assert.equal(await row.locator('.cpanel').isVisible(),true);assert.equal(await row.locator('.tmpl-body').evaluate(el=>el.classList.contains('open')),true);
@@ -150,7 +150,7 @@ module.exports = async function (scenario, origin) {
       await row.locator('.cbtn').click();
       await row.locator('.pick').first().check();
       assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'main_blank');
-      await row.locator('.tmpl-toggle').click();
+      assert.equal(await row.locator('.tmpl-toggle').getAttribute('aria-expanded'),'true');
       await row.locator('input[value="studio_line"]').check();
       const said=()=>p.waitForFunction(n=>/Permit-draft/.test((document.querySelector('.email-note')||{}).textContent),0);
       await row.locator('.emailsel').click();await said();

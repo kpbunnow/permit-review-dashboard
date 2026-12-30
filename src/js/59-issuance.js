@@ -171,6 +171,11 @@ function issuanceStart(p){
   return p.main_intake || p.iss_intake || p.iss_filed || null;
 }
 
+// Shared by the list clock and the starting date in Full Details.
+function issuanceStartLabel(p, track, fallback){
+  return (track === "iss" || p.intake_from === "issuance") && issuanceUsesFiled(p) ? "filed" : fallback;
+}
+
 function issuanceUsesFiled(p){
   return !p.main_intake && !p.iss_intake && !!p.iss_filed;
 }
@@ -392,10 +397,15 @@ function issuanceVerdict(p, ctx){
   var t = p && p.has_iss && p.iss_tasks && p.iss_tasks[0];
   if (!p || (!p.ready && !t)) return null;
   if (!t) return {sub: SUB_ISS_UNVERIFIED, text: "At Permit Issuance; readiness not verified (no current issuance evidence)."};
-  var copy = Object.assign({}, t);
-  var c = issuanceCategory(copy, ctx, p);
-  if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready To Issue" + (copy.comments ? ": " + copy.comments : ".")};
-  return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments, action: copy.nextAction, blockers: copy.blockers};
+  var decision = issuanceDecision(t, p, issuanceDataCurrent(ctx));
+  if (decision.sub === SUB_ISS_READY) return {sub: decision.sub, text: "Ready To Issue."};
+  return {sub: decision.sub, text: "At Permit Issuance; " + decision.sub.toLowerCase() + ": " + decision.comments,
+    action: decision.nextAction, blockers: decision.blockers};
+}
+
+function currentIssuanceBalance(p){
+  var t = p.has_iss && p.iss_tasks && p.iss_tasks[0];
+  return t && !p.iss_conflict && !identityConflict(p) && issuanceDataCurrent() ? t.evidence.balance : null;
 }
 
 // The amount owed as a row shows it beside "Balance due": the current issuance
@@ -404,9 +414,23 @@ function issuanceVerdict(p, ctx){
 // the sources disagree on the record's Accela key, the answer's amount may be
 // another permit's, so the report's stays.
 function issuanceAmount(p){
-  var t = p.has_iss && p.iss_tasks && p.iss_tasks[0];
-  if (t && !p.iss_conflict && !identityConflict(p) && t.evidence.balance !== null && issuanceDataCurrent()) return String(t.evidence.balance);
-  return p.balance_due;
+  var value = currentIssuanceBalance(p);
+  return value === null || value === undefined ? p.balance_due : String(value);
+}
+
+// Shared row and export values. Review tracks retain their own clock and
+// can carry an open review alongside the issuance decision.
+function issuancePresentation(p, task, at, amount){
+  var sub = at ? at.sub : task.sub;
+  var verify = sub === SUB_ISS_VERIFY;
+  return {
+    status: at ? at.text : taskStatusText("iss", task.status, sub, task.recordStatus),
+    amount: at || verify || sub === SUB_ISS_BALANCE ? amount : "",
+    blockers: verify || sub === SUB_ISS_BUILDING ? (at || task).blockers || "" : "",
+    asked: issuanceAskedText(p, sub),
+    review: at && task ? issuanceOpenReview(task, task.track) : "",
+    verify: verify
+  };
 }
 
 // A review the reports still have open on a permit at Permit Issuance, in the
@@ -429,7 +453,7 @@ function issuanceRowStatus(p){
   if (sub === SUB_ISS_UNVERIFIED) {
     if (formatBalance(p.balance_due)) text = sub = SUB_ISS_BALANCE; else text = "At Permit Issuance";
   }
-  return {text: text, sub: sub, title: v.text,
+  return {text: text, sub: sub, verdictSub: v.sub, title: v.text,
     cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : sub === SUB_ISS_BUILDING ? CAT_IN_LINE : CAT_NEEDS_REV,
     why: sub === SUB_ISS_VERIFY ? v.action || "" : sub === SUB_ISS_BUILDING ? v.blockers : issuanceAskedText(p, sub), blockers: sub === SUB_ISS_VERIFY || sub === SUB_ISS_BUILDING ? v.blockers || "" : ""};
 }
@@ -437,22 +461,29 @@ function issuanceRowStatus(p){
 var SUB_ISS_READY = "Ready To Issue", SUB_ISS_VERIFY = "Needs Verification", SUB_ISS_BALANCE = "Balance Due",
     SUB_ISS_UNVERIFIED = "Readiness Not Verified", SUB_ISS_BUILDING = "Waiting On Building Permit";
 
-// One task -> [category, sub], and the sentence about it (a row at Needs Verification has it as hover text).
-function issuanceCategory(t, ctx, p){
+// Evaluate without mutating a cached task. The caller supplies freshness.
+function issuanceDecision(t, p, current){
   var reasons = (t.reasons || []).slice();
   if (p && p.iss_conflict) reasons = [{kind: "verify", label: "Conflicting evidence", action: "Compare issuance rows", text: "Issuance rows disagree. Check fees, holds and open tasks in Accela"}];
   if (identityConflict(p)) reasons.push({kind: "verify", label: "Record identity", action: "Check record identity", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
-  if (!issuanceDataCurrent(ctx)) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh issuance", text: "Issuance data is not current; refresh or check Accela"});
-  t.nextAction = reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "";
-  t.blockers = reasons.map(function(r){ return r.label; }).join(", ");
-  t.comments = reasons.length
-    ? reasons.map(function(r){ return r.text; }).join("; ") + "."
-    // 6.46 (staff request): a ready permit's row carries no sentence; the
-    // card and its tooltip already say what "ready" checked.
-    : "";
-  if (!reasons.length) return [CAT_READY, SUB_ISS_READY];
-  if (reasons.every(function(r){ return r.kind === "applicant"; })) return [CAT_ON_APPL, SUB_ISS_BALANCE];
-  // Its own card. With something to verify as well, that comes first and lists both.
-  if (reasons.every(function(r){ return r.kind !== "verify"; })) return [CAT_IN_LINE, SUB_ISS_BUILDING];
-  return [CAT_NEEDS_REV, SUB_ISS_VERIFY];
+  if (!current) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh issuance", text: "Issuance data is not current; refresh or check Accela"});
+  var cat = CAT_NEEDS_REV, sub = SUB_ISS_VERIFY;
+  if (!reasons.length) { cat = CAT_READY; sub = SUB_ISS_READY; }
+  else if (reasons.every(function(r){ return r.kind === "applicant"; })) { cat = CAT_ON_APPL; sub = SUB_ISS_BALANCE; }
+  else if (reasons.every(function(r){ return r.kind !== "verify"; })) { cat = CAT_IN_LINE; sub = SUB_ISS_BUILDING; }
+  return {
+    cat: cat, sub: sub,
+    nextAction: reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "",
+    blockers: reasons.map(function(r){ return r.label; }).join(", "),
+    comments: reasons.length ? reasons.map(function(r){ return r.text; }).join("; ") + "." : ""
+  };
+}
+
+// List-track adapter. The other consumers can read the decision directly.
+function issuanceCategory(t, ctx, p){
+  var d = issuanceDecision(t, p, issuanceDataCurrent(ctx));
+  t.nextAction = d.nextAction;
+  t.blockers = d.blockers;
+  t.comments = d.comments;
+  return [d.cat, d.sub];
 }

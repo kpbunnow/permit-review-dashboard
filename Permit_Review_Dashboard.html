@@ -1003,11 +1003,13 @@
   }
   .cemail { font-size:13px; display:block; padding:3px 0; }
   .cemail input { width:18px; height:18px; vertical-align:-4px; margin-right:6px; accent-color:var(--accent); }
-  .cemail a { color:var(--accent); text-decoration:underline; }
+  .cemail { cursor:pointer; overflow-wrap:anywhere; }
+  .contact-record { font-weight:600; margin-bottom:8px; }
+  .email-summary { margin:8px 0; font-size:13px; line-height:1.4; }
   /* An address the report supplied that isn't usable as an email address
      (no @, stray punctuation). Shown, so staff can see what is on file,
      but not offered as a link. */
-  .cemail-bad { color:var(--muted); text-decoration:line-through dotted; }
+  .cemail-bad { display:block; color:var(--muted); }
 
   /* Email template expander inside contact panel */
   .tmpl-section {
@@ -5964,7 +5966,7 @@ function reviewTasks(p, track){
     // `chip` is the smaller choice of the card it is under (taskSubChip): the
     // status its row shows, so that the choice and its rows say the same.
     var at = def.readyOverride ? issuanceRowStatus(p) : null;
-    if (at) tr = [CAT_READY, issuanceVerdict(p).sub];
+    if (at) tr = [CAT_READY, at.verdictSub];
     if (tr[0] === null) return;
     var date = p[prefix + "_status_date"] || null;
     // Roadmap A3: `rev` is the current assignee when the live task list
@@ -6435,9 +6437,7 @@ function clockFrom(p, facts, trk, start, line){
     cat = line.cat || ""; sub = line.sub || "";
   }
   if (trk === "cof" && p.cof_item) {
-    var task = p.cof_item.coTask;
-    var source = p.cof_item.sinceStatus ? "certificate task status date" : !task.start ? "issue date" : task.startFrom === "previous" ?
-      "earlier workflow step (estimated start)" : "certificate task start";
+    var source = p.cof_item.dateBasis;
     return { days: days, date: stxt, label: "Since " + source + " " + stxt, cat: cat, sub: sub,
              from: "the " + source + ", " + stxt };
   }
@@ -6445,7 +6445,7 @@ function clockFrom(p, facts, trk, start, line){
     return { days: days, date: stxt, label: "Since status " + stxt, cat: cat, sub: sub,
              from: "the review's status date, " + stxt };
   }
-  if ((trk === "iss" || p.intake_from === "issuance") && issuanceUsesFiled(p)) start = "filed";
+  start = issuanceStartLabel(p, trk, start);
   if (p.from_task_list) {
     return { days: startDays, date: startTxt, label: "Since earliest task date " + startTxt, cat: cat, sub: sub,
              from: "the earliest assignment or status date, " + startTxt };
@@ -10065,6 +10065,11 @@ function issuanceStart(p){
   return p.main_intake || p.iss_intake || p.iss_filed || null;
 }
 
+// Shared by the list clock and the starting date in Full Details.
+function issuanceStartLabel(p, track, fallback){
+  return (track === "iss" || p.intake_from === "issuance") && issuanceUsesFiled(p) ? "filed" : fallback;
+}
+
 function issuanceUsesFiled(p){
   return !p.main_intake && !p.iss_intake && !!p.iss_filed;
 }
@@ -10286,10 +10291,15 @@ function issuanceVerdict(p, ctx){
   var t = p && p.has_iss && p.iss_tasks && p.iss_tasks[0];
   if (!p || (!p.ready && !t)) return null;
   if (!t) return {sub: SUB_ISS_UNVERIFIED, text: "At Permit Issuance; readiness not verified (no current issuance evidence)."};
-  var copy = Object.assign({}, t);
-  var c = issuanceCategory(copy, ctx, p);
-  if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready To Issue" + (copy.comments ? ": " + copy.comments : ".")};
-  return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments, action: copy.nextAction, blockers: copy.blockers};
+  var decision = issuanceDecision(t, p, issuanceDataCurrent(ctx));
+  if (decision.sub === SUB_ISS_READY) return {sub: decision.sub, text: "Ready To Issue."};
+  return {sub: decision.sub, text: "At Permit Issuance; " + decision.sub.toLowerCase() + ": " + decision.comments,
+    action: decision.nextAction, blockers: decision.blockers};
+}
+
+function currentIssuanceBalance(p){
+  var t = p.has_iss && p.iss_tasks && p.iss_tasks[0];
+  return t && !p.iss_conflict && !identityConflict(p) && issuanceDataCurrent() ? t.evidence.balance : null;
 }
 
 // The amount owed as a row shows it beside "Balance due": the current issuance
@@ -10298,9 +10308,23 @@ function issuanceVerdict(p, ctx){
 // the sources disagree on the record's Accela key, the answer's amount may be
 // another permit's, so the report's stays.
 function issuanceAmount(p){
-  var t = p.has_iss && p.iss_tasks && p.iss_tasks[0];
-  if (t && !p.iss_conflict && !identityConflict(p) && t.evidence.balance !== null && issuanceDataCurrent()) return String(t.evidence.balance);
-  return p.balance_due;
+  var value = currentIssuanceBalance(p);
+  return value === null || value === undefined ? p.balance_due : String(value);
+}
+
+// Shared row and export values. Review tracks retain their own clock and
+// can carry an open review alongside the issuance decision.
+function issuancePresentation(p, task, at, amount){
+  var sub = at ? at.sub : task.sub;
+  var verify = sub === SUB_ISS_VERIFY;
+  return {
+    status: at ? at.text : taskStatusText("iss", task.status, sub, task.recordStatus),
+    amount: at || verify || sub === SUB_ISS_BALANCE ? amount : "",
+    blockers: verify || sub === SUB_ISS_BUILDING ? (at || task).blockers || "" : "",
+    asked: issuanceAskedText(p, sub),
+    review: at && task ? issuanceOpenReview(task, task.track) : "",
+    verify: verify
+  };
 }
 
 // A review the reports still have open on a permit at Permit Issuance, in the
@@ -10323,7 +10347,7 @@ function issuanceRowStatus(p){
   if (sub === SUB_ISS_UNVERIFIED) {
     if (formatBalance(p.balance_due)) text = sub = SUB_ISS_BALANCE; else text = "At Permit Issuance";
   }
-  return {text: text, sub: sub, title: v.text,
+  return {text: text, sub: sub, verdictSub: v.sub, title: v.text,
     cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : sub === SUB_ISS_BUILDING ? CAT_IN_LINE : CAT_NEEDS_REV,
     why: sub === SUB_ISS_VERIFY ? v.action || "" : sub === SUB_ISS_BUILDING ? v.blockers : issuanceAskedText(p, sub), blockers: sub === SUB_ISS_VERIFY || sub === SUB_ISS_BUILDING ? v.blockers || "" : ""};
 }
@@ -10331,24 +10355,31 @@ function issuanceRowStatus(p){
 var SUB_ISS_READY = "Ready To Issue", SUB_ISS_VERIFY = "Needs Verification", SUB_ISS_BALANCE = "Balance Due",
     SUB_ISS_UNVERIFIED = "Readiness Not Verified", SUB_ISS_BUILDING = "Waiting On Building Permit";
 
-// One task -> [category, sub], and the sentence about it (a row at Needs Verification has it as hover text).
-function issuanceCategory(t, ctx, p){
+// Evaluate without mutating a cached task. The caller supplies freshness.
+function issuanceDecision(t, p, current){
   var reasons = (t.reasons || []).slice();
   if (p && p.iss_conflict) reasons = [{kind: "verify", label: "Conflicting evidence", action: "Compare issuance rows", text: "Issuance rows disagree. Check fees, holds and open tasks in Accela"}];
   if (identityConflict(p)) reasons.push({kind: "verify", label: "Record identity", action: "Check record identity", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
-  if (!issuanceDataCurrent(ctx)) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh issuance", text: "Issuance data is not current; refresh or check Accela"});
-  t.nextAction = reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "";
-  t.blockers = reasons.map(function(r){ return r.label; }).join(", ");
-  t.comments = reasons.length
-    ? reasons.map(function(r){ return r.text; }).join("; ") + "."
-    // 6.46 (staff request): a ready permit's row carries no sentence; the
-    // card and its tooltip already say what "ready" checked.
-    : "";
-  if (!reasons.length) return [CAT_READY, SUB_ISS_READY];
-  if (reasons.every(function(r){ return r.kind === "applicant"; })) return [CAT_ON_APPL, SUB_ISS_BALANCE];
-  // Its own card. With something to verify as well, that comes first and lists both.
-  if (reasons.every(function(r){ return r.kind !== "verify"; })) return [CAT_IN_LINE, SUB_ISS_BUILDING];
-  return [CAT_NEEDS_REV, SUB_ISS_VERIFY];
+  if (!current) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh issuance", text: "Issuance data is not current; refresh or check Accela"});
+  var cat = CAT_NEEDS_REV, sub = SUB_ISS_VERIFY;
+  if (!reasons.length) { cat = CAT_READY; sub = SUB_ISS_READY; }
+  else if (reasons.every(function(r){ return r.kind === "applicant"; })) { cat = CAT_ON_APPL; sub = SUB_ISS_BALANCE; }
+  else if (reasons.every(function(r){ return r.kind !== "verify"; })) { cat = CAT_IN_LINE; sub = SUB_ISS_BUILDING; }
+  return {
+    cat: cat, sub: sub,
+    nextAction: reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "",
+    blockers: reasons.map(function(r){ return r.label; }).join(", "),
+    comments: reasons.length ? reasons.map(function(r){ return r.text; }).join("; ") + "." : ""
+  };
+}
+
+// List-track adapter. The other consumers can read the decision directly.
+function issuanceCategory(t, ctx, p){
+  var d = issuanceDecision(t, p, issuanceDataCurrent(ctx));
+  t.nextAction = d.nextAction;
+  t.blockers = d.blockers;
+  t.comments = d.comments;
+  return [d.cat, d.sub];
 }
 // ============================================================================
 // ISSUED PERMITS — the issued-permit summary (database-only source, 6.10;
@@ -14546,33 +14577,35 @@ function certificateDataCurrent(reports, now){
 // D-30: such a permit has no date and no days, so its row and the first line
 // of Full details say why.
 function certificateStartNote(item){ return item.coTask.completedBefore && !item.date ? "Task start date not reported" : ""; }
-// Re-evaluate after merging all sources and whenever the retained copy changes age or health.
-function setCertificateVerdict(item, current, conflict){
-  item.verdict = certificateVerdict(item, current, conflict);
-  // 7.79: one status per row, as in the review views. A ready permit says where
-  // staff left its task ("In Process"), the words of its choice in the Show row.
-  item.status = item.verdict.group === "ready" && item.coTask.status || certificateStatusText(item.verdict);
-  // 7.81 (D-115): a row that shows its task's own status counts its days from
-  // the day that status was set, the date a review view counts from too.
-  // Any other row counts from the task start: a wait is as old as the task.
-  item.sinceStatus = !!((item.verdict.group === "ready" || item.verdict.settled) && item.coTask.status && item.coTask.statusDate);
-  item.date = item.sinceStatus ? item.coTask.statusDate : item.startsAt;
-  item.rawDate = item.sinceStatus ? item.coTask.rawStatusDate : item.startsRaw;
-  item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
-  // First, because a long comment is folded after its start (trackCommentsHtml).
-  // One line: what is open, the comment staff entered, then what to check.
-  item.comments = [certificateStartNote(item)].concat(item.verdict.open, certificateIdleText(item), item.coTask.comment, certificateFlagsLeft(item.verdict).join(", "))
-    .filter(Boolean).join("; ");
-  return item;
+// Pure, controlled labels shared by the row, clock, Full Details and Copy List.
+// No rendered markup or staff comments belong in this projection.
+function certificatePresentation(item, verdict){
+  var task = item.coTask, ready = verdict.group === "ready";
+  var sinceStatus = !!((ready || verdict.settled) && task.status && task.statusDate);
+  var chip = ready ? certificateSub(task) : "";
+  var idle = chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : "";
+  return {
+    status: ready && task.status || certificateStatusText(verdict),
+    chip: chip, sinceStatus: sinceStatus,
+    date: sinceStatus ? task.statusDate : item.startsAt,
+    rawDate: sinceStatus ? task.rawStatusDate : item.startsRaw,
+    dateBasis: sinceStatus ? "certificate task status date" : !task.start ? "issue date" :
+      task.startFrom === "previous" ? "earlier workflow step (estimated start)" : "certificate task start",
+    openItems: verdict.open,
+    manualChecks: [idle].concat(verdict.flags).filter(Boolean),
+    idle: idle
+  };
 }
 
-// A ready permit whose task is not active (and has no status) has nothing to
-// complete in Accela yet: the row and Copy List say so.
-function certificateIdleText(item){ return item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : ""; }
-
-// A display caution, separate from the checks that decide the card.
-function certificateManualChecks(item){
-  return [certificateIdleText(item)].concat(item.verdict.flags).filter(Boolean);
+// Replace all derived fields together, including on a failed or late read.
+function setCertificateVerdict(item, current, conflict){
+  item.verdict = certificateVerdict(item, current, conflict);
+  Object.assign(item, certificatePresentation(item, item.verdict));
+  // Private detail for the row and search only. Keep the missing-date notice
+  // first because a long comment is folded after its start.
+  item.comments = [certificateStartNote(item)].concat(item.openItems, item.idle, item.coTask.comment, certificateFlagsLeft(item.verdict).join(", "))
+    .filter(Boolean).join("; ");
+  return item;
 }
 
 function certificateStatusText(v){
@@ -14775,14 +14808,14 @@ function certificateSourceHtml(){
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
 }
 function certificateDetailHtml(p){
-  var v = p.cof_item.verdict, checks = certificateManualChecks(p.cof_item), html = certificateNoteHtml(p) + certificateFactsHtml(p) + certificateSignoffs(p);
+  var v = p.cof_item.verdict, checks = p.cof_item.manualChecks, html = certificateNoteHtml(p) + certificateFactsHtml(p) + certificateSignoffs(p);
   if (certificateOthers(p).length) html += '<p class="dr-muted">Other related records (not counted):</p>' + certificateOthersHtml(p);
   html += certificateUnreadableHtml(p);
   if (v.group === "cleanup") {
     html += '<p><strong>' + esc(v.reason) + '.</strong> ' + certificateCleanupText(v) + '</p>';
   } else {
     html += '<p><strong>' + esc(v.group === "ready" ? "Ready To Issue." : "Still open:") + '</strong></p>' +
-      (v.open.length ? certificateListHtml("cof-open", v.open) : '') +
+      (p.cof_item.openItems.length ? certificateListHtml("cof-open", p.cof_item.openItems) : '') +
       (checks.length ? '<p><strong>Check by hand:</strong></p>' + certificateListHtml("cof-flags", checks) : '');
   }
   return html + certificateSourceHtml();
@@ -14934,6 +14967,8 @@ function recordControlSelector(active){
 function contactChoices(panel){
   var body = panel.querySelector(".tmpl-body");
   return {
+    manual: panel.hasAttribute("data-person"),
+    folded: body && body.hasAttribute("data-folded"),
     templateOpen: !!panel.querySelector(".tmpl-body.open"),
     picked: body && body.getAttribute("data-picked"),
     selected: Array.from(panel.querySelectorAll(".pick:checked")).map(function(e){
@@ -14944,17 +14979,24 @@ function contactChoices(panel){
 function restoreContactChoices(panel, state){
   var body = panel.querySelector(".tmpl-body"),
     toggle = panel.querySelector(".tmpl-toggle");
-  if (body) body.classList.toggle("open", state.templateOpen);
-  if (toggle) toggle.setAttribute("aria-expanded", String(state.templateOpen));
-  panel.querySelectorAll(".pick").forEach(function(e){
-    e.checked = state.selected.indexOf(e.getAttribute("data-email")) >= 0;
-  });
+  if (body && state.folded) { body.setAttribute("data-folded", ""); body.classList.toggle("open", state.templateOpen); }
+  if (toggle && state.folded) toggle.setAttribute("aria-expanded", String(state.templateOpen));
+  if (state.manual) {
+    panel.setAttribute("data-person", "");
+    var selected = state.selected.slice();
+    panel.querySelectorAll(".pick").forEach(function(e){
+      e.removeAttribute("data-auto");
+      var index = selected.indexOf(e.getAttribute("data-email"));
+      e.checked = !e.disabled && index >= 0;
+      if (e.checked) selected.splice(index, 1);
+    });
+  }
   // Only a person's pick outlives a refresh, and only while it is offered:
   // the page's own suggestion is made anew from the new record.
   if (body && state.picked) {
     body.setAttribute("data-picked", state.picked);
-    syncTemplateChoices(reviewType(), true, panel);
   }
+  syncTemplateChoices(reviewType(), true, panel);
 }
 
 // Sample the first visible record below the sticky filters. Avoid a layout
@@ -18331,10 +18373,10 @@ function renderTrackBlock(p, b){
   // A track may draw its own line in place of the plain comment (lineHtml;
   // Issued permits, 7.35). The comment itself stays the task's: search,
   // Copy list and drafts read it, not the screen.
-  var verify = b.track === "iss" && b.sub === SUB_ISS_VERIFY;
-  var owed = verify || b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
-  var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
+  var info = b.track === "iss" ? issuancePresentation(p, b, null, issuanceAmount(p)) : null;
+  var verify = info && info.verify, owed = info ? renderBalancePill(info.amount) : "";
+  var asked = info && info.asked;
   var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
     : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at, b.track === "cof" ? certificateStatusTitle(p.cof_item) : "") +
@@ -18352,7 +18394,8 @@ function issuancePillHtml(b, at){
     (b && clean(b.status) ? "Review status: " + taskStatusText(b.track, b.status, b.sub, b.recordStatus) + ". " : "") + at.title);
 }
 function issuanceAsideHtml(p, at, b){
-  var html = renderBalancePill(issuanceAmount(p)) + (at.sub === SUB_ISS_VERIFY ? [] : [at.why, b ? issuanceOpenReview(b, b.track) : ""]).filter(Boolean).map(function(t){
+  var info = issuancePresentation(p, b, at, issuanceAmount(p));
+  var html = renderBalancePill(info.amount) + (info.verify ? [] : [at.why, info.review]).filter(Boolean).map(function(t){
     return '<span class="iss-why">' + issuanceTextHtml(p, t) + '</span>';
   }).join("");
   return html ? '<span class="rec-iss">' + html + '</span>' : "";
@@ -18802,9 +18845,10 @@ function contactNoteHtml(p){
   return text ? '<div class="contact muted">' + esc(text) + '</div>' : "";
 }
 // Puts the current words into a panel already built. Nothing else in it
-// changes: what is ticked, the template and the focus stay.
+// is rebuilt. Recheck automatic choices, preserving the person's picks.
 function syncContactNote(panel, p){
   var old = panel.querySelector(".contact.muted"), html = contactNoteHtml(p);
+  syncTemplateChoices(reviewType(), true, panel);
   if (old && old.outerHTML === html) return;
   if (old) old.remove();
   if (html) panel.insertAdjacentHTML("afterbegin", html);
@@ -18861,6 +18905,7 @@ function hydrateContactPanel(panel){
 // group from the same permit's row panel.
 function renderContactPanel(p, contacts, designers, nameSuffix){
   var bits = [contactNoteHtml(p)];
+  if (!nameSuffix) bits.push('<div class="contact-record">' + permitNumberHtml(p.record_id, p) + ' ' + esc(p.address || "") + '</div>');
   // Building permits carry a contractor and a designer; a land use record
   // its applicant and responsible party (p.contact_labels).
   var labels = p.contact_labels || { contacts: "Contractor", designers: "Designer" };
@@ -18894,7 +18939,7 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
       '</label>'
     );
   }
-  bits.push('</div></div>');
+  bits.push('</div></div><div class="email-summary" role="status"></div>');
   return bits.join("");
 }
 
@@ -18904,11 +18949,55 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
 // Split them out and keep only plausible ones, de-duplicated.
 var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function usableEmail(a){
+  return a.length <= 254 && EMAIL_RE.test(a) && /^[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(a);
+}
+
+function onlyRecipient(fields, warning){
+  if (warning) return -1;
+  var first = -1, address = "";
+  for (var i = 0; i < fields.length; i++) {
+    var list = splitEmails(fields[i]);
+    if (!list.length) continue;
+    if (list.length > 1 || (address && address !== list[0].toLowerCase())) return -1;
+    if (!address) { first = i; address = list[0].toLowerCase(); }
+  }
+  return first;
+}
+
+// Only the page's own tick may change as more evidence arrives.
+function syncRecipient(panel, p){
+  if (!panel.hasAttribute("data-person")) {
+    var boxes = Array.from(panel.querySelectorAll(".pick"));
+    var index = onlyRecipient(boxes.map(function(e){ return e.getAttribute("data-email"); }), contactNote(p, new Date()));
+    boxes.forEach(function(e, i){
+      e.checked = i === index;
+      e.toggleAttribute("data-auto", e.checked);
+    });
+  }
+  emailSummary(panel, p);
+}
+
+function emailSummary(panel, p){
+  var note = panel.querySelector(".email-summary");
+  if (!note) return;
+  var radio = panel.querySelector(".tmpl-opt:not(.tmpl-off) input:checked");
+  var choice = radio && ALL_EMAIL_TEMPLATES.find(function(t){ return t.id === radio.value; });
+  var count = selectedRecipients(panel).length;
+  var text = count ? "Choose a template." : "Choose an address.";
+  if (count && choice && p) {
+    text = choice.label + ", to " + count + (count === 1 ? " address." : " addresses.");
+    var prompts = emailPrompts(choice.subjectFn(p) + "\n" + choice.editor(p));
+    if (prompts.length) text += " You will fill in: " + prompts.join(", ") + ".";
+  }
+  if (note.textContent !== text) note.textContent = text;
+}
+
 function splitEmails(raw){
   var out = [], seen = {};
   String(raw || "").split(/[;,]/).forEach(function(one){
     var addr = one.trim();
-    if (!EMAIL_RE.test(addr)) return;
+    if (!usableEmail(addr)) return;
     var key = addr.toLowerCase();
     if (seen[key]) return;
     seen[key] = true;
@@ -18940,16 +19029,12 @@ function renderOneContact(triple){
   if (name)  bits.push('<div class="cn">' + esc(name) + '</div>');
   if (phone) bits.push(renderPhoneButton(phone));
   if (email) {
-    var href = mailtoHref(email);
-    bits.push(
-      '<label class="cemail">' +
-        '<input type="checkbox" class="pick" data-email="' + esc(email) + '"> ' +
-        (href
-          ? '<a href="' + esc(href) + '">' + esc(email) + '</a>'
-          : '<span class="cemail-bad" title="Not a usable email address">' +
-              esc(email) + '</span>') +
-      '</label>'
-    );
+    var addresses = splitEmails(email);
+    var bad = email.split(/[;,]/).map(function(a){ return a.trim(); }).filter(function(a){ return a && !usableEmail(a); });
+    bits.push('<label class="cemail"><input type="checkbox" class="pick" data-email="' + esc(email) + '"' +
+      (addresses.length ? "" : " disabled") + '> <span>' + esc(addresses.join("; ")) +
+      (bad.length || !addresses.length ? '<span class="cemail-bad">' + esc(bad.join("; ") || email) + ' — Not a usable address</span>' : "") +
+      '</span></label>');
   }
   bits.push('</div>');
   return bits.join("");
@@ -19026,12 +19111,11 @@ function emailFields(p, scope){
   // The certificate source covers permits outside the Issued Permits window.
   // Its task date can change on each status update. Only issued is the issue date.
   var issueDate = sd.record === "cof_item" ? record && record.issued : issued && issued.date;
-  var evidence = !p.iss_conflict && p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
   // A review view at Permit Issuance: the amount on its row (7.58), never an
   // older one. Historic and Site Plan rows show the report's, as their emails do.
   var raw = p.ready && (scope || "main") === "main" ? issuanceAmount(p) : p.balance_due;
   if (sd.record) raw = record && record.balance;
-  else if (sd.balance === "evidence") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
+  else if (sd.balance === "evidence") raw = p.iss_tasks && p.iss_tasks.length === 1 ? currentIssuanceBalance(p) : null;
   var amount = formatBalance(raw);
   function detail(value, name){ return literal(value) || "[ENTER " + name + "]"; }
   if (!inspections || !inspections.known) inspections = {};
@@ -19130,6 +19214,7 @@ function projectEmailTemplate(item){
   var scope = templateScopeFor(item.view);
   var t = emailTemplate("studio_" + item.id, scope, item.name, item.rule === "manual" ? "" : item.rule);
   t.view = item.view;
+  t.usesAmount = /\{amount\}/.test(item.subject + " " + item.body);
   function fill(text, p){
     var fields = emailFields(p, scope);
     fields.request = "[REQUEST]";
@@ -19150,22 +19235,25 @@ function projectEmailTemplate(item){
 
 var ALL_EMAIL_TEMPLATES = projectEmailTemplates([{"id": "t1045880718-2407861241-756656747", "view": "failinsp", "name": "Failed Inspection Follow-Up Reminder", "subject": "{address} - {record} Inspection Needed for Project", "body": "Permit Holder,\n\nThis is a notification your open permit shows several weeks have passed since your last requested inspection.  Your last inspection contained items that required correction and need to be completed and inspected before you may proceed.  When corrections are made please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.\n", "rule": "manual"}, {"id": "t1981350196-1855480435-1981996322", "view": "plan", "name": "Issue Permit Reminder", "subject": "{record} - {address} - Issue Permit Reminder", "body": "Applicant,\n\nThis is a reminder that your permit application has been reviewed and approved but the permit has not yet been issued.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nPlease arrange to have the contractor book an appointment at our permit counter to pay any outstanding fees and collect the approved plans so the permit can be issued.\n{booking}\n", "rule": "card_ready"}, {"id": "t1539278124-1947755201-1687790868", "view": "issue", "name": "Permit Balance Due", "subject": "{record} - {address} - Permit Fee Balance Due", "body": "Applicant,\n\nYour permit application has a balance due that must be paid before the permit can be issued.  The amount due is {amount}.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nPlease log into your online account, find the permit in the search for permits tab, add the fee to cart and complete the payment for your permit to be processed.\n{link_online_account}", "rule": "card_applicant"}, {"id": "t2908644225-200826344-2939056660", "view": "needinsp", "name": "Inspection Reminder", "subject": "{record} - {address} - Permit Inspection Reminder", "body": "Permit Holder,\n\nThis is a notification your open permit shows no inspections have been completed.  This is a reminder that when work is ready please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Inspections may be requested when areas needing approval have been completed. Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.", "rule": "card_review"}, {"id": "t731976645-933553606-3365337118", "view": "expiring", "name": "Expiration Reminder", "subject": "{record} - {address} - Permit Expiration", "body": "Permit Holder,\n\nYour open permit is nearing expiration.  Permits are valid for a period of 2 years from the date of issuance.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nPlease complete any remaining work and arrange for a final inspection before the expiration date.  You may contact our office at (608)266-4551 x 1 to schedule a final inspection.  Failure to contact our office or complete a final inspection and obtain approval by the expiration date will result in permit closure without project approval.", "rule": "manual"}, {"id": "dash_historic_instructions", "view": "hist", "name": "Historic or Landmark Application Instructions", "subject": "{record} - {address} - Historic or Landmark Application Instructions", "body": "Applicant,\n\nWe have received your online application.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nThis property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.\n\nPlease review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at {team}.\n\n{coa}\n\nLocal Landmarks:\n{landmark}\n\nLocal Historic Districts:\n{district}\n{design}\n\nYou may contact the Preservation team at {team} or {phone} (email is preferred).\n\nPlease be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.\n\nThank you,", "rule": "card_inline"}, {"id": "t3444419229-1180161514-3449610174", "view": "nextinsp", "name": "Inspection Follow-Up Reminder", "subject": "{address} - {record} Inspection Needed for Project", "body": "Permit Holder,\n\nThis is a notification your open permit shows several weeks have passed since your last completed inspection.  This is a reminder that when work is ready please contact our office to request inspection.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\nIssued Date: {issued}\n\nThe last completed and recorded inspection for this permit is as follows.\n\nType: {inspectionType}\nDate: {lastInspection}\nResult: {inspectionResult}\nNotes: {inspectionNotes}\n\nTo request an inspection call (608) 266-4551 x 1 between 7:00 am - 4:30 pm on regular business days.  Inspections may be requested when areas needing approval or corrections have been completed. Do not schedule an inspection if the area is not ready.\n\nDO NOT CONCEAL WORK BEFORE IT HAS BEEN INSPECTED AND APPROVED.\n", "rule": "manual"}, {"id": "t1798909540-3583012345-3465924615", "view": "sign", "name": "Sign Permit Balance Due", "subject": "{record} - {address} - Sign Permit Fee Balance Due", "body": "Hello,\n\nWe are ready to collect payment for this sign permit.  The total fee is {amount}.\n\nAddress: {address}\nPermit Number: {record}\nScope Of Work: {work}\n\nUse our online system to quickly pay for your permit.\n\nTo pay for your permit online\n1. Visit our online permit portal (link below) and scroll down\n2. Enter the street number in the \"From\" field and the first three letters of the street name\n3. Leave everything else blank\n4. Scroll down and click Search\n5. Click on Pay Fees Due\n6. Click Continue Application and it should lead you to checkout\n\n{link_online_permit_portal}\n\nIf you need help with the online payment process call (608) 266-4551 x 3 between 7:00 am - 4:30 pm on regular business days.", "rule": "sub_balance"}]).concat(EMAIL_TEMPLATES);
 
-// Blank Email is chosen when the contacts open, and staff pick a template.
-// These two came chosen before the maintainer rewrote them, and still do, on
-// the records they did. The reminder says "reviewed and approved", so it
-// needs current evidence of that (the old rule "issue"): its own filter also
-// lists permits at issuance whose balance or open tasks are not verified.
-// It is not offered at all on a permit whose record status says otherwise, such
-// as Rejected or Additional Info Requested (the maintainer, December 29, 2026).
+// Suggestions depend on the message's purpose, even after a Studio
+// replacement. This never expands the set of templates offered to staff.
 var ISSUE_REMINDER = "studio_t1981350196-1855480435-1981996322";
-var SUGGESTED_TEMPLATES = {
-  "studio_dash_historic_instructions": function(){ return true; },
-  // ISSUE_REMINDER
-  "studio_t1981350196-1855480435-1981996322": function(p){
-    return readyToIssueOrBalance(p) &&
-      !issuanceAskedText(p, SUB_ISS_BALANCE);           // nor when something else was asked of the applicant
+function suggestTemplate(t, p){
+  if (t.usesAmount) {
+    var v = issuanceVerdict(p);
+    return !!v && v.sub === SUB_ISS_BALANCE && issuanceDataCurrent() && issuanceNumber(issuanceAmount(p)) > 0;
   }
-};
+  if (t.view === "hist" && t.rule === "card_inline") return true;
+  if (t.view === "plan" && t.rule === "card_ready") return readyToIssueOrBalance(p) && !issuanceAskedText(p, SUB_ISS_BALANCE);
+  if (["needinsp", "nextinsp", "failinsp", "expiring"].indexOf(t.view) < 0) return false;
+  var now = new Date(), insp = p.isd_item && p.isd_item.insp;
+  if (!insp || !insp.known || !["issued", "issuedInspections"].every(function(id){
+    return coverageOwnCurrent((STATE.reports || {})[id], now, REPORT_SOURCES[id].contract || {});
+  })) return false;
+  var schedule = issuedSchedule(insp, now);
+  return !schedule.booked && !schedule.unsure && (t.view !== "nextinsp" && t.view !== "failinsp" || !!insp.lastDate);
+}
+
 function readyToIssueOrBalance(p){
   var verdict = issuanceVerdict(p);
   return !!verdict && (verdict.sub === SUB_ISS_READY || verdict.sub === SUB_ISS_BALANCE);
@@ -19212,10 +19300,11 @@ function emailChoices(rt, p){
   });
 }
 
-function defaultTemplate(rt, p){
-  var choices = emailChoices(rt || REVIEW_TYPES[0].id, p);
-  return choices.filter(function(t){ return p && SUGGESTED_TEMPLATES[t.id] && SUGGESTED_TEMPLATES[t.id](p); })[0] ||
-    choices.filter(function(t){ return !t.view; })[0] || null;
+function defaultTemplate(rt, p, offered){
+  var choices = offered || emailChoices(rt || REVIEW_TYPES[0].id, p);
+  var messages = choices.filter(function(t){ return t.view; });
+  if (p && messages.length === 1 && suggestTemplate(messages[0], p)) return messages[0];
+  return choices.find(function(t){ return !t.view; }) || null;
 }
 
 function emailRender(body){
@@ -19235,8 +19324,14 @@ function emailRender(body){
   return {plain: plain.join("\n"), html: html.join("<br>"), invalid: invalid};
 }
 
+function emailPrompts(s){
+  var names = (s.match(/\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER|ENTER [A-Z ]+)\]/gi) || []).map(function(token){
+    return token.slice(1, -1).replace(/^ENTER /i, "").toLowerCase().replace(/_/g, " ");
+  });
+  return Array.from(new Set(names));
+}
 function emailUnresolved(s){
-  return /[{}]|\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER|ENTER [A-Z ]+)\]/i.test(s);
+  return /[{}]/.test(s) || emailPrompts(s).length > 0;
 }
 // ============================================================================
 // PERMIT DETAILS ("Full details")
@@ -19623,10 +19718,10 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     tasks.filter(function(x){ return x.track === t.track; }).length > 1));
   else cell("Status", '<strong>' + (landUseUnnamedTask(p) ? "Incomplete" : "No Open Review") + '</strong>' + drawerBalances(p, null).map(drawerSub).join(""));
   if (v) {
-    if (v.group === "waiting") cell("Still open (" + v.open.length + ")", certificateListHtml("cof-open", v.open), "dd-next");
+    if (v.group === "waiting") cell("Still open (" + p.cof_item.openItems.length + ")", certificateListHtml("cof-open", p.cof_item.openItems), "dd-next");
     else cell("Next Step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
       '<strong>' + esc(v.reason) + '</strong>' + drawerSub(certificateCleanupText(v)), "dd-next");
-    var checks = certificateManualChecks(p.cof_item);
+    var checks = p.cof_item.manualChecks;
     cell("Check By Hand" + (checks.length ? " (" + checks.length + ")" : ""), checks.length ? certificateListHtml("cof-flags", checks) :
       '<span class="dr-muted">Nothing flagged</span>', checks.length ? "dd-warn" : "");
   } else if (t && t.track === "isd") {
@@ -19663,7 +19758,7 @@ var DRAWER_DATES = { landuse: "opened", tasks: "earliest task date", intake: "fi
 function drawerFactsHtml(p, view, lead, t){
   var start = p.from_task_list ? "earliest task date" : (view.startLabel || "intake");
   var startDate = view.track === "iss" ? issuanceStart(p) : p.intake_date;
-  if ((view.track === "iss" || p.intake_from === "issuance") && issuanceUsesFiled(p)) start = "filed";
+  start = issuanceStartLabel(p, view.track, start);
   // These views' own start (issue, certificate) is the clock's, in the first
   // line; the record's other date is named for what it is, never "Issued".
   if (view.track === "isd" || view.track === "cof") start = DRAWER_DATES[p.intake_from] || "intake";
@@ -20008,21 +20103,29 @@ function syncTemplateChoices(rt, force, root){
       // A template a person picked (notePickedTemplate) stays while this view
       // offers it; otherwise the page suggests one, again on every change, so
       // "approved and not issued" never outlives the evidence for it.
-      var suggested = defaultTemplate(rt, permit), picked = body.getAttribute("data-picked"), chosen = null;
+      var suggested = defaultTemplate(rt, permit, choices), picked = body.getAttribute("data-picked"), chosen = null;
       body.querySelectorAll(".tmpl-opt").forEach(function(opt){
         var radio = opt.querySelector("input");
         var visible = choices.some(function(t){ return t.id === radio.value; });
         opt.classList.toggle("tmpl-off", !visible);
-        if (!visible) return;
+        if (!visible) { radio.checked = false; return; }
         if (radio.value === picked || (!chosen && suggested && radio.value === suggested.id)) chosen = radio;
       });
       if (chosen) chosen.checked = true;
+      if (picked && (!chosen || chosen.value !== picked)) body.removeAttribute("data-picked");
+      var panel = body.closest(".cpanel");
+      if (!body.hasAttribute("data-folded")) {
+        body.classList.toggle("open", choices.length <= 3);
+        panel.querySelector(".tmpl-toggle").setAttribute("aria-expanded", String(choices.length <= 3));
+      }
+      syncRecipient(panel, permit);
     });
   });
 }
 // A person's click (or arrow key) on a template, also on the one already chosen.
 function notePickedTemplate(radio){
   radio.closest(".tmpl-body").setAttribute("data-picked", radio.value);
+  emailSummary(radio.closest(".cpanel"), STATE.byId.get(radio.closest("[data-record-id]").getAttribute("data-record-id")));
 }
 
 // The filter controls all sit in the filter bar. Looking for them there,
@@ -21274,16 +21377,17 @@ function listCopyRow(r, rt, approvalGap){
   var status = task ? taskStatusText(trk, task.status, task.sub, task.recordStatus) : "";
   // At Permit Issuance, the words and the amount on the row (issuanceRowStatus).
   var at = task && (REVIEW_TRACKS[trk] || {}).readyOverride ? issuanceRowStatus(p) : null;
-  if (at) status = at.text + (at.blockers ? " \u2014 " + at.blockers : "");
-  if ((at && at.sub === SUB_ISS_BALANCE) || (trk === "iss" && task && task.sub === SUB_ISS_BALANCE)) status = clean(status + " " + formatBalance(issuanceAmount(p)));
-  var asked = at || trk === "iss" ? issuanceAskedText(p, at ? at.sub : task && task.sub) : "";
-  if (asked) status += " \u2014 " + asked;
-  if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
-  // Only controlled reason labels, never free-form comments or names.
-  if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
+  if (at || trk === "iss" && task) {
+    var info = issuancePresentation(p, task, at, issuanceAmount(p));
+    // Only controlled reason labels, never free-form comments or names.
+    status = clean(info.status + " " + formatBalance(info.amount));
+    if (info.blockers) status += " — " + info.blockers;
+    if (info.asked) status += " — " + info.asked;
+    if (info.review) status += " — " + info.review;
+  }
   // Include the same blockers and checks as Full Details, never the free-text comment.
   if (trk === "cof" && p.cof_item) {
-    var toCheck = p.cof_item.verdict.open.concat(certificateManualChecks(p.cof_item));
+    var toCheck = p.cof_item.openItems.concat(p.cof_item.manualChecks);
     if (toCheck.length) status += " — " + toCheck.join(", ");
   }
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
@@ -23118,6 +23222,12 @@ var RECORD_ACTIONS = [
   ["button.cp", copyPhone],
   [".cbtn", toggleContactPanel],
   [".tmpl-toggle", toggleTemplateList],
+  [".pick", function(box){
+    var panel = box.closest(".cpanel");
+    panel.setAttribute("data-person", "");
+    panel.querySelectorAll("[data-auto]").forEach(function(e){ e.removeAttribute("data-auto"); });
+    emailSummary(panel, STATE.byId.get(box.closest("[data-record-id]").getAttribute("data-record-id")));
+  }],
   [".tmpl-opt input", notePickedTemplate],
   [".emailsel", sendSelectedEmails]        // "Create email"
 ];
@@ -23237,6 +23347,7 @@ function toggleContactPanel(btn, ev){
 // "Email templates" disclosure inside a contact panel.
 function toggleTemplateList(btn){
   var body = btn.parentNode.querySelector(".tmpl-body");
+  body.setAttribute("data-folded", "");
   var open = body.classList.toggle("open");
   btn.setAttribute("aria-expanded", open ? "true" : "false");
 }
@@ -23489,7 +23600,7 @@ function emailNeedsFilling(data){ return emailUnresolved(data.subject) || emailR
 function emailIssue(data){
   if (!data.to.length || data.to.length > 50) return "Select between 1 and 50 recipients.";
   var bad = data.to.filter(function(a){
-    return a.length > 254 || !/^[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(a);
+    return !usableEmail(a);
   });
   if (bad.length) return "This address cannot be used: " + bad.join(", ") + ". Clear its box, then try again.";
   if (!data.subject || data.subject.length > 255 || data.body.length > 30000) return "This message is too long for a draft. Choose Blank Email and write it in Outlook.";

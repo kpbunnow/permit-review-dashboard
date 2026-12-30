@@ -32,21 +32,29 @@ function syncTemplateChoices(rt, force, root){
       // A template a person picked (notePickedTemplate) stays while this view
       // offers it; otherwise the page suggests one, again on every change, so
       // "approved and not issued" never outlives the evidence for it.
-      var suggested = defaultTemplate(rt, permit), picked = body.getAttribute("data-picked"), chosen = null;
+      var suggested = defaultTemplate(rt, permit, choices), picked = body.getAttribute("data-picked"), chosen = null;
       body.querySelectorAll(".tmpl-opt").forEach(function(opt){
         var radio = opt.querySelector("input");
         var visible = choices.some(function(t){ return t.id === radio.value; });
         opt.classList.toggle("tmpl-off", !visible);
-        if (!visible) return;
+        if (!visible) { radio.checked = false; return; }
         if (radio.value === picked || (!chosen && suggested && radio.value === suggested.id)) chosen = radio;
       });
       if (chosen) chosen.checked = true;
+      if (picked && (!chosen || chosen.value !== picked)) body.removeAttribute("data-picked");
+      var panel = body.closest(".cpanel");
+      if (!body.hasAttribute("data-folded")) {
+        body.classList.toggle("open", choices.length <= 3);
+        panel.querySelector(".tmpl-toggle").setAttribute("aria-expanded", String(choices.length <= 3));
+      }
+      syncRecipient(panel, permit);
     });
   });
 }
 // A person's click (or arrow key) on a template, also on the one already chosen.
 function notePickedTemplate(radio){
   radio.closest(".tmpl-body").setAttribute("data-picked", radio.value);
+  emailSummary(radio.closest(".cpanel"), STATE.byId.get(radio.closest("[data-record-id]").getAttribute("data-record-id")));
 }
 
 // The filter controls all sit in the filter bar. Looking for them there,

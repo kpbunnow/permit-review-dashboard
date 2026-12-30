@@ -85,7 +85,9 @@
         ],
         "browser": [
           "tools/smoke/issuance.cjs::DV1: every issuance case shows its decision",
-          "tools/smoke/issuance.cjs::DV1: one permit through balance due"
+          "tools/smoke/issuance.cjs::DV1: one permit through balance due",
+          "tools/smoke/issuance.cjs::P1: fee changes across the row",
+          "tools/smoke/issuance.cjs::P1: Issued Permits arrives after Contacts"
         ]
       },
       "perturbations": {
@@ -519,7 +521,8 @@
         ],
         "browser": [
           "tools/smoke/issuance.cjs::certificates CO2: every decision case shows its group",
-          "tools/smoke/issuance.cjs::certificates CO2: payment, completion, reopening"
+          "tools/smoke/issuance.cjs::certificates CO2: payment, completion, reopening",
+          "tools/smoke/issuance.cjs::P1: a reopened certificate separates"
         ]
       },
       "perturbations": {

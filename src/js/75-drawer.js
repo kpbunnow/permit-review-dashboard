@@ -383,10 +383,10 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     tasks.filter(function(x){ return x.track === t.track; }).length > 1));
   else cell("Status", '<strong>' + (landUseUnnamedTask(p) ? "Incomplete" : "No Open Review") + '</strong>' + drawerBalances(p, null).map(drawerSub).join(""));
   if (v) {
-    if (v.group === "waiting") cell("Still open (" + v.open.length + ")", certificateListHtml("cof-open", v.open), "dd-next");
+    if (v.group === "waiting") cell("Still open (" + p.cof_item.openItems.length + ")", certificateListHtml("cof-open", p.cof_item.openItems), "dd-next");
     else cell("Next Step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
       '<strong>' + esc(v.reason) + '</strong>' + drawerSub(certificateCleanupText(v)), "dd-next");
-    var checks = certificateManualChecks(p.cof_item);
+    var checks = p.cof_item.manualChecks;
     cell("Check By Hand" + (checks.length ? " (" + checks.length + ")" : ""), checks.length ? certificateListHtml("cof-flags", checks) :
       '<span class="dr-muted">Nothing flagged</span>', checks.length ? "dd-warn" : "");
   } else if (t && t.track === "isd") {
@@ -423,7 +423,7 @@ var DRAWER_DATES = { landuse: "opened", tasks: "earliest task date", intake: "fi
 function drawerFactsHtml(p, view, lead, t){
   var start = p.from_task_list ? "earliest task date" : (view.startLabel || "intake");
   var startDate = view.track === "iss" ? issuanceStart(p) : p.intake_date;
-  if ((view.track === "iss" || p.intake_from === "issuance") && issuanceUsesFiled(p)) start = "filed";
+  start = issuanceStartLabel(p, view.track, start);
   // These views' own start (issue, certificate) is the clock's, in the first
   // line; the record's other date is named for what it is, never "Issued".
   if (view.track === "isd" || view.track === "cof") start = DRAWER_DATES[p.intake_from] || "intake";

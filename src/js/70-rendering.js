@@ -908,10 +908,10 @@ function renderTrackBlock(p, b){
   // A track may draw its own line in place of the plain comment (lineHtml;
   // Issued permits, 7.35). The comment itself stays the task's: search,
   // Copy list and drafts read it, not the screen.
-  var verify = b.track === "iss" && b.sub === SUB_ISS_VERIFY;
-  var owed = verify || b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
-  var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
+  var info = b.track === "iss" ? issuancePresentation(p, b, null, issuanceAmount(p)) : null;
+  var verify = info && info.verify, owed = info ? renderBalancePill(info.amount) : "";
+  var asked = info && info.asked;
   var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
     : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at, b.track === "cof" ? certificateStatusTitle(p.cof_item) : "") +
@@ -929,7 +929,8 @@ function issuancePillHtml(b, at){
     (b && clean(b.status) ? "Review status: " + taskStatusText(b.track, b.status, b.sub, b.recordStatus) + ". " : "") + at.title);
 }
 function issuanceAsideHtml(p, at, b){
-  var html = renderBalancePill(issuanceAmount(p)) + (at.sub === SUB_ISS_VERIFY ? [] : [at.why, b ? issuanceOpenReview(b, b.track) : ""]).filter(Boolean).map(function(t){
+  var info = issuancePresentation(p, b, at, issuanceAmount(p));
+  var html = renderBalancePill(info.amount) + (info.verify ? [] : [at.why, info.review]).filter(Boolean).map(function(t){
     return '<span class="iss-why">' + issuanceTextHtml(p, t) + '</span>';
   }).join("");
   return html ? '<span class="rec-iss">' + html + '</span>' : "";

@@ -995,11 +995,13 @@
   }
   .cemail { font-size:13px; display:block; padding:3px 0; }
   .cemail input { width:18px; height:18px; vertical-align:-4px; margin-right:6px; accent-color:var(--accent); }
-  .cemail a { color:var(--accent); text-decoration:underline; }
+  .cemail { cursor:pointer; overflow-wrap:anywhere; }
+  .contact-record { font-weight:600; margin-bottom:8px; }
+  .email-summary { margin:8px 0; font-size:13px; line-height:1.4; }
   /* An address the report supplied that isn't usable as an email address
      (no @, stray punctuation). Shown, so staff can see what is on file,
      but not offered as a link. */
-  .cemail-bad { color:var(--muted); text-decoration:line-through dotted; }
+  .cemail-bad { display:block; color:var(--muted); }
 
   /* Email template expander inside contact panel */
   .tmpl-section {

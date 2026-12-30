@@ -73,7 +73,7 @@ function reviewTasks(p, track){
     // `chip` is the smaller choice of the card it is under (taskSubChip): the
     // status its row shows, so that the choice and its rows say the same.
     var at = def.readyOverride ? issuanceRowStatus(p) : null;
-    if (at) tr = [CAT_READY, issuanceVerdict(p).sub];
+    if (at) tr = [CAT_READY, at.verdictSub];
     if (tr[0] === null) return;
     var date = p[prefix + "_status_date"] || null;
     // Roadmap A3: `rev` is the current assignee when the live task list

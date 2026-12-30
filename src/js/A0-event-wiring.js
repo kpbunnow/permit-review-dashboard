@@ -267,6 +267,12 @@ var RECORD_ACTIONS = [
   ["button.cp", copyPhone],
   [".cbtn", toggleContactPanel],
   [".tmpl-toggle", toggleTemplateList],
+  [".pick", function(box){
+    var panel = box.closest(".cpanel");
+    panel.setAttribute("data-person", "");
+    panel.querySelectorAll("[data-auto]").forEach(function(e){ e.removeAttribute("data-auto"); });
+    emailSummary(panel, STATE.byId.get(box.closest("[data-record-id]").getAttribute("data-record-id")));
+  }],
   [".tmpl-opt input", notePickedTemplate],
   [".emailsel", sendSelectedEmails]        // "Create email"
 ];
@@ -386,6 +392,7 @@ function toggleContactPanel(btn, ev){
 // "Email templates" disclosure inside a contact panel.
 function toggleTemplateList(btn){
   var body = btn.parentNode.querySelector(".tmpl-body");
+  body.setAttribute("data-folded", "");
   var open = body.classList.toggle("open");
   btn.setAttribute("aria-expanded", open ? "true" : "false");
 }

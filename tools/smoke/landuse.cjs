@@ -110,7 +110,7 @@ module.exports = async function (scenario, origin) {
       const map = p.locator('.rec[data-record-id="LNDMAP-2026-90002"]');
       await map.locator('.cbtn').click();
       assert.match(await map.locator('.cpanel').innerText(), /Applicant[\s\S]*Sam Sample/i);
-      await map.locator('.tmpl-toggle').click();
+      assert.equal(await map.locator('.tmpl-toggle').getAttribute('aria-expanded'),'true');
       assert.deepEqual((await map.locator('.tmpl-opt:visible').allInnerTexts()).map(t => t.trim()), ["Blank Email"]);
       const drafts = await catchDrafts(p);
       await map.locator('.pick').first().check();
