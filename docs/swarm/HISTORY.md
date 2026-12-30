@@ -561,4 +561,5 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 - The walkthrough of 7.83, seven tasks: six done, one not. My Review Queue in Online Permits said "0 permits" to a person with ten at issuance, because it kept the review views' rule (work that waits for the City). Older than 7.83 at issuance, but 7.83 put the choice beside the open queue.
 - Decided by the coordinator: in Online Permits it lists everything assigned to that name in the open queue, as **Unassigned** there lists everything without a name. The rest of the walkthrough is in TRIAL-163-P.
+- Merged as #446. Staff package 7.84 handed to the maintainer on December 30, 2026: 7.58 to 7.84 and back rehearsed; against 7.81 the same lists, counts and rows in 17 views and eight situations, only the load time reads differently.
 - D-94: staff benefit: nobody reads an empty queue as "nothing to do".
