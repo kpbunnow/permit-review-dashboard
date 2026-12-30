@@ -239,7 +239,7 @@ async function open(p, [, id, section, view]) {
   if (await p.locator("#drawer").evaluate(e => !e.classList.contains("hidden"))) await p.keyboard.press("Escape");
   const pick = async sel => { const i = p.locator(sel); if (!(await i.isChecked())) await i.locator("..").click(); };
   await pick('#sectionSwitch input[value="' + section + '"]');
-  if (view === "needinfo") { await pick("input[name=rt][value=issue]"); await p.locator("#queuePreset").selectOption("view:needinfo"); }
+  if (view === "needinfo") { await pick("input[name=rt][value=issue]"); await p.locator("#queueChips [data-queue-view=needinfo]").click(); }
   else if (section === "bcr") await pick('input[name=rt][value="' + view + '"]');
   const row = p.locator('.rec[data-record-id="' + id + '"]:not(.hidden)');
   await row.waitFor(); await idle(p);

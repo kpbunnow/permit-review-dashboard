@@ -196,7 +196,6 @@ function wireResetButton(){
     barAll(".f-needsub").forEach(function(e){ e.checked = false; });
     barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     barAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
-    document.getElementById("myReviewer").value = "";
     STATE.ageDir = 0;
     sortByAge();
     apply();

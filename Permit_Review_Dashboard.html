@@ -1560,6 +1560,7 @@
     padding:0 calc(var(--row-pad-x) + 1px) 6px; color:var(--muted); font-weight:600;
   }
   .list-head > span { font-size:.8em; }
+  .list-head { align-items:center; }
   .list-head .lh-r { text-align:right; }
   .rec { row-gap:6px; align-items:center; padding:var(--row-pad-y) var(--row-pad-x); }
   .rec > .rec-top, .rec-top > .rec-left, .rec-top > .rec-right,
@@ -1723,7 +1724,7 @@
     .rec .track:not(.on-line) .trk-days { margin-left:auto; }
   }
   /* Phones and very narrow windows: two columns, nothing wider than the screen. */
-  @container (max-width:640px) {
+  @container (max-width:690px) {   /* the fixed columns above need 680px */
     .rec { grid-template-columns:minmax(0,1fr) auto; column-gap:10px; }
     .rec .pid-wrap { grid-area:1 / 1; }
     .rec .age { grid-area:1 / 2; }
@@ -2013,7 +2014,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 #headerRefresh:empty { display:none; }
 #moreMenu { flex-wrap:wrap; width:min(278px,90vw); max-height:75vh; overflow:auto; }
 #moreMenu .hdr-btn { flex:1 0 90%; justify-content:flex-start; }
-#lhDays { font:inherit; font-size:.8em; color:inherit; background:none; border:0; cursor:pointer; min-height:24px; }
+#lhDays { font:inherit; font-size:.8em; color:inherit; background:none; border:0; padding:0; cursor:pointer; min-height:24px; }
 #lhDays::after { content:" " attr(data-order); }
 #lhDays:focus-visible { outline:2px solid var(--focus); }
 .fb-bottom, .fb-cards, .fb-queues, .fb-tools, .fb-choices, #barRefresh {
@@ -2024,6 +2025,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .fb-cards:has(.cards.hidden):not(:has(.fb-field:not(.hidden))) { display:none; }
 .fb-choices { flex:1 1 auto; }
 .fb-tools { margin-left:auto; }
+.filterbar .countbar { margin:0; }
 #barRefreshWarn { color:var(--ink); font-size:12px; font-weight:600; }
 #refreshBtn { white-space:nowrap; }
 #barRefresh #refreshBtn { background:var(--accent); color:var(--panel); border-color:var(--accent); }
@@ -19066,7 +19068,7 @@ function emailSummary(panel, p){
   var radio = panel.querySelector(".tmpl-opt:not(.tmpl-off) input:checked");
   var choice = radio && ALL_EMAIL_TEMPLATES.find(function(t){ return t.id === radio.value; });
   var count = selectedRecipients(panel).length;
-  var text = count ? "Choose a template." : "Choose an address.";
+  var text = count ? "Choose a template." : panel.querySelector(".pick:enabled") ? "Choose an address." : "";
   if (count && choice && p) {
     text = choice.label + ", to " + count + (count === 1 ? " address." : " addresses.");
     var prompts = emailPrompts(choice.subjectFn(p) + "\n" + choice.editor(p));
@@ -24586,7 +24588,12 @@ function wireProblemReport(){
   document.getElementById("problemEmailBtn").addEventListener("click", createProblemEmail);
   document.getElementById("problemCopyBtn").addEventListener("click", copyProblemText);
   document.getElementById("problemCloseBtn").addEventListener("click", closeProblemReport);
-  document.getElementById("problemDialog").addEventListener("close", forgetProblemRun);
+  document.getElementById("problemDialog").addEventListener("close", function(){
+    forgetProblemRun();
+    // Its button is in the closed More menu (7.83), which cannot take the focus back.
+    var at = document.activeElement;
+    if (at === document.body || this.contains(at)) document.getElementById("moreMenuBtn").focus({preventScroll: true});
+  });
 }
 // ============================================================================
 // REPORT A PROBLEM: WHERE THE PERSON WAS AND WHAT THEY DID (6.94)
@@ -25117,7 +25124,6 @@ function wireResetButton(){
     barAll(".f-needsub").forEach(function(e){ e.checked = false; });
     barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     barAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
-    document.getElementById("myReviewer").value = "";
     STATE.ageDir = 0;
     sortByAge();
     apply();

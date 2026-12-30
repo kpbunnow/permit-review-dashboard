@@ -1552,6 +1552,7 @@
     padding:0 calc(var(--row-pad-x) + 1px) 6px; color:var(--muted); font-weight:600;
   }
   .list-head > span { font-size:.8em; }
+  .list-head { align-items:center; }
   .list-head .lh-r { text-align:right; }
   .rec { row-gap:6px; align-items:center; padding:var(--row-pad-y) var(--row-pad-x); }
   .rec > .rec-top, .rec-top > .rec-left, .rec-top > .rec-right,
@@ -1715,7 +1716,7 @@
     .rec .track:not(.on-line) .trk-days { margin-left:auto; }
   }
   /* Phones and very narrow windows: two columns, nothing wider than the screen. */
-  @container (max-width:640px) {
+  @container (max-width:690px) {   /* the fixed columns above need 680px */
     .rec { grid-template-columns:minmax(0,1fr) auto; column-gap:10px; }
     .rec .pid-wrap { grid-area:1 / 1; }
     .rec .age { grid-area:1 / 2; }
@@ -2005,7 +2006,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 #headerRefresh:empty { display:none; }
 #moreMenu { flex-wrap:wrap; width:min(278px,90vw); max-height:75vh; overflow:auto; }
 #moreMenu .hdr-btn { flex:1 0 90%; justify-content:flex-start; }
-#lhDays { font:inherit; font-size:.8em; color:inherit; background:none; border:0; cursor:pointer; min-height:24px; }
+#lhDays { font:inherit; font-size:.8em; color:inherit; background:none; border:0; padding:0; cursor:pointer; min-height:24px; }
 #lhDays::after { content:" " attr(data-order); }
 #lhDays:focus-visible { outline:2px solid var(--focus); }
 .fb-bottom, .fb-cards, .fb-queues, .fb-tools, .fb-choices, #barRefresh {
@@ -2016,6 +2017,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .fb-cards:has(.cards.hidden):not(:has(.fb-field:not(.hidden))) { display:none; }
 .fb-choices { flex:1 1 auto; }
 .fb-tools { margin-left:auto; }
+.filterbar .countbar { margin:0; }
 #barRefreshWarn { color:var(--ink); font-size:12px; font-weight:600; }
 #refreshBtn { white-space:nowrap; }
 #barRefresh #refreshBtn { background:var(--accent); color:var(--panel); border-color:var(--accent); }

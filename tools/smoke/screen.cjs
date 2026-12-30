@@ -74,6 +74,24 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.evaluate(()=>document.activeElement.id),'moreMenuBtn');
     });
 
+    await scenario("7.83: Report A Problem gives the focus back to More; Reset keeps the reviewer's own name; labels line up", async p=>{
+      await p.setViewportSize({width:1536,height:730});
+      await p.goto(origin);await count(p,4);
+      await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'problemKind');
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(()=>document.activeElement.id==='moreMenuBtn');
+      await p.locator('#queuePreset').selectOption('mine');
+      const name=await p.locator('#myReviewer option').nth(1).getAttribute('value');
+      await p.locator('#myReviewer').selectOption(name);
+      await p.locator('#clear').click();await count(p,4);
+      await p.locator('#queuePreset').selectOption('mine');
+      assert.equal(await p.locator('#myReviewer').inputValue(),name);
+      const mid=await p.evaluate(()=>['#countbar','#copyListBtn','#refreshBtn','.list-head span:nth-child(1)','#lhDays'].map(s=>{
+        const r=document.querySelector(s).getBoundingClientRect();return (r.top+r.bottom)/2;}));
+      assert.ok(Math.abs(mid[0]-mid[2])<=2&&Math.abs(mid[1]-mid[2])<=2&&Math.abs(mid[3]-mid[4])<=2,mid.join());
+    });
+
     await scenario("Full Details: Tab passes a reviews table wider than the window in both directions, in Building Code and Historic", async p=>{
       // The browser stops Tab on a table that scrolls; the next Tab used to
       // jump back to Close, so the contacts and Create Email were unreachable.

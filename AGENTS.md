@@ -125,7 +125,6 @@ build step may be added to the staff runtime.
 
 ## What you can and cannot verify in a sandbox
 
-
 Your environment is almost certainly Linux with no Windows, no PowerShell,
 no city network and no SSRS access. Therefore:
 

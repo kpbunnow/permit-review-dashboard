@@ -167,7 +167,7 @@ function emailSummary(panel, p){
   var radio = panel.querySelector(".tmpl-opt:not(.tmpl-off) input:checked");
   var choice = radio && ALL_EMAIL_TEMPLATES.find(function(t){ return t.id === radio.value; });
   var count = selectedRecipients(panel).length;
-  var text = count ? "Choose a template." : "Choose an address.";
+  var text = count ? "Choose a template." : panel.querySelector(".pick:enabled") ? "Choose an address." : "";
   if (count && choice && p) {
     text = choice.label + ", to " + count + (count === 1 ? " address." : " addresses.");
     var prompts = emailPrompts(choice.subjectFn(p) + "\n" + choice.editor(p));

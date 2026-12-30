@@ -1093,7 +1093,8 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queuePreset').selectOption('online-unassigned');await count(p,1);
       assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned');
       assert.equal(await chip('intakeother').getAttribute('aria-pressed'),'true');
-      await p.locator('#queueChips [data-queue-view=intakeother]').click();
+      await p.locator('#queuePreset').selectOption('all');   // the same queue, without Unassigned
+      assert.equal(await chip('intakeother').getAttribute('aria-pressed'),'true');
       await openFilters(p);
       await p.locator('#histGroupList label[data-view="intakeother"]').filter({hasText:'Withdrawn'}).click();
       await count(p,1);
@@ -1215,7 +1216,7 @@ module.exports = async function (scenario, origin) {
       const copied=await p.evaluate(()=>window.cleanupCopy);
       assert.match(copied,/Issued — Intake still open/);
       assert.doesNotMatch(copied,/BLD-DEMO-A|New Submission|Withdrawn/i);
-      await p.locator('#queueChips [data-queue-view=intakeother]').click();await count(p,2);
+      await p.locator('#queuePreset').selectOption('all');await count(p,2);
       await p.locator('#clearFilters').click();await count(p,4);
       assert.deepEqual(await p.locator('.rec:not(.hidden) .track.on-line .st-pill').allInnerTexts(),['Closed','Issued','Issued','Withdrawn']);
       for (const width of [1920,1536,390]) {
@@ -2294,7 +2295,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#sectionSwitch input').first().locator('..').click();await idle();
       await p.locator('input[name=rt][value=plan]').locator('..').click();await idle();
       await p.locator('#cardsArea .card',{hasText:'Needs Review'}).click();await p.locator('#subChips .subchip:visible').first().click();await openFilters(p);await check('filters and a choice');
-      for(const id of ['metricsBtn','workCenterBtn','problemBtn']){await p.locator('#'+id).click();await check(id);await p.keyboard.press('Escape');}
+      for(const id of ['metricsBtn','workCenterBtn','problemBtn']){if(id==='problemBtn')await p.locator('#moreMenuBtn').click();await p.locator('#'+id).click();await check(id);await p.keyboard.press('Escape');}
       assert.deepEqual(problems,[]);assert.ok(read>400,'text read: '+read);
     });
 
@@ -2645,7 +2646,7 @@ module.exports = async function (scenario, origin) {
       await count(p,unassigned.length);
       assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned','the saved filter is kept');
       await expectOrder('a saved filter opens oldest first',unassigned,-1);
-      await p.locator('#queueChips [data-queue-view=needinfo]').click();await count(p,inQueue('needinfo').length);
+      await p.locator('#queuePreset').selectOption('all');await count(p,inQueue('needinfo').length);
       await expectOrder('needinfo',inQueue('needinfo'),-1);
       await show('intake','intake');await expectOrder('intake',inQueue('intake'),-1);
       // Intake Task Still Open keeps the newest first; a row says its Intake status or its building permit, and the others add no line.
@@ -3207,7 +3208,9 @@ module.exports = async function (scenario, origin) {
         assert.equal((await label(CR.K)).trim(),'Contact (1) \u25be');
         await says(CR.K,'','read');await says(CR.M,'No contact on file','read');
         assert.deepEqual(await s.row(CR.K).locator('.cpanel .cn').allInnerTexts(),['Pat Example (Contractor, Applicant)']);
-        await panel(CR.K,true);await s.row(CR.K).locator('.cpanel .pick').check();
+        await panel(CR.K,true);
+        // The page ticked the only address (7.83); this is a person's own tick.
+        await s.row(CR.K).locator('.cpanel .pick').click();await s.row(CR.K).locator('.cpanel .pick').check();
         // The next read of the contacts fails; the copy on screen is old.
         assert.equal(await s.read(way.A,{[A.list]:'same',[A.contacts]:'fail'}),0,'a failed refresh draws nothing again');
         const words=await p.evaluate(id=>document.querySelector('.rec[data-record-id="'+id+'"] .cpanel .contact.muted').textContent,CR.K);

@@ -750,9 +750,9 @@ module.exports = async function (scenario, origin) {
       });
       const label = width + "x" + height + " " + JSON.stringify(g);
       assert.equal(g.overflow, false, label);
-      // The buttons share the title's line and the section switch the next one.
-      assert.ok(g.refresh < g.sections, label);
-      assert.ok(g.header <= 160, label);
+      // 7.83: one line on a city screen; a narrower window may take two.
+      if (width >= 1340) assert.ok(Math.abs(g.refresh - g.sections) <= 8 && g.header <= 70, label);
+      else assert.ok(g.header <= 160, label);
       assert.ok(g.search > g.header && g.stop < g.vh, label);
     }
   });
