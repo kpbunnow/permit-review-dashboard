@@ -469,6 +469,9 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,2);
       assert.match(await p.locator('#landAdvanceTitle').innerText(),/^1 record ready in the loaded copy$/);
       assert.match(await p.innerText('#genTimeMeta'),/date range unverified/);
+      await p.emulateMedia({media:'print'});
+      assert.match(await p.innerText('#genTimeMeta'),/^Loaded \w+ \d+, \d{4}.* CT[\s\S]*date range unverified/);
+      await p.emulateMedia({media:'screen'});
       assert.match(await p.locator('.land-ready-badge').innerText(),/in loaded copy/);
       await p.selectOption('#queuePreset','lmcheck'); await count(p,1);
       assert.match(await p.innerText('.rec:not(.hidden)'),/88002[\s\S]*Check LM Workflow/);

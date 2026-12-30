@@ -154,7 +154,9 @@ function onlyRecipient(fields, warning){
 function autoTickDoubt(p, now){
   if (identityConflict(p) || p.iss_conflict) return "Sources disagree";
   var kept = recordSources(p).some(function(id){
-    return ["stale", "unavailable", "old", "file"].indexOf(freshnessState((STATE.reports || {})[id], now)) >= 0;
+    // As it stands on the page: asking again does not make a kept copy good.
+    var meta = Object.assign({}, (STATE.reports || {})[id], {loading: false});
+    return ["stale", "unavailable", "old", "file"].indexOf(freshnessState(meta, now)) >= 0;
   });
   return kept ? "Not current" : contactNote(p, now);
 }

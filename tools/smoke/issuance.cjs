@@ -2380,6 +2380,14 @@ module.exports = async function (scenario, origin) {
       await dvRefresh(p);assert.equal(await ticks(),0,'issuance rows that conflict');
       answer=good;await dvRefresh(p);assert.equal(await ticks(),1);
       answer=null;await dvRefresh(p);assert.equal(await ticks(),0,'a kept copy');
+      // Nor while it is asked for again.
+      let go;const held=new Promise(r=>{go=r;});
+      await p.route('**/db/issuance.xml',async r=>{await held;await r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:good});});
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>document.getElementById('refreshBtn').disabled);
+      assert.equal(await ticks(),0,'while it loads again');
+      await row.locator('.cbtn').click();assert.equal(await ticks(),0,'opened while it loads again');
+      go();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await ticks(),1,'current again');
     });
 
     await scenario("P1: fee changes across the row, details, Copy List and Contacts",async p=>{
