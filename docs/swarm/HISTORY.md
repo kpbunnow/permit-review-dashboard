@@ -554,4 +554,11 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - Corrected by the coordinator before merging: Reset also cleared the reviewer chosen for My Review Queue; closing Report A Problem lost the keyboard focus; at 700 pixels the page scrolled sideways; the count and the Days heading were out of line; a contact panel without any address said "Choose an address."
 - The build had stopped nine GitHub checks: eight browser scenarios and the inventory of Full Details still followed the old header, the old contact panel and the old queue list. Each was changed to the new, decided behaviour, none was loosened; the address in Full Details is a tick now, not a mail link, and is still compared.
 - V held the first version: the page ticked an address by itself although the reports disagreed about which record it was (the plan had forgotten that case); a printout had lost the count and the date; choices were cut off at 1366 pixels. All three have a test now. Also fixed: Tab in the bar moved the list, and More stayed open over Refresh Data.
+- Merged as #445. No staff package: the staff walkthrough stopped it, see 7.84.
 - Pressing the chip of the open queue goes back to the tab's own queue, also with Unassigned chosen; Unassigned is let go in the Queue list, under All Permits.
+
+## 7.84 My Review Queue in Online Permits
+
+- The walkthrough of 7.83, seven tasks: six done, one not. My Review Queue in Online Permits said "0 permits" to a person with ten at issuance, because it kept the review views' rule (work that waits for the City). Older than 7.83 at issuance, but 7.83 put the choice beside the open queue.
+- Decided by the coordinator: in Online Permits it lists everything assigned to that name in the open queue, as **Unassigned** there lists everything without a name. The rest of the walkthrough is in TRIAL-163-P.
+- D-94: staff benefit: nobody reads an empty queue as "nothing to do".

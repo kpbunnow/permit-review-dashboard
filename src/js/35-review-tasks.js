@@ -381,6 +381,10 @@ function taskMatchesQueue(task, preset, reviewer){
   // "my name" from before 6.34 is resolved the same way.
   if (preset === "mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer) && ours;
   if (preset === "online-unassigned") return !task.rev;
+  // The queues of Online Permits have no "ours": what is assigned to you there
+  // is yours, also while it waits for a payment or an answer (7.84). With the
+  // rule above a person with ten permits at issuance read "0 permits".
+  if (preset === "online-mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer);
   if (preset === "unassigned") return !task.rev && (ours || task.track === "iss");
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";

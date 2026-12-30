@@ -2713,6 +2713,33 @@ module.exports = async function (scenario, origin) {
       await show('intakeother','other');await expectOrder('left after Reset',inQueue('other'),1);
     });
 
+    await scenario("7.84: My Review Queue in Online Permits lists everything assigned to that person in the open queue",async p=>{
+      await itRoute(p,()=>itAnswer,()=>dvAnswer);await itOpen(p);
+      const shown=()=>p.locator('.rec:not(.hidden)').evaluateAll(l=>l.map(r=>r.dataset.recordId).sort());
+      let tried=0;
+      for(const [view,queue] of [['intake','intake'],['needinfo','needinfo'],['intakeother','other']]){
+        await itChip(p,view).click();
+        for(const name of new Set(itDoc.cases.filter(c=>c.expect.queue===queue&&c.expect.staff).map(c=>c.expect.staff))){
+          await p.locator('#queuePreset').selectOption('mine');await p.locator('#myReviewer').selectOption(name);
+          assert.deepEqual(await shown(),itDoc.cases.filter(c=>c.expect.queue===queue&&c.expect.staff===name).map(c=>c.record).sort(),view+' '+name);tried++;
+        }
+      }
+      assert.ok(tried>=2,String(tried));
+      // At Permit Issuance: the same permits as that name under Filters.
+      await itChip(p,'issue').click();await p.locator('#queuePreset').selectOption('all');
+      const names=await p.locator('#myReviewer option').evaluateAll(l=>l.map(o=>o.value).filter(Boolean));
+      let most=0;
+      for(const name of names){
+        await p.locator('#queuePreset').selectOption('mine');await p.locator('#myReviewer').selectOption(name);
+        const mine=await shown();most=Math.max(most,mine.length);
+        await p.locator('#queuePreset').selectOption('all');
+        const box=p.locator('#reviewerList .f-rev[value="'+name+'"]');
+        if(!await box.count()||await box.locator('..').evaluate(e=>e.classList.contains('hidden'))){assert.equal(mine.length,0,name);continue;}
+        await box.evaluate(e=>e.click());assert.deepEqual(mine,await shown(),name);await box.evaluate(e=>e.click());
+      }
+      assert.ok(most>0,'somebody has permits at issuance');
+    });
+
     await scenario("DV2: one permit from online submission through missing information and resubmission to Ready To Issue",async p=>{
       let step=0;const steps=itDoc.sequence,id=steps[0].record;
       await itRoute(p,()=>steps[step].answer,()=>steps[step].issuance_answer);await itOpen(p);

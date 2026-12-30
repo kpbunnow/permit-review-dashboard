@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.84
+
+- **Online Permits.** My Review Queue lists every permit of the open queue that is assigned to you, also one that is ready, owes money or waits for the applicant. Before, it said 0 permits to a person who had some. The review views keep their rule: work that waits for the City.
+- **Printing.** The load time is black on paper; it was too pale to read.
+
 ## 7.83
 
 - **A steadier filter bar.** The view tabs and search are on one line, the queue and cards on the next, and your choices, the count, Copy List, Save My Filters and Refresh Data on the third. The bar keeps its height when you pick a card, so the list no longer jumps, and more permits fit on the screen.
