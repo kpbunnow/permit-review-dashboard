@@ -163,7 +163,7 @@ var CONFIG = {
     COMPLETED_WHEN_RESULT: true
   },
   // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).
-  //   WINDOW_DAYS must equal the query's window (3,654 days; a test checks). The
+  //   WINDOW_DAYS must equal the query's window (7,306 days; a test checks). The
   //   status cards split it at RECENT_DAYS, MONTH_DAYS and YEAR_DAYS (calendar
   //   days since issued).
   ISSUED: {
@@ -191,9 +191,9 @@ var CONFIG = {
     // to a year, over a year. Must match ISSUED_CANDIDATE_FROM_SQL.
     // 6.43 (staff request): three years, for the renewal and close-out
     // queues. 7.80 (the maintainer, December 29, 2026): six years, to clean up
-    // old permits; 7.81: ten, 3,654 days so the day exactly 120 months back is
-    // always listed.
-    WINDOW_DAYS: 3654,
+    // old permits; 7.81: ten; 7.85: twenty, 7,306 days so the day
+    // exactly 240 months back is always listed.
+    WINDOW_DAYS: 7306,
     RECENT_DAYS: 30,
     MONTH_DAYS: 90,
     YEAR_DAYS: 365,

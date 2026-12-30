@@ -1149,9 +1149,9 @@ DROP TABLE #hp;
 
 
 # Issued-permit summary (roadmap S1, 6.10; trial). One row per permit
-# issued in the last ten years (3,654 calendar days, so the day exactly 120
+# issued in the last twenty years (7,306 calendar days, so the day exactly 240
 # months back is always inside; 90 before 6.38, 730 in 6.38-6.39, 1,097 from
-# 6.43 to 7.79, 2,193 in 7.80, widened at
+# 6.43 to 7.79, 2,193 in 7.80, 3,654 in 7.81, widened at
 # staff request for the inspection, expiry and close-out queues) and not yet closed, read live from
 # Accela through ERDBPROD (maintainer decision, 2026-12-09). Verified with the
 # Maintainer-tested trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
@@ -1170,7 +1170,7 @@ DROP TABLE #hp;
 #   - BPERMIT_DETAIL's primary key is B1PERMIT's, so the join cannot repeat a
 #     permit, and the task date is one aggregate per permit (CROSS APPLY
 #     always yields one row; NULL when never issued). BWORKDES is joined as ISSUANCE_SQL does.
-# The window is fixed here (no request parameter): 3,654 days including today,
+# The window is fixed here (no request parameter): 7,306 days including today,
 # by the linked server's clock. Read-only; no temporary tables.
 # 6.39 (the two-year list timed out): the search starts from the date. Only
 # Permit Issuance tasks completed as Issued inside the window are read and
@@ -1187,7 +1187,7 @@ ISSUED_CANDIDATE_FROM_SQL = r"""FROM (SELECT G.SERV_PROV_CODE, G.B1_PER_ID1, G.B
       WHERE G.SERV_PROV_CODE = 'MADISON'
         AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
         AND G.SD_CHK_LV2 = 'Y'
-        AND G.G6_STAT_DD >= DATEADD(day, -3653, CAST(GETDATE() AS date))
+        AND G.G6_STAT_DD >= DATEADD(day, -7305, CAST(GETDATE() AS date))
       GROUP BY G.SERV_PROV_CODE, G.B1_PER_ID1, G.B1_PER_ID2, G.B1_PER_ID3) AS iss
 JOIN dbo.B1PERMIT AS A
   ON A.SERV_PROV_CODE = iss.SERV_PROV_CODE AND A.B1_PER_ID1 = iss.B1_PER_ID1
@@ -1214,16 +1214,16 @@ CROSS APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate
       AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
       AND G.SD_CHK_LV2 = 'Y') AS iss
 """ + BUILDING_PERMIT_SCOPE_SQL + r"""
-  AND iss.IssuedDate >= DATEADD(day, -3653, CAST(GETDATE() AS date))
+  AND iss.IssuedDate >= DATEADD(day, -7305, CAST(GETDATE() AS date))
   AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
   AND PD.B1_CLOSED_DATE IS NULL"""
 
-ISSUED_WINDOW_START_SQL = "DATEADD(day, -3653, CAST(GETDATE() AS date))"
+ISSUED_WINDOW_START_SQL = "DATEADD(day, -7305, CAST(GETDATE() AS date))"
 
 
 def issued_candidates_since(years):
     """ISSUED_CANDIDATE_FROM_SQL with the window widened to `years` years
-    (6.37 sizing probes; the issued list itself reads 3,654 days since 7.81)."""
+    (6.37 sizing probes; the issued list itself reads 7,306 days since 7.85)."""
     assert ISSUED_CANDIDATE_FROM_SQL.count(ISSUED_WINDOW_START_SQL) == 1
     return ISSUED_CANDIDATE_FROM_SQL.replace(
         ISSUED_WINDOW_START_SQL, "DATEADD(year, -%d, CAST(GETDATE() AS date))" % int(years))
@@ -2171,7 +2171,7 @@ ORDER BY A.B1_ALT_ID;
 # the issued-permit contacts query (record_contacts_sql) over CO_SQL's own
 # candidates. Until 7.41 the tab had no contacts at all ("No contact on
 # file" on every permit), though Accela lists licensed professionals and
-# contacts on them; a CO permit issued more than ten years ago, or closed,
+# contacts on them; a CO permit issued more than twenty years ago, or closed,
 # is not in the Issued permits list, so that list's contacts cannot stand in.
 CO_CONTACTS_SQL = record_contacts_sql(CO_LIST_FROM_SQL)
 

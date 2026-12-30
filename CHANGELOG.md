@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.85
+
+- **Issued Permits goes back twenty years** (7,306 days by issue date; it was ten years, 3,654 days), so the old open permits can be cleaned up. The queue rules, the limits (120,000 permits, 300,000 contacts) and the time limits are unchanged. Certificate Of Occupancy is not affected: it lists permits of any age.
+
 ## 7.84
 
 - **Online Permits.** My Review Queue lists every permit of the open queue that is assigned to you, also one that is ready, owes money or waits for the applicant. Before, it said 0 permits to a person who had some. The review views keep their rule: work that waits for the City.

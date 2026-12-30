@@ -184,8 +184,8 @@ function compareDetails(a, b) {
   const heads = new Set(line.cells.map(c => c.k)), decision = [].concat(...line.cells.map(c => c.v));
   for (const x of a.texts) {
     // 7.59: the footers no longer call the view a trial; every other word stays.
-    // 7.81 (D-114): Issued Permits covers ten years, not three.
-    const wanted = (x.t).replace(/ \(trial\)(?=\. source: )/, "").replace("source's 1097-day window", "source's 3654-day window");
+    // 7.85 (D-123): Issued Permits covers twenty years, not three.
+    const wanted = (x.t).replace(/ \(trial\)(?=\. source: )/, "").replace("source's 1097-day window", "source's 7306-day window");
     const same = b.texts.filter(y => y.t === wanted);
     if (same.some(y => !y.fold)) continue;
     if (same.length) add("moved", "text", x.t, "the fold " + same[0].fold);

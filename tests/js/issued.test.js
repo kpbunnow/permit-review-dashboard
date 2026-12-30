@@ -49,13 +49,13 @@ test('each permit is a record with one issued item and an issued fact, never a r
 test('cards split the window by calendar days since issued; an unreadable date is Other', () => {
   const D = domain(), {permits} = merged(D);
   const cat = id => Array.from(D.reviewTasks(permits.get(id), 'isd'))[0].cat;
-  // 6.38: split at 30 / 90 / 365 calendar days (ten years since 7.81).
+  // 6.38: split at 30 / 90 / 365 calendar days (twenty years since 7.85).
   assert.equal(cat('BLD-2099-00101'), 'Needs Review');                      // 2 days
   assert.equal(cat('BLD-2099-00102'), 'Needs Review');                      // 19 days
   assert.equal(cat('ZON-2099-00103'), 'Revisions Needed');                  // 85 days
   assert.equal(cat('BLD-2099-00105'), 'Other');
   const at = (days) => D.issuedCategory({date: new Date(2026, 11, 9 - days)})[0];
-  assert.deepEqual([0, 30, 31, 90, 91, 365, 366, 3653].map(at),
+  assert.deepEqual([0, 30, 31, 90, 91, 365, 366, 7305].map(at),
     ['Needs Review', 'Needs Review', 'Revisions Needed', 'Revisions Needed',
      'Approved – Awaiting Other Review', 'Approved – Awaiting Other Review', 'Permit Ready To Issue', 'Permit Ready To Issue']);
   const view = D.reviewTypeDef('issued');
