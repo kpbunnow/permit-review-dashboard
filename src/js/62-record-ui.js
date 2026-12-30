@@ -131,6 +131,10 @@ function captureRecordUi(){
 // built, so the filter pass sees the open panels; then (focus true) after
 // the pass, when it is known which rows are visible and can take focus.
 // A record that left the report simply has no row, and is skipped.
+// A failed refresh moves all Ready certificates to Waiting. The following
+// redraw cannot capture a reading position from the empty list. Keep only
+// its anchor until the same filters get a current answer or staff move on.
+var _certificatePlace = null;
 function restoreRecordUi(saved, focus){
   if (!saved) return;
   if (!focus && saved.focus) {
@@ -182,6 +186,15 @@ function restoreRecordUi(saved, focus){
       return;
     }
     target.focus({ preventScroll: true });
+  }
+  if (focus && reviewType() === "co") {
+    var filters = readFilters();
+    if (certificateReadyUnavailable(filters)) {
+      if (saved.anchor) _certificatePlace = {key: filterInputs(filters).key, anchor: saved.anchor};
+    } else if (_certificatePlace && STATE.certificateCurrent) {
+      saved.anchor = _certificatePlace.anchor;
+      _certificatePlace = null;
+    }
   }
   if (focus && (saved.anchor || saved.focus)) {
     var anchor = saved.anchor && listRowFor(saved.anchor.id);

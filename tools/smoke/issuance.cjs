@@ -2020,6 +2020,27 @@ module.exports = async function (scenario, origin) {
       await p.emulateMedia({media:'screen'});
     });
 
+    await scenario("C1: a failed Ready refresh explains the gap and a retry restores the certificate",async p=>{
+      const state={answer:coAnswer};
+      await coRoute(p,state);await coOpen(p);
+      await p.locator('.card[data-cat="Permit Ready To Issue"]').click();
+      const ready=p.locator('.rec:not(.hidden)');
+      await ready.nth(4).evaluate(el=>el.scrollIntoView({block:'center'}));
+      const here=()=>p.evaluate(()=>{
+        const y=document.querySelector('.filterbar').getBoundingClientRect().bottom;
+        const el=Array.from(document.querySelectorAll('#list .rec:not(.hidden)')).find(e=>e.getBoundingClientRect().bottom>y+16);
+        return el && el.dataset.recordId;
+      });
+      await p.waitForFunction(()=>window.scrollY>0);
+      const id=await here();assert.ok(id);
+      const refresh=async()=>{await p.locator('#refreshBtn').evaluate(b=>b.click());await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);};
+      state.answer='abort';await refresh();
+      assert.equal(await ready.count(),0);
+      assert.match(await p.locator('#emptyStateText').innerText(),/could not be refreshed.*confirmed ready.*Refresh Data/);
+      state.answer=coAnswer;await refresh();
+      assert.equal(await here(),id);
+    });
+
     await scenario("certificates CO2: payment, completion, reopening, a bad answer, a timeout and an old copy keep the filter and never offer an action without current data",async p=>{
       const f03=coCases.find(x=>x.id==='F03'), f10=coCases.find(x=>x.id==='F10');
       const rowOf=c=>coAnswer.split('\n').find(l=>l.includes('RecordID="'+c.record+'"'));

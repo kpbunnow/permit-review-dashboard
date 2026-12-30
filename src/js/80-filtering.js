@@ -589,7 +589,12 @@ function emptyStateHtml(text, reset){
 
 // Why nothing is shown, most specific reason first. `inType` is how many
 // records the view holds before the filters.
+function certificateReadyUnavailable(f){
+  return f.track === "cof" && f.cats.length === 1 && f.cats[0] === CAT_READY &&
+    !STATE.certificateCurrent && STATE.reports.certificates && STATE.reports.certificates.at;
+}
 function emptyStateText(f, inType){
+  if (certificateReadyUnavailable(f)) return "Certificate data could not be refreshed. No permits can be confirmed ready. Press Refresh Data to try again.";
   if (onlineUnavailable(f.view)) return "Online Permits needs current Active Workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active Workflow to verify this queue.";
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
@@ -622,6 +627,7 @@ function emptyStateText(f, inType){
 }
 
 function renderEmptyState(f, shown, inType, wait){
+  if (_certificatePlace && _certificatePlace.key !== filterInputs(f).key) _certificatePlace = null;
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
   var blocked = onlineUnavailable(f.view);
   var retry = document.getElementById("onlineRetry");
