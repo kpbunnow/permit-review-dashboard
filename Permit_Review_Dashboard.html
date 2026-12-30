@@ -3231,6 +3231,7 @@ var CONFIG = {
     "In Line For Initial Review":            "ours",
     "Needs Review":                          "ours",
     "Revisions Needed":                      "applicant",
+    "Needs Professional":                    "applicant",
     "Approved \u2013 Awaiting Other Review": "done",
     "Permit Ready To Issue":                 "pickup"
   },
@@ -3281,6 +3282,8 @@ var CONFIG = {
 var CAT_IN_LINE   = "In Line For Initial Review";
 var CAT_NEEDS_REV = "Needs Review";
 var CAT_ON_APPL   = "Revisions Needed";
+// Only At Permit Issuance of Online Permits has this card (7.87, D-125).
+var CAT_NO_PROF   = "Needs Professional";
 var CAT_REV_DONE  = "Approved \u2013 Awaiting Other Review";
 var CAT_READY     = "Permit Ready To Issue";
 var CAT_OTHER     = "Other";
@@ -3289,7 +3292,7 @@ var CAT_OTHER     = "Other";
 var INTAKE_LEFT_SUB = "Intake Task Still Open";
 // A trade permit at Intake whose building permit was issued since (7.68).
 var INTAKE_BUILT_SUB = "Building Permit Issued";
-var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL,
+var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_NO_PROF, CAT_ON_APPL,
                       CAT_REV_DONE, CAT_READY, CAT_OTHER];
 
 var SUB_UNDER        = "Under Review";
@@ -3317,6 +3320,7 @@ CATEGORY_BLURB[CAT_IN_LINE]   = "Submitted, not yet picked up by a reviewer.";
 CATEGORY_BLURB[CAT_NEEDS_REV] = "With a reviewer now - assigned, or revisions " +
                                 "received and awaiting re-review.";
 CATEGORY_BLURB[CAT_ON_APPL]   = "Revisions requested \u2013 waiting on the applicant to send them back.";
+CATEGORY_BLURB[CAT_NO_PROF]   = "No licensed professional is listed on the record in Accela. Add one before issuing.";
 CATEGORY_BLURB[CAT_REV_DONE]  = "This review is approved. The permit is held " +
                                 "by the other review or by payment. The label " +
                                 "names whichever review is still outstanding.";
@@ -3457,7 +3461,7 @@ var REVIEW_TRACKS = {
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
          // The workflow status is context in Full details. The row and
          // clipboard always show the decision made by issuanceCategory.
-         statusFromSub: ["Balance Due", "Needs Verification", "Ready To Issue", "Waiting On Building Permit"],
+         statusFromSub: ["Balance Due", "Needs Verification", "Ready To Issue", "Waiting On Building Permit", "Needs Professional"],
          // D-13 (maintainer, December 21, 2026): ages show, and none is
          // flagged until limits are agreed. Without this empty list the
          // review views' limits (CONFIG.AGE_THRESHOLDS) coloured these rows.
@@ -3751,6 +3755,7 @@ function issuanceCategoryNames(){
   var n = {};
   n[CAT_IN_LINE] = "Waiting On Building Permit";
   n[CAT_NEEDS_REV] = "Needs Verification";
+  n[CAT_NO_PROF] = "Needs Professional";
   n[CAT_ON_APPL] = "Balance Due";
   n[CAT_READY] = "Ready To Issue";
   return n;
@@ -3831,8 +3836,9 @@ var REVIEW_TYPES = [
       var b = {};
       b[CAT_IN_LINE] = ISSUANCE_BUILDING_BLURB;
       b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Point at the status of a row, or open Full Details, for the reason.";
+      b[CAT_NO_PROF] = "No licensed professional is listed on the record in Accela. Add one before issuing. A balance may be due as well; the row shows it.";
       b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
-      b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks, no Plan or Zoning Review left unfinished (two that were never started do not count) and no linked building permit waiting to be issued, in current data. Confirm in Accela before issuing.";
+      b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks, no Plan or Zoning Review left unfinished (two that were never started do not count), a licensed professional listed and no linked building permit waiting to be issued, in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() }),
@@ -3980,6 +3986,13 @@ var REVIEW_TYPES = [
       return b;
     })() }
 ];
+
+// Only a view that names it has the Needs Professional card.
+REVIEW_TYPES.forEach(function(view){
+  var hidden = view.hideCategories || [];
+  if ((view.categoryNames || {})[CAT_NO_PROF] || hidden.indexOf(CAT_NO_PROF) >= 0) return;
+  view.hideCategories = hidden.concat(CAT_NO_PROF);
+});
 
 // ---- What a view declares (refactoring plan R5, 7.12) ----------------------
 // Every field a REVIEW_TYPES entry may set, the part of the view it belongs
@@ -5459,8 +5472,9 @@ var ELIGIBILITY_RULES = {
   // Issuance with current live evidence of $0, every fee invoiced, no holds,
   // no other open tasks, no Plan or Zoning Review started and left
   // unfinished (D-84; the query names those among the open tasks) and no
-  // linked building permit still to be issued (D-97).
-  issuance: {version: "7.66", owner: "Building Inspection (accepted in staff testing, 2026-12-08; unfinished reviews and linked building permits, the maintainer, 2026-12-26 and 2026-12-28)", sources: ["issuance"],
+  // linked building permit still to be issued (D-97), and, on a building
+  // permit, a licensed professional listed (D-125).
+  issuance: {version: "7.87", owner: "Building Inspection (accepted in staff testing, 2026-12-08; unfinished reviews and linked building permits, the maintainer, 2026-12-26 and 2026-12-28; licensed professional, 2026-12-30)", sources: ["issuance"],
     evaluate: function(p, ctx){
       var v = issuanceVerdict(p, ctx);
       if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};
@@ -8421,8 +8435,8 @@ var REPORT_SOURCES = {
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
       scope: "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task (Issuance on a Zoning record); includes reviewed and no-review workflows; says nothing about other record types or stages", complete: true,
-      schema: 7, nullable: ["RecordStatus", "ZoningStatus", "ZoningStatusDate", "ZoningActionBy", "ZoningComments", "IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
-        "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "FeeNew", "Holds", "OtherOpenCount", "BuildingCount", "BuildingNotIssued", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
+      schema: 8, nullable: ["RecordStatus", "ZoningStatus", "ZoningStatusDate", "ZoningActionBy", "ZoningComments", "IntakeDate", "FiledDate", "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
+        "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "FeeNew", "Holds", "OtherOpenCount", "BuildingCount", "BuildingNotIssued", "ProfCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59a-issued.js; roadmap S1, 6.10 trial): issued permits
@@ -10119,15 +10133,28 @@ function issuanceStatusInDoubt(p){
   return !!p.has_iss && (p.iss_tasks || []).some(function(t){ return issuanceRecordReasons(t.evidence).length > 0; });
 }
 
-// The record status to say on a Balance Due row as well: money is not all that
+// The record status to say on a Balance Due or Needs Professional row as well: money is not all that
 // is missing. "" on every other row, whose words or hover text say it.
 function issuanceAskedText(p, sub){
-  var t = sub === SUB_ISS_BALANCE && p.has_iss && p.iss_tasks && p.iss_tasks[0];
+  var t = (sub === SUB_ISS_BALANCE || sub === SUB_ISS_PROFESSIONAL) && p.has_iss && p.iss_tasks && p.iss_tasks[0];
   return t && issuanceRecordReasons(t.evidence).length ? t.evidence.recordStatus : "";
 }
 
+// 7.87 (D-125, maintainer, December 30, 2026): "the permit must have a licensed
+// professional listed in order to be able to issue the permit". It is often
+// entered late. Building permits only: sign permits (Sign/Letter) are not held.
+var ISSUANCE_NO_PROFESSIONAL = "No licensed professional";
+function issuanceProfessionalReasons(e){
+  if (!e.needsProfessional) return [];
+  if (e.professionals === null) return [{kind: "verify", label: "Missing professional data", text: "Licensed professionals not reported"}];
+  if (!Number.isSafeInteger(e.professionals) || e.professionals < 0)
+    return [{kind: "verify", label: "Inconsistent professional data", text: "Licensed professionals could not be read. Verify in Accela"}];
+  return e.professionals ? [] : [{kind: "professional", label: ISSUANCE_NO_PROFESSIONAL, action: "Add the licensed professional",
+    text: "No licensed professional on the record in Accela"}];
+}
+
 // What the row proves, as reasons it is NOT ready (empty = ready on the
-// evidence). Each: {kind: "applicant" | "building" | "verify", text}.
+// evidence). Each: {kind: "applicant" | "professional" | "building" | "verify", text}.
 function issuanceReasons(e){
   var out = [];
   if ([e.feeNew, e.holds, e.otherOpenCount, e.feeItems].some(function(n){
@@ -10149,7 +10176,7 @@ function issuanceReasons(e){
   else if (e.holds > 0) out.push({kind: "verify", label: "Hold or lock", action: "Check hold or lock", text: e.holds + (e.holds === 1 ? " hold or lock" : " holds or locks") + " applied"});
   if (e.otherOpenCount === null) out.push({kind: "verify", label: "Missing task data", text: "Other open tasks not reported"});
   else if (e.otherOpenCount > 0) out.push({kind: "verify", label: "Open prerequisite", action: "Check open tasks", text: "Still open: " + (e.otherOpen || e.otherOpenCount + " other tasks")});
-  return out.concat(issuanceRecordReasons(e), issuanceBuildingReasons(e));
+  return out.concat(issuanceProfessionalReasons(e), issuanceRecordReasons(e), issuanceBuildingReasons(e));
 }
 
 // The issuance clock's start: the active workflow report's Intake date, else
@@ -10175,6 +10202,7 @@ function issuanceTaskFromRow(row){
     feeItems: issuanceNumber(row.FeeItems), feeNew: issuanceNumber(row.FeeNew), feeNewAmount: issuanceNumber(row.FeeNewAmount),
     holds: issuanceNumber(row.Holds), otherOpenCount: issuanceNumber(row.OtherOpenCount), otherOpen: clean(row.OtherOpen),
     buildingCount: issuanceNumber(row.BuildingCount), buildings: clean(row.BuildingNotIssued),
+    professionals: issuanceNumber(row.ProfCount), needsProfessional: !isSignPermit(row.RecordID),
     recordStatus: clean(row.RecordStatus)
   };
   var rawDate = clean(row.StatusDate), flags = taskFlagFields(row.Active, row.Complete);
@@ -10411,10 +10439,10 @@ function issuanceAmount(p){
 // can carry an open review alongside the issuance decision.
 function issuancePresentation(p, task, at, amount){
   var sub = at ? at.sub : task.sub;
-  var verify = sub === SUB_ISS_VERIFY;
+  var verify = sub === SUB_ISS_VERIFY, professional = sub === SUB_ISS_PROFESSIONAL;
   return {
     status: at ? at.text : taskStatusText("iss", task.status, sub, task.recordStatus),
-    amount: at || verify || sub === SUB_ISS_BALANCE ? amount : "",
+    amount: at || verify || professional || sub === SUB_ISS_BALANCE ? amount : "",
     blockers: verify || sub === SUB_ISS_BUILDING ? (at || task).blockers || "" : "",
     asked: issuanceAskedText(p, sub),
     review: at && task ? issuanceOpenReview(task, task.track) : "",
@@ -10443,12 +10471,14 @@ function issuanceRowStatus(p){
     if (formatBalance(p.balance_due)) text = sub = SUB_ISS_BALANCE; else text = "At Permit Issuance";
   }
   return {text: text, sub: sub, verdictSub: v.sub, title: v.text,
-    cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : sub === SUB_ISS_BUILDING ? CAT_IN_LINE : CAT_NEEDS_REV,
+    cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : sub === SUB_ISS_BUILDING ? CAT_IN_LINE :
+      sub === SUB_ISS_PROFESSIONAL ? CAT_NO_PROF : CAT_NEEDS_REV,
     why: sub === SUB_ISS_VERIFY ? v.action || "" : sub === SUB_ISS_BUILDING ? v.blockers : issuanceAskedText(p, sub), blockers: sub === SUB_ISS_VERIFY || sub === SUB_ISS_BUILDING ? v.blockers || "" : ""};
 }
 
 var SUB_ISS_READY = "Ready To Issue", SUB_ISS_VERIFY = "Needs Verification", SUB_ISS_BALANCE = "Balance Due",
-    SUB_ISS_UNVERIFIED = "Readiness Not Verified", SUB_ISS_BUILDING = "Waiting On Building Permit";
+    SUB_ISS_UNVERIFIED = "Readiness Not Verified", SUB_ISS_BUILDING = "Waiting On Building Permit",
+    SUB_ISS_PROFESSIONAL = "Needs Professional";
 
 // Evaluate without mutating a cached task. The caller supplies freshness.
 function issuanceDecision(t, p, current){
@@ -10459,7 +10489,11 @@ function issuanceDecision(t, p, current){
   var cat = CAT_NEEDS_REV, sub = SUB_ISS_VERIFY;
   if (!reasons.length) { cat = CAT_READY; sub = SUB_ISS_READY; }
   else if (reasons.every(function(r){ return r.kind === "applicant"; })) { cat = CAT_ON_APPL; sub = SUB_ISS_BALANCE; }
-  else if (reasons.every(function(r){ return r.kind !== "verify"; })) { cat = CAT_IN_LINE; sub = SUB_ISS_BUILDING; }
+  else if (!reasons.some(function(r){ return r.kind === "verify"; })) {
+    // The building permit first: nothing can be issued before it (D-97).
+    if (reasons.some(function(r){ return r.kind === "building"; })) { cat = CAT_IN_LINE; sub = SUB_ISS_BUILDING; }
+    else { cat = CAT_NO_PROF; sub = SUB_ISS_PROFESSIONAL; }
+  }
   return {
     cat: cat, sub: sub,
     nextAction: reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "",
@@ -10487,7 +10521,7 @@ function issuanceCategory(t, ctx, p){
 // from Accela. The maintainer tested and accepted this trial mapping
 // (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md); DBA authority confirmation is
 // pending. The issued date is the date the Permit Issuance task was
-// completed as "Issued" (US Central; 6.11, since BPERMIT_DETAIL.
+// completed as "Issued" or "Re-Issue Permit" (7.87; US Central; 6.11, since BPERMIT_DETAIL.
 // FIRST_ISSUED_DATE stopped in 2010); a closed date means finaled, expired
 // or withdrawn. These are records, not reviews: the view lists them
 // through a record track (F6) and never invents a review task for them.
@@ -17783,12 +17817,13 @@ var NEEDS_REVIEW_SUBS = [
 // 7.73 (D-106): At Permit Issuance opens the same way in a view that sets
 // issuanceSubs (Building Code since 7.74, D-107), into the answers the Online
 // Permits cards give. Few of these permits wait on another building permit, so
-// that choice (`quiet`) shows only while one does.
+// that choice (`quiet`) shows only while one does; Needs Professional likewise.
 var ISSUANCE_SUBS = [
-  { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data. Confirm in Accela before issuing." },
+  { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data; a building permit also has a licensed professional. Confirm in Accela before issuing." },
   { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "A balance is due and nothing else is in the way. Without current issuance data, only the balance is known." },
   { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Point at the status of a row, or open Full Details, for the reason." },
-  { value: SUB_ISS_BUILDING, label: SUB_ISS_BUILDING, quiet: true, why: "Linked in Accela to a building permit that is not issued. The row names it." }
+  { value: SUB_ISS_BUILDING, label: SUB_ISS_BUILDING, quiet: true, why: "Linked in Accela to a building permit that is not issued. The row names it." },
+  { value: SUB_ISS_PROFESSIONAL, label: SUB_ISS_PROFESSIONAL, quiet: true, why: "No licensed professional is listed on the record in Accela. Add one before issuing. A balance may be due as well; the row shows it." }
 ];
 // The card a smaller choice belongs to, or "" for a value that is none.
 function subChipCard(value){
@@ -18486,7 +18521,7 @@ function renderTrackBlock(p, b){
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at, b.track === "cof" ? certificateStatusTitle(p.cof_item) : "") +
     // Not "Balance due $355." under a row whose status already says it, nor what
     // to verify: that is the status's hover text (issuancePillHtml, 7.77).
-    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed || verify ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
+    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed || verify || b.sub === SUB_ISS_PROFESSIONAL ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
 }
 
 // At Permit Issuance in a review view: the status Online Permits gives the
@@ -18578,7 +18613,7 @@ function trackRowHtml(b, def, iss, at, title){
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h" title="' + esc(b.label) + '">' + esc(rowTaskName(b.label)) + '</span>' : '') +
-    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track, b.track === "iss" && b.sub === SUB_ISS_VERIFY ? b.comments : title)) + (iss || '') + '</span>' +
+    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track, b.track === "iss" && (b.sub === SUB_ISS_VERIFY || b.sub === SUB_ISS_PROFESSIONAL) ? b.comments : title)) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(who.title) + '">' +
       '<span class="visually-hidden">' + esc(who.label) + ': </span>' +
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
@@ -19285,9 +19320,9 @@ var EMAIL_TEMPLATES = [
 // status card, a Needs Review choice or a Queue choice, written as the codes
 // of tools/make_email_places.cjs.
 var TEMPLATE_CARDS = {card_inline: CAT_IN_LINE, card_review: CAT_NEEDS_REV, card_applicant: CAT_ON_APPL,
-  card_done: CAT_REV_DONE, card_ready: CAT_READY, card_other: CAT_OTHER};
+  card_professional: CAT_NO_PROF, card_done: CAT_REV_DONE, card_ready: CAT_READY, card_other: CAT_OTHER};
 var TEMPLATE_SUBS = {sub_under: SUB_UNDER, sub_received: SUB_REV_RECEIVED,
-  sub_ready: SUB_ISS_READY, sub_balance: SUB_ISS_BALANCE, sub_verify: SUB_ISS_VERIFY};
+  sub_ready: SUB_ISS_READY, sub_balance: SUB_ISS_BALANCE, sub_verify: SUB_ISS_VERIFY, sub_professional: SUB_ISS_PROFESSIONAL};
 
 // Would the list of this view show the record with only this filter chosen?
 // Asked of the list's own tests (filteredTasks, taskCategoryMatches), so a

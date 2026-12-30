@@ -108,7 +108,7 @@ test('unambiguous personal aliases reuse the stored key; ambiguous/disputed alia
 });
 test('R1 handoffs require verified current issuance evidence and support source-only permits', () => {
   const D = domain(); const permits = new Map();
-  D.mergeIssuanceRows(permits, [{RecordID: 'TEST-ISS', Task: 'Permit Issuance', ProcessId: '1', StepId: '2', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0'}]);
+  D.mergeIssuanceRows(permits, [{RecordID: 'TEST-ISS', Task: 'Permit Issuance', ProcessId: '1', StepId: '2', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', ProfCount: '1'}]);
   const p = permits.values().next().value;
   assert.equal(D.workHandoffs({ready: true}, []).length, 0);
   D.STATE.reports = {issuance: {ok: true, source: 'server', freshness: 'live', at: new Date()}};

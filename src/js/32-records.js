@@ -362,8 +362,9 @@ var ELIGIBILITY_RULES = {
   // Issuance with current live evidence of $0, every fee invoiced, no holds,
   // no other open tasks, no Plan or Zoning Review started and left
   // unfinished (D-84; the query names those among the open tasks) and no
-  // linked building permit still to be issued (D-97).
-  issuance: {version: "7.66", owner: "Building Inspection (accepted in staff testing, 2026-12-08; unfinished reviews and linked building permits, the maintainer, 2026-12-26 and 2026-12-28)", sources: ["issuance"],
+  // linked building permit still to be issued (D-97), and, on a building
+  // permit, a licensed professional listed (D-125).
+  issuance: {version: "7.87", owner: "Building Inspection (accepted in staff testing, 2026-12-08; unfinished reviews and linked building permits, the maintainer, 2026-12-26 and 2026-12-28; licensed professional, 2026-12-30)", sources: ["issuance"],
     evaluate: function(p, ctx){
       var v = issuanceVerdict(p, ctx);
       if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};

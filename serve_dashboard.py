@@ -94,7 +94,7 @@ import site_plan_approvals
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.86"
+VERSION = "7.87"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -732,11 +732,11 @@ DATABASE_VIEWS = {
               "required": ("RecordID", "ProcessId", "StepId", "Task"),
               "grain": "one row per active workflow task",
               "scope": "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required"},
-    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 7,
+    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 8,
                  "role": "records", "load": "with section", "probe": "db_issuance_live",
                  "acceptance": "SA09 issuance (accepted); no-review population SA17 (trial)",
                  "required": ("RecordID", "Task", "RecordGroup", "RecordType", "Active", "Complete"),
-                 "columns": ("RecordStatus", "FeeNew", "Holds", "OtherOpenCount", "BuildingCount"),
+                 "columns": ("RecordStatus", "FeeNew", "Holds", "OtherOpenCount", "BuildingCount", "ProfCount"),
                  "grain": "one row per active Permit Issuance task",
                  "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task (Issuance on a Zoning record); includes reviewed and no-review workflows; says nothing about other record types or stages"},
     "issued": {"report": "issued", "freshness": "live", "need_rows": False, "schema": 3,

@@ -33,7 +33,7 @@ kept in the repository.
 |---|---|
 | Record types | Building permits whose number starts **BLDNRC** (residential) or **BLDNCC** (commercial). No other permit has a certificate of occupancy. |
 | Needs a certificate | The permit has a **COO1** ("First Certificate of Occupancy") or a **ZNCOO** ("Certificate of Occupancy for Zoning Change of Use or Occupancy") fee line, **invoiced and paid**. Either one is enough (D-102, December 28, 2026). A voided line never counts. No other fee code matters. The city runs below are older: they counted COO1 only. |
-| Listed | From the day the permit is **issued** (Permit Issuance completed as Issued). |
+| Listed | From the day the permit is **issued** (Permit Issuance completed as Issued, or since 7.87 as Re-Issue Permit, D-126). |
 | Removed | A completed certificate task removes the permit unless another task is active and appears open. An inactive row cannot reopen a permit. |
 | Reopened (trial) | A task marked active and explicitly unfinished must have a status date later than **every** completion on the same parent. Flag **Certificate task was reopened** for a manual check. If order is unclear, including an older active task, tied or missing dates or a missing completion flag, keep the permit in Waiting even if it has no fee. |
 | Old permits | **Every** listed permit is shown, however long ago it was issued (Decided after the run: 889 were issued more than three years ago, and staff will clean them up by hand). |
@@ -79,7 +79,7 @@ Use the linked trade number to search for its parent. See the
 | Fact | Assumed mapping | Status |
 |---|---|---|
 | Source | Live Accela through the ERDBPROD linked server, as every live query | Same route as existing queries |
-| Issued | `GPROCESS` task Permit Issuance, `SD_APP_DES` Issued, `SD_CHK_LV2` Y (as `ISSUED_CANDIDATE_FROM_SQL`) | Verified for the issued list |
+| Issued | `GPROCESS` task Permit Issuance, `SD_APP_DES` Issued or Re-Issue Permit (D-126), `SD_CHK_LV2` Y (as `ISSUED_CANDIDATE_FROM_SQL`) | Verified for the issued list |
 | Certificate task | `GPROCESS` task named **Certificate of Occupancy**; completed = `SD_CHK_LV2` Y | Name seen in Accela; completion flag as other tasks |
 | Fire task | `GPROCESS` task **Fire Inspection**, status `SD_APP_DES` Approved | Verified 2026-12-19: 1,045 BLDNCC candidates have the task, 789 Approved |
 | Fee line | `F4FEEITEM`: `GF_COD` = COO1 or (7.69) ZNCOO, `GF_ITEM_STATUS_FLAG` INVOICED, `REC_STATUS` A | Verified 2026-12-19: columns exist; 1,369 permits with a COO1 line, 1,358 invoiced |

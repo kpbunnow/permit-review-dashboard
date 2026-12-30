@@ -9,7 +9,7 @@
 // from Accela. The maintainer tested and accepted this trial mapping
 // (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md); DBA authority confirmation is
 // pending. The issued date is the date the Permit Issuance task was
-// completed as "Issued" (US Central; 6.11, since BPERMIT_DETAIL.
+// completed as "Issued" or "Re-Issue Permit" (7.87; US Central; 6.11, since BPERMIT_DETAIL.
 // FIRST_ISSUED_DATE stopped in 2010); a closed date means finaled, expired
 // or withdrawn. These are records, not reviews: the view lists them
 // through a record track (F6) and never invents a review task for them.

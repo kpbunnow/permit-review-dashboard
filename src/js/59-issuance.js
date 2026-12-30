@@ -130,15 +130,28 @@ function issuanceStatusInDoubt(p){
   return !!p.has_iss && (p.iss_tasks || []).some(function(t){ return issuanceRecordReasons(t.evidence).length > 0; });
 }
 
-// The record status to say on a Balance Due row as well: money is not all that
+// The record status to say on a Balance Due or Needs Professional row as well: money is not all that
 // is missing. "" on every other row, whose words or hover text say it.
 function issuanceAskedText(p, sub){
-  var t = sub === SUB_ISS_BALANCE && p.has_iss && p.iss_tasks && p.iss_tasks[0];
+  var t = (sub === SUB_ISS_BALANCE || sub === SUB_ISS_PROFESSIONAL) && p.has_iss && p.iss_tasks && p.iss_tasks[0];
   return t && issuanceRecordReasons(t.evidence).length ? t.evidence.recordStatus : "";
 }
 
+// 7.87 (D-125, maintainer, December 30, 2026): "the permit must have a licensed
+// professional listed in order to be able to issue the permit". It is often
+// entered late. Building permits only: sign permits (Sign/Letter) are not held.
+var ISSUANCE_NO_PROFESSIONAL = "No licensed professional";
+function issuanceProfessionalReasons(e){
+  if (!e.needsProfessional) return [];
+  if (e.professionals === null) return [{kind: "verify", label: "Missing professional data", text: "Licensed professionals not reported"}];
+  if (!Number.isSafeInteger(e.professionals) || e.professionals < 0)
+    return [{kind: "verify", label: "Inconsistent professional data", text: "Licensed professionals could not be read. Verify in Accela"}];
+  return e.professionals ? [] : [{kind: "professional", label: ISSUANCE_NO_PROFESSIONAL, action: "Add the licensed professional",
+    text: "No licensed professional on the record in Accela"}];
+}
+
 // What the row proves, as reasons it is NOT ready (empty = ready on the
-// evidence). Each: {kind: "applicant" | "building" | "verify", text}.
+// evidence). Each: {kind: "applicant" | "professional" | "building" | "verify", text}.
 function issuanceReasons(e){
   var out = [];
   if ([e.feeNew, e.holds, e.otherOpenCount, e.feeItems].some(function(n){
@@ -160,7 +173,7 @@ function issuanceReasons(e){
   else if (e.holds > 0) out.push({kind: "verify", label: "Hold or lock", action: "Check hold or lock", text: e.holds + (e.holds === 1 ? " hold or lock" : " holds or locks") + " applied"});
   if (e.otherOpenCount === null) out.push({kind: "verify", label: "Missing task data", text: "Other open tasks not reported"});
   else if (e.otherOpenCount > 0) out.push({kind: "verify", label: "Open prerequisite", action: "Check open tasks", text: "Still open: " + (e.otherOpen || e.otherOpenCount + " other tasks")});
-  return out.concat(issuanceRecordReasons(e), issuanceBuildingReasons(e));
+  return out.concat(issuanceProfessionalReasons(e), issuanceRecordReasons(e), issuanceBuildingReasons(e));
 }
 
 // The issuance clock's start: the active workflow report's Intake date, else
@@ -186,6 +199,7 @@ function issuanceTaskFromRow(row){
     feeItems: issuanceNumber(row.FeeItems), feeNew: issuanceNumber(row.FeeNew), feeNewAmount: issuanceNumber(row.FeeNewAmount),
     holds: issuanceNumber(row.Holds), otherOpenCount: issuanceNumber(row.OtherOpenCount), otherOpen: clean(row.OtherOpen),
     buildingCount: issuanceNumber(row.BuildingCount), buildings: clean(row.BuildingNotIssued),
+    professionals: issuanceNumber(row.ProfCount), needsProfessional: !isSignPermit(row.RecordID),
     recordStatus: clean(row.RecordStatus)
   };
   var rawDate = clean(row.StatusDate), flags = taskFlagFields(row.Active, row.Complete);
@@ -422,10 +436,10 @@ function issuanceAmount(p){
 // can carry an open review alongside the issuance decision.
 function issuancePresentation(p, task, at, amount){
   var sub = at ? at.sub : task.sub;
-  var verify = sub === SUB_ISS_VERIFY;
+  var verify = sub === SUB_ISS_VERIFY, professional = sub === SUB_ISS_PROFESSIONAL;
   return {
     status: at ? at.text : taskStatusText("iss", task.status, sub, task.recordStatus),
-    amount: at || verify || sub === SUB_ISS_BALANCE ? amount : "",
+    amount: at || verify || professional || sub === SUB_ISS_BALANCE ? amount : "",
     blockers: verify || sub === SUB_ISS_BUILDING ? (at || task).blockers || "" : "",
     asked: issuanceAskedText(p, sub),
     review: at && task ? issuanceOpenReview(task, task.track) : "",
@@ -454,12 +468,14 @@ function issuanceRowStatus(p){
     if (formatBalance(p.balance_due)) text = sub = SUB_ISS_BALANCE; else text = "At Permit Issuance";
   }
   return {text: text, sub: sub, verdictSub: v.sub, title: v.text,
-    cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : sub === SUB_ISS_BUILDING ? CAT_IN_LINE : CAT_NEEDS_REV,
+    cat: sub === SUB_ISS_READY ? CAT_READY : sub === SUB_ISS_BALANCE ? CAT_ON_APPL : sub === SUB_ISS_BUILDING ? CAT_IN_LINE :
+      sub === SUB_ISS_PROFESSIONAL ? CAT_NO_PROF : CAT_NEEDS_REV,
     why: sub === SUB_ISS_VERIFY ? v.action || "" : sub === SUB_ISS_BUILDING ? v.blockers : issuanceAskedText(p, sub), blockers: sub === SUB_ISS_VERIFY || sub === SUB_ISS_BUILDING ? v.blockers || "" : ""};
 }
 
 var SUB_ISS_READY = "Ready To Issue", SUB_ISS_VERIFY = "Needs Verification", SUB_ISS_BALANCE = "Balance Due",
-    SUB_ISS_UNVERIFIED = "Readiness Not Verified", SUB_ISS_BUILDING = "Waiting On Building Permit";
+    SUB_ISS_UNVERIFIED = "Readiness Not Verified", SUB_ISS_BUILDING = "Waiting On Building Permit",
+    SUB_ISS_PROFESSIONAL = "Needs Professional";
 
 // Evaluate without mutating a cached task. The caller supplies freshness.
 function issuanceDecision(t, p, current){
@@ -470,7 +486,11 @@ function issuanceDecision(t, p, current){
   var cat = CAT_NEEDS_REV, sub = SUB_ISS_VERIFY;
   if (!reasons.length) { cat = CAT_READY; sub = SUB_ISS_READY; }
   else if (reasons.every(function(r){ return r.kind === "applicant"; })) { cat = CAT_ON_APPL; sub = SUB_ISS_BALANCE; }
-  else if (reasons.every(function(r){ return r.kind !== "verify"; })) { cat = CAT_IN_LINE; sub = SUB_ISS_BUILDING; }
+  else if (!reasons.some(function(r){ return r.kind === "verify"; })) {
+    // The building permit first: nothing can be issued before it (D-97).
+    if (reasons.some(function(r){ return r.kind === "building"; })) { cat = CAT_IN_LINE; sub = SUB_ISS_BUILDING; }
+    else { cat = CAT_NO_PROF; sub = SUB_ISS_PROFESSIONAL; }
+  }
   return {
     cat: cat, sub: sub,
     nextAction: reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "",

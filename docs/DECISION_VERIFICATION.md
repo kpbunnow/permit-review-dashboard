@@ -99,7 +99,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 
 | View (id) | Source and key | Eligibility | Decisions and blockers | Freshness | Rule reference | Tests | Phase / gap |
 |---|---|---|---|---|---|---|---|
-| Ready To Issue (`issue`), Online Permits | `issuance` (`ISSUANCE_SQL`), one row per active Permit Issuance task; record by RecordID, parent by AccelaID1–3 | Permitting/Building or Zoning, record active and not over (void, closed, withdrawn or expired, D-108), Permit Issuance active and unfinished; BLD records only; never a Building Code or Zoning permit | Ready to issue / Balance due / Waiting On Building Permit / Needs verification. Blockers: a linked building permit not issued, unclear or closed out (D-97), Collect balance, Credit balance, Missing balance, Uninvoiced fee, Missing fee data, Hold or lock, Missing hold data, Open prerequisite, Missing task data, Additional info requested or another record status that contradicts issuance (D-108), Inconsistent data, Conflicting evidence, Record identity, Refresh required | Live only; a file copy, an old, failed or future read withdraws Ready | `ISSUANCE_SQL` comment in `report_scripts.py`; [Online Permits review](reviews/ONLINE_PERMITS_REVIEW_7_03.md) | `issuance-cases`, `issuance.test.js`, `online-permits-scope`, smoke `issuance` | **DV1 done** |
+| Ready To Issue (`issue`), Online Permits | `issuance` (`ISSUANCE_SQL`), one row per active Permit Issuance task; record by RecordID, parent by AccelaID1–3 | Permitting/Building or Zoning, record active and not over (void, closed, withdrawn or expired, D-108), Permit Issuance active and unfinished; BLD records only; never a Building Code or Zoning permit | Ready to issue / Balance due / Waiting On Building Permit / Needs Professional / Needs verification. Blockers: no licensed professional (D-125), a linked building permit not issued, unclear or closed out (D-97), Collect balance, Credit balance, Missing balance, Uninvoiced fee, Missing fee data, Hold or lock, Missing hold data, Open prerequisite, Missing task data, Additional info requested or another record status that contradicts issuance (D-108), Inconsistent data, Conflicting evidence, Record identity, Refresh required | Live only; a file copy, an old, failed or future read withdraws Ready | `ISSUANCE_SQL` comment in `report_scripts.py`; [Online Permits review](reviews/ONLINE_PERMITS_REVIEW_7_03.md) | `issuance-cases`, `issuance.test.js`, `online-permits-scope`, smoke `issuance` | **DV1 done** |
 | Intake, Needs Information, Intake Task Still Open (`intake`, `needinfo`, `intakeother`) | `intake` (`INTAKE_SQL`), one row per BLD record; the latest open Intake task | BLD records at an active, unfinished Intake task; split by `intakeItemQueue` | queue; status shown; age warnings 3/5 (Intake, from filing) and 7/10 (Needs Information, from the newest request) business days; Intake Task Still Open never flagged; daily counts | live; only a current live read is a daily count | `INTAKE_SQL` comment, `CONFIG.INTAKE`, OP1 | `intake-cases`, `intake.test.js`, smoke `issuance` | **DV2 done** |
 | Issued permits and six queues (`issued`, `needinsp`, `nextinsp`, `failinsp`, `expiring`, `renewal`, `expired`) | `issued`, `issuedInspections`, `issuedContacts` | issued in the last 7,306 days and not closed; queue rules in `59a-issued.js` | queue membership; latest inspection type, result, date and notes | live | `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`, I1 | `issued-cases`, `issued.test.js`, `test_issued_source.py`, smoke `issuance` | **DV3 done** |
 | Certificate of Occupancy (`co`) | `certificates` (`CO_SQL`), one row per permit | issued BLDNRC/BLDNCC until the certificate task is completed | Ready to issue / Waiting / Clean-up, open items and manual flags | live only | [CO intake](SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) | `co-cases`, `test_co_cases.py`, smoke `issuance` | done in CO2 (7.29–7.31) |
@@ -112,7 +112,7 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 
 ## DV1 · Ready to Issue and no-review issuance
 
-**Cases.** 151 hand-written cases in
+**Cases.** 170 hand-written cases in
 [`tools/make_issuance_cases.py`](../tools/make_issuance_cases.py)
 (fixtures `tests/fixtures/issuance_cases.json` and
 `issuance_cases_answer.xml`; never edit them by hand). They cover:
@@ -130,10 +130,13 @@ in `REVIEW_TYPES` (`src/js/15-review-types.js`). Its source is in
 - void and inactive records, other agencies, other record groups, PERTEM and
   PTRM, a PERTEM recorded as Building, ZON records, a Zoning-type BLD record;
 - two permits for one project, neighbours with and without reviews, and two
-  permits under one record number.
+  permits under one record number;
+- one, two, removed, unnamed and no licensed professional, alone and beside
+  every other blocker; a sign permit without one (D-125);
+- a building permit issued again, completed or not (D-126).
 
-There is also a five-step refresh sequence for one permit: balance due,
-payment, a new hold, its release, completion.
+There is also a seven-step refresh sequence for one permit: no licensed
+professional (with and without a balance), balance due, payment, a new hold, its release, completion.
 
 **Ages.** `tests/js/issuance-ages.test.js` puts each decision at 13 ages, on
 both sides of every limit the review views use. Ages show and are never
@@ -195,7 +198,7 @@ CI job, not by these cases).
 
 ## DV2 · Online intake
 
-**Cases.** 71 hand-written cases in
+**Cases.** 72 hand-written cases in
 [`tools/make_intake_cases.py`](../tools/make_intake_cases.py) on a fixed
 clock, Wednesday 18 March 2099 (a month with no city holiday, so ages are
 counted by hand). They cover:
@@ -346,7 +349,7 @@ records. The OP1 reconciliation stays with the owner.
 
 ## DV3 · Issued permits and inspections
 
-**Cases.** 155 hand-written cases in
+**Cases.** 157 hand-written cases in
 [`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
 fixed clock (Wednesday 18 March 2099). The queues count calendar days and
 months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
@@ -938,7 +941,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 932 cases, including 307 certificate
+main case lists of the eight suites hold 955 cases, including 308 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written

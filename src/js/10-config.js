@@ -713,6 +713,7 @@ var CONFIG = {
     "In Line For Initial Review":            "ours",
     "Needs Review":                          "ours",
     "Revisions Needed":                      "applicant",
+    "Needs Professional":                    "applicant",
     "Approved \u2013 Awaiting Other Review": "done",
     "Permit Ready To Issue":                 "pickup"
   },
@@ -763,6 +764,8 @@ var CONFIG = {
 var CAT_IN_LINE   = "In Line For Initial Review";
 var CAT_NEEDS_REV = "Needs Review";
 var CAT_ON_APPL   = "Revisions Needed";
+// Only At Permit Issuance of Online Permits has this card (7.87, D-125).
+var CAT_NO_PROF   = "Needs Professional";
 var CAT_REV_DONE  = "Approved \u2013 Awaiting Other Review";
 var CAT_READY     = "Permit Ready To Issue";
 var CAT_OTHER     = "Other";
@@ -771,7 +774,7 @@ var CAT_OTHER     = "Other";
 var INTAKE_LEFT_SUB = "Intake Task Still Open";
 // A trade permit at Intake whose building permit was issued since (7.68).
 var INTAKE_BUILT_SUB = "Building Permit Issued";
-var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL,
+var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_NO_PROF, CAT_ON_APPL,
                       CAT_REV_DONE, CAT_READY, CAT_OTHER];
 
 var SUB_UNDER        = "Under Review";
@@ -799,6 +802,7 @@ CATEGORY_BLURB[CAT_IN_LINE]   = "Submitted, not yet picked up by a reviewer.";
 CATEGORY_BLURB[CAT_NEEDS_REV] = "With a reviewer now - assigned, or revisions " +
                                 "received and awaiting re-review.";
 CATEGORY_BLURB[CAT_ON_APPL]   = "Revisions requested \u2013 waiting on the applicant to send them back.";
+CATEGORY_BLURB[CAT_NO_PROF]   = "No licensed professional is listed on the record in Accela. Add one before issuing.";
 CATEGORY_BLURB[CAT_REV_DONE]  = "This review is approved. The permit is held " +
                                 "by the other review or by payment. The label " +
                                 "names whichever review is still outstanding.";

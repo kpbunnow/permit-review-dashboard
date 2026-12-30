@@ -109,9 +109,9 @@ var EMAIL_TEMPLATES = [
 // status card, a Needs Review choice or a Queue choice, written as the codes
 // of tools/make_email_places.cjs.
 var TEMPLATE_CARDS = {card_inline: CAT_IN_LINE, card_review: CAT_NEEDS_REV, card_applicant: CAT_ON_APPL,
-  card_done: CAT_REV_DONE, card_ready: CAT_READY, card_other: CAT_OTHER};
+  card_professional: CAT_NO_PROF, card_done: CAT_REV_DONE, card_ready: CAT_READY, card_other: CAT_OTHER};
 var TEMPLATE_SUBS = {sub_under: SUB_UNDER, sub_received: SUB_REV_RECEIVED,
-  sub_ready: SUB_ISS_READY, sub_balance: SUB_ISS_BALANCE, sub_verify: SUB_ISS_VERIFY};
+  sub_ready: SUB_ISS_READY, sub_balance: SUB_ISS_BALANCE, sub_verify: SUB_ISS_VERIFY, sub_professional: SUB_ISS_PROFESSIONAL};
 
 // Would the list of this view show the record with only this filter chosen?
 // Asked of the list's own tests (filteredTasks, taskCategoryMatches), so a

@@ -47,8 +47,8 @@ const inspectionsXml = '<Report xmlns="DashboardIssuedInspections" Name="Dashboa
   '<Details RecordID="BLD-2099-00105" InspectionsDone="3" InspectionsPending="0" LastInspectionDate="2026-11-20T09:00:00" LastInspectionType="Example Footing" LastInspectionResult="Approved" />' +
   '</Details_Collection></Inspections></Report>';
 const issuanceXml = '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>' +
-  '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="BLDNRI-2099-0001" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="Example Counter" NoReview="Y" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" />' +
-  '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="TEST-2026-0004" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="Example Counter" Balance="25.00" FeeItems="2" FeeNew="1" Holds="0" OtherOpenCount="0" BuildingCount="0" />' +
+  '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="BLDNRI-2099-0001" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="Example Counter" NoReview="Y" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" ProfCount="1" />' +
+  '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="TEST-2026-0004" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="Example Counter" Balance="25.00" FeeItems="2" FeeNew="1" Holds="0" OtherOpenCount="0" BuildingCount="0" ProfCount="1" />' +
   '</Details_Collection></Issuance></Report>';
 
 const ANSWERS = {'/db/certificates.xml': certificatesXml, '/ssrs.xml': xml, '/historic.xml': historicXml, '/landuse.xml': landUseXml, '/db/tasks.xml': tasksXml,

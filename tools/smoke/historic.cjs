@@ -177,7 +177,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin+"/");
       for(let i=0;i<all.length;i++){
         if(again&&all[i][0]!=="lu")continue;
-        const [view,rule]=all[i], card={inline:0,review:1,applicant:2,done:3,ready:4,other:5}[rule.slice(5)];
+        const [view,rule]=all[i], card={inline:0,review:1,professional:2,applicant:3,done:4,ready:5,other:6}[rule.slice(5)];
         const shown=await p.evaluate(async ([view,rule,card])=>{
           const quiet=async()=>{do{await new Promise(r=>setTimeout(r,30));}while(document.getElementById("refreshBtn").disabled||
             document.querySelector("#reportBadges [data-state=loading],#reportBadges [data-state=refreshing]"));};   // opening a view does not disable Refresh
@@ -188,8 +188,8 @@ module.exports = async function (scenario, origin) {
           document.querySelectorAll(".f-cat:checked,.f-needsub:checked").forEach(c=>c.click());
           const queue=document.getElementById("queuePreset"),child=!queue.querySelector("option[value=online-unassigned]").disabled;
           if(rule.startsWith("queue_")){const v=rule.slice(6);queue.value=v==="unassigned"&&child?"online-unassigned":v;queue.dispatchEvent(new Event("change"));}
-          else{document.querySelectorAll(".f-cat")[!rule.startsWith("sub_")?card:/^sub_(under|received)$/.test(rule)?1:4].click();
-            if(rule.startsWith("sub_"))document.querySelectorAll(".f-needsub")[["sub_under","sub_received","sub_ready","sub_balance","sub_verify"].indexOf(rule)].click();}
+          else{document.querySelectorAll(".f-cat")[!rule.startsWith("sub_")?card:/^sub_(under|received)$/.test(rule)?1:5].click();
+            if(rule.startsWith("sub_"))document.querySelectorAll(".f-needsub")[["sub_under","sub_received","sub_ready","sub_balance","sub_verify","sub_building","sub_professional"].indexOf(rule)].click();}
           if(document.querySelector("input[name=rt]:checked").value!==view)throw Error("left "+view+" for "+rule);
           return [...document.querySelectorAll("#list .rec:not(.hidden)")].map(r=>r.dataset.recordId).sort();
         },[view,rule,card]);

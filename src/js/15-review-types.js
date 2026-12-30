@@ -124,7 +124,7 @@ var REVIEW_TRACKS = {
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
          // The workflow status is context in Full details. The row and
          // clipboard always show the decision made by issuanceCategory.
-         statusFromSub: ["Balance Due", "Needs Verification", "Ready To Issue", "Waiting On Building Permit"],
+         statusFromSub: ["Balance Due", "Needs Verification", "Ready To Issue", "Waiting On Building Permit", "Needs Professional"],
          // D-13 (maintainer, December 21, 2026): ages show, and none is
          // flagged until limits are agreed. Without this empty list the
          // review views' limits (CONFIG.AGE_THRESHOLDS) coloured these rows.
@@ -418,6 +418,7 @@ function issuanceCategoryNames(){
   var n = {};
   n[CAT_IN_LINE] = "Waiting On Building Permit";
   n[CAT_NEEDS_REV] = "Needs Verification";
+  n[CAT_NO_PROF] = "Needs Professional";
   n[CAT_ON_APPL] = "Balance Due";
   n[CAT_READY] = "Ready To Issue";
   return n;
@@ -498,8 +499,9 @@ var REVIEW_TYPES = [
       var b = {};
       b[CAT_IN_LINE] = ISSUANCE_BUILDING_BLURB;
       b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Point at the status of a row, or open Full Details, for the reason.";
+      b[CAT_NO_PROF] = "No licensed professional is listed on the record in Accela. Add one before issuing. A balance may be due as well; the row shows it.";
       b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
-      b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks, no Plan or Zoning Review left unfinished (two that were never started do not count) and no linked building permit waiting to be issued, in current data. Confirm in Accela before issuing.";
+      b[CAT_READY] = "Balance $0, every fee invoiced, no holds, no other open tasks, no Plan or Zoning Review left unfinished (two that were never started do not count), a licensed professional listed and no linked building permit waiting to be issued, in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() }),
@@ -647,6 +649,13 @@ var REVIEW_TYPES = [
       return b;
     })() }
 ];
+
+// Only a view that names it has the Needs Professional card.
+REVIEW_TYPES.forEach(function(view){
+  var hidden = view.hideCategories || [];
+  if ((view.categoryNames || {})[CAT_NO_PROF] || hidden.indexOf(CAT_NO_PROF) >= 0) return;
+  view.hideCategories = hidden.concat(CAT_NO_PROF);
+});
 
 // ---- What a view declares (refactoring plan R5, 7.12) ----------------------
 // Every field a REVIEW_TYPES entry may set, the part of the view it belongs

@@ -22,7 +22,7 @@ function xml(rows) {
 }
 const READY = {RecordGroup:'Permitting',RecordType:'Building',Active:'Y',Complete:'N',RecordID: 'BLD-2026-0101', ProcessId: '5', StepId: '9', Task: 'Permit Issuance', Status: 'Ready',
   StatusDate: '2026-12-01T00:00:00', AssignedTo: 'Counter Staff', Balance: '0.00', TotalFee: '250.00', TotalPaid: '250.00',
-  FeeItems: '3', FeeNew: '0', FeeNewAmount: '0.00', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', Address: '1 EXAMPLE ST'};
+  FeeItems: '3', FeeNew: '0', FeeNewAmount: '0.00', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', ProfCount: '1', Address: '1 EXAMPLE ST'};
 function task(D, row) {
   const permits = new Map();
   D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([row])));
@@ -70,13 +70,13 @@ test('unreported evidence is never read as zero', () => {
   assert.equal(t.sub, 'Needs Verification');
   assert.match(t.comments, /Balance not reported/);
   assert.match(t.comments, /Fee invoicing not reported/);
-  const open = task(domain(), Object.assign({}, READY, {OtherOpenCount: '1', BuildingCount: '0', OtherOpen: 'Fire Review'}));
+  const open = task(domain(), Object.assign({}, READY, {OtherOpenCount: '1', BuildingCount: '0', ProfCount: '1', OtherOpen: 'Fire Review'}));
   assert.match(open.comments, /Still open: Fire Review/);
   assert.equal(open.sub, 'Needs Verification');
   // 7.65: Full Details never says that nothing else is open under a line that names it.
   const details = o => { const D = domain(); task(D, Object.assign({}, READY, o)); return D.drawerHtml(D.STATE.permits[0], 'issue'); };
   assert.match(details({}), /No other open review is reported/);
-  assert.doesNotMatch(details({OtherOpenCount: '1', BuildingCount: '0', OtherOpen: 'Fire Review'}), /No other open review/);
+  assert.doesNotMatch(details({OtherOpenCount: '1', BuildingCount: '0', ProfCount: '1', OtherOpen: 'Fire Review'}), /No other open review/);
   assert.doesNotMatch(details({OtherOpenCount: ''}), /No other open review/);
 });
 
@@ -232,7 +232,7 @@ test('no-review inclusion reasons stay distinct without bypassing readiness chec
   assert.match(D.drawerHtml(p,'issue'),/No Plan Review or Zoning Review tasks are reported/);
   assert.doesNotMatch(D.detailSectionsHtml(p),/every Plan Review.*Not Required/);
   assert.equal(D.issuanceVerdict(p).sub,'Ready To Issue');
-  for(const changed of [{FeeNew:'1'},{Holds:'1'},{OtherOpenCount:'1', BuildingCount:'0'},{Balance:''}]){
+  for(const changed of [{FeeNew:'1'},{Holds:'1'},{OtherOpenCount:'1', BuildingCount:'0', ProfCount:'1'},{Balance:''}]){
     const next=new Map();D.mergeIssuanceRows(next,[Object.assign({},row,changed)]);
     assert.notEqual(D.issuanceVerdict(next.get(READY.RecordID)).sub,'Ready To Issue');
   }
@@ -301,7 +301,7 @@ test('conflicting permit evidence blocks every step and detail regardless of joi
 
 test('invalid counts and contradictions require verification even at zero balance',()=>{
   for (const fields of [{Holds:'-1'},{FeeNew:'-2'},{FeeItems:'-5'},{OtherOpenCount:'-1'},
-      {FeeNew:'0',FeeNewAmount:'75'},{OtherOpenCount:'0', BuildingCount:'0',OtherOpen:'Synthetic task'},
+      {FeeNew:'0',FeeNewAmount:'75'},{OtherOpenCount:'0', BuildingCount:'0', ProfCount:'1',OtherOpen:'Synthetic task'},
       {FeeNew:'3',FeeItems:'2'},{Holds:'0.2'}]) {
     assert.equal(task(domain(),{...READY,...fields}).sub,'Needs Verification');
   }
@@ -328,7 +328,7 @@ const REPORTS = {
   main: ['Permit_Active_Workflow', 'Tablix1'], issuance: ['DashboardPermitIssuance', 'Issuance'], intake: ['DashboardOnlineIntake', 'Intake'],
   issued: ['DashboardIssuedPermits', 'Issued'], certificates: ['DashboardCertificates', 'Certificates'], certificateContacts: ['DashboardCertificateContacts', 'Contacts']};
 const BASE = {issuance: {RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N', Task: 'Permit Issuance', ProcessId: '1', StepId: '2',
-    Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0'},
+    Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', ProfCount: '1'},
   intake: {RecordGroup: 'Permitting', RecordType: 'Building', RecordStatus: 'In Process'}, main: {ACTIVE_WORKFLOW: 'Permit Issuance'},
   certificateContacts: {Kind: 'contact', ContactType: 'Applicant', SortOrder: '3'},
   certificates: {RecordType: 'Building', RecordSubType: 'New Construction', RecordCategory: 'Construction', Status: 'Issued', IssuedDate: '2026-12-01T00:00:00',
@@ -438,10 +438,10 @@ test('D-85: at Permit Issuance a review row reads as Online Permits does, with t
   assert.deepEqual(row({}, {BALANCE_DUE: '355'}), ['Ready To Issue', 'st-ok']);
   assert.deepEqual(row({Balance: '40'}, {BALANCE_DUE: '355'}), ['Balance Due|$40', 'st-warn']);
   assert.deepEqual(row({Holds: '1'}), ['Needs Verification', 'st-check']);
-  assert.deepEqual(row({OtherOpenCount: '1', BuildingCount: '0', OtherOpen: 'Zoning Review'}, {ZoningReview_STATUS: 'In Review'}),
+  assert.deepEqual(row({OtherOpenCount: '1', BuildingCount: '0', ProfCount: '1', OtherOpen: 'Zoning Review'}, {ZoningReview_STATUS: 'In Review'}),
     ['Needs Verification', 'st-check']);
   // A review still open is named, except beside what to verify (7.77: hover text, below).
-  assert.deepEqual(row({OtherOpenCount: '1', BuildingCount: '0', OtherOpen: 'Plan Review'}, {PlanReview_STATUS: 'Additional Info Required'}),
+  assert.deepEqual(row({OtherOpenCount: '1', BuildingCount: '0', ProfCount: '1', OtherOpen: 'Plan Review'}, {PlanReview_STATUS: 'Additional Info Required'}),
     ['Needs Verification', 'st-check']);
   assert.deepEqual(row(null, {PlanReview_STATUS: 'Revision Received', BALANCE_DUE: '355'}), ['Balance Due|$355|Review: Revision Received', 'st-warn']);
   // An old answer never says ready, and its amount is not trusted over the report's.
@@ -559,7 +559,7 @@ function signPage(over, main, tasks) {
   use('tasks', wrap('DashboardWorkflowTasks', 'Tasks', tasks || [{RecordID: 'BLDNRC-2099-00001', ProcessId: 1, StepId: 1, Task: 'Plan Review', Active: 'Y', Complete: 'N'}]));
   if (over) use('issuance', wrap('DashboardPermitIssuance', 'Issuance', [Object.assign({RecordID: SIGN, ProcessId: 1, StepId: 7, Task: 'Issuance', Status: 'In Progress',
     StatusDate: '2099-03-02T00:00:00', RecordGroup: 'Permitting', RecordType: 'Zoning', Active: 'Y', Complete: 'N', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0',
-    OtherOpenCount: '0', BuildingCount: '0', ZoningStatus: 'Approved', ZoningStatusDate: '2099-03-02T00:00:00', ZoningActionBy: 'Pat Example', IntakeDate: '2099-02-01T00:00:00'}, over)]));
+    OtherOpenCount: '0', BuildingCount: '0', ProfCount: '1', ZoningStatus: 'Approved', ZoningStatusDate: '2099-03-02T00:00:00', ZoningActionBy: 'Pat Example', IntakeDate: '2099-02-01T00:00:00'}, over)]));
   const data = D.combineReports();
   D.STATE.reports = data.reports; D.STATE.byId = data.permits; D.STATE.permits = Array.from(data.permits.values());
   const p = data.permits.get(SIGN), t = p && D.reviewTasks(p, 'zon')[0];
@@ -621,6 +621,10 @@ test('D-107: a permit at issuance is under the choice its row shows', () => {
     return [t.cat === D.CAT_READY, D.taskSubChip(t), row.text];
   };
   const why = kind => ({kind, label: 'x', action: 'x', text: 'x'});
+  assert.deepEqual(at([why('professional')]), [true, 'Needs Professional', 'Needs Professional']);
+  assert.deepEqual(at([why('professional'), why('applicant')]), [true, 'Needs Professional', 'Needs Professional']);
+  assert.deepEqual(at([why('professional'), why('building')]), [true, 'Waiting On Building Permit', 'Waiting On Building Permit']);
+  assert.deepEqual(at([why('professional'), why('verify')]), [true, 'Needs Verification', 'Needs Verification']);
   assert.deepEqual(at([]), [true, 'Ready To Issue', 'Ready To Issue']);
   assert.deepEqual(at([why('applicant')]), [true, 'Balance Due', 'Balance Due']);
   assert.deepEqual(at([why('verify')]), [true, 'Needs Verification', 'Needs Verification']);
@@ -633,4 +637,34 @@ test('D-107: a message about a balance needs issuance evidence, though the list 
   const owing = signPage(null, [{RECORD_ID: SIGN, ZoningReview_STATUS: 'Approved', ACTIVE_WORKFLOW: 'Issuance', BALANCE_DUE: '50'}]);
   assert.equal(owing.D.taskSubChip(owing.D.reviewTasks(owing.p, 'zon')[0]), 'Balance Due');
   assert.deepEqual(Array.from(owing.emails), []);
+});
+
+// D-125 (maintainer, December 30, 2026): a building permit is issued to a
+// licensed professional, so without one on the record it is not ready.
+test('D-125: a permit without a licensed professional is not ready anywhere, and says so once', () => {
+  const D = domain(), p = building(D, {BuildingCount: '0', BuildingNotIssued: '', ProfCount: '0', Balance: '40'}), t = D.reviewTasks(p, 'iss')[0];
+  assert.equal(t.sub, 'Needs Professional');
+  assert.equal(D.categoryLabel(t.cat, 'issue'), 'Needs Professional');
+  assert.equal(D.eligibility('issuance', p).state, 'not eligible');
+  const row = D.renderOneRecord(p);
+  assert.match(row, /Needs Professional<\/span>/);
+  assert.match(row, /\$40/);
+  assert.doesNotMatch(row, /Ready To Issue|class="trk-c"/);
+  assert.match(D.drawerHtml(p, 'issue'), /No licensed professional on the record in Accela/);
+  assert.equal(D.listCopyRow ? /Needs Professional \$40$/.test(D.listCopyRow({getAttribute: () => p.record_id}, 'issue')[4]) : true, true);
+  // No message asks for payment, or says that it can be issued.
+  assert.equal(D.emailChoices('issue', p).some(x => x.rule === 'issue' || x.usesAmount), false);
+  p.ready = true; p.has_plan = true;
+  assert.equal(D.emailChoices('plan', p).filter(x => D.suggestTemplate(x, p)).length, 0);
+});
+test('D-125: a count that cannot be read is never ready, and a sign permit is not held', () => {
+  const sub = extra => { const D = domain(); return D.reviewTasks(building(D, Object.assign({BuildingCount: '0', BuildingNotIssued: ''}, extra)), 'iss')[0].sub; };
+  assert.equal(sub({}), 'Ready To Issue');
+  assert.equal(sub({ProfCount: '3'}), 'Ready To Issue');
+  for (const ProfCount of [undefined, '', 'x', '-1', '1.5']) assert.equal(sub({ProfCount}), 'Needs Verification', String(ProfCount));
+  for (const ProfCount of [undefined, '0']) assert.equal(sub({RecordID: 'ZONSGN-2099-00001', RecordType: 'Zoning', Task: 'Issuance', ProfCount}), 'Ready To Issue');
+});
+test('D-125: only Online Permits at issuance has the Needs Professional card', () => {
+  const D = load();
+  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => !(v.hideCategories || []).includes(D.CAT_NO_PROF)), v => v.id), ['issue']);
 });

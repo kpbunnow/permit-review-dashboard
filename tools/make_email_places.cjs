@@ -19,7 +19,7 @@ const NO_MESSAGE = new Set(["Other", "Issued Date Unreadable", "Inspections Not 
 
 function places() {
   const D = load();
-  const cards = [["card_inline", D.CAT_IN_LINE], ["card_review", D.CAT_NEEDS_REV], ["card_applicant", D.CAT_ON_APPL],
+  const cards = [["card_inline", D.CAT_IN_LINE], ["card_review", D.CAT_NEEDS_REV], ["card_professional", D.CAT_NO_PROF], ["card_applicant", D.CAT_ON_APPL],
     ["card_done", D.CAT_REV_DONE], ["card_ready", D.CAT_READY], ["card_other", D.CAT_OTHER]];
   const html = fs.readFileSync(path.join(__dirname, "..", "src", "template.html"), "utf8");
   const queue = v => [ "queue_" + v, new RegExp('<option value="' + v + '"[^>]*>([^<]+)<').exec(html)[1] ];
@@ -32,8 +32,8 @@ function places() {
       // The two smaller choices under Needs Review, in the review views.
       if (code === "card_review" && !record && !v.online) D.NEEDS_REVIEW_SUBS.forEach(s =>
         out.push([s.value === D.SUB_UNDER ? "sub_under" : "sub_received", name + ": " + s.label]));
-      if (code === "card_ready" && v.issuanceSubs) D.ISSUANCE_SUBS.filter(s => !s.quiet).forEach(s =>
-        out.push([{[D.SUB_ISS_READY]: "sub_ready", [D.SUB_ISS_BALANCE]: "sub_balance"}[s.value] || "sub_verify", name + ": " + s.label]));
+      if (code === "card_ready" && v.issuanceSubs) D.ISSUANCE_SUBS.filter(s => s.value !== D.SUB_ISS_BUILDING && !(s.value === D.SUB_ISS_PROFESSIONAL && v.id === "sign")).forEach(s =>
+        out.push([{[D.SUB_ISS_READY]: "sub_ready", [D.SUB_ISS_BALANCE]: "sub_balance", [D.SUB_ISS_PROFESSIONAL]: "sub_professional"}[s.value] || "sub_verify", name + ": " + s.label]));
     });
     // The Queue list. My Review Queue is about who reads it, not the record.
     // Issued Permits and Certificate Of Occupancy have no such choice that

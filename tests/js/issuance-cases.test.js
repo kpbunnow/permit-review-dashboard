@@ -214,5 +214,5 @@ test('DV1: the refresh sequence moves one permit through each decision and out',
     assert.equal(compare(D, r, null, [step]), null, 'stage sequence ' + step.id + ' (' + step.title + ')');
     seen.push(r.out.has(key) ? r.out.get(key).t.sub : 'not listed');
   }
-  assert.deepEqual(seen, ['Balance Due', 'Ready To Issue', 'Needs Verification', 'Ready To Issue', 'not listed']);
+  assert.deepEqual(seen, ['Needs Professional', 'Needs Professional', 'Balance Due', 'Ready To Issue', 'Needs Verification', 'Ready To Issue', 'not listed']);
 });

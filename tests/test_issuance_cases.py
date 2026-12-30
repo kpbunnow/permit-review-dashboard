@@ -94,7 +94,7 @@ class IssuanceCaseFixtures(unittest.TestCase):
     def test_the_cases_cover_every_decision_and_blocker(self):
         cases = load_doc()["cases"]
         listed = [c["expect"] for c in cases if c["expect"]["rows"]]
-        for d in (mk.READY, mk.BALANCE, mk.VERIFY, mk.WAITS):
+        for d in (mk.READY, mk.BALANCE, mk.VERIFY, mk.WAITS, mk.NOBODY):
             self.assertGreaterEqual(sum(1 for e in listed if e["decision"] == d), 3, d)
         blockers = {b for e in listed for b in e["blockers"]}
         for b in ("Collect balance", "Credit balance", "Missing balance", "Uninvoiced fee", "Hold or lock",
@@ -109,7 +109,7 @@ class IssuanceCaseFixtures(unittest.TestCase):
 
 class IssuanceSqlStage(unittest.TestCase):
     def test_a_tie_between_two_people_names_the_same_one_in_every_load(self):
-        x = mk.Case(94, "tie", "two applicants and two professionals, equal but for name and address").issuance().detail()
+        x = mk.Case(94, "tie", "two applicants and two professionals, equal but for name and address").issuance().detail().nobody()
         for who in ("Zoe", "Amy", "Max"):
             x.add("B3CONTACT", B1_CONTACT_NBR=1, B1_CONTACT_TYPE="Applicant", REC_STATUS="A", B1_LNAME="Example",
                   B1_FNAME=who, B1_EMAIL=who.lower() + "@example.com")
@@ -144,7 +144,7 @@ class IssuanceSqlStage(unittest.TestCase):
         self.assertIn(rs.ISSUANCE_CANDIDATE_FROM_SQL.replace("'", "''"), probe)
 
     def test_issuance_only_contact_and_clock_are_scoped_to_the_full_key(self):
-        x = mk.Case(92, "age", "no status date").issuance(date=None).detail(balance=25)
+        x = mk.Case(92, "age", "no status date").issuance(date=None).detail(balance=25).nobody()
         x.rows["B1PERMIT"][0][-1] = "2099-01-01"
         for day, active in [(2, "A"), (4, "A"), (6, "I")]:
             x.add("GPROCESS_HISTORY", SD_PRO_DES="Intake", SD_APP_DD="2099-01-%02d" % day, REC_STATUS=active)
@@ -222,6 +222,10 @@ class IssuanceSqlStage(unittest.TestCase):
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_building_waits"]), waits, "stage probe: db_issuance_building_waits")
         other = sorted(tuple(c["key"]) for c in self.cases if c["id"] == "B24")
         self.assertEqual(sql_emulate.members(db, probes["db_issuance_building_other"]), other, "stage probe: db_issuance_building_other")
+        # D-125, by hand: with nobody at all, or only a removed professional. A sign permit is not counted.
+        nobody = sorted(tuple(c["key"]) for c in self.cases if "No licensed professional" in c["expect"]["blockers"])
+        self.assertEqual(len(nobody), 11)
+        self.assertEqual(sql_emulate.members(db, probes["db_issuance_no_professional"]), nobody, "stage probe: db_issuance_no_professional")
         # Active NEW fee lines on listed permits, counted from the inputs.
         new = sum(1 for c in self.cases if c["expect"]["rows"] for f in c["rows"]["F4FEEITEM"]
                   if f[4] == "A" and f[5].upper() == "NEW")
@@ -244,7 +248,7 @@ class IssuanceSqlStage(unittest.TestCase):
     def test_the_refresh_sequence(self):
         steps = self.doc["sequence"]
         self.assertEqual([s["title"] for s in steps],
-                         ["balance due", "paid", "a new hold", "the hold released", "Permit Issuance completed"])
+                         ["balance due, no licensed professional", "paid, still none", "balance due", "paid", "a new hold", "the hold released", "Permit Issuance completed"])
         for s in steps:
             with self.subTest(step=s["id"]):
                 self.assertIsNone(compare([s], mk.answer_rows([s])))

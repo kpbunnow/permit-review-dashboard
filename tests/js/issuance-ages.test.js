@@ -16,7 +16,7 @@ const AGES = [['2099-03-18', 0], ['2099-03-12', 4], ['2099-03-11', 5], ['2099-03
   ['2098-12-17', 60], ['2098-09-23', 119], ['2098-09-22', 120]];
 const GROUPS = [['Ready To Issue', {}], ['Balance Due', {Balance: '75.50'}], ['Needs Verification', {Holds: '1'}]];
 const BASE = {RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N', Task: 'Permit Issuance', ProcessId: '1', StepId: '2',
-  Status: 'In Progress', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', NoReview: 'Y', NoReviewReason: 'no_tasks'};
+  Status: 'In Progress', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', ProfCount: '1', NoReview: 'Y', NoReviewReason: 'no_tasks'};
 const doc = (ns, collection, rows) => '<Report xmlns="' + ns + '" Name="' + ns + '" DashboardSource="database"><' + collection + '><Details_Collection>' +
   rows.map(r => '<Details ' + Object.entries(r).map(([k, v]) => k + '="' + v + '"').join(' ') + ' />').join('') +
   '</Details_Collection></' + collection + '></Report>';

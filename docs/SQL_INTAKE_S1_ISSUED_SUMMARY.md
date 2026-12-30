@@ -89,7 +89,8 @@ Item 6 (build and source acceptance) waits on answers to 1–5.
    Reissue behaviour is unknown and treated as a fringe case. Stored in US
    Central time (Madison), matching the dashboard's business-day logic.
 2. `B1_CLOSED_DATE` is the close-out date for finaled, expired or withdrawn
-   records alike; any of those closes the permit. Open = no closed date.
+   records alike; any of those closes the permit. Open = no closed date
+   (since 7.86 also a record status other than Closed, D-124).
 3. **Live `ERDBPROD`** (maintainer decision, 2026-12-09), as the other live sources.
 4. Staff accounts are believed able to read `BPERMIT_DETAIL` rows. Unverified:
    item 6's `validate --live` and a second intended account will prove it.
@@ -142,7 +143,7 @@ selector `issued`, Full details section `issued`). Cards: issued in the last
   Re-Issue Permit 3, a few single stray rows. Record status set in the last
   90 days: Issued 5,439 (5,424 not closed), Permit Issued 107.
 - Decision (6.11): the issued date is the latest status date of the Permit
-  Issuance task completed as "Issued". Unlike the record status date it does
+  Issuance task completed as "Issued" (since 7.87 also "Re-Issue Permit", D-126). Unlike the record status date it does
   not move when the record status later changes. Same filters otherwise:
   **5,419 permits, issued 2026-09-11 to 2026-12-09.** To confirm with the
   DBA: this replaces their FIRST_ISSUED_DATE answer (question 1).

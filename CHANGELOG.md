@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.87
+
+- **Needs Professional.** A building permit at issuance with no licensed professional on its Accela record is no longer Ready To Issue. It has its own card in Online Permits, At Permit Issuance, and its own choice under At Permit Issuance in Building Code. A balance still shows beside the status. Once the professional is in Accela, Refresh Data moves the permit on. A permit that also waits for its building permit, or needs a check, stays there and names both. Sign permits are not held for this.
+- **A permit issued again counts as issued.** When Permit Issuance in Accela is completed as Re-Issue Permit, trade permits linked to that building permit no longer read Needs Verification, and the permit itself is listed in Issued Permits and Certificate Of Occupancy, from the day it was issued again.
+
 ## 7.86
 
 - **Issued Permits leaves out every closed permit.** A permit is now closed when its record status is Closed, also when Accela has no closed date for it. About 13,800 permits issued more than ten years ago were like that, and counted in the queues although nothing is left to do. A permit at Withdrawn, Expired or Revoked without a closed date stays listed, so that it can be closed in Accela.

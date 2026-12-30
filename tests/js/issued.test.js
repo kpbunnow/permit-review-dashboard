@@ -66,7 +66,7 @@ test('cards split the window by calendar days since issued; an unreadable date i
   // 6.46 (staff request): the age cards are hidden; the six queues are
   // above the list instead. Only Other (unreadable date) can show.
   assert.deepEqual(Array.from(view.hideCategories), ['In Line For Initial Review', 'Needs Review',
-    'Revisions Needed', 'Approved – Awaiting Other Review', 'Permit Ready To Issue']);
+    'Revisions Needed', 'Approved – Awaiting Other Review', 'Permit Ready To Issue', 'Needs Professional']);
   assert.equal(D.REVIEW_TYPES.filter(t => t.queueOf === 'issued').length, 6);
   // Nobody's work queue: every card is finished work, not a review to pick up.
   for (const id of ['BLD-2099-00101', 'BLD-2099-00102']) {

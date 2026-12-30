@@ -255,7 +255,7 @@ test("B2: evidence for the eight suggestions follows template purpose even after
   assert.equal(suggest('plan'),false);
   const permits=new Map([[p.record_id,p]]);
   for(const balance of ['',0,35]){
-    d.mergeIssuanceRows(permits,[{RecordID:p.record_id,Task:'Permit Issuance',Balance:String(balance),FeeNew:'0',FeeItems:'1',Holds:'0',OtherOpenCount:'0',BuildingCount:'0',Active:'Y',Complete:'N'}]);
+    d.mergeIssuanceRows(permits,[{RecordID:p.record_id,Task:'Permit Issuance',Balance:String(balance),FeeNew:'0',FeeItems:'1',Holds:'0',OtherOpenCount:'0',BuildingCount:'0', ProfCount:'1',Active:'Y',Complete:'N'}]);
     for(const view of ['sign','issue']){
       assert.equal(suggest(view),balance===35,view);
       reports.issuance={...live,ok:false};assert.equal(suggest(view),false);reports.issuance=live;

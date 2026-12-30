@@ -85,12 +85,12 @@ function issuance() {
   const row = (n, extra) => Object.assign({RecordGroup: "Permitting", RecordType: "Building", Active: "Y", Complete: "N",
     RecordID: "BLD-2026-0" + n, ProcessId: 1, StepId: 9, Task: "Permit Issuance", Status: "Ready", StatusDate: day(n % 5),
     AssignedTo: "Counter Staff", Address: (n * 3) + " EXAMPLE AVE", Balance: "0.00", FeeItems: 2, FeeNew: 0, FeeNewAmount: 0,
-    Holds: 0, OtherOpenCount: 0, BuildingCount: 0, AccelaID1: "26EXA", AccelaID2: "00000", AccelaID3: "0" + n}, extra || {});
+    Holds: 0, OtherOpenCount: 0, BuildingCount: 0, ProfCount: 1, AccelaID1: "26EXA", AccelaID2: "00000", AccelaID3: "0" + n}, extra || {});
   // Sign permits at their own Issuance task (Sign/Letter, 7.73).
   const sign = (n, extra) => row(n, Object.assign({RecordType: "Zoning", RecordID: "ZON-2026-0" + n, Task: "Issuance", Status: "In Progress",
     Address: (n - 1000) + " DEMO DR", Description: "Wall sign", ZoningStatus: "Approved", ZoningStatusDate: day(n % 5 + 1), ZoningActionBy: "Riley Zoning",
     ApplicantName: "Example Sign Co", ApplicantPhone: "6085550105", ApplicantEmail: "signs@example.com", AccelaID1: "26EXZ"}, extra || {}));
-  const rows = [sign(1311), sign(1312, {Balance: "25.00"}), sign(1313, {Balance: "50.00"}), sign(1314, {FeeNew: 1, FeeNewAmount: "40.00"}), row(1301), row(1302), row(1303, {Balance: "45.00"}), row(1304, {FeeNew: 1, FeeNewAmount: "80.00"}), row(1305), row(1306, {Holds: 1}),
+  const rows = [sign(1311), sign(1312, {Balance: "25.00"}), sign(1313, {Balance: "50.00"}), sign(1314, {FeeNew: 1, FeeNewAmount: "40.00"}), row(1301), row(1302), row(1303, {Balance: "45.00"}), row(1304, {FeeNew: 1, FeeNewAmount: "80.00"}), row(1305, {ProfCount: 0}), row(1306, {Holds: 1}),
     row(1307, {BuildingCount: 1, BuildingNotIssued: "BLD-2026-01290~W~Under Review~26EXA~00000~01290"})];
   return '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>' +
     rows.map(r => "<Details " + attr(r) + " />").join("") + "</Details_Collection></Issuance></Report>";

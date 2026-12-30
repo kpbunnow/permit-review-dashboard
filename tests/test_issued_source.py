@@ -35,7 +35,11 @@ class IssuedQueryTextTests(unittest.TestCase):
         # BPERMIT_DETAIL.FIRST_ISSUED_DATE (not written on the live server
         # since 2010; 6.10 listed nothing).
         self.assertNotIn("FIRST_ISSUED_DATE", rs.ISSUED_SQL)
-        self.assertIn("G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'", shared)
+        self.assertIn("G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES IN ('Issued','Re-Issue Permit')", shared)
+        # 7.87 (D-126): one definition of an issued permit; nothing reads "Issued" alone.
+        for name in ("ISSUED_SQL", "ISSUANCE_SQL", "INTAKE_SQL", "CO_SQL", "CO_CONTACTS_SQL", "ISSUED_INSPECTIONS_SQL"):
+            self.assertNotRegex(getattr(rs, name), r"(?i)SD_APP_DES = '+Issued", name)
+        self.assertFalse([n for n, sql in rs.DB_PROBES if re.search(r"(?i)SD_APP_DES = '+Issued", sql)])
         self.assertIn("G.SD_CHK_LV2 = 'Y'", shared)
         # 6.39: the window is applied to the task dates first (date-first search).
         self.assertIn("G.G6_STAT_DD >= " + TSQL_WINDOW, shared)

@@ -702,6 +702,10 @@ DROP TABLE #tk;
 #     permit is not ready whatever its fees (issuanceRecordReasons in the page).
 #   - BuildingCount / BuildingNotIssued: for a trade permit, the building
 #     permits it is linked to, and those not issued (ISSUANCE_BUILDING_STATE_SQL).
+#   - ProfCount: how many licensed professionals (B3CONTRA) the record has now,
+#     of any license type (7.87, D-125): a building permit is issued to one, so
+#     with none it is not ready. A count, so that a professional listed without a
+#     name is not taken for none.
 #   - NoReview: 'Y' when no Plan/Zoning Review tasks exist, or every reported
 #     task of those types is Not Required. NoReviewReason distinguishes
 #     'no_tasks' from 'not_required'. Unknown/blank/other review statuses do
@@ -742,6 +746,11 @@ ISSUANCE_TASK_SQL = "(B.SD_PRO_DES = 'Permit Issuance' OR (A.B1_PER_TYPE = 'Zoni
 # December 28, 2026, most filed in 2010 to 2012. Every other record status is
 # reported (RecordStatus) and the page decides what it means.
 ISSUANCE_OVER_SQL = "'VOID','VOIDED','CLOSED','WITHDRAWN','EXPIRED','PERMIT EXPIRED'"
+# 7.87 (D-126, maintainer, December 30, 2026): a permit issued again has its
+# Permit Issuance task completed as "Re-Issue Permit", and is just as issued.
+# One definition for the building permit a trade permit waits for, the Issued
+# Permits list and Certificate Of Occupancy, which all read "Issued" alone.
+ISSUED_TASK_STATUS_SQL = "G.SD_APP_DES IN ('Issued','Re-Issue Permit')"
 ISSUANCE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.GPROCESS AS B
   ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
@@ -806,7 +815,7 @@ def _iss_task(condition):
 # Where P stands: I issued (as the issued list and the certificates read it);
 # C void, withdrawn or expired without it; W its Permit Issuance is still to
 # come; U no Permit Issuance task, or one completed with another status.
-ISSUANCE_BUILDING_STATE_SQL = ("CASE WHEN " + _iss_task("g.SD_APP_DES = 'Issued' AND g.SD_CHK_LV2 = 'Y'") + " THEN 'I'"
+ISSUANCE_BUILDING_STATE_SQL = ("CASE WHEN " + _iss_task(ISSUED_TASK_STATUS_SQL.replace("G.", "g.") + " AND g.SD_CHK_LV2 = 'Y'") + " THEN 'I'"
     " WHEN LTRIM(RTRIM(ISNULL(P.B1_APPL_STATUS,''))) IN ('Void','Voided','Withdrawn','Expired') THEN 'C'"
     " WHEN " + _iss_task("g.SD_CHK_LV2 = 'Y'") + " THEN 'U'"
     " WHEN " + _iss_task("1 = 1") + " THEN 'W' ELSE 'U' END")
@@ -953,6 +962,7 @@ SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), ISNULL(oo.N,0)) AS OtherOpenCount, op.NAMES AS OtherOpen,
        CONVERT(varchar(20), ISNULL(bc.N,0)) AS BuildingCount,
        ISNULL(bl.LIST,'') AS BuildingNotIssued,
+       CONVERT(varchar(20), ISNULL(pc.N,0)) AS ProfCount,
        CASE WHEN t.REVIEW_BASIS IS NOT NULL THEN 'Y' END AS NoReview,
        t.REVIEW_BASIS AS NoReviewReason,
        zr.STATUS AS ZoningStatus, zr.STATUS_DT AS ZoningStatusDate,
@@ -1017,6 +1027,13 @@ OUTER APPLY (   -- and those not issued: number ~ state ~ record status ~ Accela
         ORDER BY b.ALT, b.P1, b.P2, b.P3
         FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, '') AS LIST
 ) AS bl
+OUTER APPLY (   -- licensed professionals: how many (7.87)
+    SELECT COUNT(*) AS N
+    FROM dbo.B3CONTRA AS lp
+    WHERE lp.SERV_PROV_CODE = t.SERV_PROV_CODE AND lp.B1_PER_ID1 = t.B1_PER_ID1
+      AND lp.B1_PER_ID2 = t.B1_PER_ID2 AND lp.B1_PER_ID3 = t.B1_PER_ID3
+      AND ISNULL(lp.REC_STATUS,'A') = 'A'
+) AS pc
 OUTER APPLY (   -- street line, primary address first (as TASKS_SQL)
 /* ADDRESS_LINE */
 ) AS ad
@@ -1173,7 +1190,7 @@ DROP TABLE #hp;
 # The window is fixed here (no request parameter): 7,306 days including today,
 # by the linked server's clock. Read-only; no temporary tables.
 # 6.39 (the two-year list timed out): the search starts from the date. Only
-# Permit Issuance tasks completed as Issued inside the window are read and
+# Permit Issuance tasks completed as Issued (or Re-Issue Permit, 7.87) inside the window are read and
 # grouped per permit, then joined to their permits. Before, every Building
 # and Zoning permit ever issued had its latest date worked out first and was
 # filtered afterwards. Same permits, same dates: a permit whose latest Issued
@@ -1194,7 +1211,7 @@ ISSUED_CANDIDATE_FROM_SQL = r"""FROM (SELECT G.SERV_PROV_CODE, G.B1_PER_ID1, G.B
              MAX(G.G6_STAT_DD) AS IssuedDate
       FROM dbo.GPROCESS AS G
       WHERE G.SERV_PROV_CODE = 'MADISON'
-        AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
+        AND G.SD_PRO_DES = 'Permit Issuance' AND """ + ISSUED_TASK_STATUS_SQL + r"""
         AND G.SD_CHK_LV2 = 'Y'
         AND G.G6_STAT_DD >= DATEADD(day, -7305, CAST(GETDATE() AS date))
       GROUP BY G.SERV_PROV_CODE, G.B1_PER_ID1, G.B1_PER_ID2, G.B1_PER_ID3) AS iss
@@ -1220,7 +1237,7 @@ CROSS APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate
     FROM dbo.GPROCESS AS G
     WHERE G.SERV_PROV_CODE = A.SERV_PROV_CODE AND G.B1_PER_ID1 = A.B1_PER_ID1
       AND G.B1_PER_ID2 = A.B1_PER_ID2 AND G.B1_PER_ID3 = A.B1_PER_ID3
-      AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
+      AND G.SD_PRO_DES = 'Permit Issuance' AND """ + ISSUED_TASK_STATUS_SQL + r"""
       AND G.SD_CHK_LV2 = 'Y') AS iss
 """ + BUILDING_PERMIT_SCOPE_SQL + r"""
   AND iss.IssuedDate >= DATEADD(day, -7305, CAST(GETDATE() AS date))
@@ -1913,7 +1930,7 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR A.B1_ALT_ID LIKE 'BLDNCC%')
   AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
   AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE """ + _co_same("G", "A") + r"""
-              AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued' AND G.SD_CHK_LV2 = 'Y')"""
+              AND G.SD_PRO_DES = 'Permit Issuance' AND """ + ISSUED_TASK_STATUS_SQL + r""" AND G.SD_CHK_LV2 = 'Y')"""
 _CO_TASK_DONE = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
                  " AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV2 = 'Y')")
 _CO_TASK_ACTIVE_OPEN = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
@@ -2010,7 +2027,7 @@ _CO_BLOCKING_LINK = _co_linked(
 # 7.30: the page holds a permit with no issue date ("Verify the issue
 # date"), so the count does too; they now agree on every CO2 case.
 _CO_ISSUE_DATE = ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
-                  " AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued' AND G.SD_CHK_LV2 = 'Y'"
+                  " AND G.SD_PRO_DES = 'Permit Issuance' AND " + ISSUED_TASK_STATUS_SQL + " AND G.SD_CHK_LV2 = 'Y'"
                   " AND G.G6_STAT_DD IS NOT NULL)")
 # 7.81 (D-117): a permit whose certificate task is at one of these is Clean-Up on
 # the page (CONFIG.CO.SETTLED_STATUSES; a test keeps the two lists equal). The
@@ -2123,7 +2140,7 @@ FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_AL
              CAST(NULL AS datetime) AS SD_TRACK_START_DATE   -- CoTaskStart when GPROCESS has none
 /* CO_CANDIDATES */) AS A
 OUTER APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate FROM dbo.GPROCESS AS G
-             WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
+             WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Permit Issuance' AND /* ISSUED_STATUS */
                AND G.SD_CHK_LV2 = 'Y') AS iss
 -- Keep the step, status and start together even when status dates tie.
 -- The optional unqualified start column binds to A's NULL when absent.
@@ -2173,7 +2190,7 @@ ORDER BY A.B1_ALT_ID;
    .replace("/* BROKEN_LINK */", _co_broken_link("cf.G6_STATUS"))
    .replace("/* CHILD_FINAL_KEY */", _co_same("I", "C"))
    .replace("/* PARENT_KEY */", _co_same("A", "R", "B1_MASTER_ID"))
-   .replace("/* TASK_KEY */", _co_same("G", "A"))
+   .replace("/* TASK_KEY */", _co_same("G", "A")).replace("/* ISSUED_STATUS */", ISSUED_TASK_STATUS_SQL)
    .replace("/* FINAL_KEY */", _co_same("I", "A")))
 
 # The contacts on the permits the Certificate of Occupancy tab lists (7.41):
@@ -2224,7 +2241,7 @@ CO_PROBES = (
                   "\n  AND NOT " + _CO_INVOICED)),
     ("db_co_older",
      remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND NOT EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " +
-                  _co_same("G", "A") + " AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'"
+                  _co_same("G", "A") + " AND G.SD_PRO_DES = 'Permit Issuance' AND " + ISSUED_TASK_STATUS_SQL +
                   " AND G.SD_CHK_LV2 = 'Y' AND G.G6_STAT_DD >= " + _CO_OLD_SQL + ")")),
 ) + tuple(
     ("db_co_linked_" + key, remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " +
@@ -2415,6 +2432,12 @@ DB_PROBES = (
     ("db_issuance_building_other",
      remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3 " +
                   ISSUANCE_CANDIDATE_FROM_SQL + _iss_waits(False) + ") AS permits")),
+    # 7.87 (D-125): permits there, sign permits aside, with no licensed professional.
+    ("db_issuance_no_professional",
+     remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3 " +
+                  ISSUANCE_CANDIDATE_FROM_SQL + " AND A.B1_ALT_ID NOT LIKE 'ZON%' AND NOT EXISTS (SELECT 1 FROM dbo.B3CONTRA AS x "
+                  "WHERE x.SERV_PROV_CODE = A.SERV_PROV_CODE AND x.B1_PER_ID1 = A.B1_PER_ID1 AND x.B1_PER_ID2 = A.B1_PER_ID2 "
+                  "AND x.B1_PER_ID3 = A.B1_PER_ID3 AND ISNULL(x.REC_STATUS,'A') = 'A')) AS permits")),
     # 7.53: ISSUANCE_SQL also reads the applicant, the professional and the
     # Intake history. An account refused one of these tables would lose the whole
     # queue, so this one count reads all three.

@@ -75,7 +75,7 @@ NUMERIC = {"RELATION_SEQ_ID", "SD_STP_NUM", "GF_FEE", "BALANCE", "TOTAL_FEE", "T
 COLUMNS = {t: c.split(", ") for t, c in TABLES.items()}
 DEPT = ("MADISON", "BLD", "INSP", "PLANS", "REV", "GRP", "OFF", "Synthetic Plans Desk")
 
-READY, BALANCE, VERIFY, WAITS = "Ready To Issue", "Balance Due", "Needs Verification", "Waiting On Building Permit"
+READY, BALANCE, VERIFY, WAITS, NOBODY = "Ready To Issue", "Balance Due", "Needs Verification", "Waiting On Building Permit", "Needs Professional"
 
 
 def connect():
@@ -94,6 +94,18 @@ class Case(dc.Case):
         self.add("B1PERMIT", B1_ALT_ID=self.alt, REC_STATUS=rec, B1_APPL_STATUS=status, B1_PER_GROUP=group,
                  B1_PER_TYPE=ptype, B1_PER_CATEGORY=category)
         self.add("BWORKDES", B1_WORK_DESC="Synthetic case " + cid)
+        self.professional()          # every permit has one, unless its case is about that (D-125)
+
+    def professional(self, rec="A", again=False, **values):
+        """The record's licensed professionals: one, or with again=True one more."""
+        if not again:
+            self.rows["B3CONTRA"] = []
+        self.add("B3CONTRA", **dict(dict(REC_STATUS=rec, B1_LICENSE_TYPE="Contractor", B1_BUS_NAME="Example Co"), **values))
+        return self
+
+    def nobody(self):
+        self.rows["B3CONTRA"] = []
+        return self
 
     def task(self, name, status=None, active="N", done="Y", process=1, step=None, date="2099-01-05",
              staff="Pat Example"):
@@ -121,6 +133,10 @@ class Case(dc.Case):
         if not again:
             self.rows["BPERMIT_DETAIL"] = []
         self.add("BPERMIT_DETAIL", BALANCE=balance, TOTAL_FEE=fee, TOTAL_PAY=fee - balance if paid is None else paid)
+        return self
+
+    def contact(self):
+        self.add("B3CONTACT", B1_CONTACT_NBR=1, B1_CONTACT_TYPE="Applicant", REC_STATUS="A", B1_FNAME="Pat", B1_LNAME="Example")
         return self
 
     def fee(self, flag="INVOICED", amount=125, rec="A"):
@@ -174,7 +190,7 @@ class Case(dc.Case):
 
 ACTIONS = {"Collect balance": "Check payment", "Credit balance": "Check credit balance",
            "Uninvoiced fee": "Check uninvoiced fee", "Hold or lock": "Check hold or lock",
-           "Open prerequisite": "Check open tasks", "Conflicting evidence": "Compare issuance rows",
+           "Open prerequisite": "Check open tasks", "No licensed professional": "Add the licensed professional", "Conflicting evidence": "Compare issuance rows",
            "Record identity": "Check record identity", "Additional info requested": "Check record status: Additional Info Requested",
            "Record status Issued": "Check record status: Issued", "Record status Rejected": "Check record status: Rejected", "Refresh required": "Refresh issuance"}
 # A label with no action of its own (Missing balance, Missing fee data) gives
@@ -457,6 +473,32 @@ def hand_cases():
         .expects(VERIFY, ["Collect balance", "Hold or lock", asked], views=mine))
     add(base(218, "K19", "asked for something, and a credit balance", status="Additional Info Requested").detail(-5)
         .expects(VERIFY, ["Credit balance", asked]))
+    # A building permit issued again is issued (D-126): its task is completed as Re-Issue Permit.
+    add(trade(171, "B32", "the building permit was issued again").linked(935, "Issued", ("Re-Issue Permit", "N", "Y")).expects())
+    add(waits(trade(172, "B33", "Re-Issue Permit set, not completed: not issued yet").linked(936, "In Process", ("Re-Issue Permit", "N", "N")), 936))
+    # A licensed professional (D-125, December 30, 2026): a building permit is
+    # issued to one, so without one it is not ready. Sign permits are not held.
+    none = "No licensed professional"
+    add(base(220, "P01", "no licensed professional, all else in order").nobody().expects(NOBODY, [none]))
+    add(base(221, "P02", "its only professional was removed in Accela").professional("I").expects(NOBODY, [none]))
+    add(base(222, "P03", "one removed, another added").professional("I").professional(again=True).expects())
+    add(base(223, "P04", "a professional whose row status is not reported").professional(None).expects())
+    add(base(224, "P05", "a professional listed without a name").professional(B1_BUS_NAME=None).expects())
+    add(base(225, "P06", "two professionals").professional(again=True, B1_LICENSE_TYPE="Architect").expects())
+    add(base(226, "P07", "no professional, and a balance due").nobody().detail(40).expects(NOBODY, ["Collect balance", none]))
+    add(base(227, "P08", "no professional, and a hold").nobody().condition("Hold").expects(VERIFY, ["Hold or lock", none]))
+    add(base(228, "P09", "no professional, and an open review").nobody().task("Fire Review", None, "Y", "N")
+        .expects(VERIFY, ["Open prerequisite", none], other="Fire Review"))
+    add(waits(trade(229, "P10", "a trade permit without one, its building permit in review").nobody().linked(933), 933, [none]))
+    add(trade(230, "P11", "a trade permit without one, its building permit issued").nobody().linked(934, "Issued", done).expects(NOBODY, [none]))
+    add(Case(231, "P12", "no review needed, and no professional").nobody().issuance().detail().fee().expects(NOBODY, [none], basis="no_tasks"))
+    add(sign(232, "P13", "a sign permit without one is not held for it").nobody().expects(views=mine))
+    add(sign(233, "P14", "a sign permit without one, balance due").nobody().detail(25).expects(BALANCE, ["Collect balance"], views=mine))
+    add(base(234, "P15", "asked for something, a balance due and no professional", status="Additional Info Requested").nobody().detail(25)
+        .expects(NOBODY, ["Collect balance", none, asked]))
+    add(base(235, "P16", "only an applicant is named, no professional").nobody().contact().expects(NOBODY, [none]))
+    x = base(236, "P17", "two issuance tasks, no professional").nobody().issuance(process=2)
+    add(x.expects(NOBODY, [none], rows=2))
     # Two permits under one record number (an identity conflict): the query
     # keeps both by full key; the page holds the merged record.
     a = base(84, "U05", "one record number, first Accela key").expects(VERIFY, ["Record identity"])
@@ -472,14 +514,18 @@ def sequence():
     """One permit through five refreshes: the decision after each."""
     steps = []
 
-    def at(title, hold=None, balance=120, done=False, expect=None):
+    def at(title, hold=None, balance=120, done=False, expect=None, pro=True):
         x = Case(90, "Q%d" % (len(steps) + 1), title).reviews().issuance("N" if done else "Y", "Y" if done else "N")
         x.detail(balance).fee()
         if hold:
             x.condition("Hold", hold)
+        if not pro:
+            x.nobody()
         x.expects(*expect) if expect else x.expects(rows=0)
         steps.append(x.data())
 
+    at("balance due, no licensed professional", pro=False, expect=(NOBODY, ["Collect balance", "No licensed professional"]))
+    at("paid, still none", balance=0, pro=False, expect=(NOBODY, ["No licensed professional"]))
     at("balance due", expect=(BALANCE, ["Collect balance"]))
     at("paid", balance=0, expect=(READY, []))
     at("a new hold", balance=0, hold="Applied", expect=(VERIFY, ["Hold or lock"]))

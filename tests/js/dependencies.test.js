@@ -40,7 +40,7 @@ test('failed and unsupported required sources qualify coverage and eligibility w
   const reports = {issuance: live(now), required: {...live(now), ok: false, unsupported: true}, main: live(now)};
   assert.equal(D.sourceCoverage('issuance', reports.issuance, now, reports).state, 'unsupported');
   assert.equal(D.sourceCoverage('main', reports.main, now, reports).current, true);
-  const rows = [{RecordID: 'TEST-REQ', ProcessId: '1', StepId: '2', Task: 'Permit Issuance', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0'}];
+  const rows = [{RecordID: 'TEST-REQ', ProcessId: '1', StepId: '2', Task: 'Permit Issuance', Balance: '0', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', ProfCount: '1'}];
   const permits = new Map(); D.mergeIssuanceRows(permits, rows);
   const p = permits.get('TEST-REQ'), ctx = D.sourceContext(now, reports);
   assert.equal(D.eligibility('issuance', p, ctx).state, 'unknown');
