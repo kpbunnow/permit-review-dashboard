@@ -695,7 +695,9 @@ function setRefreshBusy(busy){
   syncSourceRefresh();
   if (!busy && _refreshHadFocus) {
     // To the button that is on the screen, never moving the page (7.81).
-    if (document.activeElement === document.body)
+    // The pinned one can hide in the same frame and still hold the focus here.
+    var at = document.activeElement;
+    if (at === document.body || at === document.getElementById("refreshPin"))
       (document.documentElement.hasAttribute("data-past-header") ? document.getElementById("refreshPin") : btn).focus({preventScroll: true});
     _refreshHadFocus = false;
   }

@@ -148,11 +148,22 @@ function onlyRecipient(fields, warning){
   return first;
 }
 
+// Why the page may not tick an address by itself: what the contacts' own
+// answers say, two reports that disagree about which record this is, or a
+// report naming it that is an old or kept copy (V, 7.83). "" when nothing is.
+function autoTickDoubt(p, now){
+  if (identityConflict(p) || p.iss_conflict) return "Sources disagree";
+  var kept = recordSources(p).some(function(id){
+    return ["stale", "unavailable", "old", "file"].indexOf(freshnessState((STATE.reports || {})[id], now)) >= 0;
+  });
+  return kept ? "Not current" : contactNote(p, now);
+}
+
 // Only the page's own tick may change as more evidence arrives.
 function syncRecipient(panel, p){
   if (!panel.hasAttribute("data-person")) {
     var boxes = Array.from(panel.querySelectorAll(".pick"));
-    var index = onlyRecipient(boxes.map(function(e){ return e.getAttribute("data-email"); }), contactNote(p, new Date()));
+    var index = onlyRecipient(boxes.map(function(e){ return e.getAttribute("data-email"); }), autoTickDoubt(p, new Date()));
     boxes.forEach(function(e, i){
       e.checked = i === index;
       e.toggleAttribute("data-auto", e.checked);

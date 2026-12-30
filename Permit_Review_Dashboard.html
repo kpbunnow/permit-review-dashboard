@@ -2025,6 +2025,9 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .fb-cards:has(.cards.hidden):not(:has(.fb-field:not(.hidden))) { display:none; }
 .fb-choices { flex:1 1 auto; }
 .fb-tools { margin-left:auto; }
+/* The bar stands in the space kept free for it (scroll-padding-top), so the
+   browser moved the list when Tab reached one of its own controls. */
+.filterbar :is(button,input,select,a) { scroll-margin-top:calc(-1 * var(--sticky-top, 0px) - 8px); }
 .filterbar .countbar { margin:0; }
 #barRefreshWarn { color:var(--ink); font-size:12px; font-weight:600; }
 #refreshBtn { white-space:nowrap; }
@@ -2042,12 +2045,10 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   .fb-primary .seg-wrap { flex:none; }
   .fb-primary .fb-find { min-width:0; flex:1; }
   .fb-primary .fb-search, .fb-primary .search { min-width:0; }
-  .fb-cards .cards, .fb-queues #queueChips { flex:1; flex-wrap:nowrap; overflow-x:auto; }
-  .fb-choices { flex:1; flex-wrap:nowrap; min-width:0; }
+  /* Too many for one line go to a second one: nothing is cut off. */
+  .fb-cards .cards, .fb-queues #queueChips { flex:1; flex-wrap:wrap; }
+  .fb-choices { flex:1; min-width:0; }
   .fb-cards .card { white-space:nowrap; flex:none; }
-  .filterbar .fb-active { flex:1; flex-wrap:nowrap; }
-  #activeFilterChips { min-width:0; }
-  .filterbar .fchip { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 }
 @media screen and (min-width:641px) {
   .filterbar { display:flex; flex-direction:column; gap:6px; padding-block:7px; }
@@ -2056,6 +2057,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   .fb-bottom { min-height:36px; }
   .filterbar .fb-more { margin:0; flex:1 1 auto; min-height:48px; overflow:auto; }
   .filterbar .fb-field select { max-width:210px; }
+  .fb-cards:has(#myReviewerLabel:not(.hidden)) select { max-width:160px; }
   .filterbar .card { padding:7px 10px; }
   .fb-cards .cards { gap:6px; }
   .filterbar .fb-tools { gap:10px; }
@@ -2072,6 +2074,16 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 @media screen and (max-width:640px) {
   .fb-bottom, .fb-cards, .fb-queues { margin-top:8px; }
   .hdr-row > div:first-child { max-width:100%; }
+}
+
+/* The bar's controls are not on paper; the count is (7.83, as before it). */
+.print-only { display:none; }
+@media print {
+  .screen-only { display:none; }
+  .print-only { display:inline; }
+  .filterbar { display:block; position:static; padding:0; border:0; background:none; box-shadow:none; }
+  .filterbar > :not(.fb-bottom), .fb-choices, .fb-tools > :not(.countbar) { display:none !important; }
+  .fb-bottom, .fb-tools { display:block; }
 }
 </style>
 </head>
@@ -17691,6 +17703,9 @@ function updateLoadedMeta(rt){
   if (view.loadedText && freshnessState((STATE.reports || {})[view.report || "main"], new Date()) === "loading") loaded = "";
   var parts = [esc(loaded), esc(moduleNote || "")];
   var html = parts.filter(Boolean).join(" \u00b7 ");
+  // A printout is read on another day, so it has the whole date.
+  if (stamp && loaded) html = '<span class="screen-only">' + html + '</span><span class="print-only">' +
+    [esc(reportLoadedText(stamp, true)), parts[1]].filter(Boolean).join(" \u00b7 ") + '</span>';
   if (html !== _loadedMetaHtml) { metaEl.innerHTML = html; _loadedMetaHtml = html; }
 }
 
@@ -19049,11 +19064,22 @@ function onlyRecipient(fields, warning){
   return first;
 }
 
+// Why the page may not tick an address by itself: what the contacts' own
+// answers say, two reports that disagree about which record this is, or a
+// report naming it that is an old or kept copy (V, 7.83). "" when nothing is.
+function autoTickDoubt(p, now){
+  if (identityConflict(p) || p.iss_conflict) return "Sources disagree";
+  var kept = recordSources(p).some(function(id){
+    return ["stale", "unavailable", "old", "file"].indexOf(freshnessState((STATE.reports || {})[id], now)) >= 0;
+  });
+  return kept ? "Not current" : contactNote(p, now);
+}
+
 // Only the page's own tick may change as more evidence arrives.
 function syncRecipient(panel, p){
   if (!panel.hasAttribute("data-person")) {
     var boxes = Array.from(panel.querySelectorAll(".pick"));
-    var index = onlyRecipient(boxes.map(function(e){ return e.getAttribute("data-email"); }), contactNote(p, new Date()));
+    var index = onlyRecipient(boxes.map(function(e){ return e.getAttribute("data-email"); }), autoTickDoubt(p, new Date()));
     boxes.forEach(function(e, i){
       e.checked = i === index;
       e.toggleAttribute("data-auto", e.checked);
@@ -23824,6 +23850,10 @@ function setupDisplayMenu(){
   menu.addEventListener("click", function(ev){
     if (ev.target.closest("#problemBtn, #manualBtn")) { show(false); btn.focus(); }
   });
+  // Tabbing on closes it too: open, it covers Refresh Data.
+  btn.parentNode.addEventListener("focusout", function(ev){
+    if (ev.relatedTarget && !this.contains(ev.relatedTarget)) show(false);
+  });
   btn.parentNode.addEventListener("keydown", function(ev){
     if (ev.key === "Escape" && !menu.classList.contains("hidden")) {
       ev.preventDefault(); ev.stopPropagation(); show(false); btn.focus();
@@ -25623,7 +25653,9 @@ function setRefreshBusy(busy){
   syncSourceRefresh();
   if (!busy && _refreshHadFocus) {
     // To the button that is on the screen, never moving the page (7.81).
-    if (document.activeElement === document.body)
+    // The pinned one can hide in the same frame and still hold the focus here.
+    var at = document.activeElement;
+    if (at === document.body || at === document.getElementById("refreshPin"))
       (document.documentElement.hasAttribute("data-past-header") ? document.getElementById("refreshPin") : btn).focus({preventScroll: true});
     _refreshHadFocus = false;
   }

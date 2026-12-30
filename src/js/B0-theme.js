@@ -46,6 +46,10 @@ function setupDisplayMenu(){
   menu.addEventListener("click", function(ev){
     if (ev.target.closest("#problemBtn, #manualBtn")) { show(false); btn.focus(); }
   });
+  // Tabbing on closes it too: open, it covers Refresh Data.
+  btn.parentNode.addEventListener("focusout", function(ev){
+    if (ev.relatedTarget && !this.contains(ev.relatedTarget)) show(false);
+  });
   btn.parentNode.addEventListener("keydown", function(ev){
     if (ev.key === "Escape" && !menu.classList.contains("hidden")) {
       ev.preventDefault(); ev.stopPropagation(); show(false); btn.focus();

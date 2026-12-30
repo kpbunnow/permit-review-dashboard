@@ -2017,6 +2017,9 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .fb-cards:has(.cards.hidden):not(:has(.fb-field:not(.hidden))) { display:none; }
 .fb-choices { flex:1 1 auto; }
 .fb-tools { margin-left:auto; }
+/* The bar stands in the space kept free for it (scroll-padding-top), so the
+   browser moved the list when Tab reached one of its own controls. */
+.filterbar :is(button,input,select,a) { scroll-margin-top:calc(-1 * var(--sticky-top, 0px) - 8px); }
 .filterbar .countbar { margin:0; }
 #barRefreshWarn { color:var(--ink); font-size:12px; font-weight:600; }
 #refreshBtn { white-space:nowrap; }
@@ -2034,12 +2037,10 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   .fb-primary .seg-wrap { flex:none; }
   .fb-primary .fb-find { min-width:0; flex:1; }
   .fb-primary .fb-search, .fb-primary .search { min-width:0; }
-  .fb-cards .cards, .fb-queues #queueChips { flex:1; flex-wrap:nowrap; overflow-x:auto; }
-  .fb-choices { flex:1; flex-wrap:nowrap; min-width:0; }
+  /* Too many for one line go to a second one: nothing is cut off. */
+  .fb-cards .cards, .fb-queues #queueChips { flex:1; flex-wrap:wrap; }
+  .fb-choices { flex:1; min-width:0; }
   .fb-cards .card { white-space:nowrap; flex:none; }
-  .filterbar .fb-active { flex:1; flex-wrap:nowrap; }
-  #activeFilterChips { min-width:0; }
-  .filterbar .fchip { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 }
 @media screen and (min-width:641px) {
   .filterbar { display:flex; flex-direction:column; gap:6px; padding-block:7px; }
@@ -2048,6 +2049,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   .fb-bottom { min-height:36px; }
   .filterbar .fb-more { margin:0; flex:1 1 auto; min-height:48px; overflow:auto; }
   .filterbar .fb-field select { max-width:210px; }
+  .fb-cards:has(#myReviewerLabel:not(.hidden)) select { max-width:160px; }
   .filterbar .card { padding:7px 10px; }
   .fb-cards .cards { gap:6px; }
   .filterbar .fb-tools { gap:10px; }
@@ -2064,4 +2066,14 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 @media screen and (max-width:640px) {
   .fb-bottom, .fb-cards, .fb-queues { margin-top:8px; }
   .hdr-row > div:first-child { max-width:100%; }
+}
+
+/* The bar's controls are not on paper; the count is (7.83, as before it). */
+.print-only { display:none; }
+@media print {
+  .screen-only { display:none; }
+  .print-only { display:inline; }
+  .filterbar { display:block; position:static; padding:0; border:0; background:none; box-shadow:none; }
+  .filterbar > :not(.fb-bottom), .fb-choices, .fb-tools > :not(.countbar) { display:none !important; }
+  .fb-bottom, .fb-tools { display:block; }
 }

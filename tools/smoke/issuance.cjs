@@ -2355,6 +2355,33 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#drawerBody .pick:checked').count(),1);
     });
 
+    await scenario("7.83: the page never ticks a contact in doubt: reports that disagree about the record, issuance rows that conflict, a report that failed",async p=>{
+      const step=dvDoc.sequence[0],id=step.record;
+      const one=step.answer;
+      const line=/<Details [\s\S]*?\/>/.exec(one)[0];
+      const key=n=>' AccelaID1="99AAA" AccelaID2="00000" AccelaID3="'+n+'"';
+      const bare=line.replace(/ AccelaID\d="[^"]*"/g,'');
+      const good=one.replace(line,bare.replace('<Details ','<Details'+key('00201')+' '));
+      let answer=good,main='';
+      await dvRoute(p,()=>answer);
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'+
+        '<Details RECORD_ID="'+id+'" ASI_EMAIL="pat@example.com" ASI_CONTACT_PERSON="Pat Example" ACTIVE_WORKFLOW="Permit Issuance" Intake_STATUS_DATE="2098-09-01T00:00:00" PlanReview_STATUS="Approved" PlanReview_STATUS_DATE="2098-09-22T00:00:00" '+main+'/></Details_Collection></Tablix1></Report>'}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await count(p,1);
+      const row=p.locator('.rec[data-record-id="'+id+'"]'),panel=row.locator('.cpanel');
+      const ticks=async()=>{if(!await panel.isVisible())await row.locator('.cbtn').click();return panel.locator('.pick:checked').count();};
+      assert.equal(await ticks(),1,'one good address');
+      main='B1_PER_ID1="99BBB" B1_PER_ID2="00000" B1_PER_ID3="00999"';await dvRefresh(p);
+      assert.match(await (async()=>{await (await openDetails(row)).click();const t=await p.locator('#drawerBody').innerText();
+        assert.equal(await p.locator('#drawerBody .pick:checked').count(),0,'Full Details');await p.keyboard.press('Escape');return t;})(),/Sources disagree/);
+      assert.equal(await ticks(),0,'two Accela keys');
+      main='';await dvRefresh(p);assert.equal(await ticks(),1,'they agree again');
+      answer=good.replace('</Details_Collection>',bare.replace('<Details ','<Details'+key('00201')+' ').replace(/Balance="[^"]*"/,'Balance="7"')+'</Details_Collection>');
+      await dvRefresh(p);assert.equal(await ticks(),0,'issuance rows that conflict');
+      answer=good;await dvRefresh(p);assert.equal(await ticks(),1);
+      answer=null;await dvRefresh(p);assert.equal(await ticks(),0,'a kept copy');
+    });
+
     await scenario("P1: fee changes across the row, details, Copy List and Contacts",async p=>{
       const steps=dvDoc.sequence,id=steps[0].record;
       let step=0;
@@ -2384,8 +2411,9 @@ module.exports = async function (scenario, origin) {
         await row.locator('.cbtn').click();
         assert.equal(await row.locator('.tmpl-opt input[value="'+fee+'"]').count(),n===0?1:0);
         assert.equal(await row.locator('.tmpl-opt input:checked').inputValue(),n===0?fee:'issuance_blank');
-        assert.ok(await row.locator('.pick').isChecked());
-        assert.match(await row.locator('.email-summary').innerText(),n===0?/Permit Balance Due, to 1 address/:/Blank Email, to 1 address/);
+        // Issuance gave this address: while only a kept copy of it is shown, staff tick it themselves.
+        assert.equal(await row.locator('.pick').isChecked(),n!==-1);
+        assert.match(await row.locator('.email-summary').innerText(),n===-1?/^Choose an address\.$/:n===0?/Permit Balance Due, to 1 address/:/Blank Email, to 1 address/);
       }
     });
 
@@ -2441,7 +2469,9 @@ module.exports = async function (scenario, origin) {
         await row.locator('.cbtn').click();
         assert.ok(await reminder.isChecked());
       }finally{release();}
-      await idle();
+      // The list and its open panel are drawn again when Issued Permits has answered.
+      await p.waitForFunction(()=>!document.querySelector('#reportBadges [data-state=loading],#reportBadges [data-state=refreshing]'));
+      await idle();await reminder.waitFor({state:'detached'});
       if(!await row.locator('.cpanel').isVisible())await row.locator('.cbtn').click();
       assert.equal(await reminder.count(),0);
       assert.ok(await row.locator('.tmpl-opt input[value="main_blank"]').isChecked());

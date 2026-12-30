@@ -92,6 +92,44 @@ module.exports = async function (scenario, origin) {
       assert.ok(Math.abs(mid[0]-mid[2])<=2&&Math.abs(mid[1]-mid[2])<=2&&Math.abs(mid[3]-mid[4])<=2,mid.join());
     });
 
+    await scenario("7.83: nothing in the filter bar is cut off with many choices; Tab in it never moves the list; the printout has the count and the date", async p=>{
+      const D=require("../manual/manual_data.cjs");
+      await p.route("**/ssrs.xml*",r=>r.fulfill({contentType:"application/xml",headers:{"X-Dashboard-Freshness":"live"},body:D.mainReport().xml}));
+      await p.route("**/db/issuance.xml*",r=>r.fulfill({contentType:"application/xml",headers:{"X-Dashboard-Freshness":"live","X-Dashboard-Schema":"3"},body:D.issuance()}));
+      for(const [width,height] of [[1366,768],[1440,900],[1920,1080]]){
+        await p.setViewportSize({width,height});await p.goto(origin);await p.waitForSelector(".rec");
+        await p.waitForFunction(()=>!document.getElementById("refreshBtn").disabled);
+        const cut=()=>p.evaluate(()=>[...document.querySelectorAll(".filterbar .card,.filterbar .fchip,.filterbar .queue-chip,.filterbar button,.filterbar .cards")]
+          .filter(e=>e.offsetWidth).filter(e=>{const r=e.getBoundingClientRect(),h=e.parentElement.closest(".cards,.fb-choices")?.getBoundingClientRect();
+            return e.scrollWidth>e.clientWidth+1||r.right>innerWidth||(h&&(r.right>h.right+1||r.bottom>h.bottom+1));}).map(e=>e.className+" "+e.innerText.slice(0,40)));
+        await p.locator("#queuePreset").selectOption("mine");
+        assert.deepEqual(await cut(),[],width+" My Review Queue");
+        await p.locator("#queuePreset").selectOption("all");
+        await p.locator('.card[data-cat="Needs Review"]').click();await p.locator("#q").fill("e");
+        await openFilters(p);
+        for(const i of [0,1,2])await p.locator("#reviewerList label:not(.hidden)").nth(i).click();
+        await p.waitForFunction(()=>document.querySelectorAll("#activeFilterChips .fchip").length>=4);
+        assert.deepEqual(await cut(),[],width+" three reviewers");
+        await p.locator("#clear").click();await p.locator("#moreFilters").click();
+        await p.evaluate(()=>scrollTo(0,300));const y=await p.evaluate(()=>scrollY);assert.ok(y>0);
+        for(const [from,to] of [["#saveFiltersBtn","refreshBtn"],["#moreFilters","clear"]]){
+          await p.locator(from).evaluate(e=>e.focus({preventScroll:true}));await p.keyboard.press("Tab");
+          assert.equal(await p.evaluate(()=>document.activeElement.id),to);
+          assert.equal(await p.evaluate(()=>scrollY),y,"Tab to "+to);
+        }
+      }
+      await p.locator("#moreMenuBtn").focus();await p.keyboard.press("Enter");
+      for(let i=0;i<6&&await p.locator("#moreMenu").isVisible();i++)await p.keyboard.press("Tab");
+      assert.equal(await p.locator("#moreMenu").isVisible(),false,"More closes when Tab leaves it");
+      await p.emulateMedia({media:"print"});
+      assert.match(await p.locator("#countbar").innerText(),/\d+ of \d+/);
+      assert.equal(await p.locator("#countbar").isVisible(),true);
+      assert.match(await p.locator("#genTimeMeta").innerText(),/^Loaded \w+ \d+, \d{4}/);
+      for(const s of ["#q","#refreshBtn","#copyListBtn","#cardsArea","#queuePreset"])assert.equal(await p.locator(s).isVisible(),false,s);
+      await p.emulateMedia({media:"screen"});
+      assert.match(await p.locator("#genTimeMeta").innerText(),/^Loaded \d+:\d\d [AP]M CT$/);
+    });
+
     await scenario("Full Details: Tab passes a reviews table wider than the window in both directions, in Building Code and Historic", async p=>{
       // The browser stops Tab on a table that scrolls; the next Tab used to
       // jump back to Close, so the contacts and Create Email were unreachable.

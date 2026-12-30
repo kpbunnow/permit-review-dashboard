@@ -148,6 +148,9 @@ function updateLoadedMeta(rt){
   if (view.loadedText && freshnessState((STATE.reports || {})[view.report || "main"], new Date()) === "loading") loaded = "";
   var parts = [esc(loaded), esc(moduleNote || "")];
   var html = parts.filter(Boolean).join(" \u00b7 ");
+  // A printout is read on another day, so it has the whole date.
+  if (stamp && loaded) html = '<span class="screen-only">' + html + '</span><span class="print-only">' +
+    [esc(reportLoadedText(stamp, true)), parts[1]].filter(Boolean).join(" \u00b7 ") + '</span>';
   if (html !== _loadedMetaHtml) { metaEl.innerHTML = html; _loadedMetaHtml = html; }
 }
 
