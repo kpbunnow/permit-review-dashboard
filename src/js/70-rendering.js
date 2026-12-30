@@ -225,7 +225,7 @@ var NEEDS_REVIEW_SUBS = [
 // Permits cards give. Few of these permits wait on another building permit, so
 // that choice (`quiet`) shows only while one does; Needs Professional likewise.
 var ISSUANCE_SUBS = [
-  { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data. Confirm in Accela before issuing." },
+  { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data; a building permit also has a licensed professional. Confirm in Accela before issuing." },
   { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "A balance is due and nothing else is in the way. Without current issuance data, only the balance is known." },
   { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Point at the status of a row, or open Full Details, for the reason." },
   { value: SUB_ISS_BUILDING, label: SUB_ISS_BUILDING, quiet: true, why: "Linked in Accela to a building permit that is not issued. The row names it." },

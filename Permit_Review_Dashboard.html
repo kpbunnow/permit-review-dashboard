@@ -10521,7 +10521,7 @@ function issuanceCategory(t, ctx, p){
 // from Accela. The maintainer tested and accepted this trial mapping
 // (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md); DBA authority confirmation is
 // pending. The issued date is the date the Permit Issuance task was
-// completed as "Issued" (US Central; 6.11, since BPERMIT_DETAIL.
+// completed as "Issued" or "Re-Issue Permit" (7.87; US Central; 6.11, since BPERMIT_DETAIL.
 // FIRST_ISSUED_DATE stopped in 2010); a closed date means finaled, expired
 // or withdrawn. These are records, not reviews: the view lists them
 // through a record track (F6) and never invents a review task for them.
@@ -17819,7 +17819,7 @@ var NEEDS_REVIEW_SUBS = [
 // Permits cards give. Few of these permits wait on another building permit, so
 // that choice (`quiet`) shows only while one does; Needs Professional likewise.
 var ISSUANCE_SUBS = [
-  { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data. Confirm in Accela before issuing." },
+  { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data; a building permit also has a licensed professional. Confirm in Accela before issuing." },
   { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "A balance is due and nothing else is in the way. Without current issuance data, only the balance is known." },
   { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Point at the status of a row, or open Full Details, for the reason." },
   { value: SUB_ISS_BUILDING, label: SUB_ISS_BUILDING, quiet: true, why: "Linked in Accela to a building permit that is not issued. The row names it." },
