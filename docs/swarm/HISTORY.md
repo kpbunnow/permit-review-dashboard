@@ -576,4 +576,4 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 
 - D-124. The maintainer found it in 7.85 on the first day: the list asked only for a closed date. City counts the same day, of 61,134 listed permits: 13,819 at Closed, all issued more than ten years ago and all with the Closed task completed, so 47,315 stay (46,589 at Issued). It is one rule in one place, so the list, its contacts, its inspections and the counts agree.
 - Decided by the coordinator: only Closed. Withdrawn (201), Expired (63) and Revoked (6) stay, as do 14 at Issued whose Closed task is completed: Accela contradicts itself there, and hiding them would hide the error.
-- 7.85 was not published to staff. D-94: staff benefit: nobody opens a permit that needs nothing.
+- Merged as #448. Staff package 7.86 handed to the maintainer on December 30, 2026, in place of 7.85, which was not published: 7.58 to 7.86 and back rehearsed; the page itself is the same as in 7.85. D-94: staff benefit: nobody opens a permit that needs nothing.
