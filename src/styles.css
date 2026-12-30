@@ -2073,6 +2073,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 @media print {
   .screen-only { display:none; }
   .print-only { display:inline; }
+  header .meta, header h1 { color:#000; }
   .filterbar { display:block; position:static; padding:0; border:0; background:none; box-shadow:none; }
   .filterbar > :not(.fb-bottom), .fb-choices, .fb-tools > :not(.countbar) { display:none !important; }
   .fb-bottom, .fb-tools { display:block; }

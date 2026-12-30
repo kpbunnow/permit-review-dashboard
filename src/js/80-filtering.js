@@ -447,6 +447,7 @@ function filteredTasks(f, permit, allTasks){
   if (f.view.readyQueue && f.preset === "lmone" && (!ready || !ready.remainingId)) return [];
   if (f.view.readyQueue && f.preset === "bpapproved" && !siteApprovedPermits(permit).length) return [];
   if (f.view.readyQueue && f.preset === "bpunchecked" && !siteUnchecked(permit)) return [];
+  var preset = f.preset === "mine" && f.view.online ? "online-mine" : f.preset;
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
@@ -454,7 +455,7 @@ function filteredTasks(f, permit, allTasks){
     // SP2: only the remaining child, so staff, department, age, the row's
     // line, Copy list and Full details all read that one task.
     if (f.view.readyQueue && f.preset === "lmone" && t.id !== ready.remainingId) return false;
-    return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(taskStaff(t)) >= 0) &&
+    return taskMatchesQueue(t, preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(taskStaff(t)) >= 0) &&
       (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);
   });
 }
