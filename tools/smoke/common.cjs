@@ -42,7 +42,7 @@ const tasksXml = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflow
   '</Details_Collection></Tasks></Report>';
 // Density and theme sit behind the Display settings button (6.21).
 const openDisplay = async p => {
-  if (await p.locator('#displayMenu').evaluate(e => e.classList.contains('hidden'))) await p.locator('#displayBtn').click();
+  if (await p.locator('#moreMenu').evaluate(e => e.classList.contains('hidden'))) await p.locator('#moreMenuBtn').click();
 };
 // Load XML Reports is in Support Details (6.21).
 const openSupport = async p => {

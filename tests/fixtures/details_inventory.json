@@ -28,6 +28,7 @@
    "design@example.com",
    "Email Templates ▾",
    "Blank Email",
+   "Choose an address.",
    "Create Email"
   ],
   "below": [
@@ -53,10 +54,8 @@
    "button Close permit details",
    "button 96085550101 (608) 555-0101",
    "checkbox office@example.com",
-   "link mailto:office@example.com office@example.com",
    "button 96085550110 (608) 555-0110",
    "checkbox design@example.com",
-   "link mailto:design@example.com design@example.com",
    "button Email Templates ▾",
    "radio main_blank",
    "button Create Email",
@@ -99,6 +98,7 @@
    "Email Templates ▾",
    "Permit Balance Due",
    "Blank Email",
+   "Permit Balance Due, to 1 address.",
    "Create Email"
   ],
   "below": [
@@ -124,7 +124,6 @@
    "button Close permit details",
    "button 96085550102 (608) 555-0102",
    "checkbox info@example.com",
-   "link mailto:info@example.com info@example.com",
    "button Email Templates ▾",
    "radio studio_t1539278124-1947755201-1687790868",
    "radio issuance_blank",
@@ -170,6 +169,7 @@
    "rory@example.com",
    "Email Templates ▾",
    "Blank Email",
+   "Choose an address.",
    "Create Email"
   ],
   "below": [
@@ -210,9 +210,7 @@
    "button 300 EXAMPLE AVE Copy Address",
    "button Close permit details",
    "checkbox avery@example.com",
-   "link mailto:avery@example.com avery@example.com",
    "checkbox rory@example.com",
-   "link mailto:rory@example.com rory@example.com",
    "button Email Templates ▾",
    "radio lu_blank",
    "button Create Email",
@@ -273,6 +271,7 @@
    "(608) 555-0106",
    "Email Templates ▾",
    "Blank Email",
+   "Choose an address.",
    "Create Email"
   ],
   "below": [
@@ -304,10 +303,8 @@
    "button Close permit details",
    "button 96085550104 (608) 555-0104",
    "checkbox pat@example.com",
-   "link mailto:pat@example.com pat@example.com",
    "button 96085550105 (608) 555-0105",
    "checkbox kim@example.com",
-   "link mailto:kim@example.com kim@example.com",
    "button 96085550106 (608) 555-0106",
    "button Email Templates ▾",
    "radio issued_blank",
@@ -363,6 +360,7 @@
    "lee@example.com",
    "Email Templates ▾",
    "Blank Email",
+   "Choose an address.",
    "Create Email"
   ],
   "below": [
@@ -400,10 +398,8 @@
    "link https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do?mode=list&module=Permitting&serviceProviderCode=MADISON&ID1=99XX1&ID2=00000&ID3=00005&clearForm=clearForm BLDNCC-2099-00005",
    "button 96085550107 (608) 555-0107",
    "checkbox pat@example.com",
-   "link mailto:pat@example.com pat@example.com",
    "button 96085550108 (608) 555-0108",
    "checkbox lee@example.com",
-   "link mailto:lee@example.com lee@example.com",
    "button Email Templates ▾",
    "radio certificates_blank",
    "button Create Email",
@@ -591,6 +587,7 @@
    "Email Templates ▾",
    "Issue Permit Reminder",
    "Blank Email",
+   "Issue Permit Reminder, to 1 address.",
    "Create Email"
   ],
   "below": [
@@ -624,7 +621,6 @@
    "button Close permit details",
    "button 96085550102 (608) 555-0102",
    "checkbox info@example.com",
-   "link mailto:info@example.com info@example.com",
    "button Email Templates ▾",
    "radio studio_t1981350196-1855480435-1981996322",
    "radio main_blank",
@@ -674,6 +670,7 @@
    "Email Templates ▾",
    "Historic or Landmark Application Instructions",
    "Blank Email",
+   "Historic or Landmark Application Instructions, to 1 address.",
    "Create Email"
   ],
   "below": [
@@ -698,7 +695,6 @@
    "button Close permit details",
    "button 96085550111 (608) 555-0111",
    "checkbox windows@example.com",
-   "link mailto:windows@example.com windows@example.com",
    "button Email Templates ▾",
    "radio studio_dash_historic_instructions",
    "radio hist_blank",
@@ -811,6 +807,7 @@
    "office@example.com",
    "Email Templates ▾",
    "Blank Email",
+   "Blank Email, to 1 address.",
    "Create Email"
   ],
   "first line": [
@@ -824,7 +821,6 @@
    "button Close permit details",
    "button 96085550102 (608) 555-0102",
    "checkbox office@example.com",
-   "link mailto:office@example.com office@example.com",
    "button Email Templates ▾",
    "radio request_blank",
    "button Create Email"
@@ -999,6 +995,7 @@
    "morgan@example.com",
    "Email Templates ▾",
    "Blank Email",
+   "Choose an address.",
    "Create Email"
   ],
   "below": [
@@ -1030,10 +1027,8 @@
    "button Close permit details",
    "button 96085550111 (608) 555-0111",
    "checkbox dana@example.com",
-   "link mailto:dana@example.com dana@example.com",
    "button 96085550112 (608) 555-0112",
    "checkbox morgan@example.com",
-   "link mailto:morgan@example.com morgan@example.com",
    "button Email Templates ▾",
    "radio issued_blank",
    "button Create Email",
@@ -1427,6 +1422,7 @@
    "rory@example.com",
    "Email Templates ▾",
    "Blank Email",
+   "Choose an address.",
    "Create Email"
   ],
   "below": [
@@ -1463,9 +1459,7 @@
    "button 2400 MIXED AVE Copy Address",
    "button Close permit details",
    "checkbox avery@example.com",
-   "link mailto:avery@example.com avery@example.com",
    "checkbox rory@example.com",
-   "link mailto:rory@example.com rory@example.com",
    "button Email Templates ▾",
    "radio lu_blank",
    "button Create Email",
@@ -1515,6 +1509,7 @@
    "rory@example.com",
    "Email Templates ▾",
    "Blank Email",
+   "Choose an address.",
    "Create Email"
   ],
   "below": [
@@ -1545,9 +1540,7 @@
    "button 3100 MIXED AVE Copy Address",
    "button Close permit details",
    "checkbox avery@example.com",
-   "link mailto:avery@example.com avery@example.com",
    "checkbox rory@example.com",
-   "link mailto:rory@example.com rory@example.com",
    "button Email Templates ▾",
    "radio lu_blank",
    "button Create Email",
@@ -1591,6 +1584,7 @@
    "rory@example.com",
    "Email Templates ▾",
    "Blank Email",
+   "Choose an address.",
    "Create Email"
   ],
   "below": [
@@ -1628,9 +1622,7 @@
    "button 3200 MIXED AVE Copy Address",
    "button Close permit details",
    "checkbox avery@example.com",
-   "link mailto:avery@example.com avery@example.com",
    "checkbox rory@example.com",
-   "link mailto:rory@example.com rory@example.com",
    "button Email Templates ▾",
    "radio lu_blank",
    "button Create Email",
@@ -2052,6 +2044,7 @@
    "sam@example.com",
    "Email Templates ▾",
    "Blank Email",
+   "Blank Email, to 1 address.",
    "Create Email"
   ],
   "first line": [
@@ -2068,7 +2061,6 @@
    "button 2800 MIXED ST Copy Address",
    "button Close permit details",
    "checkbox sam@example.com",
-   "link mailto:sam@example.com sam@example.com",
    "button Email Templates ▾",
    "radio request_blank",
    "button Create Email"

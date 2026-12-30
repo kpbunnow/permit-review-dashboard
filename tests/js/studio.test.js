@@ -244,3 +244,34 @@ test("Certificate templates use the permit issue date, never the task date or a 
   p.cof_item.issued=null;
   assert.equal(body(),"Issued [ENTER ISSUE DATE]");
 });
+
+test("B2: evidence for the eight suggestions follows template purpose even after Studio replaces the id",()=>{
+  const d=load(), now=new Date(), ago=n=>new Date(+now-n*86400000);
+  const live={at:ago(0),ok:true,source:'server',freshness:'live'};
+  const reports=d.STATE.reports={issued:live,issuedInspections:live,issuance:live};
+  const p=d.makePermit('BLDRES-2099-00015');
+  const suggest=view=>d.suggestTemplate({...d.ALL_EMAIL_TEMPLATES.find(t=>t.view===view),id:'replacement'},p);
+  assert.ok(suggest('hist'));
+  assert.equal(suggest('plan'),false);
+  const permits=new Map([[p.record_id,p]]);
+  for(const balance of ['',0,35]){
+    d.mergeIssuanceRows(permits,[{RecordID:p.record_id,Task:'Permit Issuance',Balance:String(balance),FeeNew:'0',FeeItems:'1',Holds:'0',OtherOpenCount:'0',BuildingCount:'0',Active:'Y',Complete:'N'}]);
+    for(const view of ['sign','issue']){
+      assert.equal(suggest(view),balance===35,view);
+      reports.issuance={...live,ok:false};assert.equal(suggest(view),false);reports.issuance=live;
+    }
+    if(balance===35)assert.ok(suggest('plan'));
+  }
+  for(const view of ['needinsp','nextinsp','failinsp','expiring']){
+    const insp={known:true,lastDate:ago(3),firstDate:ago(2),pending:1,undated:0};
+    p.isd_item={insp};
+    assert.ok(suggest(view),view);
+    for(const key of ['issued','issuedInspections']){
+      reports[key]={...live,ok:false};assert.equal(suggest(view),false);reports[key]=live;
+    }
+    insp.firstDate=ago(-1);assert.equal(suggest(view),false);
+    insp.firstDate=ago(2);insp.pending=2;insp.undated=null;assert.equal(suggest(view),false);
+    insp.pending=0;insp.known=false;assert.equal(suggest(view),false);
+    insp.known=true;insp.lastDate=null;assert.equal(suggest(view),['needinsp','expiring'].includes(view));
+  }
+});

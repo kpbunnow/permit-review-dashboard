@@ -56,7 +56,7 @@ function emailNeedsFilling(data){ return emailUnresolved(data.subject) || emailR
 function emailIssue(data){
   if (!data.to.length || data.to.length > 50) return "Select between 1 and 50 recipients.";
   var bad = data.to.filter(function(a){
-    return a.length > 254 || !/^[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(a);
+    return !usableEmail(a);
   });
   if (bad.length) return "This address cannot be used: " + bad.join(", ") + ". Clear its box, then try again.";
   if (!data.subject || data.subject.length > 255 || data.body.length > 30000) return "This message is too long for a draft. Choose Blank Email and write it in Outlook.";

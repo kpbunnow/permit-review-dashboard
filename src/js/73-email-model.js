@@ -52,12 +52,11 @@ function emailFields(p, scope){
   // The certificate source covers permits outside the Issued Permits window.
   // Its task date can change on each status update. Only issued is the issue date.
   var issueDate = sd.record === "cof_item" ? record && record.issued : issued && issued.date;
-  var evidence = !p.iss_conflict && p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
   // A review view at Permit Issuance: the amount on its row (7.58), never an
   // older one. Historic and Site Plan rows show the report's, as their emails do.
   var raw = p.ready && (scope || "main") === "main" ? issuanceAmount(p) : p.balance_due;
   if (sd.record) raw = record && record.balance;
-  else if (sd.balance === "evidence") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
+  else if (sd.balance === "evidence") raw = p.iss_tasks && p.iss_tasks.length === 1 ? currentIssuanceBalance(p) : null;
   var amount = formatBalance(raw);
   function detail(value, name){ return literal(value) || "[ENTER " + name + "]"; }
   if (!inspections || !inspections.known) inspections = {};
@@ -156,6 +155,7 @@ function projectEmailTemplate(item){
   var scope = templateScopeFor(item.view);
   var t = emailTemplate("studio_" + item.id, scope, item.name, item.rule === "manual" ? "" : item.rule);
   t.view = item.view;
+  t.usesAmount = /\{amount\}/.test(item.subject + " " + item.body);
   function fill(text, p){
     var fields = emailFields(p, scope);
     fields.request = "[REQUEST]";
@@ -176,22 +176,25 @@ function projectEmailTemplate(item){
 
 var ALL_EMAIL_TEMPLATES = projectEmailTemplates(@@PROJECT_TEMPLATES@@).concat(EMAIL_TEMPLATES);
 
-// Blank Email is chosen when the contacts open, and staff pick a template.
-// These two came chosen before the maintainer rewrote them, and still do, on
-// the records they did. The reminder says "reviewed and approved", so it
-// needs current evidence of that (the old rule "issue"): its own filter also
-// lists permits at issuance whose balance or open tasks are not verified.
-// It is not offered at all on a permit whose record status says otherwise, such
-// as Rejected or Additional Info Requested (the maintainer, December 29, 2026).
+// Suggestions depend on the message's purpose, even after a Studio
+// replacement. This never expands the set of templates offered to staff.
 var ISSUE_REMINDER = "studio_t1981350196-1855480435-1981996322";
-var SUGGESTED_TEMPLATES = {
-  "studio_dash_historic_instructions": function(){ return true; },
-  // ISSUE_REMINDER
-  "studio_t1981350196-1855480435-1981996322": function(p){
-    return readyToIssueOrBalance(p) &&
-      !issuanceAskedText(p, SUB_ISS_BALANCE);           // nor when something else was asked of the applicant
+function suggestTemplate(t, p){
+  if (t.usesAmount) {
+    var v = issuanceVerdict(p);
+    return !!v && v.sub === SUB_ISS_BALANCE && issuanceDataCurrent() && issuanceNumber(issuanceAmount(p)) > 0;
   }
-};
+  if (t.view === "hist" && t.rule === "card_inline") return true;
+  if (t.view === "plan" && t.rule === "card_ready") return readyToIssueOrBalance(p) && !issuanceAskedText(p, SUB_ISS_BALANCE);
+  if (["needinsp", "nextinsp", "failinsp", "expiring"].indexOf(t.view) < 0) return false;
+  var now = new Date(), insp = p.isd_item && p.isd_item.insp;
+  if (!insp || !insp.known || !["issued", "issuedInspections"].every(function(id){
+    return coverageOwnCurrent((STATE.reports || {})[id], now, REPORT_SOURCES[id].contract || {});
+  })) return false;
+  var schedule = issuedSchedule(insp, now);
+  return !schedule.booked && !schedule.unsure && (t.view !== "nextinsp" && t.view !== "failinsp" || !!insp.lastDate);
+}
+
 function readyToIssueOrBalance(p){
   var verdict = issuanceVerdict(p);
   return !!verdict && (verdict.sub === SUB_ISS_READY || verdict.sub === SUB_ISS_BALANCE);
@@ -238,10 +241,11 @@ function emailChoices(rt, p){
   });
 }
 
-function defaultTemplate(rt, p){
-  var choices = emailChoices(rt || REVIEW_TYPES[0].id, p);
-  return choices.filter(function(t){ return p && SUGGESTED_TEMPLATES[t.id] && SUGGESTED_TEMPLATES[t.id](p); })[0] ||
-    choices.filter(function(t){ return !t.view; })[0] || null;
+function defaultTemplate(rt, p, offered){
+  var choices = offered || emailChoices(rt || REVIEW_TYPES[0].id, p);
+  var messages = choices.filter(function(t){ return t.view; });
+  if (p && messages.length === 1 && suggestTemplate(messages[0], p)) return messages[0];
+  return choices.find(function(t){ return !t.view; }) || null;
 }
 
 function emailRender(body){
@@ -261,6 +265,12 @@ function emailRender(body){
   return {plain: plain.join("\n"), html: html.join("<br>"), invalid: invalid};
 }
 
+function emailPrompts(s){
+  var names = (s.match(/\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER|ENTER [A-Z ]+)\]/gi) || []).map(function(token){
+    return token.slice(1, -1).replace(/^ENTER /i, "").toLowerCase().replace(/_/g, " ");
+  });
+  return Array.from(new Set(names));
+}
 function emailUnresolved(s){
-  return /[{}]|\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER|ENTER [A-Z ]+)\]/i.test(s);
+  return /[{}]/.test(s) || emailPrompts(s).length > 0;
 }

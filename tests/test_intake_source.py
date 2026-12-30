@@ -171,10 +171,11 @@ class IntakeQueueProbeTests(unittest.TestCase):
         inner = sql[len("EXEC ('"):-len("') AT ERDBPROD")].replace("''", "'")
         # SQLite has no CROSS APPLY / TOP: the latest open Intake task's
         # status becomes the same query as a correlated subquery.
-        m = re.search(r"CROSS APPLY \(SELECT TOP 1 (.*?) AS TaskStatus(.*?)\) AS it\n", inner, re.S)
+        apply = re.compile(r"CROSS APPLY \(SELECT TOP 1 (.*?) AS TaskStatus(.*?)\) AS it\n", re.S)
+        m = apply.search(inner)
         self.assertTrue(m, name)
         latest = "(SELECT %s%s LIMIT 1)" % (m.group(1), m.group(2))
-        inner = inner[:m.start()] + inner[m.end():]
+        inner = apply.sub("", inner)
         inner = inner.replace("it.TaskStatus", latest).replace("COUNT_BIG(", "COUNT(")
         inner = inner.replace("dbo.", "").replace("ISNULL(", "IFNULL(")
         return self.db.execute(inner).fetchone()[0]

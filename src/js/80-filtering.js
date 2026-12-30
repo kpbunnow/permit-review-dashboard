@@ -32,21 +32,29 @@ function syncTemplateChoices(rt, force, root){
       // A template a person picked (notePickedTemplate) stays while this view
       // offers it; otherwise the page suggests one, again on every change, so
       // "approved and not issued" never outlives the evidence for it.
-      var suggested = defaultTemplate(rt, permit), picked = body.getAttribute("data-picked"), chosen = null;
+      var suggested = defaultTemplate(rt, permit, choices), picked = body.getAttribute("data-picked"), chosen = null;
       body.querySelectorAll(".tmpl-opt").forEach(function(opt){
         var radio = opt.querySelector("input");
         var visible = choices.some(function(t){ return t.id === radio.value; });
         opt.classList.toggle("tmpl-off", !visible);
-        if (!visible) return;
+        if (!visible) { radio.checked = false; return; }
         if (radio.value === picked || (!chosen && suggested && radio.value === suggested.id)) chosen = radio;
       });
       if (chosen) chosen.checked = true;
+      if (picked && (!chosen || chosen.value !== picked)) body.removeAttribute("data-picked");
+      var panel = body.closest(".cpanel");
+      if (!body.hasAttribute("data-folded")) {
+        body.classList.toggle("open", choices.length <= 3);
+        panel.querySelector(".tmpl-toggle").setAttribute("aria-expanded", String(choices.length <= 3));
+      }
+      syncRecipient(panel, permit);
     });
   });
 }
 // A person's click (or arrow key) on a template, also on the one already chosen.
 function notePickedTemplate(radio){
   radio.closest(".tmpl-body").setAttribute("data-picked", radio.value);
+  emailSummary(radio.closest(".cpanel"), STATE.byId.get(radio.closest("[data-record-id]").getAttribute("data-record-id")));
 }
 
 // The filter controls all sit in the filter bar. Looking for them there,
@@ -389,7 +397,7 @@ function syncFilterControls(f, opts){
   document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
     !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
   document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All Records" :
-    f.view.online ? "All At Permit Issuance" : "All Permits";
+    f.view.online ? "All" : "All Permits";
   syncQueueViews(f.rt);
   // The row of its own that Online Permits had (Unassigned Only, Sort By Age and
   // a hint) went with 7.70 (D-103): the Queue choice and the Days number do both
@@ -589,7 +597,12 @@ function emptyStateHtml(text, reset){
 
 // Why nothing is shown, most specific reason first. `inType` is how many
 // records the view holds before the filters.
+function certificateReadyUnavailable(f){
+  return f.track === "cof" && f.cats.length === 1 && f.cats[0] === CAT_READY &&
+    !STATE.certificateCurrent && STATE.reports.certificates && STATE.reports.certificates.at;
+}
 function emptyStateText(f, inType){
+  if (certificateReadyUnavailable(f)) return "Certificate data could not be refreshed. No permits can be confirmed ready. Press Refresh Data to try again.";
   if (onlineUnavailable(f.view)) return "Online Permits needs current Active Workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active Workflow to verify this queue.";
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
@@ -622,6 +635,7 @@ function emptyStateText(f, inType){
 }
 
 function renderEmptyState(f, shown, inType, wait){
+  if (_certificatePlace && _certificatePlace.key !== filterInputs(f).key) _certificatePlace = null;
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
   var blocked = onlineUnavailable(f.view);
   var retry = document.getElementById("onlineRetry");
@@ -736,25 +750,33 @@ function syncQueueViews(rt){
   var view = reviewTypeDef(rt), parent = view.queueOf || rt;
   var queue = document.getElementById("queuePreset");
   queue.querySelectorAll("option[data-queue-of]").forEach(function(opt){
-    opt.hidden = opt.getAttribute("data-queue-of") !== parent;
+    // Retain legacy values for the chip handler and saved filters.
+    opt.hidden = true;
   });
+  var bar = queue.closest(".filterbar");
+  var host = bar.querySelector(view.online ? ".fb-queues" : view.track === "lu" ? ".fb-primary" : ".fb-cards");
+  if (queue.parentNode.parentNode !== host) {
+    if (view.online) host.appendChild(queue.parentNode);
+    else host.insertBefore(queue.parentNode, view.track === "lu" ? document.getElementById("landTaskTypeLabel") : host.firstChild);
+  }
   var child = !!(view.online && view.queueOf);
   queue.querySelector('option[value="online-unassigned"]').hidden = !child;
   // Issued Permits and Certificate Of Occupancy hold no reviews: nobody is
   // assigned, and none waits for its applicant (7.76).
   var reviews = viewHasReviews(view);
   queue.querySelector('option[value="unassigned"]').hidden = child || !reviews;
-  // An Online Permits queue is itself the choice; these two would leave it for
-  // At Permit Issuance without a word (7.63).
-  queue.querySelector('option[value="mine"]').hidden = child || !reviews;
-  queue.querySelector('option[value="applicant"]').hidden = child || !reviews;
+  queue.querySelector('option[value="mine"]').hidden = !view.online && !reviews;
+  queue.querySelector('option[value="applicant"]').hidden = !view.online && !reviews;
   // Typing a letter in the closed list still picks a choice that is only
   // hidden ("o": Overdue in Ready To Issue, D-29). A disabled one is skipped.
   var choices = 0;
   queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; if (!opt.hidden) choices++; });
   // A list of one choice is none (Certificate Of Occupancy).
   queue.parentNode.classList.toggle("hidden", choices < 2);
-  if (child && queue.value === "online-unassigned") return;
+  if (view.online) {
+    if (queue.value.indexOf("view:") === 0) queue.value = "all";
+    return;
+  }
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";
 }
@@ -827,7 +849,11 @@ function syncQueueChips(rt){
     var btn = ev.target.closest ? ev.target.closest("[data-queue-view]") : null;
     if (!btn) return;
     var queue = document.getElementById("queuePreset"), id = btn.getAttribute("data-queue-view");
-    queue.value = id === reviewType() || id === parent ? "all" : "view:" + id;
+    queue.value = "view:" + (id === reviewType() ? parent : id);
+    if (queue.value === "") {
+      barOne('input[name=rt][value="' + cssEscape(parent) + '"]').checked = true;
+      switchReviewType(); return;
+    }
     onQueueChange();
   };
 }
@@ -846,12 +872,12 @@ function queueChipCount(k, parent, reports){
   return countText(list.filter(function(p){ return reviewTypeFlagsMatch(permitMembershipRow(p), k); }).length, wait);
 }
 
-// The Queue choice: a queue view opens that view; any other choice made
-// while a queue view is open returns to its parent view with that queue.
+// The Queue choice: a queue view opens that view; other choices narrow Online Permits
+// in place. Legacy view options still open the selected queue.
 function onQueueChange(){
   var queue = document.getElementById("queuePreset"), value = queue.value;
   var current = reviewTypeDef(reviewType());
-  if (value === "online-unassigned" && current.online && current.queueOf) {
+  if (value.indexOf("view:") !== 0 && current.online && current.queueOf) {
     barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     apply(); return;
   }
@@ -1051,7 +1077,7 @@ function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, gro
   var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType);
   var box = document.getElementById("activeFilters");
   box.classList.toggle("hidden", !list.length);
-  document.getElementById("activeFilterChips").innerHTML = list.map(function(f){
+  document.getElementById("activeFilterChips").innerHTML = list.filter(function(f){ return f.kind !== "cat" && f.kind !== "needsub"; }).map(function(f){
     return '<button type="button" class="fchip" data-kind="' + esc(f.kind) + '" data-value="' + esc(f.value) +
       '" aria-label="Remove filter: ' + esc(f.label) + '">' + esc(f.label) +
       ' <span aria-hidden="true">\u00d7</span></button>';
@@ -1150,6 +1176,11 @@ function sortByAge(){
   // nothing on the screen marking a group, and staff read the Days column
   // as not sorted.
   var rt = reviewType(), sortGroup = reviewTypeDef(rt).sortGroup, direction = ageDirection(rt);
+  var heading = document.getElementById("lhDays");
+  if (heading && heading.setAttribute) {
+    heading.setAttribute("data-order", direction > 0 ? "↑" : "↓");
+    heading.setAttribute("aria-label", "Days, " + (direction > 0 ? "newest" : "oldest") + " first. Reverse the order");
+  }
   if (_sorted && _sorted.rows === before && _sorted.group === sortGroup && _sorted.direction === direction) return;
   _sorted = null;
   // Each row's sort values, read once by record identity, never off the row.

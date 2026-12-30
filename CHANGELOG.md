@@ -1,5 +1,17 @@
 # Changelog
 
+## 7.83
+
+- **A steadier filter bar.** The view tabs and search are on one line, the queue and cards on the next, and your choices, the count, Copy List, Save My Filters and Refresh Data on the third. The bar keeps its height when you pick a card, so the list no longer jumps, and more permits fit on the screen.
+- **Refresh Data is always in the same place.** The bar stays at the top while you scroll, and the button with it. In Inspections it is in the header; in a very small window the floating button still appears.
+- **More.** Report A Problem, Manual and the display settings are in the More menu at the top right.
+- **Reset keeps you where you are.** It clears the search, queue, cards, filters and the order of Days, and stays in the open view. Before, it went back to Building Code.
+- **Days** is a button now: select it to reverse the order. **Ctrl+K** goes to the search box.
+- **Contact.** The panel names its permit. If there is one usable address and the reports agree and are current, it is already ticked; a click on an address ticks it. The queue's own email is already chosen when the permit's facts support it: a balance email only when the amount is known, an inspection reminder only when no inspection is scheduled. A line above Create Email says which message goes to how many people and what is left to fill in. Your own choices always stay.
+- **Online Permits.** My Review Queue and Waiting On Applicant now narrow the open queue instead of leaving it. Copy List includes the balance of a permit at Needs Verification, as its row does.
+- **Certificate Of Occupancy.** When a refresh fails with Ready To Issue selected, the empty list says why, and a successful retry brings your place back.
+- **Diagnose report.** A count that takes too long no longer stops the checks after it.
+
 ## 7.82
 
 - **Create Email.** A permit already listed in Issued Permits or dated as issued in Certificate Of Occupancy no longer offers the Issue Permit Reminder. Certificate templates use the permit issue date from Certificate Facts even when Issued Permits has not loaded.

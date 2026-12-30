@@ -24,6 +24,7 @@
     --comment-bg:#f1f5f9; --comment-border:#c7d2fe;
     color-scheme:light;
   }
+  @media screen {
   [data-theme="dark"] {
     --bg:#0b1222; --panel:#131b2e;
     --ink:#e8ecf4; --body:#b0bcd0; --muted:#9aabc4; --faint:#9aabc4;
@@ -46,6 +47,7 @@
     --track-bg:rgba(255,255,255,.03);
     --comment-bg:rgba(255,255,255,.04); --comment-border:rgba(165,153,255,.25);
     color-scheme:dark;
+  }
   }
   :root {
     --shadow-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
@@ -995,11 +997,13 @@
   }
   .cemail { font-size:13px; display:block; padding:3px 0; }
   .cemail input { width:18px; height:18px; vertical-align:-4px; margin-right:6px; accent-color:var(--accent); }
-  .cemail a { color:var(--accent); text-decoration:underline; }
+  .cemail { cursor:pointer; overflow-wrap:anywhere; }
+  .contact-record { font-weight:600; margin-bottom:8px; }
+  .email-summary { margin:8px 0; font-size:13px; line-height:1.4; }
   /* An address the report supplied that isn't usable as an email address
      (no @, stray punctuation). Shown, so staff can see what is on file,
      but not offered as a link. */
-  .cemail-bad { color:var(--muted); text-decoration:line-through dotted; }
+  .cemail-bad { display:block; color:var(--muted); }
 
   /* Email template expander inside contact panel */
   .tmpl-section {
@@ -1548,6 +1552,7 @@
     padding:0 calc(var(--row-pad-x) + 1px) 6px; color:var(--muted); font-weight:600;
   }
   .list-head > span { font-size:.8em; }
+  .list-head { align-items:center; }
   .list-head .lh-r { text-align:right; }
   .rec { row-gap:6px; align-items:center; padding:var(--row-pad-y) var(--row-pad-x); }
   .rec > .rec-top, .rec-top > .rec-left, .rec-top > .rec-right,
@@ -1711,7 +1716,7 @@
     .rec .track:not(.on-line) .trk-days { margin-left:auto; }
   }
   /* Phones and very narrow windows: two columns, nothing wider than the screen. */
-  @container (max-width:640px) {
+  @container (max-width:690px) {   /* the fixed columns above need 680px */
     .rec { grid-template-columns:minmax(0,1fr) auto; column-gap:10px; }
     .rec .pid-wrap { grid-area:1 / 1; }
     .rec .age { grid-area:1 / 2; }
@@ -1995,3 +2000,80 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 /* Online Permits uses the review views' rows and columns at every width: a
    person moving between views finds each fact in the same place (7.62). */
 .online-list .rec .st-pill { white-space:normal; overflow-wrap:anywhere; }
+
+/* 7.83: keep the list origin steady. Give optional filters their own
+   scroll area so a long reviewer list cannot carry Refresh Data away. */
+#headerRefresh:empty { display:none; }
+#moreMenu { flex-wrap:wrap; width:min(278px,90vw); max-height:75vh; overflow:auto; }
+#moreMenu .hdr-btn { flex:1 0 90%; justify-content:flex-start; }
+#lhDays { font:inherit; font-size:.8em; color:inherit; background:none; border:0; padding:0; cursor:pointer; min-height:24px; }
+#lhDays::after { content:" " attr(data-order); }
+#lhDays:focus-visible { outline:2px solid var(--focus); }
+.fb-bottom, .fb-cards, .fb-queues, .fb-tools, .fb-choices, #barRefresh {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-width:0;
+}
+.filterbar .cards, .filterbar .queue-chips, .filterbar .fb-active { margin:0; min-width:0; }
+.fb-queues:not(:has(.queue-chips:not(.hidden))) { display:none; }
+.fb-cards:has(.cards.hidden):not(:has(.fb-field:not(.hidden))) { display:none; }
+.fb-choices { flex:1 1 auto; }
+.fb-tools { margin-left:auto; }
+/* The bar stands in the space kept free for it (scroll-padding-top), so the
+   browser moved the list when Tab reached one of its own controls. */
+.filterbar :is(button,input,select,a) { scroll-margin-top:calc(-1 * var(--sticky-top, 0px) - 8px); }
+.filterbar .countbar { margin:0; }
+#barRefreshWarn { color:var(--ink); font-size:12px; font-weight:600; }
+#refreshBtn { white-space:nowrap; }
+#barRefresh #refreshBtn { background:var(--accent); color:var(--panel); border-color:var(--accent); }
+#barRefresh #refreshBtn:focus-visible { outline-color:var(--focus) !important; }
+#barRefresh #refreshBtn:hover { text-decoration:underline; }
+.filterbar .fb-field, .filterbar select, .filterbar .card { max-width:100%; }
+.filterbar select { min-width:0; }
+@media screen and (min-width:1340px) {
+  .hdr-row { grid-template-columns:auto minmax(0,1fr) auto; }
+  .hdr-row .hdr-actions { grid-column:3; }
+  .hdr-row .hdr-sub { grid-column:2; grid-row:1; flex-wrap:nowrap; }
+  .hdr-sub .section-switch { flex:none; }
+  .filterbar .fb-primary { flex-wrap:nowrap; }
+  .fb-primary .seg-wrap { flex:none; }
+  .fb-primary .fb-find { min-width:0; flex:1; }
+  .fb-primary .fb-search, .fb-primary .search { min-width:0; }
+  /* Too many for one line go to a second one: nothing is cut off. */
+  .fb-cards .cards, .fb-queues #queueChips { flex:1; flex-wrap:wrap; }
+  .fb-choices { flex:1; min-width:0; }
+  .fb-cards .card { white-space:nowrap; flex:none; }
+}
+@media screen and (min-width:641px) {
+  .filterbar { display:flex; flex-direction:column; gap:6px; padding-block:7px; }
+  .filterbar > * { flex:none; }
+  .filterbar .fb-primary { margin:0; }
+  .fb-bottom { min-height:36px; }
+  .filterbar .fb-more { margin:0; flex:1 1 auto; min-height:48px; overflow:auto; }
+  .filterbar .fb-field select { max-width:210px; }
+  .fb-cards:has(#myReviewerLabel:not(.hidden)) select { max-width:160px; }
+  .filterbar .card { padding:7px 10px; }
+  .fb-cards .cards { gap:6px; }
+  .filterbar .fb-tools { gap:10px; }
+  .fb-queues { min-height:36px; }
+}
+@media screen and (max-width:1339px) and (min-width:641px) {
+  .fb-primary .seg-wrap:not(:has(.seg-opt:not(.hidden):only-child)) { flex-basis:100%; }
+  .fb-primary .fb-find { flex:1 1 390px; }
+  .fb-primary .fb-search, .fb-primary .search { min-width:0; }
+}
+@media screen and (min-width:641px) and (min-height:561px) {
+  .fb-bottom { position:sticky; bottom:0; top:0; z-index:2; background:var(--panel); }
+}
+@media screen and (max-width:640px) {
+  .fb-bottom, .fb-cards, .fb-queues { margin-top:8px; }
+  .hdr-row > div:first-child { max-width:100%; }
+}
+
+/* The bar's controls are not on paper; the count is (7.83, as before it). */
+.print-only { display:none; }
+@media print {
+  .screen-only { display:none; }
+  .print-only { display:inline; }
+  .filterbar { display:block; position:static; padding:0; border:0; background:none; box-shadow:none; }
+  .filterbar > :not(.fb-bottom), .fb-choices, .fb-tools > :not(.countbar) { display:none !important; }
+  .fb-bottom, .fb-tools { display:block; }
+}

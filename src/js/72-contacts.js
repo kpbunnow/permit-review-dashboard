@@ -28,9 +28,10 @@ function contactNoteHtml(p){
   return text ? '<div class="contact muted">' + esc(text) + '</div>' : "";
 }
 // Puts the current words into a panel already built. Nothing else in it
-// changes: what is ticked, the template and the focus stay.
+// is rebuilt. Recheck automatic choices, preserving the person's picks.
 function syncContactNote(panel, p){
   var old = panel.querySelector(".contact.muted"), html = contactNoteHtml(p);
+  syncTemplateChoices(reviewType(), true, panel);
   if (old && old.outerHTML === html) return;
   if (old) old.remove();
   if (html) panel.insertAdjacentHTML("afterbegin", html);
@@ -87,6 +88,7 @@ function hydrateContactPanel(panel){
 // group from the same permit's row panel.
 function renderContactPanel(p, contacts, designers, nameSuffix){
   var bits = [contactNoteHtml(p)];
+  if (!nameSuffix) bits.push('<div class="contact-record">' + permitNumberHtml(p.record_id, p) + ' ' + esc(p.address || "") + '</div>');
   // Building permits carry a contractor and a designer; a land use record
   // its applicant and responsible party (p.contact_labels).
   var labels = p.contact_labels || { contacts: "Contractor", designers: "Designer" };
@@ -120,7 +122,7 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
       '</label>'
     );
   }
-  bits.push('</div></div>');
+  bits.push('</div></div><div class="email-summary" role="status"></div>');
   return bits.join("");
 }
 
@@ -130,11 +132,68 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
 // Split them out and keep only plausible ones, de-duplicated.
 var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function usableEmail(a){
+  return a.length <= 254 && EMAIL_RE.test(a) && /^[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(a);
+}
+
+function onlyRecipient(fields, warning){
+  if (warning) return -1;
+  var first = -1, address = "";
+  for (var i = 0; i < fields.length; i++) {
+    var list = splitEmails(fields[i]);
+    if (!list.length) continue;
+    if (list.length > 1 || (address && address !== list[0].toLowerCase())) return -1;
+    if (!address) { first = i; address = list[0].toLowerCase(); }
+  }
+  return first;
+}
+
+// Why the page may not tick an address by itself: what the contacts' own
+// answers say, two reports that disagree about which record this is, or a
+// report naming it that is an old or kept copy (V, 7.83). "" when nothing is.
+function autoTickDoubt(p, now){
+  if (identityConflict(p) || p.iss_conflict) return "Sources disagree";
+  var kept = recordSources(p).some(function(id){
+    // As it stands on the page: asking again does not make a kept copy good.
+    var meta = Object.assign({}, (STATE.reports || {})[id], {loading: false});
+    return ["stale", "unavailable", "old", "file"].indexOf(freshnessState(meta, now)) >= 0;
+  });
+  return kept ? "Not current" : contactNote(p, now);
+}
+
+// Only the page's own tick may change as more evidence arrives.
+function syncRecipient(panel, p){
+  if (!panel.hasAttribute("data-person")) {
+    var boxes = Array.from(panel.querySelectorAll(".pick"));
+    var index = onlyRecipient(boxes.map(function(e){ return e.getAttribute("data-email"); }), autoTickDoubt(p, new Date()));
+    boxes.forEach(function(e, i){
+      e.checked = i === index;
+      e.toggleAttribute("data-auto", e.checked);
+    });
+  }
+  emailSummary(panel, p);
+}
+
+function emailSummary(panel, p){
+  var note = panel.querySelector(".email-summary");
+  if (!note) return;
+  var radio = panel.querySelector(".tmpl-opt:not(.tmpl-off) input:checked");
+  var choice = radio && ALL_EMAIL_TEMPLATES.find(function(t){ return t.id === radio.value; });
+  var count = selectedRecipients(panel).length;
+  var text = count ? "Choose a template." : panel.querySelector(".pick:enabled") ? "Choose an address." : "";
+  if (count && choice && p) {
+    text = choice.label + ", to " + count + (count === 1 ? " address." : " addresses.");
+    var prompts = emailPrompts(choice.subjectFn(p) + "\n" + choice.editor(p));
+    if (prompts.length) text += " You will fill in: " + prompts.join(", ") + ".";
+  }
+  if (note.textContent !== text) note.textContent = text;
+}
+
 function splitEmails(raw){
   var out = [], seen = {};
   String(raw || "").split(/[;,]/).forEach(function(one){
     var addr = one.trim();
-    if (!EMAIL_RE.test(addr)) return;
+    if (!usableEmail(addr)) return;
     var key = addr.toLowerCase();
     if (seen[key]) return;
     seen[key] = true;
@@ -166,16 +225,12 @@ function renderOneContact(triple){
   if (name)  bits.push('<div class="cn">' + esc(name) + '</div>');
   if (phone) bits.push(renderPhoneButton(phone));
   if (email) {
-    var href = mailtoHref(email);
-    bits.push(
-      '<label class="cemail">' +
-        '<input type="checkbox" class="pick" data-email="' + esc(email) + '"> ' +
-        (href
-          ? '<a href="' + esc(href) + '">' + esc(email) + '</a>'
-          : '<span class="cemail-bad" title="Not a usable email address">' +
-              esc(email) + '</span>') +
-      '</label>'
-    );
+    var addresses = splitEmails(email);
+    var bad = email.split(/[;,]/).map(function(a){ return a.trim(); }).filter(function(a){ return a && !usableEmail(a); });
+    bits.push('<label class="cemail"><input type="checkbox" class="pick" data-email="' + esc(email) + '"' +
+      (addresses.length ? "" : " disabled") + '> <span>' + esc(addresses.join("; ")) +
+      (bad.length || !addresses.length ? '<span class="cemail-bad">' + esc(bad.join("; ") || email) + ' — Not a usable address</span>' : "") +
+      '</span></label>');
   }
   bits.push('</div>');
   return bits.join("");

@@ -2478,15 +2478,23 @@ DB_PROBES = (
     ("db_intake_queue_intake", remote_count(INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
                                             " AND (" + _INTAKE_ONLINE_SQL + " OR " + _INTAKE_STAYS_SQL + ")")),
     ("db_intake_queue_needinfo", remote_count(INTAKE_QUEUE_FROM_SQL + _INTAKE_NEEDS_INFO_SQL)),
-    ("db_intake_queue_other", remote_count(INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
-                                           " AND NOT " + _INTAKE_ONLINE_SQL + " AND NOT " + _INTAKE_STAYS_SQL)),
+    # The rest: all of them less the two above. Asked for directly (NOT online
+    # AND NOT the linked-building rule) it did not answer in 120 seconds on a
+    # city PC (7.81, December 29, 2026); the three counts take a second each.
+    ("db_intake_queue_other", remote_count(
+        "- (SELECT COUNT_BIG(*) " + INTAKE_QUEUE_FROM_SQL + _INTAKE_NEEDS_INFO_SQL + ")"
+        " - (SELECT COUNT_BIG(*) " + INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
+        " AND (" + _INTAKE_ONLINE_SQL + " OR " + _INTAKE_STAYS_SQL + ")) " + INTAKE_CANDIDATE_FROM_SQL)),
     # 7.68 (D-101): of the trade permits In Process with only Intake open,
     # those waiting for a building permit, and those linked to none, which
     # stay in Intake Task Still Open because nothing says what they wait for.
     ("db_intake_building_waits", remote_count(INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
                                               " AND " + _INTAKE_TRADE_SQL + " AND " + _INTAKE_WAITS_SQL)),
-    ("db_intake_building_none", remote_count(INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
-                                             " AND " + _INTAKE_TRADE_SQL + " AND NOT " + _iss_linked("1 = 1"))),
+    # (All of them less the linked ones, for the same reason.)
+    ("db_intake_building_none", remote_count(
+        "- (SELECT COUNT_BIG(*) " + INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
+        " AND " + _INTAKE_TRADE_SQL + " AND " + _iss_linked("1 = 1") + ") " +
+        INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL + " AND " + _INTAKE_TRADE_SQL)),
     ("db_issuance_no_review",
      remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +

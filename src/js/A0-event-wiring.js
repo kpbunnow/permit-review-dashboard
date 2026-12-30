@@ -267,6 +267,12 @@ var RECORD_ACTIONS = [
   ["button.cp", copyPhone],
   [".cbtn", toggleContactPanel],
   [".tmpl-toggle", toggleTemplateList],
+  [".pick", function(box){
+    var panel = box.closest(".cpanel");
+    panel.setAttribute("data-person", "");
+    panel.querySelectorAll("[data-auto]").forEach(function(e){ e.removeAttribute("data-auto"); });
+    emailSummary(panel, STATE.byId.get(box.closest("[data-record-id]").getAttribute("data-record-id")));
+  }],
   [".tmpl-opt input", notePickedTemplate],
   [".emailsel", sendSelectedEmails]        // "Create email"
 ];
@@ -334,11 +340,13 @@ function copyButtonValue(btn){
 function toggleAgeSort(btn, ev){
   ev.preventDefault();
   // 1 newest first, -1 oldest first; it holds in every view.
+  var keyboard = !ev.detail;
   STATE.ageDir = -ageDirection(reviewType());
   sortByAge();
   var f = readFilters();
   capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
   applyHighlight(f.term, true);
+  if (keyboard) (btn.getClientRects().length ? btn : document.getElementById("lhDays")).focus();
 }
 
 // Phone: copy the digits to dial (never the extension; see phoneDialDigits).
@@ -386,6 +394,7 @@ function toggleContactPanel(btn, ev){
 // "Email templates" disclosure inside a contact panel.
 function toggleTemplateList(btn){
   var body = btn.parentNode.querySelector(".tmpl-body");
+  body.setAttribute("data-folded", "");
   var open = body.classList.toggle("open");
   btn.setAttribute("aria-expanded", open ? "true" : "false");
 }

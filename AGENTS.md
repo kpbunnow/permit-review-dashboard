@@ -234,6 +234,8 @@ editing nearby code; they are the institutional memory.
 
 ## Where things are in the HTML
 
+7.83 control map — `src/template.html` and `src/styles.css` define the three filter rows. `80-filtering.js` positions the Queue list and chips. `A0-event-wiring.js` handles Reset and keyboard actions. Keep one Refresh Data button between the bar and Inspections header. More groups the manual, problem report, density and theme. Check `72-contacts.js` for the open template list and recipient controls.
+
 All JS lives in `src/js/*.js`, concatenated in filename order into ONE
 IIFE (they are partials sharing one scope, not modules). CSS is
 `src/styles.css`; the page shell is `src/template.html`. Use

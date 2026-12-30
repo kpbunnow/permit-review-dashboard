@@ -407,6 +407,15 @@ class DatabaseDiagnosticTests(unittest.TestCase):
         self.assertNotIn("DB_PROBE_SELFTEST", env)
         self.assertEqual(run.call_args.kwargs["creationflags"], sd._NO_WINDOW)
 
+    def test_a_probe_that_times_out_does_not_fail_the_ones_after_it(self):
+        # 7.81 on a city PC: one timeout closed the connection and 46 later
+        # checks said "could not be read" in 0.0 seconds without being asked.
+        script = sd._PS_DB_PROBE_SCRIPT
+        loop = script[script.index("for ($i = 1"):script.index("ExecuteScalar")]
+        self.assertRegex(loop, r"\$conn\.State -ne \[System\.Data\.ConnectionState\]::Open\) "
+                               r"\{ \$conn\.Close\(\); \$conn\.Open\(\) \}")
+        self.assertLess(loop.index("$conn.Open()"), loop.index("CreateCommand"))
+
     def test_the_probes_are_single_read_only_statements(self):
         for name, sql in sd.DB_PROBES:
             self.assertRegex(name, r"^db_[a-z_]+$")

@@ -214,33 +214,35 @@ function certificateDataCurrent(reports, now){
 // D-30: such a permit has no date and no days, so its row and the first line
 // of Full details say why.
 function certificateStartNote(item){ return item.coTask.completedBefore && !item.date ? "Task start date not reported" : ""; }
-// Re-evaluate after merging all sources and whenever the retained copy changes age or health.
-function setCertificateVerdict(item, current, conflict){
-  item.verdict = certificateVerdict(item, current, conflict);
-  // 7.79: one status per row, as in the review views. A ready permit says where
-  // staff left its task ("In Process"), the words of its choice in the Show row.
-  item.status = item.verdict.group === "ready" && item.coTask.status || certificateStatusText(item.verdict);
-  // 7.81 (D-115): a row that shows its task's own status counts its days from
-  // the day that status was set, the date a review view counts from too.
-  // Any other row counts from the task start: a wait is as old as the task.
-  item.sinceStatus = !!((item.verdict.group === "ready" || item.verdict.settled) && item.coTask.status && item.coTask.statusDate);
-  item.date = item.sinceStatus ? item.coTask.statusDate : item.startsAt;
-  item.rawDate = item.sinceStatus ? item.coTask.rawStatusDate : item.startsRaw;
-  item.chip = item.verdict.group === "ready" ? certificateSub(item.coTask) : "";
-  // First, because a long comment is folded after its start (trackCommentsHtml).
-  // One line: what is open, the comment staff entered, then what to check.
-  item.comments = [certificateStartNote(item)].concat(item.verdict.open, certificateIdleText(item), item.coTask.comment, certificateFlagsLeft(item.verdict).join(", "))
-    .filter(Boolean).join("; ");
-  return item;
+// Pure, controlled labels shared by the row, clock, Full Details and Copy List.
+// No rendered markup or staff comments belong in this projection.
+function certificatePresentation(item, verdict){
+  var task = item.coTask, ready = verdict.group === "ready";
+  var sinceStatus = !!((ready || verdict.settled) && task.status && task.statusDate);
+  var chip = ready ? certificateSub(task) : "";
+  var idle = chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : "";
+  return {
+    status: ready && task.status || certificateStatusText(verdict),
+    chip: chip, sinceStatus: sinceStatus,
+    date: sinceStatus ? task.statusDate : item.startsAt,
+    rawDate: sinceStatus ? task.rawStatusDate : item.startsRaw,
+    dateBasis: sinceStatus ? "certificate task status date" : !task.start ? "issue date" :
+      task.startFrom === "previous" ? "earlier workflow step (estimated start)" : "certificate task start",
+    openItems: verdict.open,
+    manualChecks: [idle].concat(verdict.flags).filter(Boolean),
+    idle: idle
+  };
 }
 
-// A ready permit whose task is not active (and has no status) has nothing to
-// complete in Accela yet: the row and Copy List say so.
-function certificateIdleText(item){ return item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : ""; }
-
-// A display caution, separate from the checks that decide the card.
-function certificateManualChecks(item){
-  return [certificateIdleText(item)].concat(item.verdict.flags).filter(Boolean);
+// Replace all derived fields together, including on a failed or late read.
+function setCertificateVerdict(item, current, conflict){
+  item.verdict = certificateVerdict(item, current, conflict);
+  Object.assign(item, certificatePresentation(item, item.verdict));
+  // Private detail for the row and search only. Keep the missing-date notice
+  // first because a long comment is folded after its start.
+  item.comments = [certificateStartNote(item)].concat(item.openItems, item.idle, item.coTask.comment, certificateFlagsLeft(item.verdict).join(", "))
+    .filter(Boolean).join("; ");
+  return item;
 }
 
 function certificateStatusText(v){
@@ -443,14 +445,14 @@ function certificateSourceHtml(){
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
 }
 function certificateDetailHtml(p){
-  var v = p.cof_item.verdict, checks = certificateManualChecks(p.cof_item), html = certificateNoteHtml(p) + certificateFactsHtml(p) + certificateSignoffs(p);
+  var v = p.cof_item.verdict, checks = p.cof_item.manualChecks, html = certificateNoteHtml(p) + certificateFactsHtml(p) + certificateSignoffs(p);
   if (certificateOthers(p).length) html += '<p class="dr-muted">Other related records (not counted):</p>' + certificateOthersHtml(p);
   html += certificateUnreadableHtml(p);
   if (v.group === "cleanup") {
     html += '<p><strong>' + esc(v.reason) + '.</strong> ' + certificateCleanupText(v) + '</p>';
   } else {
     html += '<p><strong>' + esc(v.group === "ready" ? "Ready To Issue." : "Still open:") + '</strong></p>' +
-      (v.open.length ? certificateListHtml("cof-open", v.open) : '') +
+      (p.cof_item.openItems.length ? certificateListHtml("cof-open", p.cof_item.openItems) : '') +
       (checks.length ? '<p><strong>Check by hand:</strong></p>' + certificateListHtml("cof-flags", checks) : '');
   }
   return html + certificateSourceHtml();

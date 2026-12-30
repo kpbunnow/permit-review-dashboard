@@ -753,11 +753,19 @@ function registerLayoutSection(def){
   label.querySelector("input").addEventListener("change", function(){ openLayoutSection(def.id); });
 }
 
+function moveRefresh(id){
+  var button = document.getElementById("refreshBtn"), host = document.getElementById(id);
+  if (!host || !button) return;
+  var focused = document.activeElement === button;
+  host.appendChild(button);
+  if (focused) button.focus({preventScroll:true});
+}
 function openLayoutSection(id){
   var def = sectionDef(id);
   if (!def || !def.layout || _layoutSection === id) return;
   closeLayoutSection();
   _layoutSection = id;
+  moveRefresh("headerRefresh");
   document.documentElement.setAttribute("data-layout", def.layout);
   var radio = document.querySelector('input[name=section][value="' + id + '"]');
   if (radio) radio.checked = true;
@@ -769,6 +777,7 @@ function closeLayoutSection(){
   var def = sectionDef(_layoutSection);
   _layoutSection = "";
   document.documentElement.removeAttribute("data-layout");
+  moveRefresh("barRefresh");
   if (def && def.onClose) def.onClose();
 }
 

@@ -156,9 +156,7 @@ function clockFrom(p, facts, trk, start, line){
     cat = line.cat || ""; sub = line.sub || "";
   }
   if (trk === "cof" && p.cof_item) {
-    var task = p.cof_item.coTask;
-    var source = p.cof_item.sinceStatus ? "certificate task status date" : !task.start ? "issue date" : task.startFrom === "previous" ?
-      "earlier workflow step (estimated start)" : "certificate task start";
+    var source = p.cof_item.dateBasis;
     return { days: days, date: stxt, label: "Since " + source + " " + stxt, cat: cat, sub: sub,
              from: "the " + source + ", " + stxt };
   }
@@ -166,7 +164,7 @@ function clockFrom(p, facts, trk, start, line){
     return { days: days, date: stxt, label: "Since status " + stxt, cat: cat, sub: sub,
              from: "the review's status date, " + stxt };
   }
-  if ((trk === "iss" || p.intake_from === "issuance") && issuanceUsesFiled(p)) start = "filed";
+  start = issuanceStartLabel(p, trk, start);
   if (p.from_task_list) {
     return { days: startDays, date: startTxt, label: "Since earliest task date " + startTxt, cat: cat, sub: sub,
              from: "the earliest assignment or status date, " + startTxt };

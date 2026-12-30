@@ -69,8 +69,10 @@ function plain(x) {
 // the earlier window are no fact that can be lost.
 const TEMPLATES = new Set(["in line for review", "additional information needed", "plans approved", "issue permit reminder",
   "historic or landmark application instructions", "(wording not approved yet)", "blank email", "balance due"]);
+// 7.83 (B5): an address is plain text that ticks its box, no longer a link of
+// its own. The address and its box are still compared.
 function withoutTemplates(x) {
-  return Object.assign({}, x, {side: x.side.filter(t => !TEMPLATES.has(t)), controls: x.controls.filter(c => c !== "input radio")});
+  return Object.assign({}, x, {side: x.side.filter(t => !TEMPLATES.has(t)), controls: x.controls.filter(c => c !== "input radio" && !c.startsWith("a mailto:"))});
 }
 
 function compareDetails(a, b) {

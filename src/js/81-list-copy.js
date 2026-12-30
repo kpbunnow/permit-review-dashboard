@@ -65,16 +65,17 @@ function listCopyRow(r, rt, approvalGap){
   var status = task ? taskStatusText(trk, task.status, task.sub, task.recordStatus) : "";
   // At Permit Issuance, the words and the amount on the row (issuanceRowStatus).
   var at = task && (REVIEW_TRACKS[trk] || {}).readyOverride ? issuanceRowStatus(p) : null;
-  if (at) status = at.text + (at.blockers ? " \u2014 " + at.blockers : "");
-  if ((at && at.sub === SUB_ISS_BALANCE) || (trk === "iss" && task && task.sub === SUB_ISS_BALANCE)) status = clean(status + " " + formatBalance(issuanceAmount(p)));
-  var asked = at || trk === "iss" ? issuanceAskedText(p, at ? at.sub : task && task.sub) : "";
-  if (asked) status += " \u2014 " + asked;
-  if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
-  // Only controlled reason labels, never free-form comments or names.
-  if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
+  if (at || trk === "iss" && task) {
+    var info = issuancePresentation(p, task, at, issuanceAmount(p));
+    // Only controlled reason labels, never free-form comments or names.
+    status = clean(info.status + " " + formatBalance(info.amount));
+    if (info.blockers) status += " — " + info.blockers;
+    if (info.asked) status += " — " + info.asked;
+    if (info.review) status += " — " + info.review;
+  }
   // Include the same blockers and checks as Full Details, never the free-text comment.
   if (trk === "cof" && p.cof_item) {
-    var toCheck = p.cof_item.verdict.open.concat(certificateManualChecks(p.cof_item));
+    var toCheck = p.cof_item.openItems.concat(p.cof_item.manualChecks);
     if (toCheck.length) status += " — " + toCheck.join(", ");
   }
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";

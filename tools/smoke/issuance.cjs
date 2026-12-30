@@ -50,14 +50,14 @@ module.exports = async function (scenario, origin) {
       const held=p.locator('.rec[data-record-id="'+S(4)+'"]');
       assert.doesNotMatch(await held.innerText(),/hold or lock/i);
       assert.match(await held.locator('.st-check:visible').getAttribute('title'),/1 hold or lock applied/);
-      await p.locator('#activeFilterChips [data-kind=needsub]').click();assert.equal((await cardsOn()).length,1);
+      assert.equal(await p.locator("#activeFilterChips [data-kind=needsub]").count(),0);await chip("Needs Verification").click();assert.equal((await cardsOn()).length,1);
       // Two cards: the choices of both.
       await card('Needs Review').click();assert.equal((await chips()).length,5);await card('Needs Review').click();
       assert.deepEqual(await chips(),all);
       await chip('Balance Due').click();assert.equal(await shown(),'23');
       // Also after a refresh, which draws the cards again.
       await p.locator('#refreshBtn').click();await idle();assert.equal(await shown(),'23');
-      assert.match(await p.locator('#activeFilterChips').innerText(),/At Permit Issuance: Balance Due/);
+      assert.match(await p.locator("#subChips label:has(:checked)").innerText(),/Balance Due/);
       assert.match(await p.locator('.rec[data-record-id="'+S(2)+'"]').innerText(),/Balance Due\s+\$25\b/);
       // The other card's choices never narrow this one.
       await card('Needs Review').click();assert.equal(await shown(),'23');
@@ -311,7 +311,7 @@ module.exports = async function (scenario, origin) {
       await rec.getByText(/Last inspection .*Failed/).first().waitFor();
       await rec.locator(".cbtn").click();
       await rec.locator(".pick").first().check();
-      await rec.locator(".tmpl-toggle").click();
+      assert.equal(await rec.locator('.tmpl-toggle').getAttribute('aria-expanded'),'true');
       await rec.locator('input[value="studio_notes"]').check();
       assert.equal(hits,0);
       await rec.locator(".emailsel").click();
@@ -874,12 +874,12 @@ module.exports = async function (scenario, origin) {
       await settled();
       await whole('contacts recovered');await sameOrder('contacts recovered');
       // Filter, sort and print reach the whole list and return to it.
-      await p.locator('#queuePreset').selectOption('view:nextinsp');
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click();
       await p.waitForFunction(()=>document.querySelector('input[name=rt][value=nextinsp]').checked);
       const queue=await ids();
       assert.ok(queue.length>0&&queue.length<5000);
       assert.deepEqual(queue,order(specs()).filter(id=>queue.includes(id)),'a queue keeps the list order');
-      await p.locator('#queuePreset').selectOption('all');
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click();
       await p.waitForFunction(()=>document.querySelector('input[name=rt][value=issued]').checked);
       await listed(5000);
       const first=(await ids())[0];
@@ -981,11 +981,11 @@ module.exports = async function (scenario, origin) {
       await p.locator('.f-rev[value="Example Inspector 7"]').locator('..').click();
       await expectList('staff filter off',want.search('pat 7'));
       // A queue picked mid-search.
-      await p.locator('#queuePreset').selectOption('view:nextinsp');
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click();
       await expectList('queue and search',both(want.queues.nextinsp,want.search('pat 7')));
       await p.locator('#q').fill('');
       await expectList('queue alone',want.queues.nextinsp);
-      await p.locator('#queuePreset').selectOption('all');
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click();
       await p.locator('#q').fill('pat 7');
       await expectList('back to the whole list',want.search('pat 7'));
       assert.equal(asked.length,before,'typing, filters and queues fetch nothing');
@@ -1008,7 +1008,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
+      await p.locator('#queueChips [data-queue-view=intake]').click();await count(p,1);
       const row=p.locator('.rec[data-record-id="BLDRES-2099-00201"]');
       assert.equal(await row.locator('.rec-date').textContent(),'12/07/2026');
       assert.equal(await row.getAttribute('data-age'),await row.getAttribute('data-itk-startdays'));
@@ -1031,7 +1031,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(Object.values(JSON.parse(history)),[[1,3,1,0]]);
       fail=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-intake-trend')),history);
-      await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
+      await p.locator('#queueChips [data-queue-view=intake]').click();await count(p,1);
       await p.evaluate(()=>localStorage.setItem('permit-dash-intake-trend',JSON.stringify({'2026-12-12':[1,2,'<img src=x onerror=alert(1)>']})));
       await p.locator('#metricsBtn').click();
       assert.equal(await p.locator('#metricsPanel img').count(),0);
@@ -1067,7 +1067,7 @@ module.exports = async function (scenario, origin) {
       assert.match(await r1.innerText(),/New Submission/);
       assert.match(await r1.innerText(),/Contact/);
       // 6.53: the intake emails, and the daily counts in Metrics.
-      await r1.locator('.cbtn').click();await r1.locator('.tmpl-toggle').click();
+      await r1.locator('.cbtn').click();assert.equal(await r1.locator('.tmpl-toggle').getAttribute('aria-expanded'),'true');
       assert.deepEqual((await r1.locator('.tmpl-opt:visible').allInnerTexts()).map(s=>s.trim()),['Blank Email']);
       await r1.locator('.cbtn').click();
       await p.locator('#metricsBtn').click();
@@ -1093,7 +1093,8 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queuePreset').selectOption('online-unassigned');await count(p,1);
       assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned');
       assert.equal(await chip('intakeother').getAttribute('aria-pressed'),'true');
-      await p.locator('#queuePreset').selectOption('view:intakeother');
+      await p.locator('#queuePreset').selectOption('all');   // the same queue, without Unassigned
+      assert.equal(await chip('intakeother').getAttribute('aria-pressed'),'true');
       await openFilters(p);
       await p.locator('#histGroupList label[data-view="intakeother"]').filter({hasText:'Withdrawn'}).click();
       await count(p,1);
@@ -1113,7 +1114,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]:not(.hidden)').count(),0);
       // The Queue list still offers every queue by name.
       assert.equal(await p.locator('#queuePreset option[value="view:intake"]').textContent(),'Intake');
-      await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
+      await p.locator('#queueChips [data-queue-view=intake]').click();await count(p,1);
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
       assert.equal(await p.locator('.rec[data-record-id^="BLD"][data-record-id$="-00201"]').count(),0);
     });
@@ -1215,7 +1216,7 @@ module.exports = async function (scenario, origin) {
       const copied=await p.evaluate(()=>window.cleanupCopy);
       assert.match(copied,/Issued — Intake still open/);
       assert.doesNotMatch(copied,/BLD-DEMO-A|New Submission|Withdrawn/i);
-      await p.locator('#queuePreset').selectOption('view:intakeother');await count(p,2);
+      await p.locator('#queuePreset').selectOption('all');await count(p,2);
       await p.locator('#clearFilters').click();await count(p,4);
       assert.deepEqual(await p.locator('.rec:not(.hidden) .track.on-line .st-pill').allInnerTexts(),['Closed','Issued','Issued','Withdrawn']);
       for (const width of [1920,1536,390]) {
@@ -1538,7 +1539,8 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#cardsArea').isVisible(), false);
       assert.equal(await p.locator('#queueChips .queue-chip').count(), 6);
       // The queues are choices in this tab's Queue list, not tabs of their own.
-      const labels = await p.locator('#queuePreset option:not([hidden])').allInnerTexts();
+      assert.equal(await p.locator('#queuePreset').isVisible(),false);
+      const labels = await p.locator('#queuePreset option[data-queue-of=issued][hidden]').allTextContents();
       for (const l of ['Needs Inspection', 'Needs Next Inspection', 'Failed Inspection Needs Follow-Up', 'About To Expire', 'Need Renewal Or Final Inspection', 'Expired Close Permit'])
         assert.ok(labels.includes(l), labels.join('|'));
       assert.equal(await p.locator('input[name=rt][value=needinsp]').locator('..').isVisible(), false);
@@ -1546,28 +1548,28 @@ module.exports = async function (scenario, origin) {
       for (const [view, want] of [['needinsp', ['ISD-2026-0301', 'ISD-2026-0306']], ['nextinsp', ['ISD-2026-0302']],
                                   ['failinsp', ['ISD-2026-0303']], ['expiring', ['ISD-2026-0304']],
                                   ['renewal', ['ISD-2026-0306']], ['expired', ['ISD-2026-0307']]]) {
-        await p.locator('#queuePreset').selectOption('view:' + view);
+        await p.locator('#queueChips [data-queue-view='+view+']').click();
         await p.waitForFunction(v => document.querySelector('input[name=rt][value="'+v+'"]').checked, view);
         await count(p, want.length);
         assert.deepEqual(await shown(), want, view);
         assert.doesNotMatch(await p.locator('body').innerText(), /older or unversioned copy/);
       }
       // 6.43: each queue has its own status cards, and clicking one filters.
-      await p.locator('#queuePreset').selectOption('view:renewal'); await count(p, 1);
+      await p.locator('#queueChips [data-queue-view=renewal]').click(); await count(p, 1);
       let qcards = await p.locator('#cardsArea .card:visible').allInnerTexts();
       assert.deepEqual(qcards.map(t => t.replace(/\s+/g, '')),
         ['1NeverInspected', '0Inspected,NothingScheduled', '0InspectionScheduled'], qcards.join('|'));
-      await p.locator('#queuePreset').selectOption('view:needinsp'); await count(p, 2);
+      await p.locator('#queueChips [data-queue-view=needinsp]').click(); await count(p, 2);
       qcards = await p.locator('#cardsArea .card:visible').allInnerTexts();
       assert.deepEqual(qcards.map(t => t.replace(/\s+/g, '')), ['2NotScheduled', '0InspectionScheduled'], qcards.join('|'));
       await p.locator('#cardsArea .card[data-cat="Needs Review"]').click(); await count(p, 2);
       assert.equal(await p.locator('#subChips').isVisible(), false);
       await p.locator('#cardsArea .card[data-cat="Needs Review"]').click();
-      await p.locator('#queuePreset').selectOption('view:expiring'); await count(p, 1);
+      await p.locator('#queueChips [data-queue-view=expiring]').click(); await count(p, 1);
       // The row says where its inspections stand (7.35: the result in words
       // before its type and date, then the next inspection).
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0304"]').innerText(), /Issued 22 months ago\s+Failed \d\d\/\d\d\/\d{4}[\s\S]*Next scheduled/);
-      await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click(); await count(p, 1);
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0302"]').innerText(), /Approved\s*Example Framing/);
     });
     await scenario("7.35 (IWF-B): an Issued row says why its queue lists it, and the result in words", async p => {
@@ -1603,11 +1605,11 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-ok').count(), 0);
       assert.ok(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-bad.isd-result').count() === 1);
       // The failed queue says why, once, and only there.
-      await p.locator('#queuePreset').selectOption('view:failinsp'); await count(p, 1);
+      await p.locator('#queueChips [data-queue-view=failinsp]').click(); await count(p, 1);
       assert.match(await text('ISD-2099-0401'), /Failed 34 days ago \u00b7 No inspection scheduled since/);
       assert.equal(await p.locator('.row-why:visible').count(), 1);
       // Needs Next Inspection shows the booked inspection.
-      await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click(); await count(p, 1);
       assert.match(await text('ISD-2099-0402'), /Last completed 51 days ago/);
       assert.match(await text('ISD-2099-0402'), /Next scheduled \d\d\/\d\d\/\d{4}/);
       // Full Details reads the same facts.
@@ -1722,12 +1724,12 @@ module.exports = async function (scenario, origin) {
       // One status and one line, as a row of Building Code has (7.79, D-112).
       assert.deepEqual(await first.locator('.st-pill:visible,.badge:visible').allInnerTexts(),['In Process']);
       assert.equal(await first.locator('.trk-c:visible').count(),1);
-      assert.match(await p.locator('#activeFilters').innerText(),/Ready To Issue: In Process/);
+      assert.match(await p.locator("#subChips label:has(:checked)").innerText(),/In Process/);
       // The permit moves on: the choice stays, matching nothing, rather than widening.
       rows=rows.slice(1);
       await p.locator('#refreshBtn').click();await idle();await count(p,0);
       assert.ok((await show()).includes('0 In Process'));
-      await p.locator('#activeFilterChips .fchip[data-kind=needsub]').click();await count(p,3);
+      await p.locator('#subChips label:has(:checked)').click();await count(p,3);
       assert.ok(!(await show()).some(t=>/In Process/.test(t)));
       // The other views keep their own choices.
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
@@ -2020,6 +2022,27 @@ module.exports = async function (scenario, origin) {
       await p.emulateMedia({media:'screen'});
     });
 
+    await scenario("C1: a failed Ready refresh explains the gap and a retry restores the certificate",async p=>{
+      const state={answer:coAnswer};
+      await coRoute(p,state);await coOpen(p);
+      await p.locator('.card[data-cat="Permit Ready To Issue"]').click();
+      const ready=p.locator('.rec:not(.hidden)');
+      await ready.nth(4).evaluate(el=>el.scrollIntoView({block:'center'}));
+      const here=()=>p.evaluate(()=>{
+        const y=document.querySelector('.filterbar').getBoundingClientRect().bottom;
+        const el=Array.from(document.querySelectorAll('#list .rec:not(.hidden)')).find(e=>e.getBoundingClientRect().bottom>y+16);
+        return el && el.dataset.recordId;
+      });
+      await p.waitForFunction(()=>window.scrollY>0);
+      const id=await here();assert.ok(id);
+      const refresh=async()=>{await p.locator('#refreshBtn').evaluate(b=>b.click());await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);};
+      state.answer='abort';await refresh();
+      assert.equal(await ready.count(),0);
+      assert.match(await p.locator('#emptyStateText').innerText(),/could not be refreshed.*confirmed ready.*Refresh Data/);
+      state.answer=coAnswer;await refresh();
+      assert.equal(await here(),id);
+    });
+
     await scenario("certificates CO2: payment, completion, reopening, a bad answer, a timeout and an old copy keep the filter and never offer an action without current data",async p=>{
       const f03=coCases.find(x=>x.id==='F03'), f10=coCases.find(x=>x.id==='F10');
       const rowOf=c=>coAnswer.split('\n').find(l=>l.includes('RecordID="'+c.record+'"'));
@@ -2238,7 +2261,7 @@ module.exports = async function (scenario, origin) {
       const work=['All Permits','My Review Queue','Unassigned','Overdue','Waiting On Applicant'];
       for(const v of ['plan','zon','sign','hist'])assert.deepEqual(await open(v).then(s=>[s.row,s.list]),[[],work],v);   // Show opens with a card (7.77)
       assert.deepEqual((await open('issue')).row,['Queue','Clean-Up']);
-      const issued=await open('issued');assert.deepEqual([issued.row,issued.list],[['Queue'],['All Permits']]);
+      const issued=await open('issued');assert.deepEqual([issued.row,issued.list],[['Queue'],null]);
       const co=await open('co');assert.deepEqual([co.row,co.list],[[],null]);
       // "Issued Days Since Issue" read as one heading.
       assert.ok(issued.heads>=8,String(issued.heads));assert.ok(co.heads>=8,String(co.heads));
@@ -2272,7 +2295,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#sectionSwitch input').first().locator('..').click();await idle();
       await p.locator('input[name=rt][value=plan]').locator('..').click();await idle();
       await p.locator('#cardsArea .card',{hasText:'Needs Review'}).click();await p.locator('#subChips .subchip:visible').first().click();await openFilters(p);await check('filters and a choice');
-      for(const id of ['metricsBtn','workCenterBtn','problemBtn']){await p.locator('#'+id).click();await check(id);await p.keyboard.press('Escape');}
+      for(const id of ['metricsBtn','workCenterBtn','problemBtn']){if(id==='problemBtn')await p.locator('#moreMenuBtn').click();await p.locator('#'+id).click();await check(id);await p.keyboard.press('Escape');}
       assert.deepEqual(problems,[]);assert.ok(read>400,'text read: '+read);
     });
 
@@ -2285,9 +2308,187 @@ module.exports = async function (scenario, origin) {
       const view=async v=>{await p.locator('input[name=rt][value='+v+']').locator('..').click();await idle();};
       const card=p.locator('#cardsArea .card[data-cat="Other"]');
       await view('issued');await count(p,1);assert.equal(await card.isVisible(),true,'opened first');
-      await view('issue');await p.locator('#queuePreset').selectOption('view:needinfo');await idle();
+      await view('issue');await p.locator('#queueChips [data-queue-view=needinfo]').click();await idle();
       assert.equal(await p.locator('#cardsArea').isVisible(),false);
       await view('issued');await count(p,1);assert.equal(await card.isVisible(),true,'after Needs Information');
+    });
+
+    // Read the public export independently of the DOM and the decision helpers.
+    async function copiedDecision(p,id){
+      await p.evaluate(()=>{window.__decision=null;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        write:async items=>{window.__decision=await (await items[0].getType('text/plain')).text();},
+        writeText:async t=>{window.__decision=t;}}});});
+      await p.locator('#copyListBtn').click();
+      await p.waitForFunction(()=>window.__decision!==null);
+      const lines=(await p.evaluate(()=>window.__decision)).split(/\r?\n/).map(l=>l.split('\t')).filter(a=>a[0]===id);
+      assert.equal(lines.length,1,id);
+      return lines[0].slice(4,7);
+    }
+
+    await scenario("B1: refresh recomputes automatic ticks but keeps staff selections and clears",async p=>{
+      const step=dvDoc.sequence[0],id=step.record;
+      let extra='';
+      await dvRoute(p,()=>step.answer.replace('<Details ','<Details ApplicantEmail="pat@example.com; bad@-example.com" ApplicantName="Pat Example" '+extra+' '));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,1);
+      const row=p.locator('.rec[data-record-id="'+id+'"]'),panel=row.locator('.cpanel');
+      const open=async()=>{if(!await panel.isVisible())await row.locator('.cbtn').click();};
+      await open();
+      assert.equal(await panel.locator('.contact-record .pid').innerText(),id);
+      assert.equal(await panel.locator('.pick[data-auto]').count(),1);
+      assert.match(await panel.innerText(),/bad@-example.com — Not a usable address/);
+      const another='ProfName="Pat Example" ProfEmail="second@example.com"';
+      extra=another;await dvRefresh(p);await open();
+      assert.equal(await panel.locator('.pick').count(),2);
+      assert.equal(await panel.locator('.pick:checked').count(),0);
+      const address=panel.locator('.cemail').filter({hasText:'pat@example.com'});
+      await address.click();assert.equal(await address.locator('.pick').isChecked(),true);
+      await panel.locator('input[value=issuance_blank]').check();
+      await dvRefresh(p);await open();
+      assert.equal(await address.locator('.pick').isChecked(),true);
+      assert.equal(await panel.locator('input[value=issuance_blank]').isChecked(),true);
+      await address.click();extra='';await dvRefresh(p);await open();
+      assert.equal(await panel.locator('.pick:checked').count(),0);
+      assert.equal(await panel.locator('.email-summary').innerText(),'Choose an address.');
+      await row.locator('.cbtn').click();await (await openDetails(row)).click();
+      assert.equal(await p.locator('#drawerBody .contact-record').count(),0);
+      assert.equal(await p.locator('#drawerBody .pick:checked').count(),1);
+    });
+
+    await scenario("7.83: the page never ticks a contact in doubt: reports that disagree about the record, issuance rows that conflict, a report that failed",async p=>{
+      const step=dvDoc.sequence[0],id=step.record;
+      const one=step.answer;
+      const line=/<Details [\s\S]*?\/>/.exec(one)[0];
+      const key=n=>' AccelaID1="99AAA" AccelaID2="00000" AccelaID3="'+n+'"';
+      const bare=line.replace(/ AccelaID\d="[^"]*"/g,'');
+      const good=one.replace(line,bare.replace('<Details ','<Details'+key('00201')+' '));
+      let answer=good,main='';
+      await dvRoute(p,()=>answer);
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'+
+        '<Details RECORD_ID="'+id+'" ASI_EMAIL="pat@example.com" ASI_CONTACT_PERSON="Pat Example" ACTIVE_WORKFLOW="Permit Issuance" Intake_STATUS_DATE="2098-09-01T00:00:00" PlanReview_STATUS="Approved" PlanReview_STATUS_DATE="2098-09-22T00:00:00" '+main+'/></Details_Collection></Tablix1></Report>'}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await count(p,1);
+      const row=p.locator('.rec[data-record-id="'+id+'"]'),panel=row.locator('.cpanel');
+      const ticks=async()=>{if(!await panel.isVisible())await row.locator('.cbtn').click();return panel.locator('.pick:checked').count();};
+      assert.equal(await ticks(),1,'one good address');
+      main='B1_PER_ID1="99BBB" B1_PER_ID2="00000" B1_PER_ID3="00999"';await dvRefresh(p);
+      assert.match(await (async()=>{await (await openDetails(row)).click();const t=await p.locator('#drawerBody').innerText();
+        assert.equal(await p.locator('#drawerBody .pick:checked').count(),0,'Full Details');await p.keyboard.press('Escape');return t;})(),/Sources disagree/);
+      assert.equal(await ticks(),0,'two Accela keys');
+      main='';await dvRefresh(p);assert.equal(await ticks(),1,'they agree again');
+      answer=good.replace('</Details_Collection>',bare.replace('<Details ','<Details'+key('00201')+' ').replace(/Balance="[^"]*"/,'Balance="7"')+'</Details_Collection>');
+      await dvRefresh(p);assert.equal(await ticks(),0,'issuance rows that conflict');
+      answer=good;await dvRefresh(p);assert.equal(await ticks(),1);
+      answer=null;await dvRefresh(p);assert.equal(await ticks(),0,'a kept copy');
+      // Nor while it is asked for again.
+      let go;const held=new Promise(r=>{go=r;});
+      await p.route('**/db/issuance.xml',async r=>{await held;await r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:good});});
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>document.getElementById('refreshBtn').disabled);
+      assert.equal(await ticks(),0,'while it loads again');
+      await row.locator('.cbtn').click();assert.equal(await ticks(),0,'opened while it loads again');
+      go();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await ticks(),1,'current again');
+    });
+
+    await scenario("P1: fee changes across the row, details, Copy List and Contacts",async p=>{
+      const steps=dvDoc.sequence,id=steps[0].record;
+      let step=0;
+      await dvRoute(p,()=>step<0?null:steps[step].answer.replace('<Details ','<Details ApplicantEmail="sample@example.com" ApplicantName="Pat Example" '));
+      await p.clock.setFixedTime(new Date(2099,0,9,10));
+      await p.goto(origin);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,1);
+      const row=p.locator('.rec[data-record-id="'+id+'"]');
+      const fee='studio_t1539278124-1947755201-1687790868';
+      for(const [n,status,copy,action] of [
+        [0,'Balance Due','Balance Due $120','Check payment'],
+        [1,'Ready To Issue','Ready To Issue','Confirm in Accela'],
+        [-1,'Needs Verification','Needs Verification — Refresh required','Refresh issuance'],
+        [2,'Needs Verification','Needs Verification — Hold or lock','Check hold or lock']
+      ]){
+        step=n;if(n!==0)await dvRefresh(p);
+        assert.equal(await dvPill(p,id).innerText(),status);
+        assert.equal((await row.innerText()).includes('$120'),n===0);
+        assert.deepEqual(await copiedDecision(p,id),[copy,'01/05/2099','4']);
+        await (await openDetails(row)).click();
+        const detail=await p.locator('#drawerBody .dr-decision').innerText();
+        assert.ok(detail.includes(status) && detail.includes(action),detail);
+        assert.equal(detail.includes('$120'),n===0);
+        assert.match(detail,/Workflow Status: In Progress[\s\S]*Permit Issuance status date, 01\/05\/2099/);
+        await p.keyboard.press('Escape');
+        await row.locator('.cbtn').click();
+        assert.equal(await row.locator('.tmpl-opt input[value="'+fee+'"]').count(),n===0?1:0);
+        assert.equal(await row.locator('.tmpl-opt input:checked').inputValue(),n===0?fee:'issuance_blank');
+        // Issuance gave this address: while only a kept copy of it is shown, staff tick it themselves.
+        assert.equal(await row.locator('.pick').isChecked(),n!==-1);
+        assert.match(await row.locator('.email-summary').innerText(),n===-1?/^Choose an address\.$/:n===0?/Permit Balance Due, to 1 address/:/Blank Email, to 1 address/);
+      }
+    });
+
+    await scenario("P1: a reopened certificate separates task status, issue date and manual checks",async p=>{
+      const id=coCases.find(c=>c.id==='F03').record;
+      const line=coAnswer.split('\n').find(l=>l.includes('RecordID="'+id+'"'));
+      const next=line.replace('FeePaid="N"','FeePaid="Y"').replace('CoTaskReopened="N"','CoTaskReopened="Y"')
+        .replace('CoTaskStatus=""','CoTaskStatus="In Process"').replace('CoTaskComment=""','CoTaskComment="Private fixture note"');
+      const state={answer:coAnswer};
+      await coRoute(p,state);await coOpen(p);
+      const row=p.locator('.rec[data-record-id="'+id+'"]');
+      const flag='Certificate task was reopened';
+      for(const [answer,status,reason,date,basis] of [
+        [coAnswer,'Waiting: 1 open','Certificate fee not paid','11/20/2026','task start'],
+        [coAnswer.replace(line,next),'In Process',flag,'12/01/2026','task status date'],
+        ['abort','Waiting: 1 open','Refresh Certificate of Occupancy before acting, '+flag,'11/20/2026','task start']
+      ]){
+        if(answer!==coAnswer){state.answer=answer;await dvRefresh(p);}
+        const listed=await row.innerText();
+        assert.ok(listed.includes(status) && listed.includes(date),listed);
+        const [summary,from]=await copiedDecision(p,id);
+        assert.equal(summary,status+' — '+reason);
+        assert.equal(from,date);
+        await (await openDetails(row)).click();
+        const detail=await p.locator('#drawerBody .dr-decision').innerText();
+        assert.ok(detail.includes(status) && detail.includes(basis+', '+date),detail);
+        assert.equal(detail.includes('Ready To Issue'),status==='In Process');
+        for(const label of reason.split(', '))assert.ok(detail.includes(label) && listed.includes(label),label);
+        await p.keyboard.press('Escape');
+      }
+    });
+
+    await scenario("P1: Issued Permits arrives after Contacts opens on a reviewed permit",async p=>{
+      const step=dvDoc.sequence[1],id=step.record;
+      await dvRoute(p,()=>step.answer);
+      const reply=(r,body)=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':body.includes('DashboardIssuedPermits')?'3':'1'},body});
+      await p.route('**/ssrs.xml',r=>reply(r,'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'+
+        '<Details RECORD_ID="'+id+'" ASI_EMAIL="a@example.com" ASI_CONTACT_PERSON="Pat Example" ACTIVE_WORKFLOW="Permit Issuance" Intake_STATUS_DATE="2098-09-01T00:00:00" PlanReview_STATUS="Approved" PlanReview_STATUS_DATE="2098-09-22T00:00:00"/></Details_Collection></Tablix1></Report>'));
+      let release;
+      const gate=new Promise(resolve=>{release=resolve;});
+      await p.route('**/db/issued.xml',async r=>{
+        await gate;
+        return reply(r,'<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Details_Collection><Details RecordID="'+id+'" IssuedDate="2099-01-07" RecordGroup="Permitting" RecordType="Building" Status="Issued"/></Details_Collection></Report>');
+      });
+      await p.clock.setFixedTime(new Date(2099,0,9,10));
+      await p.goto(origin);const idle=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await idle();
+      const view=v=>p.locator('input[name=rt][value='+v+']').locator('..').click();
+      const row=p.locator('.rec[data-record-id="'+id+'"]');
+      const reminder=row.locator('.tmpl-opt input[value="studio_t1981350196-1855480435-1981996322"]');
+      try{
+        const request=p.waitForRequest('**/db/issued.xml');
+        await view('issued');await request;await view('plan');
+        await row.locator('.cbtn').click();
+        assert.ok(await reminder.isChecked());
+      }finally{release();}
+      // The list and its open panel are drawn again when Issued Permits has answered.
+      await p.waitForFunction(()=>!document.querySelector('#reportBadges [data-state=loading],#reportBadges [data-state=refreshing]'));
+      await idle();await reminder.waitFor({state:'detached'});
+      if(!await row.locator('.cpanel').isVisible())await row.locator('.cbtn').click();
+      assert.equal(await reminder.count(),0);
+      assert.ok(await row.locator('.tmpl-opt input[value="main_blank"]').isChecked());
+      await view('issued');await idle();
+      assert.deepEqual(await copiedDecision(p,id),['Issued','01/07/2099','2']);
+      assert.match(await row.innerText(),/01\/07\/2099[\s\S]*Issued/);
+      await (await openDetails(row)).click();
+      assert.match(await p.locator('#drawerBody .dr-decision').innerText(),/Issued[\s\S]*01\/07\/2099/);
+      await p.keyboard.press('Escape');
     });
 
     await scenario("DV1: one permit through balance due, payment, a failed refresh, a new hold, its release and completion",async p=>{
@@ -2347,7 +2548,8 @@ module.exports = async function (scenario, origin) {
       const type=async key=>{await p.waitForTimeout(1100);await p.locator('#queuePreset').focus();await p.keyboard.press(key);await p.waitForTimeout(150);
         return p.locator('#queuePreset').inputValue();};
       assert.equal(await type('o'),'all');await count(p,dvIn('issue').length);
-      assert.equal(await type('n'),'view:needinfo');          // Needs Information, which is shown
+      assert.equal(await type("n"),"all"); // Needs Information is a chip only.
+      assert.ok(await p.locator("[data-queue-view=needinfo]").isVisible());
       // Building Code: the same date is red, and Overdue finds it. The choice
       // does not follow into Online Permits, and is kept for the way back.
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,1);
@@ -2385,13 +2587,13 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(shown.lu,['all','mine','unassigned','applicant','ready','lmone','lmcheck','bpapproved','bpunchecked']);
       assert.deepEqual(shown.issue.filter(v=>!v.startsWith('view:')),['all','mine','unassigned','applicant']);
       // 7.76: no review there, so nobody assigned and none waiting for an applicant; with one choice the list is hidden.
-      assert.deepEqual(shown.issued,['all','view:needinsp','view:nextinsp','view:failinsp','view:expiring','view:renewal','view:expired']);assert.deepEqual(shown.co,['all']);
+      assert.deepEqual(shown.issued,['all']);assert.deepEqual(shown.co,['all']);
       // D-46: nor in the Issued Permits queues, where it would open Issued Permits.
       for(const rt of ['needinsp','nextinsp','failinsp','expiring','renewal','expired'])assert.ok(!shown[rt].includes('overdue'),rt);
       // 7.63: an Online Permits queue offers no choice that would silently leave it.
-      for(const rt of ['needinfo','intake','intakeother'])assert.deepEqual(shown[rt].filter(v=>['mine','applicant','unassigned','overdue'].includes(v)),[],rt);
+      for(const rt of ['needinfo','intake','intakeother'])assert.deepEqual(shown[rt].filter(v=>['mine','applicant','unassigned','overdue'].includes(v)),['mine','applicant'],rt);
       for(const rt of ['plan','zon','sign','hist'])assert.ok(shown[rt].includes('overdue'),rt);
-      for(const rt of ['plan','lu','issue','issued'])for(const value of shown[rt]){
+      for(const rt of ['plan','lu','issue'])for(const value of shown[rt]){
         await open(rt);await queue.selectOption(value);
         assert.equal(await queue.inputValue(),value,rt+' '+value);
         await open(rt);await queue.selectOption('all');
@@ -2402,7 +2604,7 @@ module.exports = async function (scenario, origin) {
       // Site Plan: O is its own choice there, not Overdue; N and I are Online Permits queues.
       await open('lu');
       assert.equal(await type('n'),'all');assert.equal(await type('i'),'all');assert.equal(await type('o'),'lmone');
-      await open('issued');assert.equal(await type('o'),'all');assert.equal(await type('m'),'all');
+      await open('issued');assert.equal(await queue.isVisible(),false);assert.equal(await queue.inputValue(),'all');
       await open('co');assert.equal(await queue.isVisible(),false);await open('plan');assert.equal(await queue.isVisible(),true);
       // A saved Overdue from before opens each of the two views as All.
       const answer=(url,file,schema)=>p.route(url,r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},
@@ -2482,7 +2684,7 @@ module.exports = async function (scenario, origin) {
       await count(p,unassigned.length);
       assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned','the saved filter is kept');
       await expectOrder('a saved filter opens oldest first',unassigned,-1);
-      await p.locator('#queuePreset').selectOption('view:needinfo');await count(p,inQueue('needinfo').length);
+      await p.locator('#queuePreset').selectOption('all');await count(p,inQueue('needinfo').length);
       await expectOrder('needinfo',inQueue('needinfo'),-1);
       await show('intake','intake');await expectOrder('intake',inQueue('intake'),-1);
       // Intake Task Still Open keeps the newest first; a row says its Intake status or its building permit, and the others add no line.
@@ -2500,12 +2702,15 @@ module.exports = async function (scenario, origin) {
       await expectOrder('chosen, after a refresh',inQueue('intake'),1);
       await show('intakeother','other');await p.locator('.rec:not(.hidden) .age').first().click();
       await expectOrder('chosen oldest',inQueue('other'),-1);
-      // Reset clears filters and leaves the chosen order alone, in Building Code and back in the queue.
-      await p.locator('#clear').click();await p.locator('input[name=rt][value=plan]:checked').waitFor({state:'attached'});
+      // Reset restores the queue's default order without leaving it.
+      await p.locator('#clear').click();
+      assert.ok(await p.locator('input[name=rt][value=intakeother]').isChecked());
+      await expectOrder('reset in place',inQueue('other'),1);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
       const plan=await p.locator('.rec:not(.hidden)').evaluateAll(l=>l.map(r=>r.dataset.age).filter(a=>a!=='').map(Number));
-      assert.ok(new Set(plan).size>1);assert.deepEqual(plan,plan.slice().sort((a,b)=>b-a),'Building Code after Reset');
+      assert.ok(new Set(plan).size>1);assert.deepEqual(plan,plan.slice().sort((a,b)=>a-b),'Building Code after Reset');
       await p.locator('input[name=rt][value=issue]').locator('..').click();
-      await show('intakeother','other');await expectOrder('left after Reset',inQueue('other'),-1);
+      await show('intakeother','other');await expectOrder('left after Reset',inQueue('other'),1);
     });
 
     await scenario("DV2: one permit from online submission through missing information and resubmission to Ready To Issue",async p=>{
@@ -2739,7 +2944,7 @@ module.exports = async function (scenario, origin) {
         same(c.id,'phones',want.map(s=>s.phone).filter(n=>n&&!panel.includes(n.replace(/\D/g,''))),[]);
         const boxes=await rec.locator('.cpanel .pick').all();
         if(boxes.length&&await rec.locator('.emailsel').count()){
-          for(const box of boxes)await box.check();
+          for(const box of boxes){if(await box.isDisabled())assert.match(await box.locator('..').innerText(),/Not a usable address/);else await box.check();}
           const n=drafts.length;await rec.locator('.emailsel').click();
           if(await rec.locator('.email-note').count()){
             await rec.locator('.email-note',{hasText:'Permit-draft'}).waitFor();
@@ -3041,7 +3246,9 @@ module.exports = async function (scenario, origin) {
         assert.equal((await label(CR.K)).trim(),'Contact (1) \u25be');
         await says(CR.K,'','read');await says(CR.M,'No contact on file','read');
         assert.deepEqual(await s.row(CR.K).locator('.cpanel .cn').allInnerTexts(),['Pat Example (Contractor, Applicant)']);
-        await panel(CR.K,true);await s.row(CR.K).locator('.cpanel .pick').check();
+        await panel(CR.K,true);
+        // The page ticked the only address (7.83); this is a person's own tick.
+        await s.row(CR.K).locator('.cpanel .pick').click();await s.row(CR.K).locator('.cpanel .pick').check();
         // The next read of the contacts fails; the copy on screen is old.
         assert.equal(await s.read(way.A,{[A.list]:'same',[A.contacts]:'fail'}),0,'a failed refresh draws nothing again');
         const words=await p.evaluate(id=>document.querySelector('.rec[data-record-id="'+id+'"] .cpanel .contact.muted').textContent,CR.K);
@@ -3222,7 +3429,7 @@ module.exports = async function (scenario, origin) {
       await scenario("D-35: Building Code says where to refresh the contacts of "+(way.A==='co'?"Certificate Of Occupancy":"Issued Permits")+", and nothing about an old copy beside its own",async p=>{
         const s=await returning(p),A=CR.VIEWS[way.A],OWN=CR.K,label=way.A==='co'?'Certificate Of Occupancy':'Issued Permits';
         const note=async()=>{await s.row(OWN).locator('.cbtn').click();const t=await s.row(OWN).locator('.cpanel .contact.muted').allInnerTexts();
-          assert.equal(await s.row(OWN).locator('.cpanel a[href="mailto:builder@example.com"]').count(),1,'its own contact');
+          assert.equal(await s.row(OWN).locator('.cpanel .pick[data-email="builder@example.com"]').count(),1,'its own contact');
           await s.row(OWN).locator('.cbtn').click();return t;};
         const show=async view=>{await p.locator('input[name=rt][value='+view+']').locator('..').click();s.view=view;await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
           await p.evaluate(()=>new Promise(done=>setTimeout(()=>requestAnimationFrame(()=>done()),80)));};

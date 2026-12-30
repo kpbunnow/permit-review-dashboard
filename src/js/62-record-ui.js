@@ -43,6 +43,8 @@ function recordControlSelector(active){
 function contactChoices(panel){
   var body = panel.querySelector(".tmpl-body");
   return {
+    manual: panel.hasAttribute("data-person"),
+    folded: body && body.hasAttribute("data-folded"),
     templateOpen: !!panel.querySelector(".tmpl-body.open"),
     picked: body && body.getAttribute("data-picked"),
     selected: Array.from(panel.querySelectorAll(".pick:checked")).map(function(e){
@@ -53,17 +55,24 @@ function contactChoices(panel){
 function restoreContactChoices(panel, state){
   var body = panel.querySelector(".tmpl-body"),
     toggle = panel.querySelector(".tmpl-toggle");
-  if (body) body.classList.toggle("open", state.templateOpen);
-  if (toggle) toggle.setAttribute("aria-expanded", String(state.templateOpen));
-  panel.querySelectorAll(".pick").forEach(function(e){
-    e.checked = state.selected.indexOf(e.getAttribute("data-email")) >= 0;
-  });
+  if (body && state.folded) { body.setAttribute("data-folded", ""); body.classList.toggle("open", state.templateOpen); }
+  if (toggle && state.folded) toggle.setAttribute("aria-expanded", String(state.templateOpen));
+  if (state.manual) {
+    panel.setAttribute("data-person", "");
+    var selected = state.selected.slice();
+    panel.querySelectorAll(".pick").forEach(function(e){
+      e.removeAttribute("data-auto");
+      var index = selected.indexOf(e.getAttribute("data-email"));
+      e.checked = !e.disabled && index >= 0;
+      if (e.checked) selected.splice(index, 1);
+    });
+  }
   // Only a person's pick outlives a refresh, and only while it is offered:
   // the page's own suggestion is made anew from the new record.
   if (body && state.picked) {
     body.setAttribute("data-picked", state.picked);
-    syncTemplateChoices(reviewType(), true, panel);
   }
+  syncTemplateChoices(reviewType(), true, panel);
 }
 
 // Sample the first visible record below the sticky filters. Avoid a layout
@@ -131,6 +140,10 @@ function captureRecordUi(){
 // built, so the filter pass sees the open panels; then (focus true) after
 // the pass, when it is known which rows are visible and can take focus.
 // A record that left the report simply has no row, and is skipped.
+// A failed refresh moves all Ready certificates to Waiting. The following
+// redraw cannot capture a reading position from the empty list. Keep only
+// its anchor until the same filters get a current answer or staff move on.
+var _certificatePlace = null;
 function restoreRecordUi(saved, focus){
   if (!saved) return;
   if (!focus && saved.focus) {
@@ -182,6 +195,15 @@ function restoreRecordUi(saved, focus){
       return;
     }
     target.focus({ preventScroll: true });
+  }
+  if (focus && reviewTypeDef(reviewType()).track === "cof") {
+    var filters = readFilters();
+    if (certificateReadyUnavailable(filters)) {
+      if (saved.anchor) _certificatePlace = {key: filterInputs(filters).key, anchor: saved.anchor};
+    } else if (_certificatePlace && STATE.certificateCurrent) {
+      saved.anchor = _certificatePlace.anchor;
+      _certificatePlace = null;
+    }
   }
   if (focus && (saved.anchor || saved.focus)) {
     var anchor = saved.anchor && listRowFor(saved.anchor.id);

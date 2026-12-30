@@ -14,23 +14,23 @@ module.exports = async function (scenario, origin) {
         body:'<Report xmlns="DashboardOnlineIntake" Name="DashboardOnlineIntake"><Intake><Details_Collection>'+filed('BLDRES-2099-0003','Example Counter')+filed('BLDRES-2099-0004','Example Other')+'</Details_Collection></Intake></Report>'}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,2);
-      await p.locator('#queuePreset').selectOption('view:intake');await count(p,2);
-      // 7.63: Mine is not offered here (it left for At Permit Issuance), so it is chosen there.
-      assert.deepEqual(await p.locator('#queuePreset option[value=mine]').evaluate(o=>[o.hidden,o.disabled]),[true,true]);
-      await p.locator('#queuePreset').selectOption('all');
+      await p.locator('#queueChips [data-queue-view=intake]').click();await count(p,2);
+      // 7.83: Mine stays in Intake. Return to the parent using the chip.
+      assert.deepEqual(await p.locator('#queuePreset option[value=mine]').evaluate(o=>[o.hidden,o.disabled]),[false,false]);
+      await p.locator('#queueChips [data-queue-view=issue]').click();
       await p.locator('#queuePreset').selectOption('mine');
       await p.locator('#myReviewer').selectOption('Example Counter');await count(p,1);
-      await p.locator('#queuePreset').selectOption('view:intake');
+      await p.locator('#queueChips [data-queue-view=intake]').click();
       assert.equal(await p.locator('.rec:not(.hidden)').count(),2,'the Intake queue must not inherit Mine from the exit action');
       assert.doesNotMatch(await p.locator('#activeFilterChips').innerText(),/Queue:/);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
       assert.equal(await p.locator('#queuePreset').inputValue(),'mine','parent queue survives the child-view transition');
       await count(p,1);
-      await p.locator('#queuePreset').selectOption('view:intake');await count(p,2);
+      await p.locator('#queueChips [data-queue-view=intake]').click();await count(p,2);
       await p.locator('#saveFiltersBtn').click();
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
       await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
-      assert.equal(await p.locator('#queuePreset').inputValue(),'view:intake');
+      assert.ok(await p.locator('input[name=rt][value=intake]').isChecked());
     });
 
     await scenario("latency review: saved staff filters survive row-family changes", async p=>{
@@ -184,7 +184,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#q').fill('Garage'); await count(p, 1);
       await p.waitForSelector('mark');
       assert.match(await p.locator('mark').first().innerText(), /garage/i);
-      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('#clear').click(); await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
       await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
       await p.locator('input[name=rt][value=sign]').locator('..').click(); await count(p, 1);
       assert.match(await p.locator('.rec:not(.hidden)').innerText(), /ZON-TEST/);
@@ -344,7 +344,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#activeFilters').isVisible(), false);
       await count(p, 7);
       // Reset still returns to the first view, as before.
-      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('#clear').click(); await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
       assert.equal(await p.locator('input[name=rt][value=plan]').isChecked(), true);
     });
 
@@ -354,7 +354,7 @@ module.exports = async function (scenario, origin) {
       const o1 = await order();
       // Several filter changes that do not change ages: same order.
       await p.locator('.f-cat[value="Needs Review"]').locator('..').click(); await count(p, 1);
-      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('#clear').click(); await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
       assert.equal(await order(), o1);
       // Every row shares one set of column widths (6.15 grid; the old
       // per-column measuring was removed in 6.24): a much longer name is cut
@@ -435,7 +435,7 @@ module.exports = async function (scenario, origin) {
       assert.equal((await clip()).split('\n').length,5);
       assert.equal(await focused(),'copyListBtn');
       await reset(false,400);
-      await p.locator('#copyListBtn').click();await p.locator('#problemBtn').click();
+      await p.locator('#copyListBtn').click();await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
       await p.locator('#problemKind').focus();
       await p.waitForFunction(()=>window.__clip!=='earlier text');
       assert.match(await clip(),/^Record\t/);
@@ -588,7 +588,7 @@ module.exports = async function (scenario, origin) {
         assert.equal(await btn.textContent(),want);};
       const open=async()=>{await p.goto(origin);await count(p,4);await ready();
         await p.locator('input[name=rt][value=issue]').locator('..').click();
-        await p.locator('#queuePreset').selectOption('view:intake');};
+        await p.locator('#queueChips [data-queue-view=intake]').click();};
       // First open: loading, with and without words in the search; then the rows.
       await open();
       await press('Still loading');
@@ -636,7 +636,7 @@ module.exports = async function (scenario, origin) {
       const press=async want=>{await btn.evaluate(b=>{b.firstChild.data='\u2026';});
         await btn.click();await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent!=='\u2026');
         assert.equal(await btn.textContent(),want);};
-      const queue=v=>p.locator('#queuePreset').selectOption('view:'+v);
+      const queue=v=>p.locator('#queueChips [data-queue-view='+v+']').click();
       const open=async(n=1)=>{hold();await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
         await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,n);};
       await open();

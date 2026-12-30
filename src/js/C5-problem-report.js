@@ -573,5 +573,10 @@ function wireProblemReport(){
   document.getElementById("problemEmailBtn").addEventListener("click", createProblemEmail);
   document.getElementById("problemCopyBtn").addEventListener("click", copyProblemText);
   document.getElementById("problemCloseBtn").addEventListener("click", closeProblemReport);
-  document.getElementById("problemDialog").addEventListener("close", forgetProblemRun);
+  document.getElementById("problemDialog").addEventListener("close", function(){
+    forgetProblemRun();
+    // Its button is in the closed More menu (7.83), which cannot take the focus back.
+    var at = document.activeElement;
+    if (at === document.body || this.contains(at)) document.getElementById("moreMenuBtn").focus({preventScroll: true});
+  });
 }

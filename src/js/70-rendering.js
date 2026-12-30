@@ -117,11 +117,15 @@ var _loadedMetaHtml = null;
 function refreshLoadedTime(data){
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
   var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
+  STATE.loadedAt = loadedAt;
   STATE.loadedText = reportLoadedText(loadedAt);
   updateLoadedMeta(reviewType());
 }
 
-function reportLoadedText(loadedAt){
+function reportLoadedText(loadedAt, full){
+  var zone = {timeZone: "America/Chicago"};
+  if (!full && loadedAt.toLocaleDateString("en-US", zone) === new Date().toLocaleDateString("en-US", zone))
+    return "Loaded " + loadedAt.toLocaleTimeString("en-US", {hour:"numeric", minute:"2-digit", timeZone:zone.timeZone}) + " CT";
   var genTime = loadedAt.toLocaleString("en-US", {
     month: "long", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit", hour12: true,
@@ -135,13 +139,18 @@ function updateLoadedMeta(rt){
   if (!metaEl || !STATE.loadedText) return;
   var view = reviewTypeDef(rt);
   var moduleNote = metaEl.getAttribute("data-module-note");
-  var loaded = STATE.loadedText;
+  var stamp = view.loadedText ? ((STATE.reports || {})[view.report || "main"] || {}).at : STATE.loadedAt;
+  metaEl.title = stamp ? reportLoadedText(stamp, true) : "";
+  var loaded = stamp ? reportLoadedText(stamp) : STATE.loadedText;
   // A view whose report says more about itself (Site Plan: its scope).
   if (view.loadedText) loaded = view.loadedText((STATE.reports || {})[view.report || "main"]);
   // On its first load the yellow flag says that the report is coming.
   if (view.loadedText && freshnessState((STATE.reports || {})[view.report || "main"], new Date()) === "loading") loaded = "";
   var parts = [esc(loaded), esc(moduleNote || "")];
   var html = parts.filter(Boolean).join(" \u00b7 ");
+  // A printout is read on another day, so it has the whole date.
+  if (stamp && loaded) html = '<span class="screen-only">' + html + '</span><span class="print-only">' +
+    [esc(loaded.replace(reportLoadedText(stamp), reportLoadedText(stamp, true))), parts[1]].filter(Boolean).join(" \u00b7 ") + '</span>';
   if (html !== _loadedMetaHtml) { metaEl.innerHTML = html; _loadedMetaHtml = html; }
 }
 
@@ -908,10 +917,10 @@ function renderTrackBlock(p, b){
   // A track may draw its own line in place of the plain comment (lineHtml;
   // Issued permits, 7.35). The comment itself stays the task's: search,
   // Copy list and drafts read it, not the screen.
-  var verify = b.track === "iss" && b.sub === SUB_ISS_VERIFY;
-  var owed = verify || b.track === "iss" && b.sub === SUB_ISS_BALANCE ? renderBalancePill(issuanceAmount(p)) : "";
   var at = def.readyOverride ? issuanceRowStatus(p) : null;
-  var asked = b.track === "iss" ? issuanceAskedText(p, b.sub) : "";
+  var info = b.track === "iss" ? issuancePresentation(p, b, null, issuanceAmount(p)) : null;
+  var verify = info && info.verify, owed = info ? renderBalancePill(info.amount) : "";
+  var asked = info && info.asked;
   var iss = owed || asked ? '<span class="rec-iss">' + owed + (asked ? '<span class="iss-why">' + esc(asked) + '</span>' : "") + '</span>'
     : b.track === "iss" || b.track === "itk" || b.track === "cof" ? "" : at ? issuanceAsideHtml(p, at, b) : recordIssHtml(p);
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at, b.track === "cof" ? certificateStatusTitle(p.cof_item) : "") +
@@ -929,7 +938,8 @@ function issuancePillHtml(b, at){
     (b && clean(b.status) ? "Review status: " + taskStatusText(b.track, b.status, b.sub, b.recordStatus) + ". " : "") + at.title);
 }
 function issuanceAsideHtml(p, at, b){
-  var html = renderBalancePill(issuanceAmount(p)) + (at.sub === SUB_ISS_VERIFY ? [] : [at.why, b ? issuanceOpenReview(b, b.track) : ""]).filter(Boolean).map(function(t){
+  var info = issuancePresentation(p, b, at, issuanceAmount(p));
+  var html = renderBalancePill(info.amount) + (info.verify ? [] : [at.why, info.review]).filter(Boolean).map(function(t){
     return '<span class="iss-why">' + issuanceTextHtml(p, t) + '</span>';
   }).join("");
   return html ? '<span class="rec-iss">' + html + '</span>' : "";

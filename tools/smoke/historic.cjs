@@ -186,7 +186,7 @@ module.exports = async function (scenario, origin) {
           const section=document.querySelector('input[name=section][value="'+(view==="lu"?"lu":"bcr")+'"]');pick(section);
           pick(document.querySelector('input[name=rt][value="'+view+'"]'));await quiet();
           document.querySelectorAll(".f-cat:checked,.f-needsub:checked").forEach(c=>c.click());
-          const queue=document.getElementById("queuePreset"),child=queue.value.startsWith("view:");
+          const queue=document.getElementById("queuePreset"),child=!queue.querySelector("option[value=online-unassigned]").disabled;
           if(rule.startsWith("queue_")){const v=rule.slice(6);queue.value=v==="unassigned"&&child?"online-unassigned":v;queue.dispatchEvent(new Event("change"));}
           else{document.querySelectorAll(".f-cat")[!rule.startsWith("sub_")?card:/^sub_(under|received)$/.test(rule)?1:4].click();
             if(rule.startsWith("sub_"))document.querySelectorAll(".f-needsub")[["sub_under","sub_received","sub_ready","sub_balance","sub_verify"].indexOf(rule)].click();}
@@ -354,13 +354,13 @@ module.exports = async function (scenario, origin) {
       await openFilters(p); await p.locator('.f-rev[value="Hannah Historian"]').locator('..').click();
       await count(p, 3);      // her unfinished records; approval-only is excluded
       // Reset goes back to the Building tab (as for every view); return to Historic.
-      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('#clear').click(); await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
       // Status cards work on this view; Approved is labelled plainly.
       assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(), /^Has Approved Tasks$/);
       await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 2);      // TEST-2026-0002 and -90008 (its Historic task wants a resubmit)
       // The other views never show a Historic-only permit.
-      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('#clear').click(); await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
       assert.doesNotMatch(await p.locator('#list').innerText(), /BLDRPR-2026-90001/);
       // Two tasks: Landmark Review and Local Historic Review, told apart by label.
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
@@ -387,7 +387,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await rec9.locator('.track.t-hist:not(.hidden)').getAttribute('data-label'), "Local Historic Review");
       // A reviewer on either task finds the permit.
       await openFilters(p); await p.locator('.f-rev[value="Lena Landmark"]').locator('..').click(); await count(p, 2);   // -90007 and -90008
-      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('#clear').click(); await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
       // Header line names what was set aside.
       const health = await p.locator('#dataHealth').textContent();
@@ -403,7 +403,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
       const rec = p.locator('.rec', { hasText: 'BLDRPR-2026-90001' });
       await rec.locator('.cbtn').click();
-      await rec.locator('.tmpl-toggle').click();
+      assert.equal(await rec.locator('.tmpl-toggle').getAttribute('aria-expanded'),'true');
       // Only the Historic template and Blank Email are offered here, and the template is the ticked one.
       const shown = await rec.locator('.tmpl-opt:visible').allInnerTexts();
       assert.deepEqual(shown.map(s => s.trim()), ["Historic or Landmark Application Instructions","Blank Email"]);
@@ -424,10 +424,10 @@ module.exports = async function (scenario, origin) {
       assert.match(clip[0], /Illustrated Design Standards \(PDF\)/);
       assert.match(await rec.locator('.email-note').innerText(), /message is copied/);
       // On another view the same permit offers the ordinary templates, not this one.
-      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('#clear').click(); await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
       const rec2 = p.locator('.rec', { hasText: 'TEST-2026-0002' });
       await rec2.locator('.cbtn').click();
-      await rec2.locator('.tmpl-toggle').click();
+      assert.equal(await rec2.locator('.tmpl-toggle').getAttribute('aria-expanded'),'true');
       const other = (await rec2.locator('.tmpl-opt:visible').allInnerTexts()).map(s => s.trim());
       assert.deepEqual(other, ["Blank Email"]);
     });
