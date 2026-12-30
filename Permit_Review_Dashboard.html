@@ -14570,6 +14570,11 @@ function setCertificateVerdict(item, current, conflict){
 // complete in Accela yet: the row and Copy List say so.
 function certificateIdleText(item){ return item.chip === CERTIFICATE_SUB_IDLE ? "Task Not Active" : ""; }
 
+// A display caution, separate from the checks that decide the card.
+function certificateManualChecks(item){
+  return [certificateIdleText(item)].concat(item.verdict.flags).filter(Boolean);
+}
+
 function certificateStatusText(v){
   if (v.group === "cleanup") return v.reason;
   if (v.group === "ready") return "Ready To Issue";
@@ -14770,7 +14775,7 @@ function certificateSourceHtml(){
     esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
 }
 function certificateDetailHtml(p){
-  var v = p.cof_item.verdict, html = certificateNoteHtml(p) + certificateFactsHtml(p) + certificateSignoffs(p);
+  var v = p.cof_item.verdict, checks = certificateManualChecks(p.cof_item), html = certificateNoteHtml(p) + certificateFactsHtml(p) + certificateSignoffs(p);
   if (certificateOthers(p).length) html += '<p class="dr-muted">Other related records (not counted):</p>' + certificateOthersHtml(p);
   html += certificateUnreadableHtml(p);
   if (v.group === "cleanup") {
@@ -14778,7 +14783,7 @@ function certificateDetailHtml(p){
   } else {
     html += '<p><strong>' + esc(v.group === "ready" ? "Ready To Issue." : "Still open:") + '</strong></p>' +
       (v.open.length ? certificateListHtml("cof-open", v.open) : '') +
-      (v.flags.length ? '<p><strong>Check by hand:</strong></p>' + certificateListHtml("cof-flags", v.flags) : '');
+      (checks.length ? '<p><strong>Check by hand:</strong></p>' + certificateListHtml("cof-flags", checks) : '');
   }
   return html + certificateSourceHtml();
 }
@@ -19005,6 +19010,9 @@ function emailFields(p, scope){
   var sd = templateScopeDef(scope);
   var issued = p.isd_item, inspections = issued && issued.insp;
   var record = sd.record ? p[sd.record] : issued || p.itk_item;
+  // The certificate source covers permits outside the Issued Permits window.
+  // Its task date can change on each status update. Only issued is the issue date.
+  var issueDate = sd.record === "cof_item" ? record && record.issued : issued && issued.date;
   var evidence = !p.iss_conflict && p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
   // A review view at Permit Issuance: the amount on its row (7.58), never an
   // older one. Historic and Site Plan rows show the report's, as their emails do.
@@ -19017,7 +19025,7 @@ function emailFields(p, scope){
   return {
     amount: amount || (/^\$?0+(?:\.0+)?$/.test(clean(raw)) ? "$0.00" : "[BALANCE]"),
     filed: detail(fmtDate(filingDate(p, sd)), "FILED DATE"),
-    issued: detail(fmtDate(issued && issued.date), "ISSUE DATE"),
+    issued: detail(fmtDate(issueDate), "ISSUE DATE"),
     permitType: detail(record && record.type, "PERMIT TYPE"),
     recordStatus: detail(record && (record === issued ? record.status : record.recordStatus), "RECORD STATUS"),
     historicDistrict: detail(p.hist_district, "DISTRICT"),
@@ -19141,7 +19149,7 @@ var SUGGESTED_TEMPLATES = {
   "studio_dash_historic_instructions": function(){ return true; },
   // ISSUE_REMINDER
   "studio_t1981350196-1855480435-1981996322": function(p){
-    return !p.has_isd && readyToIssueOrBalance(p) &&   // "has not yet been issued"
+    return readyToIssueOrBalance(p) &&
       !issuanceAskedText(p, SUB_ISS_BALANCE);           // nor when something else was asked of the applicant
   }
 };
@@ -19158,7 +19166,10 @@ function templateOfferedFor(t, p){
   if (t.rule && identityConflict(p)) return false;
   // These three say how far a review is, which an issued permit is past. A
   // filter (templateFilterMatches) follows its list, Issued Permits' too.
-  if (/^(?:waiting|issue|intake)$/.test(t.rule || "") && p.has_isd) return false;
+  // Apply before suggesting or opening a draft, including a manual selection
+  // left open when another source arrived.
+  var beforeIssue = t.id === ISSUE_REMINDER || /^(?:waiting|issue|intake)$/.test(t.rule || "");
+  if (beforeIssue && (p.has_isd || (p.cof_item && p.cof_item.issued))) return false;
   if (t.rule === "intake") return intakeQueue(p) === "intake" && intakeOnline(p.itk_item) && !p.has_iss && !p.ready;
   if (t.rule === "waiting") return !p.ready && !p.has_iss;
   if (t.rule === "issue") return readyToIssueOrBalance(p);
@@ -19602,8 +19613,9 @@ function drawerDecisionHtml(p, view, t, tasks, lead){
     if (v.group === "waiting") cell("Still open (" + v.open.length + ")", certificateListHtml("cof-open", v.open), "dd-next");
     else cell("Next Step", v.group === "ready" ? '<strong>Confirm in Accela before issuing</strong>' :
       '<strong>' + esc(v.reason) + '</strong>' + drawerSub(certificateCleanupText(v)), "dd-next");
-    cell("Check By Hand" + (v.flags.length ? " (" + v.flags.length + ")" : ""), v.flags.length ? certificateListHtml("cof-flags", v.flags) :
-      '<span class="dr-muted">Nothing flagged</span>', v.flags.length ? "dd-warn" : "");
+    var checks = certificateManualChecks(p.cof_item);
+    cell("Check By Hand" + (checks.length ? " (" + checks.length + ")" : ""), checks.length ? certificateListHtml("cof-flags", checks) :
+      '<span class="dr-muted">Nothing flagged</span>', checks.length ? "dd-warn" : "");
   } else if (t && t.track === "isd") {
     var insp = issuedDecision(p.isd_item, STATE.today);
     cell("Latest Inspection", insp.latest, "dd-next");
@@ -21250,10 +21262,9 @@ function listCopyRow(r, rt, approvalGap){
   if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
-  // Everything to check (what is open is only counted here, so nothing is left
-  // out as said); never the task's comment, which is free text.
+  // Include the same blockers and checks as Full Details, never the free-text comment.
   if (trk === "cof" && p.cof_item) {
-    var toCheck = [certificateIdleText(p.cof_item)].concat(p.cof_item.verdict.flags).filter(Boolean);
+    var toCheck = p.cof_item.verdict.open.concat(certificateManualChecks(p.cof_item));
     if (toCheck.length) status += " — " + toCheck.join(", ");
   }
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";

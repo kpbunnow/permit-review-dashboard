@@ -19,7 +19,7 @@
 // SCALE_RECORDS changes the size (SCALE_RECORDS=1000 for today's queues,
 // 20000 for a stress run); SCALE_PDF=1 also renders the print output to a PDF.
 // SCALE_ISSUED=40000 (6.38) also answers the Issued Permits list with that
-// many two-year permits, three contacts each and an inspection summary, and
+// many permits over ten years, three contacts each and an inspection summary, and
 // times opening it and its
 // queues.
 // SCALE_INTAKE=5000 (6.55) answers the Online Permits intake list with that
@@ -138,7 +138,7 @@ function pageHtml(){
   let html = fs.readFileSync(path.join(root, 'Permit_Review_Dashboard.html'), 'utf8');
   const end = html.lastIndexOf('})();');
   return html.slice(0, end) +
-    'window.__scale={STATE:STATE,PERF:PERF,pageSize:CONFIG.LIST_PAGE_ROWS,passes:0,taskLoads:0};var scaleFilter=perfFilter;perfFilter=function(ms){window.__scale.passes++;return scaleFilter(ms);};' +
+    'window.__scale={rows:listRows,matches:()=>listRows().filter(r=>!r.classList.contains("hidden")),STATE:STATE,PERF:PERF,pageSize:CONFIG.LIST_PAGE_ROWS,passes:0,taskLoads:0};var scaleFilter=perfFilter;perfFilter=function(ms){window.__scale.passes++;return scaleFilter(ms);};' +
     'var scaleSource=perfSource;perfSource=function(id,facts){if(id==="tasks")window.__scale.taskLoads++;if(id==="intake")window.__scale.intakeLoads=(window.__scale.intakeLoads||0)+1;return scaleSource(id,facts);};' +
     html.slice(end);
 }
@@ -194,8 +194,8 @@ async function main(){
 
     await lap('load', async () => { await p.goto(origin); await idle(); });
     const after = await p.evaluate(() => ({
-      listed: document.querySelectorAll('.rec').length,
-      shown: document.querySelectorAll('.rec:not(.hidden)').length,
+      listed: window.__scale.rows().length,
+      shown: window.__scale.matches().length,
       domNodes: document.getElementsByTagName('*').length,
       heapMb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null,
       storageKb: (() => { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) { return null; } return Math.round(n / 1024); })(),
@@ -238,7 +238,7 @@ async function main(){
       await idle();
     });
     const end = await p.evaluate(() => ({heapMb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null,
-      listed: document.querySelectorAll('.rec').length, taskLoads: window.__scale.taskLoads}));
+      listed: window.__scale.rows().length, taskLoads: window.__scale.taskLoads}));
     if (end.taskLoads !== taskLoads + 1) throw Error('Refresh must commit exactly one new Assignments answer');
     if (process.env.SCALE_ISSUED) {
       const issuedMb = Math.round(Buffer.byteLength(bodies['/db/issued.xml'][0]) / 1e5) / 10;
@@ -250,12 +250,13 @@ async function main(){
           !document.getElementById('refreshBtn').disabled);
       });
       // Guard both sides of the optimization. A fast partial result or
-      // constructing every offscreen body is a regression.
+      // constructing every offscreen body is a regression. Count matches and
+      // capped rows in the logical list, but verify actual bodies in the DOM.
       const initial = await p.evaluate(() => ({
         pageSize: window.__scale.pageSize,
-        matches: document.querySelectorAll('#list .rec:not(.hidden)').length,
+        matches: window.__scale.matches().length,
         opened: document.querySelectorAll('#list .rec:not(.hidden):not(.rec-shell)').length,
-        capped: document.querySelectorAll('#list .rec:not(.hidden).rec-capped').length
+        capped: window.__scale.matches().filter(r => r.classList.contains('rec-capped')).length
       }));
       if (initial.matches !== +process.env.SCALE_ISSUED || initial.opened + initial.capped !== initial.matches ||
           initial.opened !== Math.min(initial.matches, initial.pageSize || initial.matches))
@@ -266,7 +267,9 @@ async function main(){
           await p.evaluate(v => { const q = document.getElementById('queuePreset'); q.value = v === 'issued' ? 'all' : 'view:' + v; q.dispatchEvent(new Event('change', {bubbles: true})); }, view);
           await p.waitForFunction(v => document.querySelector('input[name=rt][value="' + v + '"]').checked, view);
         });
-      console.log(JSON.stringify({issued: +process.env.SCALE_ISSUED, issuedMb, shown: await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length),
+      const shown = await p.evaluate(() => window.__scale.matches().length);
+      if (shown !== initial.matches) throw Error('Returning to Issued Permits lost the full list: ' + shown);
+      console.log(JSON.stringify({issued: +process.env.SCALE_ISSUED, issuedMb, shown,
         heapMb: await p.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null)}));
     }
     if (intakeRecords) {
@@ -284,11 +287,11 @@ async function main(){
         await lap('queue_' + view, async () => {
           await p.locator('#queueChips [data-queue-view="' + view + '"]').click();
           await p.waitForFunction(v => document.querySelector('input[name=rt][value="' + v + '"]').checked, view);
-          const shown = await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length);
+          const shown = await p.evaluate(() => window.__scale.matches().length);
           if (shown !== want[view]) throw Error('queue ' + view + ' lists ' + shown + ', expected ' + want[view]);
         });
       await lap('intake_search', () => search('Example Builder 42 Ln'));
-      const found = await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length);
+      const found = await p.evaluate(() => window.__scale.matches().length);
       await lap('intake_search_clear', () => search(''));
       await lap('intake_metrics', async () => { await p.locator('#metricsBtn').click(); await p.waitForSelector('#metricsPanel:not(.hidden)'); });
       const trend = await p.locator('#metricsPanel').innerText();
@@ -300,14 +303,14 @@ async function main(){
         await p.waitForFunction(b => (window.__scale.intakeLoads || 0) > b && !document.getElementById('refreshBtn').disabled, loads);
       });
       // Recovery: a failed refresh keeps every listed record and says so.
-      const listed = await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length);
+      const listed = await p.evaluate(() => window.__scale.matches().length);
       failIntake = true;
       await lap('intake_failed_refresh', async () => {
         await p.locator('#refreshBtn').click();
         await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled && window.__scale.STATE.reports.intake &&
           window.__scale.STATE.reports.intake.stale);
       });
-      const kept = await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length);
+      const kept = await p.evaluate(() => window.__scale.matches().length);
       if (kept !== listed) throw Error('a failed intake refresh changed the list from ' + listed + ' to ' + kept);
       failIntake = false;
       await lap('intake_recovered', async () => {

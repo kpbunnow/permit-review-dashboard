@@ -308,7 +308,7 @@
    "clock": {"co": ["CoTaskStatusDate", "CoTaskStart", "IssuedDate"]},
    "columns": {
     "RecordID": ["{permit.B1_ALT_ID}", "required row details email search"],
-    "IssuedDate": ["{issue.G6_STAT_DD}", "~row details ~search ~clock"],
+    "IssuedDate": ["{issue.G6_STAT_DD}", "~row details email ~search ~clock"],
     "Status": ["{permit.B1_APPL_STATUS}", "details email"],
     "RecordType": ["{permit.B1_PER_TYPE}", "~details ~email"],
     "RecordSubType": ["{permit.B1_PER_SUB_TYPE}", "details email"],

@@ -214,3 +214,33 @@ test("The last inspection's notes are never put in by themselves: staff copy wha
   assert.equal(t.editor(p),"02/01/2099 Final Failed\n[ENTER LAST INSPECTION NOTES]");
   assert.ok(d.emailNeedsFilling({subject:"Test",body:t.editor(p)}));
 });
+
+test("An issued permit cannot get the not-yet-issued reminder, even by manual selection", () => {
+  const d=load({}, "issuanceVerdict=function(){return {sub:SUB_ISS_READY};};");
+  const p=d.makePermit("BLDNRC-2099-00101");
+  d.mergeRow(p,{RECORD_ID:p.record_id,PlanReview_STATUS:"Approved",ACTIVE_WORKFLOW:"Permit Issuance"});
+  const offered=()=>d.emailChoices("plan",p).some(t=>t.id==="studio_"+MINE.ready);
+  assert.ok(offered());
+  p.has_isd=true;
+  assert.equal(offered(),false);
+  p.has_isd=false;
+  p.has_cof=true;
+  p.cof_item=d.certificateItemFromRow({IssuedDate:"2099-01-08"});
+  assert.equal(offered(),false);
+  assert.equal(d.defaultTemplate("plan",p).id,"main_blank");
+  p.cof_item=d.certificateItemFromRow({IssuedDate:""});
+  assert.ok(offered());
+});
+
+test("Certificate templates use the permit issue date, never the task date or a different queue's date", () => {
+  const d=withStudio("co","manual","Issued {issued}");
+  const p=d.makePermit("BLDNRC-2099-00101");
+  p.has_cof=true;
+  p.cof_item=d.certificateItemFromRow({IssuedDate:"2099-01-08",CoTaskActive:"Y",CoTaskStart:"2099-02-11"});
+  const body=()=>d.ALL_EMAIL_TEMPLATES.find(t=>t.id==="studio_fixture").editor(p);
+  assert.equal(body(),"Issued 01/08/2099");
+  p.isd_item={date:new Date(2099,2,12)};
+  assert.equal(body(),"Issued 01/08/2099");
+  p.cof_item.issued=null;
+  assert.equal(body(),"Issued [ENTER ISSUE DATE]");
+});
