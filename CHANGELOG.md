@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.86
+
+- **Issued Permits leaves out every closed permit.** A permit is now closed when its record status is Closed, also when Accela has no closed date for it. About 13,800 permits issued more than ten years ago were like that, and counted in the queues although nothing is left to do. A permit at Withdrawn, Expired or Revoked without a closed date stays listed, so that it can be closed in Accela.
+
 ## 7.85
 
 - **Issued Permits goes back twenty years** (7,306 days by issue date; it was ten years, 3,654 days), so the old open permits can be cleaned up. The queue rules, the limits (120,000 permits, 300,000 contacts) and the time limits are unchanged. Certificate Of Occupancy is not affected: it lists permits of any age.

@@ -220,6 +220,11 @@ class IssuedPopulationTests(unittest.TestCase):
         self.add("zoning", 30, kind="Zoning")
         self.add("old", 7306)
         self.add("closed", 5, closed=True)
+        # 7.86 (D-124): the record status Closed is closed too, without a date.
+        self.add("status-closed", 5, status="Closed")
+        self.add("status-closed-spaces", 5, status=" CLOSED ")
+        self.add("status-closed-long-ago", 6000, status="Closed")
+        self.add("withdrawn", 5, status="Withdrawn")
         self.add("never-issued", None)
         self.add("no-detail", detail=False)
         self.add("void", status="VOID")
@@ -236,9 +241,9 @@ class IssuedPopulationTests(unittest.TestCase):
         self.add("reissued", tasks=[("Permit Issuance", "Issued", "Y", 200),
                                     ("Permit Issuance", "Issued", "Y", 10)])
         self.add("issued-long-ago", tasks=[("Permit Issuance", "Issued", "Y", 8000)])
-        self.assertEqual(self.listed(), ["edge", "null-status", "reissued", "today", "zoning"])
+        self.assertEqual(self.listed(), ["edge", "null-status", "reissued", "today", "withdrawn", "zoning"])
         # The diagnostic counts exactly the listed population, once per permit.
-        self.assertEqual(self.probe(), 5)
+        self.assertEqual(self.probe(), 6)
 
     def test_future_issuance_is_outside_the_window_and_probe(self):
         self.add('future'); self.add('today', 0)

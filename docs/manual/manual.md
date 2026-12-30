@@ -424,7 +424,8 @@ For applicant messages, see [Email templates](#sending-an-email-from-a-template)
 
 ![The Issued Permits view](images/view-issued.png "The Queue row leads to six follow-up queues.")
 
-This view covers permits issued in the last twenty years and not closed.
+This view covers permits issued in the last twenty years and not closed. A permit
+is closed when Accela has a closed date for it or its record status is Closed.
 It loads when you open it, which can take a few minutes. A queue may have its
 own status cards after you select it. The same permit can meet more than one
 queue rule.

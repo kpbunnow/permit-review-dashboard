@@ -1166,7 +1166,7 @@ DROP TABLE #hp;
 #     "Issued" only says the status was last set then). 5,419 permits on
 #     December 9. A permit re-issued later keeps its latest "Issued" date.
 #   - B1_CLOSED_DATE is set when a permit is finaled, expired or withdrawn;
-#     empty means still open.
+#     empty means still open, unless the record status is Closed (7.86, below).
 #   - BPERMIT_DETAIL's primary key is B1PERMIT's, so the join cannot repeat a
 #     permit, and the task date is one aggregate per permit (CROSS APPLY
 #     always yields one row; NULL when never issued). BWORKDES is joined as ISSUANCE_SQL does.
@@ -1181,6 +1181,15 @@ DROP TABLE #hp;
 # latest date is older has none (a later re-issue still wins). A future-dated
 # task still leaves its permit out, as before (the upper bound reads the
 # latest in-window date).
+# 7.86 (D-124, maintainer, December 30, 2026): a permit is closed when it has a
+# closed date OR its record status is Closed. The date alone let 13,819 permits
+# through (all issued more than ten years ago, all with their Closed task
+# completed): a batch job closed them in 2013 without writing the date. Only
+# the status Closed counts: Withdrawn, Expired, Revoked and the rest without a
+# closed date stay listed, to be closed in Accela.
+ISSUED_NOT_CLOSED_SQL = """PD.B1_CLOSED_DATE IS NULL
+  AND UPPER(LTRIM(RTRIM(COALESCE(A.B1_APPL_STATUS,'')))) <> 'CLOSED'"""
+
 ISSUED_CANDIDATE_FROM_SQL = r"""FROM (SELECT G.SERV_PROV_CODE, G.B1_PER_ID1, G.B1_PER_ID2, G.B1_PER_ID3,
              MAX(G.G6_STAT_DD) AS IssuedDate
       FROM dbo.GPROCESS AS G
@@ -1197,7 +1206,7 @@ JOIN dbo.BPERMIT_DETAIL AS PD
  AND PD.B1_PER_ID2 = A.B1_PER_ID2 AND PD.B1_PER_ID3 = A.B1_PER_ID3
 """ + BUILDING_PERMIT_SCOPE_SQL + r"""
   AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
-  AND PD.B1_CLOSED_DATE IS NULL"""
+  AND """ + ISSUED_NOT_CLOSED_SQL
 
 # The same population found the 6.11-6.38 way: the latest Issued date of every
 # Building and Zoning permit ever, filtered by date afterwards. Kept only for
@@ -1216,7 +1225,7 @@ CROSS APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate
 """ + BUILDING_PERMIT_SCOPE_SQL + r"""
   AND iss.IssuedDate >= DATEADD(day, -7305, CAST(GETDATE() AS date))
   AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
-  AND PD.B1_CLOSED_DATE IS NULL"""
+  AND """ + ISSUED_NOT_CLOSED_SQL
 
 ISSUED_WINDOW_START_SQL = "DATEADD(day, -7305, CAST(GETDATE() AS date))"
 
