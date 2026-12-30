@@ -98,7 +98,7 @@ function compare(D, got, cases) {
 }
 const handCounts = cases => cases.filter(c => c.expect.listed).reduce((n, c) => (n[c.expect.queue]++, n),
   // B01-B03, B06, B12 and B14: trade permits in Intake that are no online submittal.
-  {intake: 0, needinfo: 0, other: 0, trades: cases.filter(c => /^B(01|02|03|06|12|14)$/.test(c.id)).length});
+  {intake: 0, needinfo: 0, other: 0, trades: cases.filter(c => /^B(01|02|03|06|12|14|16)$/.test(c.id)).length});
 
 test('DV2: every case shows its hand-written queue, status, age, warning, views and contacts, for every seed', () => {
   for (const seed of SEEDS) {

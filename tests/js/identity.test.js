@@ -13,7 +13,7 @@ const mainRow = (id, ids) => '<Details RECORD_ID="' + id + '" ADDR_LINE="1 Examp
 const issXml = rows => '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>' +
   rows.join('') + '</Details_Collection></Issuance></Report>';
 const issRow = (id, ids, extra) => '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="' + id + '" ProcessId="5" StepId="9" Task="Permit Issuance" Status="Ready" ' +
-  'Balance="0.00" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" Address="9 Other St"' +
+  'Balance="0.00" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" ProfCount="1" Address="9 Other St"' +
   (ids ? ' AccelaID1="' + ids[0] + '" AccelaID2="' + ids[1] + '" AccelaID3="' + ids[2] + '"' : '') + (extra || '') + ' />';
 
 function setup(main, iss) {

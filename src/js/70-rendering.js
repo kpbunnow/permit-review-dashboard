@@ -223,12 +223,13 @@ var NEEDS_REVIEW_SUBS = [
 // 7.73 (D-106): At Permit Issuance opens the same way in a view that sets
 // issuanceSubs (Building Code since 7.74, D-107), into the answers the Online
 // Permits cards give. Few of these permits wait on another building permit, so
-// that choice (`quiet`) shows only while one does.
+// that choice (`quiet`) shows only while one does; Needs Professional likewise.
 var ISSUANCE_SUBS = [
   { value: SUB_ISS_READY,   label: SUB_ISS_READY,   why: "Balance $0, every fee invoiced, no holds and nothing else open, in current data. Confirm in Accela before issuing." },
   { value: SUB_ISS_BALANCE, label: SUB_ISS_BALANCE, why: "A balance is due and nothing else is in the way. Without current issuance data, only the balance is known." },
   { value: SUB_ISS_VERIFY,  label: SUB_ISS_VERIFY,  why: "Check fees, holds, open tasks or missing information. Point at the status of a row, or open Full Details, for the reason." },
-  { value: SUB_ISS_BUILDING, label: SUB_ISS_BUILDING, quiet: true, why: "Linked in Accela to a building permit that is not issued. The row names it." }
+  { value: SUB_ISS_BUILDING, label: SUB_ISS_BUILDING, quiet: true, why: "Linked in Accela to a building permit that is not issued. The row names it." },
+  { value: SUB_ISS_PROFESSIONAL, label: SUB_ISS_PROFESSIONAL, quiet: true, why: "No licensed professional is listed on the record in Accela. Add one before issuing. A balance may be due as well; the row shows it." }
 ];
 // The card a smaller choice belongs to, or "" for a value that is none.
 function subChipCard(value){
@@ -926,7 +927,7 @@ function renderTrackBlock(p, b){
   return trackOpenTag(p, b) + trackRowHtml(b, def, iss, at, b.track === "cof" ? certificateStatusTitle(p.cof_item) : "") +
     // Not "Balance due $355." under a row whose status already says it, nor what
     // to verify: that is the status's hover text (issuancePillHtml, 7.77).
-    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed || verify ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
+    (def.lineHtml ? def.lineHtml(p, b) : trackCommentsHtml(owed || verify || b.sub === SUB_ISS_PROFESSIONAL ? "" : b.comments, b.track === "iss" || b.track === "itk" ? function(t){ return issuanceTextHtml(p, t); } : esc)) + '</div>';
 }
 
 // At Permit Issuance in a review view: the status Online Permits gives the
@@ -1018,7 +1019,7 @@ function trackRowHtml(b, def, iss, at, title){
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h" title="' + esc(b.label) + '">' + esc(rowTaskName(b.label)) + '</span>' : '') +
-    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track, b.track === "iss" && b.sub === SUB_ISS_VERIFY ? b.comments : title)) + (iss || '') + '</span>' +
+    '<span class="trk-st">' + (at ? issuancePillHtml(b, at) : statusPillHtml(stTxt, b.cat, b.sub, b.track, b.track === "iss" && (b.sub === SUB_ISS_VERIFY || b.sub === SUB_ISS_PROFESSIONAL) ? b.comments : title)) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(who.title) + '">' +
       '<span class="visually-hidden">' + esc(who.label) + ': </span>' +
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'

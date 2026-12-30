@@ -501,7 +501,8 @@
         "FeeNew",
         "Holds",
         "OtherOpenCount",
-        "BuildingCount"
+        "BuildingCount",
+        "ProfCount"
       ],
       "covers": null,
       "deprecated": null,
@@ -561,6 +562,7 @@
         "OtherOpen",
         "BuildingCount",
         "BuildingNotIssued",
+        "ProfCount",
         "NoReview",
         "NoReviewReason",
         "ZoningStatus",
@@ -583,7 +585,7 @@
         "AccelaID3"
       ],
       "role": "records",
-      "schema": 7,
+      "schema": 8,
       "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task (Issuance on a Zoning record); includes reviewed and no-review workflows; says nothing about other record types or stages",
       "timeout_s": 60
     },
@@ -1444,6 +1446,7 @@
         "OtherOpen",
         "BuildingCount",
         "BuildingNotIssued",
+        "ProfCount",
         "NoReview",
         "NoReviewReason",
         "ZoningStatus",

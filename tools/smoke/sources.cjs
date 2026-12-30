@@ -172,7 +172,7 @@ module.exports = async function (scenario, origin) {
       await p.route('**/ssrs.xml',r=>r.fulfill({body:ready,contentType:'application/xml'}));
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},
         body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
-          '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="TEST-2026-0002" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="200 Sample Ave" '+'Balance="0.00" FeeItems="2" FeeNew="'+fee+'" FeeNewAmount="'+80*fee+'" Holds="0" OtherOpenCount="0" BuildingCount="0"/></Details_Collection></Issuance></Report>'}));
+          '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="TEST-2026-0002" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="200 Sample Ave" '+'Balance="0.00" FeeItems="2" FeeNew="'+fee+'" FeeNewAmount="'+80*fee+'" Holds="0" OtherOpenCount="0" BuildingCount="0" ProfCount="1"/></Details_Collection></Issuance></Report>'}));
       const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const refresh=async()=>{await p.evaluate(()=>document.getElementById('refreshBtn').click());await done();};
       await p.goto(origin);await count(p,4);await done();

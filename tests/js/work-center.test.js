@@ -66,7 +66,7 @@ test('observation baselines advance only for successful server loads',()=>{
 });
 test('verified issuance handoff first observation remains stable until readiness disappears',()=>{
  const d=load(),permits=new Map();
- d.mergeIssuanceRows(permits,[{RecordID:'TEST',ProcessId:'1',StepId:'2',Task:'Permit Issuance',Balance:'0',FeeNew:'0',Holds:'0',OtherOpenCount:'0', BuildingCount:'0'}]);
+ d.mergeIssuanceRows(permits,[{RecordID:'TEST',ProcessId:'1',StepId:'2',Task:'Permit Issuance',Balance:'0',FeeNew:'0',Holds:'0',OtherOpenCount:'0', BuildingCount:'0', ProfCount:'1'}]);
  const p=permits.get('TEST'), tasks=p.iss_tasks.slice();d.STATE.permits=[p];
  d.WORK.person='Alex';d.WORK.personal.TEST={watch:true,doing:false,followup:'',note:''};   // 6.29: the chosen person's watched record
  const base=Date.now()-5*60000;

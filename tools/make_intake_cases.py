@@ -312,6 +312,8 @@ def hand_cases():
                                      comments="Building permit issued: BLDNCC-2099-00817 (Issued)", card=built)
     trade(15, "not a trade permit, though linked to a building permit", prefix="BLDVAR", category="Alteration").linked(
         818).expects("other", days=12, level="none", comments=only)
+    trade(16, "its building permit was issued again").linked(819, "Issued", ("Re-Issue Permit", "N", "Y")).expects(
+        "intake", days=12, level="none", comments="Building permit issued: BLDNCC-2099-00819 (Issued)", card=built)
     # Not listed.
     add(Case(40, "X01", "Intake completed").intake("Package Submitted", active="N", done="Y").expects())
     add(Case(41, "X02", "Intake not active").intake(active="N", done="N").expects())
@@ -413,7 +415,7 @@ def refreshes():
         i.add("B1PERMIT", B1_ALT_ID=i.alt, REC_STATUS="A", B1_APPL_STATUS="In Process", B1_PER_GROUP="Permitting",
               B1_PER_TYPE="Building")
         if issue_staff:
-            i.reviews().issuance(staff=issue_staff).detail().fee()
+            i.professional().reviews().issuance(staff=issue_staff).detail().fee()
         steps.append({"id": "S%d" % (len(steps) + 1), "title": title, "cases": cases,
                       "answer": answer_xml(answer_rows(cases)),
                       "issuance_answer": iss.answer_xml(iss.answer_rows([i.data()])),
@@ -452,7 +454,7 @@ def sequence():
         i.add("B1PERMIT", B1_ALT_ID=x.alt, REC_STATUS="A", B1_APPL_STATUS="In Process", B1_PER_GROUP="Permitting",
               B1_PER_TYPE="Building")
         if issue:
-            i.reviews().issuance().detail().fee()
+            i.professional().reviews().issuance().detail().fee()
         d["issuance_answer"] = iss.answer_xml(iss.answer_rows([i.data()]))
         d["expect"]["views"] = d["expect"]["views"] + (["issue"] if issue else [])
         d["expect"]["issue"] = issue

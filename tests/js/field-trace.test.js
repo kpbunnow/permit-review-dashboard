@@ -283,7 +283,7 @@ test('QC1 page: people missing from an answer never change readiness', () => {
     const p = show(D, 'issue', {issuance: xml}).permits.get(PERMIT), task = D.reviewTasks(p, 'iss')[0];
     return [D.issuanceVerdict(p, D.sourceContext(NOW, D.STATE.reports)).text, task.cat, task.sub];
   };
-  for (const xml of [ANSWERS.issuance.xml, clear]) assert.deepEqual(verdict(drop(xml, 'Prof\\w+|Applicant\\w+')), verdict(xml));
+  for (const xml of [ANSWERS.issuance.xml, clear]) assert.deepEqual(verdict(drop(xml, 'Prof(?!Count)\\w+|Applicant\\w+')), verdict(xml));
   assert.equal(verdict(clear)[0], 'Ready To Issue.');
   assert.match(verdict(ANSWERS.issuance.xml)[0], /needs verification/);
 });

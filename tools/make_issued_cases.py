@@ -218,6 +218,10 @@ def hand_cases():
         .expects(["issued"], ago(5)))
     add(Case(214, "C24", "no record status and no closed date", ago(5), status=None).expects(["issued"], ago(5)))
 
+    # 7.87 (D-126): a permit issued again has its one Permit Issuance task completed as Re-Issue Permit.
+    add(Case(215, "C25", "issued again: the task says Re-Issue Permit", ago(20), task_status="Re-Issue Permit").expects(["issued"], ago(20)))
+    add(Case(216, "C26", "Re-Issue Permit set, not completed", ago(20), task_status="Re-Issue Permit", done="N").expects())
+
     # --- Needs Inspection: issued more than 90 days ago, nothing completed.
     add(Case(21, "Q01", "issued exactly 90 days ago, no inspections", ago(90)).expects(["issued"], ago(90)))
     add(Case(22, "Q02", "issued 91 days ago, no inspections", ago(91)).expects(["needinsp"], ago(91)))

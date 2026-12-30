@@ -797,6 +797,10 @@ def reopened_cases():
                for trade, word in (("electrical", "Electric"), ("hvac", "HVAC"), ("plumbing", "Plumbing"))]
     c.task(task, "Issued", "N", "Y", "2026-11-30").task(task, None, "Y", "N", "2026-12-14")
     yield c.expects("waiting", missing, flags=flag, row=dict(before, CoTaskReopened="Y"), days="none", start_from="")
+    # 7.87 (D-126): a permit issued again; its Permit Issuance task is completed as Re-Issue Permit.
+    c = Case(1990, "N07", "issued again: the task says Re-Issue Permit").permit()
+    c.task("Permit Issuance", "Re-Issue Permit", "N", "Y", "2026-06-01T09:00:00").final("Approved").trades()
+    yield c.co_task().paid().expects("ready")
 
 
 def order_cases():

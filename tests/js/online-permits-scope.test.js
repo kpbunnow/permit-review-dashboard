@@ -119,7 +119,7 @@ const attrs = o => '<Details ' + Object.entries(o).map(([k, v]) => k + '="' + v 
 const intakeRow = (id, record, task) => attrs({RecordID: id, FiledDate: '2099-03-16T00:00:00', RecordStatus: record, RecordStatusDate: '2099-03-16T00:00:00',
   RecordGroup: 'Permitting', RecordType: 'Building', IntakeStatus: task, IntakeStatusDate: '2099-03-16T00:00:00'});
 const issuanceRow = id => attrs({RecordID: id, RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N', Task: 'Permit Issuance',
-  ProcessId: '1', StepId: '2', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', NoReview: 'Y', NoReviewReason: 'no_tasks'});
+  ProcessId: '1', StepId: '2', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', ProfCount: '1', NoReview: 'Y', NoReviewReason: 'no_tasks'});
 const mainRow = (id, plan, zoning) => attrs(Object.assign({RECORD_ID: id, Intake_STATUS_DATE: '2099-03-16T00:00:00', ACTIVE_WORKFLOW: 'Intake'},
   plan ? {PlanReview_STATUS: plan} : {}, zoning ? {ZoningReview_STATUS: zoning} : {}));
 
@@ -313,7 +313,7 @@ function atIssuance(id, plan, zon, more) {
   return attrs(row);
 }
 const issuanceOf = (id, basis, more) => attrs(Object.assign({RecordID: id, RecordGroup: 'Permitting', RecordType: 'Building', Active: 'Y', Complete: 'N',
-  Task: 'Permit Issuance', ProcessId: '1', StepId: '2', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0'},
+  Task: 'Permit Issuance', ProcessId: '1', StepId: '2', Balance: '0', FeeItems: '1', FeeNew: '0', Holds: '0', OtherOpenCount: '0', BuildingCount: '0', ProfCount: '1'},
   basis ? {NoReview: 'Y', NoReviewReason: basis} : {}, more || {}));
 const LIVE = (over) => Object.assign({ok: true, loading: false, requested: true, at: new Date(), source: 'server', freshness: 'live'}, over || {});
 const OLD = new Date(Date.now() - 48 * 3600 * 1000);
@@ -496,7 +496,7 @@ test('TRIAL-43: a review reopened as not started stays in the queues, never read
   assert.equal(page.D.reviewTasks(page.permit(id), 'iss')[0].sub, 'Needs Verification');
   page.show(blank, iss, kept, [attrs({RecordID: id, ProcessId: '1', StepId: '1', Task: 'Plan Review', Active: 'Y', Complete: 'N'})]);
   assert.equal(page.viewsOf(id), 'plan');                   // the live task list knows
-  page.show(blank, [issuanceOf(id, '', {OtherOpenCount: '1', BuildingCount: '0'})], {}, null);
+  page.show(blank, [issuanceOf(id, '', {OtherOpenCount: '1', BuildingCount: '0', ProfCount: '1'})], {}, null);
   assert.equal(page.viewsOf(id), 'plan');                   // so does a current issuance answer
 });
 
@@ -515,7 +515,7 @@ test('TRIAL-43: whichever report is late, fails or comes back, the permit has on
     'an issuance refresh fails': [[main, iss, {}, QUEUES], [main, iss, {issuance: LIVE({loading: true})}, QUEUES], [main, iss, {issuance: kept}, QUEUES], [main, iss, {}, QUEUES]],
     'a main refresh fails': [[main, iss, {}, QUEUES], [main, iss, {main: LIVE({loading: true})}, QUEUES], [main, iss, {main: kept}, HOMES], [main, iss, {}, QUEUES]],
     'it is issued before the main report shows it': [[main, iss, {}, QUEUES], [main, [], {}, HOMES], [[], [], {}, '']],
-    'a review becomes required again': [[main, iss, {}, QUEUES], [[atIssuance(id, 'Assigned for Review', NR)], [issuanceOf(id, '', {OtherOpenCount: '1', BuildingCount: '0'})], {}, 'plan'],
+    'a review becomes required again': [[main, iss, {}, QUEUES], [[atIssuance(id, 'Assigned for Review', NR)], [issuanceOf(id, '', {OtherOpenCount: '1', BuildingCount: '0', ProfCount: '1'})], {}, 'plan'],
       [[atIssuance(id, 'Approved', NR)], [issuanceOf(id, '')], {}, 'plan'], [main, iss, {}, QUEUES]],
   };
   for (const [name, steps] of Object.entries(orders)) {

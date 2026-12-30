@@ -277,6 +277,7 @@ The others are parts of **At Permit Issuance** in Building Code:
 | Balance Due | Only a balance is in the way. The row shows the amount, and **Additional Info Requested** when the applicant was asked for that too. |
 | Needs Verification | A fee not invoiced, a hold or lock, another open task, a record status to check, or missing information. Point at the status to read which. |
 | Waiting On Building Permit | Linked in Accela to a building permit that is not issued. Shown only while there is one. |
+| Needs Professional | No licensed professional is listed on the record in Accela. Shown only while there is one. |
 
 These come from the live issuance data. Until it has loaded they show "…". If it
 is missing, only the balance is known, and the other permits are under **Needs
@@ -406,9 +407,10 @@ their records are in one group.
 | Card | Meaning |
 |---|---|
 | Waiting On Building Permit | An electrical, plumbing or HVAC permit linked in Accela to a building permit that is not issued yet. The row names the building permit; select its number to open it. Do not issue the trade permit first. |
+| Needs Professional | No licensed professional is listed on the record in Accela, so the permit cannot be issued to anyone yet. Add one in Accela, then select **Refresh Data**. A balance is shown beside the status. |
 | Needs Verification | Fees, holds, open tasks or missing data need a check. Point at the status, or open Full Details, for the reason. |
 | Balance Due | Money is due and no other blocker is reported. A row that also says **Additional Info Requested** waits for more than the payment. |
-| Ready To Issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks, no linked building permit still waiting to be issued and no Plan or Zoning review left unfinished (two that were never started do not count). |
+| Ready To Issue | Current data reports a zero balance, invoiced fees, no holds, no other open tasks, a licensed professional on the record, no linked building permit still waiting to be issued and no Plan or Zoning review left unfinished (two that were never started do not count). |
 
 **Full Details** shows the original workflow status. The list and
 [Copy List](#copy-list) use the dashboard's decision. A copied **Needs

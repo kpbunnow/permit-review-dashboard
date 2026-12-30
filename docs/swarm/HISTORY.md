@@ -227,6 +227,8 @@ When authors finished was not recorded then.
 | D-122 | The filters and Refresh Data are on the screen at all times while a list scrolls | the maintainer, December 29, 2026: "available to them on the screen at all times to simply refresh the data" |
 | D-123 | Issued Permits covers the last twenty years, in place of ten (D-114); the limits stay | the maintainer, December 30, 2026: "expand the the issued permits date range to 20 years" |
 | D-124 | Issued Permits: a permit whose record status is Closed is closed, also without a closed date | the maintainer, December 30, 2026: "it shouldn't show up in the expired closed permit list because it's already closed" |
+| D-125 | A building permit at issuance needs a licensed professional on its record: without one it is Needs Professional, not Ready To Issue (Online Permits and Building Code; not sign permits) | the maintainer, December 30, 2026: "the permit must have a licensed professional listed in order to be able to issue the permit" |
+| D-126 | Permit Issuance completed as Re-Issue Permit is issued, in every view | the maintainer, December 30, 2026: "it didn't recognize the re-issued status" |
 | D-116 | Refresh Data stays on the screen while a list scrolls, in every section | the maintainer, December 29, 2026: "I'd like that to always be available to them" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
@@ -579,3 +581,9 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - Merged as #448. Staff package 7.86 handed to the maintainer on December 30, 2026, in place of 7.85, which was not published: 7.58 to 7.86 and back rehearsed; the page itself is the same as in 7.85.
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
+
+## 7.87 Needs Professional, and permits issued again
+
+- D-125. `ISSUANCE_SQL` returns how many licensed professionals (`B3CONTRA`, current rows, any license type) a record has. Decided by the coordinator: a building permit still to be issued comes first, a check comes before both, and a balance alone stays Balance Due. No message is proposed for these permits; a message can be made for the new card in the Studio. A homeowner's own permit has no professional and is held as well: the maintainer's rule makes no exception. `--diagnose --database` counts them (`db_issuance_no_professional`).
+- D-126. "Issued" was the only status read as issued, in seven places; it is one definition now, with Re-Issue Permit. Issued Permits and Certificate Of Occupancy left such permits out as well, which nobody had noticed: three were set in 90 days in the count of December 9.
+- D-94: staff benefit: nobody calls an applicant in for a permit that cannot be issued, and no trade permit is held by a building permit that is out.

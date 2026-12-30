@@ -5,7 +5,7 @@ const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, 
 
 module.exports = async function (scenario, origin) {
     await scenario("queue view transitions do not leak the outgoing queue into the next visit", async p=>{
-      const row=(id,who)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="'+who+'" NoReview="Y" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" />';
+      const row=(id,who)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="'+who+'" NoReview="Y" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" BuildingCount="0" ProfCount="1" />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'+
         row('BLDNRI-2099-0001','Example Counter')+row('BLDNRI-2099-0002','Example Other')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',body}));
@@ -90,7 +90,7 @@ module.exports = async function (scenario, origin) {
 
     await scenario("TRIAL-17: a Zoning Letter that the issuance answer also names is listed under Sign/Letter", async p=>{
       const id='ZONZL-2099-0002', extra='<Details RecordID="'+id+'" ProcessId="8" StepId="2" Task="Zoning Review" Status="Assigned for Review" StatusDate="2026-03-05T00:00:00" Active="Y" Complete="N" AssignedTo="Pat Example" Address="9 EXAMPLE ST" />';
-      const issuance='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection><Details RecordID="'+id+'" RecordGroup="Permitting" RecordType="Zoning" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="8" StepId="3" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="1" BuildingCount="0" OtherOpen="Zoning Review" NoReview="N" /></Details_Collection></Issuance></Report>';
+      const issuance='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection><Details RecordID="'+id+'" RecordGroup="Permitting" RecordType="Zoning" Active="Y" Complete="N" Task="Permit Issuance" ProcessId="8" StepId="3" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="1" BuildingCount="0" ProfCount="1" OtherOpen="Zoning Review" NoReview="N" /></Details_Collection></Issuance></Report>';
       let asked=0;
       await p.route('**/db/issuance.xml',r=>{asked++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:issuance});});
       await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('</Details_Collection>',extra+'</Details_Collection>')}));
