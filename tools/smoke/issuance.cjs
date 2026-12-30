@@ -50,14 +50,14 @@ module.exports = async function (scenario, origin) {
       const held=p.locator('.rec[data-record-id="'+S(4)+'"]');
       assert.doesNotMatch(await held.innerText(),/hold or lock/i);
       assert.match(await held.locator('.st-check:visible').getAttribute('title'),/1 hold or lock applied/);
-      await p.locator('#activeFilterChips [data-kind=needsub]').click();assert.equal((await cardsOn()).length,1);
+      assert.equal(await p.locator("#activeFilterChips [data-kind=needsub]").count(),0);await chip("Needs Verification").click();assert.equal((await cardsOn()).length,1);
       // Two cards: the choices of both.
       await card('Needs Review').click();assert.equal((await chips()).length,5);await card('Needs Review').click();
       assert.deepEqual(await chips(),all);
       await chip('Balance Due').click();assert.equal(await shown(),'23');
       // Also after a refresh, which draws the cards again.
       await p.locator('#refreshBtn').click();await idle();assert.equal(await shown(),'23');
-      assert.match(await p.locator('#activeFilterChips').innerText(),/At Permit Issuance: Balance Due/);
+      assert.match(await p.locator("#subChips label:has(:checked)").innerText(),/Balance Due/);
       assert.match(await p.locator('.rec[data-record-id="'+S(2)+'"]').innerText(),/Balance Due\s+\$25\b/);
       // The other card's choices never narrow this one.
       await card('Needs Review').click();assert.equal(await shown(),'23');
@@ -1723,12 +1723,12 @@ module.exports = async function (scenario, origin) {
       // One status and one line, as a row of Building Code has (7.79, D-112).
       assert.deepEqual(await first.locator('.st-pill:visible,.badge:visible').allInnerTexts(),['In Process']);
       assert.equal(await first.locator('.trk-c:visible').count(),1);
-      assert.match(await p.locator('#activeFilters').innerText(),/Ready To Issue: In Process/);
+      assert.match(await p.locator("#subChips label:has(:checked)").innerText(),/In Process/);
       // The permit moves on: the choice stays, matching nothing, rather than widening.
       rows=rows.slice(1);
       await p.locator('#refreshBtn').click();await idle();await count(p,0);
       assert.ok((await show()).includes('0 In Process'));
-      await p.locator('#activeFilterChips .fchip[data-kind=needsub]').click();await count(p,3);
+      await p.locator('#subChips label:has(:checked)').click();await count(p,3);
       assert.ok(!(await show()).some(t=>/In Process/.test(t)));
       // The other views keep their own choices.
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
@@ -2509,7 +2509,8 @@ module.exports = async function (scenario, origin) {
       const type=async key=>{await p.waitForTimeout(1100);await p.locator('#queuePreset').focus();await p.keyboard.press(key);await p.waitForTimeout(150);
         return p.locator('#queuePreset').inputValue();};
       assert.equal(await type('o'),'all');await count(p,dvIn('issue').length);
-      assert.equal(await type('n'),'view:needinfo');          // Needs Information, which is shown
+      assert.equal(await type("n"),"all"); // Needs Information is a chip only.
+      assert.ok(await p.locator("[data-queue-view=needinfo]").isVisible());
       // Building Code: the same date is red, and Overdue finds it. The choice
       // does not follow into Online Permits, and is kept for the way back.
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,1);

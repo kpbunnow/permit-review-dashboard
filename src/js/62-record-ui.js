@@ -196,7 +196,7 @@ function restoreRecordUi(saved, focus){
     }
     target.focus({ preventScroll: true });
   }
-  if (focus && reviewType() === "co") {
+  if (focus && reviewTypeDef(reviewType()).track === "cof") {
     var filters = readFilters();
     if (certificateReadyUnavailable(filters)) {
       if (saved.anchor) _certificatePlace = {key: filterInputs(filters).key, anchor: saved.anchor};

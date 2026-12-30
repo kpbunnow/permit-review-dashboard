@@ -32,6 +32,7 @@
     --comment-bg:#f1f5f9; --comment-border:#c7d2fe;
     color-scheme:light;
   }
+  @media screen {
   [data-theme="dark"] {
     --bg:#0b1222; --panel:#131b2e;
     --ink:#e8ecf4; --body:#b0bcd0; --muted:#9aabc4; --faint:#9aabc4;
@@ -54,6 +55,7 @@
     --track-bg:rgba(255,255,255,.03);
     --comment-bg:rgba(255,255,255,.04); --comment-border:rgba(165,153,255,.25);
     color-scheme:dark;
+  }
   }
   :root {
     --shadow-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
@@ -2025,6 +2027,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 #barRefreshWarn { color:var(--ink); font-size:12px; font-weight:600; }
 #refreshBtn { white-space:nowrap; }
 #barRefresh #refreshBtn { background:var(--accent); color:var(--panel); border-color:var(--accent); }
+#barRefresh #refreshBtn:focus-visible { outline-color:var(--focus) !important; }
 #barRefresh #refreshBtn:hover { text-decoration:underline; }
 .filterbar .fb-field, .filterbar select, .filterbar .card { max-width:100%; }
 .filterbar select { min-width:0; }
@@ -15193,7 +15196,7 @@ function restoreRecordUi(saved, focus){
     }
     target.focus({ preventScroll: true });
   }
-  if (focus && reviewType() === "co") {
+  if (focus && reviewTypeDef(reviewType()).track === "cof") {
     var filters = readFilters();
     if (certificateReadyUnavailable(filters)) {
       if (saved.anchor) _certificatePlace = {key: filterInputs(filters).key, anchor: saved.anchor};
@@ -21022,8 +21025,8 @@ function queueChipCount(k, parent, reports){
   return countText(list.filter(function(p){ return reviewTypeFlagsMatch(permitMembershipRow(p), k); }).length, wait);
 }
 
-// The Queue choice: a queue view opens that view; any other choice made
-// while a queue view is open returns to its parent view with that queue.
+// The Queue choice: a queue view opens that view; other choices narrow Online Permits
+// in place. Legacy view options still open the selected queue.
 function onQueueChange(){
   var queue = document.getElementById("queuePreset"), value = queue.value;
   var current = reviewTypeDef(reviewType());

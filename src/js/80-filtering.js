@@ -872,8 +872,8 @@ function queueChipCount(k, parent, reports){
   return countText(list.filter(function(p){ return reviewTypeFlagsMatch(permitMembershipRow(p), k); }).length, wait);
 }
 
-// The Queue choice: a queue view opens that view; any other choice made
-// while a queue view is open returns to its parent view with that queue.
+// The Queue choice: a queue view opens that view; other choices narrow Online Permits
+// in place. Legacy view options still open the selected queue.
 function onQueueChange(){
   var queue = document.getElementById("queuePreset"), value = queue.value;
   var current = reviewTypeDef(reviewType());

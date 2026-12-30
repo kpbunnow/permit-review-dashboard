@@ -523,10 +523,11 @@ module.exports = async function (scenario, origin) {
         const last = await p.evaluate(() => [...document.querySelectorAll(".rec:not(.hidden)")].pop().getBoundingClientRect().bottom);
         assert.ok(floating ? last <= (await btn.boundingBox()).y : last > (await btn.boundingBox()).y, where + ": the last row is not covered");
         await p.evaluate(() => window.scrollTo(0, 1800));
+        await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
         // One press reads once, says so, ignores a second press, and leaves the reader where they were.
         const top = await p.evaluate(() => scrollY), before = reads;
         let release; hold = new Promise(r => { release = r; });
-        await btn.focus(); await p.keyboard.press("Enter");
+        await btn.evaluate(el=>el.focus({preventScroll:true})); await p.keyboard.press("Enter");
         await p.waitForFunction(() => document.getElementById("refreshBtn").disabled);
         assert.equal(await pin.getAttribute("aria-disabled"), "true");
         await p.keyboard.press("Enter");
@@ -535,7 +536,7 @@ module.exports = async function (scenario, origin) {
         assert.equal(await pin.getAttribute("aria-disabled"), "false");
         assert.match(await btn.innerText(), /Refresh Data/);
         assert.ok(await btn.evaluate(el => el === document.activeElement), where + ": the button keeps the focus");
-        assert.ok(Math.abs(await p.evaluate(() => scrollY) - top) < 60, where + ": the list stays in place");
+        assert.ok(Math.abs(await p.evaluate(() => scrollY) - top) < 60, where + ": the list stays in place " + top + " to " + await p.evaluate(()=>scrollY));
         // Back at the top it is gone, and the focus is on the header's own button.
         await p.evaluate(() => window.scrollTo(0, 0)); await past(false);
         assert.equal(await shown(), false, where);
@@ -553,7 +554,7 @@ module.exports = async function (scenario, origin) {
       // Scrolled to the top while it runs, the focus waits for the header's button.
       let go; const held = new Promise(r => { go = r; });
       await p.unroute("**/ssrs.xml*"); await p.route("**/ssrs.xml*", async r => { await held; await r.fulfill({contentType: "application/xml", body}); });
-      await btn.focus(); await p.keyboard.press("Enter");
+      await btn.evaluate(el=>el.focus({preventScroll:true})); await p.keyboard.press("Enter");
       await p.evaluate(() => window.scrollTo(0, 0)); await past(false); go(); await idle();
       assert.equal(await p.evaluate(() => document.activeElement.id), "refreshBtn", "focus after a scroll mid-refresh");
       // Pressed at the top and scrolled down before it ends: the page stays, and the focus is on the button in sight.
@@ -972,9 +973,9 @@ module.exports = async function (scenario, origin) {
             return .2126*c[0]+.7152*c[1]+.0722*c[2];
           }
           const focus = document.getElementById('refreshBtn');
-          const ring=luminance(rgba(getComputedStyle(focus).outlineColor)),surface=luminance(background(focus));
+          const ring=luminance(rgba(getComputedStyle(focus).outlineColor)),surface=luminance(background(focus.parentElement));
           const focusRatio=(Math.max(ring,surface)+.05)/(Math.min(ring,surface)+.05);
-          if (focusRatio<3) throw new Error('Header focus ring contrast: '+focusRatio);
+          if (focusRatio<3) throw new Error('Refresh focus ring contrast: '+focusRatio);
           return Array.from(document.querySelectorAll('.card-l, .rec:not(.hidden) .age-t, .rec:not(.hidden) .pid, .rec:not(.hidden) .addr'))
             .map(el=>{const fg=luminance(rgba(getComputedStyle(el).color)),bg=luminance(background(el));
               return {text:el.textContent,ratio:(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05)};});
