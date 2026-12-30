@@ -224,6 +224,7 @@ When authors finished was not recorded then.
 | D-119 | Report A Problem, Manual and Display settings go into a More menu | the maintainer's choice of the options, December 29, 2026 |
 | D-120 | Reset stays in the open view | the same |
 | D-121 | The contact panel chooses the queue's own template, a balance email only with a known amount | the same |
+| D-122 | The filters and Refresh Data are on the screen at all times while a list scrolls | the maintainer, December 29, 2026: "available to them on the screen at all times to simply refresh the data" |
 | D-116 | Refresh Data stays on the screen while a list scrolls, in every section | the maintainer, December 29, 2026: "I'd like that to always be available to them" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
