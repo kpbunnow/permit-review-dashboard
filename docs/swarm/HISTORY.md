@@ -568,4 +568,5 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 ## 7.85 Twenty years of Issued Permits
 
 - D-123. Only the window changed. Room by the city's own counts for ten years (50,834 permits and 91,485 contacts, in 26 and 36 seconds): the limits are 120,000 and 300,000. The maintainer has since closed about 10,000 old permits. The twenty-year queries have not run on a city PC yet.
-- D-94: staff benefit: every old permit that is still open can be found and closed.
+- Merged as #447. Staff package 7.85, asked for by the maintainer, handed over on December 30, 2026: 7.58 to 7.85 and back rehearsed; no difference from 7.84 in 17 views and eight situations on the same made-up data.
+- D-94: staff benefit: old open permits issued in the last twenty years can be found and closed.
