@@ -324,7 +324,7 @@ function jumpToRecord(id){
 // ============================================================================
 // (Carried over from the v2 generator.)
 var HIGHLIGHT_SELECTORS = ".pid, .addr, .rec-desc, .trk-h, .trk-r, .trk-c, " +
-                         ".cn, .cp, .cemail a, .cemail-bad";
+                         ".cn, .cp, .cemail > span";
 
 function clearHighlight(root){
   var marks = root.querySelectorAll("mark");

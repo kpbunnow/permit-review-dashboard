@@ -1230,6 +1230,8 @@ function bannerAlso(banner, list){
 function syncPinWarning(){
   var failed = arrivalsOpen() ? !!ARR.problem :
     viewSourceIds(reviewType()).some(function(id){ return !!(REPORT_SOURCES[id] || {}).error; });
+  var barWarning = document.getElementById("barRefreshWarn");
+  if (barWarning) barWarning.classList.toggle("hidden", !failed);
   document.getElementById("refreshPinWarn").classList.toggle("hidden", !failed);
 }
 function renderViewIncomplete(list){
@@ -1276,6 +1278,8 @@ function renderReportStatus(viewReport){
   syncSourceRefresh();
   updateLoadedMeta(reviewType());
   syncContactNotes();
+  // A freshness change alone can withdraw a suggested message.
+  syncTemplateChoices(reviewType(), true);
   syncDrawerWarnings();
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};

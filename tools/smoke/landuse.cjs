@@ -104,7 +104,7 @@ module.exports = async function (scenario, origin) {
       await p.selectOption('#queuePreset', 'applicant'); await count(p, 1);
       await p.selectOption('#queuePreset', 'unassigned'); await count(p, 1);
       // Reset stays in Land Use Review.
-      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('#clear').click(); await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
       assert.equal(await p.locator('input[name=section][value=lu]').isChecked(), true);
       // Contact panel: applicant and responsible party; a blank email draft.
       const map = p.locator('.rec[data-record-id="LNDMAP-2026-90002"]');

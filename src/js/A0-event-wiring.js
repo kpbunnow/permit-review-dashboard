@@ -340,11 +340,13 @@ function copyButtonValue(btn){
 function toggleAgeSort(btn, ev){
   ev.preventDefault();
   // 1 newest first, -1 oldest first; it holds in every view.
+  var keyboard = !ev.detail;
   STATE.ageDir = -ageDirection(reviewType());
   sortByAge();
   var f = readFilters();
   capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
   applyHighlight(f.term, true);
+  if (keyboard) (btn.getClientRects().length ? btn : document.getElementById("lhDays")).focus();
 }
 
 // Phone: copy the digits to dial (never the extension; see phoneDialDigits).

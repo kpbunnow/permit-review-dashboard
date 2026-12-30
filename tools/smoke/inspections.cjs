@@ -121,8 +121,13 @@ module.exports = async function (scenario, origin) {
     await serveArrivals(p, {answer});
     await p.route("**/arrival_review.json*", r => r.fulfill({json:review}));
     await p.goto(origin); await count(p, 4);
-    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.locator("#refreshBtn").focus();
+    await p.locator("#sectionSwitch input[value=insp]").evaluate(el=>el.click());
+    assert.equal(await p.evaluate(()=>document.activeElement.id),"refreshBtn");
     const search = p.locator("#arrSearch");
+    await search.waitFor();await p.keyboard.press("Control+k");
+    assert.equal(await p.evaluate(()=>document.activeElement.id),"arrSearch");
+    assert.ok(await p.locator("header #refreshBtn").isVisible());
     for (const today of [true, false]) {
       if (!today) await p.locator("#arrModeReview").click();
       const root = today ? "#arrivalsBoard" : "#arrReviewBody";
@@ -240,6 +245,7 @@ module.exports = async function (scenario, origin) {
     const cats = await p.locator("#arrivalsBoard .arr-stop .arr-cat").allInnerTexts();
     assert.ok(cats.length === 11 && cats.every(c => ["Building", "Plumbing", "Electric", "HVAC"].includes(c)), cats.join());
     // Report A Problem is in the header in this section too.
+    await p.locator("#moreMenuBtn").click();
     assert.equal(await p.locator("header #problemBtn").isVisible(), true);
     // 6.87: the user manual beside it, opened from this server in a new window.
     assert.equal(await p.locator("header #manualBtn").isVisible(), true);
@@ -814,13 +820,13 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
     await p.locator('#sectionSwitch input[value=insp]').locator('..').click();
     await openSupport(p);
-    await p.locator('#problemBtn').click();
+    await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
     assert.match(await p.locator('#problemPreview').innerText(), /Where: Inspections \(insp\)/);
     // 6.94: the Inspections choices, not the hidden permit view's filters.
     assert.match(await p.locator('#problemPreview').innerText(), /Inspections view: today's inspections\nSearch: none\nInspectors: /);
     await p.keyboard.press('Escape');
     await p.locator('#sectionSwitch input[value=bcr]').locator('..').click();
-    await p.locator('#problemBtn').click();
+    await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
     assert.match(await p.locator('#problemPreview').innerText(), /Where: Building Code Review > Building Code \(plan\)/);
   });
 

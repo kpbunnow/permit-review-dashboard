@@ -117,11 +117,15 @@ var _loadedMetaHtml = null;
 function refreshLoadedTime(data){
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
   var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
+  STATE.loadedAt = loadedAt;
   STATE.loadedText = reportLoadedText(loadedAt);
   updateLoadedMeta(reviewType());
 }
 
-function reportLoadedText(loadedAt){
+function reportLoadedText(loadedAt, full){
+  var zone = {timeZone: "America/Chicago"};
+  if (!full && loadedAt.toLocaleDateString("en-US", zone) === new Date().toLocaleDateString("en-US", zone))
+    return "Loaded " + loadedAt.toLocaleTimeString("en-US", {hour:"numeric", minute:"2-digit", timeZone:zone.timeZone}) + " CT";
   var genTime = loadedAt.toLocaleString("en-US", {
     month: "long", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit", hour12: true,
@@ -135,7 +139,9 @@ function updateLoadedMeta(rt){
   if (!metaEl || !STATE.loadedText) return;
   var view = reviewTypeDef(rt);
   var moduleNote = metaEl.getAttribute("data-module-note");
-  var loaded = STATE.loadedText;
+  var stamp = view.loadedText ? ((STATE.reports || {})[view.report || "main"] || {}).at : STATE.loadedAt;
+  metaEl.title = stamp ? reportLoadedText(stamp, true) : "";
+  var loaded = stamp ? reportLoadedText(stamp) : STATE.loadedText;
   // A view whose report says more about itself (Site Plan: its scope).
   if (view.loadedText) loaded = view.loadedText((STATE.reports || {})[view.report || "main"]);
   // On its first load the yellow flag says that the report is coming.

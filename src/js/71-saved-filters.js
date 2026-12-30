@@ -58,7 +58,7 @@ function normalizeSavedFilters(snap){
     }).sort();
   }
   var view = reviewTypeDef(snap.rt);
-  var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) : !viewHasReviews(view) ? [] :
+  var presets = view.queueOf ? (view.online ? ["online-unassigned", "mine", "applicant"] : []) : !viewHasReviews(view) ? [] :
     ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved", "bpunchecked"] : view.hideOverdue ? [] : ["overdue"]);
   var cats = values(snap.cats, CATEGORY_ORDER);
   return { rt: snap.rt, cats: cats,

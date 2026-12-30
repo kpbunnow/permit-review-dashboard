@@ -228,13 +228,15 @@ module.exports = async function (scenario, origin) {
       await count(p, 4);
       assert.match(await p.locator('#sourceBanner').innerText(), /daily.xml/);
       const before = await p.locator('.rec:not(.hidden) .age').first().innerText();
-      const timestamp = await p.locator('#genTimeMeta').innerText();
+      assert.equal(await p.locator("#genTimeMeta").innerText(),"Loaded 8:00 AM CT");
+      const timestamp=await p.locator("#genTimeMeta").getAttribute("title");
       let requests = 0;
       p.on('request', r => { if (/ssrs.xml|historic.xml/.test(r.url())) requests++; });
       await p.clock.setSystemTime(new Date('2026-11-23T14:00:00Z'));
       await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      await p.waitForFunction(before => document.querySelector('.rec:not(.hidden) .age').textContent !== before, before);
-      assert.equal(await p.locator('#genTimeMeta').innerText(), timestamp);
+      await p.waitForFunction(before => document.querySelector(".rec:not(.hidden) .age").textContent !== before, before);
+      assert.equal(await p.locator('#genTimeMeta').innerText(), 'Loaded November 20, 2026 at 8:00 AM CT');
+      assert.equal(await p.locator('#genTimeMeta').getAttribute('title'), timestamp);
       assert.equal(requests, 0);
     });
 
@@ -547,7 +549,7 @@ module.exports = async function (scenario, origin) {
         await p.goto(origin); await p.waitForFunction(() => document.getElementById('statusOverlay').classList.contains('hidden'));
         if (view === 'lu') await p.locator('input[name=section][value=lu]').locator('..').click();
         else await p.locator('input[name=rt][value=' + (parents[view] || view) + ']').locator('..').click();
-        if (parents[view]) await p.locator('#queuePreset').selectOption('view:' + view);
+        if (parents[view]) await p.locator('#queueChips [data-queue-view='+view+']').click();
         await p.locator('#metricsBtn').click();
         // Slow: nothing says 0, everything not known is "\u2026" (heard as "loading"), and one notice names the report.
         const slow = await read(), at = view + ' slow ' + JSON.stringify(slow);
@@ -674,7 +676,7 @@ module.exports = async function (scenario, origin) {
       for (const view of ['needinsp', 'lu']) {
         answer = 'complete'; hold(); await p.goto(origin); await count(p, 4);
         if (view === 'lu') await p.locator('input[name=section][value=lu]').locator('..').click();
-        else { await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 1); await p.locator('#queuePreset').selectOption('view:' + view); }
+        else { await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 1); await p.locator('#queueChips [data-queue-view='+view+']').click(); }
         await p.locator('#metricsBtn').click();
         await agree(view + ' first load', '\u2026');
         release(); await p.waitForFunction(() => /^0 of 0 /.test(document.getElementById('countbar').textContent)); await idle();
@@ -717,7 +719,7 @@ module.exports = async function (scenario, origin) {
         await p.waitForFunction(n => document.querySelectorAll('.src-badge[data-state=loading]').length === n, held);
         const order = fam.tab === 'sign' ? ['loading', 'failed'] : ['failed', 'loading'], want = order.find(w => w === a || w === b) || 'loaded';
         for (const view of fam.views) {
-          if (view !== fam.tab) await p.locator('#queuePreset').selectOption('view:' + view);
+          if (view !== fam.tab) await p.locator('#queueChips [data-queue-view='+view+']').click();
           const sign = {loaded: '0', loading: '\u2026', failed: '\u2013'}[want], what = view + ': ' + a + ' + ' + b;
           await p.waitForFunction(([v, sign, blocked]) => { const c = document.getElementById('countbar').textContent;
             const chip = document.querySelector('#queueChips [data-queue-view="' + v + '"] .subchip-n');
@@ -736,7 +738,7 @@ module.exports = async function (scenario, origin) {
       body = Object.assign({'/historic.xml': historicXml}, families[0].first, families[0].second);
       how = {'/ssrs.xml': 'failed', '/db/intake.xml': 'loading'};
       await p.goto(origin); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
-      await p.locator('input[name=rt][value=issue]').locator('..').click(); await p.locator('#queuePreset').selectOption('view:intake');
+      await p.locator('input[name=rt][value=issue]').locator('..').click(); await p.locator('#queueChips [data-queue-view=intake]').click();
       assert.equal(await p.locator('#countbar').textContent(), 'Queue unverified');
       how['/ssrs.xml'] = 'loaded'; await p.locator('#onlineRetry').click();
       await p.waitForFunction(() => /^\u2026/.test(document.getElementById('countbar').textContent) && /The records appear here when they arrive/.test(document.getElementById('viewIncompleteText').textContent));
@@ -749,7 +751,7 @@ module.exports = async function (scenario, origin) {
       await p.route('**/db/intake.xml', async r => { await gate; await r.fulfill(status === 200 ? {contentType: 'application/xml', headers: {'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': '2'}, body: intake} : {status, body: 'synthetic outage'}); });
       const idle = () => p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await p.goto(origin); await count(p, 4); await idle();
-      await p.locator('input[name=rt][value=issue]').locator('..').click(); await p.locator('#queuePreset').selectOption('view:intake');
+      await p.locator('input[name=rt][value=issue]').locator('..').click(); await p.locator('#queueChips [data-queue-view=intake]').click();
       await p.waitForFunction(() => /^[1-9]/.test(document.getElementById('countbar').textContent)); await idle();
       // An earlier copy shows its records; its zeros read as loading or not available.
       const read = () => p.evaluate(() => ({chip: document.querySelector('[data-queue-view=intake] .subchip-n').textContent, count: /^\S+/.exec(document.getElementById('countbar').textContent)[0],
@@ -777,7 +779,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin); await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       assert.match(await p.locator('#countbar').textContent(), /^\u2026/);
-      await p.locator('#problemBtn').click();
+      await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
       await p.waitForFunction(() => /Shown: /.test(document.getElementById('problemPreview').textContent));
       assert.match(await p.locator('#problemPreview').textContent(), /Shown: not known \(loading\)\n/);
       await p.keyboard.press('Escape');

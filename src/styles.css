@@ -1997,3 +1997,66 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 /* Online Permits uses the review views' rows and columns at every width: a
    person moving between views finds each fact in the same place (7.62). */
 .online-list .rec .st-pill { white-space:normal; overflow-wrap:anywhere; }
+
+/* 7.83: keep the list origin steady. Give optional filters their own
+   scroll area so a long reviewer list cannot carry Refresh Data away. */
+#headerRefresh:empty { display:none; }
+#moreMenu { flex-wrap:wrap; width:min(278px,90vw); max-height:75vh; overflow:auto; }
+#moreMenu .hdr-btn { flex:1 0 90%; justify-content:flex-start; }
+#lhDays { font:inherit; font-size:.8em; color:inherit; background:none; border:0; cursor:pointer; min-height:24px; }
+#lhDays::after { content:" " attr(data-order); }
+#lhDays:focus-visible { outline:2px solid var(--focus); }
+.fb-bottom, .fb-cards, .fb-queues, .fb-tools, .fb-choices, #barRefresh {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-width:0;
+}
+.filterbar .cards, .filterbar .queue-chips, .filterbar .fb-active { margin:0; min-width:0; }
+.fb-queues:not(:has(.queue-chips:not(.hidden))) { display:none; }
+.fb-cards:has(.cards.hidden):not(:has(.fb-field:not(.hidden))) { display:none; }
+.fb-choices { flex:1 1 auto; }
+.fb-tools { margin-left:auto; }
+#barRefreshWarn { color:var(--ink); font-size:12px; font-weight:600; }
+#refreshBtn { white-space:nowrap; }
+#barRefresh #refreshBtn { background:var(--accent); color:var(--panel); border-color:var(--accent); }
+#barRefresh #refreshBtn:hover { text-decoration:underline; }
+.filterbar .fb-field, .filterbar select, .filterbar .card { max-width:100%; }
+.filterbar select { min-width:0; }
+@media screen and (min-width:1340px) {
+  .hdr-row { grid-template-columns:auto minmax(0,1fr) auto; }
+  .hdr-row .hdr-actions { grid-column:3; }
+  .hdr-row .hdr-sub { grid-column:2; grid-row:1; flex-wrap:nowrap; }
+  .hdr-sub .section-switch { flex:none; }
+  .filterbar .fb-primary { flex-wrap:nowrap; }
+  .fb-primary .seg-wrap { flex:none; }
+  .fb-primary .fb-find { min-width:0; flex:1; }
+  .fb-primary .fb-search, .fb-primary .search { min-width:0; }
+  .fb-cards .cards, .fb-queues #queueChips { flex:1; flex-wrap:nowrap; overflow-x:auto; }
+  .fb-choices { flex:1; flex-wrap:nowrap; min-width:0; }
+  .fb-cards .card { white-space:nowrap; flex:none; }
+  .filterbar .fb-active { flex:1; flex-wrap:nowrap; }
+  #activeFilterChips { min-width:0; }
+  .filterbar .fchip { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+}
+@media screen and (min-width:641px) {
+  .filterbar { display:flex; flex-direction:column; gap:6px; padding-block:7px; }
+  .filterbar > * { flex:none; }
+  .filterbar .fb-primary { margin:0; }
+  .fb-bottom { min-height:36px; }
+  .filterbar .fb-more { margin:0; flex:1 1 auto; min-height:48px; overflow:auto; }
+  .filterbar .fb-field select { max-width:210px; }
+  .filterbar .card { padding:7px 10px; }
+  .fb-cards .cards { gap:6px; }
+  .filterbar .fb-tools { gap:10px; }
+  .fb-queues { min-height:36px; }
+}
+@media screen and (max-width:1339px) and (min-width:641px) {
+  .fb-primary .seg-wrap:not(:has(.seg-opt:not(.hidden):only-child)) { flex-basis:100%; }
+  .fb-primary .fb-find { flex:1 1 390px; }
+  .fb-primary .fb-search, .fb-primary .search { min-width:0; }
+}
+@media screen and (min-width:641px) and (min-height:561px) {
+  .fb-bottom { position:sticky; bottom:0; top:0; z-index:2; background:var(--panel); }
+}
+@media screen and (max-width:640px) {
+  .fb-bottom, .fb-cards, .fb-queues { margin-top:8px; }
+  .hdr-row > div:first-child { max-width:100%; }
+}

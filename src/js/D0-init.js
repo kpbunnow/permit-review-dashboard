@@ -66,6 +66,15 @@ function init(){
   wireFilterControls();
   startDayRefresh();
   wireResetButton();
+  document.getElementById("lhDays").addEventListener("click", function(ev){ toggleAgeSort(this, ev); });
+  document.addEventListener("keydown", function(ev){
+    if (!ev.ctrlKey || ev.altKey || ev.shiftKey || ev.metaKey || ev.key.toLowerCase() !== "k") return;
+    if (document.querySelector('[aria-modal=true]:not(.hidden), dialog[open]')) return;
+    var search = document.getElementById(arrivalsOpen() ? "arrSearch" : "q");
+    if (!search || !search.getClientRects().length) return;
+    ev.preventDefault();
+    search.focus(); search.select();
+  });
   wireSearchAll();
   wireStickyOffset();
   wireHeaderButtons();
@@ -187,11 +196,9 @@ function wireResetButton(){
     barAll(".f-needsub").forEach(function(e){ e.checked = false; });
     barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     barAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
-    // Back to the first view of the section you are in: Reset in Site Plan
-    // Review stays in Site Plan Review.
-    var first = viewsInSection(sectionOf(reviewType()))[0] || REVIEW_TYPES[0];
-    var firstRadio = document.querySelector('input[name=rt][value="' + first.id + '"]');
-    if (firstRadio) firstRadio.checked = true;
+    document.getElementById("myReviewer").value = "";
+    STATE.ageDir = 0;
+    sortByAge();
     apply();
   });
 }
@@ -267,7 +274,11 @@ function wireRecoveryButtons(){
   document.getElementById("returnToDataBtn").addEventListener("click", hideStatusOverlay);
   document.getElementById("clearPreferencesBtn").addEventListener("click", function(){
     clearSavedView();
-    if (_lastGoodData) document.getElementById("clear").click();
+    if (_lastGoodData) {
+      var first = viewsInSection(sectionOf(reviewType()))[0] || REVIEW_TYPES[0];
+      document.querySelector('input[name=rt][value="' + first.id + '"]').checked = true;
+      document.getElementById("clear").click();
+    }
     else loadData();
   });
   document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);

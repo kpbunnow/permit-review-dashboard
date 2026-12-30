@@ -2005,6 +2005,69 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 /* Online Permits uses the review views' rows and columns at every width: a
    person moving between views finds each fact in the same place (7.62). */
 .online-list .rec .st-pill { white-space:normal; overflow-wrap:anywhere; }
+
+/* 7.83: keep the list origin steady. Give optional filters their own
+   scroll area so a long reviewer list cannot carry Refresh Data away. */
+#headerRefresh:empty { display:none; }
+#moreMenu { flex-wrap:wrap; width:min(278px,90vw); max-height:75vh; overflow:auto; }
+#moreMenu .hdr-btn { flex:1 0 90%; justify-content:flex-start; }
+#lhDays { font:inherit; font-size:.8em; color:inherit; background:none; border:0; cursor:pointer; min-height:24px; }
+#lhDays::after { content:" " attr(data-order); }
+#lhDays:focus-visible { outline:2px solid var(--focus); }
+.fb-bottom, .fb-cards, .fb-queues, .fb-tools, .fb-choices, #barRefresh {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-width:0;
+}
+.filterbar .cards, .filterbar .queue-chips, .filterbar .fb-active { margin:0; min-width:0; }
+.fb-queues:not(:has(.queue-chips:not(.hidden))) { display:none; }
+.fb-cards:has(.cards.hidden):not(:has(.fb-field:not(.hidden))) { display:none; }
+.fb-choices { flex:1 1 auto; }
+.fb-tools { margin-left:auto; }
+#barRefreshWarn { color:var(--ink); font-size:12px; font-weight:600; }
+#refreshBtn { white-space:nowrap; }
+#barRefresh #refreshBtn { background:var(--accent); color:var(--panel); border-color:var(--accent); }
+#barRefresh #refreshBtn:hover { text-decoration:underline; }
+.filterbar .fb-field, .filterbar select, .filterbar .card { max-width:100%; }
+.filterbar select { min-width:0; }
+@media screen and (min-width:1340px) {
+  .hdr-row { grid-template-columns:auto minmax(0,1fr) auto; }
+  .hdr-row .hdr-actions { grid-column:3; }
+  .hdr-row .hdr-sub { grid-column:2; grid-row:1; flex-wrap:nowrap; }
+  .hdr-sub .section-switch { flex:none; }
+  .filterbar .fb-primary { flex-wrap:nowrap; }
+  .fb-primary .seg-wrap { flex:none; }
+  .fb-primary .fb-find { min-width:0; flex:1; }
+  .fb-primary .fb-search, .fb-primary .search { min-width:0; }
+  .fb-cards .cards, .fb-queues #queueChips { flex:1; flex-wrap:nowrap; overflow-x:auto; }
+  .fb-choices { flex:1; flex-wrap:nowrap; min-width:0; }
+  .fb-cards .card { white-space:nowrap; flex:none; }
+  .filterbar .fb-active { flex:1; flex-wrap:nowrap; }
+  #activeFilterChips { min-width:0; }
+  .filterbar .fchip { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+}
+@media screen and (min-width:641px) {
+  .filterbar { display:flex; flex-direction:column; gap:6px; padding-block:7px; }
+  .filterbar > * { flex:none; }
+  .filterbar .fb-primary { margin:0; }
+  .fb-bottom { min-height:36px; }
+  .filterbar .fb-more { margin:0; flex:1 1 auto; min-height:48px; overflow:auto; }
+  .filterbar .fb-field select { max-width:210px; }
+  .filterbar .card { padding:7px 10px; }
+  .fb-cards .cards { gap:6px; }
+  .filterbar .fb-tools { gap:10px; }
+  .fb-queues { min-height:36px; }
+}
+@media screen and (max-width:1339px) and (min-width:641px) {
+  .fb-primary .seg-wrap:not(:has(.seg-opt:not(.hidden):only-child)) { flex-basis:100%; }
+  .fb-primary .fb-find { flex:1 1 390px; }
+  .fb-primary .fb-search, .fb-primary .search { min-width:0; }
+}
+@media screen and (min-width:641px) and (min-height:561px) {
+  .fb-bottom { position:sticky; bottom:0; top:0; z-index:2; background:var(--panel); }
+}
+@media screen and (max-width:640px) {
+  .fb-bottom, .fb-cards, .fb-queues { margin-top:8px; }
+  .hdr-row > div:first-child { max-width:100%; }
+}
 </style>
 </head>
 <body>
@@ -2073,12 +2136,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
       </div>
     </div>
     <div class="hdr-actions">
-      <button id="refreshBtn" class="hdr-btn" type="button"
-        aria-label="Refresh data"
-        title="Re-fetch the latest data">
-        <span aria-hidden="true">&#x21bb;</span>
-        <span class="hdr-btn-label">Refresh Data</span>
-      </button>
+      <span id="headerRefresh"></span>
       <button id="workCenterBtn" class="hdr-btn" type="button" aria-expanded="false" aria-controls="workCenter">My Work &amp; Team</button>
       <button id="metricsBtn" class="hdr-btn" type="button"
         aria-label="Show workload and aging metrics" aria-expanded="false"
@@ -2086,17 +2144,9 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
         <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M3 3v14h14M7 13V9m4 4V5m4 8V7"/></svg></span>
         <span class="hdr-btn-label">Metrics</span>
       </button>
-      <button id="saveFiltersBtn" class="hdr-btn" type="button"
-        aria-pressed="false"
-        title="Remember these filters so the dashboard opens on your own work every time. Saved on this computer only.">
-        <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M5 3h10v14l-5-3-5 3z"/></svg></span>
-        <span class="hdr-btn-label">Save My Filters</span>
-      </button>
-      <!-- Report a problem (6.57, C5-problem-report.js): Support details, the
-           page's recent errors and (on request) the connection checks as an
-           email draft to the maintainer. 6.83 (maintainer): in the header,
-           beside Refresh data and the display settings, in every section,
-           instead of inside Support details at the foot of the page. -->
+      <div class="display-wrap">
+        <button id="moreMenuBtn" class="hdr-btn" type="button" aria-expanded="false" aria-controls="moreMenu">More ▾</button>
+        <div id="moreMenu" class="display-menu hidden" role="group" aria-label="More">
       <button id="problemBtn" class="hdr-btn" type="button"
         title="Email the maintainer what went wrong, with this computer's support details">
         <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M10 3 18 17H2z"/><path d="M10 8v4m0 2.5v.5"/></svg></span>
@@ -2111,13 +2161,6 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
         <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M10 5C8 3.6 5.5 3.3 3 3.6v11.6c2.5-.3 5 0 7 1.4 2-1.4 4.5-1.7 7-1.4V3.6c-2.5-.3-5 0-7 1.4z"/><path d="M10 5v11.6"/></svg></span>
         <span class="hdr-btn-label">Manual</span>
       </a>
-      <!-- 6.21 (staff request): density and theme behind one button. -->
-      <div class="display-wrap">
-        <button id="displayBtn" class="theme-toggle" type="button" aria-expanded="false" aria-controls="displayMenu"
-          aria-label="Display settings" title="Display settings">
-          <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M3 5h9m4 0h1M3 10h3m4 0h7M3 15h9m4 0h1"/><circle cx="14" cy="5" r="2"/><circle cx="8" cy="10" r="2"/><circle cx="14" cy="15" r="2"/></svg></span>
-        </button>
-        <div id="displayMenu" class="display-menu hidden" role="group" aria-label="Display settings">
           <div class="density" role="radiogroup" aria-label="Display density">
             <label class="density-opt"><input type="radio" name="density" value="compact">
               <span>Compact</span></label>
@@ -2139,29 +2182,15 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
      the old left column - a fixed sidebar cost ~264px of width on every
      screen to hold controls people touch a few times a day. -->
 <div class="filterbar">
-  <!-- Always at hand: department, queue and search. Less-used filters
-       (reviewer, district) are one click away under "Filters". -->
   <div class="fb-row fb-primary">
     <!-- Built from REVIEW_TYPES (15-review-types.js) by buildReviewTypeOptions.
          Scrolls sideways rather than wrapping when more views are added. -->
     <div class="seg-wrap"><div class="seg" id="reviewTypes" role="radiogroup" aria-label="Review Type"></div></div>
-    <label class="fb-field">Queue <select id="queuePreset" aria-label="Review queue">
-      <option value="all">All Permits</option><option value="mine">My Review Queue</option>
-      <option value="online-unassigned" hidden>Unassigned In This Queue</option>
-      <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
-      <option value="applicant">Waiting On Applicant</option><option value="ready" hidden>LM Ready To Advance</option>
-      <option value="lmone" hidden>One Agency Remaining</option>
-      <option value="lmcheck" hidden>Check LM Workflow</option>
-      <option value="bpapproved" hidden>Building Plan Approved Here</option>
-      <option value="bpunchecked" hidden>Building Plan Not Checked</option></select></label>
     <label id="landTaskTypeLabel" class="fb-field hidden">Open Task Type <select id="landTaskType" aria-label="Open Site Plan task type"><option value="">Any Task Type</option></select></label>
-    <label id="myReviewerLabel" class="fb-field hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
-    <!-- 7.36 (IWF-C): search, Filters and Reset wrap as one group, so Reset
-         is never left alone on a line. -->
     <div class="fb-find">
     <div class="fb-search">
       <label for="q" class="visually-hidden">Search Permits</label>
-      <input id="q" class="search" type="search"
+      <input id="q" title="Search (Ctrl+K)" class="search" type="search"
         placeholder="Search number, address, description, staff, contact…"
         aria-label="Search permits by number, address, or name">
     </div>
@@ -2173,12 +2202,63 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
       <span aria-hidden="true">&#x2630;</span> Filters <span class="fb-count hidden" id="moreFiltersCount"></span>
     </button>
     <button id="clear" class="fb-clear" type="button"
-      aria-label="Reset all filters and return to the first view of this section">Reset</button>
+      aria-label="Reset all filters in this view">Reset</button>
     </div>
   </div>
   <!-- 6.21 (staff request): explanations are read by screen readers only;
        the controls speak for themselves on screen. -->
   <p id="landTaskHint" class="land-task-hint visually-hidden hidden">Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.</p>
+  <div class="fb-queues">
+  <!-- The Queue choices of the view, as chips with counts (6.44). Shown by apply(). -->
+  <div class="queue-chips hidden" id="queueChips" role="group" aria-label="Queues"></div>
+  </div>
+  <div class="fb-cards">
+    <label class="fb-field" id="queueLabel">Queue <select id="queuePreset" aria-label="Review queue">
+      <option value="all">All Permits</option><option value="mine">My Review Queue</option>
+      <option value="online-unassigned" hidden>Unassigned In This Queue</option>
+      <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
+      <option value="applicant">Waiting On Applicant</option><option value="ready" hidden>LM Ready To Advance</option>
+      <option value="lmone" hidden>One Agency Remaining</option>
+      <option value="lmcheck" hidden>Check LM Workflow</option>
+      <option value="bpapproved" hidden>Building Plan Approved Here</option>
+      <option value="bpunchecked" hidden>Building Plan Not Checked</option></select></label>
+    <label id="myReviewerLabel" class="fb-field hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
+  <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
+  <p id="statusCountScope" class="status-count-scope visually-hidden"></p>
+  </div>
+  <div class="fb-bottom">
+    <div class="fb-choices">
+  <!-- The smaller choices of the status cards, under them: staff choose from the
+       top of the page down (7.76). -->
+  <div class="queue-chips hidden" id="subChips" role="group" aria-label="Show"></div>
+  <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
+    <span class="visually-hidden">Active Filters:</span>
+    <span id="activeFilterChips"></span>
+    <button id="clearFilters" class="fb-link" type="button">Clear Filters</button>
+  </div>
+    </div>
+    <div class="fb-tools">
+      <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
+      <!-- 6.58: every matching permit as a table for Excel or an email
+           (81-list-copy.js); no contact details. -->
+      <button id="copyListBtn" class="fb-link copy-list" type="button"
+        title="Copy every permit shown (including any not drawn yet) as a table for Excel or an email. Contact details are not included.">Copy List</button>
+      <button id="saveFiltersBtn" class="fb-link" type="button"
+        aria-pressed="false"
+        title="Remember these filters so the dashboard opens on your own work every time. Saved on this computer only.">
+        <span class="hdr-btn-label">Save My Filters</span>
+      </button>
+      <span id="barRefresh">
+        <span id="barRefreshWarn" class="hidden" role="status">⚠ Some Data Was Not Refreshed</span>
+      <button id="refreshBtn" class="fb-btn" type="button"
+        aria-label="Refresh data"
+        title="Re-fetch the latest data">
+        <span aria-hidden="true">&#x21bb;</span>
+        <span class="hdr-btn-label">Refresh Data</span>
+      </button>
+      </span>
+    </div>
+  </div>
   <div id="moreFilterArea" class="fb-more hidden" role="region" aria-label="More filters">
     <div class="fb-group">
       <span class="fb-label" id="reviewerListLabel">Reviewer</span>
@@ -2190,31 +2270,16 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
       <div class="fb-revs" id="histGroupList" role="group" aria-labelledby="histGroupLabel"></div>
     </div>
   </div>
-  <!-- The Queue choices of the view, as chips with counts (6.44). Shown by apply(). -->
-  <div class="queue-chips hidden" id="queueChips" role="group" aria-label="Queues"></div>
-  <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
-  <!-- The smaller choices of the status cards, under them: staff choose from the
-       top of the page down (7.76). -->
-  <div class="queue-chips hidden" id="subChips" role="group" aria-label="Show"></div>
-  <p id="statusCountScope" class="status-count-scope visually-hidden"></p>
-  <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
-    <span class="fb-label">Active Filters:</span>
-    <span id="activeFilterChips"></span>
-    <button id="clearFilters" class="fb-link" type="button">Clear Filters</button>
-  </div>
 </div>
 
-<!-- 7.81 (the maintainer): Refresh Data stays at hand while a list scrolls, in
-     every section. Shown only once the header's own button is off the screen.
-     Not in the filter bar, whose search box has no room to give. -->
+<!-- Inspections and small windows use the floating control only when
+     the single Refresh Data button goes out of sight. -->
 <button id="refreshPin" class="fb-btn refresh-pin" type="button" title="Re-fetch the latest data">
   <span aria-hidden="true">&#x21bb;</span> <span class="refresh-pin-label">Refresh Data</span>
   <!-- A failed refresh is said at the top of the page, out of sight from here. -->
   <span class="refresh-pin-warn hidden" id="refreshPinWarn">&#x26A0; Some Data Was Not Refreshed</span></button>
 
 <main id="main-content">
-  <!-- One line above the list: report freshness, data notes (summary only
-       until opened) and the permit count, so the permits start higher. -->
   <div class="status-strip">
     <details class="source-refresh hidden" id="sourceRefresh">
       <summary>Refresh One Source</summary>
@@ -2227,14 +2292,9 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
     <p id="viewIncomplete" class="view-incomplete hidden"><span id="viewIncompleteText" role="status" aria-live="polite"></span>
       <span id="viewIncompleteTime" class="vi-time"></span></p>
     <div class="searchrow">
-      <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
       <!-- 6.21 (staff request): the data notes live in Support details. Here:
            how many permits no view lists, and the way to them. -->
       <p id="dataWarn" class="data-warn hidden" role="status"><button id="dataWarnBtn" type="button"></button></p>
-      <!-- 6.58: every matching permit as a table for Excel or an email
-           (81-list-copy.js); no contact details. -->
-      <button id="copyListBtn" class="fb-link copy-list" type="button"
-        title="Copy every permit shown (including any not drawn yet) as a table for Excel or an email. Contact details are not included.">Copy List</button>
     </div>
   </div>
   <div id="landAdvanceAlert" class="land-advance-alert hidden" role="status" aria-live="polite">
@@ -2315,7 +2375,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
              lists': every word anywhere in a row, marked where it appears. -->
         <div class="fb-search">
           <label for="arrSearch" class="visually-hidden">Search Inspections</label>
-          <input id="arrSearch" class="search" type="search" placeholder="Search permit, address, inspector, type, category, status…" aria-label="Search inspections by permit, address, inspector, type, category or status">
+          <input id="arrSearch" title="Search Inspections (Ctrl+K)" class="search" type="search" placeholder="Search permit, address, inspector, type, category, status…" aria-label="Search inspections by permit, address, inspector, type, category or status">
         </div>
       </div>
     </div>
@@ -2352,7 +2412,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   </section>
   <section id="searchAll" class="search-all hidden" aria-label="Matches in all views"></section>
   <div class="list-wrap">
-    <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span id="lhDate">Date</span><span id="lhDays" class="lh-r">Days</span></div>
+    <div class="list-head"><span aria-hidden="true">Record</span><span aria-hidden="true">Address</span><span aria-hidden="true">Description</span><span aria-hidden="true">Staff</span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true">Status</span><span aria-hidden="true" id="lhDate">Date</span><button type="button" id="lhDays" class="lh-r">Days</button></div>
     <div id="list" role="region" aria-label="Permit list"></div>
     <!-- 6.46: shown when more rows match than are drawn (capRows). -->
     <div id="listMore" class="list-more hidden" role="status">
@@ -4008,11 +4068,19 @@ function registerLayoutSection(def){
   label.querySelector("input").addEventListener("change", function(){ openLayoutSection(def.id); });
 }
 
+function moveRefresh(id){
+  var button = document.getElementById("refreshBtn"), host = document.getElementById(id);
+  if (!host || !button) return;
+  var focused = document.activeElement === button;
+  host.appendChild(button);
+  if (focused) button.focus({preventScroll:true});
+}
 function openLayoutSection(id){
   var def = sectionDef(id);
   if (!def || !def.layout || _layoutSection === id) return;
   closeLayoutSection();
   _layoutSection = id;
+  moveRefresh("headerRefresh");
   document.documentElement.setAttribute("data-layout", def.layout);
   var radio = document.querySelector('input[name=section][value="' + id + '"]');
   if (radio) radio.checked = true;
@@ -4024,6 +4092,7 @@ function closeLayoutSection(){
   var def = sectionDef(_layoutSection);
   _layoutSection = "";
   document.documentElement.removeAttribute("data-layout");
+  moveRefresh("barRefresh");
   if (def && def.onClose) def.onClose();
 }
 
@@ -9475,6 +9544,8 @@ function bannerAlso(banner, list){
 function syncPinWarning(){
   var failed = arrivalsOpen() ? !!ARR.problem :
     viewSourceIds(reviewType()).some(function(id){ return !!(REPORT_SOURCES[id] || {}).error; });
+  var barWarning = document.getElementById("barRefreshWarn");
+  if (barWarning) barWarning.classList.toggle("hidden", !failed);
   document.getElementById("refreshPinWarn").classList.toggle("hidden", !failed);
 }
 function renderViewIncomplete(list){
@@ -9521,6 +9592,8 @@ function renderReportStatus(viewReport){
   syncSourceRefresh();
   updateLoadedMeta(reviewType());
   syncContactNotes();
+  // A freshness change alone can withdraw a suggested message.
+  syncTemplateChoices(reviewType(), true);
   syncDrawerWarnings();
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
@@ -17582,11 +17655,15 @@ var _loadedMetaHtml = null;
 function refreshLoadedTime(data){
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
   var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
+  STATE.loadedAt = loadedAt;
   STATE.loadedText = reportLoadedText(loadedAt);
   updateLoadedMeta(reviewType());
 }
 
-function reportLoadedText(loadedAt){
+function reportLoadedText(loadedAt, full){
+  var zone = {timeZone: "America/Chicago"};
+  if (!full && loadedAt.toLocaleDateString("en-US", zone) === new Date().toLocaleDateString("en-US", zone))
+    return "Loaded " + loadedAt.toLocaleTimeString("en-US", {hour:"numeric", minute:"2-digit", timeZone:zone.timeZone}) + " CT";
   var genTime = loadedAt.toLocaleString("en-US", {
     month: "long", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit", hour12: true,
@@ -17600,7 +17677,9 @@ function updateLoadedMeta(rt){
   if (!metaEl || !STATE.loadedText) return;
   var view = reviewTypeDef(rt);
   var moduleNote = metaEl.getAttribute("data-module-note");
-  var loaded = STATE.loadedText;
+  var stamp = view.loadedText ? ((STATE.reports || {})[view.report || "main"] || {}).at : STATE.loadedAt;
+  metaEl.title = stamp ? reportLoadedText(stamp, true) : "";
+  var loaded = stamp ? reportLoadedText(stamp) : STATE.loadedText;
   // A view whose report says more about itself (Site Plan: its scope).
   if (view.loadedText) loaded = view.loadedText((STATE.reports || {})[view.report || "main"]);
   // On its first load the yellow flag says that the report is coming.
@@ -18665,7 +18744,7 @@ function normalizeSavedFilters(snap){
     }).sort();
   }
   var view = reviewTypeDef(snap.rt);
-  var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) : !viewHasReviews(view) ? [] :
+  var presets = view.queueOf ? (view.online ? ["online-unassigned", "mine", "applicant"] : []) : !viewHasReviews(view) ? [] :
     ["mine", "unassigned", "applicant"].concat(view.readyQueue ? ["ready", "lmone", "lmcheck", "bpapproved", "bpunchecked"] : view.hideOverdue ? [] : ["overdue"]);
   var cats = values(snap.cats, CATEGORY_ORDER);
   return { rt: snap.rt, cats: cats,
@@ -20468,7 +20547,7 @@ function syncFilterControls(f, opts){
   document.querySelector('#queuePreset option[value="overdue"]').hidden = !!f.view.readyQueue ||
     !!reviewTypeDef(f.view.queueOf || f.rt).hideOverdue;
   document.querySelector('#queuePreset option[value="all"]').textContent = f.track === "lu" ? "All Records" :
-    f.view.online ? "All At Permit Issuance" : "All Permits";
+    f.view.online ? "All" : "All Permits";
   syncQueueViews(f.rt);
   // The row of its own that Online Permits had (Unassigned Only, Sort By Age and
   // a hint) went with 7.70 (D-103): the Queue choice and the Days number do both
@@ -20821,25 +20900,33 @@ function syncQueueViews(rt){
   var view = reviewTypeDef(rt), parent = view.queueOf || rt;
   var queue = document.getElementById("queuePreset");
   queue.querySelectorAll("option[data-queue-of]").forEach(function(opt){
-    opt.hidden = opt.getAttribute("data-queue-of") !== parent;
+    // Retain legacy values for the chip handler and saved filters.
+    opt.hidden = true;
   });
+  var bar = queue.closest(".filterbar");
+  var host = bar.querySelector(view.online ? ".fb-queues" : view.track === "lu" ? ".fb-primary" : ".fb-cards");
+  if (queue.parentNode.parentNode !== host) {
+    if (view.online) host.appendChild(queue.parentNode);
+    else host.insertBefore(queue.parentNode, view.track === "lu" ? document.getElementById("landTaskTypeLabel") : host.firstChild);
+  }
   var child = !!(view.online && view.queueOf);
   queue.querySelector('option[value="online-unassigned"]').hidden = !child;
   // Issued Permits and Certificate Of Occupancy hold no reviews: nobody is
   // assigned, and none waits for its applicant (7.76).
   var reviews = viewHasReviews(view);
   queue.querySelector('option[value="unassigned"]').hidden = child || !reviews;
-  // An Online Permits queue is itself the choice; these two would leave it for
-  // At Permit Issuance without a word (7.63).
-  queue.querySelector('option[value="mine"]').hidden = child || !reviews;
-  queue.querySelector('option[value="applicant"]').hidden = child || !reviews;
+  queue.querySelector('option[value="mine"]').hidden = !view.online && !reviews;
+  queue.querySelector('option[value="applicant"]').hidden = !view.online && !reviews;
   // Typing a letter in the closed list still picks a choice that is only
   // hidden ("o": Overdue in Ready To Issue, D-29). A disabled one is skipped.
   var choices = 0;
   queue.querySelectorAll("option").forEach(function(opt){ opt.disabled = opt.hidden; if (!opt.hidden) choices++; });
   // A list of one choice is none (Certificate Of Occupancy).
   queue.parentNode.classList.toggle("hidden", choices < 2);
-  if (child && queue.value === "online-unassigned") return;
+  if (view.online) {
+    if (queue.value.indexOf("view:") === 0) queue.value = "all";
+    return;
+  }
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";
 }
@@ -20912,7 +20999,11 @@ function syncQueueChips(rt){
     var btn = ev.target.closest ? ev.target.closest("[data-queue-view]") : null;
     if (!btn) return;
     var queue = document.getElementById("queuePreset"), id = btn.getAttribute("data-queue-view");
-    queue.value = id === reviewType() || id === parent ? "all" : "view:" + id;
+    queue.value = "view:" + (id === reviewType() ? parent : id);
+    if (queue.value === "") {
+      barOne('input[name=rt][value="' + cssEscape(parent) + '"]').checked = true;
+      switchReviewType(); return;
+    }
     onQueueChange();
   };
 }
@@ -20936,7 +21027,7 @@ function queueChipCount(k, parent, reports){
 function onQueueChange(){
   var queue = document.getElementById("queuePreset"), value = queue.value;
   var current = reviewTypeDef(reviewType());
-  if (value === "online-unassigned" && current.online && current.queueOf) {
+  if (value.indexOf("view:") !== 0 && current.online && current.queueOf) {
     barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     apply(); return;
   }
@@ -21136,7 +21227,7 @@ function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, gro
   var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType);
   var box = document.getElementById("activeFilters");
   box.classList.toggle("hidden", !list.length);
-  document.getElementById("activeFilterChips").innerHTML = list.map(function(f){
+  document.getElementById("activeFilterChips").innerHTML = list.filter(function(f){ return f.kind !== "cat" && f.kind !== "needsub"; }).map(function(f){
     return '<button type="button" class="fchip" data-kind="' + esc(f.kind) + '" data-value="' + esc(f.value) +
       '" aria-label="Remove filter: ' + esc(f.label) + '">' + esc(f.label) +
       ' <span aria-hidden="true">\u00d7</span></button>';
@@ -21235,6 +21326,11 @@ function sortByAge(){
   // nothing on the screen marking a group, and staff read the Days column
   // as not sorted.
   var rt = reviewType(), sortGroup = reviewTypeDef(rt).sortGroup, direction = ageDirection(rt);
+  var heading = document.getElementById("lhDays");
+  if (heading && heading.setAttribute) {
+    heading.setAttribute("data-order", direction > 0 ? "↑" : "↓");
+    heading.setAttribute("aria-label", "Days, " + (direction > 0 ? "newest" : "oldest") + " first. Reverse the order");
+  }
   if (_sorted && _sorted.rows === before && _sorted.group === sortGroup && _sorted.direction === direction) return;
   _sorted = null;
   // Each row's sort values, read once by record identity, never off the row.
@@ -22010,7 +22106,7 @@ function jumpToRecord(id){
 // ============================================================================
 // (Carried over from the v2 generator.)
 var HIGHLIGHT_SELECTORS = ".pid, .addr, .rec-desc, .trk-h, .trk-r, .trk-c, " +
-                         ".cn, .cp, .cemail a, .cemail-bad";
+                         ".cn, .cp, .cemail > span";
 
 function clearHighlight(root){
   var marks = root.querySelectorAll("mark");
@@ -23295,11 +23391,13 @@ function copyButtonValue(btn){
 function toggleAgeSort(btn, ev){
   ev.preventDefault();
   // 1 newest first, -1 oldest first; it holds in every view.
+  var keyboard = !ev.detail;
   STATE.ageDir = -ageDirection(reviewType());
   sortByAge();
   var f = readFilters();
   capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
   applyHighlight(f.term, true);
+  if (keyboard) (btn.getClientRects().length ? btn : document.getElementById("lhDays")).focus();
 }
 
 // Phone: copy the digits to dial (never the extension; see phoneDialDigits).
@@ -23703,7 +23801,7 @@ function setupTheme(){
 // Display settings (6.21): density and theme sit behind one header button.
 // Escape or a click elsewhere closes the menu; Escape returns focus to it.
 function setupDisplayMenu(){
-  var btn = document.getElementById("displayBtn"), menu = document.getElementById("displayMenu");
+  var btn = document.getElementById("moreMenuBtn"), menu = document.getElementById("moreMenu");
   if (!btn || !menu) return;
   function show(open){
     menu.classList.toggle("hidden", !open);
@@ -23717,6 +23815,9 @@ function setupDisplayMenu(){
     var path = ev.composedPath ? ev.composedPath() : [];
     var inside = path.indexOf(menu) >= 0 || path.indexOf(btn) >= 0 || menu.contains(ev.target) || btn.contains(ev.target);
     if (!menu.classList.contains("hidden") && !inside) show(false);
+  });
+  menu.addEventListener("click", function(ev){
+    if (ev.target.closest("#problemBtn, #manualBtn")) { show(false); btn.focus(); }
   });
   btn.parentNode.addEventListener("keydown", function(ev){
     if (ev.key === "Escape" && !menu.classList.contains("hidden")) {
@@ -24883,6 +24984,15 @@ function init(){
   wireFilterControls();
   startDayRefresh();
   wireResetButton();
+  document.getElementById("lhDays").addEventListener("click", function(ev){ toggleAgeSort(this, ev); });
+  document.addEventListener("keydown", function(ev){
+    if (!ev.ctrlKey || ev.altKey || ev.shiftKey || ev.metaKey || ev.key.toLowerCase() !== "k") return;
+    if (document.querySelector('[aria-modal=true]:not(.hidden), dialog[open]')) return;
+    var search = document.getElementById(arrivalsOpen() ? "arrSearch" : "q");
+    if (!search || !search.getClientRects().length) return;
+    ev.preventDefault();
+    search.focus(); search.select();
+  });
   wireSearchAll();
   wireStickyOffset();
   wireHeaderButtons();
@@ -25004,11 +25114,9 @@ function wireResetButton(){
     barAll(".f-needsub").forEach(function(e){ e.checked = false; });
     barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     barAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
-    // Back to the first view of the section you are in: Reset in Site Plan
-    // Review stays in Site Plan Review.
-    var first = viewsInSection(sectionOf(reviewType()))[0] || REVIEW_TYPES[0];
-    var firstRadio = document.querySelector('input[name=rt][value="' + first.id + '"]');
-    if (firstRadio) firstRadio.checked = true;
+    document.getElementById("myReviewer").value = "";
+    STATE.ageDir = 0;
+    sortByAge();
     apply();
   });
 }
@@ -25084,7 +25192,11 @@ function wireRecoveryButtons(){
   document.getElementById("returnToDataBtn").addEventListener("click", hideStatusOverlay);
   document.getElementById("clearPreferencesBtn").addEventListener("click", function(){
     clearSavedView();
-    if (_lastGoodData) document.getElementById("clear").click();
+    if (_lastGoodData) {
+      var first = viewsInSection(sectionOf(reviewType()))[0] || REVIEW_TYPES[0];
+      document.querySelector('input[name=rt][value="' + first.id + '"]').checked = true;
+      document.getElementById("clear").click();
+    }
     else loadData();
   });
   document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);

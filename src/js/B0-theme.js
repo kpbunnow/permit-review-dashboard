@@ -28,7 +28,7 @@ function setupTheme(){
 // Display settings (6.21): density and theme sit behind one header button.
 // Escape or a click elsewhere closes the menu; Escape returns focus to it.
 function setupDisplayMenu(){
-  var btn = document.getElementById("displayBtn"), menu = document.getElementById("displayMenu");
+  var btn = document.getElementById("moreMenuBtn"), menu = document.getElementById("moreMenu");
   if (!btn || !menu) return;
   function show(open){
     menu.classList.toggle("hidden", !open);
@@ -42,6 +42,9 @@ function setupDisplayMenu(){
     var path = ev.composedPath ? ev.composedPath() : [];
     var inside = path.indexOf(menu) >= 0 || path.indexOf(btn) >= 0 || menu.contains(ev.target) || btn.contains(ev.target);
     if (!menu.classList.contains("hidden") && !inside) show(false);
+  });
+  menu.addEventListener("click", function(ev){
+    if (ev.target.closest("#problemBtn, #manualBtn")) { show(false); btn.focus(); }
   });
   btn.parentNode.addEventListener("keydown", function(ev){
     if (ev.key === "Escape" && !menu.classList.contains("hidden")) {

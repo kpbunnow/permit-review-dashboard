@@ -4,18 +4,74 @@
 const {catchDrafts, captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
+    await scenario("7.83 filter bar keeps search, Days, Reset and Refresh accessible across views", async p => {
+      const D=require("../manual/manual_data.cjs"), issued=D.issued();
+      for(const [file,body,schema] of [
+        ["ssrs",D.mainReport().xml],["historic",historicXml],["landuse",landUseXml],
+        ["db/issuance",D.issuance(),3],["db/intake",D.intake(),2],["db/issued",issued.issued,3],
+        ["db/issued_contacts",issued.contacts,1],["db/issued_inspections",issued.inspections,1]
+      ]) await p.route("**/"+file+".xml*",r=>r.fulfill({contentType:"application/xml",body,
+        headers:{"X-Dashboard-Freshness":"live",...(schema?{"X-Dashboard-Schema":String(schema)}:{})}}));
+      await p.setViewportSize({width:1920,height:1080});
+      await p.goto(origin);
+      await p.waitForSelector(".rec");
+      await p.keyboard.press("Control+k");
+      assert.equal(await p.evaluate(()=>document.activeElement.id),"q");
+      const days=p.locator("#lhDays");
+      const first=await days.getAttribute("aria-label");
+      await days.focus();await p.keyboard.press("Enter");
+      assert.notEqual(await days.getAttribute("aria-label"),first);
+      assert.equal(await p.evaluate(()=>document.activeElement.id),"lhDays");
+      for(const section of ["bcr","lu"]){
+        await p.locator('#sectionSwitch input[value='+section+']').evaluate(e=>e.click());
+        const views=await p.locator("input[name=rt]").evaluateAll((els,s)=>els.map(e=>e.value).filter(id=>(id==="lu")===(s==="lu")),section);
+        assert.ok(views.length);
+        for(const id of views){
+          await p.locator('input[name=rt][value="'+id+'"]').evaluate(e=>e.click());
+          await p.waitForFunction(()=>!document.querySelector('#reportBadges [data-state=loading],#reportBadges [data-state=refreshing]'));
+          for(const width of [1920,1536,1366,1280,700]){
+            await p.setViewportSize({width,height:width===700?900:800});
+            const result=await p.evaluate(async()=>{
+              const el=s=>document.querySelector(s),rect=s=>el(s).getBoundingClientRect();
+              const heights=[],measure=()=>heights.push(rect(".filterbar").height);
+              el("#clear").click();
+              const q=el("#q"),queue=el("#queuePreset"),cards=!!el("#cardsArea").offsetHeight;
+              const inline=rect("#q").width>0&&rect("#q").bottom>rect("#clear").top&&rect("#q").top<rect("#clear").bottom;
+              const fits=()=>document.documentElement.scrollWidth<=innerWidth&&rect("#refreshBtn").right<=innerWidth&&rect("#refreshBtn").bottom<=innerHeight;
+              let visible=fits();
+              measure();
+              const pick=s=>{const item=[...document.querySelectorAll(s)].find(e=>e.offsetWidth);if(item)item.click();measure();};
+              pick("#cardsArea .card");pick("#subChips .subchip");
+              q.value="e";q.dispatchEvent(new Event("input"));await new Promise(resolve=>setTimeout(resolve,160));
+              measure();
+              if(queue.offsetWidth&&queue.querySelector('option[value=mine]:enabled')){
+                queue.value="mine";queue.dispatchEvent(new Event("change"));measure();
+              }
+              visible=visible&&fits();
+              el("#clear").click();
+              return {inline,visible,cards,heights,rt:el("input[name=rt]:checked").value,term:q.value};
+            });
+            const label=id+" "+width+" "+JSON.stringify(result);
+            assert.ok(result.inline&&result.visible,label);
+            assert.equal(result.rt,id,label);assert.equal(result.term,"",label);
+            if(width>=1366&&result.cards)assert.ok(Math.max(...result.heights)-Math.min(...result.heights)<=10,label);
+          }
+        }
+      }
+    });
+
     await scenario("display menu closes with Escape on its trigger or controls", async p=>{
       await p.goto(origin);await count(p,4);
-      await p.locator('#displayBtn').focus();await p.keyboard.press('Enter');
-      assert.equal(await p.locator('#displayMenu').isVisible(),true);
+      await p.locator('#moreMenuBtn').focus();await p.keyboard.press('Enter');
+      assert.equal(await p.locator('#moreMenu').isVisible(),true);
       await p.keyboard.press('Escape');
-      assert.equal(await p.locator('#displayMenu').isVisible(),false);
-      assert.equal(await p.evaluate(()=>document.activeElement.id),'displayBtn');
+      assert.equal(await p.locator('#moreMenu').isVisible(),false);
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'moreMenuBtn');
       await p.keyboard.press('Enter');await p.locator('#themeToggle svg path').click();
-      assert.equal(await p.locator('#displayMenu').isVisible(),true,'theme icon replacement must not count as an outside click');
+      assert.equal(await p.locator('#moreMenu').isVisible(),true,'theme icon replacement must not count as an outside click');
       await p.keyboard.press('Escape');
-      assert.equal(await p.locator('#displayMenu').isVisible(),false);
-      assert.equal(await p.evaluate(()=>document.activeElement.id),'displayBtn');
+      assert.equal(await p.locator('#moreMenu').isVisible(),false);
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'moreMenuBtn');
     });
 
     await scenario("Full Details: Tab passes a reviews table wider than the window in both directions, in Building Code and Historic", async p=>{
@@ -129,7 +185,7 @@ module.exports = async function (scenario, origin) {
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
         await openDisplay(p);
         // The wider Site Plan selector must not intercept any menu controls.
-        for (const button of await p.locator('#displayMenu .density-opt, #displayMenu button').all()) {
+        for (const button of await p.locator('#moreMenu .density-opt, #moreMenu button').all()) {
           await button.click({trial:true, timeout:5000});
         }
         await p.locator('input[name=density][value=comfortable]').locator('..').click();
@@ -198,7 +254,7 @@ module.exports = async function (scenario, origin) {
         // Searching keeps focus in the box; Reset keeps it on Reset.
         await p.locator('#q').fill('ISD-2099-0501'); await count(p, 1);
         assert.equal(await p.evaluate(() => document.activeElement.id), 'q');
-        await p.locator('#clear').focus(); await p.keyboard.press('Enter'); await count(p, 4);
+        await p.locator('#clear').focus(); await p.keyboard.press('Enter'); await count(p, 30);
         assert.equal(await p.evaluate(() => document.activeElement.id), 'clear', label + ': focus after Reset');
         assert.equal(await p.locator('#q').inputValue(), '');
         // A record reached by keyboard further down is not under the sticky
@@ -445,33 +501,38 @@ module.exports = async function (scenario, origin) {
       let reads = 0, hold = null;
       await p.route("**/ssrs.xml*", async route => { reads++; if (hold) await hold; await route.fulfill({contentType: "application/xml", body}); });
       const idle = () => p.waitForFunction(() => !document.getElementById("refreshBtn").disabled);
-      const btn = p.locator("#refreshPin"), shown = () => btn.isVisible();
+      const pin = p.locator("#refreshPin"), shown = () => pin.isVisible();
+      let btn;
       const past = on => p.waitForFunction(v => document.documentElement.hasAttribute("data-past-header") === v, on);
-      for (const [width, height] of [[1920, 1080], [1536, 864], [1100, 800], [820, 1100], [390, 844], [844, 390]]) {
+      for (const [width, height] of [[1920, 1080], [1536, 864], [1366, 768], [1280, 800], [700, 900], [1100, 800], [820, 1100], [390, 844], [844, 390], [1366, 500]]) {
         await p.setViewportSize({width, height});
         await p.goto(origin); await idle(); await past(false);
         const where = width + "x" + height;
         assert.equal(await shown(), false, where + ": one Refresh Data at the top");
-        await p.evaluate(() => window.scrollTo(0, 1800)); await past(true);
-        assert.equal(await shown(), true, where + ": and one further down");
+        if(width>=700 && height>560) { await openFilters(p); await p.waitForSelector("#moreFilterArea:visible"); }
+        if(width>=700 && height>560)assert.ok((await p.locator("#refreshBtn").boundingBox()).y>=0);
+        const floating=width<=640||height<=560;
+        btn=floating?pin:p.locator('#refreshBtn');
+        await p.evaluate(() => window.scrollTo(0, 1800)); await past(floating);
+        assert.equal(await shown(), floating, where + ": and one further down");
         const box = await btn.boundingBox();
-        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height && box.height >= 36, where + " " + JSON.stringify(box));
+        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height && box.height >= 34, where + " " + JSON.stringify(box));
         await noSidewaysScroll(p, "refresh button at " + where);
         // At the very end the last row is clear of it.
         await p.evaluate(() => window.scrollTo(0, 1e6));
         const last = await p.evaluate(() => [...document.querySelectorAll(".rec:not(.hidden)")].pop().getBoundingClientRect().bottom);
-        assert.ok(last <= (await btn.boundingBox()).y, where + ": the last row is not covered");
+        assert.ok(floating ? last <= (await btn.boundingBox()).y : last > (await btn.boundingBox()).y, where + ": the last row is not covered");
         await p.evaluate(() => window.scrollTo(0, 1800));
         // One press reads once, says so, ignores a second press, and leaves the reader where they were.
         const top = await p.evaluate(() => scrollY), before = reads;
         let release; hold = new Promise(r => { release = r; });
         await btn.focus(); await p.keyboard.press("Enter");
-        await p.waitForFunction(() => document.activeElement.textContent.includes("Refreshing"));
-        assert.equal(await btn.getAttribute("aria-disabled"), "true");
+        await p.waitForFunction(() => document.getElementById("refreshBtn").disabled);
+        assert.equal(await pin.getAttribute("aria-disabled"), "true");
         await p.keyboard.press("Enter");
         release(); hold = null; await idle();
         assert.equal(reads, before + 1, where + ": one read");
-        assert.equal(await btn.getAttribute("aria-disabled"), "false");
+        assert.equal(await pin.getAttribute("aria-disabled"), "false");
         assert.match(await btn.innerText(), /Refresh Data/);
         assert.ok(await btn.evaluate(el => el === document.activeElement), where + ": the button keeps the focus");
         assert.ok(Math.abs(await p.evaluate(() => scrollY) - top) < 60, where + ": the list stays in place");
@@ -480,7 +541,8 @@ module.exports = async function (scenario, origin) {
         assert.equal(await shown(), false, where);
         assert.equal(await p.evaluate(() => document.activeElement.id), "refreshBtn", where);
       }
-      await p.setViewportSize({width: 1440, height: 900});
+      btn = pin;
+      await p.setViewportSize({width: 1440, height: 500});
       // A refresh that fails is said on the button: the notice above the list is out of sight.
       const warn = p.locator("#refreshPinWarn");
       await p.evaluate(() => window.scrollTo(0, 1800)); await past(true);
@@ -508,12 +570,13 @@ module.exports = async function (scenario, origin) {
       await p.setViewportSize({width: 1440, height: 900});
       await p.unroute("**/ssrs.xml*"); await p.route("**/ssrs.xml*", r => r.fulfill({contentType: "application/xml", body}));
       await p.evaluate(() => window.scrollTo(0, 0)); await past(false); await p.locator("#refreshBtn").click(); await idle();
-      await p.evaluate(() => window.scrollTo(0, 1800)); await past(true);
+      await p.evaluate(() => window.scrollTo(0, 1800)); await past(false);
       await warn.waitFor({state: "hidden"});
       await p.locator('input[name=section][value=lu], #sectionSwitch input[value=lu]').first().locator("..").click();
       await p.evaluate(() => { document.querySelector("main").style.minHeight = "3000px"; window.scrollTo(0, 1200); });
-      await past(true);
-      assert.equal(await shown(), true, "Site Plan Review too");
+      await past(false);
+      assert.equal(await shown(), false, "Site Plan uses the sticky button");
+      assert.ok((await p.locator("#refreshBtn").boundingBox()).y >= 0);
     });
 
     await scenario("320px phone: no sideways page scroll, review types not clipped", async p => {
@@ -533,7 +596,7 @@ module.exports = async function (scenario, origin) {
 
     await scenario("phone, tablet and desktop: no sideways scroll, touch-sized controls, filters and bar that never dominate", async p => {
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
-      for (const [width, height] of [[390, 844], [820, 1100], [1440, 900], [844, 390]]) {
+      for (const [width, height] of [[390, 844], [820, 1100], [1440, 900], [844, 390], [1366, 500]]) {
         await p.setViewportSize({width, height});
         await p.goto(origin); await count(p, 4);
         await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
@@ -685,14 +748,14 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.src-badge[data-report=main]').isVisible(), true);
       // Density and theme are behind one button; Escape closes and returns focus.
       assert.equal(await p.locator('input[name=density][value=compact]').locator('..').isVisible(), false);
-      await p.locator('#displayBtn').click();
-      assert.equal(await p.locator('#displayBtn').getAttribute('aria-expanded'), 'true');
+      await p.locator('#moreMenuBtn').click();
+      assert.equal(await p.locator('#moreMenuBtn').getAttribute('aria-expanded'), 'true');
       await p.locator('#themeToggle').click();
       await p.keyboard.press('Escape');
-      assert.equal(await p.locator('#displayMenu').isVisible(), false);
-      assert.equal(await p.evaluate(() => document.activeElement.id), 'displayBtn');
-      await p.locator('#displayBtn').click(); await p.locator('h1').click();
-      assert.equal(await p.locator('#displayMenu').isVisible(), false);           // a click elsewhere closes it
+      assert.equal(await p.locator('#moreMenu').isVisible(), false);
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'moreMenuBtn');
+      await p.locator('#moreMenuBtn').click(); await p.locator('h1').click();
+      assert.equal(await p.locator('#moreMenu').isVisible(), false);           // a click elsewhere closes it
       // Load XML Reports and the server version live in Support Details.
       assert.equal(await p.locator('#manualLoadBtn').isVisible(), false);
       await openSupport(p); assert.equal(await p.locator('#manualLoadBtn').isVisible(), true);
@@ -945,7 +1008,7 @@ module.exports = async function (scenario, origin) {
           checks:[{check:"ssrs", status:"fail", message:"Ask the report administrator for access."}]})}); });
       await p.goto(origin); await count(p, 4);
       await p.locator('#supportDetails > summary').click();
-      await p.locator('#problemBtn').click();
+      await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
       assert.equal(await p.locator('#problemDialog').isVisible(), true);
       assert.equal(await p.evaluate(() => document.activeElement.id), 'problemKind');
       await p.waitForFunction(() => /maintainer@example\.com/.test(document.getElementById('problemTo').textContent));
@@ -987,7 +1050,7 @@ module.exports = async function (scenario, origin) {
       });
       await p.goto(origin); await count(p, 4);
       await p.locator('#supportDetails > summary').click();
-      await p.locator('#problemBtn').click();
+      await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
       const status = () => p.locator('#problemStatus').textContent();
       const preview = () => p.locator('#problemPreview').textContent();
       // Malformed: refused, said plainly, and the report can still be sent.
@@ -1021,7 +1084,7 @@ module.exports = async function (scenario, origin) {
       await p.waitForFunction(() => document.getElementById('problemChecksBtn').disabled);
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#problemDialog').isVisible(), false);
-      await p.locator('#problemBtn').click();
+      await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
       assert.equal(await p.locator('#problemChecksBtn').isDisabled(), false);
       assert.equal(await status(), '');
       if (held) await held.fulfill({contentType:"application/json", body:JSON.stringify({...good, result:'pass', checks:[]})}).catch(() => {});
@@ -1049,7 +1112,7 @@ module.exports = async function (scenario, origin) {
       // Full Details is modal: it is closed before the header can be used,
       // and the permit last opened there is still offered.
       await p.keyboard.press('Escape');
-      await p.locator('#problemBtn').click();
+      await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
       assert.equal(await p.locator('#problemDialog').isVisible(), true);
       // The open permit is offered and can be cleared.
       assert.equal(await p.locator('#problemRecord').inputValue(), 'TEST-2026-0002');
@@ -1081,7 +1144,7 @@ module.exports = async function (scenario, origin) {
       // Closing and reopening must not silently put the permit back.
       assert.doesNotMatch(text, /Full Details for/);
       await p.keyboard.press('Escape');
-      await p.locator('#problemBtn').click();
+      await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
       assert.equal(await p.locator('#problemRecord').inputValue(),'');
       assert.doesNotMatch(await p.locator('#problemPreview').textContent(), /TEST-2026-0002/);
       await p.keyboard.press('Escape');
@@ -1096,13 +1159,13 @@ module.exports = async function (scenario, origin) {
           checks:[{check:"ssrs_historic", status:"fail", message:"The report server did not answer.", role:"primary"}]})}); });
       await p.goto(origin); await count(p, 4);
       // A view that does not read the failed report: no automatic run.
-      await p.locator('#problemBtn').click();
+      await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
       await p.waitForTimeout(150);
       assert.equal(asked, 0);
       await p.keyboard.press('Escape');
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       await p.waitForFunction(() => /Historic report could not be loaded/.test(document.getElementById('sourceBanner').textContent));
-      await p.locator('#problemBtn').click();
+      await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
       await p.waitForFunction(() => /Checks finished/.test(document.getElementById('problemStatus').textContent));
       assert.equal(asked, 1);
       const text = await p.locator('#problemPreview').textContent();

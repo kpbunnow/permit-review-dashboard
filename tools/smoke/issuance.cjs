@@ -874,12 +874,12 @@ module.exports = async function (scenario, origin) {
       await settled();
       await whole('contacts recovered');await sameOrder('contacts recovered');
       // Filter, sort and print reach the whole list and return to it.
-      await p.locator('#queuePreset').selectOption('view:nextinsp');
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click();
       await p.waitForFunction(()=>document.querySelector('input[name=rt][value=nextinsp]').checked);
       const queue=await ids();
       assert.ok(queue.length>0&&queue.length<5000);
       assert.deepEqual(queue,order(specs()).filter(id=>queue.includes(id)),'a queue keeps the list order');
-      await p.locator('#queuePreset').selectOption('all');
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click();
       await p.waitForFunction(()=>document.querySelector('input[name=rt][value=issued]').checked);
       await listed(5000);
       const first=(await ids())[0];
@@ -981,11 +981,11 @@ module.exports = async function (scenario, origin) {
       await p.locator('.f-rev[value="Example Inspector 7"]').locator('..').click();
       await expectList('staff filter off',want.search('pat 7'));
       // A queue picked mid-search.
-      await p.locator('#queuePreset').selectOption('view:nextinsp');
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click();
       await expectList('queue and search',both(want.queues.nextinsp,want.search('pat 7')));
       await p.locator('#q').fill('');
       await expectList('queue alone',want.queues.nextinsp);
-      await p.locator('#queuePreset').selectOption('all');
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click();
       await p.locator('#q').fill('pat 7');
       await expectList('back to the whole list',want.search('pat 7'));
       assert.equal(asked.length,before,'typing, filters and queues fetch nothing');
@@ -1008,7 +1008,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
+      await p.locator('#queueChips [data-queue-view=intake]').click();await count(p,1);
       const row=p.locator('.rec[data-record-id="BLDRES-2099-00201"]');
       assert.equal(await row.locator('.rec-date').textContent(),'12/07/2026');
       assert.equal(await row.getAttribute('data-age'),await row.getAttribute('data-itk-startdays'));
@@ -1031,7 +1031,7 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(Object.values(JSON.parse(history)),[[1,3,1,0]]);
       fail=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-intake-trend')),history);
-      await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
+      await p.locator('#queueChips [data-queue-view=intake]').click();await count(p,1);
       await p.evaluate(()=>localStorage.setItem('permit-dash-intake-trend',JSON.stringify({'2026-12-12':[1,2,'<img src=x onerror=alert(1)>']})));
       await p.locator('#metricsBtn').click();
       assert.equal(await p.locator('#metricsPanel img').count(),0);
@@ -1093,7 +1093,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queuePreset').selectOption('online-unassigned');await count(p,1);
       assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned');
       assert.equal(await chip('intakeother').getAttribute('aria-pressed'),'true');
-      await p.locator('#queuePreset').selectOption('view:intakeother');
+      await p.locator('#queueChips [data-queue-view=intakeother]').click();
       await openFilters(p);
       await p.locator('#histGroupList label[data-view="intakeother"]').filter({hasText:'Withdrawn'}).click();
       await count(p,1);
@@ -1113,7 +1113,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]:not(.hidden)').count(),0);
       // The Queue list still offers every queue by name.
       assert.equal(await p.locator('#queuePreset option[value="view:intake"]').textContent(),'Intake');
-      await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
+      await p.locator('#queueChips [data-queue-view=intake]').click();await count(p,1);
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
       assert.equal(await p.locator('.rec[data-record-id^="BLD"][data-record-id$="-00201"]').count(),0);
     });
@@ -1215,7 +1215,7 @@ module.exports = async function (scenario, origin) {
       const copied=await p.evaluate(()=>window.cleanupCopy);
       assert.match(copied,/Issued — Intake still open/);
       assert.doesNotMatch(copied,/BLD-DEMO-A|New Submission|Withdrawn/i);
-      await p.locator('#queuePreset').selectOption('view:intakeother');await count(p,2);
+      await p.locator('#queueChips [data-queue-view=intakeother]').click();await count(p,2);
       await p.locator('#clearFilters').click();await count(p,4);
       assert.deepEqual(await p.locator('.rec:not(.hidden) .track.on-line .st-pill').allInnerTexts(),['Closed','Issued','Issued','Withdrawn']);
       for (const width of [1920,1536,390]) {
@@ -1538,7 +1538,8 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('#cardsArea').isVisible(), false);
       assert.equal(await p.locator('#queueChips .queue-chip').count(), 6);
       // The queues are choices in this tab's Queue list, not tabs of their own.
-      const labels = await p.locator('#queuePreset option:not([hidden])').allInnerTexts();
+      assert.equal(await p.locator('#queuePreset').isVisible(),false);
+      const labels = await p.locator('#queuePreset option[data-queue-of=issued][hidden]').allTextContents();
       for (const l of ['Needs Inspection', 'Needs Next Inspection', 'Failed Inspection Needs Follow-Up', 'About To Expire', 'Need Renewal Or Final Inspection', 'Expired Close Permit'])
         assert.ok(labels.includes(l), labels.join('|'));
       assert.equal(await p.locator('input[name=rt][value=needinsp]').locator('..').isVisible(), false);
@@ -1546,28 +1547,28 @@ module.exports = async function (scenario, origin) {
       for (const [view, want] of [['needinsp', ['ISD-2026-0301', 'ISD-2026-0306']], ['nextinsp', ['ISD-2026-0302']],
                                   ['failinsp', ['ISD-2026-0303']], ['expiring', ['ISD-2026-0304']],
                                   ['renewal', ['ISD-2026-0306']], ['expired', ['ISD-2026-0307']]]) {
-        await p.locator('#queuePreset').selectOption('view:' + view);
+        await p.locator('#queueChips [data-queue-view='+view+']').click();
         await p.waitForFunction(v => document.querySelector('input[name=rt][value="'+v+'"]').checked, view);
         await count(p, want.length);
         assert.deepEqual(await shown(), want, view);
         assert.doesNotMatch(await p.locator('body').innerText(), /older or unversioned copy/);
       }
       // 6.43: each queue has its own status cards, and clicking one filters.
-      await p.locator('#queuePreset').selectOption('view:renewal'); await count(p, 1);
+      await p.locator('#queueChips [data-queue-view=renewal]').click(); await count(p, 1);
       let qcards = await p.locator('#cardsArea .card:visible').allInnerTexts();
       assert.deepEqual(qcards.map(t => t.replace(/\s+/g, '')),
         ['1NeverInspected', '0Inspected,NothingScheduled', '0InspectionScheduled'], qcards.join('|'));
-      await p.locator('#queuePreset').selectOption('view:needinsp'); await count(p, 2);
+      await p.locator('#queueChips [data-queue-view=needinsp]').click(); await count(p, 2);
       qcards = await p.locator('#cardsArea .card:visible').allInnerTexts();
       assert.deepEqual(qcards.map(t => t.replace(/\s+/g, '')), ['2NotScheduled', '0InspectionScheduled'], qcards.join('|'));
       await p.locator('#cardsArea .card[data-cat="Needs Review"]').click(); await count(p, 2);
       assert.equal(await p.locator('#subChips').isVisible(), false);
       await p.locator('#cardsArea .card[data-cat="Needs Review"]').click();
-      await p.locator('#queuePreset').selectOption('view:expiring'); await count(p, 1);
+      await p.locator('#queueChips [data-queue-view=expiring]').click(); await count(p, 1);
       // The row says where its inspections stand (7.35: the result in words
       // before its type and date, then the next inspection).
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0304"]').innerText(), /Issued 22 months ago\s+Failed \d\d\/\d\d\/\d{4}[\s\S]*Next scheduled/);
-      await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click(); await count(p, 1);
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0302"]').innerText(), /Approved\s*Example Framing/);
     });
     await scenario("7.35 (IWF-B): an Issued row says why its queue lists it, and the result in words", async p => {
@@ -1603,11 +1604,11 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-ok').count(), 0);
       assert.ok(await p.locator('.rec[data-record-id="ISD-2099-0401"] .st-pill.st-bad.isd-result').count() === 1);
       // The failed queue says why, once, and only there.
-      await p.locator('#queuePreset').selectOption('view:failinsp'); await count(p, 1);
+      await p.locator('#queueChips [data-queue-view=failinsp]').click(); await count(p, 1);
       assert.match(await text('ISD-2099-0401'), /Failed 34 days ago \u00b7 No inspection scheduled since/);
       assert.equal(await p.locator('.row-why:visible').count(), 1);
       // Needs Next Inspection shows the booked inspection.
-      await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);
+      await p.locator('#queueChips [data-queue-view=nextinsp]').click(); await count(p, 1);
       assert.match(await text('ISD-2099-0402'), /Last completed 51 days ago/);
       assert.match(await text('ISD-2099-0402'), /Next scheduled \d\d\/\d\d\/\d{4}/);
       // Full Details reads the same facts.
@@ -2259,7 +2260,7 @@ module.exports = async function (scenario, origin) {
       const work=['All Permits','My Review Queue','Unassigned','Overdue','Waiting On Applicant'];
       for(const v of ['plan','zon','sign','hist'])assert.deepEqual(await open(v).then(s=>[s.row,s.list]),[[],work],v);   // Show opens with a card (7.77)
       assert.deepEqual((await open('issue')).row,['Queue','Clean-Up']);
-      const issued=await open('issued');assert.deepEqual([issued.row,issued.list],[['Queue'],['All Permits']]);
+      const issued=await open('issued');assert.deepEqual([issued.row,issued.list],[['Queue'],null]);
       const co=await open('co');assert.deepEqual([co.row,co.list],[[],null]);
       // "Issued Days Since Issue" read as one heading.
       assert.ok(issued.heads>=8,String(issued.heads));assert.ok(co.heads>=8,String(co.heads));
@@ -2306,7 +2307,7 @@ module.exports = async function (scenario, origin) {
       const view=async v=>{await p.locator('input[name=rt][value='+v+']').locator('..').click();await idle();};
       const card=p.locator('#cardsArea .card[data-cat="Other"]');
       await view('issued');await count(p,1);assert.equal(await card.isVisible(),true,'opened first');
-      await view('issue');await p.locator('#queuePreset').selectOption('view:needinfo');await idle();
+      await view('issue');await p.locator('#queueChips [data-queue-view=needinfo]').click();await idle();
       assert.equal(await p.locator('#cardsArea').isVisible(),false);
       await view('issued');await count(p,1);assert.equal(await card.isVisible(),true,'after Needs Information');
     });
@@ -2546,13 +2547,13 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(shown.lu,['all','mine','unassigned','applicant','ready','lmone','lmcheck','bpapproved','bpunchecked']);
       assert.deepEqual(shown.issue.filter(v=>!v.startsWith('view:')),['all','mine','unassigned','applicant']);
       // 7.76: no review there, so nobody assigned and none waiting for an applicant; with one choice the list is hidden.
-      assert.deepEqual(shown.issued,['all','view:needinsp','view:nextinsp','view:failinsp','view:expiring','view:renewal','view:expired']);assert.deepEqual(shown.co,['all']);
+      assert.deepEqual(shown.issued,['all']);assert.deepEqual(shown.co,['all']);
       // D-46: nor in the Issued Permits queues, where it would open Issued Permits.
       for(const rt of ['needinsp','nextinsp','failinsp','expiring','renewal','expired'])assert.ok(!shown[rt].includes('overdue'),rt);
       // 7.63: an Online Permits queue offers no choice that would silently leave it.
-      for(const rt of ['needinfo','intake','intakeother'])assert.deepEqual(shown[rt].filter(v=>['mine','applicant','unassigned','overdue'].includes(v)),[],rt);
+      for(const rt of ['needinfo','intake','intakeother'])assert.deepEqual(shown[rt].filter(v=>['mine','applicant','unassigned','overdue'].includes(v)),['mine','applicant'],rt);
       for(const rt of ['plan','zon','sign','hist'])assert.ok(shown[rt].includes('overdue'),rt);
-      for(const rt of ['plan','lu','issue','issued'])for(const value of shown[rt]){
+      for(const rt of ['plan','lu','issue'])for(const value of shown[rt]){
         await open(rt);await queue.selectOption(value);
         assert.equal(await queue.inputValue(),value,rt+' '+value);
         await open(rt);await queue.selectOption('all');
@@ -2563,7 +2564,7 @@ module.exports = async function (scenario, origin) {
       // Site Plan: O is its own choice there, not Overdue; N and I are Online Permits queues.
       await open('lu');
       assert.equal(await type('n'),'all');assert.equal(await type('i'),'all');assert.equal(await type('o'),'lmone');
-      await open('issued');assert.equal(await type('o'),'all');assert.equal(await type('m'),'all');
+      await open('issued');assert.equal(await queue.isVisible(),false);assert.equal(await queue.inputValue(),'all');
       await open('co');assert.equal(await queue.isVisible(),false);await open('plan');assert.equal(await queue.isVisible(),true);
       // A saved Overdue from before opens each of the two views as All.
       const answer=(url,file,schema)=>p.route(url,r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':schema},
@@ -2643,7 +2644,7 @@ module.exports = async function (scenario, origin) {
       await count(p,unassigned.length);
       assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned','the saved filter is kept');
       await expectOrder('a saved filter opens oldest first',unassigned,-1);
-      await p.locator('#queuePreset').selectOption('view:needinfo');await count(p,inQueue('needinfo').length);
+      await p.locator('#queueChips [data-queue-view=needinfo]').click();await count(p,inQueue('needinfo').length);
       await expectOrder('needinfo',inQueue('needinfo'),-1);
       await show('intake','intake');await expectOrder('intake',inQueue('intake'),-1);
       // Intake Task Still Open keeps the newest first; a row says its Intake status or its building permit, and the others add no line.
@@ -2661,12 +2662,15 @@ module.exports = async function (scenario, origin) {
       await expectOrder('chosen, after a refresh',inQueue('intake'),1);
       await show('intakeother','other');await p.locator('.rec:not(.hidden) .age').first().click();
       await expectOrder('chosen oldest',inQueue('other'),-1);
-      // Reset clears filters and leaves the chosen order alone, in Building Code and back in the queue.
-      await p.locator('#clear').click();await p.locator('input[name=rt][value=plan]:checked').waitFor({state:'attached'});
+      // Reset restores the queue's default order without leaving it.
+      await p.locator('#clear').click();
+      assert.ok(await p.locator('input[name=rt][value=intakeother]').isChecked());
+      await expectOrder('reset in place',inQueue('other'),1);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
       const plan=await p.locator('.rec:not(.hidden)').evaluateAll(l=>l.map(r=>r.dataset.age).filter(a=>a!=='').map(Number));
-      assert.ok(new Set(plan).size>1);assert.deepEqual(plan,plan.slice().sort((a,b)=>b-a),'Building Code after Reset');
+      assert.ok(new Set(plan).size>1);assert.deepEqual(plan,plan.slice().sort((a,b)=>a-b),'Building Code after Reset');
       await p.locator('input[name=rt][value=issue]').locator('..').click();
-      await show('intakeother','other');await expectOrder('left after Reset',inQueue('other'),-1);
+      await show('intakeother','other');await expectOrder('left after Reset',inQueue('other'),1);
     });
 
     await scenario("DV2: one permit from online submission through missing information and resubmission to Ready To Issue",async p=>{
