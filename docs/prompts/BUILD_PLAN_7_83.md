@@ -36,8 +36,8 @@ Plan, the bar is about 31 taller than today, because the count, Copy List and Sa
 
 ## A. Header and filter bar
 
-**A1. One-line header.** Title, section switch and load time on the left; Refresh Data, My Work & Team,
-Metrics and **More** on the right.
+**A1. One-line header.** Title, section switch and load time on the left; My Work & Team,
+Metrics and **More** on the right (Refresh Data: see A8).
 - More holds Report A Problem, Manual, density and theme, directly, not a menu inside a menu. It closes on Escape
   (focus back on the button), on a click outside and after a choice. Ids stay (`#problemBtn`, `#manualBtn`, `#themeToggle`, density radios).
 - The load time says "Loaded 7:59 PM CT" when it was today and keeps the date otherwise; the hover text always has the full date. Notes in that line, such as an unverified date range, stay.
@@ -54,12 +54,18 @@ Metrics and **More** on the right.
 - The queue views leave the Queue list wherever chips show them. Hide those options, do not delete them: saved filters store their values.
 - The list must sit **beside** `#queueChips`, not inside it: that box is redrawn and would delete the control (found in the mock-up).
 
-**A4. Row 3: always there, one height.** Left: the Show choices, then active filters and Clear Filters. Right: the count, Copy List, Save My Filters.
+**A4. Row 3: always there, one height.** Left: the Show choices, then active filters and Clear Filters. Right: the count, Copy List, Save My Filters, **Refresh Data** (A8).
 - A selected card and Show choice are lit just above, so they are no longer repeated as chips. Search, queue, reviewer, department, district and task type still are.
 - Clear Filters shows whenever anything narrows the list, a card included.
 - Save My Filters is a link here and still says **Filters Saved** when it is on.
 - The unlisted-permits note (`#dataWarn`), the source badges and the incomplete-information flag stay above the list.
 - With many reviewers chosen the row may wrap; nothing may be cut off.
+
+**A8. Refresh Data has one fixed place: the right end of row 3.** The bar stays on screen, so the button does too, always in the same spot (the maintainer: "available to them on the screen at all times").
+- It replaces the header's button and the floating one of 7.81 wherever the bar stays on screen. It fits at 1366 with a search, a card and a Show choice.
+- It keeps what the floating one does: "Refreshing…", "Some Data Was Not Refreshed" (the row may wrap for that), the place in the list and the focus.
+- Inspections and My Work & Team have no filter bar, and a very small window does not pin it: there the header's button and the floating one stay.
+- `#refreshBtn` stays the one control behind them, so its scenarios hold.
 
 **A5. Reset stays in the view** (`wireResetButton`). It also turns the order of Days back to the view's own. "Reset Filters" in the empty list does the same. The recovery button that clears saved preferences still goes to the first view.
 
@@ -126,7 +132,7 @@ One writer, one pull request, four commits, so that each can be checked alone:
 
 Before the merge:
 - every required command of `AGENTS.md`, all browser areas in Chromium and Edge, and the comparison with 7.82: only the changes above may differ;
-- a new browser scenario that measures the layout at 1920, 1536, 1366 and 1280 in every view: the search box shares its line; the bar keeps one height as cards, Show choices and a filter change; nothing is cut off;
+- a new browser scenario that measures the layout at 1920, 1536, 1366 and 1280 in every view: the search box shares its line; Refresh Data is on screen at the top, halfway and at the end of the list; the bar keeps one height as cards, Show choices and a filter change; nothing is cut off;
 - light and dark, 100% and 125%, keyboard only, 200% zoom, printing;
 - saved filters made with 7.82 open the same view and queue;
 - an independent review, and a staff walkthrough before any package.
