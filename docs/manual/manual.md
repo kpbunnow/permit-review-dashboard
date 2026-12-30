@@ -78,8 +78,7 @@ For land use work, use [Site Plan Review](#site-plan-review).
 ![The main screen with numbered callouts](images/overview.png "The numbers match the list below.")
 
 1. **Section switch:** Building Code Review, Site Plan Review, or Inspections when enabled.
-2. **Header buttons:** Refresh Data, My Work & Team, Metrics, Save My Filters
-   and Display settings.
+2. **Header and list controls** include My Work & Team, Metrics, More, Save My Filters and Refresh Data.
 3. **View tabs:** the kind of work you want to see.
 4. **Search:** find a record by number, address, description, staff or contact.
    Tick **All Views** beside it to look in every view at once.
@@ -92,7 +91,7 @@ For land use work, use [Site Plan Review](#site-plan-review).
 ![The header buttons](images/header.png "The numbers match the buttons below.")
 
 1. **Refresh Data:** reload the data needed by your views. Keep your search
-   and filters. While you scroll it is at the bottom right of the window.
+   and filters. Find it beside the count or in the header in Inspections. A floating button appears if it scrolls away.
    See [Refresh](#refreshing-data-and-report-status).
 2. **My Work & Team:** optional personal tracking and task summaries.
    See [My Work & Team](#my-work-and-team).
@@ -100,12 +99,8 @@ For land use work, use [Site Plan Review](#site-plan-review).
    See [Metrics](#metrics).
 4. **Save My Filters:** keep your view and filters for next time.
    See [Saved filters](#save-my-filters).
-5. **Report A Problem:** email the maintainer what went wrong, with this
-   computer's support details. See [Report A Problem](#report-a-problem).
-6. **Manual:** open this user manual in its own window. It is the manual for
-   the version you are running and needs no network.
-7. **Display settings:** change row spacing and theme.
-   See [Display settings](#display-settings).
+5. **More** holds [Report A Problem](#report-a-problem), **Manual** and
+   [Display settings](#display-settings). Press Escape to close it.
 
 ## Sections and views
 
@@ -685,7 +680,7 @@ information is read at most every ten minutes.
 4. **Full Details:** open more record facts and tasks.
 5. **Status:** the reported review status, with issuance or balance labels
    where they apply.
-6. **Date and Days:** when the shown stage began and its age. Select the age
+6. **Date and Days:** when the shown stage began and its age. Select **Days** or the age
    to reverse the sort order.
 
 **Description** is the work description. **Staff** is the reported person for
@@ -775,7 +770,7 @@ one card; adding the card counts may not equal the record total.
 | Queue | Use it to find |
 |---|---|
 | All Permits | All records in the current view. Other filters still apply. Called **All Records** in Site Plan and **All At Permit Issuance** in Online Permits. |
-| My Review Queue | Open work assigned to the name you choose. Not offered in Issued Permits, Certificate Of Occupancy, or in the queues inside Online Permits; use the reviewer list under **Filters** there. |
+| My Review Queue | Open work assigned to the name you choose. Available in review views and Online Permits. |
 | Unassigned | Open work with no assignee reported. Not offered in Issued Permits or Certificate Of Occupancy. |
 | Overdue | Work with a red age warning. Not offered in Online Permits, Issued Permits, Certificate of Occupancy or Site Plan Review. |
 | Waiting On Applicant | Work waiting for the applicant's response. Not offered in Issued Permits or Certificate Of Occupancy. In Online Permits, open **Needs Information**. |
@@ -784,12 +779,12 @@ one card; adding the card counts may not equal the record total.
 | Building Plan Approved Here | Site Plan records with a building plan approved at their address or parcel. |
 | Building Plan Not Checked | Open Site Plan records whose location could not be compared with the building permits, or not fully. |
 
-Online Permits and Issued Permits also have the queues in the **Queue** row above the list, with counts. Certificate Of Occupancy has no Queue list. The available
+Online Permits and Issued Permits show queue buttons with counts. In Issued Permits use these buttons to switch queues. Certificate Of Occupancy has no Queue list. The available
 choices depend on the view. See [Online Permits](#online-permits),
 [Issued Permits](#issued-permits) or [LM readiness](#lm-ready-to-advance).
 
 ### Search
-
+Press **Ctrl+K** to select the search text, including in Inspections.
 ![Searching for garage](images/search.png "Search narrows the current view as you type.")
 
 Type part of a permit number, street name, description, reviewer or contact
@@ -827,10 +822,8 @@ the current filters and search without leaving the view.
 
 ### Reset
 
-**Reset** sits beside **Filters**, at the end of the search box. It clears
-list filters, cards, search and **All Views**, then returns to the first view
-of your **current section**. In Building Code Review it returns to Building
-Code. In Site Plan it stays in Site Plan. Saved filters are not erased.
+**Reset** clears your search, **All Views**, queue, filters and age sort.
+You stay in the current view. Your saved filters stay on file.
 When nothing matches, a **Reset Filters** button stands where the list would be.
 Inspections and My Work & Team have it too: there it clears that page's own
 search and choices. The day, the work queue, your name and saved choices stay.
@@ -915,8 +908,12 @@ left the list in between can still show it.
 
 ### Sending an email from a template
 
-1. In **Contact** or **Full Details**, check the addresses you need.
-2. Open **Email Templates ▾** and choose a message.
+1. Check the permit number and address. Select a box or email address to
+   include that person. If there is only one usable address and contacts are
+   current, it may already be checked. Check unusable addresses in Accela.
+2. Review the open **Email Templates** list. The dashboard may suggest a
+   message based on the queue and permit facts. Change it as needed. Check
+   the recipient summary and message above **Create Email**.
 3. Select **Create Email**. The draft opens in Outlook, with everybody you
    checked in **To**. In a browser it is downloaded as **Permit-draft.eml**:
    open it in Outlook, and delete the file when done.
@@ -1116,7 +1113,7 @@ filters, use [Copy List](#copy-list).
 
 ![Display settings](images/display-menu.png "Change row spacing or theme.")
 
-Select the slider icon at the right of the header. **Compact** fits more rows;
+Open **More** at the right of the header. **Compact** fits more rows.
 **Comfortable** gives each row more space. The sun/moon button changes theme.
 These choices stay in this profile.
 
@@ -1212,8 +1209,7 @@ Use it for problems and for ideas. If something would make your work easier
 (a view, a filter, a column, a total, an email), choose **An idea or a request
 for something new** and say what it is for.
 
-1. Select **Report A Problem** at the top of the page, beside **Refresh
-   data** (it is there in every section), or use the recovery screen. Close
+1. Open **More** and select **Report A Problem**, or use the recovery screen. Close
    **Full Details** first; the permit you last opened there is filled in for you.
 2. Choose **What kind of report is this?** The questions below change to
    match: what you were trying to do, what you expected, and what happened

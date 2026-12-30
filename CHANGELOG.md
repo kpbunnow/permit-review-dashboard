@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.83
+
+- **Finding work.** Open More for the manual, problem reports and display settings. Refresh Data stays within reach as you scroll. Press Ctrl+K to search. Select Days to reverse the order. Reset clears filters and keeps your view.
+- **Contact.** Check the permit, recipients and message before creating a draft. The panel can select a single usable address and suggest a template when the record supports it. Select an address to change its check box.
+- **Certificate Of Occupancy.** If a refresh fails, Ready explains why the list is empty. A successful retry restores your place.
+- **Diagnose report.** The report reconnects after a timeout and runs two counts faster.
+
 ## 7.82
 
 - **Create Email.** A permit already listed in Issued Permits or dated as issued in Certificate Of Occupancy no longer offers the Issue Permit Reminder. Certificate templates use the permit issue date from Certificate Facts even when Issued Permits has not loaded.

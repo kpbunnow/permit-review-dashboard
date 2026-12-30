@@ -96,9 +96,8 @@ SHOTS["overview"] = async p => {
 };
 SHOTS["header"] = async p => {
   await ready(p);
-  await mark(p, [["#refreshBtn", 1, "left"], ["#workCenterBtn", 2, "below"], ["#metricsBtn", 3, "below"], ["#saveFiltersBtn", 4, "below"],
-    ["#problemBtn", 5, "below"], ["#manualBtn", 6, "below"], ["#displayBtn", 7, "below"]]);
-  await shot(p, "header", {clip: {x: 0, y: 0, width: 1440, height: await hdrBottom(p) + 8}});
+  await mark(p, [["#refreshBtn", 1, "left"], ["#workCenterBtn", 2, "below"], ["#metricsBtn", 3, "below"], ["#saveFiltersBtn", 4, "below"], ["#moreMenuBtn", 5, "below"]]);
+  await shot(p, "header", {clip: {x: 0, y: 0, width: 1440, height: await hdrBottom(p) + 190}});
 };
 SHOTS["filterbar"] = async p => {
   await ready(p);
@@ -158,7 +157,6 @@ SHOTS["filters-open"] = async p => {
 SHOTS["contact-panel"] = async p => {
   await ready(p);
   await p.locator(firstRec + " .cbtn").first().click(); await p.waitForTimeout(300);
-  await p.locator(firstRec + " .tmpl-toggle").first().click(); await p.waitForTimeout(300);
   const panel = p.locator(firstRec + " .cpanel").first();
   const box = await panel.boundingBox(), rbox = await p.locator(firstRec).first().boundingBox();
   await mark(p, [[firstRec + " .cpanel .contact", 1, "left"], [firstRec + " .tmpl-toggle", 2, "left"], [firstRec + " .emailsel", 3, "left"]]);
@@ -237,12 +235,12 @@ SHOTS["metrics"] = async p => {
 };
 SHOTS["display-menu"] = async p => {
   await ready(p);
-  await p.locator("#displayBtn").click(); await p.waitForTimeout(300);
+  await p.locator("#moreMenuBtn").click(); await p.waitForTimeout(300);
   await shot(p, "display-menu", {clip: {x: 900, y: 0, width: 540, height: 300}});
 };
 SHOTS["dark-theme"] = async p => {
   await ready(p);
-  await p.locator("#displayBtn").click(); await p.locator("#themeToggle").click(); await p.locator("#displayBtn").click();
+  await p.locator("#moreMenuBtn").click(); await p.locator("#themeToggle").click(); await p.locator("#moreMenuBtn").click();
   await p.waitForTimeout(400);
   await shot(p, "dark-theme", {clip: {x: 0, y: 0, width: 1440, height: 620}});
 };
@@ -276,6 +274,7 @@ SHOTS["support-details"] = async p => {
 };
 SHOTS["report-problem"] = async p => {
   await ready(p);
+  await p.locator("#moreMenuBtn").click();
   await p.locator("#problemBtn").click(); await p.waitForTimeout(400);
   await p.locator("#problemKind").selectOption("error");
   await p.locator("#problemTrying").fill("Refresh the Zoning list");
