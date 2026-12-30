@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.82
+
+- **Create Email.** A permit already listed in Issued Permits or dated as issued in Certificate Of Occupancy no longer offers the Issue Permit Reminder. Certificate templates use the permit issue date from Certificate Facts even when Issued Permits has not loaded.
+- **Certificate Of Occupancy.** Full Details includes Task Not Active under Check By Hand when the ready row carries that warning. Copy List names the open items on a waiting permit and leaves out the task comment. The checks for issuing a certificate are unchanged.
+
 ## 7.81
 
 - **Refresh Data is always within reach.** Scroll down and the button appears in the bottom right corner of the window, in every view, Site Plan Review and Inspections. It does what the one at the top does, and you keep your place in the list. At the top of the page there is only the one in the header.

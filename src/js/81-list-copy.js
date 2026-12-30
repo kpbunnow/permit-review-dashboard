@@ -72,10 +72,9 @@ function listCopyRow(r, rt, approvalGap){
   if (at && issuanceOpenReview(task, trk)) status += " \u2014 " + issuanceOpenReview(task, trk);
   // Only controlled reason labels, never free-form comments or names.
   if (trk === "iss" && task && (task.sub === SUB_ISS_VERIFY || task.sub === SUB_ISS_BUILDING) && task.blockers) status += " — " + task.blockers;
-  // Everything to check (what is open is only counted here, so nothing is left
-  // out as said); never the task's comment, which is free text.
+  // Include the same blockers and checks as Full Details, never the free-text comment.
   if (trk === "cof" && p.cof_item) {
-    var toCheck = [certificateIdleText(p.cof_item)].concat(p.cof_item.verdict.flags).filter(Boolean);
+    var toCheck = p.cof_item.verdict.open.concat(certificateManualChecks(p.cof_item));
     if (toCheck.length) status += " — " + toCheck.join(", ");
   }
   if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";

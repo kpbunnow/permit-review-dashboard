@@ -455,3 +455,14 @@ test('a trade permit that is open and flagged is said once', () => {
   const D = domain(), t = item(D, {Links: LINKS.replace('HVA-2099-2~New HVAC~Closed', 'HVA-2099-2~New HVAC~Void')});
   assert.equal(t.comments, 'HVAC HVA-2099-2: Void, cannot be finished');
 });
+
+test('Full Details keeps the inactive task warning even when all trade permits passed', () => {
+  const D = domain(), permits = new Map();
+  D.mergeCertificateRows(permits, [row({CoTaskActive:'N'})]);
+  const p = permits.values().next().value;
+  assert.equal(p.cof_item.verdict.group, 'ready');
+  assert.deepEqual(Array.from(p.cof_item.verdict.flags), []);
+  const html = D.drawerHtml(p, 'co');
+  assert.doesNotMatch(html, /Nothing flagged/);
+  assert.match(html, /Check By Hand \(1\)[\s\S]*Task Not Active/);
+});
