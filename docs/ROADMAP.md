@@ -6,7 +6,7 @@
 
 [7.83 plan](prompts/BUILD_PLAN_7_83.md) includes the contact and navigation changes. P1 cross-view regression coverage and P2 shared presentation now cover selected issuance and certificate decisions. Extend these checks as decisions change. The reported ten-year set of about 13,000 permits loads acceptably. Revisit capacity if measurements change.
 
-Current runtime **[v7.83](../CHANGELOG.md#783)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime **[v7.86](../CHANGELOG.md#786)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
 
 The permanent development swarm keeps its own tasks, measures and the questions it raises in the [swarm backlog](swarm/BACKLOG.md) until they are decided; a decision that changes the product plan is then recorded here.
 
@@ -456,7 +456,7 @@ implemented. The latest completed Permit Issuance task status of Issued supplies
 the date; the proposed FIRST_ISSUED_DATE field proved obsolete on real data.
 
 **Dependencies:** existing reviewed foundation and the recorded scope: live
-Accela, Permitting/Building or Zoning, last 7,306 days including today, not closed,
+Accela, Permitting/Building or Zoning, last 7,306 days including today, not closed (no closed date and, since 7.86, a record status other than Closed),
 excluding void. The window expanded to 730 days in 6.38, to 1,097 in 6.43, to 2,193 in 7.80, to 3,654 in 7.81 and to 7,306 (twenty years) in 7.85;
 6.39 optimized the candidate query. Preserve those later authorized scopes
 and the written X1 decision; the latter does not prove encryption.

@@ -346,7 +346,7 @@ records. The OP1 reconciliation stays with the owner.
 
 ## DV3 · Issued permits and inspections
 
-**Cases.** 151 hand-written cases in
+**Cases.** 155 hand-written cases in
 [`tools/make_issued_cases.py`](../tools/make_issued_cases.py) on the same
 fixed clock (Wednesday 18 March 2099). The queues count calendar days and
 months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
@@ -356,7 +356,7 @@ months back from it: 90 days is 2098-12-18, 45 days 2099-02-01, 30 days
 
 - the list: issued today (with and without a time), the first day of the
   window (listed, Expired Close Permit) and the day before it, a future-dated Issued
-  task, closed, void, an Issued task not completed or completed as something
+  task, closed (by its date, or by the record status alone), void, an Issued task not completed or completed as something
   else, Planning and Zoning records, another agency, an inactive record,
   never issued, re-issued (the latest date wins, also when the first issue
   is before the window), a record status that moved on, and the record's
@@ -938,7 +938,7 @@ informational: the growth tests in `tests/js/performance.test.js` and
 release (`docs/PERFORMANCE.md`).
 
 **Result.** The register accounts for every view and served source. The
-main case lists of the eight suites hold 928 cases, including 307 certificate
+main case lists of the eight suites hold 932 cases, including 307 certificate
 cases; the sequences, holidays, filter checks and repeated reads are extra.
 
 Not covered: Review history in Metrics (`HISTORY_SQL`) has no hand-written

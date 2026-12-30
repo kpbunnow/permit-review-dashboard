@@ -210,6 +210,14 @@ def hand_cases():
     add(Case(20, "L20", "assigned staff by staff id, user name preferred", ago(5), staff="LPLACE")
         .expects(["issued"], ago(5), staff="Lee Placeholder"))
 
+    # 7.86 (D-124): closed is a closed date or the record status Closed.
+    add(Case(211, "C21", "status Closed without a closed date, never inspected", ago(6000), status="Closed").expects())
+    add(Case(212, "C22", "status Closed without a closed date, in capitals with spaces, once inspected", ago(200),
+             status=" CLOSED ").insp(done=ago(100)).expects())
+    add(Case(213, "C23", "withdrawn without a closed date: still to be closed in Accela", ago(5), status="Withdrawn")
+        .expects(["issued"], ago(5)))
+    add(Case(214, "C24", "no record status and no closed date", ago(5), status=None).expects(["issued"], ago(5)))
+
     # --- Needs Inspection: issued more than 90 days ago, nothing completed.
     add(Case(21, "Q01", "issued exactly 90 days ago, no inspections", ago(90)).expects(["issued"], ago(90)))
     add(Case(22, "Q02", "issued 91 days ago, no inspections", ago(91)).expects(["needinsp"], ago(91)))

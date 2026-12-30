@@ -226,6 +226,7 @@ When authors finished was not recorded then.
 | D-121 | The contact panel chooses the queue's own template, a balance email only with a known amount | the same |
 | D-122 | The filters and Refresh Data are on the screen at all times while a list scrolls | the maintainer, December 29, 2026: "available to them on the screen at all times to simply refresh the data" |
 | D-123 | Issued Permits covers the last twenty years, in place of ten (D-114); the limits stay | the maintainer, December 30, 2026: "expand the the issued permits date range to 20 years" |
+| D-124 | Issued Permits: a permit whose record status is Closed is closed, also without a closed date | the maintainer, December 30, 2026: "it shouldn't show up in the expired closed permit list because it's already closed" |
 | D-116 | Refresh Data stays on the screen while a list scrolls, in every section | the maintainer, December 29, 2026: "I'd like that to always be available to them" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
@@ -568,4 +569,11 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 ## 7.85 Twenty years of Issued Permits
 
 - D-123. Only the window changed. Room by the city's own counts for ten years (50,834 permits and 91,485 contacts, in 26 and 36 seconds): the limits are 120,000 and 300,000. The maintainer has since closed about 10,000 old permits. The twenty-year queries have not run on a city PC yet.
-- D-94: staff benefit: every old permit that is still open can be found and closed.
+- Merged as #447. Staff package 7.85, asked for by the maintainer, handed over on December 30, 2026: 7.58 to 7.85 and back rehearsed; no difference from 7.84 in 17 views and eight situations on the same made-up data.
+- D-94: staff benefit: old open permits issued in the last twenty years can be found and closed.
+
+## 7.86 Closed permits leave Issued Permits
+
+- D-124. The maintainer found it in 7.85 on the first day: the list asked only for a closed date. City counts the same day, of 61,134 listed permits: 13,819 at Closed, all issued more than ten years ago and all with the Closed task completed, so 47,315 stay (46,589 at Issued). It is one rule in one place, so the list, its contacts, its inspections and the counts agree.
+- Decided by the coordinator: only Closed. Withdrawn (201), Expired (63) and Revoked (6) stay, as do 14 at Issued whose Closed task is completed: Accela contradicts itself there, and hiding them would hide the error.
+- 7.85 was not published to staff. D-94: staff benefit: nobody opens a permit that needs nothing.
