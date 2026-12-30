@@ -19,7 +19,7 @@
 // SCALE_RECORDS changes the size (SCALE_RECORDS=1000 for today's queues,
 // 20000 for a stress run); SCALE_PDF=1 also renders the print output to a PDF.
 // SCALE_ISSUED=40000 (6.38) also answers the Issued Permits list with that
-// many permits over ten years, three contacts each and an inspection summary, and
+// many permits over twenty years, three contacts each and an inspection summary, and
 // times opening it and its
 // queues.
 // SCALE_INTAKE=5000 (6.55) answers the Online Permits intake list with that
@@ -67,11 +67,11 @@ function tasksXml(records){
   return parts.join('');
 }
 
-// The Issued Permits answer (7.81: ten years) with inspection summaries spread
+// The Issued Permits answer (7.85: twenty years) with inspection summaries spread
 // over the queues, and three contacts per permit.
 function issuedRow(r){
   const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) + 'T09:00:00'; };
-  const done = r % 5, age = r % 3654;
+  const done = r % 5, age = r % 7306;
   return {id: 'ISD-2025-' + String(r).padStart(6, '0'), day, done, age};
 }
 function issuedXml(records){

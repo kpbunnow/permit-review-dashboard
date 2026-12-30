@@ -653,7 +653,7 @@
       ],
       "role": "records",
       "schema": 3,
-      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 3654 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
+      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 7306 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
       "timeout_s": 360
     },
     "issued_contacts": {

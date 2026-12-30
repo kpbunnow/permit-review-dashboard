@@ -5,7 +5,7 @@
 //
 // serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
-// 3,654 days (7.81; 2,193 in 7.80, 1,097 in 6.43, 90 at first) and not yet closed, read live
+// 7,306 days (7.85; 3,654 in 7.81, 2,193 in 7.80, 1,097 in 6.43, 90 at first) and not yet closed, read live
 // from Accela. The maintainer tested and accepted this trial mapping
 // (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md); DBA authority confirmation is
 // pending. The issued date is the date the Permit Issuance task was
@@ -409,7 +409,7 @@ function mergeIssuedRows(permits, rows){
   });
 }
 
-// The status cards split the ten years by how recently the permit was
+// The status cards split the twenty years by how recently the permit was
 // issued (calendar days, today = 0; 6.38: 30 / 90 / 365 / older). An
 // unreadable date is "Other", never guessed.
 function issuedCategory(t){

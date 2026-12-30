@@ -117,7 +117,7 @@ Inspections has a route board and appears when its source is enabled.
 | Sign/Letter | Sign permits and zoning letters, which use the Zoning Review task. |
 | Historic | Unfinished Landmarks / Historic Preservation reviews. |
 | Online Permits | Intake and issuance work. Use its queue chips to choose a list. |
-| Issued Permits | Inspection and age-based follow-up on permits issued in the last ten years and not closed. |
+| Issued Permits | Inspection and age-based follow-up on permits issued in the last twenty years and not closed. |
 | Certificate of Occupancy | Issued new residential and commercial permits waiting for their certificate. |
 | Site Plan | Land use records and workflow tasks in the Site Plan Review section. |
 
@@ -424,7 +424,7 @@ For applicant messages, see [Email templates](#sending-an-email-from-a-template)
 
 ![The Issued Permits view](images/view-issued.png "The Queue row leads to six follow-up queues.")
 
-This view covers permits issued in the last ten years and not closed.
+This view covers permits issued in the last twenty years and not closed.
 It loads when you open it, which can take a few minutes. A queue may have its
 own status cards after you select it. The same permit can meet more than one
 queue rule.
@@ -436,7 +436,7 @@ queue rule.
 | Failed Inspection Needs Follow-Up | The last result was Failed, Not Ready, No Access or Not Approved more than 30 calendar days ago, or has no date in Accela, and no inspection is scheduled for today or later. One with no date reported counts as scheduled; an old one still marked Scheduled does not. |
 | About To Expire | Issued 21 through 24 months ago. |
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
-| Expired Close Permit | Issued more than 28 months ago, until the permit leaves the list (closed, or issued more than ten years ago). |
+| Expired Close Permit | Issued more than 28 months ago, until the permit leaves the list (closed, or issued more than twenty years ago). |
 
 These are follow-up lists based on the issue date. They do not prove that a
 permit is legally expired or may be closed. Check the record and office rules.
@@ -1279,7 +1279,7 @@ refresh again. Your current filters may also hide the record you expect.
 
 Check the view, queue, selected cards, filters and search. Use
 [Reset](#reset) to clear them. Then check source warnings and coverage:
-Site Plan covers one year by opening date in the database; Issued Permits covers ten years by issue date;
+Site Plan covers one year by opening date in the database; Issued Permits covers twenty years by issue date;
 Historic leaves out finished-only work. Online Permits leaves out permits
 worked from Building Code, Zoning and Sign/Letter. A permit at issuance whose
 reviews are all Not Required, or that has none, is in Online Permits. Search is not a search of all Accela records.
