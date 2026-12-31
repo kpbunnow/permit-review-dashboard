@@ -27,7 +27,9 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => document.documentElement.dataset.layout !== undefined || document.querySelectorAll(".rec").length);
     await p.waitForFunction(() => !document.getElementById("refreshBtn").disabled && !document.querySelector("#reportBadges [data-state=loading],#reportBadges [data-state=refreshing]"));
   };
-  const open = async p => { await p.locator('input[name=section][value=act]').locator("..").click(); await quiet(p); };
+  const open = async p => { await p.locator('input[name=section][value=act]').locator("..").click(); await quiet(p); await settled(p); };
+  // Its own lists are asked for when it opens: wait until each has come or failed.
+  const settled = p => p.waitForFunction(() => !/Still loading/.test(document.getElementById("actBody").textContent) && !/\(loading\)/.test(document.getElementById("actNotice").textContent));
   const rows = p => p.evaluate(() => [...document.querySelectorAll("#actBody tbody tr")].map(r => ({id: r.dataset.recordId, view: r.dataset.view, action: r.querySelector("strong").textContent})));
   const card = (p, id) => p.locator('[data-act-group="' + id + '"]');
   const cardCount = async (p, id) => Number((await card(p, id).locator(".card-n").innerText()).replace(/,/g, ""));
