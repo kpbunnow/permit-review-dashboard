@@ -552,9 +552,14 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - V passed the first version with one thing to fix, now fixed: a refresh that fails while the reader is far down says so on the pinned button.
 - Merged as #442. The ten-year queries ran on a city PC (7.81 kit): 50,834 permits in 26 s (21 MB), 91,485 contacts in 36 s (18 MB), 50,834 inspection summaries in 10 s (8 MB); every column, no problems. Issuance: 328 permits in 7 s; intake: 498 in 8 s. The diagnose report stopped at one slow count (TRIAL-160-P); the page does not use it. The four counts it missed, run in SSMS in 5 seconds together: 29 at Intake Task Still Open, 101 trade permits at Intake waiting for a building permit, 1 with no link, 21 listed only for the ZNCOO fee. Certificate contacts: 1,163 in 4 s, no problems. Step 1 of the rollout sheet is done. The maintainer tried 7.81 on a city PC: it works. Not yet reported as published. Staff package 7.81, asked for by the maintainer. Staff walkthrough, five tasks: all done, two with some trouble; nothing that stops the release, one item to the backlog (TRIAL-159-P). The rehearsal from 7.58 passed.
 
+## 7.82 Email and certificate corrections
+
+- [PR #443](https://github.com/kpbunnow/permit-review-dashboard/pull/443) merged the reminder eligibility and issue-date fixes. For TRIAL-158-P, Full Details now flags an inactive certificate task and Copy List names the open work. The scale audit distinguishes the logical count from the rendered rows. See [cases and measurements](../reviews/MAINTENANCE_7_82.md#corrections).
+- Applicant attribution remains open in the backlog. The 7.84 package included these corrections.
+
 ## 7.83 One steady header and filter bar, and an email in two clicks
 
-- D-118 to D-122, from the maintainer's own plan, refined into the [build plan](../prompts/BUILD_PLAN_7_83.md). Built by the maintainer with Codex (#444), then the path for changes from outside. Takes in TRIAL-159-P and TRIAL-160-P, and parts of 124, 136, 146, 150 and 155.
+- D-118 to D-122, from the maintainer's own plan, refined into the [build plan](../prompts/BUILD_PLAN_7_83.md). The maintainer and Codex started [#444](https://github.com/kpbunnow/permit-review-dashboard/pull/444), closed without merging. [#445](https://github.com/kpbunnow/permit-review-dashboard/pull/445) carried the reviewed changes to main. Takes in TRIAL-159-P and TRIAL-160-P, and parts of 124, 136, 146, 150 and 155.
 - Corrected by the coordinator before merging: Reset also cleared the reviewer chosen for My Review Queue; closing Report A Problem lost the keyboard focus; at 700 pixels the page scrolled sideways; the count and the Days heading were out of line; a contact panel without any address said "Choose an address."
 - The build had stopped nine GitHub checks: eight browser scenarios and the inventory of Full Details still followed the old header, the old contact panel and the old queue list. Each was changed to the new, decided behaviour, none was loosened; the address in Full Details is a tick now, not a mail link, and is still compared.
 - V held the first version: the page ticked an address by itself although the reports disagreed about which record it was (the plan had forgotten that case); a printout had lost the count and the date; choices were cut off at 1366 pixels. All three have a test now. Also fixed: Tab in the bar moved the list, and More stayed open over Refresh Data.
@@ -583,6 +588,8 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - D-94: staff benefit: nobody opens a permit that needs nothing.
 
 ## 7.87 Needs Professional, and permits issued again
+
+- [#449](https://github.com/kpbunnow/permit-review-dashboard/pull/449) merged at `717ad63`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/52843517242/job/163587238789). The PR records that the new queries still need a city PC. Handoff and publication are unconfirmed.
 
 - D-125. `ISSUANCE_SQL` returns how many licensed professionals (`B3CONTRA`, current rows, any license type) a record has. Decided by the coordinator: a building permit still to be issued comes first, a check comes before both, and a balance alone stays Balance Due. No message is proposed for these permits; a message can be made for the new card in the Studio. A homeowner's own permit has no professional and is held as well: the maintainer's rule makes no exception. `--diagnose --database` counts them (`db_issuance_no_professional`).
 - D-126. "Issued" was the only status read as issued, in seven places; it is one definition now, with Re-Issue Permit. Issued Permits and Certificate Of Occupancy left such permits out as well, which nobody had noticed: three were set in 90 days in the count of December 9.

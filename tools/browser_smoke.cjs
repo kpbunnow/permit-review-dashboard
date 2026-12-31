@@ -14,8 +14,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { runWorker } = require("./browser_worker.cjs");
 const {launchOffline, isBrowsersOwn} = require("./offline_browser.cjs");
 const {assert, root, version, xml, tasksXml} = require("./smoke/common.cjs");
 // Every area, in the order they run. A new area file must be listed here.
@@ -44,15 +43,15 @@ async function checkNothingGetsOut(browser, origin) {
 // Issuance and Accela took about as long as the other eight areas together.
 // Launch separate Node processes so each has its own browser, proxy, ephemeral
 // port and fixtures. No shell, no new runner, no changes to scoped replays.
-async function parallel(run = promisify(execFile), log = console.log) {
+async function parallel(run = runWorker, log = console.log) {
   const first = ["issuance", "accela"];
   const groups = [first, AREAS.filter(a => !first.includes(a))];
   assert.deepEqual(groups.flat().sort(), [...AREAS].sort());
-  const results = await Promise.allSettled(groups.map(async areas => {
+  const results = await Promise.allSettled(groups.map(async (areas, index) => {
     assert.ok(areas.length, "Empty browser group");
-    const {stdout, stderr} = await run(process.execPath, [__filename, ...areas]);
+    const {stdout, stderr, streamed} = await run(process.execPath, [__filename, ...areas], {label:"worker-"+(index+1), log});
     if (stderr) process.stderr.write(stderr);
-    log(stdout.trimEnd());
+    if (!streamed) log(stdout.trimEnd());
     const completed = [...stdout.matchAll(/^AREA ([a-z]+) [1-9]\d* passed /gm)].map(m => m[1]);
     assert.deepEqual(completed, areas, "Incomplete browser coverage");
   }));
@@ -65,6 +64,9 @@ async function main() {
   if (chosen.includes("--parallel")) {
     assert.ok(chosen.length === 1 && !process.env.SMOKE_ONLY, "Parallel runs require the full suite");
     return parallel();
+  }
+  if (!process.env.DASHBOARD_SMOKE_CHILD) {
+    return runWorker(process.execPath, [__filename, ...chosen], {label:"worker-1"});
   }
   const { chromium } = require("playwright");
   const unknown = chosen.filter(a => AREAS.indexOf(a) === -1);
@@ -82,11 +84,26 @@ async function main() {
     browser = await launchOffline(chromium, process.env.SMOKE_CHANNEL ? {channel:process.env.SMOKE_CHANNEL} : {});
     if (process.env.SMOKE_CHANNEL) console.log("Browser: " + process.env.SMOKE_CHANNEL + " " + browser.version());
     await checkNothingGetsOut(browser, origin);
-    let passed = 0;
+    let passed = 0, activeArea;
     async function scenario(name, run) {
       // SMOKE_ONLY=<regex> runs just the matching scenarios while developing;
       // CI and release checks always run them all.
       if (process.env.SMOKE_ONLY && !new RegExp(process.env.SMOKE_ONLY, "i").test(name)) return;
+      const start = performance.now();
+      console.log("START " + activeArea + " / " + name);
+      try {
+        await runScenario(name, run);
+      } catch (cause) {
+        const elapsed = Math.round(performance.now() - start);
+        throw new Error(activeArea + " / " + name + " failed after " + elapsed +
+          " ms. Replay with node tools/browser_smoke.cjs " + activeArea, {cause});
+      }
+      passed++;
+      console.log("PASS " + name);
+      console.log("END " + activeArea + " / " + name + " in " + Math.round(performance.now()-start) + " ms");
+    }
+
+    async function runScenario(name, run) {
       const context = await browser.newContext();
       // A link-handler regression must never reach city Accela. Specific
       // synthetic routes can fulfill fake external pages; any other request
@@ -139,11 +156,11 @@ async function main() {
         if (outside.length) console.error("REFUSED in \"" + name + "\": " + Array.from(new Set(outside)).join(", "));
       }
       assert.deepEqual(outside, [], '"' + name + '" tried to reach an outside address');
-      passed++;
-      console.log("PASS " + name);
     }
 
     for (const area of (chosen.length ? chosen : AREAS)) {
+      activeArea = area;
+      console.log("BEGIN " + area);
       const before = passed, started = Date.now();
       await require("./smoke/" + area + ".cjs")(scenario, origin);
       if (!process.env.SMOKE_ONLY) assert.ok(passed > before, "No scenarios ran for " + area);
@@ -151,6 +168,7 @@ async function main() {
     }
     assert.ok(passed, "No browser scenarios ran. Check SMOKE_ONLY and the selected areas.");
   } finally {
+    console.log("CLOSING");
     try { if (browser) await browser.close(); }
     finally { await new Promise(resolve => server.close(resolve)); }
   }
