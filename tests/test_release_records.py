@@ -1,5 +1,5 @@
 """Guard the release references without inferring deployment from a build."""
-import no_city; no_city.on()
+import no_city; no_city.on()  # no test may reach a city server
 from pathlib import Path
 import re
 import unittest
