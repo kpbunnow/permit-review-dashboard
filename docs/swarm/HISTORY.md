@@ -605,6 +605,7 @@ TRIAL-175-C, D-136. Off until a folder is named, so nothing changes for staff be
 - Found while testing: a save that met another one just ending failed instead of trying again; the join kept the older load time of the two.
 - V held the first version: a new computer's first load could become the check and hide changes that nobody had marked (first use, a deleted file, an update of one computer, a name learned on both). Joined anew by where a copy came from. V held the second, too: records whose state was not known for a while, two versions of the dashboard on one computer, and a check of "the older one" that relied on the computers' clocks. And the third: data that could not tell two values apart, or was older than the copy it judged, and an old window clearing what an updated one had noted. And the fourth: a whole list that waited for one record, a copy from before 7.94 that did not say how new it was, and, with the folder off too, a mark that left a record with two assignments showing. Now only the record that is in question waits. And the fifth: a file that called itself older after one record was settled, and a file or note damaged by hand that stopped the sharing without a word. 1,500 random histories of three computers with two windows each keep the rule in every test run (180,000 once), with unknown states and names, lost answers, deleted files, cleared browsers and computers updated at different times.
 - Not tested: a real Windows share with two computers and two accounts.
+- Merged with pull request #457 (14f4fe8) after a sixth review.
 
 ## 7.93 The maintainer's five answers
 
@@ -615,6 +616,7 @@ TRIAL-173-P, D-131 to D-135.
 - D-133. Nothing to change: 7.87 does it. Sign permits stay outside, as decided in D-125.
 - D-134. Only past the existing Overdue limit (45 business days for revisions, 10 for information at intake); near it, it still waits. Balances have no limit. The change of card by the calendar alone is no event under Changed.
 - D-135. Not built. Staff can only read the shared folder, so that nobody can alter an update; a shared last check needs a second folder they can write to, and a decision on whose marks it holds.
+- Merged with pull request #456 (5c102bb). The run on `main` failed once: a runner could not reach packages.microsoft.com to install the browser, so no scenario of that group ran (TRIAL-179-S). The rerun passed, before 7.94 was merged.
 
 ## 7.92 Reliability of the Action Center
 
