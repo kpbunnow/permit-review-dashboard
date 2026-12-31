@@ -27,6 +27,15 @@ def one(state="BLD-REVIEW~4vt5gt~p.1a2b3c~~d", record="BLDNRC-2099-00001", **cha
     return dict({"view": "plan", "at": T + "," + T, "via": "1a2b3c,4d5e6f", "rules": "3.1a2b3c", "by": 1, "seen": T, "n": {record: state}}, **change)
 
 
+def folder_link(target, link):
+    """Another name for a folder; on Windows a junction, which needs no special right."""
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(target, link)
+    else:
+        os.symlink(target, link)
+
+
 class LastCheck(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -233,25 +242,24 @@ class LastCheck(unittest.TestCase):
         self.assertEqual(sd.last_check_answer(), (200, {"state": "off"}))
         self.assertEqual(sd.last_check_file(), "")
 
-    @unittest.skipIf(os.name == "nt", "links need a right on Windows; the real path is asked the same way there")
     def test_the_same_path_can_come_to_mean_an_update_folder(self):
         base = os.path.dirname(self.folder)
         updates, link, other = os.path.join(base, "updates"), os.path.join(base, "drive"), os.path.join(base, "alias")
         os.makedirs(os.path.join(updates, "in", "it"))
-        os.symlink(self.folder, link)
-        os.symlink(updates, other)
+        folder_link(self.folder, link)
+        folder_link(updates, other)
         for source in (updates, other):               # the settings may name either
             self.assertTrue(sd.set_last_check_folder(link, source))
             self.assertEqual(self.save("", one())[0] in (200, 409), True)
             for place in (updates, os.path.join(updates, "in", "it"), base):      # it, a folder in it, one that holds it
                 os.remove(link)
-                os.symlink(place, link)
+                folder_link(place, link)
                 sd._last_check_away[0] = None
                 with self.assertLogs("permit_dashboard", "WARNING"):
                     self.assertEqual(self.save("", one())[0], 503)
             self.assertEqual(os.listdir(os.path.join(updates, "in", "it")), [])
             os.remove(link)
-            os.symlink(self.folder, link)
+            folder_link(self.folder, link)
             sd._last_check_away[0] = None
             self.assertEqual(sd.last_check_answer()[0], 200, "right again")
 

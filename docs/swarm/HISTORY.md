@@ -615,6 +615,7 @@ The maintainer's directive of December 31, 2026: V794-01 to V794-06. Each was re
 - The random test compares what the page would show, not the stored bytes: three computers with two windows each, payment, hold, person, agency reviews and listing changing independently, with lost, late and refused saves, deleted files, cleared browsers, clocks apart and versions mixed. 800 histories in each run; 300,000 once on the final rules.
 - Decided by the coordinator: the comparison starts again once for everybody, because the old copies hold words and one state only. A record whose number has an unusual form is compared on its computer and not shared. After six different starting points a record shows as New.
 - Accepted: records may show again after a join, a deleted file or an update. That is the rule for every doubt.
+- The merge check held it once: the test of a path that comes to mean another folder was skipped on Windows. It now uses a junction there and runs.
 - Not tested: a real Windows share with two computers and two accounts (A15 of the [checklist](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md)).
 
 ## 7.94 One last check on every computer
