@@ -951,3 +951,32 @@ The first load is 2% longer in the median, inside the spread of the runs and und
 is 8% longer on `main` and 2% shorter on `issued`; the runs of one build differ by more than that.
 With the Action Center open and Issued Permits loaded, the findings of 13,000 permits take 241 ms (p95 287)
 and of 47,000 931 ms (p95 1,203): in step with the number of permits.
+
+### The comparison with the last check (7.91)
+
+Ready, compared and kept in one step, twenty runs, only while the Action Center is open: 1,500 permits
+10 ms (p95 14 ms) and 246 KB on the computer; 6,000 permits 43 ms (p95 52 ms) and 980 KB. Issued Permits is
+not part of it. It asks for no data of its own.
+
+### 7.88 against 7.91
+
+7.88 is the last version before the engine. Five rounds of three runs, the two builds in turn, so that a busy
+moment meets both; milliseconds, median and p95 of fifteen. The Action Center is closed.
+
+| Step | 7.88 | 7.91 | Median |
+|---|---|---|---|
+| First load, 2,000 permits | 1,434 / 1,649 | 1,443 / 1,622 | +0.6% |
+| Change of view | 315 / 369 | 324 / 372 | +2.9% |
+| Search | 307 / 336 | 306 / 344 | -0.3% |
+| Filter | 183 / 230 | 179 / 212 | -2.2% |
+| Refresh one report | 654 / 821 | 662 / 729 | +1.2% |
+| Refresh all | 624 / 727 | 614 / 811 | -1.6% |
+| First load, 20 permits | 292 / 355 | 308 / 358 | +5.5% |
+| Site Plan, 2,000 records: open | 1,897 / 2,078 | 1,877 / 2,188 | -1.1% |
+| Site Plan: refresh its report | 1,307 / 1,567 | 1,390 / 1,629 | +6.4% |
+
+The target of 5% on the first load is met with a normal day's data. With almost no data it is missed: about
+16 ms, the larger program itself. An earlier run, all of 7.88 and then all of 7.91 while other work ran on the
+same machine, gave larger differences in both directions (Site Plan open +45%, which did not repeat).
+Memory in that run: 211 to 214 MB (main), 497 to 506 MB (47,000 issued permits), 657 to 648 MB (everything).
+Page elements +47; requests unchanged.

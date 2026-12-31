@@ -116,14 +116,14 @@ Made from the registry; a test fails when a rule is missing here.
 | Exception | Coverage | How, or what is missing |
 |---|---|---|
 | EX01 reviews complete, issuance not advanced | supported | `PI-BLD-NEXT`, `PI-ZON-NEXT`: every reported review is approved and the current issuance data does not have the permit. At Permit Issuance the `PI-ISS` rules decide |
-| EX02 payment received, rest satisfied | supported now as a state | `PI-ISS-READY`. The moment of the payment is not in the data; that it changed since the last visit comes with PI6 |
+| EX02 payment received, rest satisfied | supported now as a state | `PI-ISS-READY`. The moment of the payment is not in the data; the Changed card says "Balance no longer due" since the last check |
 | EX03 active review without a reviewer | supported | `PI-BLD-UNASSIGNED`, `PI-ZON-UNASSIGNED`, `PI-HIS-UNASSIGNED`, `PI-SPR-UNASSIGNED` |
 | EX04 existing warning limit reached | supported | `PI-INT-LIMIT`, `PI-BLD-LIMIT`, `PI-ZON-LIMIT`, `PI-HIS-LIMIT`. Site Plan has no limits, so it has no such rule |
 | EX05 all agency subtasks complete | supported | `PI-SPR-ADVANCE`, from `landReadinessFor`, unchanged, and only in live data; rule changes wait for the staff's answers |
 | EX06 building approval at a Site Plan location | supported | `PI-SPR-LOCATION`: the 7.59 match, marked inferred, only something to compare |
 | EX07 licensed professional missing | supported | `PI-ISS-PROFESSIONAL` |
 | EX08 linked building permit now issued | supported | `PI-INT-CONTINUE`; at issuance the permit becomes ready |
-| EX09 blocked before, actionable now | round 5 | needs the earlier snapshot of PI6 |
+| EX09 blocked before, actionable now | supported | the Changed card: "Now ready" and "Can move again", against the last check. Only while its reports are current |
 | EX10 conflicting workflow information | supported | `PI-ISS-CONFLICT`, `PI-ISS-VERIFY`, `PI-INT-OPEN`, `PI-INT-IDENTITY`, `PI-SPR-CHECK`, `PI-CO-VERIFY`, and the `-STATUS` rules |
 | EX11 required contact missing | maintainer decision | No rule says which contact a permit must have, and an absent contact is not proof that nobody is on file |
 | EX12 certificate prerequisites satisfied | supported | `PI-CO-READY`, from `certificateVerdict`; the checks by hand are said in the reason |
@@ -143,7 +143,7 @@ Made from the registry; a test fails when a rule is missing here.
 
 ## Limits
 
-- Tested with synthetic data. Nothing here has been checked against Accela; the workstation steps come in round 6.
+- Tested with synthetic data. Nothing here has been checked against Accela; the steps on a City computer are in [the acceptance checklist](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md).
 - The recommendation is as good as the list's decision. What a list cannot see (a hold outside the
   record, a phone call) the engine cannot see either.
 - Department filters work only where Accela names one.

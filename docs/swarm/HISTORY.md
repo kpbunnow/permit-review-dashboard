@@ -231,6 +231,7 @@ When authors finished was not recorded then.
 | D-126 | Permit Issuance completed as Re-Issue Permit is issued, in every view | the maintainer, December 30, 2026: "it didn't recognize the re-issued status" |
 | D-127 | The Action Center is a section of its own beside the others; it recommends only what the lists already decide, and sets no new limit | the maintainer's directive, December 30, 2026; details by the coordinator (D-73, D-74), in [7.89](#789-the-action-center-first-part) |
 | D-128 | Where several things hold a permit at issuance, the next action names what comes first; "Check all blockers" only among checks | the coordinator (D-73, D-74), in [7.90](#790-the-action-center-for-every-list-and-full-details) |
+| D-129 | What changed since the last check stays until it is marked as seen; only lists with current data are compared; Issued Permits is not | the coordinator (D-73, D-74), in [7.91](#791-what-changed-and-the-daily-briefing) |
 | D-116 | Refresh Data stays on the screen while a list scrolls, in every section | the maintainer, December 29, 2026: "I'd like that to always be available to them" |
 | 7.49 | "Do you approve removing the copy function (pull request 333) as version 7.49, to merge once V and all checks pass?" | December 22, 2026, in the coordinator session: "Approve as 7.49" |
 | #336 | "Claude merged #332 during my review. Please pause Claude's merge activity so we avoid racing on #333–335. May I verify and merge the remaining coupled PRs as one batch after the combined GitHub checks pass, with my review standing in for another Claude V run?" | December 22, 2026, transcribed by Codex on [#336](https://github.com/kpbunnow/permit-review-dashboard/pull/336): "Yes, I'll pause Claude. Use your review for this batch". For that batch only; not a sign-off by V |
@@ -589,8 +590,20 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
 
+## 7.91 What changed, and the daily briefing
+
+Round 5 of the [Permit Intelligence Engine](../plans/PERMIT_INTELLIGENCE_ENGINE.md): TRIAL-166-P (PI6, PI10).
+
+- D-129, decided by the coordinator: a change stays until the person marks it as seen; a refresh never does. A list is compared only while every report its rules read is current and came the same way as before, and not when it lost more than half its records: those are said, and the copies stay. Kept for at most 90 days, at most 8,000 records a list. Issued Permits is left out: it is long, loaded on request, and its permits leave by date. A record that left every list says only that. A time limit that passes is no change; the briefing counts it.
+- "Paid" is said only when the report first gave a balance and now gives none due, never because a balance is missing. In My Work only the lists where the work is, or was, that person's count. The first independent review held this version: eight findings, each fixed with a test.
+- What is kept on the computer: record numbers, rule names, the dashboard's status words, whether a balance is due, a count of agency reviews, and for a person the first initial with a code of the last name, so that another spelling is no new assignment.
+- TRIAL-168-S, flaky, fixed here: main's run 52982935938 (7.89) failed in Edge at "DV8: returning to Certificate of Occupancy", case 9-other step 1: two redraws, one expected. A list that cannot be read and changed people are two reasons to draw, and the two answers came apart on a slow machine. The test now accepts one or two there and exactly one or none everywhere else; `tests/js/contact-returns.test.js` still holds the exact number.
+- PI8, PI9: messages, cards, the copied table and print are held to the recommendation; the [measurements](../PERFORMANCE.md#788-against-791) and the [workstation checklist](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md).
+- D-94: staff benefit: the day starts with what is new, without reading the lists again.
+
 ## 7.90 The Action Center for every list, and Full Details
 
+- [#453](https://github.com/kpbunnow/permit-review-dashboard/pull/453) merged at `c9da9c5`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/52990448037/job/164076110951). The first review held it: four findings, each fixed with a test.
 Rounds 3 and 4 of the [Permit Intelligence Engine](../plans/PERMIT_INTELLIGENCE_ENGINE.md): TRIAL-164-P (PI3, PI4), TRIAL-165-G (PI5, PI7).
 
 - D-128, decided by the coordinator: where several things hold a permit at issuance, the next action names the one that comes first by the existing rules (D-97, D-125) in place of "Check all blockers"; that phrase stays where only checks are open. The card, the status and the reasons do not change. The test that compares the window with the Action Center found the two disagreeing.

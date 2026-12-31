@@ -304,12 +304,15 @@
         <div class="act-kinds" id="actKinds" role="group" aria-label="Kind of action"></div>
       </div>
     </div>
+    <section class="act-brief hidden" id="actBrief" aria-label="Daily briefing"></section>
     <div class="act-notice hidden" id="actNotice" role="status"></div>
+    <div class="act-change" id="actChange"></div>
     <div class="act-strip">
       <p class="act-count" id="actCount" tabindex="-1" role="status" aria-live="polite"></p>
       <span class="act-asof" id="actAsOf"></span>
       <button id="actReset" class="fb-link hidden" type="button">Clear Choices</button>
       <span class="act-acts">
+        <button id="actBriefShow" class="fb-link hidden" type="button">Daily Briefing</button>
         <button id="actCopy" class="fb-link" type="button" title="Copy every record shown as a table for Excel or an email. Contact details are not included.">Copy List</button>
         <button id="actPrint" class="fb-link" type="button">Print</button>
         <label class="arr-check" title="Open the dashboard on the Action Center each time. Saved on this computer only."><input id="actStartHere" type="checkbox"> Open The Dashboard Here</label>

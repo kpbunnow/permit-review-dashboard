@@ -20,7 +20,7 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Merged and built by CI | [7.87](HISTORY.md#787-needs-professional-and-permits-issued-again) |
+| Merged and built by CI | [7.90](HISTORY.md#790-the-action-center-for-every-list-and-full-details) |
 | Package handed to maintainer | [7.86](HISTORY.md#786-closed-permits-leave-issued-permits), checks reported fine without counts |
 | Staff use confirmed | 7.58 on December 26, 2026. No later publication confirmed |
 
@@ -40,9 +40,7 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 
 | ID | Owner / reviewer | What and benefit | Depends on | Accepted when |
 |---|---|---|---|---|
-| TRIAL-166-P | P / V | PI6, PI10: what changed since the last visit, and a daily briefing. Benefit: staff start with what is new | 7.90 | a failed refresh never makes a change; no personal data stored |
-| TRIAL-167-S | S / V | PI8, PI9: final adversarial review, speed against 7.88, workstation checklist. Benefit: trust before staff use | TRIAL-166-P | the measured numbers and the checklist |
-
+| TRIAL-167-S | S / V | PI8, PI9: final adversarial review, speed against 7.88, workstation checklist. Benefit: trust before staff use | none | the measured numbers and the checklist |
 ## Then
 
 Every row is **proposed**. The order is the maintainer's of December 23, 2026
@@ -80,6 +78,7 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 
 ## City PC checks
 
+- 7.89 to 7.91, pending: the [Action Center checks](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md), once a staff package has them.
 - 7.87, pending. Compare a building permit without a professional, one with a professional, a sign permit and a trade waiting for its building permit. Check the card, balance and blockers against Accela. For a reissued permit verify the later issue date in Issued Permits and Certificate Of Occupancy and the trade dependency. Record counts and discrepancies only.
 
 - 7.66: `python tools/sql_dev.py check issuance --live`, and the two building permit counts of `--diagnose --database`.

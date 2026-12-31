@@ -16,7 +16,7 @@ var ACTION_SCOPES = ["mine", "department", "all"];
 var ACTION_SORTS = ["urgency", "oldest", "newest"];
 var UNASSIGNED_STAFF = "(unassigned)";
 var ACT = {
-  f: {scope: "all", me: "", staff: "", view: "", priority: "", sort: "urgency", q: "", group: "", kind: ""},
+  f: {scope: "all", me: "", staff: "", view: "", priority: "", sort: "urgency", q: "", group: "", kind: "", since: "ack"},
   limit: 0, snapshot: null, shown: null, returnTo: null, y: 0, typing: null,
   drawn: {}   // the HTML each part shows now, by element id
 };
@@ -76,8 +76,11 @@ function actionRows(records, x){
     total++;
     groups[f.group] = (groups[f.group] || 0) + 1;
     kinds[f.category] = (kinds[f.category] || 0) + 1;
+    // A limit never leads, so its kind lists the work it stands beside.
+    var limit = f.group === "attention" && f.category !== "deadline" && mine.some(function(o){ return o.category === "deadline"; });
+    if (limit) kinds.deadline = (kinds.deadline || 0) + 1;
     if (x.group && f.group !== x.group) return;
-    if (x.kind && f.category !== x.kind) return;
+    if (x.kind && f.category !== x.kind && !(limit && x.kind === "deadline")) return;
     rows.push({p: r.p, main: f, others: actionOthers(f, mine), priority: priority, days: f.days,
       late: mine.some(function(o){ return o.category === "deadline" && o.priority === 1; })});
   });
@@ -189,11 +192,11 @@ function actionSources(){
 }
 
 // --- Drawing ----------------------------------------------------------------
-function actionCountsHtml(result, x){
-  return ACTION_GROUPS.filter(function(g){ return !g.quiet || result.groups[g.id] || x.group === g.id; }).map(function(g){
+function actionCountsHtml(result, x, changed){
+  return ACTION_GROUPS.concat(changed ? [{id: "changed", label: "Changed"}] : []).filter(function(g){ return !g.quiet || result.groups[g.id] || x.group === g.id; }).map(function(g){
     var on = x.group === g.id;
     return '<button type="button" class="card act-card" data-act-group="' + g.id + '" aria-pressed="' + on + '">' +
-      '<span class="card-n">' + fmtCount(result.groups[g.id] || 0) + '</span><span class="card-gap"> </span>' +
+      '<span class="card-n">' + fmtCount(g.id === "changed" ? changed.total : result.groups[g.id] || 0) + '</span><span class="card-gap"> </span>' +
       '<span class="card-l">' + esc(g.label) + '</span></button>';
   }).join("");
 }
@@ -216,24 +219,32 @@ function actionAlsoText(main, also){
   return name.length > 2 && also.indexOf(name) === 0 ? also.slice(name.length) : also;
 }
 function actionRowHtml(r){
+  if (!r.main) return actionGoneRowHtml(r);
   var f = r.main, id = r.p.record_id, view = reviewTypeDef(f.destination), name = searchAllViewName(view);
   var why = issuanceTextHtml(r.p, f.explanation);
   return '<tr data-record-id="' + esc(id) + '" data-view="' + esc(view.id) + '">' +
     '<td data-label="Priority"><span class="act-pri act-pri-' + r.priority + '">' + ACTION_PRIORITIES[r.priority] + '</span></td>' +
     '<th scope="row">' + permitNumberHtml(id, r.p) + '</th>' +
     '<td data-label="Address">' + esc(r.p.address || "") + '</td>' +
-    '<td data-label="Next Action" class="act-next"><strong>' + esc(f.action) + '</strong><span class="act-why">' + why +
+    '<td data-label="Next Action" class="act-next">' + (r.change ? '<strong>' + esc(changeText(r.change)) + '</strong><span class="act-why">' + esc(f.action) + ". " + why :
+      '<strong>' + esc(f.action) + '</strong><span class="act-why">' + why) +
       (r.others.length ? '. Also: ' + r.others.map(function(o){ return issuanceTextHtml(r.p, actionAlsoText(f.explanation, o.explanation)); }).join("; ") : '') + '</span></td>' +
     '<td data-label="Staff">' + esc(actionStaffText(f)) + '</td>' +
     '<td data-label="Days" class="act-days">' + esc(actionAgeText(r.days)) + '</td>' +
     '<td class="act-open"><button type="button" class="details-btn act-details" data-act-key="d:' + esc(id) + '" aria-haspopup="dialog" aria-label="Full Details for ' + esc(id) + '">Full Details</button>' +
       '<button type="button" class="fb-link act-view" data-act-key="v:' + esc(id) + '" aria-label="Open ' + esc(id) + ' in ' + esc(name) + '">' + esc(name) + '</button></td></tr>';
 }
+// It left every compared list: only its number is known for certain.
+function actionGoneRowHtml(r){
+  return '<tr data-record-id="' + esc(r.id) + '" data-view="' + esc(r.change.view.id) + '"><td data-label="Priority"></td><th scope="row">' + (r.p ? permitNumberHtml(r.id, r.p) : esc(r.id)) + '</th>' +
+    '<td data-label="Address">' + esc(r.p && r.p.address || "") + '</td><td data-label="Next Action" class="act-next"><strong>' + esc(changeText(r.change)) + '</strong>' +
+    '<span class="act-why">Finished, moved on, or left the report. Accela has the reason.</span></td><td data-label="Staff"></td><td data-label="Days" class="act-days"></td><td class="act-open"></td></tr>';
+}
 function actionListHtml(result, x, limit, coverage){
   if (!result.rows.length) return '<p class="act-empty">' + esc(actionEmptyText(result, x, coverage)) + '</p>';
   var rows = result.rows.slice(0, limit), left = result.rows.length - rows.length;
   return '<table class="act-table"><thead><tr><th scope="col">Priority</th><th scope="col">Permit</th><th scope="col">Address</th>' +
-    '<th scope="col">Next Action</th><th scope="col">Staff</th><th scope="col">Days</th><th scope="col">Open</th></tr></thead><tbody>' +
+    '<th scope="col">' + (x.group === "changed" ? "What Changed" : "Next Action") + '</th><th scope="col">Staff</th><th scope="col">Days</th><th scope="col">Open</th></tr></thead><tbody>' +
     rows.map(actionRowHtml).join("") + '</tbody></table>' +
     (left ? '<button type="button" class="fb-btn act-more" data-act-key="more">Show ' + fmtCount(Math.min(left, CONFIG.ACTION_CENTER.ROWS)) + ' More</button>' +
       '<p class="act-print-left">' + fmtCount(left) + ' more records are not on this page.</p>' : '');
@@ -244,6 +255,8 @@ function actionEmptyText(result, x, coverage){
   if (coverage.loading) return "Still loading. Records appear here when they arrive.";
   // Nothing arrived at all: say so, never that nothing needs action.
   if (!coverage.lists) return "No list could be loaded. Choose Refresh Data, or check Accela.";
+  if (x.group === "changed" && (x.kind || x.q || x.view || x.priority || x.staff || x.scope !== "all")) return "No change matches these choices.";
+  if (x.group === "changed") return "Nothing changed in the lists that could be compared.";
   var some = x.q || x.group || x.kind || x.view || x.priority || (x.scope === "all" && x.staff);
   var text = result.total ? "No record matches this card." : some ? "No record matches these choices." :
     x.scope === "mine" ? "No loaded list has work assigned to " + x.me + "." :
@@ -278,7 +291,11 @@ function renderActions(){
   var x = ACT.f, snap = actionSnapshot(), now = new Date();
   // One display name for each person (33-staff-names.js), also for a saved one.
   if (x.me) x.me = staffName(x.me);
-  var coverage = actionCoverageNow(now), result = actionRows(snap.records, x);
+  var coverage = actionCoverageNow(now), all = actionRows(snap.records, x);
+  // Nothing loaded is nothing to compare, and must not start a first copy.
+  var changes = coverage.lists ? actionChangesNow(snap) : null;
+  var changed = changes && actionChangeRows(changes, x.group === "changed" ? x : Object.assign({}, x, {kind: ""}), snap.records);
+  var result = x.group === "changed" ? changed || {rows: [], groups: {}, kinds: {}, total: 0} : all;
   ACT.shown = result;
   if (!ACT.limit) ACT.limit = CONFIG.ACTION_CENTER.ROWS;
   ACTION_SCOPES.forEach(function(s){
@@ -305,8 +322,16 @@ function renderActions(){
   document.getElementById("actNotice").classList.toggle("hidden", !noticeHtml);
   // Only the long list nobody asked for is left out: said, but no warning.
   document.getElementById("actNotice").classList.toggle("act-quiet", !coverage.doubtful.length && !coverage.missing.some(function(m){ return !m.onRequest; }));
-  actionFill("actCards", actionCountsHtml(result, x));
-  actionFill("actKinds", actionKindsHtml(result, x));
+  actionFill("actCards", actionCountsHtml(all, x, changed));
+  actionFill("actKinds", x.group === "changed" ? actionChangeKindsHtml(result, x) : actionKindsHtml(result, x));
+  actionFill("actChange", x.group === "changed" && changes ? actionChangeBarHtml(changes, result, x) : "");
+  // Its numbers are those of the lists they open, whatever is chosen below it.
+  var plain = {scope: x.scope, me: x.me, staff: x.staff, view: "", priority: "", sort: x.sort, q: "", group: "", kind: "", since: x.since};
+  var prefs = readActionPrefs(), brief = coverage.lists ? briefHtml(briefCounts(actionRows(snap.records, plain), actionChangeRows(changes, plain, snap.records)),
+    x, prefs, visitTime(changes.since), chicagoDateIso(now), changes.apart.length) : "";
+  actionFill("actBrief", brief);
+  document.getElementById("actBrief").classList.toggle("hidden", !brief);
+  document.getElementById("actBriefShow").classList.toggle("hidden", !coverage.lists || prefs.briefOff !== chicagoDateIso(now));
   document.getElementById("actCount").textContent = fmtCount(result.rows.length) + (result.rows.length === 1 ? " record" : " records") +
     (result.total !== result.rows.length ? " of " + fmtCount(result.total) : "");
   document.getElementById("actAsOf").textContent = coverage.oldest ? "Data From " + freshTime(coverage.oldest, now) : "";
@@ -334,11 +359,13 @@ function actionChoicesSet(x){ return !!(x.q || x.group || x.kind || x.view || x.
 // Kept on this computer: whose work, and whether the dashboard opens here.
 // The other choices last while the page is open.
 function normalizeActionPrefs(v){
-  var out = {open: false, scope: "all", me: ""};
+  var out = {open: false, scope: "all", me: "", briefOff: "", briefSkip: []};
   if (!v || typeof v !== "object" || Array.isArray(v)) return out;
   out.open = v.open === true;
   if (ACTION_SCOPES.indexOf(v.scope) >= 0) out.scope = v.scope;
   if (typeof v.me === "string" && v.me.length <= 120) out.me = v.me;
+  if (typeof v.briefOff === "string" && /^\d{4}-\d\d-\d\d$/.test(v.briefOff)) out.briefOff = v.briefOff;
+  if (Array.isArray(v.briefSkip)) out.briefSkip = BRIEF_ITEMS.map(function(b){ return b.id; }).filter(function(id){ return v.briefSkip.indexOf(id) >= 0; });
   return out;
 }
 function readActionPrefs(){
@@ -359,8 +386,9 @@ function actionChoose(change){
 function copyActions(btn){
   var rows = ((ACT.shown || {}).rows || []).map(function(r){
     var f = r.main;
+    if (!f) return copyRowLinked(["", r.id, r.p && r.p.address ? String(r.p.address).toUpperCase() : "", "", changeText(r.change), "", "", searchAllViewName(r.change.view)], 1, r.p || {record_id: r.id});
     return copyRowLinked([ACTION_PRIORITIES[r.priority], r.p.record_id, r.p.address ? String(r.p.address).toUpperCase() : "", f.action,
-      [f].concat(r.others).map(function(o){ return o.explanation; }).join("; "), actionStaffText(f), actionAgeText(r.days), searchAllViewName(reviewTypeDef(f.destination))], 1, r.p);
+      (r.change ? [changeText(r.change)] : []).concat([f].concat(r.others).map(function(o){ return o.explanation; })).join("; "), actionStaffText(f), actionAgeText(r.days), searchAllViewName(reviewTypeDef(f.destination))], 1, r.p);
   });
   if (!rows.length) { flashLabel(btn, "Nothing to copy", 4000); return; }
   var c = actionCoverage(actionReports(), new Date()), note = c.missing.length || c.doubtful.length ?
@@ -412,7 +440,19 @@ function actionClick(ev){
   } else if ((b = hit("[data-act-kind]"))) {
     var k = b.getAttribute("data-act-kind");
     actionChoose({kind: ACT.f.kind === k ? "" : k});
-  } else if (hit("#actLoad")) actionLoad(false);
+  } else if ((b = hit("[data-act-brief]"))) {
+    var item = BRIEF_ITEMS.filter(function(i){ return i.id === b.getAttribute("data-act-brief"); })[0];
+    actionChoose(Object.assign({q: "", view: "", priority: ""}, item.choose));
+    document.getElementById("actCount").focus({preventScroll: true});
+  } else if (hit("#actBriefHide")) { writeActionPrefs({briefOff: chicagoDateIso(new Date())}); renderActions(); document.getElementById("actBriefShow").focus({preventScroll: true}); }
+  else if (hit("#actBriefShow")) { writeActionPrefs({briefOff: ""}); renderActions(); }
+  else if (hit("#actSeen")) {
+    var x = ACT.f;
+    visitMark(ACT.shown.rows, x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, new Date());
+    renderActions(); document.getElementById("actCount").focus({preventScroll: true});
+  } else if (hit("#actUnseen")) { visitUndo(); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
+  else if (hit("#actRestart")) { visitRestart(new Date()); renderActions(); document.getElementById("actCount").focus({preventScroll: true}); }
+  else if (hit("#actLoad")) actionLoad(false);
   else if (hit("#actLoadIssued")) actionLoad(true);
   else if (hit("#actReset")) actionChoose({q: "", group: "", kind: "", view: "", priority: "", staff: ""});
   else if ((b = hit("#actCopy"))) copyActions(b);
@@ -436,6 +476,13 @@ function actionChange(ev){
   } else if (el.id === "actView") actionChoose({view: v});
   else if (el.id === "actPriority") actionChoose({priority: v});
   else if (el.id === "actSort") actionChoose({sort: v});
+  else if (el.id === "actSince") actionChoose({since: v});
+  else if (el.getAttribute("data-act-brief-item")) {
+    var id = el.getAttribute("data-act-brief-item"), skip = readActionPrefs().briefSkip.filter(function(i){ return i !== id; });
+    writeActionPrefs({briefSkip: el.checked ? skip : skip.concat(id)}); renderActions();
+    var menu = document.querySelector("#actBrief details");     // still open, on the same box
+    if (menu) { menu.open = true; menu.querySelector('[data-act-brief-item="' + id + '"]').focus(); }
+  }
   else if (el.id === "actStartHere") {
     if (!writeActionPrefs({open: el.checked})) { el.checked = !el.checked; return; }
     // One place to open on: Inspections gives way.
