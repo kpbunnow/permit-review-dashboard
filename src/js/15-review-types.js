@@ -269,7 +269,7 @@ function issuedCategoryBlurbs(why){
 // it to every permit) and `reason` the row's first clause in that queue
 // (59a-issued.js, IWF-B 7.35): rowReason is "" for a permit the queue does
 // not list, so a row never explains a queue it is not in.
-function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, reason){
+function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, reason, todo){
   var names = {}, blurbs = {}, hide = [];
   CATEGORY_ORDER.forEach(function(cat){
     if (cards[cat]) { names[cat] = cards[cat][0]; blurbs[cat] = why + " " + cards[cat][1]; }
@@ -281,6 +281,8 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections, rule, re
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     detailLead: "inspections", detailSkip: ["noreview"],
     regroup: regroup, hideCategories: hide,
+    // What the Action Center recommends for it (83a-intelligence-rules.js).
+    todo: todo,
     // A queue picked by its inspections counts only once they have loaded.
     countsNeed: byInspections ? "issuedInspections" : "",
     dateHeading: "Issued", daysHeading: "Days Since Issue",
@@ -593,28 +595,34 @@ var REVIEW_TYPES = [
   issuedQueueView("needinsp", "Needs Inspection",
     "Issued more than 90 days ago with no completed inspection.",
     issuedInspectionCategory, issuedInspectionCards("Not Scheduled", "", "Inspection Scheduled"), true,
-    issuedNeedsInspection, issuedReasonNeedsInspection),
+    issuedNeedsInspection, issuedReasonNeedsInspection,
+    {rule: "PI-ISD-NEEDINSP", kind: "staff", priority: 3, action: "Follow up: no inspection yet", unlessBooked: true}),
   issuedQueueView("nextinsp", "Needs Next Inspection",
     "The last completed inspection was more than 45 days ago, or its date is not reported.",
     issuedInspectionCategory, issuedInspectionCards("", "Nothing Scheduled", "Next Inspection Scheduled"), true,
-    issuedNeedsNextInspection, issuedReasonNextInspection),
+    issuedNeedsNextInspection, issuedReasonNextInspection,
+    {rule: "PI-ISD-NEXTINSP", kind: "staff", priority: 3, action: "Follow up: next inspection", unlessBooked: true}),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-Up",
     "The last inspection failed (Failed, Not Ready, No Access or Not Approved) more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later.",
     issuedFailedCategory, issuedFailedCards(), true,
-    issuedFailedNeedsFollowUp, issuedReasonFailed),
+    issuedFailedNeedsFollowUp, issuedReasonFailed,
+    {rule: "PI-ISD-FAILINSP", kind: "staff", priority: 2, action: "Follow up on the failed inspection"}),
   issuedQueueView("expiring", "About To Expire",
     "Issued 21 to 24 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never Inspected", "Inspected, Nothing Scheduled", "Inspection Scheduled"), false,
-    issuedAboutToExpire, issuedReasonAge),
+    issuedAboutToExpire, issuedReasonAge,
+    {rule: "PI-ISD-EXPIRING", kind: "deadline", priority: 2, action: "Follow up before it expires"}),
   // 6.43 (staff request).
   issuedQueueView("renewal", "Need Renewal Or Final Inspection",
     "Issued more than 24 and up to 28 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never Inspected", "Inspected, Nothing Scheduled", "Inspection Scheduled"), false,
-    issuedNeedsRenewal, issuedReasonAge),
+    issuedNeedsRenewal, issuedReasonAge,
+    {rule: "PI-ISD-RENEWAL", kind: "deadline", priority: 2, action: "Renew it, or finish the inspections"}),
   issuedQueueView("expired", "Expired Close Permit",
     "Issued more than 28 months ago and still on the list.",
     issuedInspectionCategory, issuedInspectionCards("Never Inspected", "Inspected, Nothing Scheduled", "Inspection Scheduled"), false,
-    issuedExpiredToClose, issuedReasonAge),
+    issuedExpiredToClose, issuedReasonAge,
+    {rule: "PI-ISD-EXPIRED", kind: "staff", priority: 3, action: "Close the expired permit"}),
   // Certificate of Occupancy (roadmap CO1, 7.26 trial; rules decided by the
   // maintainer 2026-12-19): its own tab for the staff who issue
   // certificates. Never rename the id "co": saved filters store it.
@@ -681,7 +689,7 @@ var VIEW_FIELDS = {
   hideOverdue: ["filters", "boolean"],
   keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
   categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
-  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"],
+  hideCategories: ["categories", "array"], quietCategories: ["categories", "array"], regroup: ["categories", "function"], issuanceSubs: ["categories", "boolean"], todo: ["identity", "object"],
   statusSubs: ["categories", "boolean"],
   sortGroup: ["sort", "function"], oldestFirst: ["sort", "boolean"],
   templateScope: ["email", "string"],

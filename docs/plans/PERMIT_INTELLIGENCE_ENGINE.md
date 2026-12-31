@@ -64,6 +64,50 @@ Made from the registry; a test fails when a rule is missing here.
 | `PI-INT-OPEN` | Intake task still open | Verification Required, Low | The Intake task is open and the record is no longer an online submittal | intake, main | EX10 |
 | `PI-INT-PAYMENT` | Balance due at Intake | Waiting For Payment, Low | At Intake with a balance above $0 | intake, main |  |
 | `PI-INT-IDENTITY` | Conflicting record identity at Intake | Verification Required, Normal | The reports disagree on the Accela key of a record at Intake | intake, main | EX10 |
+| `PI-BLD-REVIEW` | Building Code Review to do | Staff Action, Normal | An open Building Code Review that waits for the City and names a person | main |  |
+| `PI-BLD-UNASSIGNED` | Building Code Review without a reviewer | Staff Action, Normal | An open Building Code Review that waits for the City and names nobody | main | EX03 |
+| `PI-BLD-LIMIT` | Building Code Review near or past its limit | Near Or Past Its Limit, High | A Building Code Review as old as, or older than, its existing Due Soon or Overdue limit | main | EX04 |
+| `PI-BLD-APPLICANT` | Building Code Review waits for the applicant | Applicant Action, Low | A Building Code Review with revisions or information asked of the applicant | main |  |
+| `PI-BLD-OTHER` | Building Code Review done, another review open | Waiting For Another Review, Low | The Building Code Review is approved and another reported review is not | main |  |
+| `PI-BLD-NEXT` | Reviews done, not at Permit Issuance | Verification Required, Normal | Every reported Building Code and Zoning review is approved, and no loaded report has the permit at Permit Issuance | main, tasks, issuance | EX01 |
+| `PI-BLD-WAIT` | Reviews done, next step not known | Source Unavailable, Low | Every reported Building Code and Zoning review is approved, and the issuance data is missing or not current | main, issuance |  |
+| `PI-BLD-ISSUANCE` | At Permit Issuance, not checked | Verification Required, Low | The active workflow report has the permit at Permit Issuance and the issuance data does not list it | main, issuance |  |
+| `PI-BLD-STATUS` | Building Code Review with an unknown status | Verification Required, Low | A Building Code Review with a status the dashboard does not know | main | EX10 |
+| `PI-ZON-REVIEW` | Zoning Review to do | Staff Action, Normal | An open Zoning Review that waits for the City and names a person | main |  |
+| `PI-ZON-UNASSIGNED` | Zoning Review without a reviewer | Staff Action, Normal | An open Zoning Review that waits for the City and names nobody | main | EX03 |
+| `PI-ZON-LIMIT` | Zoning Review near or past its limit | Near Or Past Its Limit, High | A Zoning Review as old as, or older than, its existing Due Soon or Overdue limit | main | EX04 |
+| `PI-ZON-APPLICANT` | Zoning Review waits for the applicant | Applicant Action, Low | A Zoning Review with revisions or information asked of the applicant | main |  |
+| `PI-ZON-OTHER` | Zoning Review done, another review open | Waiting For Another Review, Low | The Zoning Review is approved and another reported review is not | main |  |
+| `PI-ZON-NEXT` | Reviews done, not at Permit Issuance | Verification Required, Normal | Every reported Building Code and Zoning review is approved, and no loaded report has the permit at Permit Issuance | main, tasks, issuance | EX01 |
+| `PI-ZON-WAIT` | Reviews done, next step not known | Source Unavailable, Low | Every reported Building Code and Zoning review is approved, and the issuance data is missing or not current | main, issuance |  |
+| `PI-ZON-ISSUANCE` | At Permit Issuance, not checked | Verification Required, Low | The active workflow report has the permit at Permit Issuance and the issuance data does not list it | main, issuance |  |
+| `PI-ZON-STATUS` | Zoning Review with an unknown status | Verification Required, Low | A Zoning Review with a status the dashboard does not know | main | EX10 |
+| `PI-HIS-REVIEW` | Historic review to do | Staff Action, Normal | An open Historic review that waits for the City and names a person | historic |  |
+| `PI-HIS-UNASSIGNED` | Historic review without a reviewer | Staff Action, Normal | An open Historic review that waits for the City and names nobody | historic | EX03 |
+| `PI-HIS-LIMIT` | Historic review near or past its limit | Near Or Past Its Limit, High | A Historic review as old as, or older than, its existing Due Soon or Overdue limit | historic | EX04 |
+| `PI-HIS-APPLICANT` | Historic review waits for the applicant | Applicant Action, Low | A Historic review with revisions or information asked of the applicant | historic |  |
+| `PI-HIS-STATUS` | Historic review with an unknown status | Verification Required, Low | A Historic review with a status the dashboard does not know | historic | EX10 |
+| `PI-SPR-REVIEW` | Site Plan task to do | Staff Action, Normal | An open Site Plan task that waits for the City and names a person | landuse |  |
+| `PI-SPR-UNASSIGNED` | Site Plan task without a reviewer | Staff Action, Normal | An open Site Plan task that waits for the City and names nobody | landuse | EX03 |
+| `PI-SPR-APPLICANT` | Site Plan task waits for the applicant | Applicant Action, Low | A Site Plan task with revisions or information asked of the applicant | landuse |  |
+| `PI-SPR-STATUS` | Site Plan task with an unknown status | Verification Required, Low | A Site Plan task with a status the dashboard does not know | landuse | EX10 |
+| `PI-SPR-ADVANCE` | LM Agency Verification ready to advance | Ready To Advance, High | The LM Agency Verification task is active and every reported agency review under it is explicitly complete, in live data | landuse | EX05 |
+| `PI-SPR-SOURCE` | LM complete in a copy that is not live | Source Unavailable, Low | Every agency review is complete in a Site Plan copy that is not live | landuse |  |
+| `PI-SPR-CHECK` | LM workflow to check | Verification Required, Normal | The LM workflow of the record is incomplete or contradicts itself (Check LM Workflow) | landuse | EX10 |
+| `PI-SPR-AGENCIES` | LM Agency Verification waits for agencies | Waiting For Another Review, Low | The LM Agency Verification task is active and at least one agency review under it is not complete | landuse |  |
+| `PI-SPR-LOCATION` | Building plan approved at this location | Verification Required, Low | A Site Plan record with work left, at a location where a building plan is approved | landuse, siteApprovals | EX06 |
+| `PI-ISD-NEEDINSP` | Needs Inspection | Staff Action, Low | Issued more than 90 days ago with no completed inspection No inspection is scheduled | issued, issuedInspections |  |
+| `PI-ISD-NEXTINSP` | Needs Next Inspection | Staff Action, Low | The last completed inspection was more than 45 days ago, or its date is not reported No inspection is scheduled | issued, issuedInspections |  |
+| `PI-ISD-FAILINSP` | Failed Inspection Needs Follow-Up | Staff Action, Normal | The last inspection failed (Failed, Not Ready, No Access or Not Approved) more than 30 days ago, or its date is not reported, and no inspection is scheduled for today or later | issued, issuedInspections |  |
+| `PI-ISD-EXPIRING` | About To Expire | Near Or Past Its Limit, Normal | Issued 21 to 24 months ago | issued |  |
+| `PI-ISD-RENEWAL` | Need Renewal Or Final Inspection | Near Or Past Its Limit, Normal | Issued more than 24 and up to 28 months ago | issued |  |
+| `PI-ISD-EXPIRED` | Expired Close Permit | Staff Action, Low | Issued more than 28 months ago and still on the list | issued |  |
+| `PI-CO-READY` | Certificate ready to issue | Ready To Advance, High | The certificate fee is paid, the building Final and every linked trade Final are approved, and Fire is approved where the permit has it, in current data | certificates | EX12 |
+| `PI-CO-SOURCE` | Certificate data is not current | Source Unavailable, Low | A certificate permit while the certificate data is old or could not be refreshed | certificates |  |
+| `PI-CO-VERIFY` | Certificate information to verify | Verification Required, Normal | A certificate permit with missing or conflicting information that somebody must check | certificates | EX10 |
+| `PI-CO-FEE` | Certificate waits only for its fee | Waiting For Payment, Low | Only the certificate fee is still open | certificates |  |
+| `PI-CO-WAITING` | Certificate waits for other work | Waiting For Another Review, Low | An inspection, Fire or a linked trade permit is still open | certificates |  |
+| `PI-CO-CLEANUP` | Certificate task to clean up | Verification Required, Low | The certificate task is open with no invoiced fee, or with a status that says nothing is left to issue | certificates |  |
 
 ## Exceptions: what the data supports
 
@@ -71,20 +115,20 @@ Made from the registry; a test fails when a rule is missing here.
 
 | Exception | Coverage | How, or what is missing |
 |---|---|---|
-| EX01 reviews complete, issuance not advanced | supported now, round 3 | The Building Code list keeps such permits under At Permit Issuance with the evidence |
+| EX01 reviews complete, issuance not advanced | supported | `PI-BLD-NEXT`, `PI-ZON-NEXT`: every reported review is approved and the current issuance data does not have the permit. At Permit Issuance the `PI-ISS` rules decide |
 | EX02 payment received, rest satisfied | supported now as a state | `PI-ISS-READY`. The moment of the payment is not in the data; that it changed since the last visit comes with PI6 |
-| EX03 active review without a reviewer | supported now, round 3 | the review lists |
-| EX04 existing warning limit reached | supported now | `PI-INT-LIMIT`; the review lists in round 3 |
-| EX05 all agency subtasks complete | supported now, round 3 | `landReadinessFor`, unchanged; rule changes wait for the staff's answers |
-| EX06 building approval at a Site Plan location | supported now, round 3 | the 7.59 match, only as "check" |
-| EX07 licensed professional missing | supported now | `PI-ISS-PROFESSIONAL` |
-| EX08 linked building permit now issued | supported now | `PI-INT-CONTINUE`; at issuance the permit becomes ready |
+| EX03 active review without a reviewer | supported | `PI-BLD-UNASSIGNED`, `PI-ZON-UNASSIGNED`, `PI-HIS-UNASSIGNED`, `PI-SPR-UNASSIGNED` |
+| EX04 existing warning limit reached | supported | `PI-INT-LIMIT`, `PI-BLD-LIMIT`, `PI-ZON-LIMIT`, `PI-HIS-LIMIT`. Site Plan has no limits, so it has no such rule |
+| EX05 all agency subtasks complete | supported | `PI-SPR-ADVANCE`, from `landReadinessFor`, unchanged, and only in live data; rule changes wait for the staff's answers |
+| EX06 building approval at a Site Plan location | supported | `PI-SPR-LOCATION`: the 7.59 match, marked inferred, only something to compare |
+| EX07 licensed professional missing | supported | `PI-ISS-PROFESSIONAL` |
+| EX08 linked building permit now issued | supported | `PI-INT-CONTINUE`; at issuance the permit becomes ready |
 | EX09 blocked before, actionable now | round 5 | needs the earlier snapshot of PI6 |
-| EX10 conflicting workflow information | supported now | `PI-ISS-CONFLICT`, `PI-ISS-VERIFY`, `PI-INT-OPEN`, `PI-INT-IDENTITY` |
+| EX10 conflicting workflow information | supported | `PI-ISS-CONFLICT`, `PI-ISS-VERIFY`, `PI-INT-OPEN`, `PI-INT-IDENTITY`, `PI-SPR-CHECK`, `PI-CO-VERIFY`, and the `-STATUS` rules |
 | EX11 required contact missing | maintainer decision | No rule says which contact a permit must have, and an absent contact is not proof that nobody is on file |
-| EX12 certificate prerequisites satisfied | supported now, round 3 | `certificateVerdict`, with its manual checks |
+| EX12 certificate prerequisites satisfied | supported | `PI-CO-READY`, from `certificateVerdict`; the checks by hand are said in the reason |
 | EX13 active work disappears unexpectedly | maintainer decision | A record leaves a report for many ordinary reasons (issued, closed, outside the days). PI6 shows "no longer listed", never "lost" |
-| EX14 several active tasks, unclear next step | supported now, round 3 | the open work of a record beside its recommendation |
+| EX14 several active tasks, unclear next step | supported in part | At issuance other open tasks make `PI-ISS-VERIFY`; several possible LM parents make `PI-SPR-CHECK`. Two open reviews are normal work: each has its own recommendation |
 | EX15 unchanged beyond a limit | supported where a limit exists | the same limits as EX04; any other limit is the maintainer's decision |
 
 ## Rounds and acceptance
