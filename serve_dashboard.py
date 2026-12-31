@@ -94,7 +94,7 @@ import site_plan_approvals
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.94"
+VERSION = "7.95"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -432,28 +432,46 @@ _SUPPORT_ENV_PROBLEM = not set_support_email(os.environ.get("PERMIT_DASH_SUPPORT
 # the folder does not list names; the code can be guessed by who knows the
 # name, so it is no secret. The page can neither name a file nor a folder. A
 # file holds only what the page keeps on this computer (85-action-changes.js):
-# record numbers and short state codes. Its shape is checked both ways, so
-# nothing else can be stored there by mistake.
+# record numbers and codes, in exactly the form below, on every read and save.
+# A sentence, an address, a name, an amount or a phone number has no place in
+# that form, so none can be stored by a mistake in the page.
 #
 # Two computers of one person: a save names the copy it started from (its
 # SHA-256) and is refused when the file has changed since; the page then reads
 # it and joins the two. `id` is new for every new file, so a page knows whether
 # its copy came from this one. A folder that cannot be reached is not asked again for
 # a minute, and a request waits only seconds for another one's answer.
-LAST_CHECK_FILE_VERSION = 1
+#
+# Version 2 (7.95). A file of version 1 (7.94, never switched on anywhere)
+# counts as none, and a page of 7.94 leaves this one alone. Raise the version
+# when a list of another dashboard version would not fit the form.
+LAST_CHECK_FILE_VERSION = 2
 LAST_CHECK_MAX_BYTES = 12 * 1024 * 1024   # ten lists of 8,000 records
 LAST_CHECK_WAIT_SECONDS = 60
 LAST_CHECK_LOCK_SECONDS = 30          # a computer that stopped while saving
-LAST_CHECK_TIME = re.compile(r"[0-9]{4}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\.[0-9]{3}Z")
-LAST_CHECK_FIELDS = {"view": re.compile(r"[a-z]{1,20}"), "at": re.compile(r"[0-9TZ:.,-]{1,600}"),
-                     "via": re.compile(r"[A-Za-z0-9 _./,-]{0,600}"), "rules": re.compile(r"[A-Za-z0-9.]{1,60}"),
-                     "seen": LAST_CHECK_TIME, "last": LAST_CHECK_TIME}
-LAST_CHECK_RECORD = re.compile(r"[^\x00-\x1f\x7f@]{1,60}")
-LAST_CHECK_STATE = re.compile(r"[^\x00-\x1f\x7f@]{0,600}")
+_TIME = r"[0-9]{4}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\.[0-9]{3}Z"
+_RULE = r"[A-Z]{2,4}(?:-[A-Z]{2,14}){1,2}"
+_WORD = r"\^?[0-9a-z]{0,7}(?:/[0-9a-z]{1,7})?"
+_STAFF = r"(?:[a-z]{1,6}\.[0-9a-z]{0,7}|-|\?)"
+# Rules, status codes, staff codes, agency reviews complete, balance due or not.
+_STATE = r"(?:\?|(?:{0}(?:,{0})*)?~{1}(?:;{1})*~(?:{2}(?:,{2})*)?~[0-9]{{0,3}}~[dz]?)".format(_RULE, _WORD, _STAFF)
+LAST_CHECK_FIELDS = {"view": re.compile(r"[a-z]{1,12}"), "at": re.compile(_TIME + "(?:," + _TIME + "){0,19}"),
+                     "via": re.compile(r"[0-9a-z]{1,7}(?:,[0-9a-z]{1,7}){0,19}"),
+                     "rules": re.compile(r"[0-9]{1,4}\.[0-9a-z]{1,7}"), "seen": re.compile(_TIME)}
+LAST_CHECK_RECORD = re.compile(r"[A-Za-z]{2,10}-[0-9]{4}-[0-9]{3,7}(?:-[A-Z0-9]{1,6})?")
+# Up to six states; an empty one first: "was not in the list".
+LAST_CHECK_STATE = re.compile(r"(?:%s|(?=\|))(?:\|%s){0,5}" % (_STATE, _STATE))
+LAST_CHECK_STATE_LENGTH = 3700
 LAST_CHECK_FOLDER = ""
-_last_check_outside = [""]            # the folder last seen to be outside an update folder
+_last_check_source = [""]             # the update folder, which this one must have nothing to do with
 _last_check_lock = threading.Lock()
 _last_check_away = [None]             # when the folder last could not be used
+
+
+def _same_branch(one, other):
+    """Is one of these folders the other, or somewhere in it?"""
+    a, b = (os.path.normcase(os.path.normpath(p)).rstrip("\\/. ") + os.sep for p in (one, other))
+    return a.startswith(b) or b.startswith(a)
 
 
 def set_last_check_folder(value, update_source=""):
@@ -461,17 +479,16 @@ def set_last_check_folder(value, update_source=""):
     is not a full path or lies in the update folder, or holds it."""
     global LAST_CHECK_FOLDER
     value = str(value or "").strip().strip('"')
-    LAST_CHECK_FOLDER, _last_check_away[0], _last_check_outside[0] = "", None, ""
+    LAST_CHECK_FOLDER, _last_check_away[0], _last_check_source[0] = "", None, ""
     if not value:
         return True
     if not os.path.isabs(value):
         return False
     source = str(update_source or "").strip().strip('"')
     if source:
-        ours, theirs = (os.path.normcase(os.path.normpath(p)).rstrip("\\/. ") + os.sep for p in (value, source))
-        if ours.startswith(theirs) or theirs.startswith(ours):
+        if _same_branch(value, source):
             return False
-    LAST_CHECK_FOLDER = value
+    LAST_CHECK_FOLDER, _last_check_source[0] = value, source
     return True
 
 
@@ -488,19 +505,21 @@ def last_check_file():
 def _last_check_folder_ready(folder):
     """OSError when the folder is not there, or lies in an update folder. The
     same place can have other names (a mapped drive, a short name), so the
-    file every update folder has is looked for, too."""
+    file every update folder has is looked for, too. Asked every time (7.95): a
+    drive can be mapped to another place while the dashboard is open."""
     if not os.path.isdir(folder):
         raise OSError("no folder")
-    if _last_check_outside[0] != folder:
-        at = os.path.realpath(folder)
-        while True:
-            if os.path.exists(os.path.join(at, "latest.txt")):
-                raise OSError("update folder")
-            up = os.path.dirname(at)
-            if up == at:
-                break
-            at = up
-        _last_check_outside[0] = folder
+    at = os.path.realpath(folder)
+    if _last_check_source[0] and _same_branch(at, os.path.realpath(_last_check_source[0])):
+        raise OSError("update folder")
+    for _step in range(64):
+        if os.path.exists(os.path.join(at, "latest.txt")):
+            raise OSError("update folder")
+        up = os.path.dirname(at)
+        if up == at:
+            return
+        at = up
+    raise OSError("too deep")
 
 
 def last_check_lists(value):
@@ -508,11 +527,15 @@ def last_check_lists(value):
     if not isinstance(value, list) or len(value) > 60:
         raise ValueError("lists")
     for one in value:
-        if not isinstance(one, dict) or set(one) != set(LAST_CHECK_FIELDS) | {"n"} or not isinstance(one["n"], dict):
+        if not isinstance(one, dict) or set(one) != set(LAST_CHECK_FIELDS) | {"by", "n"} or not isinstance(one["n"], dict):
             raise ValueError("list")
         if not all(isinstance(one[k], str) and rule.fullmatch(one[k]) for k, rule in LAST_CHECK_FIELDS.items()):
             raise ValueError("field")
-        if not all(isinstance(state, str) and LAST_CHECK_RECORD.fullmatch(record) and LAST_CHECK_STATE.fullmatch(state)
+        if type(one["by"]) is not int or not 0 <= one["by"] <= 9999:
+            raise ValueError("by")
+        for time_text in one["at"].split(",") + [one["seen"]]:
+            time.strptime(time_text[:19], "%Y-%m-%dT%H:%M:%S")      # a day and a time there is
+        if not all(isinstance(state, str) and len(state) <= LAST_CHECK_STATE_LENGTH and LAST_CHECK_RECORD.fullmatch(record) and LAST_CHECK_STATE.fullmatch(state)
                    for record, state in one["n"].items()):
             raise ValueError("record")
     return value
@@ -530,8 +553,10 @@ def _last_check_read(path):
     try:
         value = json.loads(raw.decode("utf-8"))
         version = value.get("v")
-        if isinstance(version, int) and version > LAST_CHECK_FILE_VERSION:
+        if isinstance(version, (int, float)) and version > LAST_CHECK_FILE_VERSION:
             raise OSError("newer version")
+        if version != LAST_CHECK_FILE_VERSION or set(value) != {"v", "id", "lists"}:
+            raise ValueError("not this version's form")
         if not re.fullmatch(r"[0-9a-f]{32}", str(value.get("id"))):
             raise ValueError("id")
         return rev, value["id"], last_check_lists(value.get("lists"))

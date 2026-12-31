@@ -460,3 +460,48 @@ const MISTAKES = [
 test('PI8: each deliberate mistake on these lists is caught by the cases', () => {
   for (const [name, make, problem, inject] of MISTAKES) assert.notEqual(problem(make(undefined, inject)), null, name);
 });
+
+// --- What the shared last check may hold (V794-03, 7.95) ---------------------
+// tests/fixtures/last_check_states.json: every state the page makes of all the
+// decision cases, and what no copy may hold. The page's own form and the
+// server's (tests/test_last_check.py) must both take the first and refuse the
+// second. UPDATE_GOLDEN=1 writes the first anew; review the difference.
+test('V794-03: every state the page makes has the form the shared file takes, and nothing else has', () => {
+  const file = path.join(__dirname, '../fixtures/last_check_states.json'), kept = JSON.parse(fs.readFileSync(file, 'utf8')), lists = {}, states = new Set(), records = new Set();
+  const D = load(), more = page(SPRING, {main: {}, tasks: {}, historic: {}, issuance: {}, intake: {}}, (D, m) => {
+    D.mergeMainSnapshot(m, D.parseReportXml(fixture('review_cases_main.xml')));
+    D.mergeIssuanceRows(m, D.parseIssuanceXml(fixture('issuance_cases_answer.xml')));
+    D.mergeTaskRows(m, D.parseTasksXml(fixture('review_cases_tasks.xml')));
+  }), intake = page(SPRING, {main: {}, issuance: {}, intake: {}}, (D, m) => D.mergeIntakeRows(m, D.parseIntakeXml(fixture('intake_cases_answer.xml'))));
+  const site = page(SPRING, {landuse: {}, siteApprovals: {}}, (D, m) => D.mergeLandUseRows(m, D.parseLandUseXml(fixture('site_plan_cases_answer.xml'))));
+  for (const s of [reviews(), site, certificates(), more, intake]) {
+    const now = s.D.visitNow([...s.permits.values()].map(p => ({p, findings: s.found.get(p.record_id) || []})), s.ctx);
+    for (const id of Object.keys(now)) if (now[id].n) {
+      const {at, via, rules, by, n} = now[id];
+      if (Object.keys(n).length) lists[id] = {view: id, at: at.replace(/[^,]+/g, '2099-01-05T15:00:00.000Z'), via, rules, by, seen: '2099-01-05T15:00:00.000Z', n: {}};
+      for (const r of Object.keys(n)) { states.add(n[r]); records.add(r.replace(/\d+$/, x => '1'.padStart(x.length, '0'))); }
+    }
+  }
+  // Every rule there is and every word of the page's own, also those no case has.
+  for (const r of D.INTEL_RULES) states.add([D.visitRuleId({rule: r, ruleId: r.id}), '', '-', '', ''].join('~'));
+  for (const w of D.CATEGORY_ORDER) states.add(['BLD-REVIEW', '^' + D.visitWordCode(w) + '/' + D.visitWordCode(w), D.staffCode('Bob ' + w), '12', 'd'].join('~'));
+  const made = {lists: Object.keys(lists).sort().map(k => lists[k]), records: [...records].sort(), states: [...states].sort()};
+  assert.ok(made.lists.some(l => l.view === 'lu') && made.lists.length >= 10 && made.states.length > 100, made.lists.length + ' lists, ' + made.states.length + ' states');
+  for (const r of made.records.concat(kept.recordsToo)) assert.ok(D.visitSharable(r, 'BLD-REVIEW~~-~~'), r);
+  for (const s of made.states.concat(kept.statesToo)) assert.ok(D.visitSharable('BLDNRC-2099-00001', s), s);
+  for (const s of kept.refusedStates) assert.ok(!D.visitSharable('BLDNRC-2099-00001', s), s);
+  for (const r of kept.refusedRecords) assert.ok(!D.visitSharable(r, 'BLD-REVIEW~~-~~'), r);
+  if (process.env.UPDATE_GOLDEN) fs.writeFileSync(file, JSON.stringify(Object.assign({}, kept, made), null, 1) + '\n');
+  else assert.deepEqual({lists: kept.lists, records: kept.records, states: kept.states}, made, 'run with UPDATE_GOLDEN=1 and review the difference');
+});
+
+// An older page never clears what a newer one keeps, and tells them apart by
+// VISIT_ORDER: raise it with any change of the rules of a list, or this fails.
+test('V794-06: VISIT_ORDER goes up with every change of how a list is read', () => {
+  const file = path.join(__dirname, '../fixtures/visit_rules.json'), kept = JSON.parse(fs.readFileSync(file, 'utf8')), D = load(), rules = {};
+  for (const v of D.REVIEW_TYPES) if (v.track && D.REVIEW_TRACKS[v.track]) { try { rules[v.id] = D.visitRulesOf(v, D.visitSources(v)); } catch (e) { continue; } }
+  if (process.env.UPDATE_GOLDEN) {
+    assert.ok(JSON.stringify(kept.rules) === JSON.stringify(rules) || D.VISIT_ORDER > kept.order, 'raise VISIT_ORDER first: a list is read another way');
+    fs.writeFileSync(file, JSON.stringify({order: D.VISIT_ORDER, rules}, null, 1) + '\n');
+  } else assert.deepEqual({order: D.VISIT_ORDER, rules}, kept, 'raise VISIT_ORDER in 85-action-changes.js, then run with UPDATE_GOLDEN=1');
+});

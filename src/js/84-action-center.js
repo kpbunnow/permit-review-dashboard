@@ -369,7 +369,7 @@ function renderActions(){
   var changes = coverage.lists ? actionChangesNow(snap) : null;
   var changed = changes && actionChangeRows(changes, x.group === "changed" ? x : Object.assign({}, x, {kind: ""}), snap.records);
   var result = x.group === "changed" ? changed || {rows: [], groups: {}, kinds: {}, total: 0} : all;
-  ACT.shown = result;
+  ACT.shown = Object.assign({base: changes ? changes.data : null}, result);
   if (!ACT.limit) ACT.limit = CONFIG.ACTION_CENTER.ROWS;
   ACTION_SCOPES.forEach(function(s){
     var b = document.querySelector('[data-act-scope="' + s + '"]');
@@ -529,8 +529,11 @@ function actionClick(ev){
   else if (hit("#actSeen")) {
     var x = ACT.f;
     // The rows, whatever a refresh draws while another window finishes.
-    var rows = ACT.shown.rows, whole = x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, taken = VISIT.taken;
-    actionVisit(function(){ if (VISIT.taken === taken) visitMark(rows, whole, new Date()); });
+    var rows = ACT.shown.rows, drawn = ACT.shown.base, whole = x.scope === "all" && !x.staff && !x.view && !x.priority && !x.q && !x.kind, taken = VISIT.taken;
+    actionVisit(function(){
+      if (VISIT.taken === taken) visitMark(rows, whole, new Date(), drawn);
+      else VISIT.notes.refused = "New data arrived while you marked, so nothing was marked. Look at the list again.";
+    });
   } else if (hit("#actUnseen")) actionVisit(function(){ visitUndo(); });
   else if (hit("#actRestart")) actionVisit(function(){ visitRestart(new Date()); });
   else if (hit("#actUnowned")) { writeActionPrefs({scope: "all"}); actionChoose({scope: "all", staff: UNREPORTED_STAFF, view: "", priority: "", q: "", group: "", kind: ""}); document.getElementById("actCount").focus({preventScroll: true}); }

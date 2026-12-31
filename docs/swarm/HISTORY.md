@@ -597,6 +597,27 @@ Synthetic coverage only. The Site Plan staff decisions and inspection model acce
 - The maintainer reported that the 7.86 checks are fine (no figures given). Publishing to staff is not reported.
 - D-94: staff benefit: nobody opens a permit that needs nothing.
 
+## 7.95 Corrections after an independent review of 7.94
+
+The maintainer's directive of December 31, 2026: V794-01 to V794-06. Each was reproduced on 14f4fe8 before the change. No other feature, no staff package. Closes TRIAL-177-P.
+
+| Finding | On 7.94 | Now |
+|---|---|---|
+| V794-01, joining two computers | confirmed: one order lost "Balance no longer due" beside a later hold, because the join chose one of two starting states | a record keeps the states of both; no clock and no order decides |
+| V794-02, Mark As Seen beside another window's Undo | confirmed, with sharing off too: a record nobody saw was marked | a mark covers the states that were drawn; what changed since stays and is counted |
+| V794-03, free text in the shared file | confirmed: the server took any text as a state | one form for reading and writing, held by the page and the server to the same list of every state the decision cases make |
+| V794-04, folder checked once | confirmed: a folder that became an update folder was still written | looked at on every use |
+| V794-05, two people with one code | true as described; accepted before in R8. No approved query has a stable staff id. The warning needs both to have work in the lists | nothing changed; the manual says when the pair is named; TRIAL-180-P |
+| V794-06, two versions open | confirmed: an older window could clear what a newer one kept | the new version has its own copy in the browser, and later ones know which copy is newer |
+
+- Found by the wider tests while correcting: Undo was refused once another computer's copy had been joined; a save whose answer was lost was taken for another computer's; "no longer listed" was lost beside a state not known; a mark made beside a new computer's first load showed again (the browser scenario).
+- V held the first version, twice right: a mark also covered what the page could not know at that moment (a balance or a person not reported), so a payment reported later was lost, on 7.94 too; and a file written by a clock more than a day ahead was thrown away. Both fixed, with a second random test of single loads and marks whose judge knows only what the page said. V held the second version for two defects of that repair: Mark All could make a list look "much shorter" than its copy when permits had moved to another list, and a record new in a list with its identity in doubt could not be marked. The random test then found that a window from before an update could write its Undo into the list the new version had started. A clock now counts as wrong from ten minutes ahead, not a day.
+- The random test compares what the page would show, not the stored bytes: three computers with two windows each, payment, hold, person, agency reviews and listing changing independently, with lost, late and refused saves, deleted files, cleared browsers, clocks apart and versions mixed. 800 histories in each run; 300,000 once on the final rules.
+- Decided by the coordinator: the comparison starts again once for everybody, because the old copies hold words and one state only. A record whose number has an unusual form is compared on its computer and not shared. After six different starting points a record shows as New.
+- Accepted: records may show again after a join, a deleted file or an update. That is the rule for every doubt.
+- The merge check held it once: the test of a path that comes to mean another folder was skipped on Windows. It now uses a junction there and runs.
+- Not tested: a real Windows share with two computers and two accounts (A15 of the [checklist](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md)).
+
 ## 7.94 One last check on every computer
 
 TRIAL-175-C, D-136. Off until a folder is named, so nothing changes for staff before that.
@@ -605,6 +626,7 @@ TRIAL-175-C, D-136. Off until a folder is named, so nothing changes for staff be
 - Found while testing: a save that met another one just ending failed instead of trying again; the join kept the older load time of the two.
 - V held the first version: a new computer's first load could become the check and hide changes that nobody had marked (first use, a deleted file, an update of one computer, a name learned on both). Joined anew by where a copy came from. V held the second, too: records whose state was not known for a while, two versions of the dashboard on one computer, and a check of "the older one" that relied on the computers' clocks. And the third: data that could not tell two values apart, or was older than the copy it judged, and an old window clearing what an updated one had noted. And the fourth: a whole list that waited for one record, a copy from before 7.94 that did not say how new it was, and, with the folder off too, a mark that left a record with two assignments showing. Now only the record that is in question waits. And the fifth: a file that called itself older after one record was settled, and a file or note damaged by hand that stopped the sharing without a word. 1,500 random histories of three computers with two windows each keep the rule in every test run (180,000 once), with unknown states and names, lost answers, deleted files, cleared browsers and computers updated at different times.
 - Not tested: a real Windows share with two computers and two accounts.
+- [#457](https://github.com/kpbunnow/permit-review-dashboard/pull/457) merged at `14f4fe8` after a sixth review. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/53031160242/job/164211112859).
 
 ## 7.93 The maintainer's five answers
 
@@ -615,6 +637,7 @@ TRIAL-173-P, D-131 to D-135.
 - D-133. Nothing to change: 7.87 does it. Sign permits stay outside, as decided in D-125.
 - D-134. Only past the existing Overdue limit (45 business days for revisions, 10 for information at intake); near it, it still waits. Balances have no limit. The change of card by the calendar alone is no event under Changed.
 - D-135. Not built. Staff can only read the shared folder, so that nobody can alter an update; a shared last check needs a second folder they can write to, and a decision on whose marks it holds.
+- Merged with pull request #456 (5c102bb). The run on `main` failed once: a runner could not reach packages.microsoft.com to install the browser, so no scenario of that group ran (TRIAL-179-S). The rerun passed, before 7.94 was merged.
 
 ## 7.92 Reliability of the Action Center
 

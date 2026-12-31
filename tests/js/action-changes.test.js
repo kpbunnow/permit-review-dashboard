@@ -181,7 +181,7 @@ test('PI8: the comparison notices each of these mistakes', () => {
     'a payment not noticed': 'visitPaid = function(){ return false; };',
     'a missing balance read as paid': 'visitPaid = function(a, b){ return a.money === "d" && b.money !== "d"; };',
     'gone records forgotten': 'visitListed = function(){ return true; };',
-    'at issuance read as approved': 'visitAtIssuance = function(){ return false; }; visitApproved = function(w){ return w.indexOf(CAT_REV_DONE) === 0 || w.indexOf("^") === 0 && w.indexOf(CAT_READY) >= 0; };'
+    'at issuance read as approved': 'visitAtIssuance = function(){ return false; }; visitApproved = function(w){ return w.indexOf(visitWordCode(CAT_REV_DONE)) === 0 || w.indexOf("^") === 0 && w.indexOf(visitWordCode(CAT_READY)) >= 0; };'
   })) assert.equal(right(code), false, name);
 });
 
@@ -223,7 +223,8 @@ test('PI6: a marked row also moves the time of its list, so an older window cann
 test('7.94: marked with a person unknown, the change is gone and the known person stays', () => {
   const s = between(null), D = s.D, id = 'BLDRES-2099-00002', state = (code, who) => { const p = s.now.issue.n[id].split('~'); p[1] = code; p[2] = who; return p.join('~'); };
   const now = plain(s.now), kept = plain(s.kept);
-  for (const [was, is, after] of [[state('A', 'pat'), state('B', '?'), state('B', 'pat')], [state('A', 'sam'), state('A', '?,pat'), state('A', '?,pat')]])
+  // 7.95: both persons are kept, so that a third one, known later, shows.
+  for (const [was, is, after] of [[state('A', 'pat'), state('B', '?'), state('B', 'pat')], [state('A', 'sam'), state('A', '?,pat'), state('A', 'pat,sam')]])
     for (const whole of [false, true]) {
       now.issue.n[id] = is; kept.ack.issue.n[id] = was;
       D.VISIT.data = D.visitClean(plain(kept), new Date()); D.VISIT.raw = null; D.VISIT.saved = false; D.VISIT.taken = {now};
@@ -231,6 +232,91 @@ test('7.94: marked with a person unknown, the change is gone and the known perso
       assert.equal(D.VISIT.data.ack.issue.n[id], after);
       assert.equal(D.visitChanges(s.records, now, D.VISIT.data.ack, D.visitListed).rows.filter(r => r.id === id && r.views.includes('issue')).length, 0);
     }
+});
+
+// V794-02 (7.95): what a load does not know is on no page, so no mark covers it.
+test('V794-02: a balance or a person not reported when a mark is made still shows once it is known', () => {
+  const id = 'BLDRES-2099-00002', all = (...f) => x => f.reduce((a, g) => g(a), x), held = row(id, set('Holds', '1')), due = v => row(id, set('Balance', v)), other = row('BLDRES-2099-00220', set('ProfCount', '1'));
+  const texts = (s, ack) => plain(s.D.visitChanges(s.records, s.now, ack, s.D.visitListed).rows.filter(r => r.id === id).map(r => r.changes.map(c => c.text)));
+  const go = (loads, whole) => { let data = null, out = [];
+    loads.forEach((edit, i) => { const s = visit({issuance: edit}), D = s.D; data = D.visitTake(data ? D.visitClean(plain(data), s.at) : D.visitEmpty(), s.now, s.at).data;
+      out.push(texts(s, data.ack));
+      if (i !== 1) return;
+      D.VISIT.data = data; D.VISIT.saved = false; D.VISIT.taken = {now: s.now};
+      D.visitMark(plain(D.visitChanges(s.records, s.now, data.ack, D.visitListed).rows).map(change => ({id: change.id, change})), whole, s.at, data.ack);
+      data = D.VISIT.data; });
+    return out; };
+  assert.deepEqual(go([held, all(held, due(''), other), all(held, due('0'), other)], true), [[], [], [['Balance no longer due']]]);
+  for (const whole of [true, false]) assert.deepEqual(go([x => x, due(''), all(held, due('0'))], whole).pop(), [['Balance no longer due']]);
+});
+
+test('V794-02: a record that is gone without a line stays in the copy; a balance first known later counts from then', () => {
+  const D = load(), P = 'BLD-2099-001', T0 = Date.parse('2099-01-05T10:00:00.000Z'), V = D.reviewTypeDef('plan');
+  const at = i => new Date(T0 + i * 60000), list = (i, n) => ({at: at(i).toISOString(), via: 'v', rules: 'r', by: 1, n});
+  const mark = (data, now, i) => { D.VISIT.data = data; D.VISIT.saved = false; D.VISIT.raw = null; D.VISIT.taken = {now}; D.visitMark([], true, at(i), data.ack); return D.VISIT.data; };
+  const st = 'ISS-VERIFY~h~p.a~~d', other = {'BLD-2099-002': st}, first = {plan: list(0, Object.assign({[P]: st}, other)), issue: list(0, {'BLD-2099-003': st})};
+  const kept = () => D.visitTake(D.visitEmpty(), first, at(0)).data;
+  // Listed still, with nothing advised for it: nobody was told that it left.
+  assert.equal(mark(kept(), {plan: list(1, other), issue: first.issue}, 1).ack.plan.n[P], st);
+  // Not in this list and in another one: that one has it from here on.
+  const moved = {plan: list(1, other), issue: list(1, {'BLD-2099-003': st, [P]: st})}, has = kept();
+  has.ack.issue = Object.assign({}, has.ack.issue, {n: moved.issue.n});
+  assert.equal(mark(has, moved, 1).ack.plan.n[P], undefined);
+  // Moved to a list that this same mark covers, in either order of the two: not
+  // kept here, or this list would soon look much shorter than its copy.
+  const many = (from, to) => { const n = {}; for (let i = from; i < to; i++) n['BLD-2099-' + (100 + i)] = st; return n; };
+  for (const [a, b] of [['plan', 'issue'], ['issue', 'plan']]) {
+    const start = {[a]: list(0, many(0, 40)), [b]: list(0, many(40, 90))}, then = {[a]: list(30240, Object.assign(many(0, 10), many(100, 120))), [b]: list(30240, many(10, 90))};
+    const after = mark(D.visitTake(D.visitEmpty(), start, at(0)).data, then, 30240);
+    assert.equal(Object.keys(after.ack[a].n).length, 30, a);
+    for (const id of [a, b]) assert.equal(D.visitApart(after.ack[id], then[id]), '', id);
+  }
+  // New here, and which record it is, is not known: marked, it is new no longer.
+  for (const [was, left] of [['|?', '?'], ['|' + st, st], [st, st], ['?', '?']]) {
+    const doubt = kept(); doubt.ack.plan.n = Object.assign({}, doubt.ack.plan.n, {[P]: was});
+    assert.equal(mark(doubt, {plan: list(1, Object.assign({[P]: '?'}, other))}, 1).ack.plan.n[P], left);
+  }
+  // A person beside one not reported; later nobody.
+  assert.equal(D.visitCarry('ISS-VERIFY~h~-~~d', 'ISS-VERIFY~h~?,s.b~~d'), 'ISS-VERIFY~h~s.b~~d');
+  let data = D.visitEmpty();
+  ['', 'd', 'z'].forEach((money, i) => { data = D.visitTake(data, {plan: list(i, {[P]: 'ISS-VERIFY~h~p.a~~' + money})}, at(i)).data; });
+  assert.deepEqual(plain(D.visitSince(data.ack.plan.n[P], 'ISS-VERIFY~h~p.a~~z', [], V)).map(c => c.kind), ['paid']);
+});
+
+test('V794-02: random loads and marks, with parts not reported: each change shows until a mark that had it on the page', () => {
+  const D = load(), V = D.reviewTypeDef('plan'), T0 = Date.parse('2099-01-05T10:00:00.000Z'), P = 'BLD-2099-001', Q = 'BLD-2099-002';
+  const who = {'Pat Example': '', 'Sam Test': '', 'Kim Sample': ''}; for (const n in who) who[n] = D.staffCode(n);
+  const names = Object.keys(who), found = names.map(staff => ({ruleId: 'PI-ISS-READY', destination: 'plan', staff, owner: 'assigned', explanation: 'x'}));
+  let seen = 0;
+  for (let seed = 1; seed <= 1500; seed++) {
+    let x = seed * 7919; const rnd = n => (x = (x * 48271) % 2147483647) % n;
+    // The judge: of each part, what the page said when the record was last marked.
+    let w = {ready: false, money: 'd', staff: names[0]}, base = null, data = D.visitEmpty();
+    for (let i = 0; i < 14; i++) {
+      const what = rnd(3); w = Object.assign({}, w);
+      if (what === 0) w.ready = !w.ready; else if (what === 1) w.money = w.money === 'd' ? 'z' : 'd'; else w.staff = names[rnd(3)];
+      const hide = i ? rnd(6) : 5, when = new Date(T0 + i * 60000);        // 0 balance, 1 person, 2 nothing can be judged, 3 which record
+      const st = hide === 3 ? '?' : hide === 2 ? 'BLD-SOURCE~v~~~' : [w.ready ? 'ISS-READY' : 'ISS-VERIFY', w.ready ? 'r' : 'h', hide === 1 ? '?' : who[w.staff], '', hide === 0 ? '' : w.money].join('~');
+      const now = {plan: {at: when.toISOString(), via: 'v', rules: 'r', by: 1, n: {[P]: st, [Q]: 'ISS-VERIFY~h~p.a~~d'}}};
+      data = D.visitTake(data, now, when).data;
+      if (!base) base = w;
+      const shows = plain(D.visitSince(data.ack.plan.n[P], st, found, V)).map(c => c.text), must = [];
+      if (hide < 2 || hide > 3) {
+        if (w.ready && !base.ready) must.push('Now ready');
+        if (hide !== 0 && w.money === 'z' && base.money === 'd') must.push('Balance no longer due');
+        if (hide !== 1 && w.staff !== base.staff) must.push('Assigned to ' + w.staff);
+      }
+      for (const t of must) { seen++; assert.ok(shows.includes(t), 'seed ' + seed + ' load ' + i + ': ' + t + ' is not shown'); }
+      const how = rnd(4);
+      if (how > 1) continue;
+      D.VISIT.data = data; D.VISIT.saved = false; D.VISIT.raw = null; D.VISIT.taken = {now};
+      D.visitMark(shows.length ? [{id: P, change: {id: P, views: ['plan']}}] : [], how === 0, when, data.ack);
+      data = D.VISIT.data;
+      assert.deepEqual(plain(D.visitSince(data.ack.plan.n[P], st, found, V)), [], 'seed ' + seed + ': marked, and it still shows');
+      if ((how === 0 || shows.length) && (hide < 2 || hide > 3)) base = {ready: w.ready, money: hide === 0 ? base.money : w.money, staff: hide === 1 ? base.staff : w.staff};
+    }
+  }
+  assert.ok(seen > 2000, String(seen));
 });
 
 test('PI6: a window with an older load compares nothing and moves nothing', () => {
@@ -346,14 +432,14 @@ test('R4: an older window never marks, moves back or takes back what a newer one
   const old = openWindow(kept, {issuance: PAID2}), rows = old.rows();
   const late = openWindow(kept, {issuance: x => PAID2(HELD1(x))});
   late.mark();
-  const was = kept.getItem('permit-dash-visit');
+  const was = kept.getItem('permit-dash-visit-2');
   for (const whole of [false, true]) {
     old.D.visitMark(rows.map(change => ({id: change.id, change})), whole, new Date());
-    assert.equal(kept.getItem('permit-dash-visit'), was, 'whole ' + whole);
+    assert.equal(kept.getItem('permit-dash-visit-2'), was, 'whole ' + whole);
     assert.match(old.D.VISIT.notes.refused, /changed in another window. Choose Refresh Data/);
   }
   old.D.visitUndo(new Date()); old.D.visitRestart(new Date());
-  assert.equal(JSON.parse(kept.getItem('permit-dash-visit')).ack.issue.at, late.now.issue.at);
+  assert.equal(JSON.parse(kept.getItem('permit-dash-visit-2')).ack.issue.at, late.now.issue.at);
 });
 test('R4: what another window marked again after me stays marked when I take mine back', () => {
   const kept = store(); openWindow(kept);
@@ -364,6 +450,108 @@ test('R4: what another window marked again after me stays marked when I take min
   assert.deepEqual(b.ids(), []);
   b.D.visitUndo(new Date());
   assert.deepEqual(b.ids(), ['BLDRES-2099-00002']);
+});
+
+// V794-01 (7.95): what two or three computers of one person say together, with
+// real reports: a payment before one computer's first load, a hold after it.
+test('V794-01: a payment another computer never saw unpaid is not lost, in any order of the computers', () => {
+  const id = 'BLDRES-2099-00002', held = x => row(id, set('Holds', '1'))(PAID2(x)), later = (s, ms) => {
+    const n = plain(s.now);
+    for (const v of Object.values(n)) if (v.at) v.at = v.at.split(',').map(t => new Date(Date.parse(t) + ms).toISOString()).join(',');
+    return n;
+  };
+  const a = visit(), b = visit({issuance: PAID2}), other = visit({issuance: x => row('BLDRES-2099-00220', set('Balance', '0'))(x)}), c = visit({issuance: held});
+  const load = [[a, 0], [b, 5], [other, 9]].map(([s, m]) => later(s, m * 60000)), now = later(c, 30 * 60000), when = new Date(Date.parse(now.issue.at.split(',')[0]) + 1000);
+  const first = load.map(n => c.D.visitTake(c.D.visitEmpty(), n, when).data.ack);
+  const said = ack => plain(c.D.visitChanges(c.records, now, ack, c.D.visitListed).rows.filter(r => r.id === id).map(r => r.changes.map(x => x.text)))[0].sort();
+  const join = (x, y) => { const out = c.D.visitJoin(plain(x), plain(y), {line: false, fresh: [], dirty: false, open: null, base: null, now}, when.toISOString()); return plain(out.here || out); };
+  const want = said(first[0]);
+  assert.equal(want.length, 2);
+  assert.match(want.join(' '), /Balance no longer due.*Now held/);
+  for (const order of [[0, 1], [1, 0], [0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]])
+    assert.deepEqual(said(order.map(i => first[i]).reduce(join)), want, order.join());
+  // Marked on one of them, once joined: gone on all; nothing else was.
+  const all = join(first[0], first[1]);
+  c.D.VISIT.data = c.D.visitClean({v: 2, ack: all, prev: {}, cur: {}}, when); c.D.VISIT.saved = false; c.D.VISIT.taken = {now};
+  c.D.visitMark([{id, change: {id, views: ['issue', 'plan']}}], false, when, c.D.VISIT.data.ack);
+  const marked = plain(c.D.visitJoin(plain(c.D.VISIT.data.ack), all, {line: true, fresh: [], dirty: true, base: all}));
+  assert.equal(c.D.visitChanges(c.records, now, marked, c.D.visitListed).rows.filter(r => r.id === id).length, 0);
+});
+
+// V794-02 (7.95): a mark covers what the page drew, and nothing else. Drawn is
+// what the page keeps of it: the rows, and the kept copy they were made from.
+function drawn(w) { return {rows: w.rows().map(change => ({id: change.id, change})), base: w.D.visitRead(new Date()).ack}; }
+const TWO = {issuance: x => PAID2(PROF(x))}, P2 = 'BLDRES-2099-00002', P220 = 'BLDRES-2099-00220';
+function pair(kept, edit) { openWindow(kept); const a = openWindow(kept, edit), b = openWindow(kept, edit); b.now = a.now; b.D.VISIT.taken = {now: a.now}; return [a, b]; }
+test('V794-02: marked while another window took a mark back: only what was on the page is marked', () => {
+  for (const sharing of [false, true]) for (const whole of [true, false]) {
+    const kept = store(), [a, b] = pair(kept, TWO);
+    if (sharing) b.D.visitSharedKeep({id: 'f', rev: 'r', fresh: [], dirty: false, sent: ''});
+    a.mark([P2]);
+    const seen = drawn(b);
+    assert.deepEqual(plain(seen.rows.map(r => r.id)), [P220]);
+    a.D.visitUndo(new Date());
+    b.D.visitMark(seen.rows, whole, new Date(), seen.base);
+    assert.deepEqual(b.ids(), [P2], 'the one that was not on the page stays, whole ' + whole);
+    assert.equal(/^1 record changed in another window while you marked, and stays listed/.test(b.D.VISIT.notes.refused), whole);
+    if (whole) assert.equal(b.D.visitRead(new Date()).ack.issue.seen, seen.base.issue.seen, 'not all of it was seen now');
+    assert.equal(b.D.visitSharedNote().dirty, sharing);
+    b.D.visitUndo(new Date());
+    assert.deepEqual(b.ids(), [P2, P220], 'and only that is taken back');
+  }
+});
+test('V794-02: two windows, any order of marks and marks taken back: nothing off the page is marked', () => {
+  let n = 0, x = 7; const rnd = k => (x = (x * 48271) % 2147483647) % k;
+  const kept = store(), windows = pair(kept, TWO), start = kept.getItem('permit-dash-visit-2');
+  for (let round = 0; round < 60; round++) {
+    kept.setItem('permit-dash-visit-2', start);
+    const seen = [null, null];
+    for (const w of windows) { w.D.VISIT.undo = null; w.D.VISIT.notes = {}; }
+    for (let i = 0; i < 12; i++) {
+      const k = rnd(2), w = windows[k], what = rnd(4);
+      if (what === 0 || !seen[k]) seen[k] = drawn(w);
+      else if (what < 3) {
+        const listed = w.ids(), whole = what === 2, on = seen[k].rows.map(r => r.id);
+        w.D.visitMark(whole ? seen[k].rows : seen[k].rows.slice(0, 1), whole, new Date(), seen[k].base);
+        for (const id of listed) if (!w.ids().includes(id)) { n++; assert.ok(on.includes(id), id + ' was not on the page'); }
+      } else w.D.visitUndo(new Date());
+    }
+  }
+  assert.ok(n > 60, String(n));
+});
+test('V794-02: a permit that changed once more while the mark waited stays, whichever window loaded it', () => {
+  const kept = store(), [a, b] = pair(kept, {issuance: PAID2}), seen = drawn(b);
+  // Newer data in another window that marked it: the older page marks nothing.
+  const late = openWindow(kept, {issuance: x => PAID2(row(P2, set('Holds', '1'))(x))});
+  b.D.visitMark(seen.rows, true, new Date(), seen.base);
+  assert.deepEqual(b.ids(), [], 'marked: this window saw the payment');
+  assert.deepEqual(late.ids(), [P2], 'and the hold shows');
+  assert.match(late.rows()[0].changes.map(c => c.text).join(), /^Now held/);
+  assert.ok(a);
+});
+test('V794-02: with storage full, off or without browser locks a mark never takes more than was drawn', () => {
+  for (const fail of ['full', 'off']) {
+    const kept = store(), [a, b] = pair(kept, TWO);
+    a.mark([P2]); const seen = drawn(b); a.D.visitUndo(new Date());
+    const was = kept.getItem('permit-dash-visit-2');
+    kept.setItem = () => { throw new Error('QuotaExceededError'); };
+    if (fail === 'off') kept.getItem = () => { throw new Error('SecurityError'); };
+    b.D.visitMark(seen.rows, true, new Date(), seen.base);
+    assert.deepEqual(b.ids(), fail === 'off' ? [] : [P2], fail);     // off: this page never learned of the other window
+    if (fail === 'full') { assert.equal(kept.getItem('permit-dash-visit-2'), was); assert.deepEqual(a.ids(), [P2, P220], 'nothing kept, nothing hidden there'); }
+  }
+});
+test('V794-02: one permit in two lists: a mark taken back in one list shows again only there', () => {
+  const s = between({issuance: PAID2}), D = s.D, now = plain(s.now), kept = plain(s.kept);
+  for (const id of ['plan', 'issue']) if (now[id].n) { kept.ack[id].n[P2] = plain(s.kept).ack.issue.n[P2]; now[id].n[P2] = plain(s.now).issue.n[P2]; }
+  D.VISIT.data = D.visitClean(kept, new Date()); D.VISIT.saved = false; D.VISIT.raw = null; D.VISIT.taken = {now};
+  const base = D.VISIT.data.ack, change = {id: P2, change: {id: P2, views: ['plan', 'issue']}};
+  // Another window marked it in `plan` and took it back; in `issue` it stayed.
+  const other = Object.assign({}, D.VISIT.data, {ack: Object.assign({}, base, {plan: Object.assign({}, base.plan, {n: Object.assign({}, base.plan.n, {[P2]: 'ISS-OTHER~a~-~~z'})})})});
+  D.VISIT.data = other;
+  D.visitMark([change], false, new Date(), base);
+  assert.equal(D.VISIT.data.ack.issue.n[P2], now.issue.n[P2]);
+  assert.equal(D.VISIT.data.ack.plan.n[P2], 'ISS-OTHER~a~-~~z', 'not what was drawn, so not marked');
 });
 
 // --- R5: which loads can be compared ----------------------------------------
@@ -406,8 +594,8 @@ test('R5: storage that is full gives up the load before first, and lost copies a
   const D = visit(null, {store: kept}).D;
   D.visitWrite(plain(good));
   assert.equal(D.VISIT.saved, true);
-  assert.deepEqual(Object.keys(JSON.parse(kept.getItem('permit-dash-visit')).prev), []);
-  const said = raw => { const k = store(); k.setItem('permit-dash-visit', raw); const W = visit(null, {store: k}).D; W.visitRead(now); return W.visitNotes().join(' '); };
+  assert.deepEqual(Object.keys(JSON.parse(kept.getItem('permit-dash-visit-2')).prev), []);
+  const said = raw => { const k = store(); k.setItem('permit-dash-visit-2', raw); const W = visit(null, {store: k}).D; W.visitRead(now); return W.visitNotes().join(' '); };
   assert.match(said('{broken'), /could not be read, so every list starts again/);
   const part = plain(good); part.ack.issue.n = 3; assert.match(said(JSON.stringify(part)), /Part of the last check could not be read/);
   const old = plain(good); old.ack.issue.seen = '2020-01-01T00:00:00.000Z'; assert.match(said(JSON.stringify(old)), /more than 90 days ago/);
