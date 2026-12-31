@@ -2,7 +2,7 @@
 
 The one live task list of the [swarm](README.md). Only the coordinator edits it.
 Finished work, answered decisions and measures are in [HISTORY](HISTORY.md); product
-status is in [ROADMAP](../ROADMAP.md). As of December 30, 2026, `main` at 7.87.
+status is in [ROADMAP](../ROADMAP.md). See [release status](#release-status) for confirmed milestones.
 
 States: **proposed**, **ready** (may start when a writer slot is free), **active**
 (files are being changed), **measuring** (changes no files), **review** (finished, with
@@ -16,9 +16,15 @@ its reviewers and V), **held**, **blocked**, **decision** (waits for the maintai
 Site Plan counts as ready, waiting or listed. Accela links no Site Plan record to a building permit, so building plans are found by location (TRIAL-96-G, in 7.59). Every permit
 number shown is a link (D-87).
 
-7.58 is with staff since December 26, 2026. **7.60** was packaged on December 27 and works on
-the maintainer's PC; whether it is published has not been said. **7.65** was packaged on December 28 and handed to the
-maintainer, with everything since 7.58 ([changelog](../../CHANGELOG.md#765)); **7.66** follows it the same day and replaces it: it adds the building permit rule (D-97), which 7.65 does not have. 7.66 runs on the maintainer's PC, with 17 permits of one queue waiting for a building permit (screenshot, December 28); the two counts and publishing are open. **7.68** replaces it: its package was handed to the maintainer on December 28, 2026. **7.81** (December 29) replaces all of them and works on the maintainer's PC. **7.84** was packaged and handed to the maintainer on December 30: it has 7.82, 7.83 with the new header and filter bar, and the contact email changes. **7.85** (twenty years of Issued Permits, D-123) replaces it the same day, and **7.86** (closed permits leave the list, D-124) replaces that. The maintainer reported its checks as fine; publishing is open.
+### Release status
+
+| Milestone | Latest evidence |
+|---|---|
+| Merged and built by CI | [7.87](HISTORY.md#787-needs-professional-and-permits-issued-again) |
+| Package handed to maintainer | [7.86](HISTORY.md#786-closed-permits-leave-issued-permits), checks reported fine without counts |
+| Staff use confirmed | 7.58 on December 26, 2026. No later publication confirmed |
+
+The coordinator updates each row only on evidence of that step. Record the date, version and source in history. Keep city checks below until reported.
 
 ### The two priorities of December 27, 2026
 
@@ -46,13 +52,13 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 | TRIAL-136-P | P / G | From the staff walkthrough of 7.66: the queue cards of Issued Permits do not follow the search, those of Online Permits do. Benefit: staff read one count | none | one rule for both; screenshots |
 | TRIAL-140-P | P | Metrics of Needs Information shows a tile with 0 for every card of Intake, such as "0 Waiting On Building Permit" (V, 7.68; the empty tiles are older). Benefit: no count that looks like another list's | none | a view shows only the tiles its records can have |
 | TRIAL-141-P | P | From the staff walkthrough of 7.68: **All Views** says "No loaded record in any view" while some views are not loaded; Online Permits opens on At Permit Issuance, whose card Waiting On Building Permit has the same name as the one in Intake with more permits. Benefit: nobody concludes that a permit does not exist, or that one card is all of them | none | the message first says that not every view is loaded; the two cards tell their stages apart |
-| TRIAL-143-S | S | The Edge job on `main` at `1245d6a` hung until its 25-minute limit (run 52315871792, attempt 1); attempt 2 passed, and so did the same files on #429. The second group of browser areas never reported, and the log cannot say which scenario hung. Benefit: a hang names itself and does not hold a merge for 25 minutes | none | a scenario that exceeds a limit fails by name; the areas report as they finish |
+| TRIAL-143-S | S / V | Review the [worker diagnostics](../../README.md#browser-diagnostics) for the Edge stall in run 52315871792. Benefit: identify a stuck scenario before the job expires | synthetic [hang tests](../../tests/js/parallel-browser.test.js) and independent review | Named timeout, stopped worker, live area results and all existing CI checks. After ten green runs compare worker durations, median, tail and reruns before changing the split |
 | TRIAL-146-P | P | From the review of 7.70 (the focus after reversing Days is fixed in 7.83): at At Permit Issuance (and Building Code) a staff filter with **Unassigned** shows 0 records, where the other Online Permits queues clear the staff filter; the caution of Intake Task Still Open is not in its hover text while that queue is open; `docs/DECISION_VERIFICATION.md` still says "Unassigned only". Benefit: Unassigned never shows an empty list by surprise | none | one rule for staff and Unassigned |
 | TRIAL-148-P | P | From the review of 7.71, the Studio only: restoring a dashboard message also resets the address of a link that the maintainer's own templates share; at the limit of 200 templates or 100 links, **Load checked** closes without saying why nothing was loaded | none | A shared link keeps the changed address or the dialog says it will change; a refused load says why |
 | TRIAL-150-P | P | From the review of 7.72: a Studio library saved by 7.71 keeps the old dashboard messages as ordinary entries. Benefit: no message twice in the Studio | none | An old library loads without them |
 | TRIAL-152-P | P | From the walkthrough of 7.73: "1322 Example Avenue" finds nothing, "1322 example ave" does; Copy List gives "Open prerequisite" without the name of the task, and no amount; a sign permit at issuance names its reviewer as staff, as Building Code does, not the person who has the Issuance task. At 700 px the date and the days overlap. A sign or Building Code permit whose Zoning Review ended as Revisions Needed or Denied, with Issuance active, counts as ready (review of 7.73): is that possible in Accela? From the review of 7.74: with old issuance data the choice reads "0 Ready To Issue", not a dash, and the manual says that all permits are then under Needs Verification, which leaves out one that the old answer lacks and that owes money. Benefit: a caller's address is found as it is said | none; the staff name is for the maintainer | street words match their short forms; the blocker is named; no overlap at 700 px |
 | TRIAL-155-P | P | From the walkthrough of 7.75: two choices in the Show row list both in the review views, the second replaces the first in Online Permits; a permit that owes money and has another problem is not under Balance Due. From that of 7.77: Clear Filters does not forget saved filters, which return at the next start; under Needs Verification a permit without issuance data says At Permit Issuance. From the refused start of 7.76: the message says the Windows account cannot read the data, also when the refusal passes by itself. Benefit: no search for a missing permit | none; the wording and which permits Balance Due lists are for the maintainer | one rule for two choices |
-| TRIAL-158-P | P / G | From the walkthrough of 7.80: in Certificate Of Occupancy Full Details says "Nothing flagged" for a permit whose task is not active; Copy List says "Waiting: 1 open" without what is open; the contact panel names a Contractor and a Designer where the issuance answer also had an applicant (check first: made-up data). From its review: `tools/scale_audit.cjs` counts the rows in the page, so it fails above `LIST_PARK_ROWS`. (The date under **Task Active** was settled in 7.81.) Benefit: nothing on screen reads as checked when it is not | none | cases for a task that is not active; screenshots |
+| TRIAL-158-P | P / G | Determine why an applicant present at issuance may appear only as a contractor or designer in certificate contacts. Benefit: staff can identify the intended recipient | [7.82 corrections](HISTORY.md#782-email-and-certificate-corrections) and synthetic records in both sources | Compare distinct and shared addresses in both load orders across Contact, Full Details and draft recipients. Record source precedence and the expected roles before changing matching rules |
 | TRIAL-162-P | P | From the review of 7.83: in the intake queues, changing the Queue list clears the reviewers chosen under Filters, without saying so; at 1366 pixels My Review Queue in Building Code can put the cards on a second line. Benefit: no choosing twice | none | the reviewers stay, or the page says they were cleared; one line if it fits |
 | TRIAL-163-P | P | From the walkthrough of 7.83: with All Views ticked the page still says to tick it; the queue buttons and the Queue list of Online Permits have the same name; a printout names no tab, filter or column; the theme has only a sun icon; after a failed refresh the certificate card Clean-Up is gone and Waiting counts every permit; many statuses under Ready To Issue take a second line; Issue Permit Reminder greets "Applicant," without a name. Benefit: fewer questions about the page itself | none | screenshots |
 | TRIAL-157-P | P | From the visual review of December 29, 2026, what 7.76 leaves: queue counts do not follow the search, card counts do; the three sizes of small text; words of Accela that say the same in Needs Information; money with cents only when there are any; phones (the first record is far down, strips are cut without a sign). Benefit: staff learn a number once | none | screenshots |
@@ -64,6 +70,8 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 - **Site Plan**: the answers from the review with staff.
 
 ## City PC checks
+
+- 7.87, pending. Compare a building permit without a professional, one with a professional, a sign permit and a trade waiting for its building permit. Check the card, balance and blockers against Accela. For a reissued permit verify the later issue date in Issued Permits and Certificate Of Occupancy and the trade dependency. Record counts and discrepancies only.
 
 - 7.66: `python tools/sql_dev.py check issuance --live`, and the two building permit counts of `--diagnose --database`.
 

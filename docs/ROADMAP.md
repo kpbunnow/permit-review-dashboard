@@ -4,7 +4,7 @@
 
 [Maintenance review](reviews/MAINTENANCE_7_82.md) covers PRs #423–442, scale testing and proposed engineering priorities.
 
-[7.83 plan](prompts/BUILD_PLAN_7_83.md) includes the contact and navigation changes. P1 cross-view regression coverage and P2 shared presentation now cover selected issuance and certificate decisions. Extend these checks as decisions change. The reported ten-year set of about 13,000 permits loads acceptably. Revisit capacity if measurements change.
+[7.83 plan](prompts/BUILD_PLAN_7_83.md) covers the merged contact and navigation changes. Extend the cross-view tests and shared presentation helpers when decisions change. The [7.81 city measurements](swarm/HISTORY.md#781-ten-years-days-since-the-status-and-refresh-data-at-hand) cover the former ten-year queries. The current window is twenty years with the [7.86 closed-record exclusion](../CHANGELOG.md#786). Measure the current sources before raising limits.
 
 Current runtime **[v7.87](../CHANGELOG.md#787)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
 
@@ -31,6 +31,9 @@ Verified correctness regressions take immediate priority; source measurement
 and acceptance precede another view expansion.
 
 ## Where the project stands
+
+- Use [release status](swarm/BACKLOG.md#release-status) for build, handoff and staff use. [7.87](swarm/HISTORY.md#787-needs-professional-and-permits-issued-again) adds a licensed professional check for building permits and recognizes Re-Issue Permit. Verify both on a [city PC](swarm/BACKLOG.md#city-pc-checks) before rollout.
+- **P2 engineering work.** TRIAL-143-S tracks [browser diagnostics](../README.md#browser-diagnostics). Keep all scenarios and both operating systems. TRIAL-158-P now covers only applicant attribution. See [verification priorities](swarm/BACKLOG.md#p2-verification-and-reliability) for ownership and completion criteria.
 
 - Staff accepted v5.93 SA01–SA16 on 2026-12-08; Issuance, Other reviews and
   Review history were promoted in v5.94 (Other reviews was removed in 6.26 by
