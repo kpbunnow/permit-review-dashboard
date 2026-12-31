@@ -2,7 +2,7 @@
 
 ## 7.95
 
-- **Mark As Seen marks only what you see.** If another window of the dashboard took a mark back a moment before, that record now stays listed, and the page says so. If new data arrives while you mark, nothing is marked and you are asked to look again.
+- **Mark As Seen marks only what you see.** If another window of the dashboard took a mark back a moment before, that record now stays listed, and the page says so. If new data arrives while you mark, nothing is marked and you are asked to look again. A balance or a person that was not reported when you marked still shows when it is known.
 - **Undo** also works after your last check was joined with that of another computer.
 - **One last check on every computer** (still off until the office names a folder). When two computers started from different points, a record shows what changed since either one. Before, a payment could be lost beside a later hold. The shared file accepts only record numbers and codes in a fixed form, and the folder is checked each time it is used.
 - After an update an older window can no longer clear what a newer one keeps. The comparison under Changed starts again once with this version, and the page says so.

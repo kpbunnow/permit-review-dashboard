@@ -23562,7 +23562,8 @@ function actionChange(ev){
 // whether a balance is due (never how much), and a short code for each person
 // assigned. No name, address, contact, comment, amount or description. The
 // server checks this form before it writes anything (VISIT_STATE here,
-// LAST_CHECK_STATE there; tests/fixtures/last_check_states.json holds both to it).
+// LAST_CHECK_STATE there; tests/fixtures/last_check_states.json holds both to it):
+// no text fits it, though one short word can look like a code.
 //
 // `ack` can hold more than one state of a record, joined with "|": two
 // computers counted from different ones, and nobody said which was seen. The
@@ -23847,8 +23848,11 @@ function visitPopulation(before, now){
 function visitEmpty(){ return {v: VISIT_VERSION, ack: {}, prev: {}, cur: {}}; }
 // Anything unreadable, of another version or too old starts again: a copy is a
 // convenience, and the only honest answer to a damaged one is a new start.
+// A time ahead of this computer's clock was written by one that is wrong: it
+// counts as now, and what was kept with it stays (7.95).
 function visitClean(value, now){
-  var out = visitEmpty();
+  var out = visitEmpty(), ahead = now.getTime() + 864e5;
+  function time(t){ return Date.parse(t) > ahead ? now.toISOString() : t; }
   if (!value || typeof value !== "object" || value.v !== VISIT_VERSION) return out;
   ["ack", "prev", "cur"].forEach(function(part){
     var from = value[part];
@@ -23856,10 +23860,10 @@ function visitClean(value, now){
     visitViews().forEach(function(v){
       var c = Object.prototype.hasOwnProperty.call(from, v.id) ? from[v.id] : null, seen = c && Date.parse(c.seen);
       if (!c || typeof c.at !== "string" || typeof c.via !== "string" || typeof c.rules !== "string" || !c.n || typeof c.n !== "object" || Array.isArray(c.n)) return;
-      if (isNaN(seen) || seen > now.getTime() + 864e5 || now.getTime() - seen > CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS * 864e5) return;
+      if (isNaN(seen) || now.getTime() - seen > CONFIG.ACTION_CENTER.CHANGES_MAX_DAYS * 864e5) return;
       var ids = Object.keys(c.n);
       if (ids.length > CONFIG.ACTION_CENTER.CHANGES_MAX_RECORDS || ids.some(function(id){ return typeof c.n[id] !== "string" || !c.n[id] || c.n[id].length > 600 * VISIT_STATES_MAX; })) return;
-      out[part][v.id] = {at: c.at, via: c.via, rules: c.rules, by: Number(c.by) || 0, seen: c.seen, n: Object.assign(Object.create(null), c.n)};
+      out[part][v.id] = {at: c.at.split(",").map(time).join(","), via: c.via, rules: c.rules, by: Number(c.by) || 0, seen: time(c.seen), n: Object.assign(Object.create(null), c.n)};
       if (c.odd === true) out[part][v.id].odd = true;
     });
   });
@@ -23927,9 +23931,23 @@ function visitLearnedOne(was, is){
   if (was === VISIT_DOUBT) return is;
   var a = was.split("~"), b = is.split("~");
   if (a.length < 3 || b.length < 3) return was;    // not a state this page wrote
-  if (a[2].split(",").indexOf("?") < 0 || b[2].split(",").indexOf("?") >= 0) return was;
-  a[2] = b[2];
+  if (a[2].split(",").indexOf("?") >= 0 && b[2].split(",").indexOf("?") < 0) a[2] = b[2];
+  if (!a[4] && b[4]) a[4] = b[4];
   return a.join("~");
+}
+// The state a mark leaves: `now`, but for what `now` does not know. That was on
+// no page, so what was known before (one state or several) goes on counting (7.95).
+function visitCarry(was, now){
+  if (was === undefined || now === undefined) return now;
+  return visitAny(visitStates(was).map(function(s){
+    if (!s || s === VISIT_DOUBT) return now;
+    var a = visitParts(s), b = visitParts(now), f = now.split("~");
+    if (visitGroup(b) === "unchecked") return visitGroup(a) === "unchecked" ? now : s;
+    if (b.staff.indexOf("?") >= 0 && a.staff.length && a.staff.indexOf("?") < 0)
+      f[2] = a.staff.concat(b.staff).filter(function(c, i, all){ return c !== "?" && all.indexOf(c) === i; }).sort().join(",");
+    if (f.length > 4 && !b.money) f[4] = a.money;
+    return f.join("~");
+  }));
 }
 // Takes this load in. Pure: returns new copies, and whether anything moved.
 function visitTake(data, now, when){
@@ -23985,7 +24003,7 @@ function visitTake(data, now, when){
 //   hand, or a save of this computer's with no answer yet (`sent`): what the
 //   file has may be its own. A new computer's first load is no check of anybody.
 //
-// No clock and no order of the computers decides anything (7.95; until then one
+// No clock and no order of the computers decides between two states (7.95; until then one
 // state was chosen of the two, and the changes since the other could be lost).
 // A record or a state that is not of the form the file may hold stays here.
 //
@@ -24213,7 +24231,8 @@ function visitListed(id, viewId){
 function actionChangesNow(snap){
   var now = new Date(), taken = VISIT.taken;
   if (!taken || taken.snap !== snap) {
-    if (taken) VISIT.notes = {};                       // said while that load was on the page
+    // Said while that load was on the page; of a start, until all lists are here.
+    if (taken) VISIT.notes = VISIT.first && VISIT.notes.again ? {again: VISIT.notes.again} : {};
     var is = visitNow(snap.records, snap.ctx), before = visitRead(now), step = visitTake(before, is, now);
     if (step.again.length) VISIT.notes.again = "Started again after an update of the dashboard: " + step.again.map(function(id){ return searchAllViewName(reviewTypeDef(id)); }).join(", ") + ".";
     if (!Object.keys(before.ack).length) try {
@@ -24292,14 +24311,19 @@ function visitMark(rows, whole, when, shown){
     if (visitOlder(out.ack[id], now[id])) { refused = true; return false; }
     return out.ack[id].rules === now[id].rules;
   }
+  // Not in the list, with no line that says so: it is in another list now, which
+  // counts it from here on, or it stays in this copy.
+  function leaves(id, r){
+    return rows.some(function(c){ return c.id === r && c.change.views.indexOf(id) >= 0; }) ||
+      Object.keys(now).some(function(o){ return o !== id && now[o].n && now[o].n[r] !== undefined && out.ack[o] && out.ack[o].n[r] !== undefined; });
+  }
   function mark(id, ids, seen){
     var was = data.ack[id], n = Object.assign(Object.create(null), out.ack[id].n), u = undo[id] = undo[id] || {seen: [was.seen, seen || was.seen], n: Object.create(null)}, left = false;
     ids.forEach(function(r){
       if (n[r] === now[id].n[r] || now[id].n[r] === VISIT_DOUBT && n[r] !== undefined) return;
       if (shown && (!shown[id] || shown[id].n[r] !== n[r])) { other[r] = left = true; return; }
-      // Nothing is known now of who has it: the person known before stays.
-      var v = now[id].n[r];
-      if (n[r] !== undefined && v !== undefined && visitParts(v).staff.join() === "?") v = visitAny(visitStates(n[r]).map(function(was){ return was ? visitLearnedOne(v, was) : v; }));
+      var v = visitCarry(n[r], now[id].n[r]);
+      if (v === n[r] || v === undefined && !leaves(id, r)) return;
       u.n[r] = [n[r], v];
       if (v === undefined) delete n[r]; else n[r] = v;
     });
@@ -24339,7 +24363,7 @@ function visitStillMarked(left, now){
   if (left === now) return true;
   if (!left || !now || left === VISIT_DOUBT || now === VISIT_DOUBT) return false;
   var a = left.split("~"), b = now.split("~");
-  return a[2].split(",").indexOf("?") >= 0 && a.every(function(part, i){ return i === 2 || part === b[i]; });
+  return a.every(function(part, i){ return part === b[i] || i === 2 && part.split(",").indexOf("?") >= 0 || i === 4 && !part; });
 }
 function visitUndo(when){
   var undo = VISIT.undo, data = visitRead(when || new Date()), kept = 0;

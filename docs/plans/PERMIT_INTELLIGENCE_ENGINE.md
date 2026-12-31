@@ -174,7 +174,9 @@ version keeps the last check. Only Count These Lists From Now replaces it.
 
 What the page showed when the button was selected, state by state. A record that another window changed
 since then stays and is counted in a line above the list; the time of the last check then does not move.
-When a new load arrived in between, nothing is marked. Undo takes back only this window's last marking.
+When a new load arrived in between, nothing is marked. What the load did not know
+(a balance, a person, which record it is) was not on the page: what was known before goes on counting, so
+a payment reported later still shows. Undo takes back only this window's last marking.
 
 A list whose reports are all current is still not compared when it emptied (10 records or more), halved
 (20 or more), doubled (to 40 or more), or has mostly other records within 14 days (20 or more). These
@@ -186,7 +188,10 @@ Personal (D-136, December 31, 2026): it follows the person, and nobody's mark hi
 
 - Only `ack` travels; the load before stays on each computer. The kept fields are those of the copy on the computer, checked by the server on every read and save.
 - The page names no file and no folder. The server makes the file name from the Windows sign-in; the service, which runs for everybody, has it off.
-- A save names the copy it started from and is refused if the file has changed. The page then joins the two record by record. With the copy both started from, a mark, or one taken back, counts for the state it was made on, and a state the other side added stays. Without one, the record keeps the states of both, because a new computer's first load is no check. It then shows what changed since either. No clock and no order decides (7.95: until then one state was chosen, and what had changed since the other could be lost). A save whose answer never came is remembered, so the page does not take its own save for another computer's.
+- A save names the copy it started from and is refused if the file has changed. The page then joins the two record by record. With the copy both started from, a mark, or one taken back, counts for the state it was made on, and a state the other side added stays. Without one, the record keeps the states of both, because a new computer's first load is no check. It then shows what changed since either. No clock and no order decides between two states (7.95: until then one state was chosen, and what had changed since the other could be lost). A save whose answer never came is remembered, so the page does not take its own save for another computer's.
+- Times count only for how old a copy is: after 90 days a list starts again. A time ahead of this computer's clock counts as now.
+- A list of more than 8,000 records is not compared.
+- Known limit: marked as paid on a computer without the folder, due again, and paid again before the two join, the second payment is taken for the first.
 - Six states of a record are kept. With more, it shows as New until it is marked.
 - A state that was not known never stands against one that is. The rule for every doubt: a record may show again, and none is hidden that was not marked.
 - The [form of the file](../DESKTOP_APP.md#one-last-check-on-every-computer-794) is one pattern in the page (`VISIT_STATE`, `VISIT_RECORD`) and one in the server (`LAST_CHECK_STATE`, `LAST_CHECK_RECORD`). `tests/fixtures/last_check_states.json`, made from every decision case, holds both to it.

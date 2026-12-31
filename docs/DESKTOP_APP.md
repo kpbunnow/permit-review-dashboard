@@ -129,8 +129,9 @@ refused whole, and a file that does not have it counts as empty:
 | record number | letters, a year and a number, such as `BLDNRC-2099-00001`; one of another form stays on that computer |
 | state, up to six | rule names, status codes, staff codes (first initials and a code of the last name), how many agency reviews are complete, and `d` or `z`: a balance is due or not |
 
-It has no place for names, addresses, contacts, comments, descriptions or
-amounts, and no message or log line repeats what was refused.
+No sentence, address, contact, comment, description or amount fits this form, and
+no message or log line repeats what was refused. The server cannot tell a short
+word from a code; the page sends codes only.
 
 If the folder cannot be reached, or now lies in an update folder, each computer
 uses its own copy, says so, asks again after a minute, and joins the two later.

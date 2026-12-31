@@ -133,6 +133,15 @@ test('V794-06: a page of an older version never clears what a newer one keeps', 
   assert.equal(D.visitTake(old.data, load('new', 3), new Date(LATE)).data.ack.plan.n.A, '1');
 });
 
+test('V794-01: a computer whose clock is days ahead keeps its check, and changes that of no other', () => {
+  const V = D.reviewTypeDef('plan'), rules = D.visitRulesOf(V, D.visitSources(V)), now = new Date(T), fast = new Date(Date.parse(T) + 2 * 864e5).toISOString();
+  const was = state('pay', 'pj.aa', 'd'), is = state('ready', 'pj.aa', 'z'), file = {id: 'f', rev: '1', lists: [Object.assign({view: 'plan'}, copy({'BLD-2099-001': was}, {rules, at: fast, seen: fast}))]};
+  const got = D.visitRound(file, {plan: copy({'BLD-2099-001': is}, {rules})}, {id: '', rev: '', fresh: [], dirty: false, sent: ''}, {rev: '', base: null}, now).ack.plan;
+  assert.deepEqual(plain(D.visitStates(got.n['BLD-2099-001'])).sort(), [was, is].sort());
+  assert.equal(got.at, T, 'and it can be compared here');
+  assert.equal(D.visitClean({v: 2, ack: {plan: copy({A: was}, {at: fast, seen: fast})}, prev: {}, cur: {}}, now).ack.plan.seen, T);
+});
+
 test('a save whose answer never came is not taken for another computer, and a mark joined since can be taken back', () => {
   const P = 'BLD-2099-001', V = D.reviewTypeDef('plan'), rules = D.visitRulesOf(V, D.visitSources(V)), now = new Date(T);
   const was = state('pay', 'pj.aa', 'd'), left = state('ready', 'pj.aa', 'z'), list = s => ({plan: copy({[P]: s}, {rules})}), file = (rev, s) => ({id: 'f', rev, lists: [Object.assign({view: 'plan'}, list(s).plan)]});
@@ -173,14 +182,16 @@ function history(seed) {
   const flying = [], same = (a, b) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
   const rnd = n => (x = (x * 48271) % 2147483647) % n, pick = a => a[rnd(a.length)], tick = () => { clock += 1000 + rnd(60) * 60000; };
   const RECORDS = ['BLD-2099-001', 'BLD-2099-002'], updates = seed % 3 === 0, real = {}, full = {}, doubt = {}, asks = Object.keys(ASKS).filter(a => a !== 'old');
-  RECORDS.forEach(r => { real[r] = {ask: 'pay', staff: 'pj.aa', money: 'd', done: 1}; doubt[r] = rnd(3); });
-  const word = r => real[r].out ? undefined : doubt[r] === 2 ? '?' : state(real[r].ask, doubt[r] ? '?' : real[r].staff, real[r].money, real[r].done);
+  RECORDS.forEach(r => { real[r] = {ask: 'pay', staff: 'pj.aa', money: 'd', done: 1}; doubt[r] = Math.max(0, rnd(9) - 4); });
+  const word = r => real[r].out ? undefined : doubt[r] === 2 ? '?' : doubt[r] === 4 ? state('old', '') : state(real[r].ask, doubt[r] === 1 ? '?' : real[r].staff, doubt[r] === 3 ? '' : real[r].money, real[r].done);
   const work = r => { const w = real[r] = Object.assign({}, real[r]), what = rnd(6);
     if (what === 0) w.ask = pick(asks); else if (what === 1) w.staff = pick(['pj.aa', 'p.aa', 's.bb', 'k.cc', 'pj.aa,s.bb', '-']); else if (what === 2) w.money = w.money === 'd' ? 'z' : 'd';
     else if (what === 3) w.done = (w.done + 1) % 6; else if (what === 4) { w.ask = 'ready'; w.money = 'z'; } else w.out = !w.out; };
   const pcs = POOL.map((p, i) => ({local: p.local, skew: i * 150000, v: updates ? 0 : 1, own: {}, good: {}, win: p.pages.map(w => ({page: w, D: w[updates ? 0 : 1], now: null, drawn: null, undo: null}))}));
   const close = w => { flying.forEach(s => { if (s.w === w) s.lost = true; }); w.page.forEach(D => { Object.assign(D.VISIT, {raw: null, data: null, saved: true, undo: null, taken: null, notes: {}}); Object.assign(D.SHARE, {rec: null, rev: '', base: null}); }); w.now = w.drawn = w.undo = null; };
-  const wipe = c => { c.life = (c.life || 0) + 1; c.local.clear(); c.win.forEach(close); c.own = {}; c.good = {}; c.back = {}; c.first = {}; };
+  const wipe = c => { c.life = (c.life || 0) + 1; c.local.clear(); c.win.forEach(close); c.own = {}; c.good = {}; c.back = {}; c.first = {};
+    // A mark that was shared, and an Undo that never left the cleared browser: the mark counts.
+    (c.undone || []).forEach(u => { (u.p.good[u.r] = u.p.good[u.r] || []).push(u.m); }); c.undone = []; };
   pcs.forEach(wipe);
   const newest = w => w.D === w.page[1], at = c => new Date(clock + c.skew);
   const draw = (c, w) => { w.drawn = w.D.visitRead(at(c)).ack; };
@@ -198,9 +209,12 @@ function history(seed) {
     draw(c, w);
   };
   const covered = (marks, change, now) => marks.some(m => !says(since(D, m.state, now), change));
+  // Not known then on this computer, and counted from when it was: another
+  // computer that knew it earlier, or a mark made before, is right.
+  const later = (first, t) => first === '?' || /^(Assigned to|No longer assigned)/.test(t) && first.includes('?') || /^Balance/.test(t) && first !== '' && !/~[dz]$/.test(first);
   // The marks that count for a computer, in whatever order they were made.
-  const marksFor = (p, r, own) => { let good = [], more = true;
-    while (more) { more = false; for (const m of p.good[r] || []) if (!good.includes(m) && since(D, own, m.now).every(t => says(m.shown, t) || covered(good, t, m.now))) { good.push(m); more = true; } }
+  const marksFor = (p, r, own, first) => { let good = [], more = true;
+    while (more) { more = false; for (const m of p.good[r] || []) if (!good.includes(m) && since(D, own, m.now).every(t => later(first, t) || says(m.shown, t) || covered(good, t, m.now))) { good.push(m); more = true; } }
     return good; };
   const mark = (c, w, all) => {
     if (!w.now || !w.drawn || !w.drawn.plan) return;
@@ -227,8 +241,9 @@ function history(seed) {
     if (before) for (const r in w.took.n) {
       const [was, left] = w.took.n[r];
       const still = D.visitStates(before.n[r]);
-      if (plain(w.D.visitRead(at(c)).ack).plan.n[r] === before.n[r] && !D.visitStates(was).every(s => still.includes(s))) { assert.ok(w.D.VISIT.notes.refused || full[r], 'refused, and not said'); continue; }
+      if (plain(w.D.visitRead(at(c)).ack).plan.n[r] === before.n[r] && !D.visitStates(was).every(s => s === '?' || still.includes(s))) { assert.ok(w.D.VISIT.notes.refused || full[r], 'refused, and not said'); continue; }
       pcs.forEach(p => {
+        (p.good[r] || []).filter(m => m.id === w.undo).forEach(m => c.undone.push({p, r, m}));
         if (p.good[r]) p.good[r] = p.good[r].filter(m => m.id !== w.undo);
         if (!p.own.plan || p.own.plan.n[r] !== left) return;
         (p.back[r] = p.back[r] || []).push(was);
@@ -245,7 +260,7 @@ function history(seed) {
     RECORDS.forEach(r => { if (step.ack.plan && D.visitStates(step.ack.plan.n[r]).length === 6) full[r] = true; });
     if (rnd(2)) draw(c, w);
     if (!step.send || lose === 1) return;
-    flying.push({c, w, step, base: a.rev, id: a.id, lost: lose === 2, D: w.D, life: c.life});
+    flying.push({undone: c.undone.slice(), c, w, step, base: a.rev, id: a.id, lost: lose === 2, D: w.D, life: c.life});
     if (lose !== 3) arrive(flying.length - 1);
   };
   // A save reaches the server, now or much later, and is answered or not.
@@ -253,6 +268,7 @@ function history(seed) {
     const s = flying.splice(i, 1)[0], V = s.D, open = !s.lost && s.life === s.c.life && s.w.D === V;
     if ((file ? file.rev : '') !== s.base) { if (open) V.visitSharedRefused(s.step.rec); return; }
     file = {rev: 'r' + ++made, id: s.id || 'f' + made, lists: plain(s.step.send.lists)};
+    s.c.undone = s.c.undone.filter(u => !s.undone.includes(u));
     const rec = V.visitSharedNote();
     if (!open || rec.rev !== s.base || rec.id !== s.id) return;
     const ack = V.visitRead(at(s.c)).ack;
@@ -273,7 +289,7 @@ function history(seed) {
     else if (what < 24) { if (c !== pcs[0]) { wipe(c); c.win.forEach(o => { o.D = o.page[c.v]; }); } }
     else if (what < 25) { if (!rnd(3)) file = null; }
     else if (what < 26) c.v = 1;
-    else doubt[pick(RECORDS)] = rnd(3);
+    else doubt[pick(RECORDS)] = Math.max(0, rnd(9) - 4);
   }
   while (flying.length) arrive(0);
   RECORDS.forEach(r => { doubt[r] = 0; });
@@ -285,10 +301,9 @@ function history(seed) {
     out.shown += shows.length;
     for (const p of pcs) if (p.own.plan) {
       // What of this check is neither shown nor marked, and how much was marked.
-      const lost = (own, first) => { let bad = '', marked = 0; const good = marksFor(p, r, own);
+      const lost = (own, first) => { let bad = '', marked = 0; const good = marksFor(p, r, own, first);
         for (const t of since(D, own, now)) {
-          // Not known then on this computer: another one that knew it earlier is right.
-          if (first === '?' || /^(Assigned to|No longer assigned)/.test(t) && first.includes('?') || says(shows, t)) continue;
+          if (later(first, t) || says(shows, t)) continue;
           // Too many states to keep: the record says New, whatever else it says.
           if (full[r] && shows[0] === 'New in Building Code') out.full = 1;
           else if (covered(good, t, now)) marked++; else bad = t;
