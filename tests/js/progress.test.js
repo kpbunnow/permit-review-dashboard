@@ -115,7 +115,7 @@ test('PI5: the LM agencies are one step, never done while one is not', () => {
   assert.equal(parent(q => Object.assign(q.lu_tasks.find(own), {complete: true, active: false, status: 'Approved'})).state, 'done');
   const gone = parent(q => { q.lu_tasks = q.lu_tasks.filter(t => !own(t)); });
   assert.equal(gone.state, 'now');
-  assert.match(JSON.stringify(gone.facts), /no row for this task/);
+  assert.match(JSON.stringify(gone.facts), /does not say this task is finished/);
 });
 
 test('PI7: each kind of evidence is one of six relationships, and only an Accela link is one', () => {

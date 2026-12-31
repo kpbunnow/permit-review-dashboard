@@ -20500,7 +20500,7 @@ function landProgress(p){
   // Finished only when its own row says so: the queries leave out a parent that is
   // no longer active, and an absent row proves nothing (landReadiness).
   var said = (p.lu_tasks || []).some(function(t){ return collapse(t.task) === name && taskCompleted(t); }), unsure = r.check ? r.problems.slice() : [];
-  if (r.total && !unsure.length && !r.parentId && !said) unsure.push("The report has no row for this task");
+  if (r.total && !unsure.length && !r.parentId && !said) unsure.push("The report does not say this task is finished");
   if (r.total) open.push(progressStep(!r.unfinished.length && !r.parentId && !r.check && said ? "done" : "now", parent, r.since, r.completed + " of " + r.total + " agency reviews complete",
     unsure.map(function(text){ return {ok: null, text: text.replace(/\.$/, "")}; })));
   return done.concat(open);
