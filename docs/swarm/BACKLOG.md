@@ -42,6 +42,8 @@ The maintainer's directive; [plan](../plans/PERMIT_INTELLIGENCE_ENGINE.md). Firs
 |---|---|---|---|---|
 | TRIAL-169-S | maintainer and one more staff member | The [checks on a City computer](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md). Benefit: the advice is known to be right for real permits | a staff package | the page is filled in and signed |
 | TRIAL-172-P | P / V | In Historic, a permit with two reviews where the assignment of one is not reported: a new assignee of the other is not listed under Changed (`85-action-changes.js`, the staff part of a mark is one value per rule) | 7.92 | With one of two assignments unknown, a change of the known one is listed once |
+| TRIAL-173-P | P / V | A queue of Online Permits by person that a record in doubt has left says only that nothing matches: `assignmentsMissing` (`80-filtering.js`) counts work waiting for the City, and that queue lists everything assigned | 7.92 | The message counts the record there too |
+| TRIAL-174-P | P / V | My Work & Team does not list a task as newly reported when it is first assigned to the person as a doubt about its record ends (`workObservedTask`) | 7.92 | It is listed once; a doubt that starts and ends without a change of person still lists nothing |
 ## Then
 
 Every row is **proposed**. The order is the maintainer's of December 23, 2026
