@@ -28,11 +28,13 @@ function syncTemplateChoices(rt, force, root){
       var record = body.closest("[data-record-id]");
       var permit = record && STATE.byId.get(record.getAttribute("data-record-id"));
       if (!permit) return;
-      var choices = emailChoices(rt, permit);
+      // The window can be open for another view than the list (drawerView).
+      var view = root ? rt : panelView(box);
+      var choices = emailChoices(view, permit);
       // A template a person picked (notePickedTemplate) stays while this view
       // offers it; otherwise the page suggests one, again on every change, so
       // "approved and not issued" never outlives the evidence for it.
-      var suggested = defaultTemplate(rt, permit, choices), picked = body.getAttribute("data-picked"), chosen = null;
+      var suggested = defaultTemplate(view, permit, choices), picked = body.getAttribute("data-picked"), chosen = null;
       body.querySelectorAll(".tmpl-opt").forEach(function(opt){
         var radio = opt.querySelector("input");
         var visible = choices.some(function(t){ return t.id === radio.value; });

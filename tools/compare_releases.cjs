@@ -169,7 +169,7 @@ async function runScenario(browser, html, steps){
     // covers them too.
     await readEverything(p);
     for (step = 1; step < steps.length; step++) {
-      await p.locator('input[name=section]').first().locator('..').click().catch(() => {});
+      await p.locator('input[name=section][value=bcr]').first().locator('..').click().catch(() => {});
       await settle(p);
       await p.locator('#refreshBtn').click();
       await settle(p);

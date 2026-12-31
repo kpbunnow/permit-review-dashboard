@@ -94,6 +94,12 @@ SHOTS["overview"] = async p => {
     ["#cardsArea", 5, "left"], ["#countbar", 6, "left"], [firstRec, 7, "left"]]);
   await shot(p, "overview", {clip: {x: 0, y: 0, width: 1440, height: 760}});
 };
+SHOTS["action-center"] = async p => {
+  await ready(p);
+  await p.locator('input[name=section][value=act]').locator("..").click();
+  await p.waitForSelector("#actBody tbody tr"); await p.waitForTimeout(600);
+  await shot(p, "action-center", {clip: {x: 0, y: 0, width: 1440, height: 640}});
+};
 SHOTS["header"] = async p => {
   await ready(p);
   await mark(p, [["#refreshBtn", 1, "left"], ["#workCenterBtn", 2, "below"], ["#metricsBtn", 3, "below"], ["#saveFiltersBtn", 4, "below"], ["#moreMenuBtn", 5, "below"]]);
@@ -133,7 +139,7 @@ SHOTS["age-colors"] = async p => {
 };
 SHOTS["status-card-selected"] = async p => {
   await ready(p);
-  await p.locator('.f-cat').nth(2).locator("..").click(); await p.waitForTimeout(500);
+  await p.locator('#cardsArea .card', {hasText: 'Revisions Needed'}).click(); await p.waitForTimeout(500);
   await shot(p, "status-card-selected", {clip: {x: 0, y: await hdrBottom(p), width: 1440, height: 420}});
 };
 SHOTS["search"] = async p => {

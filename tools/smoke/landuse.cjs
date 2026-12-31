@@ -34,7 +34,7 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin); await count(p, 4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       // Opens on Building Code Review, which shows only its own reports.
-      assert.deepEqual(await p.locator('#sectionSwitch .section-opt span').allInnerTexts(), ["Building Code Review", "Site Plan Review"]);
+      assert.deepEqual(await p.locator('#sectionSwitch .section-opt span').allInnerTexts(), ["Action Center", "Building Code Review", "Site Plan Review"]);
       assert.equal(await p.locator('input[name=section][value=bcr]').isChecked(), true);
       assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["main", "historic", "issuance", "tasks"]);
       assert.match(await p.locator('.src-badge[data-report=tasks]').innerText(), /Assignments/);

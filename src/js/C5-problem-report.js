@@ -394,7 +394,7 @@ function problemNeedsChecks(){
   if (PROBLEM.checks || PROBLEM.checking) return false;
   if (_lastLoadError && !_lastGoodData) return true;
   var section = sectionDef(_layoutSection || sectionOf(reviewType()));
-  if (section && section.layout) return !!(typeof ARR === "object" && ARR.problem);
+  if (section && section.layout) return section.layout === "routes" && !!(typeof ARR === "object" && ARR.problem);
   try {
     return viewCompleteness(reviewType(), STATE.reports, new Date()).some(function(x){
       return ["unavailable", "stale", "dependency unavailable"].indexOf(x.state) >= 0;

@@ -758,9 +758,13 @@ function registerLayoutSection(def){
   var label = document.createElement("label");
   label.className = "section-opt";
   label.innerHTML = '<input type="radio" name="section" value="' + esc(def.id) + '"><span>' + esc(def.label) + '</span>';
-  sw.appendChild(label);
+  // `first`: the Action Center stands before the lists. SECTIONS keeps its
+  // order: its first entry is what the dashboard opens on.
+  sw.insertBefore(label, def.first ? sw.firstChild : null);
   label.querySelector("input").addEventListener("change", function(){ openLayoutSection(def.id); });
 }
+
+function layoutOpen(layout){ return !!_layoutSection && sectionDef(_layoutSection).layout === layout; }
 
 function moveRefresh(id){
   var button = document.getElementById("refreshBtn"), host = document.getElementById(id);

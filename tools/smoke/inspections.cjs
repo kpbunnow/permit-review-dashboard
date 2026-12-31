@@ -108,7 +108,7 @@ const textContrast = (p, selector) => p.evaluate(selector => {
 }, selector);
 
 const openInspections = async p => {
-  await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+  await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
   await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
   await p.waitForFunction(() => !!document.querySelector("#arrivalsBoard .arr-stop"));
 };
@@ -232,7 +232,7 @@ module.exports = async function (scenario, origin) {
     const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_street.json"), "utf8"));
     await serveArrivals(p, {answer});
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     const text = await p.locator("#arrivalsBoard").innerText();
@@ -258,7 +258,7 @@ module.exports = async function (scenario, origin) {
     let accuracyReads = 0;
     await p.route("**/arrival_accuracy.json", r => { accuracyReads++; return r.fulfill({status: 404, body: "x"}); });
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 12);
     const text = await p.locator("#arrivalsBoard").innerText();
@@ -413,7 +413,7 @@ module.exports = async function (scenario, origin) {
     let reads = 0;
     p.on("request", r => { if (/arrival_predictions\.json/.test(r.url())) reads++; });
     await p.goto(origin); await count(p, 5);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     // An Inspections search that hides every stop, to be put back later.
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await stops(p).first().waitFor();
@@ -428,7 +428,7 @@ module.exports = async function (scenario, origin) {
     });
     await p.locator("#arrSearch").fill("zzzz-no-match");
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 0);
-    await p.locator('#sectionSwitch input[value="bcr"], #sectionSwitch input:not([value=insp])').first().locator("..").click();
+    await p.locator('#sectionSwitch input[value="bcr"]').first().locator("..").click();
     await p.waitForFunction(() => !document.documentElement.getAttribute("data-layout"));
     await p.locator("#q").fill("2026");
     await p.waitForFunction(() => document.querySelectorAll(".rec[data-record-id]:not(.hidden)").length >= 2);
@@ -506,7 +506,7 @@ module.exports = async function (scenario, origin) {
       return r.fulfill({contentType: "application/json", body: date ? json.replace(/Sam Test/g, "Sam Updated") : json});
     });
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     assert.equal(asked.length, 0, "the earlier day is read only when asked for");
@@ -567,7 +567,7 @@ module.exports = async function (scenario, origin) {
     await serveArrivals(p);
     await p.route("**/arrival_review.json*", r => r.fulfill({contentType: "application/json", body: JSON.stringify(review)}));
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.locator("#arrModeReview").click();
     await p.waitForFunction(() => !!document.querySelector('#arrReviewBody [data-group="ampm"]'));
@@ -592,7 +592,7 @@ module.exports = async function (scenario, origin) {
         {date: wrong ? review.date : requested || review.date}))});
     });
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator('#sectionSwitch input[value=insp]').locator('..').click();
     await p.locator('#arrModeReview').click();
     await p.waitForFunction(() => !!document.querySelector('#arrReviewBody .arr-rv-sum'));
@@ -611,7 +611,7 @@ module.exports = async function (scenario, origin) {
     await serveArrivals(p);
     await p.route("**/arrival_review.json*", r => r.fulfill({contentType: "application/json", body: JSON.stringify(review)}));
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator('#sectionSwitch input[value=insp]').locator('..').click();
     await p.locator('#arrModeReview').click();
     await p.waitForFunction(() => !!document.querySelector('#arrReviewBody .arr-rv-sum'));
@@ -625,7 +625,7 @@ module.exports = async function (scenario, origin) {
     p.on("request", req => { if (/arrival_predictions/.test(req.url())) asked++; });
     await p.goto(origin); await count(p, 4);
     await p.waitForTimeout(2500);                 // past the start-up read delay
-    assert.deepEqual(await sections(p), ["Building Code Review", "Site Plan Review"]);
+    assert.deepEqual(await sections(p), ["Action Center", "Building Code Review", "Site Plan Review"]);
     assert.equal(await p.locator("#arrivalsPanel").isVisible(), false);
     assert.equal(asked, 0, "no routes are read");
   });
@@ -634,8 +634,8 @@ module.exports = async function (scenario, origin) {
     await serveArrivals(p);
     await p.goto(origin); await count(p, 4);
     await p.locator("#q").fill("TEST-2026-0002"); await count(p, 1);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
-    assert.deepEqual(await sections(p), ["Building Code Review", "Site Plan Review", "Inspections"]);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
+    assert.deepEqual(await sections(p), ["Action Center", "Building Code Review", "Site Plan Review", "Inspections"]);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     assert.equal(await p.locator(".filterbar").isVisible(), false);
@@ -690,7 +690,7 @@ module.exports = async function (scenario, origin) {
     const posts = [];
     await p.route("**/open-accela", r => { posts.push(JSON.parse(r.request().postData())); return r.fulfill({status: 200, body: "ok"}); });
     await p.goto(origin + "/?window=app"); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     const link = p.locator("#arrivalsBoard .arr-permit a.pid").first();
@@ -705,7 +705,7 @@ module.exports = async function (scenario, origin) {
     await serveArrivals(p);
     await p.route("**/arrival_review.json*", r => r.fulfill({contentType: "application/json", body: JSON.stringify(review)}));
     await p.goto(origin + (app ? "/?window=app" : "/")); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     const at = () => p.evaluate(() => { const e = document.activeElement; return [(e.closest("[data-stop]") || {dataset: {}}).dataset.stop, e.className.split(" ")[0]]; });
@@ -739,7 +739,7 @@ module.exports = async function (scenario, origin) {
     for (const [width, height] of [[1920, 980], [1536, 780], [1280, 660]]) {
       await p.setViewportSize({width, height});
       await p.goto(origin); await count(p, 4);
-      await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+      await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
       await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
       await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
       const g = await p.evaluate(() => {
@@ -761,7 +761,7 @@ module.exports = async function (scenario, origin) {
     await captureMail(p, "record");
     await serveArrivals(p);
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     await p.waitForFunction(() => /Today's inspections read: 11 inspections\./.test(document.getElementById("arrivalsLive").textContent));
@@ -798,7 +798,7 @@ module.exports = async function (scenario, origin) {
     await serveArrivals(p, {answer: {format: PROJECTED.format, schema: PROJECTED.schema, date: "",
       source: {state: "failed", category: "query"}, calculated_at: new Date().toISOString(), routes: [], stops: [], unassigned: []}});
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => /could not be read/.test(document.getElementById("arrivalsBoard").textContent));
     assert.equal(await stops(p).count(), 0);
@@ -808,7 +808,7 @@ module.exports = async function (scenario, origin) {
   await scenario("Inspections: a malformed answer is refused whole", async p => {
     await serveArrivals(p, {change: env => { env.stops[0].prediction = {pred_min: "soon"}; }});
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => /could not be read \(/.test(document.getElementById("arrivalsBoard").textContent));
     assert.equal(await stops(p).count(), 0);
@@ -817,7 +817,7 @@ module.exports = async function (scenario, origin) {
   await scenario("Inspections: problem reports name the visible section rather than its hidden permit view", async p => {
     await serveArrivals(p);
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator('#sectionSwitch input[value=insp]').locator('..').click();
     await openSupport(p);
     await p.locator('#moreMenuBtn').click();await p.locator('#problemBtn').click();
@@ -839,7 +839,7 @@ module.exports = async function (scenario, origin) {
     await p.route(origin + "/", r => r.fulfill({contentType: "text/html", body: html}));
     await serveArrivals(p);
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     await p.waitForFunction(() => !document.getElementById("arrRefresh").disabled);
@@ -864,7 +864,7 @@ module.exports = async function (scenario, origin) {
     await serveArrivals(p);
     await p.route("**/arrival_review.json*", r => r.fulfill({json: review}));
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     const states = root => p.locator(root + " .arr-toggle").evaluateAll(ts => ts.map(t => t.getAttribute("aria-expanded")));
@@ -1035,7 +1035,7 @@ module.exports = async function (scenario, origin) {
   await scenario("Inspections: saved choices and Open The Dashboard Here return after a reload; clearing forgets them", async p => {
     await serveArrivals(p);
     await p.goto(origin); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     const first = p.locator("#arrInspectors input").first();
@@ -1067,7 +1067,7 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save My Choices");
     await p.locator("#arrStartHere").uncheck();
     await p.reload(); await count(p, 4);
-    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 4);
     assert.equal(await p.evaluate(() => document.documentElement.getAttribute("data-layout")), null, "opens on the permit lists again");
     assert.equal(await p.evaluate(() => localStorage.getItem("permit-dash-inspections-defaults")), null);
   });

@@ -57,6 +57,9 @@ of sight, the same button is in the bottom right corner of the window. It says *
 
 ## A simple daily routine
 
+To start with what needs doing across the lists, open the
+[Action Center](#action-center). To work through one list:
+
 1. **Refresh Data** and check for a warning above the list.
 2. Pick your [section and view](#sections-and-views). To find your reviews,
    choose **My Review Queue** and your name. See [Queues](#the-queue-list).
@@ -77,7 +80,7 @@ For land use work, use [Site Plan Review](#site-plan-review).
 
 ![The main screen with numbered callouts](images/overview.png "The numbers match the list below.")
 
-1. **Section switch:** Building Code Review, Site Plan Review, or Inspections when enabled.
+1. **Section switch:** Action Center, Building Code Review, Site Plan Review, or Inspections when enabled.
 2. **Header and list controls** include My Work & Team, Metrics, More, Save My Filters and Refresh Data.
 3. **View tabs:** the kind of work you want to see.
 4. **Search:** find a record by number, address, description, staff or contact.
@@ -104,7 +107,8 @@ For land use work, use [Site Plan Review](#site-plan-review).
 
 ## Sections and views
 
-Use the section buttons at the top left. Building Code Review contains
+Use the section buttons at the top left. The [Action Center](#action-center)
+shows the next action for the records of several lists. Building Code Review contains
 several view tabs. Site Plan Review has its own task list and filters.
 Inspections has a route board and appears when its source is enabled.
 
@@ -120,6 +124,35 @@ Inspections has a route board and appears when its source is enabled.
 | Issued Permits | Inspection and age-based follow-up on permits issued in the last twenty years and not closed. |
 | Certificate of Occupancy | Issued new residential and commercial permits waiting for their certificate. |
 | Site Plan | Land use records and workflow tasks in the Site Plan Review section. |
+
+### Action Center
+
+The **Action Center** answers three questions: what needs staff, what can move
+now, and what waits for somebody else. It reads the same lists as the rest of
+the dashboard and never decides anything different from them. It does not change
+Accela. Today it covers [Online Permits](#online-permits).
+
+![The Action Center](images/action-center.png "The cards count records. Each row gives the next action and the reason.")
+
+- **My Work** shows records assigned to the name you choose. **All Work** shows
+  everyone's, or one person's under **Staff**. **My Department** can be used only
+  when Accela names a department for your work.
+- The cards count records: **Needs Attention**, **Ready** and **Waiting**. Select a
+  card for its records and, beside it, for the kinds of action in it. A card
+  **Cannot Be Checked** appears when the data is too old to rely on.
+- Each row gives the **next action** in bold and the reason under it. "Also" names
+  the other things that are open on the same record.
+- **Priority** is High when the record can move or is past a limit the dashboard
+  already uses. Normal is work staff can do now. Low waits for somebody else.
+- **Full Details** opens the record here. The link beside it opens the list the
+  record is in. When you come back, your choices are still there.
+- A yellow line names each list that is **not included** and says why. Do not
+  read a short list as "nothing to do" while that line is there.
+- **Copy List** copies every record shown, and **Print** prints them.
+- Tick **Open The Dashboard Here** to start here each time, on this computer.
+
+"Ready" means that the data shows nothing in the way. Confirm in Accela before
+you issue a permit.
 
 ### Inspection routes
 
@@ -1338,7 +1371,7 @@ what the message said and whether you are on the City network or VPN.
 
 | Term | Meaning |
 |---|---|
-| Section | Building Code Review or Site Plan Review, chosen at the top left. |
+| Section | Action Center, Building Code Review or Site Plan Review, chosen at the top left. |
 | View | A tab, such as Zoning or Online Permits. |
 | Queue | A list chosen by a work rule, such as Needs Inspection. |
 | Status card | A count by stage that also filters the list. |

@@ -141,6 +141,11 @@ var CONFIG = {
   //   GROUP_ORDER: inspector groups by their stops' category (10.3, Q-14).
   //   COMPLETED_WHEN_RESULT: a stop with a result counts as done. UNVERIFIED
   //   (Q-4): status and result meanings come from the IA0 intake.
+  // The Action Center (84-action-center.js). ON_REQUEST: reports it does not
+  // ask for by itself, because their queries are long; its notice offers them.
+  // ROWS: how many rows it draws at a time.
+  ACTION_CENTER: { ON_REQUEST: ["issued"], ROWS: 100 },
+
   ARRIVALS: {
     ENABLED: false,
     FORMAT: "DashboardArrivalPredictions",

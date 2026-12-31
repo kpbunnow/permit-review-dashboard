@@ -659,7 +659,9 @@
     "informational": "node tools/perf_baseline.cjs, python tools/stress_limits.py and node tools/compare_releases.cjs measure load, merge, first render, filter p95, refresh and memory before a release; wall-clock timings stay informational (docs/PERFORMANCE.md)."
   },
   "not_covered": {
-    "views": {},
+    "views": {
+      "act": "The Action Center decides nothing: it shows the decisions of the views it reads. tests/js/intelligence.test.js holds every recommendation to the hand-written cases of DV1 and DV2."
+    },
     "sources": {
       "history": "Review History in Metrics (HISTORY_SQL); its bounds and refusals are checked by history-payload tests, not by hand-written decision cases.",
       "site_places": "Building plans approved at a Site Plan location: no own case generator. Its hand-written cases (CASES in tests/test_location_match.py) run through the real query and the adapter in tests/test_site_approvals.py, the answer in tests/test_site_plan_approvals.py and the page in tests/js/site-approvals.test.js."

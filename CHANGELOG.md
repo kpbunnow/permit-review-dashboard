@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.89
+
+- **Action Center (new section).** One list of what to do next: what needs staff, what is ready, and what waits for somebody else. Each record shows its next action, the reason, the staff member and its age, and opens in Full Details or in its own list. Choose My Work or All Work. It starts with Online Permits; the other lists follow. It uses the rules the lists already have and says which data is missing or old.
+- **Your opening page is unchanged.** Tick Open The Dashboard Here in the Action Center if you want to start there.
+
 ## 7.88
 
 - **Online Permits.** When you change the Intake queue, your reviewer choices stay selected. If no records match, clear the reviewer filter to see the whole queue.

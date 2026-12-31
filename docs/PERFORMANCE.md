@@ -912,3 +912,20 @@ The scanner alone gave −18% combined, under the 20% target; the two changes to
 - Drawing and the merge of unrelated Issued permits were left as they are.
 
 **Same results:** every run of both builds gave the same counts, order, readiness, view membership, records, tasks and row HTML. The tests are `tests/js/land-use-scan.test.js`, `tests/js/observe-work.test.js` and the TRIAL-93-L scenario in `tools/smoke/landuse.cjs`.
+
+## Permit Intelligence Engine: 7.88 against 7.89
+
+December 31, 2026, development container (4-core Xeon 2.1 GHz), `node tools/perf_baseline.cjs main`,
+five runs each, one after the other; milliseconds, median and p95. The Action Center is closed, as on a
+normal start.
+
+| Step | 7.88 | 7.89 |
+|---|---|---|
+| First load | 1,322 / 1,448 | 1,360 / 1,395 |
+| Change of view | 297 / 317 | 296 / 314 |
+| Search | 279 / 293 | 283 / 341 |
+| Refresh all | 610 / 714 | 592 / 607 |
+| Browser memory, MB | 213 | 212 |
+
+The differences are inside the spread of the runs. The findings are worked out only when the section is open;
+their growth with the number of permits is held by `tests/js/performance.test.js`.

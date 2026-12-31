@@ -279,6 +279,45 @@
       <div id="workBody"></div>
     </div>
   </section>
+  <!-- The Action Center (84-action-center.js): shown in place of the filter
+       bar and permit list while html[data-layout=actions]. -->
+  <section id="actionsPanel" class="act-panel" aria-labelledby="actTitle">
+    <h2 id="actTitle" class="visually-hidden">Action Center</h2>
+    <div class="arr-bar act-bar">
+      <div class="fb-row">
+        <div class="seg arr-modes" role="group" aria-label="Whose work">
+          <button class="arr-mode" type="button" data-act-scope="mine" aria-pressed="false">My Work</button>
+          <button class="arr-mode" type="button" data-act-scope="department" aria-pressed="false">My Department</button>
+          <button class="arr-mode" type="button" data-act-scope="all" aria-pressed="true">All Work</button>
+        </div>
+        <label class="fb-field"><span id="actStaffLabel">Staff</span> <select id="actStaff"></select></label>
+        <label class="fb-field">List <select id="actView"></select></label>
+        <label class="fb-field">Priority <select id="actPriority"><option value="">All</option><option value="1">High</option><option value="2">Normal</option><option value="3">Low</option></select></label>
+        <label class="fb-field">Sort <select id="actSort"><option value="urgency">Most Urgent</option><option value="oldest">Oldest</option><option value="newest">Newest</option></select></label>
+        <div class="fb-search">
+          <label for="actSearch" class="visually-hidden">Search The Action Center</label>
+          <input id="actSearch" title="Search (Ctrl+K)" class="search" type="search" placeholder="Search number or address…">
+        </div>
+      </div>
+      <div class="fb-row">
+        <div class="cards" id="actCards" role="group" aria-label="Records by what they need"></div>
+        <div class="act-kinds" id="actKinds" role="group" aria-label="Kind of action"></div>
+      </div>
+    </div>
+    <div class="act-notice hidden" id="actNotice" role="status"></div>
+    <div class="act-strip">
+      <p class="act-count" id="actCount" role="status" aria-live="polite"></p>
+      <span class="act-asof" id="actAsOf"></span>
+      <button id="actReset" class="fb-link hidden" type="button">Clear Choices</button>
+      <span class="act-acts">
+        <button id="actCopy" class="fb-link" type="button" title="Copy every record shown as a table for Excel or an email. Contact details are not included.">Copy List</button>
+        <button id="actPrint" class="fb-link" type="button">Print</button>
+        <label class="arr-check" title="Open the dashboard on the Action Center each time. Saved on this computer only."><input id="actStartHere" type="checkbox"> Open The Dashboard Here</label>
+      </span>
+    </div>
+    <div id="actBody"></div>
+  </section>
+
   <!-- The Inspections section (59f-arrivals.js; plan 10.2): shown in place of
        the filter bar and permit list while html[data-layout=routes]. Its
        switch position exists only when the server offers today's routes. -->

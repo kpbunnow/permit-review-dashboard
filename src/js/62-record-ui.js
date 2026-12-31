@@ -72,7 +72,7 @@ function restoreContactChoices(panel, state){
   if (body && state.picked) {
     body.setAttribute("data-picked", state.picked);
   }
-  syncTemplateChoices(reviewType(), true, panel);
+  syncTemplateChoices(panelView(panel), true, panel);
 }
 
 // Sample the first visible record below the sticky filters. Avoid a layout
