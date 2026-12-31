@@ -164,6 +164,31 @@ module.exports = async function (scenario, origin) {
     if (!(await rows(p)).length) assert.match(await p.locator(".act-empty").innerText(), /No list could be loaded/);
   });
 
+  await scenario("Action Center: the list's card, filter, copied table and print name the same permits as the recommendation", async p => {
+    await p.addInitScript(() => { window.__copied = []; navigator.clipboard.write = async items => { for (const i of items) window.__copied.push(await (await i.getType("text/plain")).text()); }; navigator.clipboard.writeText = async t => { window.__copied.push(t); }; });
+    await start(p); await open(p);
+    await p.locator("#actView").selectOption("issue");
+    const said = {}, printed = {};
+    for (const r of await p.evaluate(() => [...document.querySelectorAll("#actBody tbody tr")].map(r => ({id: r.dataset.recordId, action: r.querySelector("strong").textContent})))) said[r.id] = r.action;
+    await card(p, "ready").click();
+    const ready = (await rows(p)).map(r => r.id).sort();
+    assert.ok(ready.length > 0);
+    await p.emulateMedia({media: "print"});
+    for (const id of await p.locator("#actBody tbody tr:visible").evaluateAll(l => l.map(e => e.dataset.recordId))) printed[id] = 1;
+    await p.emulateMedia({media: "screen"});
+    assert.deepEqual(Object.keys(printed).sort(), ready, "printed");
+    await p.locator("#actBody tbody tr .act-view").first().click(); await quiet(p);
+    await p.locator("#cardsArea .card", {hasText: "Ready To Issue"}).first().click();
+    const drawn = await p.evaluate(() => [...document.querySelectorAll(".rec")].filter(r => r.offsetParent && !r.classList.contains("hidden")).map(r => r.dataset.recordId).sort());
+    assert.deepEqual(drawn, ready, "the list's own card and filter");
+    await p.locator("#copyListBtn").click();
+    await p.waitForFunction(() => window.__copied.length);
+    const table = await p.evaluate(() => window.__copied[0]);
+    const copied = table.split(/\r?\n/).filter(l => ready.some(id => l.includes(id)));
+    assert.equal(copied.length, ready.length, "copied");
+    assert.ok(copied.every(l => /ready to issue/i.test(l)), "copied as ready: " + copied[0]);
+  });
+
   await scenario("Action Center: a change stays until it is marked as seen, through refreshes, failures and a restart", async p => {
     let minute = 0;
     const refresh = async () => { await p.clock.setFixedTime(new Date(D.TODAY.getTime() + ++minute * 6e4)); await p.locator("#refreshBtn").evaluate(e => e.click()); await quiet(p); await settled(p); };

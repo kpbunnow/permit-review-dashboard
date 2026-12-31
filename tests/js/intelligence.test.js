@@ -256,6 +256,22 @@ test('PI4: saved preferences are read strictly', () => {
   for (const bad of [null, [], 'x', 3]) assert.equal(D.normalizeActionPrefs(bad).open, false);
 });
 
+// PI8: an email may never say more than the recommendation does.
+test('PI8: the messages offered agree with the recommendation of every permit', () => {
+  const D = domain(), s = issuance(D);
+  let paid = 0, ready = 0;
+  for (const {p, findings} of s.records) {
+    const ids = findings.map(f => f.ruleId), offered = D.emailChoices('issue', p);
+    const isReady = ids.includes('PI-ISS-READY'), owes = ids.includes('PI-ISS-PAYMENT'), says = D.readyToIssueOrBalance(p);
+    if (findings.every(f => f.destination !== 'issue')) continue;
+    assert.ok(!says || isReady || owes, p.record_id + ': a ready message for ' + ids);
+    assert.ok(!isReady || says, p.record_id + ': ready, and no message allows it');
+    for (const t of offered) if (t.usesAmount && D.suggestTemplate(t, p)) { paid++; assert.ok(owes, p.record_id + ': asks for a payment with ' + ids); }
+    for (const t of offered) if (t.rule === 'issue') { ready++; assert.ok(isReady || owes, p.record_id + ': ' + t.id); }
+  }
+  assert.ok(paid + ready > 0, 'some message was offered');
+});
+
 // PI8: the suite must notice each of these mistakes. A mutation replaces one
 // function of the page; the case comparison above then has to fail.
 const MUTATIONS = {
