@@ -545,11 +545,14 @@ function visitRound(a, ack, rec, mem, now){
   });
   var there = visitJoin(mine, got.ack, {line: line, fresh: rec.fresh, dirty: rec.dirty,
     base: !line ? null : rec.rev === a.rev ? got.ack : !rec.sent && mem.base && mem.rev === rec.rev ? mem.base : null}), here = Object.assign({}, there, apart);
+  // Together too long to keep: each side keeps its own, and neither loses anything.
+  var long = Object.keys(there).filter(function(id){ return mine[id] && got.ack[id] && Object.keys(there[id].n).length + Object.keys(only[id] || {}).length > CONFIG.ACTION_CENTER.CHANGES_MAX_RECORDS; });
+  long.forEach(function(id){ there[id] = got.ack[id]; here[id] = mine[id]; });
   Object.keys(only).forEach(function(id){ here[id] = Object.assign({}, here[id], {n: Object.assign(Object.create(null), here[id].n, only[id])}); });
   var send = Object.keys(there).some(function(id){ return !got.ack[id] || !visitSame(there[id], got.ack[id]); });
   // An earlier save that may still arrive, as the file has not changed since.
   var waits = rec.rev === a.rev && rec.sent ? "?" : "";
-  return {ack: here, there: there, base: got.ack, rec: {id: a.id, rev: a.rev, fresh: Object.keys(apart), dirty: send, sent: waits || (send ? String(Math.random()) : "")},
+  return {ack: here, there: there, base: got.ack, rec: {id: a.id, rev: a.rev, fresh: Object.keys(apart).concat(long), dirty: send, sent: waits || (send ? String(Math.random()) : "")},
     send: send ? {rev: a.rev, lists: visitToShared(there, got.other)} : null};
 }
 // The file's lists: `ack`, those this dashboard can compare, and `other`, of

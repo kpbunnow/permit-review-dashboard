@@ -147,6 +147,22 @@ test('V794-01: a computer whose clock is days ahead keeps its check, and changes
   assert.equal(D.visitClean({v: 2, ack: {plan: copy({A: was}, {at: fast, seen: fast})}, prev: {}, cur: {}}, now).ack.plan.seen, T);
 });
 
+test('V794-01: two copies that are too long together stay as they are, on both sides', () => {
+  const V = D.reviewTypeDef('plan'), rules = D.visitRulesOf(V, D.visitSources(V)), now = new Date(T);
+  const some = (a, b) => { const n = {}; for (let i = a; i < b; i++) n['BLD-2099-' + String(i).padStart(5, '0')] = 'BLD-REVIEW~v~-~~d'; return copy(n, {rules}); };
+  const mine = some(0, 7900), theirs = some(200, 8100), file = {id: 'f', rev: '1', lists: [Object.assign({view: 'plan'}, theirs)]};
+  let rec = {id: '', rev: '', fresh: [], dirty: false, sent: ''}, mem = {rev: '', base: null};
+  for (let i = 0; i < 3; i++) {
+    const step = D.visitRound(file, {plan: mine}, rec, mem, now);
+    assert.equal(step.send, null, 'round ' + i);
+    assert.deepEqual(plain(step.ack.plan.n), mine.n);
+    assert.equal(Object.keys(D.visitClean({v: 2, ack: step.ack, prev: {}, cur: {}}, now).ack.plan.n).length, 7900, 'and it is still there at the next start');
+    rec = step.rec; mem = {rev: '1', base: step.base};
+  }
+  assert.equal(Object.keys(D.visitRound(file, {plan: some(0, 7000)}, rec, mem, now).ack.plan.n).length, 7000);
+  assert.equal(Object.keys(D.visitRound(file, {plan: some(300, 8000)}, rec, mem, now).ack.plan.n).length, 7900, 'together again as soon as it fits');
+});
+
 test('a save whose answer never came is not taken for another computer, and a mark joined since can be taken back', () => {
   const P = 'BLD-2099-001', V = D.reviewTypeDef('plan'), rules = D.visitRulesOf(V, D.visitSources(V)), now = new Date(T);
   const was = state('pay', 'pj.aa', 'd'), left = state('ready', 'pj.aa', 'z'), list = s => ({plan: copy({[P]: s}, {rules})}), file = (rev, s) => ({id: 'f', rev, lists: [Object.assign({view: 'plan'}, list(s).plan)]});
