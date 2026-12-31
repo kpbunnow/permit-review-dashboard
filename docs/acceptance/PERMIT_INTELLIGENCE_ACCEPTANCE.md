@@ -50,7 +50,7 @@ Expected: every problem is named, and Accela shows each of them. Fixing one does
 Result: ______  Findings: ______________________________
 
 ### A4. Unusual workflows
-1. Under **Needs Attention**, select **To Check In Accela**. Check 5 permits.
+1. Under **Needs Attention**, select **Verification Required**. Check 5 permits.
 
 Expected: Accela shows something unclear, such as reviews that are done while the permit has not reached issuance. The page asks you to check; it does not claim an error.
 Result: ______  Findings: ______________________________

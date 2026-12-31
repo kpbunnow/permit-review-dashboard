@@ -951,3 +951,9 @@ The first load is 2% longer in the median, inside the spread of the runs and und
 is 8% longer on `main` and 2% shorter on `issued`; the runs of one build differ by more than that.
 With the Action Center open and Issued Permits loaded, the findings of 13,000 permits take 241 ms (p95 287)
 and of 47,000 931 ms (p95 1,203): in step with the number of permits.
+
+### The comparison with the last check (7.91)
+
+Ready, compared and kept in one step, twenty runs, only while the Action Center is open: 1,500 permits
+5 ms (p95 15 ms) and 240 KB on the computer; 6,000 permits 31 ms (p95 44 ms) and 957 KB. Issued Permits is
+not part of it. It asks for no data of its own.
