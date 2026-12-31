@@ -2092,7 +2092,8 @@ html[data-layout] #saveFiltersBtn, html[data-layout] #workCenterBtn { display: n
 .act-panel { margin: 0 0 18px; }
 html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-bar .fb-row { margin-bottom: 10px; }
-.act-bar .cards { margin: 0; }
+.act-bar .cards { margin: 0; flex-wrap: wrap; }
+.act-bar .search { min-width: 0; }
 .act-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .act-kinds:empty { display: none; }
 .act-kinds .fb-lab { font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -2103,6 +2104,8 @@ html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-card:focus-visible, .act-chip:focus-visible, .act-more:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .act-notice { margin: 0 0 12px; padding: 8px 12px; font-size: 13px; color: var(--ink); background: var(--warn-bg); border: 1px solid var(--warn-bd); border-radius: var(--radius-sm); }
 .act-notice .src-act { margin-left: 6px; }
+.act-notice.act-quiet { padding: 0; background: none; border: 0; color: var(--body); }
+.act-quiet strong { font-weight: 400; }
 .act-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; }
 .act-strip .act-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-left: auto; }
 .act-count { margin: 0; font-size: 13px; font-weight: 600; color: var(--body); }
@@ -2114,7 +2117,7 @@ html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-table tbody tr:hover { background: var(--accent-bg); }
 .act-panel .pid { font-size: inherit; }
 .act-table tbody th { font-size: 14px; }
-.act-bar .fb-field select { max-width: 220px; }
+.act-bar .fb-field select { max-width: 180px; }
 .act-next { width: 36%; }
 .act-table td[data-label="Address"] { min-width: 11em; }
 .act-why { display: block; margin-top: 2px; color: var(--body); overflow-wrap: anywhere; }
@@ -2443,7 +2446,7 @@ html[data-density="compact"] .act-table th, html[data-density="compact"] .act-ta
     </div>
     <div class="act-notice hidden" id="actNotice" role="status"></div>
     <div class="act-strip">
-      <p class="act-count" id="actCount" role="status" aria-live="polite"></p>
+      <p class="act-count" id="actCount" tabindex="-1" role="status" aria-live="polite"></p>
       <span class="act-asof" id="actAsOf"></span>
       <button id="actReset" class="fb-link hidden" type="button">Clear Choices</button>
       <span class="act-acts">
@@ -22537,6 +22540,8 @@ function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t
   {id: "PI-CO-READY", exception: "EX12", name: "Certificate ready to issue", kind: "ready", priority: 1,
     when: "The certificate fee is paid, the building Final and every linked trade Final are approved, and Fire is approved where the permit has it, in current data",
     applies: function(x){ return certificateGroup(x, "ready") && certificateLive(x); }, leads: yes,
+    // With a check by hand left it can still be issued, but not at once.
+    priorityOf: function(x){ return x.p.cof_item.manualChecks.length ? 2 : 1; },
     action: function(){ return "Confirm in Accela before issuing"; },
     why: function(x){ return "Fee paid and nothing else open" + (x.p.cof_item.manualChecks.length ? ". Check by hand: " + x.p.cof_item.manualChecks.join("; ") : ""); },
     facts: ["certificate", "certificateManual"]},
@@ -22607,7 +22612,7 @@ function actionSnapshot(){
   var was = ACT.snapshot, now = new Date();
   var key = [STATE.evidenceKey, STATE.today && STATE.today.getTime(), STATE.onlineBlocked, REVIEW_TYPES.map(function(v){
     return intelRulesFor(v.track).length ? intelSourceKey(v.report || "main", now) : "";
-  }).join()].join("|");
+  }).join(), landSourceCurrent((STATE.reports || {}).landuse, now), certificateDataCurrent(STATE.reports || {}, now)].join("|");
   if (was && was.permits === STATE.permits && was.key === key) return was;
   var ctx = intelContext(now, STATE.reports || {});
   return (ACT.snapshot = {permits: STATE.permits, key: key, ctx: ctx, records: snapshotFindings(STATE.permits || [], ctx)});
@@ -22654,7 +22659,8 @@ function actionRows(records, x){
     kinds[f.category] = (kinds[f.category] || 0) + 1;
     if (x.group && f.group !== x.group) return;
     if (x.kind && f.category !== x.kind) return;
-    rows.push({p: r.p, main: f, others: actionOthers(f, mine), priority: priority, days: f.days});
+    rows.push({p: r.p, main: f, others: actionOthers(f, mine), priority: priority, days: f.days,
+      late: mine.some(function(o){ return o.category === "deadline" && o.priority === 1; })});
   });
   rows.sort(actionOrder(x.sort));
   return {rows: rows, groups: groups, kinds: kinds, total: total};
@@ -22672,7 +22678,8 @@ function actionOrder(sort){
   // No date is never the newest: it goes last in both.
   if (sort === "newest") return function(a, b){ return (age(a) < 0) - (age(b) < 0) || age(a) - age(b) || number(a, b); };
   return function(a, b){
-    return a.priority - b.priority ||
+    // Past its limit before anything else, then what can be finished now.
+    return a.priority - b.priority || (a.late ? 0 : 1) - (b.late ? 0 : 1) ||
       ACTION_KINDS.indexOf(actionKind(a.main.category)) - ACTION_KINDS.indexOf(actionKind(b.main.category)) ||
       age(b) - age(a) || number(a, b);
   };
@@ -22693,6 +22700,7 @@ function actionCoverage(reports, now){
     }
     if (m.view.queueOf && gone[m.view.queueOf] === m.why) return;
     missing.push({name: name(m.view) + (m.source ? ", " + ADDED_RECORDS[m.source] : ""),
+      onRequest: searchAllLoadable(m) && actionOnRequest(m),
       why: m.why === "unverified" ? "cannot be shown until the active workflow report is current" : m.why});
   });
   var oldest = null;
@@ -22743,6 +22751,8 @@ function actionLoad(onRequest){
     });
   });
   loadMoreReports(ids);
+  // The button goes while they load: the keyboard goes to the count below it.
+  document.getElementById("actCount").focus({preventScroll: true});
 }
 // The reports the section asks for when it is opened: short lists. The Issued
 // Permits queries are long, so they are loaded only when somebody asks.
@@ -22869,6 +22879,8 @@ function renderActions(){
   var focus = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-act-key");
   actionFill("actNotice", noticeHtml);
   document.getElementById("actNotice").classList.toggle("hidden", !noticeHtml);
+  // Only the long list nobody asked for is left out: said, but no warning.
+  document.getElementById("actNotice").classList.toggle("act-quiet", !coverage.doubtful.length && !coverage.missing.some(function(m){ return !m.onRequest; }));
   actionFill("actCards", actionCountsHtml(result, x));
   actionFill("actKinds", actionKindsHtml(result, x));
   document.getElementById("actCount").textContent = fmtCount(result.rows.length) + (result.rows.length === 1 ? " record" : " records") +

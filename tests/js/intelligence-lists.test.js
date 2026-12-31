@@ -211,6 +211,15 @@ test('PI8: old or failed certificate data recommends nothing but a refresh', () 
   }
 });
 
+test('PI4: a review past its limit comes before what is ready, and every record keeps one row', () => {
+  const s = reviews(), D = s.D, all = Array.from(s.found, ([, findings]) => ({p: findings[0].p, findings}));
+  const rows = D.actionRows(all, {scope: 'all', me: '', staff: '', view: '', priority: '', sort: 'urgency', q: '', group: '', kind: ''}).rows;
+  const late = rows.map(r => [r.main].concat(r.others).some(f => /LIMIT$/.test(f.ruleId) && f.priority === 1));
+  assert.ok(late.includes(true) && late.includes(false));
+  assert.equal(late.lastIndexOf(true), late.filter(Boolean).length - 1);
+  assert.equal(new Set(rows.map(r => r.p.record_id)).size, rows.length);
+});
+
 // PI8: each deliberate mistake must fail the comparison with the cases.
 const MISTAKES = [
   ['an agency not complete counted as complete', sitePlan, s => sitePlanProblem(s, true),

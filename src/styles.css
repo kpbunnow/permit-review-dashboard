@@ -2084,7 +2084,8 @@ html[data-layout] #saveFiltersBtn, html[data-layout] #workCenterBtn { display: n
 .act-panel { margin: 0 0 18px; }
 html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-bar .fb-row { margin-bottom: 10px; }
-.act-bar .cards { margin: 0; }
+.act-bar .cards { margin: 0; flex-wrap: wrap; }
+.act-bar .search { min-width: 0; }
 .act-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .act-kinds:empty { display: none; }
 .act-kinds .fb-lab { font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -2095,6 +2096,8 @@ html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-card:focus-visible, .act-chip:focus-visible, .act-more:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .act-notice { margin: 0 0 12px; padding: 8px 12px; font-size: 13px; color: var(--ink); background: var(--warn-bg); border: 1px solid var(--warn-bd); border-radius: var(--radius-sm); }
 .act-notice .src-act { margin-left: 6px; }
+.act-notice.act-quiet { padding: 0; background: none; border: 0; color: var(--body); }
+.act-quiet strong { font-weight: 400; }
 .act-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; }
 .act-strip .act-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-left: auto; }
 .act-count { margin: 0; font-size: 13px; font-weight: 600; color: var(--body); }
@@ -2106,7 +2109,7 @@ html:not([data-layout="actions"]) .act-panel { display: none; }
 .act-table tbody tr:hover { background: var(--accent-bg); }
 .act-panel .pid { font-size: inherit; }
 .act-table tbody th { font-size: 14px; }
-.act-bar .fb-field select { max-width: 220px; }
+.act-bar .fb-field select { max-width: 180px; }
 .act-next { width: 36%; }
 .act-table td[data-label="Address"] { min-width: 11em; }
 .act-why { display: block; margin-top: 2px; color: var(--body); overflow-wrap: anywhere; }

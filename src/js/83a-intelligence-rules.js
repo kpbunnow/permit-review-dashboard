@@ -176,6 +176,8 @@ function certificateToVerify(x){ return x.p.cof_item.openItems.filter(function(t
   {id: "PI-CO-READY", exception: "EX12", name: "Certificate ready to issue", kind: "ready", priority: 1,
     when: "The certificate fee is paid, the building Final and every linked trade Final are approved, and Fire is approved where the permit has it, in current data",
     applies: function(x){ return certificateGroup(x, "ready") && certificateLive(x); }, leads: yes,
+    // With a check by hand left it can still be issued, but not at once.
+    priorityOf: function(x){ return x.p.cof_item.manualChecks.length ? 2 : 1; },
     action: function(){ return "Confirm in Accela before issuing"; },
     why: function(x){ return "Fee paid and nothing else open" + (x.p.cof_item.manualChecks.length ? ". Check by hand: " + x.p.cof_item.manualChecks.join("; ") : ""); },
     facts: ["certificate", "certificateManual"]},

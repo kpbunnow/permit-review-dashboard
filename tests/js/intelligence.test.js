@@ -164,7 +164,7 @@ test('PI1, PI8: old, failed, downloaded or missing evidence recommends nothing b
   // No copy at all: nothing is listed, and the notice says why.
   const D = domain({issuance: {at: null, ok: false, message: 'failed'}}), s = issuance(D);
   assert.ok(!s.records.some(r => r.findings.some(f => f.destination === 'issue' || f.category === 'ready')));
-  assert.match(D.actionNoticeHtml(D.actionCoverage(D.STATE.reports, NOW)), /Not included:<\/strong> Online Permits \(could not be loaded\)/);
+  assert.match(D.actionNoticeHtml(D.actionCoverage(D.STATE.reports, NOW)), /Not included:<\/strong>.* Online Permits \(could not be loaded\)/);
 });
 
 test('PI1: a fact says where it is from, and an unknown one is never zero or complete', () => {
@@ -235,7 +235,8 @@ test('PI4: an empty list never reads as finished while something is missing', ()
   assert.match(failed.actionListHtml(none, ALL, 10, failed.actionCoverage(failed.STATE.reports, NOW)), /Some lists are not included/);
   assert.match(D.actionEmptyText(none, Object.assign({}, ALL, {scope: 'mine'}), c), /Choose your name/);
   // Nothing arrived at all.
-  const down = domain({main: {at: null, ok: false, message: 'x'}});
+  const down = domain();
+  for (const id of Object.keys(down.STATE.reports)) down.STATE.reports[id] = {at: null, ok: false, message: 'x'};
   down.STATE.onlineBlocked = true;
   const nothing = down.actionCoverage(down.STATE.reports, NOW);
   assert.equal(nothing.lists, 0);
