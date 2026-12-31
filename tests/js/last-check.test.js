@@ -8,7 +8,7 @@ const D = load();
 const T = '2099-01-05T10:00:00.000Z', LATE = '2099-01-05T18:00:00.000Z';
 const copy = (n, more) => Object.assign({at: T, via: 'v', rules: 'r', seen: T, last: T, n}, more);
 const LINE = {line: true, fresh: [], dirty: true, base: null, now: {}, open: null};
-const both = (l, s, m) => plain(D.visitJoin(l, s, Object.assign({}, LINE, m), T));
+const both = (l, s, m, when) => plain(D.visitJoin(l, s, Object.assign({}, LINE, m), when || T));
 const join = (l, s, m) => { const got = both(l, s, m); assert.deepEqual(got.here, got.there); return got.here; };
 const loaded = n => ({plan: {at: LATE, n}});
 
@@ -40,14 +40,19 @@ test('a first load is no check: without a common file, what still shows is kept'
 test('changed on both computers: it still shows, once newer data is here', () => {
   const l = {plan: copy({P: '1'})}, s = {plan: copy({P: '2'}, {last: LATE})};
   for (const base of [{plan: copy({P: '?'})}, null]) {
-    // It waits, alone: the other lists go on. Then for a load after the file was read.
-    const got = both(Object.assign({zon: copy({Z: '1'})}, l), s, {base, now: loaded({P: '2'})}), open = got.open;
-    assert.deepEqual([got.here.plan.n.P, got.there.plan.n.P, got.there.zon.n.Z, Object.keys(open), open.plan[1]], ['1', '2', '1', ['plan'], T]);
+    // It waits, alone: other lists and records go on. Then for a load after the file was read.
+    const got = both({zon: copy({Z: '1'}), plan: copy({P: '1', Q: '5'})}, {plan: copy({P: '2', Q: '5'}, {last: LATE})}, {base, now: loaded({P: '2'})}), open = got.open;
+    assert.deepEqual([got.here.plan.n, got.there.plan.n, got.there.zon.n.Z], [{P: '1', Q: '5'}, {P: '2', Q: '5'}, '1']);
+    assert.deepEqual(open, {plan: {P: ['2', T]}});
     assert.deepEqual(both(l, s, {open, dirty: false, now: {plan: {at: T, n: {P: '2'}}}}).open, open);
     assert.equal(join(l, s, {open, dirty: false, now: loaded({P: '2'})}).plan.n.P, '1');
     assert.equal(join(l, s, {open, dirty: false, now: loaded({P: '1'})}).plan.n.P, '2');
-    // The file has another copy by then: wait for newer data than that one.
-    assert.deepEqual(Object.keys(both(l, {plan: copy({P: '3'}, {last: LATE})}, {open, now: loaded({P: '3'})}).open), ['plan']);
+    // A mark of another record goes on meanwhile, both ways.
+    const here = {plan: copy({P: '1', Q: '6', R: '7'})}, there = {plan: copy({P: '2', Q: '5', R: '8'}, {last: LATE})};
+    const on = both(here, there, {open, base: {plan: copy({P: '2', Q: '5', R: '7'}, {last: LATE})}});
+    assert.deepEqual([on.here.plan.n, on.there.plan.n, on.open], [{P: '1', Q: '6', R: '8'}, {P: '2', Q: '6', R: '8'}, open]);
+    // The file has another state by then: wait for newer data than that one.
+    assert.deepEqual(both(l, {plan: copy({P: '3'}, {last: LATE})}, {open, now: loaded({P: '3'})}).open, {plan: {P: ['3', T]}});
   }
   assert.equal(join(l, s, {dirty: false}).plan.n.P, '2', 'nothing was changed here');
   // Not known then says nothing against what is known, in whichever copy.
@@ -61,7 +66,13 @@ test('data that cannot tell the two apart, or is older than this copy, decides n
   for (const n of [{P: st('?')}, {P: '?'}]) assert.deepEqual(Object.keys(both(l, s, {now: loaded(n)}).open), ['plan']);
   assert.equal(join(l, s, {now: loaded({P: st('b')})}).plan.n.P, st('a'));
   assert.equal(join(l, s, {now: loaded({P: 'BLD~T~?~~'})}).plan.n.P, st('a'), 'both still show');
-  assert.deepEqual(Object.keys(both({plan: copy({P: st('b')}, {last: '2099-01-05T19:00:00.000Z'})}, s, {now: loaded({P: st('b')})}).open), ['plan']);
+  assert.deepEqual(Object.keys(both({plan: copy({P: st('b')}, {last: '2099-01-05T19:00:00.000Z'})}, s, {now: loaded({P: st('b')})}, '2099-01-05T20:00:00.000Z').open), ['plan']);
+  // One record waits: the copies still hold what the file's later load gave.
+  const some = both({plan: copy({P: '1', Q: '1'})}, {plan: copy({P: '2', Q: '2'}, {last: '2099-01-05T20:00:00.000Z'})},
+    {open: {plan: {P: ['2', T], Q: ['2', T]}}, now: loaded({P: '2', Q: '?'})});
+  assert.deepEqual([Object.keys(some.open.plan), some.there.plan.last], [['Q'], '2099-01-05T20:00:00.000Z']);
+  // A time to come is a clock set wrong, and must not hold it for ever.
+  assert.equal(join({plan: copy({P: st('b')}, {last: '2199-01-01T00:00:00.000Z'})}, s, {now: loaded({P: st('b')})}).plan.n.P, st('a'));
 });
 
 test('two versions of the dashboard on one computer leave each other alone', () => {
@@ -73,6 +84,10 @@ test('two versions of the dashboard on one computer leave each other alone', () 
     assert.deepEqual(step.send.lists.filter(l => l.view === 'plan'), plain(lists), 'and is not sent');
     assert.deepEqual(step.rec.fresh, ['plan'], 'still new to the file');
   }
+  // Kept before 7.94: not sent before a load here has said how new it is.
+  const old = copy({Z: '1'}, {rules: rules('zon')}); delete old.last;
+  const step = D.visitRound({id: '', rev: '', lists: []}, {zon: old}, Object.assign({}, rec, {id: ''}), {rev: '', base: null}, {}, now);
+  assert.deepEqual([step.send, plain(step.ack.zon.n), plain(step.rec.fresh)], [null, {Z: '1'}, ['zon']]);
 });
 
 test('what became known, and a list that starts, are told apart from what was marked', () => {
@@ -110,12 +125,13 @@ test('whatever three computers do, no change is hidden that was not marked', () 
   const versions = [D, NEWER].map(v => ({D: v, rules: v.visitRulesOf(v.reviewTypeDef('plan'), v.visitSources(v.reviewTypeDef('plan')))})), RECORDS = ['A', 'B', 'C'];
   let shown = 0, quiet = 0, unmarked = 0;
   for (let seed = 1; seed <= 1500; seed++) {
-    let x = seed * 7919, clock = Date.parse(T), file = null, made = 0;
+    let x = seed * 7919, clock = Date.parse(T), file = null, inFile = {}, made = 0;
+    const older = (a, b, waits) => { RECORDS.forEach(r => { if (!(r in waits) && b[r] && !(a[r] <= b[r])) a[r] = b[r]; }); };
     const rnd = n => (x = (x * 48271) % 2147483647) % n, iso = () => new Date(clock).toISOString(), tick = () => { clock += 1000 + rnd(60) * 60000; };
     const updates = Math.floor(seed / 2) % 2, real = {A: 1, B: 1, C: 1}, doubt = {A: rnd(3), B: rnd(3), C: rnd(3)}, marked = new Set();
     // In every second history only the person assigned changes, and may be unknown.
-    const byStaff = seed % 2, word = r => doubt[r] === 2 ? '?' : byStaff ? 'BLD-REVIEW~S~' + (doubt[r] ? '?' : real[r]) + '~~' : 'BLD-REVIEW~S' + real[r] + '~' + (doubt[r] ? '?' : 'x') + '~~';
-    const number = v => v === undefined || v === '?' ? 0 : Number(v.split('~')[byStaff ? 2 : 1].replace('S', '')) || 0;
+    const byStaff = seed % 2, word = r => doubt[r] === 2 ? '?' : byStaff ? 'BLD-REVIEW~S~' + (doubt[r] === 1 ? '?' : real[r]) + '~~' : 'BLD-REVIEW~S' + real[r] + '~' + (doubt[r] ? '?' : 'x') + '~~';
+    const number = v => v === undefined || v === '?' ? 0 : Number(v.split('~')[byStaff ? 2 : 1].replace(/S|\?,/, '')) || 0;
     const blank = () => ({ack: {}, rec: {id: '', rev: '', fresh: [], open: {}, dirty: false}, win: [0, 1].map(() => ({mem: {rev: '', base: null}, now: {}, v: versions[1 - updates]})), first: {}, v: versions[1 - updates]});
     const pcs = [blank(), blank(), blank()];
     const note = (c, fresh, dirty) => { if (c.rec.id) c.rec = {id: c.rec.id, rev: c.rec.rev, open: c.rec.open, dirty: c.rec.dirty || dirty, fresh: [...new Set([...c.rec.fresh, ...fresh])]}; };
@@ -130,16 +146,22 @@ test('whatever three computers do, no change is hidden that was not marked', () 
       if (!c.ack.plan || !w.now.plan || w.now.plan.at < c.ack.plan.at) return;
       tick(); if (c.ack.plan.rules !== w.v.rules) return;
       const was = c.ack.plan, n = Object.assign({}, was.n);
-      for (const r of all ? RECORDS : [RECORDS[rnd(3)]]) if (n[r] !== w.now.plan.n[r] && w.now.plan.n[r] !== '?') { n[r] = D.visitKnown(w.now.plan.n[r], n[r]); if (w.v === versions[1] && number(w.now.plan.n[r])) marked.add(r + number(n[r])); }
+      for (const r of all ? RECORDS : [RECORDS[rnd(3)]]) if (n[r] !== w.now.plan.n[r] && w.now.plan.n[r] !== '?') { n[r] = /~\?~~$/.test(w.now.plan.n[r]) && n[r] !== undefined ? D.visitKnown(w.now.plan.n[r], n[r]) : w.now.plan.n[r]; if (w.v === versions[1] && number(w.now.plan.n[r])) marked.add(r + number(n[r])); }
       note(c, [], true);
       c.ack = {plan: {at: w.now.plan.at, via: 'v', rules: w.v.rules, n, seen: all ? iso() : was.seen, last: [was.last, w.now.plan.at].sort()[1]}};
     };
     const sync = (c, w, lose) => {
       tick();
       const a = file ? plain(file) : {rev: '', id: '', lists: []};
+      const own = w.v === versions[1] && !(c.ack.plan && c.ack.plan.rules !== w.v.rules);
       const step = w.v.D.visitRound(a, c.ack, c.rec, {rev: w.mem.rev, base: w.mem.base}, w.now, new Date(clock));
+      // What the file knows is known here too, and the other way round, but for a record that waits
+      // (each side keeps its own) and while this computer still has the list of the older version.
+      const waits = step.rec.open.plan || {};
+      if (own) older(c.first, inFile, waits);
       c.ack = step.ack; c.rec = step.rec; w.mem.rev = a.rev; w.mem.base = step.base;
       if (!step.send || lose === 1) return;
+      if (own) older(inFile, c.first, waits);
       file = {rev: 'r' + ++made, id: a.id || 'f' + made, lists: plain(step.send.lists)};
       if (lose === 2) return;
       c.rec = {id: file.id, rev: file.rev, fresh: step.rec.fresh, open: step.rec.open, dirty: false}; w.mem.rev = file.rev; w.mem.base = step.there;
@@ -154,14 +176,14 @@ test('whatever three computers do, no change is hidden that was not marked', () 
       else if (what < 17) { w.mem = {rev: '', base: null}; w.now = {}; w.v = c.v; }
       else if (updates && what === 23) c.v = versions[1];
       else if (what < 18 && c !== pcs[0]) Object.assign(c, blank());
-      else if (what < 19 && !rnd(3)) file = null;
+      else if (what < 19 && !rnd(3)) { file = null; inFile = {}; }
       else { tick(); const r = RECORDS[rnd(3)]; doubt[r] = rnd(3); }
     }
     RECORDS.forEach(r => { doubt[r] = 0; });
     for (const c of pcs) for (const w of c.win) if (w.v !== versions[1]) { w.v = c.v = versions[1]; w.now = {}; w.mem = {rev: '', base: null}; }
     for (let i = 0; i < 8; i++) for (const c of pcs) { loadPage(c, c.win[i % 2]); sync(c, c.win[i % 2]); }
     // The check began with the first state any of them knew (not one cleared since).
-    RECORDS.forEach(r => marked.add(r + Math.min(...pcs.map(c => c.first[r]))));
+    RECORDS.forEach(r => marked.add(r + Math.min(...pcs.map(c => c.first[r]), inFile[r] || Infinity)));
     for (const c of pcs) for (const r of RECORDS) {
       const hidden = c.ack.plan.n[r] === word(r);
       if (hidden) quiet++; else shown++;

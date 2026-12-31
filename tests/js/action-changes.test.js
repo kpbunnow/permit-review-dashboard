@@ -220,6 +220,19 @@ test('PI6: a marked row also moves the time of its list, so an older window cann
   assert.equal(D.visitChanges(s.records, s.now, D.VISIT.data.ack, D.visitListed).rows.length, 0);
 });
 
+test('7.94: marked with a person unknown, the change is gone and the known person stays', () => {
+  const s = between(null), D = s.D, id = 'BLDRES-2099-00002', state = (code, who) => { const p = s.now.issue.n[id].split('~'); p[1] = code; p[2] = who; return p.join('~'); };
+  const now = plain(s.now), kept = plain(s.kept);
+  for (const [was, is, after] of [[state('A', 'pat'), state('B', '?'), state('B', 'pat')], [state('A', 'sam'), state('A', '?,pat'), state('A', '?,pat')]])
+    for (const whole of [false, true]) {
+      now.issue.n[id] = is; kept.ack.issue.n[id] = was;
+      D.VISIT.data = D.visitClean(plain(kept), new Date()); D.VISIT.raw = null; D.VISIT.saved = false; D.VISIT.taken = {now};
+      D.visitMark(whole ? [] : [{id, change: {id, views: ['issue']}}], whole, new Date());
+      assert.equal(D.VISIT.data.ack.issue.n[id], after);
+      assert.equal(D.visitChanges(s.records, now, D.VISIT.data.ack, D.visitListed).rows.filter(r => r.id === id && r.views.includes('issue')).length, 0);
+    }
+});
+
 test('PI6: a window with an older load compares nothing and moves nothing', () => {
   const old = visit(), late = visit({issuance: row('BLDRES-2099-00002', set('Balance', '0'))});
   const kept = plain(late.D.visitTake(late.D.visitEmpty(), late.now, late.at).data);
