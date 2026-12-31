@@ -159,11 +159,13 @@ load, so it is added when you select **Load Issued Permits**.
   **Count These Lists From Now** starts it again. [Issued Permits](#issued-permits) is never compared. "No longer
   listed" means only that: Accela has the reason.
 - The **Daily Briefing** line gives the few numbers worth a look now. Select a
-  number to see its records. **Choose** picks the numbers you want. **Hide Until
+  number to see its records. It also says how many lists were not compared. **Choose** picks the numbers you want. **Hide Until
   Tomorrow** puts it away for the day.
 - These choices and the comparison stay on this computer. It keeps record numbers,
   statuses and a short code for each staff member, but no names, addresses,
-  contacts, comments or amounts.
+  contacts, comments or amounts. Two people with the same last name and first
+  initial have the same code: a change from one to the other is not shown as
+  assigned.
 - **Copy List** copies every record shown, and **Print** prints them.
 - Tick **Open The Dashboard Here** to start here each time, on this computer.
 

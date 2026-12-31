@@ -328,7 +328,7 @@ function renderActions(){
   // Its numbers are those of the lists they open, whatever is chosen below it.
   var plain = {scope: x.scope, me: x.me, staff: x.staff, view: "", priority: "", sort: x.sort, q: "", group: "", kind: "", since: x.since};
   var prefs = readActionPrefs(), brief = coverage.lists ? briefHtml(briefCounts(actionRows(snap.records, plain), actionChangeRows(changes, plain, snap.records)),
-    x, prefs, visitTime(changes.since), chicagoDateIso(now)) : "";
+    x, prefs, visitTime(changes.since), chicagoDateIso(now), changes.apart.length) : "";
   actionFill("actBrief", brief);
   document.getElementById("actBrief").classList.toggle("hidden", !brief);
   document.getElementById("actBriefShow").classList.toggle("hidden", !coverage.lists || prefs.briefOff !== chicagoDateIso(now));

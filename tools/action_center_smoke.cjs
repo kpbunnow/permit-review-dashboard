@@ -219,6 +219,7 @@ module.exports = async function (scenario, origin) {
     const good = p.answers["db/issuance"];
     p.answers["db/issuance"] = null; await refresh();
     assert.equal(await cardCount(p, "changed"), 0);
+    assert.match(await p.locator("#actBrief").innerText(), /lists compared[^]*lists not compared/);
     if (!(await p.locator("#actSince").count())) await card(p, "changed").click();
     assert.match(await p.locator("#actChange").innerText(), /Not compared:.*data is not current/);
     p.answers["db/issuance"] = good; await refresh();
@@ -255,8 +256,8 @@ module.exports = async function (scenario, origin) {
 
   await scenario("Action Center: the briefing's numbers open exactly their records, and its choices are kept", async p => {
     await start(p); await open(p);
-    for (const id of await p.locator("[data-act-brief]").evaluateAll(l => l.map(e => e.dataset.actBrief))) {
-      const b = p.locator(`[data-act-brief="${id}"]`), n = Number((await b.locator("strong").innerText()).replace(/,/g, ""));
+    for (const id of await p.locator("[data-act-brief]:not(.act-brief-apart)").evaluateAll(l => l.map(e => e.dataset.actBrief))) {
+      const b = p.locator(`[data-act-brief="${id}"]:not(.act-brief-apart)`), n = Number((await b.locator("strong").innerText()).replace(/,/g, ""));
       await b.click();
       assert.equal((await rows(p)).length, n, id);
     }

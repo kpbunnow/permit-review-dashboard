@@ -422,7 +422,8 @@ function briefCounts(result, changed){
     return {item: b, n: n || 0};
   });
 }
-function briefHtml(counts, x, prefs, since, today){
+// apart: how many lists could not be compared; "no change" never covers those.
+function briefHtml(counts, x, prefs, since, today, apart){
   if (prefs.briefOff === today) return "";
   if (x.scope !== "all" && !x.me) return "";                   // the list asks for the name
   var shown = counts.filter(function(c){ return c.n && prefs.briefSkip.indexOf(c.item.id) < 0; });
@@ -433,9 +434,10 @@ function briefHtml(counts, x, prefs, since, today){
   }
   // "Nothing" and "no change" only when that is so, not when a number is not chosen.
   function none(changed){ return counts.every(function(c){ return !c.n || (c.item.choose.group === "changed") !== changed; }); }
-  var now = part(false) || (none(false) ? '<span>Nothing is late, ready or to check.</span>' : ''), later = part(true) || (none(true) ? '<span>no change</span>' : '');
+  var now = part(false) || (none(false) ? '<span>Nothing is late, ready or to check.</span>' : ''), later = part(true) || (none(true) ? '<span>no change' + (apart ? ' in the lists compared' : '') + '</span>' : '');
   return '<h3 class="act-brief-t">Daily Briefing</h3>' + now +
     (since && later ? '<span class="act-brief-s">Since ' + esc(since) + ':</span>' + later : '') +
+    (apart ? '<button type="button" class="fb-link act-brief-n act-brief-apart" data-act-brief="changes">' + (apart === 1 ? "1 list" : fmtCount(apart) + " lists") + ' not compared</button>' : '') +
     '<details class="act-brief-c"><summary>Choose</summary><div class="act-brief-m">' + BRIEF_ITEMS.map(function(b){
       return '<label class="arr-check"><input type="checkbox" data-act-brief-item="' + b.id + '"' + (prefs.briefSkip.indexOf(b.id) < 0 ? " checked" : "") + '> ' + esc(b.label.charAt(0).toUpperCase() + b.label.slice(1)) + '</label>';
     }).join("") + '</div></details>' +

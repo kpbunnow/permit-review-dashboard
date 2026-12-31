@@ -212,6 +212,14 @@ test('PI6: Mark As Seen leaves a list that could not be compared as it was', () 
   }
 });
 
+test('PI6: a marked row also moves the time of its list, so an older window cannot undo it', () => {
+  const s = between({issuance: row('BLDRES-2099-00002', set('Balance', '0'))}), D = s.D;
+  D.VISIT.data = D.visitClean(s.kept, new Date()); D.VISIT.saved = false; D.VISIT.taken = {now: s.now};
+  D.visitMark(s.out.rows.map(change => ({id: change.id, change})), false, new Date());
+  assert.equal(D.VISIT.data.ack.issue.at, s.now.issue.at);
+  assert.equal(D.visitChanges(s.records, s.now, D.VISIT.data.ack, D.visitListed).rows.length, 0);
+});
+
 test('PI6: a window with an older load compares nothing and moves nothing', () => {
   const old = visit(), late = visit({issuance: row('BLDRES-2099-00002', set('Balance', '0'))});
   const kept = plain(late.D.visitTake(late.D.visitEmpty(), late.now, late.at).data);
@@ -248,6 +256,9 @@ test('PI10: "nothing" and "no change" are said only when that is so', () => {
   assert.match(html({}), /Nothing is late, ready or to check.*no change/);
   assert.doesNotMatch(html({ready: 72}, ['late', 'ready', 'verify']), /Nothing is late/);
   assert.doesNotMatch(html({changes: 1}), /no change</);
+  const apart = o => D.briefHtml(count(o), x, {briefOff: '', briefSkip: []}, '9:20 AM', '2026-12-31', 4);
+  assert.match(apart({}), /no change in the lists compared<.*4 lists not compared/);
+  assert.match(apart({changes: 1}), /4 lists not compared/);
   assert.match(html({changes: 1}), /<strong>1<\/strong> change in all/);
   assert.doesNotMatch(html({changes: 1}, ['changes']), /no change|Since/);
 });
