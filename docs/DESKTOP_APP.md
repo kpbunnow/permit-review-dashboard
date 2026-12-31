@@ -106,7 +106,8 @@ Without one, nothing changes. To turn it on:
    `\\fileserver\apps\PermitDashboardLastCheck`. Staff need to read, create,
    change and delete files there. Best: each person can open only the files they
    made (Windows: **CREATOR OWNER**). It must be outside the update folder, which
-   staff must only read. The app refuses a folder in or around it.
+   staff must only read. The app refuses a folder inside it, or one whose path
+   holds it. Check it yourself all the same: one place can have several names.
 2. Name it when the package is built:
    `python tools/make_update_package.py --target production --last-check-folder PATH`,
    or for one computer in its own `settings.ini` as `last_check_folder = PATH`.
@@ -117,8 +118,9 @@ There is one small file for each person. Its name is a code made from the Window
 sign-in, but Windows shows who made a file. It holds record numbers, status words
 and short codes for assigned staff. It holds no names, addresses, contacts,
 comments or amounts. If the folder cannot be reached, each computer uses its own
-copy, says so, and joins the two later. Deleting a file does no harm: the next
-computer that opens the Action Center writes its own copy.
+copy, says so, and joins the two later. When it is turned on, or a file was
+deleted, the older check counts, so some records may show again. If the only
+computers a person used are gone too, the check starts new.
 
 ### Where problem reports go (6.57)
 

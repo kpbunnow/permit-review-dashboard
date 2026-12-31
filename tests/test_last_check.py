@@ -20,7 +20,7 @@ import serve_dashboard as sd  # noqa: E402
 
 def one(state="BLD-REVIEW~Needs Review~a1~~", **change):
     return dict({"view": "plan", "at": "2099-01-05T15:00:00.000Z,2099-01-05T15:00:01.000Z", "via": "database/live/live,//",
-                 "rules": "2.1a2b3c", "seen": "2099-01-05T15:00:00.000Z", "n": {"BLDNRC-2099-00001": state}}, **change)
+                 "rules": "2.1a2b3c", "seen": "2099-01-05T15:00:00.000Z", "from": "2099-01-05T15:00:00.000Z", "n": {"BLDNRC-2099-00001": state}}, **change)
 
 
 class LastCheck(unittest.TestCase):
@@ -52,6 +52,15 @@ class LastCheck(unittest.TestCase):
             self.assertFalse(sd.set_last_check_folder(folder, source), folder)
             self.assertEqual(sd.LAST_CHECK_FOLDER, "")
         self.assertTrue(sd.set_last_check_folder(self.folder, self.folder + "2"))
+        # Under another name the paths say nothing; the update folder's own file does.
+        with open(os.path.join(base, "latest.txt"), "w", encoding="utf-8") as fh:
+            fh.write("7.94")
+        for _ in range(2):
+            with self.assertLogs("permit_dashboard", "WARNING"):
+                self.assertEqual(self.save("", one())[0], 503)
+            sd._last_check_away[0] = None
+        self.assertEqual(os.listdir(self.folder), [])
+        os.remove(os.path.join(base, "latest.txt"))
         with self.assertLogs("permit_dashboard", "WARNING") as logged:
             la.apply_data_sources({"last_check_folder": self.folder, "update_source": base})
         self.assertNotIn(base, "".join(logged.output))
@@ -60,7 +69,7 @@ class LastCheck(unittest.TestCase):
     def test_a_file_for_each_person_that_names_nobody(self):
         self.assertEqual(self.save("", one())[0], 200)
         with mock.patch.dict(os.environ, {"USERNAME": "stest"}):
-            self.assertEqual(sd.last_check_answer(), (200, {"state": "ok", "rev": "", "lists": []}))
+            self.assertEqual(sd.last_check_answer(), (200, {"state": "ok", "rev": "", "id": "", "lists": []}))
             self.assertEqual(self.save("", one("other"))[0], 200)
         with mock.patch.dict(os.environ, {"USERNAME": "PTest", "USERDOMAIN": "example"}):     # Windows does not tell them apart
             self.assertEqual(sd.last_check_answer()[1]["lists"], [one()])
@@ -77,11 +86,13 @@ class LastCheck(unittest.TestCase):
     def test_a_save_from_an_older_copy_is_refused(self):
         code, first = self.save("", one("a"))
         self.assertEqual(code, 200)
-        self.assertEqual(sd.last_check_answer()[1], {"state": "ok", "rev": first["rev"], "lists": [one("a")]})
+        self.assertEqual(sd.last_check_answer()[1], {"state": "ok", "rev": first["rev"], "id": first["id"], "lists": [one("a")]})
         self.assertEqual(self.save("", one("b")), (409, {"state": "changed"}))
-        self.assertEqual(self.save(first["rev"], one("b"))[0], 200)
+        self.assertEqual(self.save(first["rev"], one("b"))[1]["id"], first["id"], "the same file")
         self.assertEqual(self.save(first["rev"], one("c")), (409, {"state": "changed"}))
         self.assertEqual(sd.last_check_answer()[1]["lists"], [one("b")])
+        os.remove(sd.last_check_file())
+        self.assertNotEqual(self.save("", one())[1]["id"], first["id"], "another file")
         self.assertEqual(len(os.listdir(self.folder)), 1, "no lock or half-written copy stays")
 
     def test_of_many_saves_at_once_one_is_kept(self):
@@ -99,7 +110,7 @@ class LastCheck(unittest.TestCase):
         self.assertEqual(len(results), 8, "a refused save is an answer, not an error")
         kept = [r for r in results if r]
         self.assertEqual(len(kept), 1)
-        self.assertEqual(sd.last_check_answer()[1]["rev"], kept[0])
+        self.assertEqual(sd.last_check_answer()[1]["rev"], kept[0][0])
         self.assertEqual(len(os.listdir(self.folder)), 1)
 
     def test_a_lock_left_behind_is_given_up_after_a_while(self):

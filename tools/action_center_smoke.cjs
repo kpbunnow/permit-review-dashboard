@@ -296,13 +296,13 @@ module.exports = async function (scenario, origin) {
       file.asked++;
       assert.equal(r.request().headers()["x-permit-dashboard"], "last-check");
       if (file.away) return r.fulfill({status: 503, contentType: "application/json", body: '{"state":"away"}'});
-      if (r.request().method() === "GET") return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev, lists: file.lists})});
+      if (r.request().method() === "GET") return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev, id: file.rev && "f", lists: file.lists})});
       const b = r.request().postDataJSON();
       assert.deepEqual(Object.keys(b).sort(), ["lists", "rev"]);
-      for (const l of b.lists) assert.deepEqual(Object.keys(l).sort(), ["at", "n", "rules", "seen", "via", "view"]);
+      for (const l of b.lists) assert.deepEqual(Object.keys(l).sort(), ["at", "from", "n", "rules", "seen", "via", "view"]);
       if (b.rev !== file.rev) return r.fulfill({status: 409, contentType: "application/json", body: '{"state":"changed"}'});
       file.rev = String(++file.saves).padStart(64, "0"); file.lists = b.lists;
-      return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev})});
+      return r.fulfill({contentType: "application/json", body: JSON.stringify({state: "ok", rev: file.rev, id: "f"})});
     });
     let n = 0;
     const held = D.issuance().replace(/<Details [^>]*RecordID="BLD[^>]* Holds="0"[^>]*>/g, r => n++ < 6 ? r.replace(/ Holds="0"/, ' Holds="1"') : r);

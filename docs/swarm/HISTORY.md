@@ -603,6 +603,7 @@ TRIAL-175-C, D-136. Off until a folder is named, so nothing changes for staff be
 
 - The server's part is in `serve_dashboard.py`: a new program file would change the lint command in the CI configuration, which needs the maintainer.
 - Found while testing: a save that met another one just ending failed instead of trying again; the join kept the older load time of the two.
+- V held the first version: a new computer's first load could become the check and hide changes that nobody had marked (first use, a deleted file, an update of one computer, a name learned on both). Joined anew by where a copy came from; 1,500 random histories of three computers now keep the rule, and each of these defects, put back, fails a test.
 - Not tested: a real Windows share with two computers and two accounts.
 
 ## 7.93 The maintainer's five answers

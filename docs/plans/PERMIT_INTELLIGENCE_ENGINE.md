@@ -176,7 +176,7 @@ Personal (D-136, December 31, 2026): it follows the person, and nobody's mark hi
 
 - Only `ack` travels; the load before stays on each computer. The kept fields are those of the copy on the computer, checked by the server on every read and save.
 - The page names no file and no folder. The server makes the file name from the Windows sign-in; the service, which runs for everybody, has it off.
-- A save names the copy it started from and is refused if the file has changed. The page then joins the two record by record. In doubt the file wins: a record may show again, and none is hidden that nobody marked.
+- A save names the copy it started from and is refused if the file has changed. The page then joins the two record by record, from the copy both started from. Without one, the check of older data wins, because a new computer's first load is no check. A record changed on both sides waits for newer data and shows again. The rule for every doubt: a record may show again, and none is hidden that was not marked.
 - Lists of a computer with another version are kept in the file and not compared.
 
 ## Rounds and acceptance

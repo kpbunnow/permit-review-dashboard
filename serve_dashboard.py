@@ -437,7 +437,8 @@ _SUPPORT_ENV_PROBLEM = not set_support_email(os.environ.get("PERMIT_DASH_SUPPORT
 #
 # Two computers of one person: a save names the copy it started from (its
 # SHA-256) and is refused when the file has changed since; the page then reads
-# it and joins the two. A folder that cannot be reached is not asked again for
+# it and joins the two. `id` is new for every new file, so a page knows whether
+# its copy came from this one. A folder that cannot be reached is not asked again for
 # a minute, and a request waits only seconds for another one's answer.
 LAST_CHECK_FILE_VERSION = 1
 LAST_CHECK_MAX_BYTES = 6 * 1024 * 1024
@@ -445,10 +446,11 @@ LAST_CHECK_WAIT_SECONDS = 60
 LAST_CHECK_LOCK_SECONDS = 30          # a computer that stopped while saving
 LAST_CHECK_FIELDS = {"view": re.compile(r"[a-z]{1,20}"), "at": re.compile(r"[0-9TZ:.,-]{1,600}"),
                      "via": re.compile(r"[A-Za-z0-9 _./,-]{0,600}"), "rules": re.compile(r"[A-Za-z0-9.]{1,60}"),
-                     "seen": re.compile(r"[0-9TZ:.-]{1,40}")}
+                     "seen": re.compile(r"[0-9TZ:.-]{1,40}"), "from": re.compile(r"[0-9TZ:.-]{1,40}")}
 LAST_CHECK_RECORD = re.compile(r"[^\x00-\x1f\x7f@]{1,60}")
 LAST_CHECK_STATE = re.compile(r"[^\x00-\x1f\x7f@]{0,600}")
 LAST_CHECK_FOLDER = ""
+_last_check_outside = [""]            # the folder last seen to be outside an update folder
 _last_check_lock = threading.Lock()
 _last_check_away = [None]             # when the folder last could not be used
 
@@ -458,14 +460,14 @@ def set_last_check_folder(value, update_source=""):
     is not a full path or lies in the update folder, or holds it."""
     global LAST_CHECK_FOLDER
     value = str(value or "").strip().strip('"')
-    LAST_CHECK_FOLDER, _last_check_away[0] = "", None
+    LAST_CHECK_FOLDER, _last_check_away[0], _last_check_outside[0] = "", None, ""
     if not value:
         return True
     if not os.path.isabs(value):
         return False
     source = str(update_source or "").strip().strip('"')
     if source:
-        ours, theirs = (os.path.normcase(os.path.normpath(p)).rstrip("\\/") + os.sep for p in (value, source))
+        ours, theirs = (os.path.normcase(os.path.normpath(p)).rstrip("\\/. ") + os.sep for p in (value, source))
         if ours.startswith(theirs) or theirs.startswith(ours):
             return False
     LAST_CHECK_FOLDER = value
@@ -480,6 +482,24 @@ def last_check_file():
         return ""
     who = (os.environ.get("USERDOMAIN", "").strip() + "\\" + user).lower()
     return os.path.join(LAST_CHECK_FOLDER, hashlib.sha256(who.encode("utf-8")).hexdigest()[:32] + ".json")
+
+
+def _last_check_folder_ready(folder):
+    """OSError when the folder is not there, or lies in an update folder. The
+    same place can have other names (a mapped drive, a short name), so the
+    file every update folder has is looked for, too."""
+    if not os.path.isdir(folder):
+        raise OSError("no folder")
+    if _last_check_outside[0] != folder:
+        at = os.path.realpath(folder)
+        while True:
+            if os.path.exists(os.path.join(at, "latest.txt")):
+                raise OSError("update folder")
+            up = os.path.dirname(at)
+            if up == at:
+                break
+            at = up
+        _last_check_outside[0] = folder
 
 
 def last_check_lists(value):
@@ -498,32 +518,36 @@ def last_check_lists(value):
 
 
 def _last_check_read(path):
-    """(copy id, lists). No file yet: ("", []). One that cannot be read as
+    """(copy, file id, lists). No file yet: ("", "", []). One that cannot be read as
     what it should be counts as empty; one of a newer version is left alone."""
     try:
         with open(path, "rb") as fh:
             raw = fh.read(LAST_CHECK_MAX_BYTES + 1)
     except FileNotFoundError:
-        if not os.path.isdir(os.path.dirname(path)):
-            raise OSError("no folder") from None
-        return "", []
+        return "", "", []
     rev = hashlib.sha256(raw).hexdigest()
     try:
         value = json.loads(raw.decode("utf-8"))
         version = value.get("v")
         if isinstance(version, int) and version > LAST_CHECK_FILE_VERSION:
             raise OSError("newer version")
-        return rev, last_check_lists(value.get("lists"))
+        if not re.fullmatch(r"[0-9a-f]{32}", str(value.get("id"))):
+            raise ValueError("id")
+        return rev, value["id"], last_check_lists(value.get("lists"))
     except (ValueError, AttributeError, RecursionError):
-        return rev, []
+        return rev, "", []
 
 
 def _last_check_write(path, rev, lists):
-    """Save `lists` if the file is still the copy `rev`. The new copy id, or
+    """Save `lists` if the file is still the copy `rev`. (new copy, file id), or
     None when it is not, or when another computer is saving."""
     mine = "%s.%s.tmp" % (path, base64.b32encode(os.urandom(10)).decode("ascii"))
     lock = path + ".lock"
-    body = json.dumps({"v": LAST_CHECK_FILE_VERSION, "lists": lists}, separators=(",", ":")).encode("utf-8")
+    now, name, _lists = _last_check_read(path)
+    if now != rev:
+        return None
+    name = name or os.urandom(16).hex()
+    body = json.dumps({"v": LAST_CHECK_FILE_VERSION, "id": name, "lists": lists}, separators=(",", ":")).encode("utf-8")
     try:
         with open(mine, "xb") as fh:
             fh.write(body)
@@ -552,7 +576,7 @@ def _last_check_write(path, rev, lists):
             os.remove(mine)
         except OSError:
             pass                      # moved into place
-    return hashlib.sha256(body).hexdigest()
+    return hashlib.sha256(body).hexdigest(), name
 
 
 def last_check_answer(body=None):
@@ -575,11 +599,12 @@ def last_check_answer(body=None):
         return 503, {"state": "away"}
     try:
         _last_check_away[0] = None
+        _last_check_folder_ready(os.path.dirname(path))
         if body is None:
-            rev, lists = _last_check_read(path)
-            return 200, {"state": "ok", "rev": rev, "lists": lists}
+            rev, name, lists = _last_check_read(path)
+            return 200, {"state": "ok", "rev": rev, "id": name, "lists": lists}
         saved = _last_check_write(path, rev, lists)
-        return (409, {"state": "changed"}) if saved is None else (200, {"state": "ok", "rev": saved})
+        return (409, {"state": "changed"}) if saved is None else (200, {"state": "ok", "rev": saved[0], "id": saved[1]})
     except OSError as exc:
         _last_check_away[0] = time.monotonic()
         log.warning("The shared last check could not be used (%s)", type(exc).__name__)

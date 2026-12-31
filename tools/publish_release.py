@@ -99,7 +99,7 @@ def with_last_check_folder(settings, folder, update_source):
     folder = (folder or "").strip()
     if not re.match(r'^(?:\\\\[^\\/:*?"<>|\s][^/:*?"<>|\x00-\x1f]*\\[^/:*?"<>|\x00-\x1f]+|[A-Za-z]:\\[^/:*?"<>|\x00-\x1f]+)$', folder):
         sys.exit("--last-check-folder must be a full Windows folder path, for example \\\\fileserver\\apps\\LastCheck")
-    ours, theirs = (ntpath.normcase(ntpath.normpath(p)).rstrip("\\") + "\\" for p in (folder, update_source or ""))
+    ours, theirs = (ntpath.normcase(ntpath.normpath(p)).rstrip("\\. ") + "\\" for p in (folder, update_source or ""))
     if update_source and (ours.startswith(theirs) or theirs.startswith(ours)):
         sys.exit("--last-check-folder must be outside the update folder: staff can write to it")
     text = settings.decode("utf-8")
