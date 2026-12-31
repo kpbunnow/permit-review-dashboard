@@ -144,7 +144,7 @@ var CONFIG = {
   // The Action Center (84-action-center.js). ON_REQUEST: reports it does not
   // ask for by itself, because their queries are long; its notice offers them.
   // ROWS: how many rows it draws at a time.
-  ACTION_CENTER: { ON_REQUEST: ["issued"], ROWS: 100 },
+  ACTION_CENTER: { ON_REQUEST: ["issued"], ROWS: 100, CHANGES_MAX_RECORDS: 8000, CHANGES_MAX_DAYS: 90 },
 
   ARRIVALS: {
     ENABLED: false,
