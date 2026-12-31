@@ -1508,7 +1508,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('.rec[data-record-id="ISD-2026-0201"] .details-btn').click();
       await p.waitForFunction(() => /Example Final/.test(document.getElementById('drawer').innerText));
       const order = await p.locator('#drawer h3').allInnerTexts();
-      assert.deepEqual(order, ['Inspections', 'Contacts And Email'], order.join('|'));
+      assert.deepEqual(order, ['Inspections', 'Contacts And Email', 'Record Progress'], order.join('|'));
       assert.match((await p.locator('#drawer .dr-below summary').allInnerTexts())[0], /^Issued Permit Facts/);
       assert.doesNotMatch(await p.locator('#drawer').innerText(), /Next Action And Team|Reported Team Reviews|\nReviews\n/);
     });
