@@ -253,7 +253,7 @@ function calculateWorkTasks(p){
 function workPersonText(t, none){
   if (t.rev) return t.rev;
   var actor = t.lastActor || t.actionBy;
-  if (actor) return actor + " (last action)";
+  if (actor) return actor + (t.assignment === "conflict" ? " (check in Accela)" : " (last action)");
   return none || "Unassigned / not reported";
 }
 // Whose move it is: "ours", "applicant", "pickup", "done" or "other".
@@ -496,7 +496,10 @@ function observationSources(ids){
 // first load does. Watching a record adds only its handoffs (as the My work
 // handoff queue): its tasks would all read as "Newly reported" next load.
 function workObservedTask(p, t){
-  return !!WORK.person && t.rev === WORK.person;
+  // A record the reports disagree on stays under the name reported for it, so
+  // that its doubt (evidence.conflict) stops the comparison. Left out, it would
+  // read as "No longer yours" (7.92).
+  return !!WORK.person && (t.rev || (t.assignment === "conflict" ? t.lastActor : "")) === WORK.person;
 }
 // Snapshot each successful SERVER report and record what changed since the
 // last snapshot of that same report. Files, failures and partial loads are

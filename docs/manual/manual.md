@@ -843,7 +843,7 @@ one card; adding the card counts may not equal the record total.
 | Queue | Use it to find |
 |---|---|
 | All Permits | All records in the current view. Other filters still apply. Called **All Records** in Site Plan and **All At Permit Issuance** in Online Permits. |
-| My Review Queue | In review views, the open work assigned to the name you choose that waits for the City. In Online Permits, everything in the open queue assigned to that name. |
+| My Review Queue | In review views, the open work assigned to the name you choose that waits for the City. In Online Permits, everything in the open queue assigned to that name. A number **Not Reported** beside the filter counts permits whose assignment is missing or in doubt; choose **All Permits** to see them. |
 | Unassigned | Open work with no assignee reported. Not offered in Issued Permits or Certificate Of Occupancy. |
 | Overdue | Work with a red age warning. Not offered in Online Permits, Issued Permits, Certificate of Occupancy or Site Plan Review. |
 | Waiting On Applicant | Work waiting for the applicant's response. Not offered in Issued Permits or Certificate Of Occupancy. In Online Permits, open **Needs Information**. |

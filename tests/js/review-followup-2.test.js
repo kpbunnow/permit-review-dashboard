@@ -80,7 +80,10 @@ test('the empty-state reason is the most specific one', () => {
   d.mergeRow(p, {PlanReview_STATUS: 'Assigned for Review', PlanReview_ACTION_BY_NAME_FML: 'Pat Reviewer'});
   d.STATE.permits = [p]; d.STATE.today = new Date(2026, 10, 20);
   const own = {track: 'plan', myReviewer: 'Pat Reviewer'};
-  for (const preset of ['mine', 'unassigned']) assert.match(d.emptyStateText(f(Object.assign({preset}, own))), /not reported for 1 permit in this view/);
+  for (const preset of ['mine', 'unassigned']) assert.match(d.emptyStateText(f(Object.assign({preset}, own))), /not reported or not certain for 1 permit in this view/);
+  p.identity_conflicts = [{source: 'tasks', keptFrom: 'main'}];
+  assert.match(d.emptyStateText(f(Object.assign({preset: 'mine'}, own))), /not certain for 1 permit/);
+  p.identity_conflicts = [];
   assert.match(d.emptyStateText(f(own)), /match this view and your filters/);
   p.wf_tasks = [{id: 'Plan Review', task: 'Plan Review', active: true, complete: false, assignedTo: 'Sam Test', actionBy: '', status: ''}];
   assert.match(d.emptyStateText(f(Object.assign({preset: 'mine'}, own))), /match this view and your filters/);

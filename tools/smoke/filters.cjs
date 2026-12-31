@@ -247,10 +247,11 @@ module.exports = async function (scenario, origin) {
       await p.goto(origin); await count(p, 4);
       const text = () => p.locator("#emptyStateText").innerText();
       await p.locator("#queuePreset").selectOption("unassigned"); await count(p, 0);
-      assert.match(await text(), /The person assigned is not reported for \d+ permits? in this view, so work may be missing here/);
+      assert.match(await text(), /The person assigned is not reported or not certain for \d+ permits? in this view, so work may be missing here/);
       await p.locator("#queuePreset").selectOption("mine"); await count(p, 0);
       const me = await p.locator("#myReviewer option").evaluateAll(o => o.map(x => x.value).filter(Boolean)[0]);
-      if (me) { await p.locator("#myReviewer").selectOption(me); assert.match(await text(), /The person assigned is not reported/); }
+      assert.ok(me, "a name is offered"); { await p.locator("#myReviewer").selectOption(me); assert.match(await text(), /The person assigned is not reported/); }
+      assert.match(await p.locator("#activeFilterChips").innerText(), /My Review Queue \(.+\), \d+ Not Reported/);
       await p.locator("#q").fill("zzz"); await p.locator("#queuePreset").selectOption("all"); await count(p, 0);
       assert.match(await text(), /match this view and your filters/);
     });

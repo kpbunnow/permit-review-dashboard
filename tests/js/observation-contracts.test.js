@@ -78,6 +78,21 @@ test('assignment-only refresh records the actual field source and its timestamp'
   p.wf_tasks = [task('Sam Checker')]; D.STATE.reports.tasks.at = new Date(base + 60000); D.observeWork();
   assert.equal(D.WORK.events.length, 1); assert.match(D.WORK.events[0].text, /^No longer yours: .*Sam Checker/);
 });
+test('a record in doubt is neither lost nor new for the person it is reported for', () => {
+  const D = domain(), p = setup(D), base = Date.now() - 9 * 60000;
+  const task = who => D.workflowTaskFromRow({RecordID: p.record_id, ProcessId: '1', StepId: '2', Task: 'Plan Review', Active: 'Y', Complete: 'N', AssignedTo: who});
+  p.wf_tasks = [task('Pat Reviewer')]; D.STATE.reports.tasks = {ok: true, source: 'server', schema: 1, at: new Date(base)};
+  D.STATE.reports.main.at = new Date(base);
+  const load = (n, doubt, who) => { p.wf_tasks = [task(who || 'Pat Reviewer')]; p.identity_conflicts = doubt ? [{field: 'accela_id3', kept: '1', keptFrom: 'main', offered: '2', source: 'tasks'}] : [];
+    D.STATE.reports.tasks.at = new Date(base + n * 60000); D.observeWork(); return D.WORK.events.length; };
+  assert.equal(load(0), 0);
+  assert.equal(load(1, true), 0, 'the doubt itself is no reassignment');
+  assert.equal(D.WORK.sources.main.items[key(p.record_id)].evidence.conflict, true);
+  assert.equal(load(2), 0, 'nor is its end');
+  assert.equal(load(3, false, 'Sam Checker'), 1, 'a real one still is');
+  p.identity_conflicts = [{field: 'accela_id3'}];
+  assert.doesNotMatch(D.workPersonText(D.calculateWorkTasks(p)[0]), /last action/);
+});
 test('observation aliases migrate only an unambiguous task and never move personal keys', () => {
   const D = domain(), first = '2026-12-01T09:00:00Z', old = key('TEST-OBS'), next = key('test-obs');
   D.WORK.personal['TEST-OBS'] = note('private');
