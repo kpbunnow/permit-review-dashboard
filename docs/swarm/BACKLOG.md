@@ -20,7 +20,7 @@ number shown is a link (D-87).
 
 | Milestone | Latest evidence |
 |---|---|
-| Merged and built by CI | [7.87](HISTORY.md#787-needs-professional-and-permits-issued-again) |
+| Merged and built by CI | [7.90](HISTORY.md#790-the-action-center-for-every-list-and-full-details) |
 | Package handed to maintainer | [7.86](HISTORY.md#786-closed-permits-leave-issued-permits), checks reported fine without counts |
 | Staff use confirmed | 7.58 on December 26, 2026. No later publication confirmed |
 
@@ -78,6 +78,7 @@ the first that nothing blocks. FD1, SL2 and SL3 are done; no speed work (D-77). 
 
 ## City PC checks
 
+- 7.89 to 7.91, pending: the [Action Center checks](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md), once a staff package has them.
 - 7.87, pending. Compare a building permit without a professional, one with a professional, a sign permit and a trade waiting for its building permit. Check the card, balance and blockers against Accela. For a reissued permit verify the later issue date in Issued Permits and Certificate Of Occupancy and the trade dependency. Record counts and discrepancies only.
 
 - 7.66: `python tools/sql_dev.py check issuance --live`, and the two building permit counts of `--diagnose --database`.

@@ -597,10 +597,12 @@ Round 5 of the [Permit Intelligence Engine](../plans/PERMIT_INTELLIGENCE_ENGINE.
 - D-129, decided by the coordinator: a change stays until the person marks it as seen; a refresh never does. A list is compared only while every report its rules read is current and came the same way as before, and not when it lost more than half its records: those are said, and the copies stay. Kept for at most 90 days, at most 8,000 records a list. Issued Permits is left out: it is long, loaded on request, and its permits leave by date. A record that left every list says only that. A time limit that passes is no change; the briefing counts it.
 - What is kept on the computer: record numbers, rule names, the dashboard's status words, a count of agency reviews, and for a person the first initial with a code of the last name, so that another spelling is no new assignment.
 - TRIAL-168-S, flaky, fixed here: main's run 52982935938 (7.89) failed in Edge at "DV8: returning to Certificate of Occupancy", case 9-other step 1: two redraws, one expected. A list that cannot be read and changed people are two reasons to draw, and the two answers came apart on a slow machine. The test now accepts one or two there and exactly one or none everywhere else; `tests/js/contact-returns.test.js` still holds the exact number.
+- PI8, PI9: messages, cards, the copied table and print are held to the recommendation; the [measurements](../PERFORMANCE.md#788-against-791) and the [workstation checklist](../acceptance/PERMIT_INTELLIGENCE_ACCEPTANCE.md).
 - D-94: staff benefit: the day starts with what is new, without reading the lists again.
 
 ## 7.90 The Action Center for every list, and Full Details
 
+- [#453](https://github.com/kpbunnow/permit-review-dashboard/pull/453) merged at `c9da9c5`. [GitHub built the ZIP](https://github.com/kpbunnow/permit-review-dashboard/actions/runs/52990448037/job/164076110951). The first review held it: four findings, each fixed with a test.
 Rounds 3 and 4 of the [Permit Intelligence Engine](../plans/PERMIT_INTELLIGENCE_ENGINE.md): TRIAL-164-P (PI3, PI4), TRIAL-165-G (PI5, PI7).
 
 - D-128, decided by the coordinator: where several things hold a permit at issuance, the next action names the one that comes first by the existing rules (D-97, D-125) in place of "Check all blockers"; that phrase stays where only checks are open. The card, the status and the reasons do not change. The test that compares the window with the Action Center found the two disagreeing.

@@ -29,7 +29,7 @@ The maintainer's directive of December 30, 2026; [plan, rule catalog and coverag
 | PI1 facts, PI2 rules | done: Online Permits in 7.89, every other list in 7.90 |
 | PI3 exceptions | done where the data supports them (7.89, 7.90); [coverage](plans/PERMIT_INTELLIGENCE_ENGINE.md#exceptions-what-the-data-supports) |
 | PI4 Action Center | done (7.89, 7.90) |
-| PI5 Full Details, PI7 related permits | in 7.90 |
+| PI5 Full Details, PI7 related permits | done (7.90) |
 | PI6 what changed, PI10 daily briefing | in 7.91 |
 | PI8 verification, PI9 speed | with every step; the final pass is last |
 
